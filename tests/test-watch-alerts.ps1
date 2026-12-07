@@ -99,6 +99,54 @@ Yes '-SetWebhook sends the address on standard input, never on the command line'
     (Get-Content -LiteralPath $WatchPath -Raw) -match '\$url \| Invoke-ThornswoodNative \{ \$input \| & ssh' -and
     (Get-Content -LiteralPath $WatchPath -Raw) -match '\[Console\]::In\.ReadLine\(\)')
 
+# The webhook post itself (#6589), as the box sends it: the real PostWebhook,
+# against a stand-in on 127.0.0.1 that answers 204 as Discord does and keeps
+# the body. Mentions off, and flags 4 (SUPPRESS_EMBEDS), so a link in a
+# notice stays a line when the bot is down too, as it does when the bot says it
+# (bot\tests\test-watch-services.py, W8). The text goes as it is, so taking a
+# notice back by its text still matches it.
+$hookTcp = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
+$hookTcp.Start()
+$hookServe = [powershell]::Create()
+[void]$hookServe.AddScript({
+    param($tcp)
+    $c = $tcp.AcceptTcpClient()
+    try {
+        $s = $c.GetStream()
+        $raw = New-Object IO.MemoryStream
+        $buf = New-Object byte[] 4096
+        $len = -1
+        while ($true) {
+            $n = $s.Read($buf, 0, $buf.Length)
+            if ($n -le 0) { break }
+            $raw.Write($buf, 0, $n)
+            $all = [Text.Encoding]::UTF8.GetString($raw.ToArray())
+            $end = $all.IndexOf("`r`n`r`n")
+            if ($end -lt 0) { continue }
+            if ($len -lt 0) {
+                $m = [regex]::Match($all.Substring(0, $end), '(?im)^content-length:\s*(\d+)')
+                $len = if ($m.Success) { [int]$m.Groups[1].Value } else { 0 }
+            }
+            if ($raw.Length -ge ([Text.Encoding]::UTF8.GetByteCount($all.Substring(0, $end + 4)) + $len)) { break }
+        }
+        $out = [Text.Encoding]::ASCII.GetBytes("HTTP/1.1 204 No Content`r`nConnection: close`r`n`r`n")
+        $s.Write($out, 0, $out.Length)
+        $all = [Text.Encoding]::UTF8.GetString($raw.ToArray())
+        return $all.Substring($all.IndexOf("`r`n`r`n") + 4)
+    } finally { $c.Close() }
+}).AddArgument($hookTcp)
+$hookWait = $hookServe.BeginInvoke()
+$hookText = 'Live voice is down. See https://thornswood.example/status for more.'
+$hookWhy = & ([scriptblock]::Create($fns['PostWebhook'].Extent.Text + "`nPostWebhook `$args[0] `$args[1]")) ('http://127.0.0.1:' + $hookTcp.LocalEndpoint.Port + '/api/webhooks/1/stand-in') $hookText
+$hookGot = $null
+try { $hookGot = ConvertFrom-Json (@($hookServe.EndInvoke($hookWait))[0]) } catch { }
+$hookServe.Dispose()
+$hookTcp.Stop()
+Yes ('the webhook post went, and Discord''s stand-in took it (' + $(if ($hookWhy) { $hookWhy } else { 'took' }) + ')') ($hookWhy -eq '' -and $null -ne $hookGot)
+Yes '  with the notice''s text as it is' ($hookGot -and $hookGot.content -ceq $hookText)
+Yes '  with every mention off' ($hookGot -and $null -ne $hookGot.allowed_mentions -and @($hookGot.allowed_mentions.parse).Count -eq 0)
+Yes '  and with link previews suppressed (flags 4)' ($hookGot -and $hookGot.flags -eq 4)
+
 # The watcher as it runs, without the probes that touch the world. The fakes
 # below stand in for those, and $root is a scratch folder.
 $fake = @('Answers', 'SiteAnswers', 'BotAlive', 'BotProcs', 'HealthProblem', 'ReadyProblem', 'HeldProblem', 'EndTask', 'HowItEnded', 'ServiceProblem', 'BackupProblem', 'OffBoxProblem', 'CertProblem', 'PostWebhook', 'DiskNow')
@@ -584,7 +632,7 @@ try {
     $script:certWhy = 'it runs out on 30 September 2026 03:00, in 1 day, and the line is 14'
     Step 1
     Yes 'Caddy''s certificate running out is told once, in words' ((Said '^\*\*The certificate Caddy holds for thornswood\.net needs a look\.\*\* It runs out on 30 September 2026 03:00, in 1 day') -eq 1)
-    Yes '  saying where to look, and that 443 must still take Cloudflare' ("$($script:said[0].Text)" -match 'Caddy''s log in C:\\Thornswood-Caddy' -and "$($script:said[0].Text)" -match 'Set-WebFirewall\.ps1 -Check')
+    Yes '  saying where to look, and that the tunnel must carry the names for the renewal' ("$($script:said[0].Text)" -match 'Caddy''s log in C:\\Thornswood-Caddy' -and "$($script:said[0].Text)" -match 'Set-WebFirewall\.ps1 -Check says whether the tunnel carries both names')
     Yes '  asking about the site''s own name' ($script:certAsked -eq 'https://thornswood.net/')
     Yes '  and restarting nothing for it' ($script:runs.Count -eq 0)
     $script:certWhy = ''

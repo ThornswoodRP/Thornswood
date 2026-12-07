@@ -39,7 +39,9 @@
 # and main's code is all that runs: an issues, workflow_run or manual run on
 # main reads this file and the script from main, never a branch's.
 #
-# WHERE IT RUNS. GitHub's ubuntu-latest. One issue is a few calls and a few
+# WHERE IT RUNS. GitHub's ubuntu-latest (#3685, #4266): an issue opened,
+# closed or labelled starts it, and anyone can open an issue on a public
+# repository, so it never reaches the box. One issue is a few calls and a few
 # seconds; all of them is about three calls an issue.
 name: Board from what GitHub knows
 run-name: ${{ github.event_name == 'issues' && format('Board for issue {0}', github.event.issue.number) || github.event_name == 'workflow_run' && format('Board for pull request event run {0}', github.event.workflow_run.id) || format('Board by hand ({0})', inputs.what) }}
@@ -85,7 +87,8 @@ jobs:
     # A few calls an issue, and all the open issues by hand.
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -123,7 +126,7 @@ jobs:
 
       - name: The board App's token
         id: app
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.BOARD_APP_CLIENT_ID }}
           private-key: ${{ secrets.BOARD_APP_KEY }}

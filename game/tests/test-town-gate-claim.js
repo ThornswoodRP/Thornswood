@@ -1,4 +1,4 @@
-﻿// test-town-gate-claim.js
+// test-town-gate-claim.js
 //
 // City gates are claimable properties (#615).
 //
@@ -40,4 +40,4 @@ yes('the lock script locks every door property wants shut, on its own', /r\.lock
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

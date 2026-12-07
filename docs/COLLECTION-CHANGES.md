@@ -31,9 +31,6 @@ any more.
 - `dropped`: the plugins the servers load that this change takes out, each
   with `name`, `mod` and `why` (why every form it added can go from a world
   that keeps running). Empty when nothing goes.
-- `wipe`: only when a change moves a full plugin the servers load to another
-  place. It says whose decision it is that both worlds are wiped for it. Only
-  Patrick makes that decision.
 - `revision`: the newest published revision the record has followed. A
   change leaves it alone.
 
@@ -114,20 +111,65 @@ plugins.
 
 Take out its line under `mods`, its plugins under `plugins`, and every
 `after` that names them. When the servers load one of its plugins, add it
-under `dropped` with why it can go. A whole mod goes or stays: taking out
+under `dropped` with why it can go. A whole file goes or stays: taking out
 some of a file's plugins is refused, because Nexus installs the whole file.
+A mod the collection carries as two files (Engine Fixes, its main file and
+its preloader) can lose one of them: take out that file's line alone, and
+the publisher takes that one entry out by its file id
+(`New-NexusRevision.ps1 -RemoveFile`, #7524).
 
 ## Moving a mod to a new file
 
 Change its `fileId`, and its plugins if the new file brings others. Name
 under `dropPatch` any patch of the old file that has to go with it.
+The publisher gives the moved archive a fresh Vortex reference tag and moves
+its tagged ordering references with it. Keeping the old tag would let Vortex
+accept the old download before it checks the changed file id or hash.
+
+### Repairing a published reference tag
+
+When the files already match the record but an earlier revision reused an
+old archive's tag, the collection-record workflow can publish an identity
+repair. Its `refresh_tag` input names the existing Nexus mod numbers, separated
+by commas. Leave `whatif` on to build the repair without writing to Nexus;
+run with it off to publish. This mode refuses any other pending record change.
+
+The downloaded draft must change only those reference tags and their ordering
+references, apart from the page text supplied by its record. A failed check
+discards the draft. Files, installer answers and plugin indices stay the same.
+The records and release then follow the new revision in the usual way.
+
+### Listing the files of a patched mod
+
+Vortex applies the collection's patches, such as a plugin's light flag, only
+to a copy it installs while it installs the collection. When an entry does
+not list its files, Vortex 1.15 and older take a copy of the same Nexus file
+somebody already had as the collection's, and that copy keeps its author's
+plugin (#6888). An entry that lists its files, each with the md5 of the
+archive's copy, is never matched by a copy installed elsewhere, so Vortex
+installs and patches its own.
+
+The collection-record workflow's `replicate` input names the patched entries
+by the Nexus file id each installs, separated by commas: a file id, because
+a mod can have two entries. For each, the publisher runs the
+entry's installer with its own answers and lists the files it installs; the
+list takes the place of the answers. Leave `whatif` on to build it, and run
+with it off to publish. Like a tag repair, it refuses any other pending
+record change, and the downloaded draft must change only those entries. The
+layout is held to the record, so the files and plugins stay the same.
+
+A patch is refused on an entry with no list, so a new light flag on such an
+entry comes with its `-Replicate` in the same run. People who already have a
+listed mod from an older revision get it installed once more when they
+update the collection. The publisher does not move an entry with a list to
+a new file, as it does not move one with installer answers.
 
 ## Changing the order or a rule
 
 Change the plugin's `after`, or move its line. The check refuses an order a
 rule breaks, a rule that goes round with the order the game sets, and a full
-plugin the servers load that moves to another place, unless `wipe` says
-whose decision that is.
+plugin the servers load that moves to another place. Changing those indices
+requires a migration that preserves existing characters and saved data.
 
 ## What the check holds
 
@@ -141,7 +183,7 @@ in the gate, reads only the repository:
   every full plugin under the one above it;
 - each mod's page reading (`collection-permissions.json`);
 - the servers: a plugin they load that the record takes out is under
-  `dropped`, and no full plugin they load moves without `wipe`;
+  `dropped`, and each remaining full plugin keeps its index;
 - the record and `records/collection-plugins.json` name the same revision.
 
 It also says, without failing, which plugins the change adds and takes out,
@@ -156,7 +198,12 @@ and which of them the Last plugin's recipe reads.
 2. the published revision and the record give the change; no change, and
    it stops with nothing written;
 3. `New-NexusRevision.ps1` drafts the next revision with all of it;
-4. `Install-NexusRevision.ps1` lays the draft out;
+4. `Install-NexusRevision.ps1` lays the draft out. It keeps each mod's
+   archive in its download cache on the runner, one folder per Nexus file
+   id (`%LOCALAPPDATA%\Thornswood\nexus-cache`, or
+   `~/.cache/thornswood/nexus-cache` off Windows). Once it has every archive
+   the draft lists, it takes the folders of other file ids out, so the cache
+   holds one revision's archives and no more;
 5. the record that layout makes, read from each plugin's own header, is held
    to the merged record. Where they part the draft is discarded and the run
    stops, naming each difference;
@@ -166,13 +213,31 @@ and which of them the Last plugin's recipe reads.
 To see what a merge would do without writing anything to Nexus, run the
 workflow by hand with "whatif" left on.
 
+### Main and Dev have a collection each
+
+Every step above is on the Dev collection, the one `records/collection.json`
+names in `dev` (#7193). So a merged change is offered by Vortex to Dev's
+testers alone, and main's testers never see a revision before main runs it.
+Main's collection, 7essxf, takes the revision when main is promoted to a
+build on it: once Patrick approves the promotion, `promote-main.yml` copies
+each revision 7essxf does not have yet from Dev
+(`scripts/release/Promote-Collection.ps1`, which runs
+`Copy-NexusRevision.ps1`), before main's launchers or the live server are
+told of the build.
+
+The records keep 7essxf's numbers. Dev's revision is the records' revision
+less `dev.offset`, so with an offset of 12, Dev's revision 1 is revision 13
+in every record, load order, Release and page. A Release's signed manifest
+names both (`collectionRevision`, and `devCollection` with Dev's slug and
+number), and a dev launcher holds an install to Dev's and opens Dev's page.
+
 ## After the publish
 
 The records follow the new revision in a pull request of their own:
 `collection-plugins.json`, `collection-dropped.json` (from the record's
 `dropped`), `collection-permissions.json`, the Last plugin's recipe, and the
-record's `revision`. The run's `collection-record` artifact holds what they
-are made from. The Last plugin is built again on the box, which has the
+record's `revision`, in 7essxf's numbers. The run's `collection-record`
+artifact holds what they are made from. The Last plugin is built again on the box, which has the
 base game files. Then a dev release names the new revision.
 
 On a tester's machine, the launcher's collection card opens Vortex straight

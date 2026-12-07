@@ -2,8 +2,9 @@
   Set-BuildRunners.ps1
 
   Makes the labels on GitHub's VPS runners match the runner records on main
-  (records\<name>-runners.json): records\build-runners.json caps how many
-  builds run on the box at once. A label of our own that no record names
+  (every records\<name>-runners.json), and with -AppRepos lists the repositories
+  where the box's App is installed. The records include pr-build-runners.json,
+  which names the pull request build runners. A label of our own that no record names
   comes off every runner, so taking a record off main takes its label off
   too (#4033). From One, a developer's PC or a cloud thread.
 
@@ -37,19 +38,14 @@
   the private ops repository, where the runners are registered (#4013), so a
   push here cannot start it by itself.
 
-  WHY THE BUILD LABEL (#2994). The VPS has six cores and, from 20 October,
-  eight runners (#2929; three since the evening of 21 October, #3108,
-  #3219). Every heavy job asked for thornswood-vps, which all eight carried,
-  so on the night of 20 to 21 October seven builds ran at once, each one's
-  harness step stretched from about 15 minutes to 34 to 39, and the job's
-  40-minute limit cancelled three pull requests' builds that were passing.
-  Measured over 558 box jobs: past four at once the box finishes no more
-  builds an hour (11.1 at four, 11.6 at seven), each one only takes longer.
-  So the heavy jobs (the build fallbacks in build.yml and build-pr.yml, the
-  engine fallback, the nightly checks) ask for the build label as well, and
-  only the runners records\build-runners.json lists carry it. The light
-  jobs (board cards, dropped claims, the release jobs) still run on any VPS
-  runner, so they never wait behind a build.
+  NO BUILD LABEL (#7528). From 21 Oct 2026 the heavy jobs asked for a
+  second label, thornswood-build, which records\build-runners.json put on
+  two box runners so that no more than two builds shared the box's six
+  cores (#2994). Every workflow of this repository has run on GitHub's
+  runners since 31 Oct (#5119), and no box job of the ops repository asks
+  for it (#5270), so the record and the label went: the next run of this
+  script takes the label off the runners that still carry it, as it does
+  any label no record names.
 
   HOW (#3107, Patrick's A of 22 Oct 2026). A runner's labels can be changed
   only by somebody who administers the repository, and a cloud thread's proxy
@@ -70,10 +66,7 @@
   record's label, because every job asking for it would then wait for a
   runner that never comes. A record that names a label every VPS runner
   carries, lists no runners, or names a label another record names, stops
-  it. tests\test-3107-admin.js runs the service's rules; #2161 (one runner
-  at a time): a runner outside the build list runs only the light jobs, so
-  to prove one, add its number to the record in the same pull request that
-  moves the rollout to it.
+  it. scripts\tests\test-3107-admin.js runs the service's rules.
 
   WHERE THE APP IS (-AppRepos, #4013). The App has to be on every repository
   whose runners it labels, and from the flip that is Thornswood-Ops, which

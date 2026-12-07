@@ -14,9 +14,8 @@
   An actor is the character's runtime form id, 0xff000000 | the local hex its
   change form's formDesc holds (formDesc "a01" is 0xff000a01), the one number
   every register keeps (#2870, formIdOf below, game\form-id.js). A list with
-  an actor outside that range is the old shape, from a build before #2870,
-  and is not read: nothing is let go and the list is left as it is, for a
-  person (docs\GAMEMODE.md says what to do; nothing converts it).
+  an actor outside that range is not a list: nothing is let go and it is left
+  as it is.
 
   The part "saves" goes first, before the engine has started:
   server-log.js, which the task starts the server under, deletes their change
@@ -52,6 +51,9 @@
               trade carts block, #3158)
     books     members, their book chat, books they own, when they last left
               (the books)
+    restraints target profile's active freeze/silence; actor-only resets keep
+              them. Explicit wipe IDs clear only freeze/pending anchors, once,
+              leaving timed silences. The same private book keeps receipts.
     merchants the guild traders' supply waits, commission promises and a
               trade still waiting on the character, in the ledger and in
               each trader's own saved copy, retired traders' too (the purse
@@ -120,7 +122,11 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     }
     var v = null;
     try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { v = null; }
-    return valid(v) ? { list: v } : { bad: v, file: p };
+    var wipes = v && v.freezeWipeIds;
+    var wipesOk = v && (v.clearFreezes === undefined || typeof v.clearFreezes === 'boolean') &&
+      (wipes === undefined || (Array.isArray(wipes) && wipes.every(function (id) { return typeof id === 'string' && /^[0-9a-f]{32}$/.test(id); }) && new Set(wipes).size === wipes.length)) &&
+      (v.clearFreezes === true ? Array.isArray(wipes) && wipes.length > 0 : !wipes || wipes.length === 0);
+    return valid(v) && wipesOk ? { list: v } : { bad: v, file: p };
   }
   function ids(a, b) {
     var seen = {}, out = [];
@@ -146,6 +152,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (Object.prototype.hasOwnProperty.call(b, k)) { done[k] = Math.max(a[k], b[k]); }
   });
   var list = { profiles: ids(was.profiles, taking.list.profiles), actors: ids(was.actors, taking.list.actors), done: done };
+  function pendingWipes(v) { return v.clearFreezes === true && !(v.done && v.done.restraints) ? v.freezeWipeIds : []; }
+  var wipes = ids(pendingWipes(was), pendingWipes(taking.list)).sort();
+  if (wipes.length) { list.clearFreezes = true; list.freezeWipeIds = wipes; }
   try {
     fs.writeFileSync(TAKEN + '.tmp', JSON.stringify(list));
     fs.renameSync(TAKEN + '.tmp', TAKEN);
@@ -160,7 +169,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'merchants'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'restraints', 'merchants'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -231,12 +240,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         Object.keys(list.done).every(function (k) { return Number.isSafeInteger(list.done[k]) && list.done[k] > 0; })));
   }
   // What a file that is not a list is said as, and left as it is.
-  function notList(file, v, tail) {
-    var old = !!v && typeof v === 'object' && Array.isArray(v.actors) &&
-      v.actors.some(function (n) { return Number.isSafeInteger(n) && n > 0 && n <= 0xffffff; });
-    rlog(file + (old ? ' holds form ids in the old shape, from a build before #2870, and is not read'
-      : ' is not a list of deleted characters') + ', so ' + tail + ' and it is left as it is' +
-      (old ? '; docs\\GAMEMODE.md says what to do' : ''));
+  function notList(file, tail) {
+    rlog(file + ' is not a list of deleted characters, so ' + tail + ' and it is left as it is');
   }
 
   // The list, taken once a load (thornswoodTakeReleaseList, above).
@@ -249,10 +254,10 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (got.left && got.left.error) {
       rlog(got.left.file + ' could not be taken (' + got.left.error + '), so the requests in it wait for the next start');
     } else if (got.left) {
-      notList(got.left.file, got.left.bad, got.list ? 'the requests in it were not taken,' : 'nothing was let go');
+      notList(got.left.file, got.list ? 'the requests in it were not taken,' : 'nothing was let go');
     }
     if (got.error) { rlog(got.file + ' could not be read or written (' + got.error + '), so nothing was let go'); return st; }
-    if (!got.list && got.bad !== undefined) { notList(got.file, got.bad, 'nothing was let go'); return st; }
+    if (!got.list && got.bad !== undefined) { notList(got.file, 'nothing was let go'); return st; }
     if (!got.list) { return st; }
     var file = got.file, list = got.list;
     var P = {}, A = {};
@@ -262,10 +267,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       file: file,
       profiles: list.profiles.slice(),
       actors: (list.actors || []).slice(),
+      freezeWipeIds: list.clearFreezes === true && !(list.done && list.done.restraints) ? list.freezeWipeIds.slice() : [],
       done: list.done ? Object.assign({}, list.done) : {},
       who: {
         profile: function (n) { n = Number(n) || 0; return n > 0 && has(P, n); },
-        actor: function (n) { n = Number(n) || 0; return isFormId(n) && has(A, n); }
+        actor: function (n) { n = Number(n) || 0; return isFormId(n) && has(A, n); },
+        freezeWipeIds: function () { return st.freezeWipeIds.slice(); }
       }
     };
     /*
@@ -309,7 +316,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         rlog('every part is done, and the list is gone');
         return;
       }
-      fs.writeFileSync(st.file + '.tmp', JSON.stringify({ profiles: st.profiles, actors: st.actors, done: st.done }));
+      var list = { profiles: st.profiles, actors: st.actors, done: st.done };
+      if (st.freezeWipeIds.length) { list.clearFreezes = true; list.freezeWipeIds = st.freezeWipeIds; }
+      fs.writeFileSync(st.file + '.tmp', JSON.stringify(list));
       fs.renameSync(st.file + '.tmp', st.file);
     } catch (e) {
       rlog('the list could not be marked (' + ((e && e.code) || e) + '), so the parts that ran run again at the next start');
@@ -327,6 +336,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       return;
     }
     st.done[part] = Date.now();
+    if (part === 'restraints') { st.freezeWipeIds = []; }
     var out = [];
     for (var k in r.counts) { if (has(r.counts, k) && r.counts[k]) { out.push(k + ' ' + r.counts[k]); } }
     rlog(part + ': ' + (out.length ? out.join(', ') : 'nothing of theirs'));

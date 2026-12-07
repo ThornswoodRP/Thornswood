@@ -6,7 +6,7 @@
   Issue #455 took Administrator off the running bot and left RUN_BITS, with
   a line at the end of every build saying to untick it and to tick it again
   before the next. Patrick ended that on 22 Oct 2026 (#3317): "the bot will
-  keep admin". So `Build-Discord.py --invite <application id>` prints the
+  keep admin". So `Apply-Discord.py --invite <application id>` prints the
   invite with Administrator, and RUN_BITS stays as the record of what the
   running bot itself uses, which the audit checks when Administrator is gone.
   It prints without a token, without discord.py and without connecting.
@@ -24,7 +24,7 @@
     6. the dry path never imports discord.py and needs no token: a stand-in
        discord package that fails on import is put first on the path;
     7. with no id it says how to get one and prints no link;
-    8. Setup-Discord.ps1 parses and says the bot keeps Administrator.
+    8. Apply-Discord.ps1 parses and says the bot keeps Administrator.
 
   The end of a real build is checked in bot\tests\test-bot-overwrites.py, which
   drives the builder against a stand-in server and needs discord.py.
@@ -38,8 +38,8 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $Repo = Split-Path -Parent $Here
-$Builder = Join-Path $Repo 'bot\Build-Discord.py'
-$Setup = Join-Path $Repo 'scripts\deploy\Setup-Discord.ps1'
+$Builder = Join-Path $Repo 'bot\Apply-Discord.py'
+$Setup = Join-Path $Repo 'scripts\deploy\Apply-Discord.ps1'
 
 $script:pass = 0
 $script:fail = 0
@@ -79,7 +79,7 @@ $Documented = @{
 $Intended = @('MANAGE_CHANNELS', 'VIEW_CHANNEL', 'SEND_MESSAGES', 'ATTACH_FILES',
               'READ_MESSAGE_HISTORY', 'MANAGE_ROLES', 'MANAGE_THREADS',
               'CREATE_PUBLIC_THREADS', 'CREATE_PRIVATE_THREADS',
-              'SEND_MESSAGES_IN_THREADS')
+              'SEND_MESSAGES_IN_THREADS', 'PIN_MESSAGES', 'MANAGE_EVENTS')
 
 $py = (Get-Command python -EA SilentlyContinue).Source
 if (-not $py) { $py = (Get-Command py -EA SilentlyContinue).Source }
@@ -116,7 +116,7 @@ function Run-Py([string[]]$argv) {
 try {
     # ---- 1. the builder parses, without running it -------------------------
     $r = Run-Py @('-c', "import ast,sys; ast.parse(open(sys.argv[1], encoding='utf-8').read()); print('the builder parses')", $Builder)
-    Yes 'Build-Discord.py parses' ($r.Code -eq 0 -and $r.Out -match 'the builder parses')
+    Yes 'Apply-Discord.py parses' ($r.Code -eq 0 -and $r.Out -match 'the builder parses')
 
     # ---- 2. the dry path prints the invite with Administrator ---------------
     $id = '123456789012345678'
@@ -149,10 +149,11 @@ try {
     foreach ($b in $Documented.Keys) { if ($Intended -contains $Documented[$b]) { $sum += ([UInt64]1 -shl $b) } }
     # CREATE_PUBLIC_THREADS joined the set on 2 October, for the Live smoke
     # session thread under #test-tasks (bot.py, the live smoke section). It
-    # took the number from 361045789712 to this one. PIN_MESSAGES and
-    # MANAGE_MESSAGES deliberately stayed out: the checklist pin is tried and
-    # shrugged off when Discord refuses it.
-    Yes ('  and it is the sum of those bits, {0}' -f $sum) ($n -eq $sum -and $n -eq [UInt64]395405528080)
+    # took the number from 361045789712 to 395405528080. PIN_MESSAGES joined
+    # on 29 Nov 2026 for the notices the team pins in #updates and
+    # #announcements, and MANAGE_EVENTS for the events made from the board
+    # (bot_public_notices.py, #7523). MANAGE_MESSAGES stays out.
+    Yes ('  and it is the sum of those bits, {0}' -f $sum) ($n -eq $sum -and $n -eq [UInt64]2252203809147920)
 
     # ---- 4. the builder's names are the page's names ------------------------
     Yes ('RUN_BITS in the builder names {0} bits' -f $pairs.Count) ($pairs.Count -eq $Intended.Count)
@@ -181,10 +182,10 @@ try {
     $r = Run-Py @($Builder, '--invite', 'not-an-id')
     Yes 'with something that is not an id it prints no link either' ($r.Code -ne 0 -and $r.Out -notmatch 'oauth2/authorize')
 
-    # ---- 8. Setup-Discord.ps1 says the same ---------------------------------
+    # ---- 8. Apply-Discord.ps1 says the same ---------------------------------
     $tokens = $null; $errors = $null
     [void][System.Management.Automation.Language.Parser]::ParseFile($Setup, [ref]$tokens, [ref]$errors)
-    Yes 'Setup-Discord.ps1 parses' (@($errors).Count -eq 0)
+    Yes 'Apply-Discord.ps1 parses' (@($errors).Count -eq 0)
     $s = Get-Content -LiteralPath $Setup -Raw
     Yes '  and says the bot keeps Administrator' ($s -match 'The bot keeps Administrator' -and $s -notmatch '(?i)untick')
     Yes '  and says how to print the invite' ($s -match '--invite')

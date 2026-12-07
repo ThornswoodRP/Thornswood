@@ -133,7 +133,9 @@
     remembered, and every offset below was checked against a record:
       byte 0     the operator in the top three bits, the flags in the low
                  five. 0x04 in the flags means the comparison value is a GLOB
-                 form id rather than a number. Operator 0 is ==, 1 is !=, 2 is
+                 form id rather than a number, and 0x01 joins the condition
+                 to the next one by OR; each row's needs keep it (#4224).
+                 Operator 0 is ==, 1 is !=, 2 is
                  >, 3 is >=, 4 is <, 5 is <=.
       bytes 4-7  the comparison value, a float.
       bytes 8-9  the function index, a uint16. Bytes 10 and 11 are padding and
@@ -377,7 +379,7 @@
     .\scripts\dev\Build-RecipeTable.ps1
     .\scripts\dev\Build-RecipeTable.ps1 -Data 'C:\Thornswood\Game\Data'
     .\scripts\dev\Build-RecipeTable.ps1 -NoInstall
-    .\scripts\dev\Build-RecipeTable.ps1 -JsOut "$env:TEMP\recipes.js"
+    .\scripts\dev\Build-RecipeTable.ps1 -JsOut .\temp\recipes.js
 
   Exit code 1 if a recipe's output does not resolve to a real record, if an
   owner is not one of the professions in classes.md, if a half is not one of
@@ -623,10 +625,9 @@ $CONDITION_FUNCTIONS_THE_SERVER_HAS = @{
 # and those rows are still counted as behind a perk, unless that plugin's row
 # says perkRecipesCopied: Immersive Armors' does (Patrick, 31 Oct 2026, A on
 # q-4826-ia-perk-recipes), so its perk tests come off like everybody's.
-# Thornswood-Last.esp's own copy of a recipe is never read for its
-# conditions: the ones below it are, the way its bench is (#3120), so the
-# table is the same whether the box's last plugin is from before this or
-# after. A perk test counts as passed, so one joined to other conditions by
+# Thornswood-Last.esp is never read (#5191): a recipe's conditions are the
+# ones its mod gave it, and the rule here takes the perk tests off, so the
+# table is the same whether or not the box's last plugin is there. A perk test counts as passed, so one joined to other conditions by
 # OR makes its whole OR group pass, and none of that group is a need either,
 # the same OR groups Build-LastPlugin.py takes off (perk_drops there).
 #
@@ -638,10 +639,13 @@ $CONDITION_FUNCTIONS_THE_SERVER_HAS = @{
 $CONDITION_VANILLA_PERK = 448
 $PERKS_OFF_IN_LAST_PLUGIN = $true
 $LAST_POLICY_FILE = Join-Path $PSScriptRoot '..\..\game\data\last-plugin-policy.json'
+$lastPolicy = [IO.File]::ReadAllText($LAST_POLICY_FILE) | ConvertFrom-Json
 $PERKS_KEPT_IN = @{}
-foreach ($row in @(([IO.File]::ReadAllText($LAST_POLICY_FILE) | ConvertFrom-Json).notCopiedFrom)) {
+foreach ($row in @($lastPolicy.notCopiedFrom)) {
     if ($row -and $row.plugin -and $row.perkRecipesCopied -ne $true) { $PERKS_KEPT_IN[([string]$row.plugin).ToLowerInvariant()] = $true }
 }
+$HIDDEN_RECIPES = @{}
+foreach ($row in $lastPolicy.recipesHidden.recipes) { $HIDDEN_RECIPES[[string]$row.recipe] = [string]$row.edid }
 
 # HOW A CONDITION IS READ OUT LOUD. The operator is the top three bits of the
 # CTDA's first byte, and these six are the enum in
@@ -1576,6 +1580,12 @@ if ($RACE_LOCKED -and (Test-Path -LiteralPath $racesJson)) {
 
 $WOODWRIGHT_TAKES_SPEARS = $true
 $SPEAR_WORDS = @('Spear', 'Pike', 'Halberd', 'FishingRod', 'Fishing Rod', 'FishingPole', 'Fishing Pole')
+# The fishing pole words alone, for the rule that gives a pole the Woodwright
+# when it is a MISC record rather than a WEAP (below, after the house parts).
+# Not the spear words: outside a WEAP, "Spear" is in the name of two
+# Playable Rieklings spell tomes and "Pike" is a fish, and that rule gave
+# both tomes to the Woodwright (#5886).
+$FISHING_POLE_WORDS = @('FishingRod', 'Fishing Rod', 'FishingPole', 'Fishing Pole')
 
 # WHAT NOBODY MAKES AT ALL.
 #
@@ -1633,7 +1643,7 @@ $OPEN_ROW_WHY = [ordered]@{
     'RecipeIngotDwarvenScrapPlateMetalLarge' = 'a smelter makes ingots, which are stock rather than a finished good. Both halves of the Smith need them, and a Miner who could not smelt his own ore would have nothing to sell. Smith work at novice, so both smith halves can do it. Not open to anybody.'
 }
 
-# THE CUT FILE (#1391). docs\systems\cut-items.json names every recipe that
+# THE CUT FILE (#1391). game\data\cut-items.json names every recipe that
 # leaves the open craft book, one row per reference so a row can be put back
 # for an event, and says which of three things each one is:
 #   cut       not found and not made. An owned row keeps its owner and rank in
@@ -1653,7 +1663,7 @@ $OPEN_ROW_WHY = [ordered]@{
 # anything was cut. On a table that is already cut it starts from this file
 # and writes it back as it is (issue #1714), because its rules would read the
 # cut table wrongly.
-$CUT_FILE = Join-Path $PSScriptRoot '..\..\docs\systems\cut-items.json'
+$CUT_FILE = Join-Path $PSScriptRoot '..\..\game\data\cut-items.json'
 $CUT_ROLLS = [ordered]@{ 'embassy' = 'embassy'; 'thalmor' = 'remnant' }
 # What the gamemode says, after "Nobody makes that here. ", for a cut row.
 $CUT_SENTENCE = 'Cut from the open book. Not found and not made. The reference stays in the cut file.'
@@ -1945,7 +1955,7 @@ $BENCH_UNOWNED_PREFIX = 'BYOHBuildingInteriorPart'
 # ONE SMELT ROW PER INGOT AND ONE ROW FOR LEATHER (#1391, #1400). Smelting an
 # ingot is smith work and tanning a hide is the Platewright's
 # (docs/systems/cut-items.md, "Smelting and tanning are not anybody's work").
-# The duplicates are cut in docs/systems/cut-items.json, which CUT_FILE reads,
+# The duplicates are cut in game/data/cut-items.json, which CUT_FILE reads,
 # and these are the rows that stay. They are named here because the smelter
 # is open furniture in BENCH_OWNER and the tanning rack is no profession's
 # bench, so no derived rule gives either to a half. All of them are novice
@@ -2091,10 +2101,16 @@ $TRADE_BENCHES = [ordered]@{
     'Alchemist'  = @{ Home = 'ThornswoodCraftingAlchemy'; Benches = @('ThornswoodCraftingAlchemy') }
 }
 
-# The plugin Build-LastPlugin.py writes. Its BNAM is never read as where a mod
-# put a recipe: it is where this table moved it, so reading it back would take
-# every move off on the next build (#3120).
+# The plugin Build-LastPlugin.py writes, from this table among others. This
+# is built before it and never reads it (#5191, Patrick's B on
+# q-5191-last-plugin-loop): read back, its BNAM would take every move this
+# table made off on the next build (#3120), its copies would hide the perk
+# tests it takes off (#4826), and its counts would be the re-cost of the
+# build before. What it changes is taken from what decides it: the moves and
+# the perk tests from the rules here, the counts from game\data\recost.json
+# (THE RE-COSTED COUNTS below).
 $LAST_PLUGIN = 'Thornswood-Last.esp'
+$RECOST_FILE = Join-Path $PSScriptRoot '..\..\game\data\recost.json'
 
 if (-not $Out) { $Out = Join-Path $PSScriptRoot '..\..\game\data\recipes.json' }
 
@@ -2399,8 +2415,11 @@ function ReadStationVerbs([string]$path) {
                 }
             }
 
-            # Shape four: what the verb EATS is not what it produces.
-            if ($line -notmatch 'takeItem\s*\(') {
+            # Shape four: what the verb EATS is not what it produces, and
+            # what it tells the economy count it gathered (economyGathered,
+            # beside the addItem that hands it over) is the same thing again,
+            # not a second product.
+            if ($line -notmatch 'takeItem\s*\(' -and $line -notmatch 'economyGathered\s*\(') {
                 foreach ($im in [regex]::Matches($line, 'ITEMS\.([A-Za-z_][A-Za-z0-9_]*)')) {
                     $k = $im.Groups[1].Value
                     if (-not $itemsJs.ContainsKey($k)) {
@@ -2767,6 +2786,11 @@ if ($Plugins.Count -gt 0) {
     Ok ("{0} plugins: the five masters, then {1}" -f $order.Count, $PluginsTxt)
     if ($offCount -gt 0) { Note "$offCount line(s) in that list are switched off and were left out" }
 }
+# Never Thornswood-Last.esp, in the order or not (#5191): see $LAST_PLUGIN.
+if (@($order | Where-Object { $_ -ieq $LAST_PLUGIN }).Count) {
+    [void]$order.RemoveAll([Predicate[string]] { param($p) $p -ieq $LAST_PLUGIN })
+    Note ("{0} is left out: this is built before it, and what it changes is taken from what decides it" -f $LAST_PLUGIN)
+}
 
 $missing = New-Object 'System.Collections.Generic.List[string]'
 foreach ($p in $order) { if (-not (Test-Path -LiteralPath (Get-PluginPath $Data $p))) { $missing.Add($p) } }
@@ -3084,10 +3108,6 @@ foreach ($pl in $order) {
                         if ($hasCnam -and $cnam -ne 0) { $outDesc = DescOf ([uint32]$cnam) $masters $pl }
                         $benchDesc = ''
                         if ($hasBnam -and $bnam -ne 0) { $benchDesc = DescOf ([uint32]$bnam) $masters $pl }
-                        # Thornswood-Last.esp's BNAM is a move this table made
-                        # ($TRADE_BENCHES), so the bench stays the one the
-                        # plugin before it named (#3120).
-                        if ($pl -eq $LAST_PLUGIN -and $recipes.Contains($desc)) { $benchDesc = $recipes[$desc].BenchDesc }
                         # The inputs, as descs, resolved here where the master
                         # list of the plugin that carried the record is still
                         # in hand. The same two lines the output and the bench
@@ -3100,16 +3120,7 @@ foreach ($pl in $order) {
                                 Count = $c.Count
                             })
                         }
-                        # Thornswood-Last.esp's copy has its perk tests
-                        # taken out (#4826), so the conditions stay the ones
-                        # the plugin before it carried, read with that
-                        # plugin's masters.
                         $condList = $conds.ToArray(); $condMasters = $masters; $condIn = $pl
-                        if ($pl -eq $LAST_PLUGIN -and $recipes.Contains($desc)) {
-                            $condList = $recipes[$desc].Conditions
-                            $condMasters = $recipes[$desc].CondMasters
-                            $condIn = $recipes[$desc].CondIn
-                        }
                         $recipes[$desc] = [pscustomobject]@{
                             Desc = $desc; Edid = $edid; SeenIn = $pl
                             Plugin = $desc.Split(':')[1]
@@ -3151,6 +3162,111 @@ foreach ($pl in $order) {
 Ok ("{0} recipes after overrides, out of {1} COBJ records read" -f $recipes.Count, ($recipes.Count + $seenTwice.Count))
 Ok ("{0} item and keyword records to resolve against, {1} of them keywords" -f $items.Count, $kwName.Count)
 if ($recipes.Count -eq 0) { Bad 'no COBJ records found at all, which means the load order or the Data folder is not what this thinks it is' }
+
+# #4610: Content's five-master recipe shells are deliberately uncraftable.
+# Last fills them from the exact original COBJ after this table is made.
+# Always derive from that original, even with Last already in the input order,
+# so a later pass cannot add the seasoning twice.
+$foodGroupsPath = Join-Path $PSScriptRoot '..\..\game\data\food-groups.json'
+$seasoning = ([IO.File]::ReadAllText($foodGroupsPath) | ConvertFrom-Json -AsHashtable).season
+function Use-SeasonedRecipes($recipes, $seasoning) {
+    $applied = 0
+    foreach ($item in $seasoning.dishes.Keys) {
+        $row = $seasoning.dishes[$item]
+        if (-not $row.recipe) { continue }
+        $source = [string]$seasoning.recipes[$row.of]
+        $target = [string]$row.recipe
+        if (-not $recipes.Contains($source) -or -not $recipes.Contains($target)) {
+            throw ("seasoned recipe {0} has no source/shell {1}" -f $target, $source)
+        }
+        $base = $recipes[$source]; $own = $recipes[$target]
+        if ($base.OutDesc -ne $row.of -or $base.BenchDesc -ne 'a5cb3:Skyrim.esm' -or $base.Count -lt 1 -or $own.OutDesc -ne $item) {
+            throw ("seasoned recipe {0} no longer matches its original cooking-pot output" -f $target)
+        }
+        $inputs = New-Object 'System.Collections.Generic.List[object]'
+        $added = $false
+        foreach ($input in $base.InputList) {
+            $count = [int]$input.Count
+            if ($count -lt 1) { throw 'seasoned source has an invalid input count' }
+            if ($input.Desc -eq $row.extra -and -not $added) {
+                if ($count -eq [int]::MaxValue) { throw 'seasoning input count exceeds the native limit' }
+                $count++; $added = $true
+            }
+            $inputs.Add([pscustomobject]@{ Desc = $input.Desc; Count = $count })
+        }
+        if (-not $added) { $inputs.Add([pscustomobject]@{ Desc = [string]$row.extra; Count = 1 }) }
+        $own.InputList = $inputs.ToArray(); $own.Inputs = $inputs.Count; $own.Coct = $inputs.Count
+        $own.Count = $base.Count; $own.BenchDesc = $base.BenchDesc
+        $own.Conditions = $base.Conditions; $own.CondMasters = $base.CondMasters; $own.CondIn = $base.CondIn
+        $applied++
+    }
+    return $applied
+}
+Ok ("{0} seasoned recipes take their exact source inputs and conditions before Last is built" -f (Use-SeasonedRecipes $recipes $seasoning))
+
+# ------------------------------------------------- the re-costed counts --
+#
+# THE RE-COSTED COUNTS (#613, #5191). Thornswood-Last.esp carries each recipe
+# game\data\recost.json re-costs with only its input counts changed, and
+# without the coins of every forge recipe that charged them (Patrick,
+# q-3115-forge-coins, B). This table is built before that plugin and never
+# reads it, so it takes the counts from recost.json, the table the plugin is
+# made from. Build-Recost.py writes recost.json from this table, so it is
+# read back (readsBack in scripts\mods\content-tables.json): when
+# Build-Recost.py changes it, the chain runs this again (#4087). A row whose
+# inputs are no longer the ones recost.json measured is left as its mod has
+# it, and Build-Recost.py measures it again from that. A row of a plugin the
+# Last plugin never copies from is under notCopied: its record stays as its
+# mod has it, and each person's game sets the same counts on its own copy of
+# that record (RECIPES_SET_IN_GAME), coins to 0. So it is read here as well,
+# and the table lists what the game asks of it. Until #4625 it was not, and
+# the Eyepatch and nine Hothtrooper forge pieces still listed the gold coins
+# every game had taken out of them. Build-Recost.py keeps a notCopied row's
+# first measured inputs, as it does a re-costed one's, so reading it back
+# changes nothing there.
+function Use-RecostCounts($recipes, $rows) {
+    # Each row of recost.json's recipes onto its recipe: every input's count
+    # becomes its 'to', and an input taken to 0 (the coins) comes off, as
+    # Thornswood-Last.esp carries it. Answers the recipes it changed, and the
+    # rows whose recipe no longer has the inputs the row measured, which are
+    # left as their mod has them.
+    $applied = New-Object 'System.Collections.Generic.List[string]'
+    $stale = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($rr in @($rows)) {
+        $rd = [string]$rr.recipe
+        $want = @($rr.inputs)
+        $same = $recipes.Contains($rd)
+        if ($same) {
+            $have = @($recipes[$rd].InputList)
+            $same = $want.Count -eq $have.Count
+            for ($q = 0; $same -and $q -lt $want.Count; $q++) {
+                if ([string]$want[$q].item -ne [string]$have[$q].Desc -or [int]$want[$q].count -ne [int]$have[$q].Count) { $same = $false }
+            }
+        }
+        if (-not $same) { $stale.Add($rd); continue }
+        $list = New-Object 'System.Collections.Generic.List[object]'
+        for ($q = 0; $q -lt $want.Count; $q++) {
+            if ([int]$want[$q].to -gt 0) { $list.Add([pscustomobject]@{ Desc = $have[$q].Desc; Count = [int]$want[$q].to }) }
+        }
+        $recipes[$rd].Inputs = $recipes[$rd].Inputs - ($have.Count - $list.Count)
+        $recipes[$rd].InputList = $list.ToArray()
+        $applied.Add($rd)
+    }
+    return [pscustomobject]@{ Applied = $applied.ToArray(); Stale = $stale.ToArray() }
+}
+Write-Host ''
+Write-Host 'the re-costed counts' -ForegroundColor Cyan
+if (-not (Test-Path -LiteralPath $RECOST_FILE)) {
+    Note ("there is no {0} yet, so every recipe keeps its mod's counts; Build-Recost.py writes it, and the chain runs this again" -f $RECOST_FILE)
+} else {
+    $recostData = [IO.File]::ReadAllText($RECOST_FILE) | ConvertFrom-Json
+    $recostRows = @(@($recostData.recipes) + @($recostData.notCopied) | Where-Object { $_ })
+    $recostGot = Use-RecostCounts $recipes $recostRows
+    Ok ("{0} of {1} recipe(s) take the counts recost.json gives them, as Thornswood-Last.esp carries them or each game sets them" -f $recostGot.Applied.Count, $recostRows.Count)
+    if ($recostGot.Stale.Count) {
+        Note ("{0} row(s) of recost.json name inputs their recipe no longer has, and keep their mod's counts until Build-Recost.py measures them again: {1}" -f $recostGot.Stale.Count, (($recostGot.Stale | Select-Object -First 6) -join ', '))
+    }
+}
 
 # Spell desc -> every spell tome that teaches it, sorted so two runs agree.
 # Read out of the BOOK records the scan above kept, last one in the load order
@@ -3397,6 +3513,9 @@ function ConditionRead($cond, $masters, [string]$plugin) {
         Param = $what; ParamType = $whatType; ParamDesc = $whatDesc
         ServerSees = $serverSees
         Tomes = $tomes
+        # Joined to the next condition by OR (#4224): the OR flag, the low bit
+        # of the operator byte, which the game reads that way.
+        Or = [bool]$cond.Or
     }
 }
 
@@ -3445,15 +3564,65 @@ function PerkDropsOf($r) {
     return $drop
 }
 
-# Can a new character get past every condition on a row. No condition at all
-# is the plain yes. Under TOMES_TEACH_STAFF_SPELLS a HasSpell whose spell a
-# tome teaches is also a yes, because the tome is how the spell is learned.
-function NeedsAreReachable($needs) {
+# A row's needs in their OR groups (#4224). A condition with its OR flag set
+# is joined to the next one by OR, so a run of them, ended by one without the
+# flag, is one group, and the groups are joined by AND: "this race or that
+# race or a finished quest" is one group of three, any one of which will do.
+# That is how the game reads a condition list, and how PerkDropsOf and
+# Build-LastPlugin.py take a perk's group off. A flag on the last condition
+# has nothing to join and ends the last group.
+function NeedGroupsOf($needs) {
+    $groups = New-Object 'System.Collections.Generic.List[object]'
+    $group = New-Object 'System.Collections.Generic.List[object]'
     foreach ($n in $needs) {
-        if ($TOMES_TEACH_STAFF_SPELLS -and $n.Func -eq $CONDITION_HAS_SPELL -and @($n.Tomes).Count -gt 0) { continue }
-        return $false
+        $group.Add($n)
+        if (-not $n.Or) { $groups.Add($group.ToArray()); $group.Clear() }
+    }
+    if ($group.Count -gt 0) { $groups.Add($group.ToArray()) }
+    return ,$groups.ToArray()
+}
+
+# Can a new character get past one condition. Under TOMES_TEACH_STAFF_SPELLS a
+# HasSpell whose spell a tome teaches is a yes, because the tome is how the
+# spell is learned. Anything else is a no.
+function NeedIsReachable($n) {
+    return [bool]($TOMES_TEACH_STAFF_SPELLS -and $n.Func -eq $CONDITION_HAS_SPELL -and @($n.Tomes).Count -gt 0)
+}
+
+# Can a new character get past every condition on a row: every OR group has
+# at least one condition they can get past. No condition at all is the plain
+# yes.
+function NeedsAreReachable($needs) {
+    foreach ($g in (NeedGroupsOf $needs)) {
+        $any = $false
+        foreach ($n in $g) { if (NeedIsReachable $n) { $any = $true; break } }
+        if (-not $any) { return $false }
     }
     return $true
+}
+
+# Whether a row cannot be made without a vanilla perk: one of its OR groups is
+# nothing but perk tests. A perk test OR'd with anything else is a way in that
+# needs no perk, so it does not hold the row behind one (#4224).
+function NeedsAreBehindPerk($needs) {
+    foreach ($g in (NeedGroupsOf $needs)) {
+        $allPerk = $true
+        foreach ($n in $g) { if ($n.Func -ne $CONDITION_VANILLA_PERK) { $allPerk = $false; break } }
+        if ($allPerk) { return $true }
+    }
+    return $false
+}
+
+# What a row asks for, in words: each OR group's conditions joined by "or",
+# the groups by "and".
+function NeedsText($needs) {
+    $parts = @()
+    foreach ($g in (NeedGroupsOf $needs)) {
+        $t = @($g | ForEach-Object { $_.Text }) -join ' or '
+        if (@($g).Count -gt 1) { $t = '(' + $t + ')' }
+        $parts += $t
+    }
+    return ($parts -join ' and ')
 }
 
 # The spell a row's HasSpell names, or '' when it has none.
@@ -3526,6 +3695,19 @@ foreach ($desc in $recipes.Keys) {
     if (-not $outTypeCount.ContainsKey($o.Type)) { $outTypeCount[$o.Type] = 0 }
     $outTypeCount[$o.Type] = $outTypeCount[$o.Type] + 1
     $names = KeywordNames $o
+
+    # This catalogue is built before Thornswood-Last.esp. Refuse the same
+    # recipes that plugin hides so a hidden recipe cannot supply merchant stock.
+    if ($HIDDEN_RECIPES.ContainsKey($desc)) {
+        if ($r.Edid -cne $HIDDEN_RECIPES[$desc]) {
+            throw ("Hidden recipe {0} is {1}, expected {2}." -f $desc, $r.Edid, $HIDDEN_RECIPES[$desc])
+        }
+        $refusedRows[$desc] = [pscustomobject]@{
+            Edid = $r.Edid; OutDesc = $o.Desc; OutName = $o.Name; OutType = $o.Type; BenchDesc = $r.BenchDesc; BenchName = $benchName
+            Why = 'Thornswood-Last.esp hides this recipe under the shared recipe policy.'
+        }
+        continue
+    }
 
     # 1a. A duplicate dwarven scrap smelt (#613). Thornswood-Content.esp takes
     #     the bench keyword off five of them so the smelter menu hides them,
@@ -3753,7 +3935,7 @@ foreach ($desc in $recipes.Keys) {
         # spear sits under WEAP and a fishing pole is a MISC record, so it has
         # never once been reached: that is why the poles sat here with the
         # ingots while the spears went where he asked.
-        if ($WOODWRIGHT_TAKES_SPEARS -and ((MatchesWord $o.Edid $SPEAR_WORDS) -or (MatchesWord $o.Name $SPEAR_WORDS))) {
+        if ($WOODWRIGHT_TAKES_SPEARS -and ((MatchesWord $o.Edid $FISHING_POLE_WORDS) -or (MatchesWord $o.Name $FISHING_POLE_WORDS))) {
             $ownerName = 'Woodworker'; $half = 'Woodwright'
             $reason = 'the output is a fishing pole, a shaft of wood with a line on it, and a MISC record rather than a WEAP so the spear rule above never sees it'
         } else {
@@ -3792,10 +3974,9 @@ foreach ($desc in $recipes.Keys) {
         if ($perkDrops.ContainsKey($at)) { continue }
         $needs.Add((ConditionRead $c $r.CondMasters $r.CondIn))
     }
-    $behindPerk = $false
+    $behindPerk = NeedsAreBehindPerk $needs
     $serverChecks = 0
     foreach ($n in $needs) {
-        if ($n.Func -eq $CONDITION_VANILLA_PERK) { $behindPerk = $true }
         if ($n.ServerSees) { $serverChecks++ }
     }
 
@@ -4696,6 +4877,14 @@ if ($noValue.Count -gt 0) {
     Ok 'every owned recipe makes something the records put a price on'
 }
 
+# A garlic or salt variant unlocks at the same rank as the dish it seasons.
+# Count the original craft once when building the Cook's rank ladder so
+# adding the two variants does not move existing recipes between ranks.
+$seasonedBases = @{}
+foreach ($dish in $seasoning.dishes.Values) {
+    if ($dish.recipe) { $seasonedBases[$dish.recipe] = $seasoning.recipes[$dish.of] }
+}
+
 # The shares, half by half. Sorted by price, cheapest first, and the cut is
 # pushed past any run of rows that share the boundary price, so two recipes
 # that make things worth the same never land on different rungs.
@@ -4723,7 +4912,9 @@ foreach ($p in $PROFESSIONS.Keys) {
         $key = $p + '/' + $h
         $mine = New-Object 'System.Collections.Generic.List[object]'
         foreach ($desc in $owned.Keys) {
-            if (($owned[$desc].Owner + '/' + $owned[$desc].Half) -eq $key) { $mine.Add($desc) }
+            if (-not $seasonedBases.ContainsKey($desc) -and ($owned[$desc].Owner + '/' + $owned[$desc].Half) -eq $key) {
+                $mine.Add($desc)
+            }
         }
         if ($mine.Count -eq 0) { continue }
         $sorted = @($mine | Sort-Object @{ Expression = { [int64]$owned[$_].Value } }, @{ Expression = { [string]$_ } })
@@ -4959,6 +5150,30 @@ foreach ($p in $PROFESSIONS.Keys) {
                     $key, $n, $lo, $hi, $counts['novice'], $counts['advanced'], $counts['expert'], $counts['master'], `
                     $rankedByInputs[$key], $rankedByValue[$key], $heldByPrice[$key])
     }
+}
+foreach ($desc in $seasonedBases.Keys) {
+    $row = $owned[$desc]
+    $baseId = $seasonedBases[$desc]
+    $baseRow = $owned[$baseId]
+    if (-not $row -or -not $baseRow -or -not $baseRow.Rank -or $row.Owner -ne 'Cook' -or
+        $baseRow.Owner -ne $row.Owner -or $baseRow.Half -ne $row.Half) {
+        Bad ("seasoned recipe {0} does not have a matching ranked Cook recipe ({1})" -f $desc, $baseId)
+        continue
+    }
+    $row.Rank = $baseRow.Rank
+    $row.RankByValue = $baseRow.RankByValue
+    $row.RankFrom = 'the unseasoned recipe'
+    $row.RankWhy = ('it seasons ' + $baseRow.OutName + ', which is ' + $baseRow.Rank + ' work')
+    $row.Family = $baseRow.Family
+    $row.FamilyFrom = 'the unseasoned recipe'
+    $row.InputsUnplaced = @($row.InputList | Where-Object { -not $supply.ContainsKey($_.Desc) }).Count
+    $priced = @($row.InputList | Where-Object { $supply.ContainsKey($_.Desc) } |
+        ForEach-Object { $supply[$_.Desc] } | Sort-Object At -Descending:$INPUT_RANK_IS_THE_DEAREST)
+    if ($RANK_FROM_INPUT_COST -and $priced.Count) {
+        $row.InputRank = $RANKS[$priced[0].At]
+        $row.InputRankWho = $priced[0].Who
+    }
+    $rankRows[$row.Owner + '/' + $row.Half][$row.Rank]++
 }
 if ($promoted.Count -gt 0) {
     Loud ("{0} row(s) were moved to novice so that the half has something a new character can make:" -f $promoted.Count)
@@ -5300,9 +5515,7 @@ foreach ($p in $PROFESSIONS.Keys) {
                 $held++
                 if ($shown -ge $THIN_HALF_LINES) { continue }
                 $shown++
-                $what = @()
-                foreach ($nd in $row.Needs) { $what += $nd.Text }
-                Loud ("  {0} makes {1} and wants {2}" -f $row.Edid, $row.OutName, ($what -join ' and '))
+                Loud ("  {0} makes {1} and wants {2}" -f $row.Edid, $row.OutName, (NeedsText $row.Needs))
             }
             if ($held -gt $shown) { Loud ("  and {0} more, all of them in recipes.json with what each one wants" -f ($held - $shown)) }
         }
@@ -5476,7 +5689,7 @@ if ($after.Hash -ne $before.Hash -or $after.Count -ne $before.Count) {
 $doc = New-Object 'System.Collections.Generic.List[string]'
 $doc.Add('{')
 $doc.Add('  "builtBy": ' + (JsonStr 'scripts\dev\Build-RecipeTable.ps1') + ',')
-$doc.Add('  "source": ' + (JsonStr ('every COBJ record across ' + $order.Count + ' plugins in load order, and the records their CNAM and BNAM point at')) + ',')
+$doc.Add('  "source": ' + (JsonStr ('every COBJ record across ' + (Get-LoadOrderName $order) + ', and the records their CNAM and BNAM point at')) + ',')
 $doc.Add('  "language": ' + (JsonStr $LANGUAGE) + ',')
 $doc.Add('  "readFrom": ' + (JsonStr 'BNAM is the workbench keyword, CNAM is the output item, NAM1 is how many it makes, COCT and CNTO are the inputs, CTDA is the conditions, which are in every row''s needs list') + ',')
 $doc.Add('  "event": ' + (JsonStr 'mp.onCraft(actorFormId, craftedItemBaseId, count, recipeId). All four arguments are numbers. The keys of this table are desc strings, so look a row up with RECIPES_BY_ID[mp.getDescFromId(recipeId)] and never with recipeId itself, which matches nothing. Returning false refuses the craft outright: CraftEvent::OnFireSuccess is what removes the inputs and adds the output, and GameModeEvent::Fire only calls it when nobody blocked.') + ',')
@@ -5494,9 +5707,10 @@ $doc.Add('  "rungsNobodyCanGatherFor": ' + (JsonStr 'on a half: a rung that hold
 $doc.Add('  "rankedByInputCost": ' + (JsonStr 'on each half: how many of its rows the input cost rule could answer for and how many fell back to price, counted BEFORE any second rule ran. Where the half also carries a secondRule field, that rule then re-ranked every row of it, so read rankFrom on the row for what actually decided it.') + ',')
 $doc.Add('  "family": ' + (JsonStr 'what kind of thing the row makes, which is how the recipe book in the K panel groups a half''s work. Read off the output record and nothing else: a keyword that names a kind, which is a weapon type keyword, one of the five armour slot keywords, a clothing slot keyword or a Gourmet food type keyword. An output carrying exactly one of those takes its name from it. An output carrying two names neither, because the Cloaks&Capes cloaks carry a helmet or cuirass slot beside a necklace slot and a cloak is none of those, so two kinds falls through with no kind at all to the record''s own type: AMMO is arrows and bolts, ARMO is other armour and clothing, and so on. familyFrom on every row says which of the three readings answered. classes.md sets none of this and names no families at all, so the groups and their words are knobs at the top of the script: FAMILY_ARMOR_SLOTS, FAMILY_KEYWORD_PREFIXES, FAMILY_KEYWORD_NOT, FAMILY_NAMES, FAMILY_BY_TYPE, FAMILY_OTHERWISE and FAMILY_SHARE_TO_WARN.') + ',')
 $doc.Add('  "sisterHalf": ' + (JsonStr 'classes.md gives you the novice work of the other half of your own profession for nothing, and no further than novice. The gate can answer that because every row carries a rank.') + ',')
-$doc.Add('  "needs": ' + (JsonStr 'the recipe''s own conditions, read out of its CTDA subrecords. An empty list means anybody standing at the bench can make it. serverSees false means the fork has no function for that condition and the server answers True, so the only thing enforcing it is the crafting menu on the machine in front of the person, which hides the recipe rather than refusing it.') + ',')
+$doc.Add('  "needs": ' + (JsonStr 'the recipe''s own conditions, read out of its CTDA subrecords. An empty list means anybody standing at the bench can make it. serverSees false means the fork has no function for that condition and the server answers True, so the only thing enforcing it is the crafting menu on the machine in front of the person, which hides the recipe rather than refusing it. or true means the condition is joined to the next one by OR: a run of them, ended by one with or false, is one group, any one of which will do, and every group is needed, which is how the game reads them (#4224).') + ',')
 $doc.Add('  "default": ' + (JsonStr 'a recipe id this table does not carry is one nobody owns, and anybody may make it') + ',')
 $doc.Add('  "movedFrom": ' + (JsonStr 'on a row its mod put at a bench its trade does not work at (TRADE_BENCHES, #3120): the bench keyword the mod put it at, and movedFromName its editor id. bench and benchName are where it is made now, its trade''s home bench. scripts\mods\Build-LastPlugin.py carries the move in Thornswood-Last.esp, or hands it to each person''s game for a plugin it never copies from.') + ',')
+$doc.Add('  "wonBy": ' + (JsonStr 'the plugin whose copy of the recipe the game uses, the last in the load order to carry it, beside plugin, the file it belongs to, on an owned row and an unowned one. They differ for a recipe a mod overrides, and scripts\dev\Build-Recost.py reads both, as scripts\mods\Build-LastPlugin.py does, to tell a recipe Thornswood-Last.esp never copies (#6726): Hothtrooper44_ArmorCompilation.esp wins da0c03:Update.esm.') + ',')
 $doc.Add('  "fires": ' + (JsonStr 'false means the server is never asked about this recipe. CraftService::RecipeItemsMatch throws out the armour table (adb78) and the sharpening wheel (88108) before it considers anything, so tempering never reaches onCraft.') + ',')
 $doc.Add('  "count": ' + ($owned.Count + $unowned.Count + $refusedRows.Count) + ',')
 $doc.Add('  "owned": ' + $owned.Count + ',')
@@ -5644,9 +5858,11 @@ foreach ($desc in $owned.Keys) {
                 foreach ($tm in @($nd.Tomes)) { $tomeBits += (JsonStr $tm) }
                 $spellTxt = ', "ofDesc": ' + (JsonStr $nd.ParamDesc) + ', "taughtBy": [' + ($tomeBits -join ', ') + ']'
             }
+            $orTxt = 'false'
+            if ($nd.Or) { $orTxt = 'true' }
             $bits += ('{ "asks": ' + (JsonStr $nd.Text) + ', "function": ' + $nd.Func +
                       ', "of": ' + (JsonStr $nd.Param) + ', "ofType": ' + (JsonStr $nd.ParamType) +
-                      ', "serverSees": ' + $sees + $spellTxt + ' }')
+                      ', "serverSees": ' + $sees + ', "or": ' + $orTxt + $spellTxt + ' }')
         }
         $needsTxt = '[' + ($bits -join ', ') + ']'
     }
@@ -5662,7 +5878,7 @@ foreach ($desc in $owned.Keys) {
              ', "family": ' + (JsonStr $r.Family) + ', "familyFrom": ' + (JsonStr $r.FamilyFrom) +
              ', "fires": ' + $firesTxt + ', "canBeMadeOnDayOne": ' + $dayOneTxt +
              ', "needs": ' + $needsTxt +
-             ', "plugin": ' + (JsonStr $r.Plugin) +
+             ', "plugin": ' + (JsonStr $r.Plugin) + ', "wonBy": ' + (JsonStr $r.SeenIn) +
              ', "nameFrom": ' + (JsonStr $r.NameFrom) +
              ', "why": ' + (JsonStr $r.Reason) +
              ', "rankFrom": ' + (JsonStr $r.RankFrom) +
@@ -5699,6 +5915,7 @@ foreach ($desc in $unowned.Keys) {
     $doc.Add('    ' + (JsonStr $desc) + ': { "editorId": ' + (JsonStr $u.Edid) +
              ', "out": ' + (JsonStr $u.OutDesc) + ', "name": ' + (JsonStr $u.OutName) +
              ', "type": ' + (JsonStr $u.OutType) + ', "benchName": ' + (JsonStr $u.BenchName) +
+             $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) } else { '' }) +
              ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
 }
 $doc.Add('  }')
@@ -5744,12 +5961,20 @@ foreach ($desc in $owned.Keys) {
     $spellTxt = ''
     $rowSpell = StaffSpellOf $r
     if ($rowSpell) { $spellTxt = ', "spell": ' + (JsonStr $rowSpell) }
+    # Fixed potions know their ingredients from the recipe, not the craft request.
+    $tasteTxt = ''
+    if ($r.Owner -eq 'Alchemist' -and $r.OutType -eq 'ALCH') {
+        $tastes = @($r.InputList | Where-Object {
+            $items.ContainsKey($_.Desc) -and $items[$_.Desc].Type -eq 'INGR'
+        } | ForEach-Object { JsonStr $_.Desc })
+        $tasteTxt = ', "tasteFirst": [' + ($tastes -join ', ') + ']'
+    }
     $blockRows.Add('    ' + (JsonStr $desc) + ': { "out": ' + (JsonStr $r.OutDesc) + ', "name": ' + (JsonStr $r.OutName) +
                    ', "type": ' + (JsonStr $r.OutType) + ', "makes": ' + $r.Count +
                    ', "owner": ' + (JsonStr $r.Owner) + ', "half": ' + (JsonStr $r.Half) +
                    ', "race": ' + (JsonStr $r.Race) +
                    ', "rank": ' + (JsonStr $r.Rank) + ', "family": ' + (JsonStr $r.Family) +
-                   ', "open": ' + $dayOneTxt + $spellTxt +
+                   ', "open": ' + $dayOneTxt + $spellTxt + $tasteTxt +
                    $(if ($r.PSObject.Properties['Roll']) { ', "roll": ' + (JsonStr $r.Roll) } else { '' }) + ' },')
 }
 
@@ -5987,7 +6212,12 @@ Write-Host ("the block, ready to install: {0} recipes, {1} lines" -f $blockRows.
 $head = [Math]::Min($lines.Count, 24)
 for ($z = 0; $z -lt $head; $z++) { Write-Host $lines[$z] }
 if ($lines.Count -gt $head) { Note ("... and {0} more lines. -JsOut writes the whole block to a file." -f ($lines.Count - $head)) }
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal + [Environment]::NewLine + ($staffLines -join [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

@@ -1,8 +1,10 @@
 """Population policy against small winning-record tables, without game files."""
 import copy
 import importlib.util
+import json
 import pathlib
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -231,6 +233,107 @@ class PopulationTests(unittest.TestCase):
         self.assertNotEqual(self.classify("bandit", "cave", True, 0x1003)["reason"],
                             "Test or holding cell, never in the world as placed")
 
+    def test_the_soul_cairn_and_its_boneyard_hold_no_npc(self):
+        # Patrick, 28 Nov 2026 (#7474, #7475): no NPC in the Soul Cairn.
+        for edid in ("DLC01SoulCairn", "DLC01Boneyard"):
+            with self.subTest(world=edid):
+                self.setUp()
+                self.catalogue.tables[b"WRLD"][self.catalogue.world]["edid"] = edid
+                result = self.classify("wolf", "wild", False)
+                self.assertEqual(result["reason"], "The Soul Cairn is where the dead go; no NPC lives there")
+        self.setUp()
+        self.classify("wolf", "wild", True)
+
+    def door(self, index, location, far, **extra):
+        """A load door standing in a location's cell, leading to door far (#7474)."""
+        cell = self.catalogue.cells[location]
+        row = {"cell": cell, "world": None if self.catalogue.tables[b"CELL"][cell]["interior"]
+               else self.catalogue.tables[b"CELL"][cell]["world"], "deleted": False,
+               "teleport": desc(far) if far else None}
+        row.update(extra)
+        self.catalogue.tables[b"REFR"][desc(index)] = row
+
+    def door_pair(self, index, outside, inside, **extra):
+        self.door(index, outside, index + 1, **extra)
+        self.door(index + 1, inside, index)
+
+    def kept_rows(self, placements):
+        rows = []
+        for index, (base, location) in enumerate(placements):
+            ref, actor = self.catalogue.placement(base, location, 0x3000 + index)
+            # The reader gives an actor in an interior no world, as here.
+            if self.catalogue.tables[b"CELL"][actor["cell"]]["interior"]:
+                actor["world"] = None
+            result = self.population.classify(CAST.Cast(self.catalogue.tables), ref, actor)
+            self.assertTrue(result["keep"], (base, location, result))
+            rows.append({**actor, **result, "ref": ref})
+        return rows
+
+    def test_a_place_no_usable_door_reaches_holds_no_npc(self):
+        # Tamriel's wilds, a dungeon its door leads into, a sewer behind the
+        # dungeon's own door, and a cave that has a door of its own that no
+        # door outside leads to.
+        self.door_pair(0x7000, "wild", "dungeon")
+        self.door_pair(0x7010, "dungeon", "sewer")
+        self.door(0x7020, "cave", 0x7000)
+        rows = self.kept_rows([("wolf", "wild"), ("bandit", "dungeon"),
+                               ("bandit", "sewer"), ("bandit", "cave")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        kept = {row["cell"]: row["keep"] for row in rows}
+        cells = self.catalogue.cells
+        self.assertEqual(kept, {cells["wild"]: True, cells["dungeon"]: True,
+                                cells["sewer"]: True, cells["cave"]: False})
+        cut = [row for row in rows if not row["keep"]]
+        self.assertEqual([row["reason"] for row in cut], ["No door people can use leads here"])
+
+    def test_a_door_switched_off_at_the_start_leads_nowhere(self):
+        # Its own flag, or an enable parent that is off (Cast.off): the game
+        # starts it hidden, and no quest here switches it on.
+        self.door_pair(0x7000, "wild", "dungeon", disabled=True)
+        self.door_pair(0x7010, "wild", "sewer", enableParent=desc(0x7100))
+        self.catalogue.tables[b"REFR"][desc(0x7100)] = {"disabled": True}
+        self.door_pair(0x7020, "wild", "cave", deleted=True)
+        rows = self.kept_rows([("bandit", "dungeon"), ("bandit", "sewer"), ("bandit", "cave")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertEqual([row["keep"] for row in rows], [False, False, False])
+        # The same sewer door with its parent on leads in.
+        self.catalogue.tables[b"REFR"][desc(0x7100)] = {"disabled": False}
+        rows = self.kept_rows([("bandit", "sewer")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertTrue(rows[0]["keep"])
+
+    def test_an_override_that_takes_a_teleport_away_closes_the_door(self):
+        self.door_pair(0x7000, "wild", "dungeon")
+        self.catalogue.tables[b"REFR"][desc(0x7000)]["teleport"] = None
+        rows = self.kept_rows([("bandit", "dungeon")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertFalse(rows[0]["keep"])
+
+    def test_a_world_a_kept_ride_stops_in_is_reached_by_the_ride(self):
+        # Solstheim has no door from Tamriel: its ferry and its ship are how
+        # people get there, so a world with a kept ride stop counts, and so
+        # does every place its doors lead into.
+        island = desc(0x502)
+        self.catalogue.tables[b"WRLD"][island] = {"edid": "DLC2SolstheimWorld"}
+        self.catalogue.location("shore", "RavenRockLocation", "LocTypeWilderness", None)
+        self.catalogue.tables[b"CELL"][self.catalogue.cells["shore"]]["world"] = island
+        self.make_transport()
+        self.door_pair(0x7000, "shore", "cave")
+        rows = self.kept_rows([("wolf", "shore"), ("bandit", "cave")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertEqual([row["keep"] for row in rows], [False, False], "No ride, no door: nobody gets there")
+        rows = self.kept_rows([("transport", "shore"), ("wolf", "shore"), ("bandit", "cave")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertEqual([row["keep"] for row in rows], [True, True, True])
+
+    def test_a_child_world_behind_a_city_gate_is_reached(self):
+        # The city's own worldspace (WhiterunWorld) is an exterior behind a
+        # door in Tamriel: the place is the world, not the cell.
+        self.door_pair(0x7000, "wild", "city")
+        rows = self.kept_rows([("vendor", "city")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertTrue(rows[0]["keep"])
+
     def test_guards_and_courts_are_cut_from_city_and_open_world_town(self):
         for habitat in ("city", "town"):
             for base in ("guard", "court"):
@@ -361,7 +464,14 @@ class PopulationTests(unittest.TestCase):
         cell.update(edid="WhiterunCatacombs", location=self.catalogue.locations["city"])
         ref, actor = self.catalogue.placement("bandit", "dungeon")
         actor["location"] = self.catalogue.locations["city"]
-        result = self.population.classify(CAST.Cast(self.catalogue.tables), ref, actor)
+        context = CAST.Cast(self.catalogue.tables)
+        (ROOT/'temp').mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='npc-catacomb-', dir=ROOT/'temp') as folder:
+            path = pathlib.Path(folder)/'habitats.json'
+            path.write_text(json.dumps({'version':1,'places':[{'form':actor['cell'],'recordType':'CELL',
+                'habitat':'dungeon','reason':'Explicit fixture catacomb below the city.'}]}),encoding='utf8')
+            context.habitat_annotations = self.population.read_habitat_annotations(path,context)
+        result = self.population.classify(context, ref, actor)
         self.assertTrue(result["keep"], result)
         self.assertEqual(result["habitat"], "dungeon")
 
@@ -380,6 +490,120 @@ class PopulationTests(unittest.TestCase):
         self.catalogue.tables[b"CELL"][actor["cell"]]["world"] = self.catalogue.city_world
         result = self.population.classify(CAST.Cast(self.catalogue.tables), ref, actor)
         self.assertFalse(result["keep"], "Transport stops inside the city world remain cut")
+
+    # ---- #7482: one creature per leveled spot, and cave creatures stay underground.
+
+    def race(self, edid, number):
+        key = desc(number)
+        self.catalogue.races[edid] = key
+        self.catalogue.tables[b"RACE"][key] = {"edid": edid, "keywords": []}
+        return key
+
+    def leveled(self, key, edid, entries, number):
+        """A list of entries (base keys or list ids) and a head that takes its traits from it."""
+        lvl = desc(number)
+        self.catalogue.tables[b"LVLN"][lvl] = {"edid": edid + "List", "entries": [
+            self.catalogue.bases.get(e, e) for e in entries]}
+        head = self.catalogue.base(key, edid, "NordRace")
+        self.catalogue.tables[b"NPC_"][head].update(template=lvl, uses=CAST.USE_TRAITS | CAST.USE_BASE_DATA)
+        return lvl
+
+    def creatures(self):
+        self.race("ChaurusRace", 0x2e0)
+        self.race("MudcrabRace", 0x2e1)
+        self.race("FalmerRace", 0x2e2)
+        self.race("DwarvenSpiderRace", 0x2e3)
+        self.catalogue.base("chaurus", "EncChaurus", "ChaurusRace")
+        self.catalogue.base("mudcrab", "EncMudcrab", "MudcrabRace")
+        self.catalogue.base("falmer", "EncFalmer", "FalmerRace")
+        self.catalogue.base("automaton", "EncDwarvenSpider", "DwarvenSpiderRace")
+
+    def pick(self, key, location, index=0x1000):
+        ref, actor = self.catalogue.placement(key, location, index)
+        policy, drawn = self.population.pick_draw(CAST.Cast(self.catalogue.tables), ref, actor)
+        return policy, drawn
+
+    def test_cave_creatures_are_kept_only_under_the_ground(self):
+        self.creatures()
+        for key in ("chaurus", "falmer", "automaton"):
+            with self.subTest(creature=key):
+                result = self.classify(key, "wild", False)
+                self.assertEqual(result["reason"],
+                                 "Cave creatures live under the ground, never out in the open or in a building")
+                self.classify(key, "farm", False, 0x1001)
+                self.classify(key, "cave", True, 0x1002)
+                self.classify(key, "dungeon", True, 0x1003)
+                self.classify(key, "sewer", True, 0x1004)
+        # Blackreach is open ground in a world under the ground.
+        self.catalogue.tables[b"WRLD"][self.catalogue.world]["edid"] = "Blackreach"
+        self.classify("falmer", "wild", True, 0x1005)
+        self.classify("wolf", "wild", True, 0x1006)
+
+    def test_a_leveled_spot_draws_only_a_creature_that_belongs_where_it_stands(self):
+        # LvlAnimalMarshPredator: a chaurus among the marsh's creatures.
+        self.creatures()
+        self.leveled("marsh", "LvlAnimalMarshPredator", ["chaurus", "mudcrab", "chaurus"], 0x950)
+        for index in range(40):
+            policy, drawn = self.pick("marsh", "wild", 0x3000 + index)
+            self.assertTrue(policy["keep"], policy)
+            self.assertEqual(drawn["base"], self.catalogue.bases["mudcrab"])
+            self.assertEqual(policy["species"], "mudcrab")
+            self.assertEqual(policy["listBase"], self.catalogue.bases["marsh"])
+        policy, drawn = self.pick("marsh", "cave", 0x3100)
+        self.assertTrue(policy["keep"])
+        self.assertIn(drawn["base"], {self.catalogue.bases["mudcrab"], self.catalogue.bases["chaurus"]})
+
+    def test_each_spot_keeps_one_creature_and_spots_share_the_list_out(self):
+        self.leveled("predator", "LvlAnimalForestPredator", ["wolf", "bear"], 0x951)
+        picks = {}
+        for index in range(60):
+            policy, drawn = self.pick("predator", "wild", 0x3200 + index)
+            again, same = self.pick("predator", "wild", 0x3200 + index)
+            self.assertEqual(drawn["base"], same["base"], "A spot draws the same creature on every build")
+            picks[desc(0x3200 + index)] = drawn["base"]
+        self.assertEqual(set(picks.values()), {self.catalogue.bases["wolf"], self.catalogue.bases["bear"]})
+
+    def test_a_list_inside_a_list_and_an_entry_drawn_from_a_list_are_read_through(self):
+        self.creatures()
+        inner = self.leveled("inner", "LvlInner", ["mudcrab"], 0x952)
+        thin = self.catalogue.base("thin", "EncThinCrab", "NordRace")
+        self.catalogue.tables[b"NPC_"][thin].update(template=inner, uses=CAST.USE_TRAITS)
+        self.leveled("outer", "LvlOuter", [inner, "thin", "chaurus"], 0x953)
+        context = CAST.Cast(self.catalogue.tables)
+        draws = self.population.list_draws(context, self.catalogue.bases["outer"])
+        self.assertEqual(draws, [self.catalogue.bases["mudcrab"], self.catalogue.bases["mudcrab"],
+                                 self.catalogue.bases["chaurus"]])
+        self.assertIsNone(self.population.list_draws(context, self.catalogue.bases["wolf"]))
+        # A head that takes its traits from another NPC_, not a list, is no leveled spot.
+        plain = self.catalogue.base("plain", "EncPlainWolf", "NordRace")
+        self.catalogue.tables[b"NPC_"][plain].update(template=self.catalogue.bases["wolf"], uses=CAST.USE_TRAITS)
+        self.assertIsNone(self.population.list_draws(context, plain))
+
+    def test_a_spot_none_of_whose_creatures_belongs_is_cut(self):
+        self.creatures()
+        self.leveled("deep", "LvlFalmerMelee", ["falmer", "chaurus"], 0x954)
+        policy, drawn = self.pick("deep", "wild")
+        self.assertFalse(policy["keep"])
+        self.assertEqual(policy["reason"],
+                         "Cave creatures live under the ground, never out in the open or in a building")
+        self.assertEqual(drawn["base"], self.catalogue.bases["deep"])
+        self.assertEqual(policy["listBase"], self.catalogue.bases["deep"])
+        self.leveled("mixed", "LvlMixed", ["falmer", "wolf"], 0x956)
+        policy, drawn = self.pick("mixed", "city", 0x1002)
+        self.assertFalse(policy["keep"])
+        self.assertEqual(policy["reason"], "No creature its leveled list draws belongs here")
+        # A cut for the place itself keeps its own reason.
+        ref, actor = self.catalogue.placement("deep", "cave", 0x1001)
+        actor["startsDead"] = True
+        policy, _ = self.population.pick_draw(CAST.Cast(self.catalogue.tables), ref, actor)
+        self.assertEqual(policy["reason"], "Authored corpse, not a living encounter")
+
+    def test_an_ambush_head_stays_an_ambush_whatever_it_draws(self):
+        self.leveled("ambush", "LvlDraugrAmbushMelee1HMale", ["bandit"], 0x955)
+        policy, drawn = self.pick("ambush", "dungeon")
+        self.assertTrue(policy["keep"])
+        self.assertTrue(policy["ambush"])
+        self.assertEqual(drawn["base"], self.catalogue.bases["bandit"])
 
     def test_wilderness_bandits_have_a_shared_four_actor_tile_cap(self):
         rows = []

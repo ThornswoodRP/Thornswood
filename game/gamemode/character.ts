@@ -30,16 +30,12 @@
   window.thornswoodSkills.setData through executeJavaScript, and a panel that
   mounts after the first write asks for it again with /pick refresh.
 
-  THE OLD KEYS. Characters made through the launcher carry state.class (the
-  trade), state.half and state.gathering on thornswoodChargen, in the
-  launcher's own names: tank, brawler, harm, mend, dinner, dessert, armour,
-  weapons, weapon, apparel, robes, common. The rulebook's names are the ones
-  on the public page and the ones the rules use, so the launcher's are mapped
-  on first sight and never written back. Five old trades are RP-only (see
-  RP_ONLY in the progression block): bard, merchant, priest, scholar, thief.
-  A character carrying one does not keep Class or Profession privileges;
-  migrate clears the old class key and starts them with nothing chosen, so
-  they pick again from the real tables. Gatherer and Tailor stay.
+  A CHARACTER WITH NO RECORD STARTS FRESH, with nothing chosen, and picks
+  from the real tables. Every character on both servers was made through
+  creation since the wipe of 29 November 2026, so nothing is carried from
+  the launcher's old chargen keys (#7487). mapHalf still reads the
+  launcher's half names (tank, brawler, harm, mend and the rest) where a
+  person types one.
 */
 (function () {
   'use strict';
@@ -494,6 +490,8 @@
         rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
+                    // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
+                    upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
                     keyed: W.holdsKey(actorId, b), b: b,
                     sleep: (B && B.guestsOf) ? B.guestsOf(b) : [] });
       }
@@ -504,6 +502,12 @@
       if (farm) {
         rows.push({ name: 'Your farm', mine: true, farm: true,
                     days: farm.days, reach: farm.reach });
+      }
+      // And the storage you claimed (#7471): a chest of your own somewhere, with the
+      // days it has left and its form for Give it up. See STORAGE in the property block.
+      var stores = W.storageOf ? W.storageOf(profileId) : [];
+      for (var si = 0; si < stores.length; si++) {
+        rows.push({ name: stores[si].name, mine: true, storage: true, s: stores[si].s, days: stores[si].days });
       }
       // A master key somebody handed you, while it still works (#2254): it
       // opens the door and turns the lock, so its row says both.
@@ -743,6 +747,14 @@
       // at creation. The panel draws these as placed rather than spent, and
       // nothing takes one back out.
       placed: s.placed || {},
+      /*
+        What each class, profession, half and school places (#7168), the
+        table progression's place() reads, sent only while creating. Then a
+        class and a profession are the panel's until Confirm, so the panel adds
+        up what its own picks will place and the tree shows them before the
+        server has them. In the world every pick is already sent and in tree.
+      */
+      placing: creating && P.TUNING ? P.TUNING.placed : undefined,
       points: s.points || 0,
       perks: P.perks(s),
       /*
@@ -792,7 +804,8 @@
       // While creating, the panel opens itself and shows the town list; the
       // moment the home is chosen this flips and the panel closes.
       creating: !!creating,
-      towns: (creating && chargen) ? chargen.towns() : []
+      towns: (creating && chargen) ? chargen.towns() : [],
+      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
     };
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
@@ -872,6 +885,7 @@
     empty map after a restart costs one redraw each, which is right anyway.
   */
   var lastDrawn = {};
+  var writeResults = {};
 
   /*
     The client side script. It runs inside skymp5-client EVERY FRAME for as
@@ -890,6 +904,15 @@
     a DRAW of a value that has not changed since the last frame, which is a
     different thing and, until now, the one nothing was holding back.
 
+    AND IT COMPARES A MARK, NOT THE VALUE (#4785). It used to turn the whole
+    value into text every frame to compare it with the last frame's: the K
+    panel with its property, Office, Hair dye and Body pages, about 3 KB for
+    a new character and more for staff, sixty times a second whether the
+    panel was open or not. Every write that carries a panel carries sent, a
+    number later than any before it on this server (sentNow), so a frame
+    whose value has the sent it last drew does nothing at all, and the text
+    is made only for the draw itself.
+
     ctx.state is one object shared by every updateOwner script on the client,
     so the key is namespaced. No state means draw, because a panel that is
     redrawn too often is a cost and one that is never drawn is a character
@@ -900,17 +923,22 @@
       '(function(){',
       '  try {',
       '    var v = ctx.value;',
+      '    try {',
+      '      var front = globalThis.Thornswood;',
+      '      if (front && typeof front.localCritterClass === "function") front.localCritterClass(v && typeof v === "object" ? v["class"] : null);',
+      '    } catch (critterError) { ctx.sp.printConsole("Torchbug class delivery failed: " + critterError); }',
       '    if (!v || typeof v !== "object") { return; }',
       // No panel on the value means the write moved a counter and nothing
       // the panel draws, so the browser is not touched at all. See drawn().
       '    if (!v.panel) { return; }',
-      '    var body = JSON.stringify(v);',
       '    var st = ctx.state;',
       '    if (st) {',
-      '      if (st.thornswoodPanel === body) { return; }',
-      '      st.thornswoodPanel = body;',
+      // "in" first: a fresh state draws whatever is there, a mark or none.
+      '      if ("thornswoodPanelSent" in st && st.thornswoodPanelSent === v.sent) { return; }',
+      '      st.thornswoodPanelSent = v.sent;',
       '    }',
-      '    var open = (v.panel && v.panel.creating) ? "window.thornswoodSkills.open();" : "";',
+      '    var body = JSON.stringify(v);',
+      '    var open = v.panel.creating && !(v.panel.hallDoors && v.panel.hallDoors.walking) ? "window.thornswoodSkills.open();" : "";',
       '    var src = "try{if(window.thornswoodSkills){window.thornswoodSkills.setData(null," + body + ");" + open + "}}catch(e){}";',
       '    ctx.sp.browser.executeJavaScript(src);',
       '  } catch (e) { }',
@@ -954,21 +982,45 @@
     it while choosing until something else on it moved. The same held back a
     refresh answering the view sent before the page was in (#1642).
 
-    So a redraw carries asked, a number later than any redraw before it on
-    this server, and the script draws it once. It sits on the value beside
-    the panel and not inside it, because it is about the write and not about
-    the panel: the page draws from the panel (viewKey in thornswood-skills.js),
-    and a refusal or a reminder must not tear its cards down. drawn() never
-    sees it, so the signature that holds back an unchanged write does not
-    count it, and every other write leaves it off.
+    So every write that carries a panel, a redraw among them, carries sent,
+    a number later than any before it on this server, and the script draws
+    each sent once and compares nothing else (#4785, which made the same
+    mark hold back the frames an unchanged value used to be turned into text
+    for). It sits on the value beside the panel and not inside it, because it
+    is about the write and not about the panel: the page draws from the
+    panel (viewKey in thornswood-skills.js), and a refusal or a reminder must
+    not tear its cards down. drawn() never sees it, so the signature that
+    holds back an unchanged write does not count it, and a write with no
+    panel leaves it off.
   */
-  var lastAsked = 0;
-  function askedNow() {
-    lastAsked = Math.max(Date.now(), lastAsked + 1);
-    return lastAsked;
+  var lastSent = 0;
+  function sentNow() {
+    lastSent = Math.max(Date.now(), lastSent + 1);
+    return lastSent;
   }
 
-  function writeState(actorId, s, redraw) {
+  function writeState(actorId, s, redraw, nativeTome) {
+    var expected = null;
+    writeResults[actorId] = false;
+    if (s.spellHistory) {
+      expected = readState(actorId);
+      var knowledge = g.__thornswoodCharacterKnowledge;
+      if (!knowledge) { throw new Error('The atomic spell writer is not running.'); }
+      var active = knowledge.prepare(s);
+      if (!active.ok) { throw new Error('Could not prepare active knowledge: ' + active.why); }
+      if (nativeTome) {
+        var eligible = function (a, b) { return (a || []).every(function (x, i) { return b.indexOf(x) >= 0 && a.indexOf(x) === i; }); };
+        if (!eligible(s.spells && s.spells.known, active.state.spells.known) || !eligible(s.staffSpells, active.state.staffSpells)) {
+          throw new Error('The tome would grant knowledge that is not currently eligible.');
+        }
+        // Native ReadBookEvent will add only the tome's own spell. Historical
+        // extras made eligible by this study remain latent until an atomic
+        // refresh can publish them in the book and engine together.
+        active.state.spells.known = ((s.spells && s.spells.known) || []).slice();
+        active.state.staffSpells = (s.staffSpells || []).slice();
+      }
+      s = active.state;
+    }
     s.v = 1;
     // forPanel is what the client sees; the rules state is what is stored.
     // Both travel in the one property so the panel never sees a half state.
@@ -1010,10 +1062,14 @@
       var alchemyPage = null;
       try { alchemyPage = (AJ && AJ.page) ? AJ.page(actorId) : null; } catch (eAlch) { alchemyPage = null; }
       if (alchemyPage) { view.alchemy = alchemyPage; }
+      // The Contracts page (#4561): this person's own, and all of them for staff, or nothing at all.
+      var CT = g.__thornswoodContracts;
+      var contractsPage = null;
+      try { contractsPage = (CT && CT.pageFor) ? CT.pageFor(actorId) : null; } catch (eContracts) { contractsPage = null; }
+      if (contractsPage) { view.contracts = contractsPage; }
     }
     var sig = drawn(view);
     var sending = !!redraw || lastDrawn[actorId] !== sig;
-    delete s.asked;   // only the redraw below carries one (#1730)
     if (sending) {
       /*
         The Body page (#1631): the meters, the warmth with its working out
@@ -1025,22 +1081,26 @@
       */
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
-      if (redraw) { s.asked = askedNow(); }
       s.panel = view;
+      s.sent = sentNow();
     } else {
       // A counter and nothing else. The record is written; the panel is not
       // sent, so the browser is left alone. See drawn() above.
       delete s.panel;
+      delete s.sent;
     }
     var written = false;
     try {
-      mp.set(actorId, CHAR_PROPERTY, s);
-      written = true;
+      if (s.spellHistory && !nativeTome) {
+        written = g.__thornswoodCharacterKnowledge.commit(actorId, expected, s);
+        if (!written) { throw new Error('The character or active spells changed before the write.'); }
+      } else { mp.set(actorId, CHAR_PROPERTY, s); written = true; }
       // Only once it is actually written. A write that threw sent nothing,
       // and remembering it as sent would hold the next one back as well.
-      if (sending) { lastDrawn[actorId] = sig; }
+      if (written && sending) { lastDrawn[actorId] = sig; }
     } catch (e) {
       clog('could not write', actorId.toString(16), e);
+      if (s.spellHistory || nativeTome) { throw e; }
     }
     /*
       What the menus list goes with the record, so only once it is written
@@ -1050,61 +1110,31 @@
       with no end: an actor whose form is gone (a name taken off the embassy
       roll after its character went) stopped the server.
     */
+    writeResults[actorId] = written;
     if (written) {
       // Twin Souls is a second enchantment slot in the menu (#1389). It lives
       // beside the craft gate, outside this block, the way spellOn does.
-      if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); }
+      try { if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); } }
+      catch (eSlots) { clog('character saved but enchantment slots could not be published for', actorId.toString(16), eSlots); }
       // And what the crafting menu lists, from the same answer the craft gate gives (#613).
-      if (typeof handRecipesHidden === 'function') { handRecipesHidden(actorId); }
+      try { if (typeof handRecipesHidden === 'function') { handRecipesHidden(actorId); } }
+      catch (eRecipes) { clog('character saved but recipe visibility could not be published for', actorId.toString(16), eRecipes); }
     }
     return s;
   }
 
-  /*
-    First sight of an actor with no character state: build one from the old
-    chargen fields if they are there. Each old key is applied through the
-    rules, so an old value the rules refuse is simply not carried, and the
-    log says which.
-  */
-  function migrate(actorId) {
+  // First sight of an actor with no character state: a fresh one.
+  function fresh(actorId, preview) {
     var s = P.fresh();
-    var old = null;
-    try { old = mp.get(actorId, 'thornswoodChargen'); } catch (e) { old = null; }
-    if (old && typeof old === 'object') {
-      var trade = String(old['class'] || '').toLowerCase();
-      var half = mapHalf(old.half);
-      var gathering = String(old.gathering || '').toLowerCase();
-      var r;
-      if (gathering) {
-        r = P.pickClass(s, gathering);
-        if (r.ok) { s = r.state; } else { clog('migrate', actorId.toString(16), 'old class', gathering, 'refused:', r.why); }
-      }
-      if (trade && P.has(P.TABLE.professions, trade)) {
-        if (trade === 'mage') {
-          clog('migrate', actorId.toString(16), 'was a mage under the old keys; schools were never recorded, so they will be asked for');
-        } else if (half) {
-          r = P.pickProfession(s, trade, half);
-          if (r.ok) { s = r.state; } else { clog('migrate', actorId.toString(16), 'old trade', trade, half, 'refused:', r.why); }
-        } else {
-          clog('migrate', actorId.toString(16), 'old trade', trade, 'had no half recorded, so it will be asked for');
-        }
-      } else if (trade && P.has(P.TABLE.rpOnly, trade)) {
-        /*
-          RP-only: not a Class, not a Profession. Clear the old key so no
-          leftover privilege (bard instruments, etc.) reads it, and leave
-          the progression state empty so they re-pick like somebody new.
-        */
-        clog('migrate', actorId.toString(16), 'old trade', trade, 'is RP-only; cleared, they must pick a class and profession');
-        try { old['class'] = ''; mp.set(actorId, 'thornswoodChargen', old); } catch (eClear) { }
-      } else if (trade) {
-        clog('migrate', actorId.toString(16), 'old trade', trade, 'has no home in the rulebook; left on the old property, nothing chosen here');
-      }
-    }
-    return writeState(actorId, s);
+    return preview ? s : writeState(actorId, s);
   }
 
   function stateOf(actorId) {
-    return readState(actorId) || migrate(actorId);
+    return readState(actorId) || fresh(actorId);
+  }
+
+  function previewState(actorId) {
+    return readState(actorId) || fresh(actorId, true);
   }
 
   // ------------------------------------------------- gates, work, spells --
@@ -1284,6 +1314,7 @@
       try { FS.worked(actorId); } catch (eSteps) { clog('first steps threw at a piece of work:', eSteps); }
     }
     writeState(actorId, r.state);
+    if (r.state.spellHistory && !writeResults[actorId]) { return null; }
     return raiseLines(actorId, r);
   }
 
@@ -1328,6 +1359,11 @@
     had no form id for it all end up in the same place.
   */
   function grantKnown(actorId) {
+    var current = stateOf(actorId);
+    if (current.spellHistory) {
+      var active = writeState(actorId, current);
+      return writeResults[actorId] ? active.spells.known.length + active.staffSpells.length : 0;
+    }
     // Only the book is granted (#1387): what it does not list comes off
     // first, out of the book and off the character, in the college block.
     var college = g.__thornswoodCollege;
@@ -1459,6 +1495,36 @@
     var ms = readState(rec.id);
     if (!ms || P.rankOf(ms, key) !== 'master' || !lists(ms, actorId, key)) { return null; }
     return ms;
+  }
+
+  /*
+    WORKING BESIDE YOUR MASTER (#4562). Decided 22 Oct: an apprentice climbs
+    1.5 times as fast while their master is within 10 m. BESIDE.times is that
+    1.5 and BESIDE.reach is 10 m in game units, the reach a letter is handed
+    over at.
+
+    The half a piece of work under key counts for, when the Master who took
+    this person on in it still stands (masterFor), is online, and is in the
+    same place within BESIDE.reach; '' otherwise. creditWork (the class and
+    profession gates) pays the extra, banked as whole pieces the way the party
+    bonus is. Work in any other half is not touched: a Master speeds the half
+    they teach.
+  */
+  var BESIDE = { times: 1.5, reach: 700 };
+  function masterBeside(actorId, key) {
+    var s = stateOf(actorId);
+    var half = P.classFor(key) || key;
+    if (!masterFor(actorId, s, half)) { return ''; }
+    var them = s.masters[half].id;
+    var soc = g.__thornswoodSocial;
+    if (!soc || !soc.actorForProfile || !soc.profileOf) { return ''; }
+    if (soc.actorForProfile(soc.profileOf(them)) !== them) { return ''; }
+    var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+    if (!cell || String(mp.get(them, 'worldOrCellDesc') || '') !== cell) { return ''; }
+    var a = mp.get(actorId, 'pos'), b = mp.get(them, 'pos');
+    if (!a || !b) { return ''; }
+    var dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+    return (dx * dx + dy * dy + dz * dz) <= BESIDE.reach * BESIDE.reach ? half : '';
   }
 
   /** Every half and school somebody holds at Master. A class is not taught. */
@@ -1617,7 +1683,8 @@
     if (them === actorId) { return 'That is you.'; }
     var ms = stateOf(actorId);
     var ls = stateOf(them);
-    var name = personName(them);
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var name = soc.nameSeenBy(actorId, them);
     var mine = mastered(ms);
     if (!mine.length) { return 'Only a Master takes anybody on, and you are not a Master of any half or school yet.'; }
     if (!half) {
@@ -1642,7 +1709,7 @@
     var pid = soc.profileOf ? soc.profileOf(them) : 0;
     var o = (soc.offers && pid) ? soc.offers[pid] : null;
     if (o) { o.master = actorId; o.half = half; }
-    var me = personName(actorId);
+    var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
       ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
         'It costs nothing and it is not one of your two outside trades.'
@@ -1863,6 +1930,27 @@
     Class and profession can be set there too, or later in the world, since
     only a second pick of either is refused. Nothing else moves anybody.
   */
+  // The pick already hands out its trade tool and seed. These are the
+  // remaining supplies for the first recipe or for field work.
+  const starterClassGoods = {
+    hunter: [{ item: '3b562:Skyrim.esm', count: 1 }, { item: '1397d:Skyrim.esm', count: 12 }]
+  };
+  const starterProfessionGoods = {
+    bulwark: [{ item: '12eb6:Skyrim.esm', count: 1 }],
+    berserker: [{ item: '1359d:Skyrim.esm', count: 1 }],
+    blightbrewer: [{ item: '77e1d:Skyrim.esm', count: 2 }, { item: '2f44c:Skyrim.esm', count: 2 }],
+    physicker: [{ item: '4da23:Skyrim.esm', count: 2 }, { item: '6bc07:Skyrim.esm', count: 2 }],
+    hearthcook: [{ item: '34cdf:Skyrim.esm', count: 1 }, { item: '64b3f:Skyrim.esm', count: 1 }, { item: '669a5:Skyrim.esm', count: 1 }],
+    confectioner: [{ item: '64b2e:Skyrim.esm', count: 1 }, { item: '3538:HearthFires.esm', count: 1 }, { item: '353c:HearthFires.esm', count: 1 }],
+    platewright: [{ item: '5ace4:Skyrim.esm', count: 1 }, { item: 'db5d2:Skyrim.esm', count: 1 }, { item: '15481:Thornswood-Content.esp', count: 1 }],
+    edgewright: [{ item: '5ace4:Skyrim.esm', count: 1 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '15481:Thornswood-Content.esp', count: 1 }],
+    enchanter: [{ item: '2e4e3:Skyrim.esm', count: 1 }],
+    liverywright: [{ item: '6ce001:Update.esm', count: 2 }],
+    haberdasher: [{ item: '3f7f8:Skyrim.esm', count: 1 }],
+    woodwright: [{ item: '6f993:Skyrim.esm', count: 2 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '3f7f8:Skyrim.esm', count: 2 }],
+    charburner: [{ item: '6f993:Skyrim.esm', count: 2 }]
+  };
+
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
       THE FARMING WORDS, handed straight on.
@@ -1874,13 +1962,14 @@
     */
     if (word === '/plant' || word === '/claim' || word === '/plot' ||
         word === '/deed' || word === '/deeds' || word === '/lock' ||
-        word === '/unlock' || word === '/mold' || word === '/moldhere' || word === '/key' ||
+        word === '/unlock' || word === '/mold' || word === '/moldhere' || word === '/doorlook' || word === '/key' ||
         word === '/companyterms' ||
         word === '/office' || word === '/evict' || word === '/dropbox' ||
-        word === '/rent' || word === '/sleephere' || word === '/notice' || word === '/job' ||
+        word === '/rent' || word === '/sleephere' || word === '/upkeep' || word === '/notice' || word === '/job' ||
         word === '/board' || word === '/take' ||
         word === '/haul' || word === '/world' ||
-        word === '/letter' || word === '/deliver' ||
+        word === '/storage' || word === '/storagelook' || word === '/giveup' ||
+        word === '/deliver' ||
         word === '/dropjob' || word === '/unpin') {
       if (!actorId) {
         toProfile(profileId, 'The server cannot find your character right now. Give it a moment and try again.');
@@ -1960,10 +2049,17 @@
 
     if (word === '/pick') {
       var what = String(parts[1] || '').toLowerCase();
+      if (what === 'halldoor') {
+        var action = String(parts[2] || '').toLowerCase();
+        if (creating && (action === 'walk' || action === 'return') && chargen.setHallDoorWalk(actorId, action === 'walk')) {
+          writeState(actorId, s, true);
+        }
+        return true;
+      }
       if (what === 'refresh') {
         // A refresh asks for the panel outright, so it is sent whether
         // anything changed or not: that is the whole point of the command.
-        // And drawn whether anything changed or not: see askedNow.
+        // And drawn whether anything changed or not: see sentNow.
         writeState(actorId, s, true);   // the write is what fires updateOwner
         return true;
       }
@@ -2151,6 +2247,10 @@
     }
     r.state.note = null;
     var st = writeState(actorId, r.state);
+    if (!writeResults[actorId]) {
+      toProfile(profileId, 'The character change could not be saved. Nothing was learned or spent.');
+      return true;
+    }
     clog(word, parts.slice(1).join(' '), 'for', actorId.toString(16), 'accepted');
 
     /*
@@ -2177,14 +2277,14 @@
       IT IS NO LONGER THE ONLY DOOR, and that is the correction of 20 September.
       Being the only one meant two groups of Farmers could never farm: anybody
       who picked the class on an earlier build, because they have a character
-      property so migrate() never runs for them and their pick is long past, and
+      property and their pick is long past, and
       anybody who lost the nine crops they were handed, because nothing else in
       the server can give them one. Both of them now ask at a plot: offerSeed in
       the farming block hands seed to a Farmer whose pack holds no produce of any
       crop, at /plant, no more often than TUNING.farming.seedAgainHours. It is
-      still never handed out from a read, which is what migrate() would have
-      been: migrate runs inside stateOf, which every gate and every press calls,
-      and handing out inventory from a read is how a pack quietly fills up.
+      still never handed out from a read: stateOf, which every gate and every
+      press calls, writes at most a fresh character with nothing chosen, and
+      handing out inventory from a read is how a pack quietly fills up.
     */
     if (about === 'class' && st.cls === 'farmer') {
       var farming = g.__thornswoodFarming;
@@ -2238,6 +2338,24 @@
           clog('could not give the', whose, 'tool to', actorId.toString(16) + ':', eTool);
         }
       }
+    }
+
+    const goods = about === 'class' ? starterClassGoods[st.cls] :
+                  about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
+    if (goods) {
+      try {
+        if (!addItemsAtomic(actorId, goods)) { throw new Error('One or more starter items are missing from the load order'); }
+        toProfile(profileId, 'Your starting supplies are in your pack.');
+      } catch (err) {
+        clog('could not give starting supplies to', actorId.toString(16) + ':', err);
+        toProfile(profileId, 'Your choice was saved, but your starting supplies could not be added. Ask staff for help.');
+      }
+    }
+    if (about === 'class' && st.cls === 'gatherer') {
+      toProfile(profileId, 'Start by gathering novice plants such as tundra cotton or thistle. Your hands are enough.');
+    }
+    if (about === 'profession' && st.prof === 'alchemist') {
+      toProfile(profileId, 'Eat one of each ingredient to learn its taste. Keep the other two for your first mix.');
     }
 
     /*
@@ -2300,7 +2418,7 @@
     // so a write that only goes out when something changed would send the
     // first one and none of the others, and the panel would never re-open for
     // somebody who closed it while they were still choosing. A redraw carries
-    // asked, so the client's script draws it and opens the panel (#1730).
+    // a new sent, so the client's script draws it and opens the panel (#1730).
     writeState(actorId, stateOf(actorId), true);
   }
 
@@ -2359,12 +2477,30 @@
   }
 
   g.__thornswoodCharacter = {
-    PROPERTY: CHAR_PROPERTY, stateOf: stateOf, writeState: writeState,
-    forPanel: forPanel, mapHalf: mapHalf, migrate: migrate, command: command,
+    PROPERTY: CHAR_PROPERTY, stateOf: stateOf, previewState: previewState, writeState: writeState,
+    // ReadBookEvent owns AddSpell and consuming the tome after this returns.
+    // Saving eligible book/history here must not pre-add that engine spell.
+    writeTomeState: function (actorId, s) {
+      var next = P.clone(s);
+      // Canonical tome rules already enforce the outsider cap. A newly learned
+      // eligible spell takes its place beside the currently selected spells.
+      if (next.spellHistory && next.spellSelections) {
+        if (next.prof !== 'mage' && Object.prototype.hasOwnProperty.call(next.spellSelections, 'spells')) {
+          next.spellSelections.spells = ((next.spells && next.spells.known) || []).slice();
+        }
+        if (next.prof !== 'enchanter' && Object.prototype.hasOwnProperty.call(next.spellSelections, 'staffSpells')) {
+          next.spellSelections.staffSpells = (next.staffSpells || []).slice();
+        }
+      }
+      return writeState(actorId, next, false, true);
+    },
+    writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
+    forPanel: forPanel, mapHalf: mapHalf, command: command,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
     acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,
+    masterBeside: masterBeside, BESIDE: BESIDE,
     masterRecord: masterRecord, takeOnMark: takeOnMark, weaveOf: weaveOf,
     rankOf: function (actorId, key) { return P.rankOf(stateOf(actorId), key); }
   };

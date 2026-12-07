@@ -1,3 +1,4 @@
+const observedOfferVersion = require('./fixtures/trade-version');
 // test-1393-company.js
 //
 // #1393. The Free Skyrim Trading Company, as docs/systems/trading-company.md,
@@ -53,7 +54,7 @@ function attempt(what, f) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end) {
   const a = src.indexOf(start);
@@ -72,7 +73,7 @@ const YES_BRANCH = (function () {
 })();
 yes('the property, social and trade blocks and the /yes branch are in the gamemode',
     !!prop && !!SOCIAL && !!TRADE && !!YES_BRANCH);
-if (!prop || !SOCIAL || !TRADE || !YES_BRANCH) { done(); }
+if (!prop || !SOCIAL || !TRADE || !YES_BRANCH) { done(); return; }
 
 /* One function out of the property block, by name, once. */
 function fn(name) {
@@ -83,7 +84,8 @@ function fn(name) {
   return b < 0 ? null : prop.slice(a + 1, b + 4);
 }
 
-const NAMES = ['takeGold', 'payOut', 'payHeld', 'sealed', 'nameIs', 'postWords', 'post', 'board', 'take',
+const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
+               'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
                'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                'noticeHolds', 'heldOn', 'mayWithdraw', 'withdraw',
@@ -115,11 +117,12 @@ const JOB_FEE = num(/var JOB_FEE = (\d+);/);
 // The haul cut and the sale cuts are the company's terms now (#512, #2695), read
 // by the company terms block, which every sandbox here is handed.
 const COMPANY = require('./fixtures/company-block').companyApi(gm);
+const PACK_FIRST = require('./fixtures/pack-first');
 const HAUL_FROM = COMPANY.terms().haulCutFrom;
 const SALE_FROM = COMPANY.terms().saleCutFrom;
 yes('the job fee is 30, and the company\'s tenth and the sale\'s cuts both start at 10 gold',
     JOB_FEE === 30 && HAUL_FROM === 10 && SALE_FROM === 10);
-if (missing.length || !fees || !ledger || !seeding || !PASSAGES || HAUL_FROM !== 10 || SALE_FROM !== 10) { done(); }
+if (missing.length || !fees || !ledger || !seeding || !PASSAGES || HAUL_FROM !== 10 || SALE_FROM !== 10) { done(); return; }
 
 const GOLD = 15;
 const SWORD = 0x12eb7;
@@ -177,9 +180,18 @@ function world() {
       set: function (id, key, v) {
         if (key === 'inventory') { people[id].pack = JSON.parse(JSON.stringify(v.entries)); return; }
         props[id + ':' + key] = JSON.stringify(v);
+      },
+      // The fork's two-pack write (#5814): both packs, as set writes each.
+      setInventoriesTogether: function (a, packA, b, packB) {
+        if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+        w.mp.set(a, 'inventory', packA);
+        w.mp.set(b, 'inventory', packB);
+        return true;
       }
     }
   };
+  // A post takes out of the pack through packFirst, with receipts (#4901).
+  PACK_FIRST.receipts(w.mp);
   return w;
 }
 
@@ -187,7 +199,7 @@ function world() {
 function sandbox(w, roles) {
   const said = [];
   const ctx = {
-    mp: w.mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
+    mp: w.mp, require: require, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
     isFinite: isFinite, parseInt: parseInt, isNaN: isNaN,
     console: { log: function () { }, error: function () { } },
     guard: function (name, f) { return f; },
@@ -200,7 +212,7 @@ function sandbox(w, roles) {
   vm.createContext(ctx);
   ctx.__thornswoodCompany = require('./fixtures/company-block').companyApi(gm);
   vm.runInContext(SOCIAL, ctx, { filename: 'gamemode.js social' });
-  vm.runInContext(require('./fixtures/ordinary-quest-items') + TRADE, ctx, { filename: 'gamemode.js trade' });
+  vm.runInContext(require('./fixtures/ordinary-quest-items') + require('./fixtures/form-desc-helpers') + TRADE, ctx, { filename: 'gamemode.js trade' });
   ctx.__thornswoodIsCompany = function (pid) { return (roles.company || []).indexOf(pid) !== -1; };
   ctx.__thornswoodIsAdmin = function (pid) { return (roles.admin || []).indexOf(pid) !== -1; };
   ctx.said = said;
@@ -225,6 +237,8 @@ function boot(reg, w, opts) {
     'function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
     'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.saves = (reg.saves || 0) + 1; }',
     'function refreshPanel() { }',
+    // The line a changed owner hears (#6869), beside the letter's own pieces.
+    (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
     // Nobody guards these boards; a guard's take down (#502) is
     // tests/test-502-guard-board.js. Nobody is a Jarl here either, and the
     // stewards given are stewards of every board here (#2551, a steward is
@@ -236,10 +250,12 @@ function boot(reg, w, opts) {
      'evict', 'boxCmd', 'rentCmd', 'bedCmd'].map(function (n) { return 'function ' + n + '() { return true; }'; }).join('\n')
   ];
   NAMES.forEach(function (n) { body.push(lifted[n]); });
-  body.push('return { boards: boards, funds: function () { return funds; }, notices: function () { return notices; }, ' +
-            'command: command, boardPanel: boardPanel, boardsView: boardsView, ' +
+  // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
+  body.push(PACK_FIRST.pieces(prop));
+  body.push('return { packTick: packTick, boards: boards, funds: function () { return funds; }, notices: function () { return notices; }, ' +
+            'command: command, boardPanel: boardPanel, boardsView: boardsView, submitBoard: submitBoard, ' +
             'deposit: deposit, withdraw: withdraw, mayWithdraw: mayWithdraw, ' +
-            'heldOn: heldOn, haulTenth: haulTenth, haulTick: haulTick, saleCuts: saleCuts, inCompany: inCompany };');
+            'heldOn: heldOn, haulTenth: haulTenth, haulTick: function () { haulTick(); packTick(); }, saleCuts: saleCuts, inCompany: inCompany };');
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'say', 'notify', body.join('\n'));
   const api = make(reg, w.mp, function () { },
                    function (key, fallback) {
@@ -260,7 +276,18 @@ function boot(reg, w, opts) {
       if (pid === p.pid) { said.push(m); }
     };
     const answered = api.command(parts[0].toLowerCase(), parts, p.actor, p.pid, to);
+    // What a word owes into a pack lands on the server's next tick (#4258).
+    api.packTick();
     return answered ? said.join('\n') : null;
+  };
+  /* Write a letter on the panel (#4834): the submission with the profile id of the friend picked. */
+  api.letter = function (p, to, words, hold) {
+    const said = [];
+    const tell = function (pid, m) { (api.told[pid] = api.told[pid] || []).push(m); if (pid === p.pid) { said.push(m); } };
+    const owner = [p.pid, w.mp.getDescFromId(p.actor), w.mp.getActorRuntimeIdentity(p.actor)];
+    api.submitBoard(['letter', 'a'.repeat(32), hold || 'whiterun', owner, String(to.pid), words], p.actor, p.pid, tell);
+    api.packTick();
+    return said.join('\n');
   };
   /* /yes or /no through the chat block's real branch, as handle() hands it on. */
   api.answer = function (p, text) {
@@ -311,9 +338,10 @@ attempt('withdraw', function () {
   const w = world();
   const reg = {};
   const s = boot(reg, w);
-  yes('L1 deposit puts coin on, and withdraw takes it off and saves',
+  // withdraw leaves the write to its caller, which writes it with what the gold went to (#4258).
+  yes('L1 deposit puts coin on and saves, and withdraw takes it off and leaves the write to its caller',
       s.deposit('whiterun', 100, 'test') === true && s.withdraw('whiterun', 30, 'test') === true &&
-      s.funds().whiterun === 70 && reg.funds.whiterun === 70);
+      s.funds().whiterun === 70 && reg.funds.whiterun === 100);
   yes('L2 the ledger cannot go below nothing', s.withdraw('whiterun', 71, 'x') === false && s.funds().whiterun === 70);
   yes('L3 withdraw refuses nothing, less than nothing, part of a coin, and words',
       s.withdraw('whiterun', 0, 'x') === false && s.withdraw('whiterun', -5, 'x') === false &&
@@ -651,7 +679,8 @@ attempt('held pay', function () {
   const reg = {};
   let s = boot(reg, w);
   [ALICE, BOB, LYDIA].forEach(function (p) { w.at(p, 'whiterun', s); });
-  s.say(ALICE, '/letter Lydia Meet me at dusk.');
+  s.ctx.__thornswoodSocial.befriend(ALICE.actor, LYDIA.actor);
+  s.letter(ALICE, LYDIA, 'Meet me at dusk.');
   s.say(ALICE, '/haul 80 riften iron');
   s.say(BOB, '/take 2');
   yes('P1 a letter and a haul hold 95 on a ledger of 145', s.funds().whiterun === 145 && s.heldOn('whiterun', null) === 95);
@@ -667,7 +696,7 @@ attempt('held pay', function () {
   w.at(BOB, 'whiterun', s);
   s.say(BOB, '/take 1');
   w.move(LYDIA, w.people[BOB.actor].cell, w.people[BOB.actor].pos);
-  const delivered = s.say(BOB, '/deliver Lydia');
+  const delivered = s.say(BOB, '/deliver ' + LYDIA.actor.toString(16));
   yes('P3 and the letter is still delivered and its 15 paid', /15 gold is yours/.test(delivered) &&
       w.gold(BOB) === 25 && s.funds().whiterun === 65);
 });
@@ -711,7 +740,7 @@ attempt('the board panel', function () {
 
   const page = read('game/ui/thornswood-board.js');
   yes('B8 the panel sends the haul and the confirm, and draws both lists',
-      page.indexOf("net('/haul ' + pay + ' ' + dest + ' ' + what)") !== -1 &&
+      page.indexOf("sendSubmission('haul', [pay, dest, what])") !== -1 &&
       page.indexOf("net('/haul done ' + from + ' ' + n)") !== -1 &&
       /b\.dests/.test(page) && /b\.arrivals/.test(page) && /Send a haul/.test(page) && /Confirm/.test(page) &&
       /row\.haul && b\.steward/.test(page));
@@ -732,7 +761,7 @@ attempt('a company sale', function () {
   const everybody = [WORKER, SELLER, OTHER, ADMIN, MATE];
   const before = total(w, s, everybody);
   function view(p) { const t = tr.tradeOf(p.actor); return t ? tr.view(t, p.actor) : null; }
-  function agree(a, b) { const one = tr.confirm(a.actor); const two = tr.confirm(b.actor); EVERY_LINE.push(one, two); return one + two; }
+  function agree(a, b) { const one = tr.confirm(a.actor, observedOfferVersion(tr, a.actor)); const two = tr.confirm(b.actor, observedOfferVersion(tr, b.actor)); EVERY_LINE.push(one, two); return one + two; }
   function heard(p) { return s.heard(p); }
 
   yes('S1 somebody the company has not taken on is not offered Buy for the company, and cannot press it',
@@ -746,13 +775,15 @@ attempt('a company sale', function () {
       view(WORKER).sale === null);
   tr.add(SELLER.actor, 'Iron Sword', 1);
   tr.gold(WORKER.actor, 120);
-  tr.confirm(SELLER.actor);
+  tr.confirm(SELLER.actor, observedOfferVersion(tr, SELLER.actor));
   yes('S3 pressing it makes it a sale and takes both agreements back',
       tr.sale(WORKER.actor) === '' && tr.tradeOf(WORKER.actor).sale === WORKER.actor &&
       view(SELLER).iAgreed === false && view(WORKER).iAgreed === false);
   const sv = view(SELLER).sale;
+  // The seller and the worker are not friends, so each is Stranger to the
+  // other (#7476).
   yes('S4 both see the split of the price the worker put up, before anybody agrees',
-      sv && sv.mine === false && sv.worker === 'Worker' && sv.price === 120 && sv.cut === 12 && sv.gone === 12 &&
+      sv && sv.mine === false && sv.worker === 'Stranger' && sv.price === 120 && sv.cut === 12 && sv.gone === 12 &&
       sv.seller === 96 && view(WORKER).sale.mine === true);
   yes('S4 and the seller is told what it means', /buying for the Free Skyrim Trading Company/.test(heard(SELLER)) &&
       /leaves Skyrim and does not come back/.test(heard(SELLER)));
@@ -763,7 +794,7 @@ attempt('a company sale', function () {
   yes('S6 the sword has left the world: it is in nobody\'s pack',
       everybody.every(function (p) { return w.count(p, SWORD) === 0; }));
   yes('S6 both are told, and the trade is over',
-      /Iron Sword left Skyrim. You receive 96: 12 went to Worker for handling it, and 12 left the world/.test(heard(SELLER)) &&
+      /Iron Sword left Skyrim. You receive 96: 12 went to Stranger for handling it, and 12 left the world/.test(heard(SELLER)) &&
       /It cost you 108/.test(heard(WORKER)) && !tr.tradeOf(WORKER.actor) && !tr.tradeOf(SELLER.actor));
   yes('S6 no ledger moved', JSON.stringify(s.funds()) === '{}');
 
@@ -825,7 +856,7 @@ attempt('a company sale', function () {
   w.people[SELLER.actor].pack.push({ baseId: PELT, count: 1 });
   s.ctx.__thornswoodIsCompany = function () { return false; };
   said = agree(WORKER, SELLER);
-  yes('S15 a worker the company no longer has cannot finish one', /Worker cannot buy for the company now/.test(said) &&
+  yes('S15 a worker the company no longer has cannot finish one', /Stranger cannot buy for the company now/.test(said) &&
       nothingMoved());
   s.ctx.__thornswoodIsCompany = function (pid) { return pid === WORKER.pid || pid === MATE.pid; };
   yes('S16 pressing it again makes it an ordinary trade, and the pelt crosses instead of leaving',
@@ -836,7 +867,7 @@ attempt('a company sale', function () {
   tr.begin(WORKER.actor, MATE.actor);
   tr.sale(WORKER.actor);
   yes('S17 two workers: only one buys, and the other is not offered it',
-      view(MATE).canBuy === false && /Worker is already buying for the company/.test(tr.sale(MATE.actor)));
+      view(MATE).canBuy === false && /Stranger is already buying for the company/.test(tr.sale(MATE.actor)));
   tr.cancel(WORKER.actor);
 
   tr.begin(ADMIN.actor, OTHER.actor);
@@ -902,11 +933,11 @@ attempt('the wiring', function () {
       !/\('company',\s+'Apply: Trading Company'/.test(bot) &&
       !/'company':\s+'Trading Company'/.test(bot) && !/'company': \[/.test(bot) &&
       bot.indexOf('No GM or staff member (Loremaster, Discord Moderator, or any other staff role) may hold an in-game RP role with faction leadership, such as a Jarl or a faction lead.') !== -1);
-  const build = read('bot/Build-Discord.py');
+  const build = read('bot/Apply-Discord.py');
   // Since #3317 the role is the company's member role, the faction's own
-  // name in bot/factions.json, which Build-Discord.py makes for every faction.
+  // name in bot/factions.json, which Apply-Discord.py makes for every faction.
   const factions = JSON.parse(read('bot/factions.json'));
-  yes('W10 and Build-Discord.py makes that role, so there is one to give',
+  yes('W10 and Apply-Discord.py makes that role, so there is one to give',
       !!def && factions.indexOf(def[1]) !== -1 &&
       /FACTION_MEMBERS = tuple\(FACTION_SHORT\.get\(f, f\) for f in FACTIONS\)/.test(build) &&
       /for _name in FACTION_MEMBERS:\n    ROLES\.append\(\(_name, /.test(build) &&

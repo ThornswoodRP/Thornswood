@@ -65,7 +65,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end) {
   const a = src.indexOf(start);
@@ -93,7 +93,7 @@ const chatBlock = slice(gm, '// ==== thornswood chat commands ====', '// ==== en
 const charBlock = slice(gm, '// ==== thornswood character ====', '// ==== end thornswood character ====');
 yes('the needs, property, chat commands and character blocks are in the gamemode',
     !!needsBlock && !!propBlock && !!chatBlock && !!charBlock);
-if (!needsBlock || !propBlock || !chatBlock || !charBlock) { done(); }
+if (!needsBlock || !propBlock || !chatBlock || !charBlock) { done(); return; }
 
 // ==================================================== A. nothing is typed
 const GONE = ['/eat', '/drink', '/bard'];
@@ -171,7 +171,7 @@ const GONE = ['/eat', '/drink', '/bard'];
 }
 
 // ================================================ B. the bard, as it plays
-const LUTE = '1d9b:PlayFluteLuteDrum.esp', FLUTE = 'd62:PlayFluteLuteDrum.esp', DRUM = '287f:PlayFluteLuteDrum.esp';
+const LUTE = 'dabab:Skyrim.esm', FLUTE = 'daba7:Skyrim.esm', DRUM = 'daba9:Skyrim.esm';
 const ids = {};
 let nextId = 0x07000000;
 function idOf(desc) {
@@ -198,6 +198,8 @@ function person(id, cell) {
 function carry(id, desc) { refs[id].inventory.entries.push({ baseId: idOf(desc), count: 1 }); }
 function anim(id, ev) { refs[id].lastAnimEvent = ev; }
 
+// The fires the server measures from (#4940); C2 sets one.
+const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const g = {};
   const timers = [];
@@ -216,10 +218,15 @@ function needsRig() {
     }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(g, fake, FakeDate, { log: function () { } },
                  function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { },
-                 function (n, f) { return f; }, function () { }, function () { }, idOf);
+                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS);
+  // Who is together is the social block's (#5046, tests/test-5046-together-nearby.js
+  // runs the real one). Here everybody is indoors, where together is the same cell.
+  g.__thornswoodSocial = {
+    together: function (a, b) { return !!refs[a] && !!refs[b] && refs[a].worldOrCellDesc === refs[b].worldOrCellDesc; }
+  };
   // The meters' own tick, by its 20 seconds; the burning has a timer too.
   const meters = timers.filter(function (t) { return t.ms === 20000; });
   api.tick = meters.length === 1 ? meters[0].f : null;
@@ -341,7 +348,7 @@ function needsRig() {
   finally { process.chdir(was); }
   const B = box.__thornswoodBeds;
   yes('C0 the property block runs and publishes the beds', !!B && typeof B.tick === 'function');
-  if (!B) { done(); }
+  if (!B) { done(); return; }
   function tick() { process.chdir(dir); try { B.tick(); } finally { process.chdir(was); } }
   function resting(id) { return N.settle(id).resting; }
 
@@ -357,10 +364,13 @@ function needsRig() {
   yes('C1 Sit on the wheel is sitting: the seat\'s rate, with nothing typed', resting(SAM) === 'sit');
   yes('C1 and sitting down is not news', told.length === 0);
 
-  N.place(SAM, 'outdoors', '-', '1', '0', 0, 150);
+  // A fire 150 from where Sam sits, which the server measures (#4940).
+  FIRE_SPOTS.items = { [refs[SAM].worldOrCellDesc]: [[refs[SAM].pos[0] + 150, refs[SAM].pos[1], refs[SAM].pos[2], 1, 0]] };
+  N.place(SAM, 'outdoors', '-', '1', '0', 0);
   tick();
   yes('C2 a fire in reach makes it the campfire', resting(SAM) === 'campfire');
-  N.place(SAM, 'outdoors', '-', '1', '0', 0, '-');
+  FIRE_SPOTS.items = {};
+  N.place(SAM, 'outdoors', '-', '1', '0', 0);
   tick();
   yes('C2 and leaving the fire makes it a seat again', resting(SAM) === 'sit');
 
@@ -400,7 +410,7 @@ function needsRig() {
 
 // ===================================================== D. the Body page on K
 {
-  const ws = slice(charBlock, '  function writeState(actorId, s, redraw) {', '\n  }\n') || '';
+  const ws = slice(charBlock, '  function writeState(', '\n  }\n') || '';
   const sigAt = ws.indexOf('var sig = drawn(view);');
   const bodyAt = ws.indexOf('view.body = N.view(actorId)');
   const sendAt = ws.indexOf('if (sending) {');
@@ -411,7 +421,7 @@ function needsRig() {
 
   yes('D2 K has a Body section in the world, never while creating, with no Confirm',
       /if \(!creating\(\) && bodyView\(\)\) sections\.push\('body'\);/.test(skills) &&
-      /section !== 'apprentice' && (?:section !== 'hairdye' && )?section !== 'body'(?: && section !== 'alchemy')?(?: && section !== 'college')?\);/.test(skills) &&
+      /section !== 'apprentice' && (?:section !== 'hairdye' && )?section !== 'body'(?: && section !== 'alchemy')?(?: && section !== 'college')?(?: && section !== 'contracts')?\);/.test(skills) &&
       /if \(section === 'body'\) return 0;/.test(skills));
 
   const parts = ['function bodyView() {', 'function bodyWorries(v) {', 'function tempWord(t) {', 'function drawNeeds() {']
@@ -477,10 +487,14 @@ function needsRig() {
   let P = null;
   try { P = plays ? new Function('return ' + plays[1])() : null; } catch (e) { P = null; }
   const inst = /const INSTRUMENTS = (\{[\s\S]*?\n\});/.exec(emotes);
-  let I = null;
-  try { I = inst ? new Function('return ' + inst[1])() : null; } catch (e) { I = null; }
   const fileM = /const INSTRUMENT_FILE = '([^']+)';/.exec(emotes);
-  function descOf(k) { return I && I[k] && fileM ? I[k].id.toString(16) + ':' + fileM[1] : ''; }
+  let I = null;
+  try { I = inst && fileM ? new Function('INSTRUMENT_FILE', 'return ' + inst[1])(fileM[1]) : null; } catch (e) { I = null; }
+  // Each instrument is the records that count for it (#7167); a bard's is its one.
+  function descOf(k) {
+    const f = I && I[k] && I[k].forms;
+    return f && f.length === 1 ? f[0][0].toString(16) + ':' + f[0][1] : '';
+  }
   yes('E3 the server\'s bard is the wheel\'s Lute, Flute, Drum and Sing, by their events',
       !!P && Object.keys(P).sort().join(',') ===
         [by.Lute, by.Flute, by.Drum, by.Sing].map(function (e) { return String(e).toLowerCase(); }).sort().join(','));

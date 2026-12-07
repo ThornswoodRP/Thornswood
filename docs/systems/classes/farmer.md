@@ -3,8 +3,10 @@
 A shovel in the pack, 50 uses. Skyrim has no hoe. The shovel is what
 a smith forges, and it is what this class asks for.
 
-10 crops, 14 placed records:
-[lists/farmer.md](../lists/farmer.md).
+Ten crops grow across 20 plot forms. The [generated crop list](../lists/farmer.md)
+covers the 14 forms found by the harvest table. Farming also uses six
+HearthFires garden planter forms for cabbage, gourd, leek, carrot, potato
+and wheat.
 
 | Rank | Crops |
 | --- | --- |
@@ -29,6 +31,16 @@ Sow a Cabbage. The crop is its own seed: a cabbage plants a cabbage.
 Bringing it in is the press when it is ripe. The plot is empty again.
 It does not grow back. Sow another. Nothing is typed.
 
+What a plot looks like is the server's, the same for everybody and
+through a reload. A plot you brought in stays standing until somebody
+sows it, so E still reaches it, and its line says "nothing sown in it".
+Once sown it shows picked while the crop grows, and it stands full
+again when it is ripe. Patrick chose this on his report page on 29
+November 2026 ([#7472](https://github.com/ThornswoodRP/Thornswood/issues/7472)).
+Skyrim gives no E on a plant it shows picked, which is why an emptied
+plot is not shown picked: until then it was, on the game of whoever
+brought it in, and that plot could not be sown again.
+
 One sow or one bring-in is one piece of work. 100, then 250, then 600.
 
 The garden planters of a HearthFires homestead are plots too. The
@@ -39,16 +51,19 @@ sack only a game script opens, so nobody is ever handed the sack.
 ## How long, and how many
 
 The base wait is on the crop, for a novice multiplier of 1. Cabbage,
-leek, potato, gourd, carrot, ash yam, tomato, and both apples are 75
-minutes. Wheat is 135 minutes. The rank shortens it, once, at sowing,
-and the answer is kept on the plot:
+leek, potato and carrot are 20 minutes. Gourd, ash yam and tomato are
+25. Both apples are 40, and wheat is 45. Every wait is under an hour,
+from when the game's own regrowing was what a plot looked like. The
+rank shortens it, once, at sowing,
+and the answer is kept on the plot. The times are in minutes, and "no"
+is a crop that rank cannot sow:
 
-| Rank | Multiplier | A 75 minute crop | Wheat |
-| --- | --- | --- | --- |
-| Novice | 1 | 75 minutes | 135, and a novice cannot sow it |
-| Advanced | 0.85 | 63.75 minutes | 114.75 minutes |
-| Expert | 0.7 | 52.5 minutes | 94.5 minutes |
-| Master | 0.55 | 41.25 minutes | 74.25 minutes |
+| Rank | Multiplier | Cabbage, leek, potato, carrot | Gourd | Ash yam, tomato | Wheat | Apples |
+| --- | --- | --- | --- | --- | --- | --- |
+| Novice | 1 | 20 | 25 | no | no | no |
+| Advanced | 0.85 | 17 | 21.25 | 21.25 | 38.25 | no |
+| Expert | 0.7 | 14 | 17.5 | 17.5 | 31.5 | 28 |
+| Master | 0.55 | 11 | 13.75 | 13.75 | 24.75 | 22 |
 
 What you bring in is more than the one you sowed:
 
@@ -72,10 +87,11 @@ comes on top, whatever the season.
 
 ## Compost
 
-Spoiled food is compost ([Spoilage](../spoilage.md)). Press a plot you
-sowed while it is still growing, with spoiled food in your pack, and
-one piece goes into the ground. The line names that press:
-E, Work in spoiled food.
+Spoiled food is compost ([Spoilage](../spoilage.md)). Sow a plot with
+spoiled food in your pack, and one piece goes into the ground with the
+seed. The line names that press: E, Sow a Cabbage and work in spoiled
+food. It goes in at the sowing because a sown plot shows picked, and
+Skyrim gives no E on a picked plant (#7472).
 The wait from sowing to ripe is a quarter shorter, and the plot gives
 one more when you bring it in. A plot takes compost once a sowing, and
 the line says "composted" after.
@@ -108,10 +124,12 @@ number.
 A field starts empty. A cook is not handed a starter pack. The
 first meals come from a harvest, a trade, or a hunt.
 
-A crop grows or it does not by the temperature, the weather, and the
-kind of place, the same meters as
-[Temperature and weather](../temperature.md). The hold's name does
-not decide it. Whiterun is not the wheat hold.
+Only the season decides whether a crop grows today. The crop clock
+reads the season and nothing else: not the temperature, not the
+weather, and not the kind of place. Letting the temperature and the
+weather of [Temperature and weather](../temperature.md) stop a crop is
+planned, not built. The hold's name does not decide it either.
+Whiterun is not the wheat hold.
 
 Four seasons, 7 real days each, the same week as rent. The province
 shares one season. It starts in spring the first time the server
@@ -126,8 +144,9 @@ counts one. The hold's name does not pick it.
 
 Winter stops a crop even on a warm day. It does not lock the sky to
 snow. The odds, and the colder outdoor target, are on
-[Temperature and weather](../temperature.md). Spring, summer, and
-autumn still need the temperature and the weather. A plot that waited
+[Temperature and weather](../temperature.md). In spring, summer, and
+autumn a crop grows whatever the temperature and the weather, as the
+table says. A plot that waited
 through winter finishes in spring from where the clock stopped.
 
 ## Butter, milk, and the nest
@@ -183,27 +202,6 @@ You cannot treat a wild reagent as a crop. That is the gatherer.
 
 The emote of sweeping is not farm work.
 
-<!-- detail:begin -->
-
-## Every record
-
-Generated from the work tables by `scripts/dev/Write-SystemLists.js`. The same rows are in [farmer](../lists/farmer.md).
-
-| Name | Rank | Records | You receive | Grow minutes |
-| --- | --- | --- | --- | --- |
-| Cabbage | novice | 1 | Cabbage | 75 |
-| Carrot | novice | 2 | Carrot | 75 |
-| Gourd | novice | 1 | Gourd | 75 |
-| Leek | novice | 2 | Leek | 75 |
-| Potato | novice | 1 | Potato | 75 |
-| Ash Yam | advanced | 1 | Ash Yam | 75 |
-| Tomato | advanced | 1 | Tomato | 75 |
-| Wheat | advanced | 1 | Wheat | 135 |
-| Green Apple | expert | 2 | Green Apple | 75 |
-| Red Apple | expert | 2 | Red Apple | 75 |
-
-<!-- detail:end -->
-
 ## Where this is
 
 Empty plots, the claim circle, the 14 days, the waits, the yields,
@@ -214,8 +212,9 @@ in the server: four of them, 7 real days each, starting in spring.
 Winter stops the crop clock and the plot stays sown. The season's
 quarter on a bring-in is in the server (#3144). A placed hive
 is a farmer verb: 1 Honeycomb, 10 minutes, one piece of work, no rank
-gate. Spring, summer and autumn do not yet stop a crop for temperature.
-The page names that and gives no degree. The cold link into hunger
+gate. Only the season stops a crop: spring, summer and autumn do not
+yet stop one for the temperature or the weather, and the page gives no
+degree. The cold link into hunger
 and thirst is not here.
 
 The line at a plot is in the front plugin and the farming block

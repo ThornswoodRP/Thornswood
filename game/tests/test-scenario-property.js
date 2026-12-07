@@ -96,8 +96,8 @@ function lastLine(a) { const h = w.heard(a); return h.length ? h[h.length - 1] :
 function claimOnDisk() { const r = w.readPrivate('property.json'); return r && r.claims ? r.claims[HOUSE] : null; }
 function deedIn(a) { return (w.row(a).inventory.entries || []).filter(function (e) { return e.baseId === DEED && /Jorn/.test(e.name || ''); }).length; }
 function keyIn(id, label) { return (w.row(id).inventory.entries || []).filter(function (e) { return e.baseId === KEY && e.name === label; }).reduce(function (n, e) { return n + e.count; }, 0); }
-function shutFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(FRONT) >= 0; }
-function openFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(FRONT) >= 0; }
+function shutFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(w.descOf(FRONT)) >= 0; }
+function openFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(w.descOf(FRONT)) >= 0; }
 
 // ------------------------------------------------------------ A. claim --
 const a1 = w.activate(FRONT, BRENNA);
@@ -185,6 +185,33 @@ w.say(BRENNA, '/unlock');
 yes('F2 Unlock: the register says open', claimOnDisk().locked === false);
 w.activate(INSIDE, CORVIN);
 yes('F2 and the door opens for Corvin', w.activate(FRONT, CORVIN).opened && !shutFor(CORVIN));
+
+// ---------------------------------------------------------- G. ended deed --
+const afterRestart = w.box().__thornswoodProperty;
+const firstDeed = w.row(BRENNA).inventory.entries.find(function (e) { return e.baseId === DEED; });
+afterRestart.claims()[HOUSE].touched = w.now() - 15 * 24 * 60 * 60 * 1000;
+yes('G1 an unused claim lapses while its former holder keeps the old deed',
+    !afterRestart.holderOf(HOUSE) && deedIn(BRENNA) === 1);
+w.activate(FRONT, BRENNA);
+yes('G1 opening an unclaimed door with an ended deed leaves it unclaimed', !claimOnDisk());
+
+// Independent of the result above, establish an unclaimed house for G2.
+const returningClaim = afterRestart.claims()[HOUSE];
+if (returningClaim) {
+  returningClaim.touched = w.now() - 15 * 24 * 60 * 60 * 1000;
+  afterRestart.holderOf(HOUSE);
+}
+w.activate(FRONT, CORVIN);
+w.say(CORVIN, '/claim');
+w.say(CORVIN, '/lock');
+yes('G2 another person can claim and lock after the lapse',
+    claimOnDisk()?.by === 1002 && claimOnDisk().locked && deedIn(CORVIN) === 1);
+yes('G2 the ended deed cannot open a new holder\'s locked door', !w.activate(FRONT, BRENNA).allowed);
+yes('G2 trying the ended deed leaves the new claim in place and the paper in the pack',
+    claimOnDisk()?.by === 1002 && w.row(BRENNA).inventory.entries.some(e => e.name === firstDeed.name));
+const newDeed = w.row(CORVIN).inventory.entries.find((e) => e.baseId === DEED);
+yes('G2 the server persisted a new deed number after restart and lapse',
+    claimOnDisk()?.deed > c.deed && newDeed?.name !== firstDeed.name);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

@@ -35,6 +35,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const MENU_PHASE = require('./fixtures/menu-phase.js');  // setMenuPhase, #4616
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -54,7 +55,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 const EM = String.fromCharCode(0x2014);
 const FORBIDDEN = new RegExp('pla' + 'yer', 'i');
@@ -67,7 +68,7 @@ const TAIL = '    if (now - afkLastInput >= AFK_MS) { afkAsk(now); }\n  }));\n';
 const fa = front.indexOf(HEAD);
 const fb = front.indexOf(TAIL, fa);
 yes('the idle check is in thornswood-front.js where this expects it', fa >= 0 && fb > fa);
-if (!(fa >= 0 && fb > fa)) done();
+if (!(fa >= 0 && fb > fa)) { done(); return; }
 const check = front.slice(fa, fb + TAIL.length);
 
 function game() {
@@ -88,7 +89,8 @@ function game() {
     inject: function (f) { g.injected.push(f); },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return g.keysDown; },
-    raceMenuOpen: function () { return g.racemenu; },
+    // The race handler's answer, which the idle check reads (#4478).
+    get raceWasOpen() { return g.racemenu; },
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
@@ -105,7 +107,7 @@ function game() {
     }
   };
   vm.createContext(box);
-  vm.runInContext(check + '\n;globalThis.__api = { afkStillHere: afkStillHere, get askAt() { return afkAskAt; },' +
+  vm.runInContext(MENU_PHASE + check + '\n;globalThis.__api = { afkStillHere: afkStillHere, get askAt() { return afkAskAt; },' +
                   ' set outAsked(v) { afkOutAsked = v; }, get gone() { return afkGone; } };', box);
   g.box = box;
   g.api = box.globalThis.__api;
@@ -243,9 +245,11 @@ function windowPage(preset) {
   const keys = [];
   function node(tag) {
     const n = { tag: tag, className: '', textContent: '', innerHTML: '', id: '', kids: {}, listeners: {} };
-    n.querySelector = function (sel) { if (!n.kids[sel]) { n.kids[sel] = node('x'); } return n.kids[sel]; };
+    n.querySelector = function (sel) { if (!n.kids[sel]) { n.kids[sel] = node('x'); n.kids[sel].parentNode = n; } return n.kids[sel]; };
     n.addEventListener = function (ev, fn) { n.listeners[ev] = fn; };
-    n.appendChild = function (c) { return c; };
+    n.appendChild = function (c) { c.parentNode = n; return c; };
+    n.focus = function () { box.document.activeElement = n; };
+    n.contains = function (other) { while (other) { if (other === n) { return true; } other = other.parentNode; } return false; };
     return n;
   }
   const win = {
@@ -299,7 +303,7 @@ const sa = src.indexOf('// ==== thornswood seats ====');
 const sb = src.indexOf('// ==== end thornswood idle ====');
 const ia = src.indexOf('// ==== thornswood idle ====');
 yes('the idle block follows the seats block in gamemode.js', sa >= 0 && ia > sa && sb > ia);
-if (!(sa >= 0 && ia > sa && sb > ia)) done();
+if (!(sa >= 0 && ia > sa && sb > ia)) { done(); return; }
 const blocks = src.slice(sa, sb);
 const ACTOR = 0xff000000;
 // private in a scratch folder of its own, so the staff log lands in for-bot beside it (#2321).
@@ -351,7 +355,7 @@ function server(settings) {
   };
   box.globalThis = box;
   vm.createContext(box);
-  vm.runInContext(blocks, box);
+  vm.runInContext(MENU_PHASE + blocks, box);
   r.box = box;
   r.seats = box.__thornswoodSeats;
   r.idle = box.__thornswoodIdle;
@@ -504,7 +508,7 @@ S = server(SEATS);
 S.fill(600, 3);
 S.pass(10 * MIN);
 const was = S.idle.state.by[600].last;
-vm.runInContext(blocks, S.box);
+vm.runInContext(MENU_PHASE + blocks, S.box);
 yes('a hot reload keeps everybody idle clock', S.box.__thornswoodIdle.state.by[600].last === was);
 
 // dispatch and the relay.

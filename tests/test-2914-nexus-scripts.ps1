@@ -1,4 +1,7 @@
 <#
+  NIGHTLY CLOCK: 600 seconds. The hosted release runner twice hit the
+  300 second limit while running all subprocess-based Nexus checks.
+
   test-2914-nexus-scripts.ps1
 
       pwsh -NoProfile -File .\tests\test-2914-nexus-scripts.ps1
@@ -53,7 +56,9 @@
        publishes it;
     6. taking a mod out (#3649): its entry and its plugins go and nothing
        else changes; one with patches, no hashes or a rule naming it is
-       refused;
+       refused; a plugin another entry brings stays, and a plugin left with
+       one taken out as a master, a rule naming it by its file name on Nexus
+       alone and a plugin left with no masters given are refused (#4191);
     7. what each mod's page allows (#3649): a revision with a mod the
        permission record has not read, or does not have, is refused before
        anything is written, and so is publishing a draft with a mod whose
@@ -68,7 +73,7 @@
   is under its own temp folder, which it removes.
 #>
 [CmdletBinding()]
-param()
+param([switch]$ConsoleEncodingOnly)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -85,6 +90,7 @@ function Yes([string]$what, [bool]$cond) {
 function Skip([string]$what) { Write-Host "SKIP  $what" }
 $script:standin = $null
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-2914-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
+$script:plugRec = $null   # the light flags' plugin record, set where they are tested (#4279)
 function Done {
     if ($script:standin -and -not $script:standin.HasExited) { $script:standin.Kill() }
     if (Test-Path -LiteralPath $T) { Remove-Item -LiteralPath $T -Recurse -Force }
@@ -102,6 +108,82 @@ function Q([string]$s) { return '"' + (($s -replace '(\\*)"', '$1$1\"') -replace
 $node = Get-Command node -ErrorAction SilentlyContinue
 Yes 'node is on PATH, for the stand-in Nexus' ($null -ne $node)
 if ($null -eq $node) { Done }
+# A harness that stops part way still takes its stand-in and its folder with it.
+trap { $script:fail++; Write-Host ('FAIL  the harness itself stopped: ' + $_.Exception.Message) -ForegroundColor Red; Done }
+
+$js = Join-Path $rel 'nexus-collection.js'
+# & decodes a program's output in [Console]::OutputEncoding, which is code page
+# 437 on an English Windows console, so a mod name with a letter outside ASCII
+# came back as other letters and its check failed there (#4169). This reads
+# node's output as UTF-8 itself, whatever the console is set to, and leaves the
+# console alone. The exit code is in $LASTEXITCODE, as after &.
+function NodeSaid {
+    $psi = New-Object Diagnostics.ProcessStartInfo
+    $psi.FileName = $node.Source
+    $psi.Arguments = (@($args | ForEach-Object { Q ([string]$_) }) -join ' ')
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
+    $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
+    $p = [Diagnostics.Process]::Start($psi)
+    $e = $p.StandardError.ReadToEndAsync()
+    $o = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    if ($e.Result) { Write-Host $e.Result.TrimEnd() }
+    $global:LASTEXITCODE = $p.ExitCode
+    $o = $o.TrimEnd("`r", "`n")
+    if (-not $o) { return @() }
+    return @($o -split "`r?`n")
+}
+# A name with a letter outside ASCII, so the round trip through node is held to keep it.
+$E = [string][char]0x00C9
+$fixture = [ordered]@{
+    info = [ordered]@{ author = 'EvilPatrick06'; authorUrl = ''; name = 'Thornswood'; description = ''; installInstructions = 'Install it.'; domainName = 'skyrimspecialedition'; gameVersions = @('1.6.1170.0') }
+    mods = @(
+        [ordered]@{ name = 'Thornswood Content'; version = '1.2'; optional = $false; domainName = 'skyrimspecialedition'
+            source = [ordered]@{ type = 'nexus'; modId = 192001; fileId = 811029; md5 = 'ee881bf2a869d0810113a82ca1405445'; fileSize = 660022; logicalFilename = 'Thornswood Content'; updatePolicy = 'exact'; tag = 'QXsOYonzPMT' }
+            patches = [ordered]@{ 'Thornswood-Content.esp' = '023593E0' }; author = 'EvilPatrick06'; details = [ordered]@{ category = 'Miscellaneous'; type = '' }; phase = 0 },
+        [ordered]@{ name = 'Thornswood Client Runtime'; version = '1.0.0'; optional = $false; domainName = 'skyrimspecialedition'
+            source = [ordered]@{ type = 'nexus'; modId = 192762; fileId = 809366; md5 = 'c515679068f6563750b1ca1f9260031f'; fileSize = 148896610; logicalFilename = 'Thornswood Client Runtime'; updatePolicy = 'exact'; tag = 'Km2wtoJLmxn' }
+            author = 'EvilPatrick06'; details = [ordered]@{ category = 'Utilities'; type = '' }; phase = 0 },
+        [ordered]@{ name = ('A Fishing Mod, ' + $E + 'dition'); version = '1.0.0'; optional = $false; domainName = 'skyrimspecialedition'
+            source = [ordered]@{ type = 'nexus'; modId = 47618; fileId = 191234; md5 = 'fa1fe7613d21ab5826d4a3a3b258f14a'; fileSize = 1000; logicalFilename = 'Fishing In Skyrim'; updatePolicy = 'exact'; tag = 'abcDEF12345' }
+            author = 'Someone'; details = [ordered]@{ category = 'Gameplay'; type = '' }; phase = 0 },
+        [ordered]@{ name = 'A Hashed Mod'; version = '2.0'; optional = $true; domainName = 'skyrimspecialedition'
+            source = [ordered]@{ type = 'nexus'; modId = 1111; fileId = 2222; md5 = '00000000000000000000000000000001'; fileSize = 10; logicalFilename = 'Hashed'; updatePolicy = 'exact'; tag = 'zzz' }
+            hashes = @([ordered]@{ path = 'a.esp'; md5 = '00000000000000000000000000000002' }); author = 'Someone'; details = [ordered]@{ category = 'Gameplay'; type = '' }; phase = 1 }
+    )
+    modRules = @([ordered]@{ type = 'before'; reference = [ordered]@{ fileExpression = 'Thornswood Content 192001 1.2 2026-09-26T22-15Z EwgfAezil'; fileMD5 = 'ee881bf2a869d0810113a82ca1405445'; logicalFileName = 'Thornswood Content'; versionMatch = '1.2.0' }
+                           source = [ordered]@{ fileMD5 = 'fa1fe7613d21ab5826d4a3a3b258f14a'; logicalFileName = 'Fishing In Skyrim'; versionMatch = '1.0.0' } })
+    tools = @(); plugins = @(); pluginRules = [ordered]@{ plugins = @(); groups = @() }; collectionConfig = [ordered]@{ recommendNewProfile = $true; referenceTagScheme = 'v1' }
+}
+$cj = Join-Path $T 'fixture\collection.json'
+# Written by node, so the fixture is in the layout Vortex writes and the round trip is the real one.
+Put (Join-Path $T 'fixture-in.json') ($fixture | ConvertTo-Json -Depth 8)
+New-Item -ItemType Directory -Force -Path (Join-Path $T 'fixture\patches\Thornswood Content'), (Join-Path $T 'fixture\bundled') | Out-Null
+& $node.Source -e "const fs=require('fs');fs.writeFileSync(process.argv[2], JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1],'utf8')), undefined, 2))" (Join-Path $T 'fixture-in.json') $cj
+Put (Join-Path $T 'fixture\patches\Thornswood Content\Thornswood-Content.esp.diff') 'BSDIFF40'
+
+$ptJson = Join-Path $T 'patch.json'
+$patchCollection = Join-Path $T 'patch-collection.json'
+$patchPayload = Join-Path $T 'patch-payload.json'
+
+function Test-CollectionPatchOutput {
+    # A patched entry carries the list of files it installs (#6888), given
+    # in the same run ahead of the patch.
+    Put $ptJson ('[{"replicate":true,"modId":"47618","fileId":"191234","hashes":[{"path":"FishingInSkyrim.esp","md5":"' + ('1' * 32) + '"}]},' +
+        '{"replicate":true,"modId":"192001","fileId":"811029","hashes":[{"path":"Second.esp","md5":"' + ('2' * 32) + '"},{"path":"Thornswood-Content.esp","md5":"' + ('3' * 32) + '"}]},' +
+        '{"patch":true,"fileId":"191234","path":"FishingInSkyrim.esp","crc":"0A1B2C3D"},{"patch":true,"fileId":"811029","path":"Second.esp","crc":"DEADBEEF"}]')
+    $said = NodeSaid $js $cj $ptJson $patchCollection $patchPayload
+    Yes 'nexus-collection.js gives two entries their file lists, adds a patch to an entry with none and to one that has one, and says each' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ('A Fishing Mod, ' + $E + "dition`treplicate`tits own installer`t1 file hash|Thornswood Content`treplicate`tits own installer`t2 file hashes|A Fishing Mod, " + $E + "dition`tpatch`t`tFishingInSkyrim.esp CRC-32 0A1B2C3D|Thornswood Content`tpatch`t`tSecond.esp CRC-32 DEADBEEF"))
+}
+
+# The code-page regression uses the same fixture and output assertion as the
+# full harness, without running the Nexus stand-in or making a revision.
+if ($ConsoleEncodingOnly) {
+    Test-CollectionPatchOutput
+    Done
+}
+
 $pwsh = (Get-Process -Id $PID).Path
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 $sz = ''
@@ -118,8 +200,6 @@ $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandar
 $psi.EnvironmentVariables['NEXUS_STANDIN_KEY'] = $KEY
 $psi.EnvironmentVariables['NEXUS_STANDIN_SAVE'] = (Join-Path $T 'save')
 $script:standin = [Diagnostics.Process]::Start($psi)
-# A harness that stops part way still takes its stand-in and its folder with it.
-trap { $script:fail++; Write-Host ('FAIL  the harness itself stopped: ' + $_.Exception.Message) -ForegroundColor Red; Done }
 $errRead = $script:standin.StandardError.ReadToEndAsync()
 $first = $script:standin.StandardOutput.ReadLineAsync()
 $heard = if ($first.Wait(15000)) { [string]$first.Result } else { '' }
@@ -142,6 +222,7 @@ $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $realAppData = $env:LOCALAPPDATA
+$script:nexusCache = Join-Path $T 'nexus-cache'
 
 $script:outs = New-Object System.Collections.Generic.List[string]
 function Run([string]$name, [string[]]$arguments) {
@@ -149,7 +230,12 @@ function Run([string]$name, [string[]]$arguments) {
     $psi.FileName = $pwsh
     # New-NexusRevision holds every mod to a permission record (#3649): the
     # stand-in's mods are in one of the test's own, never the real one.
-    if ($name -eq 'New-NexusRevision.ps1') { $arguments = @($arguments) + @('-Permissions', $script:perm) }
+    if ($name -eq 'New-NexusRevision.ps1') { $arguments = @($arguments) + @('-Permissions', $script:perm, '-PageRecord', $script:pageRec) }
+    # And its light flags to a plugin record of the test's own (#4279).
+    if ($name -eq 'New-NexusRevision.ps1' -and $script:plugRec) { $arguments = @($arguments) + @('-PluginRecord', $script:plugRec) }
+    # And its download cache to one of the test's own (#4500), never this
+    # machine's, so an archive is downloaded unless a case puts it there.
+    if ($name -eq 'New-NexusRevision.ps1' -and @($arguments) -notcontains '-Cache') { $arguments = @($arguments) + @('-Cache', $script:nexusCache) }
     $psi.Arguments = ((@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Q (Join-Path $rel $name))) + @($arguments | ForEach-Object { Q $_ }) + @('-NoPause')) -join ' ')
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($psi)
@@ -163,6 +249,10 @@ function Run([string]$name, [string[]]$arguments) {
 # The permission record for the stand-in's mods (#3649), with what each
 # page says set per run: ours, a reading's collections value, or null.
 $script:perm = Join-Path $T 'collection-permissions.json'
+# The page's text every built revision carries (#4537), the test's own and
+# never the real one, whose mods the stand-in's revisions do not install.
+$script:pageRec = Join-Path $T 'collection-page.json'
+Put $script:pageRec '{"version":1,"collection":"7essxf","revision":2,"summary":"A made-up collection.","description":"## About\n\nA made-up collection for the harness.","installInstructions":"Add it in Vortex.","notSaid":[]}'
 function Perm([hashtable]$say) {
     $rows = foreach ($id in @(1111, 1932, 47618, 192001, 192762)) {
         if (-not $say.ContainsKey($id)) { continue }
@@ -195,7 +285,7 @@ $facts = Get-NexusArchiveFacts $archive
 # One 7-Zip lookup for both revision scripts (#2969, 21 Oct): New-NexusRevision
 # had its own, which took Ubuntu's 7z (no RAR) ahead of Get-SevenZip.ps1's.
 $own7z = @(Get-ChildItem -LiteralPath $rel -Filter '*.ps1' | Where-Object { (Get-Content -Raw -LiteralPath $_.FullName) -match '(?m)^\s*function Find-SevenZip\b' } | ForEach-Object { $_.Name })
-Yes 'Find-SevenZip is defined once, in Nexus.ps1, for Install-NexusRevision and New-NexusRevision alike' ($own7z.Count -eq 1 -and $own7z[0] -eq 'Nexus.ps1')
+Yes 'Find-SevenZip is defined once, in SevenZip.ps1, for Install-NexusRevision and New-NexusRevision alike (#4424)' ($own7z.Count -eq 1 -and $own7z[0] -eq 'SevenZip.ps1')
 if (-not $OnWindows -and -not $env:ProgramFiles) {
     $got7z = & (Join-Path $rel 'Get-SevenZip.ps1') -Check 6>$null
     if ($LASTEXITCODE -eq 0 -and $got7z) { Yes 'off Windows it takes Get-SevenZip.ps1''s 7zz first, whatever 7z is on PATH' ((Find-SevenZip) -eq [string]$got7z) }
@@ -216,6 +306,8 @@ $env:THORNSWOOD_NEXUS_STANDIN = $base; $env:LOCALAPPDATA = $realAppData
 YesR 'with no key on the machine a file upload stops, naming Nexus-Run.ps1 and the file' ($r.Code -eq 1 -and $r.Out -match 'Nexus-Run\.ps1' -and $r.Out.Contains([IO.Path]::Combine('Thornswood', 'Nexus', 'api-key.txt')) -and $r.Out -match 'Nothing was changed on Nexus') $r
 Yes 'and asks nothing first' ((Count) -eq $n0)
 
+$shallow = "$(& git -C $Repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
+if ($shallow) { Skip "Set-NexusKey.ps1 -Check and sections 3 to 5, which ask the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
 $r = Run 'Set-NexusKey.ps1' @('-Check')
 YesR 'Set-NexusKey.ps1 -Check says where the key is and that its account owns both mods' ($r.Code -eq 0 -and $r.Out -match 'owns 192001, Thornswood Content' -and $r.Out -match 'owns 192762, Thornswood Client Runtime' -and $r.Out -match 'THORNSWOOD_NEXUS_STANDIN_KEY') $r
 $r = Run 'Set-NexusKey.ps1' @()
@@ -289,6 +381,23 @@ $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Versio
 Control @{ unknownState = '' }
 YesR 'an upload in a state the spec does not name stops, and no version is made' ($r.Code -eq 1 -and $r.Out -match '"quarantined", which is neither created nor available' -and @((Since $n0) | Where-Object { $_.path -like '/v3/mod-files/*' -and $_.method -eq 'POST' }).Count -eq 0) $r
 
+# Issue #4495: an upload still being processed when the wait runs out. The
+# stop says the upload is on Nexus, and names -UploadId, which this script
+# takes; a run with it carries on from the wait without uploading again.
+Control @{ pollsUntilAvailable = 1000 }
+$n0 = Count
+$r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.3', '-WaitSeconds', '1')
+Control @{ pollsUntilAvailable = 2 }
+$slow = [regex]::Match($r.Out, 'Upload ([0-9a-f-]{36}) was still being processed').Groups[1].Value
+YesR 'a wait that runs out stops, names -UploadId with the upload, and makes no version' ($r.Code -eq 1 -and $slow -and $r.Out.Contains('Run the same command again with -UploadId ' + $slow + ' to carry on from the wait.') -and @((Since $n0) | Where-Object { $_.path -like '/v3/mod-files/*' -and $_.method -eq 'POST' }).Count -eq 0) $r
+YesR '  and says the upload is on Nexus, not that nothing was changed' ($r.Out.Contains('On Nexus from this run: upload ' + $slow + ', started and not available yet, attached to nothing.') -and $r.Out -notmatch 'Nothing was changed on Nexus') $r
+Control @{ versionFails = $true }
+$n0 = Count
+$r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.3', '-UploadId', $slow)
+Control @{ versionFails = $false }
+$got = @(Since $n0)
+YesR '  -UploadId carries on from that wait, sends nothing again, and asks for the version from that upload' ($r.Code -eq 1 -and $r.Out.Contains('carrying on from upload ' + $slow) -and @($got | Where-Object { $_.method -eq 'POST' -and $_.path -like '/v3/uploads*' }).Count -eq 0 -and @($got | Where-Object { $_.path -like '/s3/*' }).Count -eq 0 -and @($got | Where-Object { $_.method -eq 'POST' -and $_.path -eq '/v3/mod-files/file-runtime/versions' -and $_.json.upload_id -eq $slow }).Count -eq 1) $r
+
 # ---- 4: a description ----------------------------------------------------------------
 $LINE = 'THIS MOD IS NOT MADE, GUARANTEED OR SUPPORTED BY ZENIMAX OR ITS AFFILIATES.'
 function StoredOf([string]$t) { return $t.Replace('\', '&#92;').Replace("`n", "`n<br />") }
@@ -327,65 +436,15 @@ Control @{ storeOdd = $false }
 YesR 'when Nexus keeps something other than what was sent the run stops with the command that puts it back' ($r.Code -eq 1 -and $r.Out -match 'Nexus kept something other than what was sent' -and $r.Out -match 'Set-NexusDescription\.ps1 -Mod 192762 -From ".+-before\.txt"' -and $r.Out -match 'On Nexus from this run: mod 192762 description edited') $r
 
 # ---- 5: a collection revision -----------------------------------------------------
-$js = Join-Path $rel 'nexus-collection.js'
 # What nexus-collection.js says, as the lines it wrote. Node writes UTF-8, and
-# & decodes a program's output in [Console]::OutputEncoding, which is code page
-# 437 on an English Windows console, so a mod name with a letter outside ASCII
-# came back as other letters and its check failed there (#4169). This reads
-# node's output as UTF-8 itself, whatever the console is set to, and leaves the
-# console alone. The exit code is in $LASTEXITCODE, as after &.
-function NodeSaid {
-    $psi = New-Object Diagnostics.ProcessStartInfo
-    $psi.FileName = $node.Source
-    $psi.Arguments = (@($args | ForEach-Object { Q ([string]$_) }) -join ' ')
-    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
-    $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false)
-    $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
-    $p = [Diagnostics.Process]::Start($psi)
-    $e = $p.StandardError.ReadToEndAsync()
-    $o = $p.StandardOutput.ReadToEnd()
-    $p.WaitForExit()
-    if ($e.Result) { Write-Host $e.Result.TrimEnd() }
-    $global:LASTEXITCODE = $p.ExitCode
-    $o = $o.TrimEnd("`r", "`n")
-    if (-not $o) { return @() }
-    return @($o -split "`r?`n")
-}
-# A name with a letter outside ASCII, so the round trip through node is held to keep it.
-$E = [string][char]0x00C9
-$fixture = [ordered]@{
-    info = [ordered]@{ author = 'EvilPatrick06'; authorUrl = ''; name = 'Thornswood'; description = ''; installInstructions = 'Install it.'; domainName = 'skyrimspecialedition'; gameVersions = @('1.6.1170.0') }
-    mods = @(
-        [ordered]@{ name = 'Thornswood Content'; version = '1.2'; optional = $false; domainName = 'skyrimspecialedition'
-            source = [ordered]@{ type = 'nexus'; modId = 192001; fileId = 811029; md5 = 'ee881bf2a869d0810113a82ca1405445'; fileSize = 660022; logicalFilename = 'Thornswood Content'; updatePolicy = 'exact'; tag = 'QXsOYonzPMT' }
-            patches = [ordered]@{ 'Thornswood-Content.esp' = '023593E0' }; author = 'EvilPatrick06'; details = [ordered]@{ category = 'Miscellaneous'; type = '' }; phase = 0 },
-        [ordered]@{ name = 'Thornswood Client Runtime'; version = '1.0.0'; optional = $false; domainName = 'skyrimspecialedition'
-            source = [ordered]@{ type = 'nexus'; modId = 192762; fileId = 809366; md5 = 'c515679068f6563750b1ca1f9260031f'; fileSize = 148896610; logicalFilename = 'Thornswood Client Runtime'; updatePolicy = 'exact'; tag = 'Km2wtoJLmxn' }
-            author = 'EvilPatrick06'; details = [ordered]@{ category = 'Utilities'; type = '' }; phase = 0 },
-        [ordered]@{ name = ('A Fishing Mod, ' + $E + 'dition'); version = '1.0.0'; optional = $false; domainName = 'skyrimspecialedition'
-            source = [ordered]@{ type = 'nexus'; modId = 47618; fileId = 191234; md5 = 'fa1fe7613d21ab5826d4a3a3b258f14a'; fileSize = 1000; logicalFilename = 'Fishing In Skyrim'; updatePolicy = 'exact'; tag = 'abcDEF12345' }
-            author = 'Someone'; details = [ordered]@{ category = 'Gameplay'; type = '' }; phase = 0 },
-        [ordered]@{ name = 'A Hashed Mod'; version = '2.0'; optional = $true; domainName = 'skyrimspecialedition'
-            source = [ordered]@{ type = 'nexus'; modId = 1111; fileId = 2222; md5 = '00000000000000000000000000000001'; fileSize = 10; logicalFilename = 'Hashed'; updatePolicy = 'exact'; tag = 'zzz' }
-            hashes = @([ordered]@{ path = 'a.esp'; md5 = '00000000000000000000000000000002' }); author = 'Someone'; details = [ordered]@{ category = 'Gameplay'; type = '' }; phase = 1 }
-    )
-    modRules = @([ordered]@{ type = 'before'; reference = [ordered]@{ fileExpression = 'Thornswood Content 192001 1.2 2026-09-26T22-15Z EwgfAezil'; fileMD5 = 'ee881bf2a869d0810113a82ca1405445'; logicalFileName = 'Thornswood Content'; versionMatch = '1.2.0' }
-                           source = [ordered]@{ fileMD5 = 'fa1fe7613d21ab5826d4a3a3b258f14a'; logicalFileName = 'Fishing In Skyrim'; versionMatch = '1.0.0' } })
-    tools = @(); plugins = @(); pluginRules = [ordered]@{ plugins = @(); groups = @() }; collectionConfig = [ordered]@{ recommendNewProfile = $true; referenceTagScheme = 'v1' }
-}
-$cj = Join-Path $T 'fixture\collection.json'
-# Written by node, so the fixture is in the layout Vortex writes and the round trip is the real one.
-Put (Join-Path $T 'fixture-in.json') ($fixture | ConvertTo-Json -Depth 8)
-New-Item -ItemType Directory -Force -Path (Join-Path $T 'fixture\patches\Thornswood Content'), (Join-Path $T 'fixture\bundled') | Out-Null
-& $node.Source -e "const fs=require('fs');fs.writeFileSync(process.argv[2], JSON.stringify(JSON.parse(fs.readFileSync(process.argv[1],'utf8')), undefined, 2))" (Join-Path $T 'fixture-in.json') $cj
-Put (Join-Path $T 'fixture\patches\Thornswood Content\Thornswood-Content.esp.diff') 'BSDIFF40'
-
 # The mapping against the payload Vortex's toV3CollectionPayload makes of it.
 $sw = Join-Path $T 'swap-runtime.json'
 Put $sw ('[{"modId":"192762","fileId":"812346","version":"1.0.2","md5":"' + $md5 + '","fileSize":300000,"logicalFilename":"Thornswood Client Runtime"}]')
 $o1 = Join-Path $T 'map-collection.json'; $o2 = Join-Path $T 'map-payload.json'
 $said = NodeSaid $js $cj $sw $o1 $o2
-Yes 'nexus-collection.js changes only the runtime entry''s version, file id, md5 and size' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ('Thornswood Client Runtime' + "`t" + 'version' + "`t" + '1.0.0' + "`t" + '1.0.2|Thornswood Client Runtime' + "`t" + 'source.fileId' + "`t" + '809366' + "`t" + '812346|Thornswood Client Runtime' + "`t" + 'source.md5' + "`t" + 'c515679068f6563750b1ca1f9260031f' + "`t" + $md5 + '|Thornswood Client Runtime' + "`t" + 'source.fileSize' + "`t" + '148896610' + "`t" + '300000'))
+Yes 'nexus-collection.js moves the runtime entry and reports its changed archive fields' ($LASTEXITCODE -eq 0 -and (@($said | Select-Object -First 4) -join '|') -eq ('Thornswood Client Runtime' + "`t" + 'version' + "`t" + '1.0.0' + "`t" + '1.0.2|Thornswood Client Runtime' + "`t" + 'source.fileId' + "`t" + '809366' + "`t" + '812346|Thornswood Client Runtime' + "`t" + 'source.md5' + "`t" + 'c515679068f6563750b1ca1f9260031f' + "`t" + $md5 + '|Thornswood Client Runtime' + "`t" + 'source.fileSize' + "`t" + '148896610' + "`t" + '300000'))
+$tagLine = @($said)[-1] -split "`t"
+Yes 'the moved runtime gets a fresh tag, reported as its fifth change' (@($said).Count -eq 5 -and $tagLine.Count -eq 4 -and $tagLine[1] -ceq 'source.tag' -and $tagLine[2] -ceq 'Km2wtoJLmxn' -and $tagLine[3] -cmatch '^[A-Za-z0-9_-]{10}$' -and $tagLine[3] -cne $tagLine[2])
 $wantPayload = '{"adult_content":false,"collection_manifest":{"info":{"author":"EvilPatrick06","author_url":null,"name":"Thornswood","description":null,"summary":null,"domain_name":"skyrimspecialedition","game_versions":["1.6.1170.0"]},"mods":[' +
     '{"name":"Thornswood Content","version":"1.2","optional":false,"domain_name":"skyrimspecialedition","source":{"type":"nexus","mod_id":"192001","file_id":"811029","md5":"ee881bf2a869d0810113a82ca1405445","file_size":null,"update_policy":"exact","logical_filename":"Thornswood Content","file_expression":null,"url":null,"adult_content":null},"author":"EvilPatrick06"},' +
     '{"name":"Thornswood Client Runtime","version":"1.0.2","optional":false,"domain_name":"skyrimspecialedition","source":{"type":"nexus","mod_id":"192762","file_id":"812346","md5":"' + $md5 + '","file_size":null,"update_policy":"exact","logical_filename":"Thornswood Client Runtime","file_expression":null,"url":null,"adult_content":null},"author":"EvilPatrick06"},' +
@@ -393,7 +452,7 @@ $wantPayload = '{"adult_content":false,"collection_manifest":{"info":{"author":"
     '{"name":"A Hashed Mod","version":"2.0","optional":true,"domain_name":"skyrimspecialedition","source":{"type":"nexus","mod_id":"1111","file_id":"2222","md5":"00000000000000000000000000000001","file_size":null,"update_policy":"exact","logical_filename":"Hashed","file_expression":null,"url":null,"adult_content":null},"author":"Someone"}' +
     ']},"collection_schema_id":1}'
 Yes 'the collection_data is Vortex''s mapping: empty strings to null, ids as strings, file_size dropped by filterInfo, schema 1' ((Test-Path -LiteralPath $o2) -and ([IO.File]::ReadAllText($o2, [Text.Encoding]::UTF8)) -ceq $wantPayload)
-& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),t=fs.readFileSync(process.argv[2],'utf8'),b=JSON.parse(t);const layout=t===JSON.stringify(b,undefined,2);const r=b.mods[1];r.version='1.0.0';r.source.fileId=809366;r.source.md5='c515679068f6563750b1ca1f9260031f';r.source.fileSize=148896610;process.exit(layout&&JSON.stringify(a)===JSON.stringify(b)?0:1)" $cj $o1
+& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),t=fs.readFileSync(process.argv[2],'utf8'),b=JSON.parse(t);const layout=t===JSON.stringify(b,undefined,2);const r=b.mods[1];r.version='1.0.0';r.source.fileId=809366;r.source.md5='c515679068f6563750b1ca1f9260031f';r.source.fileSize=148896610;r.source.tag=a.mods[1].source.tag;process.exitCode=layout&&JSON.stringify(a)===JSON.stringify(b)?0:1" $cj $o1
 Yes 'and the rest of collection.json is as it was, in the layout Vortex writes' ($LASTEXITCODE -eq 0)
 Put $sw ('[{"modId":"1111","fileId":"999","version":"9","md5":"' + $md5 + '","fileSize":1,"logicalFilename":"x"}]')
 $null = & $node.Source $js $cj $sw (Join-Path $T 'no.json') (Join-Path $T 'no-payload.json') 2>$null
@@ -415,12 +474,14 @@ $said = NodeSaid $js $cj $sw $o1 $o2
 $want = @("patches.Thornswood-Content.esp`t023593E0`tdropped", "modRules[0].reference.fileMD5`tee881bf2a869d0810113a82ca1405445`t$md5",
     "modRules[0].reference.fileExpression`tThornswood Content 192001 1.2 2026-09-26T22-15Z EwgfAezil`t$tcExpr", "modRules[0].reference.versionMatch`t1.2.0`t1.3.0",
     "version`t1.2`t1.3", "source.fileId`t811029`t812399", "source.md5`tee881bf2a869d0810113a82ca1405445`t$md5", "source.fileSize`t660022`t1") | ForEach-Object { "Thornswood Content`t" + $_ }
-Yes 'a dropped patch goes, and the rule that names Thornswood Content gets the new md5, file name and version, each said' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ($want -join '|'))
-& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const c=b.mods[0],r=b.modRules[0];if('patches' in c)process.exit(2);if(JSON.stringify(r.source)!==JSON.stringify(a.modRules[0].source))process.exit(3);c.patches=a.mods[0].patches;c.version='1.2';Object.assign(c.source,{fileId:811029,md5:'ee881bf2a869d0810113a82ca1405445',fileSize:660022});const k=Object.keys(c);k.splice(k.indexOf('patches'),1);k.splice(k.indexOf('source')+1,0,'patches');const o={};for(const x of k)o[x]=c[x];b.mods[0]=o;Object.assign(r.reference,{fileExpression:'Thornswood Content 192001 1.2 2026-09-26T22-15Z EwgfAezil',fileMD5:'ee881bf2a869d0810113a82ca1405445',versionMatch:'1.2.0'});process.exit(JSON.stringify(a)===JSON.stringify(b)?0:1)" $cj $o1
+Yes 'a dropped patch goes, and its ordering rule gets the changed archive fields' ($LASTEXITCODE -eq 0 -and @($said).Count -eq $want.Count + 1 -and (@($said | Select-Object -First $want.Count) -join '|') -eq ($want -join '|'))
+$tagLine = @($said)[-1] -split "`t"
+Yes 'the moved content archive also reports a fresh reference tag' ($tagLine.Count -eq 4 -and $tagLine[1] -ceq 'source.tag' -and $tagLine[2] -ceq 'QXsOYonzPMT' -and $tagLine[3] -cmatch '^[A-Za-z0-9_-]{10}$' -and $tagLine[3] -cne $tagLine[2])
+& $node.Source -e "(()=>{const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const c=b.mods[0],r=b.modRules[0];if('patches' in c){process.exitCode=2;return};if(JSON.stringify(r.source)!==JSON.stringify(a.modRules[0].source)){process.exitCode=3;return};c.patches=a.mods[0].patches;c.version='1.2';c.source.tag=a.mods[0].source.tag;Object.assign(c.source,{fileId:811029,md5:'ee881bf2a869d0810113a82ca1405445',fileSize:660022});const k=Object.keys(c);k.splice(k.indexOf('patches'),1);k.splice(k.indexOf('source')+1,0,'patches');const o={};for(const x of k)o[x]=c[x];b.mods[0]=o;Object.assign(r.reference,{fileExpression:'Thornswood Content 192001 1.2 2026-09-26T22-15Z EwgfAezil',fileMD5:'ee881bf2a869d0810113a82ca1405445',versionMatch:'1.2.0'});process.exitCode=JSON.stringify(a)===JSON.stringify(b)?0:1})()" $cj $o1
 Yes 'and nothing else in collection.json changes' ($LASTEXITCODE -eq 0)
 Put $sw (TcSwap '{"Thornswood-Content.esp":"023593e0"}' '')
 $said = NodeSaid $js $cj $sw $o1 $o2
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));process.exit(b.mods[0].patches['Thornswood-Content.esp']==='023593E0'&&b.modRules[0].reference.versionMatch==='1.3.0'?0:1)" $o1
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));process.exitCode=b.mods[0].patches['Thornswood-Content.esp']==='023593E0'&&b.modRules[0].reference.versionMatch==='1.3.0'?0:1" $o1
 Yes 'a patch whose file the new archive holds unchanged stays, with no line for it' ($LASTEXITCODE -eq 0 -and -not (@($said) -match '^Thornswood Content	patches'))
 foreach ($case in @(
         @((TcSwap '' ''), 'a patched entry whose new archive the swap does not describe', 'does not say what the new archive holds there'),
@@ -452,7 +513,7 @@ $cjMain = Join-Path $T 'main-file-collection.json'
 Put $sw ('[{"modId":"192762","fileId":"812346","version":"1.0.2","md5":"' + $md5 + '","fileSize":300000,"logicalFilename":"Main File"}]')
 $o1 = Join-Path $T 'main-file-out.json'
 $said = NodeSaid $js $cjMain $sw $o1 (Join-Path $T 'main-file-payload.json')
-& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));process.exit(JSON.stringify(b.modRules[1])===JSON.stringify(a.modRules[1])&&b.modRules[2].reference.fileMD5===process.argv[3]&&b.modRules[2].reference.versionMatch==='1.0.2'?0:1)" $cjMain $o1 $md5
+& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));process.exitCode=JSON.stringify(b.modRules[1])===JSON.stringify(a.modRules[1])&&b.modRules[2].reference.fileMD5===process.argv[3]&&b.modRules[2].reference.versionMatch==='1.0.2'?0:1" $cjMain $o1 $md5
 Yes '#4200 a rule naming another mod by its md5 stays, though it shares the moved entry''s file name, and one naming the moved entry moves' ($LASTEXITCODE -eq 0 -and -not ((@($said) -join '|') -match 'modRules\[1\]') -and (@($said) -join '|') -match 'modRules\[2\]\.reference\.fileMD5')
 # Issue #4200: a swap onto a file id another entry already installs.
 Put $sw ('[{"modId":"192762","fileId":"191234","version":"1.0.2","md5":"' + $md5 + '","fileSize":300000,"logicalFilename":"Thornswood Client Runtime"}]')
@@ -468,11 +529,11 @@ function AddSpec([string]$fileId, [string]$plugin, [string]$after) {
     $p = if ($plugin) { ',"plugins":[{"name":' + (ConvertTo-Json $plugin) + ',"after":[' + (ConvertTo-Json $after) + ']}]' } else { '' }
     return '{"add":true,"modId":"1932","fileId":"' + $fileId + '","version":"1.3","md5":"' + $md5 + '","fileSize":52221104,"logicalFilename":"KS Hairdos Lite SE NoNPCs","name":"KS Hairdos Lite SE NoNPCs","author":"Brataccas","category":"Body, Face, and Hair","tag":"hairTag1234"' + $p + '}'
 }
-Put $addJson ('[' + (AddSpec '8662' $hair 'Dragonborn.esm') + ',' + (AddSpec '809224' 'cheddars_mashups.esl' $hair) + ']')
+Put $addJson ('[' + (AddSpec '8662' $hair 'Dragonborn.esm') + ',' + (AddSpec '809224' 'cheddars_mashups.esl' 'Dragonborn.esm') + ']')
 $o1 = Join-Path $T 'add-collection.json'; $o2 = Join-Path $T 'add-payload.json'
 $said = NodeSaid $js $cj $addJson $o1 $o2
-Yes 'nexus-collection.js adds two mods and their plugins, and says each' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ('KS Hairdos Lite SE NoNPCs' + "`tadded`t`tfile 8662|" + $hair + "`tplugin`t`tafter Dragonborn.esm|KS Hairdos Lite SE NoNPCs`tadded`t`tfile 809224|cheddars_mashups.esl`tplugin`t`tafter " + $hair))
-& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const e=b.mods[4];const want={name:'KS Hairdos Lite SE NoNPCs',version:'1.3',optional:false,domainName:'skyrimspecialedition',source:{type:'nexus',modId:1932,fileId:8662,md5:process.argv[3],fileSize:52221104,logicalFilename:'KS Hairdos Lite SE NoNPCs',updatePolicy:'exact',tag:'hairTag1234'},author:'Brataccas',details:{category:'Body, Face, and Hair',type:''},phase:0};if(JSON.stringify(e)!==JSON.stringify(want))process.exit(2);if(JSON.stringify(b.plugins)!==JSON.stringify([{name:process.argv[4],enabled:true},{name:'cheddars_mashups.esl',enabled:true}]))process.exit(3);if(JSON.stringify(b.pluginRules.plugins)!==JSON.stringify([{name:process.argv[4].toLowerCase(),after:['dragonborn.esm']},{name:'cheddars_mashups.esl',after:[process.argv[4].toLowerCase()]}]))process.exit(4);b.mods.splice(4,2);b.plugins=[];b.pluginRules.plugins=[];process.exit(JSON.stringify(a)===JSON.stringify(b)?0:1)" $cj $o1 $md5 $hair
+Yes 'nexus-collection.js adds two mods and their plugins, and says each' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ('KS Hairdos Lite SE NoNPCs' + "`tadded`t`tfile 8662|" + $hair + "`tplugin`t`tafter Dragonborn.esm|KS Hairdos Lite SE NoNPCs`tadded`t`tfile 809224|cheddars_mashups.esl`tplugin`t`tafter Dragonborn.esm"))
+& $node.Source -e "(()=>{const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const e=b.mods[4];const want={name:'KS Hairdos Lite SE NoNPCs',version:'1.3',optional:false,domainName:'skyrimspecialedition',source:{type:'nexus',modId:1932,fileId:8662,md5:process.argv[3],fileSize:52221104,logicalFilename:'KS Hairdos Lite SE NoNPCs',updatePolicy:'exact',tag:'hairTag1234'},author:'Brataccas',details:{category:'Body, Face, and Hair',type:''},phase:0};if(JSON.stringify(e)!==JSON.stringify(want)){process.exitCode=2;return};if(JSON.stringify(b.plugins)!==JSON.stringify([{name:'cheddars_mashups.esl',enabled:true},{name:process.argv[4],enabled:true}])){process.exitCode=3;return};if(JSON.stringify(b.pluginRules.plugins)!==JSON.stringify([{name:process.argv[4].toLowerCase(),after:['dragonborn.esm']},{name:'cheddars_mashups.esl',after:['dragonborn.esm']}])){process.exitCode=4;return};b.mods.splice(4,2);b.plugins=[];b.pluginRules.plugins=[];process.exitCode=JSON.stringify(a)===JSON.stringify(b)?0:1})()" $cj $o1 $md5 $hair
 Yes 'the entry is written as Vortex writes a basic install, each plugin goes on the end switched on, and its rule is lower case; nothing else changes' ($LASTEXITCODE -eq 0)
 foreach ($case in @(
         @((AddSpec '8662' $hair 'Nowhere.esp'), 'a plugin to load after one the list does not name'),
@@ -500,7 +561,7 @@ Put $addJson ('[{"unlisted":["CBBE.esp","RaceMenuMorphsCBBE.esp"]},' + (AddSpec 
 $o1 = Join-Path $T 'unlisted-collection.json'; $o2 = Join-Path $T 'unlisted-payload.json'
 $said = NodeSaid $js $cj $addJson $o1 $o2
 Yes 'with "unlisted" naming it, the plugin is added and says it' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ('KS Hairdos Lite SE NoNPCs' + "`tadded`t`tfile 8662|" + $hair + "`tplugin`t`tafter RaceMenuMorphsCBBE.esp"))
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(JSON.stringify(b.plugins)!==JSON.stringify([{name:process.argv[2],enabled:true}]))process.exit(2);if(JSON.stringify(b.pluginRules.plugins)!==JSON.stringify([{name:process.argv[2].toLowerCase(),after:['racemenumorphscbbe.esp']}]))process.exit(3);process.exit(0)" $o1 $hair
+& $node.Source -e "(()=>{const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(JSON.stringify(b.plugins)!==JSON.stringify([{name:process.argv[2],enabled:true}])){process.exitCode=2;return};if(JSON.stringify(b.pluginRules.plugins)!==JSON.stringify([{name:process.argv[2].toLowerCase(),after:['racemenumorphscbbe.esp']}])){process.exitCode=3;return};process.exitCode=0})()" $o1 $hair
 Yes 'and only the new plugin goes on the list: the rule names the one off it, which stays off' ($LASTEXITCODE -eq 0)
 foreach ($case in @(
         @('[{"unlisted":["RaceMenuMorphsCBBE.esp"]}]', 'with nothing else to do', 'There are no swaps'),
@@ -515,17 +576,16 @@ foreach ($case in @(
 # Issue #2979: a binary patch on the entry that installs a plugin, recorded
 # the way Vortex records one: the file's path in the mod and the CRC-32 of the
 # archive's copy, after the entry's source.
-$ptJson = Join-Path $T 'patch.json'
-Put $ptJson '[{"patch":true,"fileId":"191234","path":"FishingInSkyrim.esp","crc":"0A1B2C3D"},{"patch":true,"fileId":"811029","path":"Second.esp","crc":"DEADBEEF"}]'
-$o1 = Join-Path $T 'patch-collection.json'; $o2 = Join-Path $T 'patch-payload.json'
-$said = NodeSaid $js $cj $ptJson $o1 $o2
-Yes 'nexus-collection.js adds a patch to an entry with none and to one that has one, and says each' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ('A Fishing Mod, ' + $E + "dition`tpatch`t`tFishingInSkyrim.esp CRC-32 0A1B2C3D|Thornswood Content`tpatch`t`tSecond.esp CRC-32 DEADBEEF"))
-& $node.Source -e "const fs=require('fs');const m=require(process.argv[4]);const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const f=b.mods[2],c=b.mods[0];if(Object.keys(f).join()!=='name,version,optional,domainName,source,patches,author,details,phase')process.exit(2);if(Object.keys(f.patches).join()!=='FishingInSkyrim.esp'||f.patches['FishingInSkyrim.esp']!=='0A1B2C3D')process.exit(3);if(Object.keys(c.patches).join()!=='Thornswood-Content.esp,Second.esp'||c.patches['Second.esp']!=='DEADBEEF')process.exit(4);const pay=fs.readFileSync(process.argv[3],'utf8');delete f.patches;delete c.patches['Second.esp'];process.exit(JSON.stringify(a)===JSON.stringify(b)&&pay===JSON.stringify(m.payloadOf(a))?0:1)" $cj $o1 $o2 $js
-Yes 'patches goes after the source as Vortex writes it, the payload does not change, and nothing else does' ($LASTEXITCODE -eq 0)
+Test-CollectionPatchOutput
+$o1 = $patchCollection; $o2 = $patchPayload
+& $node.Source -e "(()=>{const fs=require('fs');const m=require(process.argv[4]);const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const f=b.mods[2],c=b.mods[0];if(Object.keys(f).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'||Object.keys(c).join()!=='name,version,optional,domainName,source,hashes,patches,author,details,phase'){process.exitCode=2;return};if(Object.keys(f.patches).join()!=='FishingInSkyrim.esp'||f.patches['FishingInSkyrim.esp']!=='0A1B2C3D'){process.exitCode=3;return};if(Object.keys(c.patches).join()!=='Thornswood-Content.esp,Second.esp'||c.patches['Second.esp']!=='DEADBEEF'){process.exitCode=4;return};const pay=fs.readFileSync(process.argv[3],'utf8');delete f.patches;delete f.hashes;delete c.hashes;delete c.patches['Second.esp'];process.exitCode=JSON.stringify(a)===JSON.stringify(b)&&pay===JSON.stringify(m.payloadOf(a))?0:1})()" $cj $o1 $o2 $js
+Yes 'hashes goes after the source and patches after hashes as Vortex writes them, the payload does not change, and nothing else does' ($LASTEXITCODE -eq 0)
 foreach ($case in @(
         @('{"patch":true,"fileId":"811029","path":"thornswood-content.esp","crc":"0A1B2C3D"}', 'a file the entry already patches'),
         @('{"patch":true,"fileId":"5555","path":"x.esp","crc":"0A1B2C3D"}', 'a file no entry installs'),
-        @('{"patch":true,"fileId":"191234","path":"x.esp","crc":"0a1b2c3d"}', 'a CRC-32 that is not upper case hex'))) {
+        @('{"patch":true,"fileId":"191234","path":"x.esp","crc":"0a1b2c3d"}', 'a CRC-32 that is not upper case hex'),
+        @('{"patch":true,"fileId":"191234","path":"FishingInSkyrim.esp","crc":"0A1B2C3D"}', 'an entry with no list of the files it installs (#6888)'),
+        @(('{"replicate":true,"modId":"47618","fileId":"191234","hashes":[{"path":"Other.esp","md5":"' + ('1' * 32) + '"}]},{"patch":true,"fileId":"191234","path":"FishingInSkyrim.esp","crc":"0A1B2C3D"}'), 'a file the entry''s list does not name'))) {
     Put $ptJson ('[' + $case[0] + ']')
     Remove-Item -LiteralPath (Join-Path $T 'no.json') -ErrorAction SilentlyContinue
     $null = & $node.Source $js $cj $ptJson (Join-Path $T 'no.json') (Join-Path $T 'no-payload.json') 2>$null
@@ -543,7 +603,7 @@ Put $ruJson '[{"rule":true,"name":"cheddars_mashups.esl","after":["RaceCompatibi
 $o1 = Join-Path $T 'rule-out.json'; $o2 = Join-Path $T 'rule-payload.json'
 $said = NodeSaid $js $cjRule $ruJson $o1 $o2
 Yes 'nexus-collection.js replaces a plugin''s rule and says what it was and is' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ("cheddars_mashups.esl`trule`tafter immersive weapons.esp`tafter racecompatibility.esm"))
-& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));if(b.plugins.map(p=>p.name).join('|')!=='Water for ENB.esm|RaceCompatibility.esm|cheddars_mashups.esl|Immersive Weapons.esp')process.exit(2);if(JSON.stringify(b.pluginRules.plugins)!==JSON.stringify([{name:'immersive weapons.esp',after:['racecompatibility.esm']},{name:'cheddars_mashups.esl',after:['racecompatibility.esm']}]))process.exit(3);a.plugins=b.plugins;a.pluginRules=b.pluginRules;process.exit(JSON.stringify(a)===JSON.stringify(b)?0:1)" $cjRule $o1
+& $node.Source -e "(()=>{const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));if(b.plugins.map(p=>p.name).join('|')!=='Water for ENB.esm|RaceCompatibility.esm|cheddars_mashups.esl|Immersive Weapons.esp'){process.exitCode=2;return};if(JSON.stringify(b.pluginRules.plugins)!==JSON.stringify([{name:'immersive weapons.esp',after:['racecompatibility.esm']},{name:'cheddars_mashups.esl',after:['racecompatibility.esm']}])){process.exitCode=3;return};a.plugins=b.plugins;a.pluginRules=b.pluginRules;process.exitCode=JSON.stringify(a)===JSON.stringify(b)?0:1})()" $cjRule $o1
 Yes 'the plugin moves to straight after the plugin its rule names, the rule is lower case, and nothing else changes' ($LASTEXITCODE -eq 0)
 foreach ($case in @(
         @('{"rule":true,"name":"Nowhere.esl","after":["RaceCompatibility.esm"]}', 'a plugin the list does not name', 'does not name Nowhere\.esl'),
@@ -562,24 +622,47 @@ foreach ($case in @(
 Put $ruJson '[{"unlisted":["RaceMenuMorphsCBBE.esp"]},{"rule":true,"name":"cheddars_mashups.esl","after":["RaceCompatibility.esm","RaceMenuMorphsCBBE.esp"]}]'
 $o1 = Join-Path $T 'rule-unlisted-out.json'
 $said = NodeSaid $js $cjRule $ruJson $o1 (Join-Path $T 'rule-unlisted-payload.json')
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(b.plugins.map(p=>p.name).join('|')!=='Water for ENB.esm|RaceCompatibility.esm|cheddars_mashups.esl|Immersive Weapons.esp')process.exit(2);process.exit(JSON.stringify(b.pluginRules.plugins[1])===JSON.stringify({name:'cheddars_mashups.esl',after:['racecompatibility.esm','racemenumorphscbbe.esp']})?0:3)" $o1
+& $node.Source -e "(()=>{const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(b.plugins.map(p=>p.name).join('|')!=='Water for ENB.esm|RaceCompatibility.esm|cheddars_mashups.esl|Immersive Weapons.esp'){process.exitCode=2;return};process.exitCode=JSON.stringify(b.pluginRules.plugins[1])===JSON.stringify({name:'cheddars_mashups.esl',after:['racecompatibility.esm','racemenumorphscbbe.esp']})?0:3})()" $o1
 Yes 'a rule may name a plugin "unlisted" gives, and the plugin is placed by the ones of the list' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ("cheddars_mashups.esl`trule`tafter immersive weapons.esp`tafter racecompatibility.esm, racemenumorphscbbe.esp"))
 Put $ruJson '[{"unlisted":["Immersive Weapons.esp"]},{"rule":true,"name":"cheddars_mashups.esl","after":["RaceCompatibility.esm"]}]'
 Remove-Item -LiteralPath (Join-Path $T 'no.json') -ErrorAction SilentlyContinue
 $err = (& $node.Source $js $cjRule $ruJson (Join-Path $T 'no.json') (Join-Path $T 'no-payload.json') 2>&1) -join ' '
 Yes 'an "unlisted" plugin the list has is refused, saying so, and nothing is written' ($LASTEXITCODE -eq 1 -and $err -match 'which the plugin list has, so it is not installed off the list' -and -not (Test-Path -LiteralPath (Join-Path $T 'no.json')))
+# #6090: a plugin installed off the list may be given a rule itself, as
+# revision 9's CBBE.esp is (#4728). It has no place in the list to move to,
+# so the list stays as it was and only the rule changes.
+Put $ruJson '[{"unlisted":["CBBE.esp"]},{"rule":true,"name":"CBBE.esp","after":["RaceCompatibility.esm"]}]'
+$o1 = Join-Path $T 'rule-off-list-out.json'
+Remove-Item -LiteralPath $o1 -ErrorAction SilentlyContinue
+$said = NodeSaid $js $cjRule $ruJson $o1 (Join-Path $T 'rule-off-list-payload.json')
+$code = $LASTEXITCODE
+$ok = $false
+if ($code -eq 0 -and (Test-Path -LiteralPath $o1)) {
+    & $node.Source -e "(()=>{const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));if(JSON.stringify(b.plugins)!==JSON.stringify(a.plugins)){process.exitCode=2;return};if(JSON.stringify(b.pluginRules.plugins)!==JSON.stringify(a.pluginRules.plugins.concat([{name:'cbbe.esp',after:['racecompatibility.esm']}]))){process.exitCode=3;return};a.pluginRules=b.pluginRules;process.exitCode=JSON.stringify(a)===JSON.stringify(b)?0:1})()" $cjRule $o1
+    $ok = ($LASTEXITCODE -eq 0)
+}
+Yes '#6090 a plugin "unlisted" gives may be given a rule, the list stays as it was, and only the rule is added' ($code -eq 0 -and $ok -and (@($said) -join '|') -eq ("CBBE.esp`trule`tafter `tafter racecompatibility.esm"))
 
 # Issue #3649: a mod taken out, with the plugins its hashes put in Data.
+# Since #4191 each one carries its file name on Nexus, as New-NexusRevision.ps1
+# reads it from the v1 file record, and the plugins' masters come with it.
+$hashedExpr = 'Hashed 1111 2.0 2026-01-01T00-00Z Tok2222'
+function RmSpec([string]$id, [string]$expr = $hashedExpr, [string]$masters = '') {
+    $x = if ($expr) { ',"fileExpression":' + (ConvertTo-Json $expr) } else { '' }
+    $m = if ($masters) { ',{"masters":' + $masters + '}' } else { '' }
+    return '[{"remove":true,"modId":"' + $id + '"' + $x + '}' + $m + ']'
+}
 $rmJson = Join-Path $T 'remove.json'
-Put $rmJson '[{"remove":true,"modId":"1111"}]'
+Put $rmJson (RmSpec '1111')
 $o1 = Join-Path $T 'remove-collection.json'; $o2 = Join-Path $T 'remove-payload.json'
 $said = NodeSaid $js $cj $rmJson $o1 $o2
-& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));if(b.mods.some(m=>m.source.modId===1111))process.exit(2);a.mods=a.mods.filter(m=>m.source.modId!==1111);process.exit(JSON.stringify(a)===JSON.stringify(b)?0:1)" $cj $o1
+& $node.Source -e "(()=>{const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));if(b.mods.some(m=>m.source.modId===1111)){process.exitCode=2;return};a.mods=a.mods.filter(m=>m.source.modId!==1111);process.exitCode=JSON.stringify(a)===JSON.stringify(b)?0:1})()" $cj $o1
 Yes 'nexus-collection.js takes the hashed mod out, says so, and changes nothing else' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ("A Hashed Mod`tremoved`t`tfile 2222"))
 $cjp = Join-Path $T 'remove-plugins.json'
 & $node.Source -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));c.plugins=[{name:'A.esp',enabled:true},{name:'b.esp',enabled:true}];fs.writeFileSync(process.argv[2],JSON.stringify(c,undefined,2))" $cj $cjp
+Put $rmJson (RmSpec '1111' $hashedExpr '{"b.esp":["Skyrim.esm"]}')
 $said = NodeSaid $js $cjp $rmJson $o1 $o2
-& $node.Source -e "const b=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.exit(JSON.stringify(b.plugins)===JSON.stringify([{name:'b.esp',enabled:true}])?0:1)" $o1
+& $node.Source -e "const b=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.exitCode=JSON.stringify(b.plugins)===JSON.stringify([{name:'b.esp',enabled:true}])?0:1" $o1
 Yes 'its plugin comes off the plugin list whatever its case, and the rest stay' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ("A Hashed Mod`tremoved`t`tfile 2222|A.esp`tplugin`t`tremoved"))
 & $node.Source -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));c.plugins=[{name:'a.esp',enabled:true},{name:'b.esp',enabled:true}];c.pluginRules.plugins=[{name:'b.esp',after:['a.esp']}];fs.writeFileSync(process.argv[2],JSON.stringify(c,undefined,2))" $cj $cjp
 Remove-Item -LiteralPath (Join-Path $T 'no.json') -ErrorAction SilentlyContinue
@@ -591,10 +674,46 @@ foreach ($case in @(
         @($cj, '192762', 'no file hashes'),
         @($cjp, '47618', 'a mod rule naming it'),
         @($cj, '5555', 'no entry'))) {
-    Put $rmJson ('[{"remove":true,"modId":"' + $case[1] + '"}]')
+    Put $rmJson (RmSpec $case[1] ('File of ' + $case[1]) '{"b.esp":["Skyrim.esm"]}')
     Remove-Item -LiteralPath (Join-Path $T 'no.json') -ErrorAction SilentlyContinue
     $null = & $node.Source $js $case[0] $rmJson (Join-Path $T 'no.json') (Join-Path $T 'no-payload.json') 2>$null
     Yes ('taking out a mod with ' + $case[2] + ' is refused, and nothing is written') ($LASTEXITCODE -eq 1 -and -not (Test-Path -LiteralPath (Join-Path $T 'no.json')))
+}
+
+# Issue #4191, the three things -Remove did not look at. The mod's plugin
+# another entry still brings (Immersive Armors and its Script Free and
+# Skypatched file both bring the Hothtrooper44 plugins), a plugin left in the
+# revision that has it as a master, and a mod rule that names it by its file
+# name on Nexus alone.
+$cjs = Join-Path $T 'remove-shared.json'
+& $node.Source -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));c.mods.push({name:'A Script Free Mod',version:'1.0',optional:false,domainName:'skyrimspecialedition',source:{type:'nexus',modId:3333,fileId:4444,md5:'00000000000000000000000000000003',fileSize:10,logicalFilename:'Script Free',updatePolicy:'exact',tag:'yyy'},hashes:[{path:'A.esp',md5:'00000000000000000000000000000004'}],author:'Someone',details:{category:'Gameplay',type:''},phase:1});c.plugins=[{name:'A.esp',enabled:true},{name:'b.esp',enabled:true}];fs.writeFileSync(process.argv[2],JSON.stringify(c,undefined,2))" $cj $cjs
+Put $rmJson (RmSpec '1111' $hashedExpr '{"b.esp":["Skyrim.esm","A.esp"]}')
+$said = NodeSaid $js $cjs $rmJson $o1 $o2
+& $node.Source -e "const b=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));process.exitCode=JSON.stringify(b.plugins)===JSON.stringify([{name:'A.esp',enabled:true},{name:'b.esp',enabled:true}])&&!b.mods.some(m=>m.source.modId===1111)&&b.mods.some(m=>m.source.modId===3333)?0:1" $o1
+Yes '#4191 a plugin another entry''s hashes bring stays on the list when the mod is taken out, and says why' ($LASTEXITCODE -eq 0 -and (@($said) -join '|') -eq ("A Hashed Mod`tremoved`t`tfile 2222|A.esp`tplugin`t`tkept, A Script Free Mod installs it too"))
+$cjm = Join-Path $T 'remove-masters.json'
+& $node.Source -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));c.plugins=[{name:'A.esp',enabled:true},{name:'b.esp',enabled:true}];fs.writeFileSync(process.argv[2],JSON.stringify(c,undefined,2))" $cj $cjm
+foreach ($case in @(
+        @($cjm, '{"b.esp":["Skyrim.esm","A.esp"]}', '', 'a plugin left on the list has its plugin as a master', 'b\.esp, which the revision still installs, has A\.esp as a master'),
+        @($cjm, '{"b.esp":["Skyrim.esm"],"c.esp":["a.esp"]}', '["c.esp"]', 'a plugin installed off the list has its plugin as a master', 'c\.esp, which the revision still installs, has A\.esp as a master'),
+        @($cjm, '', '', 'no masters are given for the plugins left', 'nothing says which masters b\.esp has'),
+        @($cjm, '{"a.esp":[]}', '', 'a plugin left has no masters given', 'nothing says which masters b\.esp has'))) {
+    $spec = RmSpec '1111' $hashedExpr $case[1]
+    if ($case[2]) { $spec = $spec.Substring(0, $spec.Length - 1) + ',{"unlisted":' + $case[2] + '}]' }
+    Put $rmJson $spec
+    Remove-Item -LiteralPath (Join-Path $T 'no.json') -ErrorAction SilentlyContinue
+    $err = (& $node.Source $js $case[0] $rmJson (Join-Path $T 'no.json') (Join-Path $T 'no-payload.json') 2>&1) -join ' '
+    Yes ('#4191 taking out a mod when ' + $case[3] + ' is refused, saying so, and nothing is written') ($LASTEXITCODE -eq 1 -and $err -match $case[4] -and -not (Test-Path -LiteralPath (Join-Path $T 'no.json')))
+}
+$cjx = Join-Path $T 'remove-by-name.json'
+& $node.Source -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));c.modRules.push({type:'after',reference:{fileExpression:process.argv[3],versionMatch:'2.0.0'},source:{fileMD5:'fa1fe7613d21ab5826d4a3a3b258f14a',logicalFileName:'Fishing In Skyrim',versionMatch:'1.0.0'}});fs.writeFileSync(process.argv[2],JSON.stringify(c,undefined,2))" $cj $cjx $hashedExpr
+foreach ($case in @(
+        @((RmSpec '1111'), 'a mod rule names it by its file name on Nexus alone', '1 of the collection''s mod rules name A Hashed Mod'),
+        @((RmSpec '1111' ''), 'it comes with no file name on Nexus', 'gives no fileExpression for A Hashed Mod'))) {
+    Put $rmJson $case[0]
+    Remove-Item -LiteralPath (Join-Path $T 'no.json') -ErrorAction SilentlyContinue
+    $err = (& $node.Source $js $cjx $rmJson (Join-Path $T 'no.json') (Join-Path $T 'no-payload.json') 2>&1) -join ' '
+    Yes ('#4191 taking out a mod when ' + $case[1] + ' is refused, saying so, and nothing is written') ($LASTEXITCODE -eq 1 -and $err -match $case[2] -and -not (Test-Path -LiteralPath (Join-Path $T 'no.json')))
 }
 
 if (-not $sz) { Skip 'the collection revision runs: 7-Zip is not on this machine'; Done }
@@ -627,7 +746,7 @@ YesR 'with -DropPatch, -WhatIf builds collection_3.7z less the patch, says what 
 $x = Join-Path $T 'unpacked-tc'
 & $sz x -y ('-o' + $x) $built | Out-Null
 Yes 'its archive has no patch for Thornswood Content' ((Test-Path -LiteralPath (Join-Path $x 'collection.json')) -and -not (Test-Path -LiteralPath (Join-Path $x 'patches\Thornswood Content')))
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const c=b.mods[0],r=b.modRules[0].reference;const x=new RegExp('^Thornswood Content 192001 '+process.argv[3].replace('.','\\.')+' \\d{4}-\\d\\d-\\d\\dT\\d\\d-\\d\\dZ Tok'+process.argv[2]+'$');process.exit(!('patches' in c)&&c.source.fileId===Number(process.argv[2])&&c.source.md5===process.argv[4]&&r.fileMD5===process.argv[4]&&x.test(r.fileExpression)&&r.versionMatch===process.argv[3]+'.0'&&r.logicalFileName==='Thornswood Content'?0:1)" (Join-Path $x 'collection.json') $tcId $tcVer $tcMd5
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const c=b.mods[0],r=b.modRules[0].reference;const x=new RegExp('^Thornswood Content 192001 '+process.argv[3].replace('.','\\.')+' \\d{4}-\\d\\d-\\d\\dT\\d\\d-\\d\\dZ Tok'+process.argv[2]+'$');process.exitCode=!('patches' in c)&&c.source.fileId===Number(process.argv[2])&&c.source.md5===process.argv[4]&&r.fileMD5===process.argv[4]&&x.test(r.fileExpression)&&r.versionMatch===process.argv[3]+'.0'&&r.logicalFileName==='Thornswood Content'?0:1" (Join-Path $x 'collection.json') $tcId $tcVer $tcMd5
 Yes 'and its rule names the new archive by md5, its file name on Nexus and version, so Vortex finds it' ($LASTEXITCODE -eq 0)
 $n0 = Count
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Mod', '192762', '-FileId', '812345', '-Archive', $newFileArchive, '-WhatIf')
@@ -657,12 +776,29 @@ $rbMd5 = (Get-FileHash -LiteralPath $rebuilt -Algorithm MD5).Hash.ToLowerInvaria
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Mod', '192762', '-FileId', '812346', '-Archive', $rebuilt, '-WhatIf')
 YesR 'one of the same size with other bytes is refused too, by its md5' ($r.Code -eq 1 -and $r.Out -match ('is 300000 bytes, md5 ' + $rbMd5) -and $r.Out -match ('Nexus serves file id 812346 as 300000 bytes, md5 ' + $md5)) $r
 $n0 = Count
-$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '1111', '-WhatIf')
+# #4191: the plugins' masters come from the collection record when it follows
+# the revision this starts from, and the mod's file name on Nexus from v1.
+$colRecord = Join-Path $T 'collection-record.json'
+Put $colRecord '{"version":1,"collection":"7essxf","game":"skyrimspecialedition","revision":2,"mods":[],"plugins":[{"name":"a.esp","master":false,"light":false,"masters":["Skyrim.esm"],"after":[]}]}'
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '1111', '-CollectionRecord', $colRecord, '-WhatIf')
 YesR '-Remove -WhatIf builds the revision without the mod, with the same files, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'A Hashed Mod, removed: file 2222' -and $r.Out -match 'the same 5 files and folders as revision 2' -and @(Writes @(Since $n0)).Count -eq 0) $r
+Yes '#4191 and it reads the file name on Nexus of the file it takes out, as a moved file''s is read' (@((Since $n0) | Where-Object { $_.method -eq 'GET' -and $_.path -eq '/v1/games/skyrimspecialedition/mods/1111/files/2222.json' }).Count -eq 1)
+YesR '#4191 and says the masters come from the record' ($r.Code -eq 0 -and $r.Out -match 'the plugins'' masters, by the record: 1 plugin') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '192001', '-WhatIf')
 YesR '-Remove of a mod with patches is refused, saying so' ($r.Code -eq 1 -and $r.Out -match 'Thornswood Content carries patches') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', 'x', '-WhatIf')
 YesR '-Remove of something that is not a mod number is refused' ($r.Code -eq 1 -and $r.Out -match '-Remove x is not a mod number') $r
+# #7524: -RemoveFile takes one entry out by the Nexus file it installs, for
+# a mod the revision carries twice (Engine Fixes' preloader and main file).
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-RemoveFile', '2222', '-CollectionRecord', $colRecord, '-WhatIf')
+YesR '#7524 -RemoveFile -WhatIf takes the entry out by its file, with the same files, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'A Hashed Mod, removed: file 2222' -and $r.Out -match 'the same 5 files and folders as revision 2' -and $r.Out -match 'the plugins'' masters, by the record: 1 plugin' -and @(Writes @(Since $n0)).Count -eq 0) $r
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-RemoveFile', '999', '-WhatIf')
+YesR '#7524 -RemoveFile of a file the revision does not install is refused' ($r.Code -eq 1 -and $r.Out -match 'has 0 entries for Nexus file 999, so there is no one entry to take out') $r
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-RemoveFile', '2222', '-Remove', '1111', '-WhatIf')
+YesR '#7524 -RemoveFile of a file whose mod -Remove names too is refused' ($r.Code -eq 1 -and $r.Out -match 'File 2222 is named in -RemoveFile and its mod 1111 in -Mod or -Remove') $r
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-RemoveFile', '0', '-WhatIf')
+YesR '#7524 -RemoveFile of something that is not a file id is refused' ($r.Code -eq 1 -and $r.Out -match '-RemoveFile needs a nonempty list of distinct positive Nexus file ids') $r
 # Issue #2969: with no -From the published revision comes from Nexus, as it
 # does in a cloud session, where there is no Vortex.
 Control @{ addRevision = @{ n = 2; id = 801014; status = 'published'; archive = $baseArchive } }
@@ -687,6 +823,17 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Mod', '192762', '-Fi
 YesR 'a revision with a mod whose page does not allow it in a collection is refused' ($r.Code -eq 1 -and $r.Out -match 'mod 1111 \(Mod 1111\): its page, read 2026-10-27, does not allow it in a collection') $r
 Perm @{ 1111 = 'allowed'; 1932 = 'allowed'; 47618 = 'not stated'; 192001 = 'ours'; 192762 = 'ours' }
 
+# Issue #4495: the revision's upload still being processed when the wait runs
+# out. This script takes no -UploadId, so the stop names none, and it says the
+# upload is on Nexus.
+Control @{ pollsUntilAvailable = 1000 }
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Mod', '192762', '-FileId', '812346', '-Archive', $newFileArchive, '-WaitSeconds', '1')
+Control @{ pollsUntilAvailable = 2 }
+$slow = [regex]::Match($r.Out, 'Upload ([0-9a-f-]{36}) was still being processed').Groups[1].Value
+YesR 'a revision whose upload is still being processed stops, makes no revision and names no switch the script does not take' ($r.Code -eq 1 -and $slow -and $r.Out -notmatch 'UploadId' -and $r.Out.Contains('A run of the same command again sends the archive as a new upload, and upload ' + $slow + ' stays on Nexus attached to nothing.') -and @((Since $n0) | Where-Object { $_.method -eq 'POST' -and $_.path -like '/v3/collections/*' }).Count -eq 0) $r
+YesR '  and says the upload is on Nexus, not that nothing was changed' ($r.Out.Contains('On Nexus from this run: upload ' + $slow + ', started and not available yet, attached to nothing.') -and $r.Out -notmatch 'Nothing was changed on Nexus') $r
+
 $n0 = Count
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Mod', '192762', '-FileId', '812346', '-Archive', $newFileArchive)
 $got = @(Since $n0)
@@ -694,14 +841,14 @@ YesR 'the real run makes revision 3 as a draft' ($r.Code -eq 0 -and $r.Out -matc
 $order = @($got | Where-Object { $_.method -ne 'GET' -and $_.path -ne '/v2/graphql' } | ForEach-Object { $_.method + ' ' + ($_.path -replace '[0-9a-f]{8}-[0-9a-f-]{27}', 'ID') })
 Yes ('it uploads with md5 and then makes the revision: ' + ($order -join ', ')) (($order -join '|') -eq 'POST /v3/uploads|PUT /s3/single/ID|POST /v3/uploads/ID/finalise|POST /v3/collections/515846/revisions')
 $st = State
-$up = @($st.uploads | Where-Object { $_.filename -eq 'collection_3.7z' }) | Select-Object -First 1
+$up = @($st.uploads | Where-Object { $_.filename -eq 'collection_3.7z' -and $_.claimed }) | Select-Object -First 1
 $saved = if ($up) { Join-Path $T ('save\' + $up.id + '.bin') } else { '' }
 Yes 'the upload is the archive built, bound to its md5' ($up -and $up.md5 -eq (Get-FileHash -LiteralPath $built -Algorithm MD5).Hash.ToLowerInvariant() -and (Test-Path -LiteralPath $saved) -and (Get-FileHash -LiteralPath $saved).Hash -eq (Get-FileHash -LiteralPath $built).Hash)
 $x = Join-Path $T 'unpacked'
 & $sz x -y ('-o' + $x) $built | Out-Null
 Yes 'the archive holds collection.json, patches and the empty bundled folder, as Vortex packs them' ((Test-Path -LiteralPath (Join-Path $x 'collection.json')) -and (Test-Path -LiteralPath (Join-Path $x 'patches\Thornswood Content\Thornswood-Content.esp.diff')) -and (Test-Path -LiteralPath (Join-Path $x 'bundled') -PathType Container))
-& $node.Source -e "const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const r=b.mods[1];if(r.source.fileId!==812346||r.version!=='1.0.2')process.exit(2);r.version='1.0.0';r.source.fileId=809366;r.source.md5='c515679068f6563750b1ca1f9260031f';r.source.fileSize=148896610;process.exit(JSON.stringify(a)===JSON.stringify(b)?0:1)" $cj (Join-Path $x 'collection.json')
-Yes 'its collection.json is revision 2''s with only the runtime entry moved' ($LASTEXITCODE -eq 0)
+& $node.Source -e "(()=>{const fs=require('fs');const a=JSON.parse(fs.readFileSync(process.argv[1],'utf8')),b=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));const r=b.mods[1];if(r.source.fileId!==812346||r.version!=='1.0.2'){process.exitCode=2;return};r.version='1.0.0';r.source.fileId=809366;r.source.md5='c515679068f6563750b1ca1f9260031f';r.source.fileSize=148896610;r.source.tag=a.mods[1].source.tag;const i=b.info;if(i.description!=='## About\n\nA made-up collection for the harness.'||i.summary!=='A made-up collection.'||i.installInstructions!=='Add it in Vortex.'){process.exitCode=3;return};i.description=a.info.description;i.installInstructions=a.info.installInstructions;delete i.summary;process.exitCode=JSON.stringify(a)===JSON.stringify(b)?0:1})()" $cj (Join-Path $x 'collection.json')
+Yes 'its collection.json is revision 2''s with only the runtime entry moved, and the page''s text from the page record (#4537)' ($LASTEXITCODE -eq 0)
 $rv = (State).collection.revisions.PSObject.Properties['3']
 if ($rv) { $rv = $rv.Value }
 Yes 'the revision''s collection_data names the new runtime file' ($null -ne $rv -and $rv.status -eq 'draft' -and @($rv.data.collection_manifest.mods | Where-Object { $_.source.mod_id -eq '192762' -and $_.source.file_id -eq '812346' -and $_.source.md5 -eq $md5 }).Count -eq 1)
@@ -743,7 +890,7 @@ $built4 = Join-Path $T 'scratch\nexus-revision-7essxf\out\collection_4.7z'
 YesR '-Add -WhatIf downloads the draft, adds the mod from what Nexus says of it, builds collection_4.7z and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'revision 3, the draft' -and $r.Out -match 'KS Hairdos Lite SE by Brataccas, Body, Face, and Hair\): file id 8662, "KS Hairdos Lite SE NoNPCs" 1\.3, optional' -and $r.Out -match 'KS Hairdos Lite SE NoNPCs, added: file 8662' -and $r.Out -match 'which makes revision 4 a draft' -and @($got | Where-Object { $_.path -like '/cdn/collection/900003*' }).Count -eq 1 -and (Test-Path -LiteralPath $built4) -and @(Writes $got).Count -eq 0) $r
 $x4 = Join-Path $T 'unpacked4'
 & $sz x -y ('-o' + $x4) $built4 | Out-Null
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===8662);process.exit(e&&e.source.md5===process.argv[2]&&e.source.fileSize===Number(process.argv[3])&&e.author==='Brataccas'&&/^[0-9A-Za-z_-]{10}$/.test(e.source.tag)&&b.plugins.some(p=>p.name===process.argv[4]&&p.enabled)?0:1)" (Join-Path $x4 'collection.json') ((Get-FileHash -LiteralPath $hairArc -Algorithm MD5).Hash.ToLowerInvariant()) ((Get-Item -LiteralPath $hairArc).Length) $hair
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===8662);process.exitCode=e&&e.source.md5===process.argv[2]&&e.source.fileSize===Number(process.argv[3])&&e.author==='Brataccas'&&/^[0-9A-Za-z_-]{10}$/.test(e.source.tag)&&b.plugins.some(p=>p.name===process.argv[4]&&p.enabled)?0:1" (Join-Path $x4 'collection.json') ((Get-FileHash -LiteralPath $hairArc -Algorithm MD5).Hash.ToLowerInvariant()) ((Get-Item -LiteralPath $hairArc).Length) $hair
 Yes 'its entry has the archive''s md5 and size, a new tag, and the plugin switched on' ($LASTEXITCODE -eq 0)
 # Issue #4980: an -Add archive is held to the file Nexus serves as its file id.
 Control @{ serve = @{ '8662' = @{ path = (Join-Path $T 'fomod.7z'); name = 'fomod.7z' } } }
@@ -792,7 +939,12 @@ $eyesArc = Join-Path $T 'eyes.7z'
 Push-Location $fx; & $sz a -t7z -y $eyesArc '*' | Out-Null; Pop-Location
 $dgChoice = '{"type":"fomod","options":[{"name":"Options","groups":[{"name":"Add-ons","choices":[{"name":"Dawnguard","idx":0}]}]}]}'
 function AddEyes([string[]]$plugins, [string]$choices) {
-    $p = '[' + ((@($plugins) | ForEach-Object { '{"name":"' + $_ + '","after":["Dragonborn.esm"]}' }) -join ',') + ']'
+    $after = 'Dragonborn.esm'
+    $rows = foreach ($name in $plugins) {
+        [ordered]@{ name = $name; after = @($after) }
+        $after = $name
+    }
+    $p = ConvertTo-Json -InputObject @($rows) -Depth 4 -Compress
     Put $addJson ('[{"modId":1932,"fileId":8662,"archive":' + (ConvertTo-Json $eyesArc) + ',"plugins":' + $p + $(if ($choices) { ',"choices":' + $choices } else { '' }) + '}]')
     Control @{ serve = @{ '8662' = @{ path = $eyesArc; name = (Split-Path -Leaf $eyesArc) } } }
 }
@@ -801,7 +953,7 @@ $r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
 YesR 'a FOMOD archive with choices is added: its script runs with them and puts in Data the plugins named' ($r.Code -eq 0 -and $r.Out -match '2 plugin\(s\) by FOMOD, with the choices given' -and $r.Out -match 'which makes revision 4 a draft') $r
 $x4f = Join-Path $T 'unpacked4f'
 & $sz x -y ('-o' + $x4f) $built4 | Out-Null
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===8662);const k=Object.keys(e);process.exit(e.choices&&e.choices.type==='fomod'&&e.choices.options[0].groups[0].choices[0].name==='Dawnguard'&&k.indexOf('choices')===k.indexOf('source')+1&&b.plugins.some(p=>p.name==='EyesDG.esp')&&!b.plugins.some(p=>p.name==='EyesSerana.esp')?0:1)" (Join-Path $x4f 'collection.json')
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===8662);const k=Object.keys(e);process.exitCode=e.choices&&e.choices.type==='fomod'&&e.choices.options[0].groups[0].choices[0].name==='Dawnguard'&&k.indexOf('choices')===k.indexOf('source')+1&&b.plugins.some(p=>p.name==='EyesDG.esp')&&!b.plugins.some(p=>p.name==='EyesSerana.esp')?0:1" (Join-Path $x4f 'collection.json')
 Yes 'its entry carries the choices straight after its source, where Vortex writes them' ($LASTEXITCODE -eq 0)
 AddEyes @('Eyes.esp', 'EyesDG.esp', 'EyesSerana.esp') $dgChoice
 $r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
@@ -879,14 +1031,14 @@ $eyes2Arc = Join-Path $T 'eyes2.7z'
 Push-Location $fx2; & $sz a -t7z -y $eyes2Arc '*' | Out-Null; Pop-Location
 $given = '{"type":"fomod","options":[{"name":"Options","groups":[{"name":"Choose Version","choices":[{"name":"Complete","idx":0}]}]},{"name":"Complete","groups":[{"name":"Choose Version","choices":[{"name":"Complete - Full","idx":0}]}]},{"name":"Add-Ons","groups":[{"name":"Dawnguard Eyes","choices":[{"name":"Dawnguard","idx":0}]}]}]}'
 $vortexForm = '{"type":"fomod","options":[{"name":"Options","groups":[{"name":"Choose Version","choices":[{"name":"Complete","idx":0}]}]},{"name":"Complete","groups":[{"name":"Choose Version","choices":[{"name":"Complete - Full","idx":0}]}]},{"name":"Human","groups":[{"name":"Choose Version","choices":[]}]},{"name":"Add-Ons","groups":[{"name":"Dawnguard Eyes","choices":[{"name":"Dawnguard","idx":0}]},{"name":"Werewolf Eyes","choices":[]}]}]}'
-$eyes2Plugins = '[{"name":"Eyes.esp","after":["Dragonborn.esm"]},{"name":"EyesDG.esp","after":["Dragonborn.esm"]},{"name":"EyesFull.esp","after":["Dragonborn.esm"]}]'
+$eyes2Plugins = '[{"name":"Eyes.esp","after":["Dragonborn.esm"]},{"name":"EyesDG.esp","after":["Eyes.esp"]},{"name":"EyesFull.esp","after":["EyesDG.esp"]}]'
 Put $addJson ('[{"modId":1932,"fileId":8662,"archive":' + (ConvertTo-Json $eyes2Arc) + ',"plugins":' + $eyes2Plugins + ',"choices":' + $given + '}]')
 Control @{ serve = @{ '8662' = @{ path = $eyes2Arc; name = (Split-Path -Leaf $eyes2Arc) } } }
 $r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
 YesR 'a FOMOD archive added with only the answers picked is drafted' ($r.Code -eq 0 -and $r.Out -match '3 plugin\(s\) by FOMOD, with the choices given' -and $r.Out -match 'its answers as Vortex records them: 4 step\(s\), 5 group\(s\)') $r
 $x4v = Join-Path $T 'unpacked4v'
 & $sz x -y ('-o' + $x4v) $built4 | Out-Null
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===8662);process.exit(JSON.stringify(e.choices)===process.argv[2]?0:1)" (Join-Path $x4v 'collection.json') $vortexForm
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===8662);process.exitCode=JSON.stringify(e.choices)===process.argv[2]?0:1" (Join-Path $x4v 'collection.json') $vortexForm
 Yes '  its entry carries the answers as Vortex records them: every step, the hidden one too, and every group, with nothing picked as []' ($LASTEXITCODE -eq 0)
 # -Answers on a kept file: the draft revision with an entry for the archive
 # whose answers are the ones given, as revision 7 carried Improved Eyes'.
@@ -901,7 +1053,7 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $ansBase, '-BaseRevision', '3', '-An
 YesR '-Answers gives a kept file its answers as Vortex records them, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'mod 9141 file 23215 \(Eyes SSE\): 3 plugin\(s\) by FOMOD' -and $r.Out -match 'Eyes SSE, answers: 3 step\(s\), 3 group\(s\) -> 4 step\(s\), 5 group\(s\)' -and $r.Out -match 'which makes revision 4 a draft' -and @(Writes @(Since $n0)).Count -eq 0) $r
 $x4a = Join-Path $T 'unpacked4a'
 & $sz x -y ('-o' + $x4a) $built4 | Out-Null
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const i=b.mods.findIndex(m=>m.source.fileId===23215);const e=b.mods[i];const k=Object.keys(e);process.exit(JSON.stringify(e.choices)===process.argv[2]&&k.indexOf('choices')===k.indexOf('source')+1&&e.source.tag==='PehjAymmtD'&&i===b.mods.length-1?0:1)" (Join-Path $x4a 'collection.json') $vortexForm
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const i=b.mods.findIndex(m=>m.source.fileId===23215);const e=b.mods[i];const k=Object.keys(e);process.exitCode=JSON.stringify(e.choices)===process.argv[2]&&k.indexOf('choices')===k.indexOf('source')+1&&e.source.tag==='PehjAymmtD'&&i===b.mods.length-1?0:1" (Join-Path $x4a 'collection.json') $vortexForm
 Yes '  the entry keeps its place, its tag and its keys in order, and only its choices change' ($LASTEXITCODE -eq 0)
 AnswerEyes $eyes2Arc '["Eyes.esp","EyesFull.esp"]'
 $r = Run 'New-NexusRevision.ps1' @('-From', $ansBase, '-BaseRevision', '3', '-Answers', $ansJson, '-WhatIf')
@@ -982,18 +1134,62 @@ function Layout([string]$md5) {
 }
 Layout ((Get-FileHash -LiteralPath $lightBase -Algorithm MD5).Hash.ToLowerInvariant())
 Control @{ serve = @{ '191234' = @{ path = $fishArc; name = (Split-Path -Leaf $fishArc) } } }
+# The plugin record the light flags are held to: revision 3's, the one this
+# starts from (#4279).
+$script:plugRec = Join-Path $fl 'collection-plugins.json'
+function PlugRec([int]$rev) { Put $script:plugRec ('{"version":1,"collection":"7essxf","revision":' + $rev + ',"plugins":[{"name":"Fish-Light.esp","size":64,"sha256":"' + (Get-FileHash -LiteralPath (Join-Path $fishMod 'Fish-Light.esp') -Algorithm SHA256).Hash.ToLowerInvariant() + '"}]}') }
+PlugRec 2
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Layout', $lay, '-WhatIf')
+YesR '-SetLight with the plugin record of another revision is refused, naming both' ($r.Code -eq 1 -and $r.Out -match 'is the plugins of collection revision 2, and this starts from revision 3') $r
+Remove-Item -LiteralPath $script:plugRec
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Layout', $lay, '-WhatIf')
+YesR '  and with no plugin record at all' ($r.Code -eq 1 -and $r.Out -match 'there is no collection-plugins record at') $r
+PlugRec 3
+# #6888: a patch on an entry with no list of the files it installs is
+# refused, because Vortex would take a copy somebody already had as the
+# collection's and never patch it; -Replicate gives the entry its list.
 $n0 = Count
 $r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Layout', $lay, '-WhatIf')
+YesR '#6888 -SetLight on an entry with no list of its files is refused, naming -Replicate, before anything is downloaded' ($r.Code -eq 1 -and $r.Out -match 'carries no list of the files it installs' -and $r.Out -match '-Replicate 191234' -and @(Since $n0 | Where-Object { $_.path -eq '/cdn/file/191234' }).Count -eq 0) $r
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Replicate', '191234', '-Layout', $lay, '-WhatIf')
 $got = @(Since $n0)
 $crcM = [regex]::Match($r.Out, 'patch: FishingInSkyrim\.esp CRC-32 ([0-9A-F]{8})')
 $builtL = Join-Path $T 'scratch\nexus-revision-7essxf\out\collection_4.7z'
-YesR '-SetLight -WhatIf downloads the archive the layout names, patches the plugin, builds collection_4.7z and writes nothing' ($r.Code -eq 0 -and $crcM.Success -and $r.Out -match 'flags 0x00000001 -> 0x00000201' -and $r.Out -match 'and 2 more for the light flags' -and @($got | Where-Object { $_.path -eq '/v3/games/skyrimspecialedition/mod-file-versions/191234/download-link' -and $_.key -eq 'right' }).Count -eq 1 -and @($got | Where-Object { $_.path -eq '/cdn/file/191234' -and $_.key -eq 'none' }).Count -eq 1 -and (Test-Path -LiteralPath $builtL) -and @(Writes $got).Count -eq 0) $r
+YesR '-SetLight -Replicate -WhatIf downloads the archive the layout names, lists its files, patches the plugin, builds collection_4.7z and writes nothing' ($r.Code -eq 0 -and $crcM.Success -and $r.Out -match 'flags 0x00000001 -> 0x00000201' -and $r.Out -match 'and 2 more for the light flags' -and $r.Out -match 'file 191234: 2 files, by its basic installer' -and @($got | Where-Object { $_.path -eq '/v3/games/skyrimspecialedition/mod-file-versions/191234/download-link' -and $_.key -eq 'right' }).Count -eq 2 -and @($got | Where-Object { $_.path -eq '/cdn/file/191234' -and $_.key -eq 'none' }).Count -eq 2 -and (Test-Path -LiteralPath $builtL) -and @(Writes $got).Count -eq 0) $r
 $xl = Join-Path $T 'unpacked-light'
 & $sz x -y ('-o' + $xl) $builtL | Out-Null
 $want = Join-Path $fishMod 'FishingInSkyrim.esp'
 $crcHas = [regex]::Match((& $sz h -scrcCRC32 $want | Out-String), 'CRC32\s+for data:\s+([0-9A-F]{8})').Groups[1].Value
-& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===191234);process.exit(e&&e.patches&&e.patches['FishingInSkyrim.esp']===process.argv[2]&&Object.keys(e.patches).length===1?0:1)" (Join-Path $xl 'collection.json') $crcHas
-Yes 'its entry patches the plugin under the CRC-32 of the archive''s copy' ($LASTEXITCODE -eq 0 -and $crcM.Groups[1].Value -eq $crcHas)
+$md5Fish = (Get-FileHash -LiteralPath $want -Algorithm MD5).Hash.ToLowerInvariant()
+$md5Light = (Get-FileHash -LiteralPath (Join-Path $fishMod 'Fish-Light.esp') -Algorithm MD5).Hash.ToLowerInvariant()
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===191234);process.exitCode=e&&e.patches&&e.patches['FishingInSkyrim.esp']===process.argv[2]&&Object.keys(e.patches).length===1&&JSON.stringify(e.hashes)===JSON.stringify([{path:'Fish-Light.esp',md5:process.argv[4]},{path:'FishingInSkyrim.esp',md5:process.argv[3]}])&&Object.keys(e).indexOf('hashes')===Object.keys(e).indexOf('source')+1?0:1" (Join-Path $xl 'collection.json') $crcHas $md5Fish $md5Light
+Yes 'its entry lists the files its installer puts in its folder, each with the archive copy''s md5, and patches the plugin under the CRC-32 of the archive''s copy' ($LASTEXITCODE -eq 0 -and $crcM.Groups[1].Value -eq $crcHas)
+# #4500: the layout's run left the archive in the download cache, checked by
+# size and md5, so the same run downloads nothing and leaves the cache as it
+# found it.
+$cachedDir = Join-Path $script:nexusCache '191234'
+New-Item -ItemType Directory -Force -Path $cachedDir | Out-Null
+$cachedFish = Join-Path $cachedDir (Split-Path -Leaf $fishArc)
+Copy-Item -LiteralPath $fishArc -Destination $cachedFish -Force
+$cachedStamps = Join-Path $script:nexusCache 'md5-passed.tsv'
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Replicate', '191234', '-Layout', $lay, '-WhatIf')
+$got = @(Since $n0)
+$crcC = [regex]::Match($r.Out, 'patch: FishingInSkyrim\.esp CRC-32 ([0-9A-F]{8})')
+YesR '#4500 with the archive in the download cache, -SetLight -Replicate -WhatIf takes it from there and asks Nexus for no download' ($r.Code -eq 0 -and $crcC.Success -and $crcC.Groups[1].Value -eq $crcHas -and $r.Out -match 'file 191234: from the download cache' -and @($got | Where-Object { $_.path -like '*191234*' }).Count -eq 0 -and @(Writes $got).Count -eq 0) $r
+Yes '  and the cache keeps the archive and writes no stamps' ((Test-Path -LiteralPath $cachedFish) -and (Get-FileHash -LiteralPath $cachedFish -Algorithm MD5).Hash -eq (Get-FileHash -LiteralPath $fishArc -Algorithm MD5).Hash -and -not (Test-Path -LiteralPath $cachedStamps))
+# A cached file that is not the revision's archive is not used, and is not
+# this script's to delete: the archive is downloaded and the file stays.
+$wrongFish = Join-Path $cachedDir 'Fishing In Skyrim-47618-0-9.7z'
+Remove-Item -LiteralPath $cachedFish
+[IO.File]::WriteAllBytes($wrongFish, [byte[]](1..200 | ForEach-Object { [byte]($_ % 256) }))
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Replicate', '191234', '-Layout', $lay, '-WhatIf')
+$got = @(Since $n0)
+YesR '#4500 a cached file of another size or md5 is passed over: the archive is downloaded for both steps' ($r.Code -eq 0 -and $r.Out -notmatch 'from the download cache' -and @($got | Where-Object { $_.path -eq '/cdn/file/191234' }).Count -eq 2) $r
+Yes '  and the cache''s file stays as it was' ((Test-Path -LiteralPath $wrongFish) -and (Get-Item -LiteralPath $wrongFish).Length -eq 200)
+Remove-Item -LiteralPath $cachedDir -Recurse -Force
 # Read back the way Install-NexusRevision.ps1 applies it, with NexusLayout.cs.
 $diffPath = Join-Path $xl ('patches\A Fishing Mod, ' + $E + 'dition\FishingInSkyrim.esp.diff')
 $applied = Join-Path $fl 'applied.esp'
@@ -1016,13 +1212,39 @@ $onlyFlag = $ab.Length -eq $wb.Length -and [BitConverter]::ToUInt32($ab, 8) -eq 
 for ($i = 0; $onlyFlag -and $i -lt $wb.Length; $i++) { if (($i -lt 8 -or $i -gt 11) -and $ab[$i] -ne $wb[$i]) { $onlyFlag = $false } }
 Yes 'the patch, applied as Install-NexusRevision.ps1 applies it, gives the plugin with the light flag and nothing else changed' $onlyFlag
 foreach ($case in @(
-        @(@('-SetLight', 'Fish-Light.esp', '-Layout', $lay), 'is already light in A Fishing Mod', 'a plugin the archive already has light'),
+        @(@('-SetLight', 'Fish-Light.esp', '-Replicate', '191234', '-Layout', $lay), 'is already light in A Fishing Mod', 'a plugin the archive already has light'),
         @(@('-ClearLight', 'Nowhere.esp', '-Layout', $lay), 'puts no Nowhere\.esp in Data', 'a plugin the layout does not place'),
         @(@('-SetLight', 'FishingInSkyrim.esp'), 'need -Layout', 'no -Layout'),
         @(@('-SetLight', 'Fish.esl', '-Layout', $lay), 'is not a plugin file name', 'an .esl'),
         @(@('-SetLight', 'FishingInSkyrim.esp', '-ClearLight', 'FishingInSkyrim.esp', '-Layout', $lay), 'is named more than once', 'one plugin both set and cleared'))) {
     $r = Run 'New-NexusRevision.ps1' (@('-From', $lightBase) + $case[0] + @('-WhatIf'))
     YesR ('-SetLight or -ClearLight on ' + $case[2] + ' is refused') ($r.Code -eq 1 -and $r.Out -match $case[1]) $r
+}
+# #6888: -Replicate alone gives the entry its list and changes nothing else,
+# as the collection-record publisher checks a draft (--check-replicate).
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-Replicate', '191234', '-WhatIf')
+$repAfter = Join-Path $T 'replicate-after'; $repBefore = Join-Path $T 'replicate-before'
+& $sz x -y ('-o' + $repAfter) $builtL | Out-Null
+& $sz x -y ('-o' + $repBefore) $lightBase | Out-Null
+$checked = (& $node.Source $js '--check-replicate' $repBefore $repAfter '191234' 2>&1) -join ' '
+YesR '#6888 -Replicate -WhatIf builds a revision that only lists the entry''s files, which --check-replicate passes, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'replicate: its own installer -> 2 file hashes' -and $LASTEXITCODE -eq 0 -and $checked -match 'only the named entries' -and @(Writes @(Since $n0)).Count -eq 0) $r
+$checked = (& $node.Source $js '--check-replicate' $repBefore $repAfter '809366' 2>&1) -join ' '
+Yes '  and --check-replicate naming another mod stops' ($LASTEXITCODE -eq 1 -and $checked -match 'more than the file hashes|carried file hashes|no one entry|have no file hashes')
+foreach ($case in @(
+    @(@('-Replicate', '999'), 'no one entry', 'an absent mod'),
+    @(@('-Replicate', '0'), 'distinct positive', 'zero'),
+    @(@('-Replicate', '191234,191234'), 'distinct positive', 'duplicate targets'),
+    @(@('-Replicate', '47618'), 'no one entry', 'a mod number rather than a file id'),
+    @(@('-Replicate', '2222'), 'already carries the list', 'an entry that has its list'),
+    @(@('-Replicate', '191234', '-RefreshTag', '192762'), 'repairs identities alone', 'a tag repair'),
+    @(@('-Replicate', '191234', '-Remove', '47618'), 'named in -Replicate and its mod', 'a mod also taken out'),
+    @(@('-Replicate', '191234', '-RemoveFile', '191234'), 'named in -Replicate and in -RemoveFile', 'a file also taken out (#7524)'),
+    @(@('-Replicate', '191234', '-Publish', '3'), 'takes no', 'publishing'),
+    @(@('-Replicate', '191234', '-Discard', '3'), 'takes no', 'discarding'))) {
+    $n0 = Count
+    $r = Run 'New-NexusRevision.ps1' (@('-From', $lightBase) + $case[0] + @('-WhatIf'))
+    YesR ('#6888 -Replicate rejects ' + $case[2] + ' before writing') ($r.Code -eq 1 -and $r.Out -match $case[1] -and @(Writes @(Since $n0)).Count -eq 0) $r
 }
 Layout '00000000000000000000000000000000'
 $r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Layout', $lay, '-WhatIf')
@@ -1047,6 +1269,34 @@ $mut = @((Since $n0) | Where-Object { $_.path -eq '/v2/graphql' -and ([string]$_
 YesR '-Discard discards the draft with discardRevision and reads back that none is waiting' ($r.Code -eq 0 -and $r.Out -match 'Revision 4 is discarded, and no draft is waiting' -and $null -ne $mut -and $mut.key -eq 'right' -and [string]$mut.json.variables.collectionId -eq '515846' -and [int]$mut.json.variables.revisionNumber -eq 4 -and $null -eq (State).collection.draft -and $null -eq (State).collection.revisions.PSObject.Properties['4']) $r
 $r = Run 'New-NexusRevision.ps1' @('-Discard', '4')
 YesR 'discarding it again is refused' ($r.Code -eq 1 -and $r.Out -match 'Reading revision 4 was refused') $r
+
+# #6449: repair the published entry's identity without changing its archive.
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-RefreshTag', '192762', '-WhatIf')
+$tagAfter = Join-Path $T 'tag-after'
+$tagBefore = Join-Path $T 'tag-before'
+& $sz x -y ('-o' + $tagAfter) (Join-Path $T 'scratch/nexus-revision-7essxf/out/collection_4.7z') | Out-Null
+& $sz x -y ('-o' + $tagBefore) $draft3 | Out-Null
+& $node.Source $js '--check-tags' $tagBefore $tagAfter '192762'
+YesR '-RefreshTag -WhatIf builds an identity-only repair of the published revision, with no Nexus writes' ($r.Code -eq 0 -and $LASTEXITCODE -eq 0 -and @(Writes @(Since $n0)).Count -eq 0) $r
+# #6501: a run with no change switch stops on the "Say which" refusal, and
+# that refusal names every switch that would have made a revision, -RefreshTag
+# among them, before anything is written.
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-WhatIf')
+$sayWhich = [regex]::Match($r.Out, 'Say which [^\r\n]*').Value
+YesR 'with no change switch it stops and the refusal names -RefreshTag, before writing' ($r.Code -eq 1 -and $sayWhich -match '(?<![A-Za-z])-RefreshTag(?![A-Za-z])' -and @(Writes @(Since $n0)).Count -eq 0) $r
+foreach ($case in @(
+    @(@('-RefreshTag', '999'), 'no one entry', 'an absent mod'),
+    @(@('-RefreshTag', '0'), 'distinct positive', 'zero'),
+    @(@('-RefreshTag', '192762,192762'), 'distinct positive', 'duplicate targets'),
+    @(@('-RefreshTag', '192762', '-Rule', $ruJson), 'repairs identities alone', 'a rule change'),
+    @(@('-RefreshTag', '192762', '-Publish', '3'), 'takes no', 'publishing'),
+    @(@('-RefreshTag', '192762', '-Discard', '3'), 'takes no', 'discarding'))) {
+    $n0 = Count
+    $r = Run 'New-NexusRevision.ps1' ($case[0] + @('-WhatIf'))
+    YesR ('-RefreshTag rejects ' + $case[2] + ' before writing') ($r.Code -eq 1 -and $r.Out -match $case[1] -and @(Writes @(Since $n0)).Count -eq 0) $r
+}
 
 # ---- the key, across every run ---------------------------------------------------
 Yes ('no run printed the key, in ' + $script:outs.Count + ' runs') (@($script:outs | Where-Object { $_.Contains($KEY) }).Count -eq 0)

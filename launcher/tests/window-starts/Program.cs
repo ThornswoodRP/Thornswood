@@ -45,14 +45,65 @@ namespace Thornswood.Tests
 
         static int Main()
         {
-            AppBuilder.Configure<App>()
-                .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = true })
+            string[] argv = Environment.GetCommandLineArgs();
+
+            // launcher\tests\test-4409-setup-look.ps1: the install window in a
+            // contrast theme and at Windows' text sizes, and nothing else. Its
+            // text is shaped by Skia with this machine's fonts, as the launcher
+            // draws it: headless drawing's stand-in makes every letter about as
+            // wide as the text is high, so whether text fits would be measured
+            // on text nobody sees.
+            if (argv.Length > 1 && argv[1] == "setup-look")
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return SetupLook.Run();
+            }
+            // launcher\tests\test-4754-install-log.ps1: what the install says
+            // is in sight while it installs, and nothing else. Its text is
+            // shaped by Skia too, for the same reason.
+            if (argv.Length > 1 && argv[1] == "setup-log")
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return SetupLog.Run();
+            }
+
+            bool pictures = argv.Length > 1 && argv[1] == "news-pictures";
+            var builder = AppBuilder.Configure<App>();
+            if (pictures) builder.UseSkia();
+            builder.UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = !pictures })
                 .SetupWithoutStarting();
+
+            if (pictures)
+            {
+                NewsPictureChecks.Run(Check);
+                return fails == 0 ? 0 : 1;
+            }
+
+            if (argv.Length > 1 && argv[1] == "microphone-picker")
+            {
+                MicrophoneChecks.Run(Check);
+                return fails == 0 ? 0 : 1;
+            }
 
             // launcher\tests\test-4459-setup-keys.ps1: the install window
             // worked from the keyboard, and nothing else.
-            string[] argv = Environment.GetCommandLineArgs();
             if (argv.Length > 1 && argv[1] == "setup-keys") return SetupKeys.Run();
+            // launcher\tests\test-4550-play-after-quit.ps1: a key as the game
+            // closes does not press Play, and nothing else. The repository is
+            // the third argument, for the source the harness also reads.
+            if (argv.Length > 2 && argv[1] == "play-after-quit") return PlayAfterQuit.Run(argv[2]);
+            // launcher\tests\test-4693-setup-reader.ps1: the install window as
+            // a screen reader finds it, and nothing else.
+            if (argv.Length > 1 && argv[1] == "setup-reader") return SetupReader.Run();
+            // launcher\tests\test-4708-disabled-tooltips.ps1: a greyed
+            // control's tooltip shows when hovered, and nothing else.
+            if (argv.Length > 1 && argv[1] == "disabled-tips") return DisabledTips.Run();
 
             MainWindow win = null;
             Check("the window is made from its markup", () => win = new MainWindow());

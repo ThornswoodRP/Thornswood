@@ -36,6 +36,14 @@
        is refused; it comes back through the run's log as TWSEAL-LOG lines,
        held to their count and sha256 (a stand-in gh serves the log); the
        box half uses the signed ssh.exe by full path.
+   11. The two lanes (#6231): a ping and a verb verbs.json marks onlyReads
+       go to the broker's read lane, which runs beside the lane that runs
+       one verb at a time; nothing that changes the box is marked so; and
+       Gate.ps1, against stand-in pipes where they are files (not Windows,
+       where a real broker may hold the names), takes a line to the second
+       pipe only when the read lane hands it on, never prints @CHANGE, and
+       says the broker takes no callers when that pipe takes none in 20
+       seconds (it takes every caller in turn since #6242).
   Nothing connects anywhere and nothing outside the temp folder is touched.
 #>
 [CmdletBinding()]
@@ -92,6 +100,23 @@ Yes 'an enum value outside its list is refused' ((Words 'Deploy-DevGamemode -Npc
 # nothing else, never the folder it reads.
 Yes 'Read-LauncherStarts takes -Days, a number, and nothing else' ((Words 'Read-LauncherStarts -Days 7') -eq '-Days|7' -and (Words 'Read-LauncherStarts') -eq '' -and
     (Words 'Read-LauncherStarts -Days week') -eq 'REFUSED' -and (Words 'Read-LauncherStarts -Folder x') -eq 'REFUSED')
+# Where the cursor came up (#6200): the same, a number of days and nothing else.
+Yes 'Read-CursorLines takes -Days, a number, and nothing else' ((Words 'Read-CursorLines -Days 7') -eq '-Days|7' -and (Words 'Read-CursorLines') -eq '' -and
+    (Words 'Read-CursorLines -Days week') -eq 'REFUSED' -and (Words 'Read-CursorLines -Folder x') -eq 'REFUSED')
+# What the game wrote about mining (#4549): the same.
+Yes 'Read-MiningLines takes -Days, a number, and nothing else' ((Words 'Read-MiningLines -Days 7') -eq '-Days|7' -and (Words 'Read-MiningLines') -eq '' -and
+    (Words 'Read-MiningLines -Days week') -eq 'REFUSED' -and (Words 'Read-MiningLines -Folder x') -eq 'REFUSED')
+# The read-only listers of Skyrim's own data (#5736): a lister by its short
+# name and a server, never a path or a script of the caller's.
+Yes 'List-GameData takes a named lister and a server, and nothing else' ((Words 'List-GameData -Lister KillMoveIdles') -eq '-Lister|KillMoveIdles' -and
+    (Words 'List-GameData -Lister ToolRecords -Server dev') -eq '-Lister|ToolRecords|-Server|dev' -and
+    (Words 'List-GameData -Lister scripts/dev/List-CellRefs.py') -eq 'REFUSED' -and (Words 'List-GameData -Lister NoSuchLister') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500') -eq '-Lister|CellRefs|-Near|1a26f:Skyrim.esm,29255,-1992,2500' -and
+    (Words 'List-GameData -Lister CellRefs -Near C:/x,1,2,3') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif') -eq '-Lister|ModelNodes|-Models|Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif' -and
+    (Words 'List-GameData -Lister ModelNodes -Models Architecture/../../Thornswood-Last.nif') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister ModelNodes -Models C:/x.nif') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister KillMoveIdles -Runner x') -eq 'REFUSED')
 # The box's read only checks, which only One could run before (the cloud
 # reaches neither game port nor the box's shell): each takes nothing a caller
 # could steer, and Check-ProdParity sends its facts and report back.
@@ -120,8 +145,15 @@ Yes 'Rehearse-Restore takes -Which and a profile id in digits, never another bac
     (Words 'Rehearse-Restore -ProfileId 1 -Root x') -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Rehearse-Restore -ProfileId 1' -Verbs $verbs).Out -eq '-Out')
 Yes 'Set-InboundRules takes -Check and -Own, never another box, user, record or known_hosts' ((Words 'Set-InboundRules -Own -Check') -eq '-NoPause|-Own|-Check' -and
     (Words 'Set-InboundRules -Vps x') -eq 'REFUSED' -and (Words 'Set-InboundRules -Record x') -eq 'REFUSED' -and (Words 'Set-InboundRules -KnownHosts x') -eq 'REFUSED')
-Yes 'Setup-Discord runs on the box and only audits or checks: -Prune, -Posts, -Give and another guild wait for Patrick' ((Words 'Setup-Discord -Audit') -eq '-OnBox|-Audit' -and
-    (Words 'Setup-Discord -Prune') -eq 'REFUSED' -and (Words 'Setup-Discord -Posts') -eq 'REFUSED' -and (Words 'Setup-Discord -Give x') -eq 'REFUSED' -and (Words 'Setup-Discord -Guild 1') -eq 'REFUSED')
+# A plain run applies the plan's changes since the record, posts included
+# (#6961; the posts follow the repository without a hand step, Patrick,
+# 26 Nov 2026, page card q-6874-discord-posts-gate, A). -Record starts the
+# record. -Whole, which makes the live server the whole plan, is never a
+# gate line.
+Yes 'Apply-Discord runs on the box and applies the plan''s changes, audits, checks or starts the record: -Whole, -Prune, -Give and another guild wait for Patrick' ((Words 'Apply-Discord -Audit') -eq '-OnBox|-Audit' -and
+    (Words 'Apply-Discord') -eq '-OnBox' -and (Words 'Apply-Discord -Record') -eq '-OnBox|-Record' -and
+    (Words 'Apply-Discord -Whole') -eq 'REFUSED' -and (Words 'Apply-Discord -Posts') -eq 'REFUSED' -and
+    (Words 'Apply-Discord -Prune') -eq 'REFUSED' -and (Words 'Apply-Discord -Give x') -eq 'REFUSED' -and (Words 'Apply-Discord -Guild 1') -eq 'REFUSED')
 # The last box scripts a person ran from One with its ssh key (#2862, 1 Nov):
 # the nightly backup's install (#5168 waited on it), a deletion request, and
 # four reads. None takes a host, user, folder, task or passphrase file.
@@ -149,8 +181,10 @@ foreach ($check in 'Check-Roster', 'Check-Load', 'Check-ServerPriority', 'Charge
 }
 Yes 'Rotate-ServerPassword makes the site''s new password on the box after a ban, never one the caller types or names' ((Words 'Rotate-ServerPassword') -eq '-Yes' -and
     (Words 'Rotate-ServerPassword -Password') -eq 'REFUSED' -and (Words 'Rotate-ServerPassword -DocsRoot C:/x') -eq 'REFUSED' -and (Words 'Rotate-ServerPassword -Vps x') -eq 'REFUSED')
-Yes '  Check-Load never waits for Enter or watches, and Chargen-Log takes a line count only' ((Words 'Check-Load') -eq '-NoPause' -and (Words 'Check-Load -Watch 10') -eq 'REFUSED' -and
-    (Words 'Chargen-Log -Lines 200') -eq '-Lines|200' -and (Words 'Chargen-Log -Lines all') -eq 'REFUSED')
+Yes '  Check-Load never waits for Enter or watches, and Chargen-Log takes a line count, -Dev and a count of days only' ((Words 'Check-Load') -eq '-NoPause' -and (Words 'Check-Load -Watch 10') -eq 'REFUSED' -and
+    (Words 'Chargen-Log -Lines 200') -eq '-Lines|200' -and (Words 'Chargen-Log -Lines all') -eq 'REFUSED' -and
+    (Words 'Chargen-Log -Dev -Days 7') -eq '-Dev|-Days|7' -and (Words 'Chargen-Log -Days 0') -eq '-Days|0' -and
+    (Words 'Chargen-Log -Days all') -eq 'REFUSED' -and (Words 'Chargen-Log -Days 1000') -eq 'REFUSED')
 # What has a server's folder open, read on the box (#5211): live or dev, and
 # a minute of Defender's log, never a folder, a file or a process of the caller's.
 Yes 'Read-ServerHolders takes live or dev and a UTC minute of Defender''s log, never a folder, file or task' ((Words 'Read-ServerHolders') -eq '' -and
@@ -165,14 +199,18 @@ Yes '  it finds the server''s processes by the installer''s own rule and reads o
 Yes 'Check-Site takes nothing of the caller''s' ((Words 'Check-Site') -eq '-NoPause' -and (Words 'Check-Site -Who 1') -eq 'REFUSED' -and (Words 'Check-Site -Site x') -eq 'REFUSED')
 # Box keys and runners, renewed from the cloud and never made new (#2862,
 # Patrick's A on q-retire-box-keys, 31 Oct 2026).
-Yes 'Renew-BoxKey takes desk or notices and nothing else: no name, environment, repository or file' ((Words 'Renew-BoxKey -Which desk') -eq '-NoPause|-Which|desk' -and
-    (Words 'Renew-BoxKey -Which notices') -eq '-NoPause|-Which|notices' -and (Words 'Renew-BoxKey -Which cloud') -eq 'REFUSED' -and
+Yes 'Renew-BoxKey takes desk and nothing else: no name, environment, repository or file' ((Words 'Renew-BoxKey -Which desk') -eq '-NoPause|-Which|desk' -and
+    (Words 'Renew-BoxKey -Which cloud') -eq 'REFUSED' -and
     (Words 'Renew-BoxKey -Which desk -AdminState x') -eq 'REFUSED' -and (Words 'Renew-BoxKey -Name djinn') -eq 'REFUSED')
+Yes '  the notices key and -Retire are gone (#5314)' ((Words 'Renew-BoxKey -Which notices') -eq 'REFUSED' -and (Words 'Renew-BoxKey -Which notices -Retire') -eq 'REFUSED')
 Yes 'Install-Runner runs from the gate with a number, -Status, -Lock or -NetworkOnly: never -Remove, -OffBox, another repository, name or folder' (
     (Words 'Install-Runner -Number 2') -eq '-FromGate|-AllowHost|pypi.org,files.pythonhosted.org,registry.npmjs.org|-NoPause|-Number|2' -and
     (Words 'Install-Runner -Number 2 -Status') -ne 'REFUSED' -and (Words 'Install-Runner -Remove') -eq 'REFUSED' -and (Words 'Install-Runner -OffBox') -eq 'REFUSED' -and
     (Words 'Install-Runner -Repo x/y') -eq 'REFUSED' -and (Words 'Install-Runner -RunnerName x') -eq 'REFUSED' -and (Words 'Install-Runner -Root C:/x') -eq 'REFUSED' -and
     (Words 'Install-Runner -Number 100') -eq 'REFUSED' -and (Words 'Install-Runner -AllowHost x') -eq 'REFUSED')
+Yes '  and -Status reads an hour of a runner''s log by its UTC time, written one way only (#6903)' (
+    (Words 'Install-Runner -Number 2 -Status -LogFrom 2026-11-22T22:15 -LogMinutes 75') -eq '-FromGate|-AllowHost|pypi.org,files.pythonhosted.org,registry.npmjs.org|-NoPause|-Number|2|-Status|-LogFrom|2026-11-22T22:15|-LogMinutes|75' -and
+    (Words 'Install-Runner -Status -LogFrom 22/11/2026') -eq 'REFUSED' -and (Words 'Install-Runner -Status -LogFrom C:/x') -eq 'REFUSED' -and (Words 'Install-Runner -Status -LogMinutes 0') -eq 'REFUSED')
 Yes '  the runners'' way out is gone from the gate, since it came off the box (#5577)' (
     (Words 'Install-RunnerEgress') -eq 'REFUSED' -and (Words 'Install-RunnerEgress -Status') -eq 'REFUSED' -and (Words 'Remove-RunnerEgress') -eq 'REFUSED')
 $rk = Text 'scripts/vps/Renew-BoxKey.ps1'
@@ -182,10 +220,13 @@ Yes '  Renew-BoxKey keeps the old line until the secret holds the new key, and p
     $rk.IndexOf('& $ssh -n -F none -i $keyFile') -lt $rk.IndexOf('& gh secret set $K.Secret') -and
     $rk.IndexOf('& gh secret set $K.Secret') -lt $rk.IndexOf('Where-Object { $old -notcontains $_ }') -and
     $rk.Contains('if ($changed -and -not $done) { [IO.File]::WriteAllBytes($KeysFile, $before) }'))
-Yes '  its key goes only to the two fixed secrets of the ops repository, with the old line''s options and the App''s environments token' (
-    $rk.Contains("`$GitHubRepo = 'ThornswoodRP/Thornswood-Ops'") -and $rk.Contains("Secret = 'DESK_KEY_B64'") -and $rk.Contains("Secret = 'NOTICE_KEY_B64'") -and
+Yes '  its key goes only to the desk''s fixed secret of the ops repository, with the old line''s options and the App''s environments token' (
+    $rk.Contains("`$GitHubRepo = 'ThornswoodRP/Thornswood-Ops'") -and $rk.Contains("Secret = 'DESK_KEY_B64'") -and -not $rk.Contains("Secret = 'NOTICE_KEY_B64'") -and
     $rk.Contains('$newLine = $opts + '' '' + $bare + $tag') -and $rk.Contains('Get-ThornswoodOpsAccess -Repo $RepoRoot -For keys') -and
     $rk.Contains('does not let in main alone'))
+$rkCode = $rk -replace '(?s)<#.*?#>', ''
+Yes '  and it holds the line to the gate''s forced command, with no -Retire and no say-staff.ps1 left' (
+    $rkCode.Contains('$wantCommand = ''command="[^"]*-File C:\\Thornswood-Gate\\Gate\.ps1"''') -and $rkCode -notmatch 'Retire|say-staff|gh secret delete')
 $ir = Text 'scripts/deploy/Install-Runner.ps1'
 Yes '  Install-Runner from the gate is the ops repository''s, with the App''s runners token, and puts back only a runner the records or GitHub already name' (
     $ir.Contains("`$Repo = 'ThornswoodRP/Thornswood-Ops'") -and $ir.Contains('Get-ThornswoodOpsAccess -Repo') -and $ir.Contains('-For runners') -and
@@ -209,6 +250,19 @@ Yes '  and with it, the build is the gate''s and never the script''s' ($req.Ok -
 Yes '  -Build is a full lower case commit, given once' ((Words "Deploy-Server -FromStore -Build abc123") -eq 'REFUSED' -and (Words ("Deploy-Server -FromStore -Build " + ('A' * 40))) -eq 'REFUSED' -and
     (Words "Deploy-Server -FromStore -Build $sha -Build $sha") -eq 'REFUSED' -and (Words 'Deploy-Server -FromStore -Build') -eq 'REFUSED')
 Yes '  a verb that is not live takes no -Build' ((Words "Deploy-DevGamemode -Build $sha") -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Deploy-DevGamemode' -Verbs $verbs).Build -eq '')
+# #5620: a box-step card's yes names the commit of main it covers, so any
+# other verb may name it with -Commit, which the broker holds the run to as
+# it does a live verb's -Build, and which never reaches the script.
+$req = Test-ThornswoodGateRequest -Line ("Get-Logs -Commit $sha") -Verbs $verbs
+Yes '  any other verb may name a commit with -Commit, the gate''s and never the script''s (#5620)' ($req.Ok -and $req.Commit -eq $sha -and $req.Build -eq '' -and @($req.Args) -notcontains '-Commit' -and @($req.Args) -notcontains $sha -and (Get-ThornswoodGateNamedCommit $req) -eq $sha)
+$req = Test-ThornswoodGateRequest -Line 'Get-Logs' -Verbs $verbs
+Yes '  and without it, it names none and runs from main as it is' ($req.Ok -and $req.Commit -eq '' -and (Get-ThornswoodGateNamedCommit $req) -eq '')
+Yes '  -Commit is a full lower case commit, given once' ((Words "Get-Logs -Commit abc123") -eq 'REFUSED' -and (Words ("Get-Logs -Commit " + ('A' * 40))) -eq 'REFUSED' -and
+    (Words "Get-Logs -Commit $sha -Commit $sha") -eq 'REFUSED' -and (Words 'Get-Logs -Commit') -eq 'REFUSED')
+Yes '  a live verb names its build with -Build, never -Commit' ((Words "Deploy-Server -FromStore -Build $sha -Commit $sha") -eq 'REFUSED' -and (Words "Deploy-Server -FromStore -Commit $sha") -eq 'REFUSED')
+Yes '  and a live verb''s named commit is its -Build' ((Get-ThornswoodGateNamedCommit (Test-ThornswoodGateRequest -Line ("Deploy-Server -GamemodeOnly -Build $sha") -Verbs $verbs)) -eq $sha)
+$own = @($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.params -and @($_.Value.params.PSObject.Properties.Name) -ccontains 'Commit' -or @($_.Value.params.PSObject.Properties.Name) -ccontains 'Build' } | ForEach-Object { $_.Name })
+Yes ('  and no verb takes a -Commit or -Build of its own, so the gate''s is never a script''s (' + ($own -join ', ') + ')') ($own.Count -eq 0)
 Yes 'Publish-Server-Main is held to -Channel main' ((Words "Publish-Server-Main -Build $sha -RequirePass on") -eq '-Channel|main|-RequirePass|on' -and
     $verbs.verbs.'Publish-Server-Main'.script -eq 'scripts/release/Publish-ServerOnBox.ps1' -and
     (Words "Publish-Server-Main -Build $sha -Channel dev") -eq 'REFUSED' -and (Words "Publish-Server-Main -Build $sha -ServerBuild x") -eq 'REFUSED')
@@ -225,38 +279,23 @@ Yes '  both box scripts mint the token through ShipAccess.ps1' ($pubBox.Contains
     (Text 'scripts/release/Ship-OnBox.ps1').Contains('Get-ThornswoodShipAccess -Repo $repo -AdminState $AdminState'))
 Yes 'Deploy-Server takes no host, folder, build folder or role list' ((Words "Deploy-Server -Build $sha -Vps x") -eq 'REFUSED' -and (Words "Deploy-Server -Build $sha -Root C:/x") -eq 'REFUSED' -and
     (Words "Deploy-Server -Build $sha -Dist x") -eq 'REFUSED' -and (Words "Deploy-Server -Build $sha -Devs 1") -eq 'REFUSED')
-# Content rebuilds through the gate (Patrick's card, 30 Oct 2026): main's
-# whole chain against a server's plugins, its files back through -Out.
-Yes 'Rebuild-ContentTables takes -Server dev or main, and names its out parameter' ((Words 'Rebuild-ContentTables') -eq '' -and (Words 'Rebuild-ContentTables -Server main') -eq '-Server|main' -and
-    (Words 'Rebuild-ContentTables -Server live') -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Rebuild-ContentTables' -Verbs $verbs).Out -eq '-Out')
-Yes '  and cannot name a branch, a tool or a build' ((Words "Rebuild-ContentTables -Build $sha") -eq 'REFUSED' -and (Words 'Rebuild-ContentTables -Script x') -eq 'REFUSED' -and (Words 'Rebuild-ContentTables -Branch x') -eq 'REFUSED')
-$rebuild = Text 'scripts/mods/Rebuild-OnBox.ps1'
-# A pull request's data, never its code (Patrick's B on the #4835 card).
-Yes '  a pull request by number and its full head commit' ((Words "Rebuild-ContentTables -Pull 4835 -Head $sha") -eq "-Pull|4835|-Head|$sha" -and
-    (Words 'Rebuild-ContentTables -Pull 0') -eq 'REFUSED' -and (Words 'Rebuild-ContentTables -Head abc') -eq 'REFUSED' -and (Words 'Rebuild-ContentTables -Pull x') -eq 'REFUSED')
-Yes '  it takes only the listed data files from the pull request, held to its head, and commits them for Run-OnBox.ps1' (
-    $rebuild.Contains("`$DataFromPull = @('game/content/Thornswood-Content.esp', 'records/recipe-owners.json', 'game/data/last-plugin-policy.json', 'scripts/mods/content-salvaged.json')") -and
-    $rebuild.Contains("'checkout', `$Head, '--', `$p") -and $rebuild.Contains('if ($at -cne $Head)') -and $rebuild.Contains("'commit', '--quiet', '--allow-empty'") -and
-    $rebuild.IndexOf("'commit', '--quiet'") -lt $rebuild.IndexOf("Run-OnBox.ps1')"))
-Yes '  and no file of the list is a script' (@([regex]::Match($rebuild, '\$DataFromPull = @\(([^)]*)\)').Groups[1].Value -split ',' | Where-Object { $_ -match '\.(ps1|psm1|py|js|cmd|bat|exe|dll)''' }).Count -eq 0)
-# The stations first (#1387): main's Build-StationSites.py measures them over
-# the server's plugins, main's Add-ContentRecords.py writes the plugin from
-# that table, each committed in the checkout, and then the chain.
-Yes '  -Stations is a switch, with a pull request or without' ((Words "Rebuild-ContentTables -Stations -Pull 1387 -Head $sha") -eq "-Stations|-Pull|1387|-Head|$sha" -and
-    (Words 'Rebuild-ContentTables -Stations') -eq '-Stations' -and (Words 'Rebuild-ContentTables -Stations yes') -eq 'REFUSED')
-$sites = $rebuild.IndexOf("'scripts/dev/Build-StationSites.py' '--data' '{data}' -Server `$Server -Out `$Out")
-$records = $rebuild.IndexOf("'scripts/mods/Add-ContentRecords.py' '--masters' '{data}' -Server `$Server -Out `$Out")
-$chain = $rebuild.IndexOf("'scripts/mods/Rebuild-ContentTables.ps1' '-Data'")
-Yes '  with it the stations are measured, then the plugin written, then the chain runs' ($rebuild.Contains('if ($Stations) {') -and $sites -gt 0 -and $records -gt $sites -and $chain -gt $records)
-Yes '  each step is committed, new files and all, before the next is sent' (
-    $rebuild.IndexOf("Save-Step 'Build-StationSites.py'") -gt $sites -and $rebuild.IndexOf("Save-Step 'Build-StationSites.py'") -lt $records -and
-    $rebuild.IndexOf("Save-Step 'Add-ContentRecords.py'") -gt $records -and $rebuild.IndexOf("Save-Step 'Add-ContentRecords.py'") -lt $chain -and
-    $rebuild.Contains("Invoke-PullGit @('add', '--all')"))
-Yes '  and a step that fails stops the run before the chain' (([regex]::Matches($rebuild, 'if \(\$LASTEXITCODE -ne 0\) \{ Write-Host "STOP\. (Build-StationSites|Add-ContentRecords)\.py ended')).Count -eq 2)
-Yes '  it runs the chain by Run-OnBox.ps1, its words quoted so none is read as a parameter' ($rebuild.Contains("'scripts/mods/Rebuild-ContentTables.ps1' '-Data' '{data}' '-PluginsTxt' '{plugins}' -Server `$Server -Out `$Out"))
-Yes '  and Run-OnBox.ps1 copies what came back into -Out as well as the checkout' ((Text 'scripts/mods/Run-OnBox.ps1').Contains('foreach ($into in @($repo, $Out | Where-Object { $_ }))'))
+# The Rebuild-ContentTables verb, which built a pull request's tables to
+# commit them (Patrick's card, 30 Oct 2026), went with them out of git
+# (#5191, stage 4e): nothing generated is committed, and Build-Content builds.
+Yes 'there is no Rebuild-ContentTables verb, and no Rebuild-OnBox.ps1' ((Words 'Rebuild-ContentTables') -eq 'REFUSED' -and -not $verbs.verbs.PSObject.Properties['Rebuild-ContentTables'] -and
+    -not (Test-Path -LiteralPath (Join-Path $Repo 'scripts/mods/Rebuild-OnBox.ps1')))
 # The content build (#5191, stage 3): main's plugin and tables built on the
 # box against a server's plugins, and kept by their inputs.
+Yes 'claim reset preview accepts only the explicit server and cannot apply' (
+    (Words 'Preview-ClaimReset -Server main') -eq '-Server|main' -and
+    (Words 'Preview-ClaimReset -Server dev -Apply') -eq 'REFUSED')
+Yes 'the Dev claim reset can only apply to Dev' (
+    (Words 'Reset-DevClaims') -eq '-Server|dev|-Apply' -and
+    (Words 'Reset-DevClaims -Server main') -eq 'REFUSED')
+Yes 'the Main claim reset requires a named Main build' (
+    (Words 'Reset-MainClaims') -eq 'REFUSED' -and
+    (Words "Reset-MainClaims -Build $sha") -eq '-Server|main|-Apply')
+
 Yes 'Build-Content takes -Server dev or main, and names its out parameter' ((Words 'Build-Content') -eq '' -and (Words 'Build-Content -Server main') -eq '-Server|main' -and
     (Words 'Build-Content -Server live') -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Build-Content' -Verbs $verbs).Out -eq '-Out')
 Yes '  and cannot name a pull request, a cache, a runner or a build' ((Words 'Build-Content -Pull 4835') -eq 'REFUSED' -and (Words 'Build-Content -Cache C:/x') -eq 'REFUSED' -and
@@ -289,7 +328,24 @@ Yes '  a Ship deepens the gate''s checkout to main''s history and tags as origin
 # can add, and the wipe's own -Yes because the gate has no console.
 Yes 'Wipe-Dev wipes the dev server alone and takes nothing' ((Words 'Wipe-Dev') -eq '-Server|dev|-Yes|-NoPause' -and (Words 'Wipe-Dev -Server main') -eq 'REFUSED' -and
     (Words 'Wipe-Dev -Vps 1.2.3.4') -eq 'REFUSED' -and -not $verbs.verbs.'Wipe-Dev'.build -and $verbs.verbs.'Wipe-Dev'.script -eq 'scripts/ops/Wipe-Saves.ps1')
-Yes '  and no verb wipes main or every server' (@($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.script -eq 'scripts/ops/Wipe-Saves.ps1' -and (@($_.Value.fixed) -join ' ') -ne '-Server dev -Yes -NoPause' }).Count -eq 0)
+# The full wipe of Main and Dev (Patrick, 28 Nov 2026): Main's wipe is a live
+# verb, so only Bramble starts it on Patrick's Main card, and the counts-only
+# survey of either server moves nothing and asks nothing.
+Yes 'Wipe-Main wipes the main server alone, takes nothing, and is a live verb' ((Words "Wipe-Main -Build $sha") -eq '-Server|main|-Yes|-NoPause' -and (Words 'Wipe-Main') -eq 'REFUSED' -and (Words "Wipe-Main -Build $sha -Server dev") -eq 'REFUSED' -and
+    $verbs.verbs.'Wipe-Main'.build -eq $true -and $verbs.verbs.'Wipe-Main'.script -eq 'scripts/ops/Wipe-Saves.ps1')
+Yes 'Wipe-Survey only surveys the one server named, and never with -Yes' ((Words 'Wipe-Survey -Server main') -eq '-Survey|-NoPause|-Server|main' -and
+    (Words 'Wipe-Survey -Server all') -eq 'REFUSED' -and (Words 'Wipe-Survey -Yes') -eq 'REFUSED' -and -not $verbs.verbs.'Wipe-Survey'.build)
+Yes '  and no verb wipes every server, or main without being a live verb' (@($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.script -eq 'scripts/ops/Wipe-Saves.ps1' -and
+    @('-Server dev -Yes -NoPause', '-Survey -NoPause') -notcontains (@($_.Value.fixed) -join ' ') -and
+    -not ((@($_.Value.fixed) -join ' ') -eq '-Server main -Yes -NoPause' -and $_.Value.build -eq $true) }).Count -eq 0)
+# Updates and a restart of the box in the wipe window (Patrick, 29 Nov 2026,
+# #7496): the restart is a live verb, so only Bramble starts it on his Main
+# card, and the read of what waits changes nothing.
+Yes 'Restart-Box takes -Updates only and is a live verb' ((Words "Restart-Box -Build $sha") -eq '-NoPause' -and (Words "Restart-Box -Build $sha -Updates") -eq '-NoPause|-Updates' -and
+    (Words 'Restart-Box') -eq 'REFUSED' -and (Words "Restart-Box -Build $sha -Layer x") -eq 'REFUSED' -and (Words "Restart-Box -Build $sha -Check") -eq 'REFUSED' -and
+    $verbs.verbs.'Restart-Box'.build -eq $true -and $verbs.verbs.'Restart-Box'.script -eq 'scripts/vps/Restart-Box.ps1')
+Yes 'Read-BoxUpdates only reads, with -Check fixed, and takes nothing' ((Words 'Read-BoxUpdates') -eq '-Check|-NoPause' -and (Words 'Read-BoxUpdates -Updates') -eq 'REFUSED' -and
+    $verbs.verbs.'Read-BoxUpdates'.onlyReads -eq $true -and -not $verbs.verbs.'Read-BoxUpdates'.build)
 # The installer for the site (#5109) went with the old installer pipeline
 # (#4824): the download is Velopack's Setup.exe on the GitHub Release, which
 # merge-release.yml makes, so the gate has no verb for it and no script of it
@@ -368,6 +424,14 @@ foreach (`$l in 'Deploy-DevGamemode -Restart -Why "a gamemode update"', 'Install
     if (($said -join ';') -ne 'OK -Restart|-Why|a gamemode update;OK -CodeOnly|-NoPause;NO;NO;OK ') { $said | Write-Host }
 } finally { Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue }
 
+# The lanes (#6231): ping and a verb marked onlyReads read; every other verb
+# changes, and only the boolean true marks one.
+$laneOf = { param($l) (Test-ThornswoodGateRequest -Line $l -Verbs $verbs).Lane }
+Yes 'ping and the log and parity reads go to the read lane' ((& $laneOf 'ping') -eq 'read' -and (& $laneOf 'Get-Logs -Dev') -eq 'read' -and (& $laneOf 'Check-ProdParity') -eq 'read')
+Yes '  and a deploy, a content build and Update-Gate to the lane that runs one at a time' ((& $laneOf 'Deploy-DevGamemode -Restart') -eq 'change' -and (& $laneOf 'Build-Content') -eq 'change' -and (& $laneOf 'Update-Gate') -eq 'change')
+$laneVerbs = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/vps/gate/verbs.json')) | ConvertFrom-Json
+$laneVerbs.verbs.'Read-Online' | Add-Member -NotePropertyName onlyReads -NotePropertyValue 'true' -Force
+Yes '  and onlyReads as a string marks nothing' ((Test-ThornswoodGateRequest -Line 'Read-Online' -Verbs $laneVerbs).Lane -eq 'change')
 # ---- 3. verbs.json against the scripts ---------------------------------------
 $never = @('Vps', 'VpsHost', 'User', 'VpsUser', 'Root', 'Task', 'TaskName', 'Data', 'Dist', 'Out', 'PasswordFile', 'Path', 'Script', 'Command', 'Site', 'Gamemode', 'ServerBuild', 'Note', 'DropPlugins', 'AsSystem', 'RunAs', 'Remove', 'RotateKey', 'Password')
 # Deploy-Docs -Site is a switch (which part of the site to send), not an address.
@@ -399,6 +463,13 @@ foreach ($p in $verbs.verbs.PSObject.Properties) {
     }
     if ($v.out) { Yes "$($p.Name) out $($v.out): the script takes it" ($takes -contains ([string]$v.out).TrimStart('-')) }
     Yes "$($p.Name): a timeout of an hour at most, which box-run.yml's job allows" ([int]$v.timeoutMinutes -gt 0 -and [int]$v.timeoutMinutes -le 45)
+    # A verb that runs beside a deploy changes nothing: never a live verb,
+    # the gate's own, or a script that deploys, installs, releases or builds.
+    if ($v.PSObject.Properties['onlyReads']) {
+        Yes "$($p.Name): onlyReads is true itself, and the verb is no live verb, no Update-Gate, and no deploy, install, release or build script" (
+            $v.onlyReads -is [bool] -and $v.onlyReads -and -not $v.PSObject.Properties['build'] -and $p.Name -cne 'Update-Gate' -and
+            [string]$v.script -notmatch '^scripts/(deploy|release|mods)/' -and [string]$v.script -notmatch '/(Install|Deploy|Publish|Set|Start|Stop|Wipe|Reset|Rotate|Delete|Grant|Renew|Send)-')
+    }
 }
 
 # ---- 4. Gate.ps1 holds no rule and runs nothing ------------------------------
@@ -406,7 +477,8 @@ $gate = Text 'scripts/vps/gate/Gate.ps1'
 $gateCode = ($gate -replace '(?s)<#.*?#>', '')
 Yes 'Gate.ps1 reads SSH_ORIGINAL_COMMAND and nothing else from the caller' ($gateCode.Contains('$env:SSH_ORIGINAL_COMMAND') -and $gateCode -notmatch '\$args|param\(')
 Yes '  runs nothing: no Invoke-Expression, no call operator, no Start-Process, no Process' ($gateCode -notmatch 'Invoke-Expression|\biex\b|Start-Process|Diagnostics\.Process|(^|\s)&\s' )
-Yes '  and talks to the broker''s pipe by its name' ($gateCode.Contains("'thornswood-gate'"))
+Yes '  and talks to the broker''s pipes by their names, the read lane''s first' ($gateCode.Contains("Ask 'thornswood-gate-read'") -and $gateCode.Contains("Ask 'thornswood-gate'") -and
+    $gateCode.IndexOf("Ask 'thornswood-gate-read'") -lt $gateCode.IndexOf("Ask 'thornswood-gate' "))
 Yes '  sends the line in base64, so no character in it ends the request' ($gateCode.Contains("'LINE ' + [Convert]::ToBase64String"))
 Yes '  loads no module and writes through [Console] (#3059)' ($gateCode -notmatch 'ConvertTo-Json|Import-Module|Write-Host|Write-Output' -and $gateCode.Contains('[Console]::Out'))
 
@@ -416,11 +488,19 @@ $brokerCode = ($broker -replace '(?s)<#.*?#>', '')
 # The pipe keeps other machines out with PIPE_REJECT_REMOTE_CLIENTS and
 # denies nothing: a NETWORK deny also shut out thornswood-deploy, whose ssh
 # key login is a network logon (30 Oct, the first ping through the gate).
-Yes 'the pipe refuses other machines itself (PIPE_REJECT_REMOTE_CLIENTS), takes one connection at a time, and nothing else may take its name first' ($brokerCode -match 'RejectRemote = 0x8' -and $brokerCode -match 'FirstInstance \| Overlapped, RejectRemote, 1,')
+Yes 'the pipe refuses other machines itself (PIPE_REJECT_REMOTE_CLIENTS), and nothing else may take its name first' ($brokerCode -match 'RejectRemote = 0x8' -and $brokerCode -match '\(first \? FirstInstance : 0u\) \| Overlapped, RejectRemote, instances,')
+# Its callers in turn (#6242): the lane that takes them makes the next
+# instance before it hands one on; tests\test-6242-gate-turns.ps1 runs it.
+Yes '  the read lane''s pipe has one instance, and the one that runs a verb at a time an instance for each caller in line, its first made first' (
+    $brokerCode.Contains('$pipe = New-GatePipe $PipeName') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $true') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $false') -and
+    $brokerCode.IndexOf('$next = New-GatePipe $PipeName 255 $false') -lt $brokerCode.IndexOf('$Shared.Line.Add('))
 Yes '  and its access list denies nothing, NETWORK above all' ($brokerCode -notmatch 'AccessControlType\]::Deny' -and $brokerCode -notmatch "'S-1-5-2'")
 Yes '  and allows SYSTEM and the deploy account alone' (
     $brokerCode.Contains("SecurityIdentifier('S-1-5-18')") -and $brokerCode.Contains('[string]$Cfg.deploySid') -and
-    @([regex]::Matches($brokerCode, 'AccessControlType\]::Allow')).Count -eq 2)
+    @([regex]::Matches($brokerCode, 'AccessControlType\]::Allow')).Count -eq 3 -and
+    # The third: the broker's own account, when that is not SYSTEM, so it can
+    # make the next instance (#6242); on the box it is SYSTEM, so none.
+    $brokerCode.Contains("if (`$self.Value -ne 'S-1-5-18') { `$sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule(`$self, [IO.Pipes.PipeAccessRights]::FullControl"))
 $pipeBlock = [regex]::Match($broker, "(?s)\`$GatePipeCode = @'.*?\nfunction New-GatePipe.*?\n\}\r?\n").Value
 Yes '  and the pipe is made in one block a harness can run' ($pipeBlock.Length -gt 0)
 if (-not $OnWindows) {
@@ -539,14 +619,41 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         Yes '  and a submodule never fetched stays unfetched' ($r2.Code -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $bare 'engine/skymp/a.txt')))
     } finally { Remove-Item -LiteralPath $sm -Recurse -Force -ErrorAction SilentlyContinue }
 }
-Yes 'a live verb runs only when main is at the build it named, checked after the fetch' ($brokerCode.Contains('if ($req.Build -and $req.Build -cne $commit)') -and
-    $brokerCode.IndexOf('if ($req.Build -and $req.Build -cne $commit)') -gt $brokerCode.IndexOf('$commit = Update-Checkout') -and
-    $brokerCode.IndexOf('if ($req.Build -and $req.Build -cne $commit)') -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)'))
+$heldAt = 'if ($named -and $named -cne $commit)'
+Yes 'a live verb runs from the build it named, and any other from the commit its -Commit names, checked after the fetch and before the verb runs (#5620)' (
+    $brokerCode.Contains('$named = Get-ThornswoodGateNamedCommit $req') -and $brokerCode.Contains($heldAt) -and
+    $brokerCode.IndexOf($heldAt) -gt $brokerCode.IndexOf('$commit = Update-Checkout') -and
+    $brokerCode.IndexOf($heldAt) -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)'))
+# Ops #379: main moved between Patrick's answer and the run, twice on 15 Nov.
+# The checkout goes back to the named commit only when it is on main, and the
+# line is held again to that commit's own verbs.json.
+$useNamed = $brokerCode.Substring($brokerCode.IndexOf('function Use-NamedBuild'))
+$useNamed = $useNamed.Substring(0, $useNamed.IndexOf("`n}") + 2)
+Yes '  when main moved on, the named commit must be an ancestor of main before anything is checked out' ($useNamed.IndexOf("'merge-base', '--is-ancestor', `$Build, 'refs/remotes/origin/main'") -gt 0 -and
+    $useNamed.IndexOf("'merge-base', '--is-ancestor'") -lt $useNamed.IndexOf("'checkout', '--quiet', '--force', '--detach', `$Build"))
+Yes '  and a commit not on main is refused, with nothing run' ($brokerCode -match "if \(-not \(Use-NamedBuild \`$named\)\) \{ Send \('@REFUSED")
+Yes '  and the line is held again to the named commit''s verbs.json, still naming that commit there' ($brokerCode -match '\$commit = \$named\s+try \{ \$req = Test-ThornswoodGateRequest' -and $brokerCode.Contains('if ((Get-ThornswoodGateNamedCommit $req) -cne $commit) { Send (''@REFUSED the line at '''))
+Yes '  and the checkout it ran from is the named commit, read back' ($useNamed.Contains("(`$o.Out -join '') -cne `$Build"))
 Yes 'the script is the verb''s from verbs.json, under the checkout' ($brokerCode.Contains('Join-Path $Repo ($req.Script.Replace(''/'', ''\'')'))
 Yes 'the program starts with no shell, and nothing on its input' ($brokerCode.Contains('$si.UseShellExecute = $false') -and $brokerCode.Contains('$p.StandardInput.Close()') -and $brokerCode -notmatch 'Invoke-Expression|\biex\b|cmd(\.exe)? /c')
 Yes 'a run past its time is ended with everything it started' ($brokerCode.Contains('taskkill.exe" @(''/T'', ''/F'', ''/PID'''))
 Yes 'git reads with the deploy key and pinned host keys only' ($brokerCode.Contains('-F none -i') -and $brokerCode.Contains('StrictHostKeyChecking=yes') -and $brokerCode.Contains('github_known_hosts'))
 Yes 'every request is logged, refusals too' ($brokerCode.Contains("Log ('REFUSED [") -and $brokerCode.Contains("Log ('START ") -and $brokerCode.Contains("Log ('END "))
+# The two lanes (#6231).
+Yes 'the read lane has a pipe and a checkout of its own' ($brokerCode.Contains("'repo-read'") -and $brokerCode.Contains("'thornswood-gate-read'") -and $brokerCode.Contains('$pipe = New-GatePipe $PipeName'))
+Yes '  and is started by the change lane in a runspace of its process, on this same file, with the pipe''s type made first' (
+    $brokerCode.Contains(".AddCommand(`$PSCommandPath).AddParameter('Root', `$Root).AddParameter('Lane', 'read')") -and
+    $brokerCode -match 'Add-Type -TypeDefinition \$GatePipeCode \}\r?\n\$readState')
+$handOn = $brokerCode.IndexOf("if (`$Lane -eq 'read' -and `$req.Lane -ne 'read')")
+Yes '  and runs only what main''s verbs.json marks onlyReads: anything else is handed on after the rules, before any script runs' (
+    $handOn -gt $brokerCode.IndexOf('Test-ThornswoodGateRequest -Line $line') -and $handOn -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)') -and
+    $brokerCode.Contains("Send ('@CHANGE ' + [string]`$Shared.Holds)"))
+Yes 'a ping says what the lane that runs one verb at a time runs, which that lane sets at its start and clears at its end' (
+    $brokerCode.Contains("Send ('| GATE RUNS '") -and $brokerCode.Contains("if (`$Lane -eq 'change') { `$Shared.Holds = `$shown") -and $brokerCode.Contains("`$Shared.Holds = ''"))
+Yes 'both lanes write gate.log under one lock' ($brokerCode.Contains('[Threading.Monitor]::Enter($Shared.LogLock)') -and $brokerCode.Contains('[Threading.Monitor]::Exit($Shared.LogLock)'))
+Yes 'at a hand over the read lane opens its pipe no more and ends its read before the broker ends' (
+    $brokerCode.IndexOf('$Shared.Stop = $true') -gt $brokerCode.IndexOf("Log ('BROKER handing over") -and
+    $brokerCode.Contains('while (-not $Shared.Stop)') -and $brokerCode.Contains('$readRun.AsyncWaitHandle.WaitOne('))
 
 # ---- 6. the installer ----------------------------------------------------------
 $inst = Text 'scripts/deploy/Install-Gate.ps1'
@@ -609,7 +716,7 @@ Yes 'a notices key''s line is forced to say-staff.ps1 through pwsh' ((Get-BoxKey
 $grant = Text 'scripts/vps/Grant-BoxAccess.ps1'
 Yes 'a deploy key goes into the gate account''s authorized_keys, and stops without the account' ($grant.Contains("Run scripts\deploy\Install-Gate.ps1 first") -and $grant.Contains("ProfileImagePath '.ssh\authorized_keys'"))
 Yes 'its proof needs a refused command and GATE READY' ($grant.Contains("@('echo THORNSWOOD_OK', 'ping')") -and $grant.Contains("'^\| GATE READY'") -and $grant.Contains('($NoticesOnly -or $Deploy) -and @($proof | Where-Object { $_ -match ''THORNSWOOD_OK'' }).Count'))
-Yes 'it goes into DESK_KEY_B64 of a main-only environment' ($grant.Contains("if (`$Deploy) { 'DESK_KEY_B64' }") -and $grant.Contains('gh secret set $SecretName --env $ToEnvironment'))
+Yes 'it goes into DESK_KEY_B64 of a main-only environment' ($grant.Contains("`$SecretName = 'DESK_KEY_B64'") -and $grant.Contains('gh secret set $SecretName --env $ToEnvironment'))
 
 # ShipAccess.ps1 against a stand-in ship-access.js, run by the real node.
 if (Get-Command node -ErrorAction SilentlyContinue) {
@@ -619,8 +726,8 @@ if (Get-Command node -ErrorAction SilentlyContinue) {
     [IO.File]::WriteAllText([IO.Path]::Combine($fake, 'scripts', 'vps', 'admin', 'ship-access.js'), @'
 const c = process.env.TW_FAKE_ACCESS;
 if (c === 'long') { process.stdout.write('ghs_' + 'A1.b-'.repeat(60) + '\n'); }
-else if (c === 'refused') { process.stderr.write('ship-access: GitHub gave the App no token (HTTP 403: no)\n'); process.exit(1); }
-else if (c === 'silent') { process.exit(3); }
+else if (c === 'refused') { process.stderr.write('ship-access: GitHub gave the App no token (HTTP 403: no)\n'); process.exitCode = 1; }
+else if (c === 'silent') { process.exitCode = 3; }
 else if (c === 'nothing') { }
 '@)
     function Try-Access([string]$case) {
@@ -644,6 +751,35 @@ else if (c === 'nothing') { }
 Yes 'box-run.yml is not in this repository, which has no VPS runner once public' (-not (Test-Path -LiteralPath ([IO.Path]::Combine($Repo, '.github', 'workflows', 'box-run.yml'))))
 $br = Text 'scripts/vps/Box-Run.ps1'
 Yes '  Box-Run.ps1 starts it in the private ops repository, where the runners are registered' ($br.Contains("[string]`$GitHubRepo = 'ThornswoodRP/Thornswood-Ops'") -and $br.Contains("`$Workflow = 'box-run.yml'"))
+
+# A live line is Bramble's, on Patrick's tap on its Main card in the Hermes
+# Agents app (#4989): box-run.yml refuses one anybody else started, so
+# Box-Run.ps1 refuses it before anything starts. Checked against a stand-in
+# gh that records what it is asked to start (global, since the stand-in
+# runs in Box-Run.ps1's own script scope).
+$global:twStarted = New-Object System.Collections.Generic.List[string]
+function gh {
+    $global:LASTEXITCODE = 0
+    if ("$args" -match '^api -X POST repos/(\S+)/actions/workflows/(\S+)/dispatches') {
+        $global:twStarted.Add($Matches[1] + ' ' + $Matches[2])
+        return '{"workflow_run_id":77,"html_url":"https://github.com/o/r/actions/runs/77"}'
+    }
+    $global:LASTEXITCODE = 1; return 'HTTP 404'
+}
+$oldScratch = $env:THORNSWOOD_SCRATCH_ROOT
+$env:THORNSWOOD_SCRATCH_ROOT = Join-Path ([IO.Path]::GetTempPath()) ('tw-2841-live-' + [Guid]::NewGuid().ToString('N'))
+$liveVerbs = @((Read-ThornswoodGateVerbs (Join-Path $Repo 'scripts/vps/gate/verbs.json')).verbs.PSObject.Properties | Where-Object { $_.Value.PSObject.Properties['build'] -and $_.Value.build -eq $true } | ForEach-Object { $_.Name })
+Yes "  main's verbs.json has live verbs ($($liveVerbs -join ', '))" ($liveVerbs.Count -ge 1)
+foreach ($v in $liveVerbs) {
+    $said = @(& (Join-Path $Repo 'scripts/vps/Box-Run.ps1') -Line ($v + ' -Build ' + ('a' * 40)) *>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE
+    Yes "  a $v line is refused here, nothing starts, and it says to ask Bramble" ($code -eq 1 -and $global:twStarted.Count -eq 0 -and ($said -join ' ') -match 'ask Bramble for it')
+}
+$said = @(& (Join-Path $Repo 'scripts/vps/Box-Run.ps1') -Line 'ping' *>&1 | ForEach-Object { "$_" })
+Yes '  and a line that names no build goes to box-run.yml in the ops repository' ($global:twStarted.Count -eq 1 -and $global:twStarted[0] -eq 'ThornswoodRP/Thornswood-Ops box-run.yml')
+Remove-Item -LiteralPath function:\gh
+Remove-Item -LiteralPath $env:THORNSWOOD_SCRATCH_ROOT -Recurse -Force -ErrorAction SilentlyContinue
+$env:THORNSWOOD_SCRATCH_ROOT = $oldScratch
+Remove-Variable -Name twStarted -Scope Global
 
 # ---- 9. the seal, and the ssh it uses -------------------------------------------
 . (Join-Path $Repo 'scripts/ops/Sealed.ps1')
@@ -677,6 +813,30 @@ function gh {
 }
 $l = Read-ThornswoodSealedLog 'o/r' 1
 Yes 'the session reads the sealed bytes back from the log' ($l.Bytes -and [Convert]::ToBase64String($l.Bytes) -eq [Convert]::ToBase64String($sealed))
+# A skipped job listed first has no log (GitHub answers 404), and is passed
+# over, not read (16 Nov 2026, run 43791090690).
+function gh {
+    $global:LASTEXITCODE = 0
+    if ("$args" -match '/runs/\d+/jobs') { return @('6 skipped', '7 success') }
+    if ("$args" -match '/jobs/7/logs') { return $script:fakeLog }
+    $global:LASTEXITCODE = 1; return 'HTTP 404'
+}
+$l = Read-ThornswoodSealedLog 'o/r' 1
+Yes '  past a skipped job listed before the one that ran, whose log GitHub does not keep' ($l.Bytes -and [Convert]::ToBase64String($l.Bytes) -eq [Convert]::ToBase64String($sealed))
+function gh {
+    $global:LASTEXITCODE = 0
+    if ("$args" -match '/runs/\d+/jobs') { return @('6 success', '7 success') }
+    if ("$args" -match '/jobs/7/logs') { return $script:fakeLog }
+    $global:LASTEXITCODE = 1; return 'HTTP 404'
+}
+$l = Read-ThornswoodSealedLog 'o/r' 1
+Yes '  but a job that ran and whose log cannot be read still stops the read' (-not $l.Bytes -and $l.Why -match 'the log of job 6 could not be read')
+function gh {
+    $global:LASTEXITCODE = 0
+    if ("$args" -match '/runs/\d+/jobs') { return '7' }
+    if ("$args" -match '/jobs/7/logs') { return $script:fakeLog }
+    $global:LASTEXITCODE = 1; return 'HTTP 404'
+}
 $keyPath = Join-Path $tmp 'run.key'
 [IO.File]::WriteAllText($keyPath, [Convert]::ToBase64String($rsa.ExportPkcs8PrivateKey()))
 $saved = Join-Path $tmp 'save'
@@ -689,6 +849,15 @@ $script:fakeLog = @($written | ForEach-Object { '2026-10-31T04:00:02.0000000Z ' 
 $into = Join-Path $tmp 'opened'
 $o = Open-ThornswoodSealedRun -Repo 'o/r' -Run 1 -Artifact 'box-run-sealed' -File 'box-run.sealed' -KeyPath $keyPath -Into $into -FromLog
 Yes '  and -FromLog opens it to the output and the files' ($o.Ok -and ([IO.File]::ReadAllText((Join-Path $into 'output.txt'))) -eq 'the verb said this' -and (Test-Path -LiteralPath (Join-Path (Join-Path $into 'files') 'a.log')))
+# A run whose verb said nothing still seals: Compress-Archive made no archive
+# from a folder holding only the empty files\ and the run ended on "Could not
+# find file ...out.zip", with why it stopped lost (15 Nov 2026).
+$bare = Join-Path $tmp 'bare'
+New-Item -ItemType Directory -Path (Join-Path $bare 'files') -Force | Out-Null
+$bareSealed = Join-Path $tmp 'bare.sealed'
+$threw = ''; try { [void](Save-ThornswoodSealed $bare ([Convert]::ToBase64String($rsa.ExportSubjectPublicKeyInfo())) $bareSealed) } catch { $threw = $_.Exception.Message }
+Yes '  an output with nothing in it is still sealed' (-not $threw -and (Test-Path -LiteralPath $bareSealed))
+Yes 'Box-Run puts the gate''s refusal and why it stopped in the sealed output' ((Text 'scripts/vps/Box-Run.ps1').Contains("'gate: REFUSED ' + `$Matches[1]") -and (Text 'scripts/vps/Box-Run.ps1').Contains("'box-run: REFUSED ' + `$refused"))
 $script:fakeLog = @($written | Where-Object { $_ -notmatch '^TWSEAL-LOG 1 ' } | ForEach-Object { '2026-10-31T04:00:02.0000000Z ' + $_ })
 $l = Read-ThornswoodSealedLog 'o/r' 1
 Yes '  a part missing from the log is refused' (-not $l.Bytes -and $l.Why -match 'lacks 1')
@@ -728,7 +897,7 @@ Remove-Item -LiteralPath (Join-Path $fdir 'crlf/Gate.ps1')
 Yes '  and a missing one is none' ((Get-ThornswoodGateFileLine (Join-Path $fdir 'crlf')) -match '^Gate\.ps1=none ')
 Remove-Item -LiteralPath $fdir -Recurse -Force
 $gb = Text 'scripts/vps/gate/GateBroker.ps1'
-Yes 'the broker''s ping prints the line for the copies it runs from' ($gb.Contains("Send ('| GATE FILES ' + (Get-ThornswoodGateFileLine `$Root))") -and $gb.IndexOf('GATE FILES') -lt $gb.IndexOf("Log 'PING'"))
+Yes 'the broker''s ping prints the line for the copies it runs from' ($gb.Contains("Send ('| GATE FILES ' + (Get-ThornswoodGateFileLine `$Root))") -and $gb.IndexOf('GATE FILES') -lt $gb.IndexOf("Log ('PING'"))
 $pi = $br.IndexOf("Invoke-GateLine 'ping'"); $ui = $br.IndexOf("Invoke-GateLine 'Update-Gate'"); $li = $br.IndexOf('Invoke-GateLine $Line')
 Yes 'Box-Run pings, then sends Update-Gate when the copies are not main''s, then the verb' ($pi -gt 0 -and $ui -gt $pi -and $li -gt $ui -and
     $br.Contains("Get-ThornswoodGateFileLine (Join-Path `$Here 'gate')") -and $br.Contains('if ($have -ne $want)'))
@@ -825,6 +994,70 @@ Yes '  and every use of Select-Named or Select-Holding keeps its lines in @( )' 
 foreach ($case in @(@('desk', "is a way in this never touches"), @('nobody-here', 'main carries no scripts/vps/box-keys/nobody-here.json'), @('Bad Name', 'one lower case word'))) {
     $o = & pwsh -NoProfile -File (Join-Path $Repo 'scripts/vps/Grant-BoxKey.ps1') -Name $case[0] -NoPause 2>&1 | Out-String
     Yes "  Grant-BoxKey -Name $($case[0]) stops and changes nothing" ($LASTEXITCODE -eq 1 -and $o.Contains($case[1]) -and $o -match 'Nothing was changed')
+}
+
+# ---- 11. Gate.ps1 between the two lanes (#6231) ------------------------------
+# Stand-in pipes answer as the broker's lanes would. Not on Windows, where a
+# box's own broker may hold these names: there a named pipe is a pipe, and
+# elsewhere .NET makes it a file of the temp folder, which nothing else holds.
+if ($OnWindows) {
+    Write-Host 'SKIP  Gate.ps1 against stand-in pipes: on Windows the names may be a real broker''s'
+} else {
+    $serve = {
+        param([string]$Name, [string[]]$Answer)
+        $s = New-Object IO.Pipes.NamedPipeServerStream($Name, [IO.Pipes.PipeDirection]::InOut, 1, [IO.Pipes.PipeTransmissionMode]::Byte, [IO.Pipes.PipeOptions]::Asynchronous)
+        try {
+            if (-not $s.WaitForConnectionAsync().Wait(60000)) { return 'NOBODY' }
+            $enc = New-Object Text.UTF8Encoding($false)
+            $r = New-Object IO.StreamReader($s, $enc, $false, 4096, $true)
+            $got = $r.ReadLine()
+            $w = New-Object IO.StreamWriter($s, $enc, 4096, $true)
+            $w.NewLine = "`n"
+            foreach ($l in $Answer) { $w.WriteLine($l) }
+            $w.Flush()
+            # Until the caller has read it and gone.
+            while ($null -ne $r.ReadLine()) { }
+            return $got
+        } finally { $s.Dispose() }
+    }
+    $gatePs1 = Join-Path $Repo 'scripts/vps/gate/Gate.ps1'
+    function Ask-Gate([string]$Line) {
+        $env:SSH_ORIGINAL_COMMAND = $Line
+        try { $o = @(& pwsh -NoProfile -NonInteractive -File $gatePs1 2>&1 | ForEach-Object { "$_" }); return [pscustomobject]@{ Out = $o; Code = $LASTEXITCODE } }
+        finally { Remove-Item Env:SSH_ORIGINAL_COMMAND -ErrorAction SilentlyContinue }
+    }
+    $b64 = { param($t) 'LINE ' + [Convert]::ToBase64String((New-Object Text.UTF8Encoding($false)).GetBytes($t)) }
+    # A ping: the read lane answers it, and the other pipe is never asked.
+    $readJob = Start-ThreadJob -ScriptBlock $serve -ArgumentList 'thornswood-gate-read', @('| GATE READY, installed from x', '| GATE RUNS Build-Content -Server dev (run r1, since 23:50:48 UTC)', '@END 0')
+    Start-Sleep -Milliseconds 500
+    $a = Ask-Gate 'ping'
+    $got = Receive-Job $readJob -Wait -AutoRemoveJob
+    Yes 'a ping goes to the read lane alone, which says what the other lane runs' ($a.Code -eq 0 -and $got -eq (& $b64 'ping') -and ($a.Out -join ';') -eq '| GATE READY, installed from x;| GATE RUNS Build-Content -Server dev (run r1, since 23:50:48 UTC);@END 0')
+    # A verb that changes the box: handed on, and @CHANGE is never printed.
+    $readJob = Start-ThreadJob -ScriptBlock $serve -ArgumentList 'thornswood-gate-read', @('| gate run r2: Deploy-Docs', '@CHANGE ')
+    $changeJob = Start-ThreadJob -ScriptBlock $serve -ArgumentList 'thornswood-gate', @('| deployed', '@END 3')
+    Start-Sleep -Milliseconds 500
+    $a = Ask-Gate 'Deploy-Docs'
+    $gotRead = Receive-Job $readJob -Wait -AutoRemoveJob
+    $gotChange = Receive-Job $changeJob -Wait -AutoRemoveJob
+    Yes 'a verb the read lane hands on goes to the other pipe, the same line, and ends with that verb''s code' (
+        $a.Code -eq 3 -and $gotRead -eq (& $b64 'Deploy-Docs') -and $gotChange -eq (& $b64 'Deploy-Docs') -and
+        ($a.Out -join ';') -eq '| gate run r2: Deploy-Docs;| deployed;@END 3')
+    # That lane takes every caller and runs them in turn (#6242), so it
+    # takes none in 20 seconds only when the broker takes no callers at all.
+    $readJob = Start-ThreadJob -ScriptBlock $serve -ArgumentList 'thornswood-gate-read', @('@CHANGE Build-Content -Server dev (run r1, since 23:50:48 UTC)')
+    Start-Sleep -Milliseconds 500
+    $a = Ask-Gate 'Deploy-Docs'
+    [void](Receive-Job $readJob -Wait -AutoRemoveJob)
+    $said = $a.Out -join ';'
+    Yes '  and when that lane takes no caller in 20 seconds, the refusal says the broker takes none, not that it is busy' ($a.Code -eq 65 -and $said.StartsWith('@REFUSED the gate broker took no caller in 20 seconds on its pipe for verbs that change the box') -and
+        $said -notmatch 'is running|@CHANGE' -and $said.EndsWith('@END 65'))
+    # No read lane at all: refused as before, in the words Renew-BoxKey.ps1
+    # takes as proof that the key logged in.
+    $a = Ask-Gate 'ping'
+    $proved = [regex]::Match((Text 'scripts/vps/Renew-BoxKey.ps1'), "Proved = '([^']+)'").Groups[1].Value
+    Yes 'with no broker, a line is refused in 20 seconds, in the words Renew-BoxKey takes as proof the key logged in' ($a.Code -eq 65 -and $proved -and [string]$a.Out[0] -match $proved -and
+        [string]$a.Out[0] -match '^@REFUSED the gate broker did not answer in 20 seconds')
 }
 
 Write-Host ''

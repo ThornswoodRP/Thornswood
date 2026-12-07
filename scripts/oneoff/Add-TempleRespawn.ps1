@@ -89,14 +89,11 @@ Say "  $($respawn[0].Name)" 'Green'
 if ($mfgfix.Count) { Say "  $($mfgfix[0].Name)" 'Green' }
 else { Say '  no Mfg Fix archive, installing without it. Faces may come back with shut eyes.' 'Yellow' }
 
-$7z = @(
-    "$env:ProgramFiles\7-Zip\7z.exe"
-    "${env:ProgramFiles(x86)}\7-Zip\7z.exe"
-    "$env:LOCALAPPDATA\Programs\7-Zip\7z.exe"
-) | Where-Object { Test-Path $_ } | Select-Object -First 1
+. (Join-Path $PSScriptRoot '..\release\SevenZip.ps1')
+$7z = Find-SevenZip
 if (-not $7z) { Die '7-Zip is not installed.' }
 
-$work = Join-Path $env:TEMP 'Respawn-install'
+$work = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') 'Respawn-install'
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 $null = New-Item -ItemType Directory -Force -Path "$work\respawn", "$work\mfgfix"
 

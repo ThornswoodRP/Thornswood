@@ -22,14 +22,14 @@ A poison that would kill a person is [Death](../../death.md).
 You cannot use a cookpot, a forge, or an enchanter's table on the
 strength of this half.
 
-You cannot name a poison the server does not have a row for and have
-it counted as a recipe. There are zero alchemy recipes in the table.
+A poison mixed from shared effects is a brew, not a fixed recipe in the book.
 
 Master Chemist, at master, is two bottles from one batch.
 
 ## Where this is
 
 The lab accepts this half from novice. A batch is one piece of work.
-Which poison it was is not checked yet, because the engine does not
-tell the server the effect (see [Mixtures](../../mixtures.md)). The
+The engine tells the server which effects a poison carries, and the
+server refuses one that is off the mixtures list or above your rank
+(see [Mixtures](../../mixtures.md)). The
 ladder for this half is on [Alchemist](../alchemist.md).

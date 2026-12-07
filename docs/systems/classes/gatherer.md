@@ -1,9 +1,9 @@
 # Gatherer
 
-Reagents out of the world. Food plants are the farmer's. 46 names,
-105 placed plants.
+Reagents out of the world. Food plants are the farmer's.
 
-Every name: [lists/gatherer.md](../lists/gatherer.md).
+Every name, and how many names and placed plants the current build
+holds: [lists/gatherer.md](../lists/gatherer.md).
 
 ## The rank of a plant
 
@@ -56,14 +56,18 @@ the plant's rank is the same: nothing is taken.
 ## Wheat, nirnroot, and the hive
 
 Wheat (`bb953:Skyrim.esm`, TreeFloraWheat01) is in the reagent table
-at advanced, gold 5, and it is also a crop with a 135 minute grow.
+at advanced, gold 5, and it is also a crop with a 45 minute grow.
 The crop wins. A gatherer who presses it is not handed the wheat.
 See [Farmer](farmer.md).
 
 Nirnroot that the plant table ranked is expert, because the produce
 sells above 12 gold. Red nirnroot (`b6fb9:Skyrim.esm`) is an activator
-the plant pass does not read. It is answered by hand, with no rank:
-any gatherer, 1 red nirnroot, the same ten minutes. The ordinary
+the plant pass does not read. Eight of them in Blackreach are the
+[crimson work](../merchant-crimson-work.md), which the Winterhold
+Alchemist offers a Gatherer: a press on one of those eight is refused
+until that work is taken, and the [quests page](../quests.md) lists it.
+Any other red nirnroot is answered by hand, with no rank: any gatherer,
+1 red nirnroot, the same ten minutes. The ordinary
 nirnroot activator (`e1fb2:Skyrim.esm`) is the same kind of record.
 If the generated table already has that base, the table's rank is
 the one that applies. If it does not, the hand row has no rank and
@@ -72,6 +76,15 @@ any gatherer may take it.
 The beehive this server placed (`dbf8b3:Thornswood-Content.esp`) is
 the farmer's, the same as a world beehive on the harvest list. See
 [Farmer](farmer.md). A press from a gatherer does not take the comb.
+
+## Torchbugs
+
+Only a Gatherer can catch a torchbug. Other classes leave the insect intact
+and receive a refusal. While the character is still loading, wait before
+catching one. A class change or a new character clears the old permission.
+
+The local insect keeps its own collection script. The class gate does not
+send a catch claim or ask the server to create ingredients.
 
 ## What you are handed
 
@@ -128,64 +141,6 @@ whose placements already stood mostly in that hold, so the fewest
 were taken out. The list and what was measured for each are
 `holdOnly` in `game/data/last-plugin-policy.json`, and
 `scripts/mods/Build-LastPlugin.py` switches the rest off.
-
-<!-- detail:begin -->
-
-## Every record
-
-Generated from the work tables by `scripts/dev/Write-SystemLists.js`. The same rows are in [gatherer](../lists/gatherer.md).
-
-| Name | Rank | Records | You receive | In the world |
-| --- | --- | --- | --- | --- |
-| Aloe Vera Leaves | novice | 2 | Aloe Vera Leaves | Aloe Vera |
-| Ashen Grass Pod | novice | 2 | Ashen Grass Pod | Spiky Grass |
-| Canticle Bark | novice | 1 | Canticle Bark | This should not be visible |
-| Creep Cluster | novice | 2 | Creep Cluster | Creep Cluster |
-| Emperor Parasol Moss | novice | 3 | Emperor Parasol Moss | Emperor Parasol Moss |
-| Frost Mirriam | novice | 1 | Frost Mirriam | Dried Frost Mirriam |
-| Garlic | novice | 1 | Garlic | Garlic Braid |
-| Grass Pod | novice | 2 | Grass Pod | Spiky Grass |
-| Hanging Moss | novice | 3 | Hanging Moss | Hanging Moss |
-| Imp Stool | novice | 4 | Imp Stool | Imp Stool |
-| Jazbay Grapes | novice | 1 | Jazbay Grapes | Jazbay |
-| Juniper Berries | novice | 1 | Juniper Berries | Juniper |
-| Lavender | novice | 1 | Lavender | Lavender |
-| Namira's Rot | novice | 5 | Namira's Rot | Namira's Rot |
-| Scathecraw | novice | 2 | Scathecraw | Scathecraw |
-| Soul Husk | novice | 2 | Soul Husk | Soul Husk |
-| Thistle Branch | novice | 1 | Thistle Branch | Thistle |
-| Trama Root | novice | 3 | Trama Root | Trama Root |
-| Tundra Cotton | novice | 1 | Tundra Cotton | Tundra Cotton |
-| White Cap | novice | 6 | White Cap | White Cap |
-| Blue Mountain Flower | advanced | 3 | Blue Mountain Flower | Mountain Flower |
-| Canis Root | advanced | 1 | Canis Root | Canis Root |
-| Deathbell | advanced | 2 | Deathbell | Deathbell |
-| Dragon's Tongue | advanced | 2 | Dragon's Tongue | Dragon's Tongue |
-| Fly Amanita | advanced | 5 | Fly Amanita | Fly Amanita |
-| Giant Lichen | advanced | 1 | Giant Lichen | Giant Lichen |
-| Gleamblossom | advanced | 2 | Gleamblossom | Gleamblossom |
-| Glowing Mushroom | advanced | 2 | Glowing Mushroom | Glowing Mushrooms |
-| Hawk's Egg | advanced | 1 | Hawk's Egg | Hawks' Nest |
-| Mora Tapinella | advanced | 6 | Mora Tapinella | Mora Tapinella |
-| Nordic Barnacle | advanced | 1 | Nordic Barnacle | Nordic Barnacle Cluster |
-| Pine Thrush Egg | advanced | 1 | Pine Thrush Egg | Birds' Nest |
-| Purple Mountain Flower | advanced | 2 | Purple Mountain Flower | Mountain Flower |
-| Red Mountain Flower | advanced | 2 | Red Mountain Flower | Mountain Flower |
-| Rock Warbler Egg | advanced | 1 | Rock Warbler Egg | Birds' Nest |
-| Scaly Pholiota | advanced | 2 | Scaly Pholiota | Scaly Pholiota |
-| Snowberries | advanced | 3 | Snowberries | Snowberry |
-| Swamp Fungal Pod | advanced | 1 | Swamp Fungal Pod | Swamp Fungal Pod |
-| Wheat | advanced | 1 | Wheat | Wheat |
-| Yellow Mountain Flower | advanced | 2 | Yellow Mountain Flower | Mountain Flower |
-| Bleeding Crown | expert | 8 | Bleeding Crown | Bleeding Crown |
-| Blisterwort | expert | 5 | Blisterwort | Blisterwort |
-| Chaurus Eggs | expert | 3 | Chaurus Eggs | Egg Sacs |
-| Elves Ear | expert | 1 | Elves Ear | Dried Elves Ear |
-| Nightshade | expert | 2 | Nightshade | Nightshade |
-| Nirnroot | expert | 1 | Nirnroot | Nirnroot |
-| Ash Creep Cluster | master | 2 | Ash Creep Cluster | Creep Cluster |
-
-<!-- detail:end -->
 
 ## Where this is
 

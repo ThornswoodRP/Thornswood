@@ -117,7 +117,13 @@ namespace Thornswood
         {
             if (rel == null || rel.IndexOf("..", StringComparison.Ordinal) >= 0) return false;
             if (rel.StartsWith(Platform + "UI\\", StringComparison.OrdinalIgnoreCase))
+            {
+                // Per-session character list written by Chars.Prepare before
+                // Keep.Restore runs and removed by thornswood-front.js on pick
+                // (Hold.cs skips it for the same reason). Never keep or hold it.
+                if (string.Equals(rel, Platform + "UI\\thornswood-characters.js", StringComparison.OrdinalIgnoreCase)) return false;
                 return rel.Length > Platform.Length + 3;
+            }
             if (rel.StartsWith(PluginDir + "\\", StringComparison.OrdinalIgnoreCase))
                 return rel.EndsWith(".js", StringComparison.OrdinalIgnoreCase);
             return false;
@@ -168,9 +174,10 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// An update wrote these files, relative to the game folder. The ones
-        /// under Data\Platform become the copy to restore from. Returns how
-        /// many.
+        /// These files are as the update in place has them, relative to the
+        /// game folder: the ones under Data\Platform become the copy to
+        /// restore from. Returns how many kept copies changed; one already
+        /// the same is not written again.
         /// </summary>
         public static int Remember(IEnumerable<string> rels)
         {
@@ -184,6 +191,7 @@ namespace Thornswood
                     string src = Path.Combine(Paths.Game, rel);
                     if (!File.Exists(src)) continue;
                     string dst = Path.Combine(Dir, rel);
+                    if (File.Exists(dst) && Same(src, dst)) continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(dst));
                     File.Copy(src, dst, true);
                     n++;

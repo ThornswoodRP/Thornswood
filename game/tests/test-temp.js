@@ -78,6 +78,8 @@ function rig() {
   }
   const Fake = {
     makeProperty: function () { },
+    getActorRuntimeIdentity: function (id) { return String(id); },
+    getNpcAIState: function (id) { return { profileId: id, lifeGeneration: 0, isConnected: !!store[id], isDead: false, isDisabled: false }; },
     // The real one turns a form id back into its descriptor. The rig knows
     // both halves already, because it is what hands out the ids.
     getDescFromId: function (id) {
@@ -98,6 +100,7 @@ function rig() {
       return store[id] ? store[id].v : undefined;
     },
     set: function (id, key, v) {
+      if (key === 'thornswoodBurnVisual') { return; }
       if (key === 'thornswoodBurn') {
         if (!props[id]) { props[id] = []; }
         props[id].push(v);
@@ -203,7 +206,11 @@ if (block) {
     const to = FRONT.indexOf('   * Jump and sprint.', from);
     const where = (from >= 0 && to > from) ? FRONT.slice(from, to) : '';
     yes('the place block is findable in the plugin', !!where);
-    const sends = (where.match(/kind = '([a-z]+)'/g) || [])
+    // The words are what placeKind answers (#4653).
+    const kindAt = where.indexOf('function placeKind(');
+    const kindEnd = where.slice(kindAt).search(/\r?\n  \}\r?\n/);
+    const kindBody = kindAt >= 0 && kindEnd >= 0 ? where.slice(kindAt, kindAt + kindEnd) : '';
+    const sends = (kindBody.match(/return '([a-z]+)'/g) || [])
       .map(function (s) { return /'([a-z]+)'/.exec(s)[1]; });
     yes('the client reports a place at all', sends.length >= 5);
     const missing = sends.filter(function (w) { return typeof NEEDS.place[w] !== 'number'; });
@@ -251,7 +258,7 @@ if (block) {
           anything outside Skyrim.esm with Game.getFormFromFile. The table is
           the same pair, so they are compared as pairs.
         */
-        const inPlugin = (listed[1].match(/\['([^']+)',\s*(0x[0-9a-f]+)(?:,\s*'craft')?\]/g) || [])
+        const inPlugin = (listed[1].match(/\['([^']+)',\s*(0x[0-9a-f]+)(?:,\s*'craft'(?:,\s*\[[^\]]*\])?)?\]/g) || [])
           .map(function (t) {
             const m = /\['([^']+)',\s*(0x[0-9a-f]+)/.exec(t);
             return m[1].toLowerCase() + ':' + parseInt(m[2], 16);
@@ -268,6 +275,26 @@ if (block) {
         yes('and it is exactly what the builder measured (' + inTable.length + ')',
             inPlugin.length === inTable.length &&
             inPlugin.every(function (v, i) { return v === inTable[i]; }));
+        /*
+          AND EACH FORGE'S FIRE IS WHERE ITS MODEL DRAWS IT (#7483). A row's
+          fourth element in the plugin is the fire a station's model draws,
+          and fires.json's "fire" is what the builder measured; they agree
+          row for row, and a row without one in the table has none here.
+        */
+        const fireIn = {};
+        (listed[1].match(/\['[^']+',\s*0x[0-9a-f]+,\s*'craft',\s*\[[^\]]*\]\]/g) || []).forEach(function (t) {
+          const m = /\['([^']+)',\s*(0x[0-9a-f]+),\s*'craft',\s*(\[[^\]]*\])/.exec(t);
+          fireIn[m[1].toLowerCase() + ':' + parseInt(m[2], 16)] = JSON.stringify(JSON.parse(m[3]));
+        });
+        const fireTable = {};
+        fires.fires.forEach(function (f) {
+          if (f.fire) { fireTable[f.file.toLowerCase() + ':' + parseInt(f.local, 16)] = JSON.stringify(f.fire); }
+        });
+        const fireKeys = Object.keys(fireTable).sort();
+        yes('and each forge whose model draws a fire carries it as the builder measured (' + fireKeys.length + ')',
+            fireKeys.length > 0 &&
+            JSON.stringify(Object.keys(fireIn).sort()) === JSON.stringify(fireKeys) &&
+            fireKeys.every(function (k) { return fireIn[k] === fireTable[k]; }));
         /*
           AND THE MOD FIRES ARE IN IT, which is the whole reason this changed.
           Patrick walked into a fire on 23 September and the temperature did
@@ -794,7 +821,13 @@ if (block) {
         }
         const stormRain = byName.xStormRain, calmRain = byName.xOvercastRain;
         const blizzard = byName.xStormSnow, calmSnow = byName.xOvercastSnow;
-        if (stormRain && calmRain && blizzard && calmSnow) {
+        // The four checks below compare these four weathers. One gone from
+        // the table fails here, by name, rather than taking the four with it
+        // unseen (#4931).
+        const missing = ['xStormRain', 'xOvercastRain', 'xStormSnow', 'xOvercastSnow'].filter(function (e) { return !byName[e]; });
+        yes('the weathers the storm speed checks compare are all in the table' +
+            (missing.length ? ' (not ' + missing.join(', ') + ', so those checks did not run)' : ''), missing.length === 0);
+        if (!missing.length) {
           yes('a heavy storm is 15 slower than rain in the same place',
               speedIn({ place: 'rain', sky: stormRain }).speed - speedIn({ place: 'rain', sky: calmRain }).speed === -15);
           yes('and a blizzard is 15 slower than falling snow',
@@ -859,7 +892,7 @@ if (block) {
       yes('wading is warmer than swimming',
           swimIn('nowhere:X.esm', 'shallow') > swimIn('nowhere:X.esm', 'water'));
       yes('the client has a word for wading',
-          /wading = /.test(FRONT) && /kind = 'shallow'/.test(FRONT));
+          /wading = /.test(FRONT) && /if \(p\.wading\) \{ return 'shallow'; \}/.test(FRONT));
       // #2302: no guessed slack under the feet; placed water is read instead.
       yes('and the cell plane counts only above the feet (#2302)',
           !/FEET_SLACK/.test(FRONT) && /deep > 0 && deep < WADE_DEEP/.test(FRONT));
@@ -954,4 +987,4 @@ if (block) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

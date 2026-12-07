@@ -32,6 +32,12 @@ waits. The next piece after they take you on is the one that raises
 you. After that, the sister half climbs the whole ladder. It is still
 not your profession's other name. You remain the half you picked.
 
+Work on that half while your master stands within 10 metres of you,
+in the same place, counts 1.5 times (decided 22 Oct). Every second piece
+you make beside them counts one more. Only the half they took you on in
+is faster, and only while they are there with you and in the world. A
+party standing with you still adds its own bonus on top.
+
 Taking you on is the master's decision. Nobody is owed it. There is
 no fee, and there is no distance written down. It is an agreement the
 master makes, and the server records it. Either of you can end it: the
@@ -155,8 +161,8 @@ on the mage page: a rank they earn somewhere else is 10 work in every
 school they hold.
 
 It does not put you in a party, and it does not change the party
-bonus. Work done while somebody from your party is in the same cell
-still banks 15% of a piece, including work on a taught half.
+bonus. Work done while somebody from your party is with you still
+banks 15% of a piece, including work on a taught half.
 
 ## Where this is
 

@@ -87,8 +87,12 @@ function makeEl(tag) {
   const e = {
     tagName: String(tag).toLowerCase(), attrs: {}, kids: [], children: [], html: '', style: {},
     id: '', className: '', textContent: '', value: '', onclick: null, scrollTop: 0,
+    listeners: {},
+    addEventListener(type, fn) { (this.listeners[type] || (this.listeners[type] = [])).push(fn); },
     appendChild(c) { this.children.push(c); return c; },
     getAttribute(n) { return Object.prototype.hasOwnProperty.call(this.attrs, n) ? this.attrs[n] : null; },
+    setAttribute(n, v) { this.attrs[n] = String(v); },
+    removeAttribute(n) { delete this.attrs[n]; },
     focus() { },
     querySelectorAll(sel) {
       const tests = sel.split(',').map(function (s) { return matcher(s.trim()); });
@@ -254,6 +258,9 @@ attempt('A', function () {
       /\/needs in the chat says them as a line of text/.test(screen) && /Body page on K shows/.test(screen));
   yes('A8 and says the display settings that need a restart stay on the launcher',
       /Resolution, the display mode, the frame limit and VSync[^<]*launcher/.test(screen));
+  yes('A8 the loot popup help uses the current mod settings key and names the TrueHUD controls',
+      /with F4 and choose TrueHUD, then Recent Loot/.test(screen) &&
+      /Scale 0.82, Anchor X 0.97 and Anchor Y 0.93/.test(screen));
   p.told.length = 0;
   const range = body().querySelector('#' + ID + '-fov');
   range.value = '100';
@@ -266,6 +273,8 @@ attempt('A', function () {
       sets().join('; ') === 'Fov 100; Fov 65; ChatFade 0; NeedsBars 1');
   s.setState({ keys: Object.assign({}, keys, { SkillsKey: 33 }), mods: {}, needsBars: true });
   yes('A9 the needs bars line names the skills key as bound', /Body page on F shows/.test(body().html));
+  yes('A9 the loot popup help is hidden when the mod settings shortcut is unavailable',
+      !/Recent Loot/.test(body().html));
 
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
   yes('A10 Escape closes it and tells the plugin', !s.isOpen() && root.className === '' &&
@@ -281,7 +290,7 @@ attempt('A', function () {
   keyName. applySettings is replaced by one that records the text it was
   handed and reads it the way readKeys does, so the next refusal sees it.
 */
-function writerRig(fileText, mapped) {
+function writerRig(fileText, mapped, fovApplied = true) {
   const block = between(front, '  const SETTINGS_KEYS = {', '\n  /*\n    Thornswood.ini changed:');
   const pieces = [liftFrom(front, 'function iniNumber(text, key, fallback) {', '  '),
                   liftFrom(front, 'function keyName(code) {', '  ')];
@@ -289,7 +298,7 @@ function writerRig(fileText, mapped) {
   const w = { file: fileText, writes: [], applied: [], said: [], log: [], js: [] };
   const fsStub = { writeFileSync(p, t) { w.writes.push(p); w.file = t; } };
   const sp = { Input: { getMappedKey(control, device) { return device === 0 && mapped[control] !== undefined ? mapped[control] : -1; } } };
-  const made = new Function('sp', 'T', 'readText', 'require', 'log', 'record',
+  const made = new Function('sp', 'T', 'readText', 'require', 'log', 'record', 'fovApplied',
     "'use strict';\n" +
     "const INI = 'Data/SKSE/Plugins/Thornswood.ini';\n" +
     'let ini = readText(INI);\n' +
@@ -297,16 +306,18 @@ function writerRig(fileText, mapped) {
     'let wantedFov = 0;\n' +
     'const CHAT_FADE_CHOICES = [5, 10, 15, 20, 0];\n' +
     'let CHAT_FADE = 10, NEEDS_BARS = true;\n' +
+    'const TEXT_SIZE_CHOICES = [100, 115, 130, 150];\n' +
+    'let TEXT_SIZE = 100;\n' +
     pieces.join('\n') + '\n' +
     'let SKILLS_KEY = 37;\n' +
-    'function applySettings(text) { ini = text; SKILLS_KEY = iniNumber(ini, "SkillsKey", 37); record(text); }\n' +
+    'function applySettings(text) { ini = text; SKILLS_KEY = iniNumber(ini, "SkillsKey", 37); record(text); return fovApplied; }\n' +
     block + '\n' +
     'return { setSetting: setSetting, iniWith: iniWith, keyRefusal: keyRefusal, settingsState: settingsState };')(
     sp, { js(code) { w.js.push(code); } },
     function () { return w.file; },
     function (m) { if (m !== 'fs') { throw new Error('require ' + m); } return fsStub; },
     function () { w.log.push(Array.prototype.join.call(arguments, ' ')); },
-    function (text) { w.applied.push(text); });
+    function (text) { w.applied.push(text); }, fovApplied);
   w.api = made;
   w.set = function (name, raw) {
     w.js.length = 0;
@@ -361,6 +372,11 @@ attempt('B', function () {
 
   w.set('Fov', 90);
   yes('B4 the field of view is written', /\r\nFov = 90\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Field of view set to 90.');
+  const unavailableFov = writerRig(FILE, MAPPED, false);
+  const savedFov = unavailableFov.set('Fov', 90);
+  yes('B4 a failed camera update reports the preference was saved without claiming it applied',
+      /Fov = 90/.test(unavailableFov.file) && !!savedFov &&
+      savedFov.said === 'Field of view saved. The camera could not be updated.');
   w.set('Fov', 200);
   yes('B4 one outside 60 to 140 is refused', /goes from 60 to 140/.test(w.said[w.said.length - 1]) && /Fov = 90/.test(w.file));
   w.set('Fov', 65);
@@ -378,6 +394,14 @@ attempt('B', function () {
       /\r\nNeedsBars = 0\r\n/.test(w.file) && w.said[w.said.length - 1] === 'The needs bars are hidden. The Body page on K shows them.');
   w.set('NeedsBars', 1);
   yes('B6 shown takes the line out', !/NeedsBars/.test(w.file));
+
+  // The text size (#4474), in percent.
+  w.set('TextSize', 130);
+  yes('B6b the text size is written', /\r\nTextSize = 130\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Text at 130 percent.');
+  w.set('TextSize', 120);
+  yes('B6b a size that is not a choice is refused', /not one of the choices/.test(w.said[w.said.length - 1]) && /TextSize = 130/.test(w.file));
+  w.set('TextSize', 100);
+  yes('B6b 100, the usual size, takes the line out', !/TextSize/.test(w.file));
 
   const fresh = writerRig('', MAPPED);
   fresh.set('WheelKey', 33);
@@ -398,6 +422,7 @@ attempt('C', function () {
   const pieces = [liftFrom(front, 'function iniNumber(text, key, fallback) {', '  '),
                   liftFrom(front, 'function keyName(code) {', '  '),
                   liftFrom(front, 'function chatFadeOf(text) {', '  '),
+                  liftFrom(front, 'function textSizeOf(text) {', '  '),
                   // A one line function, so not liftFrom, which reads to the next closing brace.
                   (/function needsBarsOf\(text\) \{[^\n]*\}/.exec(front) || [''])[0]];
   const block = between(front, '  const SETTINGS_KEYS = {', '\n  const SETTINGS_LABELS') || '';
@@ -406,6 +431,7 @@ attempt('C', function () {
   const vars = [];
   rk.replace(/^\s+([A-Z_]+) = /gm, function (all, v) { if (vars.indexOf(v) < 0) { vars.push(v); } return all; });
   const run = new Function("'use strict';\nlet ini = '';\nconst CHAT_FADE_CHOICES = [5, 10, 15, 20, 0];\n" +
+    'const TEXT_SIZE_CHOICES = [100, 115, 130, 150];\n' +
     'let ' + vars.join(', ') + ';\n' + pieces.join('\n') + '\n' + block + '\n' + rk +
     '\nreturn function (text) { readKeys(text); return { ' + vars.map(function (v) { return v + ': ' + v; }).join(', ') + ' }; };')();
   const blank = run('');
@@ -420,6 +446,8 @@ attempt('C', function () {
   yes('C2 and the names the prompts show', moved.MOLD_NAME === 'F' && moved.SLEEP_NAME === 'F' && moved.LOCK_NAME === 'G' &&
       moved.TREAT_SELF_NAME === 'I' && moved.APPRENTICE_NAME === 'C' && moved.CLOSE_GAME_NAME === 'F9');
   yes('C2 and the chat and the needs bars', moved.CHAT_FADE === 0 && moved.NEEDS_BARS === false);
+  yes('C2 and the text size, 100 when nothing or something not offered is there (#4474)',
+      blank.TEXT_SIZE === 100 && run('TextSize = 130\n').TEXT_SIZE === 130 && run('TextSize = 120\n').TEXT_SIZE === 100);
   const missing = Object.keys(TEMPLATE).filter(function (k) {
     return ['VoicePort', 'MarkKey', 'PushToTalk', 'VoiceModeKey', 'VoiceLockKey', 'PageKey', 'CloseKey', 'StopKey', 'MuteKey'].indexOf(k) < 0 &&
       /Key$/.test(k) && rk.indexOf("'" + k + "'") < 0;
@@ -447,15 +475,37 @@ attempt('C', function () {
   if (fv.every(Boolean)) {
     const cam = [];
     const said = [];
-    const fov = new Function('sp', 'say', 'log', "'use strict';\nconst FOV_MIN = 60, FOV_MAX = 140, FOV_DEFAULT = 65;\nlet wantedFov = 0;\n" +
-      fv.join('\n') + '\nreturn { changed: fovChanged, wanted: function () { return wantedFov; } };')(
-      { Game: { setCameraFOV(a, b) { cam.push(a + '/' + b); } } }, function (t) { said.push(t); }, function () { });
+    const makeFov = new Function('sp', 'say', 'log', "'use strict';\nconst FOV_MIN = 60, FOV_MAX = 140, FOV_DEFAULT = 65;\nlet wantedFov = 0;\nlet fovOverrideApplied = false;\n" +
+      fv.join('\n') + '\nreturn { changed: fovChanged, apply: applyFov, wanted: function () { return wantedFov; } };');
+    const fov = makeFov({ setCameraFOV(a, b) { cam.push(a + '/' + b); } },
+      function (t) { said.push(t); }, function () { });
+    const rejected = makeFov({ setCameraFOV() { throw new Error('camera unavailable'); } },
+      function (t) { said.push(t); }, function () { });
+    const missing = makeFov({}, function (t) { said.push(t); }, function () { });
+    yes('C6 absent or throwing native reports failure and keeps the preference',
+        rejected.changed('Fov = 90\n') === false && rejected.wanted() === 90 &&
+        missing.changed('Fov = 90\n') === false && missing.wanted() === 90 &&
+        !said.some(function (t) { return t.includes('field of view set to'); }));
     fov.changed('Fov = 90\n');
     yes('C6 set on Settings, the camera has it at once', cam.join() === '90/90' && fov.wanted() === 90);
     fov.changed('');
     yes('C6 put back to Skyrim\'s own, the camera is set to 65 once and then left alone', cam.join() === '90/90,65/65' && fov.wanted() === 0);
     fov.changed('');
     yes('C6 and not again', cam.length === 2);
+    const retried = [];
+    let cameraReady = true;
+    const recovering = makeFov({ setCameraFOV(a) {
+      if (!cameraReady) { throw new Error('camera unavailable'); }
+      retried.push(a);
+    } }, function () { }, function () { });
+    recovering.changed('Fov = 90\n');
+    cameraReady = false;
+    const reset = recovering.changed('');
+    cameraReady = true;
+    recovering.apply();
+    recovering.apply();
+    yes('C6 a failed restore retries through the existing camera hook and only applies once',
+        reset === false && retried.join() === '90,65');
   }
   yes('C7 the page is one of the overlays, and the cap can close it',
       /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front) &&
@@ -526,4 +576,4 @@ attempt('E', function () {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -39,7 +39,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function take(start, end) {
   const i = src.indexOf(start);
@@ -136,7 +136,7 @@ yes('L3 the gamemode\'s RECIPES_MOVED_IN_GAME is the manifest\'s moves in each g
 // ---------------------------------------------------------------- the server --
 const NAMER = take('function recipeMovedInGame(craftedItemBaseId, workbenchId, inputs) {');
 yes('S0 recipeMovedInGame is in the gamemode', !!NAMER);
-if (!NAMER) { done(); }
+if (!NAMER) { done(); } else {
 function idOf(desc) {
   const at = desc.indexOf(':');
   const files = { 'Skyrim.esm': 0x00, 'Update.esm': 0x01, 'Hothtrooper44_ArmorCompilation.esp': 0x5a };
@@ -187,14 +187,15 @@ yes('S3 a moved recipe whose counts are set in each game is not named at its rec
 const onCraft = take('mp.onCraft = guard(\'onCraft\', function', '\n});\n') || '';
 const setAt = onCraft.indexOf('desc = recipeSetInGame(');
 const movedAt = onCraft.indexOf('desc = recipeMovedInGame(');
-const recipelessAt = onCraft.indexOf('return recipelessCraft(');
+const recipelessAt = onCraft.indexOf('= recipelessCraft(actorId, craftedItemBaseId');
 yes('O1 onCraft names a craft with no recipe id as a moved recipe after the recipes set in game, before treating it as recipeless',
     setAt > 0 && movedAt > setAt && recipelessAt > movedAt);
-const refuseAt = onCraft.indexOf('Object.prototype.hasOwnProperty.call(RECIPES_MOVED_IN_GAME, desc)');
+const refuseAt = onCraft.indexOf('const no = recipeMetadataRefusal(desc);');
 const descAt = onCraft.indexOf('desc = mp.getDescFromId(recipeId);');
 const refusal = refuseAt < 0 ? '' : onCraft.slice(refuseAt, onCraft.indexOf('return false;', refuseAt) + 13);
 yes('O2 and refuses a moved recipe crafted by its record at the bench its mod put it at, with a line saying so',
-    descAt > 0 && refuseAt > descAt && /is not made at this bench here/.test(refusal) && /notify\(actorId, no\)/.test(refusal) &&
+    descAt > 0 && refuseAt > descAt && /Object\.prototype\.hasOwnProperty\.call\(RECIPES_MOVED_IN_GAME, desc\)[\s\S]*is not made at this bench here/.test(take('function recipeMetadataRefusal(desc) {')) && /notify\(actorId, no\)/.test(refusal) &&
     /return false;$/.test(refusal));
 
 done();
+}

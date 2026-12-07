@@ -9,6 +9,19 @@ changed; it is not filed as if the question were open.
 A decision that changes moves here the day it changes, with the new date and
 link, and the old line goes.
 
+## Contents
+
+- [The world is run by people](#the-world-is-run-by-people)
+- [Items and coin](#items-and-coin)
+- [Buttons, not commands](#buttons-not-commands)
+- [Voice and the in-game UI](#voice-and-the-in-game-ui)
+- [The box](#the-box)
+- [Work and crafting](#work-and-crafting)
+- [The site](#the-site)
+- [How work moves](#how-work-moves)
+- [The plan of 31 Oct](#the-plan-of-31-oct)
+- [Kept, after being asked](#kept-after-being-asked)
+
 ## The world is run by people
 
 - **Guards are people, never NPCs.** The Jarl of each hold names that hold's
@@ -20,6 +33,10 @@ link, and the old line goes.
   A bounty or wanted poster that people write and post themselves is
   allowed; only Skyrim's own bounty system is off. 21 Oct 2026,
   [#3174](https://github.com/EvilPatrick06/Thornswood/issues/3174#issuecomment-6333339753).
+- **Pickpocketing is between people only.** A sneaking person can
+  pickpocket another person with Skyrim's own steal window; nobody can
+  pickpocket an NPC. 26 Nov 2026,
+  [#6622](https://github.com/ThornswoodRP/Thornswood/issues/6622).
 - **Hold laws and smuggling are roleplay only.** A Jarl posts the hold's law
   on the notice board and guards enforce it; nothing in the game checks goods
   or runs smuggling. 21 Oct 2026,
@@ -67,6 +84,10 @@ link, and the old line goes.
 - **A parcel costs the 20 board fee plus a courier pay the sender names, at
   least 15.** (dec_T2p8Emt1pF5ZarJ4vv2j0Q) 12 Nov 2026,
   [#4560](https://github.com/ThornswoodRP/Thornswood/issues/4560#issuecomment-6842435718).
+- **Post for somebody away waits at the board drop box of a hold where they
+  have a home or shop, and with none, of the hold they were in when they
+  last left the world.** (dec_94rdlsH6mWY7QmNcCkmFdA) 26 Nov 2026,
+  [#7130](https://github.com/ThornswoodRP/Thornswood/issues/7130#issuecomment-7208270038).
 - **House and shop upkeep is due weekly**, in goods or labour. 22 Oct 2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
 - **Missed upkeep never takes the claim away;** it brings a penalty, the way
@@ -74,6 +95,16 @@ link, and the old line goes.
   punish them somehow just like IRL if you don't upkeep your home"). 22 Oct
   2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
+- **The weekly upkeep is the same for every building: 2 Firewood, or one
+  minute of mending inside it.** Rent is separate. (dec_65ywLGLQwjrw8jpInPaubg)
+  12 Nov 2026,
+  [#4564](https://github.com/ThornswoodRP/Thornswood/issues/4564#issuecomment-6862616454),
+  recorded on [#6075](https://github.com/ThornswoodRP/Thornswood/issues/6075).
+- **A missed week puts the building in disrepair: its beds rest everybody at
+  50, the holder too, until the upkeep is met.** The claim, locks, chests and
+  rent are untouched. (dec_KeEZi5BDMZQsgiEvKPzS0Q) 12 Nov 2026,
+  [#4564](https://github.com/ThornswoodRP/Thornswood/issues/4564#issuecomment-6862616454),
+  recorded on [#6076](https://github.com/ThornswoodRP/Thornswood/issues/6076).
 - **Stalls are fixed market stalls, claimed like property.** 22 Oct 2026,
   [#3160](https://github.com/EvilPatrick06/Thornswood/issues/3160#issuecomment-6335273541).
 - **A stall sells only while its owner is there** (Patrick: "No this is an
@@ -116,6 +147,16 @@ link, and the old line goes.
   (Work) and docs/systems/professions.md; re-cost against gold dropped
   21 Oct 2026,
   [#613](https://github.com/EvilPatrick06/Thornswood/issues/613#issuecomment-6326847193).
+- **Guild work pays what staff set, as new gold.** Every good a guild
+  commission asks for starts at a reward price, and staff change it in the
+  game (`/book reward`); a hold's submitted list still sets only what its
+  traders buy and sell. The pay never comes out of the trader's purse.
+  Patrick, 15 Nov 2026, on the report page (q-6180-guild-prices): "Guild
+  work should be set by staff, give them all starting reward prices. The
+  NPCs still wont buy or sell until ledgers are submitted"; 16 Nov 2026:
+  "no dont make it come out of the purse", "othwerwise the economy would
+  have like 0 gold people only start with 40".
+  [#6180](https://github.com/ThornswoodRP/Thornswood/issues/6180).
 - **Forge recipes take no gold coins** as an input, only materials. 21 Oct
   2026, Patrick's answer on the report page (B), on
   [#3115](https://github.com/EvilPatrick06/Thornswood/issues/3115).
@@ -173,6 +214,10 @@ link, and the old line goes.
 - **A ship's hold pays a freight fee per load that leaves the world**, as a
   coin sink that helps balance the economy. 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
+- **Patrick chose to set the outbound freight fee as one debit per completed
+  load with no credit to a hold, but did not specify the amount, qualifying
+  action or payer.** (dec_VsfTGzIxgSvqBLwG27gcdg) 2 Dec 2026,
+  [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7394348722).
 
 ## Buttons, not commands
 
@@ -185,6 +230,10 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **Voice uses only time-limited relay logins and offers STUN alone when
+  no relay signing key is configured.** (dec_cPhz5GDRUWRFdhAhfpJCBA)
+  2 Dec 2026,
+  [#7950](https://github.com/ThornswoodRP/Thornswood/issues/7950#issuecomment-7394430182).
 - **Voice leaves the browser:** a native voice engine in the launcher sends
   one stream to the box, and the box forwards each voice only to the people
   in range. Every launcher no longer connects to every other. 26 Oct 2026,
@@ -298,6 +347,10 @@ link, and the old line goes.
   build on the box, then its audit.** (dec_AI3xaYcXj92oD1D47l-3HQ) 9 Nov
   2026,
   [#5679](https://github.com/ThornswoodRP/Thornswood/issues/5679#issuecomment-6759369249).
+- **#6982's one plan change, Member shown in its own group in the member
+  list, goes to the live Discord by one Apply-Discord run from main at or
+  after 70ab147.** (dec_d_5rX_xghzGiRopCW_BRvw) 26 Nov 2026,
+  [#6996](https://github.com/ThornswoodRP/Thornswood/issues/6996#issuecomment-7203927474).
 - **Djinn's one-line crash log (fork #89) rides the next engine pin.** 22
   Oct 2026,
   [#2025](https://github.com/EvilPatrick06/Thornswood/issues/2025#issuecomment-6335269045).
@@ -418,6 +471,10 @@ link, and the old line goes.
   de5d8a7 put it.** (dec_XuhmDTtASmgVepVFfF_6ow, dec_tHNyH0-Ed1tGiDcdeADQBg)
   11 Nov 2026,
   [#4405](https://github.com/ThornswoodRP/Thornswood/issues/4405#issuecomment-6810088357).
+- **The site makes the 800 and 1600 pixel copies of a gallery picture
+  itself, with an image library added for it, in place of the sender
+  making them.** (dec_T4uQfzcFpRYf_7AZnvcxpw) 30 Nov 2026,
+  [#7898](https://github.com/ThornswoodRP/Thornswood/issues/7898#issuecomment-7292237637).
 
 ## How work moves
 
@@ -620,6 +677,73 @@ issue where the card did.
   request from its own message, held to that commit, not GitHub's
   commit lookup.** (dec_hEDMbH9Ygp_hp6NKG6qGJw) 11 Nov 2026,
   [#4135](https://github.com/ThornswoodRP/Thornswood/issues/4135#issuecomment-6814947207).
+- **#6179 closes as replaced by #6185, which fixed the journal id on main,
+  and its branch wisp/6178-social-share goes with it.**
+  (dec_J9Bj_6xJZC_s3jM1XZcuMg) 15 Nov 2026,
+  [#6249](https://github.com/ThornswoodRP/Thornswood/issues/6249#issuecomment-6904011724).
+- **#6021 stays on main though it merged without a card: nexus-run may run
+  on mains that carry 7f6c3c9.** (dec_V793hiHd-tibBsi-sG-q3A) 15 Nov 2026,
+  [#4278](https://github.com/ThornswoodRP/Thornswood/issues/4278#issuecomment-6903984293).
+- **#5923 stays on main though it merged without a card, at c06b648 (main
+  0d90160).** (dec_yJY5git3U_VKkb5oCfvk_A) 15 Nov 2026,
+  [#5900](https://github.com/ThornswoodRP/Thornswood/issues/5900#issuecomment-6904053504).
+- **#6289 stays on main though it merged without a card, at a1c581f (main
+  6003a79).** (dec_tCuyl3TgeEnVhRYGn8W6qA) 15 Nov 2026,
+  [#5191](https://github.com/ThornswoodRP/Thornswood/issues/5191#issuecomment-6906732791).
+- **#6286 stays on main though it merged without a card, at d56c590 (main
+  a981aca).** (dec_IIMY37lS52PMbrDO-dQMeg) 15 Nov 2026,
+  [#5191](https://github.com/ThornswoodRP/Thornswood/issues/5191#issuecomment-6906757140).
+- **#6290 stays on main though it merged without a card, at 395e301 (main
+  c82f8ea).** (dec_6SVUcT-RvsMmvwwaP-2szw) 15 Nov 2026,
+  [#5191](https://github.com/ThornswoodRP/Thornswood/issues/5191#issuecomment-6906773406).
+- **#6303 stays on main though it merged without a card, at f89deec (main
+  76efa6f).** (dec_Kj3jJAbKui_RnvHePqIDTA) 15 Nov 2026,
+  [#5191](https://github.com/ThornswoodRP/Thornswood/issues/5191#issuecomment-6907671670).
+- **#6336 stays on main though it merged without a card, at 1922776 (main
+  37230a4).** (dec_paCpE8_e9rTYXz57jfzUOQ) 16 Nov 2026,
+  [#6244](https://github.com/ThornswoodRP/Thornswood/issues/6244#issuecomment-6920597580).
+- **#6344 stays on main though it merged without a card, at 89f8369 (main
+  79cc319).** (dec_NhPfeGBSgejHyFnI3obd2Q) 16 Nov 2026,
+  [#6244](https://github.com/ThornswoodRP/Thornswood/issues/6244#issuecomment-6920657770).
+- **#6345 stays on main though it merged without a card, at c3cc962 (main
+  67c120a).** (dec_s7QWg9duDZ4g7ryfsQ5C5Q) 16 Nov 2026,
+  [#5191](https://github.com/ThornswoodRP/Thornswood/issues/5191#issuecomment-6920676950).
+- **#6356 stays on main though it merged without a card, at 35483a1 (main
+  a1592b4).** (dec_Oll71lN1LK5hB9BhxiGxZQ) 16 Nov 2026,
+  [#6351](https://github.com/ThornswoodRP/Thornswood/issues/6351#issuecomment-6920704425).
+- **#6357 stays on main though it merged without a card, at 3277f9b (main
+  c624015).** (dec_vyfm0ZfEocs1SylckE3UWg) 16 Nov 2026,
+  [#6346](https://github.com/ThornswoodRP/Thornswood/issues/6346#issuecomment-6920723524).
+- **#6358 stays on main though it merged without a card, at e68d3e8 (main
+  caa46f7).** (dec_YwaTmASCxplqbH9JzQ6KVw) 16 Nov 2026,
+  [#6351](https://github.com/ThornswoodRP/Thornswood/issues/6351#issuecomment-6920742196).
+- **#6362 stays on main though it merged without a card, at c757522 (main
+  f90a3c3).** (dec_MVJGrt_wOt_yWIC2AL5ueQ) 16 Nov 2026,
+  [#6351](https://github.com/ThornswoodRP/Thornswood/issues/6351#issuecomment-6920761975).
+- **#6360 stays on main though it merged without a card, at 6f2c732 (main
+  6bb92fd).** (dec_P7zd6VKnoaJsBmn3WbnpVA) 16 Nov 2026,
+  [#6346](https://github.com/ThornswoodRP/Thornswood/issues/6346#issuecomment-6920781699).
+- **#6361 stays on main though it merged without a card, at ab3a0d5 (main
+  d75edc7).** (dec_RDwkK-s8SJFE7jzafGCW7A) 16 Nov 2026,
+  [#6349](https://github.com/ThornswoodRP/Thornswood/issues/6349#issuecomment-6920803129).
+- **#6363 stays on main though it merged without a card, at e2092aa (main
+  f7dd2d1).** (dec_vH6i1HERcd4YCYytiBOnRQ) 16 Nov 2026,
+  [#6351](https://github.com/ThornswoodRP/Thornswood/issues/6351#issuecomment-6920822552).
+- **#6372 stays on main though it merged without a card, at 7977cbe (main
+  80a834f).** (dec_Scvondc-t3I34a53YqtwQg) 16 Nov 2026,
+  [#6351](https://github.com/ThornswoodRP/Thornswood/issues/6351#issuecomment-6920880002).
+- **#6394 stays on main though it merged without a card, at bd19971 (main
+  367fbec).** (dec_VWpbidKGxPqQrR2NEW_32A) 16 Nov 2026,
+  [#6359](https://github.com/ThornswoodRP/Thornswood/issues/6359#issuecomment-6922076527).
+- **#7249 closes unmerged and its branch, magpie/7244-joined-tables, is
+  deleted: it held harnesses that load every gamemode table out of the run
+  when the laid content build lacked one, a band-aid, and it changed no file
+  at 9b4d3fe.** (dec_4IrQiPq54nspktCAR8Vfbw) 27 Nov 2026,
+  [#7260](https://github.com/ThornswoodRP/Thornswood/issues/7260#issuecomment-7212084178).
+- **#7919 carries both of main's harness fixes, #7916's and #7917's, and
+  #7918 closes as replaced once #7919 merges.** (dec_1MElovJUmGM1sJ8vDhCrnw)
+  30 Nov 2026,
+  [#7927](https://github.com/ThornswoodRP/Thornswood/issues/7927#issuecomment-7295689739).
 
 ### Languages and code
 
@@ -770,6 +894,10 @@ issue where the card did.
   answered: a moved or added collection entry is checked against the rest of
   the revision.** (dec_BtxAK7ZxWgqHFvPaheYEFQ) 12 Nov 2026,
   [#4200](https://github.com/ThornswoodRP/Thornswood/issues/4200#issuecomment-6840852921).
+- **#5645 closes unmerged: the collection's load order is made from the
+  record now, so its check has nothing left to catch.**
+  (dec_Nw0TPsxhjDPdE2nOtAfagQ) 16 Nov 2026,
+  [#6403](https://github.com/ThornswoodRP/Thornswood/issues/6403#issuecomment-6922564684).
 
 ### The launcher and updates
 
@@ -820,6 +948,11 @@ issue where the card did.
   acc8ce8 put it.** (dec_ir6kQf5iqY7kKfP8lN39Ug, dec_PYrv5xUa2LixUT43Bwl_Zg)
   2 Nov 2026,
   [#5357](https://github.com/ThornswoodRP/Thornswood/issues/5357#issuecomment-6586544129).
+- **The bot looks once through its own report and staff-action copies in the
+  staff channel posted before they were linked, links each one whose source
+  record still exists, and deletes each one whose record is already gone.**
+  (dec_imjwBIMBoc1w7JwvFph14A) 26 Nov 2026,
+  [#7025](https://github.com/ThornswoodRP/Thornswood/issues/7025#issuecomment-7205034500).
 
 ### Test tasks and testing
 
@@ -865,6 +998,11 @@ issue where the card did.
   not CONTRIBUTING.md, nightly.yml's comments included; #5901 merges at
   e63a886.** (dec_zklJw_Lq1NsQrYCacyF7aA) 12 Nov 2026,
   [#4171](https://github.com/ThornswoodRP/Thornswood/issues/4171#issuecomment-6830659116).
+- **GitHub Code Quality is turned off in Thornswood-Ops, and in no other
+  repository, since its Analyze jobs fail every commit there on billing;
+  Patrick changes the setting, and Ops merges resume only at heads whose
+  checks are all green.** (dec_ueRLq25Lkc1yXeV5RH35nw) 29 Nov 2026,
+  [#7584](https://github.com/ThornswoodRP/Thornswood/issues/7584#issuecomment-7261194985).
 
 ### Runners
 
@@ -926,6 +1064,9 @@ issue where the card did.
   nightly checks every pin is the commit its tag names; #5843 merges at
   04b9084.** (dec_ZkY5kVW6bjbs6_1M2AqY1g) 12 Nov 2026,
   [#4165](https://github.com/ThornswoodRP/Thornswood/issues/4165#issuecomment-6830718714).
+- **The copilot environment, which nothing here uses and no record names, is
+  deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
+  [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
 
 ### Turned down
 
@@ -981,6 +1122,16 @@ issue where the card did.
   one-sided line stays in the book and in J but no trader uses it.**
   (dec_pCxBpUrTSexxbza3hqSbbg) 12 Nov 2026,
   [#5909](https://github.com/ThornswoodRP/Thornswood/issues/5909#issuecomment-6830951836).
+- **Characters are kept from the 29 Nov wipe on. A change to how saved data
+  is shaped ships with a one-shot migration that runs once at server start and
+  is deleted in the next release; no permanent compatibility reader is kept.**
+  (q-wipe-keep-characters) 29 Nov 2026,
+  [#7487](https://github.com/ThornswoodRP/Thornswood/issues/7487#issuecomment-7258830190).
+- **A character staff kill for good (PK) is played on in the Soul Cairn and
+  nowhere else: it holds no slot, the menu offers it, dying, /stuck and
+  logging back in keep it there, and /unpk brings it back.**
+  (q-7475-soul-cairn-pk) 29 Nov 2026,
+  [#7475](https://github.com/ThornswoodRP/Thornswood/issues/7475#issuecomment-7269799250).
 
 ## Kept, after being asked
 

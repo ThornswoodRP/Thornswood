@@ -15,20 +15,21 @@
   steepSeconds by the fire the inputs are taken and the dye is in the pack,
   one entry on the list's item with the dye's name, the way a deed is named.
   Walking away from the fire before then loses the steep and takes nothing:
-  the boil's rule. One steep at a time. A relog loses a steep the same way.
+  the boil's rule. One steep at a time. A relog keeps a steep, as it keeps
+  a boil (#5047): it is the character's, by actor id, and nothing here
+  hears a leave, so back by the fire once its time is up it is done, and
+  back away from the fire it is lost. It is kept in this block's memory
+  only, so a server restart loses it, and nothing was taken yet.
 
-  THE BOTTLE OF WATER A DYE TAKES IS SPENT FROM THE WATER LEDGER. The game
-  cannot mark where a bottle's water came from, so the needs block counts
-  bottles by source (n.water). Taking a bottle for a dye without telling it
-  would leave a bottle counted that is no longer carried, and the next drink
-  would be judged by a bottle that is gone. So the steep hands the count to
-  the needs block's spendWater, the same worst-first rule a drink uses.
+  THE BOTTLE OF WATER A DYE TAKES IS A BOTTLE OF GLACIER WATER, the clean
+  water a well or a boil gives, taken from the pack as the dye's inputs say.
+  Where a bottle's water came from is its own record since #4790 (River
+  Water is the content plugin's), so nothing else is counted or spent.
 
-  ONE PRESS, A DYE AND UNBOILED WATER. The same press starts both, and they
-  are settled in one order: the steep first, spending its bottle (the worst
-  one carried, an unboiled one when there is one), then the boil, which turns
-  whatever unboiled water is still carried into boiled. Neither eats the
-  other, and a boil left with nothing to boil says nothing.
+  ONE PRESS, A DYE AND RIVER WATER. The same press starts both, and they are
+  settled in one order: the steep first, taking its bottle of clean water,
+  then the boil, which turns whatever River Water is still carried into
+  Glacier Water. Neither eats the other.
 
   USING ONE. Your own hair from the Hair dye page on K, anywhere. Somebody
   else's from that page with them in front of you (the look prompt's K), or
@@ -43,7 +44,10 @@
   to the person and everybody near them, and one log line says who, whose
   hair, which dye, and the colour before and after. The first dye on somebody
   stores the colour they were made with, which a wash goes back towards. The
-  person's own game redraws the hair in the front plugin ("hair colour").
+  person's own game redraws the hair at once in the engine fork's client,
+  which calls the game's UpdateHairColor when an appearance is applied
+  (skymp5-client/src/sync/appearance.ts, #2867); nothing here or in the front
+  plugin draws it.
 
   A DYE IS NOT A PLAIN ITEM. Each dye is registered with mintedEntry, so
   addItem, takeItem, the merchants and anything else that reads the record
@@ -59,7 +63,7 @@
   // ==== HAIR_DYES ====
   /* Built by scripts\dev\Build-HairDyeGamemode.js out of game\data\hair-dyes.json and
      game\hair-dye.js. Do not hand edit: change those two and run it again. */
-  var HAIR_DYES = {"about":"Hair dye (#2675). The staff's list: what a dye is carried as, where and how long it steeps, how close you stand to dye somebody else's hair, who may steep, and each dye's colour and what it takes. game/hair-dye.js reads it and names none of it. docs/systems/hair-dye.md says what each field does.","item":"98626:Skyrim.esm","steepSeconds":60,"steepAt":"a5cb3:Skyrim.esm","reach":300,"who":{"anyone":false,"halves":{"haberdasher":"novice","liverywright":"novice"}},"dyes":[{"id":"black","name":"Black Hair Dye","colour":"#1b1918","strength":0.75,"wander":10,"inputs":[{"item":"15482:Thornswood-Content.esp","count":1},{"item":"16e26:Dragonborn.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"brown","name":"Brown Hair Dye","colour":"#4a3020","strength":0.6,"wander":14,"inputs":[{"item":"5076e:Skyrim.esm","count":3},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"red","name":"Red Hair Dye","colour":"#7a2418","strength":0.55,"wander":16,"inputs":[{"item":"1b3bd:Skyrim.esm","count":2},{"item":"77e1d:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"deep-red","name":"Deep Red Hair Dye","colour":"#5a1014","strength":0.6,"wander":12,"inputs":[{"item":"4da20:Skyrim.esm","count":1},{"item":"b701a:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"gold","name":"Gold Hair Dye","colour":"#b8945a","strength":0.5,"wander":14,"inputs":[{"item":"4b0ba:Skyrim.esm","count":2},{"item":"2a78:Dawnguard.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"copper","name":"Copper Hair Dye","colour":"#a4512a","strength":0.55,"wander":16,"inputs":[{"item":"889a2:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"blue","name":"Blue Hair Dye","colour":"#2b3f6e","strength":0.5,"wander":18,"inputs":[{"item":"77e1c:Skyrim.esm","count":3},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"purple","name":"Purple Hair Dye","colour":"#4e2c5e","strength":0.5,"wander":18,"inputs":[{"item":"77e1e:Skyrim.esm","count":2},{"item":"45c28:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"nightshade","name":"Nightshade Hair Dye","colour":"#2a1a30","strength":0.65,"wander":10,"inputs":[{"item":"516c8:Skyrim.esm","count":1},{"item":"2f44c:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"green","name":"Green Hair Dye","colour":"#3d5a2c","strength":0.5,"wander":18,"inputs":[{"item":"57f91:Skyrim.esm","count":2},{"item":"134aa:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"hair-wash","name":"Hair Wash","wash":true,"strength":0.6,"wander":6,"inputs":[{"item":"34cdd:Skyrim.esm","count":1},{"item":"34cdf:Skyrim.esm","count":1},{"item":"3f7f8:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]}]};
+  var HAIR_DYES = {"about":"Hair dye (#2675). The staff's list: what a dye is carried as, where and how long it steeps, how close you stand to dye somebody else's hair, who may steep, and each dye's colour and what it takes. game/hair-dye.js reads it and names none of it. docs/systems/hair-dye.md says what each field does.","item":"98626:Skyrim.esm","steepSeconds":60,"steepAt":"a5cb3:Skyrim.esm","reach":300,"who":{"anyone":false,"halves":{"haberdasher":"novice","liverywright":"novice"}},"dyes":[{"id":"black","name":"Black Hair Dye","colour":"#1b1918","strength":0.75,"wander":10,"inputs":[{"item":"33760:Skyrim.esm","count":1},{"item":"16e26:Dragonborn.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"brown","name":"Brown Hair Dye","colour":"#4a3020","strength":0.6,"wander":14,"inputs":[{"item":"5076e:Skyrim.esm","count":3},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"red","name":"Red Hair Dye","colour":"#7a2418","strength":0.55,"wander":16,"inputs":[{"item":"1b3bd:Skyrim.esm","count":2},{"item":"77e1d:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"deep-red","name":"Deep Red Hair Dye","colour":"#5a1014","strength":0.6,"wander":12,"inputs":[{"item":"4da20:Skyrim.esm","count":1},{"item":"b701a:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"gold","name":"Gold Hair Dye","colour":"#b8945a","strength":0.5,"wander":14,"inputs":[{"item":"4b0ba:Skyrim.esm","count":2},{"item":"2a78:Dawnguard.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"copper","name":"Copper Hair Dye","colour":"#a4512a","strength":0.55,"wander":16,"inputs":[{"item":"889a2:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"blue","name":"Blue Hair Dye","colour":"#2b3f6e","strength":0.5,"wander":18,"inputs":[{"item":"77e1c:Skyrim.esm","count":3},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"purple","name":"Purple Hair Dye","colour":"#4e2c5e","strength":0.5,"wander":18,"inputs":[{"item":"77e1e:Skyrim.esm","count":2},{"item":"45c28:Skyrim.esm","count":2},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"nightshade","name":"Nightshade Hair Dye","colour":"#2a1a30","strength":0.65,"wander":10,"inputs":[{"item":"516c8:Skyrim.esm","count":1},{"item":"2f44c:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"green","name":"Green Hair Dye","colour":"#3d5a2c","strength":0.5,"wander":18,"inputs":[{"item":"57f91:Skyrim.esm","count":2},{"item":"134aa:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]},{"id":"hair-wash","name":"Hair Wash","wash":true,"strength":0.6,"wander":6,"inputs":[{"item":"34cdd:Skyrim.esm","count":1},{"item":"34cdf:Skyrim.esm","count":1},{"item":"3f7f8:Skyrim.esm","count":1},{"item":"13f598:WindhelmSSE.esp","count":1}]}]};
   var HAIR_DYE = (function () {
   var module = { exports: {} };
 'use strict';
@@ -478,22 +482,24 @@ module.exports = {
   }
 
   // ------------------------------------------------------------ the steep --
-  var steeps = {};   // actorId -> { dye, from, fire }
+  var steeps = {};   // actorId -> { dye, from, fire, workbench }
 
   /*
     E on something. Starts a steep at the list's cooking spot when one dye's
     inputs are carried and none is steeping. Answers a line, or '' when this
-    press is none of the dye's business. Never refuses anything.
+    press is none of the dye's business. Refusals apply only to the dye.
   */
-  function pressed(actorId, benchKeyword) {
+  function pressed(actorId, benchKeyword, workbenchId) {
     if (!LIST || !benchKeyword || benchKeyword !== LIST.steepAt) { return ''; }
     if (Object.prototype.hasOwnProperty.call(steeps, actorId)) { return ''; }
     var dye = HAIR_DYE.dyeFor(HAIR_DYE.carriedFor(packOf(actorId), LIST, inputIds(), dyeItemId()), LIST);
     if (!dye) { return ''; }
     if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return notYours(); }
+    var unfit = unfitToMake(actorId, workbenchId);
+    if (unfit) { return unfit; }
     var N = g.__thornswoodNeeds;
     var fire = !!(N && N.fireNear && N.fireNear(actorId));
-    steeps[actorId] = { dye: dye.id, from: Date.now(), fire: fire };
+    steeps[actorId] = { dye: dye.id, from: Date.now(), fire: fire, workbench: workbenchId };
     var secs = LIST.steepSeconds;
     return 'You set ' + dye.name + ' to steep. Stay by the fire for ' +
            (secs % 60 === 0 ? (secs / 60) + (secs === 60 ? ' minute.' : ' minutes.') : secs + ' seconds.');
@@ -515,23 +521,20 @@ module.exports = {
     }
     if (Date.now() - st.from < LIST.steepSeconds * 1000) { return ''; }
     delete steeps[actorId];
-    return finishSteep(actorId, dye);
+    return finishSteep(actorId, dye, st.workbench);
   }
 
-  function finishSteep(actorId, dye) {
+  function finishSteep(actorId, dye, workbenchId) {
     if (!HAIR_DYE.mayMake(LIST, canWork(actorId))) { return notYours(); }
+    var unfit = unfitToMake(actorId, workbenchId);
+    if (unfit) { return unfit; }
     var pack = packOf(actorId);
     var next = HAIR_DYE.afterSteep(pack, dye, LIST, inputIds(), dyeItemId());
     if (!next) { return 'You no longer carry everything ' + dye.name + ' takes, so nothing steeped.'; }
-    var N = g.__thornswoodNeeds;
-    var water = (N && N.waterItem) ? N.waterItem() : '';
-    var bottles = 0;
-    dye.inputs.forEach(function (p) { if (p.item === water) { bottles += p.count; } });
     try { setPack(actorId, next); } catch (e) {
       hlog('could not write the pack of', Number(actorId).toString(16), 'for', dye.name + ':', e);
       return 'The dye would not steep. Say so in the dev channel.';
     }
-    if (bottles && N && N.spendWater) { N.spendWater(actorId, bottles); }
     hlog(auditPerson(actorId), 'steeped', dye.name);
     redraw(actorId);
     return dye.name + ' has steeped. It is in your pack.';
@@ -625,14 +628,15 @@ module.exports = {
       if (!found.actorId) { return found.why; }
       var them = found.actorId;
       if (them === actorId) { return 'That is you. Dye my hair on the Hair dye page of K is for your own.'; }
-      var name = soc.nameOfPerson(them);
+      // Each as the other knows them: Stranger until they are friends (#7476).
+      var name = soc.nameSeenBy(actorId, them);
       if (!within(actorId, them)) { return 'Stand closer to ' + name + ' to dye their hair.'; }
       var refused = soc.offer('dye', actorId, them, dye.name);
       if (refused) { return refused; }
       var pid = soc.profileOf(them);
       var o = soc.offers[pid];
       if (o) { o.dye = dye.id; o.dyer = actorId; }
-      var me = soc.nameOfPerson(actorId);
+      var me = soc.nameInLine(them, actorId, true);
       try { say(them, me + ' offers to dye your hair with ' + dye.name + '. Accept or refuse on the prompt.'); } catch (e) { }
       try { notify(them, me + ' offers to dye your hair'); } catch (e2) { }
       try { soc.push(them); soc.push(actorId); } catch (e3) { }
@@ -651,8 +655,9 @@ module.exports = {
     if (!o || o.dyer !== dyerId) { return { them: 'That offer came from another of their characters, and it has gone.', dyer: '' }; }
     var dye = byId(o.dye);
     var soc = g.__thornswoodSocial;
-    var me = soc ? soc.nameOfPerson(actorId) : 'They';
-    var them = soc ? soc.nameOfPerson(dyerId) : 'They';
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var me = soc ? soc.nameSeenBy(dyerId, actorId) : 'They';
+    var them = soc ? soc.nameSeenBy(actorId, dyerId) : 'They';
     if (!dye) { return { them: 'That dye is not on the list any more.', dyer: '' }; }
     if (!within(actorId, dyerId)) {
       return { them: them + ' has to stand closer to dye your hair.', dyer: 'Stand closer to ' + me + ' to dye their hair.' };

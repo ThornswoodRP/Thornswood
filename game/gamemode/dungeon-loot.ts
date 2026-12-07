@@ -30,16 +30,25 @@
   'use strict';
   var g = globalThis;
 
-  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90 };
-  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120] };
-  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70 };
-  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55 };
-  var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22 };
+  /*
+    FIVE TIERS (#8102). Patrick settled the dungeon tier design on 6 Dec
+    2026 with five tiers, tier 5 (Legend) the hardest. Tier 5 is the next
+    step of every row: a longer rest, more gold, richer odds. TOP_TIER is
+    the one bound everything below reads; the engine's own is
+    MpActor::kMaxNpcDifficultyTier (fork #260).
+  */
+  var TOP_TIER = 5;
+  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
+  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] };
+  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70, 5: 0.65 };
+  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55, 5: 0.65 };
+  var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
     1: [['novice', 100]],
     2: [['novice', 100]],
     3: [['novice', 92], ['master', 8]],
-    4: [['novice', 70], ['master', 30]]
+    4: [['novice', 70], ['master', 30]],
+    5: [['novice', 50], ['master', 50]]
   };
   var GOLD_DESC = 'f:Skyrim.esm';
   if(g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.shutdown) g.__thornswoodDungeonLoot.shutdown();
@@ -63,7 +72,7 @@
         // actor 0 is a reservation whose character was deleted (#2351, release below).
         if(!saved ||
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
-          !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>4 ||
+          !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
           !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
@@ -91,8 +100,9 @@
     in the editor id (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
     DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest
     and the rest), every one of them a chest, and no other container does.
-    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 4
-    place has no tier above it, so its boss chest stays a tier 4 pile and
+    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 5
+    place has no tier above it (#8102; tier 4 was the top until then), so
+    its boss chest stays a tier 5 pile and
     rolls the burial piece a second time instead, and every boss chest
     holds a tome or a burial piece for certain (see roll, below).
     The rest is still the place's, because the rest is how long that
@@ -102,7 +112,7 @@
   function payTierFor(tier, name) {
     tier = clampTier(tier);
     if (!BOSS_WORD.test(String(name || ''))) return tier;
-    return tier < 4 ? tier + 1 : 4;
+    return tier < TOP_TIER ? tier + 1 : TOP_TIER;
   }
 
   var CELLS = {
@@ -497,7 +507,7 @@
   function clampTier(tier) {
     tier = Number(tier) || 1;
     if (tier < 1) return 1;
-    if (tier > 4) return 4;
+    if (tier > TOP_TIER) return TOP_TIER;
     return tier;
   }
 
@@ -576,7 +586,7 @@
   /*
     THE BOSS CHEST'S EXTRAS (#510). Patrick, 12 October 2026, on top of the
     tier above: every boss chest holds a tome or a burial piece for certain,
-    and a boss chest in a tier 4 place, which has no tier above it, rolls the
+    and a boss chest in a tier 5 place, which has no tier above it, rolls the
     burial piece a second time. The ordinary rolls run first, in the order
     every other chest rolls them; when neither a tome nor a burial piece came
     of them, one of the two is put in, the tome or the burial piece in
@@ -730,7 +740,7 @@
     if (last && (now - last) < wait) return null;
     var boss = BOSS_WORD.test(baseName);
     var rolled = roll(payTierFor(tier, baseName), Math.random,
-      boss ? { secondExclusive: tier === 4 } : null);
+      boss ? { secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     // Reserve durably before touching inventory. The ledger is the only
@@ -756,6 +766,15 @@
     on that life until somebody searches it or the actor stands back up.
     A camp enemy carries a little. Anything good on any other body is rare.
     A person is not searched. A hunter carcass stays on the hunter path.
+
+    NO BODY IS EVER EMPTY (#6715). Patrick, 26 Nov 2026, after a tester
+    searched two bandits in Embershard Mine and was told both times that
+    there was nothing on the body: "nothing should ever drop nothing atleast
+    something small or common or whatever". The wild odds left about seven
+    bodies in ten with nothing at all, so a roll that comes up with no coin
+    and no item takes one common supply (the tier 1 list: a lockpick, salt,
+    bone meal, a strip of leather, bread and the like). The odds of anything
+    better are as they were.
   */
   var BODY_CAMP = { gold: 0.80, goldN: 6, minor: 0.65, decent: 0.08, good: 0.015, rare: 0.002 };
   var BODY_WILD = { gold: 0.20, goldN: 4, minor: 0.12, decent: 0.02, good: 0.005, rare: 0.0005 };
@@ -867,6 +886,7 @@
     if (rng() < odds.decent) pushPick(items, pickWeighted(supplyExact(2), rng));
     if (rng() < odds.good) pushPick(items, pickWeighted(gearOrNovice(), rng));
     if (rng() < odds.rare) pushPick(items, pickWeighted(rarePile(), rng));
+    if (!gold && !items.length) pushPick(items, pickWeighted(supplyExact(1), rng));
     return { gold: gold, items: mergeItems(items), camp: !!camp };
   }
 
@@ -1025,7 +1045,8 @@
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
-    GOODS_CHANCE: GOODS_CHANCE
+    GOODS_CHANCE: GOODS_CHANCE,
+    TOP_TIER: TOP_TIER
   };
 })();
 // ==== end thornswood dungeon loot ====

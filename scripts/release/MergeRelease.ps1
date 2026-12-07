@@ -16,6 +16,10 @@
           every Release, all pages, in GitHub's order (which is not newest first)
       Get-MergeReleasePrevious [-Repo owner/name]
           the highest published build-1.3.<n> Release and its manifest, or $null
+      Resolve-ContentBuiltCommit -Event <obj> -Head <sha> -Releases <list>
+                                 -After <scriptblock> [-HeadContentKey <key>]
+          the merge a run releases: -Head when its content matches the build,
+          or the merge the box built when main moved to other content inputs
       Get-MergeReleasePrint -Manifest <obj> -Part <name>
           one line that changes exactly when the part's content does
       Get-MergeReleaseChanged -Manifest <obj> [-Previous <obj>]
@@ -24,6 +28,12 @@
                                 [-Previous <obj>]
           whether this merge makes a Velopack package, and so builds the
           launcher with the release's Velopack version
+      Get-MergeReleaseDevPackage -Releases <GitHub's Releases>
+          the Release dev's launchers are on: the newest published one
+          with dev's feed, or $null
+      Test-MergeReleaseSetupChanged -SetupFiles <obj> [-Before <obj>]
+          whether the files a package carries beside Game differ from
+          those of that package (setup-files.dev.json)
       Get-VelopackFullOf -Release <GitHub's Release> -Channel dev|main
           the channel's own full package on it, Name and Version, or $null
       Find-MainPackage -Tag <tag> -Manifest <obj> [-Repo owner/name]
@@ -83,6 +93,20 @@
   Release before is carried. Test-MergeReleaseVelopack makes that call from
   the same prints Get-MergeReleaseChanged compares, before the launcher is
   built, so the two cannot disagree.
+
+  THE FILES BESIDE GAME (#6298). A package also carries what the install
+  reads on its first start (Build-SetupFiles.ps1): the reference load order
+  in profile\, config.json, the source note and the licence texts. They are
+  made from the records, not from the launcher's sources or the game files,
+  so a merge that changes only them changed neither part above, and until
+  16 Nov 2026 it made no package: #6302's reference list, made from
+  records\load-order.json, stayed out of every launcher while dev's server
+  ran revision 8's order. So merge-release.yml builds them before the
+  launcher step, and Test-MergeReleaseSetupChanged compares dev's list with
+  the one in the package dev's launchers are on (Get-MergeReleaseDevPackage,
+  the Release the delta is made from). When they differ, the launcher is
+  built again for a new package, as for main's package with no tag, and the
+  parts step counts the launcher as changed, so the one number holds.
 #>
 
 $script:MergeReleaseFirst = 0
@@ -168,6 +192,39 @@ function Test-MergeReleaseVelopack {
   return ($c -contains 'launcher' -or $c -contains 'game')
 }
 
+# The Release dev's launchers are on: the newest published Release with
+# dev's feed (VeloUpdate.cs, THE CHANNEL'S RELEASE), the one dev's delta is
+# made from, or $null when there is none. Newest by when it was published:
+# GitHub's list is in no order (Get-MergeReleaseList).
+function Get-MergeReleaseDevPackage {
+  param([Parameter(Mandatory = $true)][AllowEmptyCollection()]$Releases)
+  $on = @(@($Releases) | Where-Object { -not $_.draft -and @($_.assets | Where-Object name -eq 'releases.dev.json').Count } |
+          Sort-Object { $_.published_at } -Descending)
+  if ($on.Count) { return $on[0] }
+  return $null
+}
+
+# One line that changes exactly when the files a package carries beside
+# Game do: each path in a setup-files.<channel>.json and its sha256, sorted.
+# '' for no list.
+function Get-MergeReleaseSetupPrint {
+  param($List)
+  if ($null -eq $List -or $null -eq $List.PSObject.Properties['files']) { return '' }
+  $arr = [string[]]@(@($List.files) | ForEach-Object { [string]$_.path + ':' + ([string]$_.sha256).ToLowerInvariant() })
+  [Array]::Sort($arr, [StringComparer]::Ordinal)
+  return ($arr -join ';')
+}
+
+# True when the files beside Game (this merge's setup-files.dev.json) differ
+# from those in the package dev's launchers are on, or that package lists
+# none (header, THE FILES BESIDE GAME).
+function Test-MergeReleaseSetupChanged {
+  param([Parameter(Mandatory = $true)]$SetupFiles, $Before = $null)
+  $now = Get-MergeReleaseSetupPrint $SetupFiles
+  if (-not $now) { throw 'the setup files list names no file' }
+  return ($now -ne (Get-MergeReleaseSetupPrint $Before))
+}
+
 # The channel's own full package on a Release, as GitHub lists its assets:
 # Name and Version, or $null when it has none. A Release's feed also names the
 # full package its delta was made from, but that file is on the Release
@@ -231,6 +288,70 @@ function Get-MergeReleasePrevious {
     return [pscustomobject]@{ Tag = [string]$r.tag_name; Commit = [string]$m.commit; Id = $r.id; Manifest = $m; Assets = @($r.assets) }
   }
   return $null
+}
+
+# WHICH MERGE A FINISHED CONTENT BUILD RELEASES (#7050). The deploy agent
+# builds main as it is when it takes a Content Deployment (ContentBuild.cs),
+# and the run its success starts checks out main as it is when the status
+# comes, which is not the same commit once a merge has landed during the
+# build. Until 27 Nov 2026 that run looked for the key of main's newest
+# merge, found no build of it, and asked the box again, so during a burst of
+# merges each finished build was thrown away and Dev waited 20 to 45 minutes
+# for a release: on 26 Nov the build of 0520022 came back at 00:11 UTC, its
+# run checked out 961d07c, and nothing was released until 00:42.
+#
+# So that run releases the merge the build was made from. The agent's
+# success says "built <key, 12 hex> from <commit>" (ContentBuild.Apply); the
+# draft content-<server>-<key> it put up targets that commit, which names it
+# whole. It is taken only when it is at or after the commit that asked and at
+# or before -Head, so a build the box reused from older inputs never puts an
+# older merge out. -After { param($Base, $Commit) } is $true when $Commit is
+# $Base or comes after it. Anything else releases -Head, as before, and says
+# why. Returns Commit and Why.
+function Resolve-ContentBuiltCommit {
+  param(
+    [Parameter(Mandatory)] $Event,
+    [Parameter(Mandatory)] [string]$Head,
+    [object[]]$Releases = @(),
+    [scriptblock]$After = { param($Base, $Commit) $false },
+    [string]$HeadContentKey = ''
+  )
+  function Keep([string]$Why) { [pscustomobject]@{ Commit = $Head; Why = $Why } }
+  # A push's event has neither, and strict mode refuses a property that is
+  # not there.
+  function Prop($o, [string]$n) { if ($null -ne $o -and $o.PSObject.Properties[$n]) { $o.$n } else { $null } }
+  $d = Prop $Event 'deployment'; $st = Prop $Event 'deployment_status'
+  if (-not $d -or -not $st -or [string](Prop $d 'environment') -cne 'Content' -or [string](Prop $st 'state') -cne 'success') {
+    return Keep 'not started by a content build, so this run releases its own commit'
+  }
+  $p = Prop $d 'payload'
+  if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { $p = $null } }
+  $server = [string](Prop $p 'server')
+  $asked = [string](Prop $p 'commit')
+  if ($server -cnotin @('dev', 'main') -or $asked -cnotmatch '^[0-9a-f]{40}$') {
+    return Keep 'the Content Deployment names no server and commit, so this run releases main as it is'
+  }
+  $desc = [string](Prop $st 'description')
+  $m = [regex]::Match($desc, '^built ([0-9a-f]{12}) from ([0-9a-f]{7,40})\b')
+  if (-not $m.Success) { return Keep "the build's status names no build (`"$desc`"), so this run releases main as it is" }
+  $key12 = $m.Groups[1].Value; $short = $m.Groups[2].Value
+  $drafts = @($Releases | Where-Object { (Prop $_ 'draft') -and [string](Prop $_ 'tag_name') -cmatch "^content-$server-$key12[0-9a-f]{52}$" })
+  if ($drafts.Count -ne 1) { return Keep "$($drafts.Count) drafts are of the build $key12 for $server, not one, so this run releases main as it is" }
+  $built = [string](Prop $drafts[0] 'target_commitish')
+  if ($built -cnotmatch '^[0-9a-f]{40}$' -or -not $built.StartsWith($short)) {
+    return Keep "the draft $($drafts[0].tag_name) targets $built, not the $short its status names, so this run releases main as it is"
+  }
+  if ($built -ceq $Head) { return [pscustomobject]@{ Commit = $Head; Why = "the box built $($Head.Substring(0, 7)), main as it is" } }
+  if (-not (& $After $asked $built)) {
+    return Keep "the build is of $($built.Substring(0, 7)), from before $($asked.Substring(0, 7)) that asked for it, so this run releases main as it is"
+  }
+  if (-not (& $After $built $Head)) {
+    return Keep "the build is of $($built.Substring(0, 7)), which main $($Head.Substring(0, 7)) does not hold, so this run releases main as it is"
+  }
+  if ($HeadContentKey -and [string](Prop $drafts[0] 'tag_name') -ceq "content-$server-$HeadContentKey") {
+    return Keep "main has the same content inputs as $($built.Substring(0, 7)), so this run releases the newer merge with that build"
+  }
+  return [pscustomobject]@{ Commit = $built; Why = "main moved on to $($Head.Substring(0, 7)) during the build, so this run releases $($built.Substring(0, 7)), the merge the box built, and main's newer merges come in the next release" }
 }
 
 # ---- main's launcher package, put out by the promotion (#5181, #4825) ------------

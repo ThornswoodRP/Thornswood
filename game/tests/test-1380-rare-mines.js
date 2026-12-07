@@ -129,7 +129,7 @@ function world(opts) {
     toolIdIn: function () { return 1; },
     miningGone: function () { return false; },
     MINE_MOST: 60,
-    stillAt: function () { return true; },
+    withinResourceReach: function () { return true; },
     notify: function (a, m) { said.push(m); },
     say: function () {},
     addItem: function (a, item, n) {
@@ -597,4 +597,4 @@ yes('the server block gives a steward no part in it',
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -2,6 +2,11 @@
 
 Uses the same record, string and template reader as Build-CastTable.py.
 The optional installed settings input is used only for its loadOrder paths.
+
+Thornswood-Last.esp is made from this catalogue, so none of its records is
+read here: the places it gives a hold come from its policy's placeHolds, as
+in Build-CastTable.py (#5191, Patrick's B on q-5191-last-plugin-loop). Its
+row in the load order holds the bytes of the file the folder has.
 """
 import argparse
 import collections
@@ -16,7 +21,7 @@ import pathlib
 import re
 import struct
 from MerchantRoster import apply_roster, BOOK_HOLDS, ROLES
-import gamemode_source
+import gamemode_tables
 import own_plugins
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -39,6 +44,24 @@ ENEMY_FACTIONS = re.compile(r'bandit|forsworn|warlock|necromancer|vampire|draugr
 # Solstheim have real exterior cells named Test..., and a bank is a Holdings.
 TEST_WORLDS = re.compile(r'test', re.I)
 TEST_INTERIORS = re.compile(r'test|preload|holdingcell', re.I)
+# Where the dead go (#7474, #7475). Patrick, 28 Nov 2026: no NPC should ever be
+# in a place people will not be, such as the Soul Cairn, and the Soul Cairn is
+# where a character goes after a permanent kill. The Boneyard is the Soul
+# Cairn's inner world. Cut whatever door leads in.
+NO_NPC_WORLDS = {'DLC01SoulCairn', 'DLC01Boneyard'}
+# Cave creatures (#7482: Falmer and other enemies seen out in the open world
+# on Main). The Falmer, their chaurus and the Dwemer machines live under the
+# ground: one is kept in a cave, a dungeon or a sewer, or in a world that is
+# itself under the ground or the Falmer's own valley, and nowhere else,
+# whichever plugin or leveled list puts it there. Matched on the race's
+# editor id: species_of reads a Dwarven Spider as a spider.
+CAVE_RACES = re.compile(r'falmer|chaurus|dwarven', re.I)
+UNDERGROUND = {'dungeon', 'cave', 'sewer'}
+UNDERGROUND_WORLDS = {'Blackreach', 'DLC01FalmerValley', 'DLC1DarkfallPassageWorld'}
+# Where a door walk starts (#7474): the world characters live in. The worlds a
+# kept ride stops in are added to it, since the ferry is how people reach
+# Solstheim and no door leads there.
+ROOT_WORLDS = {'Tamriel'}
 HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('giant-camp', 'LocTypeGiantCamp'), ('farm', 'LocTypeFarm'),
             ('cave', 'LocTypeCave'), ('dungeon', 'LocTypeDungeon'),
@@ -89,50 +112,91 @@ def location_chain(context, location):
         location = row.get('parent')
 
 
+HABITAT_POLICY = HERE.parent.parent / 'records' / 'npc-habitats.json'
+
+
+def read_habitat_annotations(path, context):
+    """Resolve authored exceptions once, refusing unknown records or cap overrides."""
+    def unique_fields(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError('Duplicate NPC habitat annotation field: ' + key)
+            result[key] = value
+        return result
+
+    with open(path, encoding='utf-8') as source:
+        document = json.load(source, object_pairs_hook=unique_fields)
+    if not isinstance(document, dict) or set(document) != {'version', 'places'} or \
+            type(document['version']) is not int or document['version'] != 1 or not isinstance(document['places'], list):
+        raise ValueError('Invalid NPC habitat annotation document')
+
+    def canonical(value):
+        match = re.fullmatch(r'([0-9a-f]{1,6}):([^:/\\\x00-\x1f\x7f]+\.(?:esm|esp|esl))', value, re.I) if isinstance(value, str) else None
+        if not match or int(match[1], 16) == 0:
+            raise ValueError('Invalid NPC habitat form descriptor: ' + str(value))
+        return format(int(match[1], 16), 'x') + ':' + match[2].lower()
+
+    records = {kind: {canonical(form): form for form in context.t[kind.encode()]}
+               for kind in ('CELL', 'LCTN')}
+    result, seen = {}, set()
+    habitats = {'city', 'farm', 'bandit-camp', 'giant-camp', 'cave', 'dungeon', 'sewer', 'interior', 'wilderness'}
+    for row in document['places']:
+        required = {'form', 'recordType', 'habitat', 'reason'}
+        if not isinstance(row, dict) or not required <= set(row) or set(row) - required - {'location'} or \
+                not isinstance(row['recordType'], str) or row['recordType'] not in records or \
+                not isinstance(row['habitat'], str) or row['habitat'] not in habitats or \
+                not isinstance(row['reason'], str) or not row['reason'].strip():
+            raise ValueError('Invalid NPC habitat annotation: ' + str(row))
+        identity = canonical(row['form'])
+        if identity in seen:
+            raise ValueError('Duplicate NPC habitat annotation: ' + row['form'])
+        seen.add(identity)
+        form = records[row['recordType']].get(identity)
+        if not form:
+            raise ValueError('NPC habitat annotation does not name an existing ' + row['recordType'] + ': ' + row['form'])
+        if row['recordType'] == 'CELL':
+            cell = context.cells[form]
+            if not cell.get('interior'):
+                raise ValueError('NPC habitat cell annotation requires an interior: ' + form)
+            allowed = {form} | {place for place, _ in location_chain(context, cell.get('location'))}
+        else:
+            allowed = {place for place, _ in location_chain(context, form)}
+        group = canonical(row.get('location', form))
+        matches = {canonical(place): place for place in allowed}
+        if group not in matches:
+            raise ValueError('NPC habitat group is not this record or its location chain: ' + row['form'])
+        result[form] = dict(row, form=form, location=matches[group])
+    return result
+
+
 def habitat_at(context, actor):
     cell = context.cells.get(actor.get('cell'), {})
-    cell_name = (cell.get('edid', '') + ' ' + cell.get('name', '')).lower()
-    # An underground interior can point straight to the city's parent location.
-    # Its authored identity must win over that surface ancestor.
-    if cell.get('interior'):
-        inferred = 'sewer' if 'sewer' in cell_name or 'ratway' in cell_name else (
-            ('cave' if 'cave' in cell_name else 'dungeon')
-            if re.search(r'catacomb|cave|barrow|crypt|ruin|dungeon|mine|lair|den\b', cell_name) else None)
-        if inferred:
-            # Room names identify underground habitat, but a typed location
-            # groups all its rooms under one shared cap and difficulty tier.
-            for identity, row in location_chain(context, actor.get('location') or cell.get('location')):
-                keys = {context.kw.get(k) for k in row.get('keywords', [])}
-                if keys & {'LocTypeSewer', 'LocTypeCave', 'LocTypeDungeon', 'LocTypeNordicRuin',
-                           'LocTypeDwarvenRuin', 'LocTypeAnimalDen', 'LocTypeDragonLair'}:
-                    return inferred, identity
-            return inferred, actor.get('cell')
+    annotations = getattr(context, 'habitat_annotations', {})
+    explicit = annotations.get(actor.get('cell'))
+    if explicit:
+        return explicit['habitat'], explicit['location']
     location = actor.get('location') or cell.get('location')
     if cell.get('persistent') and actor.get('pos'):
         p = actor['pos']
         ground = context.ground.get((actor.get('world'), int(p[0] // 4096), int(p[1] // 4096)))
         location = actor.get('location') or context.cells.get(ground, {}).get('location') or location
     for identity, row in location_chain(context, location):
+        explicit = annotations.get(identity)
+        if explicit:
+            return explicit['habitat'], explicit['location']
         keys = {context.kw.get(k) for k in row.get('keywords', [])}
-        name = (row.get('edid', '') + ' ' + row.get('name', '')).lower()
-        if cell.get('interior') and ('sewer' in name or 'ratway' in name):
-            return 'sewer', identity
         for habitat, keyword in HABITATS:
             if keyword in keys:
                 return habitat, identity
         if cell.get('interior') and {'LocTypeNordicRuin', 'LocTypeDwarvenRuin',
-                                     'LocTypeAnimalDen', 'LocTypeDragonLair'} & keys:
+                                     'LocTypeAnimalDen', 'LocTypeDragonLair', 'LocTypeMine'} & keys:
             return 'dungeon', identity
     # Some plugins omit location links, but separate city worlds are unambiguous.
     world = context.t[b'WRLD'].get(actor.get('world'), {}).get('edid')
     if world in CITY_WORLDS and not cell.get('interior'):
         return 'city', actor.get('world')
-    name = (cell.get('edid', '') + ' ' + cell.get('name', '')).lower()
     if cell.get('interior'):
-        if 'sewer' in name or 'ratway' in name:
-            return 'sewer', actor.get('cell')
-        if re.search(r'cave|barrow|crypt|ruin|dungeon|mine|lair|den\b', name):
-            return 'cave' if 'cave' in name else 'dungeon', actor.get('cell')
         return 'interior', location or actor.get('cell')
     return 'wilderness', location or actor.get('cell')
 
@@ -193,6 +257,8 @@ def classify(context, ref, actor):
     world = context.t[b'WRLD'].get(actor.get('world'), {}).get('edid', '')
     if TEST_WORLDS.search(world) or (cell.get('interior') and TEST_INTERIORS.search(cell.get('edid', ''))):
         return decide('cut', False, 'Test or holding cell, never in the world as placed')
+    if world in NO_NPC_WORLDS:
+        return decide('cut', False, 'The Soul Cairn is where the dead go; no NPC lives there')
     if base not in context.npc:
         return decide('cut', False, 'No valid NPC base')
     facts = context.factions_of(base)
@@ -222,6 +288,9 @@ def classify(context, ref, actor):
         return decide('cut', False, 'Specially named animal or enemy is cut')
     animal = species in DOMESTIC | PREDATORS | {'deer', 'rabbit', 'fox', 'horker', 'mammoth',
                 'slaughterfish', 'mudcrab', 'skeever', 'netch', 'spider', 'troll', 'chaurus'}
+    if CAVE_RACES.search(race) and habitat not in UNDERGROUND and world not in UNDERGROUND_WORLDS:
+        return decide('animal' if animal else 'enemy', False,
+                      'Cave creatures live under the ground, never out in the open or in a building')
     if animal:
         if habitat == 'city':
             return decide('animal', species in CITY_ANIMALS, 'Only limited domestic animals on city streets')
@@ -236,6 +305,94 @@ def classify(context, ref, actor):
                       'Hostile encounter habitat' if habitat not in {'city', 'farm', 'interior'}
                       else 'Enemies do not populate town streets or ordinary buildings')
     return result
+
+
+def list_draws(context, base, depth=0):
+    """Every creature a placed actor of base can come out as, when it takes
+    its traits from a leveled list (#7482), or None when it takes them from
+    no list.
+
+    WHY. A spot whose base is a leveled list was picked three times, three
+    ways: here through the list's first entry (Cast.first_of), on the server
+    at random among every entry (MpActor::EnsureTemplateChainEvaluated reads
+    the list at level 0, which LeveledListUtils takes as any level, and saves
+    the chain), and in each person's own game by that game's level when the
+    cell loads (formView adopts the plugin's placed actor) or again at random
+    (placeAtMe of the list's head). So the catalogue judged one creature, the
+    server made a second and each game drew a third: 21 marsh predator spots
+    in Tamriel could come out as a chaurus. Each
+    spot now draws one creature, picked here (pick_draw) among the ones that
+    belong where it stands, and Thornswood-Last.esp points the spot at it
+    (scripts/mods/Build-LastPlugin.py, step 1b), so the server and every game
+    make the creature this judged.
+
+    The traits template is followed, as the creature is its traits: through
+    another NPC_, and through every entry of a list and of a list in it, in
+    the list's own order, an entry listed twice counting twice, as the game
+    weighs it. An entry that takes its traits from a list again is read
+    through that list too, so every creature named is one no list decides.
+    """
+    n = context.npc.get(base)
+    if n is None or depth > 16:
+        return None
+    tpl = n.get('template')
+    if not tpl or not (n.get('uses', 0) & C.USE_TRAITS):
+        return None
+    if tpl in context.npc:
+        return list_draws(context, tpl, depth + 1)
+    if tpl not in context.lvln:
+        return None
+    return list_entries(context, tpl, depth + 1)
+
+
+def list_entries(context, lvl, depth):
+    out = []
+    if depth > 16 or lvl not in context.lvln:
+        return out
+    for e in context.lvln[lvl].get('entries', []):
+        if e in context.npc:
+            deeper = list_draws(context, e, depth + 1)
+            out.extend([e] if deeper is None else deeper)
+        else:
+            out.extend(list_entries(context, e, depth + 1))
+    return out
+
+
+def pick_draw(context, ref, actor):
+    """(policy, actor) for one placed actor: classify's own answer, or for a
+    spot drawn from a leveled list (list_draws) the creature it draws, picked
+    once (#7482, Patrick's B on q-7482-leveled-spots, 6 Dec 2026).
+
+    Only a creature classify keeps standing here can be picked, so a cave
+    creature never comes out of a marsh list and no wildlife out of a
+    building's. Among those the pick is fixed by the placement's own id, so
+    every build gives the same spot the same creature. The actor returned
+    has the picked creature as its base, and listBase on the policy names the
+    list's head the plugins place, which Thornswood-Last.esp replaces. A spot
+    none of whose creatures belongs here is cut. An ambush placement (an
+    ...Ambush... head) stays one whatever it draws.
+    """
+    head = classify(context, ref, actor)
+    draws = list_draws(context, actor.get('base'))
+    if draws is None:
+        return head, actor
+    head['listBase'] = actor.get('base')
+    fitting, reasons = [], set()
+    for creature in draws:
+        policy = classify(context, ref, dict(actor, base=creature))
+        if policy['keep']:
+            fitting.append((creature, policy))
+        reasons.add(policy['reason'])
+    if not fitting:
+        # One reason for every creature (the place, or cave creatures out in
+        # the open) is said as it is; creatures cut for different reasons are
+        # said together.
+        if head['keep'] or reasons != {head['reason']}:
+            head.update(keep=False, reason='No creature its leveled list draws belongs here')
+        return head, actor
+    creature, policy = fitting[int(hashlib.sha256(ref.encode('utf-8')).hexdigest(), 16) % len(fitting)]
+    policy.update(listBase=actor.get('base'), ambush=policy['ambush'] or head['ambush'])
+    return policy, dict(actor, base=creature)
 
 
 def assign_caps(rows):
@@ -305,7 +462,10 @@ def read_details(plugin, tables):
                 if tag == b'ACHR':
                     row['startsDead'] = bool(flags & 0x200)
                 if tag == b'REFR':
-                    row.update(cell=cell, world=world, deleted=bool(flags & C.DELETED))
+                    # teleport: the door at the far end of a load door (XTEL),
+                    # set again from each winning record, so an override that
+                    # takes the teleport away takes it away here too (#7474).
+                    row.update(cell=cell, world=world, deleted=bool(flags & C.DELETED), teleport=None)
                 for st, body in C.subrecords(plugin.data(at, size, flags)):
                     if st == b'EDID':
                         row['edid'] = C.edid_of(body)
@@ -316,6 +476,8 @@ def read_details(plugin, tables):
                         row['rot'] = [v * 180 / math.pi for v in struct.unpack_from('<fff', body, 12)]
                     elif tag == b'REFR' and st == b'NAME' and len(body) >= 4:
                         row['base'] = plugin.desc(C.u32(body))
+                    elif tag == b'REFR' and st == b'XTEL' and len(body) >= 4:
+                        row['teleport'] = plugin.desc(C.u32(body))
                     elif tag == b'CELL' and st == b'XEZN' and len(body) >= 4:
                         row['encounter'] = plugin.desc(C.u32(body))
                     elif tag == b'RACE' and st == b'DATA' and len(body) >= 36:
@@ -329,7 +491,68 @@ def read_details(plugin, tables):
     walk(24+plugin.header, len(buf))
 
 
-def build(paths, strings_dir=None):
+def place_of(context, cell, world):
+    """The place a reference stands in: its interior cell, or its worldspace."""
+    if context.cells.get(cell, {}).get('interior'):
+        return cell
+    return world or context.cells.get(cell, {}).get('world') or cell
+
+
+def reachable_places(context, rows):
+    """Every interior and worldspace a person can walk into (#7474).
+
+    Patrick, 28 Nov 2026: no NPC should ever be in a place people will not be,
+    such as the Soul Cairn. The catalogue kept every placed
+    actor in every place a plugin has, the realms quests take you to (the
+    Soul Cairn, Apocrypha, Skuldafn) and quest-only rooms among them: of the
+    4,883 the servers ran on 29 Nov, 103 stood in the Soul Cairn, 15 in its
+    Boneyard and 51 in Apocrypha.
+
+    A place counts when a load door people can use leads into it, from
+    Tamriel or from a world a kept ride stops in, or onward from one of
+    those. A door counts as the game starts it: not deleted and not switched
+    off by its own flag or its enable parent (Cast.off, the rule the
+    catalogue keeps an actor by), since Thornswood runs no quest that would
+    switch one on. The far door's record says which place it opens into.
+    """
+    refs = context.t[b'REFR']
+    leads = collections.defaultdict(set)
+    for ref, door in refs.items():
+        far = door.get('teleport')
+        if not far or door.get('deleted') or context.off(ref):
+            continue
+        there = refs.get(far)
+        if not there or there.get('deleted'):
+            continue
+        leads[place_of(context, door.get('cell'), door.get('world'))].add(
+            place_of(context, there.get('cell'), there.get('world')))
+    places = {world for world, row in context.t[b'WRLD'].items() if row.get('edid') in ROOT_WORLDS}
+    places |= {row['world'] or row['cell'] for row in rows if row['keep'] and row['role'] == 'transport'}
+    waiting = list(places)
+    while waiting:
+        for there in leads[waiting.pop()]:
+            if there not in places:
+                places.add(there)
+                waiting.append(there)
+    return places
+
+
+def cut_unreachable(context, rows):
+    """Cut every kept placement in a place no door people can use reaches (#7474)."""
+    places = reachable_places(context, rows)
+    for row in rows:
+        if row['keep'] and (row['world'] or row['cell']) not in places:
+            row.update(keep=False, reason='No door people can use leads here')
+    return rows
+
+
+def place_rules(policy):
+    """The policy's placeHolds: the places Thornswood-Last.esp gives a hold."""
+    with open(policy, encoding='utf-8') as fh:
+        return json.load(fh).get('placeHolds') or {}
+
+
+def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY):
     order = [os.path.basename(p) for p in paths]
     if len({p.lower() for p in order}) != len(order):
         raise ValueError('Duplicate plugins in the load order')
@@ -339,47 +562,39 @@ def build(paths, strings_dir=None):
     sources = []
     for path, name in zip(paths, order):
         plugin = C.Plugin(path, name)
-        if not plugin.ok:
-            raise ValueError('Invalid plugin: ' + name)
+        # C.Plugin raises own_plugins.Unreadable, a ValueError, on a file that
+        # is not a plugin and on a compressed record that will not inflate.
         # Thornswood-Last.esp is built FROM this catalogue: it switches off
         # every placed actor the catalogue cuts (#2468). Read as an input it
         # would make every cut actor "Deleted or initially switched off", and
         # a rule changed later (keep the guards again, say) could never bring
         # one back. So it is in the load order the gamemode checks, by name
-        # and sha256, and its actors are not read.
+        # and sha256, and none of its records is read.
         #
-        # Its places are (#2551): the location records it gives a hold and
-        # the rooms it gives a location come from its policy, never from this
-        # catalogue, and without them a kept animal in Dayspring Canyon would
-        # be in no hold here while the game puts it in the Rift. So its
-        # locations are read over the ones before it, and of its cells only
-        # the location: every other field of a cell there is the winner's own
-        # copy, which read_details has already read with more than C.read
-        # gives. Its actors go into a table nobody reads.
-        if name == LAST_PLUGIN:
+        # Nor its places (#5191, Patrick's B on q-5191-last-plugin-loop): the
+        # locations it gives a hold and the rooms it gives a location (#2551)
+        # are given here from the policy's placeHolds it is made from
+        # (place_holds, below the loop), as Build-CastTable.py gives them.
+        # Read out of the plugin, the box's build read them from the plugin
+        # of the build before, which its catalogue run, ahead of the chain,
+        # finds in the server's folder.
+        if name.lower() == LAST_PLUGIN.lower():
             sources.append({'name': name, 'sha256': hashlib.sha256(plugin.buf).hexdigest()})
-            plugin.masters = [canon.get(m.lower(), m) for m in plugin.masters]
-            places = {tag: {} for tag in tables}
-            places[b'LCTN'] = tables[b'LCTN']
-            C.read(plugin, places)
-            if plugin.failed:
-                raise ValueError('Failed compressed records: ' + name)
-            for desc, row in places[b'CELL'].items():
-                if row.get('location') and desc in tables[b'CELL']:
-                    tables[b'CELL'][desc]['location'] = row['location']
             continue
         plugin.masters = [canon.get(m.lower(), m) for m in plugin.masters]
         if plugin.localised:
             plugin.strings = C.bsa.load_strings(strings_dir or os.path.dirname(path), name)
         C.read(plugin, tables)
         read_details(plugin, tables)
-        if plugin.failed:
-            raise ValueError('Failed compressed records: ' + name)
         sources.append({'name': name, 'sha256': hashlib.sha256(plugin.buf).hexdigest()})
+    stop = C.place_holds(tables, place_rules(policy))
+    if stop:
+        raise SystemExit('STOP. ' + stop + '. Nothing was written.')
     context = C.Cast(tables)
+    context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
     rows = []
     for ref, actor in sorted(tables[b'ACHR'].items()):
-        policy = classify(context, ref, actor)
+        policy, actor = pick_draw(context, ref, actor)
         # Cast's hold resolver expects the XY pair; retain full source XYZ here.
         hold, via = context.place(dict(actor, pos=actor.get('pos', [])[:2]), actor.get('base'))
         cell = context.cells.get(actor.get('cell'), {})
@@ -420,6 +635,8 @@ def build(paths, strings_dir=None):
             minutes = 45
         r['returnMinutes'] = minutes
         r['leash'] = 512 if r['habitat'] in {'city', 'farm'} else 2048 if 'camp' in r['habitat'] else 1536
+    # Before the caps, so a place nobody reaches takes no share of them.
+    cut_unreachable(context, rows)
     assign_caps(rows)
     grouped = collections.defaultdict(list)
     for row in rows:
@@ -480,6 +697,10 @@ def main():
     parser.add_argument('--out', default=str(HERE.parent.parent / 'game/data/npc-population.json'))
     parser.add_argument('--write-runtime', action='store_true')
     parser.add_argument('--strings-dir', help='Installed archive directory for localized record names')
+    parser.add_argument('--policy', default=C.POLICY,
+                        help='The Last plugin policy, whose placeHolds give places their hold (#5191)')
+    parser.add_argument('--habitat-policy', default=HABITAT_POLICY,
+                        help='Versioned authored CELL/LCTN habitat annotations')
     args = parser.parse_args()
     if not args.settings and not args.data:
         args.data = os.environ.get('THORNSWOOD_DATA') or r'C:\Thornswood\Game\Data'
@@ -489,13 +710,16 @@ def main():
     else:
         with open(args.out, encoding='utf-8') as source:
             paths = [own_plugins.plugin_path(args.data, row['name']) for row in json.load(source)['loadOrder']]
-    payload = activate_guild(build(paths, args.strings_dir))
+    payload = activate_guild(build(paths, args.strings_dir, args.policy, args.habitat_policy))
     with open(args.out, 'w', encoding='utf-8', newline='\n') as output:
         json.dump(payload, output, ensure_ascii=False, separators=(',', ':'))
         output.write('\n')
     print(json.dumps(payload['summary']))
+    # The table the gamemode reads is written with the catalogue every time,
+    # so the two never part (#5191): it was once only under --write-runtime,
+    # and a chain run left the runtime catalogue behind npc-population.json.
+    write_runtime(payload)
     if args.write_runtime:
-        write_runtime(payload)
         write_catalogues(payload)
 
 
@@ -513,16 +737,13 @@ def write_runtime(payload):
                   (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0), r['species']] +
                  ([r['displayName']] if 'displayName' in r else [])
                  for r in payload['npcs'] if r['keep']]}
-    target = str(HERE.parent.parent / 'game/gamemode')
-    source = gamemode_source.read(target)
-    begin = source.index('// NPC POPULATION DATA BEGIN')
-    end = source.index('// NPC POPULATION DATA END')
-    block = '// NPC POPULATION DATA BEGIN\nconst NPC_POPULATION_DATA = ' + json.dumps(
-        compact, ensure_ascii=False, separators=(',', ':')) + ';\n'
-    gamemode_source.write(target, source[:begin] + block + source[end:])
+    # The gamemode reads it as table('NPC_POPULATION_DATA') where it runs (#5191,
+    # stage 4): game/gamemode/npc-population-data.ts carries the call, not
+    # the catalogue, so a population rebuild changes no gamemode source.
+    gamemode_tables.write('NPC_POPULATION_DATA', compact)
 
 
-# docs/HUNTING-SPOTS.csv is every retained animal with what its body gives.
+# game/data/HUNTING-SPOTS.csv is every retained animal with what its body gives.
 # One writer, so a population rebuild and a hunt table rebuild both leave the
 # same columns (#1874): it reads only npc-population.json and hunts.json, and
 # Build-ResourceLocations.py --hunting-only runs it without any plugin.
@@ -551,7 +772,7 @@ def write_hunting_spots(npcs):
     root = HERE.parent.parent
     hunts = json.loads((root / 'game/data/hunts.json').read_text(encoding='utf-8'))['hunts']
     rows = hunting_rows(npcs, hunts)
-    target = root / 'docs' / 'HUNTING-SPOTS.csv'
+    target = root / 'game' / 'data' / 'HUNTING-SPOTS.csv'
     # LF on every machine, as git stores it (#3029): since #3120 this builder
     # is a step of scripts/mods/content-tables.json.
     with target.open('w', encoding='utf-8', newline='') as output:
@@ -567,7 +788,7 @@ def write_catalogues(payload):
     columns = ['ref', 'name', 'base', 'hold', 'locationName', 'location', 'habitat', 'role',
                'species', 'tier', 'cap', 'returnMinutes', 'leash', 'cell', 'world', 'x', 'y', 'z']
     kept = [r for r in payload['npcs'] if r['keep']]
-    with (root / 'NPC-SPAWNS.csv').open('w', encoding='utf-8', newline='') as output:
+    with (HERE.parent.parent / 'game/data/NPC-SPAWNS.csv').open('w', encoding='utf-8', newline='') as output:
         writer = csv.DictWriter(output, fieldnames=columns, lineterminator='\n')
         writer.writeheader()
         for r in kept:
@@ -582,7 +803,7 @@ def write_catalogues(payload):
         f"{summary['catalogued']:,} placements inspected; {summary['retained']:,} retained; {summary['excluded']:,} excluded.", '',
         'Named pets and named enemies are excluded even when their source record lacks the Unique flag.',
         'Merchant traders and exterior transport services remain available.', '',
-        '[All retained spawn coordinates](NPC-SPAWNS.csv) and [animal habitat coordinates](HUNTING-SPOTS.csv)',
+        '[All retained spawn coordinates](../game/data/NPC-SPAWNS.csv) and [animal habitat coordinates](../game/data/HUNTING-SPOTS.csv)',
         'list source identities, species, location, tier, cap, return interval and home radius.',
         'Each row is one authored identity, not a per-person spawn. A dead identity returns once after its',
         'listed interval; the deadline persists through restart. A corpse yields one shared dressing per life.', '',
@@ -593,17 +814,43 @@ def write_catalogues(payload):
         'Bandit camps: at most seven enemies, 45-minute returns. Giant camps: at most two giants',
         'and four mammoths, four-hour returns. Camps have separate type baselines, without location tiers.',
         'Wilderness tiles are 4,096 units: at most four enemies, three wolves, two other large predators',
-        'and six of each other animal species per tile. Cave and dungeon caps are shared across their rooms.', '',
+        'and six of each other animal species per tile. Cave and dungeon caps are shared across their rooms.',
+        'A spot filled from a leveled list keeps one creature, picked once among the ones that belong there.',
+        'Falmer, chaurus and Dwemer machines are kept only in caves, dungeons, sewers and worlds under the ground.', '',
         '| Tier | Cave/dungeon cap | Return minutes |', '|---|---:|---:|']
     lines += [f'| {tier} | {rule["cap"]} | {rule["returnMinutes"]} |' for tier, rule in TIERS.items()]
-    lines += ['', '## Locations', '', '| Location | Hold | Habitat | Tier | NPC count | Return minutes |', '|---|---|---|---:|---:|---|']
-    for row in payload['locations']:
-        name = str(row['name']).replace('|', '/')
-        lines.append(f"| {name} | {row['hold']} | {row['habitat']} | {row['tier'] or ''} | {row['count']} | " +
-                     ', '.join(map(str, row['returnMinutes'])) + ' |')
+    lines += [''] + place_table(kept)
     page = '\n'.join(lines) + '\n'
     (root / 'NPC-POPULATION.md').write_text(page, encoding='utf-8', newline='\n')
     write_merchants(payload)
+
+
+def place_table(kept):
+    """The page's Locations section, one row for each hold, habitat and tier a place's NPCs have.
+
+    A row once took its hold, habitat and tier from the first NPC of the place
+    and its count from all of them (#4181): the open ground of Tamriel was one
+    row of 218 under Falkreath though they stand in nine holds, and Faldar's
+    Tooth read as a bandit camp of 20 when it is 7 bandits and 13 animals. So
+    each place is split by what its NPCs really have, Who says which roles
+    make up the count, and the rows add up to the hold table above. kept is
+    the retained rows, from the payload or read back from NPC-SPAWNS.csv, so
+    tier may be a number, None or text.
+    """
+    groups = collections.defaultdict(list)
+    for r in kept:
+        tier = '' if r.get('tier') in (None, '') else str(r['tier'])
+        groups[(str(r['location'] or ''), r['hold'], r['habitat'], tier)].append(r)
+    lines = ['## Locations', '',
+        'One row for each hold, habitat and tier among a place\'s NPCs, so a place that spans more',
+        'than one is on more than one row, and the rows add up to the hold table.', '',
+        '| Location | Hold | Habitat | Tier | NPC count | Who | Return minutes |', '|---|---|---|---:|---:|---|---|']
+    for (_, hold, habitat, tier), residents in sorted(groups.items()):
+        name = str(residents[0]['locationName']).replace('|', '/')
+        who = ', '.join(f'{role} {n}' for role, n in sorted(collections.Counter(r['role'] for r in residents).items()))
+        minutes = ', '.join(map(str, sorted({int(r['returnMinutes']) for r in residents})))
+        lines.append(f'| {name} | {hold} | {habitat} | {tier} | {len(residents)} | {who} | {minutes} |')
+    return lines
 
 
 def write_merchants(payload):
@@ -618,12 +865,19 @@ def write_merchants(payload):
     lines = ['# Merchant trader counts', '',
         '60 authored guild traders: one Smith, Woodworker, Tailor, Enchanter, Cook and Alchemist in each hold.',
         'People cannot join. Exact guild relocation remains separate. These are source counts, not release proof.', '',
-        '| Hold | Role | Place | Reference | Book hold |', '| --- | --- | --- | --- | --- |']
+        '| Hold | Role | Place | Reference | Book hold | Home radius |', '| --- | --- | --- | --- | --- | ---: |']
+    # The radius and the return are each row's own (#4468): a trader inside a
+    # building keeps the wider radius the population gives any interior.
+    leash = {row['ref']: int(row['leash']) for row in merchants}
+    minutes = sorted({int(row['returnMinutes']) for row in merchants})
     for ref, row in sorted(by_ref.items(), key=lambda item: (item[1]['hold'], item[1]['role'])):
-        lines.append('| ' + ' | '.join([row['hold'], row['role'], row['locationName'], ref, row['bookHold']]) + ' |')
-    lines += ['', 'Total: 60', '',
-        'Each authored identity returns after 360 minutes and keeps its existing 512-unit home radius.',
-        'Exact coordinates and the shared population rules are in [NPC spawns](../NPC-SPAWNS.csv).']
+        lines.append('| ' + ' | '.join([row['hold'], row['role'], row['locationName'], ref, row['bookHold'], str(leash[ref])]) + ' |')
+    radii = sorted(collections.Counter(leash.values()).items())
+    said = ' and '.join(f'{n} keep {radius}' for radius, n in radii)
+    lines += ['', f'Total: {len(by_ref)}', '',
+        f'Each authored identity returns after {" or ".join(map(str, minutes))} minutes.',
+        f'The Home radius column is how far, in units, each one strays from its place: {said}.',
+        'Exact coordinates and the shared population rules are in [NPC spawns](../../game/data/NPC-SPAWNS.csv).']
     with (root / 'docs/systems/merchant-traders.md').open('w', encoding='utf-8', newline='\n') as output:
         output.write('\n'.join(lines) + '\n')
 

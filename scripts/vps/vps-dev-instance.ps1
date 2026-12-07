@@ -23,9 +23,9 @@
 #   Publish-Server.ps1 -Channel dev writes dev's own door.json, asking the dev
 #   list, on its first run (#964).
 #   Voice is copied by name, the program (voice-server.js and headlines.js,
-#   which it requires) and the log roller, and nothing else: never live's
-#   chat logs, token-key.txt (dev voice makes its own), turn-key.txt or the
-#   old secret.txt.
+#   which it requires) and the log writer it runs under (server-log.js), and
+#   nothing else: never live's chat logs, token-key.txt (dev voice makes its
+#   own), turn-key.txt or the old secret.txt.
 #   Dev voice starts with auth on and bound to 127.0.0.1, the way live runs,
 #   never with the service's own fallback of letting unproven joins in on
 #   every address, and its port is not opened in the firewall: Caddy carries
@@ -52,7 +52,7 @@ $ErrorActionPreference = 'Stop'
 function Say($m) { Write-Output $m }
 # The account the dev tasks run as and what they may reach (#2578). A copy of
 # scripts\deploy\ServiceAccount.ps1, held to it by
-# tests\test-2578-service-principals.ps1, since this file runs alone on the box.
+# scripts\tests\test-2578-service-principals.ps1, since this file runs alone on the box.
 # ---- ServiceAccount.ps1 (copy) ----
 function New-ThornswoodServicePrincipal {
     param([switch]$AsSystem)
@@ -157,6 +157,17 @@ function Get-ThornswoodTaskSidFromName {
     $parts = @()
     for ($i = 0; $i -lt 20; $i += 4) { $parts += [BitConverter]::ToUInt32($h, $i) }
     return ('S-1-5-87-' + ($parts -join '-'))
+}
+function Get-ThornswoodTask {
+    param([string]$TaskName)
+    $key = New-CimInstance -ClassName MSFT_ScheduledTask -Namespace 'Root/Microsoft/Windows/TaskScheduler' -ClientOnly `
+        -Key TaskName, TaskPath -Property @{ TaskName = $TaskName; TaskPath = '\' }
+    try { return Get-CimInstance -InputObject $key -ErrorAction Stop }
+    catch {
+        # HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND): no task by that name.
+        if ([string]$_.Exception.MessageId -eq 'HRESULT 0x80070002' -or $_.FullyQualifiedErrorId -like 'HRESULT 0x80070002,*') { return $null }
+        throw
+    }
 }
 function Get-ThornswoodOwnerLaunchSource {
     return @'
@@ -412,13 +423,14 @@ function Set-ThornswoodTaskOwner {
     $said = @()
     foreach ($r in @($Roots | Where-Object { $_ })) { $said += @(Repair-ThornswoodServiceOwner -Root $r -Sid $Sid) }
     if (-not $Launcher) { $Launcher = Install-ThornswoodOwnerLaunch }
-    $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+    $t = Get-ThornswoodTask $TaskName
+    if (-not $t) { throw ('there is no task called ' + $TaskName) }
     if (-not $Action) { $Action = @($t.Actions)[0] }
     $plain = Get-ThornswoodPlainAction $Action
     $owned = New-ThornswoodOwnedAction -Launcher $Launcher -Sid $Sid -Execute $plain.Execute -Argument $plain.Argument -WorkingDirectory $plain.WorkingDirectory
     $t.Actions = $owned
     $t | Set-ScheduledTask -ErrorAction Stop | Out-Null
-    $got = @((Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop).Actions)[0]
+    $got = @((Get-ThornswoodTask $TaskName).Actions)[0]
     if ([string]$got.Execute -ne $Launcher -or [string]$got.Arguments -ne [string]$owned.Arguments) { throw ('the task''s action did not read back as the launcher: ' + $got.Execute) }
     $said += ('starts through ' + $Launcher + ', so what it makes is ' + $Sid + '''s')
     return $said
@@ -576,7 +588,7 @@ if (Test-Path $liveVoice) {
         ('set THORNSWOOD_VOICE_PORT={0}' -f $devVoicePort),
         'set THORNSWOOD_VOICE_AUTH=on',
         'set THORNSWOOD_VOICE_BIND=127.0.0.1',
-        'set THORNSWOOD_SITE=https://thornswood.net',
+        'set THORNSWOOD_SITE=http://127.0.0.1:3001',
         ('cd /d "{0}"' -f $devVoice),
         ('start "" /b /wait /high "{0}" "{1}\server-log.js" --log "{1}\voice.log" --days 90 --stamp voice-server.js' -f $node, $devVoice)
     )

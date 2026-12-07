@@ -110,7 +110,10 @@ if (-not (Test-Path -LiteralPath $LauncherDotnet)) { Done }
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-steam-updates-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Force -Path $work
 $asm = $null
-try { $asm = Add-LauncherType -File $src } catch { Write-Host ('      ' + $_.Exception.Message) }
+# SteamUpdates says a caught exception through Failure (#4633), which writes
+# it through Swallow; this harness has no launcher.log, so a stand-in.
+$swallowStandIn = 'namespace Thornswood { static class Swallow { public static void Note(string where, System.Exception e) { } } }'
+try { $asm = Add-LauncherType -File $src, (Join-Path (Split-Path -Parent $src) 'Failure.cs') -Source $swallowStandIn } catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes 'it builds on its own, the way the project builds it' ($null -ne $asm)
 if ($null -eq $asm) { Done }
 
@@ -499,19 +502,75 @@ try {
     Yes 'on 1 and read only, as Patrick''s is: the question says it is already held and only the mark comes off' (($q1 -like '*already "Wait until I launch the game"*') -and ($q1 -like '*takes that mark off and changes nothing in the file*') -and ($q1 -like '*Close Steam now?*') -and ($q1 -like ('*' + $notNow)))
     [IO.File]::SetAttributes($m, [IO.FileAttributes]::Normal)
 
-    $mWait = Method 'WaitClosed' @([int])
+    # WaitGone (#5050): the wait is on the Steam asked to exit, never on one
+    # started after. Driven on child processes this starts and stops itself,
+    # never on a real Steam: a stand-in for the Steam asked to exit, and, for
+    # a Steam started meanwhile, a copy of a small system program named steam.
+    $mWait = Method 'WaitGone' @([System.Collections.Generic.List[System.Diagnostics.Process]], [int])
+    $noLimit = [int]$T.GetField('NoLimit', $flags).GetValue($null)
+    function Asked([System.Diagnostics.Process[]]$ps) {
+        $l = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
+        foreach ($p in $ps) { $l.Add($p) }
+        return ,$l
+    }
+    function Child([double]$seconds) {
+        $host_ = (Get-Process -Id $PID).Path
+        $hidden = @{}; if ($OnWindows) { $hidden['WindowStyle'] = 'Hidden' }
+        return Start-Process -FilePath $host_ -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', "Start-Sleep -Milliseconds $([int]($seconds * 1000))") -PassThru @hidden
+    }
     if (@(Get-Process -Name steam -ErrorAction SilentlyContinue).Count -eq 0) {
         $t0 = [DateTime]::UtcNow
-        Yes 'with no Steam running, waiting for it to close answers at once' (([bool]$mWait.Invoke($null, [object[]]@(5))) -and (([DateTime]::UtcNow - $t0).TotalSeconds -lt 2))
-        $noLimit = [int]$T.GetField('NoLimit', $flags).GetValue($null)
-        $t0 = [DateTime]::UtcNow
-        Yes '  and so does waiting with no limit' (($noLimit -lt 0) -and ([bool]$mWait.Invoke($null, [object[]]@($noLimit))) -and (([DateTime]::UtcNow - $t0).TotalSeconds -lt 2))
+        $r = [string]$mWait.Invoke($null, [object[]]@((Asked @()), 5))
+        Yes ('with nothing asked to exit and no Steam running, the wait is Gone at once (' + $r + ')') (($r -eq 'Gone') -and (([DateTime]::UtcNow - $t0).TotalSeconds -lt 2))
+        $a = Child 3
+        try {
+            $t0 = [DateTime]::UtcNow
+            $r = [string]$mWait.Invoke($null, [object[]]@((Asked @($a)), 0))
+            Yes ('with the Steam asked to exit still running and no time left, it is StillRunning (' + $r + ')') (($r -eq 'StillRunning') -and (([DateTime]::UtcNow - $t0).TotalSeconds -lt 2))
+            $r = [string]$mWait.Invoke($null, [object[]]@((Asked @($a)), $noLimit))
+            Yes ('  and with no limit it ends once that one has gone: Gone (' + $r + ')') (($r -eq 'Gone') -and $a.HasExited)
+        } finally { if (-not $a.HasExited) { $a.Kill() }; $a.Dispose() }
+
+        # A Steam started while the one asked to exit closed: a copy of a
+        # small system program named steam, which runs a minute unless it is
+        # stopped, far past the asked one. A wait that took the new Steam in
+        # would still be waiting when the asked one has long gone, so the
+        # check reads how long the wait went on after the asked one's own
+        # exit, which no process start is part of (#7900): timing from
+        # before the wait counted the stand-in's cold start on a busy runner.
+        $fakeDir = Join-Path ([IO.Path]::GetTempPath()) ('tw-5050-' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $fakeDir | Out-Null
+        $b = $null
+        try {
+            if ($OnWindows) {
+                $fake = Join-Path $fakeDir 'steam.exe'
+                Copy-Item -LiteralPath (Get-WindowsPath 'System32\PING.EXE') -Destination $fake
+                $fakeArgs = @('-n', '61', '127.0.0.1')
+            } else {
+                $fake = Join-Path $fakeDir 'steam'
+                Copy-Item -LiteralPath (Get-Command sleep -CommandType Application | Select-Object -First 1).Source -Destination $fake
+                & chmod +x $fake
+                $fakeArgs = @('60')
+            }
+            $a = Child 1
+            $hidden = @{}; if ($OnWindows) { $hidden['WindowStyle'] = 'Hidden' }
+            $b = Start-Process -FilePath $fake -ArgumentList $fakeArgs -PassThru @hidden
+            try {
+                $r = [string]$mWait.Invoke($null, [object[]]@((Asked @($a)), $noLimit))
+                $ended = [DateTime]::Now
+                $after = if ($a.HasExited) { ($ended - $a.ExitTime).TotalSeconds } else { [double]::PositiveInfinity }
+                Yes ('a Steam started while the one asked to exit closed is not waited on: the wait ends when the asked one goes, Reopened (' + $r + ', ' + [Math]::Round($after, 1) + ' s after it went)') (($r -eq 'Reopened') -and (-not $b.HasExited) -and ($after -lt 3))
+            } finally { if (-not $a.HasExited) { $a.Kill() }; $a.Dispose() }
+        } finally {
+            if ($b) { if (-not $b.HasExited) { $b.Kill() }; [void]$b.WaitForExit(5000); $b.Dispose() }
+            Remove-Item -LiteralPath $fakeDir -Recurse -Force -ErrorAction Continue
+            Yes 'the stand-in Steam and its folder are gone' (-not (Test-Path -LiteralPath $fakeDir))
+        }
     } else {
-        $t0 = [DateTime]::UtcNow
-        $r = [bool]$mWait.Invoke($null, [object[]]@(1))
-        $took = ([DateTime]::UtcNow - $t0).TotalSeconds
-        Yes ('with Steam running and not asked to close, waiting gives up after its time (' + [Math]::Round($took, 1) + ' s) and says it is still open') ((-not $r) -and ($took -ge 0.9) -and ($took -lt 5))
+        Write-Host 'SKIP  Steam is running on this machine, so the waits are not driven here (they read every steam.exe)'
     }
+    $reopened = [string]$T.GetField('Reopened', $flags).GetValue($null)
+    Yes 'the line for a Steam started meanwhile says it was left running and nothing changed' (($reopened -like '*left it running*') -and ($reopened -like '*changed nothing*'))
 
     # ---- how the launcher reaches it ---------------------------------------------
     #
@@ -565,17 +624,20 @@ try {
     # on until Steam has gone, and every way out after the request starts
     # Steam again. Until then a timed out Yes said "nothing was changed" and
     # left Steam closed.
-    $exitAt = $close.IndexOf('asked = Downgrade.AskSteam("steam://exit", LogOnly);')
-    $waitAt = $close.IndexOf('SteamUpdates.WaitClosed(60)')
+    $exitAt = $close.IndexOf('asked = steam != null && Downgrade.AskSteam("steam://exit", LogOnly);')
+    $takenAt = $close.IndexOf('List<Process> steam = SteamUpdates.Running();')
+    $waitAt = $close.IndexOf('SteamUpdates.WaitGone(steam, 60)')
     $stillAt = $close.IndexOf('SayFromPool(SteamUpdates.StillClosing);')
-    $onAt = $close.IndexOf('SteamUpdates.WaitClosed(SteamUpdates.NoLimit)')
+    $onAt = $close.IndexOf('SteamUpdates.WaitGone(steam, SteamUpdates.NoLimit)')
     $holdAt = $close.IndexOf('SteamUpdates.Hold(manifest, false)')
     $catchAt = $close.IndexOf('catch (Exception ex)')
-    $againAt = $close.IndexOf('if (asked)')
+    $againAt = $close.IndexOf('if (asked && !SteamUpdates.SteamRunning())')
+    Yes 'Yes takes the running Steam before it asks it to exit, so the wait is on that Steam alone (#5050)' (($takenAt -ge 0) -and ($exitAt -gt $takenAt))
     Yes 'Yes asks Steam to exit and goes no further when it could not be asked' (($exitAt -ge 0) -and ($close -match 'if \(!asked\)\s+said = "Steam could not be asked to close, so nothing was changed\. "'))
-    Yes 'then waits for it to be gone before writing' (($waitAt -gt $exitAt) -and ($holdAt -gt $waitAt) -and ($close -match 'said = closed\s+\? SteamUpdates\.Hold\(manifest, false\)'))
-    Yes 'after a minute says Steam is still closing, and keeps waiting rather than giving up' (($stillAt -gt $waitAt) -and ($onAt -gt $stillAt) -and ($onAt -lt $holdAt) -and ($close -notmatch 'nothing was changed, and the launcher asks again'))
-    Yes 'and starts Steam again outside every branch, after the catch, whenever Steam was asked to exit' (
+    Yes 'then waits for it to be gone before writing, and writes only when it is Gone' (($waitAt -gt $exitAt) -and ($holdAt -gt $waitAt) -and ($close -match 'said = ended == SteamUpdates\.Closing\.Gone\s+\? SteamUpdates\.Hold\(manifest, false\)'))
+    Yes 'a Steam started meanwhile is said, and nothing is written under it' ($close -match ': ended == SteamUpdates\.Closing\.Reopened\s+\? SteamUpdates\.Reopened')
+    Yes 'after a minute says Steam is still closing, and keeps waiting on the same Steam rather than giving up' (($stillAt -gt $waitAt) -and ($onAt -gt $stillAt) -and ($onAt -lt $holdAt) -and ($close -notmatch 'nothing was changed, and the launcher asks again'))
+    Yes 'and starts Steam again after the catch, whenever Steam was asked to exit, only when none runs: only a Steam the launcher closed (#5050)' (
         ($catchAt -gt $holdAt) -and ($againAt -gt $catchAt) -and ($close.IndexOf('StartSteamAgain()') -gt $againAt) -and
         (([regex]::Matches($askSrc, 'StartSteamAgain\(\);')).Count -eq 1))
     $still = [string]$T.GetField('StillClosing', $flags).GetValue($null)

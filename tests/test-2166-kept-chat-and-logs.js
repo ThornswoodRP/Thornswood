@@ -20,7 +20,7 @@
         nothing in any of them reaches 90 days, and the page says so in one
         line. bot.log's rule is in BotService.cs and is driven for real by
         tests\test-bot-service.ps1; voice and the game server's task lines are
-        run through cmd by tests\test-roll-log.ps1.
+        run through cmd by tests\test-service-log-lines.ps1.
 
   Everything runs on scratch folders with made-up ids, names and lines.
   Nothing leaves the machine and the scratch folders are removed at the end.
@@ -28,7 +28,6 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const net = require('net');
 const crypto = require('crypto');
 const cp = require('child_process');
 const siteFiles = require('./site-files');
@@ -54,13 +53,6 @@ function grab(src, name) {
   }
   return '';
 }
-function freePort() {
-  return new Promise((ok) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const scratch = [];
 function tmp(tag) { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-2166-' + tag + '-')); scratch.push(d); return d; }
 process.on('exit', () => { for (const d of scratch) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { } } });
@@ -109,10 +101,9 @@ async function keptChatOnASite() {
     line(777003, start + 60000, 'said in a session nobody kept')
   ].join('\n') + '\n');
 
-  const port = await freePort();
   const srv = cp.spawn(process.execPath, ['server.js'], {
     cwd: dir,
-    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: String(port), THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
+    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
                                           THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
                                           THORNSWOOD_DEV_CHAT_DIR: path.join(dir, 'chat-dev') })
   });
@@ -123,13 +114,12 @@ async function keptChatOnASite() {
     let up = false;
     /* Up once the site says ready or NOT READY: it says that right after its
        first retention sweep, in the same callback, so the sweep's files are
-       all written by then however busy the machine is (#4082). The minute
-       only bounds a site that never comes up. */
-    for (let i = 0; i < 1200 && !up; i++) {
-      if (/\[thornswood-docs\] (ready|NOT READY): /.test(out)) { up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+       all written by then however busy the machine is (#4082). No clock of
+       its own: the harness clock stops a site that never comes up (#5882). */
+    try {
+      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+      up = true;
+    } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
     const set = (k) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'data', 'session-logs', k + '.json'), 'utf8')); } catch (e) { return null; } };
     const a = set('keptchat00000001');
@@ -146,9 +136,9 @@ async function keptChatOnASite() {
     yes('nothing about the copies was said as a failure', out.indexOf('kept-chat-retention') < 0, out);
   } catch (err) {
     fail++;
-    console.log('FAIL  the kept-chat harness threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the kept-chat harness threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
-  await new Promise((ok) => { srv.on('exit', ok); try { srv.kill(); } catch (e) { ok(); } setTimeout(ok, 3000); });
+  await new Promise((ok) => { srv.on('exit', ok); try { srv.kill(); } catch (e) { ok(); } setTimeout(ok, 3000).unref(); });
 }
 
 // ------------------------------------------------------- G1, the rules lifted --
@@ -163,7 +153,7 @@ function keptChatRules() {
   const sessionRows = () => rowsNow;
   const retentionSay = (what, o) => said.push(what + ' ' + JSON.stringify(o));
   const CHAT_DIRS = { main: CHAT, dev: path.join(dir, 'chat-dev') };
-  const src = ['sessionKey', 'slogFile', 'writeSlogSet', 'slogTrim', 'putSessionLogs', 'chatSlice', 'isObjectLike', 'sessionWindow',
+  const src = ['writeWhole', 'sessionKey', 'slogFile', 'writeSlogSet', 'slogTrim', 'putSessionLogs', 'chatSlice', 'isObjectLike', 'sessionWindow',
     'readSlogSet', 'keptChatCurrent', 'copyKeptChat', 'dropKeptChat', 'copyKeptChats'].map((n) => grab(site, n));
   const namesAt = site.indexOf('const SLOG_NAMES = [');
   const names = site.slice(namesAt, site.indexOf('];', namesAt) + 2);
@@ -256,7 +246,7 @@ function serverLogWriter() {
   fs.writeFileSync(path.join(v, 'voice.log.20250101000000000'), '[' + stampOf(NOW - 120 * DAY) + '.000] [voice] old\n[' + stampOf(NOW - 60 * DAY) + '.000] [voice] sixty\n');
   const rv = cp.spawnSync(process.execPath, [WRITER, '--log', path.join(v, 'voice.log'), '--days', '90', '--stamp', 'stand-in-voice.js'], { cwd: v, encoding: 'utf8' });
   const vlog = (() => { try { return fs.readFileSync(path.join(v, 'voice.log'), 'utf8'); } catch (e) { return ''; } })();
-  const STAMPED = /^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] /;
+  const STAMPED = /^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\] /;
   const vlines = vlog.split('\n').filter((l) => l);
   yes('voice under the writer: every line in voice.log carries a time', rv.status === 0 && vlines.length >= 3 && vlines.every((l) => STAMPED.test(l)), vlog);
   yes('  voice\'s own lines among them, two in one write each stamped', /\] \[voice\] listening$/m.test(vlog) && /\] \[voice\] two$/m.test(vlog) && /\] \[voice\] lines in one write$/m.test(vlog));
@@ -317,5 +307,5 @@ function wiring() {
   siteLogAge();
   wiring();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

@@ -4,6 +4,9 @@
 //     node scripts\mods\Check-CreationForms.js --data <a Data folder> --plugins <its plugins.txt>
 //     node scripts\mods\Check-CreationForms.js --write records\update-creation-club.json
 //
+// With no --plugins it reads C:\Thornswood\Profile\LocalAppData\plugins.txt,
+// whatever --data is.
+//
 // Does anything in the load order, or anything the gamemode hands out, need
 // Creation Club content that plain Special Edition does not load? Exit 0 when
 // nothing does, 1 when something does, and 0 with a SKIP on a machine with no
@@ -245,13 +248,22 @@ function pluginUses(buf, cc, base, self) {
   that is a record written down as kept out, the same as a cut row. The rest
   of the manifest (the kept quests, the arrival talk) may not name one. A rule's
   list may sit inside an object, written as a dotted path.
+
+  last-plugin-policy.json (#7463) keeps authoredDoorDefaults.historicPropertySites,
+  the frozen list of building site identities already published in BUILDING_NAME
+  and doors.json so later runs keep their names. Like BUILDING_NAME and
+  doors.json, it only describes Update.esm's own rooms and never hands anything
+  out, spawns anything or sends anybody anywhere. Every other part of
+  last-plugin-policy.json (and any Creation Club file anywhere in it) is
+  refused.
 */
 const DESCRIBE_ONLY = ['WARMTH', 'RACES', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_HOLD', 'LABEL_NO'];
 const DESCRIBE_ONLY_FILES = ['warmth.json', 'races.json', 'doors.json', 'building-holds.json', 'harvests.json#unranked',
                              'hunts.json#skipped'];
 const LEFT_OUT_ROWS = {
   'npc-population.json': { list: 'npcs', leftOut: function (row) { return row && row.keep === false; } },
-  'last-plugin.json': { list: 'quests.stopped', leftOut: function (row) { return !!row; } }
+  'last-plugin.json': { list: 'quests.stopped', leftOut: function (row) { return !!row; } },
+  'last-plugin-policy.json': { list: 'authoredDoorDefaults.historicPropertySites', leftOut: function (row) { return typeof row === 'string'; } }
 };
 
 /** The table a line of gamemode.js sits in: the nearest declaration at or above it. */
@@ -368,7 +380,7 @@ function rowHits(cc, f, base, text, all, hits) {
     } else if (Array.isArray(value)) {
       for (const v of value) { scan(v, leftOut, where); }
     } else if (value && typeof value === 'object') {
-      for (const k of Object.keys(value)) { scan(value[k], leftOut, where); }
+      for (const k of Object.keys(value)) { scan(k, leftOut, where); scan(value[k], leftOut, where); }
     }
   }
   if (!data) { scan(text, false, 1); return; }
@@ -379,6 +391,7 @@ function rowHits(cc, f, base, text, all, hits) {
       } else if (k === rest[0] && rest.length > 1 && obj[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])) {
         walk(obj[k], rest.slice(1));
       } else {
+        scan(k, false, 1);
         scan(obj[k], false, 1);
       }
     }
@@ -419,13 +432,28 @@ function main() {
   console.log('');
   console.log('  THORNSWOOD  -  does anything need Creation Club content?');
   const update = path.join(data, 'Update.esm');
-  if (!fs.existsSync(update) || !fs.existsSync(list)) {
+  // SKIP is the answer only where there is no game to read (#4542). A --write
+  // run is asked for a file, so with no game it fails: it wrote nothing.
+  if (!fs.existsSync(update)) {
     console.log('');
-    console.log('  SKIP. No game folder and plugin list on this machine, so there is');
-    console.log('  nothing to read. This is the answer on a build runner.');
+    if (write) {
+      console.log('  NOT WRITTEN. ' + write + ' is read out of Update.esm, and there is none at');
+      console.log('    ' + update);
+      return 1;
+    }
+    console.log('  SKIP. No game folder on this machine, so there is nothing to read.');
+    console.log('  This is the answer on a build runner.');
     console.log('    looked for ' + update);
-    console.log('    and        ' + list);
     return 0;
+  }
+  // The game is here, so the list of what it loads has to be too: without it
+  // nothing below reads a single plugin.
+  if (!fs.existsSync(list)) {
+    console.log('');
+    console.log('  NOT READ. The game folder is here but its plugin list is not, so no plugin');
+    console.log('  could be read. Name the list with --plugins.');
+    console.log('    looked for ' + list);
+    return 1;
   }
 
   const updateBuf = fs.readFileSync(update);
@@ -463,6 +491,9 @@ function main() {
     }
   }
   console.log('  ' + read + ' enabled plugins read, ' + absent.length + ' named but not in Data');
+  // A plugin the list switches on and Data does not have was never read, so
+  // nothing here can say it needs nothing (#4542).
+  for (const n of absent) { bad++; console.log('  NOT READ  ' + n + ' is switched on in the list but is not in ' + data); }
 
   const every = gamemodeUses(cc, null, true);
   const gm = every.filter(function (h) { return !h.allowed; });
@@ -472,7 +503,8 @@ function main() {
 
   console.log('');
   if (bad) {
-    console.log('  Something above needs Creation Club content that Special Edition does not load.');
+    console.log('  Something above needs Creation Club content that Special Edition does not load,');
+    console.log('  or was not read. A plugin not read comes from the right --data and --plugins.');
     console.log('  A plugin comes out through the collection and one complete release; a gamemode row');
     console.log('  comes out of the table script that wrote it.');
     return 1;

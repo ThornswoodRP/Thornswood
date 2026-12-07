@@ -2,15 +2,15 @@
 
 Dinners and desserts.
 
-- [Hearthcook](cook/hearthcook.md) makes the meals. 112 recipes, every
-  one of them reaches the server.
-- [Confectioner](cook/confectioner.md) makes the desserts. 28 recipes,
-  every one of them reaches the server.
+- [Hearthcook](cook/hearthcook.md) makes the meals. See the [Hearthcook recipe list](../lists/cook-hearthcook.md).
+- [Confectioner](cook/confectioner.md) makes the desserts. See the [Confectioner recipe list](../lists/cook-confectioner.md).
 
 The oven is either half, from novice. The cookpot is the
-Hearthcook's, from novice, so a confectioner at the pot is making
-their sister half and stops at novice meals.
-The grain mill is Hearthcook only.
+Hearthcook's, from novice, and opens for a Confectioner too, as the
+sister half: at the pot a confectioner stops at novice meals. The
+grain mill opens for a Hearthcook at advanced and for nobody else. Its
+one row, flour, is Hearthcook advanced work, because wheat is advanced
+farm work, and the sister half goes no further than novice.
 
 ## Salting and smoking
 

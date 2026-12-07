@@ -36,7 +36,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
 function fnOf(head, end) {
@@ -52,6 +52,7 @@ const PIECES = {
   giveShift: fnOf('function giveShift(actorId) {'),
   dressNewCharacter: fnOf('function dressNewCharacter(actorId) {'),
   purse: fnOf('  function purse(actorId) {', '\n  }\n'),
+  accountPaid: fnOf('  function accountPaid(actorId) {', '\n  }\n'),
 };
 const createdAt = src.indexOf('  created: function (actorId) {');
 const createdEnd = createdAt < 0 ? -1 : src.indexOf('\n  },\n', createdAt);
@@ -65,7 +66,7 @@ const PURSE = Number((/\n  var PURSE = (\d+);/.exec(src) || [])[1]) || 0;
 for (const k of Object.keys(PIECES)) { yes(k + ' is in the file', !!PIECES[k]); }
 yes('created() is in the file', !!created);
 yes('and so are the shift, the hall and the purse', !!CHARGEN_SRC && !!HALL_SRC && !!PROP && PURSE > 0);
-if (fail) { done(); }
+if (fail) { done(); } else {
 
 const CHARGEN = JSON.parse(CHARGEN_SRC);
 const HALL = new Function('return ' + HALL_SRC)();
@@ -109,8 +110,14 @@ function world(ownedIds) {
     },
   };
   const log = (...a) => lines.push(a.join(' '));
-  const purse = new Function('mp', 'GOLD', 'PURSE', 'PURSE_PROPERTY', 'slog',
-    PIECES.purse + '\nreturn purse;')(mp, GOLD, PURSE, 'thornswoodPurse', log);
+  // One account, with this one character on it, nobody yet paid (#4670).
+  const kinOf = { __thornswoodAccountProfiles: () => [7001] };
+  const purseMp = Object.assign(Object.create(mp), {
+    get: (id, key) => key === 'profileId' ? 7001 : mp.get(id, key),
+    getActorsByProfileId: () => [0xff000021],
+  });
+  const purse = new Function('mp', 'GOLD', 'PURSE', 'PURSE_PROPERTY', 'slog', 'g',
+    PIECES.accountPaid + '\n' + PIECES.purse + '\nreturn purse;')(purseMp, GOLD, PURSE, 'thornswoodPurse', log, kinOf);
   const g = { __thornswoodSpoils: { purse: purse } };
   const firstSeen = new Map();
   const make = new Function('mp', 'log', 'idOf', 'SHIFT', 'HALL', 'CHARGEN_PROPERTY', 'CHARGEN_ENABLED',
@@ -189,3 +196,4 @@ function world(ownedIds) {
 }
 
 done();
+}

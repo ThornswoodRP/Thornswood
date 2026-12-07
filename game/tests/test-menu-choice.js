@@ -59,14 +59,22 @@ function harness() {
   const world = { here: false };
   const T = { js: function (s) { said.push(s); } };
   const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
-  const fn = new Function('log', 'T', 'globalThis', block +
+  // loadedOutOfWorld is the loadGame handler's, beside the update tick (#7098).
+  // menuAgain and relogAt are the choice's own, above the block: set,
+  // the pick is one after a return, which relogAs connects (#7473).
+  const fn = new Function('log', 'T', 'globalThis', 'sp', 'let loadedOutOfWorld = 0, menuAgain = null, relogAt = 0;\n' + block +
     '\nreturn {' +
     '  say: keepSayingChoice,' +
     '  chose: function (id, at) { menuChosenId = id; menuChosenAt = at; menuSaidAt = at; },' +
     '  still: function () { return menuChosenId; },' +
+    '  again: function (at) { menuAgain = { id: 1 }; relogAt = at; },' +
+    '  isAgain: function () { return menuAgain; },' +
     '  every: MENU_SAY_EVERY, forMs: MENU_SAY_FOR' +
     '};');
-  const api = fn(log, T, { get __thornswoodInWorld() { return world.here; } });
+  const net = { up: false };
+  const api = fn(log, T, { get __thornswoodInWorld() { return world.here; } },
+    { mpClientPlugin: { isConnected: function () { return net.up; } } });
+  api.net = net;
   api.said = said; api.logs = logs; api.world = world;
   return api;
 }
@@ -183,6 +191,34 @@ if (block !== null) {
       (code.match(/menuChosenAt = Date\.now\(\)/g) || []).length === 1);
 }
 
+// ---------------------------------------------------------- after a return
+//
+// #7473: a pick after a return is taken by relogAs, which opens the
+// connection as that profile. On 27 Nov on main the world then came by a
+// move, with no load, and the choice was said for 90 s and logged that the
+// world never loaded, with the character already in Solitude.
+if (block !== null) {
+  const h = harness();
+  const t0 = 1000000;
+  h.chose(678139103, t0);
+  h.again(t0);
+  h.say(t0 + 2100);
+  yes('R1 after a return, before the connection is open, the pick is still said',
+      h.still() === 678139103 && h.said.length === 1);
+  h.net.up = true;
+  h.say(t0 + 4200);
+  yes('R1 THE BUG: once the pick\'s connection is open the choice is done, with no load and no world flag',
+      h.still() === 0 && h.isAgain() === null &&
+      h.logs.some(function (l) { return /connected again as profile 678139103 so the choice is done/.test(l); }));
+
+  const f = harness();
+  f.chose(42, t0);
+  f.net.up = true;
+  f.say(t0 + 2100);
+  yes('R2 at the first login an open connection alone is not the choice taken: the client takes a pick only while it waits',
+      f.still() === 42 && f.said.length === 1);
+}
+
 // ---------------------------------------------------------------- structure
 //
 // The repeat has to run after menuChose parks the phase at 9, so the tick
@@ -203,4 +239,4 @@ if (block !== null) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -74,6 +74,18 @@ the food inside when it is next opened, before what is in it is
 shown. Opening it again never resets the clock. Every container
 counts, a shop chest, a house chest and a cave's chest alike.
 
+**A guild trader's shelf uses the chest clock too.** Its clock and stock are
+saved together in the private merchant ledger before an offer is shown or
+a purchase begins. The same snowy-place and winter rules below apply at the
+trader's location. A transfer waiting for its saved inventory receipt keeps
+its snapshots unchanged; the shelf catches up after that transfer finishes.
+Food that expires becomes Spoiled Food kept privately, never a fresh offer.
+
+A trader's food clock starts the first time the shop opens, before anything
+can be on its shelf, so every piece on a shelf has a known age. A shelf with
+goods and no clock, a damaged clock or a future clock refuses the aging
+operation without changing goods, the purse or the clock.
+
 A day comes off when its place's day turns. A steak put in a chest an
 hour before that chest's day turns loses that day. A day is always a
 whole day, never a share of one.
@@ -84,7 +96,9 @@ Patrick decided this on his report page on 26 October (B).
 
 A chest in a snowy climate keeps food. That is Winterhold, the Pale,
 and outdoors high in the mountains (the same places
-[Temperature](temperature.md) calls snowy and high). The chest's days
+[Temperature](temperature.md) calls snowy and high). A worldspace with
+its own sky, such as Blackreach or the Soul Cairn, is neither, whatever
+its height. The chest's days
 still turn, so nothing is owed when the food leaves it, but none of
 them come off the food.
 

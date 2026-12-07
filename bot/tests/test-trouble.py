@@ -22,7 +22,9 @@ client and the channels are stand-ins that record what would have been sent.
 
 Then when it goes (#3942): with its session's row in trouble.json, which the
 site keeps exactly as long as the session's logs, and the posts made before
-that, found once in the channel.
+that, found once in the channel. A post in a channel Discord says is gone
+goes off the list, and one in a channel out of reach stays and is said once
+(#4944).
 
 Read only. Never connects to anything.
 """
@@ -55,9 +57,9 @@ def yes(what, cond):
 
 
 def ms(year, month, day, hour, minute):
-    """Local unix ms, the way the site's Date.now() stamps a row, so it round
-    trips through _clock's fromtimestamp whatever this box's timezone is."""
-    return int(datetime.datetime(year, month, day, hour, minute).timestamp() * 1000)
+    """A fixed instant, independent of the machine running the harness."""
+    return int(datetime.datetime(year, month, day, hour, minute,
+               tzinfo=datetime.timezone.utc).timestamp() * 1000)
 
 
 # The incident from the issue, to the minute. Started the evening of the 23rd;
@@ -74,9 +76,9 @@ late = bot._trouble_line({
 })
 
 yes('T1 the late alert names the session own start, not now',
-    'started 20:07 on 23 September' in late)
+    'started 20:07 UTC on 23 September 2026' in late)
 yes('T2 and calls out when the logs actually arrived',
-    'did not arrive until 14:09 on 24 September' in late)
+    'did not arrive until 14:09 UTC on 24 September 2026' in late)
 yes('T3 and says in plain words it is a late upload, not a new failure',
     'late upload rather than a new failure' in late)
 yes('T4 it still names who, the build and the launcher version',
@@ -93,7 +95,7 @@ prompt = bot._trouble_line({
     'at': ms(2026, 9, 25, 10, 45), 'why': 'the game crashed',
 })
 yes('T6 a prompt upload still names the session start',
-    'started 10:00 on 25 September' in prompt)
+    'started 10:00 UTC on 25 September 2026' in prompt)
 yes('T7 and does not call the arrival late', 'did not arrive until' not in prompt)
 
 # An older row, or one whose start was never seen: no start, no arrival, and it
@@ -107,10 +109,13 @@ yes('T9 and a row with no arrival gap is not called late',
     'did not arrive until' not in bare)
 
 # _clock itself: the format the whole thing rests on, and its refusal to throw.
-yes('T10 _clock reads a stamp as HH:MM on D Month',
-    bot._clock(ms(2026, 9, 3, 8, 5)) == '08:05 on 3 September')
+yes('T10 _clock names its UTC zone and year',
+    bot._clock(ms(2026, 9, 3, 8, 5)) == '08:05 UTC on 3 September 2026')
 yes('T11 _clock gives nothing for a missing, zero or nonsense stamp',
     bot._clock(None) == '' and bot._clock('nope') == '' and bot._clock(0) == '')
+yes('T12 both repeated autumn hours remain distinct UTC instants',
+    bot._clock(ms(2026, 11, 1, 7, 30)) == '07:30 UTC on 1 November 2026'
+    and bot._clock(ms(2026, 11, 1, 8, 30)) == '08:30 UTC on 1 November 2026')
 
 
 # ----------------------------------------------------- where it is said --
@@ -251,13 +256,32 @@ class Room(object):
         return gen()
 
 
+class NoAccess(object):
+    status = 403
+    reason = 'Forbidden'
+
+
 class Bot(object):
     def __init__(self, room):
         self.room = room
         self.user = type('U', (), {'id': BOT_ID})()
+        self.fetched = []
+        self.hidden = set()
+        self.back = set()
 
     def get_channel(self, cid):
         return self.room if cid == self.room.id else None
+
+    async def fetch_channel(self, cid):
+        # A channel the cache misses (#4944): one Discord has deleted is
+        # NotFound, one the bot may not see is Forbidden, and one that comes
+        # back into reach is the room.
+        self.fetched.append(cid)
+        if cid in self.back:
+            return self.room
+        if cid in self.hidden:
+            raise discord.Forbidden(NoAccess(), 'Missing Access')
+        raise discord.NotFound(Gone(), 'Unknown Channel')
 
 
 def row(sid, name, line):
@@ -334,8 +358,114 @@ try:
     yes('B5 and not again', 5 in room.msgs)
     got = run(bot.trouble_forget([], posts2))
     yes('B6 an old post written down goes when its row goes, like a new one', got == (1, 0) and 1 not in room.msgs)
+
+    # A post in a channel that is gone, or out of reach (#4944). get_channel
+    # misses both, which used to keep the post forever and log a line every
+    # pass (every 120 s).
+    said = []
+    keep_log = bot.log
+    bot.log = lambda *a: said.append(' '.join(str(x) for x in a))
+    try:
+        posts3 = os.path.join(scratch, 'trouble-posts-3.json')
+        GONE, HIDDEN = 7001, 7002
+        bot.client.hidden.add(HIDDEN)
+        json.dump({'posts': {'s-gone': {'channel': GONE, 'message': 11},
+                             's-gone-2': {'channel': GONE, 'message': 12},
+                             's-hid': {'channel': HIDDEN, 'message': 21},
+                             's-hid-2': {'channel': HIDDEN, 'message': 22}}},
+                  open(posts3, 'w', encoding='utf-8'))
+        got = run(bot.trouble_forget([], posts3))
+        left = json.load(open(posts3, encoding='utf-8'))['posts']
+        yes('G1 a channel Discord says is gone takes its posts off the list', 's-gone' not in left and 's-gone-2' not in left)
+        yes('G2 a channel only out of reach keeps its posts for the next pass', sorted(left) == ['s-hid', 's-hid-2'] and got == (0, 2))
+        yes('G3 Discord is asked about each channel once a pass, not once a post',
+            sorted(bot.client.fetched) == [GONE, HIDDEN])
+        out_of_reach = [l for l in said if str(HIDDEN) in l]
+        yes('G4 the channel out of reach is said once, with Discord\'s reason',
+            len(out_of_reach) == 1 and 'Forbidden' in out_of_reach[0])
+        for n in range(3):
+            got = run(bot.trouble_forget([], posts3))
+        yes('G5 and not again on the passes after it, while its posts stay',
+            len([l for l in said if str(HIDDEN) in l]) == 1 and got == (0, 2)
+            and sorted(json.load(open(posts3, encoding='utf-8'))['posts']) == ['s-hid', 's-hid-2'])
+        yes('G6 the gone channel is not asked about again: its posts are off the list',
+            bot.client.fetched.count(GONE) == 1)
+        # Back in reach: the posts are deleted (already gone from the room, so
+        # taken off the list), and that it is in reach again is said.
+        bot.client.back.add(HIDDEN)
+        got = run(bot.trouble_forget([], posts3))
+        yes('G7 a channel back in reach has its posts dealt with, and says so',
+            json.load(open(posts3, encoding='utf-8'))['posts'] == {}
+            and any('in reach again' in l and str(HIDDEN) in l for l in said))
+        yes('G8 no line names what a post said, only ids', not any('Aela' in l or 'Brynjolf' in l for l in said))
+    finally:
+        bot.log = keep_log
 finally:
     bot.client, bot.TROUBLE_ID = keep
+
+# ------------------------------------------- outside text stays text --
+# #4281: the name, version and reason come from the site's row and the line
+# from somebody's crash.log. They went into the post as they were, so a line
+# holding three backticks closed its code block and the rest rendered as
+# markdown, and a masked link in the reason or the name was a link.
+class Kept(Room):
+    """A Room that keeps what each send was given, not only its text."""
+    def __init__(self, cid):
+        Room.__init__(self, cid)
+        self.kw = []
+
+    async def send(self, text, **kw):
+        self.kw.append(kw)
+        return await Room.send(self, text, **kw)
+
+
+evil = {'session': 's-e', 'who': '2', 'name': 'Ae_la [me](https://evil.example)',
+        'channel': 'main', 'start': 0, 'end': 0, 'at': 0, 'version': '1.3.*9*',
+        'why': 'The game crashed, see [the fix](https://evil.example/x) @everyone',
+        'file': 'crash.log', 'line': 'EXCEPTION ```\n**now bold** [here](https://evil.example/y)'}
+text = bot._trouble_line(evil)
+yes('E1 a log line holding three backticks cannot close its code block: the post has its own two fences and no more',
+    text.count('```') == 2)
+inside = text.split('```')[1] if text.count('```') >= 2 else ''
+yes('E2 and the whole line, its backticks too, is inside that block',
+    'EXCEPTION' in inside and 'now bold' in inside and 'here' in inside
+    and inside.count('`') == 3)
+outside = text.split('```')[0] + (text.split('```')[2] if text.count('```') >= 2 else '')
+yes('E3 a masked link in the name or the reason is shown as typed, never a link',
+    '[me](' not in outside.replace('\\[me](', '') and '[the fix](' not in outside.replace('\\[the fix](', ''))
+yes('E4 markdown in the name and the version is shown as typed',
+    'Ae\\_la' in outside and '1.3.\\*9\\*' in outside)
+yes('E5 an @everyone in the reason is text', '@everyone' not in outside)
+
+kept = Kept(1549254991082946570)
+keep = bot.client, bot.TROUBLE_ID
+bot.client, bot.TROUBLE_ID = Bot(kept), kept.id
+try:
+    run(bot.trouble_say(text))
+    state = {}
+    sent = run(bot.send_copy(os.path.join(scratch, 'trouble-posts-4281.json'), state, 'posts',
+                             ['s-e'], text, bot.client))
+finally:
+    bot.client, bot.TROUBLE_ID = keep
+for name, kw in zip(('trouble_say', 'the post watch_trouble makes'), kept.kw):
+    am = kw.get('allowed_mentions')
+    yes('E6 %s sends with every mention off and link previews suppressed' % name,
+        isinstance(am, discord.AllowedMentions) and not am.everyone and not am.users
+        and not am.roles and kw.get('suppress_embeds') is True)
+yes('E7 both sends were made', len(kept.kw) == 2 and sent is True)
+
+# A post made before this change has the row's text as it was. The one-time
+# look for old posts must still find it, and a post made now too.
+plain = row('s-o', 'Ser_ana', 'bad ``` line')
+old = (bot.TROUBLE_HEAD + ' Ser_ana, on the main build.\nThe game crashed\n'
+       '```\nbad ``` line\n```\nThe logs are on the sessions page under that '
+       'session, and it is the red one.')
+yes('E8 an old-format post, the name and line as they were, still matches its row',
+    bot._trouble_post_matches(old, plain))
+yes('E9 and a post made now matches it too', bot._trouble_post_matches(bot._trouble_line(plain), plain))
+yes('E10 and neither matches somebody else\'s row',
+    not bot._trouble_post_matches(old, row('s-p', 'Delphine', 'bad ``` line'))
+    and not bot._trouble_post_matches(bot._trouble_line(plain), row('s-p', 'Ser_ana', 'other line')))
 
 print('')
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))

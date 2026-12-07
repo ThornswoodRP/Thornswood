@@ -84,7 +84,7 @@ $ThornswoodStdinLimit = 8000
 # progress record there, and a raw line after that is a line the caller's
 # PowerShell cannot read (measured on the VPS runners, #3059). Kept apart so
 # the harnesses know it when they see it (Get-ThornswoodRemoteRunnerPath,
-# tests\test-remote-big-script.ps1).
+# scripts\tests\test-remote-big-script.ps1).
 function Get-ThornswoodRemoteRunner([Parameter(Mandatory = $true)][string]$Path) {
     if ($Path -notmatch '^C:\\Windows\\Temp\\thornswood-remote-[0-9a-f]{32}\.ps1$') { throw ('not a runner''s file: ' + $Path) }
     return @"
@@ -125,13 +125,35 @@ function Get-ThornswoodRemoteRunnerPath([AllowEmptyString()][string]$Text) {
 # block's top level is a scope of its own and $script: is the one above it:
 # measured 21 Oct 2026, a file that sets $stopped = $false at its top, has a
 # function set $script:stopped = $true, and exits 3 when $stopped is true
-# exited 0 with &, and 3 dot-sourced (tests\test-3035-file-script.ps1).
+# exited 0 with &, and 3 dot-sourced (scripts\tests\test-3035-file-script.ps1).
 function Get-ThornswoodFileScript {
     param(
         [Parameter(Mandatory = $true)][string]$Path,
         [string]$Arguments = ''
     )
     return ". {`r`n" + [IO.File]::ReadAllText($Path) + "`r`n} " + $Arguments.Trim()
+}
+
+# The far side's command line for a script: pwsh, -EncodedCommand, and
+# -OutputFormat Text (#4140). Started with -EncodedCommand and its output
+# redirected, as it is under ssh, pwsh writes its errors, warnings and
+# verbose lines to standard error as CLIXML: a "#< CLIXML" line, then XML.
+# PowerShell here reads a native command's standard error as CLIXML once its
+# first line says so, so when the connection broke after the far side had
+# begun that, ssh's own reason for the break came after the XML and was read
+# as more of it: "Cannot process the XML from the 'Error' stream ... Data at
+# the root level is invalid", the same for every dropped connection.
+# -OutputFormat Text has the far side write those lines as plain text, so
+# ssh's line, or the bridge's, comes back as what it said. The flag goes
+# after the encoded command, which pwsh takes as well, so the base64 stays
+# the word after -EncodedCommand for anything that reads it. Every script
+# here that starts pwsh on the box over ssh builds its line here (#7674);
+# -Exe is for a first login that has to name pwsh by its full path
+# (Setup-SshKey.ps1 -NewBox).
+function Get-ThornswoodFarCommand {
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Script, [switch]$Bypass, [string]$Exe = 'pwsh')
+    $policy = $(if ($Bypass) { ' -ExecutionPolicy Bypass' } else { '' })
+    return $Exe + ' -NoProfile' + $policy + ' -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script)) + ' -OutputFormat Text'
 }
 
 # Runs $Script on the VPS and hands back what the far side printed (2>&1, the
@@ -146,10 +168,8 @@ function Get-ThornswoodFileScript {
 #             at most $ThornswoodStdinLimit bytes with its line end. A long
 #             script's runner reads none of it, so the script reads it as
 #             its first line either way
-#   -NewBox   run it in the Windows PowerShell a new Windows Server comes
-#             with, for Bootstrap-VPS.ps1 alone, which is what puts
-#             PowerShell 7 on a new box (Remote.ps1 says so). Everything
-#             else runs in pwsh, as the box's own tasks do (#5356).
+#   Everything runs in pwsh, as the box's own tasks do; a new box gets it
+#             first from Setup-SshKey.ps1 -NewBox (#5356).
 function Invoke-ThornswoodRemote {
     param(
         [Parameter(Mandatory = $true)][string]$Target,
@@ -157,11 +177,8 @@ function Invoke-ThornswoodRemote {
         [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Script,
         [switch]$Bypass,
         [int]$Limit = 6000,
-        [AllowEmptyString()][string]$Stdin,
-        [switch]$NewBox
+        [AllowEmptyString()][string]$Stdin
     )
-    $shell = 'pwsh'
-    if ($NewBox) { $shell = 'powershell' }
     $weak = @($SshArgs | Where-Object { $_ -match '(?i)StrictHostKeyChecking\s*=\s*(?!yes\b)' })
     if ($weak.Count) { throw ('ssh options with host key checking turned down (' + ($weak -join ', ') + '). Only the box whose key is pinned is talked to. Nothing was sent.') }
     $ssh = @(@($SshArgs | Where-Object { $_ }) + @('-o', 'StrictHostKeyChecking=yes'))
@@ -173,10 +190,7 @@ function Invoke-ThornswoodRemote {
         $OutputEncoding = New-Object Text.ASCIIEncoding
     }
 
-    $policy = ''
-    if ($Bypass) { $policy = ' -ExecutionPolicy Bypass' }
-    $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
-    $cmd = $shell + ' -NoProfile' + $policy + ' -EncodedCommand ' + $e
+    $cmd = Get-ThornswoodFarCommand -Script $Script -Bypass:$Bypass
     if ($cmd.Length -le $Limit) {
         if ($piped) { return ($Stdin | Invoke-ThornswoodNative { $input | & ssh @ssh $Target $cmd } 2>&1) }
         return (Invoke-ThornswoodNative { & ssh @ssh $Target $cmd } 2>&1)
@@ -187,7 +201,7 @@ function Invoke-ThornswoodRemote {
     # runs it, with the caller's line on its standard input.
     $id = [Guid]::NewGuid().ToString('N')
     $far = 'C:\Windows\Temp\thornswood-remote-' + $id + '.ps1'
-    $run = $shell + ' -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-ThornswoodRemoteRunner -Path $far)))
+    $run = Get-ThornswoodFarCommand -Script (Get-ThornswoodRemoteRunner -Path $far) -Bypass
     $tmp = [IO.Path]::GetTempFileName()
     $rc = 1
     try {
@@ -234,7 +248,7 @@ function Start-ThornswoodRemote {
     )
     $weak = @($SshArgs | Where-Object { $_ -match '(?i)StrictHostKeyChecking\s*=\s*(?!yes\b)' })
     if ($weak.Count) { throw ('ssh options with host key checking turned down (' + ($weak -join ', ') + '). Only the box whose key is pinned is talked to. Nothing was sent.') }
-    $cmd = 'pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
+    $cmd = Get-ThornswoodFarCommand -Script $Script
     if ($cmd.Length -gt $Limit) { throw ('a held script goes on the command line, and this one is ' + $cmd.Length + ' characters there, over ' + $Limit + '. Nothing was sent.') }
     $words = @(@($SshArgs | Where-Object { $_ }) + @('-o', 'StrictHostKeyChecking=yes', $Target, $cmd))
     $bad = @($words | Where-Object { $_ -match '["\r\n]' })
@@ -311,7 +325,7 @@ finally {
   Put ('END ' + `$rc)
 }
 "@
-    $cmd = 'pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($runner))
+    $cmd = Get-ThornswoodFarCommand -Script $runner -Bypass
     $body = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Script + "`r`nexit 0`r`n"))
     $start = @"
 `$ErrorActionPreference = 'Stop'

@@ -44,7 +44,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
 /* From the opening brace at or after `from` to its matching closing brace. */
@@ -68,11 +68,11 @@ function method(src, signature) {
 // ---- the video's decide, lifted and run ---------------------------------------
 const start = method(SHELL, 'static void StartHeaderVideo()');
 yes('StartHeaderVideo is in Shell.cs', start.length > 0);
-if (!start) done();
+if (!start) { done(); return; }
 
 const decideAt = start.indexOf('Action decide = delegate');
 yes('StartHeaderVideo still has its decide delegate', decideAt > 0);
-if (decideAt < 0) done();
+if (decideAt < 0) { done(); return; }
 const decideSrc = braces(start, decideAt).inner;
 
 // C# to JavaScript, for this one delegate only. It is a few lines of
@@ -89,7 +89,7 @@ try {
   console.log('      ' + e.message);
 }
 yes('the decide delegate reads as a function the stand-ins can run', decideFn !== null);
-if (!decideFn) done();
+if (!decideFn) { done(); return; }
 
 /* A stand-in for seenNow, the ManualResetEventSlim the decoding thread waits
    on: set, the thread decodes and puts up frames; reset, it waits on the frame
@@ -104,6 +104,7 @@ function makeWorld(o) {
   o = o || {};
   const env = {
     gone: false,
+    videoPaused: !!o.paused,
     seenNow: makeSignal(),
     playing: !!o.playing,
     page: { IsVisible: o.visible !== false },
@@ -156,6 +157,18 @@ try {
   yes('a launcher opened on a running game shows its window with the video stopped', !runs(w));
   w.playing = false; w.decide();
   yes('and the video starts when that game closes', runs(w));
+
+  // Its Pause button (#4133, WCAG 2.2.2): paused, the strip stops on the frame
+  // it is at, whatever else is true, and Play carries on.
+  w = makeWorld();
+  w.decide();
+  w.videoPaused = true; w.decide();
+  yes('paused by its button with the Play page up: the video stops (#4133)', !runs(w));
+  w.page.IsVisible = false; w.decide();
+  w.page.IsVisible = true; w.decide();
+  yes('  and another page and back does not start it while it is paused', !runs(w));
+  w.videoPaused = false; w.decide();
+  yes('  Play on the same button: it plays again', runs(w));
 
   // What Djinn measured stays as it was.
   w = makeWorld();

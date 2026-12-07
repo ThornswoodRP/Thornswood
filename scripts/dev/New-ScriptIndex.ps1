@@ -27,8 +27,8 @@
 
 .PARAMETER Check
   Writes nothing. Exits 1 when the index is missing or is not what this would
-  write, and says which rows differ. The build check runs this through
-  tests\test-script-index.ps1 on every pull request.
+  write, and says which rows differ. The pull request gate runs this through
+  tests\test-script-index.ps1 when the change reaches the index check.
 
 .PARAMETER Scripts
   The folder whose scripts are listed, every area under it but oneoff:
@@ -176,12 +176,13 @@ function Get-IndexText([string]$dir) {
     # Ordinal, so Windows PowerShell and PowerShell 7 agree on the order. The
     # culture comparers of the two runtimes do not agree about hyphens.
     # By path under $dir, area first: release\Ship.ps1. scripts\oneoff is parked
-    # history with a README of its own, so it is not listed.
+    # history with a README of its own, so it is not listed, and scripts\tests
+    # holds the scripts' harnesses (#5341), which tests\README.md describes.
     $root = (Resolve-Path -LiteralPath $dir).Path.TrimEnd('\', '/')
     [string[]]$names = @(Get-ChildItem -LiteralPath $dir -Filter '*.ps1' -File -Recurse |
                          Where-Object { $_.Extension -eq '.ps1' } |
                          ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') } |
-                         Where-Object { $_ -notlike 'oneoff/*' })
+                         Where-Object { $_ -notlike 'oneoff/*' -and $_ -notlike 'tests/*' })
     [Array]::Sort($names, [StringComparer]::OrdinalIgnoreCase)
 
     $out = New-Object System.Collections.Generic.List[string]
@@ -203,8 +204,8 @@ function Get-IndexText([string]$dir) {
     $out.Add('')
     $out.Add('    .\scripts\dev\New-ScriptIndex.ps1')
     $out.Add('')
-    $out.Add('and commit this file with it. tests\test-script-index.ps1, which the nightly')
-    $out.Add('checks run, fails when this file is not what that would write.')
+    $out.Add('and commit this file with it. tests\test-script-index.ps1 runs in the pull')
+    $out.Add('request gate and fails when this file is not what that would write.')
     $out.Add('')
     $out.Add('A script''s options are not listed here. Get-Help reads them off its param')
     $out.Add('block, so they are always all of them:')

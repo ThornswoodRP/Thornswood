@@ -3,6 +3,7 @@ The rules every forum post is held to before it goes up.
 
 Part of the bot: bot.py loads it (#5357).
 """
+import asyncio
 import json
 import re
 import urllib.request
@@ -68,6 +69,33 @@ STAFF_STEP = re.compile(
     r'|\badmin\b', re.I)
 
 
+# What a Main test task is made of (#8127): its numbered steps and a "What
+# should happen:" line, so a tester can tell a pass from a fail. A paragraph
+# after the first goes on only with a line of its own, the same lines
+# done-on-merge.yml and bot/pr_tasks.py read a block with (OWN there); a
+# "Release note:" line, a "Whose work:" line or a review or draft note is the
+# pull request's, never the post's. On 6 Dec 2026, of 263 Main posts up, 74
+# ended in a Release note block, 12 in Whose work or draft notes, and 22 had
+# no What should happen line, and every rule here passed them.
+RELEASE_NOTE_LINE = re.compile(r'(?im)^\s*Release note\s*:')
+WHOSE_WORK_LINE = re.compile(r'(?im)^\s*Whose work\s*:')
+OUTCOME_LINE = re.compile(r'(?im)^\s*What should happen\s*:')
+TASK_OWN_LINE = re.compile(r'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)')
+
+
+def _not_own(body):
+    """The first line of each paragraph after the first that is not the
+       test task's own (TASK_OWN_LINE), "Release note:" ones left out, since
+       their own rule names them."""
+    paras = re.split(r'\n[ \t]*\n', str(body or '').strip())
+    out = []
+    for p in paras[1:]:
+        first = p.strip().split('\n')[0]
+        if first and not TASK_OWN_LINE.match(first) and not RELEASE_NOTE_LINE.match(first):
+            out.append(first.strip())
+    return out
+
+
 def _steps(body):
     return [l for l in str(body or '').split('\n') if STEP_LINE.match(l)]
 
@@ -79,6 +107,19 @@ def task_server_line(issue, comments, url):
         if got[4] == url:
             return got[2]
     return None
+
+
+# Two rules rest on something outside the issue's own comments: whether the
+# newest main Release carries the fix, and whether another issue's post holds
+# the title. The issue does not change when either does, so the forum pass
+# reads the refusal said for it (state['refused']) to know to look again
+# (#8128).
+NOT_IN_MAIN = ('Main test tasks: the fix commit is not in the latest main '
+               'release yet.')
+DUPLICATE_TITLE = ('Duplicates: another issue already has a post titled "%s" '
+                   'in this channel; one post per issue.')
+DUPLICATE_RULE = re.compile(r'^Duplicates: another issue already has a post '
+                            r'titled "(.*)" in this channel; one post per issue\.$')
 
 
 def post_problems(channel, title, body, *, server=None, issue=None,
@@ -117,8 +158,7 @@ def post_problems(channel, title, body, *, server=None, issue=None,
         out.append('Format: the title is %d characters; it may be %d at most.'
                    % (len(str(title)), POST_TITLE_ROOM))
     if str(title or '') in set(taken_titles):
-        out.append('Duplicates: another issue already has a post titled "%s" '
-                   'in this channel; one post per issue.' % title)
+        out.append(DUPLICATE_TITLE % title)
     if ISSUE_NUMBER.search(text) or LINK.search(text) or CODE.search(text):
         out.append('Format: the text has an issue number, a link or code; '
                    'posts carry none.')
@@ -174,8 +214,25 @@ def post_problems(channel, title, body, *, server=None, issue=None,
                        'task, written once a main release carries the fix.')
     else:
         if fix_in_main is False:
-            out.append('Main test tasks: the fix commit is not in the latest '
-                       'main release yet.')
+            out.append(NOT_IN_MAIN)
+        outcome = OUTCOME_LINE.search(text)
+        if not outcome or not text[outcome.end():].strip():
+            out.append('Main test tasks: there is no "What should happen:" line '
+                       'saying what the tester sees, so nobody can tell a pass '
+                       'from a fail. Write one under the steps.')
+        if RELEASE_NOTE_LINE.search(text):
+            out.append('Main test tasks: the text has a "Release note:" line. The '
+                       'release note is the pull request\'s and the release\'s; '
+                       'the post is only the test task.')
+        notes = ([l.strip() for l in text.split('\n') if WHOSE_WORK_LINE.match(l)]
+                 + [l for l in _not_own(text) if not WHOSE_WORK_LINE.match(l)])
+        if notes:
+            out.append('Main test tasks: the text has lines that are not the test '
+                       'task\'s own, which testers should never see: '
+                       + ' / '.join(n[:80] for n in notes[:3])
+                       + '. A test task is its numbered steps and its What '
+                       'should happen line; Whose work lines and review or '
+                       'draft notes stay in the pull request.')
         staff = [s.strip() for s in steps if STAFF_STEP.search(s)]
         if staff:
             out.append('Main test tasks: these steps need staff or dev '
@@ -199,11 +256,46 @@ def github_say(number, text):
         return json.loads(r.read().decode('utf-8'))
 
 
-CHANNEL_NAMES = {'dev': 'dev-test-tasks', 'main': 'test-tasks',
-                 'known': 'known-issues'}
 # Where each kind of post goes, as the refusal comment says it.
 POST_PLACES = {'dev': 'in #dev-test-tasks', 'main': 'in #test-tasks',
                'known': 'in #known-issues', 'roadmap': "on the site's roadmap"}
+
+
+def _refusal_due(state, channel, num, problems):
+    """(key, sig) of the refusal still to be said for this post, or None:
+       none when the post breaks no rule (an earlier refusal is forgotten)
+       or when these same rules were said already."""
+    seen = state.setdefault('refused', {})
+    key = '%s:%s' % (channel, num)
+    if not problems:
+        if seen.pop(key, None) is not None:
+            state['_dirty'] = True
+        return None
+    sig = '\n'.join(problems)
+    if seen.get(key) == sig:
+        return None
+    return key, sig
+
+
+def _refusal_text(channel, problems):
+    return ('The bot did not post this issue %s, because the post breaks '
+            'these rules (%s):\n\n%s'
+            '\n\nFix the comment and the bot tries again on its next pass.'
+            % (POST_PLACES.get(channel, 'in #' + channel),
+               'bot/README.md, "The site\'s known issues and roadmap"'
+               if channel == 'roadmap'
+               else 'docs/guide/the-board.md, "Test tasks and known issues"',
+               '\n'.join('- ' + p for p in problems)))
+
+
+def _refusal_said(state, key, sig):
+    state['refused'][key] = sig
+    state['_dirty'] = True
+
+
+def _refusal_unsaid(channel, num, e):
+    log('refused %s post for #%s, and could not comment, so it is said '
+        'again on the next pass: %s' % (channel, num, e))
 
 
 def refuse(state, channel, num, problems, say=None):
@@ -216,49 +308,86 @@ def refuse(state, channel, num, problems, say=None):
        remembered when the comment failed too, so a refusal GitHub would not
        take was never said again and nobody learned the post was held back.
        Now a failed one is logged and left unremembered, and the next pass,
-       which reads the issue again anyway, says it again."""
+       which reads the issue again anyway, says it again.
+
+       The comment waits on GitHub, so this is for code off the bot's loop:
+       roadmap_once, which the bot runs in an executor. The forum passes,
+       which run on the loop, use refuse_off_loop (#4490)."""
     if not POST_RULES:
         return False
-    seen = state.setdefault('refused', {})
-    key = '%s:%s' % (channel, num)
-    if not problems:
-        if seen.pop(key, None) is not None:
-            state['_dirty'] = True
-        return False
-    sig = '\n'.join(problems)
-    if seen.get(key) == sig:
-        return True
-    text = ('The bot did not post this issue %s, because the post breaks '
-            'these rules (%s):\n\n%s'
-            '\n\nFix the comment and the bot tries again on its next pass.'
-            % (POST_PLACES.get(channel, 'in #' + channel),
-               'bot/README.md, "The site\'s known issues and roadmap"'
-               if channel == 'roadmap'
-               else 'docs/guide/the-board.md, "Test tasks and known issues"',
-               '\n'.join('- ' + p for p in problems)))
-    try:
-        (say or github_say)(num, text)
-    except Exception as e:
-        log('refused %s post for #%s, and could not comment, so it is said '
-            'again on the next pass: %s' % (channel, num, e))
-        return True
-    seen[key] = sig
-    state['_dirty'] = True
-    return True
+    due = _refusal_due(state, channel, num, problems)
+    if due is not None:
+        try:
+            (say or github_say)(num, _refusal_text(channel, problems))
+        except Exception as e:
+            _refusal_unsaid(channel, num, e)
+            return True
+        _refusal_said(state, *due)
+    return bool(problems)
 
 
-def fix_in_main(prs, commits, get=None):
+async def refuse_off_loop(state, channel, num, problems, say=None):
+    """refuse() for the forum passes, which run on the bot's event loop
+       (#4490). The comment is a call to GitHub that can wait 20 seconds
+       (github_say). Made on the loop, it held up the heartbeat, the buttons
+       and the slash commands for as long, and a click that waits over 3
+       seconds fails in Discord. Here it runs in an executor, as the roadmap
+       pass's always has.
+
+       Returns (held, settled). held is what refuse() returns: True when the
+       caller does not post. settled is False only when a comment was due
+       and GitHub did not take it. The caller then must not mark the issue
+       read at this update time: a comment that failed does not move it, so
+       the next pass would skip the issue and never say it again."""
+    if not POST_RULES:
+        return False, True
+    due = _refusal_due(state, channel, num, problems)
+    if due is not None:
+        try:
+            await asyncio.get_running_loop().run_in_executor(
+                None, say or github_say, num, _refusal_text(channel, problems))
+        except Exception as e:
+            _refusal_unsaid(channel, num, e)
+            return True, False
+        _refusal_said(state, *due)
+    return bool(problems), True
+
+
+def latest_main_release(get):
+    """The tag of the newest published main Release, or None when there is
+       none. Main has gone out through promote-main.yml since 3 Nov 2026,
+       which publishes main's files on a Release named main-<build> (Put
+       main's launcher package out); the release/main/<id> tags a main Ship
+       made stopped at release/main/20261102-121621. Read from the tags
+       alone, every Main test task for a fix merged after 2 Nov was refused
+       as "not in the latest main release": the 24 issues build-1.3.55 closed
+       on 15 Nov 2026 each got that refusal instead of a post. GitHub lists
+       Releases newest first, and a draft is not out."""
+    for page in range(1, 11):
+        rels = get('%s/repos/%s/releases?per_page=100&page=%d'
+                   % (GITHUB_API, KNOWN_REPO, page)) or []
+        for r in rels:
+            if not isinstance(r, dict) or r.get('draft'):
+                continue
+            tag = str(r.get('tag_name') or '')
+            if tag.startswith('main-') or tag.startswith('release/main/'):
+                return tag
+        if len(rels) < 100:
+            return None
+    return None
+
+
+def fix_in_main(prs, commits, get=None, tag=None):
     """True when a fix commit of the issue (a merged pull request's merge
-       commit, or a commit naming it) is in the newest release/main tag,
-       False when none is, None when that cannot be read."""
+       commit, or a commit naming it) is in the newest main Release
+       (latest_main_release), False when none is, None when that cannot be
+       read. tag is that Release when the caller has read it already, so
+       what it remembers a refusal against is the Release this checked."""
     get = get or _github_get
     try:
-        refs = get('%s/repos/%s/git/matching-refs/tags/release/main/'
-                   % (GITHUB_API, KNOWN_REPO)) or []
-        tags = sorted(str(r.get('ref') or '') for r in refs if isinstance(r, dict))
-        if not tags:
+        tag = tag or latest_main_release(get)
+        if not tag:
             return None
-        tag = tags[-1][len('refs/tags/'):]
         shas = list(commits or [])
         for pr in prs or []:
             if pr.get('merged_at'):

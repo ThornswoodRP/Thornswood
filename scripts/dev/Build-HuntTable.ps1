@@ -1732,7 +1732,7 @@ function Gives-Json($gives) {
 $docLines = New-Object 'System.Collections.Generic.List[string]'
 $docLines.Add('{')
 $docLines.Add('  "builtBy": ' + (JsonStr 'scripts\dev\Build-HuntTable.ps1') + ',')
-$docLines.Add('  "source": ' + (JsonStr ('the winning NPC_ records of ' + $order.Count + ' plugins in the recorded load order')) + ',')
+$docLines.Add('  "source": ' + (JsonStr ('the winning NPC_ records of ' + (Get-LoadOrderName $order))) + ',')
 $docLines.Add('  "language": ' + (JsonStr $LANGUAGE) + ',')
 $docLines.Add('  "animalsAre": ' + (JsonStr ('an NPC whose race, followed through the template while the Use Traits bit is set, carries the keyword ' +
     $ANIMAL_KEYWORD + '. No race in this build carries that and ' + $PERSON_KEYWORD + ' both. Reading RNAM straight off the record instead would call ' +
@@ -1875,7 +1875,12 @@ if (-not $NoInstall -and $fail -eq 0) {
 Write-Host ''
 Write-Host 'the same table, as JavaScript (the gamemode reads its file in game\gamemode-tables):' -ForegroundColor Cyan
 Write-Host $literal
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

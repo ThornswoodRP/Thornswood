@@ -1,9 +1,12 @@
 # Gold
 
-Coin enters the world as the 40, as a trader's 250, and as the set
-reward on a scene quest. The 40 and the 250 happen once. The scene
+Coin enters the world as the 40, as a trader's 250, as the set
+reward on a scene quest, as the pay for [guild work](merchant-quest-catalogue.md#commission-pay), and as the coin in
+a dungeon chest or on a body. The 40 and the 250 happen once. The scene
 reward is created each time that quest is finished, and the cooldown
-on the quest is what spaces it. A scene quest is a retrieval or a
+on the quest is what spaces it. Guild work's pay is created when the
+work is turned in, at the reward prices staff set, and a chest's or a
+body's coin when it is opened or looted, on that place's rest. A scene quest is a retrieval or a
 kill in the named place. It does not buy goods. A supply quest does not create
 coin. It pays from the trader's 250. A letter does not create coin
 either. The sender pays the courier. After that, coin moves, or it
@@ -58,8 +61,12 @@ Gold pays, when the system that asks for it exists:
 | A letter | 15, from the sender, plus a board fee of 20 | The 15 to the courier on delivery. The fee to the hold's ledger |
 | A notice | 20 | The hold's ledger |
 | A job, including a haul's posting fee | 30 | The hold's ledger |
+| A job's reward | Whatever was posted | The hold's ledger, then out to whoever took it on Pay the reward, or back to the poster when it comes down |
 | A haul's pay | Whatever was posted | The hold's ledger, then out to the hauler minus the company's tenth |
-| Rent | Whatever the steward set, every 7 real days | That hold's ledger |
+| Rent | Whatever the steward set, every 7 real days | The steward, or the hold's drop box, as gold |
+| Guild work | Each good's count times its reward price | The person who turned it in. Created. Not the trader's purse |
+| A dungeon chest | What its place's tier pays | The person who opened it. Created |
+| A body | A little, and most give none | The person who looted it. Created |
 | A carriage | 10 to a stop in the same hold, 20 to another hold | The departure hold's drop box, as gold |
 | A ferry | 10, Solstheim's own ferry included | The departure hold's drop box, as gold |
 | The crossing to Solstheim, the Northern Maiden between Windhelm and Raven Rock | 40 | The departure hold's drop box, as gold |
@@ -114,15 +121,17 @@ The 40, the mark that stops a second purse, and trade between two
 people are in the server. The containers that start empty are in the
 server settings, and the coin and purses that no longer lie on the
 floor are switched off in Thornswood-Last.esp. A dungeon chest pays its tier's gold on that place's rest.
-A guild trader's 250 is not. A scene quest creates its gold when it is finished, and that
+A guild trader's 250 is in: the merchant ledger opens each trader with it
+the first time the server stands them up, and only then. A scene quest creates its gold when it is finished, and that
 gold is not taken from a trader's purse. Rank is not for sale. A weapon, armour or clothing in a chest or
 container in a claimed building loses 5% a day, written when the chest
-is next opened. See [Durability](durability.md). Notice fees, job fees, letter fees, and a haul's fee and pay are counted
+is next opened. See [Durability](durability.md). Notice fees, job fees, a job's reward, letter fees, and a haul's fee and pay are counted
 on the ledger. Carriage and ferry fares, and gold people put in the drop
 box, rent among it, are real gold in the hold's drop box (#2298), which
 the hold's officers take out. The payouts are a
 letter's 15, to the courier on delivery or back to the sender when
-they take it down, and a haul's pay, to the hauler less the company's tenth
+they take it down, a job's reward, to whoever took the job on Pay the
+reward or back to the poster when it comes down, and a haul's pay, to the hauler less the company's tenth
 when it is confirmed, or back to the poster when it comes down. A
 company sale, the trade panel's Buy for the company, pays the seller
 from the worker's pack, destroys its 10%, and the thing sold leaves

@@ -51,6 +51,32 @@
 
   A TOOL, NOT AN OUTCOME. The server checks and does what was asked and logs
   it under [property] furniture:. It decides nothing for anybody.
+
+  A BEDROLL ON THE ROAD (#8129). Patrick, 6 Dec 2026, answer A on
+  q-8129-outdoor-bedroll: a bedroll may be laid anywhere outdoors outside
+  towns, with no campfire needed; it stays the owner's until they pick it
+  up, only the owner or staff can pick it up, and it goes at the next server
+  restart. So a row of the catalog with road: true (the bedroll) may also be
+  laid out of doors, where nobody holds anything:
+
+    WHERE. Outdoors is a worldspace, never a room. A town is the game's own
+    answer, the TOWN_CELLS table scripts/dev/Build-TownCells.py reads out of
+    the plugins (a square of ground whose location, or one it is inside, is
+    a city or a town). Anywhere else out of doors takes a bedroll.
+    The line in the inventory says Lay a bedroll down while one is carried
+    there, and the panel lists only what may be laid out of doors.
+    WHOSE. The piece keeps its owner's profile number, because only they
+    move it or pick it up. Staff may pick up anybody's: that is a staff
+    press, proved the way every staff press is (the staff block's
+    unproven) and written in the staff log.
+    UNTIL THE RESTART. A server that starts takes every bedroll laid on the
+    road out of the world and off the register: the item is gone with it,
+    as Patrick's answer says. A gamemode loaded again into the same running
+    server (a hot reload, __thornswoodFurnitureStartedAt still set) is no
+    restart and leaves them where they are.
+    RESTING ON ONE is the beds' (the property block): out of doors nobody
+    lends a bed, so a laid bedroll rests whoever lies on it at the road's
+    bedroll rate, under a bed's (#8129).
 */
 (function () {
   'use strict';
@@ -75,10 +101,16 @@
     (doc.pieces || []).forEach(function (r) { if (r && r.key) { rows[r.key] = r; } });
     var book = api.readRegister() || {};
     var pieces = (book && typeof book.pieces === 'object' && book.pieces) ? book.pieces : {};
+    // Pieces taken out of a pack and not yet set down, waiting on the pack's save (#4901).
+    var debits = (book && Array.isArray(book.debits)) ? book.debits : [];
     // In memory only: a piece in somebody's hands, by actor, { ref, until }.
     var carrying = {};
 
     function typeOn(t) { return !!(limits.types && limits.types[t]); }
+    /* A row that may be laid out of doors as well as set down in a building (#8129). */
+    function roadRow(row) { return !!(row && row.road === true && typeOn(row.type)); }
+    /* Where a piece stands: its building, or the worldspace it was laid in on the road. */
+    function placeOf(p) { return (p && (p.road || p.building)) || ''; }
     function capOf(building) {
       var over = limits.buildings || {};
       return own(over, building) ? num(over[building], 0) : num(limits.perBuilding, 0);
@@ -88,8 +120,9 @@
     function carryMs() { return num(limits.carryMs, 60000); }
     function turnStep() { return num(limits.turnStep, 45); }
 
+    /* Answers whether the register was written. */
     function save() {
-      api.writeRegister({ pieces: pieces });
+      return api.writeRegister({ pieces: pieces, debits: debits }) !== false;
     }
 
     function piecesIn(building) {
@@ -100,10 +133,52 @@
       return out;
     }
 
+    /* Pieces for that building still waiting on a pack's save to be set down, which the cap counts too. */
+    function waitingIn(building) {
+      return debits.filter(function (d) { return d && d.kind === 'piece' && d.data && d.data.building === building; }).length;
+    }
+
     /* The building the person stands in, when it is one the property block knows. */
     function buildingAt(actorId) {
       var cell = api.cellOf(actorId);
       return (cell && api.isBuilding(cell)) ? cell : '';
+    }
+
+    var OUTDOORS_ONLY = 'A bedroll is laid outdoors, outside the towns, and other furniture inside a building somebody holds.';
+    var IN_TOWN = 'This is a town. Lay a bedroll down out of doors, away from the towns.';
+
+    /* Out of doors and outside the towns: { road: the worldspace }, or { why }. See the block. */
+    function roadAt(actorId) {
+      var world = api.cellOf(actorId);
+      if (!world || !api.isOutdoors(world)) { return { why: OUTDOORS_ONLY }; }
+      if (api.inTown(world, api.posOf(actorId))) { return { why: IN_TOWN }; }
+      return { road: world };
+    }
+
+    /* Whether this person owns a piece laid on the road. */
+    function ownsRoad(actorId, p) {
+      var pid = api.profileOf(actorId);
+      return !!p && !!p.road && pid > 0 && p.owner === pid;
+    }
+
+    /* The first row that may be laid on the road and that they carry, or null. */
+    function roadRowCarried(actorId) {
+      for (var k in rows) {
+        if (own(rows, k) && roadRow(rows[k]) && api.count(actorId, rows[k].itemDesc) > 0) { return rows[k]; }
+      }
+      return null;
+    }
+
+    /* Pieces laid on the road in this worldspace that this person may touch: their own, or any for staff. */
+    function roadPiecesFor(actorId, world) {
+      var staff = !!api.isStaff(actorId);
+      var out = [];
+      for (var k in pieces) {
+        if (!own(pieces, k)) { continue; }
+        var p = pieces[k];
+        if (p && p.ref && p.road && p.road === world && (staff || ownsRoad(actorId, p))) { out.push(hex(p.ref)); }
+      }
+      return out;
     }
 
     /* '' when they may arrange here, else the sentence that says why not. */
@@ -150,31 +225,60 @@
     /* What the client's lines need, written to the person: see LINE_PROPERTY. */
     function lineFor(actorId) {
       var building = buildingAt(actorId);
-      var may = !!building && !refusal(actorId, building);
+      if (!building) { return roadLineFor(actorId); }
+      var may = !refusal(actorId, building);
       var c = may ? carryOf(actorId) : null;
+      var n = api.nameOf(building);
       return {
-        b: building, n: building ? api.nameOf(building) : '', may: may,
-        p: may ? piecesIn(building).map(function (x) { return hex(x.ref); }) : [],
+        b: building, n: n, may: may, a: may ? 'Arrange furniture in ' + n : '',
+        p: may ? piecesIn(building).filter(function (x) { return !!x.ref; }).map(function (x) { return hex(x.ref); }) : [],
         c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
+      };
+    }
+
+    /*
+      Out of a building: the bedrolls laid here they may touch, the one in
+      their hands, and the inventory line while they carry one and may lay
+      it down where they stand (a: the line's words, '' for no line).
+    */
+    function roadLineFor(actorId) {
+      var world = api.cellOf(actorId);
+      var mine = world ? roadPiecesFor(actorId, world) : [];
+      var c = carryOf(actorId);
+      if (c && pieces[hex(c.ref)].road !== world) { c = null; }
+      var row = !roadAt(actorId).why ? roadRowCarried(actorId) : null;
+      return {
+        b: '', n: '', may: !!(mine.length || row || c),
+        a: row ? 'Lay a ' + String(row.name).toLowerCase() + ' down' : '',
+        p: mine, c: c ? hex(c.ref) : '', left: c ? Math.max(0, c.until - api.now()) : 0
       };
     }
 
     function look(actorId) { api.line(actorId, lineFor(actorId)); }
 
-    /* Everybody in that building has their lines written again after a change. */
-    function lookAll(building) {
+    /* Everybody in that building, or that worldspace for the road, has their lines written again after a change. */
+    function lookAll(place) {
       (api.online() || []).forEach(function (id) {
-        if (api.cellOf(id) === building) { look(id); }
+        if (api.cellOf(id) === place) { look(id); }
       });
+    }
+
+    /* Somebody standing in that worldspace, to stand a road piece next to, or 0. */
+    function someoneIn(world) {
+      var on = api.online() || [];
+      for (var i = 0; i < on.length; i++) { if (api.cellOf(on[i]) === world) { return on[i]; } }
+      return 0;
     }
 
     /* The panel: every row of the catalog whose type is on, with how many they carry. */
     function view(actorId, note) {
       var building = buildingAt(actorId);
-      var why = refusal(actorId, building);
+      // Out of a building, only what may be laid on the road, and why not here (#8129).
+      var road = building ? null : roadAt(actorId);
+      var why = building ? refusal(actorId, building) : (road.why || '');
       var list = [];
       for (var k in rows) {
-        if (!own(rows, k) || !typeOn(rows[k].type)) { continue; }
+        if (!own(rows, k) || !typeOn(rows[k].type) || (road && !roadRow(rows[k]))) { continue; }
         list.push({ key: k, name: rows[k].name, carried: api.count(actorId, rows[k].itemDesc) });
       }
       var here = building ? piecesIn(building).length : 0;
@@ -189,13 +293,15 @@
 
     function place(actorId, key) {
       var building = buildingAt(actorId);
+      if (!building) { return placeOnRoad(actorId, key); }
       var why = refusal(actorId, building);
       if (why) { return why; }
       var row = own(rows, key) ? rows[key] : null;
       if (!row || !typeOn(row.type)) { return 'That is not furniture that can be set down.'; }
+      if (!api.placementReady()) { return 'Furniture placement is unavailable just now.'; }
       if (!(api.count(actorId, row.itemDesc) > 0)) { return 'You carry no ' + row.name + '.'; }
       var cap = capOf(building);
-      if (piecesIn(building).length >= cap) {
+      if (piecesIn(building).length + waitingIn(building) >= cap) {
         return api.nameOf(building) + ' already has ' + cap + ' pieces set down, which is all it takes.';
       }
       var bad = api.baseRefusal(row);
@@ -203,30 +309,153 @@
       var pos = inFront(actorId);
       if (!pos) { return 'Could not tell where you stand. Try again.'; }
       var angle = wrap(num(api.angleOf(actorId)[2], 0) + 180);
-      if (!api.take(actorId, row.itemDesc)) { return 'Could not take the ' + row.name + ' out of your pack.'; }
-      var id = 0;
-      try {
-        id = api.place(row.base);
-        stand(id, row.base, actorId, pos, angle);
-      } catch (e) {
-        api.log('furniture: could not set down', row.key, 'in', building + ':', e);
-        if (id) { try { api.remove(id); } catch (e2) { } }
-        api.give(actorId, row.itemDesc);
-        return 'The ' + row.name + ' could not be set down. It is back in your pack.';
-      }
-      pieces[hex(id)] = { ref: id, key: row.key, base: row.base, building: building,
-                          pos: pos.map(function (v) { return Math.round(v * 10) / 10; }), angle: angle };
-      save();
-      api.log('furniture:', api.who(actorId), 'set down a', row.name, hex(id), 'in', api.nameOf(building),
-              '(' + building + ') at', pieces[hex(id)].pos.join(','), 'turned', angle);
-      lookAll(building);
-      return '';
+      // Set down only once the pack's take is saved (#4901): landPiece.
+      var r = packs.begin(actorId, function (entries) { return api.cutOne(entries, row.itemDesc) || ('You carry no ' + row.name + '.'); },
+                          'piece', { key: row.key, building: building, angle: angle,
+                                     pos: pos.map(function (v) { return Math.round(v * 10) / 10; }), by: api.who(actorId) });
+      if (r.why) { return r.why; }
+      return r.line && r.line !== PIECE_DOWN ? r.line : '';
     }
+
+    var PIECE_DOWN = 'It is set down.';
+    var ROLL_DOWN = 'It is laid down and stays yours until you pick it up. The next server restart takes it.';
+
+    /*
+      A bedroll laid out of doors, outside the towns (#8129): the same take
+      out of the pack first (#4901), and the piece keeps its owner.
+    */
+    function placeOnRoad(actorId, key) {
+      var row = own(rows, key) ? rows[key] : null;
+      if (!row || !typeOn(row.type)) { return 'That is not furniture that can be set down.'; }
+      if (!roadRow(row)) { return refusal(actorId, ''); }
+      var r = roadAt(actorId);
+      if (r.why) { return r.why; }
+      var owner = api.profileOf(actorId);
+      if (!(owner > 0)) { return 'The server cannot find your character right now. Give it a moment and try again.'; }
+      if (!api.placementReady()) { return 'Furniture placement is unavailable just now.'; }
+      if (!(api.count(actorId, row.itemDesc) > 0)) { return 'You carry no ' + row.name + '.'; }
+      var bad = api.baseRefusal(row);
+      if (bad) { api.log('furniture: refused', row.key + ':', bad); return 'That piece cannot be set down on this server.'; }
+      var pos = inFront(actorId);
+      if (!pos) { return 'Could not tell where you stand. Try again.'; }
+      var angle = wrap(num(api.angleOf(actorId)[2], 0) + 180);
+      var b = packs.begin(actorId, function (entries) { return api.cutOne(entries, row.itemDesc) || ('You carry no ' + row.name + '.'); },
+                          'piece', { key: row.key, road: r.road, owner: owner, ownerName: api.nameOfPerson(actorId), angle: angle,
+                                     pos: pos.map(function (v) { return Math.round(v * 10) / 10; }), by: api.who(actorId) });
+      if (b.why) { return b.why; }
+      return b.line || '';
+    }
+
+    /*
+      A piece set down, once its item is saved out of the pack (#4901). Its
+      place was fixed when it was asked for. One that cannot be stood just
+      now stays in the register, the way standAll keeps one with nothing to
+      stand next to, and is stood at the next start: the item is out of the
+      pack for good, so the piece is never dropped.
+    */
+    function landPiece(d, landed) {
+      var w = d.data;
+      var row = own(rows, w.key) ? rows[w.key] : null;
+      var name = row ? row.name : w.key;
+      if (!landed) {
+        return { line: 'Your pack was not saved with the ' + name + ' out of it, so it was not set down.' };
+      }
+      var piece = { ref: 0, marker: d.marker, key: w.key, base: row ? row.base : w.base, pos: w.pos, angle: w.angle };
+      if (w.road) { piece.road = w.road; piece.owner = w.owner; piece.ownerName = w.ownerName; } else { piece.building = w.building; }
+      return { name: name, piece: piece };
+    }
+
+    // A paid piece is durable before it gets a reference. Bind the disabled
+    // reference before moving and enabling it in the building.
+    var pendingPaid = {};
+    function standPaidPiece(k, preferred) {
+      var piece = pieces[k];
+      pendingPaid[piece.marker] = k;
+      if (!piece.base) { return false; }
+      var where = placeOf(piece);
+      var anchor = preferred && api.cellOf(preferred) === where ? preferred
+        : (piece.road ? someoneIn(piece.road) : api.anchorIn(piece.building));
+      if (!anchor) { return false; }
+      try {
+        var id = piece.ref;
+        if (!(id && api.refStands(id, piece.base) && api.placementMarker(id) === piece.marker)) {
+          id = api.stagePlacement(piece.base, piece.marker);
+        }
+        if (id !== piece.ref) {
+          if (own(pieces, hex(id)) && pieces[hex(id)].marker !== piece.marker) {
+            throw new Error('the placed reference already belongs to another registered piece');
+          }
+          var next = Object.assign({}, pieces);
+          delete next[k];
+          next[hex(id)] = Object.assign({}, piece, { ref: id });
+          if (!api.writePackRegister({ pieces: next, debits: debits })) { return false; }
+          pieces = next;
+          piece = next[hex(id)];
+          pendingPaid[piece.marker] = hex(id);
+        }
+        if (!api.refAt(id, piece.base, where, piece.pos, piece.angle)) {
+          stand(id, piece.base, anchor, piece.pos, piece.angle);
+        }
+        if (!api.refAt(id, piece.base, where, piece.pos, piece.angle)) {
+          throw new Error('the disabled furniture did not reach its registered position');
+        }
+        api.enablePlacement(id);
+        delete pendingPaid[piece.marker];
+      } catch (e) {
+        api.log('furniture: could not stand paid piece', piece.key + ':', e);
+        return false;
+      }
+      lookAll(where);
+      return true;
+    }
+
+    function commitPackDebit(land, row, paid, actor) {
+      var result = land(row, paid);
+      var next = Object.assign({}, pieces);
+      var waiting = debits.filter(function (debit) { return debit !== row; });
+      if (row.kind === 'pickup') {
+        // Not saved into the pack: the piece is the register's again, where it still stands.
+        if (!paid) { next[row.data.k] = result.piece; }
+        if (!api.writePackRegister({ pieces: next, debits: waiting })) { return ''; }
+        pieces = next;
+        debits = waiting;
+        if (paid) { takeUp(result.piece, result.name, row.data.by); }
+        lookAll(placeOf(result.piece));
+        return result.line;
+      }
+      var k = 'w' + row.marker;
+      if (paid) { next[k] = result.piece; }
+      if (!api.writePackRegister({ pieces: next, debits: waiting })) { return ''; }
+      pieces = next;
+      debits = waiting;
+      if (!paid) { return result.line; }
+      if (standPaidPiece(k, actor)) {
+        if (row.data.road) {
+          api.log('furniture:', row.data.by, 'laid a', result.name, 'down on the road at', row.data.pos.join(','), 'in', row.data.road);
+          return ROLL_DOWN;
+        }
+        api.log('furniture:', row.data.by, 'set down a', result.name, 'in', api.nameOf(row.data.building));
+        return PIECE_DOWN;
+      }
+      return 'The ' + result.name + ' is kept in the register and will stand once it can be placed.';
+    }
+
+    var packs = api.packFirst(function () { return debits; }, function () {
+      return api.writePackRegister({ pieces: pieces, debits: debits });
+    }, { piece: landPiece, pickup: landPickup }, commitPackDebit);
 
     /* The piece under their crosshair, when they may touch it: { piece } or { why }. */
     function reachable(actorId, refHex) {
       var p = own(pieces, String(refHex || '').toLowerCase()) ? pieces[String(refHex).toLowerCase()] : null;
       if (!p) { return { why: 'That is not a piece anybody set down.' }; }
+      if (p.road) {
+        if (api.cellOf(actorId) !== p.road) { return { why: 'That piece is somewhere else.' }; }
+        if (!ownsRoad(actorId, p) && !api.isStaff(actorId)) {
+          return { why: 'That bedroll is somebody else\'s. Only its owner, or staff, may pick it up.' };
+        }
+        if (!near(actorId, p.ref)) { return { why: 'Get closer to it.' }; }
+        return { piece: p };
+      }
       var building = buildingAt(actorId);
       if (building !== p.building) { return { why: 'That piece is in another building.' }; }
       var why = refusal(actorId, building);
@@ -238,6 +467,7 @@
     function move(actorId, refHex) {
       var r = reachable(actorId, refHex);
       if (r.why) { return r.why; }
+      if (r.piece.road && !ownsRoad(actorId, r.piece)) { return 'Only its owner moves a bedroll. Staff may pick it up.'; }
       var other = carrierOf(r.piece.ref);
       if (other && other !== actorId) { return 'Somebody else has that piece in their hands.'; }
       carrying[actorId] = { ref: r.piece.ref, until: api.now() + carryMs() };
@@ -250,11 +480,20 @@
       var c = carryOf(actorId);
       if (!c) { look(actorId); return 'You are not carrying a piece.'; }
       var p = pieces[hex(c.ref)];
-      var building = buildingAt(actorId);
-      if (building !== p.building || refusal(actorId, building)) {
-        delete carrying[actorId];
-        look(actorId);
-        return 'The piece stays in ' + api.nameOf(p.building) + '.';
+      if (p.road) {
+        var r = roadAt(actorId);
+        if (r.why || r.road !== p.road) {
+          delete carrying[actorId];
+          look(actorId);
+          return 'The bedroll stays where it was. ' + (r.why || 'It is laid in the same land it was taken up in.');
+        }
+      } else {
+        var building = buildingAt(actorId);
+        if (building !== p.building || refusal(actorId, building)) {
+          delete carrying[actorId];
+          look(actorId);
+          return 'The piece stays in ' + api.nameOf(p.building) + '.';
+        }
       }
       var pos = inFront(actorId);
       if (!pos) { return 'Could not tell where you stand. Try again.'; }
@@ -265,8 +504,8 @@
       p.pos = pos.map(function (v) { return Math.round(v * 10) / 10; });
       delete carrying[actorId];
       save();
-      api.log('furniture:', api.who(actorId), 'set', p.key, hex(p.ref), 'down at', p.pos.join(','), 'in', p.building);
-      lookAll(p.building);
+      api.log('furniture:', api.who(actorId), 'set', p.key, hex(p.ref), 'down at', p.pos.join(','), 'in', placeOf(p));
+      lookAll(placeOf(p));
       return '';
     }
 
@@ -286,34 +525,70 @@
       return '';
     }
 
-    function pick(actorId, refHex) {
+    /*
+      PICKED UP, REGISTER FIRST (#7016). The item used to go into the pack with
+      a plain inventory write, and the piece came off the register after. The
+      engine saves the pack with the character, later, and the register is
+      written now, so a register write that failed, or a server that stopped
+      between the two, left the item in the saved pack and the piece still in
+      the register, to be picked up again. And a piece that would not come up
+      had its item taken back out of the pack.
+
+      Now the piece leaves the register in the same write as the debit that
+      puts its item in the pack, through packFirst (#4901): the register no
+      longer holds it before the pack is written, so it cannot be picked up
+      twice whenever the register is written. Once the engine says the pack
+      was saved with the item (landPickup, landed), the piece comes out of
+      the world. A pack that was not saved with it lands nothing, the piece
+      is the register's again, where it still stands, and nothing was handed
+      over to take back.
+    */
+    function pick(actorId, refHex, cmd) {
       var r = reachable(actorId, refHex);
       if (r.why) { return r.why; }
       var p = r.piece;
+      // Somebody else's bedroll on the road: a staff press, proved and logged (#8129).
+      var staffPick = !!p.road && !ownsRoad(actorId, p);
+      if (staffPick) {
+        var proof = api.staffMay(actorId, cmd);
+        if (proof) { return proof; }
+      }
       var row = own(rows, p.key) ? rows[p.key] : null;
       if (!row) { return 'That piece is not in the catalog any more. Staff can take it up.'; }
       var other = carrierOf(p.ref);
       if (other && other !== actorId) { return 'Somebody else has that piece in their hands.'; }
       if (row.type === 'CONT' && !api.containerEmpty(p.ref)) { return 'Empty the ' + row.name + ' first.'; }
-      // The item goes into the pack before the piece leaves the world, so a
-      // pack that will not take it leaves the piece standing, never lost.
-      if (!api.give(actorId, row.itemDesc)) {
-        api.log('furniture: could not hand', api.who(actorId), 'the', row.name, 'for', hex(p.ref) + '; it stays standing');
-        return 'Your pack would not take the ' + row.name + ', so it stays where it is.';
-      }
-      try { api.remove(p.ref); } catch (e) {
-        api.log('furniture: could not take up', hex(p.ref) + ':', e);
-        if (!api.take(actorId, row.itemDesc)) {
-          api.log('furniture: and could not take the', row.name, 'back from', api.who(actorId));
-        }
-        return 'It would not come up.';
-      }
-      delete pieces[hex(p.ref)];
+      var k = hex(p.ref);
+      var held = pieces;
+      pieces = Object.assign({}, held);
+      delete pieces[k];
+      var b = packs.begin(actorId, function (entries) { return api.putOne(entries, row.itemDesc) || ('Your pack would not take the ' + row.name + ', so it stays where it is.'); },
+                          'pickup', { k: k, piece: p, by: api.who(actorId) });
+      if (b.why) { pieces = held; return b.why; }
       if (carrying[actorId] && carrying[actorId].ref === p.ref) { delete carrying[actorId]; }
-      save();
-      api.log('furniture:', api.who(actorId), 'picked up the', row.name, hex(p.ref), 'in', p.building);
-      lookAll(p.building);
-      return '';
+      if (staffPick) { api.staffRecord(actorId, p, row.name); }
+      lookAll(placeOf(p));
+      return b.line || '';
+    }
+
+    /* A piece picked up, once the pack is saved with its item, or not (#7016). */
+    function landPickup(d, landed) {
+      var p = d.data.piece;
+      var row = own(rows, p.key) ? rows[p.key] : null;
+      var name = row ? row.name : p.key;
+      if (!landed) {
+        return { piece: p, name: name, line: 'Your pack was not saved with the ' + name + ' in it, so it stays where it is.' };
+      }
+      return { piece: p, name: name, line: '' };
+    }
+
+    /* Out of the world, once nothing holds it but the pack it went into. */
+    function takeUp(p, name, by) {
+      try { api.remove(p.ref); } catch (e) {
+        api.log('furniture: the', name, hex(p.ref), 'is in', by + '\'s pack and off the register, and would not leave the world:', e);
+        return;
+      }
+      api.log('furniture:', by, 'picked up the', name, hex(p.ref), 'in', placeOf(p));
     }
 
     /*
@@ -321,13 +596,40 @@
       still has is moved back if it wandered; one it does not is placed
       again, next to a door of its own building. One with nothing to stand
       next to is said, and stays in the register for the next start.
+
+      A bedroll laid on the road (#8129) goes at a server's start: out of the
+      world and off the register, with its item. restart is false for a
+      gamemode loaded again into the same running server, which leaves them.
     */
-    function standAll() {
-      var changed = false, stood = 0, kept = 0;
+    function standAll(restart) {
+      var changed = false, stood = 0, kept = 0, gone = 0;
       for (var k in pieces) {
         if (!own(pieces, k)) { continue; }
         var p = pieces[k];
+        if (p && p.road) {
+          if (restart === false) { continue; }
+          if (p.ref) {
+            try { api.remove(p.ref); } catch (e) { api.log('furniture: the', p.key, k, 'laid on the road would not leave the world:', e); }
+          }
+          delete pieces[k];
+          changed = true;
+          gone++;
+          continue;
+        }
         if (!p || !p.base || !p.building || !p.pos) { continue; }
+        if (p.marker) {
+          if (p.ref && api.refAt(p.ref, p.base, p.building, p.pos, p.angle) &&
+              api.placementMarker(p.ref) === p.marker && api.placementEnabled(p.ref)) {
+            kept++;
+          } else {
+            var localRef = p.ref && api.cellOf(p.ref) === p.building ? p.ref : 0;
+            if (!localRef && !api.anchorIn(p.building)) {
+              api.log('furniture: nothing to stand', p.key, k, 'next to in', p.building);
+            }
+            if (standPaidPiece(k, localRef)) { stood++; }
+          }
+          continue;
+        }
         if (api.refAt(p.ref, p.base, p.building, p.pos, p.angle)) { kept++; continue; }
         var id = api.refStands(p.ref, p.base) ? p.ref : 0;
         var anchor = (id && api.cellOf(id) === p.building) ? id : api.anchorIn(p.building);
@@ -347,15 +649,15 @@
         stood++;
       }
       if (changed) { save(); }
-      api.log('furniture:', kept, 'piece(s) where they were,', stood, 'stood again');
-      return { kept: kept, stood: stood };
+      api.log('furniture:', kept, 'piece(s) where they were,', stood, 'stood again,', gone, 'laid on the road taken up at the start');
+      return { kept: kept, stood: stood, gone: gone };
     }
 
     /*
       /furniture and the words after it, from the inventory key, the panel's
       buttons and the crosshair keys. Answers a sentence for the person, or ''.
     */
-    function command(actorId, words) {
+    function command(actorId, words, cmd) {
       var verb = String((words && words[0]) || 'open').toLowerCase();
       var said = '';
       if (verb === 'look') { look(actorId); return ''; }
@@ -372,13 +674,21 @@
       if (verb === 'move') { return move(actorId, words[1]); }
       if (verb === 'down') { return down(actorId); }
       if (verb === 'turn') { return turn(actorId); }
-      if (verb === 'pick') { return pick(actorId, words[1]); }
+      if (verb === 'pick') { return pick(actorId, words[1], cmd); }
       return '';
     }
 
     return {
       command: command, look: look, lineFor: lineFor, view: view, place: place, move: move,
-      down: down, turn: turn, pick: pick, standAll: standAll, refusal: refusal, capOf: capOf,
+      down: down, turn: turn, pick: pick, standAll: standAll, refusal: refusal, capOf: capOf, roadAt: roadAt,
+      settle: function () {
+        packs.settle();
+        for (var marker in pendingPaid) {
+          var key = pendingPaid[marker];
+          if (own(pieces, key)) { standPaidPiece(key, 0); }
+          else { delete pendingPaid[marker]; }
+        }
+      },
       pieces: function () { return pieces; }, carrying: function () { return carrying; }
     };
   }
@@ -474,6 +784,42 @@
   // The furniture register as it was read at this start (#4529).
   var furnitureRead = storeRead(registerPath(), 'furniture piece');
 
+  /*
+    The ground outdoors that is a town's (#8129), out of the plugins by
+    scripts/dev/Build-TownCells.py: for each worldspace with a town in it,
+    town (its ground is a town's where a square says nothing of its own) and
+    except (the squares, "x,y" of the exterior cell grid, that say otherwise).
+  */
+  var TOWN_CELLS = table('TOWN_CELLS');
+  var TOWN_SQUARE = 4096;
+  var townExcept = {};
+  Object.keys(TOWN_CELLS).forEach(function (w) {
+    var set = {};
+    (TOWN_CELLS[w].except || []).forEach(function (sq) { set[sq] = true; });
+    townExcept[w] = set;
+  });
+  function inTown(world, pos) {
+    if (!own(TOWN_CELLS, world)) { return false; }
+    if (!pos) { return true; }
+    var sq = Math.floor(Number(pos[0]) / TOWN_SQUARE) + ',' + Math.floor(Number(pos[1]) / TOWN_SQUARE);
+    return !!TOWN_CELLS[world].town !== !!townExcept[world][sq];
+  }
+
+  /* A worldspace, and so out of doors, by its own record. Asked once per place. */
+  var outdoorsKnown = {};
+  function isOutdoors(desc) {
+    desc = String(desc || '');
+    if (!desc) { return false; }
+    if (own(outdoorsKnown, desc)) { return outdoorsKnown[desc]; }
+    var out = false;
+    try {
+      var res = mp.lookupEspmRecordById(idOf(desc) >>> 0);
+      out = !!(res && res.record && String(res.record.type) === 'WRLD');
+    } catch (e) { out = false; }
+    outdoorsKnown[desc] = out;
+    return out;
+  }
+
   function plog() {
     var a = ['[property]'];
     for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
@@ -510,7 +856,7 @@
         '    var was = globalThis.thornswoodFurnitureLine;',
         '    if (was && was.stamp === v.at) { return; }',
         '    globalThis.thornswoodFurnitureLine = { stamp: v.at, seen: Date.now(), may: !!v.may,',
-        '      b: String(v.b || ""), n: String(v.n || ""), c: String(v.c || ""),',
+        '      b: String(v.b || ""), n: String(v.n || ""), a: String(v.a || ""), c: String(v.c || ""),',
         '      left: Number(v.left) || 0, p: Array.isArray(v.p) ? v.p.map(String) : [] };',
         '  } catch (e) { }',
         '})();'
@@ -550,37 +896,223 @@
 
   function prop() { return g.__thornswoodProperty || null; }
 
-  /* One furniture item off the pack, to set its piece down. Never adds. */
-  function takeOne(actorId, itemDesc) {
+  function admitPackDebit(actor, change) {
+    var merchants = g.__thornswoodMerchantTrade;
+    return merchants ? merchants.withQuestInventoryMutation(actor, change) : null;
+  }
+
+  // -- pack first (#4901), begin --
+  /*
+    Write the intent before taking from a pack. The engine saves the
+    inventory and an operation marker together. The receipt identifies the
+    character and sequence, and the marker identifies the specific debit.
+    This register keeps one pending debit and one fixed-size marker per
+    character. Only a later admitted debit can replace the marker after the
+    earlier intent has finished. Completion replaces the durable intent
+    with the finished register state before making that state visible.
+  */
+  function packFirst(mp, book, keep, landers, tell, markerField, commit, nextMarker, admit) {
+    var registered = false;
+    try {
+      mp.makeProperty(markerField, {
+        isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: ''
+      });
+      registered = true;
+    } catch (err) { tell(0, '', err); }
+
+    function sequenceOf(receipt, who) {
+      var doc = JSON.parse(receipt);
+      if (doc === null) { return 0; }
+      if (!doc || doc.actor !== who.desc || doc.profile !== who.profileId ||
+          !Number.isSafeInteger(doc.sequence) || doc.sequence < 1) {
+        throw new Error('the pack receipt belongs to a different character or has an invalid sequence');
+      }
+      return doc.sequence;
+    }
+    function ready() {
+      return registered && ['compareAndSetInventoryAndProperty', 'getInventoryReceipt',
+        'getSavedInventoryReceipt', 'getActorRuntimeIdentity', 'getNpcAIState',
+        'getDescFromId', 'getIdFromDesc', 'get'].every(function (k) { return typeof mp[k] === 'function'; });
+    }
+    function person(actorId) {
+      var ai = mp.getNpcAIState(actorId);
+      var desc = mp.getDescFromId(actorId);
+      var runtime = mp.getActorRuntimeIdentity(actorId);
+      if (!ai || ai.isHuman !== true || !Number.isInteger(ai.profileId) || ai.profileId < 1 ||
+          !Number.isSafeInteger(ai.lifeGeneration) || ai.lifeGeneration < 0 ||
+          typeof desc !== 'string' || !desc || typeof runtime !== 'string' || !/^[1-9][0-9]{0,19}$/.test(runtime)) {
+        return null;
+      }
+      return { desc: desc, profileId: ai.profileId, life: ai.lifeGeneration, runtime: runtime };
+    }
+    function validMarker(value) {
+      return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
+    }
+    function readMarker(id) {
+      var value = mp.get(id, markerField);
+      if (value == null || validMarker(value)) { return value == null ? null : value; }
+      throw new Error('the pack debit marker is invalid');
+    }
+    function sameOwner(row, who) {
+      return row && row.human && row.human.desc === who.desc && row.human.profileId === who.profileId;
+    }
+    function wellFormed(row) {
+      return !!row && Object.prototype.hasOwnProperty.call(landers, row.kind) &&
+        !!row.human && typeof row.human.desc === 'string' && Number.isInteger(row.human.profileId) &&
+        row.human.profileId > 0 && Number.isSafeInteger(row.human.life) && row.human.life >= 0 &&
+        Number.isSafeInteger(row.sequence) && row.sequence > 0 && validMarker(row.marker) &&
+        (row.previousMarker === null || validMarker(row.previousMarker)) && Array.isArray(row.taken);
+    }
+    function settleOne(row) {
+      if (!wellFormed(row)) { return ''; }
+      var id = mp.getIdFromDesc(row.human.desc) >>> 0;
+      if (!id) { return ''; }
+      var who = person(id);
+      if (!who || !sameOwner(row, who)) { return ''; }
+      var mark = readMarker(id);
+      var saved = sequenceOf(mp.getSavedInventoryReceipt(id), who);
+      var live = sequenceOf(mp.getInventoryReceipt(id), who);
+      if (mark === row.marker && saved >= row.sequence && live >= saved) {
+        return commit(landers[row.kind], row, true, id);
+      }
+      if (mark === row.previousMarker && who.life === row.human.life && live === saved && saved >= row.sequence - 1) {
+        return commit(landers[row.kind], row, false, id);
+      }
+      return '';
+    }
+    function begin(actorId, cut, kind, data) {
+      if (!ready()) { return { why: 'That is not running on this server. Nothing was taken.' }; }
+      try {
+        var admitted = admit(actorId, function (owner, stillActive) {
+          return { debit: beginAdmitted(actorId, cut, kind, data, owner, stillActive) };
+        });
+        if (admitted && admitted.debit) { return admitted.debit; }
+      } catch (e) {
+        tell(0, '', e);
+      }
+      return { why: 'Your pack is busy or could not be checked. Nothing was taken.' };
+    }
+    function beginAdmitted(actorId, cut, kind, data, owner, stillActive) {
+      var who, receipt, before, previousMarker, sequence, marker;
+      try {
+        who = person(actorId);
+        if (!who || !owner || owner.desc !== who.desc || owner.profileId !== who.profileId || !stillActive()) {
+          return { why: 'Your pack owner could not be verified. Nothing was taken.' };
+        }
+        if (book().some(function (row) { return sameOwner(row, who); })) {
+          return { why: 'The server is still writing down your last take. Nothing was taken.' };
+        }
+        receipt = mp.getInventoryReceipt(actorId);
+        if (mp.getSavedInventoryReceipt(actorId) !== receipt) {
+          return { why: 'Your pack is still being saved after your last change. Try again in a moment. Nothing was taken.' };
+        }
+        sequence = sequenceOf(receipt, who) + 1;
+        if (!Number.isSafeInteger(sequence)) { throw new Error('the pack receipt sequence is exhausted'); }
+        previousMarker = readMarker(actorId);
+        marker = nextMarker();
+        var inv = mp.get(actorId, 'inventory');
+        before = JSON.parse(JSON.stringify((inv && inv.entries) || []));
+      } catch (e) {
+        tell(0, '', e);
+        return { why: 'Your pack could not be read. Nothing was taken.' };
+      }
+      var out = cut(JSON.parse(JSON.stringify(before)));
+      if (typeof out === 'string') { return { why: out }; }
+      var row = { kind: kind, data: data, human: { desc: who.desc, profileId: who.profileId, life: who.life },
+                  sequence: sequence, marker: marker, previousMarker: previousMarker, taken: out.taken, at: Date.now() };
+      if (!validMarker(marker) || marker === previousMarker) {
+        return { why: 'The server could not identify that debit. Nothing was taken.' };
+      }
+      var rows = book();
+      rows.push(row);
+      if (!keep()) {
+        rows.splice(rows.indexOf(row), 1);
+        return { why: 'The server could not write that down. Nothing was taken.' };
+      }
+      if (!stillActive()) { return { line: '' }; }
+      try {
+        mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
+          sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
+                                   expectedLifeGeneration: who.life, expectedRuntimeIdentity: who.runtime });
+      } catch (e2) {
+        tell(0, '', e2);
+      }
+      try { return { line: settleOne(row) }; }
+      catch (e3) {
+        tell(0, '', e3);
+        return { line: '' };
+      }
+    }
+    function settle() {
+      if (!ready()) { return; }
+      var rows = book().slice();
+      for (var i = 0; i < rows.length; i++) {
+        var line = '';
+        try { line = settleOne(rows[i]); }
+        catch (e) { tell(0, '', e); }
+        if (line) { tell(rows[i].human.profileId, line); }
+      }
+    }
+    return { begin: begin, settle: settle, ready: ready };
+  }
+  // -- pack first (#4901), end --
+
+  /* One furniture item out of a list of pack entries, for packFirst: { entries, taken }, or null when none is there. */
+  function cutOne(entries, itemDesc) {
     var baseId = idOf(itemDesc) >>> 0;
-    var entries = entriesOf(actorId);
-    if (!baseId || !entries) { return false; }
+    if (!baseId) { return null; }
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
       if (!e || (e.baseId >>> 0) !== baseId || !(Number(e.count) > 0)) { continue; }
-      var copy = JSON.parse(JSON.stringify(e));
-      copy.count = Number(e.count) - 1;
-      if (copy.count > 0) { entries[i] = copy; } else { entries.splice(i, 1); }
-      try { mp.set(actorId, 'inventory', { entries: entries }); return true; } catch (err) { return false; }
+      e.count = Number(e.count) - 1;
+      if (e.count <= 0) { entries.splice(i, 1); }
+      return { entries: entries, taken: [{ baseId: baseId, count: 1 }] };
     }
-    return false;
+    return null;
   }
 
-  /* One furniture item back into the pack, for a piece picked up. Never gold. */
-  function giveOne(actorId, itemDesc) {
+  /* One furniture item into a list of pack entries, for a piece picked up through packFirst (#7016): { entries, taken }, or null. Never gold. */
+  function putOne(entries, itemDesc) {
     var baseId = idOf(itemDesc) >>> 0;
-    var entries = entriesOf(actorId);
-    if (!baseId || !entries) { return false; }
-    var merged = false;
-    for (var i = 0; i < entries.length && !merged; i++) {
+    if (!baseId || baseId === 0xF) { return null; }
+    for (var i = 0; i < entries.length; i++) {
       if (entries[i] && (entries[i].baseId >>> 0) === baseId && plain(entries[i])) {
         entries[i] = { baseId: baseId, count: (Number(entries[i].count) || 0) + 1 };
-        merged = true;
+        return { entries: entries, taken: [] };
       }
     }
-    if (!merged) { entries.push({ baseId: baseId, count: 1 }); }
-    try { mp.set(actorId, 'inventory', { entries: entries }); return true; } catch (e) { return false; }
+    entries.push({ baseId: baseId, count: 1 });
+    return { entries: entries, taken: [] };
   }
+
+  /* A line to a person in the world, from a piece that landed or let go after they asked. */
+  function tellPerson(pid, line, err) {
+    if (err) { plog('furniture: a take out of a pack:', err); return; }
+    if (!line) { return; }
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      var pidHere = 0;
+      try { pidHere = Number(mp.get(online[i], 'profileId')) || 0; } catch (e2) { pidHere = 0; }
+      if (pidHere !== Number(pid)) { continue; }
+      if (typeof notify === 'function') {
+        try { notify(online[i], line); } catch (e3) { plog('furniture: could not log a line to', hex(online[i]) + ':', e3); }
+      }
+      if (typeof say === 'function') {
+        try { say(online[i], line); } catch (e4) { plog('furniture: could not say a line to', hex(online[i]) + ':', e4); }
+      }
+      return;
+    }
+  }
+
+  var placementField = 'thornswoodFurniturePlacement';
+  var placementRegistered = false;
+  try {
+    mp.makeProperty(placementField, {
+      isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: ''
+    });
+    placementRegistered = true;
+  } catch (err) { plog('could not register furniture placement markers:', err); }
 
   g.__thornswoodFurniture = create({
     catalog: doc,
@@ -588,9 +1120,34 @@
     log: plog,
     readRegister: function () { return furnitureRead.doc; },
     writeRegister: function (book) {
-      try { storeWrite(registerPath(), JSON.stringify(book, null, 1), furnitureRead); }
-      catch (e) { plog('furniture: could not write', registerPath() + ':', e); }
+      try { storeWrite(registerPath(), JSON.stringify(book, null, 1), furnitureRead); return true; }
+      catch (e) { plog('furniture: could not write', registerPath() + ':', e); return false; }
     },
+    writePackRegister: function (book) {
+      try {
+        if (furnitureRead.bad) { throw new Error('the furniture register could not be read at startup'); }
+        var file = registerPath();
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        mp.writeFileWhole(file, JSON.stringify(book, null, 1));
+        return true;
+      } catch (e) { plog('furniture: could not commit a placement:', e); return false; }
+    },
+    packFirst: function (book, keep, landers, commit) {
+      return packFirst(mp, book, keep, landers, tellPerson, 'thornswoodFurnitureDebit', commit, require('crypto').randomUUID, admitPackDebit);
+    },
+    placementReady: function () {
+      return placementRegistered && typeof mp.writeFileWhole === 'function' &&
+        typeof mp.placeDisabledFurniture === 'function';
+    },
+    placementMarker: function (id) { return mp.get(id, placementField); },
+    placementEnabled: function (id) { return mp.get(id, 'isDisabled') === false; },
+    stagePlacement: function (baseDesc, marker) {
+      return mp.placeDisabledFurniture(idOf(baseDesc) >>> 0, marker);
+    },
+    enablePlacement: function (id) { mp.set(id, 'isDisabled', false); },
+    cutOne: cutOne,
+    putOne: putOne,
+    actorOf: function (desc) { try { return mp.getIdFromDesc(desc) >>> 0; } catch (e) { return 0; } },
     cellOf: cellOf,
     posOf: function (id) { try { return mp.get(id, 'pos') || null; } catch (e) { return null; } },
     angleOf: function (id) { try { return mp.get(id, 'angle') || null; } catch (e) { return null; } },
@@ -609,6 +1166,47 @@
       return (pid > 0 && held.by === pid) || P.holdsDeed(actorId, building) ||
         P.holdsMasterKey(actorId, building);
     },
+    nameOfPerson: function (actorId) {
+      try { return String((mp.get(actorId, 'appearance') || {}).name || '') || 'somebody'; } catch (e) { return 'somebody'; }
+    },
+    profileOf: function (actorId) {
+      try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
+    },
+    isOutdoors: isOutdoors,
+    inTown: inTown,
+    // The test every staff command uses: the chat block's isStaff (#2551).
+    isStaff: function (actorId) {
+      var f = g.__thornswoodIsStaff;
+      var pid = 0;
+      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      try { return pid > 0 && typeof f === 'function' && !!f(pid); } catch (e2) { return false; }
+    },
+    /* '' when this press is a staff press the staff block takes, else why not (#8129). */
+    staffMay: function (actorId, cmd) {
+      var pid = 0;
+      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      var f = g.__thornswoodIsStaff;
+      var staff = false;
+      try { staff = pid > 0 && typeof f === 'function' && !!f(pid); } catch (e2) { staff = false; }
+      if (!staff) { return 'That bedroll is somebody else\'s. Only its owner, or staff, may pick it up.'; }
+      var st = g.__thornswoodStaff;
+      if (!st || typeof st.unproven !== 'function' || typeof st.record !== 'function') {
+        return 'The staff log is not loaded on this server, so no staff press is taken. Say so in the dev channel.';
+      }
+      return st.unproven(cmd, pid) || '';
+    },
+    /* The staff press in the staff log: who picked up whose bedroll, and where. */
+    staffRecord: function (actorId, piece, name) {
+      var pid = 0, n = '';
+      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      try { n = String((mp.get(actorId, 'appearance') || {}).name || ''); } catch (e2) { n = ''; }
+      try {
+        g.__thornswoodStaff.record('roadbedroll', pid, n || 'somebody',
+          Number(piece.owner) || 0, String(piece.ownerName || 'somebody'),
+          'the ' + name + ' at ' + (piece.pos || []).join(', ') + ' in ' + piece.road, 0,
+          { world: piece.road, pos: piece.pos, as: 'staff' });
+      } catch (e3) { plog('furniture: could not write the staff log for', hex(piece.ref) + ':', e3); }
+    },
     who: function (actorId) {
       var n = '';
       try { n = String((mp.get(actorId, 'appearance') || {}).name || ''); } catch (e) { n = ''; }
@@ -622,8 +1220,6 @@
       (entriesOf(actorId) || []).forEach(function (e) { if (e && (e.baseId >>> 0) === baseId) { n += Number(e.count) || 0; } });
       return n;
     },
-    take: takeOne,
-    give: giveOne,
     /*
       The base is there and of the kind its row says, and a container base
       neither respawns nor brings contents of its own, so setting one down
@@ -695,7 +1291,17 @@
     }
   });
 
-  try { g.__thornswoodFurniture.standAll(); } catch (e) { plog('furniture: standing the pieces failed:', e); }
+  // A server that starts, not a gamemode loaded again into a running one, takes the road's bedrolls (#8129).
+  var restart = !g.__thornswoodFurnitureStartedAt;
+  if (restart) { g.__thornswoodFurnitureStartedAt = Date.now(); }
+  try { g.__thornswoodFurniture.standAll(restart); } catch (e) { plog('furniture: standing the pieces failed:', e); }
+
+  // A piece is set down once its item is saved out of the pack (#4901): see packFirst.
+  if (g.__thornswoodFurniturePackTimer) {
+    try { clearInterval(g.__thornswoodFurniturePackTimer); } catch (e) { plog('furniture: the old pack timer would not stop:', e); }
+  }
+  g.__thornswoodFurniturePackTimer = setInterval(
+    guard('furniturePackTick', g.__thornswoodFurniture.settle), 1000);
 })();
 // ==== end thornswood furniture ====
 

@@ -9,8 +9,10 @@ server when it runs. This runs it against a fake server and proves:
     (Member plus its own Citizen role, Not decided yet Member only)
   - nothing it hands out opens the game or carries any power
   - the rules and age questions are off unless asked for
-  - --check sends nothing, and a plan Discord would refuse sends nothing
-  - the server as gated today (Build-Discord.py THE GATE) is refused, with
+  - --check sends nothing, and a plan Discord would refuse sends nothing,
+    a question or answer title or answer description past Discord's limit
+    each refused by name (#4508)
+  - the server as gated today (Apply-Discord.py THE GATE) is refused, with
     the reason in words, and a server with the nine channels open passes
   - questions already there keep their ids
   - the token is never printed, and no line says player or has an em dash
@@ -70,7 +72,7 @@ def roles(extra=None, member_perms=VIEW | SEND, drop=()):
 
 
 def ch(cid, name, mode, ctype=0):
-    """A channel with @everyone's overwrite as Build-Discord.py's modes set it."""
+    """A channel with @everyone's overwrite as Apply-Discord.py's modes set it."""
     ow = []
     if mode == 'read':
         ow = [dict(id=GID, type=0, allow='0', deny=str(SEND))]
@@ -80,10 +82,10 @@ def ch(cid, name, mode, ctype=0):
 
 
 def gated():
-    """The server as Build-Discord.py's PLAN and the hand set gate describe it."""
+    """The server as Apply-Discord.py's PLAN and the hand set gate describe it."""
     c = [ch(1, 'welcome', 'read'), ch(2, 'rules', 'read'), ch(3, 'start-here', 'read'),
          ch(4, 'say-hello', 'public'), ch(5, 'apply-to-playtest', 'read'),
-         ch(6, 'news', 'membersread', 5), ch(7, 'general', 'open'),
+         ch(6, 'updates', 'membersread', 5), ch(7, 'general', 'open'),
          ch(8, 'media', 'open'), ch(9, 'character-introductions', 'open'),
          ch(10, 'tales', 'open', 15), ch(11, 'rp-appreciation', 'open'),
          ch(12, 'test-these', 'pathfind'), ch(13, 'choose-your-hold', 'membersread')]
@@ -96,7 +98,7 @@ def opened():
     """The same server with the nine r25n channels open to everybody: four
        read only, five everybody can post in."""
     g = gated()
-    mode = {'news': 'read', 'general': 'public', 'media': 'public',
+    mode = {'updates': 'read', 'general': 'public', 'media': 'public',
             'character-introductions': 'public', 'tales': 'public',
             'rp-appreciation': 'public'}
     g['channels'] = [ch(c['id'], c['name'], mode[c['name']], c['type'])
@@ -298,12 +300,45 @@ everything.append(text)
 yes('a refusal from Discord prints its reason and exits 1',
     code == 1 and 'Invalid Form Body' in text)
 
-# 9. The words, and Discord's limits on them.
+# 9. The words, and Discord's limits on them: every shipped question title
+# and every answer's title and description (#4508).
+too_long = []
 for p in B.plan(True, True, True)['prompts']:
+    if len(p['title']) > B.PROMPT_TITLE_MAX:
+        too_long.append('question "%s"' % p['title'])
     for o in p['options']:
-        if len(o['title']) > B.OPTION_TITLE_MAX or len(o['description']) > B.OPTION_DESCRIPTION_MAX:
-            yes('answer "%s" fits Discord\'s limits' % o['title'], False)
-yes('every answer fits Discord\'s title and description limits', True)
+        if len(o['title']) > B.OPTION_TITLE_MAX or len(o.get('description') or '') > B.OPTION_DESCRIPTION_MAX:
+            too_long.append('answer "%s"' % o['title'])
+yes('every question and answer it ships fits Discord\'s title and description limits%s'
+    % (': ' + ', '.join(too_long) if too_long else ''), not too_long)
+
+# 9b. A plan with a question title, an answer title and an answer description
+# each one character past Discord's limit: each is refused by name, nothing
+# is sent, and it exits 1 (#4508).
+real_plan = B.plan
+def long_plan(grant_member=False, rules=False, age=False):
+    want = json.loads(json.dumps(real_plan(grant_member, rules, age)))
+    q = want['prompts'][0]
+    q['title'] = 'Q' * (B.PROMPT_TITLE_MAX + 1)
+    q['options'][0]['title'] = 'A' * (B.OPTION_TITLE_MAX + 1)
+    q['options'][-1]['description'] = 'D' * (B.OPTION_DESCRIPTION_MAX + 1)
+    return want
+B.plan = long_plan
+try:
+    api = FakeApi(opened())
+    code, text = run([], api)
+finally:
+    B.plan = real_plan
+yes('a plan with text past Discord\'s limits exits 1 and sends nothing', code == 1 and not api.puts())
+yes('  the question title over %d characters is named' % B.PROMPT_TITLE_MAX,
+    ('The question "%s" is longer than Discord takes.' % ('Q' * (B.PROMPT_TITLE_MAX + 1))) in text)
+yes('  the answer title over %d characters is named' % B.OPTION_TITLE_MAX,
+    ('The answer "%s" is longer than the %d characters Discord takes.' % ('A' * (B.OPTION_TITLE_MAX + 1), B.OPTION_TITLE_MAX)) in text)
+yes('  and the answer description over %d characters' % B.OPTION_DESCRIPTION_MAX,
+    'The description of the answer "' in text and ('is longer than the %d characters Discord takes.' % B.OPTION_DESCRIPTION_MAX) in text)
+api = FakeApi(opened())
+code, text = run([], api)
+yes('  and the real plan, right after, still sends', code == 0 and len(api.puts()) == 1)
 words = json.dumps(B.plan(True, True, True), ensure_ascii=False) + '\n'.join(everything)
 yes('no em dash in anything it says or sets', chr(0x2014) not in words)
 yes('never the word player', 'player' not in words.lower())

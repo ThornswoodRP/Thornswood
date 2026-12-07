@@ -32,9 +32,11 @@ namespace Thornswood
     // character on the server with nothing that knew its number. Patrick,
     // 12 Nov: "chacrthers, saves, and settings should all be cloud saved by
     // the server and linked to your discord and not all be saved locally".
-    // Now the site keeps it on the account's row (site\lib\characters.js) and
-    // answers POST /api/play/characters with it; this class asks at every
-    // Play and after every pick, forget and finished session, holds the last
+    // Now the site keeps it on the account's row (site\lib\characters.js), one
+    // list for each game server (#6904), and answers POST
+    // /api/play/characters with the list of the server this build plays on;
+    // this class asks at every Play and after every pick, forget and
+    // finished session, holds the last
     // answer in memory for the menu, and writes no list of its own. The site
     // also mints the spare, against every account's ids rather than one
     // install's, buries the dead, brings back a PK undone and tidies the
@@ -85,15 +87,16 @@ namespace Thornswood
 
         /// <summary>
         /// The slot the site gives a character staff have killed for good
-        /// (#1010): out of the numbered slots, shown dead, never played.
+        /// (#1010): out of the numbered slots, shown dead, played on only in
+        /// the Soul Cairn (#7475).
         /// </summary>
         const int DeadSlot = -1;
 
         // The site's last answer for this account, and the spare in it.
         static List<Row> held = new List<Row>();
         static int spareId;
-        // How many slots the menu draws: two, or three for a Patreon tier or
-        // a Gamemaster (the site's slotsFor). 0 until the site has answered.
+        // How many slots the menu draws: two, three for a Gamemaster, or what
+        // a Patreon tier gives (the site's slotsFor). 0 until the site has answered.
         static int slotCount;
         static readonly object heldGate = new object();
 
@@ -121,6 +124,10 @@ namespace Thornswood
                 throw new Exception("Connect Discord first: your characters are kept with your Discord account.");
             var json = new StringBuilder();
             json.Append("{\"ticket\":\"").Append(Discord.Escape(Discord.Ticket)).Append('"');
+            // The server this build plays on (#6904): main and dev each keep a
+            // list of their own, so a character is only ever on its own world's
+            // menu, and the bin on one never touches the other.
+            json.Append(",\"channel\":\"").Append(Discord.Escape(string.IsNullOrEmpty(Discord.Channel) ? "main" : Discord.Channel)).Append('"');
             if (op.Length > 0) json.Append(",\"op\":\"").Append(op).Append('"');
             if (profileId > 0) json.Append(",\"profileId\":").Append(profileId);
             if (seconds > 0) json.Append(",\"seconds\":").Append(seconds);
@@ -185,12 +192,6 @@ namespace Thornswood
         {
             try { return n == null ? 0 : n.GetValue<long>(); }
             catch { return 0; }
-        }
-
-        static Row FindId(List<Row> rows, int profileId)
-        {
-            foreach (Row r in rows) if (r.Id == profileId) return r;
-            return null;
         }
 
         /// <summary>The rows staff have killed for good.</summary>
@@ -374,7 +375,7 @@ namespace Thornswood
             catch (Exception ex)
             {
                 throw new Exception("The character list could not be written for the game's menu (" +
-                                    ex.Message.TrimEnd('.') + "), so the game was not started. " +
+                                    Failure.Why("Chars, the Saves link before Play", ex) + "), so the game was not started. " +
                                     "Check that Data\\Platform is not read only.");
             }
 
@@ -422,8 +423,8 @@ namespace Thornswood
                 // The fields go in before the closing brace of the object.
                 if (extra.Length > 0 && json.EndsWith("}")) json = json.Substring(0, json.Length - 1) + extra.ToString() + "}";
                 Directory.CreateDirectory(ui);
-                File.WriteAllText(Path.Combine(ui, "thornswood-characters.js"),
-                                  "window.THORNSWOOD_SELECT=" + json + ";\n", new UTF8Encoding(false));
+                WholeFile.WriteText(Path.Combine(ui, "thornswood-characters.js"),
+                                    "window.THORNSWOOD_SELECT=" + json + ";\n");
             }
             catch
             {
@@ -473,8 +474,9 @@ namespace Thornswood
                 bool isGone = false;
                 try { isGone = !isDead && Roster.Gone(r.Id, r.Played); } catch { isGone = false; }
                 if (isGone) sb.Append(",\"gone\":true");
-                // Staff killed it for good, or banned it by itself (#1010):
-                // the menu shows it and will not play it.
+                // Staff killed it for good (#1010): the menu offers it as Go
+                // to the Soul Cairn (#7475). Banned by itself: the menu shows
+                // it and will not play it.
                 if (isDead) sb.Append(",\"pk\":true");
                 bool isBarred = false;
                 try { isBarred = !isDead && Roster.Barred(r.Id); } catch { isBarred = false; }
@@ -490,7 +492,9 @@ namespace Thornswood
             lock (listGate)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(CharactersFile));
-                File.WriteAllText(CharactersFile, json, new UTF8Encoding(false));
+                // Whole or not at all (#4702): the plugin reads this when it
+                // goes back to the menu, and Relist rewrites it mid-session.
+                WholeFile.WriteText(CharactersFile, json);
             }
         }
 
@@ -608,7 +612,7 @@ namespace Thornswood
             try { Ask("", 0, 0, out fetched); }
             catch (Exception ex)
             {
-                throw new Exception(ex.Message.TrimEnd('.') + ". Your characters are kept with your Discord account on " +
+                throw new Exception(Failure.Why("Chars, the Saves folder", ex) + ". Your characters are kept with your Discord account on " +
                                     "thornswood.net, so the game was not started without them.");
             }
 
@@ -623,7 +627,7 @@ namespace Thornswood
             if (IsLink(live))
             {
                 try { Directory.Delete(live); }
-                catch (Exception ex) { trouble = "the old link would not come off: " + ex.Message; }
+                catch (Exception ex) { trouble = "the old link would not come off: " + Failure.Why("Chars, the old Saves link", ex); }
             }
             else if (Directory.Exists(live))
             {
@@ -639,7 +643,7 @@ namespace Thornswood
                 if (empty)
                 {
                     try { Directory.Delete(live); }
-                    catch (Exception ex) { trouble = "the empty Saves folder would not come off: " + ex.Message; }
+                    catch (Exception ex) { trouble = "the empty Saves folder would not come off: " + Failure.Why("Chars, the empty Saves folder", ex); }
                 }
                 else
                 {
@@ -651,7 +655,7 @@ namespace Thornswood
                     }
                     catch (Exception ex2)
                     {
-                        trouble = "the Saves folder has files in it and would not move aside (" + ex2.Message.TrimEnd('.') + ")";
+                        trouble = "the Saves folder has files in it and would not move aside (" + Failure.Why("Chars, moving the Saves folder aside", ex2) + ")";
                     }
                 }
             }
@@ -874,7 +878,9 @@ namespace Thornswood
                 // The file arrives with a byte order mark and SkyrimPlatform
                 // reads it happily, so keep one rather than quietly changing
                 // the encoding of a file this launcher does not own.
-                File.WriteAllText(PlatformIni, next, new UTF8Encoding(true));
+                // Whole or not at all (#4702): the rest of the ini is
+                // Skyrim Platform's, and a launcher stopped mid-write lost it.
+                WholeFile.WriteText(PlatformIni, next, new UTF8Encoding(true));
                 return want;
             }
             catch (Exception ex) { Swallow.Note("Chars.WriteBrowserBackend, write", ex); }

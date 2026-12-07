@@ -62,7 +62,7 @@ $shell = (Get-Process -Id $PID).Path
 # rather than failing. Nothing else is taken from here: the script under test
 # still runs as a child process.
 . (Join-Path $Here 'scripts\mods\LoadOrder.ps1')
-$sevenZip = Get-SevenZipPath
+$sevenZip = Find-SevenZip
 
 # Where the check unpacks an export archive to. Taken before anything runs so
 # the finally block takes away only what this run added and leaves any cache
@@ -153,7 +153,8 @@ function VortexAppData([string]$name, [string]$modId, [int]$rev, [switch]$InLog)
 function Write-VortexState {
     $path = Join-Path $root 'vortex-state.json'
     [IO.File]::WriteAllText($path, (ConvertTo-Json -InputObject $vortexState -Depth 6), (New-Object Text.UTF8Encoding($false)))
-    & python (Join-Path $Here 'tests\fixtures\vortex-state-rows.py') $appDatas $path
+    $python = if (Get-Command python -CommandType Application -ErrorAction SilentlyContinue) { 'python' } else { 'python3' }
+    & $python (Join-Path $Here 'tests\fixtures\vortex-state-rows.py') $appDatas $path
     if ($LASTEXITCODE) { throw 'tests\fixtures\vortex-state-rows.py could not write state.v2 for the Vortex cases' }
 }
 
@@ -199,6 +200,25 @@ function Run([string[]]$argList) {
     $ErrorActionPreference = 'Continue'
     $all = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $CheckPath) + $argList
     $out = & $shell @all 2>&1 | Out-String
+    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
+}
+# Set the lookup roots after PowerShell starts. A Windows child restores
+# ProgramFiles during startup, even when its parent supplies another path.
+function RunWithoutSevenZip([hashtable]$parameters) {
+    $fixture = @{ root = $root; check = $CheckPath; args = $parameters } | ConvertTo-Json -Compress
+    $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($fixture))
+    $command = @'
+$fixture = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__PAYLOAD__')) | ConvertFrom-Json -AsHashtable
+foreach ($name in 'PATH', 'ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA', 'XDG_DATA_HOME') {
+    [Environment]::SetEnvironmentVariable($name, [string]$fixture.root)
+}
+$words = $fixture.args
+& $fixture.check @words
+exit $LASTEXITCODE
+'@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command.Replace('__PAYLOAD__', $payload)))
+    $ErrorActionPreference = 'Continue'
+    $out = & $shell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded 2>&1 | Out-String
     return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
 }
 function Has([string]$text, [string]$part) { return ($text.IndexOf($part, [StringComparison]::Ordinal) -ge 0) }
@@ -296,6 +316,12 @@ try {
     # had none.
     $beforeCol = Join-Path $root 'col-before\collection.json'
     Collection $beforeCol @( @{ name = 'alpha.esp'; before = @('beta.esp') } )
+    # The same rules with each name written as an object with a name field,
+    # which the Nexus layout reader reads by that field (#4515).
+    $objectAfter = Join-Path $root 'col-object-after\collection.json'
+    Collection $objectAfter @( @{ name = 'beta.esp'; after = @(@{ name = 'alpha.esp' }) } )
+    $objectBefore = Join-Path $root 'col-object-before\collection.json'
+    Collection $objectBefore @( @{ name = 'alpha.esp'; before = @(@{ name = 'beta.esp' }) } )
     $ab = Join-Path $root 'lists\ab.txt'
     PluginList $ab @('*Alpha.esp', '*Beta.esp')
     $ba = Join-Path $root 'lists\ba.txt'
@@ -379,6 +405,8 @@ try {
     Collection $cheddar5 ($chain5 + @(@{ name = 'cheddars_mashups.esl'; after = @('immersive weapons.esp', 'hothtrooper44_armorcompilation.esp', 'zia_complete pack.esp') }))
     $cheddar6 = Join-Path $root 'col-cheddar6\collection.json'
     Collection $cheddar6 ($chain5 + @(@{ name = 'cheddars_mashups.esl'; after = @('racecompatibility.esm') }))
+    $cheddarObject = Join-Path $root 'col-cheddar-object\collection.json'
+    Collection $cheddarObject ($chain5 + @(@{ name = 'cheddars_mashups.esl'; after = @(@{ name = 'immersive weapons.esp' }) }))
     $masterLoop = Join-Path $root 'col-master-loop\collection.json'
     Collection $masterLoop ($chain5 + @(@{ name = 'patch.esp'; after = @('zia_complete pack.esp') }, @{ name = 'zia_complete pack.esp'; after = @('patch.esp') }))
     $rev5List = Join-Path $root 'lists\rev5.txt'
@@ -387,6 +415,26 @@ try {
     PluginList $rev6List @('*Water for ENB.esm', '*RaceCompatibility.esm', '*cheddars_mashups.esl', '*Immersive Weapons.esp', '*Hothtrooper44_ArmorCompilation.esp', '*ZIA_Complete Pack.esp')
     $patchList = Join-Path $root 'lists\patch.txt'
     PluginList $patchList @('*Water for ENB.esm', '*RaceCompatibility.esm', '*Immersive Weapons.esp', '*Hothtrooper44_ArmorCompilation.esp', '*ZIA_Complete Pack.esp', '*Patch.esp')
+
+    # Independent inputs for the seven guard branches (#4860). The .7z itself
+    # need not be valid: without a reader, not a byte should be unpacked.
+    $bom = Join-Path $root 'bom.json'
+    [IO.File]::WriteAllText($bom, (CollectionText @( @{ name = 'beta.esp'; after = @('alpha.esp') } )), [Text.UTF8Encoding]::new($true))
+    $badJson = Join-Path $root 'invalid.json'
+    [IO.File]::WriteAllText($badJson, '{"pluginRules":')
+    $noReader = Join-Path $root 'col-no-7zip'
+    $noReaderArchive = Join-Path $noReader 'export/collection_0.7z'
+    $null = New-Item -ItemType Directory -Force -Path (Split-Path -Parent $noReaderArchive)
+    [IO.File]::WriteAllBytes($noReaderArchive, [byte[]]@(0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c))
+    $blankRule = Join-Path $root 'blank-rule/collection.json'
+    Collection $blankRule @(@{ name = 'beta.esp'; after = @('alpha.esp') }, @{ name = '   '; after = @('alpha.esp') })
+    $duplicate = Join-Path $root 'lists/duplicate.txt'
+    PluginList $duplicate @('*Alpha.esp', '*Beta.esp', '*ALPHA.ESP')
+    $emptyEnabled = Join-Path $root 'lists/empty-enabled.txt'
+    PluginList $emptyEnabled @('Alpha.esp', 'Beta.esp')
+    $baseMaster = Join-Path $root 'lists/base-master.txt'
+    Plugin $data 'Skyrim.esm' 0x1
+    PluginList $baseMaster @('*Skyrim.esm', '*Alpha.esp', '*Beta.esp')
 
     # Everything the runs may read, so the last check can prove none was written.
     # Every path, and every file's size and write time. Not a folder's write
@@ -401,6 +449,24 @@ try {
         }) -join "`n")
     }
     $before = Snapshot
+
+    # Each fixture checks the verdict and the branch-specific output.
+    $r = Run @('-Root', $root, '-Collection', $bom, '-List', $ab, '-Data', $data)
+    Yes 'a UTF-8 BOM before collection JSON still gives a held order' ($r.Code -eq 0 -and (Has $r.Out 'HELD. A clean install'))
+    $r = Run @('-Root', $root, '-Collection', $badJson, '-List', $ab, '-Data', $data)
+    Yes 'invalid collection JSON stops with its path and a parse reason' ($r.Code -eq 1 -and (Has $r.Out "STOP. $badJson is not JSON:"))
+    $r = RunWithoutSevenZip @{ Root = $root; Collection = $noReader; List = $ab; Data = $data }
+    $noSevenZip = $r.Code -eq 1 -and (Has $r.Out 'collection_0.7z: reading a .7z needs 7-Zip and this machine has none')
+    Yes 'a .7z-only collection stops with the missing 7-Zip reason' $noSevenZip
+    if (-not $noSevenZip) { Write-Host $r.Out }
+    $r = Run @('-Root', $root, '-Collection', $blankRule, '-List', $ab, '-Data', $data)
+    Yes 'a blank rule name does not name a third plugin' ($r.Code -eq 0 -and (Has $r.Out '2 rules naming 2 plugins') -and (Has $r.Out 'HELD. A clean install'))
+    $r = Run @('-Root', $root, '-Collection', $beforeCol, '-List', $duplicate, '-Data', $data)
+    Yes 'a duplicate enabled name keeps the first line even when the case differs' ($r.Code -eq 0 -and (Has $r.Out '2 enabled, 2 full, 0 light') -and (Has $r.Out 'HELD. A clean install'))
+    $r = Run @('-Root', $root, '-Collection', $beforeCol, '-List', $emptyEnabled, '-Data', $data)
+    Yes 'a list that enables nothing stops before checking rules' ($r.Code -eq 1 -and (Has $r.Out "STOP. $emptyEnabled enables nothing."))
+    $r = Run @('-Root', $root, '-Collection', $beforeCol, '-List', $baseMaster, '-Data', $data)
+    Yes 'an explicitly enabled base master does not enter the full plugin chain' ($r.Code -eq 0 -and (Has $r.Out '3 enabled, 2 full, 0 light') -and (Has $r.Out 'HELD. A clean install'))
 
     # ---- the list that holds ---------------------------------------------------
     $r = Run @('-Collection', $col5, '-List', $good, '-Data', $data)
@@ -450,6 +516,14 @@ try {
     Yes 'a "before" rule is read and holds (exit 0)' ($r.Code -eq 0)
     $r = Run @('-Collection', $beforeCol, '-List', $ba, '-Data', $data)
     Yes 'and a list that breaks it fails (exit 1)' ($r.Code -eq 1)
+    $r = Run @('-Collection', $objectAfter, '-List', $ab, '-Data', $data)
+    Yes 'an "after" name written as an object is read by its name field and holds (exit 0)' ($r.Code -eq 0 -and -not (Has $r.Out '@{'))
+    $r = Run @('-Collection', $objectAfter, '-List', $ba, '-Data', $data)
+    Yes 'and a list that breaks it fails on the real plugin names (exit 1)' ($r.Code -eq 1 -and -not (Has $r.Out '@{') -and -not (Has $r.Out 'no rule names it'))
+    $r = Run @('-Collection', $objectBefore, '-List', $ab, '-Data', $data)
+    Yes 'a "before" name written as an object is read by its name field and holds (exit 0)' ($r.Code -eq 0 -and -not (Has $r.Out '@{'))
+    $r = Run @('-Collection', $objectBefore, '-List', $ba, '-Data', $data)
+    Yes 'and a list that breaks it fails on the real plugin names (exit 1)' ($r.Code -eq 1 -and -not (Has $r.Out '@{') -and -not (Has $r.Out 'no rule names it'))
 
     $r = Run @('-Collection', $col5, '-List', $ghost, '-Data', $data)
     Yes 'an enabled plugin that is not in Data is said so' (Has $r.Out 'not in the Data folder and are counted as full: Ghost.esp')
@@ -474,6 +548,9 @@ try {
     $r = Run @('-Collection', $cheddar6, '-List', $rev6List, '-Data', $data5)
     Yes 'the fix, cheddars_mashups.esl after RaceCompatibility.esm, holds (exit 0)' ($r.Code -eq 0)
     Yes 'and says no rule goes round' (Has $r.Out 'yes   no rule goes round in a circle with the order the game sets')
+    $r = Run @('-Collection', $cheddarObject, '-List', $rev5List, '-Data', $data5)
+    Yes 'the loop check reads an object-form "after" name too, and names the loop (exit 1)' `
+        ($r.Code -eq 1 -and (Has $r.Out 'cheddars_mashups.esl --> Immersive Weapons.esp --> cheddars_mashups.esl'))
     $r = Run @('-Collection', $masterLoop, '-List', $patchList, '-Data', $data5)
     Yes 'a plugin ruled to load before a plugin that names it as a master fails (exit 1)' ($r.Code -eq 1)
     Yes 'and says the header sets the other way' (Has $r.Out 'Patch.esp names ZIA_Complete Pack.esp as a master')
@@ -486,6 +563,29 @@ try {
         Yes 'and it says revision 5' (Has $r.Out 'revision 5,')
         Yes 'from revision 5''s folder, not revision 4''s' (Has $r.Out 'collection_7essxf_5_2026-10-21T12-00-00Z')
         Yes 'and the reference under Profile\Default is the list it checked' (Has $r.Out (Join-Path $machine 'Profile\Default\plugins.txt'))
+
+        $config = Join-Path $machine 'config.json'
+        $marker = 'fixture-config-text-must-not-be-printed'
+        [IO.File]::WriteAllText($config, ('{"CollectionUrl":"' + $marker + '";'))
+        try {
+            $r = Run @('-Root', $machine)
+            Yes 'malformed config stops instead of reading the default revision' ($r.Code -eq 1 -and -not (Has $r.Out 'revision 5,'))
+            Yes 'malformed config names the path and JSON error without printing its contents' `
+                ((Has $r.Out 'STOP.') -and (Has $r.Out $config) -and (Has $r.Out 'invalid JSON') -and -not (Has $r.Out $marker))
+
+            $r = Run @('-Root', $machine, '-Collection', $col5)
+            Yes 'an explicit collection does not need the install config' ($r.Code -eq 0)
+
+            # A valid file held exclusively, without ACL changes or a live install.
+            [IO.File]::WriteAllText($config, ('{"CollectionUrl":"https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf","note":"' + $marker + '"}'))
+            $held = [IO.File]::Open($config, 'Open', 'ReadWrite', 'None')
+            try {
+                $r = Run @('-Root', $machine)
+                Yes 'an unreadable existing config stops instead of reading the default revision' ($r.Code -eq 1 -and -not (Has $r.Out 'revision 5,'))
+                Yes 'an unreadable config names the path and read failure without printing its contents' `
+                    ((Has $r.Out 'STOP.') -and (Has $r.Out $config) -and (Has $r.Out 'cannot read') -and -not (Has $r.Out $marker))
+            } finally { $held.Dispose() }
+        } finally { Remove-Item -LiteralPath $config }
 
         $r = Run @('-Root', $machineOther)
         Yes 'config.json names the collection: it reads that one''s revision 9' (Has $r.Out 'revision 9,')

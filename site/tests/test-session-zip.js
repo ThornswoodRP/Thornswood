@@ -44,7 +44,7 @@ function grab(name) {
   throw new Error('unbalanced braces reading ' + name);
 }
 
-eval(['crc32', 'dosStamp', 'zipStore', 'serverLogName', 'chatFileName', 'chatText',
+eval(['crc32', 'dosStamp', 'zipStore', 'serverLogName', 'chatFileName', 'sessionTime', 'chatText',
       'sessionFiles', 'provenanceText', 'sessionZipStem', 'sessionAt', 'bytesFor']
   .map(grab).join('\n'));
 
@@ -184,4 +184,4 @@ yes('the zip goes out as application/zip', src.indexOf("{ type: 'application/zip
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

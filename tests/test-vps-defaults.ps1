@@ -13,8 +13,9 @@
        vps.json.
     3. The address, from vps.json, is in no tracked file outside the one
        place, except what cannot read vps.json at run time: the launcher's
-       default (Config.cs, config.example.json) and the game plugin that
-       checks whose server it is on. Prose (the .md files and the site's
+       default (Config.cs, launcher/config.example.json), the gate's one copy in
+       thornswood-front.js (the other plugins read it from front), and chat's
+       canonical Dev route guard. Prose (the .md files and the site's
        board) may name it. Those baked copies must say the same address as
        vps.json. Since #3690 that address is the game's own name, never the
        box's address, and the box's address (what the name resolves to now)
@@ -71,7 +72,8 @@ Set-Env 'THORNSWOOD_VPS_LOCAL' (Join-Path $tmp 'none.json')
 
 try {
 # ---- 1. ParseFile over Vps.ps1 and every script that dotsources it ---------
-$all = @(Get-ChildItem -Path (Join-Path $Repo 'scripts') -Filter *.ps1 -Recurse -File)
+# Not the scripts' own harnesses in scripts\tests (#5341), which name what they look for.
+$all = @(Get-ChildItem -Path (Join-Path $Repo 'scripts') -Filter *.ps1 -Recurse -File | Where-Object { $_.FullName -notmatch '[\\/]scripts[\\/]tests[\\/]' })
 $changed = @($all | Where-Object {
         $raw = Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue
         $raw -and ($raw.Contains('Get-ThornswoodVpsAddress') -or $_.Name -eq 'Vps.ps1')
@@ -134,9 +136,12 @@ foreach ($b in $readsJson) { Write-Host "  $b" -ForegroundColor Red }
 # vps.json. Set-Vps.ps1 rewrites these when the box moves.
 $baked = @(
     'launcher/app/Config.cs',
-    'config.example.json',
+    'launcher/config.example.json',
     # The whose-game gate's one copy (#485); the other plugins read it from front.
     'game/plugins/thornswood-front.js'
+    # The page cannot read vps.json; the dedicated Dev socket is allowed
+    # only for this same canonical game, never a custom server (#6552).
+    'game/ui/thornswood-chat.js'
 )
 
 Push-Location $Repo
@@ -229,6 +234,29 @@ Yes "the file in LOCALAPPDATA\Thornswood is this machine's without naming it" ((
 $threw = $false
 try { $null = Get-ThornswoodVpsAddress } catch { $threw = $true }
 Yes "a machine file that does not read stops rather than falling back quietly" $threw
+
+# No address anywhere (#4255): the error names every file and variable it
+# read, never a $path left over from the caller, and says the same under strict
+# mode, where reading a variable the function never set would throw instead.
+[IO.File]::WriteAllText((Join-Path $appData 'Thornswood\vps.json'), '{ "address": "" }', (New-Object Text.UTF8Encoding($false)))
+$path = 'a path the caller set for something else'
+$said = ''
+try { $null = Get-ThornswoodVpsAddress } catch { $said = $_.Exception.Message }
+Write-Host "      $said"
+$trackedAt = Join-Path (Split-Path -Parent $VpsPs1) 'vps.json'
+Yes 'a config with no address stops' ($said -ne '')
+Yes 'and names the tracked file and what it said' ($said.Contains($trackedAt + ' (address ' + $expectedAddress + ')'))
+Yes "and names this machine's file, whose empty address won" ($said.Contains((Join-Path $appData 'Thornswood\vps.json') + ' (address empty)'))
+Yes 'and says THORNSWOOD_VPS is not set' ($said.Contains('THORNSWOOD_VPS (not set)'))
+Yes "and never prints a caller's `$path or blames vps.json alone" (-not $said.Contains($path) -and -not $said.Contains('vps.json has no address'))
+$strict = ''
+try { & { Set-StrictMode -Version Latest; $null = Get-ThornswoodVpsAddress } } catch { $strict = $_.Exception.Message }
+Yes 'under strict mode it says the same, not an unset variable' ($strict -eq $said)
+Remove-Variable path
+Set-Env 'LOCALAPPDATA' (Join-Path $tmp 'nowhere')
+$said = ''
+try { $null = Get-ThornswoodVpsAddress } catch { $said = $_.Exception.Message }
+Yes "with no machine file the tracked address is used again" ($said -eq '' -and (Get-ThornswoodVpsAddress) -eq $expectedAddress)
 
 # A script started in its own process, dot-sourcing Vps.ps1 and filling its
 # parameters the way every script does, so the environment is proved to reach

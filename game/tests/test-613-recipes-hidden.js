@@ -41,7 +41,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function between(a, b) {
   const i = src.indexOf(a);
@@ -63,7 +63,7 @@ const GATE_PARTS = [
   take('function professionName(prof) {'),
   take('function aWord(name) {'),
   take('function rankWord(rank) {'),
-  take('function onCraftRoll(actorId, roll) {')
+  take('function onCraftRoll(')
 ];
 const HIDE_PARTS = [
   take('function recipesHiddenScript() {'),
@@ -76,7 +76,7 @@ const PROPERTY = (/^var RECIPES_HIDDEN_PROPERTY = '([^']+)';$/m.exec(src) || [])
 const ok = RULES && CHARACTER && GATE_PARTS.concat(HIDE_PARTS).every(function (p) { return p !== null; }) &&
            PER_FRAME > 0 && !!PROPERTY;
 yes('the rules, the character store, the craft gate and the recipe list block are in the gamemode', !!ok);
-if (!ok) { done(); }
+if (!ok) { done(); } else {
 
 const tableAt = src.indexOf('  var RECIPES_BY_ID = {');
 const tableEnd = tableAt < 0 ? -1 : src.indexOf('\n  };\n', tableAt);
@@ -382,9 +382,13 @@ const COOK = person(0xff000205, 0x13746, 'cook', 'hearthcook');
 
 // ------------------------------------------------- D. where it is asked from --
 {
-  const writeState = between('  function writeState(actorId, s, redraw) {', '\n  }\n');
+  const writeState = between('  function writeState(', '\n  }\n') || '';
+  const nativeSave = writeState.indexOf('written = g.__thornswoodCharacterKnowledge.commit(actorId, expected, s);');
+  const propertySave = writeState.indexOf('mp.set(actorId, CHAR_PROPERTY, s); written = true;');
+  const saved = writeState.indexOf('if (written) {', Math.max(nativeSave, propertySave));
+  const publish = writeState.indexOf('handRecipesHidden(actorId)', saved);
   yes('D1: writeState hands the list after the character is written',
-      !!writeState && writeState.indexOf("mp.set(actorId, CHAR_PROPERTY, s)") < writeState.indexOf('handRecipesHidden(actorId)'));
+      nativeSave >= 0 && propertySave >= 0 && saved > Math.max(nativeSave, propertySave) && publish > saved);
   const spawn = between('        if (typeof spellOn === \'function\' && spellOn(actorId, staff[j], true)) { put++; }', '    return n;\n  }\n');
   yes('D2: and so does a spawn, which starts from a game whose records list every recipe',
       !!spawn && /handRecipesHidden\(actorId\)/.test(spawn));
@@ -394,3 +398,4 @@ const COOK = person(0xff000205, 0x13746, 'cook', 'hearthcook');
 }
 
 done();
+}

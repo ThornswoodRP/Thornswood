@@ -17,9 +17,9 @@
   THE GATE. Every harness scripts\dev\Gate-Harnesses.ps1 lists, run through
   scripts\dev\Nightly-Harnesses.ps1 -Throttle at once with this build's
   share of the cores: the machine's cores over the builds it runs at once.
-  On the box those are the runners records\build-runners.json lists, on One
-  the off-box runners the runner records name for it (#3860), and on
-  GitHub's hosted runner one.
+  On One those are the off-box runners the runner records name for it
+  (#3860), and anywhere else one: no build has gone to the box since 31 Oct
+  2026 (#5119, #7528).
 
   ON A PULL REQUEST (#4009, #5183). It takes main's newest nightly map,
   which .github\workflows\gate-map.yml traces on GitHub's Windows runner
@@ -90,6 +90,26 @@
   change runs only the harnesses the map says read what it changed; none is
   skipped by its path alone, since many harnesses read docs.
 
+.PARAMETER Content
+  With -Pick, picks the content checks instead (#5191, stage 4): every
+  gate harness a new content build can affect, from main's nightly map
+  (Affected-Harnesses.js checks), and the whole gate with no map. The merge
+  release runs them over the build of the merge before anything carries it
+  (merge-release.yml, "Content checks").
+
+  THE CONTENT BUILD ON A CHECKOUT (#5191, stage 4). Nothing the content
+  build writes is committed: the pick and each share lay the newest build
+  main kept over the checkout first (scripts\release\Get-ContentBuild.ps1
+  -Newest), all the same one (the pick hands its build on). When this
+  checkout's content inputs are not that build's (CONTENT_SAME=no, from
+  -Newest), the pick leaves out the content checks that read an input
+  changed since the build's commit (CONTENT_COMMIT) beside the build
+  (Affected-Harnesses.js stale): until the box builds those inputs they hold
+  new sources to old tables and say nothing of the change. It names each,
+  and the run is not the whole gate. The merge release runs every content
+  check over the merge's own build before anything carries it, so none is
+  lost, only moved to where its build is.
+
 .PARAMETER Throttle
   The most harnesses at once, as Nightly-Harnesses.ps1 takes it.
 
@@ -118,6 +138,7 @@ param(
     [int]$Of = 1,
     [int]$Pick = 0,
     [int]$LinuxShares = 0,
+    [switch]$Content,
     [int]$Throttle = 6,
     [int]$BudgetSeconds = 1800,
     [string]$StartLog = '',
@@ -137,6 +158,10 @@ function Say([string]$m) { Write-Host $m }
 # For Gate-Map.ps1 -Fetch only: no harness gets it (#4009).
 $mapToken = [string]$env:GATE_MAP_TOKEN
 Remove-Item -LiteralPath Env:GATE_MAP_TOKEN -ErrorAction SilentlyContinue
+# Only the shard selector needs the plan. A full plan can exceed the
+# Windows process environment limit when a harness starts another program.
+$planText = [string]$env:GATE_PLAN
+Remove-Item -LiteralPath Env:GATE_PLAN -ErrorAction SilentlyContinue
 function Set-StepOutput([string]$name, [string]$value) {
     if ($env:GITHUB_OUTPUT) { Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ($name + '=' + $value) }
 }
@@ -145,12 +170,14 @@ if ($Pick -lt 0 -or $Of -lt 1 -or $Shard -lt 1 -or $Shard -gt $Of) { Write-Host 
 $gate = @(& (Join-Path $Here 'Gate-Harnesses.ps1'))
 if ($LASTEXITCODE -ne 0) { exit 1 }
 # This build's share of the cores: the machine's cores over the builds this
-# machine runs at once. On the box, the runners records\build-runners.json
-# lists (#2994). On One, the off-box runners the runner records name for this
-# machine: until 27 Oct 2026 One's builds took the box's count too, so each
-# of its five took six of its 22 cores, thirty at once; run 40455516666 on
-# thornswood-pr-one-5 had the cores 91% busy throughout and seven harnesses
-# killed at their 300 s clock (#3860). On GitHub's hosted runner, one.
+# machine runs at once. On One, the off-box runners the runner records name
+# for this machine: until 27 Oct 2026 One's builds took the box's count too,
+# so each of its five took six of its 22 cores, thirty at once; run
+# 40455516666 on thornswood-pr-one-5 had the cores 91% busy throughout and
+# seven harnesses killed at their 300 s clock (#3860). Anywhere else, one:
+# GitHub's hosted runner runs one job, and no build has gone to the box since
+# every workflow moved to GitHub's runners (#5119), so the box's build cap
+# and its record went (#7528).
 function Get-MachineBuilds {
     if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') { return 1 }
     $records = Join-Path $Repo 'records'
@@ -163,7 +190,7 @@ function Get-MachineBuilds {
         } | ForEach-Object { [string]$_ } | Where-Object { $_ -match $mine } | Sort-Object -Unique)
         return [Math]::Max(1, $named.Count)
     }
-    return @((Get-Content -LiteralPath (Join-Path $records 'build-runners.json') -Raw | ConvertFrom-Json).runners).Count
+    return 1
 }
 $builds = Get-MachineBuilds
 $share = [Math]::Min(6, [Math]::Max(1, [Math]::Floor([Environment]::ProcessorCount / [Math]::Max(1, $builds))))
@@ -173,6 +200,14 @@ Say ('{0} build(s) at once on this machine, so {1} of its {2} cores are this one
 # '' when there is none, with $script:MapWhy saying why.
 $script:MapWhy = ''
 function Find-Map {
+    # Once a run: the pick may want it twice (what a change reaches, and the
+    # content checks), and both must read the one map.
+    if ($script:MapTried) { return $script:MapFound }
+    $script:MapTried = $true
+    $script:MapFound = Find-MapOnce
+    return $script:MapFound
+}
+function Find-MapOnce {
     if (-not $env:RUNNER_TEMP) { $script:MapWhy = 'this is no GitHub run, so there is no map to fetch'; return '' }
     $maps = Join-Path $env:RUNNER_TEMP 'gate-map-fetched'
     # The token goes in the environment for this call only, never on a
@@ -189,6 +224,13 @@ function Find-Map {
 # $script:Seconds. $null when it does not
 # read, with $script:MapWhy saying why.
 function Read-Map([string]$maps) {
+    # Once a run, as Find-Map.
+    if ($script:MapReadFrom -eq $maps) { return $script:MapRead }
+    $script:MapReadFrom = $maps
+    $script:MapRead = Read-MapOnce $maps
+    return $script:MapRead
+}
+function Read-MapOnce([string]$maps) {
     $latest = Join-Path $maps 'latest.json'
     try {
         $m = [IO.File]::ReadAllText($latest) | ConvertFrom-Json
@@ -241,6 +283,50 @@ function Select-Affected {
     }
 }
 
+# The content checks (-Content), or with -Stale those of them this
+# checkout's changed content inputs leave saying nothing (the parameter
+# -Content says why), through Affected-Harnesses.js on main's nightly map,
+# or with no map on the harnesses' own text. Each named with why in the
+# log. Stops the pick on any failure: a content check left in by mistake
+# fails on old tables, and one left out by mistake is not run here.
+function Get-ContentList([switch]$Stale) {
+    . (Join-Path $Repo 'scripts\mods\ContentPaths.ps1')
+    $c = Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py'
+    # What a build holds: the plugin, the catalogue built in the order before
+    # the chain (Build-ContentOnBox.ps1), and every file the chain writes.
+    $writes = @('game/content/Thornswood-Content.esp', 'game/data/npc-population.json') + @($c.Writes)
+    $tmp = $(if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('run-gate-content-' + [Guid]::NewGuid().ToString('N').Substring(0, 12)) })
+    $null = New-Item -ItemType Directory -Force -Path $tmp
+    $gateFile = Join-Path $tmp 'content-gate.txt'
+    $writesFile = Join-Path $tmp 'content-writes.txt'
+    $inputsFile = Join-Path $tmp 'content-inputs.txt'
+    $out = Join-Path $tmp 'content-picked.txt'
+    [IO.File]::WriteAllLines($gateFile, [string[]]$gate)
+    [IO.File]::WriteAllLines($writesFile, [string[]]@($writes | Select-Object -Unique))
+    [IO.File]::WriteAllLines($inputsFile, [string[]]@($c.Paths))
+    $mapFile = '-'; $commit = '-'
+    $maps = Find-Map
+    $map = $(if ($maps) { Read-Map $maps } else { $null })
+    if ($map) { $mapFile = $map.Traces; $commit = $map.Commit } else { Say ('No map for the content checks: ' + $script:MapWhy + '. Each harness''s own text decides.') }
+    if ($Stale) {
+        $built = [string]$env:CONTENT_COMMIT
+        if ($built -notmatch '^[0-9a-f]{40}$') { throw 'CONTENT_SAME is no and CONTENT_COMMIT names no commit, so there is no telling which inputs the build was made of' }
+        # The build's commit, to measure the inputs from: a checkout of one
+        # commit has no other. A public repository fetches it without a token.
+        $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { $f = @(& git -C $Repo fetch --quiet --no-tags --depth=1 origin $built 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $was }
+        if ($LASTEXITCODE -ne 0) { throw ('the build''s commit ' + $built + ' could not be fetched: ' + ($f -join ' ')) }
+        & node $Affected stale $mapFile $built $commit $gateFile $writesFile $inputsFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
+    } else {
+        & node $Affected checks $mapFile '-' $commit $gateFile $writesFile $out 2>&1 | ForEach-Object { Say ([string]$_) }
+    }
+    if ($LASTEXITCODE -ne 0) { throw ('Affected-Harnesses.js ' + $(if ($Stale) { 'stale' } else { 'checks' }) + ' failed (exit ' + $LASTEXITCODE + '), the lines above say why') }
+    $names = @([IO.File]::ReadAllLines($out) | Where-Object { $_.Trim() })
+    $strange = @($names | Where-Object { $gate -notcontains $_ })
+    if ($strange.Count) { throw ('Affected-Harnesses.js named what is not on the gate: ' + ($strange -join ', ')) }
+    return , [string[]]$names
+}
+
 # The list split into $count shares: harness i to share (i mod count) + 1,
 # or, with each harness's seconds from the map, the longest first, each to
 # the share with the least so far (ties to the lowest share), so the shares
@@ -284,6 +370,14 @@ $script:Seconds = @{}
 $script:OnLinux = [System.Collections.Generic.HashSet[string]]::new()
 $run = $gate
 $whole = $true
+# What a run that is not the whole gate left out (#7101 thread, 29 Nov 2026):
+# 'change' when the pick narrowed it to what a pull request's change reaches,
+# 'content' when it is the whole gate but the content checks that read an
+# input the newest content build is not of. Main's build left out the same
+# content checks as the merge queue's run of the same tree, so it built
+# again for nothing after every merge; scripts\dev\Tested-Tree.js reads
+# this from the shares' names and takes a queue run that left out only those.
+$left = ''
 if ($Pick -gt 0) {
     # THE PICK (#5183): one job before the shares picks and splits, so every
     # share runs its part of one list from one map. Each share fetching the
@@ -293,13 +387,39 @@ if ($Pick -gt 0) {
     $list = $gate
     if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
         $picked = Select-Affected
-        if ($null -ne $picked) { $list = $picked; $whole = $false }
+        if ($null -ne $picked) { $list = $picked; $whole = $false; $left = 'change' }
     } else {
         # Main, the merge queue's run and a run by hand run the whole gate;
         # the map only times it. The queue's commit is the one that lands on
         # main (#5296), so its run is main's build, early.
         $maps = Find-Map
         if ($maps) { $null = Read-Map $maps }
+    }
+    try {
+        if ($Content -or [string]$env:CONTENT_SAME -eq 'yes') {
+            # Check the laid tables even if selection below picks no harness.
+            # OTHER KEY is deliberately held for the merge's own content run.
+            . (Join-Path $Repo 'scripts\mods\ContentPaths.ps1')
+            . (Join-Path $Repo 'scripts\dev\OwnPlugins.ps1')
+            Assert-ThornswoodLaidTableOrders $Repo
+        }
+        if ($Content) {
+            $list = Get-ContentList
+            $whole = $list.Count -ge $gate.Count
+            Say ('The content checks: ' + $list.Count + ' of the gate''s ' + $gate.Count + ' harnesses, each to run over the content build this run took.')
+        } elseif ([string]$env:CONTENT_SAME -eq 'no') {
+            $stale = Get-ContentList -Stale
+            $before = $list.Count
+            $list = @($list | Where-Object { $stale -notcontains $_ })
+            if ($list.Count -lt $before) {
+                $whole = $false
+                if (-not $left) { $left = 'content' }
+                Say ('{0} content checks do not run here: the newest content build is not of this checkout''s inputs, and each reads one it changed (named above). The merge release runs every content check over the merge''s own build before anything carries it.' -f ($before - $list.Count))
+            }
+        }
+    } catch {
+        Write-Host ('::error::' + $_.Exception.Message)
+        exit 1
     }
     # WHERE EACH RUNS (#5293). A harness the map says Linux runs as fully as
     # Windows goes to a Linux share, when there are any (-LinuxShares), and
@@ -336,10 +456,11 @@ if ($Pick -gt 0) {
     Set-StepOutput 'plan' ($plan | ConvertTo-Json -Compress -Depth 5)
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
     Set-StepOutput 'linux_shares' $(if ($l.Of -eq 0) { '[]' } else { '[' + ((1..$l.Of) -join ',') + ']' })
+    Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })
     Set-StepOutput 'whole' $(if ($whole) { 'true' } else { 'false' })
     exit 0
 }
-if ($Of -gt 1 -or [string]$env:GATE_PLAN) {
+if ($Of -gt 1 -or $planText) {
     # A share. With the pick's plan in GATE_PLAN, its part of that; without
     # one, its part of the whole gate by place in the list. A share never
     # fetches a map: the pick fetched one for all of them. Since #5292 the
@@ -347,7 +468,6 @@ if ($Of -gt 1 -or [string]$env:GATE_PLAN) {
     # the change reaches one harness, so a plan makes this a share whatever
     # -Of says: share 1 of 1 runs the plan's one part, and never fetches a
     # map for itself.
-    $planText = [string]$env:GATE_PLAN
     if ($planText) {
         try { $plan = $planText | ConvertFrom-Json } catch { Write-Host ('::error::the pick''s plan does not read: ' + $_.Exception.Message); exit 1 }
         # This share's part: the plan's Windows shares, or with -Platform

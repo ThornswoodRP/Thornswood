@@ -115,9 +115,14 @@ class Answer(object):
     """interaction.response, counted."""
     def __init__(self):
         self.said = []
+        self.options = []
 
     async def send_message(self, text=None, ephemeral=False, **k):
         self.said.append((text, ephemeral))
+        self.options.append(k)
+
+    async def send(self, text=None, ephemeral=False, **k):
+        return await self.send_message(text=text, ephemeral=ephemeral, **k)
 
     def is_done(self):
         return bool(self.said)
@@ -139,7 +144,7 @@ BOOK = []
 class Book(object):
     """The staff channel a closed ticket is written down in."""
     async def send(self, *a, **k):
-        BOOK.append(a)
+        BOOK.append((a[0], k))
 
 
 async def staff_book(guild, make=True):
@@ -234,12 +239,42 @@ for label, way in WAYS:
         yes('%s as staff in a ticket off #%s closes it' % (label, name),
             len(said) == 1 and (said[0][0] or '').startswith('Closed by')
             and said[0][1] is False)
-        yes('  archived and locked',
-            len(thread.edited) == 1 and thread.edited[0].get('archived') is True
-            and thread.edited[0].get('locked') is True)
+        yes('  locked, then archived, once each (#6965)',
+            thread.edited == [{'locked': True}, {'archived': True}])
         yes('  and written down once, with the link back to it',
             len(BOOK) == 1 and 'Closed: **Apply to be an alpha playtester, Dee**'
             in BOOK[0][0] and thread.jump_url in BOOK[0][0])
+
+# The real command sends both messages through stand-ins. Use ordinary
+# punctuation that should stay visible, not become part of the formatting.
+closer = Person(['Moderator'])
+closer.display_name = 'Aela_One'
+thread = Thread('Ferry *notes*', Channel(bot.TICKETS[0]))
+
+
+async def close_with_reason(ask):
+    await bot.tree.get_command('close').callback(ask, why='Checked `weather` settings.')
+
+
+def literal_send(options):
+    mentions = options.get('allowed_mentions')
+    return (options.get('suppress_embeds') is True
+            and isinstance(mentions, discord.AllowedMentions)
+            and not any((mentions.everyone, mentions.users, mentions.roles, mentions.replied_user)))
+
+
+ask = run(close_with_reason, thread, closer)
+reason = r'Checked \`weather\` settings.'
+yes('the thread reply shows the closer and reason as literal text',
+    len(ask.response.said) == 1
+    and ask.response.said[0][0].startswith(r'Closed by Aela\_One. ' + reason))
+yes('the staff note shows the escaped title, closer and reason with its link',
+    len(BOOK) == 1 and BOOK[0][0] == (
+        r'Closed: **Ferry \*notes\***. By Aela\_One. ' + reason + '\n' + thread.jump_url))
+yes('the thread reply disables mentions and previews',
+    len(ask.response.options) == 1 and literal_send(ask.response.options[0]))
+yes('the staff note disables mentions and previews',
+    len(BOOK) == 1 and literal_send(BOOK[0][1]))
 
 # Content Creator is pulled into creator applications and is not staff: in a
 # real ticket they get the staff line, which shows the ticket check let the
@@ -249,6 +284,90 @@ ask = run(by_command, thread, Person(['Content Creator'], uid=502))
 yes('a Content Creator in a real ticket meets the staff gate, not the ticket one',
     len(ask.response.said) == 1 and 'Staff close these' in ask.response.said[0][0]
     and not thread.edited and not BOOK)
+
+
+# --------------------------------------------- archiving fails (#4237) --
+class FailingThread(Thread):
+    async def edit(self, **k):
+        raise discord.HTTPException(discord.Object(500), 'Cannot archive thread')
+
+
+del BOOK[:]
+fail_thread = FailingThread('Failing archive ticket', Channel(bot.TICKETS[0]))
+fail_closer = Person(['Moderator'])
+fail_closer.display_name = 'Mod_Bob'
+fail_ask = run(by_command, fail_thread, fail_closer)
+
+# 1. Told to whoever ran /close
+yes('a failed archive is told to whoever ran /close (ephemeral)',
+    len(fail_ask.response.said) >= 2
+    and any('could not archive' in s[0].lower() and s[1] is True for s in fail_ask.response.said))
+
+# 2. Corrected in the ticket
+yes('a failed archive is corrected in the ticket thread',
+    len(fail_thread.sent) >= 1
+    and any('still open' in s[0].lower() or 'archive failed' in s[0].lower() for s in fail_thread.sent))
+
+# 3. Corrected in the staff log
+yes('a failed archive is corrected in the staff log',
+    len(BOOK) >= 2
+    and any('still open' in b[0].lower() or 'archive failed' in b[0].lower() for b in BOOK))
+
+
+# ------------------------------------ Discord will not lock it (#6965) --
+# Discord refuses the lock (a bot without Manage Threads is one way) and takes
+# the archive. The ticket is closed but not locked, so anybody in it opens it
+# again by posting, where the closing line said it takes staff. close_here
+# used to catch that, archive a second time without the lock and say nothing.
+class Refusal(object):
+    """The response discord.Forbidden is built from."""
+    status = 403
+    reason = 'Forbidden'
+
+
+class LockRefusedThread(Thread):
+    async def edit(self, **k):
+        self.edited.append(k)
+        if k.get('locked'):
+            raise discord.Forbidden(Refusal(), 'Missing Permissions')
+
+
+del BOOK[:]
+LOGGED[:] = []
+unlocked = LockRefusedThread('Apply: Content Creator, Ria', Channel(bot.TICKETS[0]))
+unlocked_ask = run(by_command, unlocked, fail_closer)
+yes('a refused lock is asked once and the archive once, never the archive again',
+    unlocked.edited == [{'locked': True}, {'archived': True}])
+yes('  whoever ran /close is told, to them alone, that it is archived but not '
+    'locked, with why',
+    any('would not lock' in (s[0] or '') and 'Missing Permissions' in (s[0] or '')
+        and s[1] is True for s in unlocked_ask.response.said))
+yes('  and is not told it could not be archived, because it was',
+    not any('could not archive' in (s[0] or '').lower()
+            for s in unlocked_ask.response.said))
+yes('  the ticket says so before it is archived, so the line lands',
+    unlocked.sent == [(bot.UNLOCKED_IN_TICKET,)])
+yes('  the staff log has it, with the reason and the link back',
+    len(BOOK) == 2 and BOOK[1][0].startswith('Not locked: **Apply: Content Creator, Ria**')
+    and 'Missing Permissions' in BOOK[1][0] and unlocked.jump_url in BOOK[1][0])
+yes('  with mentions and previews off in both',
+    literal_send(BOOK[1][1])
+    and all(literal_send(o) for o in unlocked_ask.response.options[1:]))
+yes('  and the bot log says the lock was refused',
+    any('could not lock the ticket thread' in s for s in LOGGED))
+
+# A lock that goes through says none of it.
+del BOOK[:]
+plain_close = Thread('Ferry ticket', Channel(bot.TICKETS[0]))
+plain_ask = run(by_command, plain_close)
+yes('a lock that goes through says nothing about locking anywhere',
+    not plain_close.sent and len(BOOK) == 1 and len(plain_ask.response.said) == 1)
+
+# The words people read.
+for name in ('UNLOCKED_IN_TICKET', 'UNLOCKED_TO_CLOSER', 'UNLOCKED_IN_LOG'):
+    text = getattr(bot, name)
+    yes('%s does not say player or use a dash' % name,
+        'player' not in text.lower() and '\u2014' not in text and '\u2013' not in text)
 
 
 # ------------------------------------------------------------- the words --

@@ -252,6 +252,7 @@ function client(opt) {
     'const MOLD_NAME = keyName(MOLD_KEY);',
     'const FRIEND_KEY = 21, TRADE_KEY = 35, MUTE_KEY = 38, PARTY_KEY = 25, JOURNAL_KEY = 36;',
     'const SKILLS_KEY = 37, CHAT_KEY = 28, ESC = 1;',
+    'function returnFromHallWalk() { return false; }',
     'const COMMAND_KEY = 53; function commandKeyPressed() { }',
     // The / and P watchers on the game's own menus (test-slash-key.js).
     'const OFF_MENU = { openedBy: function () { return ""; }, shutFor: function () { }, keyDown: function () { } };',
@@ -324,6 +325,10 @@ function client(opt) {
     // is looked at here; test-2675-hair-dye-wiring.js has what it does.
     'const HAIR_DYE_KEY = SKILLS_KEY;',
     'function hairDyePress() { return false; }',
+    // K on anybody else writes a contract with them (#4561), asked after the
+    // two above. Nobody is looked at here; test-4561-contracts.js has what it does.
+    'const CONTRACT_KEY = SKILLS_KEY;',
+    'function contractPress() { return false; }',
     PIECES_FRONT.keys,
     'return { MOLD_KEY: MOLD_KEY, MOLD_NAME: MOLD_NAME, moldPress: moldPress };'
   ].join('\n');
@@ -548,11 +553,17 @@ const PIECES_GM = {
   idOf: liftFrom(gm, 'function idOf(descriptor) {', ''),
   holdsNamed: liftFrom(gm, 'function holdsNamed(actorId, baseDesc, label) {', '  '),
   keyLabel: liftLine(gm, 'function keyLabel(building) {'),
-  moldLabel: liftLine(gm, 'function moldLabel(building) {'),
-  deedLabel: liftLine(gm, 'function deedLabel(building) {'),
-  holdsMold: liftLine(gm, 'function holdsMold(actorId, building) {'),
-  holdsDeed: liftLine(gm, 'function holdsDeed(actorId, building) {'),
+  moldLabel: liftLine(gm, 'function moldLabel(building, no) {'),
+  liveMold: liftFrom(gm, 'function liveMold(building) {', '  '),
+  pressedMold: liftFrom(gm, 'function pressedMold(building, no) {', '  '),
+  loadMoldCut: liftFrom(gm, 'function loadMoldCut() {', '  '),
+  deedLabel: liftLine(gm, 'function deedLabel(building, deed) {'),
+  holdsMold: liftFrom(gm, 'function holdsMold(actorId, building) {', '  '),
+  holdsDeed: liftFrom(gm, 'function holdsDeed(actorId, building) {', '  '),
   giveNamed: liftFrom(gm, 'function giveNamed(actorId, baseDesc, label) {', '  '),
+  handMold: liftFrom(gm, 'function handMold(actorId, profileId, owner, building) {', '  '),
+  handMoldNumbered: liftFrom(gm, 'function handMoldNumbered(actorId, profileId, owner, building, no) {', '  '),
+  blankMoldAfter: liftFrom(gm, 'function blankMoldAfter(inv) {', '  '),
   holderOf: liftFrom(gm, 'function holderOf(building) {', '  '),
   nameOf: liftFrom(gm, 'function nameOf(building) {', '  '),
   placeOf: liftFrom(gm, 'function placeOf(building) {', '  '),
@@ -693,6 +704,7 @@ function engine(opt) {
       return arr;
     }
   };
+  E.native = require('./mold-inventory-fixture')(E);
   return E;
 }
 
@@ -703,6 +715,8 @@ function boot(E, claims, smiths) {
     'var DEED = ' + JSON.stringify(DEED_DESC) + ';',
     'var BLANK_MOLD_RECIPE = ' + JSON.stringify(RECIPE_DESC) + ';',
     'var blankMoldsKnown = false;',
+    'var registerRead = { doc: null };',
+    'var moldCut = loadMoldCut();',
     'var MOLD_REACH = ' + REACH + ';',
     'var BUILDING_BY_DOOR = {}; BUILDING_BY_DOOR[' + JSON.stringify(DOOR_DESC) + '] = ' + JSON.stringify(HOUSE) + ';',
     'BUILDING_BY_DOOR[' + JSON.stringify(INSIDE_DESC) + '] = ' + JSON.stringify(HOUSE) + ';',
@@ -718,7 +732,8 @@ function boot(E, claims, smiths) {
   ];
   for (const k in PIECES_GM) { body.push(PIECES_GM[k]); }
   body.push('return { moldHere: moldHere, mold: mold };');
-  const api = new Function('mp', 'claims', 'smiths', body.join('\n'))(E.mp, claims, smiths || []);
+  const api = new Function('mp', 'claims', 'smiths', 'globalThis', body.join('\n'))(
+    E.mp, claims, smiths || [], {__thornswoodMerchantTrade:E.native.merchants});
   api.say = function (p, word, arg) {
     const told = {};
     const to = function (pid, m) { (told[pid] = told[pid] || []).push(m); };
@@ -735,7 +750,13 @@ function held() {
   c[HOUSE] = { by: ALICE.pid, name: ALICE.name, touched: Date.now(), locked: false };
   return c;
 }
-const LABEL = 'Key mold for Breezehome';
+// The holding with a mold pressed for Alice, no. 1, named on the claim (#4837).
+function molded() {
+  const c = held();
+  c[HOUSE].mold = { for: ALICE.pid, no: 1 };
+  return c;
+}
+const LABEL = 'Key mold for Breezehome (mold 1)';
 const DEED_LABEL = 'Deed to Breezehome';
 const HEX = DOOR.toString(16);
 function first(told, p) { return ((told[p.pid] || [])[0]) || ''; }
@@ -880,12 +901,12 @@ if (missingGm.length === 0 && KEY_DESC && MOLD_DESC && DEED_DESC && RECIPE_DESC 
         /has to be here/.test(first(told, BOB)) && E.molds(CHEST, LABEL) === 0 && E.blanks(BOB) === 1);
   }
 
-  // S10: there is already a mold, in either pack.
+  // S10: there is already a mold, in either pack: the one the claim names (#4837).
   {
     const E = engine();
     E.person(ALICE, TAMRIEL, [1100, 1000, 0], [E.stamped(LABEL)]);
     E.person(BOB, TAMRIEL, [1050, 1000, 0], [E.blank()]);
-    const s = boot(E, held());
+    const s = boot(E, molded());
     const told = s.say(BOB, '/moldhere', HEX);
     yes('S10 a mold already in the holder\'s pack is refused: "' + first(told, BOB) + '"',
         /already a mold for Breezehome/.test(first(told, BOB)));
@@ -895,10 +916,29 @@ if (missingGm.length === 0 && KEY_DESC && MOLD_DESC && DEED_DESC && RECIPE_DESC 
     const E = engine();
     E.person(ALICE, TAMRIEL, [1100, 1000, 0]);
     E.person(BOB, TAMRIEL, [1050, 1000, 0], [E.blank(), E.stamped(LABEL)]);
-    const s = boot(E, held());
+    const s = boot(E, molded());
     const told = s.say(BOB, '/moldhere', HEX);
     yes('S10 and one already in the presser\'s pack is refused too',
         /already a mold/.test(first(told, BOB)) && E.blanks(BOB) === 1 && E.molds(ALICE, LABEL) === 0);
+  }
+
+  // S10b (#4837): a mold the claim does not name, from a claim that ended or
+  // was replaced, is no mold for the house. A new one is pressed, with the
+  // next number, and the claim names it, so only the new one cuts keys.
+  {
+    const E = engine();
+    const OLD = 'Key mold for Breezehome (mold 7)';
+    E.person(ALICE, TAMRIEL, [1100, 1000, 0], [E.stamped(OLD)]);
+    E.person(BOB, TAMRIEL, [1050, 1000, 0], [E.blank()]);
+    const c = held();
+    c[HOUSE].mold = { for: CARL.pid, no: 7 };   // pressed for the holder before Alice
+    const s = boot(E, c);
+    const told = s.say(BOB, '/moldhere', HEX);
+    yes('S10b an old holder\'s mold does not stop a new one: "' + first(told, BOB) + '"',
+        /You press the blank into the lock of Breezehome/.test(first(told, BOB)) && E.blanks(BOB) === 0);
+    yes('S10b the new mold carries the next number and the claim names it for Alice',
+        E.molds(ALICE, 'Key mold for Breezehome (mold 8)') === 1 &&
+        c[HOUSE].mold.no === 8 && c[HOUSE].mold.for === ALICE.pid);
   }
 
   // S11: a blank beside a stamped mold: only the blank is spent.
@@ -991,4 +1031,4 @@ if (missingGm.length === 0 && KEY_DESC && MOLD_DESC && DEED_DESC && RECIPE_DESC 
 Date.now = realNow;
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

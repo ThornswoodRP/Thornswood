@@ -3,12 +3,15 @@
 // #1374. Notice-board letters and the Raven Rock board, as
 // docs/systems/noticeboards.md has them.
 //
-// A letter is a job with a named person at the other end, written at the
+// A letter is a job with one character at the other end, written at the
 // board. It costs 35 up front: 20 is the board's fee and stays on the hold's
 // ledger, 15 is the courier's pay, held on the same ledger. The courier does
 // not read it: the wall, the panels, Your jobs and the taking line name who it is
-// for, never the words. /deliver, within the trade reach of 700, to the named
-// person, hands them the words and pays the courier the 15 out of the ledger.
+// for, never the words. /deliver, within the trade reach of 700, to that
+// character, hands them the words and pays the courier the 15 out of the ledger.
+// Who it is for is picked from the sender's friends and kept by profile
+// (#4834), so another character with the same name is refused and the courier
+// is paid nothing for handing it to them.
 // The 15 is the sender's gold moved, never created, so packs plus ledger add
 // up to the same through the whole of it. /unpin before delivery gives the 15
 // back and keeps the fee. There is no courier cooldown.
@@ -54,11 +57,14 @@ function fn(name) {
   return b < 0 ? null : prop.slice(a + 1, b + 4);
 }
 
-const NAMES = ['takeGold', 'payOut', 'payHeld', 'sealed', 'nameIs', 'postWords', 'post', 'board', 'take',
+const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
+               'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
                'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                // The panel also lists the towns a haul can go to and the hauls that came here (#1393).
-               'haulTenth'];
+               'haulTenth',
+               // Who is in the world, for the tick that pays what is owed into a pack (#4258).
+               'profileOf', 'onlineActorOf'];
 const lifted = {};
 const missing = [];
 NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n); } });
@@ -76,6 +82,7 @@ yes('the board seeding is in the property block', seeding !== null);
 const holds = prop ? slice(prop, '  var LEDGER_HOLDS = [', '];') : null;
 // The company's cut of a haul is its terms now (#512, #2695), read by the company terms block.
 const COMPANY = require('./fixtures/company-block').companyApi(gm);
+const PACK_FIRST = require('./fixtures/pack-first');
 yes('the ten ledgers are in the property block, and the company\'s terms are in the gamemode', holds !== null && !!COMPANY);
 
 // The real chargen town table, which is where nine of the boards come from.
@@ -109,15 +116,20 @@ function world() {
     people: people,
     add: function (p) {
       people[p.actor] = { pid: p.pid, name: p.name, cell: p.cell || WHITERUN_WORLD,
-                          pos: (p.pos || WHITERUN).slice(), pack: [{ baseId: GOLD, count: p.gold }] };
+                          pos: (p.pos || WHITERUN).slice(), pack: [{ baseId: GOLD, count: p.gold }],
+                          friends: {} };
       return p;
     },
     move: function (p, cell, pos) { people[p.actor].cell = cell; people[p.actor].pos = pos.slice(); },
+    // Friends, as the social block keeps them (#7476): by profile, with the name they had then.
+    befriend: function (p, them) { people[p.actor].friends[them.pid] = { name: them.name, since: 1 }; },
     gold: function (p) {
       return people[p.actor].pack.reduce(function (s, e) { return s + (e.baseId === GOLD ? e.count : 0); }, 0);
     },
-    mp: {
+    mp: PACK_FIRST.receipts({
       get: function (id, key) {
+        // Everybody added is in the world, for the tick that pays what is owed (#4258).
+        if (id === 0 && key === 'onlinePlayers') { return Object.keys(people).map(Number); }
         const p = people[id];
         if (!p) { return undefined; }
         if (key === 'inventory') { return { entries: JSON.parse(JSON.stringify(p.pack)) }; }
@@ -130,7 +142,7 @@ function world() {
       set: function (id, key, v) {
         if (key === 'inventory') { people[id].pack = JSON.parse(JSON.stringify(v.entries)); }
       }
-    }
+    })
   };
 }
 
@@ -147,7 +159,18 @@ function social(w) {
       return { actorId: 0, why: hit.length ? 'More than one person here answers to that.' : 'Nobody here by that name.' };
     },
     nameOfPerson: function (id) { return w.people[id] ? w.people[id].name : 'somebody'; },
-    profileOf: function (id) { return w.people[id] ? w.people[id].pid : 0; }
+    profileOf: function (id) { return w.people[id] ? w.people[id].pid : 0; },
+    read: function (id) { return w.people[id] ? { friends: w.people[id].friends } : null; },
+    actorForProfile: function (pid) {
+      const ids = Object.keys(w.people).map(Number);
+      for (let i = 0; i < ids.length; i++) { if (w.people[ids[i]].pid === pid) { return ids[i]; } }
+      return 0;
+    },
+    nameInLine: function (viewer, other, first) {
+      const v = w.people[viewer], o = w.people[other];
+      if (viewer === other || (v && o && v.friends[o.pid])) { return o ? o.name : 'somebody'; }
+      return first ? 'A stranger' : 'a stranger';
+    }
   };
 }
 
@@ -167,6 +190,8 @@ function boot(reg, w, opts) {
     'function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
     'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); }',
     'function refreshPanel() { }',
+    // The line a changed owner hears (#6869), beside the letter's own pieces.
+    (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
     // Nobody guards these boards; a guard's take down (#502) is
     // tests/test-502-guard-board.js. Nobody is a Jarl here either, and the
     // stewards given are stewards of every board here (#2551, a steward is
@@ -181,10 +206,12 @@ function boot(reg, w, opts) {
      'standBoard'].map(function (n) { return 'function ' + n + '() { return true; }'; }).join('\n')
   ];
   NAMES.forEach(function (n) { body.push(lifted[n]); });
-  body.push('return { boards: boards, funds: function () { return funds; }, ' +
+  // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
+  body.push(PACK_FIRST.pieces(prop));
+  body.push('return { packTick: packTick, boards: boards, funds: function () { return funds; }, ' +
             'notices: function () { return notices; }, command: command, boardPanel: boardPanel, ' +
             'boardsView: boardsView, ' +
-            'nameIs: nameIs, seed: BOARD_SEED };');
+            'submitBoard: submitBoard, letterAddressees: letterAddressees, seed: BOARD_SEED };');
   const g = { __thornswoodSocial: social(w), __thornswoodTrade: { TRADE: { reach: 700 } }, __thornswoodCompany: COMPANY };
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', body.join('\n'));
   const api = make(reg, w.mp, function () { },
@@ -202,7 +229,29 @@ function boot(reg, w, opts) {
       if (pid === p.pid) { said.push(m); }
     };
     const answered = api.command(parts[0].toLowerCase(), parts, p.actor, p.pid, to);
+    // What a word owes into a pack lands on the server's next tick (#4258).
+    api.packTick();
     return answered ? said.join('\n') : null;
+  };
+  /*
+    Write a letter on the panel (#4834): the board-submit line with the
+    profile id the pick sends, or whatever `to` is when a test sends
+    something the pick never would.
+  */
+  let request = 0;
+  api.letter = function (p, to, words, hold) {
+    const said = [];
+    const tell = function (pid, m) {
+      (api.told[pid] = api.told[pid] || []).push(m);
+      if (pid === p.pid) { said.push(m); }
+    };
+    request++;
+    const id = ('0'.repeat(32) + request.toString(16)).slice(-32);
+    const owner = [p.pid, w.mp.getDescFromId(p.actor), w.mp.getActorRuntimeIdentity(p.actor)];
+    const pick = to && typeof to === 'object' ? String(to.pid) : String(to);
+    api.submitBoard(['letter', id, hold || 'whiterun', owner, pick, words], p.actor, p.pid, tell);
+    api.packTick();
+    return said.join('\n');
   };
   return api;
 }
@@ -211,11 +260,13 @@ const ALICE = { actor: 0xff000101, pid: 101, name: 'Alice', gold: 200 };
 const BOB = { actor: 0xff000102, pid: 102, name: 'Bob', gold: 10 };
 const LYDIA = { actor: 0xff000103, pid: 103, name: 'Lydia Stormblade', gold: 0 };
 const CYRUS = { actor: 0xff000104, pid: 104, name: 'Cyrus', gold: 50 };
+// Another character with the same name as Lydia (#4834): the server says two can share one.
+const TWIN = { actor: 0xff000105, pid: 105, name: 'Lydia Stormblade', gold: 0 };
 const WORDS = 'Meet me at the Drunken Huntsman at dusk. Bring the ring.';
 
 function total(w, s) {
   let n = 0;
-  [ALICE, BOB, LYDIA, CYRUS].forEach(function (p) { if (w.people[p.actor]) { n += w.gold(p); } });
+  [ALICE, BOB, LYDIA, CYRUS, TWIN].forEach(function (p) { if (w.people[p.actor]) { n += w.gold(p); } });
   const f = s.funds();
   for (const k in f) { n += Number(f[k]) || 0; }
   return n;
@@ -292,44 +343,62 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     const w = world();
     const at = { actor: 0xff000120, pid: 120, name: 'Neloth', gold: 100, cell: NETCH, pos: [-60, -150, 0] };
     w.add(at);
+    w.befriend(at, LYDIA);
     const s = boot({}, w);
-    const said = s.say(at, '/letter Lydia ' + WORDS);
+    const said = s.letter(at, LYDIA, WORDS, 'ravenrock');
     yes('R1 a letter can be written at Raven Rock\'s board',
         /on the board in ravenrock/.test(said) && w.gold(at) === 65 && s.funds().ravenrock === 35);
     w.move(at, '16a0e:Skyrim.esm', [-60, -150, 0]);
     yes('R2 the same coordinates in another interior are not Raven Rock\'s board',
-        /Stand at a hold's notice board/.test(s.say(at, '/letter Lydia hello')) && w.gold(at) === 65);
+        /Stand at a hold's notice board/.test(s.letter(at, LYDIA, 'hello', 'ravenrock')) && w.gold(at) === 65);
   });
 
   // ------------------------------------------------------------- a letter
   attempt('a letter, start to finish', function () {
     const w = world();
-    [ALICE, BOB, LYDIA, CYRUS].forEach(w.add);
+    [ALICE, BOB, LYDIA, CYRUS, TWIN].forEach(w.add);
+    w.befriend(ALICE, LYDIA);
+    w.befriend(ALICE, CYRUS);
     const reg = {};
     let s = boot(reg, w);
     const start = total(w, s);
 
     w.move(ALICE, TAMRIEL, [0, 0, 0]);
-    let said = s.say(ALICE, '/letter Lydia ' + WORDS);
+    let said = s.letter(ALICE, LYDIA, WORDS);
     yes('P1 away from a board a letter is refused and nothing is taken',
         /Stand at a hold's notice board/.test(said) && w.gold(ALICE) === 200);
     w.move(ALICE, WHITERUN_WORLD, WHITERUN);
 
-    said = s.say(ALICE, '/letter');
-    yes('P2 a letter with no name is refused', /Say who the letter is for/.test(said) && w.gold(ALICE) === 200);
-    said = s.say(ALICE, '/letter Lydia');
-    yes('P2 and one with no words', /Say what the letter says/.test(said) && w.gold(ALICE) === 200);
-    said = s.say(ALICE, '/letter Lydia ' + 'x'.repeat(301));
+    said = s.letter(ALICE, '', WORDS);
+    yes('P2 a letter with nobody picked is refused', /invalid. Nothing was posted or taken/.test(said) && w.gold(ALICE) === 200);
+    said = s.letter(ALICE, 'Lydia', WORDS);
+    yes('P2 and so is a name typed where the pick sends a profile', /invalid. Nothing was posted or taken/.test(said) &&
+        w.gold(ALICE) === 200);
+    said = s.letter(ALICE, LYDIA, '');
+    yes('P2 and one with no words', /invalid. Nothing was posted or taken/.test(said) && w.gold(ALICE) === 200);
+    said = s.letter(ALICE, LYDIA, 'x'.repeat(301));
     yes('P3 a letter over 300 characters is refused before any gold is taken',
-        /up to 300 characters/.test(said) && w.gold(ALICE) === 200 && !(s.notices().whiterun || []).length);
+        /invalid. Nothing was posted or taken/.test(said) && w.gold(ALICE) === 200 && !(s.notices().whiterun || []).length);
+    said = s.letter(ALICE, TWIN, WORDS);
+    yes('P3 a character who is not the sender\'s friend cannot be picked, even one with a friend\'s name (#4834)',
+        /Pick who the letter is for from your friends/.test(said) && w.gold(ALICE) === 200 &&
+        !(s.notices().whiterun || []).length);
 
-    said = s.say(ALICE, '/letter Lydia ' + WORDS);
+    const offer = s.boardPanel(ALICE.actor, ALICE.pid);
+    yes('P3 the panel offers the sender\'s friends to pick from, by profile, and nobody else (#4834)',
+        !!offer && JSON.stringify(offer.letterTo) ===
+          JSON.stringify([{ pid: CYRUS.pid, name: 'Cyrus' }, { pid: LYDIA.pid, name: 'Lydia Stormblade' }]));
+    yes('P3 and somebody with no friends is offered nobody',
+        JSON.stringify(s.boardPanel(BOB.actor, BOB.pid).letterTo) === '[]');
+
+    said = s.letter(ALICE, LYDIA, WORDS);
     yes('P4 a letter goes up for 35, 20 for the board and 15 held for the courier',
         /That cost 35 gold: 20 for the board, and 15 held/.test(said) && w.gold(ALICE) === 165);
     yes('P4 and all 35 is counted on the hold\'s ledger', s.funds().whiterun === 35);
     const n = s.notices().whiterun[0];
-    yes('P4 it is a job with a named person at the other end',
-        n.job === true && n.letter === true && n.to === 'Lydia' && n.pay === 15 && n.text === WORDS);
+    yes('P4 it is a job with one character at the other end, by profile and by the name it has',
+        n.job === true && n.letter === true && n.to === 'Lydia Stormblade' && n.toPid === LYDIA.pid &&
+        n.pay === 15 && n.text === WORDS);
     yes('P4 and the total of packs and ledger has not moved', total(w, s) === start);
 
     // The wall, on J and on the panel.
@@ -341,29 +410,29 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     yes('P5 J\'s Boards tab says it is a letter and who it is for, and not the words',
         quiet === '' && onJ.read.hold === 'whiterun' && onJ.read.wall.length === 1 &&
         onJ.read.wall[0].letter === true && onJ.read.wall[0].name === 'Alice' &&
-        onJ.read.wall[0].text === 'A sealed letter for Lydia' && JSON.stringify(onJ).indexOf('Drunken') === -1);
+        onJ.read.wall[0].text === 'A sealed letter for Lydia Stormblade' && JSON.stringify(onJ).indexOf('Drunken') === -1);
     const panel = s.boardPanel(CYRUS.actor, CYRUS.pid);
-    yes('P6 the panel marks it a letter for Lydia and does not carry the words',
+    yes('P6 the panel marks it a letter for Lydia Stormblade and does not carry the words',
         panel && panel.wall.length === 1 && panel.wall[0].letter === true && panel.wall[0].job === true &&
-        panel.wall[0].text === 'A sealed letter for Lydia' && JSON.stringify(panel).indexOf('Drunken') === -1);
+        panel.wall[0].text === 'A sealed letter for Lydia Stormblade' && JSON.stringify(panel).indexOf('Drunken') === -1);
 
     // Taking it.
     said = s.say(ALICE, '/take 1');
     yes('T1 the sender cannot carry their own letter', /your own/.test(said) && !s.notices().whiterun[0].taken);
     said = s.say(BOB, '/take 1');
     yes('T2 a courier takes it, and is not told the words',
-        /You take the letter for Lydia, from Alice. It is sealed/.test(said) && said.indexOf('Drunken') === -1 &&
+        /You take the letter for Lydia Stormblade, from Alice. It is sealed/.test(said) && said.indexOf('Drunken') === -1 &&
         s.notices().whiterun[0].taken === BOB.pid);
     said = s.say(CYRUS, '/take 1');
     yes('T3 one taker', /Bob has that one/.test(said));
     s.say(BOB, '/board riften');
     const list = s.boardsView(BOB.pid).jobs;
     yes('T4 the courier\'s Your jobs on J names who it is for and from whom, not the words',
-        list.length === 1 && list[0].letter === true && list[0].text === 'A sealed letter for Lydia' &&
+        list.length === 1 && list[0].letter === true && list[0].text === 'A sealed letter for Lydia Stormblade' &&
         list[0].name === 'Alice' && list[0].hold === 'whiterun' && JSON.stringify(list).indexOf('Drunken') === -1);
     const held = s.boardPanel(BOB.actor, BOB.pid);
     yes('T4 and so does the panel\'s list of what they carry',
-        held.jobs.length === 1 && held.jobs[0].text === 'A sealed letter for Lydia' &&
+        held.jobs.length === 1 && held.jobs[0].text === 'A sealed letter for Lydia Stormblade' &&
         JSON.stringify(held).indexOf('Drunken') === -1);
     said = s.say(ALICE, '/unpin 1');
     yes('T5 the sender cannot take it down while it is being carried',
@@ -376,27 +445,41 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         s.funds().whiterun === 35);
 
     // Delivering it.
+    const LYD = LYDIA.actor.toString(16);
     yes('D1 somebody carrying nothing has nothing to deliver',
-        /not carrying a letter/.test(s.say(CYRUS, '/deliver Lydia')));
+        /not carrying a letter/.test(s.say(CYRUS, '/deliver ' + LYD)));
     w.move(BOB, WHITERUN_WORLD, [WHITERUN[0] + 300, WHITERUN[1], WHITERUN[2]]);
     w.move(LYDIA, WHITERUN_WORLD, [WHITERUN[0] + 1200, WHITERUN[1], WHITERUN[2]]);
     w.move(CYRUS, WHITERUN_WORLD, [WHITERUN[0] + 400, WHITERUN[1], WHITERUN[2]]);
+    w.move(TWIN, WHITERUN_WORLD, [WHITERUN[0] + 450, WHITERUN[1], WHITERUN[2]]);
     yes('D2 /deliver with nobody named points at the look prompt',
         /Look at the person the letter is for, and use the key the prompt shows/.test(s.say(BOB, '/deliver')));
-    said = s.say(BOB, '/deliver Cyrus');
-    yes('D3 a wrong person is refused, and the letter stays with the courier',
-        /That is Cyrus. What you carry is for Lydia/.test(said) && !s.notices().whiterun[0].down &&
+    said = s.say(BOB, '/deliver ' + CYRUS.actor.toString(16));
+    yes('D3 a wrong person is refused, and the letter stays with the courier, who is not told a stranger\'s name',
+        /A stranger is not who it is for. What you carry is for Lydia Stormblade. Nothing was handed over/.test(said) &&
+        said.indexOf('Cyrus') === -1 && !s.notices().whiterun[0].down &&
         w.gold(BOB) === 10 && (s.told[CYRUS.pid] || []).join(' ').indexOf('Drunken') === -1);
-    yes('D4 handing it to yourself is refused', /That is you/.test(s.say(BOB, '/deliver Bob')));
-    said = s.say(BOB, '/deliver Lydia');
-    yes('D5 the named person 900 units away is out of reach, and nothing moves',
+    w.befriend(BOB, CYRUS);
+    yes('D3 a friend of the courier\'s is named in the refusal',
+        /^Cyrus is not who it is for/.test(s.say(BOB, '/deliver ' + CYRUS.actor.toString(16))));
+    // The issue itself (#4834): another character with the same name, within reach.
+    said = s.say(BOB, '/deliver ' + TWIN.actor.toString(16));
+    yes('D3 another Lydia Stormblade is not the one it is for: refused, nothing paid, the words unread',
+        /A stranger is not who it is for/.test(said) && !s.notices().whiterun[0].down &&
+        w.gold(BOB) === 10 && s.funds().whiterun === 35 &&
+        (s.told[TWIN.pid] || []).join(' ').indexOf('Drunken') === -1);
+    yes('D3 and the typed name that finds two of them finds neither',
+        /More than one person/.test(s.say(BOB, '/deliver Lydia')) && w.gold(BOB) === 10);
+    yes('D4 handing it to yourself is refused', /That is you/.test(s.say(BOB, '/deliver ' + BOB.actor.toString(16))));
+    said = s.say(BOB, '/deliver ' + LYD);
+    yes('D5 the character it is for 900 units away is out of reach, and nothing moves',
         /Stand closer/.test(said) && w.gold(BOB) === 10 && !s.notices().whiterun[0].down);
     w.move(LYDIA, '1605e:Skyrim.esm', [WHITERUN[0] + 400, WHITERUN[1], WHITERUN[2]]);
     yes('D6 so is somebody with the same coordinates in another cell',
-        /Stand closer/.test(s.say(BOB, '/deliver Lydia')) && w.gold(BOB) === 10);
+        /Stand closer/.test(s.say(BOB, '/deliver ' + LYD)) && w.gold(BOB) === 10);
     w.move(LYDIA, WHITERUN_WORLD, [WHITERUN[0] + 990, WHITERUN[1], WHITERUN[2]]);
     said = s.say(BOB, '/deliver ' + LYDIA.actor.toString(16));
-    yes('D7 within 700 the named person, by the form id the crosshair gives, gets the letter',
+    yes('D7 within 700 the character it is for, by the form id the crosshair gives, gets the letter',
         /You hand Lydia Stormblade the letter. 15 gold is yours./.test(said));
     const heard = (s.told[LYDIA.pid] || []).join('\n');
     yes('D7 she is handed the words, who wrote them and who brought them',
@@ -410,7 +493,7 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         !!done.down && !!done.delivered && done.deliveredTo === LYDIA.pid && done.pay === 0);
     s.say(CYRUS, '/board whiterun');
     yes('D10 and nobody reads it on the wall afterwards', s.boardsView(CYRUS.pid).read.wall.length === 0);
-    yes('D11 it cannot be delivered twice', /not carrying a letter/.test(s.say(BOB, '/deliver Lydia')) &&
+    yes('D11 it cannot be delivered twice', /not carrying a letter/.test(s.say(BOB, '/deliver ' + LYD)) &&
         w.gold(BOB) === 25);
     yes('D11 nor handed back, nor taken down for a refund',
         /not one of yours/.test(s.say(BOB, '/dropjob 1')) &&
@@ -425,11 +508,15 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
   attempt('the sender takes it back down', function () {
     const w = world();
     [ALICE, BOB, LYDIA, CYRUS].forEach(w.add);
+    w.befriend(ALICE, LYDIA);
+    w.befriend(ALICE, CYRUS);
+    // A friend who is not in the world, kept with the name they had (#4834).
+    w.people[ALICE.actor].friends[140] = { name: 'Brynjolf', since: 1 };
     const s = boot({}, w);
     const start = total(w, s);
-    s.say(ALICE, '/letter "Lydia Stormblade" ' + WORDS);
-    s.say(ALICE, '/letter Cyrus A second one, straight after.');
-    yes('U1 the name can be several words in double quotes',
+    s.letter(ALICE, LYDIA, WORDS);
+    s.letter(ALICE, CYRUS, 'A second one, straight after.');
+    yes('U1 the letter carries the whole name of the friend picked',
         s.notices().whiterun[0].to === 'Lydia Stormblade' && s.notices().whiterun[0].text === WORDS);
     yes('U2 there is no cooldown: a second letter goes straight up',
         s.notices().whiterun.length === 2 && w.gold(ALICE) === 130 && s.funds().whiterun === 70);
@@ -446,21 +533,27 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         s.notices().whiterun[0].pay === 0);
     yes('U6 a second /unpin pays nothing', /already down/.test(s.say(ALICE, '/unpin 1')) && w.gold(ALICE) === 145);
     yes('U7 packs plus ledger are what they were', total(w, s) === start);
+    const away = s.letter(ALICE, { pid: 140 }, 'For when you are back.');
+    yes('U7 a friend who is not in the world can be written to, under the name the friends list keeps',
+        /Your letter for Brynjolf is on the board/.test(away) && s.notices().whiterun[2].toPid === 140 &&
+        s.notices().whiterun[2].to === 'Brynjolf');
     yes('U8 a notice taken down still pays nothing back',
         (function () {
           s.say(ALICE, '/notice Room to let :: Above the smithy.');
           const before = w.gold(ALICE);
-          s.say(ALICE, '/unpin 3');
-          return w.gold(ALICE) === before && !!s.notices().whiterun[2].down;
+          s.say(ALICE, '/unpin 4');
+          return w.gold(ALICE) === before && !!s.notices().whiterun[3].down;
         })());
   });
 
   attempt('the fee is the same for everybody', function () {
     const w = world();
     const poor = w.add({ actor: 0xff000130, pid: 130, name: 'Poor', gold: 34 });
+    w.add(LYDIA);
+    w.befriend(poor, LYDIA);
     const s = boot({}, w);
     yes('F1 34 gold does not buy a letter, and nothing is taken or posted',
-        /A letter costs 35 gold and you do not have it/.test(s.say(poor, '/letter Lydia hi')) &&
+        /A letter costs 35 gold and you do not have it/.test(s.letter(poor, LYDIA, 'hi')) &&
         w.gold(poor) === 34 && !(s.notices().whiterun || []).length && !s.funds().whiterun);
     yes('F2 a notice is 20',
         /cost 20 gold/.test(s.say(poor, '/notice hi :: hello')) && w.gold(poor) === 14);
@@ -469,12 +562,6 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
         /costs 31 gold, 30 for the board and the 1 reward/.test(s.say(poor, '/job 1 a job :: do it')) && w.gold(poor) === 14);
   });
 
-  {
-    const s = boot({}, world());
-    yes('N1 a name matches the whole character name', s.nameIs('lydia stormblade', 'Lydia Stormblade'));
-    yes('N1 or its first word', s.nameIs('Lydia', 'Lydia Stormblade'));
-    yes('N1 and a part of a word reaches nobody', !s.nameIs('Ly', 'Lydia Stormblade') && !s.nameIs('Stormblade', 'Lydia Stormblade'));
-  }
 }
 
 // ------------------------------------------------------- where it is wired
@@ -483,13 +570,13 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
     const m = new RegExp('const ' + name + ' = \\[([\\s\\S]*?)\\];').exec(gm);
     return m ? m[1] : '';
   }
-  yes('the server answers /letter and /deliver, which the board panel and the look prompt send, and no help names them (#1595)',
-      /'\/letter', '\/deliver'/.test(list('WORDS')) && list('PLAYER_WORDS').indexOf("'/letter'") === -1 &&
-      list('PLAYER_WORDS').indexOf("'/deliver'") === -1);
-  yes('the chat hands both to the property block with the other board words',
-      /word === '\/letter' \|\| word === '\/deliver' \|\|\s*word === '\/dropjob' \|\| word === '\/unpin'\) \{/.test(gm));
-  yes('the property block answers both',
-      /if \(word === '\/letter'\) \{ return postLetter\(/.test(prop || '') &&
+  yes('the server answers /deliver, which the look prompt sends, and no help names it (#1595)',
+      /'\/deliver'/.test(list('WORDS')) && list('PLAYER_WORDS').indexOf("'/deliver'") === -1);
+  yes('a letter is written only through the board panel\'s submission, with no typed /letter left (#4834)',
+      !/'\/letter'|'\/letter-post-v1'/.test(list('WORDS')) && !/word === '\/letter/.test(gm));
+  yes('the chat hands /deliver to the property block with the other board words',
+      /word === '\/deliver' \|\|\s*word === '\/dropjob' \|\| word === '\/unpin'\) \{/.test(gm));
+  yes('the property block answers it',
       /if \(word === '\/deliver'\) \{ return deliver\(/.test(prop || ''));
 }
 
@@ -537,4 +624,4 @@ if (missing.length === 0 && fees && seeding && PASSAGES) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -158,7 +158,8 @@ yes('hasLeft and departed are in server.js', HELPERS.length > 10 &&
 if (!block || !ownsBlock || !rosterBlock || !allowedBlock || HELPERS.length <= 10) {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(1);
+  process.exitCode = 1;
+  return;
 }
 
 const AsyncFunction = Object.getPrototypeOf(async function () { }).constructor;
@@ -179,12 +180,13 @@ function standingFrom(over) {
 // may not read the list). Every path asked is kept in asked.
 function discordFrom(world) {
   return async function (p) {
+    if (p.indexOf('/bans/') < 0) throw new Error('unexpected Discord resource');
     if (world && world.asked) world.asked.push(p);
     const id = decodeURIComponent(p.slice(p.lastIndexOf('/') + 1));
     const s = (world && world.bans) ? world.bans[id] : undefined;
     if (s === 200) return { ok: true, status: 200, body: { user: { id: id } } };
     if (s) return { ok: false, status: s, body: null, why: 'Discord answered ' + s };
-    return { ok: false, status: 404, body: null, why: 'not found' };
+    return { ok: false, status: 404, code: 10026, body: null, why: 'not found' };
   };
 }
 const SITE_CFG = { botKey: 'door-key',
@@ -192,6 +194,12 @@ const SITE_CFG = { botKey: 'door-key',
                    access: { dev: ['Owner', 'Dev'] } };
 
 async function runRoute(code, env) {
+  // The routes read their body with lib/http.js bodyObject (#4382): JSON, and an object.
+  if (env.body && !env.bodyObject) env.bodyObject = async function () {
+    const v = JSON.parse(await env.body.apply(null, arguments));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+    return v;
+  };
   const names = Object.keys(env);
   const fn = new AsyncFunction(names.join(','), HELPERS + code + '\nreturn "fell through";');
   let sent = null;
@@ -228,7 +236,7 @@ async function roster(table, store, discordId) {
       if (f === 'roster.json') return clone(store);
       return fallback;
     },
-    LINKED: 'linked.json', ROSTER: 'roster.json',
+    LINKED: 'linked.json', ROSTER: 'roster.json', chars: require('../site/lib/characters'),
     // Nobody killed for good or banned by character here (#1010);
     // test-bans-pk.js runs those.
     characterBar: function () { return null; },
@@ -257,6 +265,7 @@ async function allowed(table, over) {
     pkProfiles: function () { return []; },
     // The hold offices (#2551); none here. test-2551-hold-offices.js runs them.
     officesForDoor: async function () { return []; },
+    chars: require('../site/lib/characters'),
     sendJson: null
   });
 }
@@ -283,6 +292,11 @@ async function checkIn(table, discordId, profileId, standingOver, world) {
     res: {},
     body: async function () { return JSON.stringify(request); },
     readTicket: function (s) { return s ? { d: String(s), n: 'name-' + s } : null; },
+    // The fresh ticket a yes hands back (#7957), marked so the checks below
+    // can tell whose it is. lib/passes.js makeTicket is the real one.
+    makeTicket: function (d, n) { return 'fresh:' + d + ':' + n; },
+    // What a person with no play role is told; only read by the no below.
+    notAcceptedYet: function () { return 'not yet'; },
     standing: async function (d) {
       return Object.assign({
         id: String(d), name: 'name-' + d, inGuild: true, banned: false,
@@ -312,6 +326,12 @@ async function checkIn(table, discordId, profileId, standingOver, world) {
       error: function (s) { state.logged.push(String(s)); }
     }
   };
+  // The routes read their body with lib/http.js bodyObject (#4382): JSON, and an object.
+  if (env.body && !env.bodyObject) env.bodyObject = async function () {
+    const v = JSON.parse(await env.body.apply(null, arguments));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+    return v;
+  };
   const names = Object.keys(env);
   const run = new AsyncFunction(names.join(','), HELPERS + block + '\nreturn "fell through";');
   const r = await run.apply(null, names.map(function (n) { return env[n]; }));
@@ -336,6 +356,34 @@ const PID = 1893288986;
     yes('and it is written against the account that checked in with it',
         s.writes === 1 && holds(s.table, A).indexOf(PID) >= 0);
     yes('and the answer says it was claimed', s.sent && s.sent.obj.claimed === true);
+    // #7957: a ticket made at Connect Discord ran out thirty days later
+    // however often it was used, so a launcher left open across that day
+    // lost its link part way through a session. Every yes hands back a
+    // fresh one, for the account that asked and nobody else.
+    yes('and the yes hands back a fresh ticket for the account that checked in (#7957)',
+        s.sent && s.sent.obj.ticket === 'fresh:' + A + ':name-' + A);
+  }
+
+  // ------------------------------------------ a no carries no new ticket
+  {
+    const banned = await checkIn({}, A, PID, { banned: true });
+    const gone = await checkIn({}, A, PID, { inGuild: false });
+    const noRole = await checkIn({}, A, PID, { play: false });
+    yes('a banned account, one not in the Discord and one with no play role get no fresh ticket (#7957)',
+        [banned, gone, noRole].every(function (s) {
+          return s.sent && s.sent.code === 403 && s.sent.obj.ok === false && !('ticket' in s.sent.obj);
+        }));
+  }
+
+  // ------------------------------- the fresh ticket runs from the yes
+  {
+    // makeTicket is the one place a ticket's end is set: thirty days from
+    // when it is made, so the one a yes hands back runs from that yes.
+    const passes = siteFiles.source(SRC).split(CR).join('');
+    const at = passes.indexOf('function makeTicket(');
+    const mk = at >= 0 ? passes.slice(at, passes.indexOf('\n}', at) + 2) : '';
+    yes('makeTicket ends a ticket thirty days from when it is made (#7957)',
+        /x:\s*Date\.now\(\)\s*\+\s*30\s*\*\s*86400000/.test(mk));
   }
 
   // ------------------------------------------- an id you already hold
@@ -413,7 +461,8 @@ const PID = 1893288986;
   {
     const OLD_SPARE = 555, NEW_SPARE = 556, NEXT_SPARE = 557;
     const home = {};
-    home[A] = { id: A, name: 'name-' + A, first: 1, seen: 1, played: 1, roles: [], profiles: [PID, 42, OLD_SPARE] };
+    home[A] = { id: A, name: 'name-' + A, first: 1, seen: 1, played: 1, roles: [], profiles: [PID, 42, OLD_SPARE],
+               chars: [{ id: PID, slot: 1 }, { id: 42, slot: 2 }], spare: OLD_SPARE };
     let table = clone(home);
     const answers = [];
     async function checkInAll(ids) {
@@ -447,16 +496,22 @@ const PID = 1893288986;
     yes('and still calls the first account\'s character somebody else\'s',
         notMine && notMine.code === 200 && notMine.obj.ok === false && notMine.obj.why === 'somebody else');
 
-    const store = { who: {} };
+    // The live server's own book, which the main menu reads (#6904).
+    const store = { who: {}, books: { main: {} } };
     store.who[String(NEW_SPARE)] = { name: 'Bryn', race: 'Nord', trade: 'smith', town: 'Karthwasten' };
     store.who['42'] = { name: 'Arven', race: 'Breton', trade: 'hunter', town: 'Dragon Bridge' };
     store.who[String(PID)] = { name: 'Ilsa', race: 'Imperial', trade: 'cook', town: 'Karthwasten' };
+    store.books.main = clone(store.who);
     const r = await roster(table, store, B);
     yes('/roster gives the menu card for the second account\'s character its name',
         r && r.code === 200 && r.obj.rows[String(NEW_SPARE)] && r.obj.rows[String(NEW_SPARE)].name === 'Bryn');
     yes('and hands back nothing about the first account\'s characters',
         r && !r.obj.rows['42'] && !r.obj.rows[String(PID)]);
 
+    // What /api/play/characters wrote meanwhile (test-play-characters.js runs
+    // it): B picked its spare, which became a character, and the next spare
+    // was minted. The door lets in what the lists hold (#6906).
+    Object.assign(table[B], { chars: [{ id: NEW_SPARE, slot: 1 }], spare: NEXT_SPARE });
     const banA = {};
     banA[A] = { banned: true };
     const door = await allowed(table, banA);
@@ -492,7 +547,7 @@ const PID = 1893288986;
     const two = {};
     two[A] = { id: A, profiles: [PID, OLD_SPARE], spare: OLD_SPARE, chars: [{ id: PID, slot: 1 }] };
     two[B] = { id: B, profiles: [] };
-    C.settle(two, B, { slots: 2, pk: () => false, revived: () => false });
+    C.settle(two, B, 'main', { slots: 2, pk: () => false, revived: () => false });
     yes('which is why the site mints the second account a spare of its own, never the first account\'s',
         two[B].spare > 0 && two[B].spare !== OLD_SPARE && two[B].spare !== PID);
   }
@@ -579,7 +634,8 @@ const PID = 1893288986;
     linked.json to get them back.
   */
   const changer = {};
-  changer[A] = { id: A, name: 'name-' + A, first: 1, seen: 1, played: 1, roles: [], profiles: [700, 701, 900] };
+  changer[A] = { id: A, name: 'name-' + A, first: 1, seen: 1, played: 1, roles: [], profiles: [700, 701, 900],
+                 chars: [{ id: 700, slot: 1 }, { id: 701, slot: 2 }], spare: 900 };
   // One Play by B the launcher's way: Door.Check with 700, the id played
   // last, then Prepare mints B its own spare 901, then every known id.
   async function playAsB(start, world) {
@@ -768,10 +824,10 @@ const PID = 1893288986;
 
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })().catch(function (e) {
-  console.log('FAIL  the route threw: ' + (e && e.stack || e));
+  console.log('FAIL  the route threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   console.log('');
   console.log(pass + ' passed, ' + (fail + 1) + ' failed');
-  process.exit(1);
+  process.exitCode = 1;
 });

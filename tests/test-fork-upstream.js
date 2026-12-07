@@ -181,8 +181,8 @@ async function main() {
 
 main().then(function () {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }).catch(function (e) {
-  console.log('FAIL  ' + (e && e.stack || e));
-  process.exit(1);
+  console.log('FAIL  ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
+  process.exitCode = 1;
 });

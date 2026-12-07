@@ -29,8 +29,9 @@ is gone. Friends, mutes, and journals are not.
 
 ## The bonus
 
-Work done while somebody from your party is in the same cell banks
-15% of that piece. At a whole piece it pays one extra. That is every
+Work done while somebody from your party is with you banks 15% of
+that piece. With you means in the same building or cave, or outdoors
+near enough to be in your Near you list. At a whole piece it pays one extra. That is every
 seventh piece when each piece is worth 1. A kill that is worth 4
 banks 0.6 of a piece.
 
@@ -58,12 +59,19 @@ Only the leader can do these three, with the buttons on P:
 On P, the leader sees Kick and Lead beside each other person, and
 Disband for the party. Everyone, the leader too, sees Leave.
 
+Kick and Disband ask for a second press within five seconds. The button
+names the action and the person or party. Changed party information,
+another action, or closing the panel cancels that confirmation. A held key
+does not confirm. If the party changes before the request arrives, review
+the current party and confirm again. Nothing is retried for you.
+
 ## Finding them
 
 A party member's name is green above their head. They have a marker
 on your map, and an arrow on the strip under the compass with how far
-away they are. Green on the strip means the same room. Gold means
-somewhere else. The strip is this server's, not Skyrim's compass.
+away they are. In the same room, the strip says "same room" after
+the distance and the name is green. Gold means somewhere else. The
+strip is this server's, not Skyrim's compass.
 
 Hiding their name, on [Voice](voice.md), hides the green name. The
 marker and the arrow stay.

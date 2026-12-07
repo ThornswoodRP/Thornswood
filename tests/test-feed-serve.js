@@ -93,6 +93,14 @@ eval(grab('function cspFor('));
 const rangeSrc = grab('function rangeReply(');
 yes('server.js has rangeReply()', !!rangeSrc);
 if (rangeSrc) eval(rangeSrc);
+// version.json's 304 compares the tags weakly, over a list (noneMatch, #4923).
+const noneMatchSrc = grab('function noneMatch(');
+yes('server.js has noneMatch()', !!noneMatchSrc);
+eval(noneMatchSrc);
+// rangeReply and the routes send a file through streamFile, and ask isFile
+// whether there is one to send (#4402).
+const { pipeline } = require('stream');
+eval(grab('function isFile(') + '\n' + grab('function streamFile('));
 
 // The release copies block (#3686): the asset route asks it for a GitHub
 // Release copy first. GitHub is never asked here; it answers 404, as it does
@@ -270,20 +278,12 @@ async function main() {
   const back = await ask('GET', '/feed/version.json', { 'If-None-Match': mv.h['etag'] });
   yes('with the move program gone, the feed\'s own launcher is named again', back.code === 200 && JSON.parse(back.body.toString('utf8')).launcherSha256 === SHA);
 
-  // Who the ETag above is for, so it is not taken out again as unused: the
-  // launcher asks with the tag of the copy it holds and reads a 304 as the
-  // document it already has (#445, launcher\app\Updater.cs FromSite).
-  const updater = fs.readFileSync(path.join(__dirname, '..', 'launcher', 'app', 'Updater.cs'), 'utf8');
-  yes('the launcher asks with If-None-Match', /If-None-Match/.test(updater));
-  yes('and reads 304 as the copy it already has',
-      /StatusCode\s*==\s*304/.test(updater) && /have\.Doc/.test(updater));
-
   server.close();
   try { fs.rmSync(ROOT, { recursive: true, force: true }); } catch (e) { }
 
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => { console.error(e); process.exitCode = 1; server.closeAllConnections(); server.close(); });

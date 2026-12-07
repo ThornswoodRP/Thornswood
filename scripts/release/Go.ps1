@@ -77,8 +77,6 @@ $ProgressPreference    = 'SilentlyContinue'
 
 $Here    = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $Here '..\vps\Vps.ps1')
-# The hold the voice restart writes while voice is stopped (#5155).
-. (Join-Path $Here '..\vps\ServerHold.ps1')
 # Text from the repo goes in with CRLF line endings on every machine, as every
 # release has carried it (ShippedBytes.ps1, #2903).
 . (Join-Path $Here 'ShippedBytes.ps1')
@@ -210,7 +208,12 @@ function Remove-RetiredOverlays([string]$UiDir, [string]$UiSrc) {
 # CRLF like every other text file the release carries (ShippedBytes.ps1).
 function Write-ThornswoodHints([string]$LinesMd, [string]$Out) {
   $md = [IO.File]::ReadAllText($LinesMd)
-  $md = [regex]::Replace($md, '<!--[\s\S]*?-->', '')
+  # Comments out until none is left, and an opener with no end hides the
+  # rest: one pass can join two halves into a new opener (#5641). The same
+  # steps as noComments in site\lib\pages.js.
+  do { $was = $md; $md = [regex]::Replace($md, '<!--[\s\S]*?-->', '') } while ($md -cne $was)
+  $open = $md.IndexOf('<!--')
+  if ($open -ge 0) { $md = $md.Substring(0, $open) }
   $hints = New-Object System.Collections.Generic.List[string]
   $list = $false
   foreach ($l in ($md -split "\r?\n")) {
@@ -539,41 +542,8 @@ $kept = Update-KeptCopies $Game $script:installed.ToArray() $script:removed.ToAr
 if ($kept -lt 0) { Note 'no Profile folder beside this game folder, so no launcher keeps copies here' }
 else { Note "$kept file(s) the launcher keeps a copy of now match what was just installed, so Play will not put an older copy back" }
 
-# -------------------------------------------------------------- load order --
-Head 'Load order'
-
-# MCMHelper.esp is a hundred byte stub whose only job is to exist so MCM Helper
-# has a plugin to hang its menus off. It is sitting in the list disabled, which
-# is what breaks QuickLoot's settings quest and every other MCM Helper menu in
-# the build. Turning it on cannot break anything: it has no masters and no
-# records worth the name.
-#
-# Nothing else here gets touched. The other disabled lines are patches for mods
-# that are genuinely not installed (Wyrmstooth, Mysticism, a couple of SunHelm
-# patches), and enabling a plugin whose masters are missing is how you get a
-# crash on load rather than a fixed menu.
-# Derived from the game folder's install root, not a fixed C:\Thornswood, so
-# the MCMHelper enable lands in the same Profile the launcher on this machine
-# reads when the install is on another drive.
-$installRoot = Split-Path -Parent $Game
-$orderFiles = @(
-  (Join-Path $installRoot 'Profile\LocalAppData\Plugins.txt'),
-  (Join-Path $installRoot 'Profile\Default\plugins.txt')
-)
-foreach ($f in $orderFiles) {
-  if (-not (Test-Path -LiteralPath $f)) { continue }
-  $lines = [IO.File]::ReadAllLines($f)
-  $hit = $false
-  for ($i = 0; $i -lt $lines.Count; $i++) {
-    if ($lines[$i].Trim() -eq 'MCMHelper.esp') { $lines[$i] = '*MCMHelper.esp'; $hit = $true }
-  }
-  if ($hit) {
-    [IO.File]::WriteAllLines($f, $lines, (New-Object Text.UTF8Encoding($false)))
-    Note "enabled MCMHelper.esp in $(Split-Path -Leaf $f)"
-  } else {
-    Note "MCMHelper.esp already enabled in $(Split-Path -Leaf $f)"
-  }
-}
+# The collection owns the plugin lists. MCMHelper.esp loads after its
+# SkyUI_SE.esp master in the recorded order; do not switch it on here.
 
 # ------------------------------------------------------------------ server --
 if (-not $SkipServer) {
@@ -618,8 +588,8 @@ if (-not $SkipServer) {
   $voiceUrl = 'https://thornswood.net/voice/health'
   $vh = VoiceUp $voiceUrl
   # voice-server.js answers /health through the site with {"ok":true} and
-  # nothing more (#3806); the counts go only to a caller on the box, and the
-  # restart below prints that answer. Anything else answering 200 there is
+  # nothing more (#3806); the counts go only to a caller on the box, and
+  # Install-Voice.ps1 prints that answer. Anything else answering 200 there is
   # not the voice service (Caddy handing the path to the site, say), so it is
   # said as such rather than counted as up.
   $vhDoc = $null; $vhWhy = ''
@@ -636,61 +606,12 @@ if (-not $SkipServer) {
     Bad '  that is Caddy or the service itself; the raw port is shut on purpose and proves nothing'
   }
 
-  <#
-    The voice service carries text chat now as well as audio, so it has to be
-    the current copy. Two things were wrong with how this did that.
-
-    It read voice-server.js from the tools folder. The real one moved into
-    voice months ago and the copy left behind at the top went stale, so
-    running this pushed an old build over a good one.
-
-    And the restart below had three literal vertical tab bytes in it, where a
-    backslash-v had been eaten by whatever wrote the file: the path it handed
-    node was C:\Thornswood-Voice<VT>oice-server.js, which cannot exist. Since
-    it killed the running service first, this did not fail to restart voice.
-    It stopped voice and left it stopped.
-
-    It now restarts the scheduled task rather than launching node loose. A
-    loose node and the task's own restart timer both want port 7778, and the
-    loser dies quietly while the winner keeps serving whatever it was already
-    running, which is the exact failure that hid days of changes.
-  #>
-  $vsrc = Join-Path $Here '..\..\voice\voice-server.js'
-  if (Test-Path -LiteralPath $vsrc) {
-    Invoke-ThornswoodNative { & scp -o BatchMode=yes -o StrictHostKeyChecking=yes $vsrc "$User@${Vps}:C:/Thornswood-Voice/voice-server.js" } 2>&1 | Out-Null
-    if ($LASTEXITCODE -eq 0) {
-      $restart = (Get-ThornswoodHoldScript -Script 'Go.ps1') + @'
-$ProgressPreference = 'SilentlyContinue'
-# Held from the stop until it is started again (#5155, ServerHold.ps1).
-Set-ThornswoodHold -Target 'Thornswood Voice' -Why 'restarting voice on the new voice-server.js' -By $HoldBy
-Stop-ScheduledTask -TaskName 'Thornswood Voice' -EA SilentlyContinue
-Get-CimInstance Win32_Process |
-  Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*voice-server*' } |
-  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-for ($i = 0; $i -lt 20; $i++) {
-  # Asked of the port list rather than by connecting: a connect that throws
-  # read as free here, with nothing said. Every listener is listed and
-  # filtered, because -LocalPort with nothing on it is an error, not an
-  # empty answer. A list that cannot be read stops this run, said, before
-  # the task is started into a port that may still be taken.
-  try { $busy = @(Get-NetTCPConnection -State Listen -ErrorAction Stop | Where-Object { $_.LocalPort -eq 7778 }).Count -gt 0 }
-  catch { Clear-ThornswoodHold -Target 'Thornswood Voice'; 'could not list the ports in use, so the voice task was not started again: ' + $_.Exception.Message; exit 1 }
-  if (-not $busy) { break }
-  Start-Sleep -Milliseconds 500
-}
-Start-ScheduledTask -TaskName 'Thornswood Voice' -EA SilentlyContinue
-Start-Sleep -Seconds 2
-Clear-ThornswoodHold -Target 'Thornswood Voice'
-try { (Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:7778/health' -TimeoutSec 5).Content }
-catch { 'voice did not answer its own health check' }
-'@
-      $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($restart))
-      $r = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" "pwsh -NoProfile -EncodedCommand $e" } 2>&1
-      Note ("voice: " + (($r | Where-Object { $_ }) -join ' '))
-    } else {
-      Bad 'could not copy the voice service to the VPS over ssh'
-    }
-  }
+  # Voice is read here, never changed (#4621). Until then this part copied
+  # voice-server.js alone over the live one, without headlines.js, which it
+  # requires, and without any of Install-Voice.ps1's checks, then stopped
+  # every node on the box running a voice-server, the dev service included.
+  # Voice goes to the box only through Install-Voice.ps1, by the gate's
+  # Install-Voice verb.
 
   $remote = @'
 $ProgressPreference = 'SilentlyContinue'

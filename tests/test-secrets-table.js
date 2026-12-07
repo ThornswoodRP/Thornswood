@@ -94,10 +94,12 @@ const want = [
   ['the site secret', /^Site `secret`$/],
   ['the Discord client secret', /client secret/i],
   ['the Discord bot token', /bot token/i],
-  ['the #news webhook', /#news webhook/i],
-  ['the dev updates webhook', /dev updates webhook/i],
+  // #7494 renamed #news to #updates in the Discord; the row says so.
+  ['the #updates webhook', /#updates webhook/i],
+  ['the #staff-news webhook', /#staff-news webhook/i],
   ['the voice join token key', /voice/i],
   ['the backup passphrase', /backup passphrase/i],
+  ['the join pass key', /join pass/i],
   ['GitHub access', /github/i],
   ['VPS access', /vps access/i],
   ['code signing', /signing/i]
@@ -346,11 +348,16 @@ yes('every path a row names outside the repo is one a script uses, ' + placed + 
 // ----------------------------------------------------------- nothing is a value ---
 const shapes = [
   ['a Discord webhook address', /discord(?:app)?\.com\/api\/webhooks\//i],
-  ['a GitHub token', /\bgh[opsu]_[A-Za-z0-9]{10,}/],
+  ['a GitHub token', /\bgh[opsu]_[A-Za-z0-9]{10,}|\bghs_[0-9]{1,12}_[A-Za-z0-9_.-]{100,}/],
   ['a public or private SSH key', /ssh-(?:ed25519|rsa)\s+AAAA|-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['a Discord id or any long number', /\b\d{17,}\b/],
   ['a key shaped run of letters and digits', /\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{24,}\b/]
 ];
+// An installation token of the shape GitHub gives since 2 Oct 2026: ghs_,
+// the App's id, an underscore and a JWT (#6188). Built here so this file
+// holds none.
+const installToken = 'ghs' + '_' + '1234567' + '_' + 'eyJ' + 'x'.repeat(120) + '.' + 'y'.repeat(300) + '.' + 'z-_'.repeat(20);
+yes('the GitHub token shape catches an installation token of GitHub\'s new shape', shapes[1][1].test(installToken));
 shapes.forEach(function (s) { yes('the section carries nothing that looks like ' + s[0], section.length > 0 && !s[1].test(section)); });
 
 // And the house rules for anything people read.
@@ -359,4 +366,4 @@ yes('the section never says player', !/\bplayers?\b/i.test(section));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

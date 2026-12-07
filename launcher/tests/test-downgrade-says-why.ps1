@@ -150,7 +150,7 @@ Yes 'Steam not starting says so on the card' ($wait -match 'Stop\("Steam did not
 # 1.6.1170's own download, which a first build is made from.
 Yes '1.6.1170''s files already downloaded says on the card that nothing needs downloading' ($run -match 'status\("1\.6\.1170''s files are already downloaded\. Thornswood''s own folder is made from them next\."\);')
 Yes 'TypeIntoConsole asks Steam through AskSteam' ($type -match 'AskSteam\("steam://open/console", log\);')
-$reask = $type.IndexOf('if (!reopened && (DateTime.Now - start).TotalSeconds > 8)')
+$reask = $type.IndexOf('if (!reopened && Stopwatch.GetElapsedTime(start).TotalSeconds > 8)')
 $check = $type.IndexOf('if (h == IntPtr.Zero) continue;')
 Yes 'Steam is asked again halfway before the check for a window, so a Steam with no window is asked twice' ($reask -ge 0 -and $check -gt $reask)
 Yes 'with no window at all it asks for Steam''s main window too' ($type -match 'MainWindow\(\) == IntPtr\.Zero \? "steam://open/main" : "steam://open/console"')
@@ -242,7 +242,8 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-downgrade-why-' + [Gui
 $null = New-Item -ItemType Directory -Force -Path $work
 try {
     $asm = $null
-    try { $asm = Add-LauncherType -Source $probe }
+    $failure = [IO.File]::ReadAllText((Join-Path $AppPath 'Failure.cs')).Replace('namespace Thornswood', 'namespace Probe')   # Run's catches say through Failure (#4633)
+    try { $asm = Add-LauncherType -Source $probe, $failure }
     catch { $out = $_.Exception.Message }
     Yes 'the lifted text compiles with the .NET SDK the launcher builds with' ($null -ne $asm)
     if (-not $asm) { $out -split "`n" | ForEach-Object { Write-Host "      $_" }; Done }

@@ -70,6 +70,7 @@ namespace Thornswood
 
         static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "--audio-shutdown") return ShutdownCases.Run();
             if (args.Length > 0 && args[0] == "--hrtf") return HrtfTool.Run(args);
             string clockArg = "real", wireArg = "ws";
             double jitter = -1;
@@ -157,17 +158,38 @@ namespace Thornswood
                 case "refuse": Sock(c).Refuse(); break;
                 case "say": Sock(c).Say(c.GetProperty("msg").GetRawText()); break;
                 case "close": Sock(c).CloseFromService(); break;
+                case "send-outcome": Sock(c).SendOutcome = Str(c, "answer"); break;
+                case "mix-status":
+                    using (var status = JsonDocument.Parse(VoiceAudio.Last?.MixStatus() ?? "{}"))
+                        Emit(w => { w.WriteString("ev", "mix-status"); w.WritePropertyName("value"); status.RootElement.WriteTo(w); });
+                    break;
                 case "hear":
                 {
-                    var levels = new List<KeyValuePair<string, double>>();
+                    bool fresh = c.TryGetProperty("fresh", out JsonElement read) && read.GetBoolean();
+                    var names = new List<string>();
+                    var tones = new List<double>();
                     foreach (JsonElement t in c.GetProperty("tones").EnumerateArray())
-                        levels.Add(new KeyValuePair<string, double>(t.GetRawText(), VoiceAudio.Last == null ? 0 : VoiceAudio.Last.Hear(t.GetDouble())));
+                    {
+                        names.Add(t.GetRawText());
+                        tones.Add(t.GetDouble());
+                    }
+                    string status = null;
+                    VoiceAudio audio = VoiceAudio.Last;
+                    double[] levels = audio == null ? new double[tones.Count] : audio.Hear(tones.ToArray(), fresh, out status);
                     Emit(w =>
                     {
                         w.WriteString("ev", "heard");
                         w.WriteStartObject("levels");
-                        foreach (var kv in levels) w.WriteNumber(kv.Key, kv.Value);
+                        for (int i = 0; i < names.Count; ++i) w.WriteNumber(names[i], levels[i]);
                         w.WriteEndObject();
+                        if (status != null)
+                        {
+                            using (var capture = JsonDocument.Parse(status))
+                            {
+                                w.WritePropertyName("capture");
+                                capture.RootElement.WriteTo(w);
+                            }
+                        }
                     });
                     break;
                 }
@@ -342,6 +364,7 @@ namespace Thornswood
     /// </summary>
     sealed class FakeSocket : WebSocket
     {
+        public string SendOutcome = "";
         readonly int n;
         readonly object gate = new object();
         public readonly TaskCompletionSource<WebSocket> Dialling = new TaskCompletionSource<WebSocket>();
@@ -442,6 +465,10 @@ namespace Thornswood
 
         public override Task SendAsync(ArraySegment<byte> buffer, WebSocketMessageType messageType, bool endOfMessage, CancellationToken cancellationToken)
         {
+            if (SendOutcome == "sync-fail") throw new WebSocketException(WebSocketError.ConnectionClosedPrematurely);
+            if (SendOutcome == "fault") return Task.FromException(new WebSocketException(WebSocketError.ConnectionClosedPrematurely));
+            if (SendOutcome == "cancel") return Task.FromCanceled(new CancellationToken(true));
+            if (SendOutcome == "pending") return new TaskCompletionSource<bool>().Task;
             if (State != WebSocketState.Open) throw new WebSocketException("not open");
             string text = Encoding.UTF8.GetString(buffer.Array, buffer.Offset, buffer.Count);
             Driver.Emit(w => { w.WriteString("ev", "sent"); w.WriteNumber("n", n); w.WritePropertyName("msg"); w.WriteRawValue(text); });

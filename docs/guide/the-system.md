@@ -4,16 +4,22 @@ Part of the [Developer Guide](../../Developer-Guide.md), the index of every page
 
 How the pieces fit together. The pages from Set up a machine to Release to main are the path. The letters in [The tools, A to O](tools.md) are the tools.
 
+## Contents
+
+- [What Thornswood is](#what-thornswood-is)
+- [The pieces](#the-pieces)
+- [One Skyrim of its own](#one-skyrim-of-its-own)
+- [Where things are written down](#where-things-are-written-down)
+
 ## What Thornswood is
 
 Thornswood is a modded co-op Skyrim roleplay server on SkyMP, the server
 authoritative multiplayer for Skyrim Special Edition. It is Patrick's, in an
 alpha that is open by application, becoming an RP server of its own,
 less strict than the big ones, with working NPCs, its own launcher, its own
-website and Discord, and a lore of its own (fifty years after the civil war,
-the Stormcloaks won, a High King over the Jarls, the Thalmor expelled, the
-Empire back under a trade treaty with one embassy). Characters live on the
-server, not in save files. During the playtest they are throwaway.
+website and Discord. The setting is 4E 205, after the Skyrim Civil War and
+the Dragon Crisis, while the Jarls choose a successor to Eirik Ravensgard.
+Characters live on the server, not in save files. During the playtest they are throwaway.
 
 The words we use, and the rule that every change ships as one complete
 release, launcher, game files and server together, are in How work moves.
@@ -22,11 +28,11 @@ release, launcher, game files and server together, are in How work moves.
 
 | Piece | Where | What it is |
 | --- | --- | --- |
-| Source repo | github.com/ThornswoodRP/Thornswood (private), clone at `C:\Users\<you>\Downloads\Thornswood-Repo` | Launcher source, plugins, site, bot, every script |
+| Source repo | github.com/ThornswoodRP/Thornswood (private), cloned as [Clone the repository](set-up-a-machine.md#clone-the-repository) says | Launcher source, plugins, site, bot, every script |
 | Feed store | On the VPS beside the feed the site serves: `C:\Thornswood-Docs\feed\{version.json, published.json, launchers.txt, history\}` and the same under `feed-dev`. Each machine's working copy is `%LOCALAPPDATA%\Thornswood\feed\main` and `\dev` | `version.json` (the feed, served at `/feed[-dev]/version.json`), `published.json` (the pack baseline), every launcher version the channel published, and each replaced file, none of those three served. Ship receives and sends them through `scripts\release\Feed-Store.ps1` (#907). Until then they were the `Thornswood-Releases` GitHub repository and its two clones |
 | Downloads | On the VPS, `C:\Thornswood-Docs\feed\assets` and `feed-dev\assets`, served at `https://thornswood.net/feed[-dev]/assets/<sha256>` | Every pack, launcher exe and client runtime a feed names, one file per sha256, one folder per channel (`docs\FEED.md` "Downloads come from the site") |
 | Launcher | `launcher\app\*.cs` + `launcher\app\*.axaml`, published by `scripts\release\Build-Launcher.ps1` with `dotnet publish` (Native AOT) from `launcher\app\Thornswood.csproj` (#4823) | Avalonia app, installed by Velopack, at `<drive>:\Thornswood\Launcher\Thornswood.exe` (C: on most machines); profile, config and packs under that folder. The scripts find the install on whichever fixed drive holds it; `-Root` overrides |
-| Dev build | `<drive>:\Thornswood-DevBuild`, beside the main install, put there by the main launcher's Play page Server dropdown | Same exe, `config.json` says `Channel: dev`, `UpdateBranch: dev`, port 7787, voice 7789. Staff roles only (Owner, Dev, Gamemaster, Moderator, Loremaster) |
+| Dev build | `<drive>:\Thornswood-DevBuild`, beside the main install, put there by the main launcher's Play page Server dropdown | Same exe, `config.json` says `Channel: dev`, `UpdateBranch: dev`, port 7787, voice 7789. Staff roles only (the site's access.dev list, in `site/config.example.json`) |
 | Game | `<Root>\Game`, Thornswood's own folder, which the launcher builds from the Steam copy of Skyrim Special Edition and what Vortex deployed from the Nexus collection (see One Skyrim of its own) | The launcher will not Play from the Steam copy itself. Thornswood's own loose files live in `Data\Platform` (plugins in `Plugins\thornswood-*.js`, page in `UI\`) and `Data\SKSE\Plugins\Thornswood.ini` |
 | Plugins | `game\plugins\thornswood-{front,emotes,mark,voice}.js`, UI in `game\ui` | Skyrim Platform JavaScript. Idle unless the client points at our server and the launcher left a fresh session note |
 | Game server | VPS play.thornswood.net, `C:\Thornswood-Server`, UDP/TCP 7777, resources 3000, task `Thornswood Server` | skymp5-server with `gamemode.js`; the door reads its allowed list from the site |
@@ -71,6 +77,8 @@ SkyrimPlatform DLLs, the CEF host and `TESModPlatform.pex`, were all another
 launcher's builds, copied across from the Steam copy on every rebuild and then
 patched by text. None of them had come from Vortex and none had come from
 here.
+
+### The game folder
 
 **The folder.** The launcher makes `<Root>\Game` itself (`launcher\app\OwnGame.cs`,
 Settings, Maintenance, "Thornswood's own Skyrim folder"). With the Thornswood
@@ -170,6 +178,8 @@ the Vortex profile's lists as of the folder's last update, and are the
 reference load order a release carries (`Get-ShipLoadOrderDir`). Ship checks
 the client in `<Root>\Game` against `records\client-build.json`.
 
+### Behavior files and bodies
+
 **The behavior files and the bodies, built on each computer.** The behavior
 files (the animations for the mod list, Nemesis' output until 29 September)
 and the bodies BodySlide builds are other people's work: Precision's and True
@@ -230,6 +240,8 @@ files: never packed, never in the installer and never listed as removed, so
 no update deletes what an install built. Ship's "Animation and body files"
 step runs `Build-Generated.ps1 -DryRun` on the ship root and stops both
 channels when the collection installed there could not build them.
+
+### Ship roots, the Skyrim build and the dev channel
 
 **The folder a release is built from (issue #2019).** Each channel's ship root
 (`Where.ps1 ShipRoot` and `ShipRootDev`, recorded by `Setup-ShipMachine.ps1

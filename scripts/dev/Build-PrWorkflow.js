@@ -73,12 +73,17 @@ function build(src) {
   const tested = /\n  # ALREADY TESTED \(#3182[\s\S]*?\n  tested:\n[\s\S]*?\n\n(?=  # )/.exec(body);
   if (!tested) { fail('build.yml no longer has its "tested" job before the gate and launcher jobs'); }
   body = body.replace(tested[0], '\n');
-  // The gate's pick and the tree checks wait for it in build.yml (#5292),
-  // the gate's shares wait for it and the pick (#5183), and the launcher job
-  // waits for it and the pick's path rule (#5292).
+  // The pick and bot harnesses wait for it in build.yml (#5292, #5958),
+  // the gate's shares and the tree checks wait for it and the pick (#5183,
+  // #7115), and the launcher job waits for it and the pick's path rule (#5292).
   const waits = "    needs: tested\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' }}\n";
-  if (body.split(waits).length !== 3) { fail('build.yml no longer has the tested condition on exactly the pick and tree checks jobs'); }
+  if (body.split(waits).length !== 3) { fail('build.yml no longer has the tested condition on exactly the pick and bot jobs'); }
   body = body.split(waits).join('');
+  // The tree checks lay the build the pick laid (#7115), so they run once
+  // the pick passed, as they do on main.
+  const treeWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' }}\n";
+  if (body.split(treeWaits).length !== 2) { fail('build.yml no longer has the tree checks waiting for the tested and pick jobs, and running only when the pick passed'); }
+  body = body.replace(treeWaits, "    needs: pick\n");
   const shareWaits = "    needs: [tested, pick]\n    if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.shares != '[]' }}\n";
   if (body.split(shareWaits).length !== 2) { fail('build.yml no longer has the gate\'s shares waiting for the tested and pick jobs, and skipped when the pick gave none'); }
   body = body.replace(shareWaits, "    needs: pick\n    if: ${{ needs.pick.outputs.shares != '[]' }}\n");
@@ -90,6 +95,34 @@ function build(src) {
   if (body.split(launcherWaits).length !== 2) { fail('build.yml no longer has the launcher job waiting for the tested job, and on Linux when the pick\'s path rule says it has nothing to build'); }
   body = body.replace(launcherWaits, "    needs: pick\n    if: ${{ !cancelled() }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n");
   if (/needs\.tested|needs: \[?tested|^  tested:/m.test(code(body))) { fail('the pull request build still names the tested job'); }
+  /*
+    NO "landed" JOB ON A PULL REQUEST (#6537). build.yml's job "landed"
+    checks the privacy date against the commit that landed on main. A pull
+    request's commit, and the merge queue's, is GitHub's test merge, whose
+    date is not the landed one; the gate's site/tests/test-page-changed.js
+    checks the page there.
+  */
+  const landed = /\n  # THE LANDED PRIVACY DATE \(#6537[\s\S]*?\n  landed:\n[\s\S]*?\n\n(?=  # )/.exec(body);
+  if (!landed) { fail('build.yml no longer has its "landed" job after the tested job'); }
+  body = body.replace(landed[0], '\n');
+  if (/^  landed:/m.test(code(body)) || code(body).indexOf('Check-PrivacyDay') >= 0) { fail('the pull request build still has the landed job'); }
+  // A derivation change can use the retained Dev measurements after checking
+  // their original catalogue. Only the PR gates need its ancestor commit.
+  const treeJob = /\n  checks:\n[\s\S]*?(?=\n  \w[\w-]*:\n|$)/.exec(body);
+  if (!treeJob) { fail('build.yml no longer has its tree checks job'); }
+  let tree = swap(treeJob[0], '          persist-credentials: false\n',
+    '          persist-credentials: false\n          fetch-depth: 0\n          filter: blob:none\n',
+    'the tree checkout without persisted credentials');
+  tree = swap(tree, '          & python tests/test-merchant-role-data.py\n',
+    '          & python tests/test-merchant-role-candidate.py\n' +
+    '          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n' +
+    '          & python scripts/dev/Check-MerchantRoleCandidate.py --allow-candidate\n',
+    'the exact merchant role tests');
+  tree = swap(tree,
+    '          & python scripts/dev/Build-MerchantRoleTables.py --check\n' +
+    '          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n',
+    '', 'the exact role catalogue check covered by the candidate checker');
+  body = body.replace(treeJob[0], () => tree);
   /*
     ONE OF THE THREE CHECKS MAIN'S RULESET REQUIRES (#3683, Patrick's A on
     q-3683-required-check, 27 Oct 2026; the other two are test-tasks.yml's
@@ -113,8 +146,19 @@ function build(src) {
     are skipped when the change reaches no harness (shares=[]), and that skip
     counts as passed only when the pick said exactly that and the pick itself
     passed; any other skip, a failure or a cancel cannot merge. The tree
-    checks always run and always have to pass. The gate's Linux shares (#5293) the same
+    checks and the complete bot suite (#5958) always run and must pass. The gate's Linux shares (#5293) the same
     way: skipped counts only when the pick gave none (linux_shares=[]).
+
+    A PULL REQUEST HELD IN THE QUEUE (#7111). GitHub's merge queue lands a
+    pull request that was made a draft, or had auto-merge turned off, after
+    it entered the queue. On the queue's run this job first runs
+    scripts/dev/Queue-Hold.js, which fails it for such a pull request, so
+    the queue lets it go. It reads the pull request when this job runs, the
+    last of the build, and its header says why that is enough. It also fails
+    a Claude session's branch that changes what runs on the box and has no
+    Main card for its head (#6392), judging by main's verb lists and
+    records/remote-commands.json, so it checks those out at the queue's base
+    with the script and Auto-Merge.js, whose rules it uses.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
   body = body.replace(/\n*$/, '\n') + [
@@ -124,15 +168,41 @@ function build(src) {
     '  # Build-PrWorkflow.js, which says why.',
     '  result:',
     '    name: Build check result',
-    '    needs: [pick, checks, launcher, gate, gate-linux]',
+    '    needs: [pick, checks, launcher, gate, gate-linux, bot]',
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
+    '    # Queue-Hold.js reads the pull request, its timeline, files and',
+    '    # comments (#7111, #6392).',
+    '    permissions:',
+    '      contents: read',
+    '      pull-requests: read',
+    '      issues: read',
     '    steps:',
-    '      - name: The tree checks, the launcher build and the gate passed',
+    '      - name: Check out the queue hold',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+    '        with:',
+    '          ref: ${{ github.event.merge_group.base_sha }}',
+    '          persist-credentials: false',
+    '          sparse-checkout: |',
+    '            scripts/dev/Queue-Hold.js',
+    '            scripts/ops/Auto-Merge.js',
+    '            scripts/vps/gate/verbs.json',
+    '            scripts/release/nexus-verbs.json',
+    '            records/remote-commands.json',
+    '          sparse-checkout-cone-mode: false',
+    '      - name: Nobody held the pull request after it entered the queue',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+    '        run: node scripts/dev/Queue-Hold.js',
+    '      - name: The tree checks, bot harnesses, launcher build and gate passed',
     '        env:',
     '          PICK: ${{ needs.pick.result }}',
     '          CHECKS: ${{ needs.checks.result }}',
+    '          BOT: ${{ needs.bot.result }}',
     '          BUILD: ${{ needs.launcher.result }}',
     '          GATE: ${{ needs.gate.result }}',
     "          GATE_LINUX: ${{ needs['gate-linux'].result }}",
@@ -142,12 +212,14 @@ function build(src) {
     '        run: |',
     '          echo "Pick the gate harnesses: $PICK"',
     '          echo "Tree checks: $CHECKS"',
+    '          echo "Bot harnesses: $BOT"',
     '          echo "Launcher builds: $BUILD (the change reaches it: $REACHES_LAUNCHER)"',
     '          echo "Gate harnesses, every share: $GATE (shares: $SHARES)"',
     '          echo "Gate harnesses on Linux, every share: $GATE_LINUX (shares: $LINUX_SHARES)"',
     '          ok=1',
     '          [ "$PICK" = success ] || ok=0',
     '          [ "$CHECKS" = success ] || ok=0',
+    '          [ "$BOT" = success ] || ok=0',
     '          [ "$BUILD" = success ] || ok=0',
     '          if [ "$GATE" != success ]; then',
     '            if [ "$GATE" = skipped ] && [ "$PICK" = success ] && [ "$SHARES" = "[]" ]; then echo "The gate was skipped: the change reaches no gate harness (#5292)"; else ok=0; fi',
@@ -156,7 +228,7 @@ function build(src) {
     '            if [ "$GATE_LINUX" = skipped ] && [ "$PICK" = success ] && [ "$LINUX_SHARES" = "[]" ]; then echo "The gate on Linux was skipped: the change reaches no harness that runs there (#5293)"; else ok=0; fi',
     '          fi',
     '          if [ "$ok" = 1 ]; then exit 0; fi',
-    '          echo "::error::the pick, the tree checks, the launcher build or a share of the gate did not pass, so this pull request may not merge"',
+    '          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build or a share of the gate did not pass, so this pull request may not merge"',
     '          exit 1',
     '',
   ].join('\n');
@@ -180,10 +252,16 @@ function build(src) {
   return head + body;
 }
 if (require.main === module) {
+  const code = cli();
+  if (code !== undefined) process.exitCode = code;
+}
+// Run as a program. A function, so a stop is a return and not node's exit
+// function, which can hang on Node 24 (#6036).
+function cli() {
   const want = build(fs.readFileSync(SRC, 'utf8'));
   const have = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8').split('\r\n').join('\n') : '';
   if (process.argv.indexOf('--check') >= 0) {
-    if (have !== want) { console.error('build-pr.yml is stale: run node scripts/dev/Build-PrWorkflow.js'); process.exit(1); }
+    if (have !== want) { console.error('build-pr.yml is stale: run node scripts/dev/Build-PrWorkflow.js'); return 1; }
     console.log('build-pr.yml matches build.yml');
   } else {
     fs.writeFileSync(OUT, want);

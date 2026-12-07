@@ -60,7 +60,8 @@ const wheelSaid = /open the emote wheel with ([A-Z])\b[^.]*then search for Lute,
 yes('it sends people to the wheel instead: a key, then a search for the three', !!wheelSaid);
 yes('the rest of the list is still there',
     note.indexOf('Typing in another window') >= 0 &&
-    note.indexOf('Mod settings menus reset') >= 0 &&
+    note.indexOf('The instrument menu resets every session') >= 0 &&
+    note.indexOf('chfshVariousActions keep theirs') >= 0 &&
     note.indexOf('NPCs keep moving') >= 0 &&
     note.indexOf('You cannot save') >= 0);
 
@@ -126,9 +127,10 @@ yes('the wheel lists Lute, Flute and Drum, played by Skyrim\'s own idles',
     /name: 'Flute',\s*event: 'IdleFluteStart'/.test(list) &&
     /name: 'Drum',\s*event: 'IdleDrumStart'/.test(list));
 yes('those three ask for the made instrument before they play',
-    /lute:\s*\{\s*id:\s*0x1d9b/.test(emotes) &&
-    /flute:\s*\{\s*id:\s*0xd62/.test(emotes) &&
-    /drum:\s*\{\s*id:\s*0x287f/.test(emotes) &&
+    /lute:\s*\{\s*forms:\s*\[\[0xdabab,\s*INSTRUMENT_FILE\]\]/.test(emotes) &&
+    /flute:\s*\{\s*forms:\s*\[\[0xdaba7,\s*INSTRUMENT_FILE\]\]/.test(emotes) &&
+    /drum:\s*\{\s*forms:\s*\[\[0xdaba9,\s*INSTRUMENT_FILE\]\]/.test(emotes) &&
+    emotes.includes("const INSTRUMENT_FILE = 'Skyrim.esm';") &&
     /getItemCount/.test(emotes) &&
     /You need /.test(emotes));
 yes('an emote idle this character did not just ask for is dropped',
@@ -139,20 +141,18 @@ yes('standing up still works while the wheel is open, and not while a name is be
     /k\.toLowerCase\(\) === standChar/.test(read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-emotes.js'))));
 
 /*
-  The instruments a person can actually hold are the three this plugin adds,
-  because they are the only instruments anybody can make. Skyrim's own lute,
-  drum and flute are MISC records and cannot be held at all.
+  The three playable instruments are Skyrim's plain records. The generated
+  recipe table must show that the Woodwright can make each of them.
 */
-const gm = require('./gamemode-tables.js').joined(read(GM));
 const made = {};
 // The gamemode reads RECIPES_BY_ID from game/gamemode-tables (#5191).
 const BOOK = require('./gamemode-tables.js').table('RECIPES_BY_ID');
 Object.keys(BOOK).forEach(function (k) {
-  const m = /^([0-9a-f]+):PlayFluteLuteDrum\.esp$/.exec(BOOK[k].out || '');
+  const m = /^(daba7|dabab|daba9):Skyrim\.esm$/.exec(BOOK[k].out || '');
   if (m) made[BOOK[k].name] = m[1];
 });
-yes('a flute, a lute and a drum can be made, and all three are ' + PLUGIN + '\'s',
-    made.Flute === 'd62' && made.Lute === '1d9b' && made.Drum === '287f');
+yes('a Woodwright can make Skyrim’s plain flute, lute and drum',
+    made.Flute === 'daba7' && made.Lute === 'dabab' && made.Drum === 'daba9');
 
 // ------------------------------------------------------------ the plugin
 /*
@@ -239,4 +239,4 @@ if (!fs.existsSync(espPath)) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

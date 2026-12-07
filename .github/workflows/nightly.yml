@@ -18,8 +18,10 @@
 # Any failure opens an issue on the board, or adds to the one already open,
 # and the first night everything passes closes it (Nightly-Issue.ps1),
 # with a link to the run; the last lines of each harness job name every
-# harness that failed and the ten slowest. Runs at 03:00 Mountain (09:00
-# UTC), when nobody is playing, and by hand from the Actions tab.
+# harness that failed and the ten slowest. Runs at 9:00 AM UTC, when nobody
+# is playing, and by hand from the Actions tab. GitHub's schedule is in UTC
+# and does not move with daylight saving, so in Mountain time that is 2:00 AM
+# in winter (MST) and 3:00 AM in summer (MDT) (#4290).
 #
 # Three jobs since #2357. On 12 Oct the one job that ran everything used 43
 # of its 45 minutes, nearly all of it the harnesses (692 of them, 2,587 s
@@ -67,14 +69,16 @@ jobs:
       # works out the launcher's number from when its sources last changed
       # (scripts\release\LauncherVersion.ps1, #5179), which a shallow checkout
       # cannot say.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
       # The .NET 10 SDK publishes the launcher (#4823), pinned for the reason
       # build.yml gives.
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
 
@@ -147,6 +151,12 @@ jobs:
           $env:THORNSWOOD_FORK_REQUIRED = '1'
           node tests\test-2483-kept-npcs.js
           $code = $LASTEXITCODE
+          node game\tests\test-3080-flora-blocked.js
+          if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+          node scripts\tests\test-2262-equip-attempt-setting.js
+          if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
+          node scripts\tests\test-3078-containers-empty.js
+          if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = $LASTEXITCODE }
           git -c core.longpaths=true submodule deinit -q -f engine/skymp
           if ($code -eq 0 -and -not $fetched) { $code = 1 }
           exit $code
@@ -325,6 +335,21 @@ jobs:
           node scripts/dev/Check-AppPermissions.js
           exit $LASTEXITCODE
 
+      # #7269: the engine fork's workflows, held to their tags by the step
+      # below as this repository's are. The fork's default branch, its
+      # .github\workflows only, into a folder no earlier step reads; the
+      # fork is public, so nothing is sent with it.
+      - name: Check out the engine fork's workflows
+        if: ${{ !cancelled() }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ThornswoodRP/skymp
+          path: engine-fork
+          persist-credentials: false
+          sparse-checkout: |
+            .github/workflows
+          sparse-checkout-cone-mode: false
+
       - name: Each action pin is the commit its tag names
         if: ${{ !cancelled() }}
         shell: pwsh
@@ -338,33 +363,74 @@ jobs:
           # followed to its commit; a pin whose tag names another commit, or
           # a tag that is not there, is named with every line that carries
           # it. tests\test-4165-pin-tags.ps1 runs it against a stand-in GitHub.
+          # Then the engine fork's (#7269), both run whatever the first said.
           .\scripts\dev\Check-ActionPins.ps1 -Run
+          $ours = $LASTEXITCODE
+          .\scripts\dev\Check-ActionPins.ps1 -Run -WorkflowDir engine-fork\.github\workflows
+          $fork = $LASTEXITCODE
+          exit ([int]($ours -ne 0 -or $fork -ne 0))
+
+  shares:
+    # How many harness shares the night runs, said once (#4298). The
+    # harnesses job's matrix, its -Of and its name, and the harness report's
+    # count of the reports it waits for all come from here. Until #4298 the
+    # matrix listed the shares while -Of, the job name and -Expect each typed
+    # 2 by hand, so a share dropped from the matrix left -Of 2 and the other
+    # share's harnesses never ran, on a green night. Another share is one
+    # more here and nothing else.
+    name: Count the harness shares
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      list: ${{ steps.count.outputs.list }}
+      count: ${{ steps.count.outputs.count }}
+    steps:
+      - name: Count the harness shares
+        id: count
+        shell: pwsh
+        run: |
+          $shares = 2
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('list=' + (ConvertTo-Json -Compress -InputObject @(1..$shares)))
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('count=' + $shares)
 
   harnesses:
-    # The test harnesses, in shares (#2357). One job for each entry under
-    # shard, each on a runner of its own with 45 minutes of its own; another
-    # share is one more number in the list, and Nightly-Harnesses.ps1 is told
-    # how many there are. fail-fast off: one share failing must not cancel
-    # the other, whose list of what failed is half the night's answer.
-    name: Test harnesses (${{ matrix.shard }} of 2)
+    # The test harnesses, in shares (#2357). One job for each share the
+    # "shares" job lists, each on a runner of its own with 45 minutes of its
+    # own; -Of and the name take the count from the matrix itself
+    # (strategy.job-total), as the gate's shares do in build.yml (#4298).
+    # fail-fast off: one share failing must not cancel the other, whose list
+    # of what failed is half the night's answer.
+    name: Test harnesses (${{ matrix.shard }} of ${{ strategy.job-total }})
+    needs: shares
     # Each share is a build check's worth of harnesses, on a runner of its own.
     runs-on: windows-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # The content build, an artifact of a merge release.
+      actions: read
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: ${{ fromJSON(needs.shares.outputs.list) }}
     steps:
       # Every commit and tree, no old file contents (about a second more than
       # a shallow one, measured 1 Nov 2026): the harnesses run the release
       # scripts on this checkout, and they work out the launcher's number
       # from when its sources last changed (scripts\release\LauncherVersion.ps1,
       # #5179), which a shallow checkout cannot say.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
+      # The content build (#5191, stage 4): the newest a merge release kept,
+      # laid over the checkout as the gate's shares lay it (build.yml, "Lay
+      # the newest content build"), since nothing it writes is committed.
+      - name: Lay the newest content build
+        uses: ./.github/actions/lay-content
 
       - name: Install the eslint the lint harness copies
         if: ${{ !cancelled() }}
@@ -399,8 +465,8 @@ jobs:
           # whole clock still fits, so the list of what failed is printed
           # before the job could be cancelled.
           # One report (#5295): each share keeps a test case for every check,
-          # and the job "Harness report" merges both shares' into one.
-          .\scripts\dev\Nightly-Harnesses.ps1 -Shard ${{ matrix.shard }} -Of 2 -BudgetSeconds 2400 -Report (Join-Path $env:RUNNER_TEMP 'harness-report\share.xml')
+          # and the job "Harness report" merges every share's into one.
+          .\scripts\dev\Nightly-Harnesses.ps1 -Shard ${{ matrix.shard }} -Of ${{ strategy.job-total }} -BudgetSeconds 2400 -Report (Join-Path $env:RUNNER_TEMP 'harness-report\share.xml')
 
       - name: Keep this share's report for the harness report
         if: ${{ !cancelled() }}
@@ -408,7 +474,7 @@ jobs:
         # report job names this share as having left no report and is red,
         # so the failure is said where the report is read.
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: harness-report-${{ matrix.shard }}
           path: ${{ runner.temp }}/harness-report/share.xml
@@ -418,11 +484,12 @@ jobs:
           retention-days: 1
 
   harness-report:
-    # The night's checks in one report (#5295): both shares' merged, kept
+    # The night's checks in one report (#5295): every share's merged, kept
     # with the run, and every failing check named by harness on the run's
-    # page. A share that left no report is named and turns this red.
+    # page. A share that left no report is named and turns this red; how
+    # many it waits for is the "shares" job's count (#4298).
     name: Harness report
-    needs: harnesses
+    needs: [shares, harnesses]
     if: ${{ !cancelled() && needs.harnesses.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -431,23 +498,27 @@ jobs:
     outputs:
       failed: ${{ steps.merge.outputs.failed }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the merge script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/dev/Merge-HarnessReports.ps1
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Fetch the shares' reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: harness-report-*
           path: ${{ runner.temp }}/harness-reports
       - name: Merge the shares' reports into one
         id: merge
         shell: pwsh
+        env:
+          SHARES: ${{ needs.shares.outputs.count }}
         run: |
           $in = Join-Path $env:RUNNER_TEMP 'harness-reports'
           New-Item -ItemType Directory -Path $in -Force | Out-Null
           $failed = Join-Path $env:RUNNER_TEMP 'harness-failed.md'
-          .\scripts\dev\Merge-HarnessReports.ps1 -Path $in -Expect 2 -Out (Join-Path $env:RUNNER_TEMP 'harness-report.xml') -Title 'Nightly harnesses' -Failed $failed
+          .\scripts\dev\Merge-HarnessReports.ps1 -Path $in -Expect ([int]$env:SHARES) -Out (Join-Path $env:RUNNER_TEMP 'harness-report.xml') -Title 'Nightly harnesses' -Failed $failed
           $code = $LASTEXITCODE
           # The list goes on as this job's output "failed" whether or not
           # every share's report came: a share that left none is named in
@@ -460,7 +531,7 @@ jobs:
           exit $code
       - name: Keep the merged report with the run
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: harness-report
           path: ${{ runner.temp }}/harness-report.xml
@@ -479,65 +550,28 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
       - name: Run the bot harnesses
         shell: pwsh
         run: |
-          # The two Python ones import bot.py for real, so they need the
-          # library the bot runs on. They were written to be run by hand and,
-          # like every harness above before this file existed, had never run
-          # anywhere: nothing was checking the bot's startup on a pull request.
-          #
-          # An install that fails must fail the step (#1344). A soft pass here
-          # made a green nightly that never ran the bot harnesses. A harness
-          # that fails is red, and so is a missing venv or a pip that could
-          # not install what the bot runs on.
-          #
-          # From requirements.txt, the file Install-Bot.ps1 installs on the
-          # VPS, so the versions tested here are the versions the bot runs.
-          #
-          # Into a venv of this run's own, never the machine's Python.
+          # The same hash-pinned dependencies and runner as pull requests.
+          # Install into this run's venv, never the machine's Python.
           $venv = Join-Path $env:RUNNER_TEMP 'bot-venv'
           python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $py = Join-Path $venv 'Scripts\python.exe'
-          if (-not (Test-Path $py)) {
-            Write-Host '::error::could not make a venv for the bot harnesses, so they did not run'
-            exit 1
-          }
+          if (-not (Test-Path $py)) { throw 'could not make the bot harness venv' }
           & $py -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: -r bot\requirements.txt
-          if ($LASTEXITCODE -ne 0) {
-            Write-Host '::error::could not install discord.py from the hash-pinned bot\requirements.txt (a hash that does not match stops it, #2190), so the bot harnesses did not run'
-            exit 1
-          }
-          #
-          # Each on a clock, as in the step above: 300 seconds, then it and
-          # everything it started are killed and it is named, and the rest
-          # still run. Their output comes straight through as it is written.
-          #
-          # In UTF-8, as the bot itself runs (BotService.cs, Install-Bot.ps1)
-          # and as tests\bot-python.js runs it: the output goes to a pipe
-          # here, and Windows Python writes a pipe in the ANSI code page, so a
-          # harness that printed a channel name with an emoji in it died on
-          # the print (test-post-rules, test-wipe-channels, 23 Oct).
-          $env:PYTHONIOENCODING = 'utf-8'
-          $env:DISCORD_TOKEN = 'not-a-real-token'
-          $PER_HARNESS = 300
-          $bad = 0
-          foreach ($t in (Get-ChildItem bot/tests -Filter 'test-*.py' -File | Sort-Object Name)) {
-            Write-Host ("--- {0}" -f $t.Name)
-            $p = Start-Process -FilePath $py -ArgumentList ('"' + $t.FullName + '"') -NoNewWindow -PassThru
-            $null = $p.Handle
-            if (-not $p.WaitForExit($PER_HARNESS * 1000)) {
-              & taskkill.exe /T /F /PID $p.Id 2>&1 | Out-Null
-              $bad++; Write-Host ("::error file={0}::harness timed out after {1}s and was killed" -f $t.FullName, $PER_HARNESS)
-            }
-            elseif ($p.ExitCode -ne 0) { $bad++; Write-Host ("::error file={0}::harness failed (exit {1})" -f $t.FullName, $p.ExitCode) }
-          }
-          if ($bad) { exit 1 }
-          Write-Host 'every bot harness passed'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./scripts/dev/Run-BotHarnesses.ps1 -Python $py
 
   board:
     # Told last, once every job above has ended, passed or failed (#2357).
@@ -550,7 +584,9 @@ jobs:
     # harness share stops starting harnesses inside its own budget and
     # prints the list itself.
     name: Put the night on the board
-    needs: [nightly, harnesses, harness-report, bot]
+    # Every other job, shares too (#7453): a failed shares job is a failed
+    # night in its own name, not only a skipped harnesses job.
+    needs: [nightly, shares, harnesses, harness-report, bot]
     # Main only, as "nightly" above says (#3550).
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: windows-latest
@@ -560,12 +596,13 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Put a failure on the board
-        if: ${{ needs.nightly.result != 'success' || needs.harnesses.result != 'success' || needs.harness-report.result != 'success' || needs.bot.result != 'success' }}
+        if: ${{ needs.nightly.result != 'success' || needs.shares.result != 'success' || needs.harnesses.result != 'success' || needs.harness-report.result != 'success' || needs.bot.result != 'success' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -578,11 +615,11 @@ jobs:
           # pointing to it), opened when none is. Issues #905 and #1120.
           # The comment lists each failed test, its FAIL lines and the
           # command that runs it alone, from the harness report (#4178).
-          Write-Host ('checks: ${{ needs.nightly.result }}, harnesses: ${{ needs.harnesses.result }}, harness report: ${{ needs.harness-report.result }}, bot: ${{ needs.bot.result }}')
+          Write-Host ('checks: ${{ needs.nightly.result }}, shares: ${{ needs.shares.result }}, harnesses: ${{ needs.harnesses.result }}, harness report: ${{ needs.harness-report.result }}, bot: ${{ needs.bot.result }}')
           .\scripts\dev\Nightly-Issue.ps1 -Result failure
 
       - name: Close the failure when every check passed
-        if: ${{ needs.nightly.result == 'success' && needs.harnesses.result == 'success' && needs.harness-report.result == 'success' && needs.bot.result == 'success' }}
+        if: ${{ needs.nightly.result == 'success' && needs.shares.result == 'success' && needs.harnesses.result == 'success' && needs.harness-report.result == 'success' && needs.bot.result == 'success' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

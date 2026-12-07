@@ -1,12 +1,19 @@
 <#
-  Check-CollectionRules.ps1
+.SYNOPSIS
+  Whether the plugin rules the Nexus collection carries hold a clean install to a plugin list's order.
 
-      .\scripts\mods\Check-CollectionRules.ps1
+.DESCRIPTION
+  .\scripts\mods\Check-CollectionRules.ps1
       .\scripts\mods\Check-CollectionRules.ps1 -List "$env:LOCALAPPDATA\Skyrim Special Edition\plugins.txt"
       .\scripts\mods\Check-CollectionRules.ps1 -Collection <collection.json or its folder> -List <plugins.txt> -Data <Data folder>
+      .\scripts\mods\Check-CollectionRules.ps1 -Root <a Thornswood install>
 
   Whether the plugin rules the Nexus collection carries hold a clean install
   to a plugin list's order. Entry 274 on the To Do List.
+
+  -Root is the Thornswood install the defaults are under (Where.ps1 Install
+  when it is not given): -List is its Profile\Default\plugins.txt, -Data its
+  Game\Data, and the collection's address is read from its config.json.
 
   WHY IT EXISTS. Revisions 2 to 4 of the old ombo2a collection carried no
   plugin rules at all, so a first-time person installed, got whatever order
@@ -23,7 +30,7 @@
   that and the new plugin floats, which is the same load order mismatch this
   entry exists to stop, arriving one revision later with nobody connecting
   the two." Nothing read the rules against a list, so nothing would have said
-  so. This does. It says NO, and exits 1, for any of five things:
+  so. This does. It says NOT HELD, and exits 1, for any of five things:
 
     - a full plugin the list enables that no rule names. It floats. The next
       upload needs a rule loading it after the full plugin above it.
@@ -93,7 +100,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Stop-Check([string]$m) {
   Write-Host ''
-  Say "  STOP. $m" 'Red'
+  Write-Output "  STOP. $m"
   Write-Host ''
   exit 1
 }
@@ -109,16 +116,27 @@ Write-Host "  THORNSWOOD  -  do the collection's plugin rules hold this list's o
 Write-Host ''
 
 # ------------------------------------------------------------ the collection --
-# The address comes out of this machine's config.json, as Check-ShipReady
-# reads it, and falls back to the one the launcher ships with (Config.Collection
-# in launcher\app\Config.cs). The newest revision Vortex has installed is the one
-# read, and it is named in the output, because a stale revision was the whole
-# problem on 22 September.
+# The address comes out of this machine's config.json. A missing file may use
+# the launcher's default (Config.Collection in launcher\app\Config.cs); a
+# failed read or parse may not. Name the newest installed revision in the
+# output so a stale revision cannot be mistaken for the one just checked.
 $revision = 0
 $collectionFolder = ''
 if (-not $Collection) {
   $url = ''
-  try { $url = [string](Get-Content -LiteralPath (Join-Path $Root 'config.json') -Raw | ConvertFrom-Json).CollectionUrl } catch { }
+  $configPath = Join-Path $Root 'config.json'
+  try { $configText = [IO.File]::ReadAllText($configPath) }
+  catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { $configText = $null }
+  catch [UnauthorizedAccessException] { Stop-Check "cannot read config at ${configPath}: access denied." }
+  catch [IO.IOException] { Stop-Check "cannot read config at ${configPath}: file I/O failed." }
+  catch { Stop-Check "cannot read config at ${configPath}: $($_.Exception.GetBaseException().GetType().Name)." }
+  if ($null -ne $configText) {
+    # JSON parser errors can include the input. Only report a fixed reason.
+    if ([string]::IsNullOrWhiteSpace($configText)) { Stop-Check "invalid JSON in config at ${configPath}: the file is empty." }
+    try { $config = ConvertFrom-Json -InputObject $configText -ErrorAction Stop }
+    catch { Stop-Check "invalid JSON in config at ${configPath}: could not parse it." }
+    $url = [string]$config.CollectionUrl
+  }
   if (-not $url) { $url = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf' }
   $slug = Get-CollectionSlug $url
   # A Vortex database that does not read, or a moved staging folder whose
@@ -165,7 +183,7 @@ if (-not (Test-Path -LiteralPath $Collection -PathType Leaf)) {
     # Only a .7z needs 7-Zip. A .zip is opened with what .NET has, so on a
     # machine without 7-Zip an empty .zip still holds no collection.json, and
     # saying 7-Zip is missing would send somebody to install it for nothing.
-    if ($archives[0].Extension -ne '.zip' -and -not (Get-SevenZipPath)) { $why = 'reading a .7z needs 7-Zip and this machine has none' }
+    if ($archives[0].Extension -ne '.zip' -and -not (Find-SevenZip)) { $why = 'reading a .7z needs 7-Zip and this machine has none' }
     Stop-Check ("no loose collection.json in {0}, and none could be read out of {1}: {2}. Unpack it and pass the collection.json with -Collection." -f $collectionFolder, $archives[0].Name, $why)
   }
   Stop-Check "no collection.json at $Collection"
@@ -189,6 +207,28 @@ if ($null -ne $doc -and $doc.PSObject.Properties.Name -contains 'pluginRules' -a
     $doc.pluginRules.PSObject.Properties.Name -contains 'plugins' -and $null -ne $doc.pluginRules.plugins) {
   $rules = @($doc.pluginRules.plugins)
 }
+
+# A name in a rule's after or before list is a string, or an object holding it
+# in a name field, the way the Nexus layout reader (NexusLayout.cs) reads one.
+# Made text as it stood, an object came out as "@{name=...}" and its rule was
+# lost (#4515). Each rule is read once here, so the order check below and the
+# loop check (PluginRuleLoops.ps1) both see the plugins' names.
+function Get-RuleEntryName($entry) {
+  if ($null -eq $entry) { return '' }
+  if ($entry -is [string]) { return $entry.Trim() }
+  if ($entry.PSObject.Properties.Name -contains 'name') { return "$($entry.name)".Trim() }
+  return ''
+}
+$rules = @(foreach ($r in $rules) {
+  if ($null -eq $r -or -not ($r.PSObject.Properties.Name -contains 'name')) { continue }
+  $read = [ordered]@{ name = "$($r.name)" }
+  foreach ($side in 'after', 'before') {
+    if ($r.PSObject.Properties.Name -contains $side) {
+      $read[$side] = [string[]]@(foreach ($e in @($r.$side)) { $n = Get-RuleEntryName $e; if ($n) { $n } })
+    }
+  }
+  [pscustomobject]$read
+})
 
 # Every rule as edges, A loads before B. The collection writes names in lower
 # case and the list does not, so everything compares without case.
@@ -298,9 +338,9 @@ function AfterRuleLine([string]$before, [string]$after) {
   return ('Exact next after-rule: { "name": "' + $after.ToLowerInvariant() + '", "after": ["' + $before.ToLowerInvariant() + '"] }')
 }
 function Verdict([string]$what, [string[]]$lines) {
-  if ($null -eq $lines -or $lines.Count -eq 0) { Say ("  yes   " + $what) 'Green'; return }
+  if ($null -eq $lines -or $lines.Count -eq 0) { Write-Output ("  yes   " + $what); return }
   $script:problems += $lines.Count
-  Say ("  NO    " + $what) 'Red'
+  Write-Output ("  NO    " + $what)
   foreach ($l in $lines) { Say ("          " + $l) 'Yellow' }
 }
 
@@ -416,14 +456,14 @@ if ($edges.Count -eq 0) {
 
 Write-Host ''
 if ($script:problems -eq 0) {
-  Say "  HELD. A clean install that keeps these rules puts this list's full plugins in this list's order." 'Green'
+  Write-Output "  HELD. A clean install that keeps these rules puts this list's full plugins in this list's order."
   if ($full.Count) {
     Say ("  The chain ends at {0}. A plugin added to the collection later needs a rule loading it after that one, or it floats." -f $full[$full.Count - 1]) 'DarkGray'
   }
   Write-Host ''
   exit 0
 }
-Say ("  NOT HELD. {0} problem(s) above. A clean install that keeps these rules will not come out in this list's order." -f $script:problems) 'Red'
+Write-Output ("  NOT HELD. {0} problem(s) above. A clean install that keeps these rules will not come out in this list's order." -f $script:problems)
 Say '  Either the list is out of the server''s order, or the collection needs a rule in its next upload. The lines above name the plugins.' 'DarkGray'
 Write-Host ''
 exit 1

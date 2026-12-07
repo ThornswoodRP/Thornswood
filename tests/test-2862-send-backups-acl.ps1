@@ -43,10 +43,16 @@ function Rel([string]$p) { $p.Substring($Repo.Length + 1) }
 
 # The harnesses are left out: tests\ and a product's own tests folder,
 # launcher\tests\ (#5341), which name the very things they look for.
+# The scripts read are the ones git tracks, named by git rather than found by
+# walking the working tree (#5634): a walk went down into temp\, where
+# another harness in the same share makes and removes its scratch, and a
+# folder gone between being listed and being read stopped this one. git
+# names no scratch, nothing untracked and no file inside the engine fork.
 $harnesses = '^([^\\/]+[\\/])?tests[\\/]'
-$skip = '[\\/](\.git|node_modules|temp|worktrees|engine)[\\/]'
-$files = @(Get-ChildItem -LiteralPath $Repo -Recurse -File -Include *.ps1, *.psm1 |
-    Where-Object { (Rel $_.FullName) -notmatch $harnesses -and $_.FullName -notmatch $skip })
+$tracked = @(& git -C $Repo ls-files -- '*.ps1' '*.psm1')
+if ($LASTEXITCODE -ne 0) { throw "git ls-files in $Repo said $LASTEXITCODE, so the scripts to read are not known" }
+$files = @($tracked | Where-Object { $_ -notmatch $harnesses } |
+    ForEach-Object { Get-Item -LiteralPath (Join-Path $Repo $_) })
 Yes "there are scripts to read ($($files.Count))" ($files.Count -gt 50)
 
 # ---- no item ACL method, in code or in text sent to the box ---------------------------
@@ -117,6 +123,15 @@ Yes '-Status checks the key pair and its lock, and logs in with the send''s own 
     $send.Contains('& $sftp -b $batch @Login ') -and $send.Contains('-v -b $empty @Login ') -and
     $send.Contains("[IO.File]::WriteAllText(`$empty, '')") -and $send.Contains("-y -P '' -f `$Key") -and $send.Contains('Get-Acl -LiteralPath $Key') -and
     ([regex]::Matches($send, '-o IdentitiesOnly|''IdentitiesOnly=yes''')).Count -eq 1)
+# On 26 Nov 2026 the VM read a marker that held "<sha256> <size>" in its
+# body before sftp had written the body, and set a whole backup aside
+# (#6895). The marker is empty and says both in its name, so it is whole the
+# moment it exists; the jail allows no rename to send it any other way.
+$sendCode = $send -replace '(?s)<#.*?#>', ''
+Yes 'the marker after each file is empty and named <name>.<sha256>.<size>.done, never written with a body' (
+    $sendCode.Contains("`$markName = `$f.Name + '.' + `$sha + '.' + `$f.Length + '.done'") -and $sendCode.Contains('[IO.File]::WriteAllBytes($mark, [byte[]]@())') -and
+    $sendCode.Contains("('put `"' + `$mark + '`" `"' + `$markName + '`"')") -and $sendCode -notmatch 'WriteAllText\(\$mark' -and
+    $sendCode.IndexOf("('put `"' + `$f.FullName") -lt $sendCode.IndexOf("('put `"' + `$mark"))
 # PowerShell 7 hands a native program the text it is given: -N '""' locked
 # the drop key with two quote marks, the task could not sign with it, and the
 # VM refused every file on 11 Nov 2026. No script passes '""' to ssh-keygen,

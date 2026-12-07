@@ -11,11 +11,15 @@
   here it was a line nobody would have grepped for, sitting next to one that
   was.
 
-  So this one filters nothing. It copies the tail of each log into
-  Thornswood-Repo\logs and tells you where it put them.
+  So this one filters nothing unless asked to. It copies the tail of each
+  log into Thornswood-Repo\logs and tells you where it put them.
 
-      .\Get-Logs.ps1                pull the last 4000 lines of each
+      .\Get-Logs.ps1                pull the last 4000 lines of each, from the last 2 days
       .\Get-Logs.ps1 -Lines 40000   pull a lot more
+      .\Get-Logs.ps1 -Days 5        the rolled generations written in the last 5 days
+      .\Get-Logs.ps1 -Days 0        every rolled generation the box keeps
+      .\Get-Logs.ps1 -Match "Loading character,chargen"
+                                    only the lines holding any of those words, the last -Lines of them
       .\Get-Logs.ps1 -All           pull the whole thing, however big it is
 
   What comes back:
@@ -28,16 +32,30 @@
       door.log      the door: who it let in and what the site said
       voice.log     the voice and register service
       health.json   what the voice service says about itself right now
+      deploy-<id>.log  the box deploy agent's log of each of the last ten
+                    Deployments to this server (#6149)
+      deploy-<id>.server.log  what the game server's log said during each of
+                    them, which the agent keeps in the server's private
+                    folder and out of the log it serves (#5268)
 
   For every log that rolls (server, thornswood, voice, site, bot), its
   rolled generations come down too, under the same names: the box is asked
   once which of them it has, and exactly those are read, so a pull never
-  asks for a file that is not there. The rollers keep five, so that is .1
+  asks for a file that is not there. Only the ones written in the last
+  -Days days come down (2 unless said; 0 is all of them): see the note on
+  -Days below for why. The rollers keep five, so that is .1
   through .5 at most, except server.log, which server-log.js rolls by its
   time since #2349 (server.log.<when>, up to 30 days of them, newest first),
   and voice.log and thornswood.log, which it rolls the same way since #2166
   (up to 90 days of them).
   door.log does not roll, so only the current file is fetched.
+
+  What is in the folder afterwards is this pull and nothing older (#4477).
+  A copy of one of these logs that this pull did not write, because the
+  box does not have it now, a read failed, or it is outside the window, is
+  taken out of the folder and said, so an earlier pull's file never sits
+  under the same name beside fresh ones. Only these logs' own names are
+  touched: anything else in the folder, and logs\dev from a dev pull, stay.
 
   Nothing on the VPS is changed. Everything here is a read.
 #>
@@ -61,6 +79,30 @@ param(
       because the interesting thing is usually the difference.
     #>
     [switch]$Dev,
+    <#
+      THE WINDOW, IN DAYS (#7060). A rolled generation comes down only when
+      the box last wrote it inside the last -Days days, so it holds lines
+      from that window; the current file always comes. 0 brings every one.
+
+      Since server.log rolls by its time (#2349, up to 30 days kept) and
+      thornswood.log the same way (#2166, up to 90), a pull brought every
+      generation, each with its own -Lines tail: about 77 MB on 27 Nov 2026,
+      for -Lines 4000 and for -Lines 150000 alike, because each day's file
+      is shorter than either. The gate sends back at most 64 MB (Gate.ps1),
+      so from a cloud thread Get-Logs never came back at all, and the logs
+      of a playtest three days before (#6724) could not be read. A window
+      that is said is what makes a pull fit, and a day nobody asked about
+      does not come down.
+    #>
+    [int]$Days     = 2,
+    <#
+      ONLY THE LINES THAT HOLD ONE OF THESE (#7060). Words split on commas,
+      each matched as plain text, case aside, never as a pattern: the gate
+      takes no pipe or backslash in a line, so a pattern could not be said
+      through it anyway. The box keeps the matching lines of each file, the
+      last -Lines of them, and only those come down. Empty is every line.
+    #>
+    [string]$Match = '',
     [switch]$NoPause
 )
 
@@ -74,6 +116,8 @@ function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Ho
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here 'Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here 'Send-Script.ps1')
 $ErrorActionPreference = 'Continue'
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
@@ -102,11 +146,11 @@ $logs = @(
     # (Roll-Log, the site's in-process roll), or for server.log as
     # server.log.<when> (server-log.js, #2349), and they come down too.
     # door.log has no Rolls: it does not roll.
-    @{ Name = 'server.log'; Path = (Join-Path $srvRoot 'server.log'); What = 'the game server'; Rolls = $true }
+    @{ Name = 'server.log'; Path = "$srvRoot\server.log"; What = 'the game server'; Rolls = $true }
     # Thornswood's own lines and nothing else. server.log is about four fifths
     # engine noise on a normal day, so this is the one to read first and
     # server.log is where you go when the answer is not in it.
-    @{ Name = 'thornswood.log'; Path = (Join-Path $srvRoot 'thornswood.log'); What = 'the gamemode, without the engine noise'; Rolls = $true }
+    @{ Name = 'thornswood.log'; Path = "$srvRoot\thornswood.log"; What = 'the gamemode, without the engine noise'; Rolls = $true }
     <#
       THE DOOR'S OWN LOG, WHICH HAS NEVER COME DOWN WITH THE REST.
 
@@ -120,8 +164,8 @@ $logs = @(
       21 September: "still can't tp says no list". The answer to that was in
       private, and nothing fetched private.
     #>
-    @{ Name = 'door.log'; Path = (Join-Path $srvRoot 'private\door.log'); What = 'the door: who it let in and what the site said' }
-    @{ Name = 'voice.log';  Path = (Join-Path $voiceRoot 'voice.log');   What = 'voice and the character register'; Rolls = $true }
+    @{ Name = 'door.log'; Path = "$srvRoot\private\door.log"; What = 'the door: who it let in and what the site said' }
+    @{ Name = 'voice.log';  Path = "$voiceRoot\voice.log";   What = 'voice and the character register'; Rolls = $true }
     <#
       The site, added 23 September. It printed everything it worked out into
       a handle nobody held: no redirect on the task and no file anywhere on
@@ -132,12 +176,43 @@ $logs = @(
       keeping five, so site.log.1 to .5 are the older ones if the answer is
       not in the current one.
     #>
-    @{ Name = 'site.log';   Path = (Join-Path $docsRoot 'site.log');     What = 'the website and the Discord door'; Rolls = $true }
+    @{ Name = 'site.log';   Path = "$docsRoot\site.log";     What = 'the website and the Discord door'; Rolls = $true }
     # The bot has written this all along and nothing ever fetched it, which
     # is why the site watcher's startup line had to be read over ssh by hand.
     # In the bot's data folder since #1104, the one folder its account writes.
-    @{ Name = 'bot.log';    Path = (Join-Path $botRoot 'data\bot.log');  What = 'the Discord bot, the panel and the site watcher'; Rolls = $true }
+    @{ Name = 'bot.log';    Path = "$botRoot\data\bot.log";  What = 'the Discord bot, the panel and the site watcher'; Rolls = $true }
 )
+
+<#
+  THE DEPLOY AGENT'S LOGS (#6149).
+
+  The box deploy agent leaves the log of each Deployment it applies to this
+  server in the server's data folder as deploy-<Deployment id>.log, the
+  newest ten kept (tools/DeployAgent/Record.cs, PublishLog), and names it
+  as the Deployment's log_url on the resources port. That port is shut to a
+  cloud thread, and a Deployment's description stops at 140 characters, so
+  on 15 Nov 2026 the reason dev's build-1.3.68 failed was on the box and
+  nowhere a cloud thread could read it. They come down here under their
+  own names, the tail asked for as with every log; each is one
+  Deployment's, a few hundred lines at most.
+#>
+$deployDir = "$srvRoot\data"
+$deployLeaf = '^deploy-[A-Za-z0-9._-]+\.log$'
+
+<#
+  WHAT THE SERVER SAID DURING A DEPLOYMENT (#5268).
+
+  A Deployment's log is served to anybody on the resources port, so the
+  agent keeps the game server's own lines out of it: what server.log said
+  while a gamemode loaded, or before a start failed, carries Discord ids,
+  character and game data, and addresses. It keeps them in the server's
+  private folder, beside door.log, as deploy-<Deployment id>.server.log, the
+  newest ten kept (tools/DeployAgent/Record.cs, PublishQuotes), and the
+  Deployment's log says how many lines and that they are there. They come
+  down with the Deployment's log, under their own names.
+#>
+$quoteDir = "$srvRoot\private"
+$quoteLeaf = '^deploy-[A-Za-z0-9._-]+\.server\.log$'
 
 <#
   WHAT THE BOX HAS, asked once (#1605).
@@ -159,14 +234,28 @@ $wanted = foreach ($base in $logs) {
         (Split-Path -Leaf $base.Path).Replace("'", "''"),
         $(if ($base.ContainsKey('Rolls') -and $base.Rolls) { '$true' } else { '$false' })
 }
+# A generation the box last wrote before this is older than the window (-Days).
 $listing = @'
+$since = if (DAYS -gt 0) { (Get-Date).ToUniversalTime().AddDays(-DAYS) } else { [datetime]::MinValue }
 foreach ($w in @(WANTED)) {
     if (-not (Test-Path -LiteralPath $w.Dir -PathType Container)) { continue }
     $rx = '^' + [regex]::Escape($w.Leaf) + $(if ($w.Rolls) { '(\.\d+)?$' } else { '$' })
-    Get-ChildItem -LiteralPath $w.Dir -File | Where-Object { $_.Name -match $rx } | ForEach-Object { $_.FullName }
+    Get-ChildItem -LiteralPath $w.Dir -File |
+        Where-Object { $_.Name -match $rx -and ($_.Name -ieq $w.Leaf -or $_.LastWriteTimeUtc -ge $since) } |
+        ForEach-Object { $_.FullName }
 }
 '@
-$listing = $listing.Replace('WANTED', ($wanted -join ', '))
+$window = [Math]::Max(0, $Days)
+$listing = $listing.Replace('WANTED', ($wanted -join ', ')).Replace('DAYS', [string]$window)
+$listing += "`n" + @'
+if (Test-Path -LiteralPath 'DEPLOYDIR' -PathType Container) {
+    Get-ChildItem -LiteralPath 'DEPLOYDIR' -File | Where-Object { $_.Name -match 'DEPLOYLEAF' } | ForEach-Object { $_.FullName }
+}
+if (Test-Path -LiteralPath 'QUOTEDIR' -PathType Container) {
+    Get-ChildItem -LiteralPath 'QUOTEDIR' -File | Where-Object { $_.Name -match 'QUOTELEAF' } | ForEach-Object { $_.FullName }
+}
+'@.Replace('DEPLOYDIR', $deployDir.Replace("'", "''")).Replace('DEPLOYLEAF', $deployLeaf)
+$listing = $listing.Replace('QUOTEDIR', $quoteDir.Replace("'", "''")).Replace('QUOTELEAF', $quoteLeaf)
 
 <#
   One question to the box. Any failure there stops that question with exit 1
@@ -176,8 +265,8 @@ $listing = $listing.Replace('WANTED', ($wanted -join ', '))
 #>
 function Read-Box([string]$Remote) {
     $wrapped = "`$ErrorActionPreference = 'Stop'; `$ProgressPreference = 'SilentlyContinue'`ntry {`n$Remote`n} catch { [Console]::Error.WriteLine(`$_.Exception.Message); exit 1 }"
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($wrapped))
-    $said = @(Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $target "pwsh -NoProfile -EncodedCommand $enc" } 2>&1)
+    $farLine = Get-ThornswoodFarCommand -Script $wrapped
+    $said = @(Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $target $farLine } 2>&1)
     # What the box printed is the answer. What ssh or powershell wrote on
     # stderr is about the connection or the failure, never part of a log.
     [pscustomobject]@{
@@ -187,7 +276,17 @@ function Read-Box([string]$Remote) {
     }
 }
 
+# The words for -Match, each one plain text in single quotes on the box.
+$words = @(([string]$Match).Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$matching = if ($words.Count) { "@(" + (($words | ForEach-Object { "'" + $_.Replace("'", "''") + "'" }) -join ', ') + ")" } else { '' }
+
 Head 'Pulling'
+Say ("  {0}{1}" -f $(if ($window) { "the rolled generations written in the last $window day(s)" } else { 'every rolled generation the box keeps' }),
+     $(if ($words.Count) { ', only the lines holding ' + ($words -join ' or ') } else { '' })) 'DarkGray'
+
+# Every log file this pull writes, by its name here, so what it did not
+# write can be taken out of the folder at the end (#4477).
+$wrote = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
 
 $box = Read-Box $listing
 if ($box.Code -ne 0) {
@@ -195,29 +294,43 @@ if ($box.Code -ne 0) {
     Say ("  could not ask the VPS which logs it has. ssh exit {0}: {1}" -f $box.Code, $why) 'Red'
 } else {
     $onBox = @($box.Answer | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    foreach ($base in $logs) {
-        # The current file, then its rolled generations oldest last, the way
-        # they sit on the box.
+    # The deploy agent's logs ride the same loop as one more "log" whose
+    # files are exactly the ones the box named, newest first.
+    $deployLogs = @($onBox | Where-Object {
+        (Split-Path -Parent $_) -ieq $deployDir -and (Split-Path -Leaf $_) -match $deployLeaf
+    } | Sort-Object -Descending)
+    $deployQuotes = @($onBox | Where-Object {
+        (Split-Path -Parent $_) -ieq $quoteDir -and (Split-Path -Leaf $_) -match $quoteLeaf
+    } | Sort-Object -Descending)
+    $sets = @($logs) + @(@{ Deploy = $deployLogs })
+    foreach ($base in $sets) {
         $files = New-Object System.Collections.Generic.List[object]
-        if ($onBox | Where-Object { $_ -ieq $base.Path }) {
-            [void]$files.Add(@{ Name = $base.Name; Path = $base.Path; What = $base.What })
+        if ($base.ContainsKey('Deploy')) {
+            foreach ($p in $base.Deploy) { [void]$files.Add(@{ Name = (Split-Path -Leaf $p); Path = $p; What = 'the deploy agent, one Deployment' }) }
+            foreach ($p in $deployQuotes) { [void]$files.Add(@{ Name = (Split-Path -Leaf $p); Path = $p; What = 'what the game server said during one Deployment' }) }
         } else {
-            Say ("  {0,-14} not on the VPS at {1}" -f $base.Name, $base.Path) 'Red'
-        }
-        if ($base.ContainsKey('Rolls') -and $base.Rolls) {
-            $rolled = @(foreach ($p in $onBox) {
-                if ($p.StartsWith($base.Path + '.', [StringComparison]::OrdinalIgnoreCase)) {
-                    $n = $p.Substring($base.Path.Length + 1)
-                    if ($n -match '^\d{1,18}$') { [pscustomobject]@{ N = [long]$n; Path = $p } }
+            # The current file, then its rolled generations oldest last, the way
+            # they sit on the box.
+            if ($onBox | Where-Object { $_ -ieq $base.Path }) {
+                [void]$files.Add(@{ Name = $base.Name; Path = $base.Path; What = $base.What })
+            } else {
+                Say ("  {0,-14} not on the VPS at {1}" -f $base.Name, $base.Path) 'Red'
+            }
+            if ($base.ContainsKey('Rolls') -and $base.Rolls) {
+                $rolled = @(foreach ($p in $onBox) {
+                    if ($p.StartsWith($base.Path + '.', [StringComparison]::OrdinalIgnoreCase)) {
+                        $n = $p.Substring($base.Path.Length + 1)
+                        if ($n -match '^\d{1,18}$') { [pscustomobject]@{ N = [long]$n; Path = $p } }
+                    }
+                })
+                # server.log rolls by its time since #2349, server.log.<when>,
+                # newest the biggest; the numbered ones the rollers keep, .1 the
+                # newest, sort after them.
+                $dated = { $_.N -ge 1000000000000 }
+                foreach ($g in ($rolled | Sort-Object @{ Expression = { if (& $dated) { 0 } else { 1 } } },
+                                                       @{ Expression = { if (& $dated) { -$_.N } else { $_.N } } })) {
+                    [void]$files.Add(@{ Name = ($base.Name + '.' + $g.N); Path = $g.Path; What = ('older ' + $base.Name) })
                 }
-            })
-            # server.log rolls by its time since #2349, server.log.<when>,
-            # newest the biggest; the numbered ones the rollers keep, .1 the
-            # newest, sort after them.
-            $dated = { $_.N -ge 1000000000000 }
-            foreach ($g in ($rolled | Sort-Object @{ Expression = { if (& $dated) { 0 } else { 1 } } },
-                                                   @{ Expression = { if (& $dated) { -$_.N } else { $_.N } } })) {
-                [void]$files.Add(@{ Name = ($base.Name + '.' + $g.N); Path = $g.Path; What = ('older ' + $base.Name) })
             }
         }
 
@@ -236,7 +349,19 @@ if ($box.Code -ne 0) {
               hand back one enormous string with the tail applied to nothing.
             #>
             $tail = if ($All) { '' } else { " -Tail $Lines" }
-            $read = Read-Box ("Get-Content -LiteralPath '{0}'{1}" -f $f.Path.Replace("'", "''"), $tail)
+            $at = $f.Path.Replace("'", "''")
+            <#
+              With -Match the box picks the lines (Select-String reads the file
+              where it is) and keeps the last -Lines of them, so only those
+              cross; a file with none comes down empty.
+            #>
+            $ask = if ($matching) {
+                $last = if ($All) { '' } else { " | Select-Object -Last $Lines" }
+                "@(Select-String -LiteralPath '{0}' -SimpleMatch -Pattern {1} | ForEach-Object {{ `$_.Line }}){2}" -f $at, $matching, $last
+            } else {
+                "Get-Content -LiteralPath '{0}'{1}" -f $at, $tail
+            }
+            $read = Read-Box $ask
 
             # A read that failed is said, and nothing is written for it. A roll
             # between the question and the read is the one ordinary way to get
@@ -260,9 +385,37 @@ if ($box.Code -ne 0) {
             #>
             $got = $read.Answer
             Set-Content -LiteralPath $dest -Value $got -Encoding UTF8
+            [void]$wrote.Add($f.Name)
             $size = (Get-Item -LiteralPath $dest).Length
             Say ("  {0,-14} {1,7:n0} lines  {2,9:n0} bytes   {3}" -f $f.Name, $got.Count, $size, $f.What) 'Gray'
         }
+    }
+}
+
+<#
+  AN EARLIER PULL'S COPIES (#4477).
+
+  A log this pull did not write keeps no file here: not one the box does
+  not have now, not one whose read failed, not a rolled generation the box
+  has since dropped or that is outside the window. Each is the name of one
+  of the logs above, one of its rolled generations, or a deploy agent's
+  log, and was left by an earlier pull, so beside this pull's files it
+  would read as current. It is taken out and said. A copy that will not go
+  is said too, as still being the earlier pull's.
+#>
+$ours = @(foreach ($base in $logs) {
+    '^' + [regex]::Escape($base.Name) + $(if ($base.ContainsKey('Rolls') -and $base.Rolls) { '(\.\d{1,18})?$' } else { '$' })
+}) + @($deployLeaf, $quoteLeaf)
+$stale = @(Get-ChildItem -LiteralPath $Out -File -Force | Where-Object {
+    $n = $_.Name
+    -not $wrote.Contains($n) -and @($ours | Where-Object { $n -match $_ }).Count
+} | Sort-Object Name)
+foreach ($old in $stale) {
+    try {
+        Remove-Item -LiteralPath $old.FullName -Force -ErrorAction Stop
+        Say ("  {0,-14} taken out of {1}: an earlier pull's copy, not read this time" -f $old.Name, $Out) 'Yellow'
+    } catch {
+        Say ("  {0,-14} is an earlier pull's copy, not read this time, and could not be taken out: {1}" -f $old.Name, $_.Exception.Message) 'Red'
     }
 }
 

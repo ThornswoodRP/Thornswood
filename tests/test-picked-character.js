@@ -61,7 +61,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-955-'));
 
@@ -84,6 +84,8 @@ const FNS = {
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
   giveShift: fnOf('function giveShift(actorId) {'),
+  addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
+  mintedEntry: fnOf('function mintedEntry(entry) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
   arriveAt: fnOf('function arriveAt(actorId, townKey) {'),
@@ -94,6 +96,8 @@ const NUMS = ['CHARGEN_TICK_MS', 'SETTLE_MS', 'NUDGE_MS', 'MOVED_ENOUGH_MS', 'MO
 const K = {};
 for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
+// The login steps chargenTick runs read it (#3080), so it is the real one too.
+const PICKED = (/\nconst PICKED_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
 const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
 let CHARGEN = null;
 {
@@ -102,11 +106,12 @@ let CHARGEN = null;
 }
 const missing = Object.keys(FNS).filter(function (k) { return !FNS[k]; })
   .concat(NUMS.filter(function (n) { return K[n] === null; }))
-  .concat(PROP ? [] : ['CHARGEN_PROPERTY']).concat(HALL_SRC ? [] : ['HALL'])
+  .concat(PROP ? [] : ['CHARGEN_PROPERTY']).concat(PICKED ? [] : ['PICKED_PROPERTY'])
+  .concat(HALL_SRC ? [] : ['HALL'])
   .concat(CHARGEN ? [] : ['CHARGEN']);
 yes('the chargen tick and everything it calls are in gamemode.js' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
-if (missing.length) { done(); }
+if (missing.length) { done(); return; }
 
 const HALL = new Function('return ' + HALL_SRC)();
 const TOWN_BY_KEY = {};
@@ -150,18 +155,19 @@ function server() {
     log: function () { S.logs.push(Array.prototype.slice.call(arguments).join(' ')); },
   };
   const PARAMS = ['mp', 'Date', 'globalThis', 'HALL', 'SHIFT', 'PASSAGES', 'TOWN_BY_KEY',
-    'CHARGEN_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
+    'CHARGEN_PROPERTY', 'PICKED_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
   const BODY = 'const firstSeen = new Map();\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') +
     '\nreturn { chargenTick: chargenTick, chargenOf: chargenOf };';
   const make = Function.apply(null, PARAMS.concat([BODY]));
   S.load = function () {
-    S.mod = make.apply(null, [mp, FakeDate, g, HALL, CHARGEN.shift, CHARGEN.towns, TOWN_BY_KEY, PROP, true]
+    S.mod = make.apply(null, [mp, FakeDate, g, HALL, CHARGEN.shift, CHARGEN.towns, TOWN_BY_KEY, PROP, PICKED, true]
       .concat(NUMS.map(function (n) { return K[n]; }))
       .concat(Object.keys(stubs).map(function (k) { return stubs[k]; })));
   };
   S.load();
   S.mp = mp;
+  S.idOf = stubs.idOf;
   S.run = function (n) {
     for (let i = 0; i < n; i++) {
       S.clock.now += TICK;
@@ -213,10 +219,23 @@ for (const c of CASES) {
   const S = server();
   S.join(ME, HALL.desc, 902356861, []);
   S.run(SETTLE_TICKS);
+  S.load();
+  S.run(SETTLE_TICKS);
+  const pack = S.mp.get(ME, 'inventory').entries;
+  const provisions = ['65c98:Skyrim.esm', '13f598:WindhelmSSE.esp'];
+  yes('the new character gets two bread and two clean water, once even across a reload',
+      provisions.every((form) => pack.filter((entry) => entry.baseId === S.idOf(form))
+        .reduce((total, entry) => total + entry.count, 0) === 2));
+  const faults = S.logs.filter(function (l) { return / could not /.test(l); });
+  yes('the replayed session: every login step the chargen tick runs ran without a fault' +
+      (faults.length ? ' (' + faults.join('; ') + ')' : ''), faults.length === 0 && S.errors.length === 0);
+
   yes('the session of 28 Sep replayed (a new actor, no record, empty pack, in the hall) is new, ' +
       'as the dev log says: the character was not on the server, not misread',
       S.stage(ME) === 'appearance' &&
-      S.logs.some(function (l) { return /profile 902356861 is new, in the hall with nothing/.test(l); }));
+      // Since #7769 no record is all that makes a character new, so the line
+      // no longer says where they stood or what they carried.
+      S.logs.some(function (l) { return /profile 902356861 is new$/.test(l); }));
 }
 
 // =================================================== B. the held report
@@ -307,10 +326,12 @@ yes('the site takes the roster at /api/roster and /dev/api/roster, and answers /
 if (PUSH && ASK && FRESH) {
   const store = { file: null };
   const LINKED = { '615236910243119104': { profiles: [902356861, 126519151, 114847261] } };
-  const ROUTE = new Function('p', 'route', 'req', 'res', 'o_body', 'cfg', 'store', 'LINKED', 'NOW',
+  const ROUTE = new Function('p', 'route', 'req', 'res', 'o_body', 'cfg', 'store', 'LINKED', 'NOW', 'chars',
     'const ROSTER = "roster"; const ROSTER_HELD_FRESH_MS = ' + FRESH + ';\n' +
     'const Date = { now: function () { return NOW; } };\n' +
     'function body() { return Promise.resolve(o_body); }\n' +
+    // What lib/http.js bodyObject does (#4382): JSON, and an object.
+    'async function bodyObject() { const v = JSON.parse(o_body); if (!v || typeof v !== "object" || Array.isArray(v)) throw new SyntaxError("the body is JSON, but not an object"); return v; }\n' +
     'function sameSecret(a, b) { return a === b; }\n' +
     'function jsonFile(f, d) { if (f === "linked") return LINKED; if (f === "pk") return d; return store.file ? JSON.parse(JSON.stringify(store.file)) : d; }\n' +
     // Nor any PK an admin undid (#1010): pk.json is empty here.
@@ -327,7 +348,8 @@ if (PUSH && ASK && FRESH) {
   const T0 = 1790000000000;
   async function call(pth, obj, now) {
     const res = {};
-    await ROUTE(pth, pth.toLowerCase(), { method: 'POST' }, res, JSON.stringify(obj), { botKey: 'k' }, store, LINKED, now || T0);
+    await ROUTE(pth, pth.toLowerCase(), { method: 'POST' }, res, JSON.stringify(obj), { botKey: 'k' }, store, LINKED, now || T0,
+                require('../site/lib/characters'));
     return res;
   }
   (async function () {
@@ -349,6 +371,15 @@ if (PUSH && ASK && FRESH) {
     yes('a report two hours old is not passed on', r.code === 200 && r.obj.gone.length === 0 && r.obj.goneAt === 0);
     r = await call('/api/play/roster', { ticket: 'bad', channel: 'dev' });
     yes('no ticket, no answer', r.code === 401);
+    // An id made a character on both servers before each had a list of its
+    // own (#6904) is two characters, and each menu names its own.
+    r = await call('/api/roster', { key: 'k', who: { 902356861: { name: 'Hrefna of main' } }, server: 'main' });
+    yes('the live server\'s push is taken too', r.code === 200);
+    r = await call('/api/play/roster', { ticket: 'good', channel: 'dev' });
+    yes('the dev menu names the dev character, not the live one under the same id',
+        r.obj.rows['902356861'] && r.obj.rows['902356861'].name === 'Adventurer5435434');
+    r = await call('/api/play/roster', { ticket: 'good', channel: 'main' });
+    yes('and the main menu names the live one', r.obj.rows['902356861'] && r.obj.rows['902356861'].name === 'Hrefna of main');
     partD();
   })().catch(function (e) { yes('the site routes ran: ' + e, false); partD(); });
 } else { partD(); }

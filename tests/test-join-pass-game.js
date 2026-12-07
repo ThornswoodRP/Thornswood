@@ -51,7 +51,7 @@ function mint(o, key) {
 const a = src.indexOf('// ==== thornswood join pass ====');
 const b = src.indexOf('// ==== end thornswood join pass ====');
 yes('the join pass block is in gamemode.js between its markers', a >= 0 && b > a);
-if (!(a >= 0 && b > a)) { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(1); }
+if (!(a >= 0 && b > a)) { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exitCode = 1; return; }
 
 const PRIV = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-pass-game-'));
 function door(doc) {
@@ -62,6 +62,9 @@ function door(doc) {
 function rig(settings) {
   const r = { told: [], logged: [], kicked: [], timers: [], online: [] };
   const box = {
+    // This harness isolates login proof from the separately tested durable
+    // staff authority. #4488's real staff+login tests cover unavailable books.
+    __thornswoodStaff: { restraintAdmission: function () { return true; } },
     console: { log: function () { r.logged.push(Array.prototype.join.call(arguments, ' ')); } },
     require: require, Buffer: Buffer,
     Date: Date, Math: Math, Number: Number, String: String, Array: Array, Object: Object, JSON: JSON,
@@ -459,4 +462,4 @@ door(null);
 try { fs.rmSync(PRIV, { recursive: true, force: true }); } catch (e) { }
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

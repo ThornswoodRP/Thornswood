@@ -76,22 +76,55 @@ jobs:
       shares: ${{ steps.pick.outputs.shares }}
       linux_shares: ${{ steps.pick.outputs.linux_shares }}
       whole: ${{ steps.pick.outputs.whole }}
+      left: ${{ steps.pick.outputs.left }}
       launcher: ${{ steps.reach.outputs.launcher }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
+      # THE CONTENT BUILD (#5191, stage 4). The content plugin and the tables
+      # out of the load order are not committed: the box builds them, and
+      # each merge release keeps the build it took as the artifact
+      # content-dev once its content checks pass. This lays the newest over
+      # the checkout and says whether it is of this checkout's content
+      # inputs, and hands that same build to every share as an artifact of
+      # this run, so the shares hold no token (#4079). The pick leaves out
+      # the content checks a change to those inputs leaves saying nothing
+      # (scripts\dev\Run-Gate.ps1, -Content says why).
+      - name: Lay the newest content build
+        id: content
+        uses: ./.github/actions/lay-content
+        with:
+          keep: ${{ runner.temp }}/content-laid
+      - name: Hand the build to the shares
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: content-laid
+          path: |
+            ${{ runner.temp }}/content-laid/content.zip
+            ${{ runner.temp }}/content-laid/content-build.json
+          if-no-files-found: error
+          # Read by this run's shares, minutes later, and by nothing after it.
+          retention-days: 1
       - name: Pick and split the gate harnesses
         id: pick
         shell: pwsh
         env:
-          SHARES: '5'
+          CONTENT_SAME: ${{ steps.content.outputs.same }}
+          CONTENT_COMMIT: ${{ steps.content.outputs.commit }}
+          # Four and five, not five and four (29 Nov 2026): over the day's
+          # 69 green merge queue runs the Linux shares ran a median 286 s and
+          # the Windows ones 168 s, and a Linux share ended last in 66 of
+          # them, so a share moves to Linux, for the same nine jobs.
+          SHARES: '4'
           # #5293: the harnesses the nightly map says run as fully on Linux
           # as on Windows go to this many shares on ubuntu-latest instead.
-          LINUX_SHARES: '4'
+          LINUX_SHARES: '5'
           GATE_MAP_TOKEN: ${{ github.token }}
         run: |
           ./scripts/dev/Run-Gate.ps1 -Pick ([int]$env:SHARES) -LinuxShares ([int]$env:LINUX_SHARES)
@@ -112,13 +145,47 @@ jobs:
           ./scripts/dev/Launcher-Reach.ps1 -Base $env:BASE
           exit $LASTEXITCODE
 
+  # BOT HARNESSES (#5958). Run the entire suite on every change, alongside
+  # the existing gate. Nightly uses the same runner; no path-selection skip.
+  bot:
+    name: Bot harnesses
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Run the bot harnesses
+        shell: pwsh
+        run: |
+          $venv = Join-Path $env:RUNNER_TEMP 'bot-venv'
+          python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $py = Join-Path $venv 'Scripts\python.exe'
+          if (-not (Test-Path $py)) { throw 'could not make the bot harness venv' }
+          & $py -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: -r bot\requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./scripts/dev/Run-BotHarnesses.ps1 -Python $py
+
   # Each share runs its part of the pick's plan. A share of what a change can
   # reach says so in its name, and scripts\dev\Tested-Tree.js counts a pull
   # request's tree as tested only when every share of its run passed and was
   # a share of the whole gate, so main runs the whole gate after a pull
-  # request that ran less.
+  # request that ran less. A share of the whole gate but the content checks
+  # the newest content build cannot check (Run-Gate.ps1, CONTENT_SAME no)
+  # says ", content checks at release": main's own build leaves out the same
+  # ones, and the merge release runs them over the merge's own build, so a
+  # merge queue run like that is main's build early (#7101 thread, 29 Nov
+  # 2026: 21 of 24 main builds built all 15 jobs again for that alone).
   gate:
-    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
+    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: pick
     if: ${{ needs.pick.outputs.shares != '[]' }}
     runs-on: windows-latest
@@ -135,15 +202,30 @@ jobs:
       # scripts on this checkout, and they work out the launcher's number
       # from when its sources last changed (scripts\release\LauncherVersion.ps1,
       # #5179), which a shallow checkout cannot say.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # The content build the pick laid and measured, and no newer one a
+      # merge release kept meanwhile (the job "pick" says why).
+      - name: Fetch the content build the pick laid
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-laid
+          path: ${{ runner.temp }}/content-laid
+      - name: Lay the content build the pick laid
+        shell: pwsh
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
+          exit $LASTEXITCODE
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       # The harnesses compile and run launcher code with the .NET 10 SDK
@@ -175,9 +257,17 @@ jobs:
           path: ${{ runner.temp }}\dotnet
           key: dotnet-${{ runner.os }}-sdk
           restore-keys: dotnet-${{ runner.os }}-sdk
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      # eslint for the lint harness and the bot's libraries in a venv of
+      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
+      - name: Install what some harnesses need
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-HarnessTools.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -207,10 +297,10 @@ jobs:
           # counts its processor time. The summary says what the box's cores
           # did meanwhile. Beside four other builds on 21 Oct 2026 the 550
           # took 2110 s one at a time, 1112 s two at a time, 887 s at three and
-          # 765 s at six, every one passing. Since 22 Oct two builds run at
-          # once, not four (records\build-runners.json says why), and each
-          # runs its share of the cores, three of six, whatever the box is
-          # doing; past that, up to six, only into cores the box has free, so
+          # 765 s at six, every one passing. From 22 Oct until builds left
+          # the box on 31 Oct (#5119, #7528) two ran there at once, not four
+          # (#2994). Each build runs its share of the machine's cores whatever
+          # else it is doing; past that, up to six, only into cores it has free, so
           # a build alone uses the idle ones and two side by side share them
           # rather than one grabbing them (#3106's build got under one core
           # beside one at six, and ran out of time). A harness that writes
@@ -244,7 +334,7 @@ jobs:
         # report job names this share as having left no report and is red,
         # so the failure is said where the report is read.
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-report-${{ matrix.shard }}
           path: ${{ runner.temp }}/gate-report/share.xml
@@ -262,7 +352,7 @@ jobs:
   # commit, runs in the job above. Tested-Tree.js counts these shares with
   # the Windows ones.
   gate-linux:
-    name: Gate harnesses on Linux (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
+    name: Gate harnesses on Linux (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: pick
     if: ${{ needs.pick.outputs.linux_shares != '[]' }}
     runs-on: ubuntu-latest
@@ -273,22 +363,45 @@ jobs:
         shard: ${{ fromJSON(needs.pick.outputs.linux_shares) }}
     steps:
       # A full history for the same reason as the Windows shares.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # The content build the pick laid and measured, and no newer one a
+      # merge release kept meanwhile (the job "pick" says why).
+      - name: Fetch the content build the pick laid
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-laid
+          path: ${{ runner.temp }}/content-laid
+      - name: Lay the content build the pick laid
+        shell: pwsh
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
+          exit $LASTEXITCODE
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       # The harnesses compile and run launcher code with the .NET 10 SDK
       # (tests\Launcher-Csc.ps1, #4823), pinned as the launcher's publish is.
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      # eslint for the lint harness and the bot's libraries in a venv of
+      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
+      - name: Install what some harnesses need
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-HarnessTools.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -309,7 +422,7 @@ jobs:
         # report job names this share as having left no report and is red,
         # so the failure is said where the report is read.
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-report-linux-${{ matrix.shard }}
           path: ${{ runner.temp }}/gate-report/share.xml
@@ -335,12 +448,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the merge script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/dev/Merge-HarnessReports.ps1
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Fetch the shares' reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: gate-report-*
           path: ${{ runner.temp }}/gate-reports
@@ -358,7 +473,7 @@ jobs:
           exit $LASTEXITCODE
       - name: Keep the merged report with the run
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-report
           path: ${{ runner.temp }}/gate-report.xml
@@ -373,21 +488,47 @@ jobs:
   # Each step's own comment says why it is there.
   checks:
     name: Tree checks
+    needs: pick
     runs-on: ubuntu-latest
     permissions:
       contents: read
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+
+      # What the box's content build writes is never committed (#5191,
+      # stage 4e): the plugin and table checks below read the build the pick
+      # laid, taken as the shares take it. ONE LIST A CHECK (#7115): until
+      # 27 Nov 2026 this job listed the kept builds itself, a second ask of
+      # GitHub's artifacts API beside the pick's, and in the merge group for
+      # #7083 (run 45924876133) one 502 on it failed the whole check though
+      # the pick had laid the build a minute before. Now the pick is the one
+      # job that asks, a failed list is said once, by the pick, and this job
+      # holds no token to ask with.
+      - name: Fetch the content build the pick laid
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-laid
+          path: ${{ runner.temp }}/content-laid
+      - name: Lay the content build the pick laid
+        shell: pwsh
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
+          exit $LASTEXITCODE
 
       # The hosted image ships whatever node and python it has this month;
       # these are pinned so a check means the same thing every month.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -431,10 +572,10 @@ jobs:
           # Issue #1081: Ship runs Check-Words before it builds. The harness
           # plants one hit in a temp tree and a dry-run Ship must stop and
           # name that hit.
-          foreach ($n in 'test-check-words.ps1', 'test-note-rules.ps1', 'test-ship-check-words.ps1') {
+          foreach ($n in 'tests/test-check-words.ps1', 'scripts/tests/test-note-rules.ps1', 'tests/test-ship-check-words.ps1') {
             Write-Host ("--- {0}" -f $n)
-            & pwsh -NoProfile -File (Join-Path 'tests' $n)
-            if ($LASTEXITCODE -ne 0) { $failed += $n; Write-Host ("::error file=tests/{0}::a writing check let a planted break through or reported an allowed line; the FAIL lines above say which" -f $n) }
+            & pwsh -NoProfile -File $n
+            if ($LASTEXITCODE -ne 0) { $failed += $n; Write-Host ("::error file={0}::a writing check let a planted break through or reported an allowed line; the FAIL lines above say which" -f $n) }
           }
           if ($failed.Count) { exit 1 }
 
@@ -516,13 +657,13 @@ jobs:
       - name: Check inactive merchant role data
         shell: pwsh
         run: |
-          & python tests/test-merchant-role-data.py
+          & python tests/test-merchant-role-candidate.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & python scripts/dev/Check-MerchantRoleCandidate.py --allow-candidate
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python tests/test-merchant-roster.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & python tests/test-merchant-roster-activation.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & python scripts/dev/Build-MerchantRoleTables.py --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check the bot's keeping times
@@ -545,6 +686,43 @@ jobs:
           # green, since check_docs ran only in the nightly's bot harnesses.
           # The fingerprints are in bot\content.py now, no discord.py needed.
           & python tests/test-3457-doc-change-lines.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Issue #3656: no change line or live words of a doc, and no page
+          # the site shows, says an issue number or a team member's name.
+          # Nothing ran it until #4195.
+          & python tests/test-3656-public-words.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the killmove idle reader
+        shell: pwsh
+        run: |
+          # Issue #4507: scripts/dev/List-KillMoveIdles.py read against five
+          # small masters it builds. Nothing ran it until #4195.
+          & python tests/test-4507-killmove-idles.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the armour material reader
+        shell: pwsh
+        run: |
+          # Issue #4650: scripts/dev/List-ArmourMaterials.py read against the
+          # small masters it builds.
+          & python tests/test-4650-armour-materials.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the cell flag reader
+        shell: pwsh
+        run: |
+          # Issue #6712: scripts/dev/List-CellFlags.py, which names the cells
+          # whose record stops sleeping, read against small plugins it builds.
+          & python tests/test-6712-cell-flags.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the model node reader
+        shell: pwsh
+        run: |
+          # Issue #7483: scripts/dev/List-ModelNodes.py read against a small
+          # model in made-up archives, and List-CellRefs.py's bare deletes.
+          & python tests/test-7483-model-nodes.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the voice service's /health harness
@@ -665,7 +843,8 @@ jobs:
       # verbs.json, with the agent's own code, so a step file that would be
       # refused on the box stops the merge instead. Only when there is one:
       # most changes carry none, and they skip the .NET set up.
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: ${{ hashFiles('deploy/after/*.json') != '' }}
         with:
           dotnet-version: '10.0.x'
@@ -770,7 +949,8 @@ jobs:
       # One commit, no history: this job checks the tree alone (#3182), and
       # the publish below takes the number a bare build carries rather than
       # the one history gives a release.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.REACHES != 'false'
         with:
           persist-credentials: false
@@ -778,11 +958,13 @@ jobs:
       # The hosted image ships whatever node, python and .NET it has this
       # month; these are pinned so a check means the same thing every month.
       # The .NET 10 SDK publishes the launcher (#4823).
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.REACHES != 'false'
         with:
           node-version: '24'
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         if: env.REACHES != 'false'
         with:
           python-version: '3.12'
@@ -801,7 +983,8 @@ jobs:
           path: ${{ runner.temp }}\dotnet
           key: dotnet-${{ runner.os }}-sdk
           restore-keys: dotnet-${{ runner.os }}-sdk
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: env.REACHES != 'false'
         with:
           dotnet-version: '10.0.x'
@@ -921,15 +1104,41 @@ jobs:
   # Build-PrWorkflow.js, which says why.
   result:
     name: Build check result
-    needs: [pick, checks, launcher, gate, gate-linux]
+    needs: [pick, checks, launcher, gate, gate-linux, bot]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Queue-Hold.js reads the pull request, its timeline, files and
+    # comments (#7111, #6392).
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
     steps:
-      - name: The tree checks, the launcher build and the gate passed
+      - name: Check out the queue hold
+        if: ${{ github.event_name == 'merge_group' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/dev/Queue-Hold.js
+            scripts/ops/Auto-Merge.js
+            scripts/vps/gate/verbs.json
+            scripts/release/nexus-verbs.json
+            records/remote-commands.json
+          sparse-checkout-cone-mode: false
+      - name: Nobody held the pull request after it entered the queue
+        if: ${{ github.event_name == 'merge_group' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: node scripts/dev/Queue-Hold.js
+      - name: The tree checks, bot harnesses, launcher build and gate passed
         env:
           PICK: ${{ needs.pick.result }}
           CHECKS: ${{ needs.checks.result }}
+          BOT: ${{ needs.bot.result }}
           BUILD: ${{ needs.launcher.result }}
           GATE: ${{ needs.gate.result }}
           GATE_LINUX: ${{ needs['gate-linux'].result }}
@@ -939,12 +1148,14 @@ jobs:
         run: |
           echo "Pick the gate harnesses: $PICK"
           echo "Tree checks: $CHECKS"
+          echo "Bot harnesses: $BOT"
           echo "Launcher builds: $BUILD (the change reaches it: $REACHES_LAUNCHER)"
           echo "Gate harnesses, every share: $GATE (shares: $SHARES)"
           echo "Gate harnesses on Linux, every share: $GATE_LINUX (shares: $LINUX_SHARES)"
           ok=1
           [ "$PICK" = success ] || ok=0
           [ "$CHECKS" = success ] || ok=0
+          [ "$BOT" = success ] || ok=0
           [ "$BUILD" = success ] || ok=0
           if [ "$GATE" != success ]; then
             if [ "$GATE" = skipped ] && [ "$PICK" = success ] && [ "$SHARES" = "[]" ]; then echo "The gate was skipped: the change reaches no gate harness (#5292)"; else ok=0; fi
@@ -953,5 +1164,5 @@ jobs:
             if [ "$GATE_LINUX" = skipped ] && [ "$PICK" = success ] && [ "$LINUX_SHARES" = "[]" ]; then echo "The gate on Linux was skipped: the change reaches no harness that runs there (#5293)"; else ok=0; fi
           fi
           if [ "$ok" = 1 ]; then exit 0; fi
-          echo "::error::the pick, the tree checks, the launcher build or a share of the gate did not pass, so this pull request may not merge"
+          echo "::error::the pick, the tree checks, the bot harnesses, the launcher build or a share of the gate did not pass, so this pull request may not merge"
           exit 1

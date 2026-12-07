@@ -40,7 +40,8 @@ function node() {
   return {
     gain: { value: 1, setTargetAtTime: function (v) { this.value = v; } },
     positionX: { value: 0 }, positionY: { value: 0 }, positionZ: { value: 0 },
-    connect: function (x) { return x; }
+    connect: function (x) { return x; },
+    disconnect: function () { }
   };
 }
 
@@ -236,4 +237,4 @@ const OFFER = { t: 'sdp', from: 2, sdp: { type: 'offer', sdp: 'v=0' } };
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -24,8 +24,11 @@
   worse than the last good one, which Pages keeps serving.
 
   WHAT IT LEAVES TO THE SITE. Everything that is not only words: the News,
-  Gallery, Roadmap, Downloads, Report and Known Issues pages, the hub, the APIs, the feeds
-  and the files. _redirects sends each of those to thornswood.net. _headers
+  Gallery, Roadmap, Report and Known Issues pages, the hub, the APIs, the feeds
+  and the files. And the pages behind the age gate (AGE_PAGES in
+  site/lib/pages.js: Downloads and How to join), which the site sends as the
+  gate or the page by the browser's cookie (#4330, #5624), and a plain file
+  cannot read a cookie. _redirects sends each of those to thornswood.net. _headers
   gives each page the security headers the site sent with it, and asks search
   engines not to index the copy, whose pages name thornswood.net as theirs.
 
@@ -37,14 +40,14 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const https = require('https');
-const net = require('net');
 const { spawn } = require('child_process');
 
 const REPO = path.join(__dirname, '..', '..');
 const APP = path.join(REPO, 'site');
 const LIVE = process.env.THORNSWOOD_PAGES_LIVE || 'https://thornswood.net';
 // Pages served by the box, and how the copy sends people there.
-const TO_SITE = ['/news', '/gallery', '/roadmap', '/downloads', '/report', '/known', '/hub', '/hub/*',
+// AGE_PAGES, read from site/lib/pages.js below, join them.
+const TO_SITE = ['/news', '/gallery', '/roadmap', '/report', '/known', '/hub', '/hub/*',
                  '/api/*', '/feed/*', '/feed-dev/*', '/file/*', '/auth/*', '/sitemap.xml'];
 // The headers of each page that are the site's and say nothing about the request.
 const KEEP_HEADERS = ['content-security-policy', 'referrer-policy', 'x-content-type-options',
@@ -80,12 +83,12 @@ function ask(port, route) {
     req.on('error', (e) => resolve({ status: 0, why: e.message }));
   });
 }
-function freePort() {
-  return new Promise((ok, no) => {
-    const s = net.createServer();
-    s.on('error', no);
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
+/* The port the site said it got. It is started on 0 so the system picks a
+   free one as it listens; a port chosen here and let go first can be taken
+   by then (#6136). site/server.js prints this line. */
+function saidPort(text) {
+  const m = /\[thornswood-docs\] listening on \S+:(\d+)\r?\n/.exec(String(text));
+  return m ? Number(m[1]) : 0;
 }
 function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
@@ -106,8 +109,14 @@ async function main() {
   if (!md) fail('site/lib/pages.js has no MD_PAGES list');
   // Known Issues is written from the issue board the bot keeps on the box,
   // which the repository holds no live copy of, so it stays the site's.
-  const pages = ['/'].concat((md[1].match(/'\/[a-z-]+'/g) || []).map((s) => s.slice(1, -1)))
-    .filter((p) => p !== '/known');
+  const routes = (list) => (list.match(/'\/[a-z-]+'/g) || []).map((s) => s.slice(1, -1));
+  const age = /const AGE_PAGES = \[([^\]]*)\]/.exec(src);
+  if (!age) fail('site/lib/pages.js has no AGE_PAGES list');
+  const gated = routes(age[1]);
+  const toSite = TO_SITE.concat(gated.filter((p) => TO_SITE.indexOf(p) < 0));
+  // The gated pages go to the site, above, so they are not copied either.
+  const pages = ['/'].concat(routes(md[1]))
+    .filter((p) => p !== '/known' && gated.indexOf(p) < 0);
 
   const pub = await getJson(LIVE + '/api/public?galleryLimit=0');
   if (pub.why) fail(pub.why);
@@ -126,19 +135,20 @@ async function main() {
     cfg.discord = Object.assign({}, cfg.discord, { invite: pub.body.invite });
     fs.writeFileSync(path.join(scratch, 'config.json'), JSON.stringify(cfg, null, 2));
 
-    const port = await freePort();
+    let port = 0;
     let said = '', exited = false;
     child = spawn(process.execPath, ['server.js'], {
       cwd: scratch,
-      env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: String(port), THORNSWOOD_DOCS_LOCAL: '1',
+      env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_DOCS_LOCAL: '1',
                                             THORNSWOOD_CHAT_DIR: path.join(scratch, 'chat') })
     });
     child.stdout.on('data', (d) => { said += d; });
     child.stderr.on('data', (d) => { said += d; });
     child.on('exit', () => { exited = true; });
     const until = Date.now() + 15000;
-    while (!exited && said.indexOf('listening on ') < 0 && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
-    if (exited || said.indexOf('listening on ') < 0) fail('the site did not start: ' + said.slice(-400));
+    while (!exited && !saidPort(said) && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+    if (exited || !saidPort(said)) fail('the site did not start: ' + said.slice(-400));
+    port = saidPort(said);
 
     const got = {};
     for (const route of pages) {
@@ -168,7 +178,7 @@ async function main() {
     headers += '/*\n  X-Robots-Tag: noindex\n';
     fs.writeFileSync(path.join(outDir, '_headers'), headers);
     fs.writeFileSync(path.join(outDir, '_redirects'),
-      TO_SITE.map((p) => p + ' ' + LIVE + (p.endsWith('/*') ? p.slice(0, -1) + ':splat' : p) + ' 302').join('\n') + '\n');
+      toSite.map((p) => p + ' ' + LIVE + (p.endsWith('/*') ? p.slice(0, -1) + ':splat' : p) + ' 302').join('\n') + '\n');
     console.log('Export-Pages: ' + pages.length + ' pages written to ' + outDir + ' (' +
                 (pub.body.open ? 'open' : 'alpha') + ' wording)');
   } finally {
@@ -187,5 +197,5 @@ async function main() {
 
 main().catch((e) => {
   console.error('Export-Pages: ' + (e && e.message) + '. Nothing was written.');
-  process.exit(1);
+  process.exitCode = 1;
 });

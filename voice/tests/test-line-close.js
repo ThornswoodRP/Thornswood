@@ -22,7 +22,6 @@
 const { spawn } = require('child_process');
 const fs = require('fs');
 const crypto = require('crypto');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 const os = require('os');
@@ -99,42 +98,28 @@ function joinToken(port, pid) {
   });
 }
 
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -145,18 +130,17 @@ let srv = null;
 let log = '';
 async function start() {
   SITE = SITE || await siteThatSaysYes();
-  PORT = await freePort('0.0.0.0');
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT),
+      THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_SITE: SITE,
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
     }),
   });
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
 }
 
 /* Ended rather than exited; see test-keepalive.js. */
@@ -183,11 +167,11 @@ async function person(profileId, name) {
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', profileId: profileId, name: name }));
     ws.onmessage = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { me.peer = m.peer; resolve(me); }
+      if (m.t === 'welcome') { me.peer = m.peer; clearTimeout(late); resolve(me); }
       if (m.t === 'pong') { const p = me.pongs.shift(); if (p) { p(); } }
     };
     ws.onerror = () => reject(new Error('socket error joining as ' + name));
-    setTimeout(() => reject(new Error('no welcome for ' + name + ' in four seconds')), 4000);
+    const late = setTimeout(() => reject(new Error('no welcome for ' + name + ' in four seconds')), 4000);
   });
 }
 const say = (p, text) => p.ws.send(JSON.stringify({ t: 'chat', text: text }));

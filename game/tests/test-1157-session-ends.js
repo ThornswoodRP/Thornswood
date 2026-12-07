@@ -38,6 +38,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const MENU_PHASE = require('../../tests/fixtures/menu-phase.js');  // setMenuPhase, #4616
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -53,7 +54,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function block(name) {
   const a = src.indexOf('// ==== thornswood ' + name + ' ====');
@@ -256,7 +257,7 @@ const ACTOR = 0xff000000;
     };
     const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
       'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors',
-      STAFF + '\nreturn globalThis.__thornswoodStaff;');
+      require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\nreturn globalThis.__thornswoodStaff;');
     w.api = run(mp, require, g, { log: function () { } }, URL, Buffer, function () { },
       function (n, fn) { return fn; }, function () { return 1; },
       function () { return 0; }, function () { },
@@ -288,11 +289,11 @@ const ACTOR = 0xff000000;
   yes('a ban the door names: told, and the same sentence as { end } on the line, before the kick',
       w.to(4001).length === 1 && /^You are banned from Thornswood/.test(w.to(4001)[0]) &&
       w.endsTo(4001).length === 1 && w.endsTo(4001)[0] === w.to(4001)[0] && w.kicked.length === 0);
-  yes('a character dead for good: told, and the same sentence as { end }, before the kick',
-      w.to(6006).length === 1 && /^This character has died for good/.test(w.to(6006)[0]) &&
-      w.endsTo(6006).length === 1 && w.endsTo(6006)[0] === w.to(6006)[0]);
+  // Played on in the Soul Cairn since #7475, so no session of the dead ends.
+  yes('a character dead for good: no end line, and no kick is set',
+      w.to(6006).length === 0 && w.endsTo(6006).length === 0);
   w.fire();
-  yes('then both kicks', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) >= 0);
+  yes('then the ban\'s kick, and none for the dead', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) < 0);
   w.api.banSweep();
   yes('and the next sweep says neither again', w.to(4001).length === 1 && w.endsTo(4001).length === 1);
 })();
@@ -347,14 +348,14 @@ const TAIL = '    if (now - afkLastInput >= AFK_MS) { afkAsk(now); }\n  }));\n';
 const fa = front.indexOf(HEAD);
 const fb = front.indexOf(TAIL, fa);
 yes('the idle block is in thornswood-front.js where this expects it', fa >= 0 && fb > fa);
-if (!(fa >= 0 && fb > fa)) { done(); }
+if (!(fa >= 0 && fb > fa)) { done(); } else {
 const idle = front.slice(fa, fb + TAIL.length);
 yes('sessionEnded sits in it beside afkOut', /function sessionEnded\(sentence\) \{/.test(idle));
 const RA = '  function relogAs(id) {';
 const ra = front.indexOf(RA);
 const rb = ra < 0 ? -1 : front.indexOf('\n  }\n', ra);
 yes('relogAs, the only way back in from the choice, is in thornswood-front.js', ra >= 0 && rb > ra);
-if (!(ra >= 0 && rb > ra)) { done(); }
+if (!(ra >= 0 && rb > ra)) { done(); } else {
 const relog = front.slice(ra, rb + 4);
 
 /*
@@ -379,7 +380,7 @@ function game() {
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
-    raceMenuOpen: function () { return false; },
+    raceWasOpen: false,   // the race handler's answer, which the idle check reads (#4478)
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
@@ -401,7 +402,7 @@ function game() {
     }
   };
   vm.createContext(box);
-  vm.runInContext(idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
+  vm.runInContext(MENU_PHASE + idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
                   ' set endAsked(v) { sessionEndAsked = v; }, get gone() { return afkGone; } };', box);
   g.box = box;
   g.api = box.globalThis.__api;
@@ -541,3 +542,4 @@ function pageRun(list) {
 }
 
 done();
+}}

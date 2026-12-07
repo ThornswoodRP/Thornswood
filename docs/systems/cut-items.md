@@ -2,7 +2,7 @@
 
 What leaves the open craft book. Nothing in `game/data/recipes.json` is deleted by this page. Every reference listed here can be put back for an event, or if the cut was wrong, without hunting the plugin for the form id.
 
-The same rows are in [cut-items.json](cut-items.json), one object per reference.
+The same rows are in [cut-items.json](../../game/data/cut-items.json), one object per reference.
 
 An item in this file is not found in the world and not made at a public bench. The test server is wiped, so what is already sitting in chests does not have to be stripped by hand. After that, a thing that is no longer made simply stops appearing.
 
@@ -14,11 +14,11 @@ An item in this file is not found in the world and not made at a public bench. T
 | embassy | Not found in Skyrim. The embassy roll may craft it. |
 | thalmor | Not found. Someone on the Thalmor remnant roll may craft it. |
 
-Counts in this file: cut 3417, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 595.
+Counts in this file: cut 3428, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 591.
 
-The rules below sorted the recipe table once, before anything was cut. The recipe build (`scripts/dev/Build-RecipeTable.ps1`) reads [cut-items.json](cut-items.json), so the table it writes is already cut, and `scripts/dev/Write-CutItems.js` run on that table writes this page from the list it has instead of sorting the table again.
+The rules below sorted the recipe table once, before anything was cut. The recipe build (`scripts/dev/Build-RecipeTable.ps1`) reads [cut-items.json](../../game/data/cut-items.json), so the table it writes is already cut, and `scripts/dev/Write-CutItems.js` run on that table writes this page from the list it has instead of sorting the table again.
 
-A row a plugin adds later, which is in neither this list nor [cut-kept.json](cut-kept.json), is sorted once, by the rules about what cannot be had here and by no others: a temper, a recipe that asks for something this file cuts, a dragon, Daedric or Aetherium piece, Thalmor and Empire gear, a Riekling piece outside the kept set, and a staff whose spell is not in the college book. A plugin is added for what it adds, so its other rows stay in the open book, and the recipe build gives them owners.
+A row a plugin adds later, which is in neither this list nor [cut-kept.json](../../game/data/cut-kept.json), is sorted once, by the rules about what cannot be had here and by no others: a temper, a recipe that asks for something this file cuts, a dragon, Daedric or Aetherium piece, Thalmor and Empire gear, a Riekling piece outside the kept set, and a staff whose spell is not in the college book. A plugin is added for what it adds, so its other rows stay in the open book, and the recipe build gives them owners.
 
 ## Rules that built the lists
 
@@ -121,11 +121,14 @@ Not found. A person on the remnant roll may make them. Wearing them is still the
 
 Not found and not made. Held here so the reference can come back.
 
-3417 references.
+3428 references.
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
 | Wamsu Bone Armor | `8a:cheddars_mashups.esl` | Platewright | Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
+| Emerald | `46dfb:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
+| Ruby | `46dfc:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
+| Sapphire | `46dfa:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
 | Dragon Bone | `2731d:Immersive Weapons.esp` |  | Dragon or Daedric material. Not smelted. Not found and not made. |
 | Dragon Bone | `2731e:Immersive Weapons.esp` |  | Dragon or Daedric material. Not smelted. Not found and not made. |
 | Dragon Bone | `2731f:Immersive Weapons.esp` |  | Dragon or Daedric material. Not smelted. Not found and not made. |
@@ -758,6 +761,10 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Wedding Sandals | `bfeff:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Spell Tome: Riekling Spear Missle | `bff27:Playable Rieklings.esp` | Woodwright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Spell Tome: Riekling Spear Spray | `bff26:Playable Rieklings.esp` | Woodwright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
+| Spell Tome: Conjure Boar | `bff25:Playable Rieklings.esp` |  | Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made. |
+| Spell Tome: Conjure Mounted Riekling | `bff2a:Playable Rieklings.esp` |  | Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made. |
+| Spell Tome: Conjure Riekling Melee | `bff28:Playable Rieklings.esp` |  | Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made. |
+| Spell Tome: Conjure Riekling Range | `bff29:Playable Rieklings.esp` |  | Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made. |
 | An-Xileel Arrow | `285e:Immersive Weapons.esp` | Woodwright | Extra ammunition or an extra crossbow. Plain arrows, plain bolts, and one crossbow per metal stay. |
 | Dariit Arrow | `490d87:Immersive Weapons.esp` | Woodwright | Extra ammunition or an extra crossbow. Plain arrows, plain bolts, and one crossbow per metal stay. |
 | Exotic Arrow | `216c7:Immersive Weapons.esp` | Woodwright | Extra ammunition or an extra crossbow. Plain arrows, plain bolts, and one crossbow per metal stay. |
@@ -3539,6 +3546,10 @@ Not found and not made. Held here so the reference can come back.
 | Yokudan Shotel | `815:YokuWeapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Zahkriisos | `250e6:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Zephyr | `f37e:Dawnguard.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Ancient Nord Armor | `f46cc:Skyrim.esm` | Platewright | The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, issue #4676). Not made. The reference stays here so it can come back for an event. |
+| Ancient Nord Boots | `f46cd:Skyrim.esm` | Platewright | The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, issue #4676). Not made. The reference stays here so it can come back for an event. |
+| Ancient Nord Gauntlets | `f46cf:Skyrim.esm` | Platewright | The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, issue #4676). Not made. The reference stays here so it can come back for an event. |
+| Ancient Nord Helmet | `f46d0:Skyrim.esm` | Platewright | The Ancient Nord burial set, found in the barrows and never made (Patrick, 26 October 2026, issue #4676). Not made. The reference stays here so it can come back for an event. |
 | Fishing Pole - Crude | `1f24f:FishingInSkyrim.esp` | Woodwright | The fishing mod's pole. The fisher page plans Thornswood-Content.esp's three poles and says the fishing mod's rows are not the plan; only ours fish (TOOLS in the gamemode). Not found and not made (issue #1766). |
 | Fishing Pole - Fine | `2180d:FishingInSkyrim.esp` | Woodwright | The fishing mod's pole. The fisher page plans Thornswood-Content.esp's three poles and says the fishing mod's rows are not the plan; only ours fish (TOOLS in the gamemode). Not found and not made (issue #1766). |
 | Fishing Pole - Master | `1f252:FishingInSkyrim.esp` | Woodwright | The fishing mod's pole. The fisher page plans Thornswood-Content.esp's three poles and says the fishing mod's rows are not the plan; only ours fish (TOOLS in the gamemode). Not found and not made (issue #1766). It also asked for dragon bone, which is cut. |

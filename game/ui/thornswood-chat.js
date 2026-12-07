@@ -53,6 +53,27 @@
   */
   var SPENT = '';
 
+  // One bounded close report. The service's existing peer number correlates
+  // it with the other end; never include a token, endpoint or message body.
+  function heartbeatSummary(socket, reason, ev) {
+    var s = socket && socket.heartbeat;
+    if (!s || s.reported) return;
+    s.reported = true;
+    try { console.log('[chat] heartbeat ' + JSON.stringify({ event:'voice_socket_closed', reason:reason,
+      peer:s.peer, ageMs:Date.now()-s.started, rxAgeMs:Date.now()-s.heard,
+      pingTx:s.pingTx, pongRx:s.pongRx, rxMessages:s.rxMessages,
+      txMessages:s.txMessages, txAgeMs:Date.now()-s.written,
+      bufferedBytes:Number(socket.bufferedAmount)||0, closeCode:Number(ev && ev.code)||0,
+      clean:!!(ev && ev.wasClean) })); } catch (e) {
+      // A failed diagnostic sink must not stop socket cleanup or recovery.
+    }
+  }
+  function sendFrame(socket, obj) {
+    socket.send(JSON.stringify(obj));
+    socket.heartbeat.txMessages++;
+    socket.heartbeat.written = Date.now();
+  }
+
   // Colours from the launcher's own palette so the chat looks like the rest of
   // the build rather than like a web page.
   var C_NAME = '#c6aa6d';
@@ -265,6 +286,30 @@
     return [{ text: who + ': ', color: nc }, { text: said, color: C_TEXT }];
   }
 
+  /*
+    A line the server wrote (#4240): a notice, an answer to a command, a
+    roll. The voice service sends these from 0 with profile 0, and every
+    person's line carries the peer the service gave their socket, which
+    starts at 1, so the sender is the one thing a person cannot copy.
+
+    These were drawn by partsFor, as "Thornswood: " and the words, the same
+    runs as a person's line. A character's name is whatever was typed in
+    the game's name box, so a character called Thornswood typing "Ada rolls
+    20: 20" drew the same line a real roll does. Now the server's name is
+    a run carrying SERVER_MARK, which thornswood-bridge.js draws framed and
+    shaded. partsFor never puts a class on a run, and no text can draw a
+    frame, so whatever name or words a person picks, their line cannot look
+    like this one.
+  */
+  var SERVER_MARK = 'ts-server';
+  function fromServer(msg) {
+    return !Number(msg.from) && !Number(msg.profileId);
+  }
+  function serverParts(msg) {
+    return [{ text: 'Thornswood', color: C_NAME, type: [SERVER_MARK] },
+            { text: ' ' + String(msg.text || ''), color: C_TEXT }];
+  }
+
   /* The one line above a head. Your own uses the local character, because
      the form id the server has may not be the one this machine is playing. */
   function showHead(msg) {
@@ -292,6 +337,16 @@
   */
   function url() {
     var b = String(CFG.base || '').replace(/\/+$/, '');
+    // Each dedicated trusted ingress belongs only to its canonical channel.
+    // Ignore stale cross-channel keys, custom routes and legacy launchers.
+    var direct = 'wss://dev-signal.thornswood.net:44789/voice-dev/';
+    var mainDirect = 'wss://main-signal.thornswood.net:44789/voice/';
+    var canonicalHost = String(CFG.host || '').toLowerCase() === 'play.thornswood.net';
+    var port = Number(CFG.port);
+    if (canonicalHost && port === 7789 &&
+        b === 'https://thornswood.net/voice-dev' && CFG.socket === direct) return direct;
+    if (canonicalHost && port === 7778 &&
+        b === 'https://thornswood.net/voice' && CFG.socket === mainDirect) return mainDirect;
     if (b.indexOf('https://') === 0) { return 'wss://' + b.slice(8) + '/'; }
     return '';
   }
@@ -309,14 +364,19 @@
     var token = TOKEN;
     SPENT = token;
     TOKEN = '';
+    var socket;
     try {
-      ws = new WebSocket(url(), ['thornswood', token]);
+      socket = new WebSocket(url(), ['thornswood', token]);
+      socket.heartbeat = { started:Date.now(), heard:Date.now(), written:Date.now(), peer:0,
+        pingTx:0, pongRx:0, rxMessages:0, txMessages:0, reported:false };
+      ws = socket;
     } catch (e) {
       retry();
       return;
     }
 
-    ws.onopen = function () {
+    socket.onopen = function () {
+      if (ws !== socket) return;
       // Not tries = 0 here: a join the service refuses opens first and is
       // closed straight after, and resetting on the open made that a retry
       // every second for as long as the token was refused (issue #409). The
@@ -329,31 +389,42 @@
       var join = { t: 'join', profileId: ME, name: NAME };
       if (!carriesVoice) { join.voice = false; }
       try {
-        ws.send(JSON.stringify(join));
+        sendFrame(ws, join);
       } catch (e) { }
     };
 
-    ws.onmessage = function (ev) {
+    socket.onmessage = function (ev) {
+      if (ws !== socket) return;
       heard = Date.now();
+      socket.heartbeat.heard = heard;
+      socket.heartbeat.rxMessages++;
       var msg;
       try { msg = JSON.parse(ev.data); } catch (e) { return; }
       if (!msg || !msg.t) return;
-      if (msg.t === 'pong') return;
+      if (msg.t === 'pong') { socket.heartbeat.pongRx++; return; }
 
       if (msg.t === 'welcome') {
         tries = 0;
         joined = true;
         peerId = Number(msg.peer) || 0;
+        socket.heartbeat.peer = peerId;
         forget();
         fanout(msg);
         if (!renaming) note('Chat is on. Press enter to talk.', C_SYS);
         renaming = false;
         // Anything typed while the socket was down goes now rather than being
-        // lost, which is what an unacknowledged send would have been.
+        // lost, which is what an unacknowledged send would have been, unless
+        // it has waited too long to mean what it meant (HELD_MS, #4884).
+        var now = Date.now(), stale = [];
         while (queue.length) {
-          try { ws.send(JSON.stringify(chatFrame(queue.shift()))); }
+          var item = queue.shift();
+          if (now - item.at > HELD_MS) { stale.push(item); continue; }
+          try { sendFrame(ws, chatFrame(item)); }
           catch (e) { break; }
         }
+        unsent(stale, function (n) {
+          return 'Chat was off for more than ' + (HELD_MS / 1000) + ' seconds, so ' + waiting(n) + ' not sent.';
+        });
         return;
       }
 
@@ -411,7 +482,7 @@
         showHead(msg);
         var c = chat();
         if (!c) return;
-        c.add(partsFor(msg), 'plain');
+        c.add(fromServer(msg) ? serverParts(msg) : partsFor(msg), 'plain');
         return;
       }
 
@@ -419,10 +490,16 @@
       // logged: they arrive several times a second.
     };
 
-    ws.onclose = function () { lost(); };
+    socket.onclose = function (ev) {
+      heartbeatSummary(socket, socket.heartbeat.intent || 'close', ev);
+      if (ws !== socket) return;
+      ws = null;
+      lost();
+    };
 
-    ws.onerror = function () {
-      try { ws.close(); } catch (e) { }
+    socket.onerror = function () {
+      if (ws !== socket) return;
+      try { socket.close(); } catch (e) { }
     };
   }
 
@@ -433,8 +510,10 @@
   function take(t) {
     t = String(t || '');
     if (!t || t === SPENT || t === TOKEN) return;
-    TOKEN = t;
+    // A join token lasts two minutes. An extra response to an earlier ask
+    // must not sit beside a live connection until the next outage.
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+    TOKEN = t;
     if (timer) { clearTimeout(timer); timer = null; }
     connect();
   }
@@ -482,27 +561,28 @@
     if (!ws || ws.readyState !== 1 || !joined) return;
     if (Date.now() - heard > SILENT_AFTER) {
       var dead = ws;
+      heartbeatSummary(dead, 'silent');
       ws = null;
       dead.onopen = dead.onclose = dead.onerror = dead.onmessage = null;
       try { dead.close(); } catch (e) { }
       lost();
       return;
     }
-    try { ws.send(JSON.stringify({ t: 'ping' })); } catch (e) { }
+    try { sendFrame(ws, { t: 'ping' }); ws.heartbeat.pingTx++; } catch (e) { }
   }, PING_EVERY);
 
   // --------------------------------------------------------------- dice ---
   // /roll, because a shop full of haggling needs one and the front's own dice
   // pouch has been taken off the screen.
   //
-  // The number is the number of sides. Not "d20", just 20, because nobody
-  // wants to type a letter to roll a die and the d only ever meant something
-  // to people who already play tabletop.
+  // A bare number is the number of sides. Count-d-sides is also accepted
+  // for people who use tabletop notation (#6476).
   //
   //   /roll          one 20
   //   /roll 20       one 20
   //   /roll 1000     one 1000
   //   /roll 6x3      three 6s, added up
+  //   /roll 3d6      three 6s, added up
   //
   // Sides: any whole number from 1 to 1000. Dice: up to 100 of them. Decimals
   // are refused rather than rounded, because a roll nobody can predict the
@@ -531,8 +611,9 @@
 
   function rollOf(spec) {
     spec = String(spec || '').trim().toLowerCase().replace(/\s+/g, '');
-    // A leading d is not the syntax, but somebody who has rolled dice before
-    // will type it on reflex, so it is dropped rather than refused.
+    var notation = /^(\d+)d(\d+)$/.exec(spec);
+    if (notation) spec = notation[2] + 'x' + notation[1];
+    // Preserve the existing leading-d shorthand alongside count-d-sides.
     spec = spec.replace(/(^|[x*])d/g, '$1');
     if (!spec) spec = String(DEFAULT_SIDES);
 
@@ -553,14 +634,45 @@
       reflex. The server parses it again and does not trust this: this is here
       so a typo is answered in the same breath instead of a round trip later.
     */
-    return count === 1 ? String(sides) : (count + 'x' + sides);
+    return count === 1 ? String(sides) : (sides + 'x' + count);
   }
 
-  /* A queued line is its text, or { text, press } for one a key sent (#2251). */
+  /* A queued line: its text, press for one a key sent (#2251), when it was
+     said, and whether the person was told it is waiting. */
   function chatFrame(item) {
-    if (item && typeof item === 'object') return { t: 'chat', text: item.text, press: true };
-    return { t: 'chat', text: item };
+    if (item.press) return { t: 'chat', text: item.text, press: true };
+    return { t: 'chat', text: item.text };
   }
+
+  /*
+    HOW LONG A WAITING LINE STAYS TRUE (#4884).
+
+    A line held while the socket is down goes out when it is back, and the
+    room and the game server read it as said that moment. Nothing said when
+    it was typed, so a line held through an hour's outage went out as if it
+    had just been said, and a collect, take or trade answer from a panel ran
+    an hour late. Each held line now carries the time it was said, and one
+    older than HELD_MS when the socket is back is not sent. Thirty seconds
+    covers a reconnect from the first tries after a blip and the service
+    coming back from a restart (retry, below, waits at most 30 s between
+    tries); a line older than that was said to a scene that has moved on.
+  */
+  var HELD_MS = 30000;
+
+  /*
+    Says how many of these waiting lines were not sent, never their words
+    (docs/systems/chat.md). Only the ones the person was told are waiting
+    are counted to them; a quiet line the front sent by itself goes to the
+    log alone, as its wait did.
+  */
+  function unsent(items, why) {
+    var told = 0;
+    for (var i = 0; i < items.length; i++) { if (items[i].told) told++; }
+    if (!items.length) return;
+    console.log('[chat] ' + items.length + ' waiting lines not sent, ' + told + ' of them told as queued: ' + why(items.length));
+    if (told) note(why(told), C_WARN);
+  }
+  function waiting(n) { return n + (n === 1 ? ' waiting line was' : ' waiting lines were'); }
 
   /*
     TWO ANSWERS, NOT ONE FLAG (#2732). Every line asks two things of send:
@@ -591,7 +703,7 @@
     chat box can send a line as typed. game/tests/test-2732-press-mark.js holds
     every caller to one of the three.
   */
-  function send(text, press, notice) {
+  function send(text, press, notice, since) {
     text = String(text == null ? '' : text).trim();
     if (!text) return false;
 
@@ -599,7 +711,7 @@
     if (dice) {
       var spec = rollOf(dice[2]);
       if (!spec) {
-        note('The number is the sides: /roll 20, /roll 1000, or /roll 6x3 for three of them. ' +
+        note('The number is the sides: /roll 20, /roll 1000, or /roll 6x3 (also /roll 3d6) for three of them. ' +
              'Whole numbers, 1 to ' + MAX_SIDES + ', up to ' + MAX_DICE + ' dice.', C_WARN);
         return false;
       }
@@ -608,17 +720,23 @@
     }
     // A line a key or a button sent says so (#2251), so the chat log does
     // not record the lock key as somebody typing /lock. Queued with the
-    // flag, so a line held through an outage keeps it.
-    var item = press ? { text: text, press: true } : text;
+    // flag, so a line held through an outage keeps it, and with when it was
+    // said, so one held too long is not sent (HELD_MS).
+    var now = Date.now();
+    since = Number(since);
+    var item = { text: text, press: !!press, at: since > 0 && since < now ? since : now, told: !!notice };
     if (ws && ws.readyState === 1 && joined) {
-      try { ws.send(JSON.stringify(chatFrame(item))); return true; }
+      try { sendFrame(ws, chatFrame(item)); return true; }
       catch (e) { }
     }
     // Held rather than dropped, and capped so a long outage does not grow
     // without limit.
     queue.push(item);
-    while (queue.length > 20) queue.shift();
-    if (notice) note('Not connected yet, that is queued.', C_WARN);
+    if (queue.length > 20) {
+      queue.shift();
+      // Even a quiet internal send can displace something somebody typed.
+      note('Chat queue is full. The oldest waiting line was removed. This one is queued.', C_WARN);
+    } else if (notice) note('Not connected yet, that is queued.', C_WARN);
     return false;
   }
 
@@ -628,9 +746,11 @@
       return send(text, true, !(how && how.quiet === true));
     },
 
-    /* What somebody typed in the chat box, from thornswood-bridge.js alone. */
-    typed: function (text) {
-      return send(text, false, true);
+    /* What somebody typed in the chat box, from thornswood-bridge.js alone.
+       how.since is when it was typed, for a line the chat box held while
+       this file was still loading. */
+    typed: function (text, how) {
+      return send(text, false, true, how && how.since);
     },
 
     state: function () {
@@ -687,14 +807,14 @@
       if (!carriesVoice) return;
       carriesVoice = false;
       if (ws && ws.readyState === 1) {
-        try { ws.send(JSON.stringify({ t: 'voice', on: false })); } catch (e) { }
+        try { sendFrame(ws, { t: 'voice', on: false }); } catch (e) { }
       }
     },
 
     /** Raw send, for message kinds this file has no opinion about. */
     post: function (obj) {
       if (!ws || ws.readyState !== 1 || !joined) { return false; }
-      try { ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+      try { sendFrame(ws, obj); return true; } catch (e) { return false; }
     },
 
     /** The service's id for this connection, 0 until the welcome arrives. */
@@ -720,6 +840,7 @@
         // Ours, not an outage. In creation the name lands right after the
         // race menu, and this close used to say "Chat lost the server" there.
         if (joined) renaming = true;
+        ws.heartbeat.intent = 'rename';
         try { ws.close(); } catch (e) { }
       } else {
         connect();
@@ -731,7 +852,7 @@
      * pushed in from thornswood-front.js (#1322).
      *
      * A try waiting on it goes at once. One that arrives while the connection
-     * is up is kept for the next try. The one this page last spent is not
+     * is up is discarded; the next try asks for its own. The one last spent is not
      * taken again: the front reads the file the launcher writes and can hand
      * the same string over twice.
      */
@@ -755,6 +876,17 @@
       id = Number(id) || 0;
       if (!id || id === ME) { take(t); return false; }
       ME = id;
+      // What waits was said by the character this was. The service takes who
+      // sent a line from the socket, so after the switch it would go out as
+      // the new one: a line typed as one character said by another, a panel
+      // press run for somebody who never pressed it (#4884). Whatever is said
+      // from here on is the new character's, as the line's /joinpass and
+      // /line after this call are.
+      var left = queue;
+      queue = [];
+      unsent(left, function (n) {
+        return waiting(n) + ' from the character you left, so not sent.';
+      });
       // A token for the character this was is no use to the next one.
       TOKEN = '';
       t = String(t || '');
@@ -762,6 +894,7 @@
       if (ws && (ws.readyState === 0 || ws.readyState === 1)) {
         tries = 0;
         if (joined) renaming = true;
+        ws.heartbeat.intent = 'character';
         try { ws.close(); } catch (e) { }
       } else {
         connect();

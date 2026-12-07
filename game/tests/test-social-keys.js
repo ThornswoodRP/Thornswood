@@ -123,6 +123,7 @@ function rig(opts) {
     // Hand over the letter (#1595) answers only Activate on somebody you
     // carry a letter for; test-1595-deliver.js has what it does.
     'function deliverPress() { return false; }\n' +
+    'function returnFromHallWalk() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
     'function driverPress() { return false; }\n' +
@@ -146,6 +147,10 @@ function rig(opts) {
     // K on a person while you carry a hair dye (#2675), asked after it; nobody
     // is looked at here. test-2675-hair-dye-wiring.js has what it does.
     'function hairDyePress() { return false; }\n' +
+    // K on anybody else writes a contract with them (#4561), asked after the
+    // two above; nobody is looked at here. test-4561-contracts.js has what
+    // it does.
+    'function contractPress() { return false; }\n' +
     'function commandKeyPressed() { }\n' +
     // The / and P watchers on the game's own menus are test-our-key-menus.js's.
     'const OFF_MENU = { openedBy: function () { return ""; }, shutFor: function () { }, keyDown: function () { } };\n' +
@@ -238,4 +243,4 @@ if (keys !== null && menus !== null) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

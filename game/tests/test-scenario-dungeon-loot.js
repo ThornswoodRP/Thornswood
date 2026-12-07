@@ -30,7 +30,8 @@
        an exclusive.
     E  Bodies: a camp bandit's pile is rolled at death and taken by the
        first search, said once, and a second search is silence (#5477). A
-       draugr whose roll was empty says so once. Standing back up clears it, and the next
+       draugr whose every roll missed still carries one common supply
+       (#6715) and says so once. Standing back up clears it, and the next
        life is a new roll. A person's body is not searched.
     F  A restart: the chest's rest and the searched body are as they were.
     Z  No handler threw, no engine call the engine does not have was made,
@@ -153,9 +154,9 @@ yes('D2 the tier 2 boss chest pays the tier above\'s gold: 70, past tier 2\'s 35
 yes('D2 and holds a tome or an exclusive for certain, though neither roll came up', /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d2.line));
 stand(BOB, T4, [40, 0, 0]);
 const d3 = open(B4, BOB);
-yes('D3 the tier 4 boss chest pays tier 4, with no row above (' + d3.line + ')', d3.gold === 120 && /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d3.line));
-yes('D3 and the log says it was a boss chest that paid the tier above, for tier 2 only',
-    w.logged(/\[dungeon\] tier 2 boss chest paid tier 3,/).length === 1 && w.logged(/\[dungeon\] tier 4 boss chest/).length === 0);
+yes('D3 the tier 4 boss chest pays the tier above since tier 5 exists (#8102): 249, past tier 4\'s 120 (' + d3.line + ')', d3.gold === 249 && /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d3.line));
+yes('D3 and the log says each was a boss chest that paid the tier above',
+    w.logged(/\[dungeon\] tier 2 boss chest paid tier 3,/).length === 1 && w.logged(/\[dungeon\] tier 4 boss chest paid tier 5,/).length === 1);
 w.dice(null);
 
 // --------------------------------------------------------------- E. bodies --
@@ -169,7 +170,7 @@ w.dice(null);
 const bandit = ledger().entries['15a56:Skyrim.esm'], draugr = ledger().entries['1006ac:Skyrim.esm'];
 yes('E1 each pile is rolled at the death and kept on that life (' + JSON.stringify([bandit, draugr]).slice(0, 160) + ')',
     !!bandit && bandit.kind === 'body' && bandit.camp === true && bandit.taken === false && bandit.gold >= 1 &&
-    !!draugr && draugr.kind === 'body' && draugr.camp === false && draugr.gold === 0 && draugr.items.length === 0);
+    !!draugr && draugr.kind === 'body' && draugr.camp === false && draugr.gold === 0 && draugr.items.length === 1);
 let m = w.heard(BOB).length;
 let gold = w.count(BOB, GOLD);
 w.activate(BANDIT, BOB);
@@ -180,7 +181,8 @@ w.activate(BANDIT, ALDIS);
 yes('E2 and Aldis\'s, after him, is silence', w.heardSince(ALDIS, m).length === 0 && ledger().entries['15a56:Skyrim.esm'].taken === true);
 m = w.heard(BOB).length;
 w.activate(DRAUGR, BOB);
-yes('E3 a draugr whose roll was empty says so, once in their chat (#5477) (' + w.heardSince(BOB, m).join(' | ') + ')', w.heardSince(BOB, m).join(' | ') === 'There is nothing on this body.');
+yes('E3 a draugr whose every roll missed still carries one common supply (#6715), said once in their chat (#5477) (' + w.heardSince(BOB, m).join(' | ') + ')',
+    w.heardSince(BOB, m).length === 1 && /^You take .+ off the body\.$/.test(w.heardSince(BOB, m)[0]));
 m = w.heard(BOB).length;
 w.activate(DRAUGR, BOB);
 yes('E3 and a second search is silence', w.heardSince(BOB, m).length === 0);

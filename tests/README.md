@@ -1,13 +1,37 @@
 # The test harnesses
 
+Run `node tests/test-7071-claim-eligibility.js` for the real door compiler's
+general claim-site rule over synthetic plugins: stable existing holdings,
+exterior pairs, standalone gates, exact protected doors and safe passage.
+`node game/tests/test-502-jail-rules.js`, `node game/tests/test-502-jail-cells.js`
+and `node game/tests/test-scenario-offices.js` retain actual guard-cell controls
+while ordinary ownership no longer depends on a Jarl office.
+
+Run `node game/tests/test-7071-riften-gate-claim.js` for claiming Riften's
+existing gates from either side, the normal deed and holder flow, safe inside
+egress, active guard cell controls and unrelated door mappings. It executes the actual
+door-map and property sources against an isolated engine and storage fixture.
+
+Run `python tests/claimable-door-unlocks-cases.py` for the four individually
+reviewed authored-lock records. These controls use synthetic plugin fixtures,
+the actual door-table builder, record reader/writer and recipe reconstruction.
+They do not open an installed game. A full content build must still pass the
+exact source/record/dependency guards before the change can be released.
+
+Run `python tests/riftweald-unlock-cases.py` for the exact Riftweald door and
+bolt record controls. It uses synthetic plugins, the real record writer and
+reader, and the real door-table builder; no installed game or native build is
+needed. The real content build must separately pass the strict winning-record
+guards before this change can be accepted for release.
+
 ## What they are
 
 Every `test-*.js` and `test-*.ps1` here checks one thing the scripts, the
 launcher, the plugins, the gamemode or the site promise, by reading the files
 or by running a piece of them against a scratch copy. None of them talks to
 the VPS or to GitHub unless it says so at the top (`test-branch-rules.js
---live` is one that does; `test-collection-revision-2.ps1` reads both
-servers' manifests over plain HTTP unless given `-Offline`). One that asks a
+--live` is one that does; `test-collection-revision-2.ps1 -Live` reads both
+servers' manifests over plain HTTP). One that asks a
 GitHub repository which commits a branch has asks git, through
 `tests\fork-git.js`, and not GitHub's REST API: signed out, that allows 60
 requests an hour per address, and a cloud thread's address is shared (#3052).
@@ -20,9 +44,11 @@ Most of them run on every pull request as well, in the build check
 runners at once): every
 `test-*.js` and `test-*.ps1` here that `gate-excluded.txt` does not name, as
 `scripts\dev\Gate-Harnesses.ps1` lists them when the build runs (issue
-#3009). A new harness is on that gate the moment it is in this folder, and
-touches no shared line; say in its header why it exists. To keep one off the
-gate, add a line to `gate-excluded.txt`, `name  reason`, in name order. A
+#3009). A new harness is on that gate the moment it is in this folder or in
+a product's own tests folder, and touches no shared line; say in its header
+why it exists. One that reads only one product goes beside that product
+("Beside their product" below), and one that reads two or more goes here.
+To keep one off the gate, add a line to `gate-excluded.txt`, `name  reason`, in name order. A
 harness build.yml runs in a step of its own (`test-old-name-gone.js`, issue #497)
 has a line there too, "own step in build.yml", so the gate does not run it
 twice. The "not sorted yet" lines are minutes together, which is why they
@@ -33,21 +59,23 @@ bot's Python ones in `bot\tests\`, because they are run from there.
 
 ## Beside their product
 
-The repository's folders are being grouped by product, with each product's
-harnesses beside its code (plan line 42, 1 Nov 2026), one product at a time.
-A product's harnesses go in a `tests` folder of its own, one folder below the
-top: `launcher\tests\`, `site\tests\`. This folder keeps the checks that are
+The repository's folders are grouped by product, with each product's
+harnesses beside its code (plan line 42, 1 Nov 2026). A product's harnesses
+go in a `tests` folder of its own, one folder below the top:
+`launcher\tests\`, `site\tests\`. This folder keeps the checks that are
 about the whole repository (the gate, the words, the secrets, the scripts'
-paths), the shared helpers (`Windows.ps1`, `Launcher-Csc.ps1`,
-`launcher-csc.js`, `fork-git.js` and the rest) and `fixtures\`, and every
-harness whose product has not moved yet. Moved on 1 Nov 2026: the launcher's
+paths), the harnesses that read two products or more, the shared helpers
+(`Windows.ps1`, `Launcher-Csc.ps1`, `launcher-csc.js`, `fork-git.js` and the
+rest) and `fixtures\`. Moved on 1 Nov 2026: the launcher's
 (`launcher\tests\`), voice's (`voice\tests\`) and the site's
 (`site\tests\`). Moved on 12 Nov 2026: the game's (`game\tests\`), every
 harness that reads only the game: the gamemode and its parts, the game's
 plugins, data and pages, and the builders in `scripts\dev` and
-`scripts\mods` that make its tables. A harness that reads two products, the
-game and the launcher say, stays here, because it checks how they fit
-together.
+`scripts\mods` that make its tables; and the scripts' (`scripts\tests\`),
+every harness that reads only the box, release and developer scripts. A
+harness that reads two products, the game and the launcher say, stays here,
+because it checks how they fit together. The few that open pull requests
+were changing on 12 Nov stay here until those merge (#5341).
 
 A product's harnesses are no part of it. `LauncherVersion.ps1` and Ship's
 launcher fingerprint leave `launcher\tests` out, so a change to one gives no
@@ -70,7 +98,8 @@ const lc = require('../../tests/launcher-csc');
 
 A check that reads a whole product folder for something its code must never
 do leaves that folder's `tests` out, since a harness names the very thing it
-looks for (`test-browser-args.ps1`, `test-3003-one-install-rule.ps1`).
+looks for (`test-browser-args.ps1`, `test-3003-one-install-rule.ps1`, and
+the checks that read every script, which leave `scripts\tests` out).
 
 Moving a product's harnesses is one pull request for that product, and only
 while no open pull request changes any of them: a moved file and an edit to
@@ -82,12 +111,13 @@ workflows, in the scripts' comments and in the docs.
 
 They moved here from `tools\` on 25 September (issue #440, phase 5), and
 `tools\` itself went on 29 September (phase 10). Each one finds the repository
-folder from here, one folder up: a `.js` harness through `REPO_DIR`, declared at
-its top as `path.join(__dirname, '..')`, and a `.ps1` harness through the line
-after its `$Here = $PSScriptRoot` that points `$Here` at the repository folder.
-One beside its product is two folders below the top, so its `REPO_DIR` is
-`path.join(__dirname, '..', '..')` and its `$Here` goes up twice.
-A new harness does the same; copying the top of an existing one is the easy way.
+folder from here, one folder up: a `.js` harness usually through `REPO_DIR`,
+`ROOT` or `REPO`, declared at its top as `path.join(__dirname, '..')`, and a
+`.ps1` harness through the line after its `$Here = $PSScriptRoot` that points
+`$Here` at the repository folder. One beside its product is two folders below the
+top, so its path goes up twice (`path.join(__dirname, '..', '..')` and its `$Here`
+goes up twice). A new harness does the same; copying the top of an existing one
+is the easy way.
 
 ## Running them
 
@@ -101,16 +131,77 @@ pwsh -NoProfile -File tests\test-ship-rules.ps1
 and one beside its product by its path, `pwsh -NoProfile -File
 launcher\tests\test-498-msbuild.ps1`.
 
-Each prints a PASS or FAIL line per check and ends on `N passed, M failed`,
-and exits 1 when anything failed. A harness that reads something only one
+Many harnesses print a PASS or FAIL line per check and end on `N passed, M failed`,
+and exit 1 when anything failed. Others, including many JavaScript checks, use
+node's `assert`, stop at the first failure and print neither, exiting 0 on success
+or throwing on an assertion failure. A harness that reads something only one
 machine has, such as the game folder, says SKIP for that part and checks the
 rest.
 
 Those lines are what the gate's report is made of (#5295). Every line that
 starts PASS, FAIL, SKIP or NOT RUN, after any spaces, is one check, named
 by the rest of the line, in the report scripts\dev\Nightly-Harnesses.ps1
--Report writes and on the run's page. So give each check a line of its own
-that names it, and print nothing else that starts with one of those words.
+-Report writes and on the run's page. When a harness exits non-zero without
+printing a FAIL line (such as an uncaught assertion failure or crash), the
+runner records a failing check from its exit. Where a harness prints checks, give
+each check a line of its own that names it, and print nothing else that starts
+with one of those words.
+
+## Run by hand
+
+Every script in this folder is a harness, run by a workflow step, used by
+another script, or listed here with the command that runs it;
+`test-4195-every-test-script-runs.ps1` fails on one that is none of those
+(#4195). These check code against a built server addon, installed records and
+the game's own plugins, which no gate or nightly machine has, so they are run
+by hand on a machine that has them. None connects to Main or Dev: each
+starts an offline server of its own on a port the system picks.
+
+```
+node tests/native-merchant-settlement.js <built addon .node> <installed record .json>
+node tests/native-retrieval-sources.js <built addon .node> <Skyrim Data folder> <scratch folder> [mammoth|orchard]
+node game/tests/test-npc-merchant-native.js <built addon .node> <installed record .json>
+node game/tests/test-npc-runtime-native.js <built addon .node> <installed record .json>
+node game/tests/test-npc-shared-native.js <built addon .node> <installed record .json>
+```
+
+- `native-merchant-settlement.js` runs merchant sales and a quest payment
+  through the addon itself: the private economy ledger written and read back
+  after a reload, each saved debit and credit, a quest record that cannot pay
+  twice, and a ledger write refused through a folder the site serves. It
+  leaves its scratch folder in the temp folder, since the addon may still
+  hold files there.
+- `native-retrieval-sources.js` holds the seven retrieval sources in
+  `game/data/merchant-retrievals.json` to the addon's own record lookup:
+  winning plugin, raw id and the hash of every field. `mammoth` adds the
+  three mammoth placements and `orchard` those and the ten orchard ones,
+  with a write and read back of the orchard plots. Each plugin must match
+  its pinned sha256, and the scratch folder must be inside `temp` two
+  folders above the repository.
+- `test-npc-merchant-native.js` loads NPC population data and tests merchant
+  purses and stock initialization against the built server addon.
+- `test-npc-runtime-native.js` checks NPC server runtime message queue, tick,
+  and state updates against the built server addon.
+- `test-npc-shared-native.js` verifies shared NPC runtime population batches,
+  callback limits, and memory usage against the built server addon.
+
+The compiled seasoning check reads the locally built
+`game/content/Thornswood-Content.esp` and `game/content/Thornswood-Last.esp`,
+with `game/data/recipes.json` and `game/data/last-plugin.json` generated from
+the same source and load order. The normal compiler reads the installed
+master plugins without changing them. Run it after the normal content
+compiler has built both plugins:
+
+```
+python tests/test-4610-compiled-records.py
+```
+
+It checks all the garlic and salt recipe overrides, their ingredients,
+yields, conditions and unique identifiers, the five Content masters, and
+the disabled shells left without Last. This runs on a machine with those
+built plugins because releases distribute Last only as its recipe and
+manifest. The hosted source-stage and generated-table checks remain on
+the gate.
 
 ## A harness that runs box code, or needs Windows
 
@@ -195,24 +286,20 @@ $asm = Add-LauncherType -Source $configSrc, $stub
 $T = $asm.GetType('Thornswood.Updater')
 ```
 
-A few launcher files are also loaded by scripts with `Add-Type`, which under
-Windows PowerShell 5.1 is the .NET Framework's own compiler: C# 5, and none
-of .NET 10's libraries (`scripts\mods\LoadOrder.ps1` loads
-`VortexProfileState.cs`, `scripts\mods\Generated.ps1` loads `Generated.cs`
-and the files beside it, `scripts\release\Go.ps1` loads `LastPlugin.cs` and
-the `FromGame*.cs` files). A harness for such a file (`test-2791-last-plugin`,
-`test-2827-from-game`, `test-vortex-profile-state`) dot-sources
-`tests\Framework-Csc.ps1` as well and builds the file with
-`Build-FrameworkCode` too: a .NET Framework 4.8 project at C# 5, through the
-same .NET SDK, which fetches the Framework's reference assemblies as a
-package, so it works on Linux as well. So a file that only .NET 10 compiles
-fails in the harness, not on the machine that runs the script. It is for
-compiling only; off Windows there is no .NET Framework to run the result on.
-The file's header has every switch:
+A few launcher files are also loaded by scripts with `Add-Type`
+(`scripts\mods\LoadOrder.ps1` loads `VortexProfileState.cs`,
+`scripts\mods\Generated.ps1` loads `Generated.cs` and the files beside it,
+`scripts\release\Go.ps1` loads the `FromGame*.cs` files). Every script runs
+in pwsh 7 (#5356), whose `Add-Type` compiles with its own Roslyn against the
+.NET it runs on, with none of the project's packages. A harness for such a
+file loads it through the script itself (`test-vortex-profile-state`), or
+calls `Test-ScriptAddType` from `tests\Launcher-Csc.ps1`, which makes the
+script's own `Add-Type` call in a pwsh of its own and throws with what the
+compiler said (`test-2827-from-game`, #5968):
 
 ```
-. (Join-Path $PSScriptRoot 'Framework-Csc.ps1')
-$null = Build-FrameworkCode -File (Join-Path $App 'VortexProfileState.cs') -Reference System.Xml
+. (Join-Path $PSScriptRoot 'Launcher-Csc.ps1')
+Test-ScriptAddType -File (Join-Path $App 'VortexProfileState.cs')
 ```
 
 Before issue #2821 eighteen harnesses compiled launcher code with `Add-Type`
@@ -276,4 +363,6 @@ to Chrome's own: the driver's `--hrtf` tool renders a signal through it, and
 `tests\chrome-audio.js` renders the same signal through a PannerNode in a
 headless Chrome over the DevTools protocol, with node's own WebSocket and no
 packages. `chrome-audio.js` finds Chrome on its own (CHROME names one); with
-none on the machine those checks say SKIP.
+none on the machine those checks say SKIP. Its cost check reads the bench
+thread's own CPU clock, not a wall clock, so other harnesses busy on the same
+cores don't count against the mix (#5654).

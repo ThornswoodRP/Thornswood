@@ -17,6 +17,9 @@
      the site nor the hub names the board file, its save or its route.
   C. The one part of the boards that was still in use, the Patreon words
      Patrick pastes by hand (#998), lives in docs/PATREON.md, word for word.
+  D. The deploy: Deploy-Docs has no -Boards, no -Board and no step that
+     seeds a board on the box, the gate verb takes neither, the remote
+     command record has no row for that step, and the README names neither.
 
   Nothing leaves this machine. Scratch files go under THORNSWOOD_TEMP.
 */
@@ -24,7 +27,6 @@ const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
-const net = require('net');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('../../tests/site-files');
@@ -53,44 +55,15 @@ function scratch() {
   fs.writeFileSync(path.join(dir, 'data', 'linked.json'), JSON.stringify({ [ADMIN_D]: { id: ADMIN_D, name: 'Aela', profiles: [1001] } }));
   return { dir, secret };
 }
-function freePort() {
-  return new Promise((ok) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for this run's site to say it is listening on its port (#1727). */
-function listening(srv, port) {
-  return new Promise((ok, bad) => {
-    let out = '';
-    const said = (d) => {
-      out += d;
-      const mm = /\[thornswood-docs\] listening on \S+:(\d+)/.exec(out);
-      if (mm && Number(mm[1]) === port) end(null);
-    };
-    const more = (d) => { out += d; };
-    const gone = (code) => end(new Error('the site stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the site did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
-      srv.stdout.removeListener('data', said);
-      srv.stderr.removeListener('data', more);
-      srv.removeListener('close', gone);
-      if (err) bad(err); else ok();
-    }
-    srv.stdout.on('data', said);
-    srv.stderr.on('data', more);
-    srv.on('close', gone);
-  });
-}
+/* Starts this run's site on port 0 and waits for the port it says it got
+   (#6136), so nothing is asked of a port before this run's site holds it. */
 async function start(s) {
-  const port = await freePort();
+  let port = 0;
   const srv = spawn(process.execPath, [path.join(s.dir, 'server.js')], {
     cwd: s.dir, stdio: ['ignore', 'pipe', 'pipe'],
-    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: String(port), THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1' })
+    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1' })
   });
-  try { await listening(srv, port); }
+  try { await siteFiles.listening(srv).then((r) => (port = r.port, r)); }
   catch (e) {
     // A site that never said it was listening may still be running.
     if (srv.exitCode === null && srv.signalCode === null) {
@@ -173,8 +146,38 @@ function cookieFor(secret, id, name) {
   yes('C1 docs/PATREON.md holds the page blurb, with what the Patreon pays for',
       /A modded Skyrim roleplay server\. Fewer NPCs, more people who matter\./.test(pat) &&
       /Patreon pays for the server, the domain, and other expenses of keeping it running/.test(pat));
-  yes('C2 and the three tiers', /Milk Drinker, \$3/.test(pat) && /Talos Worshiper, \$7/.test(pat) && /Thalmor Boot-Licker, \$15/.test(pat));
+  // The prices Patreon itself shows (Patrick's screenshot, 29 Nov, #7568).
+  yes('C2 and the four tiers, at Patreon\'s prices', /Milk Drinker, \$3:/.test(pat) && /Talos Worshiper, \$6:/.test(pat) && /Thalmor Boot-Licker, \$12:/.test(pat) &&
+      /Sweetroll Thief, \$15:/.test(pat));
+
+  // ---------------------------------------------------- D. the deploy --
+  // Deploy-Docs still had -Boards, -Board and a seed step that put the
+  // repo's board.json up on every plain deploy. With that file gone, -Board
+  // threw reading it, -Boards forced a file no deploy sends, and the seed
+  // step never found a board to seed.
+  const deploy = read('scripts/deploy/Deploy-Docs.ps1') || '';
+  yes('D1 Deploy-Docs takes neither -Boards nor -Board',
+      deploy.length > 0 && !/\[switch\]\$Boards\b/.test(deploy) && !/\[string\[\]\]\$Board\b/.test(deploy) &&
+      !/\$Boards?\b/.test(deploy) && !/-Boards?\b/.test(deploy));
+  yes('D2 and has no step that seeds or replaces a board on the box',
+      !/board\.json/.test(deploy) && !/\$boardArgs|\$seedNames|\$boardOut|BOARD (REPLACED|KEPT|NOT REPLACED)/.test(deploy));
+  let verbs = null;
+  try { verbs = JSON.parse(read('scripts/vps/gate/verbs.json')); } catch (e) { }
+  const docsVerbs = [];
+  (function walk(v) {
+    if (!v || typeof v !== 'object') return;
+    if (v.params && typeof v.params === 'object' && 'SeedDocs' in v.params) docsVerbs.push(v);
+    Object.keys(v).forEach((k) => walk(v[k]));
+  })(verbs);
+  yes('D3 the gate verb that runs Deploy-Docs takes no Boards or Board (' + docsVerbs.length + ' found)',
+      docsVerbs.length > 0 && docsVerbs.every((v) => !('Boards' in v.params) && !('Board' in v.params)));
+  const record = read('records/remote-commands.json') || '';
+  yes('D4 the remote command record has no row for the board step',
+      record.length > 0 && !/\$boardOut/.test(record) && !/board\.json/.test(record));
+  const readme = read('site/README.md') || '';
+  yes('D5 the site README names no board switch', readme.length > 0 && !/`-Boards?\b/.test(readme));
+  yes('D6 the backup test names no -Boards', !/-Boards\b/.test(read('tests/test-docs-backup.ps1') || ''));
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

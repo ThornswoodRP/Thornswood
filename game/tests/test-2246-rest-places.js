@@ -48,7 +48,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end) {
   const a = src.indexOf(start);
@@ -60,7 +60,7 @@ function slice(src, start, end) {
 const needsBlock = slice(gm, '// ==== thornswood needs: hunger, thirst and exhaustion ====', '// ==== end thornswood needs ====');
 const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end thornswood property ====');
 yes('the needs and property blocks are in the gamemode', !!needsBlock && !!propBlock);
-if (!needsBlock || !propBlock) { done(); }
+if (!needsBlock || !propBlock) { done(); } else {
 
 const HOUR = 3600000, MIN = 60000;
 const clock = { t: Date.UTC(2026, 9, 12, 3, 0, 0) };
@@ -163,6 +163,8 @@ let refs = world();
 let online = PEOPLE.map(function (p) { return p.a; });
 const logged = [];
 
+// The fires the server measures from (#4940); fireAt below sets them.
+const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const store = {};
   const g = {};
@@ -177,11 +179,11 @@ function needsRig() {
     set: function (id, key, v) { if (key === 'thornswoodNeeds') { store[id] = JSON.parse(JSON.stringify(v)); } }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   const timers = [];
   const api = fn(g, fake, FakeDate, { log: function () { } },
                  function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { },
-                 function (n, f) { return f; }, function () { }, function () { }, idOf);
+                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS);
   api.store = store;
   api.tick = (timers.filter(function (t) { return t.ms === 20000; })[0] || {}).f;
   return api;
@@ -236,7 +238,7 @@ const box = inDir(function () { return boot(needs); });
 const beds = box.__thornswoodBeds;
 yes('the property block publishes the beds and their reading of a room',
     !!beds && typeof beds.placeOf === 'function' && typeof beds.verdict === 'function');
-if (!beds || !beds.placeOf) { done(); }
+if (!beds || !beds.placeOf) { done(); } else {
 
 // ================================================= P. what a room is
 {
@@ -256,7 +258,13 @@ if (!beds || !beds.placeOf) { done(); }
 }
 
 // ================================================ V. what a bed is worth
-function fireAt(p, away) { needs.place(p.a, '', '-', '0', '1', '0', away === null ? '-' : String(away)); }
+// A fire this far from where they stand, or none, and the client's /place,
+// at which the server measures it (#4940).
+function fireAt(p, away) {
+  const r = refs[p.a];
+  FIRE_SPOTS.items = away === null ? {} : { [r.worldOrCellDesc]: [[r.pos[0] + away, r.pos[1], r.pos[2], 1, 0]] };
+  needs.place(p.a, '', '-', '0', '1', '0');
+}
 function verdict(p, ref) { return inDir(function () { return beds.verdict(p.a, p.pid, ref); }); }
 {
   fireAt(EVE, null);
@@ -310,8 +318,8 @@ const N = needs.NEEDS;
       ['camp', 'rough'].every(function (k) { return N.away[k].rest === 50 && N.away[k].food === 0 && N.away[k].drink === 0; }));
   yes('N3 a seat or your feet: nothing',
       ['campfire', 'sit', 'up'].every(function (k) { return N.away[k].rest === 0 && N.away[k].food === 0 && N.away[k].drink === 0; }));
-  yes('N6 the clock stays as Patrick set it on 23 Sep: 2.5 times the old shape',
-      near(N.drain.food, 2.5 * 100 / 6) && near(N.drain.drink, 2.5 * 100 / 3) && near(N.drain.rest, 2.5 * 100 / 20));
+  yes('N6 #6481 slows food and drink by 20% and keeps the rest clock',
+      near(N.drain.food, 100 / 3) && near(N.drain.drink, 100 / 1.5) && near(N.drain.rest, 2.5 * 100 / 20));
   yes('N4 a night away is still 24 real minutes', N.sleptFor === 24 * MIN);
   yes('N5 the old three numbers are gone, so nothing reads two tables',
       !('sleptIn' in N) && !('sleptRest' in N) && !('sleptAlso' in N));
@@ -319,12 +327,12 @@ const N = needs.NEEDS;
 
 // ====================================== L. a logout, through the hooks
 const ME = 0xff000909;
-function logout(kind, awayMs) {
+function logout(kind, awayMs, awakeMs = 2 * HOUR) {
   delete needs.store[ME];
   refs[ME] = { worldOrCellDesc: INN, pos: [0, 0, 0] };
   if (online.indexOf(ME) === -1) { online.push(ME); }
   needs.settle(ME);                       // arrives fresh
-  clock.t += 2 * HOUR;
+  clock.t += awakeMs;
   needs.settle(ME);
   if (kind) { needs.resting(ME, kind); }
   const was = needs.read(ME);
@@ -366,9 +374,9 @@ function near(a, b) { return Math.abs(a - b) < 1e-9; }
       none.n.resting === 'common');
   // A floor: 9 hours away would empty all three; with a floor of 25 none
   // goes under it, and a meter already under it at logout stays put. After
-  // 2 hours awake, rest is above it and hunger and thirst are under it.
+  // 2.5 hours awake, rest is above it and hunger and thirst are under it.
   N.away.common = { drain: 1, floor: 25, rest: 0, food: 0, drink: 0 };
-  const floored = logout('common', 9 * HOUR);
+  const floored = logout('common', 9 * HOUR, 2.5 * HOUR);
   const expect = function (was) { return was > 25 ? 25 : was; };
   yes('H5 a floor of 25: rest stops at 25, hunger and thirst already under it stay where they were (' +
       ['food', 'drink', 'rest'].map(function (k) { return k + ' ' + floored.was[k].toFixed(1) + ' to ' + floored.n[k].toFixed(1); }).join(', ') + ')',
@@ -420,9 +428,9 @@ function nightIn(kind, awayMs) {
 function r1(v) { return Math.round(v * 10) / 10; }
 {
   const h = firstHour();
-  yes('F1 the first hour awake with nothing eaten is the clock alone: Hunger 58.3, Thirst 16.7, Rest 87.5 (' +
+  yes('F1 the first hour awake with nothing eaten is the clock alone: Hunger 66.7, Thirst 33.3, Rest 87.5 (' +
       [h.food, h.drink, h.rest].map(r1).join(', ') + ')',
-      r1(h.food) === 58.3 && r1(h.drink) === 16.7 && r1(h.rest) === 87.5);
+      r1(h.food) === 66.7 && r1(h.drink) === 33.3 && r1(h.rest) === 87.5);
 
   // The kinds, as the beds hand them out.
   fireAt(EVE, null);
@@ -438,18 +446,18 @@ function r1(v) { return Math.round(v * 10) / 10; }
 
   const NIGHT = 8 * HOUR;
   const walk = [
-    ['in your own bed', ownKind, 83.3, 41.7, 100],
-    ['in a bed you are allowed in, by its key', keyKind, 83.3, 41.7, 100],
-    ['in the arrival inn\'s bed, nobody holding it', innKind, 73.3, 31.7, 100],
-    ['in a temple bed nobody holds', templeKind, 73.3, 31.7, 100],
-    ['in the inn bed by its fire', innFireKind, 73.3, 31.7, 100],
-    // Hunger falls half the clock to the floor; thirst was already under 25
-    // and stays; rest falls to 37.5 and the night lifts it to 50.
-    ['in a bed on the road', roadKind, 25, 16.7, 50],
-    ['on a bedroll by a campfire', campKind, 25, 16.7, 50],
-    ['on a seat', 'sit', 25, 16.7, 37.5],
-    ['on a seat by a fire', 'campfire', 25, 16.7, 37.5],
-    ['on their feet', '', 25, 16.7, 37.5]
+    ['in your own bed', ownKind, 91.7, 58.3, 100],
+    ['in a bed you are allowed in, by its key', keyKind, 91.7, 58.3, 100],
+    ['in the arrival inn\'s bed, nobody holding it', innKind, 81.7, 48.3, 100],
+    ['in a temple bed nobody holds', templeKind, 81.7, 48.3, 100],
+    ['in the inn bed by its fire', innFireKind, 81.7, 48.3, 100],
+    // Hunger and thirst fall half the clock to the floor of 25;
+    // rest falls to 37.5 and the night lifts it to 50.
+    ['in a bed on the road', roadKind, 25, 25, 50],
+    ['on a bedroll by a campfire', campKind, 25, 25, 50],
+    ['on a seat', 'sit', 25, 25, 37.5],
+    ['on a seat by a fire', 'campfire', 25, 25, 37.5],
+    ['on their feet', '', 25, 25, 37.5]
   ];
   walk.forEach(function (w) {
     const t = nightIn(w[1], NIGHT);
@@ -499,8 +507,9 @@ function r1(v) { return Math.round(v * 10) / 10; }
   try { said = new Function('return ' + restSaid[1])(); } catch (e) { said = null; }
   yes('W1 and /needs says them the same way', !!said && said.common === words.common && said.commonfire === words.commonfire);
   const ex = read('docs', 'systems', 'exhaustion.md');
-  yes('W2 exhaustion.md says an inn or temple bed nobody holds is its own place, at 40, and why (#2246)',
-      /inn or a temple nobody holds/.test(ex) && /#2246/.test(ex) && /\| An inn or temple bed nobody holds \| 40 \|/.test(ex));
+  yes('W2 exhaustion.md says an inn or temple bed nobody holds is its own place, at 40 (35 on a bedroll, #8129), and why (#2246)',
+      /inn or a temple nobody holds/.test(ex) && /#2246/.test(ex) && /\| An inn or temple nobody holds \| 40 \| 35 \|/.test(ex) &&
+      /\| Place \| In a bed, per real hour \| On a bedroll, per real hour \|/.test(ex));
   yes('W2 and has the logout table, by place',
       /\| Where you logged out \|/.test(ex) && /half/.test(ex) && /never under 25|below 25/.test(ex));
   const prop = read('docs', 'systems', 'property.md');
@@ -530,3 +539,4 @@ function r1(v) { return Math.round(v * 10) / 10; }
 }
 
 done();
+}}

@@ -16,6 +16,34 @@
     {
       "id": "q-whiterun-enchanter-shimmermist",
       "sha256": "402f870a3f8d330987e97d83c14a5ef54f1474fd3b3fbb644ec38e00928041f4"
+    },
+    {
+      "id": "q-novice-bulwark-field-work",
+      "sha256": "72655612e1bc6470c56652b0a585e86040e873053dfed7986e0b151c0a6d4566"
+    },
+    {
+      "id": "q-novice-berserker-field-work",
+      "sha256": "e40642657de0835d9cf15a7391e842ffc053fe9f347f37ff5bb2cd3545472799"
+    },
+    {
+      "id": "q-novice-destruction-field-work",
+      "sha256": "155970132738ed4f0c1490c84ae858c07b84c58191e5912fb8fc4fae286b7bf5"
+    },
+    {
+      "id": "q-novice-restoration-field-work",
+      "sha256": "04c85b69cff0d467895742116dbcd282909a83ff3e211c664b1c6b4f24bf66ad"
+    },
+    {
+      "id": "q-novice-alteration-field-work",
+      "sha256": "589f4580df91ee4b0d678af5898ab1a8417669d7db97f26937ddc38487756748"
+    },
+    {
+      "id": "q-novice-conjuration-field-work",
+      "sha256": "76dd0782307b66eec5feaabc4d96b9e7dd876e405aa25411bed81db273025866"
+    },
+    {
+      "id": "q-novice-illusion-field-work",
+      "sha256": "a1197faa74bef351cd89a7ca496892e8a89703447c3185c1162b5c396362d895"
     }
   ],
   "commissions": [
@@ -196,8 +224,8 @@
       "sha256": "b85aa9d71e3ba84bc5b330d03f072ba776dc684433d5c9eb6028619d3bcfedc1"
     },
     {
-      "id": "q-solitude-enchanter-advanced-parcel",
-      "sha256": "62e017232f60eaa1d8700b6a252fdd8666a6107484468230df7fd5d48936edec"
+      "id": "q-solitude-enchanter-advanced-steel-parcel",
+      "sha256": "7301fa842eab2d276c767fc9e276722f41674803cd52aa7d9b973e6006d69f52"
     },
     {
       "id": "q-solitude-enchanter-expert-parcel",
@@ -240,8 +268,8 @@
       "sha256": "147aaf8482e18415ffc9f5bbace4bae68cbde751325b5b04f230c30e68ac24d4"
     },
     {
-      "id": "q-riften-smith-advanced-parcel",
-      "sha256": "f9e445a8711b9825fd5117b8f74299d58daa5b3f66eeb190a96e51bb2b892a8c"
+      "id": "q-riften-smith-advanced-steel-parcel",
+      "sha256": "9cf639fec59969639bf342bb0597fccd645c86ece42c2236092a16a2d992e893"
     },
     {
       "id": "q-riften-smith-expert-parcel",
@@ -344,8 +372,8 @@
       "sha256": "8a14d28f769296a7779f86bfe78517a8388e58d86feded698a791cbcefe9538e"
     },
     {
-      "id": "q-markarth-woodworker-advanced-parcel",
-      "sha256": "83dc5ab0d102b917460dc3ad68b39b8ea25dffaf511f6f0b520356b6b3dd931b"
+      "id": "q-markarth-woodworker-advanced-charcoal-parcel",
+      "sha256": "962355eff1861bf51f5bc4f9efa9cacf392b60d0ebadc7a26d3f231f2c09a3cc"
     },
     {
       "id": "q-markarth-woodworker-expert-parcel",
@@ -536,8 +564,8 @@
       "sha256": "1826e4d2d9f8f54abfc7d117dee2a025d9ed97bea817310f72df3509a6e79c41"
     },
     {
-      "id": "q-morthal-woodworker-advanced-parcel",
-      "sha256": "51ce93d15b6ba610a43424b4a32dc4ea099354575112aa27f0893d87327bdc69"
+      "id": "q-morthal-woodworker-advanced-charcoal-parcel",
+      "sha256": "21ee6794881ea168206bf0d18863483b2f7dc71051e331ffd2de7ac89ff1e38a"
     },
     {
       "id": "q-morthal-woodworker-expert-parcel",
@@ -724,16 +752,16 @@
       "sha256": "c77c432bc1a72f7da71368a839140359f67880dcc6d2dd928ceee18091aa6339"
     },
     {
-      "id": "q-winterhold-woodworker-advanced-parcel",
-      "sha256": "7362c2e1c85870d505ba5fad8413d5673fb99cb993b33f4bc09d6a82239f4840"
+      "id": "q-winterhold-woodworker-advanced-charcoal-parcel",
+      "sha256": "c39d9aeb843999b7beb1b35e4b1b2849c6bcb9452fee11d1716c677a2f75a0f6"
     },
     {
       "id": "q-winterhold-woodworker-expert-parcel",
       "sha256": "2b15efd43ad1a57ffa9519a592e41ee56062e220441bf7cdfd340bd1c359335b"
     },
     {
-      "id": "q-winterhold-woodworker-master-parcel",
-      "sha256": "22941c4af6bd41eb6aa96c9f29085ea2605fdd89157f091d562305d1e9e5c184"
+      "id": "q-winterhold-woodworker-master-charcoal-parcel",
+      "sha256": "871497fa81b6059a848fff092cbea12b2ac78915e7aa0d1ffbd03b83558af572"
     },
     {
       "id": "q-winterhold-tailor-novice-parcel",
@@ -982,6 +1010,10 @@
     {
       "id": "q-ravenrock-alchemist-master-parcel",
       "sha256": "66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490"
+    },
+    {
+      "id": "q-whiterun-charburner-forge-supply",
+      "sha256": "52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b"
     }
   ]
 }

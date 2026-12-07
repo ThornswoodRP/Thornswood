@@ -6,8 +6,8 @@
   The launcher's door, /api/play/join, when Discord does not answer the site.
 
   standing() leaves inGuild false on every failed lookup and sets lookupFailed
-  to say why, because a 404 is the only failure that means "not in the
-  server". /api/play/join tested inGuild and nothing else, so a rate limit
+  to say why unless Discord confirms the member is absent. /api/play/join
+  tested inGuild and nothing else, so a rate limit
   came back as 403 why 'guild': "That Discord account is not in the
   Thornswood Discord", with an invite. The launcher writes a 'guild' down as a
   remembered no, so the same answer also erased the 72 hour grace Door.cs
@@ -76,7 +76,7 @@ async function discordGet(p) {
   if (p.indexOf('/members?limit=') >= 0) return { ok: true, status: 200, body: guild };
   const id = p.slice(p.lastIndexOf('/') + 1);
   const hit = guild.filter((m) => m.user.id === id)[0];
-  return hit ? { ok: true, status: 200, body: hit } : { ok: false, status: 404, body: null, why: 'not found' };
+  return hit ? { ok: true, status: 200, body: hit } : { ok: false, status: 404, code: 10007, body: null, why: 'not found' };
 }
 const jsonFile = (f, def) => (f in files ? JSON.parse(JSON.stringify(files[f])) : def);
 // The real putJson answers whether the write landed; the check in refuses one that did not (#2180).
@@ -86,7 +86,15 @@ const putJson = (f, v) => { files[f] = v; return true; };
 const bansNow = () => ({ table: jsonFile(BANS, {}) || {}, broken: '' });
 const BANS_BROKEN_WHY = '';
 const readTicket = (t) => (String(t || '').startsWith('tk:') ? { d: String(t).slice(3), n: 'From the ticket' } : null);
+// A yes hands back a fresh ticket (#7957); test-play-join.js runs that answer.
+const makeTicket = (d) => 'tk:' + d;
 const body = async (req) => req.body;
+// What lib/http.js bodyObject does (#4382): JSON, and an object.
+const bodyObject = async (req) => {
+  const v = JSON.parse(req.body);
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+  return v;
+};
 const sendJson = (res, code, obj) => { res.code = code; res.obj = obj; return res; };
 const slotsFor = () => 2;
 // The account's characters stay on its list whatever else is cut (#5938).
@@ -178,6 +186,11 @@ const yes = (w, c) => {
   r = await ask('111');
   yes('Discord falling over is a 503 too', r.code === 503);
 
+  reset();
+  answer = { ok: false, status: 404, code: 10004, body: null, why: 'Discord answered 404 (code 10004)' };
+  r = await ask('111');
+  yes('an Unknown Guild response is unavailable', r.code === 503 && r.obj.why === 'could not ask Discord' && !r.obj.invite);
+
   // ---- the answers that ARE a no stay a no -------------------------------------
   reset();
   guild = [member(222, ['r1'])];
@@ -186,9 +199,9 @@ const yes = (w, c) => {
   yes('with the invite, so they can join', r.obj.invite === 'https://discord.gg/thornswood');
 
   reset();
-  answer = { ok: false, status: 404, body: null, why: 'not found' };
+  answer = { ok: false, status: 404, code: 10007, body: null, why: 'not found' };
   r = await ask('111');
-  yes('a 404 from the single lookup is still guild', r.code === 403 && r.obj.why === 'guild');
+  yes('Unknown Member from the single lookup is still guild', r.code === 403 && r.obj.why === 'guild');
 
   reset();
   guild = [member(111, [])];
@@ -239,5 +252,5 @@ const yes = (w, c) => {
 
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
-})().catch((e) => { console.log('FAIL  the harness threw: ' + (e && e.stack || e)); process.exit(1); });
+  process.exitCode = fail ? 1 : 0;
+})().catch((e) => { console.log('FAIL  the harness threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

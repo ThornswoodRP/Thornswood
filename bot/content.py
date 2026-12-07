@@ -21,20 +21,20 @@ import re
 #
 # So #start-here is site\data\site\join.md, and the welcome and the
 # questions take what you need and what happens to your own Skyrim out of its
-# "What you need" section. Change the page and the next Setup-Discord.ps1
+# "What you need" section. Change the page and the next Apply-Discord.ps1
 # -Posts says the same thing. join.md rather than help.md because the site's
 # pages go out from the repo with each merge's Release, while help.md is
 # edited in the hub and a redeploy never overwrites it, so the repo copy of
 # help.md is not always the one people read.
 #
 # The only words here are the ones the page cannot have: which channel a
-# ticket goes in and where logs go, as the <#KEY> mentions Build-Discord.py
+# ticket goes in and where logs go, as the <#KEY> mentions Apply-Discord.py
 # fills in.
 _JOIN = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                      '..', 'site', 'data', 'site', 'join.md')
 _SITE = 'https://thornswood.net'
 
-# Build-Discord.py packs paragraphs into messages of up to 1900 characters
+# Apply-Discord.py packs paragraphs into messages of up to 1900 characters
 # and never splits one, and it deletes the old messages before it sends. A
 # paragraph past 2000 would be refused by Discord with the channel already
 # half emptied, so a long one is refused here instead, when content.py
@@ -43,7 +43,7 @@ _SITE = 'https://thornswood.net'
 LONGEST_PARAGRAPH = 1800
 
 # THE ONE SWITCH (#428). The site's config.json "open", off unless it says
-# true, and handed to this by Setup-Discord.ps1 as THORNSWOOD_OPEN, which reads
+# true, and handed to this by Apply-Discord.ps1 as THORNSWOOD_OPEN, which reads
 # it off https://thornswood.net/api/public so there is one copy of it. Off, the
 # posts say what is true today: an alpha, open by application. On, they say
 # anyone in the Discord can play, and there is no application to make.
@@ -157,7 +157,10 @@ It lives on the site, so it can't go stale in here.
 **<https://thornswood.net/roadmap>** what's being built
 **<https://thornswood.net/credits>** who made what
 
-Say hello in <#GENERAL>.
+Questions before you apply go in <#QUESTIONS>, where staff answer them: react
+to the rules in <#RULES> for the Member role, and you can ask there and apply.
+You can read <#GENERAL> now, and talk there once your playtest application is
+accepted.
 """
 
 # The bot's own message in this channel, which starts "React here for the
@@ -229,7 +232,7 @@ in <#RESULTS>, with the finding they belong to.
 # decided on 28 Sep that fights start freely, and that the site page is the
 # only copy. So
 # #game-rules is that page's "# In the World" part, to the end of the page,
-# and an edit there reaches the channel with the next Setup-Discord.ps1
+# and an edit there reaches the channel with the next Apply-Discord.ps1
 # -Posts. Paragraphs past LONGEST_PARAGRAPH are refused by as_discord, as
 # they are for join.md.
 #
@@ -263,52 +266,23 @@ the same file, so the two can't disagree. <#RULES> is the Discord half.
 LORE = """\
 # Where you are
 
-**Fourth Era, 252.** Fifty years since the war.
+**Fourth Era, 205.** The Skyrim Civil War and the Dragon Crisis have recently ended. The holds are rebuilding, and the Greybeards have disappeared.
 
-The Stormcloaks won it. The Legion marched out in the first thaw of 203 and the
-Moot put the crown on Ulfric. He wore it twenty-six years and died in his
-bed.
+Ulfric Stormcloak died at the siege of Whiterun. The Imperial Legion withdrew, and the Moot chose **Eirik Ravensgard** of the Rift. Eirik died after six months on the throne. The Jarls' Moot has been deliberating for six months and has yet to choose his successor. Every hold keeps its own Jarl and court. The published hold laws are in force in 4E 205.
 
-The Moot sat eleven days and didn't pick his kin. It picked **Eirik
-Ravensgard** of the Rift, who's had it twenty-three years and is neither loved
-nor hated.
+## Factions and trade
 
-There's a High King of Skyrim and nothing above him. Every hold keeps its own
-Jarl, its own court, and its own opinion of everyone else's.
+The Free Skyrim Trading Company rents old East Empire warehouses and hires ships from the Salt-Sage line, the Brine Hall, and the Karth Mouth pilots.
 
-## The Thalmor
+The [White Harbour Accord](<https://thornswood.net/world#accord>) is in force. It gives the Empire one embassy in Solitude. Skyrim's law holds outside its gate, and visitors inside have the protections of Imperial law. Neither side can seize someone across the gate.
 
-Thrown out in 209. Illegal ever since. Still here.
+The Thalmor Remnant still works under other names and has no embassy to shelter in. Its agents move gold and poison through the holds.
 
-The ones who never made the border went to ground, and their grandchildren are
-running gold and poison through the holds under other names. No orders from
-home, no cause left, nobody to answer to. That's what makes them dangerous.
+## Creating your character
 
-## The Empire
+Think about where your character spent the war and the Dragon Crisis, who they could count on, and what they need now. Your character can be a veteran returning to a hold, a trader reopening a route, or a traveler making a home. A steward, housecarl, guard, priest, smith, or hunter can all have a place in the holds. An Imperial in Skyrim is lawful and watched. The Dragonborn and the Listener belong to the history of the world.
 
-Came back in 221 with trade, because it couldn't come back with soldiers.
-
-The White Harbour Accord traded grain for ore and got them one embassy in
-Solitude and nothing else. The staff there are polite, and few in Skyrim
-trust them.
-
-## What you can play
-
-A Nord out of any hold. An Imperial, legal and watched. A Thalmor remnant,
-hunted by everyone including the Empire. A Jarl, a steward, a housecarl, a
-guard, a priest, a smith, a hunter.
-
-Not the Dragonborn. Not the Listener. Not the last of anything. Those belong to
-the world.
-
-## The rest
-
-Full history and all nine articles of the Accord at
-**https://thornswood.net/world**.
-
-Article Four is the one people argue about in taverns: an Imperial standing on
-Skyrim's soil is under Skyrim's law, a Nord standing in the embassy is under
-the Empire's, and neither side can reach in and drag somebody out.
+Read the [world guide](<https://thornswood.net/world>) for the timeline, <#FACTIONS> for the groups your character might know, and <#GAMERULES> for the rules of roleplay.
 """
 
 _FAQ_IN_ALPHA = """\
@@ -371,7 +345,7 @@ Everything in one place: the installer, help, what is broken, what is coming.
 **What is broken right now** https://thornswood.net/known
 **What is coming** https://thornswood.net/roadmap
 **Report something** https://thornswood.net/report
-**Send a screenshot or a log** https://thornswood.net/uploads
+**Submit a screenshot** https://thornswood.net/gallery
 
 ## Built on
 
@@ -459,11 +433,11 @@ LORE_RULES = """\
 # Lore
 
 **What Loremasters do.** Write the lore of Thornswood, keep it straight, and
-watch that what happens in the world stays inside it. The world is fifty
-years after the civil war the Stormcloaks won: a High King over the Jarls,
-the Thalmor expelled, and the Empire back under a trade treaty with one
-embassy. What is written is in the lore folder of the repository and in
-#lore.
+keep events and characters consistent with it. The setting is 4E 205,
+after the Skyrim Civil War and the Dragon Crisis. Eirik Ravensgard died
+after six months on the throne. The Jarls have spent six months choosing
+a successor, and the Greybeards have disappeared. The world guide and
+#lore carry the current history.
 
 **Events.** Loremasters help with events when asked. They read the
 Gamemasters' #gm-announcements, #gm-event-plans and #gm-scene-summaries, so
@@ -546,9 +520,74 @@ at the same time.
 by the Owner, the Co-Owner and the staff leads.
 """
 
-# The sixteen factions of 4E 252 (#3317): lore/factions.md, which Patrick
-# approved on 22 Oct, read out of the file so #factions and the repository
-# cannot disagree. Setup-Discord -OnBox sends the file with this one.
+# Kept to docs/systems/classes.md, professions.md and gold.md. These rules
+# also hold at the source of Main's current release; no planned feature is
+# presented as something already available.
+ECONOMY = """
+# Server progression and economy
+
+**Your choices.** Take one gathering class and one profession, then a
+sub-profession. They are independent: a Miner who is a Smith can gather
+ore; a Smith who is a Hunter needs somebody else's ore. Press K for your
+choices, progress and recipe book. Gathering supplies materials;
+professions turn them into goods. Trade for what you cannot gather or
+make.
+
+**Earning rank.** Work takes you from novice to advanced, expert and
+master. The count starts again at each rank: 100 pieces, then 250, then
+600, for 950 in all. Each new rank gives a skill-tree point. Gold does
+not buy a class, profession, rank or skill point. Work costs rest, and
+tools wear out, so keep suitable tools and recover your rest.
+
+**The Merchant's Guild.** This is the NPC traders of the holds. It is
+not a guild people can join: there are no membership dues or discounts.
+Each trader starts with 250 gold once and no items in stock. Buying from
+people reduces its purse and fills its shelves; selling those goods
+increases its purse and reduces its stock. An empty purse cannot buy,
+and an empty shelf cannot sell. Neither gold nor stock resets at login.
+
+**Prices belong to the hold.** Businesses and factions submit their
+ledger prices to that specific hold. Its traders use the average of the
+submitted buy prices and the average of the submitted sell prices for
+each item. A line needs both prices to count; zero is a valid price. An
+item with no complete submitted price in any hold is not traded by the
+guild. Averages round to the nearest gold, with halves rounded up. Holds
+can charge different prices. With no complete local price, other holds'
+submitted buy and sell prices are used together, never one side alone.
+Two people trading directly agree their own price.
+
+**NPC quests and new gold.** When a trader offers a retrieval or kill
+quest, it pays the stated reward as newly created gold on completion.
+That payment does not come from the trader's purse and is not limited by
+what it can afford to buy. Guild commissions also pay newly created
+gold, separately from the purse. Follow the named target and place, and
+return any required quest item. Each quest has its own personal cooldown
+after completion.
+
+**Goods and scarce resources.** A supply request buys five goods at that
+hold's buy price from the trader's purse, like a sale. Its purse must
+cover the goods. After completing it, that character waits six hours for
+the same supply from that trader. This differs from a quest's new-gold
+reward.
+
+Some quests open a named scarce-resource site. Meet its gates and return
+the required amount; only then is the allowed extra yours. Leaving
+unfinished returns the draw and closes the site, without starting a
+cooldown. Check the offer's class, profession, rank and other
+requirements.
+
+**Your money and trade.** A new character receives 40 gold once, not on
+every login. Gathering, making goods, trading and the work NPCs offer
+support each other. In a trade between two people, both put an offer on
+the table and both agree before anything changes hands. Travel, board
+postings and other services spend gold; earning it does not buy rank.
+
+Discuss progression and the economy here. Put ideas in <#SUGGESTIONS>
+and problems in <#RESULTS>, after checking <#KNOWN>.
+"""
+
+# The factions of Skyrim, read from lore/factions.md so Discord matches it.
+# Apply-Discord -OnBox sends the file with this one.
 _FACTIONS_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             '..', 'lore', 'factions.md')
 with open(_FACTIONS_MD, encoding='utf-8') as _f:
@@ -556,6 +595,7 @@ with open(_FACTIONS_MD, encoding='utf-8') as _f:
 
 # Every channel the build writes, by its key in PLAN: its words.
 DOCS = {
+    'ECONOMY': ECONOMY,
     'RULES': RULES,
     'WELCOME': WELCOME,
     'START': START,
@@ -573,8 +613,7 @@ DOCS = {
 }
 
 # Waiting on their lead's and Patrick's approval (#3317, 10d). Never posted.
-DRAFTS = ('TESTERRULES', 'DEVRULES', 'LORERULES', 'MODRULES',
-          'CONTENTRULES', 'SUPPORTRULES')
+DRAFTS = ()
 
 # THE CHANGELOGS (#3317, Patrick, 22 Oct: "any of the rules and documentation
 # in the discord needs a proper changelog so poeple can easily see what
@@ -583,9 +622,32 @@ DRAFTS = ('TESTERRULES', 'DEVRULES', 'LORERULES', 'MODRULES',
 # The build posts each line once in the channel's Changelog thread and ends
 # the post with the newest one, and it refuses to run while a doc's words
 # have no line: changing a doc is adding its line here. The fingerprint to
-# write is the one the refusal prints (Build-Discord.py, check_docs), and
+# write is the one the refusal prints (Apply-Discord.py, check_docs), and
 # the pull request's build prints it too (tests/test-3457-doc-change-lines.py).
 CHANGES = {
+    'ECONOMY': [
+        ('2026-11-17', 'The progression and economy guide is restored from the documented game rules, with a maintained copy and change history.', '3d28ca99767a'),
+        ('2026-11-17', 'The guide explains NPC quest rewards, the Merchant\'s Guild, starting purses and stock, and the prices each hold takes from submitted business and faction ledgers.', 'e8d0b9aa4390'),
+    ],
+    'DEVRULES': [
+        ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', 'a0a7157c0e1f'),
+    ],
+    'LORERULES': [
+        ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', '98b8ef0f6914'),
+        ('2026-12-04', 'Loremasters use Skyrim in 4E 205 and the current succession Moot when checking events and character histories.', '32f39cce7202'),
+    ],
+    'MODRULES': [
+        ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', 'b104eaeb805d'),
+    ],
+    'CONTENTRULES': [
+        ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', 'df8376798b3e'),
+    ],
+    'SUPPORTRULES': [
+        ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', '007495f541b6'),
+    ],
+    'TESTERRULES': [
+        ('2026-11-17', 'The playtesting rules are now available: where to find test tasks, report problems and join sessions.', '149088876c87'),
+    ],
     'RULES': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history. Bugs now go in #test-findings, since #bugs is gone.', '8c8eaaa1c0c2'),
         ('2026-10-22', 'The application that asks whether you accept these is in its own channel now.', 'a61e1b4d9c57'),
@@ -599,6 +661,7 @@ CHANGES = {
         ('2026-11-11', 'What happens to your own Skyrim now names the install window\'s box, Give Thornswood a Skyrim folder of its own, which starts unticked. Ticked, nothing of Thornswood\'s goes into your Steam copy and the launcher builds its own game folder; left unticked, Thornswood\'s files go into your Steam copy until it does.', '575fb40b672c'),
         ('2026-11-12', 'The first step to getting in is reacting to the rules, which gives you the Member role.', '336327ab9a7a'),
         ('2026-11-12', "What happens to your own Skyrim: the install window's box, Give Thornswood a Skyrim folder of its own, now starts ticked, so by default nothing of Thornswood's goes into your Steam copy and the launcher builds its own game folder without asking.", 'f303cd7c00ca'),
+        ('2026-11-16', 'Questions before you apply go in #travelers-questions, where staff answer them; reacting to the rules gives you the Member role, which lets you ask there and apply. You can read #general-chat before your playtest application is accepted, and talk there once it is.', '932e5a437039'),
     ],
     'START': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history. Logs and crash files now go in #test-findings, since #logs-and-crashes is gone.', '8a49f1c3335b'),
@@ -612,6 +675,15 @@ CHANGES = {
         ('2026-11-11', 'What you need: the install window\'s box, Give Thornswood a Skyrim folder of its own, starts unticked. Ticked, nothing of Thornswood\'s goes into your Steam copy and the launcher builds its own game folder; left unticked, Thornswood\'s files go into your Steam copy until it does.', 'a01199d0b18b'),
         ('2026-11-11', 'Step 4: Connect Discord is at the bottom of the launcher\'s left sidebar, above Settings, not on the Play page as an earlier line here said.', 'c83d73acfb09'),
         ('2026-11-12', "What you need: the install window's box, Give Thornswood a Skyrim folder of its own, now starts ticked, so by default nothing of Thornswood's goes into your Steam copy and the launcher builds its own game folder without asking; unticked, Thornswood's files go into your Steam copy until it does.", '461c6ab34d74'),
+        ('2026-11-15', 'Step 3: a new Nexus account has two stops before Vortex can start: turn on adult content in your Nexus Mods settings, since some of the collection\'s mods are marked adult, and on a free account press Slow download on each file\'s page.', 'ff7eb4e2df85'),
+        ('2026-11-15', 'Step 5: the first time you press Play, and again after the collection changes, the launcher builds Thornswood\'s animation and body files before the game starts, which takes a few minutes. If that build stops, a box says why, the game does not start, and the launcher log on the Diagnostics page has each step it took.', '90ae36cc69dd'),
+        ('2026-11-17', 'The collection installs one additional scripting dependency, bringing it to 121 files from 112 mods.', '9005318bcb94'),
+        ('2026-11-26', 'Downgrade is now a step of its own, step 3, between taking the installer and installing the collection, as the launcher and the setup window give it: if your Steam copy is on a build other than 1.6.1170, press Downgrade on the launcher\'s front page before the collection. The collection, Connect Discord and Play are now steps 4, 5 and 6.', '246c3a07e9b2'),
+        ('2026-11-26', 'MCM Recorder leaves the collection, since it could not run here, bringing it to 120 files from 111 mods.', '177b227c18cd'),
+        ('2026-11-27', 'Step 2: the line about the installer fetching Thornswood\'s own content no longer gives a download size, since the size it gave was not what the fetch takes.', '356bf49d24b0'),
+        ('2026-11-29', 'Engine Fixes\' preloader leaves the collection, since Thornswood\'s client now loads the plugins it loaded, and only when the game starts through SKSE, bringing it to 119 files from 111 mods.', '9d68832d5668'),
+        ('2026-11-29', 'Step 4 now says, for anyone without Vortex yet, where to download it, to log it in to the same Nexus Mods account, and to press Add to Vortex on the collection\'s page.', 'a7522651c84d'),
+        ('2026-12-04', 'Your first character starts in 4E 205. The guide explains how to write a backstory after the Civil War and the Dragon Crisis.', '7afbcd127d78'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),
@@ -629,20 +701,28 @@ CHANGES = {
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '037bba896ff5'),
         ('2026-10-22', 'Titles: a Jarl seat is asked for on the Jarl application, which lists only the holds with no Jarl, and a Jarl names their hold\'s steward, court and guards.', '859039c7cdd4'),
         ('2026-10-26', 'The chat log is read only by the Owner, the Co-Owner and the Dev rank, and is kept for 365 days, then dropped.', '755ede28b88f'),
+        ('2026-11-30', 'A character staff end for good is bound to the Soul Cairn: it can be played there and nowhere else, and it still frees its slot.', '7f443e7b5f85'),
+        ('2026-12-04', 'Character histories fit Skyrim in 4E 205, after the Civil War and the Dragon Crisis.', 'c45e54fed86e'),
+        ('2026-12-04', 'The White Harbour Accord and the published hold laws are in force in 4E 205.', 'c93e66e823a8'),
     ],
     'LORE': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '6719c4f60917'),
         ('2026-10-22', 'Rewritten without the narrator asides, so it reads as plain lore. No event in it has changed.', 'fb95f2f38532'),
         ('2026-10-27', 'Eirik has held the crown twenty-three years, not twenty-two: Ulfric died in 4E 229 and this is 4E 252.', 'e33f97399598'),
+        ('2026-12-04', 'Thornswood now begins in 4E 205, soon after the Civil War and the Dragon Crisis. The Jarls are choosing a successor to Eirik, and the guide explains how the aftermath can shape your character.', '0d099b94e9be'),
+        ('2026-12-04', 'The world guide includes the trading company, its shipping houses, and the Thalmor Remnant. The White Harbour Accord and the hold laws are in force.', '5d08f531a462'),
+        ('2026-12-04', 'Lore paragraphs now wrap naturally at your screen width.', '1bbadec0d656'),
     ],
     'FACTIONS': [
         ('2026-10-22', 'The sixteen factions of 4E 252, each with who they are, where they keep and who leads them.', '8ba2250523f8'),
         ('2026-10-27', 'No Legion soldier has been in Skyrim under arms in fifty years, not thirty: the Legion left in the thaw of 203.', '16480e79786c'),
+        ('2026-12-04', 'The faction guide describes Skyrim in 4E 205 and helps you place a character in the aftermath of the Civil War and the Dragon Crisis.', '955fee8444d5'),
+        ('2026-12-04', 'The faction guide includes the Company and its carriers, embassy law, and the Remnant after the Civil War.', '9c59b3de9426'),
     ],
 }
 
 
-# THE FINGERPRINTS (#3457). Here rather than in Build-Discord.py so a pull
+# THE FINGERPRINTS (#3457). Here rather than in Apply-Discord.py so a pull
 # request's build can check every doc has its change line without discord.py
 # (tests/test-3457-doc-change-lines.py). #3445 rewrote the join and rules
 # pages, which #start-here, #welcome, #faq and #game-rules are read out of, and
@@ -690,8 +770,8 @@ def doc_print(key):
 # that is not a draft: an issue or pull request number, and the names of the
 # people and the AI who work on it. A channel name (#lore) is not a number.
 NOT_PUBLIC = (
-    (r'#\d', 'an issue or pull request number'),
-    (r'\b(?:Patrick|Djinn|WiccanDjinn|Jhinswife|Claude)\b',
+    (r'(?i)#\d|\b(?:issue|pr)\s+\d+', 'an issue or pull request number'),
+    (r'(?i)\b(?:Patrick|Djinn|Gav\x69n|Jhinswife|WiccanDjinn|Claude|Grok|Codex|ChatGPT|Smeagle|Anvil|Herald|Waystone|Wyrd|Cursor)\b',
      'a name of somebody on the team, which says how it was decided, not what changed'),
 )
 

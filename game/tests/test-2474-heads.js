@@ -62,11 +62,23 @@ function constLine(src, name) {
 
   const handlers = [];
   const calls = [];
+  const rendered = new Map();
+  const positions = new Map();
+  let nextTextId = 100;
   const store = {};
   const g = {};
   const sp = {
     storage: store,
     setTextColor: function (id, c) { calls.push([id, c.join(',')]); },
+    getTextPos: id => positions.get(id),
+    createText(x, y, text, color) {
+      const id = nextTextId++;
+      rendered.set(id, { x, y, text, color });
+      return id;
+    },
+    setTextSize(id, size) { rendered.get(id).size = size; },
+    setTextPos(id, x, y) { Object.assign(rendered.get(id), { x, y }); },
+    destroyText(id) { rendered.delete(id); },
     on: function (ev, fn) { if (ev === 'update') { handlers.push(fn); } }
   };
   const lines = [];
@@ -144,6 +156,33 @@ function constLine(src, name) {
   yes('and turning it off gives each its own colour back',
       calls.some(c => c[0] === 14 && c[1] === green) && calls.some(c => c[0] === 6 && c[1] === white));
   yes('the colours are said in the log, for the next session to read', lines.some(l => /^name tags: /.test(l)));
+
+  const bjornHex = BJORN.toString(16);
+  near[bjornHex] = { n: 'Stranger', p: 123456789 };
+  positions.set(6, [200, 150]);
+  frame();
+  const [firstNumberId, firstNumber] = [...rendered][0] || [];
+  yes('a stranger shows the smaller muted character number below the name',
+      firstNumber?.text === '#123456789' && firstNumber.y > 150 && firstNumber.size < 0.5 &&
+      firstNumber.color.slice(0, 3).every(value => value > 0.5 && value < 1));
+  near[bjornHex].n = 'Bjorn';
+  positions.set(6, [240, 220]);
+  frame();
+  yes('the revealed name keeps the same number and follows the parent',
+      rendered.get(firstNumberId)?.x === 240 && rendered.get(firstNumberId)?.y > 220 &&
+      rendered.size === 1);
+  near[bjornHex].h = 1;
+  frame();
+  yes('hiding the name removes the number', rendered.size === 0);
+  delete near[bjornHex].h;
+  store.idTextNickname[BJORN] = 16;
+  positions.set(16, [300, 250]);
+  frame();
+  yes('a new nameplate creates one matching number', rendered.size === 1 &&
+      [...rendered.values()][0]?.text === '#123456789');
+  store.idTextNickname = null;
+  frame();
+  yes('switching away or clearing the nameplate map leaves no orphan numbers', rendered.size === 0);
 }
 
 // ---------------------------------------------------------- the server's id
@@ -196,6 +235,14 @@ function constLine(src, name) {
   }
   const MODES = /var MODES = \{([\s\S]*?)\};/.exec(voice);
   const modes = MODES ? new Function('return {' + MODES[1] + '};')() : {};
+  const nativeMarks = /var NATIVE_MARK_MAX = (\{[^}]+\});/.exec(voice);
+  const nativeMax = nativeMarks ? new Function('return ' + nativeMarks[1])() : {};
+  const nativeVoice = fs.readFileSync(path.join(__dirname, '../../launcher/app/VoiceSession.cs'), 'utf8');
+  const quietAt = Object.fromEntries(Array.from(nativeVoice.matchAll(
+    /\{ "(whisper|local|yell)",\s*new Range \{ Full = [\d.]+,\s*Quiet = ([\d.]+)/g),
+  match => [match[1], Number(match[2])]));
+  yes('each native mark cutoff matches the launcher mixer', Object.keys(quietAt).length === 3 &&
+      Object.entries(quietAt).every(([mode, metres]) => nativeMax[mode] === metres));
   yes('your own microphone has a colour for each of the three distances',
       ['whisper', 'local', 'yell'].every(k => modes[k] && /^#[0-9a-f]{6}$/.test(modes[k].colour)));
   yes('and each is the mark\'s colour for that distance, so you see what others see',
@@ -206,7 +253,8 @@ function constLine(src, name) {
   yes('no mode is the party\'s green, which is the name\'s alone',
       ['whisper', 'local', 'yell'].every(k => marks[k].join(',') !== eval(PARTY).join(',')));
   yes('the microphone takes the mode\'s colour while you speak',
-      /var colour = live \? modeOf\(myMode\)\.colour/.test(voice));
+      // After the states that override it (a silence #4773, a silent microphone #6470).
+      /var colour = [^;]*\blive \? modeOf\(myMode\)\.colour/.test(voice));
 
   // Live: the page sends the list on every position tick, and only people
   // inside the distance of the mode they speak in.
@@ -214,7 +262,7 @@ function constLine(src, name) {
   yes('the voice page publishes marks', !!pub);
   if (pub) {
     const sent = [];
-    const run = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'UNITS_PER_METRE', 'window',
+    const run = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'NATIVE_MARK_MAX', 'inRelay', 'UNITS_PER_METRE', 'window',
       'var markSig = "";\n' + pub[0] + '\nreturn publishMarks;');
     const who = {
       1: { pos: [0, 0, 0], cell: 'c', actor: 0xff000001 },
@@ -223,7 +271,8 @@ function constLine(src, name) {
       4: { pos: [80 * 70, 0, 0], cell: 'c', actor: 0xff000004, talk: 1, mode: 'yell' },
       5: { pos: [5 * 70, 0, 0], cell: 'c', actor: 0xff000005, talk: 0, mode: 'local' }
     };
-    const publish = run(who, { profileId: 1 }, {}, {}, modes, 70,
+    let relay = false;
+    const publish = run(who, { profileId: 1 }, {}, {}, modes, nativeMax, () => relay, 70,
       { skyrimPlatform: { sendMessage: function (to, m) { sent.push(m); } } });
     publish();
     const list = sent.length ? JSON.parse(sent[0].slice(6)) : [];
@@ -239,6 +288,19 @@ function constLine(src, name) {
     who[5].talk = 0;
     publish();
     yes('and it goes when they let go', sent.length === 3 && !/4278190085/.test(sent[2]));
+    relay = true;
+    publish();
+    yes('taking audio over in the launcher clears marks beyond its audible range', sent.at(-1) === 'marks:[]');
+    for (const [mode, metres] of Object.entries(quietAt)) {
+      who[2].mode = mode;
+      who[2].pos[0] = metres * 70 - 1;
+      publish();
+      yes(mode + ' keeps the native mark just inside its audible range',
+          JSON.parse(sent.at(-1).slice(6)).some(row => row.a === who[2].actor && row.m === mode));
+      who[2].pos[0] = metres * 70;
+      publish();
+      yes(mode + ' clears the native mark at the exact silent distance', sent.at(-1) === 'marks:[]');
+    }
   }
 
   const c = code(front);
@@ -253,4 +315,4 @@ function constLine(src, name) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

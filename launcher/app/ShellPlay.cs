@@ -158,7 +158,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                Log("Could not check the server: " + ex.Message);
+                Log("Could not check the server: " + Failure.Say("ShellPlay, checking the server", ex, "the server"));
                 return true;
             }
         }
@@ -185,11 +185,42 @@ namespace Thornswood
 
                 if (!File.Exists(Paths.Loader)) { Log("skse64_loader.exe is missing from this build."); return; }
                 if (!File.Exists(Paths.MpClient)) { Log("MpClientPlugin.dll is missing, so this build has no multiplayer in it."); return; }
+                if (!Paths.OwnFirst)
+                {
+                    List<string> missingDeps = Checks.MissingDistribution(Paths.Game);
+                    if (missingDeps.Count > 0)
+                    {
+                        Log("Not launching. Client runtime dependencies are missing from Data\\Platform\\Distribution, so SkyrimPlatformImpl.dll cannot load.");
+                        await RunScanAsync(false);
+                        DrawStatus();
+                        ShowPage(PageDiag);
+                        Ask.Tell(
+                            "The client runtime dependencies (Thornswood Client Runtime) are missing from Data\\Platform\\Distribution, so SkyrimPlatform would fail to load (Error 126).\n\n" +
+                            "Open Vortex, make sure Thornswood Client Runtime is enabled and installed on the Mods page, press Deploy Mods, then press Scan on Diagnostics.",
+                            "Thornswood", Ask.Icon.Warning);
+                        return;
+                    }
+                }
 
                 // Starting a second one on top of a copy that never exited is
                 // how people end up staring at a launcher that says the game is
                 // running while their screen says otherwise.
                 if (!await ClearStuckGame(true)) return;
+
+                // A real Skyrim settings folder and its backup both there
+                // (#4698): either can hold the person's saves, so Play waits
+                // for them to keep one, before anything is parked or moved.
+                List<string> twice = Swap.BothKept();
+                if (twice.Count > 0)
+                {
+                    string both = Swap.BothKeptSays(twice);
+                    Log("Not launching. Two copies of your Skyrim settings and saves are on this PC; Scan on the Diagnostics page names them.");
+                    await RunScanAsync(false);
+                    DrawStatus();
+                    ShowPage(PageDiag);
+                    Ask.Tell(both, "Thornswood", Ask.Icon.Warning);
+                    return;
+                }
 
                 // Skyrim's archives this folder shares with the Steam copy still
                 // hold 1.6.1170's bytes (#1217). The change time is all that is
@@ -211,6 +242,22 @@ namespace Thornswood
                     }
                 }
 
+                // The main menu with no Bethesda logo, the notice board's
+                // meshes and the mods' menus with no gold values are made from
+                // this machine's own game, never shipped (#2827, #3113,
+                // MadeFromGame). Only what is missing or changed is
+                // written; a game that cannot make them still plays, and the
+                // line says why. Before the plugin list is judged (#6181):
+                // Thornswood-Last.esp is one of them and the server's list
+                // names it, so judging first refused a game that had not made
+                // it yet as "a mod the server needs is not installed", and
+                // Play never reached the step that makes it.
+                try { string made = MadeFromGame.Ensure(); if (made != null) Log(made); }
+                catch (Exception ex)
+                {
+                    Log("The files made from your game could not be written (" + Failure.Why("Shell.Play, the files made from the game", ex) + ").");
+                }
+
                 // Checked again here, not just at startup, because the player's
                 // own mods folder and the plugin list can both change in between.
                 int blockers = 0, absent = 0;
@@ -224,6 +271,29 @@ namespace Thornswood
                 }
                 if (blockers > 0)
                 {
+                    // The server already runs a newer Release's plugin of ours
+                    // (#7045): the box puts a Release's content plugin on its
+                    // server minutes after the Release is out, so the update
+                    // that carries it is asked for now and taken, rather than
+                    // sending anybody to a Fix that cannot have it.
+                    string ahead = null;
+                    await OffThread(delegate { ahead = Verify.ServerAheadOfRelease(found, Updater.ReleaseCopy(cfg)); });
+                    if (ahead != null)
+                    {
+                        await AskForServersRelease(ahead);
+                        if (pendingLauncher != null)
+                        {
+                            Log("Not launching yet. The server already runs launcher " + pendingLauncher.Version + "'s " + ahead +
+                                ", which this launcher, " + Updater.Version + ", does not have. Play works once that update is in.");
+                            if (cfg.AutoUpdate) UpdateBySelf();
+                            else Ask.Tell(
+                                "The server is already on launcher " + pendingLauncher.Version + ", and its " + ahead + " is not the one this launcher has, so the game would not match the server.\n\n" +
+                                "Press Install now on the card above Play, then Play.",
+                                "Thornswood", Ask.Icon.Warning);
+                            return;
+                        }
+                    }
+
                     Log("Not launching. " + blockers + " problem" + (blockers == 1 ? "" : "s") + " with your mod list would desync everyone.");
                     await RunScanAsync(false);
                     DrawStatus();
@@ -327,7 +397,7 @@ namespace Thornswood
                 await OffThread(delegate
                 {
                     try { putSettings = YourSettings.PutInPlace(); }
-                    catch (Exception ex) { settingsWhy = ex.Message; }
+                    catch (Exception ex) { settingsWhy = Failure.Why("ShellPlay, the game's settings", ex); }
                 });
                 if (settingsWhy != null)
                 {
@@ -337,13 +407,13 @@ namespace Thornswood
                     return;
                 }
                 if (putSettings != null) Log(putSettings);
-                try { string ini = ThornIni.Ensure(); if (ini != null) Log(ini); } catch (Exception ex) { Swallow.Note("Shell.Play", ex); }
+                try { string ini = ThornIni.Ensure(); if (ini != null) Log(ini); } catch (Exception ex) { Swallow.Note("Shell.Play, ThornIni.Ensure", ex); }
                 try
                 {
                     string mic = Mics.Apply(cfg);
                     if (!string.IsNullOrEmpty(mic)) Log("Microphone: " + mic);
                 }
-                catch (Exception ex) { Swallow.Note("Shell.Play", ex); }
+                catch (Exception ex) { Swallow.Note("Shell.Play, Mics.Apply", ex); }
 
                 // The behavior files and the covered bodies are built here, on
                 // this computer, from the collection's Pandora and BodySlide
@@ -356,11 +426,10 @@ namespace Thornswood
                 await OffThread(delegate
                 {
                     try { built = GeneratedHere.Ensure(SafeLog); }
-                    catch (GeneratedStop ex) { notBuilt = ex.Message; }
+                    catch (GeneratedStop ex) { notBuilt = Failure.Say("ShellPlay, the generated files", ex); }
                     catch (Exception ex)
                     {
-                        Swallow.Note("Shell.Play, the animation and body files", ex);
-                        notBuilt = "Thornswood's animation and body files could not be built (" + ex.Message.TrimEnd('.') + ").";
+                        notBuilt = "Thornswood's animation and body files could not be built (" + Failure.Why("Shell.Play, the animation and body files", ex) + ").";
                     }
                 });
                 if (built != null) Log(built);
@@ -372,19 +441,6 @@ namespace Thornswood
                     return;
                 }
 
-                // The main menu with no Bethesda logo, the notice board's
-                // meshes and the mods' menus with no gold values are made from
-                // this machine's own game, never shipped (#2827, #3113,
-                // MadeFromGame). Only what is missing or changed is
-                // written; a game that cannot make them still plays, and the
-                // line says why.
-                try { string made = MadeFromGame.Ensure(); if (made != null) Log(made); }
-                catch (Exception ex)
-                {
-                    Swallow.Note("Shell.Play, the files made from the game", ex);
-                    Log("The files made from your game could not be written (" + ex.Message.TrimEnd('.') + ").");
-                }
-
                 if (!await EnsureServer()) return;
 
                 // Another SkyMP server's launcher may have rewritten the page
@@ -392,23 +448,42 @@ namespace Thornswood
                 // plugin in beside ours. Ours go back and theirs step aside
                 // until the game closes. See Keep. Last thing before the game
                 // starts, so nothing that can still say no leaves them parked.
-                string kept = Keep.Restore();
-                if (kept != null) Log(kept);
-                Keep.LeaveNote();
-
-                // And held, read only, until the game closes. Another server's
-                // launcher opened mid-session rewrote them under the game once
-                // (16 Sep, 19:08); it cannot now. See Hold.
+                //
+                // These and Swap.Apply below copy, move and open the game's
+                // files, so they run off the window's thread: called straight
+                // from here the window stopped drawing until the disk was done
+                // (#4628). A throw still reaches the catch below through the
+                // await.
+                string kept = null;
                 int holding = 0;
-                try { holding = Hold.Take(PresenceLog); } catch (Exception ex) { Swallow.Note("Shell.Play, dispose", ex); }
+                string holdWhy = null;
+                await OffThread(delegate
+                {
+                    kept = Keep.Restore();
+                    Keep.LeaveNote();
+
+                    // And held, read only, until the game closes. Another server's
+                    // launcher opened mid-session rewrote them under the game once
+                    // (16 Sep, 19:08); it cannot now. See Hold. A hold that fails
+                    // leaves them open to that for the whole session, so the log
+                    // says so in plain words, not under a step name (#4690).
+                    try { holding = Hold.Take(PresenceLog); }
+                    catch (Exception ex) { holdWhy = Failure.Why("Shell.Play, Hold.Take", ex); }
+                });
+                if (kept != null) Log(kept);
+                if (holdWhy != null)
+                    Log("The game files are not held this session, so another launcher could change them while the game runs (" + holdWhy + ").");
                 if (holding > 0) Log("Holding " + holding + " of " + cfg.BuildName + "'s game files while the game runs, so nothing else can change them under it.");
 
                 Log("Pointing Skyrim settings and saves at this build.");
-                Swap.Apply();
+                await OffThread(delegate { Swap.Apply(); });
                 playing = true;
                 MusicDecide();
                 headerVideoDecide();
                 GalleryDecide();
+                // Before Play turns off, so the window holds no button to give
+                // the keyboard back to when the game closes (#4550).
+                if (!win.FocusOffButtons()) LogOnly("The keyboard could not be moved off Play as the game started, so a key pressed as the game closes can press it.");
                 btnPlay.IsEnabled = false;
                 btnPlay.Content = "RUNNING";
                 btnQuitGame.IsVisible = true;
@@ -446,6 +521,11 @@ namespace Thornswood
                 // So the microphone travels in SkyrimPlatformImpl.dll, as a
                 // mod file, to everybody. Nothing here has to know about it.
                 psi.UseShellExecute = true;
+                if (cfg.AudioOutputConfigured)
+                {
+                    try { AudioOutput.PrepareGame(Paths.Game, cfg.AudioOutputId); }
+                    catch (Exception ex) { Log("Could not save Skyrim audio output: " + Failure.Why("AudioOutput.PrepareGame", ex)); }
+                }
                 Process.Start(psi);
                 // Which release's game files this game runs on, in the line
                 // everybody pastes: the release the install last synced to
@@ -457,12 +537,12 @@ namespace Thornswood
                     string on = Updater.SyncedRelease();
                     if (on.Length > 0) onPack = "game files of " + on;
                 }
-                catch (Exception ex) { Swallow.Note("Shell.Play", ex); }
+                catch (Exception ex) { Swallow.Note("Shell.Play, Updater.SyncedRelease", ex); }
                 // The display mode rides along because Skyrim itself is known to
                 // go down on alt tab in exclusive fullscreen, and a crash report
                 // with no crash log needs this line to say which mode it was.
                 string mode = "";
-                try { mode = ", " + Display.Mode.ToLowerInvariant(); } catch (Exception ex) { Swallow.Note("Shell.Play", ex); }
+                try { mode = ", " + Display.Mode.ToLowerInvariant(); } catch (Exception ex) { Swallow.Note("Shell.Play, Display.Mode", ex); }
                 Log("Starting the game on launcher " + Updater.Version + ", " + onPack + mode + ".");
 
                 // The site keeps a log of who played, when, and on which
@@ -472,21 +552,22 @@ namespace Thornswood
                 // wrapped, so a site that is down changes nothing about
                 // playing. No character is picked yet: the menu does that, and
                 // the end carries whoever was chosen.
-                try { Discord.NewSession(); } catch (Exception ex) { Swallow.Note("Shell.Play, dispose", ex); }
+                try { Discord.NewSession(); } catch (Exception ex) { Swallow.Note("Shell.Play, Discord.NewSession", ex); }
                 int startedAs = chosenId;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { Discord.SessionStart(startedAs); } catch (Exception ex) { Swallow.Note("Shell.Play", ex); }
+                    try { Discord.SessionStart(startedAs); } catch (Exception ex) { Swallow.Note("Shell.Play, Discord.SessionStart", ex); }
                 });
 
                 // "Playing Thornswood" in Discord, with the headcount and the
                 // Download and Discord buttons, for as long as the game runs.
                 // Off this thread entirely; a Discord that is not running is
                 // simply nothing said.
-                try { Presence.Start(cfg, PresenceLog); } catch (Exception ex) { Swallow.Note("Shell.Play", ex); }
+                try { Presence.Start(cfg, PresenceLog); } catch (Exception ex) { Swallow.Note("Shell.Play, Presence.Start", ex); }
 
-                try { File.WriteAllText(Paths.PlayedFile, DateTime.Now.ToString("o")); } catch (Exception ex) { Swallow.Note("Shell.Play, write", ex); }
-                playStartedAt = DateTime.Now;
+                try { File.WriteAllText(Paths.PlayedFile, DateTime.UtcNow.ToString("o")); } catch (Exception ex) { Swallow.Note("Shell.Play, writing Paths.PlayedFile", ex); }
+                playStartedAt = Stopwatch.GetTimestamp();
+                playStartedUtc = DateTime.UtcNow;
                 Stats.StartedPlaying();
                 BuildStatRow();
                 Thread.Sleep(1200);
@@ -494,7 +575,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                string reason = ex.Message == null ? "" : ex.Message;
+                string reason = Failure.Why("ShellPlay, starting the game", ex);
 
                 // The whole thing still goes to the log file, because Log
                 // writes there before the bar trims anything, and the log is

@@ -65,7 +65,7 @@ function done() {
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 
@@ -91,7 +91,7 @@ function traderOf(hold, role) {
 }
 const WCOOK = traderOf('whiterun', 'Cook'), RCOOK = traderOf('riften', 'Cook'), WSMITH = traderOf('whiterun', 'Smith');
 yes('P0 the guild lists a Cook in Whiterun and in Riften, and a Smith in Whiterun', !!WCOOK && !!RCOOK && !!WSMITH);
-if (!WCOOK || !RCOOK || !WSMITH) { done(); }
+if (!WCOOK || !RCOOK || !WSMITH) { done(); } else {
 function idOfRef(ref) { return parseInt(ref.split(':')[0], 16); }
 const COOK = idOfRef(WCOOK.ref), RIFTEN_COOK = idOfRef(RCOOK.ref);
 const OTHER = idOfRef(traderOf('whiterun', 'Alchemist').ref);
@@ -251,7 +251,7 @@ function saved() { return new Map(JSON.parse(JSON.stringify(Array.from(store.ent
 
 let proc = boot();
 yes('P1 the whole gamemode loads over the stand-in' + (proc.err ? ' (it threw: ' + proc.err.message + ')' : ''), !proc.err);
-if (proc.err) { done(); }
+if (proc.err) { done(); } else {
 proc.run(30000);
 yes('P1 the first steps block is loaded', !!proc.box.__thornswoodFirstSteps);
 
@@ -364,8 +364,14 @@ at = heard(PID).length;
 send(PID, '/pick class miner');
 yes('D2 the class alone does not tick the pick step', stepDone(ME).pick === false);
 yes('D2 and the class pick hands the tool (' + heard(PID).slice(at).join(' | ') + ')', /pickaxe/i.test(heard(PID).slice(at).join(' ')));
+yes('D2 the handover says the pickaxe works from the pack and what to press (#7478)',
+    /You are handed a pickaxe\. It works from your pack, so there is nothing to equip or use\. Press E on an ore vein/.test(heard(PID).slice(at).join(' ')));
 send(PID, '/pick profession smith platewright');
 yes('D3 class and profession tick the pick step', C.stateOf(ME).cls === 'miner' && C.stateOf(ME).prof === 'smith' && stepDone(ME).pick === true);
+const workText = ((steps(ME) || []).filter(function (s) { return s.key === 'work'; })[0] || {}).text || '';
+yes('D3 the work step names both tools the picks handed and what each is for (#7478): ' + workText,
+    /Your pickaxe: It works from your pack, so there is nothing to equip or use\. Press E on an ore vein or a salt seam to mine it\./.test(workText) &&
+    /Your hammer: It works from your pack, so there is nothing to equip or use\. Every piece of your trade you make at a bench asks for it\./.test(workText));
 C.credit(ME, 'mine');
 yes('D4 one piece of work ticks the work step', rec(ME).work > 0 && stepDone(ME).work === true);
 
@@ -409,6 +415,9 @@ yes('H3 and the Cook has nothing to say to them after it', cookSaid(PID2, at).le
       set: function (v) { n._text = String(v); n.children = []; }
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
+    n.attrs = {};
+    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
+    n.removeAttribute = function (k) { delete n.attrs[k]; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
     return n;
   }
@@ -434,7 +443,7 @@ yes('H3 and the Cook has nothing to say to them after it', cookSaid(PID2, at).le
   try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
   const api = win.thornswoodSkills;
   yes('U0 the K panel runs in a stand-in document', ran && !!api);
-  if (!api) { done(); }
+  if (api) {
   const root = docu.body.children[0];
   const nav = root._q['.nav'], body = root._q['.body'], confirmBtn = root._q['[data-act="confirm"]'];
   const navNames = function () {
@@ -466,6 +475,7 @@ yes('H3 and the Cook has nothing to say to them after it', cookSaid(PID2, at).le
   yes('U5 not while creating', navNames().indexOf('First steps') < 0);
   api.setData(null, { panel: Object.assign({}, shown, { firstSteps: undefined }) });
   yes('U6 and gone once the server stops sending it', navNames().indexOf('First steps') < 0);
+  }
 }
 
 // ------------------------------------------------- W. the words on the page --
@@ -485,3 +495,4 @@ yes('H3 and the Cook has nothing to say to them after it', cookSaid(PID2, at).le
 // -------------------------------------------------------------- Z. timers --
 yes('Z no timer threw' + (proc.threw.length ? ': ' + proc.threw.slice(0, 3).join(' | ') : ''), proc.threw.length === 0);
 done();
+}}

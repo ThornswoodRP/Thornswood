@@ -47,7 +47,7 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'carriages' });
+const w = standIn.world({ name: 'carriages', settings: { thornswoodAdmins: [1001] } });
 const GOLD = 0xf;
 const TAMRIEL = '3c:Skyrim.esm';
 
@@ -61,6 +61,8 @@ const CORVIN = w.person(0xff000f02, { profileId: 1002, name: 'Corvin', cell: TAM
 const ALL = [BRENNA, ALDIS, CORVIN];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
+// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
+if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 const C = w.box().__thornswoodCarriages;
 const P = () => w.box().__thornswoodProperty;
@@ -98,8 +100,21 @@ function atStop(a, s) {
 let v = press(BRENNA, BJORLAM);
 yes('A1 E on Bjorlam from across the yard: walk up first, and no panel (' + last(BRENNA) + ')',
     last(BRENNA) === 'Walk up to Bjorlam first.' && !w.prop(BRENNA, 'thornswoodRideView'));
+// What a press found is said on the server (#4581), one line a press.
+const pressLine = (who, what) => new RegExp('^\\[carriages\\] E on ' + (BJORLAM >>> 0).toString(16) + ' by ' + (who >>> 0).toString(16) + ': ' + what);
+yes('A1 the server says he was out of reach, and where both stood (' + w.logged(/E on /).slice(-1)[0] + ')',
+    w.logged(pressLine(BRENNA, 'Bjorlam at carriage:whiterun is out of reach: the person at 3c:Skyrim\\.esm [-0-9,]+, ' +
+                       'the driver at 3c:Skyrim\\.esm [-0-9,]+, 900 apart$')).length === 1);
 w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 80));
 v = press(BRENNA, BJORLAM);
+yes('A2 the server says his panel was sent (' + w.logged(/E on /).slice(-1)[0] + ')',
+    w.logged(pressLine(BRENNA, 'Bjorlam at carriage:whiterun, 80 apart: the panel is sent$')).length === 1);
+const NOBODY = w.ref(0xff300009, { base: '13698:Skyrim.esm', type: 'NPC_', cell: TAMRIEL, pos: by(WHITERUN, 40) });
+const heardBefore = w.heard(BRENNA).length;
+w.say(BRENNA, '/ride e ' + (NOBODY >>> 0).toString(16));
+yes('A3 E on a person who drives nothing answers nothing, and the server says the base it read (' + w.logged(/E on ff300009/).slice(-1)[0] + ')',
+    w.heard(BRENNA).length === heardBefore &&
+    w.logged(new RegExp('^\\[carriages\\] E on ff300009 by ' + (BRENNA >>> 0).toString(16) + ': no driver, its base is 13698:Skyrim\\.esm$')).length === 1);
 yes('A2 from beside him, his panel opens (' + JSON.stringify({ driver: v.driver, from: v.from, stops: (v.stops || []).length }) + ')',
     v.open === true && v.driver === 'Bjorlam' && v.from === 'Whiterun');
 yes('A2 with Solitude at 20 and Riverwood, a village of his hold, at 10 (' + fareOf(v, 'Solitude') + ', ' + fareOf(v, 'Riverwood') + ')',
@@ -163,6 +178,76 @@ v = press(CORVIN, MASLYN);
 yes('F2 Raven Rock\'s own ferry goes to Tel Mithryn for 10 (' + fareOf(v, 'Tel Mithryn') + ')', fareOf(v, 'Tel Mithryn') === 10);
 ride(CORVIN, 'Tel Mithryn');
 yes('F2 and he rides it (' + last(CORVIN) + ')', gold(CORVIN) === 10 && atStop(CORVIN, stop('solstheim:telmithryn')) && fares('ravenrock') === 10);
+
+// H. A previously opened Ride button cannot bypass current movement restrictions.
+function journeyState() {
+  const row = w.row(BRENNA);
+  return JSON.stringify([row.worldOrCellDesc, row.pos, row.inventory, P().dropbox()]);
+}
+function rideMoves(since) {
+  return w.did.slice(since).filter(row => row[1] === BRENNA && row[2] === 'set' && row[3] === 'locationalData');
+}
+w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 60));
+press(BRENNA, BJORLAM);
+w.say(ALDIS, '/freeze Brenna checking a fare');
+yes('H an authorized freeze applies after the panel opened', !!w.box().__thornswoodStaffState.frozen[1000]);
+let riderBefore = journeyState(), movedAt = w.did.length;
+ride(BRENNA, 'Solitude');
+yes('H the queued stale Ride refuses a frozen rider before movement or any fare',
+  /frozen/.test(last(BRENNA)) && journeyState() === riderBefore && rideMoves(movedAt).length === 0);
+w.say(CORVIN, '/unfreeze Brenna');
+yes('H an ordinary person cannot release the movement restriction', !!w.box().__thornswoodStaffState.frozen[1000]);
+w.say(ALDIS, '/unfreeze Brenna');
+const resumedGold = gold(BRENNA), resumedFare = fares('whiterun');
+ride(BRENNA, 'Solitude');
+yes('H a ride works after authorized release, at the unchanged fare',
+  atStop(BRENNA, SOLITUDE) && gold(BRENNA) === resumedGold - 20 && fares('whiterun') === resumedFare + 20);
+w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 60));
+press(BRENNA, BJORLAM);
+w.row(BRENNA).isDead = true;
+riderBefore = journeyState(); movedAt = w.did.length;
+ride(BRENNA, 'Solitude');
+yes('H the queued stale Ride refuses a dead rider before movement or any fare',
+  /dead/.test(last(BRENNA)) && journeyState() === riderBefore && rideMoves(movedAt).length === 0);
+w.row(BRENNA).isDead = false;
+const mp = w.mp(), nativeAI = mp.getNpcAIState, nativeRuntime = mp.getActorRuntimeIdentity, nativeGet = mp.get;
+const frozenMap = w.box().__thornswoodStaffState.frozen;
+for (const kind of ['missing-death', 'throws-death', 'wrong-profile', 'runtime-drift', 'life-drift',
+  'frozen-during-pay', 'dead-during-pay', 'profile-drift', 'missing-life', 'missing-runtime', 'missing-freeze-state']) {
+  w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 60));
+  press(BRENNA, BJORLAM);
+  let paidRead = false;
+  mp.get = function (id, key) {
+    if (id === BRENNA && key === 'inventory') paidRead = true;
+    return nativeGet(id, key);
+  };
+  mp.getNpcAIState = function (id) {
+    if (id !== BRENNA) return nativeAI(id);
+    if (kind === 'throws-death') throw new Error('current death state unreadable');
+    const ai = nativeAI(id);
+    if (kind === 'missing-death') delete ai.isDead;
+    if (kind === 'wrong-profile') ai.profileId = 1002;
+    if (kind === 'profile-drift' && paidRead) ai.profileId = 1002;
+    if (kind === 'missing-life') delete ai.lifeGeneration;
+    if (kind === 'life-drift' && paidRead) ai.lifeGeneration++;
+    if (kind === 'dead-during-pay' && paidRead) ai.isDead = true;
+    if (kind === 'frozen-during-pay' && paidRead) w.box().__thornswoodStaffState.frozen[1000] = { by: 1001 };
+    return ai;
+  };
+  mp.getActorRuntimeIdentity = function (id) {
+    if (id === BRENNA && kind === 'missing-runtime') return undefined;
+    return id === BRENNA && kind === 'runtime-drift' && paidRead ? '999999999' : nativeRuntime(id);
+  };
+  if (kind === 'missing-freeze-state') w.box().__thornswoodStaffState.frozen = null;
+  riderBefore = journeyState(); movedAt = w.did.length;
+  // Capture directly from the installed handler without waiting for unrelated timers.
+  const refused = C.ride(BRENNA, 1000, 'Solitude');
+  yes('H current rider authority refuses before move/takeGold/boxFare (' + kind + ')',
+    !refused.went && /unavailable|frozen|dead/.test(refused.line) && journeyState() === riderBefore && rideMoves(movedAt).length === 0);
+  mp.get = nativeGet; mp.getNpcAIState = nativeAI; mp.getActorRuntimeIdentity = nativeRuntime;
+  w.box().__thornswoodStaffState.frozen = frozenMap;
+  delete w.box().__thornswoodStaffState.frozen[1000];
+}
 
 // ---------------------------------------------------------- G. restart --
 const kept = JSON.stringify(['whiterun', 'solitude', 'windhelm', 'ravenrock'].map(fares));

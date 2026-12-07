@@ -18,6 +18,8 @@
     - OwnGameRefreshIfDue is StartOwnGame(false, true), the same call as
       BtnOwnGameRefresh, not a second refresh;
     - when NeedsRefresh is false, StartPlay still reaches Play();
+    - a folder behind that cannot be brought up to date stops Play and says
+      what stops it (29 November);
     - when the bring-up-to-date succeeds, StartPlay runs again, so one press
       ends in the game, and only once, so a folder that still does not match
       cannot send it round again;
@@ -67,8 +69,15 @@ const again = body(own, 'static async Task PlayAfterRefresh()');
 const wire = body(own, 'static void WireOwnGame()');
 
 yes('OwnGameRefreshIfDue exists', due.length > 0);
-yes('it asks OwnGame.NeedsRefresh, the same test Diagnostics refresh uses',
-    due.indexOf('OwnGame.NeedsRefresh(cfg)') >= 0);
+yes('it asks OwnGame.Behind, the same test Scan uses for the folder (Upkeep.Folder)',
+    due.indexOf('OwnGame.Behind(cfg, out src, out cannot)') >= 0);
+// 29 November: a folder behind that nothing can bring up to date read as
+// not behind, so Play went on from the old folder and nothing said why.
+const stuckAt = due.indexOf('if (cannot != null)');
+const stuckBody = stuckAt < 0 ? '' : due.slice(stuckAt, due.indexOf('return true;', stuckAt) + 12);
+yes('a folder behind that cannot be brought up to date stops Play, with what stops it in the log',
+    stuckAt > due.indexOf('if (!due) return false;') && stuckAt < due.indexOf('StartOwnGame(false, true,') &&
+    /Log\([^;]*OwnGame\.BehindWords\(src\)[^;]*cannot\);/.test(stuckBody) && /return true;$/.test(stuckBody));
 yes('it runs StartOwnGame(false, true, ...), the same bring-up-to-date as the Diagnostics button',
     /StartOwnGame\(\s*false\s*,\s*true\s*,/.test(due));
 // The Diagnostics button went in #2627: Fix runs the same bring-up-to-date
@@ -128,7 +137,8 @@ yes('a busy folder stops Play with a line saying so, before the wait and after i
     (due.match(/if \(ownGameBusy\)\s*\{\s*Log\([^;]*\);\s*return true;\s*\}/g) || []).length === 2);
 const catchBody = due.slice(due.indexOf('catch (Exception ex)'), due.indexOf('return false;', due.indexOf('catch (Exception ex)')));
 yes('a NeedsRefresh that throws is noted and said in the log, and Play goes on from the folder as it is',
-    catchBody.indexOf('Swallow.Note(') >= 0 && catchBody.indexOf('Log(') >= 0);
+    // Failure.Why writes the exception to launcher.log and gives the reason (#4633).
+    (catchBody.indexOf('Swallow.Note(') >= 0 || /Failure\.(Why|Say)\(/.test(catchBody)) && catchBody.indexOf('Log(') >= 0);
 
 const requiredAt = startPlay.indexOf('if (!OwnGameRequired()) return;');
 const dueAt = startPlay.indexOf('if (await OwnGameRefreshIfDue()) return;');
@@ -150,4 +160,4 @@ yes('Play() still launches when none of those holds fire',
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

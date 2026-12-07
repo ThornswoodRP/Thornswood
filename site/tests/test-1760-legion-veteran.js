@@ -47,9 +47,9 @@ function slice(text, start, end) {
 const world = flat(read('site/data/site/world.md'));
 
 // 1. what you can play
-yes('the world page says you can play a Legion veteran', /You can play a Legion veteran\./.test(world));
+yes('the world page says you can play a Legion veteran', /A Legion veteran, a former Stormcloak,/.test(world));
 yes('and never that you can play a Legion soldier', !/can play a (serving )?Legion soldier/i.test(world));
-yes('and says you cannot play a serving one', /You cannot play a serving Legion soldier/.test(world));
+yes('and the faction guide keeps serving Legion soldiers out', /No Legion soldier sets foot in Skyrim under arms/.test(flat(read('lore/factions.md'))));
 
 // 2. Article the Third bans every Legion soldier
 const siteThird = slice(world, 'Article the Third', 'Article the Fourth');
@@ -57,7 +57,7 @@ const ban = 'No Legion soldier may set foot in Skyrim under arms. The embassy gu
 yes('the site\'s Article the Third bans every Legion soldier and says the embassy guard are not Legion', siteThird.indexOf(ban) >= 0);
 yes('and no longer makes the six armed an exception to the Legion ban',
   !/whole of the exception/.test(siteThird) && !/armed anywhere in Skyrim outside the embassy walls/.test(siteThird));
-yes('the page says the six armed at the embassy are its own guard, not Legion', /its own guard, not Legion/.test(world));
+yes('the archive distinguishes the embassy guard from the Legion', /The embassy guard are not Legion/.test(world));
 
 // 3. every public page
 const pages = fs.readdirSync(path.join(REPO_DIR, 'site', 'data', 'site')).filter(function (f) { return /\.md$/.test(f); })
@@ -77,8 +77,8 @@ yes('no public page (' + pages.length + ' read) says certain events may allow it
 // 4. the embassy page agrees
 const embassy = flat(read('docs/systems/embassy.md'));
 yes('docs/systems/embassy.md says the 6 armed are the embassy\'s own guard, not Legion', /The 6 are the embassy's own guard, not Legion/.test(embassy));
-yes('and that a Legion veteran can be played', /A Legion veteran who served in the war about fifty years ago and settled in a hold when the Legion left can be played/.test(embassy));
+yes('and that a Legion veteran can be played', /A Legion veteran who served in the recent Civil War and settled in a hold when the Legion left can be played/.test(embassy));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

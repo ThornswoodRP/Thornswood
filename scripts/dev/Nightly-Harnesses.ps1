@@ -3,7 +3,8 @@
   Runs one share of the test harnesses for the nightly checks, or the ones it is named, one at a time or a few side by side, each on a clock, and always ends by naming every harness that failed and the ten slowest, inside the time it is given.
 
 .DESCRIPTION
-  Run by .github/workflows/nightly.yml once for each of its harness jobs:
+  Run by .github/workflows/nightly.yml once for each of its harness jobs,
+  with two shares:
 
       .\scripts\dev\Nightly-Harnesses.ps1 -Shard 1 -Of 2
       .\scripts\dev\Nightly-Harnesses.ps1 -Shard 2 -Of 2
@@ -60,8 +61,9 @@
   SIDE BY SIDE WHEN ASKED (#3114). -Throttle N runs up to N harnesses at
   once, each still a process of its own with its output in files of its own
   and printed the moment it ends, so no pipe is shared and nothing one leaves
-  running can hold the step. The pull request gate (build.yml, "Run the gate
-  harnesses") runs its list this way through -Only: one at a time, its 550
+  running can hold the step. The pull request gate (build-pr.yml, generated
+  from build.yml, "Run the gate harnesses", through Run-Gate.ps1) runs its
+  list this way through -Only: one at a time, its 550
   harnesses took 26 of a 28 minute build on 21 Oct 2026, most of it waiting
   on timers and child processes rather than working. Harnesses side by side
   share the runner's account, so its TEMP, its profile and the checkout. One
@@ -128,7 +130,9 @@
   Which share to run, from 1.
 
 .PARAMETER Of
-  How many shares there are. nightly.yml passes the length of its matrix.
+  How many shares there are. nightly.yml passes its matrix's length
+  (strategy.job-total), and the matrix is the list its "shares" job makes,
+  so the shares are counted in one place (#4298).
 
 .PARAMETER BudgetSeconds
   How long this may take in all. A harness starts only when the time used so
@@ -169,8 +173,8 @@
   test points it at a copy.
 
 .PARAMETER OutDir
-  Where each harness's output is kept while it runs. harness-out under the
-  runner's temp folder, or under TEMP off a runner.
+  Where each harness's output is kept while it runs. harness-out-<share>
+  under the runner's temp folder, or under TEMP off a runner.
 
 .PARAMETER Report
   A JUnit file to write when the run ends: a test case for each check every
@@ -203,6 +207,21 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# No PowerShell this run starts rewrites the shared start-up profile (#5752).
+# Every pwsh reads StartupProfileData-NonInteractive (~/.cache/powershell,
+# or LOCALAPPDATA\Microsoft\PowerShell) as it starts and, as it exits,
+# writes it again in place: opened with O_TRUNC and written in about two
+# hundred small writes, with no lock and no rename (strace of pwsh 7.6.9 on
+# 15 Nov 2026). With harnesses side by side, one pwsh starts while another
+# is halfway through that write and reads a torn assembly name, and .NET's
+# start-up JIT thread aborts on it (exit 134, "The given assembly name was
+# invalid", 'PublicKeyToken=b03f5f7f11d' cut short) or crashes (exit 139).
+# That is PowerShell/PowerShell#26528 and dotnet/runtime#121977, open
+# upstream. The Linux gate lost #5750's and #5996's merge queue runs and a
+# share of #6098's to it between 10 and 15 Nov. With this setting each pwsh still reads
+# the profile but never writes it, so there is nothing torn to read; the
+# harnesses and all they start inherit it.
+$env:DOTNET_MultiCoreJitNoProfileGather = '1'
 if ($Of -lt 1 -or $Shard -lt 1 -or $Shard -gt $Of) { Write-Host "::error::-Shard $Shard -Of $Of names no share"; exit 2 }
 if ($Throttle -lt 1 -or $Throttle -gt 16) { Write-Host "::error::-Throttle $Throttle is not 1 to 16"; exit 2 }
 if ($Share -eq 0) { $Share = $Throttle }
@@ -210,9 +229,18 @@ if ($Share -lt 1 -or $Share -gt $Throttle) { Write-Host "::error::-Share $Share 
 if ($StartLog) { $StartLog = [IO.Path]::GetFullPath($StartLog) }
 if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot) }
 $Root = [IO.Path]::GetFullPath($Root)
+function Get-RootEntries([string]$path) {
+    $entries = @{}
+    if (Test-Path -LiteralPath $path) {
+        foreach ($item in @(Get-ChildItem -LiteralPath $path -File -Force)) {
+            $entries[$item.Name] = "$($item.Length)|$($item.LastWriteTimeUtc.Ticks)"
+        }
+    }
+    return $entries
+}
+$rootBefore = Get-RootEntries $Root
 if (-not $OutDir) {
-    $base = $(if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() })
-    $OutDir = Join-Path $base ('harness-out-' + $Shard)
+    $OutDir = $(if ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP ('harness-out-' + $Shard) } else { & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('harness-out-' + $Shard) })
 }
 if ($Summary -and -not $Report) { $Report = Join-Path $OutDir 'report.xml' }
 if ($Report) { $Report = [IO.Path]::GetFullPath($Report) }
@@ -461,34 +489,9 @@ function Start-One($t) {
 }
 
 # What a failed harness's annotation carries after "harness failed (exit n)"
-# (#5660): its own FAIL lines, or when it printed none, its last lines. The
-# annotation is what the checks page and the API's annotations show; the
-# job log, where the harness's whole output is, is too big for a Bot to
-# read (Ops #266), so a failure named there without its FAIL lines could be
-# understood only by someone who opened the log. At most FAIL_LINES lines
-# of at most FAIL_LINE_CHARS each, and a line saying how many more there
-# were, so one harness that fails a thousand checks cannot fill the run's
-# annotations. Each line is its own line of the message: a workflow
-# command's message takes %0A for a new line, and % itself as %25.
-$FAIL_LINES = 10
-$FAIL_LINE_CHARS = 300
-function Get-FailSaid([string]$printed) {
-    $lines = @($printed -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    $fails = @($lines | Where-Object { $_ -match '^FAIL\b' })
-    $head = 'its FAIL lines'
-    if (-not $fails.Count) {
-        $fails = @($lines | Select-Object -Last $FAIL_LINES)
-        $head = 'no FAIL line; its last lines'
-        if (-not $fails.Count) { return ': it printed nothing' }
-    }
-    $more = $fails.Count - $FAIL_LINES
-    $show = @($fails | Select-Object -First $FAIL_LINES | ForEach-Object {
-        if ($_.Length -gt $FAIL_LINE_CHARS) { $_.Substring(0, $FAIL_LINE_CHARS) + '...' } else { $_ }
-    })
-    if ($more -gt 0) { $show += ('and {0} more FAIL line(s), in the job log' -f $more) }
-    $text = ': ' + $head + "`n" + ($show -join "`n")
-    return $text.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-}
+# (#5660), Get-FailSaid, is in FailSaid.ps1, which Run-BotHarnesses.ps1
+# shares (#5712).
+. (Join-Path $PSScriptRoot 'FailSaid.ps1')
 
 function Finish-One($r, [bool]$timedOut) {
     $t = $r.T; $p = $r.P
@@ -740,11 +743,32 @@ if ($failed.Count) {
     Write-Host ("{0} harness(es) failed: {1}" -f $failed.Count, ($failed -join ', '))
 }
 $reportBad = $false
-if ($Report) { Write-Report $results $notRun }
+# Concurrent harnesses share this checkout. Report a lasting change against
+# the share, and leave the files available to diagnose where it came from.
+$rootAfter = Get-RootEntries $Root
+$rootDirty = @(
+    foreach ($name in ($rootAfter.Keys | Sort-Object)) {
+        if (-not $rootBefore.ContainsKey($name)) { "$name (added)" }
+        elseif ($rootAfter[$name] -ne $rootBefore[$name]) { "$name (modified)" }
+    }
+    foreach ($name in ($rootBefore.Keys | Sort-Object)) {
+        if (-not $rootAfter.ContainsKey($name)) { "$name (removed)" }
+    }
+)
+$reportRows = $results
+if ($rootDirty.Count) {
+    $rootFailure = 'the harness share changed the repository root: ' + ($rootDirty -join ', ')
+    Write-Host ('::error::' + $rootFailure)
+    $reportRows += [pscustomobject]@{
+        Name = 'harness share root audit'; Code = 1; TimedOut = $false; Secs = 0
+        Said = 'FAIL  ' + $rootFailure; Clock = 0
+    }
+}
+if ($Report) { Write-Report $reportRows $notRun }
 if ($Summary) {
     & (Join-Path $PSScriptRoot 'Merge-HarnessReports.ps1') -Path $Report -Expect 1 -Summary $Summary -Title $Title
     if ($LASTEXITCODE -ne 0) { $reportBad = $true; Write-Host '::error::the report could not be written to the run''s summary' }
 }
-if ($failed.Count -or $notRun.Count -or $reportBad) { exit 1 }
+if ($failed.Count -or $notRun.Count -or $reportBad -or $rootDirty.Count) { exit 1 }
 Write-Host 'every harness passed'
 exit 0

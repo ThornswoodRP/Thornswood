@@ -15,7 +15,9 @@
        runs pull request code, so it must never ask for a self-hosted runner,
        which is the VPS (#3685). A schedule trigger carries no repository in
        its event, so the gate would read nothing there; it has none. It
-       reads with the security-extended suite (Patrick, 12 Nov 2026).
+       reads with the security-extended suite (Patrick, 12 Nov 2026). A
+       push to main reads all four; a pull request reads the ones its pick
+       job chose (#7676, tests\test-7676-codeql-languages.js).
     B. The issue chooser's "A security hole" link opens SECURITY.md, never
        GitHub's advisory form, which a private repository cannot use (#3650).
     C. SECURITY.md gives the three routes security.txt and it share (the
@@ -58,6 +60,7 @@ function yes(what, cond) {
 
 // ---- A. the CodeQL workflow -------------------------------------------------
 const LANGS = ['actions', 'csharp', 'javascript-typescript', 'python'];
+const picker = require(path.join(ROOT, 'scripts', 'dev', 'CodeQL-Languages.js'));
 // The workflow without its comments, which talk about what it must not do.
 const code = (t) => t.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
 function codeqlFaults(text) {
@@ -72,8 +75,9 @@ function codeqlFaults(text) {
   if (!/\n    if: \$\{\{ github\.event\.repository\.private == false \}\}\n/.test(t)) { bad.push('is not gated on the repository being public'); }
   if (!/security-events: write/.test(t)) { bad.push('cannot upload its results'); }
   if (/\$\{\{\s*secrets\./.test(t)) { bad.push('reads a secret'); }
-  const langs = ((/language:\s*\[([^\]]*)\]/.exec(t) || [])[1] || '').split(',').map((s) => s.trim()).filter(Boolean);
-  for (const l of LANGS) { if (langs.indexOf(l) < 0) { bad.push('does not read ' + l); } }
+  // The languages come from the pick job (#7676), whose --all is the four.
+  if (!/language: \$\{\{ fromJSON\(needs\.languages\.outputs\.list\) \}\}/.test(t)) { bad.push('does not read the languages its pick job chose'); }
+  if (!/CodeQL-Languages\.js --all/.test(t)) { bad.push('does not read all four on a push to main'); }
   if (!/build-mode: none/.test(t)) { bad.push('builds before it reads'); }
   if (!/^\s*queries: security-extended\s*$/m.test(t)) { bad.push('does not read with the security-extended suite'); }
   return bad;
@@ -84,6 +88,7 @@ yes('A  ' + WF + ' is there', !!cq);
 const cqBad = codeqlFaults(cq);
 yes('A  it reads ' + LANGS.join(', ') + ' from source with security-extended, on GitHub\'s runners, only while public' +
     (cqBad.length ? ' (' + cqBad.join('; ') + ')' : ''), !!cq && cqBad.length === 0);
+yes('A  the pick reads ' + LANGS.join(', ') + ' when told all', JSON.stringify(picker.LANGUAGES) === JSON.stringify(LANGS));
 yes('A  and the reader fails a scheduled one on the VPS with no gate',
     codeqlFaults('on:\n  schedule:\n    - cron: x\njobs:\n  a:\n    runs-on: [self-hosted, Windows, thornswood-vps]\n').length >= 4);
 // The other workflows: none of them runs CodeQL's analysis. Scorecard (E)
@@ -230,4 +235,4 @@ yes('E  and the reader fails one on the VPS that runs on pull requests and publi
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

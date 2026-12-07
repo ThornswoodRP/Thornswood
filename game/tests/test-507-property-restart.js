@@ -63,7 +63,7 @@ function done() {
   if (dir) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
 function slice(start, end) {
@@ -74,7 +74,7 @@ function slice(start, end) {
 }
 const propBlock = slice('// ==== thornswood property ====', '// ==== end thornswood property ====');
 yes('P0 the property block is in the gamemode', !!propBlock);
-if (!propBlock) { done(); }
+if (!propBlock) { done(); } else {
 
 // The records the block names, read out of it rather than copied.
 function recordOf(name) {
@@ -92,7 +92,7 @@ const HOUSE = '16778:Skyrim.esm';
 const holdM = /"16778:Skyrim\.esm":"([a-z]+)"/.exec(propBlock);
 const HOLD = holdM ? holdM[1] : null;
 yes('P0 the building table files the test house under a hold (' + HOLD + ')', !!HOLD);
-if (!DEED_DESC || !KEY_DESC || !MASTER_DESC || !HOLD) { done(); }
+if (!DEED_DESC || !KEY_DESC || !MASTER_DESC || !HOLD) { done(); } else {
 
 // ================================================================ the server
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -179,7 +179,7 @@ function boot() {
       return online.filter(function (a) { return refs[a] && refs[a].worldOrCellDesc === cell; });
     },
     // The master key record is in the server's content plugin.
-    lookupEspmRecordById: function (id) { return id === idOf(MASTER_DESC) ? { record: { type: 'MISC' } } : null; }
+    lookupEspmRecordById: function (id) { return id === idOf(MASTER_DESC) ? { record: { type: 'KEYM' } } : null; }
   };
   function takeItem(actorId, desc, n) {
     const baseId = idOf(desc);
@@ -220,7 +220,7 @@ function boot() {
     }
   };
   box.globalThis = box;
-  inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
+  inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
   return box;
 }
 
@@ -228,7 +228,7 @@ function to(pid, line) { told.push({ a: pid, line: line }); }
 let box = boot();
 let W = box.__thornswoodProperty;
 yes('P1 the property block boots and publishes itself', !!W && typeof W.command === 'function' && typeof W.claims === 'function');
-if (!W || typeof W.command !== 'function') { done(); }
+if (!W || typeof W.command !== 'function') { done(); } else {
 
 function open(p, door) { inDir(function () { W.touched(p.a, door); }); }
 function word(p, w, args) {
@@ -239,7 +239,7 @@ function word(p, w, args) {
 function inv(p) { return refs[p.a].inventory.entries; }
 function give(p, desc, name) { const e = { baseId: idOf(desc), count: 1 }; if (name) { e.name = name; } inv(p).push(e); }
 function held(b) { return inDir(function () { return W.holderOf(b); }); }
-function shutTo(p, door) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(idOf(door)) !== -1; }); }
+function shutTo(p, door) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(door) !== -1; }); }
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 /*
@@ -270,8 +270,8 @@ let h = held(HOUSE);
 yes('C1 the lock key at the door claims Honeyside for Hulda', !!h && h.by === HULDA.pid && h.name === 'Hulda' && h.at === CLAIMED_AT);
 yes('C2 with the ground outside its door', !!h && same(h.ground, GROUND));
 yes('C3 and hands her the deed and master key no. 1',
-    inv(HULDA).some(function (e) { return e.baseId === idOf(DEED_DESC) && e.name === W.deedLabel(HOUSE); }) &&
-    !!h && !!h.master && h.master.no === 1 && h.master.for === HULDA.pid);
+    !!h && inv(HULDA).some(function (e) { return e.baseId === idOf(DEED_DESC) && e.name === W.deedLabel(HOUSE, h.deed); }) &&
+    !!h.master && h.master.no === 1 && h.master.for === HULDA.pid);
 open(HULDA, DOOR);
 word(HULDA, '/lock', [hex(DOOR)]);
 yes('C4 the lock key locks it', held(HOUSE).locked === true);
@@ -335,7 +335,7 @@ yes('W1 after the restart the door is shut to a stranger', shutTo(EVE, DOOR) ===
 open(EVE, DOOR);
 const pushed = refs[EVE.a].thornswoodLocks;
 yes('W2 and opening a door pushes that to her game, with the way out left open',
-    !!pushed && pushed.shut.indexOf(idOf(DOOR)) !== -1 && pushed.open.indexOf(idOf(DOOR_IN)) !== -1);
+    !!pushed && pushed.shut.indexOf(DOOR) !== -1 && pushed.open.indexOf(DOOR_IN) !== -1);
 give(CAROL, KEY_DESC, W.keyLabel(HOUSE));
 yes('W3 a key cut before the restart still opens it', shutTo(CAROL, DOOR) === false);
 yes('W4 the holder still gets in, and her master key and deed still count',
@@ -368,3 +368,4 @@ W = box.__thornswoodProperty;
 yes('W13 a third boot finds Honeyside free: a lapse survives a restart too',
     !Object.prototype.hasOwnProperty.call(W.claims(), HOUSE));
 done();
+}}}

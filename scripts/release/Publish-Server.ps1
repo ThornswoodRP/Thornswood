@@ -363,7 +363,19 @@ if (-not $PutBack -and -not $TaskOnly) { $committedOnly += 'game/gamemode.js', '
 . (Join-Path $Here 'RepoPlugins.ps1')
 . (Join-Path $Here '..\deploy\LastPluginRecipe.ps1')
 if ($FromStore) { $committedOnly += @($ThornswoodRepoPlugins | Where-Object { $_ -ine $ThornswoodLastPlugin } | ForEach-Object { 'game/content/' + $_ }) + 'game/data/last-plugin.json' }
-try { Assert-ThornswoodCommitted -RepoDir (Join-Path $Here '..\..') -Paths $committedOnly -What 'this publish' }
+# Our plugin, the Last plugin's record and the gamemode's tables are never
+# committed (#5191, stage 4e): they are the box's content build of this
+# commit, laid over this checkout first and held to that build instead of the
+# commit. On either channel it is the dev server's build, the one every
+# Release carries: merge-release.yml takes it, and a main release is one of
+# those promoted (#6175).
+$laidBuild = $null
+if (-not $PutBack -and -not $TaskOnly) {
+    . (Join-Path $Here '..\mods\ContentPaths.ps1')
+    try { $laidBuild = Use-ThornswoodContentBuild -Repo (Resolve-Path -LiteralPath (Join-Path $Here '..\..')).ProviderPath -Server dev } catch { Die ($_.Exception.Message + ' Nothing was sent.') }
+    Say ('{0,-22} {1}, built from {2}' -f 'content build', $laidBuild.Key.Substring(0, 12), $laidBuild.Commit.Substring(0, 12)) 'DarkGray'
+}
+try { Assert-ThornswoodCommitted -RepoDir (Join-Path $Here '..\..') -Paths $committedOnly -What 'this publish' -Laid $(if ($laidBuild) { $laidBuild.Files } else { $null }) }
 catch { Die $_.Exception.Message }
 
 # ------------------------------------------------------------- installer ----
@@ -553,7 +565,7 @@ else { Say ('{0,-22} {1}' -f 'built server', $Dist) 'DarkGray' }
 # names it. Built here, after the committed check above, so it is the commit.
 # Its tables (#5191) are in the artifact with it: the gamemode reads them from
 # the gamemode-tables folder beside it as it loads, and a load without them stops.
-$artifact = New-ThornswoodArtifact -Component gamemode -RepoDir (Join-Path $Here '..\..') -Paths 'game/gamemode.js', 'game/gamemode-tables'
+$artifact = New-ThornswoodArtifact -Component gamemode -RepoDir (Join-Path $Here '..\..') -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
 Say ('{0,-22} {1}' -f 'gamemode artifact', (Format-ThornswoodArtifact $artifact)) 'DarkGray'
 $gmSrc = Join-Path $artifact.Folder 'game\gamemode.js'
 $gmSha = (Get-FileHash -LiteralPath $gmSrc -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -932,6 +944,7 @@ if (-not $FromStore) {
     $stored = $null
     try { $stored = Get-ThornswoodStoredServerBuild -Record $Record -Target $target -SshArgs $ssh } catch { Die ($_.Exception.Message + ' Nothing was sent.') }
     if (-not $stored.Answered) { Die ('the box did not say what its store keeps: ' + ((@($stored.Said | Where-Object { $_ }) | Select-Object -Last 3) -join ' | ') + '. Nothing was sent.') }
+    if ($stored.Unreadable) { Die ('the store on the box cannot say which server build it keeps for this record, so the box would refuse it after everything was sent: ' + $stored.Unreadable + '. Nothing was sent.') }
     if ($stored.Many) { Die ('the store on the box keeps more than one server build for this record, and one record makes one zip, so the store is not what its records say. Look at C:\Thornswood-Deploys\server. Nothing was sent.') }
     if (-not $stored.Name) {
         Die ('the store on the box keeps no server build of ' + $stored.Commit.Substring(0, 8) + ' with the record this commit holds' +

@@ -32,13 +32,13 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 const a = gm.indexOf('// ==== thornswood needs: hunger, thirst and exhaustion ====');
 const b = gm.indexOf('// ==== end thornswood needs ====');
 const needsBlock = a < 0 || b < 0 ? null : gm.slice(a, b);
 yes('the needs block is in the gamemode', !!needsBlock);
-if (!needsBlock) { done(); }
+if (!needsBlock) { done(); } else {
 
 const HOUR = 3600000;
 const MIN = 60000;
@@ -104,10 +104,16 @@ function away(kind, ms, first) {
   return { r: r, was: was, n: n, drain: r.N.NEEDS.drain.rest };
 }
 
-// ---- the source, read ----------------------------------------------------
+// ---- arrival does not even ask for the online rest gain ------------------
 {
-  const code = needsBlock.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
-  yes('settle counts no rest gain on an arrival', /var gain = arriving \? 0 : restingGain\(actorId, n\);/.test(code));
+  const r = rig();
+  r.seed(ME);
+  const before = r.N.read(ME);
+  let gainReads = 0;
+  const projected = r.N.project(before, r.clock.now + HOUR, true, {
+    restingGain: function () { gainReads++; return 100; }
+  });
+  yes('settle counts no rest gain on an arrival', gainReads === 0 && projected.needs.rest <= before.rest);
 }
 
 // ---- the issue's measurement: Rest 30, back 9 hours later -------------------
@@ -171,3 +177,4 @@ function want(kind, ms) {
 }
 
 done();
+}

@@ -44,8 +44,11 @@
 
   Which roles mean what (#3317). Each -Access is one list, written whole:
   pass every role name the list should hold, not just the new one. The lists
-  are the site's cfg.access ones: admin, play, dev, devBuild, banned, company
-  and slots3. Lists not named keep what they hold.
+  are the site's cfg.access ones: admin, play, dev, devBuild, banned, company,
+  slots3, slots4 and slots5 (the roles that give that many character slots,
+  #7568), priority (the roles ahead in the line when the world is full) and
+  front (the roles ahead of those, #7593). Lists not named keep what they
+  hold.
 
     .\Set-DiscordLogin.ps1 -NoSecrets -Access 'company=Free Skyrim Trading Company'
 
@@ -106,6 +109,8 @@ $ssh = @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes')
 $rootWin = $Root.Replace('/','\')
 $botWin  = $BotRoot.Replace('/','\')
 $writer  = Join-Path $Here '..\vps\Write-BotToken.ps1'
+# Here too, for the restart lines it holds what the box says to (#4211).
+. $writer
 
 function Remote($script) {
   # Send-Script.ps1 (issue #1070): a long script goes by scp and its run takes
@@ -113,12 +118,7 @@ function Remote($script) {
   return Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script $script
 }
 
-function AskSecret($what) {
-  $ss = Read-Host $what -AsSecureString
-  if (-not $ss -or $ss.Length -eq 0) { return '' }
-  [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss))
-}
+function AskSecret($what) { Read-ThornswoodSecret $what }
 
 if ($NewPatreon) {
   Write-Host ''
@@ -272,7 +272,7 @@ if ($Patreon -and $Patreon -ne 'none') {
 
 # The access lists, checked here so nothing odd leaves this machine: a list
 # the site has, and role names in plain words.
-$accessLists = 'admin', 'play', 'dev', 'devBuild', 'banned', 'company', 'slots3'
+$accessLists = 'admin', 'play', 'dev', 'devBuild', 'banned', 'company', 'slots3', 'slots4', 'slots5', 'priority', 'front'
 $acc = @{}
 foreach ($a in @($Access | Where-Object { "$_".Trim() })) {
   if ("$a" -notmatch '^\s*([A-Za-z0-9]+)\s*=(.*)$' -or $accessLists -cnotcontains $Matches[1]) {
@@ -427,11 +427,21 @@ Restart-ThornswoodSite -Root '$rootWin' -Task '$Task'
 if (`$tokenChanged) { Restart-ThornswoodBot -Root '$botWin' -Service '$BotService' }
 "@))
 $payload = $null
-$wrote | ForEach-Object { Write-Host "  $_" }
+$wrote | ForEach-Object { if (Test-ThornswoodRestartLine "$_") { Write-Host "  $_" -ForegroundColor Red } else { Write-Host "  $_" } }
 if (@($wrote | Where-Object { "$_" -like 'NOT WRITTEN:*' -or "$_" -like 'NOTHING ARRIVED*' }).Count) {
   Write-Host ''
   Write-Host '  Nothing was written on the VPS, and nothing was restarted. The line above says why.' -ForegroundColor Red
   exit 1
+}
+# The site reads config.json only when it starts, and the bot its token only
+# when it starts, so neither change is in use until its restart says it
+# worked (#4211). The bot is restarted when the writer wrote it a new token.
+$restarted = @('site')
+if (@($wrote | Where-Object { "$_" -match 'DISCORD_TOKEN\s+written and read back' }).Count) { $restarted += 'bot' }
+$failed = @(Get-ThornswoodRestartFailed $wrote $restarted)
+if ($failed.Count) {
+  Write-Host ''
+  foreach ($f in $failed) { Write-Host "  $f" -ForegroundColor Red }
 }
 
 Write-Host ''
@@ -439,4 +449,9 @@ Write-Host '  The redirect in the Discord application must be exactly this:' -Fo
 Write-Host '    https://thornswood.net/auth/discord/callback' -ForegroundColor Green
 Write-Host ''
 Write-Host '  The bot has to be IN the server for roles to be readable.' -ForegroundColor DarkGray
-Write-Host '  Setup-Discord.ps1 puts it there.' -ForegroundColor DarkGray
+Write-Host '  Apply-Discord.ps1 puts it there.' -ForegroundColor DarkGray
+if ($failed.Count) {
+  Write-Host ''
+  Write-Host '  It is written on the VPS, but not in use: the FAILED lines above say which restart did not happen.' -ForegroundColor Red
+  exit 1
+}

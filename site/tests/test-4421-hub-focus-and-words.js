@@ -32,6 +32,10 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+// The page's own timers (a request's give-up timer, a line's fade) are
+// unref'd, as a page's timers never hold a process open: node ends when
+// the harness is done, not when a page timer it never waits on fires (#6036).
+const pageTimeout = (fn, ms, ...args) => setTimeout(fn, ms, ...args).unref();
 
 const REPO = process.env.TS_REPO || path.join(__dirname, '..', '..');
 const read = (f) => fs.readFileSync(path.join(REPO, f), 'utf8').split('\r\n').join('\n');
@@ -143,7 +147,9 @@ const matches = (e, sel) => sel.split(',').some((s) => matchOne(e, s));
 const said = { confirm: [], alert: [] };
 let answer = () => null; // the scripted site: (path, opts) => { status, body } or 'down'
 const calls = [];
+let renderFrames = new Map(), nextFrame = 0;
 function makeHub() {
+  renderFrames = new Map();
   const body = HTML.slice(HTML.indexOf('<body>') + 6, HTML.indexOf('</body>'));
   doc = node('#document', {});
   doc.body = node('body', {});
@@ -164,7 +170,9 @@ function makeHub() {
     navigator: { clipboard: { writeText: () => Promise.resolve() } },
     confirm: (t) => { said.confirm.push(String(t)); return true; },
     alert: (t) => { said.alert.push(String(t)); },
-    setTimeout, clearTimeout,
+    setTimeout: pageTimeout, clearTimeout,
+    requestAnimationFrame: (fn) => { renderFrames.set(++nextFrame, fn); return nextFrame; },
+    cancelAnimationFrame: (id) => renderFrames.delete(id),
     fetch: (p, opts) => {
       calls.push([p, opts || {}]);
       if (p === '/api/hello') return new Promise(() => {});
@@ -181,7 +189,14 @@ function makeHub() {
   vm.runInContext(HUB, sandbox, { filename: 'hub.js' });
   return sandbox;
 }
-async function settle() { for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r)); }
+async function settle() {
+  for (let i = 0; i < 12; i++) {
+    await new Promise((r) => setImmediate(r));
+    // A frame's newly queued callback belongs to the next render turn.
+    const ready = Array.from(renderFrames.values()); renderFrames.clear();
+    ready.forEach((fn) => fn());
+  }
+}
 /* A live region the redraw does not replace: in the document, outside #page. */
 function spoken() {
   const page = doc.getElementById('page');
@@ -310,5 +325,5 @@ function press(b) { b.focus(); b.onclick.call(b); }
     yes('the harness ran to the end: ' + (e && e.stack || e), false);
   }
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

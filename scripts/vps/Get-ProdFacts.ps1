@@ -38,7 +38,10 @@ function ConvertTo-TaskFact($Task) {
         user     = [string]$Task.Principal.UserId
         runLevel = [string]$Task.Principal.RunLevel
         state    = [string]$Task.State
-        triggers = @(@($Task.Triggers) | ForEach-Object { ([string]$_.CimClass.CimClassName) -replace '^MSFT_Task|Trigger$', '' })
+        # A task with no trigger has $null for its triggers, and @($null) is a
+        # list of one, so a pipe over it named one blank trigger (#4822). A
+        # foreach over $null runs no times.
+        triggers = @(foreach ($t in $Task.Triggers) { ([string]$t.CimClass.CimClassName) -replace '^MSFT_Task|Trigger$', '' })
         execute  = if ($act) { [string]$act.Execute } else { '' }
         argsSha256 = if ($act) { Get-ArgHash ([string]$act.Arguments) } else { '' }
     }
@@ -106,13 +109,17 @@ function Get-ProdFacts {
         $settings[$f] = if (Test-Path -LiteralPath $f) { try { ConvertTo-SettingShape (Get-Content -LiteralPath $f -Raw | ConvertFrom-Json) } catch { 'unreadable' } } else { 'missing' }
     }
     # As the firewall takes them (#3896): from the box's own policy once
-    # Set-InboundRules.ps1 -Own has it ignore local rules.
+    # Set-InboundRules.ps1 -Own has it ignore local rules. The active store
+    # still lists a rule an installer adds to the local store after that, so
+    # each rule says which store it came from and which profiles it covers,
+    # and Check-ProdParity judges whether the firewall takes it.
     $inbound = @()
     foreach ($fw in @(Get-NetFirewallRule -PolicyStore ActiveStore -Direction Inbound -Enabled True -Action Allow)) {
         $pf = $fw | Get-NetFirewallPortFilter
         $af = $fw | Get-NetFirewallAddressFilter
         $inbound += [ordered]@{ name = [string]$fw.Name; displayName = [string]$fw.DisplayName; protocol = [string]$pf.Protocol
-                                ports = @(@($pf.LocalPort) | ForEach-Object { [string]$_ }); remote = @(@($af.RemoteAddress) | ForEach-Object { [string]$_ }) }
+                                ports = @(@($pf.LocalPort) | ForEach-Object { [string]$_ }); remote = @(@($af.RemoteAddress) | ForEach-Object { [string]$_ })
+                                store = [string]$fw.PolicyStoreSourceType; profiles = [string]$fw.Profile }
     }
     $fwProfiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore | ForEach-Object { [ordered]@{ name = [string]$_.Name; allowLocalRules = [string]$_.AllowLocalFirewallRules } })
     $edgeKey = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Microsoft Edge' -ErrorAction SilentlyContinue

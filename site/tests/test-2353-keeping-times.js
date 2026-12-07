@@ -69,12 +69,6 @@ function grab(src, name) {
   }
   return '';
 }
-function freePort() {
-  return new Promise((ok) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const DAY = 86400000;
 const NOW = Date.now();
@@ -228,10 +222,9 @@ async function sweep() {
   });
 
   async function run(env) {
-    const port = await freePort();
     const srv = spawn(process.execPath, ['server.js'], {
       cwd: dir,
-      env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: String(port), THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
+      env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
                                             THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') }, env || {})
     });
     let out = '';
@@ -240,17 +233,16 @@ async function sweep() {
     let up = false;
     /* Up once the site says ready or NOT READY: it says that right after its
        first retention sweep, in the same callback, so the sweep's files are
-       all written by then however busy the machine is (#4082). The minute
-       only bounds a site that never comes up. */
-    for (let i = 0; i < 1200 && !up; i++) {
-      if (/\[thornswood-docs\] (ready|NOT READY): /.test(out)) { up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+       all written by then however busy the machine is (#4082). No clock of
+       its own: the harness clock stops a site that never comes up (#5882). */
+    try {
+      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+      up = true;
+    } catch (e) { /* it stopped first, and out says why */ }
     await new Promise((ok) => {
       srv.on('exit', ok);
       try { srv.kill(); } catch (e) { ok(); }
-      setTimeout(ok, 3000);
+      setTimeout(ok, 3000).unref();
     });
     return { up, out };
   }
@@ -293,7 +285,7 @@ async function sweep() {
         ['inbox.json', 'moderation.log'].every((f, i) => fs.statSync(D('for-bot', f)).mtimeMs === mtimes[i]));
   } catch (err) {
     fail++;
-    console.log('FAIL  the site harness threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the site harness threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
 
@@ -389,7 +381,7 @@ function gameServer() {
     yes('no files yet is nothing to say', said.length === 0, said.join(' | '));
   } catch (err) {
     fail++;
-    console.log('FAIL  the game harness threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the game harness threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
 
@@ -439,5 +431,5 @@ function page() {
   gameServer();
   page();
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

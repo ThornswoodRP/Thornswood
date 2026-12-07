@@ -31,6 +31,19 @@
   Nothing here follows the game's months, and nothing here bans rain
   in winter.
 
+  The season and the roll are the province's: Tamriel's map and
+  Solstheim (#4319). A worldspace with coordinates of its own, which
+  the wake code already knows (ownWorldOf, #1909), is not on that map:
+  Blackreach, the Soul Cairn and the Boneyard, Sovngarde, Apocrypha,
+  the Forgotten Vale, the arena's floors and the caves the game lays out
+  as worldspaces. There the server forces no sky, so the game's own
+  weather for that worldspace stays, the season does not shift the
+  outdoor target, winter does not cool faster, and a chest there is not
+  cold storage by its climate or its height (winter's every chest
+  anywhere, Patrick's B of 26 Oct on the spoilage page, still holds).
+  Until #4319 those got the roll of whichever hold capital their own
+  numbers fell nearest on the mainland's map.
+
   Crops: spring and summer, every rank. Autumn, novice and advanced.
   An expert crop waits. Winter, no rank. The plot stays sown. The crop
   clock does not run, even on a warm day. A plot that waited finishes
@@ -72,6 +85,10 @@
     FalkreathHoldLocation: true
   };
   var HIGH = 6000;
+  var SOLSTHEIM = '800:dragonborn.esm';
+  // The climate of a worldspace with coordinates of its own (#4319): no
+  // roll, no season. Never a key of SNOWY or MILD.
+  var OWN_SKY = 'own sky';
   var SKY_PROPERTY = 'thornswoodSky';
   var pushed = {};
 
@@ -185,7 +202,9 @@
       var kind = String(row.kind || '');
       var desc = String(row.desc || '');
       var until = Number(row.until) || 0;
-      var id = Number(row.id) || 0;
+      // The id is this load order's for the desc, never one saved (#6245).
+      var id = 0;
+      try { id = (typeof idOf === 'function') ? (Number(idOf(desc)) || 0) : 0; } catch (eId) { id = 0; }
       if (!kind || !desc || until <= 0) { continue; }
       rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until };
     }
@@ -199,7 +218,7 @@
         if (!Object.prototype.hasOwnProperty.call(state.rolls, k)) { continue; }
         if (k === '__proto__') { continue; }
         var row = state.rolls[k];
-        rolls[k] = { kind: row.kind, desc: row.desc, id: row.id, until: row.until };
+        rolls[k] = { kind: row.kind, desc: row.desc, until: row.until };
       }
       storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls }), seasonRead);
     } catch (e) { slog('could not write the season file:', e); }
@@ -365,15 +384,30 @@
     return next;
   }
 
+  /*
+    A WORLDSPACE WITH COORDINATES OF ITS OWN KEEPS ITS OWN SKY (#4319).
+    The wake code's table (ownWorldOf, DATA.ownWorlds, #1909) says which
+    worldspaces are not laid out in Tamriel's coordinates. Solstheim is
+    one of them, and it keeps its own climate and the province's season,
+    as it did. Every other one is OWN_SKY.
+  */
+  function ownSky(cell) {
+    cell = String(cell || '');
+    if (!cell || cell.toLowerCase() === SOLSTHEIM) { return false; }
+    return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
+  }
+
   function climateOf(actorId, n) {
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
     var cell = '';
     var pos = null;
     try {
       cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
       pos = mp.get(actorId, 'pos');
     } catch (e) { cell = ''; }
-    if (cell.toLowerCase() === '800:dragonborn.esm') { return 'DLC2SolstheimLocation'; }
+    // Its own numbers mean nothing on the mainland's map, height included.
+    if (ownSky(cell)) { return OWN_SKY; }
+    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
@@ -396,19 +430,30 @@
       '  try {',
       '    var v = ctx.value;',
       '    if (!v || typeof v !== "object") { return; }',
-      '    var id = Number(v.id) || 0;',
+      '    var id = String(v.desc || "");',
       '    var st = ctx.state;',
       '    if (!st) { return; }',
-      '    if (st.thornswoodSkyId === id) { return; }',
-      '    st.thornswoodSkyId = id;',
+      // The owner state survives a native load in the same client. A freshly
+      // decoded property must apply again even when its sky hasn't changed.
+      '    if (st.thornswoodSkyId === id && st.thornswoodSkyPayload === v) { return; }',
+      // Cache the payload only after the native operation completes. Loading
+      // can temporarily make the native weather form unavailable.
       '    if (!id) {',
-      '      try { if (ctx.sp.Weather.releaseOverride) { ctx.sp.Weather.releaseOverride(); } } catch (e0) { }',
+      '      if (!ctx.sp.Weather.releaseOverride) { return; }',
+      '      ctx.sp.Weather.releaseOverride();',
+      '      st.thornswoodSkyId = id;',
+      '      st.thornswoodSkyPayload = v;',
       '      return;',
       '    }',
-      '    var form = ctx.sp.Game.getFormEx(id);',
+      '    var formOf = ' + clientFormOfDesc() + ';',
+      '    var form = formOf(ctx.sp, id);',
       '    if (!form) { return; }',
       '    var weather = ctx.sp.Weather.from(form);',
-      '    if (weather && weather.forceActive) { weather.forceActive(true); }',
+      '    if (weather && weather.forceActive) {',
+      '      weather.forceActive(true);',
+      '      st.thornswoodSkyId = id;',
+      '      st.thornswoodSkyPayload = v;',
+      '    }',
       '  } catch (e) { }',
       '})();'
     ].join('\n');
@@ -423,11 +468,19 @@
     });
   } catch (e) { }
 
-  function pushSky(actorId, id) {
-    id = Number(id) || 0;
-    if (pushed[actorId] === id) { return; }
-    pushed[actorId] = id;
-    try { mp.set(actorId, SKY_PROPERTY, { id: id, at: Date.now() }); } catch (e) { }
+  /* The sky by its desc, which the owner's script finds in its own load order (#6245). */
+  function pushSky(actorId, desc) {
+    desc = String(desc || '');
+    if (pushed[actorId] === desc) { return; }
+    // Remember only a value the server accepted, so the next sky update can
+    // publish the same roll or release if this write was refused.
+    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, at: Date.now() }); }
+    catch (e) {
+      slog('could not publish shared sky to actor 0x' + Number(actorId).toString(16) +
+           ' for sky ' + (desc || 'none') + ':', (e && e.message) || e);
+      return;
+    }
+    pushed[actorId] = desc;
   }
 
   function skyAdjust(actorId, n) {
@@ -438,6 +491,12 @@
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
     var climate = climateOf(actorId, n);
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '');
+      return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
+    }
     var roll = ensureRoll(climate, Date.now());
     var place = n.place || '';
     var sky = n.sky || '';
@@ -455,7 +514,7 @@
         }
       }
     }
-    pushSky(actorId, roll && roll.id ? roll.id : 0);
+    pushSky(actorId, roll && roll.id ? roll.desc : '');
     return {
       sky: sky, place: place, id: roll ? roll.id : 0,
       kind: roll ? roll.kind : '', climate: climate,
@@ -478,6 +537,9 @@
     odds: adjusted,
     ensureRoll: ensureRoll,
     climateOf: climateOf,
+    // Whether the season reaches where this actor or container stands:
+    // false in a worldspace with coordinates of its own (#4319).
+    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },

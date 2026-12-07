@@ -60,6 +60,14 @@ namespace Thornswood
         public static string LastLauncherCheck = "";
 
         /// <summary>
+        /// The Release this install's channel is on, whose signed record
+        /// gave ServerCollectionRevision: the one this launcher is going to,
+        /// or the one it is. Its modlist is the one the mods install from
+        /// (ModlistSetup.FromRelease, #6244). Null until a check has read it.
+        /// </summary>
+        public static SemanticVersion ChannelOn;
+
+        /// <summary>
         /// Asks this install's channel for a launcher newer than the one
         /// running. Null when there is none, or when Velopack did not install
         /// this launcher (LastLauncherCheck says which). Throws when the
@@ -98,7 +106,16 @@ namespace Thornswood
             if (on != null)
             {
                 string recordSaid;
-                ServerCollectionRevision = VeloRecord.Get(on, out recordSaid).CollectionRevision;
+                VeloRecord.Manifest record = VeloRecord.Get(on, out recordSaid);
+                ServerRecordRevision = record.CollectionRevision;
+                // Dev's servers run a revision of the Dev collection (#7193),
+                // so a dev install is held to and sent to that one; main's,
+                // and any Release from before it, to the main collection.
+                VeloRecord.ChannelCollection devc = record.DevCollection;
+                bool devOwn = channel == "dev" && devc != null && devc.Revision > 0 && Checks.IsSlug(devc.Slug);
+                ServerCollectionSlug = devOwn ? devc.Slug : "";
+                ServerCollectionRevision = devOwn ? devc.Revision : record.CollectionRevision;
+                ChannelOn = on;
             }
             if (info == null)
             {
@@ -166,7 +183,7 @@ namespace Thornswood
             {
                 try { File.Delete(pkg); } catch (Exception dex) { Swallow.Note("Updater.FetchLauncher, delete the refused package", dex); }
                 throw new Exception(
-                    "The launcher " + u.Version + " was refused: " + ex.Message + " " +
+                    "The launcher " + u.Version + " was refused: " + Failure.Why("VeloUpdate, " + u.Version, ex) + ". " +
                     "Nothing has been replaced and the one you are running is untouched. " +
                     "Tell Patrick before running anything.");
             }
@@ -224,7 +241,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                return "No newer launcher could be put in: " + ex.Message;
+                return "No newer launcher could be put in: " + Failure.Say("VeloUpdate, putting in a newer launcher", ex);
             }
         }
 

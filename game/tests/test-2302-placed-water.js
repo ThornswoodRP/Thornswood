@@ -29,10 +29,12 @@ function lift(fnName) {
 }
 
 yes('no guessed feet slack is left', !/FEET_SLACK/.test(src));
-const m = /^  const PLACED_WATERS = (.*);$/m.exec(src);
-yes('the client carries the placed water table', !!m);
+// The table is a plugin of its own since #5191 (scripts/dev/ClientTables.js),
+// which the front plugin reads as clientTable('PLACED_WATERS').
+yes('the client carries the placed water table, and the front plugin reads it',
+    /const PLACED_WATERS = clientTable\('PLACED_WATERS'\);/.test(src));
 let rows = [];
-try { rows = JSON.parse(m[1]); } catch (e) { rows = null; }
+try { rows = require('../../scripts/dev/ClientTables.js').read('PLACED_WATERS'); } catch (e) { rows = null; }
 yes('and it is a list of [plugin, id, x1, y1, x2, y2]', Array.isArray(rows) &&
     rows.every(function (r) { return r.length === 6 && typeof r[0] === 'string' && r[2] < r[4] && r[3] < r[5]; }));
 const pool = (rows || []).filter(function (r) { return r[0] === 'Skyrim.esm' && r[1] === 0x74ee9; })[0];
@@ -49,11 +51,11 @@ if (resolve && at && wade && pool) {
             getFormFromFile: function () { return null; } },
     Form: { from: function (r) { return r ? { getFormID: function () { return r.id; } } : null; } }
   };
-  const api = new Function('sp', 'PLACED_WATERS',
-    'let waterBox = null;\n' + resolve + at + '\nreturn { resolve: resolveWaterIds, at: placedWaterAt };')(sp, [pool]);
+  const api = new Function('sp', 'clientTable',
+    'let waterBox = null;\n' + resolve + at + '\nreturn { resolve: resolveWaterIds, at: placedWaterAt };')(sp, function () { return [pool]; });
   api.resolve();
   const D = Number(wade[1]);
-  const here = [[0, 0, 48, 0x74ee9]];   // the temple pool, at its placed z
+  const here = [[0, 0, 48, 0x74ee9, 1, 0, 0, 0]];   // the temple pool, at its placed z
   const inPool = api.at(10, -20, 32, here, D);
   yes('standing in the temple pool on its floor (feet 32, surface 48) is wading, 16 deep',
       !!inPool && inPool.id === 0x74ee9 && inPool.deep === 16);
@@ -61,10 +63,10 @@ if (resolve && at && wade && pool) {
   yes('standing beside the pool is not', api.at(900, 0, 32, here, D) === null);
   yes('standing on the rim above the surface is not', api.at(0, 0, 60, here, D) === null);
   yes('deeper than wading is not wading', api.at(0, 0, 48 - D - 1, here, D) === null);
-  yes('water nobody resolved counts for nothing', api.at(0, 0, 32, [[0, 0, 48, 0x123]], D) === null);
+  yes('water nobody resolved counts for nothing', api.at(0, 0, 32, [[0, 0, 48, 0x123, 1, 0, 0, 0]], D) === null);
 }
 yes('the cell plane counts only above the feet', /wading = deep > 0 && deep < WADE_DEEP;/.test(src));
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

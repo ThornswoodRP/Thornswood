@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-511-trade-cargo.js
 
@@ -72,7 +73,7 @@ function done() {
   try { fs.rmSync(scratch, { recursive: true, force: true }); } catch (e) { }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
 try {
@@ -285,14 +286,16 @@ try {
       console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
       require: require, Buffer: Buffer,
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
-      mp: { getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } }
+      // The loads' packFirst settles on a timer (#5908); nothing here loads.
+      setInterval: function () { return 1; }, clearInterval: function () { },
+      mp: { ...PACK_IDS, getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } }
     };
     if (opt.release) { box.__thornswoodRelease = opt.release; }
     box.globalThis = box;
     vm.createContext(box);
     const back = process.cwd();
     process.chdir(dir);
-    try { vm.runInContext(blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
+    try { vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
     return { box: box, logged: logged.filter(function (l) { return /^\[ships\]/.test(l); }) };
   }
   function server(name, register) {

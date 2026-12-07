@@ -51,7 +51,11 @@ box.globalThis = box;
 if (block) {
   // Without mp the block stops after handing over the factory, which is all
   // this needs.
-  vm.runInNewContext(block, box);
+  vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, box);
+  // The form ids by plugin block reads mp by name when a view is written,
+  // after the block has looked for it.
+  box.mp = { getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } };
 }
 const create = box.__thornswoodDurabilityCreate;
 const KITS = box.__thornswoodDurabilityKits;
@@ -59,8 +63,8 @@ yes('the block hands over its factory and its kits', typeof create === 'function
 if (typeof create !== 'function') {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(1);
-}
+  process.exitCode = 1;
+} else {
 
 // ------------------------------------------------------------------ records --
 
@@ -121,6 +125,19 @@ function testKits(withItems) {
 
 // -------------------------------------------------------------------- world --
 
+function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+const MADE = (function () {
+  const recipes = {}, access = { forge: { name: 'CraftingSmithingForge', rows: [] }, loom: { name: 'MCE_CraftingLoom', rows: [] } };
+  [[IRON_SWORD, 'Smith', 'forge'], [GLASS_SWORD, 'Smith', 'forge'], [EBONY_ARMOR, 'Smith', 'forge'],
+   [STALHRIM, 'Smith', 'forge'], [STEEL_ARMOR, 'Smith', 'forge'], [LEATHER, 'Smith', 'forge'],
+   [SHIELD, 'Smith', 'forge'], [ROBES, 'Tailor', 'loom'], [GLOVES, 'Tailor', 'loom']].forEach(function (m, i) {
+    const id = 'recipe' + i;
+    recipes[id] = { out: 'id' + m[0].toString(16), owner: m[1] };
+    access[m[2]].rows.push(id);
+  });
+  return { recipes: recipes, access: access };
+})();
+
 const PERSON = 0xff000058, OTHER = 0xff000059, NPC = 0x1a2b3, CHEST = 0x10ab1, CAVE_CHEST = 0x20cd2;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -133,8 +150,16 @@ function world(opts) {
     rolls: (opts.rolls || []).slice(), said: [], logs: [], queue: [], writes: 0, refuseWrite: false,
     shown: []
   };
+  // Who makes what, and where (#4578): the smith's pieces at a forge, the
+  // tailor's at a loom. Everybody here stands where both are, unless w.at
+  // says otherwise; test-4578-repair-at-bench.js drives the rest.
+  w.at = {};
   w.api = create({
     kits: testKits(opts.kitsMade !== false),
+    recipes: function () { return MADE.recipes; },
+    benchAccess: function () { return MADE.access; },
+    descOf: function (id) { return 'id' + Number(id).toString(16); },
+    benchesHere: function (id) { return own(w.at, id) ? w.at[id].slice() : ['forge', 'loom']; },
     now: function () { return w.t; },
     random: function () { return w.rolls.length ? w.rolls.shift() : 0.99; },
     later: function (fn) { w.queue.push(fn); },
@@ -409,7 +434,7 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
   const w = world();
   w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 1, name: 'Iron Sword (120%)' },
                      { baseId: WEAPON_KIT, count: 1 }];
-  w.states[PERSON] = COOK;
+  w.states[PERSON] = PLATE;
   const r = w.api.repairWithKit(PERSON, row(IRON_SWORD, 120, 'Iron Sword'));
   yes('a piece at 120% is not pulled down to 100% by somebody else\'s repair, and no kit is used',
       !r.ok && /at 120%/.test(r.line) && w.writes === 0);
@@ -477,7 +502,9 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
                      { baseId: GLOVES, count: 1, name: 'Fine Gloves (70%)', worn: true },
                      { baseId: GOLD_RING, count: 1 },
                      { baseId: WEAPON_KIT, count: 2 }];
-  w.states[PERSON] = COOK;
+  // A smith below Master: a Weapon Kit mends to 100% (#3442), and the
+  // gloves are a tailor's work (#4578).
+  w.states[PERSON] = EDGE_NOVICE;
   const said = w.api.panel(PERSON, []);
   const v = w.shown.length === 1 && w.shown[0].id === PERSON ? w.shown[0].view : null;
   yes('the inventory key draws the panel on the owner\'s own view, and says nothing in the chat',
@@ -488,7 +515,7 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
   const sword = v && v.rows[0];
   yes('a row says its count, its kit, what a repair by this person comes out at, and the base to send back',
       sword.count === 2 && sword.kit === 'Weapon Kit' && sword.to === 100 && sword.can === true &&
-      sword.base === IRON_SWORD.toString(16));
+      sword.base === encodeURIComponent(IRON_SWORD.toString(16) + ':Skyrim.esm'));
   yes('a row whose kit is not carried has no button, and one already past the number has none either',
       v.rows[1].can === false && v.rows[1].worn === true && v.rows[2].can === false && v.rows[2].to === 100);
   const kits = v ? v.kits : [];
@@ -505,7 +532,7 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
   const rows = w.shown[0].view.rows;
   yes('for the half that makes a kit, a sound piece that kit would raise to 120% is a row too',
       rows.length === 1 && rows[0].name === 'Iron Sword' && rows[0].cond === 100 && rows[0].to === 120 && rows[0].can);
-  const said = w.api.panel(PERSON, ['mend', IRON_SWORD.toString(16), '100', 'Iron', 'Sword']);
+  const said = w.api.panel(PERSON, ['mend', encodeURIComponent(IRON_SWORD.toString(16) + ':Skyrim.esm'), '100', 'Iron', 'Sword']);
   yes('the button mends that row, says so in the chat, and draws the panel again',
       /Iron Sword is at 120% now/.test(said) && w.count(PERSON, IRON_SWORD, 'Iron Sword (120%)') === 1 &&
       w.count(PERSON, WEAPON_KIT) === 0 && w.shown.length === 2 && w.shown[1].view.rows.length === 1 &&
@@ -851,8 +878,9 @@ yes('/repair is a word the server answers for the key and the panel, and nobody 
     /if \(word === '\/repair'\) \{[\s\S]*?wear\.panel\(actorId, parts\.slice\(1\)\)/.test(code));
 {
   // Every string literal in the gamemode that a person could read: none of
-  // them names /repair. The WORDS list and the router compare against it.
-  const lits = (gm.match(/'(?:[^'\\\n]|\\.)*'/g) || []).filter(function (l) { return l.indexOf('/repair') !== -1; });
+  // them names the exact internal /repair word. The separate privileged
+  // /repairgear tool does not advertise the ordinary kit panel's wire word.
+  const lits = (gm.match(/'(?:[^'\\\n]|\\.)*'/g) || []).filter(function (l) { return /\/repair(?![a-z])/i.test(l); });
   yes('no line a person reads tells them to type /repair', lits.length === 2 &&
       lits.every(function (l) { return l === "'/repair'"; }));
 }
@@ -871,8 +899,9 @@ yes('/repair is a word the server answers for the key and the panel, and nobody 
       front.indexOf("'thornswood-repair.js'") !== -1 && /repair: 'thornswoodRepair'/.test(front) &&
       /'repair:opened'\) \{ T\.claimFocus\('repair', true\)/.test(front) &&
       /'repair:closed'\) \{ T\.claimFocus\('repair', false\)/.test(front));
-  yes('the panel\'s button sends the row back as /repair mend, and the server publishes the view the page reads',
-      /net\('\/repair mend ' \+ row\.base \+ ' ' \+ row\.cond \+ ' ' \+ row\.name\)/.test(panelPage) &&
+  yes('the panel\'s button sends the exact encoded row name, and the server publishes the view the page reads',
+      /encodeURIComponent\(row\.name\)/.test(panelPage) &&
+      /net\('\/repair mend-name-v1 ' \+ row\.base \+ ' ' \+ row\.cond \+ ' ' \+ encoded\)/.test(panelPage) &&
       /window\.thornswoodRepair = \{/.test(panelPage) &&
       /var PANEL_PROPERTY = 'thornswoodRepairView';/.test(block) &&
       /window\.thornswoodRepair\.setData\(d\)/.test(block));
@@ -932,6 +961,7 @@ function recName(w, id, i) { return w.records[id].inv.entries[i].name; }
   const w = world();
   w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 1, name: 'Iron Sword (40%)' }, { baseId: WEAPON_KIT, count: 1 }];
   w.records[PERSON] = recordOf([{ baseId: IRON_SWORD, count: 1, worn: true, name: 'Iron Sword (40%)' }]);
+  w.states[PERSON] = PLATE;
   const r = w.api.repairWithKit(PERSON, row(IRON_SWORD, 40, 'Iron Sword'));
   yes('a repair of a worn piece to 100% renames it plain in the record too',
       r.ok && w.count(PERSON, IRON_SWORD, '') === 1 && recName(w, PERSON, 0) === undefined && w.recordWrites === 1);
@@ -940,8 +970,9 @@ function recName(w, id, i) { return w.records[id].inv.entries[i].name; }
   const w = world();
   w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 1, name: 'Iron Sword (40%)' }, { baseId: WEAPON_KIT, count: 1 }];
   w.records[PERSON] = recordOf([{ baseId: STEEL_ARMOR, count: 1, worn: true }]);
-  w.api.repairWithKit(PERSON, row(IRON_SWORD, 40, 'Iron Sword'));
-  yes('a repair of a piece nobody wears writes nothing to the record', w.recordWrites === 0);
+  w.states[PERSON] = PLATE;
+  const r = w.api.repairWithKit(PERSON, row(IRON_SWORD, 40, 'Iron Sword'));
+  yes('a repair of a piece nobody wears writes nothing to the record', r.ok && w.recordWrites === 0);
 }
 {
   const w = world();
@@ -1000,4 +1031,5 @@ yes("the engine's hook before a character is handed over is the block's", /g\.__
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
+}

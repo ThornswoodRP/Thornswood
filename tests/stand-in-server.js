@@ -53,7 +53,8 @@
               it answered false, a spell tome teaches its spell and is spent
               (ReadBookEvent::OnFireSuccess).
     spells    PapyrusActor AddSpell, RemoveSpell, GetSpellCount and
-              GetNthSpell over the change form's learnedSpells.
+              GetNthSpell, excluding inherited entries. getActorLearnedSpells
+              returns the full change form list used by atomic knowledge CAS.
     death     MpActor: onDying, then onDeath, then onRespawn after the delay.
     animate   ActionListener: an animation the client sends for its own
               character is kept as lastAnimEvent (OnUpdateAnimation); a
@@ -99,21 +100,32 @@ const ENGINE_METHODS = [
   'writePrivateEconomyLedger', 'writeFileWhole', 'tick', 'on', 'createActor', 'setUserActor',
   'getUserActor', 'getUserGuid', 'isConnected', 'getActorPos', 'getActorCellOrWorld', 'getActorName',
   'destroyActor', 'setRaceMenuOpen', 'getActorsByProfileId', 'getUnreadableChangeForms', 'setEnabled',
-  'createBot', 'getUserByActor', 'getUserIp', 'kick', 'getLocalizedString', 'getServerSettings', 'clear',
+  'createBot', 'getUserByActor', 'getUserIp', 'getConnectionStats', 'kick', 'getLocalizedString', 'getServerSettings', 'clear',
   'makeProperty', 'makeEventSource', 'get', 'set', 'compareAndSetInventory',
-  'compareAndSetInventoryAndProperty', 'compareAndSetActorProperty', 'getInventoryReceipt',
+  'compareAndSetInventoryAndProperty', 'compareAndSetActorProperty', 'compareAndSetActorPropertyAndSpells', 'getInventoryReceipt',
   'getSavedInventoryReceipt', 'place', 'lookupEspmRecordById', 'getEspmLoadOrder',
   'getNeighborsByPosition', 'getAllForms', 'loadNpcBatch', 'prepareNpcLoad', 'setNpcServerControlled',
   'setNpcDifficultyTier', 'updateNpcMovement', 'stopNpcMovement', 'getNavmeshRecords', 'getNpcAIState',
-  'getActorRuntimeIdentity', 'getFactionReactions', 'serverNpcAttack', 'getLoadedFormCount',
+  'getActorRuntimeIdentity', 'getActorLearnedSpells', 'getFactionReactions', 'serverNpcAttack', 'getLoadedFormCount',
   'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
-  'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
+  // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
+  'setNamesKnownOnly', 'setKnownNames',
+  // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
+  'sheatheNpcWeapon',
+  // ThornswoodRP/skymp#258 (Thornswood #5814): two packs set together or neither.
+  'setInventoriesTogether',
+  'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics'
 ];
-/* The built-in keys (PropertyBindingFactory.cpp). Everything else is custom. */
+/* The built-in keys (PropertyBindingFactory.cpp). Everything else is custom.
+   #6628 paired native API: ThornswoodRP/skymp#175, 17ca822f8747b75c384f26266aa3ebb3f9f92d9a:
+   cpp/addon/property_bindings/IsGodModeBinding.cpp (strict boolean),
+   cpp/server_guest_lib/MpActor.cpp (runtime-bound getter/dead-enable refusal),
+   cpp/addon/ScampServer.cpp GetNpcAIState (NPC safety flags).
+   This models that compiled addon, not availability in an older engine pin. */
 const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOutput', 'craftStock', 'craftWork',
-  'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isDisabled', 'isOnline', 'isOpen',
+  'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
   'templateChain', 'lastAnimEvent', 'respawnPercentages'];
@@ -130,11 +142,22 @@ const HALVES = { warrior: ['bulwark', 'berserker'], alchemist: ['blightbrewer', 
 
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 
-/* The load order the server runs (last-plugin.json names it), as FormDesc reads it. */
+/*
+  The load order the server runs, as FormDesc reads it and as the server's
+  settings name it: the order Thornswood-Last.esp was built against
+  (last-plugin.json's loadOrder), then the last plugin itself, which is how
+  every server loads it (ServerOrder.ps1). The settings used to name no
+  plugins at all, so the NPC start's check of its catalogue against them
+  (the catalogue names the last plugin too) failed in every main and dev
+  world, and since #8094 a failed start closes the server (#8124).
+*/
 function readLoadOrder() {
   const lp = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'last-plugin.json'), 'utf8')
     .replace(/^﻿/, ''));
-  return lp.loadOrder.slice();
+  const order = lp.loadOrder.slice();
+  const last = String((lp.plugin && lp.plugin.name) || '');
+  if (last && !order.some(function (p) { return p.toLowerCase() === last.toLowerCase(); })) { order.push(last); }
+  return order;
 }
 function slots(order) {
   let full = 0, light = 0;
@@ -150,7 +173,10 @@ function slots(order) {
     start     the clock at the start, ms since 1970 (default 26 Oct 2026, noon)
     settings  more server-settings.json
     files     { 'private/property.json': object or text } written before boot
+    pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
+    tables    { NAME: value } gamemode tables this world holds in place of the
+              build's, as FIRE_SPOTS for the fires a harness stands people at
 */
 function world(opts) {
   opts = opts || {};
@@ -159,10 +185,22 @@ function world(opts) {
   const START = process.cwd();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenario-' + (opts.name || 'world') + '-'));
   ['data', 'private', 'world'].forEach(function (d) { fs.mkdirSync(path.join(dir, d)); });
-  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify(Object.assign({
+  const LOAD_ORDER = opts.loadOrder || readLoadOrder();
+  const SETTINGS = Object.assign({
     dataDir: 'data', privDir: 'private', port: 7777, name: 'scenario ' + (opts.name || ''),
-    loadOrder: [], thornswoodRequirePass: false
-  }, opts.settings || {})));
+    loadOrder: LOAD_ORDER, thornswoodRequirePass: false
+  }, opts.settings || {});
+  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify(SETTINGS));
+  /*
+    A MAIN OR DEV WORLD STARTS ITS NPCS, the way the server does (#8124).
+    The gamemode starts its NPC population on main and dev, and since #8094
+    a load whose start failed is closed to everybody. So such a world has
+    what the start reads, unless the scenario gives its own: the alpha
+    merchant ledger the box is given (New-AlphaMerchantLedger.js) here, and
+    the placed cast, declared as the world boots when the scenario declared
+    none (w.cast).
+  */
+  const STARTS_NPCS = /^(main|dev)$/i.test(String(SETTINGS.thornswoodServer || 'main'));
   /*
     The join pass (the join pass block in gamemode.js, #937): every session
     with no valid pass is ended three minutes in, so this server shares a
@@ -171,7 +209,8 @@ function world(opts) {
     makePass in site/server.js does.
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
-  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } }, opts.files || {});
+  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } },
+    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
     fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -184,9 +223,12 @@ function world(opts) {
     one beside the gamemode it runs.
   */
   fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  for (const t in (opts.tables || {})) {
+    require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
+  }
   process.chdir(dir);
 
-  const SLOTS = slots(opts.loadOrder || readLoadOrder());
+  const SLOTS = slots(LOAD_ORDER);
   let clock = opts.start || Date.UTC(2026, 9, 26, 12, 0, 0);
   class FakeDate extends Date {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
@@ -203,7 +245,10 @@ function world(opts) {
     said: [],        // POST /say bodies
     toVoice: [],     // every other POST to the voice service: { path, body, at }, e.g. /textmute and /silenced
     notified: [],    // Debug.Notification texts
-    log: []          // the gamemode's console
+    log: [],         // the gamemode's console
+    // What the engine was told of names (#7476): whether only known names go
+    // out, and each listener's set of actors whose names its game is told.
+    names: { onlyKnown: false, known: new Map() }
   };
   function fault(text) { w.faults.push(text); }
   function unmodeled(name) { w.unmodeled[name] = (w.unmodeled[name] || 0) + 1; }
@@ -236,7 +281,7 @@ function world(opts) {
   /*
     A record as mp.lookupEspmRecordById hands it over (ScampServer.cpp):
     { record: { id, editorId, type, flags, fields: [{ type, data }] },
-    fileIndex, toGlobalRecordId }, or {} for an id no plugin has. record.id is
+    fileIndex, isLocalized, toGlobalRecordId }, or {} for an id no plugin has. record.id is
     the id as written in its own file: the top byte is the file's place in
     its own masters, and toGlobalRecordId maps such a local id to the load
     order. The plugins themselves are not here, so every file's masters are
@@ -293,6 +338,11 @@ function world(opts) {
     return {
       record: { id: localIn(at, id), editorId: r.editorId || '', type: r.type, flags: r.flags || 0, fields: fields },
       fileIndex: at,
+      // ScampServer::LookupEspmRecordById reads the winning file's TES4
+      // localization bit (0x80), never the individual record's flags.
+      // Undeclared fixture provenance stays unknown, as on an older engine.
+      isLocalized: opts.pluginFlags && Object.prototype.hasOwnProperty.call(opts.pluginFlags, SLOTS[at].file)
+        ? !!(opts.pluginFlags[SLOTS[at].file] & 0x80) : undefined,
       toGlobalRecordId: function (local) {
         local = local >>> 0;
         const b = local >>> 24;
@@ -311,6 +361,10 @@ function world(opts) {
     return ids.sort(function (a, b) { return a - b; });
   }
   function baseOf(row) { try { return w.idOf(row.baseDesc); } catch (e) { return 0; } }
+  // MpActor::GetServerMovementSpeeds: the race's movement types, or the
+  // Default Object Manager's NPC_Default_MT (walk 80.1, run 370), which every
+  // playable race uses (#7312). A record may carry its own { walk, run }.
+  function npcSpeeds(row) { return (records.get(baseOf(row)) || {}).movement || { walk: 80.1, run: 370 }; }
   function actorRow(id) {
     const row = store.get(id >>> 0);
     if (!row || row.type !== 'NPC_') { throw new Error('Form with id ' + (id >>> 0).toString(16) + ' is not an actor'); }
@@ -449,7 +503,9 @@ function world(opts) {
   /* Who holds each container or bench open (not saved: the engine keeps it in memory). */
   let occupant = new Map();
   let made = new Set();          // custom properties made with makeProperty, this process
+  let propertyDefinitions = new Map(); // the engine's registered owner/neighbor scripts
   let madeVisible = new Set();   // those of them the owner or the neighbours see
+  let madeNeighbors = new Set();
   let online = [];               // actor ids, by user id order
   let users = new Map();         // actor -> user id
   let nextUser = 0;
@@ -460,13 +516,18 @@ function world(opts) {
   let eatScaleFor = null;        // the actor inside its own onEatItem
 
   w.record = function (desc, type, extra) { records.set(w.idOf(desc) >>> 0, Object.assign({ type: type }, extra || {})); };
-  w.cast = function (catalogue, races) {
+  let castDeclared = false;
+  function declareCast(catalogue, races, record) {
     races = races || {};
     catalogue.population.keep.forEach(function (r) {
-      w.record(r[1], 'NPC_', races[r[12]] ? { race: races[r[12]] } : {});
-      w.record(r[0], 'ACHR', { cell: r[2], fields: [{ type: 'NAME', data: { ref: r[1] } }, { type: 'DATA', data: { floats: r[3].concat([0, 0, 0]) } }] });
+      record(r[1], 'NPC_', races[r[12]] ? { race: races[r[12]] } : {});
+      record(r[0], 'ACHR', { cell: r[2], fields: [{ type: 'NAME', data: { ref: r[1] } }, { type: 'DATA', data: { floats: r[3].concat([0, 0, 0]) } }] });
     });
-    Object.keys(catalogue.types).forEach(function (d) { w.record(d, catalogue.types[d]); });
+    Object.keys(catalogue.types).forEach(function (d) { record(d, catalogue.types[d]); });
+  }
+  w.cast = function (catalogue, races) {
+    castDeclared = true;
+    declareCast(catalogue, races, w.record);
   };
   w.typeOf = function (id) {
     const row = store.get(id >>> 0);
@@ -561,8 +622,16 @@ function world(opts) {
     const row = store.get(id);
     return row ? copy(row[k]) : undefined;
   }
+  function godModeFormId(id, key) {
+    // ScampServer::Get/Set use NapiHelper::ExtractUInt32 before the binding.
+    // Do not let the general stand-in's coercion conceal a bad new API call.
+    if (key === 'isGodMode' && (!Number.isInteger(id) || id < 0 || id > 0xffffffff)) {
+      throw new Error('formId must be a uint32 integer');
+    }
+  }
   const impl = {
     get: function (id, k) {
+      godModeFormId(id, k);
       id = id >>> 0;
       if (k === 'onlinePlayers') { return online.slice(); }
       const row = store.get(id);
@@ -574,6 +643,9 @@ function world(opts) {
       switch (k) {
         case 'locationalData': return { cellOrWorldDesc: row.worldOrCellDesc, pos: copy(row.pos), rot: copy(row.angle) };
         case 'isOnline': return online.indexOf(id) >= 0;
+        // IsGodModeBinding / MpActor::IsGodMode: runtime authority, not a
+        // persisted custom flag. Reloading an actor cannot inherit the grant.
+        case 'isGodMode': return row.godModeRuntime === runtimeIdentity(id) && row.isGodMode === true;
         case 'isOpen': return !!row.isOpen;
         case 'craftWork': return craftWorkFor && craftWorkFor.actor === id ? { ms: craftWorkFor.ms } : undefined;
         case 'craftOutput': return craftOutputFor && craftOutputFor.actor === id ? copy(craftOutputFor.out) : undefined;
@@ -584,6 +656,7 @@ function world(opts) {
       }
     },
     set: function (id, k, v) {
+      godModeFormId(id, k);
       id = id >>> 0;
       const row = store.get(id);
       if (!row) { throw new Error('Form with id ' + id.toString(16) + ' doesn\'t exist'); }
@@ -594,6 +667,13 @@ function world(opts) {
         return;
       }
       switch (k) {
+        case 'isGodMode':
+          // SetGodMode and NapiHelper::ExtractBoolean refuse malformed input
+          // and enabling protection on the dead, rather than coercing either.
+          if (typeof v !== 'boolean') { throw new Error('isGodMode must be boolean'); }
+          if (v && row.isDead) { throw new Error('Cannot protect a dead actor'); }
+          row.isGodMode = v; row.godModeRuntime = v ? runtimeIdentity(id) : 0;
+          return;
         case 'locationalData': row.worldOrCellDesc = v.cellOrWorldDesc; row.pos = copy(v.pos); row.angle = copy(v.rot); return;
         case 'craftWork':
           if (!craftWorkFor || craftWorkFor.actor !== id) { fault('craftWork set on ' + id.toString(16) + ' outside its own onCraftWork'); return; }
@@ -615,6 +695,15 @@ function world(opts) {
         }
         case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
           throw new Error('Property \'' + k + '\' is read-only');
+        case 'percentages': {
+          // PercentagesBinding::Set -> MpActor::NetSetPercentages: a write that
+          // takes health to nothing asks onDying first (fork #101), and one it
+          // lets through is SetPercentages' Kill, with nobody named.
+          const p = Object.assign({ health: 1, magicka: 1, stamina: 1 }, row.percentages || {}, copy(v));
+          if (!(p.health > 0) && !row.isDead) { toNothing(id, p, 0); return; }
+          row.percentages = p;
+          return;
+        }
         default: row[k] = copy(v);
       }
     },
@@ -625,11 +714,35 @@ function world(opts) {
         throw new Error('makeProperty ' + name + ': options are not what the engine takes');
       }
       made.add(name);
+      propertyDefinitions.set(name, copy(options));
       if (options.isVisibleByOwner || options.isVisibleByNeighbors) { madeVisible.add(name); }
+      if (options.isVisibleByNeighbors) { madeNeighbors.add(name); }
     },
     makeEventSource: function () { },
     getDescFromId: function (id) { return w.descOf(id); },
     getIdFromDesc: function (d) { return w.idOf(d); },
+    // StableIds over an inventory (#6245): an id a plugin owns as its
+    // descriptor and back. A brewed bottle's id stays the number it is,
+    // since this world has one load order and nothing to work it out again.
+    encodeInventory: function (inv) {
+      const out = copy(inv);
+      (out.entries || []).forEach(function (e) {
+        ['baseId', 'enchantmentId', 'poisonId'].forEach(function (k) {
+          const n = e[k];
+          if (typeof n === 'number' && n > 0 && (n >>> 0) < 0xff000000) { e[k] = w.descOf(n); }
+        });
+      });
+      return out;
+    },
+    decodeInventory: function (inv) {
+      const out = copy(inv);
+      (out.entries || []).forEach(function (e) {
+        ['baseId', 'enchantmentId', 'poisonId'].forEach(function (k) {
+          if (typeof e[k] === 'string') { e[k] = w.idOf(e[k]); }
+        });
+      });
+      return out;
+    },
     getEspmLoadOrder: function () { return SLOTS.map(function (s) { return s.file; }); },
     lookupEspmRecordById: function (id) { return lookupRecord(id >>> 0); },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
@@ -656,6 +769,15 @@ function world(opts) {
       }
       return { nextCursor: end, total: ids.length, actorIds: out };
     },
+    setNamesKnownOnly: function (on) {
+      if (typeof on !== 'boolean') { throw new Error('on must be a boolean'); }
+      w.names.onlyKnown = on;
+    },
+    setKnownNames: function (listener, ids) {
+      if (!Array.isArray(ids)) { throw new Error('Known names must be an array of form ids'); }
+      if (ids.length > 1000) { throw new Error('Too many known names'); }
+      w.names.known.set(listener >>> 0, new Set(ids.map(function (id) { return id >>> 0; })));
+    },
     getLoadedNpcIds: function () {
       const out = [];
       for (const [id, row] of store) { if (row.type === 'NPC_' && !(row.profileId >= 0) && online.indexOf(id) < 0) { out.push(id); } }
@@ -678,15 +800,27 @@ function world(opts) {
       if (!Number.isInteger(tier) || tier < 0 || tier > 4) { throw new Error('tier must be an integer from 0 to 4'); }
       actorRow(id).difficultyTier = tier;
     },
+    // MpActor::UpdateServerMovement: no faster than the NPC's run (#7312);
+    // above its walk the games are sent a run.
     updateNpcMovement: function (id, pos, angle, speed) {
-      if (!(speed >= 0 && speed <= 300)) { throw new Error('speed must be finite and from 0 to 300'); }
-      const row = actorRow(id); row.pos = [pos[0], pos[1], pos[2]]; row.angle = [angle[0], angle[1], angle[2]];
+      if (!(speed >= 0)) { throw new Error('speed must be finite and not negative'); }
+      const row = actorRow(id);
+      if (speed > npcSpeeds(row).run) { throw new Error('NPC movement faster than its run'); }
+      row.pos = [pos[0], pos[1], pos[2]]; row.angle = [angle[0], angle[1], angle[2]];
+      row.speed = speed; row.running = speed > npcSpeeds(row).walk;
+    },
+    sheatheNpcWeapon: function (id) {
+      const row = actorRow(id);
+      if (!row.serverControlled || row.isDead || row.isDisabled) { throw new Error('Sheathing a weapon requires a living server NPC'); }
+      row.isWeapDrawn = false;
     },
     stopNpcMovement: function (id) { actorRow(id); },
     getNavmeshRecords: function () { return []; },
     getFactionReactions: function (list) { if (!Array.isArray(list)) { throw new Error('factionIds must be an array'); } return []; },
     getLoadedFormCount: function () { return store.size; },
     getActorRuntimeIdentity: function (id) { actorRow(id); return String(runtimeIdentity(id >>> 0)); },
+    // Full change-form list, including explicitly stored inherited entries.
+    getActorLearnedSpells: function (id) { return (actorRow(inventoryActorId(id)).learnedSpells || []).slice(); },
     getNpcAIState: function (id) {
       const row = actorRow(id);
       const ai = (records.get(baseOf(row)) || {}).ai || [0, 4];
@@ -694,9 +828,16 @@ function world(opts) {
         profileId: typeof row.profileId === 'number' ? row.profileId : -1, pos: row.pos.slice(), rot: row.angle.slice(),
         cellOrWorld: w.idOf(row.worldOrCellDesc), isDead: !!row.isDead, isDisabled: !!row.isDisabled,
         isHuman: row.profileId >= 0, isConnected: online.indexOf(id >>> 0) >= 0, isServerControlled: !!row.serverControlled,
+        // ScampServer::GetNpcAIState exposes these authored NPC safety flags.
+        isEssential: row.isEssential === true, isProtected: row.isProtected === true, isUnique: row.isUnique === true,
         lifeGeneration: Number(row._skympNpcLifeGeneration) || 0, runtimeLifeIdentity: String(runtimeIdentity(id >>> 0)),
         difficultyTier: row.difficultyTier || 0, aggression: ai[0], confidence: ai[1],
-        meleeReach: 0, meleeAllowance: 16, canSwim: false, canFly: false, immobile: false, combatTarget: 0, factions: []
+        // ScampServer::GetNpcAIState: warn, warn or attack, attack; all 0 when off (#6493).
+        aggroRadius: ((records.get(baseOf(row)) || {}).aggroRadius || [0, 0, 0]).slice(),
+        meleeReach: 0, meleeAllowance: 16, canSwim: false, canFly: false, immobile: false, combatTarget: 0, factions: [],
+        // MpActor::GetServerMovementSpeeds, NPCs only (#7312).
+        walkSpeed: row.profileId >= 0 ? undefined : npcSpeeds(row).walk,
+        runSpeed: row.profileId >= 0 ? undefined : npcSpeeds(row).run
       };
     },
     /* PrivateEconomyLedger.h: the marker once, then the ledger replaced whole, in privDir. */
@@ -731,6 +872,35 @@ function world(opts) {
       if (!property || typeof property !== 'object') { throw new Error('property must be an object'); }
       return compareAndSet(id, expected, receipt, next, sequence, profile, property);
     },
+    /*
+      ScampServer.cpp SetInventoriesTogether, MpObjectReference::
+      SetInventoriesTogether (#5814): two forms' whole inventories, as set
+      writes each, or neither. Every entry needs a base id and a whole count
+      from 1 to 4294967295 (CheckInventoryNumbers), else it throws with
+      neither set; one form given twice throws too.
+    */
+    setInventoriesTogether: function (a, packA, b, packB) {
+      a = inventoryActorId(a); b = inventoryActorId(b);
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      [a, b].forEach(function (id) {
+        if (!store.get(id)) { throw new Error('setInventoriesTogether - form ' + id + ' is not an object reference'); }
+      });
+      [packA, packB].forEach(function (pack) {
+        const json = JSON.parse(JSON.stringify(pack === undefined ? null : pack));
+        if (!json || typeof json !== 'object' || !Array.isArray(json.entries)) { throw new Error('Invalid inventory snapshot'); }
+        json.entries.forEach(function (e) {
+          if (!e || typeof e !== 'object') { throw new Error('Inventory entries must be objects'); }
+          ['baseId', 'count'].forEach(function (f) {
+            if (!Number.isInteger(e[f]) || e[f] < 1 || e[f] > 4294967295) {
+              throw new Error('setInventoriesTogether - an entry with no base id or no count, or a number outside its native range');
+            }
+          });
+        });
+      });
+      impl.set(a, 'inventory', packA);
+      impl.set(b, 'inventory', packB);
+      return true;
+    },
     /* ScampServer.cpp CompareAndSetActorProperty, MpActor::CompareAndSetActorProperty: one hidden property, no inventory. */
     compareAndSetActorProperty: function (id, profile, property) {
       id = inventoryActorId(id);
@@ -752,6 +922,42 @@ function world(opts) {
       if (!sameInventory(now, property.expected === undefined ? null : property.expected)) { return false; }
       row[property.name] = copy(property.replacement);
       saw(id, 'set', property.name, copy(property.replacement));
+      return true;
+    },
+    // #6738: one actor snapshot commits progression and active learned spells.
+    compareAndSetActorPropertyAndSpells: function (id, profile, property) {
+      id = inventoryActorId(id);
+      const runtimeAtEntry = runtimeIdentity(id);
+      if (!Number.isInteger(profile) || profile <= 0 || profile > 2147483647) throw new Error('Actor profile must be positive int32');
+      if (!property || typeof property !== 'object') throw new Error('property must be an object');
+      const name = property.name, runtime = property.expectedRuntimeIdentity, life = property.expectedLifeGeneration;
+      const expected = copy(property.expected === undefined ? null : property.expected), replacement = copy(property.replacement);
+      function spells(value) {
+        if (!Array.isArray(value) || value.length > 4096) throw new Error('Invalid spell array');
+        const list = value.slice();
+        for (const spell of list) {
+          const record = Number.isInteger(spell) && spell > 0 && spell < 0xff000000 ? records.get(spell) : null;
+          if (!record || record.type !== 'SPEL' || list.indexOf(spell) !== list.lastIndexOf(spell)) throw new Error('Invalid spell form');
+        }
+        return list.sort((a, b) => a - b);
+      }
+      const before = spells(property.expectedSpells), next = spells(property.replacementSpells);
+      if (typeof name !== 'string' || !name || name.length > 128 || name[0] === '_' || BUILT_IN.includes(name) ||
+          !made.has(name) || madeNeighbors.has(name)) throw new Error('Progression needs a registered non-neighbor custom property');
+      if (typeof runtime !== 'string' || !/^[1-9][0-9]{0,19}$/.test(runtime) || !Number.isSafeInteger(life) || life < 0)
+        throw new Error('Invalid actor identity');
+      if (Buffer.byteLength(JSON.stringify(expected)) > 1048576 || Buffer.byteLength(JSON.stringify(replacement)) > 1048576)
+        throw new Error('Character property is too large');
+      const row = actorRow(id);
+      if (runtimeIdentity(id) !== runtimeAtEntry || row.profileId !== profile || runtime !== String(runtimeIdentity(id)) ||
+          life !== (Number(row._skympNpcLifeGeneration) || 0) ||
+          !sameInventory(row[name] === undefined ? null : row[name], expected) ||
+          JSON.stringify((row.learnedSpells || []).slice().sort((a, b) => a - b)) !== JSON.stringify(before)) return false;
+      row[name] = replacement;
+      row.learnedSpells = next;
+      row._skympAuthoritativeSpells = true;
+      saw(id, 'set', name, copy(replacement));
+      saw(id, 'spells', 'replace', next.slice());
       return true;
     },
     getInventoryReceipt: function (id) {
@@ -781,7 +987,19 @@ function world(opts) {
     getActorCellOrWorld: function (a) { const r = store.get(a >>> 0); return r ? r.worldOrCellDesc : ''; },
     getActorName: function (a) { const r = store.get(a >>> 0); return r && r.appearance ? r.appearance.name : ''; },
     getNeighborsByPosition: function (cell, pos) {
-      return online.filter(function (a) { const r = store.get(a); return r && r.worldOrCellDesc === cell; });
+      /*
+        What WorldState::GetNeighborsByPosition hands back: the forms around
+        the position, the placed references of the cell with them (the fork's
+        LoadCellsTest asks an empty cell and gets its references), and the
+        people online there. A chest, a forge or a loom a harness placed with
+        w.ref is one of them (#4578). The NPCs of the placed cast are not
+        given here.
+      */
+      const out = online.filter(function (a) { const r = store.get(a); return r && r.worldOrCellDesc === cell; });
+      for (const [rid, r] of store) {
+        if (r && r.type !== 'NPC_' && r.worldOrCellDesc === cell && out.indexOf(rid) < 0) { out.push(rid); }
+      }
+      return out;
     },
     setRaceMenuOpen: function (a, open) { saw(a >>> 0, 'raceMenu', '', !!open); },
     sendCustomPacket: function (u, text) { saw(impl.getUserActor(u), 'packet', '', String(text)); },
@@ -846,18 +1064,22 @@ function world(opts) {
     if (kind === 'method' && cls === 'Actor' && row && row.type === 'NPC_' &&
         (fn === 'AddSpell' || fn === 'RemoveSpell' || fn === 'GetSpellCount' || fn === 'GetNthSpell')) {
       const list = row.learnedSpells = row.learnedSpells || [];
-      if (fn === 'GetSpellCount') { return list.length; }
+      // PapyrusActor.cpp filters entries inherited from NPC_/RACE even when
+      // explicitly stored. This is intentionally not the full CAS snapshot.
+      const inherited = row.inheritedSpells || [];
+      const enumerable = list.filter(spell => !inherited.includes(spell));
+      if (fn === 'GetSpellCount') { return enumerable.length; }
       if (fn === 'GetNthSpell') {
         const n = Number(args[0]);
-        return n >= 0 && n < list.length ? { type: 'espm', desc: w.descOf(list[n]) } : undefined;
+        return n >= 0 && n < enumerable.length ? { type: 'espm', desc: w.descOf(enumerable[n]) } : undefined;
       }
       let spell = 0;
       try { spell = args[0] && args[0].desc !== undefined ? w.idOf(args[0].desc) : 0; } catch (e) { spell = 0; }
       const rec = spell ? records.get(spell) : null;
       if (!rec || rec.type !== 'SPEL') { return false; }
       const at = list.indexOf(spell);
-      if (fn === 'AddSpell') { if (at !== -1) { return false; } list.push(spell); saw(id, 'spell', w.descOf(spell), true); return true; }
-      if (at === -1) { return false; }
+      if (fn === 'AddSpell') { if (at !== -1 || inherited.includes(spell)) { return false; } list.push(spell); saw(id, 'spell', w.descOf(spell), true); return true; }
+      if (at === -1 || inherited.includes(spell)) { return false; }
       list.splice(at, 1); saw(id, 'spell', w.descOf(spell), false); return true;
     }
     // Actor.GetRace: a person's race from their appearance, anyone else's from their base record's (w.record's race).
@@ -927,17 +1149,40 @@ function world(opts) {
   let proc = null;
   let reloads = 0;
   function boot() {
-    const timers = [];
+    if (STARTS_NPCS && !castDeclared) {
+      castDeclared = true;
+      const own = opts.tables && opts.tables.NPC_POPULATION_DATA;
+      const catalogue = npcCatalogue();
+      // A record the scenario declared itself (an item's weight, say) is kept.
+      declareCast(own ? { population: own, types: catalogue.types } : catalogue, null, function (desc, type, extra) {
+        if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, type, extra); }
+      });
+    }
+    // Keep only live timers. Long scenarios run days of game time and a
+    // completed HTTP deadline should cost nothing in each later clock step.
+    const timers = new Set();
+    function register(t) {
+      t.unref = function () { return t; };
+      t.ref = t.unref;
+      timers.add(t);
+      return t;
+    }
+    function clear(t) { timers.delete(t); }
     function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
     const box = {
       mp: makeMp(), require: fakeRequire, process: process, Buffer: Buffer,
       console: { log: line, error: line, warn: line, info: line },
-      setInterval: function (fn, ms) { const t = { fn: fn, every: Math.max(1, Number(ms) || 1), at: clock + Math.max(1, Number(ms) || 1) }; t.unref = function () { return t; }; t.ref = t.unref; timers.push(t); return t; },
-      clearInterval: function (t) { if (t) { t.gone = true; } },
-      setTimeout: function (fn, ms) { const a = [].slice.call(arguments, 2); const t = { fn: function () { fn.apply(null, a); }, at: clock + (Number(ms) || 0) }; t.unref = function () { return t; }; t.ref = t.unref; timers.push(t); return t; },
-      clearTimeout: function (t) { if (t) { t.gone = true; } },
-      setImmediate: function (fn) { const t = { fn: fn, at: clock }; timers.push(t); return t; },
-      clearImmediate: function (t) { if (t) { t.gone = true; } },
+      setInterval: function (fn, ms) {
+        const every = Math.max(1, Number(ms) || 1);
+        return register({ fn, every, at: clock + every });
+      },
+      clearInterval: clear,
+      setTimeout: function (fn, ms, ...args) {
+        return register({ fn: () => fn.apply(null, args), at: clock + (Number(ms) || 0) });
+      },
+      clearTimeout: clear,
+      setImmediate: function (fn) { return register({ fn, at: clock }); },
+      clearImmediate: clear,
       queueMicrotask: queueMicrotask,
       Date: FakeDate, URL: URL, URLSearchParams: URLSearchParams, TextEncoder: TextEncoder, TextDecoder: TextDecoder
     };
@@ -952,6 +1197,8 @@ function world(opts) {
       ' var d = globalThis.__standInDice; return typeof d === "number" ? d : Math.__standInRandom(); };', box);
     proc = { box: box, timers: timers, err: null };
     made = new Set();
+    madeNeighbors = new Set();
+    propertyDefinitions = new Map();
     madeVisible = new Set();
     savedReceipts = new Map();      // a new WorldState remembers no saved receipt
     runtimeIds = new Map();         // and every actor it loads is a new runtime object
@@ -990,8 +1237,8 @@ function world(opts) {
     for (;;) {
       let next = null;
       const timers = proc.timers;
-      for (let i = 0; i < timers.length; i++) {
-        if (!timers[i].gone && (!next || timers[i].at < next.at)) { next = timers[i]; }
+      for (const timer of timers) {
+        if (!next || timer.at < next.at) { next = timer; }
       }
       // The launchers renew their passes every minute and the front plugin sends them on.
       if (passAt <= end && (!next || passAt <= next.at)) {
@@ -1019,7 +1266,7 @@ function world(opts) {
       }
       if (!next || next.at > end) { break; }
       clock = Math.max(clock, next.at);
-      if (next.every) { next.at += next.every; } else { next.gone = true; }
+      if (next.every) { next.at += next.every; } else { timers.delete(next); }
       try { next.fn(); } catch (e) { w.threw.push(e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : String(e)); }
     }
     clock = end;
@@ -1028,10 +1275,15 @@ function world(opts) {
   w.loaded = function () { return proc && !proc.err; };
   w.loadError = function () { return proc && proc.err ? (proc.err.stack || String(proc.err)) : ''; };
   w.box = function () { return proc.box; };
-  w.timers = function () { return proc.timers.filter(function (t) { return !t.gone; }).map(function (t) { return { every: t.every || 0, at: t.at }; }); };
+  w.timers = function () { return Array.from(proc.timers, t => ({ every: t.every || 0, at: t.at })); };
   w.mp = function () { return proc.box.mp; };
+  w.propertyDefinition = function (name) { return copy(propertyDefinitions.get(name)); };
   /* The gamemode deployed again while the server runs: same process, same mp. */
-  w.reload = function () { proc.err = null; load(); return w.loaded(); };
+  w.reload = function () {
+    // gamemodeLoad.ts clears the native registrations before reloading.
+    made = new Set(); madeVisible = new Set(); madeNeighbors = new Set(); propertyDefinitions = new Map();
+    proc.err = null; load(); return w.loaded();
+  };
   /* The server stopped and started: a new process, the change forms through JSON. */
   w.restart = function () {
     store = new Map(JSON.parse(JSON.stringify(Array.from(store.entries()))));
@@ -1128,11 +1380,19 @@ function world(opts) {
     if (row && row.profileId && !offKeys.has(actorId >>> 0)) { waiting.push({ profileId: row.profileId, text: '/afk active', proven: true }); }
   }
   w.idle = function (actorId, off) { if (off === false) { offKeys.delete(actorId >>> 0); } else { offKeys.add(actorId >>> 0); } };
-  w.say = function (actorId, text) {
+  w.say = function (actorId, text) { w.sayAll(actorId, [text]); };
+  // Several lines queued together, so the gamemode's one poll collects them
+  // and answers them at the same moment, as it does a person who sends two
+  // before the next poll. A check that compares two answers that read the
+  // clock (the needs bars) needs them read at one time (#6953).
+  w.sayAll = function (actorId, texts) {
     const row = store.get(actorId >>> 0);
-    waiting.push({ profileId: row.profileId, text: text, proven: true });
+    for (const text of texts) { waiting.push({ profileId: row.profileId, text: text, proven: true }); }
     w.run(2000);
   };
+  // Integration harnesses may hand over the actual authenticated relay result,
+  // retaining its profile, provenance and command id through the real queue.
+  w.relayCommand = function (command) { waiting.push(copy(command)); w.run(2000); };
   w.heard = function (actorId) {
     const pid = store.get(actorId >>> 0).profileId;
     return w.said.filter(function (s) { return s.profileId === pid; }).map(function (s) { return s.text; });
@@ -1178,11 +1438,12 @@ function world(opts) {
   /*
     The same press from an honest client: a door its lock script locked is
     never sent. The script locks what the server's lock list (thornswoodLocks,
-    { shut: [ids], open: [ids] }) names as shut.
+    { shut: [descriptors], open: [descriptors] }) names as shut.
   */
   w.honestActivate = function (ref, actorId) {
     const locks = (store.get(actorId >>> 0) || {}).thornswoodLocks;
-    if (locks && Array.isArray(locks.shut) && locks.shut.indexOf(ref >>> 0) >= 0) {
+    // The lists keep each door by its plugin (#6245).
+    if (locks && Array.isArray(locks.shut) && locks.shut.indexOf(w.descOf(ref >>> 0)) >= 0) {
       saw(actorId >>> 0, 'activate', ref >>> 0, 'not sent: locked on the client');
       return { allowed: false, opened: false, notSent: true };
     }
@@ -1343,14 +1604,10 @@ function world(opts) {
   */
   function maxHealthOf(row) { return Number(row.maxHealth) > 0 ? Number(row.maxHealth) : 100; }
   w.health = function (actorId) { const r = store.get(actorId >>> 0); return r && r.percentages ? r.percentages.health : undefined; };
-  w.hurtBy = function (actorId, points, killerId) {
-    actorId = actorId >>> 0;
+  /* Health written to nothing, by a blow or by the gamemode's own write (NetSetPercentages, then SetPercentages' Kill). */
+  function toNothing(actorId, p, killerId) {
     const row = store.get(actorId);
-    if (!row || row.isDead) { return; }
-    const p = Object.assign({ health: 1, magicka: 1, stamina: 1 }, row.percentages || {});
-    p.health = Math.max(0, p.health - points / maxHealthOf(row));
     row.percentages = p;
-    if (p.health > 0) { return; }
     if (fire('onDying', [actorId, killerId || 0]) === false) {
       row.percentages = Object.assign({}, p, { health: Number(row.dyingHealth) > 0 ? Number(row.dyingHealth) : 0.1 });
       return;
@@ -1360,6 +1617,16 @@ function world(opts) {
     fire('onDeath', [actorId, killerId || 0]);
     const lies = Number(row.spawnDelay);
     engineTimers.push({ at: clock + (lies >= 0 ? lies : 25) * 1000, fn: function () { w.respawn(actorId); } });
+  }
+  w.toNothing = toNothing;
+  w.hurtBy = function (actorId, points, killerId) {
+    actorId = actorId >>> 0;
+    const row = store.get(actorId);
+    if (!row || row.isDead) { return; }
+    const p = Object.assign({ health: 1, magicka: 1, stamina: 1 }, row.percentages || {});
+    p.health = Math.max(0, p.health - points / maxHealthOf(row));
+    if (p.health > 0) { row.percentages = p; return; }
+    toNothing(actorId, p, killerId);
   };
   /*
     A blow (ActionListener::OnWeaponHit): the server decides a block, sends
@@ -1453,12 +1720,24 @@ function world(opts) {
   NPC_ (with races[species] as its race when given) and its placement as an
   ACHR at its cell, place and turn, and each item record by its type.
 */
+/*
+  The alpha merchant ledger the box is given, as the files a world writes
+  (#8124). Made once a run: every main and dev world starts with it.
+*/
+let ledgerCache = null;
+function alphaLedgerFiles() {
+  if (!ledgerCache) {
+    ledgerCache = require('../scripts/ops/New-AlphaMerchantLedger.js').createAlphaMerchantLedger(
+      require('../game/data/merchant-roster.json'), require('../game/data/npc-population.json'));
+  }
+  return { 'private/merchant-ledger.json': ledgerCache, 'private/merchant-ledger.initialized': '1' };
+}
 let catalogueCache = null;
 function npcCatalogue() {
   if (catalogueCache) { return catalogueCache; }
   const gm = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8');
-  const at = gm.indexOf('const NPC_POPULATION_DATA = ');
-  const population = JSON.parse(gm.slice(at + 'const NPC_POPULATION_DATA = '.length, gm.indexOf('\n', at)).replace(/;\s*$/, ''));
+  // The catalogue is the table NPC_POPULATION_DATA too (#5191, stage 4).
+  const population = require('./gamemode-tables.js').inGamemode(gm, 'NPC_POPULATION_DATA');
   // The item catalogues are tables beside the gamemode since #5191 (#5427).
   const tables = path.join(REPO_DIR, 'game', 'gamemode-tables');
   const text = [gm].concat(fs.readdirSync(tables).filter(function (n) { return /\.json$/.test(n); }).sort()
@@ -1505,6 +1784,10 @@ function checks() {
       if (w) {
         // A scenario whose gamemode did not load has checked nothing (#5427).
         c.yes('Y the gamemode loaded and stayed loaded' + (w.loaded() ? '' : ': ' + String(w.loadError()).split('\n')[0]), w.loaded());
+        // A server whose NPCs did not start is closed to everybody (#4777), so a
+        // world whose start failed has checked a closed server. Says why (#8124).
+        const npcs = w.logged(/NPC server runtime failed to start/);
+        c.yes('Y the NPCs started' + (npcs.length ? ': ' + npcs[0] : ''), npcs.length === 0);
         // Every scenario's last check (#4522): nothing asked the server for a method it does not have.
         const names = Object.keys(w.missing);
         c.yes('Z the gamemode asked the server for no method the engine does not have (' +
@@ -1513,7 +1796,7 @@ function checks() {
       }
       console.log('');
       console.log(pass + ' passed, ' + fail + ' failed');
-      process.exit(fail ? 1 : 0);
+      process.exitCode = fail ? 1 : 0;
     }
   };
   return c;

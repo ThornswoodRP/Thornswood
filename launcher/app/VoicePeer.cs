@@ -70,10 +70,10 @@ namespace Thornswood
     ///
     /// The description each side sends is ordinary SDP with only what the
     /// other side reads: the ICE username and password, the certificate's
-    /// fingerprint, the DTLS role, and Opus at 48 kHz. Both ends are
-    /// launchers, so nothing else is negotiated: the side that offers is the
-    /// DTLS server and ICE's controlling side, the side that answers is the
-    /// DTLS client.
+    /// fingerprint, the DTLS role, and Opus at 48 kHz. The other end is a
+    /// launcher or a game's overlay (Chromium): the side that offers first is
+    /// the DTLS server and ICE's controlling side, the side that answers is
+    /// the DTLS client, and a later offer from the overlay keeps both (Answer).
     /// </summary>
     sealed class VoicePeer : IDisposable
     {
@@ -95,8 +95,9 @@ namespace Thornswood
         readonly object dtlsGate = new object();
         volatile SrtpSessionContext srtp;
         volatile bool closed;
+        volatile bool dtlsInputClosed;
         int dtlsStarted;
-        DtlsTransport dtls;
+        volatile SharpSRTP.DTLS.IDtlsTransport dtls;
         string remoteFingerprint = "";
         string remoteSetup = "";
         ushort seq;
@@ -148,8 +149,20 @@ namespace Thornswood
 
         // ----------------------------------------------------- descriptions
 
-        /// <summary>This side's offer or answer, as SDP.</summary>
-        public string Description()
+        /// <summary>This side's offer, or its first answer, as SDP.</summary>
+        public string Description() { return Description(Offerer ? "actpass" : "active"); }
+
+        /// <summary>
+        /// This side's answer to an offer on a connection that is already up:
+        /// the same ICE username, password and certificate, and the DTLS role
+        /// it already holds (RFC 5763 section 5: an answer never says actpass,
+        /// and a new offer does not swap who is the server). It is what
+        /// Chromium answers such an offer with, and Chromium refuses an answer
+        /// that says actpass.
+        /// </summary>
+        public string Answer() { return Description(DtlsServerRole() ? "passive" : "active"); }
+
+        string Description(string setup)
         {
             var b = new StringBuilder();
             b.Append("v=0\r\n");
@@ -161,7 +174,7 @@ namespace Thornswood
             b.Append("a=ice-pwd:").Append(ice.LocalPwd).Append("\r\n");
             b.Append("a=ice-options:trickle\r\n");
             b.Append("a=fingerprint:sha-256 ").Append(fingerprint).Append("\r\n");
-            b.Append("a=setup:").Append(Offerer ? "actpass" : "active").Append("\r\n");
+            b.Append("a=setup:").Append(setup).Append("\r\n");
             b.Append("a=mid:0\r\na=sendrecv\r\na=rtcp-mux\r\n");
             b.Append("a=rtpmap:").Append(PayloadType).Append(" opus/48000/2\r\n");
             b.Append("a=fmtp:").Append(PayloadType).Append(" minptime=10;useinbandfec=1\r\n");
@@ -200,6 +213,38 @@ namespace Thornswood
         }
 
         public void AddCandidate(string line, string ufrag) { ice.AddRemote(line, ufrag); }
+
+        /// <summary>
+        /// The other side's offer on this connection once it is up: a
+        /// microphone that opened after it answered, or anything else that
+        /// changes its media. Same ICE session, same certificate, so ICE and
+        /// DTLS carry on as they are and only its candidates are taken.
+        /// Throws, with the reason, for an offer that changes either: Chromium
+        /// refuses a new certificate without a new ICE session, and a new ICE
+        /// session (an ICE restart) is not one this connection can take in
+        /// place (#7897).
+        /// </summary>
+        public void Renegotiate(string sdp)
+        {
+            string ufrag = "", pwd = "", fp = "";
+            var cands = new List<string>();
+            foreach (string raw in (sdp ?? "").Split('\n'))
+            {
+                string l = raw.TrimEnd('\r');
+                if (l.StartsWith("a=ice-ufrag:", StringComparison.Ordinal)) ufrag = l.Substring(12).Trim();
+                else if (l.StartsWith("a=ice-pwd:", StringComparison.Ordinal)) pwd = l.Substring(10).Trim();
+                else if (l.StartsWith("a=fingerprint:", StringComparison.Ordinal))
+                {
+                    string[] f = l.Substring(14).Trim().Split(' ');
+                    if (f.Length == 2 && f[0].Equals("sha-256", StringComparison.OrdinalIgnoreCase)) fp = f[1].ToUpperInvariant();
+                }
+                else if (l.StartsWith("a=candidate:", StringComparison.Ordinal)) cands.Add(l.Substring(2));
+            }
+            if (ufrag.Length == 0 || pwd.Length == 0) throw new InvalidDataException("no ICE username or password in it");
+            if (ufrag != ice.RemoteUfrag) throw new InvalidDataException("it restarts ICE, which this connection cannot take in place");
+            if (fp != remoteFingerprint) throw new InvalidDataException("its certificate changed with the same ICE session");
+            foreach (string c in cands) ice.AddRemote(c, ufrag);
+        }
 
         // ------------------------------------------------------------- DTLS
 
@@ -245,7 +290,7 @@ namespace Thornswood
             bool server = DtlsServerRole();
             SrtpSessionContext got = null;
             string error;
-            DtlsTransport tr;
+            SharpSRTP.DTLS.IDtlsTransport tr;
             var io = new Datagrams(this);
             try
             {
@@ -262,7 +307,7 @@ namespace Thornswood
                     tr = c.DoHandshake(out error, io);
                 }
             }
-            catch (Exception ex) { tr = null; error = ex.Message; }
+            catch (Exception ex) { tr = null; error = Failure.Why("VoicePeer, the handshake", ex, "the voice peer"); }
 
             if (closed) return;
             if (tr == null || got == null)
@@ -287,7 +332,7 @@ namespace Thornswood
                     // Closing this side ends the read with an exception, which
                     // is the end and says nothing. Anything else is the other
                     // side ending DTLS, which launcher.log should show.
-                    if (!closed) Debug("dtls: peer " + Id + " stopped (" + ex.Message + ")");
+                    if (!closed) Debug("dtls: peer " + Id + " stopped (" + Failure.Why("VoicePeer " + Id, ex, "the voice peer") + ")");
                     return;
                 }
             }
@@ -304,7 +349,7 @@ namespace Thornswood
             public int Receive(byte[] buf, int off, int len, int waitMillis) { return Receive(buf.AsSpan(off, len), waitMillis); }
             public int Receive(Span<byte> buffer, int waitMillis)
             {
-                if (p.closed) throw new IOException("the connection is closed");
+                if (p.dtlsInputClosed) throw new IOException("the connection is closed");
                 byte[] d;
                 if (!p.dtlsIn.TryTake(out d, waitMillis)) return -1;
                 int n = Math.Min(d.Length, buffer.Length);
@@ -320,7 +365,7 @@ namespace Thornswood
             public void Close() { }
         }
 
-        sealed class CheckedClient : DtlsSrtpClient
+        sealed class CheckedClient : BcDtlsSrtpClient
         {
             readonly Func<Certificate, bool> check;
             public CheckedClient(Certificate c, AsymmetricKeyParameter k, Func<Certificate, bool> check)
@@ -341,7 +386,7 @@ namespace Thornswood
             public TlsCredentials GetClientCredentials(CertificateRequest certificateRequest) { return inner.GetClientCredentials(certificateRequest); }
         }
 
-        sealed class CheckedServer : DtlsSrtpServer
+        sealed class CheckedServer : BcDtlsSrtpServer
         {
             readonly Func<Certificate, bool> check;
             public CheckedServer(Certificate c, AsymmetricKeyParameter k, Func<Certificate, bool> check)
@@ -447,7 +492,9 @@ namespace Thornswood
                 spurt = false;
                 if (ctx.ProtectRtp(pkt, len, out outLen) != 0) return;
             }
+            mix.Meter.Protected();
             ice.SendMedia(pkt, outLen);
+            mix.Meter.SendCall();
         }
 
         /// <summary>The next packet starts a talkspurt (RTP's marker bit).</summary>
@@ -457,8 +504,17 @@ namespace Thornswood
         {
             if (closed) return;
             closed = true;
-            lock (dtlsGate) dtlsIn.CompleteAdding();
+            // Retire media first, but let DTLS send close_notify before its
+            // input is interrupted. An earlier IOException sends fatal80;
+            // an immediate empty read makes BouncyCastle poll to its deadline.
+            // With no established transport, this still interrupts the initial
+            // handshake immediately, as before.
             try { if (dtls != null) dtls.Close(); } catch (Exception ex) { Swallow.Note("VoicePeer.Dispose, dtls", ex); }
+            lock (dtlsGate)
+            {
+                dtlsInputClosed = true;
+                dtlsIn.CompleteAdding();
+            }
             ice.Dispose();
             lock (recvLock) decoder.Dispose();
         }

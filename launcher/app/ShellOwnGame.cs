@@ -41,7 +41,7 @@ namespace Thornswood
             // Bring it up to date from Vortex had a button of its own on
             // Diagnostics until 17 Oct (#2627). Scan finds a folder behind
             // Vortex and Fix brings it up to date, so the button went.
-            if (btnOwnGamePick != null) btnOwnGamePick.Click += delegate { PickVortexFolder(); };
+            if (btnOwnGamePick != null) btnOwnGamePick.Click += delegate { Begin(PickVortexFolder()); };
             if (btnOwnGameForget != null) btnOwnGameForget.Click += delegate { ForgetVortexFolder(); };
             if (panel != null) WhenShown(panel, DrawOwnGame);
 
@@ -145,8 +145,25 @@ namespace Thornswood
                 string refused = null;
                 // The first start in a folder just made runs Fix (#5937):
                 // what the install leaves to do all waits on the folder, and
-                // this is the first start that has it.
-                if (active) fixAfterMake = OwnGame.TakeFixAfterMake();
+                // this is the first start that has it. The note stays until
+                // that Fix ends (MakeFixEnded, #6086), so a launcher shut
+                // while it runs runs it again at the next start.
+                if (active) fixAfterMake = OwnGame.FixAfterMakeWaiting;
+                // Fix moved Thornswood onto the drive Vortex uses
+                // (InstallMove): once its own folder is made here, what the
+                // old folder held goes, so that drive gets its room back.
+                if (active)
+                {
+                    string tidied = null;
+                    try { tidied = InstallMove.TidyOld(); }
+                    catch (Exception ex) { tidied = "The old Thornswood folder could not be removed yet (" + Failure.Why("ShellOwnGame.OwnGameAtStart, the old folder", ex) + "); the launcher tries again the next time it starts."; }
+                    if (tidied != null)
+                    {
+                        string line = tidied;
+                        try { Dispatcher.UIThread.Post(delegate { Log(line); }); }
+                        catch (Exception ex) { Swallow.Note("ShellOwnGame.OwnGameAtStart, the old folder's line", ex); }
+                    }
+                }
                 try
                 {
                     // Vortex deploying into a Thornswood folder is refused
@@ -214,7 +231,7 @@ namespace Thornswood
         /// and says why. StartPlay rather than Play(), because Play() is also
         /// reached from paths that have not been through Discord.
         ///
-        /// ownGameBusy is read again after the wait. NeedsRefresh runs off the
+        /// ownGameBusy is read again after the wait. OwnGame.Behind runs off the
         /// window's thread (OffThread), and while it does the window's own
         /// loop carries on, so the bring-up-to-date OwnGameAtStart queues when
         /// the window is first shown can start inside that wait. Read only
@@ -222,7 +239,12 @@ namespace Thornswood
         /// game while the folder under it was being rewritten.
         ///
         /// The second StartPlay is awaited inside ownGameRefreshedForPlay, so
-        /// the flag is still up when that pass asks NeedsRefresh again.
+        /// the flag is still up when that pass asks OwnGame.Behind again.
+        ///
+        /// A folder that is behind and cannot be brought up to date stops
+        /// Play with WhyNot's sentence (29 November). It used to read as not
+        /// behind at all, so Play went on from the old folder and the build
+        /// of the animation and body files read the old folder's record.
         /// </summary>
         static async Task<bool> OwnGameRefreshIfDue()
         {
@@ -234,17 +256,17 @@ namespace Thornswood
                 return true;
             }
             bool due = false;
+            string src = "", cannot = null;
             try
             {
-                await OffThread(delegate { due = OwnGame.NeedsRefresh(cfg); });
+                await OffThread(delegate { due = OwnGame.Behind(cfg, out src, out cannot); });
             }
             catch (Exception ex)
             {
                 // Same as at startup: not knowing is not a reason to refuse
                 // Play, but it is said, so a report shows the check was missed.
-                Swallow.Note("ShellOwnGame.OwnGameRefreshIfDue", ex);
                 Log("Could not tell whether Thornswood's own Skyrim folder matches what Vortex has deployed (" +
-                    ex.Message.TrimEnd('.') + "). Starting from the folder as it is.");
+                    Failure.Why("ShellOwnGame.OwnGameRefreshIfDue", ex) + "). Starting from the folder as it is.");
                 return false;
             }
             if (ownGameBusy)
@@ -253,6 +275,16 @@ namespace Thornswood
                 return true;
             }
             if (!due) return false;
+            if (cannot != null)
+            {
+                // Behind, and nothing here can bring it up to date: the game
+                // would start from what Vortex deployed before, or into
+                // another folder, and the animation and body files would be
+                // judged on that folder's record (OwnGame.Behind, 29
+                // November). Said with what stops it, as Scan says it.
+                Log("Not starting: " + OwnGame.BehindWords(src) + " It cannot be brought up to date: " + cannot);
+                return true;
+            }
             if (ownGameRefreshedForPlay)
             {
                 // Just brought up to date for this same press, and it still
@@ -479,7 +511,7 @@ namespace Thornswood
             PlayProgress.FolderFirst(true);
             string said = null, fail = null;
             try { said = make ? OwnGame.Make(c, say) : OwnGame.Refresh(c, say); }
-            catch (Exception ex) { fail = ex.Message; }
+            catch (Exception ex) { fail = Failure.Why("ShellOwnGame", ex); }
 
             // Made: from here Paths name the new folder, as they will after
             // the restart below, so the light flags and the load order are
@@ -492,6 +524,9 @@ namespace Thornswood
             {
                 try { Paths.Init(Paths.Root); }
                 catch (Exception ex) { Swallow.Note("ShellOwnGame.StartOwnGame, pointing Paths at the new folder", ex); }
+                // Made after Fix moved Thornswood here: the old folder goes now.
+                try { string tidied = InstallMove.TidyOld(); if (tidied != null) say(tidied); }
+                catch (Exception ex) { say("The old Thornswood folder could not be removed yet (" + Failure.Why("ShellOwnGame.StartOwnGame, the old folder", ex) + "); the launcher tries again the next time it starts."); }
                 // Fix runs in the new folder straight after this (#5937, the
                 // finish below), and this note runs it on the next start
                 // instead when the launcher closes first: an update going in,
@@ -501,7 +536,7 @@ namespace Thornswood
 
             // The same load-order step Fix runs. SettleSettings on a full
             // Refresh used to lay Golden's plugins.txt over Live, which put
-            // Thornswood-Content.esp out of the server's order (Gavin: Mod
+            // Thornswood-Content.esp out of the server's order (Patrick: Mod
             // list red at position 21 after "already matches"), so
             // PutInServerOrder (the same write Scan and Fix uses) keeps Mod
             // list green. Light flags are not written here or anywhere: the
@@ -513,7 +548,8 @@ namespace Thornswood
             if (fail == null)
             {
                 bool already = said != null
-                    && said.IndexOf("already matches what Vortex has deployed", StringComparison.Ordinal) >= 0;
+                    && (said.IndexOf("already matches what Vortex has deployed", StringComparison.Ordinal) >= 0
+                        || said.IndexOf("already matches the mods in Mod Organizer 2", StringComparison.Ordinal) >= 0);
                 int ordered = 0;
                 try
                 {
@@ -521,8 +557,7 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    Swallow.Note("ShellOwnGame.StartOwnGame, PutInServerOrder after Vortex bring-up-to-date", ex);
-                    say("Could not put the plugin list into the server's order after the Vortex update (" + ex.Message.TrimEnd('.') + "). Press Fix on Diagnostics if Mod list goes red.");
+                    say("Could not put the plugin list into the server's order after the Vortex update (" + Failure.Why("ShellOwnGame.StartOwnGame, PutInServerOrder after Vortex bring-up-to-date", ex, "plugins.txt") + "). Press Fix on Diagnostics if Mod list goes red.");
                 }
                 bool needVerify = !already || ordered > 0
                     || !Verify.LastUsedServer || Verify.LastIssues == null;
@@ -569,13 +604,16 @@ namespace Thornswood
                             // launcher or restarts once at its end. An update
                             // already going in restarts the launcher itself
                             // once the folder is let go, and the note runs
-                            // Fix on the start after it instead.
+                            // Fix on the start after it instead. The note is
+                            // taken when this Fix ends (MakeFixEnded, #6086),
+                            // so the start after the one restart runs no
+                            // second Fix, and one after the launcher was shut
+                            // part way through runs it again.
                             if (updating)
                             {
                                 Log("The update going in restarts the launcher into the new folder, and Fix runs there.");
                                 return;
                             }
-                            OwnGame.TakeFixAfterMake();
                             restartAfterFirstFix = true;
                             RunFix(false, false, true);
                             return;
@@ -645,7 +683,7 @@ namespace Thornswood
                 {
                     string why;
                     try { why = OwnGame.WhyNot(askCfg, askInto); }
-                    catch (Exception ex) { why = "Thornswood could not read what Vortex has deployed: " + ex.Message; }
+                    catch (Exception ex) { why = "Thornswood could not read what Vortex has deployed: " + Failure.Say("ShellOwnGame, what Vortex deployed", ex); }
                     string text = (why == null
                         ? "Not made yet. Vortex has the Thornswood collection deployed in " + askFrom + ", so it can be made now."
                         : "Not made yet. " + why) + askChosen;
@@ -680,25 +718,30 @@ namespace Thornswood
         /// OwnGame.DeploysInto cannot find, because it is not in a Steam
         /// library. OwnGame.PointAt takes it only when it is a Skyrim Vortex has
         /// deployed into, and says what it did either way.
+        ///
+        /// The picker is Windows' own folder dialog, which Avalonia only offers
+        /// as a task, and this awaits it: the window's own loop carries on
+        /// while it is open. Until #4582 it was taken with Pump, a nested
+        /// MainLoop on the window's thread inside the button's click.
         /// </summary>
-        static void PickVortexFolder()
+        static async Task PickVortexFolder()
         {
             if (ownGameBusy) return;
             var pick = new FolderPickerOpenOptions();
             pick.Title = "Choose the Skyrim folder Vortex deploys into. In Vortex, Mods, Open, Open Game Folder opens it.";
             pick.AllowMultiple = false;
-            try
+            string start = OwnGame.DeploysInto(cfg);
+            if (start.Length > 0 && Directory.Exists(start))
             {
-                string start = OwnGame.DeploysInto(cfg);
-                if (start.Length > 0 && Directory.Exists(start))
-                    pick.SuggestedStartLocation = Pump(win.StorageProvider.TryGetFolderFromPathAsync(start));
+                // Only where the picker opens: one that cannot be had opens
+                // at the picker's own default, and the log says why.
+                try { pick.SuggestedStartLocation = await win.StorageProvider.TryGetFolderFromPathAsync(start); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+                {
+                    Swallow.Note("ShellOwnGame, where the folder picker opens (" + start + ")", ex);
+                }
             }
-            catch { /* only where the picker opens; it opens at its own default instead */ }
-            // The picker is Windows' own folder dialog, which Avalonia only
-            // offers as a task. Pump keeps the window's messages moving until
-            // it is answered, so this carries on from the next line the way
-            // the WinForms dialog's ShowDialog did.
-            IReadOnlyList<IStorageFolder> picked = Pump(win.StorageProvider.OpenFolderPickerAsync(pick));
+            IReadOnlyList<IStorageFolder> picked = await win.StorageProvider.OpenFolderPickerAsync(pick);
             string chosen = picked != null && picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
             if (string.IsNullOrEmpty(chosen)) return;
             bool ok;
@@ -750,7 +793,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                Log("Could not restart by itself (" + ex.Message + "). Close the launcher and open it again.");
+                Log("Could not restart by itself (" + Failure.Why("ShellOwnGame, restarting", ex, "Thornswood.exe") + "). Close the launcher and open it again.");
                 return;
             }
             restarting = true;

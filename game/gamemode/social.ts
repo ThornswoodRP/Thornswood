@@ -139,10 +139,13 @@
     return out;
   }
 
+  // How many writes each actor's record has had on this load, so two writes
+  // inside one millisecond still mark it as changed (journalMark).
+  var wrote = {};
   function write(actorId, s) {
     s.at = Date.now();
-    if (tickMemo) { tickMemo['s' + actorId] = s; }
-    try { mp.set(actorId, SOCIAL_PROPERTY, s); return true; }
+    wrote[actorId] = (wrote[actorId] || 0) + 1;
+    try { mp.set(actorId, SOCIAL_PROPERTY, s); if (tickMemo) { tickMemo['s' + actorId] = s; } return true; }
     catch (e) { return false; }
   }
 
@@ -184,10 +187,58 @@
     });
   }
 
+  /*
+    ------------------------------------- WHOSE NAME YOU KNOW (#7476)
+
+    Patrick, 29 Nov 2026, in #test-findings: "have it show as stranger until
+    than, let's just use the friend system for that if you get accepted you
+    both learn each others name. If a request is sent to you it says what
+    there name is so you can tell the difference and not all requests say
+    stranger, it's like if they were to introduce themselves to you."
+
+    So a name is known when they are on your friends list, which is this
+    character's list of profiles, the same list the P panel shows: a friend
+    on another character is still the friend the list names. You always know
+    your own. Everybody else is Stranger, in every place this gamemode tells
+    one person another's name: the look prompt, the P panel, the party list
+    and its map markers, an offer, a trade, and the chat (knownOf, below,
+    goes to the voice service). A friend request is the one offer that says the
+    asker's real name (offer, below), because it is them introducing
+    themselves. The name over a head is the engine's: knownTick hands it
+    each character's set (mp.setKnownNames), and the engine tells each game
+    the name or Stranger.
+
+    Records anybody in the world could read keep the real name: a deed, an
+    office, a letter's address, a notice board, an apprenticeship on K, and
+    the staff tools.
+  */
+  var STRANGER = 'Stranger';
+
+  function knowsName(viewerActor, otherActor) {
+    if (viewerActor === otherActor) { return true; }
+    var pid = profileOf(otherActor);
+    var s = read(viewerActor);
+    return !!(pid && s && s.friends[pid]);
+  }
+
+  function nameSeenBy(viewerActor, otherActor) {
+    return knowsName(viewerActor, otherActor) ? nameOfPerson(otherActor) : STRANGER;
+  }
+
+  /* The same, inside a sentence: "a stranger" where the name would go. */
+  function nameInLine(viewerActor, otherActor, first) {
+    if (knowsName(viewerActor, otherActor)) { return nameOfPerson(otherActor); }
+    return first ? 'A stranger' : 'a stranger';
+  }
+
   function online() {
     return memo('online', function () {
       var all = [];
-      try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+      try { all = mp.get(0, 'onlinePlayers'); } catch (e) { return []; }
+      // Raw membership also proves disconnects for private save outcomes.
+      // Keep it only for this pass, before hiding faces still being created.
+      if (tickMemo && Array.isArray(all)) tickMemo.onlineRaw = all;
+      all = all || [];
       var chargen = g.__thornswoodChargen;
       if (!chargen || !chargen.hasStoredAppearance) { return all; }
       var out = [];
@@ -309,7 +360,9 @@
       // prompt's Tend their wounds.
       var care = false;
       try { care = !!(g.__thornswoodHurt && g.__thornswoodHurt.careOf && g.__thornswoodHurt.careOf(id)); } catch (eCare) { care = false; }
-      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care });
+      var tools = g.__thornswoodStaffTools;
+      var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
+      at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, invisible: invisible });
     }
 
     var reach = SOCIAL.nearReach * SOCIAL.nearReach;
@@ -325,6 +378,9 @@
     var ch = g.__thornswoodCharacter;
     // And whether it offers "Dye their hair" (#2675): you carry a dye.
     var dyes = g.__thornswoodHairDye;
+    // And whether K reads a contract they wrote you (#4561). See waitingFrom
+    // in the contracts block.
+    var contracts = g.__thornswoodContracts;
     for (var a = 0; a < at.length; a++) {
       var me = at[a];
       var s = read(me.id) || fresh();
@@ -340,19 +396,21 @@
         var dy = them.pos[1] - me.pos[1];
         var dz = them.pos[2] - me.pos[2];
         if ((dx * dx + dy * dy + dz * dz) > reach) { continue; }
+        // n: their name if they are your friend, Stranger if not (#7476).
         w[them.id.toString(16)] = {
-          n: them.name,
+          n: s.friends[them.pid] ? them.name : STRANGER,
           p: them.pid,
           f: s.friends[them.pid] ? 1 : 0,
           m: s.muted[them.pid] ? 1 : 0,
-          h: (s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
+          h: (them.invisible || s.namesAll || (s.namesOff && s.namesOff[them.pid])) ? 1 : 0,
           y: (party && party.members.indexOf(them.pid) !== -1) ? 1 : 0,
           s: (beds && beds.mark) ? beds.mark(me.pid, them.pid, me.cell) : 0
         };
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }
         // d: you carry a letter for them, and the prompt offers to hand it over (#1595).
-        if (letters && letters.carries(me.pid, them.name)) { w[them.id.toString(16)].d = 1; }
+        // The character the letter is for, by profile, not by name (#4834).
+        if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
         // a: the halves this Master could take them on in (#1634).
         var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
@@ -363,6 +421,8 @@
           try { dyeing = (dyes && dyes.carries && dyes.carries(me.id)) ? 1 : 0; } catch (eDy) { dyeing = 0; }
         }
         if (dyeing) { w[them.id.toString(16)].hd = 1; }
+        // ct: they wrote you a contract you have not signed, and the prompt's K reads it (#4561).
+        if (contracts && contracts.waitingFrom && contracts.waitingFrom(me.pid, them.pid)) { w[them.id.toString(16)].ct = 1; }
       }
       var sig = JSON.stringify(w) + (s.namesAll ? ':all' : '');
       if (nearWas[me.id] === sig) { continue; }
@@ -442,6 +502,8 @@
           p: mp.get(id, 'pos') || [0, 0, 0],
           c: String(mp.get(id, 'worldOrCellDesc') || '')
         };
+        var tools = g.__thornswoodStaffTools;
+        at[profileOf(id)].invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
       } catch (e) { }
     }
 
@@ -457,14 +519,15 @@
           if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
-          list.push({ a: row.a, n: row.n, p: row.p, c: row.c,
+          list.push({ a: row.a, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
-                      h: (viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
+                      h: (row.invisible || viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
       }
 
       var sig = list.map(function (r) {
-        return r.a + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
+        // The name too: a member who becomes a friend is named from then (#7476).
+        return r.a + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
@@ -499,8 +562,12 @@
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
-    offers[toPid] = { kind: kind, from: fromPid, fromName: nameOfPerson(fromActor), at: Date.now(),
-                      about: about ? String(about) : '' };
+    // fromName is what the one asked is told: a friend request introduces
+    // the asker, and every other offer names them only if they already know
+    // them (#7476).
+    offers[toPid] = { kind: kind, from: fromPid,
+                      fromName: kind === 'friend' ? nameOfPerson(fromActor) : nameSeenBy(toActor, fromActor),
+                      at: Date.now(), about: about ? String(about) : '' };
     return '';
   }
 
@@ -545,6 +612,8 @@
     }
     addFriend(actorId, otherActor);
     addFriend(otherActor, actorId);
+    // Both learn the other's name now, over their heads too (#7476).
+    knownPass();
     return null;
   }
 
@@ -568,6 +637,7 @@
       }
     }
     write(actorId, s);
+    knownPass();
     return true;
   }
 
@@ -631,6 +701,8 @@
     whose character ended comes back as the same profile on a new one.
   */
   function knownName(s, pid) {
+    // Somebody who is no friend is a stranger, here or not (#7476).
+    if (!s.friends[pid]) { return STRANGER; }
     var a = actorForProfile(pid);
     if (a) { return nameOfPerson(a); }
     var f = s.friends[pid];
@@ -673,7 +745,7 @@
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
-    return { pid: profileOf(target.actorId), name: nameOfPerson(target.actorId), why: '' };
+    return { pid: profileOf(target.actorId), name: nameSeenBy(actorId, target.actorId), why: '' };
   }
 
   /*
@@ -723,6 +795,62 @@
     } catch (e3) { }
   }
 
+  /*
+    WHOSE NAMES EACH GAME IS TOLD (#7476), see WHOSE NAME YOU KNOW above.
+
+    For each character in the world, the actors of the friends on their list
+    who are in the world too. The engine keeps one set per character and
+    tells their game those names and Stranger for everybody else, over the
+    head, on the crosshair and in the console. A set is written only when it
+    changed, and again after somebody goes and comes back, so a game that
+    reconnects is told its set afresh. The voice service is told the same by
+    profile, for the chat (knownOf).
+
+    Run every tick and at once when a list changes (befriend, dropFriend), so
+    an accepted request shows the names over both heads where they stand.
+  */
+  var knownWas = {};
+
+  function knownPass() {
+    var all = online();
+    var by = {};
+    var here = {};
+    for (var i = 0; i < all.length; i++) {
+      var listener = all[i];
+      here[listener] = true;
+      var s = read(listener) || fresh();
+      var ids = [];
+      var pids = [];
+      for (var j = 0; j < all.length; j++) {
+        if (all[j] === listener) { continue; }
+        var pid = profileOf(all[j]);
+        if (pid && s.friends[pid]) { ids.push(all[j]); pids.push(pid); }
+      }
+      ids.sort(function (a, b) { return a - b; });
+      pids.sort(function (a, b) { return a - b; });
+      var mine = profileOf(listener);
+      if (mine) { by[mine] = pids; }
+      var sig = ids.join(',');
+      if (knownWas[listener] === sig || !engineTellsNames) { continue; }
+      try { mp.setKnownNames(listener, ids); knownWas[listener] = sig; }
+      catch (e) { slog('could not tell the engine whose names', listener.toString(16), 'knows:', e); }
+    }
+    for (var had in knownWas) {
+      if (!Object.prototype.hasOwnProperty.call(knownWas, had)) { continue; }
+      if (!here[had]) { delete knownWas[had]; }
+    }
+    knownBy = by;
+  }
+
+  /*
+    The voice service's copy, by profile, for the chat: the voice feed sends
+    each person's row with the profiles whose names they know (knownOf), five
+    times a second with where they stand, so a voice service that restarts
+    has it again on its first feed.
+  */
+  var knownBy = {};
+  function knownOf(pid) { return knownBy[pid] || []; }
+
   // ------------------------------------------------------------ parties --
   /*
     A PARTY IS A SESSION AND LIVES IN MEMORY. See the block comment.
@@ -735,6 +863,17 @@
   var parties = {};      // partyId -> { leader, members: [pid], at }
   var inParty = {};      // pid -> partyId
   var nextParty = 1;
+
+  // Public only to party owners. These bind an intent, never grant authority.
+  // Retire the UI capability on entropy failure; ordinary party play continues.
+  function rotatePartyIntent(p, creating) {
+    p.intentVersion = '';
+    try {
+      var crypto = require('crypto');
+      if (creating) p.intentId = crypto.randomBytes(24).toString('hex');
+      p.intentVersion = crypto.randomBytes(24).toString('hex');
+    } catch (e) { slog('party confirmation is unavailable'); }
+  }
 
   function partyOf(pid) {
     var id = inParty[pid];
@@ -749,12 +888,14 @@
     if (!p) {
       var id = 'p' + (nextParty++);
       p = { leader: leaderPid, members: [leaderPid], at: Date.now() };
+      rotatePartyIntent(p, true);
       parties[id] = p;
       inParty[leaderPid] = id;
     }
     if (p.members.length >= SOCIAL.mostParty) { return 'That party is full.'; }
     if (p.members.indexOf(pid) !== -1) { return 'They are already with you.'; }
     leaveParty(pid);
+    rotatePartyIntent(p, false);
     p.members.push(pid);
     inParty[pid] = inParty[leaderPid];
     return '';
@@ -765,6 +906,7 @@
     if (!p) { return false; }
     var id = inParty[pid];
     var at = p.members.indexOf(pid);
+    rotatePartyIntent(p, false);
     if (at !== -1) { p.members.splice(at, 1); }
     delete inParty[pid];
     if (p.leader === pid) { p.leader = p.members[0] || 0; }
@@ -824,6 +966,7 @@
     if (p.leader !== leaderPid) { return 'Only the leader can do that.'; }
     if (p.members.indexOf(whoPid) === -1) { return 'They are not in your party.'; }
     if (p.leader === whoPid) { return 'They already lead this party.'; }
+    rotatePartyIntent(p, false);
     p.leader = whoPid;
     pushMembers(p.members.slice());
     return '';
@@ -841,6 +984,23 @@
     return '';
   }
 
+  function partyIntent(p) {
+    return p && /^[a-f0-9]{48}$/.test(p.intentId || '') && /^[a-f0-9]{48}$/.test(p.intentVersion || '')
+      ? { id: p.intentId, version: p.intentVersion } : null;
+  }
+
+  function confirmPartyAction(pid, action, id, version, whoPid) {
+    var p = partyOf(pid);
+    var current = partyIntent(p);
+    if (!current || current.id !== id || current.version !== version) {
+      return 'The party changed. Review the current party and press again.';
+    }
+    // The canonical operations still enforce leader and exact membership.
+    if (action === 'disband') return disbandParty(pid);
+    if (action === 'kick') return kickParty(pid, whoPid);
+    return 'That party action is not available.';
+  }
+
   /*
     Is anybody from your party standing with you.
 
@@ -853,19 +1013,38 @@
     var pid = profileOf(actorId);
     var p = partyOf(pid);
     if (!p || p.members.length < 2) { return 0; }
-    var cell = '';
-    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return 0; }
-    if (!cell) { return 0; }
     var n = 0;
     for (var i = 0; i < p.members.length; i++) {
       if (p.members[i] === pid) { continue; }
       var them = actorForProfile(p.members[i]);
-      if (!them) { continue; }
-      try {
-        if (String(mp.get(them, 'worldOrCellDesc') || '') === cell) { n++; }
-      } catch (e) { }
+      if (them && together(actorId, them)) { n++; }
     }
     return n;
+  }
+
+  /*
+    Are these two people together (#5046): in the same interior, or outdoors
+    in the same worldspace and within nearReach of each other, the reach the
+    Near you list already uses for "near you". Until 27 Nov 2026 this was the
+    same cell description alone, and outdoors that is the whole worldspace:
+    two people a hold apart in Tamriel counted as together for the party's
+    work share, the party panel and a bard's rest bonus (needs block,
+    bardNear, which asks this).
+  */
+  function whereIs(actorId) {
+    return memo('w' + actorId, function () {
+      try {
+        return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
+      } catch (e) { return { cell: '', pos: null }; }
+    });
+  }
+  function together(a, b) {
+    var x = whereIs(a), y = whereIs(b);
+    if (!x.cell || x.cell !== y.cell) { return false; }
+    if (!WORLDSPACES.has(x.cell)) { return true; }
+    if (!x.pos || !y.pos) { return false; }
+    var dx = x.pos[0] - y.pos[0], dy = x.pos[1] - y.pos[1], dz = x.pos[2] - y.pos[2];
+    return dx * dx + dy * dy + dz * dz <= SOCIAL.nearReach * SOCIAL.nearReach;
   }
 
   /** The multiplier work credit is paid at, for somebody with their party. */
@@ -894,8 +1073,15 @@
     // once, and a command offered again under its id runs once (commandsRun).
     // tests/test-2135-journal-press.js counts it. So there is no time window
     // here: the 2 s one #2037 added guessed at a repeat nothing makes.
+    // The id is unique among this person's journals. Two made in the same
+    // millisecond drew the same number about once in a thousand, and then
+    // every write, share and drop meant for the second went to the first:
+    // the gate's test-social failed on it in the merge queue on 15 Nov.
+    var base = 'j' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36);
+    var id = base;
+    for (var n = 2; findJournal(s, id); n++) { id = base + 'x' + n.toString(36); }
     var j = {
-      id: 'j' + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36),
+      id: id,
       title: String(title || 'Journal').slice(0, 60),
       pages: [], shared: {}, at: Date.now()
     };
@@ -911,8 +1097,38 @@
     return null;
   }
 
-  function writePage(actorId, journalId, pageId, title, text) {
-    var s = stateOf(actorId);
+  // Each save answer's mark, later than any before it (journalMark).
+  var lastSaveSeq = 0;
+  function saveSeqNow() { lastSaveSeq = Math.max(Date.now(), lastSaveSeq + 1); return lastSaveSeq; }
+
+  // Kept through a gamemode reload, never persisted. One result per online
+  // actor, fenced to the owner/runtime so recycled form ids expose no prose.
+  var journalSaves = g.__thornswoodJournalSaveState || (g.__thornswoodJournalSaveState = {});
+  function journalSaveState(actorId, create) {
+    var profile, runtime;
+    try { profile = profileOf(actorId); runtime = mp.getActorRuntimeIdentity(actorId); } catch (e) { return null; }
+    if (!Number.isSafeInteger(profile) || !(profile > 0) || typeof runtime !== 'string' || !/^[1-9][0-9]{0,19}$/.test(runtime)) return null;
+    var state = journalSaves[actorId];
+    if (state && (state.profile !== profile || state.runtime !== runtime)) { delete journalSaves[actorId]; state = null; }
+    if (!state && create) state = journalSaves[actorId] = {profile:profile,runtime:runtime,uncertain:false,result:null};
+    return state;
+  }
+  function writePageExact(actorId, journalId, pageId, title, text) {
+    if (typeof title !== 'string' || typeof text !== 'string' || title.length > 60 || text.length > SOCIAL.pageChars) {
+      return 'That page is too long or invalid. Nothing was saved.';
+    }
+    return writePage(actorId, journalId, pageId, title, text, true);
+  }
+
+  function writePage(actorId, journalId, pageId, title, text, exact) {
+    var resultState = exact ? journalSaveState(actorId, true) : null;
+    if (exact && !resultState) return 'The page save cannot be confirmed right now. Keep your unsaved draft.';
+    // Prepare on a clone: a refused property write must not mutate the cached
+    // page and publish it as an authoritative successful save.
+    var current = exact ? readNow(actorId) : stateOf(actorId);
+    if (!current) return 'That journal cannot be read right now. Your draft has not been saved.';
+    var s = JSON.parse(JSON.stringify(current));
+    var previous = JSON.stringify(s);
     var j = findJournal(s, journalId);
     if (!j) { return 'No such journal.'; }
     /*
@@ -935,10 +1151,35 @@
       page = { id: 'p' + Date.now().toString(36) + j.pages.length, shared: {} };
       j.pages.push(page);
     }
-    page.title = String(title || 'Page').slice(0, 60);
+    page.title = exact ? title : String(title || 'Page').slice(0, 60);
     page.text = body;
     page.at = Date.now();
-    write(actorId, s);
+    var ok = write(actorId, s);
+    var status = ok ? 'saved' : 'refused';
+    var digest = '';
+    if (ok && resultState) {
+      try { digest = require('crypto').createHash('sha256').update(JSON.stringify(s)).digest('hex'); }
+      catch (eDigest) { status = 'uncertain'; }
+      // An identical-value setter queues nothing. Only our prior successful
+      // queue of this exact full snapshot can qualify that no-op as accepted.
+      if (JSON.stringify(s) === previous && (!digest || resultState.confirmedDigest !== digest)) status = 'uncertain';
+    }
+    if (!ok) {
+      if (tickMemo) delete tickMemo['s' + actorId];
+      // The native setter may apply before RequestSave/publication throws.
+      // Readback only classifies live state, never proves queued persistence.
+      try { if (JSON.stringify(mp.get(actorId, SOCIAL_PROPERTY)) !== previous) status = 'uncertain'; }
+      catch (eReadback) { status = 'uncertain'; }
+    }
+    if (resultState) {
+      if (status === 'uncertain') resultState.uncertain = true;
+      else if (status === 'saved') { resultState.uncertain = false; resultState.confirmedDigest = digest; }
+      resultState.result = {journalId:journalId,pageId:page.id,title:page.title,text:body,status:status};
+      resultState.seq = saveSeqNow();
+    }
+    if (!ok || status === 'uncertain') return status === 'uncertain'
+      ? 'The page save could not be confirmed. Keep the unsaved draft and check it before trying again.'
+      : 'That page could not be saved. Your draft has not been saved.';
     return '';
   }
 
@@ -952,6 +1193,14 @@
       }
     }
     return false;
+  }
+
+  function pushJournalSave(actorId) {
+    // A failed input read must not call stateOf's first-use initializer.
+    var current = readNow(actorId);
+    if (!current) return;
+    if (tickMemo) tickMemo['s' + actorId] = current;
+    push(actorId);
   }
 
   /*
@@ -1037,6 +1286,72 @@
     return out;
   }
 
+  /*
+    THE JOURNALS GO ON A PROPERTY OF THEIR OWN, SENT WHEN THEY CHANGE (#4485).
+
+    Every 1.5 seconds the tick builds each online person's P and J panel and
+    turns it into text to see whether it changed. That panel used to carry the
+    whole text of every journal they own and of every page shared with them,
+    so each pass made text of all of it, for everybody. Measured on 6 Dec
+    with the tick cost harness's stand-in, twenty people online and the first
+    journal of each shared with all the others: 3 ms a pass with no journals,
+    20 ms with three journals of ten 1,500 character pages each, and 405 ms
+    (27% of one core, all of it on the server's one thread) with full ones,
+    twelve journals of sixty 4,000 character pages.
+
+    So the panel carries no journal, and the journals are here: what this
+    person owns, what is shared with them and the answer to their last save,
+    written only when journalMark moves or the panel is opened (push with
+    force), never on a pass where nothing in them changed. The mark is small
+    and is made without a word of any page: their own state's at and how
+    many writes it has had (write moves both), the answer's seq, and for each
+    person online who shares something with them, that person, their name and
+    the same two of theirs.
+  */
+  var JOURNAL_PROPERTY = SOCIAL_PROPERTY + 'Journals';
+
+  /** The profiles this person shares a journal or a page with, once a pass. */
+  function sharesOf(actorId) {
+    return memo('h' + actorId, function () {
+      var out = {};
+      var s = read(actorId);
+      if (!s) { return out; }
+      for (var j = 0; j < s.journals.length; j++) {
+        var book = s.journals[j];
+        for (var pid in (book.shared || {})) { if (book.shared[pid]) { out[pid] = true; } }
+        for (var p = 0; p < book.pages.length; p++) {
+          var page = book.pages[p];
+          for (var pp in (page.shared || {})) { if (page.shared[pp]) { out[pp] = true; } }
+        }
+      }
+      return out;
+    });
+  }
+
+  function journalMark(actorId) {
+    var s = stateOf(actorId);
+    var mine = profileOf(actorId);
+    var save = journalSaveState(actorId, false);
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0];
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
+      var theirs = read(all[i]);
+      parts.push(all[i] + ':' + (theirs ? theirs.at : 0) + ':' + (wrote[all[i]] || 0) + ':' + nameOfPerson(all[i]));
+    }
+    return parts.join('|');
+  }
+
+  function journalView(actorId) {
+    var s = stateOf(actorId);
+    var save = journalSaveState(actorId, false);
+    return {
+      journals: s.journals,
+      shared: sharedWithMe(actorId),
+      journalSave: save ? save.result : null
+    };
+  }
+
   // -------------------------------------------------------- the panel view --
 
   function view(actorId) {
@@ -1072,7 +1387,7 @@
       for (var k = 0; k < p.members.length; k++) {
         var mp2 = p.members[k];
         party.push({
-          p: mp2, name: here[mp2] || 'somebody',
+          p: mp2, name: here[mp2] ? (mp2 === mine || s.friends[mp2] ? here[mp2] : STRANGER) : 'somebody',
           leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
         });
       }
@@ -1144,6 +1459,7 @@
       me: mine,
       friends: friends,
       party: party,
+      partyIntent: partyIntent(p),
       near: near,
       hidden: hidden,
       together: partyNear(actorId),
@@ -1158,8 +1474,6 @@
           return (HDv && HDv.carried) ? HDv.carried(actorId) : [];
         } catch (eDyes) { return []; }
       })(),
-      journals: s.journals,
-      shared: sharedWithMe(actorId),
       muted: s.muted,
       group: (function () {
         try {
@@ -1174,6 +1488,10 @@
           if (!prop || !prop.boardPanel) { return null; }
           return prop.boardPanel(actorId, mine);
         } catch (eBoard) { return null; }
+      })(),
+      boardSubmissions: (function () {
+        var prop = g.__thornswoodProperty;
+        return prop && prop.boardSubmissions ? prop.boardSubmissions(actorId, mine) : null;
       })(),
       // J's Boards tab: the ten towns, the board picked there, read only,
       // and your jobs under it (#1627).
@@ -1218,21 +1536,61 @@
     ].join('\n');
   }
 
+  /*
+    The journals' script: the same shape as the panel's, and the page takes
+    them beside the panel (setJournals in thornswood-journal.js).
+  */
+  function journalScript() {
+    return [
+      // No catch: a failure here is the client's to log, never dropped.
+      '(function(){',
+      '  var v = ctx.value;',
+      '  if (!v || typeof v !== "object") { return; }',
+      '  var st = ctx.state;',
+      '  if (st) {',
+      '    if ("thornswoodJournalsAt" in st && st.thornswoodJournalsAt === v.at) { return; }',
+      '    st.thornswoodJournalsAt = v.at;',
+      '  }',
+      '  var body = JSON.stringify(v);',
+      '  ctx.sp.browser.executeJavaScript("window.thornswoodJournalView=" + body + ";" +',
+      '    "if(window.thornswoodJournal&&window.thornswoodJournal.setJournals){" +',
+      '    "window.thornswoodJournal.setJournals(window.thornswoodJournalView);}");',
+      '})();'
+    ].join('\n');
+  }
+
   var panelWas = {};
   var panelAt = {};
+  var journalsWas = {};
+  var journalsAt = {};
 
   /** Push changes, or resend after a panel opens or mounts (#1275). */
   function push(actorId, force) {
     var v;
     try { v = view(actorId); } catch (e) { return; }
     var sig = JSON.stringify(v);
-    if (!force && panelWas[actorId] === sig) { return; }
-    v.at = Math.max(Date.now(), (panelAt[actorId] || 0) + 1);
+    if (force || panelWas[actorId] !== sig) {
+      v.at = Math.max(Date.now(), (panelAt[actorId] || 0) + 1);
+      try {
+        mp.set(actorId, SOCIAL_PROPERTY + 'View', v);
+        panelWas[actorId] = sig;
+        panelAt[actorId] = v.at;
+      } catch (e) { }
+    }
+    var mark;
+    try { mark = journalMark(actorId); } catch (e) { return; }
+    if (!force && journalsWas[actorId] === mark) { return; }
+    var j;
+    try { j = journalView(actorId); } catch (e) { return; }
+    j.at = Math.max(Date.now(), (journalsAt[actorId] || 0) + 1);
     try {
-      mp.set(actorId, SOCIAL_PROPERTY + 'View', v);
-      panelWas[actorId] = sig;
-      panelAt[actorId] = v.at;
-    } catch (e) { }
+      mp.set(actorId, JOURNAL_PROPERTY, j);
+      journalsWas[actorId] = mark;
+      journalsAt[actorId] = j.at;
+    } catch (e) {
+      // Not written, so journalsWas keeps the old mark and the next pass
+      // writes it: the mark moving is what sends the journals, not this try.
+    }
   }
 
   // ------------------------------------------------------------ the tick --
@@ -1246,7 +1604,14 @@
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
     try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
+    // The public list can fail or omit a face still loading. Only a successful
+    // raw online read retires outcomes; an unknown read is not a disconnect.
+    var saveOnline = tickMemo && tickMemo.onlineRaw;
+    if (Array.isArray(saveOnline)) for (var savedActor in journalSaves) {
+      if (saveOnline.indexOf(Number(savedActor)) < 0) delete journalSaves[savedActor];
+    }
     for (var i = 0; i < all.length; i++) {
       try { push(all[i]); } catch (e) { }
     }
@@ -1295,6 +1660,25 @@
     });
   } catch (e) { }
 
+  try {
+    mp.makeProperty(JOURNAL_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: journalScript(), updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load */ }
+
+  /*
+    Every name a stranger's game is told is Stranger, from before anybody
+    joins (#7476). The engine holds it across a reload of this file.
+  */
+  var engineTellsNames = typeof mp.setNamesKnownOnly === 'function' &&
+    typeof mp.setKnownNames === 'function';
+  if (engineTellsNames) { mp.setNamesKnownOnly(true); }
+  else {
+    slog('this engine build has no setNamesKnownOnly (#7476), so every game is still told every name',
+         'over a head; the prompt, the P panel, offers, trades and the chat say Stranger');
+  }
+
   if (g.__thornswoodSocialTimer) { try { clearInterval(g.__thornswoodSocialTimer); } catch (e) { } }
   g.__thornswoodSocialTimer = setInterval(guard('socialTick', tick), SOCIAL.nearEvery);
 
@@ -1302,6 +1686,8 @@
     SOCIAL: SOCIAL,
     stateOf: stateOf, read: read, write: write, fresh: fresh,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
+    STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
+    knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, offers: offers,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
@@ -1310,10 +1696,11 @@
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,
     disbandParty: disbandParty,
-    partyNear: partyNear, workBonus: workBonus, parties: parties, inParty: inParty,
-    newJournal: newJournal, writePage: writePage, dropJournal: dropJournal,
+    confirmPartyAction: confirmPartyAction,
+    partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
+    newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
     share: share, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
-    view: view, push: push, tick: tick, nearTick: nearTick,
+    view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY
   };
 

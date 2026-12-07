@@ -25,10 +25,10 @@
        does not install, a list that breaks a rule, a rule that loops with
        the order the game sets, a full plugin no rule holds, a mod whose
        page has not been read, a plugin the servers load taken out without
-       dropped, a full plugin moved to another index without wipe (a new
+       dropped, a full plugin moved to another index (a new
        master, and two plugins swapped), a revision that is not
        collection-plugins.json's, and a light plugin written as not light;
-       YES again once dropped and wipe say why
+       YES again for a documented drop; NO for a wipe field
     S  the change set the merge asks of Nexus: a new file is -Add with its
        plugins' rules, a mod gone whole is -Remove, a mod's one file moved is
        -Mod and -FileId with its dropPatch, a changed rule is -Rule; and a
@@ -249,8 +249,13 @@ try {
         $c.Permissions.mods = @($c.Permissions.mods | Sort-Object { $_.modId }) }
     $r = Invoke-Check (New-Fixture 'shift' $newMaster)
     Yes 'C8 a new master moves the full plugins after it to another index: NO' ($r.Code -eq 1 -and $r.Out -match 'moves 3 full plugin\(s\) the servers load to another index \(B\.esp from 6 to 7') $r.Out
-    $r = Invoke-Check (New-Fixture 'wipe' { param($c) & $newMaster $c; $c.Record | Add-Member -NotePropertyName wipe -NotePropertyValue 'Patrick, a planted answer' })
-    Yes 'C8 and YES once wipe names the decision' ($r.Code -eq 0) $r.Out
+    $wipeRoot = New-Fixture 'wipe' $newMaster
+    $wipeRecordPath = Join-Path $wipeRoot 'records/collection.json'
+    $wipeRecord = [IO.File]::ReadAllText($wipeRecordPath) | ConvertFrom-Json
+    $wipeRecord | Add-Member -NotePropertyName wipe -NotePropertyValue 'A previously accepted override'
+    [IO.File]::WriteAllText($wipeRecordPath, ($wipeRecord | ConvertTo-Json -Depth 8), $utf8)
+    $r = Invoke-Check $wipeRoot
+    Yes 'C8 a collection cannot authorize a character wipe' ($r.Code -eq 1 -and $r.Out -match 'field it does not know: wipe') $r.Out
 
     $r = Invoke-Check (New-Fixture 'swap' { param($c)
             $p = @($c.Record.plugins); $c.Record.plugins = @($p[0], $p[1], $p[3], $p[2], $p[4])
@@ -298,7 +303,8 @@ try {
     Yes 'S6 the change reads as a line each' ((@(Format-CollectionChangeSet $cs) -join "`n") -match 'add mod 5 file 50: E\.esp after C\.esp' -and (@(Format-CollectionChangeSet $cs) -join "`n") -match 'move mod 2 to file 21, dropping its patch of B\.esp')
     $rec2 = [pscustomobject]@{ mods = @($rec.mods | Where-Object { -not ($_.modId -eq 4 -and $_.fileId -eq 41) } | ForEach-Object { if ($_.modId -eq 2) { [pscustomobject]@{ modId = 2; fileId = 20; name = 'two'; plugins = @('B.esp'); dropPatch = @('B.esp') } } else { $_ } }); plugins = $rec.plugins }
     $cs2 = Get-CollectionChangeSet $rec2 $pubJson
-    Yes 'S7 one of a mod''s two files taken out is refused' (@($cs2.Problems | Where-Object { $_ -match 'keeps its others' }).Count -eq 1) (@($cs2.Problems) -join ' | ')
+    Yes 'S7 one of a mod''s two files taken out is -RemoveFile, and the mod is not taken out (#7524)' ((@($cs2.RemoveFile) -join ',') -eq '41' -and -not @($cs2.Remove | Where-Object { $_ -eq 4 }).Count -and -not @($cs2.Problems | Where-Object { $_ -match 'mod 4\b' }).Count -and -not $cs2.Empty) (@($cs2.Problems) -join ' | ')
+    Yes '   and it reads as a line' ((@(Format-CollectionChangeSet $cs2) -join "`n") -match 'take file 41 out, keeping its mod''s other files')
     Yes 'S8 a dropPatch on a file that does not move is refused' (@($cs2.Problems | Where-Object { $_ -match 'names dropPatch and its file does not move' }).Count -eq 1) (@($cs2.Problems) -join ' | ')
     $same = [pscustomobject]@{ mods = @($pubJson.mods | ForEach-Object { [pscustomobject]@{ modId = $_.source.modId; fileId = $_.source.fileId; name = $_.name; plugins = @() } }); plugins = @([pscustomobject]@{ name = 'B.esp'; after = @('A.esm') }, [pscustomobject]@{ name = 'C.esp'; after = @('B.esp') }) }
     Yes 'S9 a record that is the published revision asks for nothing' ((Get-CollectionChangeSet $same $pubJson).Empty)
@@ -392,7 +398,33 @@ try {
     # ---------------------------------------------------------------- P ----
     $sources = @(Read-CollectionLastRecipeSources (Join-Path $Repo 'game/data/last-plugin.recipe'))
     $manifest = Read-CollectionRecord (Join-Path $Repo 'game/data/last-plugin.json')
-    Yes 'P1 the Last recipe''s sources read from the recipe are as many as last-plugin.json says' ($sources.Count -eq [int]$manifest.recipe.sources -and $sources[0].Name -eq 'Skyrim.esm' -and $sources[0].Sha256 -match '^[0-9a-f]{64}$')
+    # Recipe sources are registered on first use (last_recipe.make), not in
+    # plugin load order. An ALCH override can be read before vanilla records.
+    $skyrimSources = @($sources | Where-Object { $_.Kind -eq 'plugin' -and $_.Name -ceq 'Skyrim.esm' })
+    $invalidSources = @($sources | Where-Object { $_.Kind -notin @('plugin', 'table') -or -not $_.Name -or $_.Size -lt 0 -or $_.Sha256 -notmatch '^[0-9a-f]{64}$' })
+    Yes 'P1 the Last recipe source count matches its manifest and every named source has valid metadata' ($sources.Count -eq [int]$manifest.recipe.sources -and $skyrimSources.Count -eq 1 -and -not $invalidSources.Count)
+
+    # A deterministic source-order counterexample, independent of whichever
+    # winning plugin the current generated recipe happens to read first.
+    $recipeFixture = New-Object IO.MemoryStream
+    try {
+        $magic = [Text.Encoding]::ASCII.GetBytes('TSLR')
+        $recipeFixture.Write($magic, 0, $magic.Length); $recipeFixture.WriteByte(1)
+        $header = New-Object byte[] 36
+        $recipeFixture.Write($header, 0, $header.Length); $recipeFixture.WriteByte(2)
+        foreach ($entry in @(@{ Name = 'Mod.esp'; Size = 7; Hash = 170 }, @{ Name = 'Skyrim.esm'; Size = 9; Hash = 187 })) {
+            $nameBytes = [Text.Encoding]::UTF8.GetBytes($entry.Name)
+            $recipeFixture.WriteByte(0); $recipeFixture.WriteByte($nameBytes.Length)
+            $recipeFixture.Write($nameBytes, 0, $nameBytes.Length); $recipeFixture.WriteByte($entry.Size)
+            $hashBytes = [byte[]]@($entry.Hash) * 32
+            $recipeFixture.Write($hashBytes, 0, $hashBytes.Length)
+        }
+        $recipePath = Join-Path $tmp 'non-load-order.recipe'
+        [IO.File]::WriteAllBytes($recipePath, $recipeFixture.ToArray())
+    } finally { $recipeFixture.Dispose() }
+    $encountered = @(Read-CollectionLastRecipeSources $recipePath)
+    Yes 'P2 recipe source order follows recorded use and need not start with Skyrim.esm' ($encountered.Count -eq 2 -and $encountered[0].Name -ceq 'Mod.esp' -and $encountered[1].Name -ceq 'Skyrim.esm')
+    Yes 'P3 a non-load-order source list retains each exact kind, size and digest' ($encountered[0].Kind -eq 'plugin' -and $encountered[0].Size -eq 7 -and $encountered[0].Sha256 -ceq ('aa' * 32) -and $encountered[1].Kind -eq 'plugin' -and $encountered[1].Size -eq 9 -and $encountered[1].Sha256 -ceq ('bb' * 32))
 
     # ---------------------------------------------------------------- W ----
     $wfPath = Join-Path $Repo '.github/workflows/collection-record.yml'

@@ -125,6 +125,43 @@ function createNativeMerchantTransfer(mp) {
   };
 }
 
+// A proposed ledger value only; the caller commits stock and clock together.
+function agedMerchantStock(state, spoilage, merchantId, now) {
+  if (!spoilage || typeof spoilage.storageTime !== 'function' || typeof spoilage.aged !== 'function')
+    throw SETTLEMENT.refusal('Merchant food aging is unavailable. Nothing moved.');
+  if (!Number.isSafeInteger(now) || now <= 0) throw SETTLEMENT.refusal('The shop clock cannot be verified. Nothing moved.');
+  var next = JSON.parse(JSON.stringify(state)), clock = state.spoilClock;
+  // A shop's clock starts the first time it opens, which is before anything
+  // can go on its shelf: every trade, supply and turn-in opens the shop first.
+  // A shelf with goods and no clock was not written by this code.
+  if (clock === undefined) {
+    if (Array.isArray(state.stock) && state.stock.length)
+      throw SETTLEMENT.refusal('The shop food clock cannot be verified. Nothing moved.');
+    clock = {at:now,days:0};
+  }
+  if (!clock || typeof clock !== 'object' || Array.isArray(clock) || Object.keys(clock).length !== 2 ||
+      !Number.isSafeInteger(clock.at) || clock.at <= 0 || clock.at > now ||
+      !Number.isSafeInteger(clock.days) || clock.days < 0 || clock.days > Math.floor((now-clock.at)/spoilage.DAY_MS))
+    throw SETTLEMENT.refusal('The shop food clock cannot be verified. Nothing moved.');
+  var time = spoilage.storageTime(merchantId,clock.at,clock.days,now);
+  next.stock.forEach(function (row) {
+    if (Object.prototype.hasOwnProperty.call(row,'ageUnknown'))
+      throw SETTLEMENT.refusal('The shop food age cannot be verified. Nothing moved.');
+    var entry = row.entry || {baseId:row.baseId,count:row.count};
+    SETTLEMENT.inventory({entries:[entry]});
+    if (entry.baseId !== row.baseId || entry.count !== row.count)
+      throw SETTLEMENT.refusal('The shop food count cannot be verified. Nothing moved.');
+    var changed = spoilage.aged([entry],time.turned).entries[0];
+    if (!changed || changed.count !== row.count) throw SETTLEMENT.refusal('The shop food count cannot be verified. Nothing moved.');
+    if (JSON.stringify(changed) !== JSON.stringify(entry)) {
+      row.entry = changed;
+      if (changed.baseId !== row.baseId) { row.baseId = changed.baseId; row.name = changed.name; }
+    }
+  });
+  next.spoilClock = time.clock;
+  return JSON.stringify(next) === JSON.stringify(state) ? null : next;
+}
+
 function createMerchantTrading(deps) {
   var purses = deps.purses;
   var prices = deps.prices;
@@ -133,11 +170,30 @@ function createMerchantTrading(deps) {
   // An entry the server made into something else on a plain record (a hair
   // dye on the Bowl, #2675) is neither counted nor taken as the plain item.
   var minted = typeof deps.minted === 'function' ? deps.minted : function () { return false; };
+  // A piece that is not the plain piece the book prices (a condition, a
+  // tier, an enchantment, one being worn) is not the trader's to take or
+  // hand out (#4721, plainPiece in the settlement).
+  // Food's days left on its name are the spoilage block's, and travel with
+  // the food (#8118): its own ownName says which names it wrote.
+  function freshName(entry) {
+    var spoil = typeof deps.spoilage === 'function' ? deps.spoilage() : null;
+    return !!(spoil && typeof spoil.ownName === 'function' && spoil.ownName(entry));
+  }
+  function plainPiece(entry) { return SETTLEMENT.plainPiece(entry, freshName); }
+  function offShelf(entry) { return minted(entry) || !plainPiece(entry); }
   var places = deps.places || {};
   var permits = createRolePermissions(places,deps.roleTables);
   var now = deps.now || function () { return Date.now(); };
   var reach = deps.reach == null ? REACH : deps.reach;
   var sessions = new Map();
+  function ageStock(merchantId,state,caller) {
+    if (!state || state.pending || typeof deps.spoilage !== 'function') return state;
+    var next = agedMerchantStock(state,deps.spoilage(),merchantId,now());
+    if (!next) return state;
+    var committed = purses.compareAndCommit(merchantId,state.revision || 0,next,caller);
+    if (!committed) throw SETTLEMENT.refusal('The trader changed. Choose the trade again. Nothing moved.');
+    return committed;
+  }
   var viewOwners = new WeakMap();
   var sessionSerial = 0;
   /*
@@ -148,7 +204,8 @@ function createMerchantTrading(deps) {
   */
   var awaiting = new Map(), MAX_AWAITING = 4 * SETTLEMENT.MAX_PENDING;
   function tradeSaid(row, gold, purse) {
-    return (row.verb === 'buy' ? 'Bought ' : 'Sold ') + row.count + ' ' + row.name + ' for ' + gold + '. Purse ' + purse + '.';
+    return (row.verb === 'buy' ? 'Bought ' : 'Sold ') + row.count + ' ' + row.name + ' for ' + gold + '. Purse ' + purse + '.' +
+      (row.kept ? ' Only plain pieces were taken; your ' + row.kept + ' stayed with you.' : '');
   }
   function countTrade(row) {
     // The pieces that changed hands, for staff's hold economy page (#3164).
@@ -173,11 +230,43 @@ function createMerchantTrading(deps) {
       if (sessions.get(done.profileId) === done.session) { done.session.note = note; done.session.view = null; }
     });
   }
-  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now});
-  var retirementRequired=deps.retirementRequired===true;
-  var active = deps.suspended !== true && !retirementRequired, closed = false;
-  var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,prices:prices,
-    resolve:deps.resolve,eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,now:now});
+  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now,stableForm:deps.stableForm});
+  var active = deps.suspended !== true, closed = false;
+  var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
+    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,now:now});
+
+  /*
+    What a piece that is not the plain one is, in words, for the line that
+    says it stays in the pack (#4721). Its name already carries a condition,
+    a tier or a mark; the rest is said after it.
+  */
+  function pieceWords(entry, plainName) {
+    var said = typeof entry.name === 'string' && entry.name ? entry.name : plainName;
+    var extra = [];
+    if (entry.enchantmentId != null || entry.madeEnchantment != null || entry.chargePercent != null || entry.maxCharge != null) extra.push('enchanted');
+    if (entry.health != null) extra.push('tempered');
+    if (entry.soul != null) extra.push('holding a soul');
+    if (entry.poisonId != null) extra.push('poisoned');
+    if (entry.worn === true || entry.wornLeft === true) extra.push('worn on you');
+    if (!extra.length && said === plainName) extra.push('not the plain piece');
+    return said + (extra.length ? ' (' + extra.join(', ') + ')' : '');
+  }
+  // The pieces of one record in a pack that a trader leaves alone, said as a list.
+  function keptPieces(entries, baseId, plainName) {
+    var counted = [], at = Object.create(null);
+    entries.forEach(function (entry) {
+      if (entry.baseId !== baseId || minted(entry) || plainPiece(entry)) return;
+      var words = pieceWords(entry, plainName);
+      if (!(words in at)) { at[words] = counted.length; counted.push({words:words,count:0}); }
+      counted[at[words]].count += entry.count;
+    });
+    return counted.map(function (row) { return (row.count > 1 ? row.count + ' x ' : '') + row.words; });
+  }
+  function listed(words) {
+    var shown = words.slice(0, 6);
+    if (words.length > shown.length) shown.push(words.length - shown.length + ' more');
+    return shown.length < 2 ? shown.join('') : shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1];
+  }
 
   function placeOf(reference) {
     return places[reference] || null;
@@ -195,7 +284,7 @@ function createMerchantTrading(deps) {
         return held.name === name && SETTLEMENT.metadataKey(held.entry || {baseId:held.baseId,count:held.count}) === key;
       });
       if (row) {
-        if (row.count + entry.count > MAX_GOLD) throw new Error('The shelf is full.');
+        if (row.count + entry.count > MAX_GOLD) throw SETTLEMENT.refusal('The shelf is full.');
         row.count += entry.count; row.entry = Object.assign({}, entry, {count:row.count});
       } else stock.push({baseId:entry.baseId,count:entry.count,name:name,entry:JSON.parse(JSON.stringify(entry))});
     });
@@ -207,19 +296,20 @@ function createMerchantTrading(deps) {
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
       if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
+      if (!plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
       row.count -= n; left -= n;
       if (row.entry) row.entry.count = row.count;
     }
-    if (left) throw new Error('The shelf is empty.');
+    if (left) throw SETTLEMENT.refusal('The shelf is empty.');
     return {stock:stock.filter(function (row) { return row.count > 0; }),entries:entries};
   }
 
   function inReach(humanId, merchantId) {
     var human = world.actor(humanId);
     var merchant = world.actor(merchantId);
-    if (!human || !merchant || !human.pos || !merchant.pos) {
+    if (!human || !merchant) {
       return { ok: false, reason: 'You are not close enough to trade.' };
     }
     if (human.isHuman !== true || !(human.profileId > 0)) {
@@ -228,7 +318,10 @@ function createMerchantTrading(deps) {
     if (merchant.isHuman || merchant.profileId > 0) {
       return { ok: false, reason: 'That is not a guild trader.' };
     }
-    if (String(human.cell) !== String(merchant.cell) || human.cell == null || human.cell === '') {
+    if (merchant.isDead !== false || merchant.isDisabled !== false) {
+      return { ok: false, reason: 'This guild trader is unavailable.' };
+    }
+    if (!human.pos || !merchant.pos || String(human.cell) !== String(merchant.cell) || human.cell == null || human.cell === '') {
       return { ok: false, reason: 'You are not close enough to trade.' };
     }
     var d = Math.hypot(
@@ -264,11 +357,8 @@ function createMerchantTrading(deps) {
     var id = COMMISSION_STATE.formIdOf(human && human.desc);
     return id ? JSON.stringify([id, human.profileId, itemName.toLowerCase()]) : '';
   }
-  function lastSupply(state, key, itemName) {
-    var stamps = state.supply || {};
-    // Old item-only stamps cannot be assigned to a character. Keep their
-    // original window rather than resetting an unidentified completed supply.
-    return Math.max(stamps[key] || 0, stamps[itemName.toLowerCase()] || 0);
+  function lastSupply(state, key) {
+    return (state.supply || {})[key] || 0;
   }
 
   function sessionCurrent(actorId, profileId, session) {
@@ -311,14 +401,15 @@ function createMerchantTrading(deps) {
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
     var catalog = prices.catalog ? prices.catalog(place.bookHold) : [];
     var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
-    var counts = Object.create(null), packReady = true;
+    var counts = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
-        SETTLEMENT.inventory(transfer.inventory(actorId)).entries.forEach(function (entry) {
-          if (minted(entry)) return;
+        pack = SETTLEMENT.inventory(transfer.inventory(actorId)).entries;
+        pack.forEach(function (entry) {
+          if (offShelf(entry)) return;
           counts[entry.baseId] = (counts[entry.baseId] || 0) + entry.count;
         });
-      } catch (error) { packReady = false; }
+      } catch (error) { packReady = false; pack = []; }
     }
     var canTrade = packReady && !state.pending && settlement.canInventoryMutation(actorId);
     var quotedBuy = false, carriedBuy = false, seen = Object.create(null);
@@ -339,6 +430,10 @@ function createMerchantTrading(deps) {
       var buy = accepts && Number.isInteger(price.buy) && price.buy >= 0 && price.buy <= MAX_GOLD ? price.buy : null;
       var sell = sells && Number.isInteger(price.sell) && price.sell >= 0 && price.sell <= MAX_GOLD ? price.sell : null;
       var carried = counts[resolved.baseId] || 0;
+      if (buy !== null && !keptSeen[resolved.baseId]) {
+        keptSeen[resolved.baseId] = true;
+        kept = kept.concat(keptPieces(pack, resolved.baseId, resolved.name || name));
+      }
       if (buy !== null) quotedBuy = true;
       if (buy !== null && carried > 0) carriedBuy = true;
       var held = (state.stock || []).find(function (entry) {
@@ -347,7 +442,8 @@ function createMerchantTrading(deps) {
       var count = 0;
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
-        if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key) count += stock[s].count;
+        if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
       }
       offers.push({
         name: name,
@@ -356,8 +452,7 @@ function createMerchantTrading(deps) {
         sell: sell,
         carried: carried,
         maxSell: canTrade && buy !== null ? Math.min(carried, MAX_COUNT, buy === 0 ? MAX_COUNT : Math.floor(availablePurse / buy)) : 0,
-        stock: count,
-        baseId: held ? held.baseId : null
+        stock: count
       });
       supplyIds.push(resolved.baseId);
     }
@@ -368,7 +463,7 @@ function createMerchantTrading(deps) {
     for (var k = 0; k < offers.length; k++) {
       if (offers[k].buy == null || !permits(state.reference,'supply',supplyIds[k])) continue;
       var pay = offers[k].buy * SUPPLY_COUNT;
-      var last = owns ? lastSupply(state, supplyKey(human, offers[k].canonicalName), offers[k].canonicalName) : 0;
+      var last = owns ? lastSupply(state, supplyKey(human, offers[k].canonicalName)) : 0;
       var ready = !!owns && canTrade && availablePurse >= pay && (!last || at - last >= SUPPLY_WAIT);
       supply.push({ name: offers[k].name, pay: pay, unit: offers[k].buy, count: SUPPLY_COUNT, ready: ready });
     }
@@ -388,13 +483,14 @@ function createMerchantTrading(deps) {
         state.pending ? 'This trader is finishing another trade.' :
         !canTrade ? 'Your inventory is waiting for its saved trade.' :
         !quotedBuy ? 'This trader has no submitted buy prices.' :
-        !carriedBuy ? 'You are not carrying anything this trader buys.' :
+        !carriedBuy ? (kept.length ? 'You carry no plain piece this trader buys.' : 'You are not carrying anything this trader buys.') :
         'This trader cannot afford the goods you are carrying.',
+      // What the pack holds of the goods this trader buys that is not the
+      // plain piece, so the panel says which pieces a sale leaves (#4721).
+      keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
       supply: supply,
       quests: questView(actorId,merchantId),
-      note: note || (settlement.available()
-        ? ''
-        : 'Buying and selling wait on the native transfer. Nothing has moved.')
+      note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
     if (!active || sessions.get(profileId) !== viewSession || viewIdentity && currentIdentity !== viewIdentity) return null;
@@ -410,38 +506,111 @@ function createMerchantTrading(deps) {
     return JSON.stringify(copy);
   }
 
+  // What the person reads when a step fails (#4781): a refusal's own
+  // sentence, or the plain one given here, with the server's own error and
+  // where it was thrown in the log, on one line.
+  function said(error, plain, where) {
+    if (error && error.refusal === true) return String(error.message);
+    if (typeof deps.log === 'function')
+      deps.log('merchant ' + where + ': ' + String(error && error.stack || error).replace(/\s*\n\s*/g, ' | '));
+    return plain;
+  }
+
+  // Ends one session with a sentence its person hears. A closed panel shows
+  // no note, so the sentence also goes to them as a notice.
+  function closeWith(profileId, session, note, views) {
+    var closed = closedView(session.actorId,profileId,session);
+    closed.note = note;
+    views.push({actorId:session.actorId,view:closed});
+    if (typeof deps.notice === 'function' && isCurrentView(session.actorId,closed)) {
+      try { deps.notice(profileId,note); }
+      catch(noticeError) { if (typeof deps.log === 'function') deps.log('Merchant notice failed: '+noticeError); }
+    }
+  }
+
+  var UNSHOWN = 'This trader cannot be shown right now. Nothing moved.';
+  var STOPPED = 'Trading has stopped until the server restarts. A trade already under way is kept.';
+
+  /*
+    The once-a-second refresh (#4781). Each open session is its own step: a
+    session whose refresh throws is closed, and its error logged, that once,
+    while every other session is still refreshed and still closed when its
+    person walks away. Before, the walk was one unguarded loop, so the first
+    session that threw ended the walk for every session after it, every
+    second, and stayed open to do it again.
+    A failure in the step every session shares (the settlement's tick, the
+    finished trades) means the ledger cannot be trusted, so the settlement
+    fails closed; and once it has, nothing can trade again in this run, so
+    every open panel is closed with a notice instead of being left showing
+    offers nobody can take.
+  */
   function recover() {
     if (!active) return [];
-    settlement.tick();
-    settleAwaited();
     var views = [];
+    try {
+      settlement.tick();
+      settleAwaited();
+    } catch (error) {
+      said(error, '', 'settlement failed closed');
+      settlement.shutdown();
+    }
+    if (settlement.stopped()) {
+      closed = true;
+      Array.from(sessions.entries()).forEach(function (entry) {
+        if (sessions.get(entry[0]) === entry[1]) closeWith(entry[0],entry[1],STOPPED,views);
+      });
+      return shown(views);
+    }
     Array.from(sessions.entries()).forEach(function (entry) {
       var profileId=entry[0],session=entry[1];
-      if (!active || sessions.get(profileId)!==session) return;
-      var reached=inReach(session.actorId,session.merchantId);
-      if (!active || sessions.get(profileId)!==session) return;
-      if (!reached.ok || !authed(profileId,reached.human) || sessionIdentity(reached.human)!==session.identity) {
-        sessions.delete(profileId);
-        var closed=closedView(session.actorId,profileId,session);
-        views.push({actorId:session.actorId,view:closed}); return;
-      }
-      var state = purses.read(session.merchantId), place = state && placeOf(state.reference);
-      if (state && place) {
-        var view=viewFor(session.merchantId,state,place,session.actorId,profileId,session.note,{session:session,identity:session.identity});
-        var current = sessionIdentity(world.actor(session.actorId));
-        if (!active || sessions.get(profileId) !== session) return;
-        if (current !== session.identity) {
-          sessions.delete(profileId);
-          var closed=closedView(session.actorId,profileId,session);
-          views.push({actorId:session.actorId,view:closed}); return;
-        }
-        if (!view) return;
-        if (session.view === viewKey(view)) return;
-        views.push({actorId:session.actorId,view:view});
+      try { refresh(profileId,session,views); }
+      catch (error) {
+        var note = said(error, UNSHOWN, 'session at trader ' + (Number(session.merchantId) >>> 0).toString(16) + ' closed');
+        if (active && sessions.get(profileId)===session) closeWith(profileId,session,note,views);
       }
     });
+    return shown(views);
+  }
+
+  function shown(views) {
     return views.filter(function(result){return isCurrentView(result.actorId,result.view);})
       .filter(function(result){return matchesViewOwner(result.actorId,result.view);});
+  }
+
+  function refresh(profileId, session, views) {
+    if (!active || sessions.get(profileId)!==session) return;
+    var reached=inReach(session.actorId,session.merchantId);
+    if (!active || sessions.get(profileId)!==session) return;
+    if (!reached.ok || !authed(profileId,reached.human) || sessionIdentity(reached.human)!==session.identity) {
+      sessions.delete(profileId);
+      var closed=closedView(session.actorId,profileId,session);
+      views.push({actorId:session.actorId,view:closed}); return;
+    }
+    var state;
+    try {
+      state = ageStock(session.merchantId,purses.read(session.merchantId),function(){return ownsSession(session.actorId,profileId,session);});
+    } catch(error) {
+      var note = said(error, UNSHOWN, 'stock at trader ' + (Number(session.merchantId) >>> 0).toString(16));
+      if (!active || sessions.get(profileId)!==session) return;
+      closeWith(profileId,session,note,views);
+      return;
+    }
+    var place = state && placeOf(state.reference);
+    // A trader the ledger or the places no longer hold cannot be shown, so its
+    // session ends the way opening it would refuse.
+    if (!state) { closeWith(profileId,session,'That is not a guild trader.',views); return; }
+    if (!place || !place.bookHold) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
+    var view=viewFor(session.merchantId,state,place,session.actorId,profileId,session.note,{session:session,identity:session.identity});
+    var current = sessionIdentity(world.actor(session.actorId));
+    if (!active || sessions.get(profileId) !== session) return;
+    if (current !== session.identity) {
+      sessions.delete(profileId);
+      var closed=closedView(session.actorId,profileId,session);
+      views.push({actorId:session.actorId,view:closed}); return;
+    }
+    if (!view) return;
+    if (session.view === viewKey(view)) return;
+    views.push({actorId:session.actorId,view:view});
   }
 
   function sessionMerchant(profileId) {
@@ -494,7 +663,9 @@ function createMerchantTrading(deps) {
       if (!authed(profileId, reached.human)) return fail('That request is not yours.');
       var identity=sessionIdentity(reached.human);
       if (!identity) return fail('This character is unavailable.', closedView(actorId,profileId,prior));
-      var state = purses.prepare(merchantId);
+      var state;
+      try { state = ageStock(merchantId,purses.prepare(merchantId),function(){return active && sessions.get(profileId)===prior;}); }
+      catch(error) { return fail(said(error, UNSHOWN, 'opening trader ' + (merchantId >>> 0).toString(16))); }
       if (!active || sessions.get(profileId)!==prior) return fail('This character is unavailable.');
       if (!state) return fail('That is not a guild trader.');
       var place = placeOf(state.reference);
@@ -558,18 +729,24 @@ function createMerchantTrading(deps) {
       var reasons={class:'This work takes a different class.',rank:'This work takes a higher rank.',
         eligibility:'You do not meet this work\'s class or profession requirements.',
         cooldown:'This work is still resting.',open:'You already hold this work.',gem:'Choose a gem first.',
-        short:'You have not drawn enough to turn this work in.',none:'You do not hold this work.',
+        short:'You have not drawn enough to turn this work in.',
+        'goods-short':'Bring two practice portions to turn in this order.',
+        'lesson-progress':'Finish the lesson, then return to your instructor.',
+        'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
-        unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',
+        unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
-        price:'The submitted price changed or is missing. Choose the work again.',
-        purse:'This trader cannot reserve the quoted payment.',capacity:'This trader cannot accept more work yet.',
+        price:'The reward price changed or is missing. Choose the work again.',
+        capacity:'This trader cannot accept more work yet.',
         counter:'This trader cannot accept more work yet.',waiting:'The transfer is waiting for its saved inventory.',
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':isCommission?'You leave the work without payment.':'You give back what you drew and leave the work.') :
-        reasons[result.why] || 'The work could not be changed.';
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+        (result.why==='eligibility' && result.detail) ||
+        (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
+          ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||
+        'The work could not be changed.';
       if (isCommission && result.settling) {
         var settling=result.settling;
         await_(settling.id, {merchantId:merchantId,counted:null,profileId:profileId,session:originalSession,
@@ -577,7 +754,15 @@ function createMerchantTrading(deps) {
           released:'Your inventory changed before the turn-in. Nothing moved. Turn the work in again.'});
       }
       if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
-      var questState=purses.prepare(merchantId),questPlace=questState && placeOf(questState.reference);
+      var questState;
+      try {
+        questState = ageStock(merchantId,purses.prepare(merchantId),function(){return ownsSession(actorId,profileId,originalSession);});
+      } catch(error) {
+        if (!ownsSession(actorId,profileId,originalSession)) return {text:'',view:null};
+        if (typeof deps.log === 'function') deps.log('Merchant shelf refresh failed after quest: ' + error);
+        return refuseSession(text + ' The shelf could not be refreshed. Open the trader panel again.');
+      }
+      var questPlace=questState && placeOf(questState.reference);
       var questResponse=questState && questPlace ? viewFor(merchantId,questState,questPlace,actorId,profileId,text,{session:originalSession,identity:originalSession.identity}) : closedView(actorId,profileId,originalSession);
       return questResponse && isCurrentView(actorId,questResponse) ? fail(text,questResponse) : {text:'',view:null};
     }
@@ -606,7 +791,9 @@ function createMerchantTrading(deps) {
       var view=responseView(state,note);
       return view && isCurrentView(actorId,view) ? fail(text,view) : {text:'',view:null};
     }
-    var state = purses.prepare(merchantId);
+    var state;
+    try { state = ageStock(merchantId,purses.prepare(merchantId),function(){return ownsSession(actorId,profileId,originalSession);}); }
+    catch(error) { return fail(said(error, 'The trade did not go through. Nothing moved.', verb + ' stock at trader ' + (merchantId >>> 0).toString(16))); }
     if (!state) return fail('That is not a guild trader.');
     if (state.pending) return fail('This trader has a transfer waiting.');
     var place = placeOf(state.reference);
@@ -640,10 +827,10 @@ function createMerchantTrading(deps) {
       var human = transfer.identity(actorId);
       if (!human || !COMMISSION_STATE.formIdOf(human.desc) || human.profileId !== profileId) return fail('That request is not yours.');
       completedSupplyKey = supplyKey(human, itemName);
-      var last = lastSupply(state, completedSupplyKey, itemName);
+      var last = lastSupply(state, completedSupplyKey);
       if (last && now() - last < SUPPLY_WAIT) return fail('That supply is not due.');
     }
-    if (npcBuys && COMMISSION_STATE.spendable(state) < gold) return fail('The trader cannot pay from its unreserved purse.');
+    if (npcBuys && COMMISSION_STATE.spendable(state) < gold) return fail('The trader cannot pay that much from its purse.');
     if (!npcBuys && gold > 0 && world.carry(actorId, GOLD_BASE) < gold) return fail('You cannot pay.');
     if (npcBuys && world.carry(actorId, resolved.baseId) < asked.count) return fail('You are not carrying that.');
     if (!settlement.available()) {
@@ -651,7 +838,7 @@ function createMerchantTrading(deps) {
     }
     var nextPurse = npcBuys ? state.purse - gold : state.purse + gold;
     if (nextPurse < 0 || nextPurse > MAX_GOLD) return fail('That price cannot be verified.');
-    var moved;
+    var moved, keptWords = [];
     try {
       if (!ownsSession(actorId,profileId,originalSession)) return fail('The offer changed. Choose the trade again.');
       // Capture every trade's authenticated native character before a save
@@ -662,7 +849,9 @@ function createMerchantTrading(deps) {
       try {
         state = settlement.pruneSupplyHistory(merchantId, state, SUPPLY_WAIT);
       } catch (error) {
-        active = false; sessions.clear(); settlement.shutdown();
+        // The settlement fails closed; the next refresh closes every open
+        // panel and the controller with it (#4781).
+        settlement.shutdown();
         throw error;
       }
       if (!state || !active) return fail('The offer changed. Choose the trade again.');
@@ -670,7 +859,17 @@ function createMerchantTrading(deps) {
       if (!currentHuman || currentHuman.desc !== tradingHuman.desc || currentHuman.profileId !== tradingHuman.profileId)
         return fail('That request is not yours.');
       var expected = SETTLEMENT.inventory(transfer.inventory(actorId));
-      var outgoing = SETTLEMENT.takeEntries(expected, npcBuys ? resolved.baseId : GOLD_BASE, npcBuys ? asked.count : gold, minted);
+      if (npcBuys) {
+        keptWords = keptPieces(expected.entries, resolved.baseId, itemName);
+        var plainHeld = expected.entries.reduce(function (n, entry) {
+          return entry.baseId === resolved.baseId && !offShelf(entry) ? n + entry.count : n;
+        }, 0);
+        if (plainHeld < asked.count && keptWords.length)
+          throw SETTLEMENT.refusal('A trader takes only plain pieces at the book price, and you carry ' + plainHeld + ' plain ' + itemName +
+            '. Your ' + listed(keptWords) + ' stayed with you. Nothing moved.');
+      }
+      var outgoing = SETTLEMENT.takeEntries(expected, npcBuys ? resolved.baseId : GOLD_BASE, npcBuys ? asked.count : gold,
+        npcBuys ? offShelf : minted);
       var stock = stockCopy(state.stock), credit;
       if (npcBuys) {
         stock = addStock(stock, outgoing.entries, itemName);
@@ -688,10 +887,11 @@ function createMerchantTrading(deps) {
         next:Object.assign({purse:nextPurse,stock:stock,supply:nextSupply},
           state.commissions===undefined?{}:{commissions:JSON.parse(JSON.stringify(state.commissions))})});
     } catch (error) {
-      return fail(settlement.available() ? String(error.message || error) : 'Trading is unavailable. The saved transfer is retained.');
+      var refused = said(error, 'The trade did not go through. Nothing moved.', verb + ' at trader ' + (merchantId >>> 0).toString(16));
+      return fail(settlement.available() ? refused : 'Trading is unavailable. The saved transfer is retained.');
     }
     var current = purses.prepare(merchantId);
-    var row = {verb:verb,count:asked.count,name:itemName,
+    var row = {verb:verb,count:asked.count,name:itemName,kept:keptWords.length ? listed(keptWords) : '',
       counted:{hold:place.bookHold,verb:verb,baseId:resolved.baseId,name:itemName,count:asked.count}};
     if (!moved.done) {
       if (moved.accepted && typeof moved.id === 'string') {
@@ -731,19 +931,18 @@ function createMerchantTrading(deps) {
     command: command,
     activate: activate,
     recover: recover,
-    retirementReady: function () {
-      var ready=!closed && settlement.canRetire();
-      return !closed && ready;
-    },
     start: function () {
-      if(!settlement.available() || closed) throw new Error('Trading is unavailable.');
-      if(retirementRequired && !settlement.canRetire()) throw new Error('Legacy work blocks roster activation.');
       if(!settlement.available() || closed) throw new Error('Trading is unavailable.');
       active=true;
       return true;
     },
     nativeReady: function () { return settlement.available(); },
+    // The settlement failed closed or was shut down: nothing trades again in this run (#4781).
+    stopped: function () { return settlement.stopped(); },
     withQuestInventoryMutation: function(actorId,change) {return active ? settlement.withInventoryMutation(actorId,change) : {ok:false,why:'unavailable'};},
+    withPairedInventoryMutation: function(actorId,recipientId,change) {
+      return active ? settlement.withPairedInventoryMutation(actorId,recipientId,change) : {ok:false,why:'unavailable'};
+    },
     questReady: function(actorId) {return active && settlement.canInventoryMutation(actorId);},
     questAdmission: function(actorId,merchantId) {
       if (!active) return null;
@@ -794,8 +993,14 @@ function installMerchantTrading(env) {
   var minted = typeof env.minted === 'function' ? env.minted : function () { return false; };
   var trading = createMerchantTrading({
     purses: env.purses,
+    spoilage: function () { return g.__thornswoodSpoilage; },
+    notice: function (profileId,line) {
+      if (typeof g.__thornswoodToProfile !== 'function') throw new Error('Merchant notice delivery is unavailable.');
+      g.__thornswoodToProfile(profileId,line);
+    },
     minted: minted,
     log:log,
+    stableForm: env.stableForm,
     prices: {
       quote: function (hold, item) {
         var books = g.__thornswoodBooks;
@@ -811,8 +1016,15 @@ function installMerchantTrading(env) {
     transfer: createNativeMerchantTransfer(mp),
     world: {
       actor: function (id) {
-        var ai = null;
-        try { ai = mp.getNpcAIState(id); } catch (e) { ai = null; }
+        var ai = null, desc = null, runtimeIdentity = null;
+        try {
+          ai = mp.getNpcAIState(id);
+          // Only the player's session is pinned to a runtime identity.
+          if (ai && ai.isHuman) {
+            desc = mp.getDescFromId(id);
+            runtimeIdentity = mp.getActorRuntimeIdentity(id);
+          }
+        } catch (e) { ai = null; }
         var pos = ai && Array.isArray(ai.pos) ? ai.pos.slice(0, 3) : null;
         var cell = ai ? (ai.cellOrWorld || ai.cell || null) : null;
         try {
@@ -828,9 +1040,11 @@ function installMerchantTrading(env) {
         return {
           pos: pos,
           cell: cell,
-          desc: mp.getDescFromId(id),
+          desc: desc,
           lifeGeneration: ai && ai.lifeGeneration,
-          runtimeIdentity: mp.getActorRuntimeIdentity(id),
+          runtimeIdentity: runtimeIdentity,
+          isDead: ai && ai.isDead,
+          isDisabled: ai && ai.isDisabled,
           profileId: ai && ai.profileId || 0,
           isHuman: !!(ai && ai.isHuman)
         };
@@ -849,17 +1063,25 @@ function installMerchantTrading(env) {
     places: doc.byRef || {},
     roleTables: env.roleTables,
     commissions: env.commissions,
+    // What a commission pays for each good: the staff's reward prices, kept
+    // with the books (#6180).
+    rewards: {
+      price: function (desc) {
+        var books = g.__thornswoodBooks;
+        if (!books || typeof books.rewardPrice !== 'function') return null;
+        return books.rewardPrice(desc);
+      }
+    },
     commissionEligible:function(actor,gate) {
       var progression=g.__thornswoodProgression,character=g.__thornswoodCharacter;
       if(!progression||!character||!character.PROPERTY)return false;
       try {
         var rule=QUEST_ELIGIBILITY.createQuestEligibility({table:progression.TABLE,spellIds:progression.SPELL_IDS});
-        var allowed=rule.allows(rule.validate(gate),mp.get(actor,character.PROPERTY));
-        return allowed&&g.__thornswoodProgression===progression&&g.__thornswoodCharacter===character;
+        var result=rule.check(rule.validate(gate),mp.get(actor,character.PROPERTY));
+        return g.__thornswoodProgression===progression&&g.__thornswoodCharacter===character ? result : false;
       }catch(error){return false;}
     },
     suspended: env.suspended,
-    retirementRequired: env.retirementRequired,
     quests: function () { return g.__thornswoodQuests; },
     resolve: function (name) {
       var fn = g.__thornswoodResolveItem;
@@ -920,12 +1142,32 @@ function installMerchantTrading(env) {
       timer=timers.setTimeout(function () {timer=null;if(alive && started) advance();},1000);
     } catch(error) {trading.shutdown();throw error;}
   }
+  /*
+    Each second's refresh (#4781). It runs for as long as the controller
+    does: recover() keeps one session's failure to that session, and closes
+    every open panel once the settlement has failed closed, so the loop ends
+    only here, by shutting the controller down after those closes are sent.
+    Before, it stopped quietly when the settlement failed closed and left every
+    open panel standing until a restart.
+  */
   function advance() {
     if(!alive) return;
     try { trading.recover().forEach(function (result) {if(alive) trading.push(result.actorId,result.view);}); }
-    catch(error) {log('merchant recover: '+error);}
+    catch(error) {
+      // Only a failed publication reaches here, and push has already
+      // revoked the controller and logged it.
+      log('merchant recover: '+error);
+      trading.shutdown();
+      return;
+    }
+    if(!alive) return;
+    if(trading.stopped()) {
+      log('merchant trading stopped: the settlement failed closed, so every open panel was closed and trading waits for a restart');
+      trading.shutdown();
+      return;
+    }
     // This checks exact save acknowledgements, never elapsed-time settlement.
-    if(alive && trading.nativeReady()) scheduleAdvance();
+    scheduleAdvance();
   }
   var start=trading.start;
   trading.start=function () {
@@ -937,13 +1179,14 @@ function installMerchantTrading(env) {
     return true;
   };
   if(trading.nativeReady()) {
-    if(env.suspended===true || env.retirementRequired===true) scheduleAdvance();
+    if(env.suspended===true) scheduleAdvance();
     else trading.start();
   }
   return trading;
 }
 
 module.exports = {
+  agedMerchantStock: agedMerchantStock,
   createMerchantTrading: createMerchantTrading,
   createNativeMerchantTransfer: createNativeMerchantTransfer,
   createQuestTransactions: QUEST_TRANSFER.createQuestTransactions,

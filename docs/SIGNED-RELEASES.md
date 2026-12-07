@@ -23,6 +23,18 @@ runner against local. Provenance here means "this signed file came from this com
 this runner and these records", recorded and signed, not "anyone can rebuild
 the same bytes".
 
+## Contents
+
+- [1. Where things stand today (measured 11 Oct 2026)](#1-where-things-stand-today-measured-11-oct-2026)
+- [2. Artifact types and how each is signed](#2-artifact-types-and-how-each-is-signed)
+- [3. Owners, custody, rotation, recovery, revocation](#3-owners-custody-rotation-recovery-revocation)
+- [4. Verification points](#4-verification-points)
+- [5. Migration and enforcement](#5-migration-and-enforcement)
+- [6. Tags, drafts, replacement and failed signatures](#6-tags-drafts-replacement-and-failed-signatures)
+- [7. The pilot](#7-the-pilot)
+- [8. Decisions (Patrick)](#8-decisions-patrick)
+- [9. Doing nothing, set beside the change](#9-doing-nothing-set-beside-the-change)
+
 ## 1. Where things stand today (measured 11 Oct 2026)
 
 | Layer | What it is | Where |
@@ -41,12 +53,14 @@ What is NOT covered today, which is what this issue is about:
   sha256 the feed names, and the feed is protected only by https and by who
   can write `C:\Thornswood-Docs\feed` over ssh. Whoever can write the feed
   can change both a pack and its hash.
-- Until the switch-over (section 7), the runner's exe is signed later on
-  One, so the draft release holds unsigned bytes and a `SHA256SUMS` for
-  them, and the published file has a different hash from the draft's.
-  Decided (section 8): release.yml signs on GitHub's runner through a
-  federated Azure identity, which ends this gap. A draft from the VPS job is
-  still unsigned and says so in its notes.
+- Closed since #4825: no release is a draft signed later any more. Until
+  then the runner's exe was signed later on One, so a draft held unsigned
+  bytes and a `SHA256SUMS` for them, and a draft from the VPS job was
+  unsigned. Now the `release` job of `merge-release.yml` builds and signs on
+  GitHub's runner, in the `release` environment with `id-token: write`
+  (`Sign-OnRunner.ps1`), before its Release is published, and
+  `promote-main.yml` takes that Release's files as they are. No release job
+  runs on the box.
 - Nothing ties source commit, engine pin, runner, records and artifact hashes
   together in one signed statement.
 
@@ -230,7 +244,7 @@ the sha256 and keeps the sha256 check.
   logs and keeps the old version; in phase D it refuses to install and keeps
   the old version running. The pilot proves a one byte change inside the
   hashed region fails both the checksum and the signature
-  (`tests\test-sign-pilot.ps1`, `Test-SignPilot.ps1 -Verify`).
+  (`scripts\tests\test-sign-pilot.ps1`, `Test-SignPilot.ps1 -Verify`).
 
 ## 7. The pilot
 
@@ -381,7 +395,7 @@ option 1). So:
   `workflow_dispatch` run on `refs/heads/main`: main's copy of release.yml
   and of the tag check, which only a pull request changes. The `release`
   environment's deployment rule names the branch `main` and nothing else
-  (the ops repo's run note `ops/claude-queue/3930-sign-from-main.md`), so a copy on any
+  (the ops repo's `issues/3930.md` records the change), so a copy on any
   other ref cannot reach the identity whatever it says. The federated
   credential's subject names the environment, not the ref (section 7), so
   Azure needs no change.

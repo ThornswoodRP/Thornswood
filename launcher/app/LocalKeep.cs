@@ -31,7 +31,7 @@ namespace Thornswood
         /// <summary>How many days launcher.log's lines and the support zips are kept on this PC.</summary>
         public const int Days = 30;
 
-        /// <summary>The stamp every launcher.log writer starts its line with.</summary>
+        /// <summary>The older launcher.log stamp, in that PC's local time.</summary>
         const string StampFormat = "yyyy-MM-dd HH:mm:ss";
 
         /// <summary>
@@ -42,22 +42,69 @@ namespace Thornswood
         public static void Tidy(DateTime now)
         {
             int lines = 0, zips = 0;
-            try { lines = PruneLog(Paths.LogFile, now); }
+            try { lines = PruneLog(Paths.LogFile, now) + PruneLog(LauncherLog.Older(Paths.LogFile), now); }
             catch (Exception ex) { Swallow.Note("LocalKeep.Tidy, launcher.log", ex); }
             try { zips = PruneReports(Diag.ReportDir, now); }
             catch (Exception ex) { Swallow.Note("LocalKeep.Tidy, reports", ex); }
-            if (lines == 0 && zips == 0) return;
+            int music = DropOldMusic(Paths.ProfileDir);
+            if (lines == 0 && zips == 0 && music == 0) return;
 
             var said = new List<string>();
             if (lines > 0) said.Add(lines + (lines == 1 ? " line" : " lines") + " of launcher.log");
             if (zips > 0) said.Add(zips + (zips == 1 ? " support report" : " support reports"));
+            string text = "";
+            if (said.Count > 0)
+                text += "  Kept to the last " + Days + " days on this PC: removed " + string.Join(" and ", said.ToArray()) +
+                    " older than that.";
+            if (music > 0)
+                text += "  Removed what the old menu music browser left in Profile (" + OldMusicBrowser + ", " + OldMusicPage +
+                    "): the theme plays from the launcher itself, and nothing reads them.";
+            LauncherLog.Text(LauncherLog.Stamp(now) + text + Environment.NewLine);
+        }
+
+        /// <summary>
+        /// The browser profile folder the old menu music made, beside
+        /// Profile\Music. Until #3207 (PR #3427) the theme played in a hidden
+        /// WebView2 that kept its own profile here, so none of voice's.
+        /// </summary>
+        public const string OldMusicBrowser = "MusicBrowser";
+
+        /// <summary>
+        /// The page that hidden browser loaded, written into Profile\Music beside
+        /// the track at every start of the music.
+        /// </summary>
+        public const string OldMusicPage = "menu-music-host.html";
+
+        /// <summary>
+        /// Takes away the old menu music's browser folder and page
+        /// (#4814), and returns how many of the two it removed. The hidden
+        /// browser that
+        /// made them went with #3207 and nothing reads them since, and nothing
+        /// else ever removed them, so an install that ran an older launcher
+        /// kept a whole browser profile it never uses. Once they are gone
+        /// there is nothing to find at the next start. What Windows will not
+        /// let go of is noted in the log and looked at again at the next start;
+        /// a folder that is a link is taken away as a link, never followed.
+        /// </summary>
+        public static int DropOldMusic(string profile)
+        {
+            if (string.IsNullOrEmpty(profile)) return 0;
+            int gone = 0;
+            string page = Path.Combine(profile, "Music", OldMusicPage);
+            try { if (File.Exists(page)) { File.Delete(page); gone++; } }
+            catch (Exception ex) { Swallow.Note("LocalKeep.DropOldMusic, " + page, ex); }
+            string browser = Path.Combine(profile, OldMusicBrowser);
             try
             {
-                File.AppendAllText(Paths.LogFile, now.ToString(StampFormat, CultureInfo.InvariantCulture) +
-                    "  Kept to the last " + Days + " days on this PC: removed " + string.Join(" and ", said.ToArray()) +
-                    " older than that." + Environment.NewLine);
+                if (Directory.Exists(browser))
+                {
+                    if ((File.GetAttributes(browser) & FileAttributes.ReparsePoint) != 0) Directory.Delete(browser);
+                    else Directory.Delete(browser, true);
+                    gone++;
+                }
             }
-            catch (Exception ex) { Swallow.Note("LocalKeep.Tidy, saying what went", ex); }
+            catch (Exception ex) { Swallow.Note("LocalKeep.DropOldMusic, " + browser, ex); }
+            return gone;
         }
 
         /// <summary>
@@ -71,8 +118,13 @@ namespace Thornswood
         /// </summary>
         public static int PruneLog(string path, DateTime now)
         {
+            return LauncherLog.Holding(delegate { return PruneLogHeld(path, now); });
+        }
+
+        static int PruneLogHeld(string path, DateTime now)
+        {
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return 0;
-            DateTime cutoff = now.AddDays(-Days);
+            DateTime cutoff = now.ToUniversalTime().AddDays(-Days);
             string text = File.ReadAllText(path, Encoding.UTF8);
 
             int cut = -1, dropped = 0;
@@ -96,7 +148,7 @@ namespace Thornswood
                 // Nothing in the window. Every stamped line is old, and so is
                 // every line that came after one; with no stamp anywhere, the
                 // file's own write time is the only age there is.
-                if (!anyStamp && File.GetLastWriteTime(path) >= cutoff) return 0;
+                if (!anyStamp && File.GetLastWriteTimeUtc(path) >= cutoff) return 0;
                 File.Delete(path);
                 return dropped;
             }
@@ -116,9 +168,17 @@ namespace Thornswood
         static bool Stamp(string text, int at, out DateTime when)
         {
             when = DateTime.MinValue;
+            const string utcFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
+            // The new UTC record and the older local record can share a file.
+            // Compare both as instants; never reinterpret an old local stamp as UTC.
+            if (at + 20 <= text.Length && DateTime.TryParseExact(text.Substring(at, 20), utcFormat,
+                CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out when))
+                return true;
             if (at + StampFormat.Length > text.Length) return false;
-            return DateTime.TryParseExact(text.Substring(at, StampFormat.Length), StampFormat,
-                CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out when);
+            if (!DateTime.TryParseExact(text.Substring(at, StampFormat.Length), StampFormat,
+                CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out when)) return false;
+            when = when.ToUniversalTime();
+            return true;
         }
 
         /// <summary>
@@ -129,11 +189,12 @@ namespace Thornswood
         public static int PruneReports(string dir, DateTime now)
         {
             if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return 0;
-            DateTime cutoff = now.AddDays(-Days);
+            // UTC on both sides, as PruneLog is (#5596, #4954).
+            DateTime cutoff = now.ToUniversalTime().AddDays(-Days);
             int gone = 0;
             foreach (string zip in Directory.GetFiles(dir, "thornswood-*.zip"))
             {
-                if (File.GetLastWriteTime(zip) >= cutoff) continue;
+                if (File.GetLastWriteTimeUtc(zip) >= cutoff) continue;
                 File.Delete(zip);
                 gone++;
             }

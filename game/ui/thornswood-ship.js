@@ -35,6 +35,8 @@
   var data = null;
   var shown = false;
   var root = null;
+  // trade-cargo.js ID_RE: the first character is a letter or digit too.
+  var KEY_RULE = 'Start with a lowercase letter or digit. Use 1 to 64 lowercase letters, digits, : _ . or - with no spaces.';
 
   /* The word every line goes out under: the view's, or the ships' when it names none. */
   function word() { return data && data.word === '/cart' ? '/cart' : '/ship'; }
@@ -72,7 +74,7 @@
     '#' + ID + ' .note{color:rgba(217,207,180,.8);font-style:italic;margin:0 0 10px}',
     '#' + ID + ' .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;',
     '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:6px}',
-    '#' + ID + ' .nm{flex:1;min-width:160px}',
+    '#' + ID + ' .nm{flex:1;min-width:160px;overflow-wrap:anywhere}',
     '#' + ID + ' select,#' + ID + ' input{font:inherit;color:#f6e9c8;background:#17140f;border:1px solid #ac9564;padding:5px}',
     '#' + ID + ' input[type=number]{width:5em}',
     '#' + ID + ' button{font-family:inherit;cursor:pointer;border:1px solid rgba(198,170,109,.55);',
@@ -93,9 +95,27 @@
     document.body.appendChild(root);
     root.querySelector('#' + ID + '-close').onclick = function () { net(word() + ' close'); close(); };
     root.addEventListener('click', onClick);
+    root.addEventListener('input', clearValidity);
+    root.addEventListener('change', clearValidity);
     return root;
   }
 
+  function clearValidity(ev) {
+    var field = ev.target;
+    if (field && field.setCustomValidity) { field.setCustomValidity(''); }
+    if (field && (field.id === ID + '-rfrom' || field.id === ID + '-rto')) {
+      var to = document.getElementById(ID + '-rto');
+      if (to && to.setCustomValidity) { to.setCustomValidity(''); }
+    }
+  }
+  function refuse(id, reason) {
+    var field = document.getElementById(id);
+    if (field) {
+      field.setCustomValidity(reason);
+      field.focus();
+      field.reportValidity();
+    }
+  }
   function val(id) { var el = document.getElementById(id); return el ? plain(el.value) : ''; }
   function count(id) {
     var el = document.getElementById(id);
@@ -130,12 +150,15 @@
     }
     if (a === 'port') {
       var key = val(ID + '-pkey').toLowerCase(), hold = val(ID + '-phold'), name = val(ID + '-pname');
+      if (!/^[a-z0-9][a-z0-9:_.-]{0,63}$/.test(key)) { refuse(ID + '-pkey', 'The key is not valid. ' + KEY_RULE); return; }
       if (key && hold && name) { net(w + 'draft port ' + key + ' ' + hold + ' ' + name); }
       return;
     }
     if (a === 'route') {
       var m = count(ID + '-rmin');
-      if (m) { net(w + 'draft route ' + val(ID + '-rfrom') + ' ' + val(ID + '-rto') + ' ' + m); }
+      var from = val(ID + '-rfrom'), to = val(ID + '-rto');
+      if (m && from === to) { refuse(ID + '-rto', 'Choose two different ' + places().places + ' for this ' + places().route + '.'); return; }
+      if (m) { net(w + 'draft route ' + from + ' ' + to + ' ' + m); }
       return;
     }
     if (a === 'minutes') {
@@ -149,11 +172,13 @@
     }
   }
 
-  function line(inner) { return '<div class="line">' + inner + '</div>'; }
+  // A key keeps a line's count box the same element across an update (#4475).
+  function line(inner, key) { return '<div class="line"' + (key ? ' data-row-key="' + esc(key) + '"' : '') + '>' + inner + '</div>'; }
   function btn(text, attrs) { return '<button ' + attrs + '>' + esc(text) + '</button>'; }
   function say(text, l) { return btn(text, 'data-act="say" data-line="' + esc(l) + '"'); }
-  function options(list, valueOf, textOf) {
-    return list.map(function (x) { return '<option value="' + esc(valueOf(x)) + '">' + esc(textOf(x)) + '</option>'; }).join('');
+  function options(list, valueOf, textOf, selected) {
+    return list.map(function (x) { return '<option value="' + esc(valueOf(x)) + '"' +
+      (selected !== undefined && valueOf(x) === selected ? ' selected' : '') + '>' + esc(textOf(x)) + '</option>'; }).join('');
   }
 
   function drawDock() {
@@ -173,7 +198,7 @@
           out += '<input id="' + cid + '" type="number" min="1" max="' + esc(l.count) + '" step="1" value="' + esc(l.count) + '" aria-label="Count">';
           out += btn(act[1], 'data-act="' + act[0] + '" data-hold="' + hid + '" data-line="' + esc(l.line) + '" data-count="' + cid + '"');
         }
-        b += line(out);
+        b += line(out, 'cargo:' + h.id + ':' + l.line);
       });
       if (h.canLoad && (data.pack || []).length && (data.people || []).length) {
         b += line('<select id="' + ID + '-piece-' + hid + '" aria-label="What to load">' +
@@ -245,10 +270,11 @@
       b += data.crate.dockOf
         ? '<p class="note">The container you just opened is the ' + esc(P.crate) + ' of ' + esc(data.crate.dockOf) + '.</p>'
         : line('<span class="nm">The container you just opened, as a new ' + esc(P.place) + ':</span>' +
-          '<input id="' + ID + '-pkey" type="text" maxlength="64" placeholder="key" aria-label="Key">' +
+          '<input id="' + ID + '-pkey" type="text" maxlength="64" placeholder="key" aria-label="Key" aria-describedby="' + ID + '-key-rule">' +
           '<select id="' + ID + '-phold" aria-label="Hold">' + options(data.holdKeys || [], function (x) { return x; }, function (x) { return x; }) + '</select>' +
           '<input id="' + ID + '-pname" type="text" maxlength="64" placeholder="name people read" aria-label="Name">' +
-          btn('Add ' + P.place, 'data-act="port"'));
+          btn('Add ' + P.place, 'data-act="port"')) +
+          '<p class="note" id="' + ID + '-key-rule">' + esc(KEY_RULE) + '</p>';
     } else {
       b += '<p class="note">Open a crate ' + esc(P.at) + ', then this page within a minute, to make it a ' + esc(P.place) +
         ' or move a ' + esc(P.place) + '\'s crate.</p>';
@@ -258,12 +284,12 @@
         (data.crate && data.crate.here && !data.crate.dockOf ? say('Its crate is the one I opened', w + 'draft crate ' + p.key) : '') +
         say('Remove', w + 'draft unport ' + p.key));
     });
-    draft.routes.forEach(function (r, i) {
-      var cid = ID + '-m-' + i;
+    draft.routes.forEach(function (r) {
+      var cid = ID + '-m-' + r.from + '-' + r.to;
       b += line('<span class="nm">' + esc(r.from) + ' to ' + esc(r.to) + '</span>' +
-        '<input id="' + cid + '" type="number" min="1" max="10080" step="1" value="' + esc(r.minutes) + '" aria-label="Minutes">' +
-        btn('Set minutes', 'data-act="minutes" data-key="' + esc(r.from + ' ' + r.to) + '" data-count="' + cid + '"') +
-        say('Remove', w + 'draft unroute ' + r.from + ' ' + r.to));
+        '<input id="' + esc(cid) + '" type="number" min="1" max="10080" step="1" value="' + esc(r.minutes) + '" aria-label="Minutes">' +
+        btn('Set minutes', 'data-act="minutes" data-key="' + esc(r.from + ' ' + r.to) + '" data-count="' + esc(cid) + '"') +
+        say('Remove', w + 'draft unroute ' + r.from + ' ' + r.to), 'route:' + r.from + ' ' + r.to);
     });
     if (!isCart()) {
       b += line('<span class="nm">Days cargo waits at the dock before the drop box</span>' +
@@ -274,9 +300,11 @@
       var keys = draft.ports.map(function (p) { return p.key; });
       b += line('<span class="nm">A new ' + esc(P.route) + '</span>' +
         '<select id="' + ID + '-rfrom" aria-label="From">' + options(keys, function (x) { return x; }, function (x) { return x; }) + '</select>' +
-        '<select id="' + ID + '-rto" aria-label="To">' + options(keys, function (x) { return x; }, function (x) { return x; }) + '</select>' +
+        '<select id="' + ID + '-rto" aria-label="To">' + options(keys, function (x) { return x; }, function (x) { return x; }, keys[1]) + '</select>' +
         '<input id="' + ID + '-rmin" type="number" min="1" max="10080" step="1" value="60" aria-label="Minutes">' +
         btn('Add ' + P.route, 'data-act="route"'));
+    } else {
+      b += '<p class="note">A ' + esc(P.route) + ' needs two different ' + esc(P.places) + '.</p>';
     }
     b += '<h3>If you confirm</h3>';
     var ch = data.changes || [], st = data.strands || [];
@@ -310,9 +338,10 @@
       b += '<h3>' + cid + ', ' + esc(c.used) + ' of ' + esc(c.max) + ' lines</h3>';
       (c.lines || []).forEach(function (l) {
         var text = esc(l.count) + ' ' + esc(l.item) + ', for ' + esc(l.forName);
-        if (l.canCollect) { b += line(countLine(text, 'collect', c.id, l)); }
-        else if (l.canReturn) { b += line(countLine(text, 'return', c.id, l)); }
-        else { b += line('<span class="nm">' + text + '</span>'); }
+        var lineKey = 'cargo:' + c.id + ':' + l.line;
+        if (l.canCollect) { b += line(countLine(text, 'collect', c.id, l), lineKey); }
+        else if (l.canReturn) { b += line(countLine(text, 'return', c.id, l), lineKey); }
+        else { b += line('<span class="nm">' + text + '</span>', lineKey); }
       });
       if (c.others) { b += '<p class="note">' + esc(c.others) + ' more line(s) on it for other people.</p>'; }
       if (c.canLoad && (data.pack || []).length && (data.people || []).length) {
@@ -348,7 +377,7 @@
       ' to ' + esc(data.road && data.road.to) + '. Whatever you take is written down as taken by you.</p>';
     var lines = data.lines || [];
     if (!lines.length) { b += '<p class="note">Nothing is left on it.</p>'; }
-    lines.forEach(function (l) { b += line(countLine(esc(l.count) + ' ' + esc(l.item), 'take', data.cart, l)); });
+    lines.forEach(function (l) { b += line(countLine(esc(l.count) + ' ' + esc(l.item), 'take', data.cart, l), 'cargo:' + data.cart + ':' + l.line); });
     return b;
   }
 
@@ -362,9 +391,15 @@
       data.mode === 'raid' ? 'A cart on the road' :
       data.mode === 'stop' ? ((data.stop && data.stop.name) || 'The cart stop') :
       ((data.port && data.port.name) || 'The dock');
-    root.querySelector('#' + ID + '-body').innerHTML = data.mode === 'staff' ? drawStaff() :
+    var html = data.mode === 'staff' ? drawStaff() :
       data.mode === 'stop' ? drawStop() : data.mode === 'raid' ? drawRaid() : drawDock();
-    if (!was) { tell('opened'); }
+    // In place, so a count being typed and its focus outlast the update (#4475).
+    var host = root.querySelector('#' + ID + '-body');
+    if (window.thornswoodDialog) window.thornswoodDialog.patch(host, html, JSON.stringify([data.mode, data.port && data.port.name, data.stop && data.stop.name, data.cart])); else host.innerHTML = html;
+    if (!was) {
+      if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
+      tell('opened');
+    }
   }
 
   function open() { draw(); }

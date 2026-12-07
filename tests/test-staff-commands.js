@@ -27,7 +27,6 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const crypto = require('crypto');
-const net = require('net');
 const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
@@ -52,6 +51,7 @@ function slice(from, to) {
 }
 const COMMANDS = slice('const WORDS = [', '// ==== end thornswood chat commands ====');
 const STAFF = slice('// ==== thornswood staff ====', '// ==== end thornswood staff ====');
+const CHARACTER_NUMBER = require('./fixtures/character-number-source')(src);
 yes('the chat command block is in gamemode.js', !!COMMANDS);
 yes('the staff block is in gamemode.js', !!STAFF);
 // From serverRunId, which placeActors asks for the run a temporary spawn
@@ -84,7 +84,7 @@ function world() {
       [A_SERA]: { desc: 'Markarth:4', pos: [9, 9, 9], rot: [0, 0, 0] }
     },
     staff: {}, kicked: [], set: [], said: [], silencedPosts: [], logged: [], records: [],
-    queue: [], timers: [], timeouts: [], placed: [], given: []
+    queue: [], timers: [], timeouts: [], placed: [], given: [], files: {}
   };
   w.staff[STAFFER] = true;
   return w;
@@ -107,6 +107,8 @@ function load(w) {
         w.where[id] = { desc: v.cellOrWorldDesc, pos: v.pos.slice(), rot: v.rot.slice() };
       }
     },
+    // Pinned WholeFileWrite.h: successful return places these complete bytes.
+    writeFileWhole: function (file, text) { w.files[file] = text; },
     getServerSettings: function () { return { privDir: 'private' }; },
     getUserByActor: function (a) { return w.online.indexOf(a) >= 0 ? 70 + w.online.indexOf(a) : -1; },
     kick: function (u) { w.kicked.push(u); },
@@ -143,8 +145,13 @@ function load(w) {
     }
   };
   const fakeFs = {
-    readFileSync: function () { throw new Error('not here'); },
-    existsSync: function () { return false; },
+    readFileSync: function (file, encoding) {
+      if (Object.prototype.hasOwnProperty.call(w.files, file)) {
+        return encoding ? w.files[file] : Buffer.from(w.files[file], 'utf8');
+      }
+      const e = new Error('not here'); e.code = 'ENOENT'; throw e;
+    },
+    existsSync: function (file) { return Object.prototype.hasOwnProperty.call(w.files, file); },
     appendFileSync: function (p, text) { w.records.push({ path: p, text: text }); },
     mkdirSync: function (p) { (w.dirs = w.dirs || []).push(p); },
     writeFileSync: function () { }, unlinkSync: function () { }
@@ -197,7 +204,7 @@ function load(w) {
   // The real placeActors, which /spawn and /spawnat share (#959).
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
-                  '\n' + STAFF, box, { filename: 'gamemode.js (commands and staff)' });
+                  '\n' + (CHARACTER_NUMBER || '') + '\n' + STAFF, box, { filename: 'gamemode.js (commands and staff)' });
   w.box = box;
   w.tick = w.timers.filter(function (t) { return t.ms === 1500; })[0];
   w.freeze = w.timers.filter(function (t) { return t.ms === 1000; })[0];
@@ -221,6 +228,46 @@ if (COMMANDS && STAFF) {
   yes('the staff block is on globalThis', !!w.box.__thornswoodStaff);
   pass10(w, STAFFER);
   pass10(w, NOBODY);
+
+  const ids = load(world());
+  pass10(ids, STAFFER);
+  pass10(ids, NOBODY);
+  ids.name[A_BJORN] = ids.name[A_SERA] = 'Same Name';
+  ids.name[A_NOBODY] = '#9999';
+  const warn = run(ids, STAFFER, '/warn #2002 Keep the way clear');
+  yes('an explicit number identifies one character with a shared name and leaves the reason',
+      to(warn, BJORN).some((line) => line.includes('Keep the way clear')) && to(warn, SERA).length === 0);
+  run(ids, STAFFER, '/give #2002 iron ore 2');
+  yes('a number targets an item grant at that character', ids.given.length === 1 && ids.given[0].actorId === A_BJORN);
+  run(ids, STAFFER, '/tp #2002 #4004');
+  yes('two numbers select the teleport subject and destination', ids.where[A_BJORN].desc === ids.where[A_SERA].desc);
+  ids.name[A_BJORN] = 'Bjorn Iron-Hand';
+  ids.name[A_SERA] = 'Bjorn Iron-Hand #3003';
+  const byName = ids.box.__thornswoodSocial.findPerson;
+  ids.box.__thornswoodSocial.findPerson = (name) => {
+    const actorId = ids.online.find((actor) => ids.name[actor] === name);
+    return actorId ? { actorId } : byName(name);
+  };
+  run(ids, STAFFER, '/tp Bjorn Iron-Hand #3003');
+  yes('a numbered destination is separated from the subject name',
+      ids.where[A_BJORN].desc === ids.where[A_NOBODY].desc && ids.where[A_SERA].desc !== ids.where[A_NOBODY].desc);
+  run(ids, STAFFER, '/goto #4004');
+  yes('goto accepts the character number as its destination', ids.where[A_STAFF].desc === ids.where[A_SERA].desc);
+  ids.box.__thornswoodAccountOf = (pid) => pid === 6789 ? 'account-6789' : '';
+  run(ids, STAFFER, '/silence #6789 10m repeated disruption');
+  yes('a confirmed offline number works for a staff command that accepts offline characters',
+      !!ids.box.__thornswoodStaff.state.silenced[6789] && ids.records.some((row) => JSON.parse(row.text).who === 6789));
+  const before = [ids.given.length, ids.placed.length, ids.set.length, ids.records.length];
+  run(ids, STAFFER, '/give #9999 iron ore');
+  run(ids, STAFFER, '/spawn troll on #9999');
+  run(ids, STAFFER, '/tp #2002 #9999');
+  run(ids, STAFFER, '/goto #0');
+  run(ids, STAFFER, '/warn #9007199254740992 Keep the way clear');
+  run(ids, STAFFER, '/silence #9999 10m repeated disruption');
+  run(ids, NOBODY, '/give #2002 iron ore');
+  run(ids, STAFFER, '/give #2002 iron ore', false);
+  yes('invalid and missing numbers never fall back to names, self actions or places and permissions still apply',
+      String(before) === String([ids.given.length, ids.placed.length, ids.set.length, ids.records.length]));
 
   console.log('\nsomebody who is not staff:');
   const words = ['/kick Bjorn', '/freeze Bjorn', '/unfreeze Bjorn', '/bring Bjorn',
@@ -294,11 +341,13 @@ if (COMMANDS && STAFF) {
       Math.abs(last.profiles[BJORN] - (Date.now() + 600000)) < 5000);
   yes('and answers both', /^Silenced Bjorn Iron-Hand for 10 minutes/.test(to(got, STAFFER)[0] || '') &&
       /silenced you for 10 minutes: shouting slurs\./.test(to(got, BJORN)[0] || ''));
-  got = run(w, BJORN, '/ooc can anybody hear me');
-  yes('/ooc from somebody silenced reaches nobody and says why',
-      got.length === 1 && got[0].to === BJORN && /silenced you for another 10 minutes/.test(got[0].text));
+  // /ooc from somebody silenced is the voice service's to hold back: it says
+  // /ooc and never sends it here (#4238, voice/tests/test-local-chat.js).
   got = run(w, BJORN, '/roll 20');
-  yes('nor does /roll', got.length === 1 && /silenced/.test(got[0].text));
+  yes('/roll from somebody silenced reaches nobody and says why',
+      got.length === 1 && got[0].to === BJORN && /silenced you for another 10 minutes/.test(got[0].text));
+  got = run(w, BJORN, '/r 6');
+  yes('nor does /r', got.length === 1 && /silenced/.test(got[0].text));
   got = run(w, STAFFER, '/unsilence Bjorn');
   yes('/unsilence clears it at the voice service too',
       JSON.stringify((w.silencedPosts[w.silencedPosts.length - 1] || {}).profiles) === '{}' &&
@@ -421,6 +470,12 @@ if (COMMANDS && STAFF) {
   got = run(w, STAFFER, '/kick Bjorn', false);
   yes('an unproven connection is refused, with a sentence saying so',
       /proved who you are/.test(to(got, STAFFER)[0] || '') && w.records.length === recs);
+  const unpGive = run(w, STAFFER, '/give iron ore 2', false);
+  yes('/give from an unproven connection is refused', /proved who you are/.test(to(unpGive, STAFFER)[0] || ''));
+  const unpSpawn = run(w, STAFFER, '/spawn troll', false);
+  yes('/spawn from an unproven connection is refused', /proved who you are/.test(to(unpSpawn, STAFFER)[0] || ''));
+  const unpTp = run(w, STAFFER, '/tp whiterun', false);
+  yes('/tp from an unproven connection is refused', /proved who you are/.test(to(unpTp, STAFFER)[0] || ''));
   delete w.box.__thornswoodPassSeen.passes[STAFFER];
   got = run(w, STAFFER, '/freeze Bjorn');
   yes('no join pass on hand is refused', /launcher's pass/.test(to(got, STAFFER)[0] || '') && w.records.length === recs);
@@ -438,6 +493,41 @@ if (COMMANDS && STAFF) {
       ['/kick', '/freeze', '/silence', '/warn', '/bring'].every(function (x) { return w.box.PLAYER_WORDS.indexOf(x) < 0; }));
 }
 
+// #4636: exercise the real command transport and staff action together.
+// A separate world keeps these cases out of the moderation-order assertions.
+console.log('\nsilence duration forms:');
+for (const [length, minutes] of [['30m', 30], ['2h', 120], ['1d', 1440],
+                                 ['1w', 1440], ['2H', 120], ['45', 45]]) {
+  const s = load(world());
+  pass10(s, STAFFER);
+  const before = Date.now();
+  const said = run(s, STAFFER, '/silence Bjorn ' + length + ' repeated noise');
+  const muted = s.box.__thornswoodStaffState.silenced[BJORN];
+  yes('/silence ' + length + ' uses ' + minutes + ' minutes and retains its reason',
+      !!muted && Math.abs(muted.until - (before + minutes * 60000)) < 5000 &&
+      to(said, BJORN).some(line => line.includes('minutes: repeated noise.')) &&
+      JSON.parse(s.records[0].text).minutes === minutes);
+}
+for (const length of ['0', '-2h', '2hours', '1.5h', 'forever', '9'.repeat(320)]) {
+  const s = load(world());
+  pass10(s, STAFFER);
+  const postsBefore = s.silencedPosts.length;
+  const said = run(s, STAFFER, '/silence Bjorn ' + length + ' repeated noise');
+  yes('/silence rejects invalid length ' + length.slice(0, 16) + ' without any action',
+      !s.box.__thornswoodStaffState.silenced[BJORN] && s.records.length === 0 &&
+      s.silencedPosts.length === postsBefore && to(said, BJORN).length === 0 &&
+      to(said, STAFFER).some(line => /length|duration/i.test(line)));
+}
+{
+  const s = load(world());
+  pass10(s, STAFFER);
+  const said = run(s, STAFFER, '/silence Bjorn repeated noise');
+  const muted = s.box.__thornswoodStaffState.silenced[BJORN];
+  yes('a silence with only a reason retains the default 30 minutes',
+      !!muted && Math.abs(muted.until - (Date.now() + 30 * 60000)) < 5000 &&
+      to(said, BJORN).some(line => line.includes('minutes: repeated noise.')));
+}
+
 // ------------------------------------------------------------------ B --
 // It was a fixed 7931, the same as test-deploy-records.js, so a build beside
 // this one on the VPS could answer it (#1703). startVoice() below.
@@ -448,42 +538,28 @@ const KEY = crypto.randomBytes(32).toString('hex');
 fs.writeFileSync(path.join(dir, 'token-key.txt'), KEY);
 fs.copyFileSync(VOICE, path.join(dir, 'voice-server.js'));
 fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, 'headlines.js'));
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -493,18 +569,17 @@ function listening(srv, port) {
 let srv = null;
 let srvLog = '';
 async function startVoice() {
-  PORT = await freePort('0.0.0.0');
-  base = 'http://127.0.0.1:' + PORT;
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT), THORNSWOOD_SITE: '',
+      THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_SITE: '',
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'), THORNSWOOD_CHAT_RANGE: 'off'
     })
   });
   srv.stdout.on('data', (d) => { srvLog += d; });
   srv.stderr.on('data', (d) => { srvLog += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
+  base = 'http://127.0.0.1:' + PORT;
 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(cond, ms) {
@@ -536,7 +611,7 @@ function join(pid, name, tok) {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'welcome') {
         welcomed = true;
-        done({ heard: heard, hush: hush, who: who, say: (text) => ws.send(JSON.stringify({ t: 'chat', text: text })) });
+        clearTimeout(late); done({ heard: heard, hush: hush, who: who, say: (text) => ws.send(JSON.stringify({ t: 'chat', text: text })) });
       }
       if (m.t === 'chat') { heard.push(m); }
       if (m.t === 'hush') { hush.push(m); }
@@ -550,9 +625,9 @@ function join(pid, name, tok) {
       }
     };
     // Refused at the handshake (#1303, #1337): no socket, so nothing to say on.
-    ws.onerror = () => { if (!welcomed) { done({ refused: true }); } };
-    ws.onclose = () => { if (!welcomed) { done({ refused: true }); } };
-    setTimeout(() => bad(new Error('no welcome')), 4000);
+    ws.onerror = () => { if (!welcomed) { clearTimeout(late); done({ refused: true }); } };
+    ws.onclose = () => { if (!welcomed) { clearTimeout(late); done({ refused: true }); } };
+    const late = setTimeout(() => bad(new Error('no welcome')), 4000);
   });
 }
 async function commands() {
@@ -571,7 +646,8 @@ function python(args) {
   const py = require('./bot-python').find();
   if (!py.cmd) { return { missing: py.why }; }
   return spawnSync(py.cmd, py.args.concat(args), { encoding: 'utf8', cwd: path.join(ROOT, 'bot'),
-    env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONIOENCODING: 'utf-8' }) });
+    env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONIOENCODING: 'utf-8',
+                                          THORNSWOOD_BOT_DATA: require('./bot-python').dataFolder() }) });
 }
 
 (async () => {
@@ -660,7 +736,7 @@ function python(args) {
     yes('on_ready starts the watcher', out[3] === 'True');
     if (py.status !== 0) { console.log(py.stderr); }
   }
-})().catch((e) => { fail++; console.log('FAIL  the harness threw: ' + (e && e.stack ? e.stack : e)); })
+})().catch((e) => { fail++; console.log('FAIL  the harness threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      ')); })
   .then(() => {
     for (const s of sockets) { try { s.close(); } catch (e) { } }
     try { srv.kill(); } catch (e) { }
@@ -668,5 +744,4 @@ function python(args) {
     console.log('');
     console.log(pass + ' passed, ' + fail + ' failed');
     process.exitCode = fail ? 1 : 0;
-    setTimeout(() => process.exit(process.exitCode), 1500).unref();
   });

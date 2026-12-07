@@ -14,7 +14,7 @@ vm.createContext(fixtureContext);
 vm.runInContext(fs.readFileSync(ffile,'utf8').split('const roleMarket=')[0]+';this.fixture={memoryPurses,worldOf};',fixtureContext);
 const fixture=fixtureContext.fixture,catalog=require('../../game/data/merchant-traders.json'),tables=require('../../game/data/merchant-role-tables.json');
 const raw=copy(bundle.commissionRows()),source=require('../../game/data/merchant-quests.json').quests.concat(require('../../game/data/merchant-ranked-quests.json').quests);
-assert.equal(raw.length,241);
+assert.equal(raw.length,242);
 for(const defect of ['missing','empty','hash','substitution','definition','grandfather']) {
  const damaged=copy(raw);if(defect==='missing')damaged.pop();if(defect==='empty')damaged.length=0;
  if(defect==='hash')damaged[0].sourceHash='0'.repeat(64);
@@ -30,7 +30,9 @@ for(const row of raw)assert.equal(row.sourceHash,crypto.createHash('sha256').upd
 const ids=new Map();function id(desc){if(!ids.has(desc))ids.set(desc,1000+ids.size);return ids.get(desc);}
 const allRows=prepareCommissions(raw,catalog,{
  resolveMerchant(reference,base){assert.equal(require('../../game/data/merchant-roster.json').merchants.find(q=>q.reference===reference).base,base);return id(reference);},
- resolveItem(desc,type){assert.equal(tables.records[desc].type,type);return id(desc);}
+ resolveItem(desc,type){const record=tables.records[desc];
+  assert.ok(record,'every commission good has role metadata');
+  assert.equal(record.type,type);return id(desc);}
 });
 const rows=allRows.filter(row=>row.deliveryVersion!==2),ranked=allRows.filter(row=>row.deliveryVersion===2);
 const roles=Object.fromEntries(Object.entries(tables.tables).map(([name,table])=>[name,
@@ -55,7 +57,9 @@ function world(startingPurse=250) {
   isTrader:merchant=>merchants.some(row=>row.merchantId===merchant),now:()=>time,
   resolve:name=>{const found=itemByName.get(name);return found?{baseId:found.baseId,name:found.name}:null;},
   prices:{catalog:()=>[...itemNames.values()].map(name=>({name,buy:unit,sell:unit+1})),quote:()=>({buy:unit,sell:unit+1})},
-  commissionEligible:(actor,gate)=>{if(deps.onRankRead)deps.onRankRead();return rules.allows(gate,standing);}};
+  // The staff's reward prices (#6180): `unit` stands for the reward each good pays.
+  rewards:{price:desc=>unit===null?null:{item:desc,name:itemNames.get(id(desc)),gold:unit,start:unit}},
+  commissionEligible:(actor,gate)=>{if(deps.onRankRead)deps.onRankRead();return rules.check(gate,standing);}};
  let api=bundle.createMerchantTrading(deps);
  const command=(...parts)=>api.command({actorId:10,profileId:7,parts:['/merchant',...parts]});
  const open=row=>command(row.merchantId.toString(16)).view;
@@ -70,6 +74,22 @@ function world(startingPurse=250) {
   reload:()=>{api.shutdown();api=bundle.createMerchantTrading(deps);},unit:n=>{unit=n;},rank:n=>{standing=n;},
   clock:n=>{time=n;},now:()=>time,settle:()=>{for(let i=0;i<3;i++)api.recover();}};
 }
+
+{
+ const row=ranked.find(row=>row.id==='q-whiterun-charburner-forge-supply'),w=world();
+ const check=()=>w.open(row).quests.find(offer=>offer.id===row.id);
+ w.rank({v:1,prof:'woodworker',ranks:{woodwright:'novice'}});
+ assert.equal(check().canTake,false,'the new order requires Charburner standing');
+ w.rank({v:1,prof:'woodworker',ranks:{charburner:'novice'}});
+ const offer=check();
+ assert.equal(offer.canTake,true,'the new order is open at Charburner Novice');
+ assert.match(w.command('quest','take',row.id,'@'+offer.quoteToken).text,/take the work/);
+ row.goods.forEach(good=>{w.box.inv[10][good.itemId]=good.count;});
+ w.command('quest','return',row.id,w.token(row));
+ w.settle();
+ assert.equal(w.box.inv[10][15],44);
+ assert.equal(check().state,'cooldown');
+}
 for(const row of rows) {
  const w=world();assert.equal(w.quote(row).canTake,true,row.id);
  assert.match(w.take(row).text,/take the work/);
@@ -80,7 +100,7 @@ for(const row of rows) {
  w.box.inv[10][row.itemId]=row.count;w.unit(9);w.rank({v:1,cls:'other',ranks:{}});
  const originalToken=w.token(row);w.reload();w.open(row);w.command('quest','return',row.id,originalToken);w.settle();
  const state=w.purses.read(row.merchantId);
- assert.equal(state.purse,250-held.gold);assert.equal(w.box.inv[10][15],40+held.gold);
+ assert.equal(state.purse,250,'the pay is new gold, not the trader\'s (#6180)');assert.equal(w.box.inv[10][15],40+held.gold);
  assert.equal(w.box.inv[10][row.itemId]||0,0);assert.equal(state.stock[0].count,row.count);
  assert.equal(Object.keys(state.commissions.held).length,0);assert.equal(state.pending,null);
  assert.match(w.command('quest','return',row.id,originalToken).text,/Choose the work/);
@@ -104,8 +124,9 @@ for(const row of rows) {
  const row=rows[0],w=world();w.take(row);const held=w.purses.read(row.merchantId).commissions;
  w.box.inv[10][row.itemId]=1000;w.open(row);
  const quote=w.open(row).offers.find(item=>item.name===itemNames.get(row.itemId));
- assert.equal(quote.maxSell,Math.floor((250-policy.reserved(held))/2));
- assert.match(w.command('sell','125',itemNames.get(row.itemId)).text,/unreserved/);
+ // Work taken holds none of the purse back (#6180): the whole purse still buys.
+ assert.ok(policy.reserved(held)>0);assert.equal(quote.maxSell,Math.floor(250/2));
+ assert.match(w.command('sell','126',itemNames.get(row.itemId)).text,/cannot pay that much/);
  assert.equal(w.purses.read(row.merchantId).purse,250);
 }
 {
@@ -117,7 +138,7 @@ for(const row of rows) {
 }
 function seedPromise(w,row) {
  const state=w.purses.read(row.merchantId),made=policy.reserve(state.commissions,w.box.transfer.identity(10),row.id,
-  {hash:row.sourceHash,item:{baseId:row.itemId,name:itemNames.get(row.itemId)},count:row.count,unit:2},w.now(),state.purse);
+  {hash:row.sourceHash,item:{baseId:row.itemId,name:itemNames.get(row.itemId)},count:row.count,unit:2},w.now());
  assert.equal(made.ok,true);w.purses.commit(row.merchantId,{...state,commissions:made.next});
 }
 {
@@ -142,7 +163,7 @@ function seedPromise(w,row) {
 for(const row of rows) {
  const w=world();w.rank({v:1,cls:'other',prof:'other',ranks:{}});
  assert.equal(w.open(row).quests.find(q=>q.id===row.id).canTake,false);
- assert.match(w.command('quest','take',row.id,'@2').text,/requirements/);
+ assert.match(w.command('quest','take',row.id,'@2').text,/requires the .* (class|profession)\./);
  assert.equal(w.purses.read(row.merchantId).commissions,undefined);
 }
 console.log('PASS all ten compiled commissions: exact specialists, actual gates, pre-goods acceptance, original reserved payment, native settlement and stale-panel refusal');
@@ -160,7 +181,7 @@ for(const row of ranked) {
  row.goods.forEach(good=>{w.box.inv[10][good.itemId]=good.count;});
  w.unit(9);w.rank({v:1,prof:'other',ranks:{}});w.reload();w.open(row);
  w.command('quest','return',row.id,token);w.settle();
- const paid=w.purses.read(row.merchantId);assert.equal(paid.purse,250-q.gold);assert.equal(w.box.inv[10][15],40+q.gold);
+ const paid=w.purses.read(row.merchantId);assert.equal(paid.purse,250);assert.equal(w.box.inv[10][15],40+q.gold);
  assert.equal(paid.stock.length,row.goods.length);assert.deepEqual(copy(paid.commissions.cool[policy.key(w.box.transfer.identity(10),row.id)]),[w.now(),row.hours]);
  row.goods.forEach(good=>assert.equal(w.box.inv[10][good.itemId]||0,0));
  w.command('quest','return',row.id,token);assert.equal(w.box.inv[10][15],40+q.gold);
@@ -187,10 +208,10 @@ for(const row of [rows[0],ranked[0]]) {
  assert.ok(reads>=2);assert.equal(w.purses.read(row.merchantId).commissions,undefined,
   'native replacement during the final eligibility callback cannot reserve a promise');
 }
-console.log('PASS231 ranked compiled parcel jobs: actual gates, complete delivery, original multi-item quote, exact cadence and stale-panel refusal');
+console.log('PASS '+ranked.length+' ranked compiled parcel jobs: actual gates, complete delivery, original multi-item quote, exact cadence and stale-panel refusal');
 {
  const row=ranked[ranked.length-1],w=world(1),quote=w.quote(row);
- assert.ok(quote.gold>1);assert.equal(quote.canTake,false);w.take(row);
- assert.equal(w.purses.read(row.merchantId).purse,1);assert.equal(w.purses.read(row.merchantId).commissions,undefined,
-  'a valid source parcel cannot create the missing gold or reserve beyond a poor purse');
+ assert.ok(quote.gold>1);assert.equal(quote.canTake,true,'a poor trader still gives out work: the pay is new gold (#6180)');
+ assert.match(w.take(row).text,/take the work/);
+ assert.equal(w.purses.read(row.merchantId).purse,1,'taking work holds none of the purse back');
 }

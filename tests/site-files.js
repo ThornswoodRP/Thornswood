@@ -20,6 +20,38 @@
     siteFiles.copy(dir, other, patch)   another copy's server.js (and its
                                         lib\ when it has one), each file's
                                         text through patch(text, rel)
+    siteFiles.listening(child)          a copy started on port 0: resolves
+                                        with { port, out } once it has said
+                                        the port the system gave it, and
+                                        rejects, with what it printed, if
+                                        it stops first
+    siteFiles.saying(child, test, what) a copy started: resolves with what it
+                                        printed once test(that) is true, and
+                                        rejects if it stops first
+    siteFiles.saidPort(text)            that port from what a copy printed,
+                                        0 while it has not said it
+
+  A copy a harness runs is started with THORNSWOOD_DOCS_PORT=0 and asked
+  nothing until it has said its port (#6136). A port the harness takes from
+  the system and lets go can be taken by somebody else before the copy
+  listens on it: on the Linux gate a copy exited with EADDRINUSE on the port
+  freePort() had just closed, with four to six harnesses running at once.
+
+  listening() and saying() keep no clock of their own (#5882). It gave a copy 15 s, and on
+  a Windows gate share copies that were not broken missed it: on 27 Nov
+  test-3155-report-problem.js and test-4402-file-streams.js each failed
+  "did not say it was listening within 15 seconds" with nothing printed,
+  while test-4449-comments-now.js, which starts no site, took 13.9 s for
+  work it does in 0.3 s. Measured on GitHub's Windows runners, the system
+  disk C: (where node.exe, Windows and the runner's own servicing live)
+  sits at a queue of 30 to 99 with no idle time for seconds at a stretch
+  while the launcher's builds run beside the site harnesses, and a copy's
+  node.exe then takes up to 2.3 s before its first line of JavaScript runs,
+  though Defender is off there and the same copy starts in 0.07 s on a
+  quiet disk. A copy that is slow to start is the machine, not the site,
+  so the harness's own clock (scripts\dev\Nightly-Harnesses.ps1, 300 s
+  unless it names another) is what stops a copy that never speaks, and it
+  says what was still running when it did.
 
   Where a harness takes another copy of the site to run against, other is
   that copy's server.js; one from before the split is the whole program.
@@ -52,6 +84,8 @@ function files(p) {
     const rel = 'lib/' + m[1] + '.js';
     if (out.indexOf(rel) < 0) out.push(rel);
   }
+  // News uses the same image code on the server and in the browser.
+  if (fs.existsSync(path.join(w.app, 'public/news-pictures.js'))) out.push('public/news-pictures.js');
   return out;
 }
 
@@ -75,4 +109,37 @@ function copy(dir, p, patch) {
   }
 }
 
-module.exports = { APP, files, source, copy };
+// The port in a copy's "[thornswood-docs] listening on <address>:<port>"
+// line, 0 while it has not said one.
+function saidPort(text) {
+  const m = /\[thornswood-docs\] listening on \S+:(\d+)\r?\n/.exec(String(text));
+  return m ? Number(m[1]) : 0;
+}
+
+// Waits for a copy to print what test(out) looks for, and resolves with all
+// it printed. Rejects when the copy stops first, saying it stopped before it
+// was what, with what it printed. It has no clock: see the top.
+function saying(child, test, what) {
+  return new Promise((ok, bad) => {
+    let out = '';
+    const end = (e) => {
+      child.stdout.removeListener('data', said);
+      child.stderr.removeListener('data', said);
+      child.removeListener('exit', gone);
+      if (e) { bad(e); } else { ok(out); }
+    };
+    const said = (d) => { out += d; if (test(out)) { end(null); } };
+    const gone = (code) => end(new Error('the site stopped (exit ' + code + ') before it was ' + what + '. It printed:\n' + out));
+    child.stdout.on('data', said);
+    child.stderr.on('data', said);
+    child.on('exit', gone);
+    if (child.exitCode !== null) { gone(child.exitCode); }
+  });
+}
+
+// Waits for a copy started on port 0 to say the port it got: { port, out }.
+function listening(child) {
+  return saying(child, (out) => saidPort(out) > 0, 'listening').then((out) => ({ port: saidPort(out), out: out }));
+}
+
+module.exports = { APP, files, source, copy, listening, saying, saidPort };

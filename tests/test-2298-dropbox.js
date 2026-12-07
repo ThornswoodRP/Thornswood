@@ -43,7 +43,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end) {
   const a = src.indexOf(start);
@@ -53,7 +53,7 @@ function slice(src, start, end) {
 }
 const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end thornswood property ====');
 yes('the property block is in the gamemode', !!propBlock);
-if (!propBlock) { done(); }
+if (!propBlock) { done(); return; }
 
 const clock = { t: Date.UTC(2026, 9, 12, 20, 0, 0) };
 class FakeDate extends Date { static now() { return clock.t; } }
@@ -70,7 +70,8 @@ const JARL_W = { a: 0xff000707, pid: 707, name: 'Balgruuf' };    // Jarl of Whit
 const JARL_R = { a: 0xff000808, pid: 808, name: 'Laila' };       // Jarl of Riften
 const COURT_W = { a: 0xff000909, pid: 909, name: 'Irileth' };    // on Whiterun's Court (#2551)
 const STEWARD_R = { a: 0xff000919, pid: 919, name: 'Anuriel' };  // Steward of Riften (#2551)
-const PEOPLE = [ALICE, BOB, CAROL, GUARD_W, GUARD_R, STEWARD, JARL_W, JARL_R, COURT_W, STEWARD_R];
+const RIDER = { a: 0xff000929, pid: 929, name: 'Ralof' };        // rides a carriage out of Whiterun (#5908)
+const PEOPLE = [ALICE, BOB, CAROL, GUARD_W, GUARD_R, STEWARD, JARL_W, JARL_R, COURT_W, STEWARD_R, RIDER];
 // Every office is a Discord role (#2551), read through the door.
 const ROLES = {
   101: { guard: ['whiterun'] }, 202: { guard: ['riften'] }, 606: { steward: ['whiterun'] },
@@ -137,7 +138,8 @@ const logged = [];
 function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
-    require: require, mp: makeMp(), Date: FakeDate,
+    // Gold and goods leave the pack through packFirst, with receipts (#4901).
+    require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {}, WAY_OUT: {}, BENCH_BY_BASE: {},
     // The two name tables the gamemode's top level has; one name is enough here.
     ITEM_NAMES: { 'iron sword': ['Iron Sword', '12eb7:Skyrim.esm'] },
@@ -152,14 +154,15 @@ function makeBlock() {
       writeState: function () { }
     }
   };
+  box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
   inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 let W = makeBlock();
 yes('the property block runs, with the drop box in it', !!W && typeof W.dropboxCmd === 'function' &&
-    typeof W.boxFare === 'function');
-if (!W) { done(); }
+    typeof W.payFare === 'function');
+if (!W) { done(); return; }
 
 function at(p, hold) {
   refs[p.a].pos = hold === 'riften' ? [100050, 0, 0] : [50, 0, 0];
@@ -168,6 +171,8 @@ function box(p, args) {
   let said = [];
   inDir(function () {
     W.command('/dropbox', ['/dropbox'].concat(args || []), p.a, p.pid, function (pid, m) { said.push(m); });
+    // What is taken out is owed into the pack, and lands on the server's next tick (#4258).
+    W.settlePacks();
   });
   return { view: shown[p.a], said: said.join(' ') };
 }
@@ -210,7 +215,10 @@ yes('D2 a notice fee is taken and kept as a record (funds), not put in the box',
     W.funds().whiterun === 20 && W.dropbox().whiterun.items.length === 1);
 
 // ---------------------------------------------------------------- the fare
-yes('D3 a carriage fare goes into the hold\'s box by itself, as gold', inDir(function () { return W.boxFare('whiterun', 20, 'Whiterun to Riverwood'); }) === true);
+// The fare comes out of the rider's pack through packFirst and lands once the pack is saved (#5908).
+const fared = inDir(function () { const f = W.payFare(RIDER.a, 'whiterun', 20, 'Whiterun to Riverwood'); W.settlePacks(); return f; });
+yes('D3 a carriage fare goes into the hold\'s box by itself, as gold, out of the rider\'s pack',
+    !!fared && !fared.why && gold(RIDER) === 80);
 r = box(GUARD_W, ['open']);
 const fareRow = rowOf(r.view, function (x) { return x.kind === 'fare'; });
 yes('  Whiterun\'s guard sees it, and the whole gold in the box (40 and 20)', !!fareRow && fareRow.count === 20 &&
@@ -219,8 +227,9 @@ r = box(ALICE, ['open']);
 yes('  Alice does not: she sees only her 40', r.view.rows.length === 1 && r.view.mineGold === 40 &&
     !rowOf(r.view, function (x) { return x.kind === 'fare'; }));
 yes('  and the fare is no fee: the fee record is still 20', W.funds().whiterun === 20);
-yes('  a fare to a hold that is not one of the ten, or of nothing, is refused',
-    W.boxFare('skyrim', 5, 'x') === false && W.boxFare('whiterun', 0, 'x') === false);
+yes('  a fare of nothing is refused, and more than the rider carries is refused, with nothing taken',
+    !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 0, 'x').why; }) &&
+    !!inDir(function () { return W.payFare(RIDER.a, 'whiterun', 500, 'x').why; }) && gold(RIDER) === 80);
 
 // ---------------------------------------------------------- who may take what
 const aliceRow = rowOf(box(ALICE, ['open']).view, function (x) { return x.mine; });

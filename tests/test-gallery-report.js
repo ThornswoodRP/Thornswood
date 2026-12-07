@@ -7,7 +7,7 @@
   keeping the rotating approved spotlight only (#731).
 
   WHY THIS EXISTS. Issue #731 asked for Report and staff Approve/Delete wired
-  to the site's gallery doors. Gavin's ask on 2026-09-27 moved those tools off
+  to the site's gallery doors. Patrick's ask on 2026-09-27 moved those tools off
   the Play card onto a real Gallery tab/page, and stripped Report / Manage from
   Play.
 
@@ -42,6 +42,7 @@ const siteFiles = require('./site-files');
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'launcher', 'app');
 const GALLERY = fs.readFileSync(path.join(APP, 'Gallery.cs'), 'utf8');
+const UPLOAD = fs.readFileSync(path.join(APP, 'GalleryUpload.cs'), 'utf8');
 const DISCORD = fs.readFileSync(path.join(APP, 'Discord.cs'), 'utf8');
 const SHELL = fs.readFileSync(path.join(APP, 'Shell.cs'), 'utf8');
 const XAML = fs.readFileSync(path.join(APP, 'MainWindow.axaml'), 'utf8');
@@ -136,7 +137,8 @@ yes('Submit posts to /api/gallery/submit with ticket',
 yes('Submit uses Discord.PostBytes (body is the file)',
     /Discord\.PostBytes\(url, data, ContentTypeFor\(ext\), 60000, out reply\)/.test(submit));
 yes('Submit allowlist matches the site images and recordings',
-    /AllowExt = new string\[\] \{ \"\.png\", \"\.jpg\", \"\.jpeg\", \"\.webp\", \"\.gif\", \"\.mp4\", \"\.webm\" \}/.test(GALLERY));
+    /GalleryUpload\.FileProblem\(path\)/.test(submit) &&
+    /extensions = \{ \"\.png\", \"\.jpg\", \"\.jpeg\", \"\.webp\", \"\.gif\", \"\.mp4\", \"\.webm\" \}/.test(UPLOAD));
 
 yes('Gallery.Approve hits /api/gallery/approve',
     /Staff\("POST", "\/api\/gallery\/approve"/.test(GALLERY));
@@ -180,10 +182,13 @@ for (const name of ['BtnGalleryChoose', 'BtnGallerySend', 'BtnGalleryRefresh',
                     'BtnGalleryReportSend', 'BtnGalleryReportCancel',
                     'GalleryApprovedList',
                     'GalleryPageReportRow', 'TxtGalleryPageSaid',
-                    'GalleryDrop', 'GalleryChosenList', 'TxtGalleryDropLead']) {
+                    'GalleryDrop', 'GalleryChosenList']) {
   yes('MainWindow.axaml has ' + name, XAML.indexOf('x:Name="' + name + '"') > 0);
   yes('Shell.cs takes ' + name + ' from the window', SHELL.indexOf('win.' + name + ';') > 0);
 }
+// The drop zone's lead line is fixed text in the window; Shell keeps no copy
+// of a control it never changes (#4632).
+yes('MainWindow.axaml has TxtGalleryDropLead', XAML.indexOf('x:Name="TxtGalleryDropLead"') > 0);
 yes('no separate waiting section in XAML',
     XAML.indexOf('GalleryStaffBlock') < 0 &&
     XAML.indexOf('GalleryPendingList') < 0 &&
@@ -266,4 +271,4 @@ yes('Thornswood is spelt Thornswood', !/ThornsWood/.test(words + GALLERY + XAML 
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

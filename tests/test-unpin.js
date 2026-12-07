@@ -74,21 +74,24 @@ const PIECES = {
   storeRead: 'function storeRead(file, what) {',
   storeWrite: 'function storeWrite(file, text, read) {',
   loadPart: 'function loadPart(key, fallback) {',
-  save: 'function save() {',
-  takeGold: 'function takeGold(actorId, amount) {',
-  // A job's reward comes back to its poster on a take down (#2554).
-  payOut: 'function payOut(actorId, amount) {',
+  keepPropertyItems: 'function keepPropertyItems(doc) {',
+  hasNumericPluginIds: 'function hasNumericPluginIds(value) {',
+  save: 'function save(durable) {',
+  // A job's reward comes back to its poster on a take down (#2554), owed
+  // into their pack and paid on the server's tick (#4258).
+  profileOf: 'function profileOf(actorId) {',
+  onlineActorOf: 'function onlineActorOf(profileId) {',
   payHeld: 'function payHeld(hold, n, actorId) {',
   // The line a post arrives on: a title and a body (#2554).
   postWords: 'function postWords(line) {',
-  post: 'function post(parts, actorId, profileId, toProfile, isJob) {',
+  post: 'function post(parts, actorId, profileId, toProfile, isJob, exactWords) {',
   board: 'function board(parts, actorId, profileId, toProfile) {',
   // What the wall shows, on the board's panel and on J (#1627).
   wallOf: 'function wallOf(hold, profileId) {',
   take: 'function take(parts, actorId, profileId, toProfile) {',
   dropJob: 'function dropJob(parts, actorId, profileId, toProfile) {',
   takedown: 'function takedown(hold, at, byWhom) {',
-  unpin: 'function unpin(parts, actorId, profileId, toProfile) {',
+  unpin: 'function unpin(parts, actorId, profileId, toProfile, expected) {',
   // Every board word ends by asking the social block to draw the panel
   // again (#1374). The real one, against a social block that keeps a list.
   refreshPanel: 'function refreshPanel(actorId) {'
@@ -130,10 +133,16 @@ function engine(startGold) {
   return {
     mp: {
       get: function (actor, key) {
+        // All three are in the world, for the tick that pays what is owed (#4258).
+        if (actor === 0 && key === 'onlinePlayers') { return [ALICE, BOB, CYRUS].map(function (p) { return p.actor; }); }
         if (key === 'inventory') {
           return { entries: (packs[actor] || []).map(function (e) { return Object.assign({}, e); }) };
         }
         if (key === 'appearance') { return { name: names[actor] }; }
+        if (key === 'profileId') {
+          const who = [ALICE, BOB, CYRUS].filter(function (p) { return p.actor === actor; })[0];
+          return who ? who.pid : 0;
+        }
         return null;
       },
       set: function (actor, key, v) {
@@ -158,10 +167,15 @@ function boot(dir, eng) {
     'var claims = {};',
     // The master key counter save() writes beside the claims (#2254).
     'var masterCut = 0;',
+    // And the key mold counter beside it (#4837).
+    'var moldCut = 0;',
+    'var deedCut = 0;',
     // The holders' word save() writes beside them (#2680).
     'var wordBook = { list: [] };',
     // Rent still owed by somebody who no longer holds the place (#3893), written with them.
     'var arrears = {};',
+    // And the storage people claimed (#7471), written with them.
+    'var storage = {};',
     // Nobody guards this board, keeps it or is its Jarl; a guard's take down
     // (#502) is game/tests/test-502-guard-board.js, the offices (#2551)
     // tests/test-2551-hold-offices.js.
@@ -184,15 +198,17 @@ function boot(dir, eng) {
     'var g = { __thornswoodSocial: { push: function (actorId, now) { pushed.push(actorId); } } };'
   ];
   for (const k in lifted) { body.push(lifted[k]); }
+  // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
+  body.push(require('./fixtures/pack-first').pieces(prop));
   body.push('return { post: post, board: board, take: take, dropJob: dropJob, wallOf: wallOf, ' +
-            'unpin: unpin, takedown: takedown, save: save, ' +
+            'unpin: unpin, takedown: takedown, save: save, packTick: packTick, ' +
             'notices: function () { return notices; }, ' +
             'funds: function () { return funds; } };');
   const pushed = [];
   const fn = new Function('require', 'registerPath', 'mp', 'plog', 'boardHere', 'pushed',
                           body.join('\n'));
   const api = fn(require, function () { return path.join(dir, 'property.json'); },
-                 eng.mp, function () { }, eng.boardHere, pushed);
+                 require('./fixtures/pack-first').receipts(eng.mp), function () { }, eng.boardHere, pushed);
   api.pushed = pushed;
 
   /* Say something at the board as somebody, and hear what they are told. */
@@ -206,6 +222,7 @@ function boot(dir, eng) {
     else if (word === '/take') { api.take(parts, p.actor, p.pid, to); }
     else if (word === '/dropjob') { api.dropJob(parts, p.actor, p.pid, to); }
     else if (word === '/unpin') { api.unpin(parts, p.actor, p.pid, to); }
+    api.packTick();
     return told.join('\n');
   }
   api.say = say;
@@ -425,4 +442,4 @@ try {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

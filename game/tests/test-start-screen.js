@@ -5,17 +5,18 @@
 // as issues #619, #621, #622, #623 and #624, closed once as already written
 // up, and reopened because no build anybody was given behaved this way.
 //
-//   #624  The sealed scroll opens only when it is clicked. Typing in another
-//         window while the game sits on the start screen opens nothing and
-//         moves nobody on. A click opens the scroll, a click presses
-//         Continue, and no key does either.
+//   #624  Typing in another window opens nothing and moves nobody on.
+//         #4620 adds guarded keyboard controls now that the native foreground
+//         check exists; the original mouse routes stay available.
 //   #619  The sealed scroll glows, so it reads as something to click.
 //   #621  Continue gives the whole three minutes to choose. Time spent
 //         reading the scroll is not taken off the time to pick a character.
 //   #622  The start screen waits. Nobody is logged in as their last
-//         character for sitting on the scroll or the slots, unless they
-//         ticked "Start without the scroll next time", and then it is three
-//         minutes on the slots as before.
+//         character for sitting on the scroll or the slots.
+//         #7687 took the client's three minute fallback away for everybody
+//         (skymp5-client logs in only as the character picked), so neither
+//         the page nor the front says 'stay' or 'choosing' any more, and
+//         both are held here to saying neither.
 //   #623  A way to bring the scroll back: a tick box over Close the game.
 //
 // WHAT THIS DOES NOT DO. It does not draw the page. The choice page builds
@@ -95,24 +96,25 @@ yes('it fades the moment the scroll is opened',
     page.indexOf("'#ts-select .intro.opening .halo{animation:tsFade .3s ease forwards}'") >= 0);
 yes('and it never swallows the click it is advertising', /pointer-events:none/.test(halo));
 
-// ======================== #624  the scroll opens only when it is clicked ==
+// =========================== #624  other windows cannot open the scroll ==
 
-// Half one: while the scroll is up every key is swallowed and nothing else
-// is bound to a key. Only .closed's click opens it and only .go's click
-// continues.
+// Half one: scroll keys are consumed and actions use the same fresh native
+// proof as the slots. test-4620-keyboard-start runs the real page end to end.
 const introKey = between(page, '  function introKey(ev) {', '\n  }\n') || '';
 yes('while the scroll is up every key is swallowed',
     /if \(!introPhase\) return false;/.test(introKey) &&
     /ev\.preventDefault\(\);/.test(introKey) &&
     /return true;/.test(introKey));
-yes('and nothing in it opens, continues or skips anything',
-    !/introOpen|introEnd|\.checked/.test(introKey));
-yes('the seal breaks on a click and on nothing else',
+yes('scroll actions require native keyboard proof and the fresh-answer gate',
+    /if \(!keysSaidAt \|\| !keysCount\(\)\)/.test(introKey) &&
+    /if \(heldKeys\.length \|\| !keysFresh\(\)\) \{ holdKey\(key\); return true; \}/.test(introKey) &&
+    introKey.indexOf('if (!keysSaidAt') < introKey.indexOf('keyAct(key)'));
+yes('the seal retains its existing click route',
     page.indexOf(".querySelector('.closed').onclick = introOpen;") >= 0);
-yes('Continue is a click and on nothing else',
+yes('Continue retains its existing click route',
     page.indexOf(".querySelector('.go').onclick = function () {") >= 0);
 yes('a swallowed key is written down, so a repeat of 25 September is provable',
-    /strayKey\('the sealed scroll only opens for a click'\)/.test(introKey));
+    /strayKey\('the keys are going to another window, not the game'\)/.test(introKey));
 
 // Half two, which the first pass left open and which #624 also asks for: the
 // slots behind the scroll play the lit character on Enter, so the same stray
@@ -164,7 +166,7 @@ if (KEYS) {
     const st = { now: 10000, told: [], played: 0, timers: [], drawn: 0, forgot: 0, moved: false };
     const clock = { now: function () { return st.now; } };
     const make = new Function('root', 'introKey', 'slots', 'draw', 'play', 'forget', 'tell', 'Date', 'setTimeout', 'clearTimeout', 'st', 'frontHere',
-      'var moved = false, asking = 0, at = 0;\n' + KEYS + '\n' +
+      'var moved = false, asking = 0, at = 0, introPhase = 0, waiting = false;\n' + KEYS + '\n' +
       'return { onKey: onKey, keys: keysSay, at: function () { return at; }, asking: function () { return asking; } };');
     const api = make({ className: '' }, function () { return false; },
       function () { return [{ id: 1, c: 1 }, { id: 2, c: 1 }]; },
@@ -259,33 +261,19 @@ if (KEYCHECK) {
   yes('#591: and so is a Windows call that fails, rather than silence', ask(null, false, true).indexOf('keys(false,7)') >= 0);
 }
 
-// ================== #621  Continue gives the whole three minutes to choose ==
+// ============ #621, #622, #7687  the start screen waits, with no clock at all ==
 
-yes('Continue tells the client the choice starts now',
-    page.indexOf("window.skyrimPlatform.sendMessage('thornswood', 'choosing')") >= 0);
-yes('and tells the front, so the front can say it too',
-    /introWent = true;[\s\S]{0,400}tell\('choosing'\);/.test(page));
-yes('and it is said again on the beat, not once into a client that may not be listening',
-    /if \(introWent\) \{\s*try \{ window\.skyrimPlatform\.sendMessage\('thornswood', 'choosing'\); \}/.test(page));
-yes('the front hears Continue and remembers it for its own repeats',
-    front.indexOf("if (what === 'select:choosing') {") >= 0 &&
-    /if \(what === 'select:choosing'\) \{\s*if \(!menuWent\) \{\s*menuWent = true;/.test(front));
-
-// ======================== #622  the start screen waits for you ==
-
-yes('with the scroll on the page tells the client to wait',
-    /if \(LIST\.intro !== false && beats % 5 === 0\) \{\s*try \{ window\.skyrimPlatform\.sendMessage\('thornswood', 'stay'\); \}/.test(page));
+yes('Continue tells the client nothing: there is no clock to start',
+    page.indexOf("'choosing'") < 0 && page.indexOf('introWent') < 0);
+yes('the page never tells the client to stay: it waits for the pick anyway',
+    page.indexOf("'stay'") < 0);
+yes('the front says neither word either',
+    front.indexOf('"stay"') < 0 && front.indexOf('"choosing"') < 0 &&
+    front.indexOf("'select:choosing'") < 0 && front.indexOf('menuIntroOff') < 0);
 // Until the pick is taken rather than made (#481): somebody waiting in line
 // at the menu sits on the page, and its beat is what keeps it from reloading.
-yes('every ten seconds, on a two second beat, until the pick is taken',
+yes('the page beats every two seconds until the pick is taken',
     /\}, 2000\);/.test(page) && /if \(acked \|\| root\.className === 'gone'\) \{ clearInterval\(beat\); return; \}/.test(page));
-yes('with the scroll off it says nothing, so the three minutes work as before',
-    page.indexOf('LIST.intro !== false && beats % 5 === 0') >= 0);
-yes('the front says the same two words from its own tick, so the wait outlives the page',
-    /T\.js\('try\{window\.skyrimPlatform\.sendMessage\("thornswood","stay"\);' \+/.test(front));
-yes('and the setting that decides it is read once, at the start, not taken off the tick box',
-    front.indexOf("menuIntroOff = readText(INTRO_FILE).trim() === 'off';") >= 0 &&
-    /menuIntroOff is deliberately left where it was/.test(front));
 
 // ========================= #623  an easy way to bring the sealed scroll back ==
 
@@ -309,9 +297,8 @@ yes('and it is only ever drawn once',
 
 // ==================== the front's half, run rather than read ==============
 //
-// menuWatch is what answers the page about the keyboard and what keeps
-// saying stay and choosing. Lifted out and driven against a fake win32, a
-// fake browser and a clock.
+// menuWatch is what answers the page about the keyboard. Lifted out and
+// driven against a fake win32, a fake browser and a clock.
 
 const WATCH = between(front, '  function menuWatch(now) {', '\n  }\n');
 yes('menuWatch is in the plugin', WATCH !== null);
@@ -320,26 +307,27 @@ function rig(opts) {
   opts = opts || {};
   const said = [];
   const logs = [];
-  const state = { fg: opts.fg, introOff: !!opts.introOff, went: !!opts.went };
+  const state = { fg: opts.fg };
   const sp = { win32: opts.noWin32 ? undefined : { foregroundWindow: function () { return state.fg; } } };
   const T = { js: function (s) { said.push(s); } };
   const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
   const make = new Function('sp', 'T', 'log', 'state',
-    'let menuFgAt = 0, menuFgWas = null, menuStayAt = 0;\n' +
-    'let menuIntroOff = state.introOff, menuWent = state.went;\n' +
+    // The last three are only for an older copy (FRONT=), whose menuWatch
+    // read them; this one reads none.
+    'let menuFgAt = 0, menuFgWas = null, menuStayAt = 0, menuIntroOff = false, menuWent = false;\n' +
     WATCH + '\n}\n' +
-    'return { watch: menuWatch, went: function (v) { menuWent = v; } };');
+    'return { watch: menuWatch };');
   const api = make(sp, T, log, state);
   return {
     said: said, logs: logs, state: state,
     tick: function (now) { api.watch(now); },
-    went: api.went,
     keysSaid: function () {
       return said.filter(function (s) { return s.indexOf('thornswoodSelect.keys(') >= 0; })
                  .map(function (s) { return s.indexOf('keys(true)') >= 0; });
     },
-    stays: function () { return said.filter(function (s) { return s.indexOf('"stay"') >= 0; }).length; },
-    choosings: function () { return said.filter(function (s) { return s.indexOf('"choosing"') >= 0; }).length; }
+    words: function () {
+      return said.filter(function (s) { return s.indexOf('"stay"') >= 0 || s.indexOf('"choosing"') >= 0; }).length;
+    }
   };
 }
 
@@ -349,7 +337,7 @@ const OTHER = { isGame: false, exe: 'Discord.exe', title: 'Discord' };
 if (WATCH) {
   // The keyboard answer.
   {
-    const r = rig({ fg: OTHER, introOff: true });
+    const r = rig({ fg: OTHER });
     r.tick(10000);
     yes('with the keys going to another window the page is told to ignore them',
         r.keysSaid().length === 1 && r.keysSaid()[0] === false);
@@ -369,44 +357,28 @@ if (WATCH) {
         r.logs.filter(function (l) { return l.indexOf('going to the game') >= 0; }).length === 1);
   }
   {
-    const r = rig({ fg: GAME, introOff: true });
+    const r = rig({ fg: GAME });
     r.tick(10000);
     r.tick(10500);
     yes('it asks Windows once a second and not on every tick', r.keysSaid().length === 1);
   }
   {
-    const r = rig({ noWin32: true, introOff: true });
+    const r = rig({ noWin32: true });
     r.tick(10000);
     r.tick(20000);
     yes('a client with no win32 to ask is never told either way, so the page keeps what it had',
         r.keysSaid().length === 0);
   }
 
-  // The wait.
+  // The wait: nothing to say to the client, however long the choice is up.
   {
-    const r = rig({ fg: GAME, introOff: false });
-    r.tick(10000);
-    yes('with the scroll on, the first pass tells the client to wait', r.stays() === 1);
-    r.tick(15000);
-    yes('and not again inside ten seconds', r.stays() === 1);
-    r.tick(20001);
-    yes('and again after ten seconds', r.stays() === 2);
-    yes('and Continue has not been pressed, so nothing says the choice has started',
-        r.choosings() === 0);
-    r.went(true);
-    r.tick(30002);
-    yes('once Continue has been pressed both words go out together',
-        r.stays() === 3 && r.choosings() === 1);
-  }
-  {
-    const r = rig({ fg: GAME, introOff: true });
+    const r = rig({ fg: GAME });
     r.tick(10000);
     r.tick(30000);
     r.tick(60000);
-    yes('with the scroll switched off the front says nothing, so the three minutes stand',
-        r.stays() === 0 && r.choosings() === 0);
-    yes('and it still answers about the keyboard, which is not the scroll\'s business',
-        r.keysSaid().length === 3);
+    r.tick(600000);
+    yes('ten minutes at the choice and the front tells the client nothing', r.words() === 0);
+    yes('and it still answers about the keyboard', r.keysSaid().length === 4);
   }
 }
 
@@ -420,4 +392,4 @@ yes('and the page hands the front a way in that the front uses by that name',
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

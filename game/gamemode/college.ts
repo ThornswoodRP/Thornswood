@@ -74,8 +74,8 @@
   the character is not in it, because the server does not see those. The
   moment it ends is kept on the character, so a relog or a restart does not
   end it early. Waiting the 30 minutes clears it. The page's other clear, a
-  cooked meal and a bed, waits for the cooked meal (#1382), which the server
-  does not know yet.
+  cooked meal followed by a bed rest, uses the needs block's accepted cooked
+  meal and the beds block's new validated rest session (#6239).
 */
 (function () {
   'use strict';
@@ -243,8 +243,9 @@
       '    var pc = sp.Game.getPlayer();',
       '    if (!pc) { return; }',
       '    st.thornswoodTakeAt = v.at;',
+      '    var formOf = ' + clientFormOfDesc() + ';',
       '    for (var i = 0; i < v.ids.length; i++) {',
-      '      var spell = sp.Spell.from(sp.Game.getFormEx(v.ids[i]));',
+      '      var spell = sp.Spell.from(formOf(sp, v.ids[i]));',
       '      if (spell && pc.hasSpell(spell)) { pc.removeSpell(spell); }',
       '    }',
       '  } catch (e) { }',
@@ -320,10 +321,12 @@
     var s = C.stateOf(actorId);
     var take = [], names = [];
     for (var i = 0; i < ids.length; i++) {
-      if (!ids[i] || take.indexOf(ids[i]) !== -1) { continue; }
+      if (!ids[i]) { continue; }
       var desc = descOfId(ids[i]);
-      var kind = desc ? spellKind(ids[i]) : null;
-      if (desc && offBook(s, desc, kind)) { take.push(ids[i]); names.push(kind.name); }
+      if (!desc || take.indexOf(desc) !== -1) { continue; }
+      var kind = spellKind(ids[i]);
+      // The order names each spell by its plugin, never the raw id (#6245).
+      if (offBook(s, desc, kind)) { take.push(desc); names.push(kind.name); }
     }
     if (!take.length) { return; }
     try { mp.set(actorId, TAKE_PROPERTY, { ids: take, at: now() }); } catch (e) { clog(hex(actorId), 'could not order', names.join(', '), 'taken back:', e); return; }
@@ -494,7 +497,7 @@
     }
     if (!rec || rec.until || t >= rec.start + STRAIN.window * 1000) {
       rec = strain[actorId] = { start: t, n: 0, until: 0 };
-      setTimeout(guardOf('strainWindow', function () {
+      setTimeout(guard('strainWindow', function () {
         if (strain[actorId] === rec && !rec.until) { delete strain[actorId]; push(actorId); }
       }), STRAIN.window * 1000 + 50);
     }
@@ -504,15 +507,13 @@
       clog(hex(actorId), 'restoration refused for', STRAIN.refused, 'seconds after', rec.n, 'casts');
       tell(actorId, 'Your restoration is strained: for ' + STRAIN.refused + ' seconds no restoration spell takes, ' +
            'and your stamina and health come back slower.');
-      setTimeout(guardOf('strainRefused', function () {
+      setTimeout(guard('strainRefused', function () {
         if (strain[actorId] === rec) { delete strain[actorId]; push(actorId); }
       }), STRAIN.refused * 1000 + 50);
     }
     push(actorId);
     return rec;
   }
-
-  function guardOf(name, fn) { return (typeof guard === 'function') ? guard(name, fn) : fn; }
 
   // ------------------------------------------------------------ withered --
   var WITHERED = {
@@ -532,12 +533,14 @@
     return {
       drank: Array.isArray(rec.drank) ? rec.drank.filter(isFinite) : [],
       cast: Array.isArray(rec.cast) ? rec.cast.filter(isFinite) : [],
-      until: Number(rec.until) || 0
+      until: Number(rec.until) || 0,
+      mealAt: Number(rec.mealAt) || 0
     };
   }
 
   function witheredWrite(actorId, rec) {
-    try { mp.set(actorId, WITHERED_PROPERTY, rec); } catch (e) { clog('could not write withered for', hex(actorId) + ':', e); }
+    try { mp.set(actorId, WITHERED_PROPERTY, rec); return true; }
+    catch (e) { clog('could not write withered for', hex(actorId) + ':', e); return false; }
   }
 
   /** True while this person is withered. */
@@ -545,12 +548,36 @@
     return witheredRead(actorId).until > (at || now());
   }
 
+  // Only an accepted cooked meal during this withering can precede its cure.
+  function cookedMeal(actorId) {
+    if (!personOf(actorId)) { return false; }
+    var rec = witheredRead(actorId), t = now();
+    if (rec.until <= t) { return false; }
+    rec.mealAt = t;
+    return witheredWrite(actorId, rec);
+  }
+
+  // Called only for a new rest in validated bed furniture, including bedrolls.
+  function bedRested(actorId) {
+    if (!personOf(actorId)) { return false; }
+    var rec = witheredRead(actorId), t = now();
+    if (rec.until <= t || rec.mealAt <= 0 || rec.mealAt > t ||
+        rec.mealAt < rec.until - WITHERED.minutes * 60000) { return false; }
+    rec.until = 0;
+    rec.mealAt = 0;
+    if (!witheredWrite(actorId, rec)) { return false; }
+    delete witherTimers[actorId];
+    tell(actorId, 'Your meal and bed rest have cleared the withering. Your health and magicka are your own again.');
+    push(actorId);
+    return true;
+  }
+
   /* The end of it, on its own clock, and the map written again when it comes. */
   function armWithered(actorId, until) {
     if (witherTimers[actorId] && witherTimers[actorId].until === until) { return; }
     var mine = { until: until };
     witherTimers[actorId] = mine;
-    setTimeout(guardOf('witheredEnds', function () {
+    setTimeout(guard('witheredEnds', function () {
       if (witherTimers[actorId] !== mine) { return; }
       delete witherTimers[actorId];
       if (witheredRead(actorId).until > now()) { return; }
@@ -575,6 +602,7 @@
     var set = rec.drank.length >= WITHERED.potions || rec.cast.length >= WITHERED.casts;
     if (set) {
       rec.until = t + WITHERED.minutes * 60000;
+      rec.mealAt = 0;
       rec.drank = [];
       rec.cast = [];
     }
@@ -672,7 +700,7 @@
     reanimates: reanimates, hit: hit,
     isRestoration: isRestoration, cast: cast, effects: effects, strain: strain,
     WITHERED: WITHERED, WITHERED_PROPERTY: WITHERED_PROPERTY, drank: drank, isWithered: isWithered,
-    witheredAtLogin: witheredAtLogin,
+    witheredAtLogin: witheredAtLogin, cookedMeal: cookedMeal, bedRested: bedRested,
     takeScript: takeScript, laydownScript: laydownScript
   };
   clog('ready');

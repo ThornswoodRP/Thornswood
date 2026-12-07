@@ -76,7 +76,7 @@ passed = 0
 failed = 0
 
 
-def check(what, cond):
+def check(what, cond, said=None):
     global passed, failed
     if cond:
         passed += 1
@@ -84,6 +84,10 @@ def check(what, cond):
     else:
         failed += 1
         print('FAIL  ' + what)
+        # What the install said, so a failure on a runner names what it saw.
+        if said is not None:
+            for line in (said if isinstance(said, list) else [json.dumps(said)])[-40:]:
+                print('      | ' + str(line))
 
 
 def skip(what):
@@ -199,7 +203,7 @@ check('the steps refuse to install with no note of what was accepted',
       'Setup found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
 check('the install folder is recorded only once it finished',
       re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root\);', win) is not None)
-check('a stop is said, and where its log is', 'Everything it said is below, and saved in ' in win and '"STOP. "' in win)
+check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Everything it said is below, and saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
 
 # The own folder card says what the launcher's Settings says.
 about = 'Runs Thornswood from a Skyrim folder of its own, made from what Vortex has deployed while the Thornswood profile is on.'
@@ -222,7 +226,7 @@ check('a config.json with no MakeOwnGame reads as ticked: only an explicit false
 
 # Skyrim still running.
 check('Skyrim and the script extender loader are looked for', '"SkyrimSE", "skse64_loader"' in sky)
-check('the game is asked to close itself first', sky.find('CloseMainWindow') != -1 and sky.find('CloseMainWindow') < sky.find('askYesNo('))
+check('the game is asked before anything is sent to it (#4705)', sky.find('askYesNo(CloseRequestQuestion(') != -1 and sky.find('askYesNo(CloseRequestQuestion(') < sky.find('p.CloseMainWindow()'))
 check('every Kill sits after the Yes or No', sky.find('.Kill(') > sky.find('askYesNo(') > 0)
 check('No stops with nothing installed', 'Skyrim is still open, so nothing was installed and nothing was ' in sky)
 check('the question names what runs and what each answer does',
@@ -232,7 +236,8 @@ check('no anti-debug call', not re.search(r'IsDebuggerPresent|CheckRemoteDebugge
 
 # A copy that fails stops, naming both folders (#2201).
 check('a file that will not copy stops the install, naming both',
-      re.search(r'throw Die\("Could not copy " \+ from \+ " to " \+ dest', steps) is not None)
+      re.search(r'throw CopyFailed\(from, dest, e\)', steps) is not None
+      and re.search(r'Die\("Could not copy " \+ from \+ " to " \+ dest', steps) is not None)
 check('a hard-linked name in a made folder comes off before the copy (#1233)',
       steps.find('RemoveSharedNames(payload, files, gameDir)') != -1
       and steps.find('RemoveSharedNames(payload, files, gameDir)') < steps.find('CopyPayload(payload, files, gameDir)'))
@@ -260,7 +265,7 @@ static class Driver
                 var c = new InstallChoice { Root = a[1], Package = a[2], SteamRoot = a[3], SteamGame = a[4], MakeOwnGame = a[5] == "1", VortexGame = a[6] };
                 var lines = new List<string>();
                 double last = -2;
-                var s = new InstallSteps(c, lines.Add, f => last = f);
+                var s = new InstallSteps(c, lines.Add, f => last = f, q => true);
                 try { s.Run(); w.WriteNull("stop"); }
                 catch (InstallStop e) { w.WriteString("stop", e.Message); }
                 w.WriteNumber("bad", s.Bad);
@@ -342,11 +347,13 @@ dotnet = find_dotnet()
 if not dotnet:
     skip('the steps run against stand-in folders: no .NET SDK on this machine')
 else:
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix='ts-4824-'))
+    # Resolved, so a TEMP given in its 8.3 short form, as GitHub's Windows
+    # runners give it, is the long path the install says back (#5840).
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix='ts-4824-')).resolve()
     try:
         proj = tmp / 'runner'
         proj.mkdir()
-        files = ';'.join(str(APP / n) for n in ['InstallSteps.cs', 'InstallAgreements.cs', 'InstallPlace.cs', 'InstallShortcut.cs', 'Config.cs', 'LooseString.cs'])
+        files = ';'.join(str(APP / n) for n in ['InstallSteps.cs', 'InstallAgreements.cs', 'InstallPlace.cs', 'InstallShortcut.cs', 'Config.cs', 'LooseString.cs', 'Failure.cs', 'PathFence.cs', 'WholeFile.cs'])
         write(proj / 'runner.csproj', f'''<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -372,6 +379,17 @@ else:
         runner = proj / 'bin' / 'runner.dll'
         appdata = tmp / 'appdata'
         env = dict(os.environ, XDG_DATA_HOME=str(appdata), DOTNET_CLI_TELEMETRY_OPTOUT='1')
+        # The install checks the load order in the person's own LocalAppData.
+        # Elsewhere XDG_DATA_HOME moves that into the fixture, which writes a
+        # plugins.txt there. On Windows it is the known folder, which no
+        # setting of this process moves, so the harness only reads whether
+        # this PC has one and never writes there (#5840): a PC where Skyrim
+        # ran has one, a fresh runner does not.
+        if os.name == 'nt':
+            load_order = (pathlib.Path(os.environ.get('LOCALAPPDATA', '')) / 'Skyrim Special Edition' / 'plugins.txt').exists()
+        else:
+            load_order = True
+        print('      the load order the install will find: ' + ('a plugins.txt' if load_order else 'none, as on a PC where Skyrim never ran'))
 
         def run(*args):
             r = subprocess.run([dotnet, str(runner)] + [str(x) for x in args], capture_output=True, text=True, env=env)
@@ -379,13 +397,18 @@ else:
                 print(r.stdout[-2000:], r.stderr[-2000:])
             return json.loads(r.stdout)
 
-        def fixture(name, made=False, leftover=False, accepted=True, plugins=True, mp=True):
+        # The Steam copy holds only Bethesda's files unless a case says
+        # otherwise: setup replaces nothing there that Thornswood did not
+        # install (the rule test-4697-setup-ownership.ps1 holds), so a
+        # Thornswood.esp from Vortex is its own case below (#5840).
+        def fixture(name, made=False, leftover=False, accepted=True, plugins=True, mp=True, vortex=False):
             base = tmp / name
             steam = base / 'Steam'
             game = steam / 'steamapps' / 'common' / 'Skyrim Special Edition'
             write(game / 'SkyrimSE.exe', 'not 1.6.1170')
             write(game / 'Data' / 'Skyrim.esm', 'bethesda')
-            write(game / 'Data' / 'Thornswood.esp', 'an older one, from Vortex')
+            if vortex:
+                write(game / 'Data' / 'Thornswood.esp', 'an older one, from Vortex')
             pkg = base / 'package'
             if mp:
                 write(pkg / 'Game' / 'Data' / 'SKSE' / 'Plugins' / 'MpClientPlugin.dll', 'client')
@@ -395,7 +418,7 @@ else:
             write(pkg / 'SOURCE CODE.txt', 'where the source is')
             write(pkg / 'GPL-3.0.txt', 'gpl')
             write(pkg / 'licences' / 'lib-a.txt', 'a')
-            write(pkg / 'config.json', json.dumps({'Server': 'thornswood.net', 'Password': '', 'Channel': 'dev'}))
+            write(pkg / 'config.json', json.dumps({'ServerAddress': 'thornswood.net', 'Password': '', 'Channel': 'dev'}))
             root = base / 'Thornswood'
             write(root / 'config.json', '\ufeff' + json.dumps({'Password': 'kept', 'Theme': 'Forge'}))
             write(root / 'licences' / 'old-lib.txt', 'gone after')
@@ -422,6 +445,13 @@ else:
         check('not chosen: Profile/installed-into-game.txt lists exactly what went in',
               sorted(x.replace('\\', '/') for x in listed) == sorted(['Data/Platform/UI/build.js', 'Data/SKSE/Plugins/MpClientPlugin.dll', 'Data/Thornswood.esp']))
         check('not chosen: Bethesda\'s files are not touched', (game / 'Data' / 'Skyrim.esm').read_text() == 'bethesda')
+        vroot, vpkg, vsteam, vgame = fixture('vortex', vortex=True)
+        rv = run('install', vroot, vpkg, vsteam, vgame, '0', '')
+        check('not chosen, over a Thornswood.esp Thornswood did not install: it stops and says why (' + str(rv['stop']) + ')',
+              rv['stop'] is not None and 'because Thornswood did not install it' in str(rv['stop']))
+        check('  and the file from Vortex is left as it was, with nothing else put in',
+              (vgame / 'Data' / 'Thornswood.esp').read_text() == 'an older one, from Vortex'
+              and not (vgame / 'Data' / 'SKSE').exists() and not (vroot / 'Profile' / 'installed-into-game.txt').exists())
         cfg_raw = (root / 'config.json').read_bytes()
         cfg = json.loads(cfg_raw)
         check('config.json: MakeOwnGame false when the box was unticked, and no Vortex folder', cfg.get('MakeOwnGame') is False and 'VortexGame' not in cfg)
@@ -431,7 +461,7 @@ else:
               run('config', tmp / 'nokey' / 'config.json')['makeOwnGame'] is True)
         check('config.json: a blank field never wipes a filled one', cfg.get('Password') == 'kept')
         check('config.json: what was on the disk stays and the package\'s new fields come in',
-              cfg.get('Theme') == 'Forge' and cfg.get('Server') == 'thornswood.net' and cfg.get('Channel') == 'dev')
+              cfg.get('Theme') == 'Forge' and cfg.get('ServerAddress') == 'thornswood.net' and cfg.get('Channel') == 'dev')
         check('config.json: UTF-8 with no byte order mark', not cfg_raw.startswith(b'\xef\xbb\xbf'))
         check('the profile folders are made', all((root / 'Profile' / d).is_dir() for d in ['MyGames', 'LocalAppData', 'Default', 'MyGames/Saves']))
         check('applied.txt is laid down and counted', (root / 'Profile' / 'applied.txt').exists() and '  2 updates marked as already in this build' in r['lines'])
@@ -444,10 +474,22 @@ else:
               and "  [next] Game 1.6.1170  the launcher's Downgrade button fixes this" in r['lines'])
         check('the script extender and the address library are the collection\'s, next',
               '  [next] Script Extender  the collection installs this' in r['lines']
-              and '  [next] Address library  the collection installs this' in r['lines'] and r['later'] == 3)
-        check('the multiplayer client and the load order are checked', '  [ok]   Multiplayer' in r['lines'] and '  [ok]   Load order' in r['lines'])
-        check('it ends with the script\'s words', 'Installed. 3 things still to come from the collection, which is the next step.' in r['lines']
-              and 'Make a character named after yourself, save once, then connect.' in r['lines'])
+              and '  [next] Address library  the collection installs this' in r['lines'] and r['later'] == (3 if load_order else 4),
+              r['lines'] + ['later: ' + str(r['later'])])
+        check('the multiplayer client and the load order are checked', '  [ok]   Multiplayer' in r['lines']
+              and ('  [ok]   Load order' if load_order else '  [next] Load order  the collection installs this') in r['lines'], r['lines'])
+        check('it ends with the launcher\'s steps in the launcher\'s order, Downgrade first for a wrong build (#4496)',
+              # What the first Play or the made folder builds is said after
+              # the steps (#6339), so they are read from "Installed." on.
+              'Installed.' in r['lines']
+              and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in the launcher:',
+                                    '  1. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.',
+                                    '  2. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.',
+                                    '  3. Press Connect Discord at the bottom of the left sidebar.',
+                                    '  4. Press Play.', '']
+              and r['lines'][-1] == 'Opening Thornswood now.')
+        check('the closing lines no longer call the collection the next step, or ask for a save',
+              not any('which is the next step' in l or 'save once' in l for l in r['lines']))
         check('the bar ends full', r['last'] == 1)
         check('each step is headed as the script headed it',
               all(h in r['lines'] for h in ['Finding Skyrim', 'The base game', 'Installing the mods', 'Settings', 'Checking']))
@@ -491,7 +533,13 @@ else:
         check('made: the files are written into Game', (root / 'Game' / 'Data' / 'Thornswood.esp').read_text() == 'this build')
         check('made: the folder is not parked', not any(p.name.startswith('Game-old-') for p in root.iterdir()))
         check('made: nothing goes into the Steam copy', tree(steam) == before)
-        check('made: it says the folder was updated in place', "Thornswood's own folder was updated in place." in r['lines'])
+        if load_order:
+            check('made: it says the folder was updated in place', "Thornswood's own folder was updated in place." in r['lines'], r['lines'])
+        else:
+            # Once the own folder is made, Vortex has deployed, so no plugin
+            # list is a broken install (#4680).
+            check('made, with no load order on this PC: that is a failed check, said, and not called installed',
+                  '  [MISS] Load order' in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
 
         # -- an old Game folder with no record: parked, nothing deleted
         root, pkg, steam, game = fixture('leftover', leftover=True)
@@ -547,7 +595,7 @@ else:
               v['why'] is not None and v['why'].startswith('Vortex has not deployed into ')
               and 'the record Vortex leaves in every folder it deploys to, so nothing changed.' in owngame)
         v = run('vortex', '"' + str(vortex) + '"')
-        check('a deployed folder is taken, quotes off', v['why'] is None and v['full'] == str(vortex))
+        check('a deployed folder is taken, quotes off', v['why'] is None and v['full'] == str(vortex), dict(v, expected=str(vortex)))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

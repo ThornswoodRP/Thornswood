@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -53,8 +54,9 @@ namespace Thornswood
         /// (steam://exit, the same as Steam, Exit), waits for it to go, makes
         /// the change, and starts Steam again in the tray, on a pool thread so
         /// the window does not freeze while Steam shuts down. Once Steam has
-        /// been asked to exit it is started again whatever happens after, and
-        /// a Steam slower than a minute is waited for rather than left closed
+        /// been asked to exit it is started again whatever happens after,
+        /// unless somebody started it meanwhile (#5050), and a Steam slower
+        /// than a minute is waited for rather than left closed
         /// (#3600). Never while Skyrim runs, which needs Steam. No means not
         /// now (SteamUpdates.NotNow): nothing is remembered, so the next start
         /// writes it with Steam closed or asks again with Steam open. Play is
@@ -94,32 +96,45 @@ namespace Thornswood
         /// minute stayed closed. Now the minute only decides when the person
         /// is told Steam is still closing; the wait goes on until Steam has
         /// gone, and every way out after the exit request starts Steam again.
+        ///
+        /// Issue #5050: the wait is on the Steam asked to exit, and ends once
+        /// that has gone. A Steam started in the meantime is left running,
+        /// nothing is written under it, and Steam is started again only when
+        /// none runs, so only a Steam the launcher closed.
         /// </summary>
         static string CloseSteamAndHold(string manifest)
         {
             bool asked = false;
             string said;
+            // The Steam asked to exit, taken before it is asked: the wait is
+            // on these and no other (#5050).
+            List<Process> steam = SteamUpdates.Running();
             try
             {
-                asked = Downgrade.AskSteam("steam://exit", LogOnly);
+                asked = steam != null && Downgrade.AskSteam("steam://exit", LogOnly);
                 if (!asked)
                     said = "Steam could not be asked to close, so nothing was changed. " + SteamUpdates.How;
                 else
                 {
-                    bool closed = SteamUpdates.WaitClosed(60);
-                    if (!closed)
+                    SteamUpdates.Closing ended = SteamUpdates.WaitGone(steam, 60);
+                    if (ended == SteamUpdates.Closing.StillRunning)
                     {
                         SayFromPool(SteamUpdates.StillClosing);
-                        closed = SteamUpdates.WaitClosed(SteamUpdates.NoLimit);
+                        ended = SteamUpdates.WaitGone(steam, SteamUpdates.NoLimit);
                     }
-                    said = closed
+                    said = ended == SteamUpdates.Closing.Gone
                         ? SteamUpdates.Hold(manifest, false)
-                        : "Could not tell whether Steam had closed, so nothing was changed. " + SteamUpdates.How;
+                        : ended == SteamUpdates.Closing.Reopened
+                            ? SteamUpdates.Reopened
+                            : "Could not tell whether Steam had closed, so nothing was changed. " + SteamUpdates.How;
                 }
             }
-            catch (Exception ex) { said = "Could not change Steam's Updates setting for Skyrim: " + ex.Message + " " + SteamUpdates.How; }
-            // Steam was asked to exit, so it is started again whatever came after, as Yes said.
-            if (asked)
+            catch (Exception ex) { said = "Could not change Steam's Updates setting for Skyrim: " + Failure.Why("ShellSteamUpdates", ex) + ". " + SteamUpdates.How; }
+            finally { if (steam != null) foreach (Process p in steam) p.Dispose(); }
+            // Steam was asked to exit, so it is started again whatever came
+            // after, as Yes said: but only the Steam the launcher closed. One
+            // running now was started by somebody else, and is left to them.
+            if (asked && !SteamUpdates.SteamRunning())
             {
                 try { StartSteamAgain(); }
                 catch (Exception ex) { Swallow.Note("Shell.CloseSteamAndHold, starting Steam again", ex); }

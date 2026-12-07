@@ -56,15 +56,16 @@ $Limit = 8191
 
 function OnTheWire([string]$script) {
     # Exactly what goes on the command line: the switches, then the script as
-    # base64 of UTF-16, which is what -EncodedCommand takes. The box runs
-    # pwsh since #5356, but a new box's first script (Remote.ps1 -NewBox)
-    # still names powershell, the longer of the two, so that is the bound.
+    # base64 of UTF-16, which is what -EncodedCommand takes. Every script runs
+    # in pwsh on the box since #5356, a new box's first ones included.
     $b = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
-    return ('powershell -NoProfile -EncodedCommand ').Length + $b.Length
+    return ('pwsh -NoProfile -EncodedCommand ').Length + $b.Length
 }
 
 $files = Get-ChildItem -Path $ToolsPath -Filter *.ps1 -File -Recurse |
          Where-Object { $_.Name -ne 'test-remote-length.ps1' } |
+         # Not the scripts' own harnesses in scripts\tests (#5341).
+         Where-Object { $_.FullName -notmatch '[\\/]scripts[\\/]tests[\\/]' } |
          Sort-Object Name
 
 $sending = 0
@@ -113,7 +114,7 @@ foreach ($name in @('Install-Voice.ps1', 'Check-Site.ps1')) {
     if (-not (Test-Path -LiteralPath $p)) { Yes "$name is there" $false; continue }
     $t = Get-Content -LiteralPath $p -Raw
     # Through Send-Script.ps1 since #1070, which sends a long script as a file
-    # and removes it (tests\test-send-script.ps1), or with a guard of its own.
+    # and removes it (scripts\tests\test-send-script.ps1), or with a guard of its own.
     $viaHelper = ($t -match 'Invoke-ThornswoodRemote -Target' -and $t -match "Send-Script\.ps1'\)")
     Yes "$name still sends a long script as a file" ($viaHelper -or $t -match '\$cmd\.Length -le')
     Yes "$name still cleans up what it sent" ($viaHelper -or $t -match 'Remove-Item -LiteralPath')

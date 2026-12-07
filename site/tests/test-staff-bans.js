@@ -39,7 +39,6 @@ const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
-const net = require('net');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('../../tests/site-files');
@@ -79,9 +78,9 @@ fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
 }, null, 2));
 const DATA = path.join(dir, 'data');
 fs.writeFileSync(path.join(DATA, 'linked.json'), JSON.stringify({
-  [STAFF_D]: { id: STAFF_D, name: 'Aela', profiles: [1001] },
-  [BJORN_D]: { id: BJORN_D, name: 'Bjorn', profiles: [2002, 2003] },
-  [NOBODY_D]: { id: NOBODY_D, name: 'Nobody', profiles: [3003] }
+  [STAFF_D]: { id: STAFF_D, name: 'Aela', profiles: [1001], chars: [{ id: 1001, slot: 1 }] },
+  [BJORN_D]: { id: BJORN_D, name: 'Bjorn', profiles: [2002, 2003], chars: [{ id: 2002, slot: 1 }, { id: 2003, slot: 2 }] },
+  [NOBODY_D]: { id: NOBODY_D, name: 'Nobody', profiles: [3003], chars: [{ id: 3003, slot: 1 }] }
 }));
 const readData = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (e) { return d; } };
 
@@ -89,12 +88,6 @@ const gameDir = path.join(dir, 'game');
 const PRIV = path.join(gameDir, 'private');
 fs.mkdirSync(PRIV, { recursive: true });
 
-function freePort() {
-  return new Promise((ok) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
 function request(port, method, where, headers, body) {
   return new Promise((ok) => {
     const data = body === undefined ? '' : (typeof body === 'string' ? body : JSON.stringify(body));
@@ -112,39 +105,6 @@ function request(port, method, where, headers, body) {
     });
     r.on('error', () => ok({ status: 0, j: null }));
     r.end(data);
-  });
-}
-/*
-  Waits for the site's own "[thornswood-docs] listening on ...:port" line, so
-  nothing is asked of the port before this run's site holds it (#1727). The
-  port came from the system and was let go again, and builds run side by side
-  on the VPS: if something takes it in between, the site stops on EADDRINUSE,
-  and polling the port would have read whatever holds it as this site. The
-  error says which, with what the site printed.
-*/
-function listening(srv, port) {
-  return new Promise((ok, bad) => {
-    let out = '';
-    const said = (d) => {
-      out += d;
-      const m = /\[thornswood-docs\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
-    };
-    const more = (d) => { out += d; };
-    const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
-                                         'the site stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the site did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
-      srv.stdout.removeListener('data', said);
-      srv.stderr.removeListener('data', more);
-      srv.removeListener('close', gone);
-      if (err) { bad(err); } else { ok(); }
-    }
-    srv.stdout.on('data', said);
-    srv.stderr.on('data', more);
-    srv.on('close', gone);
   });
 }
 /* The hub's sign in cookie, made the way the site's Discord callback makes it. */
@@ -199,7 +159,7 @@ function loadStaff() {
   };
   const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
     'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors',
-    STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
+    require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
   // No voice service here: the silence push goes to a port nothing listens on.
   w.api = run(mp, require, g, { log() { } }, URL, Buffer,
     function () { w.logs.push(Array.prototype.join.call(arguments, ' ')); },
@@ -225,13 +185,13 @@ async function until(cond, ms) {
 const modlog = () => { try { return fs.readFileSync(path.join(gameDir, 'for-bot', 'moderation.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)); } catch (e) { return []; } };
 
 (async function main() {
-  const port = await freePort();
+  let port = 0;
   const site = spawn(process.execPath, [path.join(dir, 'server.js')], {
     cwd: dir, stdio: ['ignore', 'pipe', 'pipe'],
-    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: String(port), THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1' })
+    env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1' })
   });
   try {
-    yes('the scratch site starts', await listening(site, port).then(() => true));
+    yes('the scratch site starts', await siteFiles.listening(site).then((r) => (port = r.port, r)).then(() => true));
     const K = { 'X-Thornswood-Key': KEY };
     const game = (what, body, headers) => request(port, 'POST', '/api/staff/game/' + what, headers === undefined ? K : headers, body);
     const allowed = () => request(port, 'GET', '/api/allowed', K);
@@ -408,7 +368,7 @@ const modlog = () => { try { return fs.readFileSync(path.join(gameDir, 'for-bot'
       return null;
     }
     const escM = /var esc = function \(s\) \{[\s\S]*?\n\};/.exec(page);
-    const fns = ['banUntil', 'byLine', 'charName', 'charLine', 'linkedNotes', 'lengthPick',
+    const fns = ['banUntil', 'byLine', 'charName', 'charLine', 'pcLine', 'linkedNotes', 'lengthPick',
                  'linkedControls', 'looseBans'].map(grab);
     yes('the page has a Notes line and its controls', !!escM && fns.every(Boolean));
     if (escM && fns.every(Boolean)) {
@@ -443,8 +403,37 @@ const modlog = () => { try { return fs.readFileSync(path.join(gameDir, 'for-bot'
     }
 
     // ------------------------------------------------ 4. the door keeps them --
-    const doorWrite = src.slice(src.indexOf('mp.writeFileWhole(FILE, JSON.stringify({'), src.indexOf("note: 'Written by the gamemode from the site."));
-    yes('the door writes the site\'s bans into allowed.json', /bans: Array\.isArray\(doc\.bans\) \? doc\.bans : \[\]/.test(doorWrite));
+    const doorStart = src.indexOf('// ==== thornswood door ====');
+    const doorEnd = src.indexOf('// ==== end thornswood door ====');
+    const runDoor = new Function('require', 'mp', 'setInterval', 'clearInterval', 'console', 'globalThis',
+      src.slice(doorStart, doorEnd));
+    const doorFs = Object.assign({}, fs, {
+      readFileSync(file, ...args) {
+        if (file === 'server-settings.json') return JSON.stringify({ dataDir: gameDir, privDir: PRIV });
+        return fs.readFileSync(file, ...args);
+      }
+    });
+    const expectedBans = (await allowed()).j.bans;
+    let written = null;
+    runDoor((name) => {
+      if (name === 'fs') return doorFs;
+      if (name === 'path') return path;
+      if (name === 'https') return {
+        get(url, options, callback) {
+          if (url !== 'http://127.0.0.1:' + port + '/api/allowed') throw new Error('unexpected door URL');
+          return http.get(url, options, callback);
+        }
+      };
+      throw new Error('unexpected door module: ' + name);
+    }, {
+      writeFileWhole(file, content) {
+        fs.writeFileSync(file, content, 'utf8');
+        if (file === path.join(PRIV, 'allowed.json')) written = JSON.parse(content);
+      }
+    }, () => 0, () => {}, { log() {} }, {});
+    yes('the door writes the site\'s bans into allowed.json',
+        await until(() => written) && expectedBans.some((ban) => ban.profiles.includes(7007)) &&
+        JSON.stringify(written.bans) === JSON.stringify(expectedBans));
     const W = (() => { const m = src.match(/const WORDS = (\[[\s\S]*?\]);/); return m ? new Function('return ' + m[1])() : []; })();
     const PW = (() => { const m = src.match(/const PLAYER_WORDS = (\[[\s\S]*?\]);/); return m ? new Function('return ' + m[1])() : []; })();
     yes('the server answers /ban, /unban and /note, and does not offer them to everybody',
@@ -457,6 +446,5 @@ const modlog = () => { try { return fs.readFileSync(path.join(gameDir, 'for-bot'
     console.log('');
     console.log(pass + ' passed, ' + fail + ' failed');
     process.exitCode = fail ? 1 : 0;
-    setTimeout(() => process.exit(process.exitCode), 1000).unref();
   }
 })();

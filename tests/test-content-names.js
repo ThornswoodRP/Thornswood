@@ -177,7 +177,7 @@ function withDescription(buf, text) {
 }
 const committedDescription = description(committed.head);
 yes('the committed plugin\'s header describes it as Thornswood\'s: ' + JSON.stringify(committedDescription),
-    !!committedDescription && /^Thornswood's crafting and gathering content: /.test(committedDescription));
+    !!committedDescription && /^Thornswood's content: /.test(committedDescription));
 yes('the other server\'s name is nowhere in the committed plugin, header and records, compressed included',
     everyByte(committed).indexOf(OTHER_NAME) < 0);
 
@@ -336,4 +336,4 @@ try {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

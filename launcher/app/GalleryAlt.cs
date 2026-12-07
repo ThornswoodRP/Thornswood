@@ -14,7 +14,7 @@ namespace Thornswood
     /// site refuses anything else and keeps nothing, so the launcher asks the
     /// same before a byte is read or sent.
     ///
-    /// Nothing from Avalonia or the network, so tests\test-4575-gallery-alt.ps1
+    /// Nothing from Avalonia or the network, so launcher\tests\test-4575-gallery-alt.ps1
     /// can compile this on its own.
     /// </summary>
     static class GalleryAlt
@@ -34,7 +34,7 @@ namespace Thornswood
             string text = sb.ToString().Trim();
             if (text.Length == 0)
             {
-                why = "Say in a few words what the picture shows. It is what someone using a screen reader hears in its place.";
+                why = "Say in a few words what the picture or video shows. A screen reader uses this description.";
                 return null;
             }
             if (text.Length > Most)

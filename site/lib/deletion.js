@@ -13,11 +13,12 @@ module.exports = { applyDeletionRequests };
 const fs     = require('fs');
 const path   = require('path');
 const { DATA, UP } = require('./base');
-const { INBOX, putJson, RULES_OK } = require('./store');
+const { INBOX, PRAYERS, putJson, RULES_OK } = require('./store');
 const { GALLERY, GPENDING, GREPORTS, UPMETA } = require('./uploads');
 const { LINKED } = require('./discord');
 const { ROSTER } = require('./roster');
 const { ATTEMPTS } = require('./signins');
+const { PCS } = require('./pcs');
 const { SESSIONS, SLOGS } = require('./sessions');
 const { TROUBLE_FILE } = require('./trouble');
 const { SETTINGS } = require('./your-settings');
@@ -85,8 +86,8 @@ function applyDeletionRequests() {
   }
 
   const SPEC = [
-    ['linked', LINKED, {}], ['rules', RULES_OK, {}], ['signins', ATTEMPTS, []], ['sessions', SESSIONS, []],
-    ['trouble', TROUBLE_FILE, []], ['roster', ROSTER, {}], ['inbox', INBOX, []], ['pending', GPENDING, []],
+    ['linked', LINKED, {}], ['rules', RULES_OK, {}], ['signins', ATTEMPTS, []], ['pcs', PCS, []], ['sessions', SESSIONS, []],
+    ['trouble', TROUBLE_FILE, []], ['roster', ROSTER, {}], ['inbox', INBOX, []], ['prayers', PRAYERS, []], ['pending', GPENDING, []],
     ['gallery', GALLERY, []], ['reports', GREPORTS, []], ['umeta', UPMETA, {}], ['settings', SETTINGS, {}]
   ];
   const f = {};
@@ -124,6 +125,7 @@ function applyDeletionRequests() {
       if (keep.length !== f[k].v.length) { gone(label, f[k].v.length - keep.length); f[k].v = keep; f[k].dirty = true; }
     };
     filter('signins', (x) => !(isObj(x) && String(x.id) === id), 'sign-in rows');
+    filter('pcs', (x) => !(isObj(x) && String(x.id) === id), 'PC rows');
     const kept = new Set(), ended = new Set();
     filter('sessions', (x) => {
       if (!(isObj(x) && String(x.who) === id)) return true;
@@ -147,6 +149,13 @@ function applyDeletionRequests() {
     }, 'failed-session alerts');
     const R = f.roster.v;
     if (isObj(R.who)) for (const k of Object.keys(R.who)) if (mine(k)) { delete R.who[k]; f.roster.dirty = true; gone('roster rows', 1); }
+    // Each server's own book too (#6904), the same rows kept apart.
+    if (isObj(R.books)) {
+      for (const s of Object.keys(R.books)) {
+        if (!isObj(R.books[s])) continue;
+        for (const k of Object.keys(R.books[s])) if (mine(k)) { delete R.books[s][k]; f.roster.dirty = true; }
+      }
+    }
     // A game server that has not started since still holds their rows and
     // sends them every five minutes; this mark is what /api/roster refuses
     // them by, until every server has let go (#3677).
@@ -170,6 +179,7 @@ function applyDeletionRequests() {
       const sent = String(x.discordId || '') === id || mine(x.profileId);
       return !sent || x.kind === 'report' || x.ticket === 'report';
     }, 'tickets, applications and calls for help');
+    filter('prayers', (row) => !isObj(row) || !mine(row.profileId), 'shrine prayers');
     const ok = (name) => /^[A-Za-z0-9._ -]+$/.test(name) && name !== 'uploads.json';
     filter('pending', (x) => {
       if (!(isObj(x) && String(x.discordId || '') === id)) return true;

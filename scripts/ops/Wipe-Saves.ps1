@@ -71,20 +71,51 @@
                              release list would end those stalls and put last
                              world's goods in the fresh world's drop boxes.
 
+    private\contracts.json   the signed contracts and the offers waiting
+                             (#4529), both names on each, so a fresh world
+                             would show the old world's characters' words.
+    private\hold-economy.json the hold economy counts (what was gathered,
+                             crafted, bought, sold and hauled, by day and hold).
+                             They name nobody, but every count is the old
+                             world's, and a full wipe starts the economy over.
+    private\orchard-plots.json and its .initialized mark, the orchard plots
+                             and what grows in each. Both go together, as the
+                             dungeon ledger's do: the mark without the file
+                             stops the orchards ("Saved orchard plots are
+                             missing"), and the next start makes a fresh one.
+    private\thalmor-patrol-slots.json the form id standing in each patrol
+                             slot. The forms are in the world set aside, so
+                             the register goes with them and the next start
+                             stands its patrols again on the fresh world.
+    private\cargo-pack-debits.json the takes from packs still being written
+                             down for fares, stall trades and ship and cart
+                             loads (#5908), one row per character. Each row
+                             names a character in the world set aside, so it
+                             goes aside with it; left, the fresh world would
+                             hold takes for characters that no longer exist.
+
   The first two were here from the start. property.json and farm-claims.json
   were added on 21 September: without them a fresh world would have come up
   with every house still claimed by somebody who no longer exists. The rest
-  were added on 17 October (#2351): each is a register the gamemode keeps
+  were added on 17 October (#2351), and contracts, the hold economy, the
+  orchards, the patrol slots and the pack debits on 29 November 2026, for the full wipe of
+  Main and Dev Patrick asked for on 28 November: each is a register the gamemode keeps
   that names characters, and a wipe that left them came up with offices, bed
   nights, roll places, book memberships and chest records held by
   characters that no longer exist, and with the embassy rolls pointing at
   form ids the new world hands to new characters.
 
-  TWO STAY. private\mod-settings.json is each person's mod menu choices,
+  THREE STAY. private\staff-restraints.json keeps timed silences. The wipe's
+  explicit release request clears only freeze/pending anchors at next start,
+  with a durable request receipt so a failed acknowledgement cannot clear a
+  later freeze. An unreadable book refuses that release and new admissions.
+  private\mod-settings.json is each person's mod menu choices,
   not the world, and a profile keeps its id through a wipe, so the menu
   stays as they set it. private\merchant-ledger.json is the guild traders'
   purses and shelves, and the merchant code refuses to start without it
-  (requireMerchantEvidence), so it is never moved by hand. A deleted
+  (requireMerchantEvidence), so it is never only moved: since 29 Nov 2026
+  it is put aside and a fresh one written in its place (FreshLedger, below),
+  and only its .initialized mark stays. A deleted
   character's supply waits, commission promises and waiting trade are let
   go by the purse service from the list (#2351, #2652), and so are a wiped
   character's (#2668): once everything is moved, each server gets a new
@@ -96,8 +127,8 @@
   part, is not among them, because mod-settings.json stays; it takes only
   what a profile holds, so Release-List marks it done when the list names
   no profile, which is so unless a deletion still waiting was carried over.
-  So only the merchant ledger waits on it, and the first start lets go and
-  deletes it. The fresh world hands those form ids to new characters, which
+  The merchant ledger and the explicit freeze-only clear wait on it; the
+  first start commits both before deleting it. The fresh world hands those form ids to new characters, which
   is why it is written before that start and not left to chance. A server
   whose move did not finish gets no list. Season, the benches and the door
   are the server's, not anybody's, and so are the world stage
@@ -108,7 +139,11 @@
   It does NOT delete anything. It stops the server, renames the storage out of
   the way with today's date on it, and starts the server again on an empty one.
   The old storage sits beside the new one for 30 days, which means a wipe you
-  regret at midnight is a rename away from being undone instead of gone. Then
+  regret at midnight is a rename away from being undone instead of gone. A
+  server that keeps its world in MongoDB (#6237) has it read out into the
+  same world-before-<stamp>\changeForms folder, one file per form, before the
+  database is emptied (World.ps1); undoing that one is Restore-Server.ps1's
+  step putting the folder back into the database. Then
   the game server's server-log.js deletes it, by the date in its name, and
   says so in server.log (#3620, Patrick's B: the privacy page says a
   character is kept until a wipe, and the copy is a character too).
@@ -141,6 +176,21 @@
 
     pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Dev'
 
+  And Main the same way, as its Wipe-Main verb (29 Nov 2026), which is a
+  live verb ("build" in verbs.json), so only Bramble starts it, on
+  Patrick's tap on its Main card in the Hermes Agents app:
+
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Main'
+
+  -Survey only says what would go, with the counts (the world's forms in
+  MongoDB, the character records, each register's size), and stops before
+  anything is stopped, held or moved, so it is safe with people on. It is
+  the dry run before a wipe. It is its own verb, Wipe-Survey, which only
+  reads, so a cloud session runs it for either server without a card:
+
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Survey -Server dev'
+    pwsh scripts/vps/Box-Run.ps1 -Line 'Wipe-Survey -Server main'
+
   Read-Host reads the console rather than standard input, so a wipe run from a
   script or from an agent cannot answer the question however it is fed: it comes
   back empty and the script stops with "Left alone.". That is the whole reason
@@ -162,7 +212,10 @@ param(
   [string]$Server = '',
   # Skip the typed confirmation. The list of what would go is still printed
   # first, so an unattended run still leaves a record of exactly what it took.
-  [switch]$Yes
+  [switch]$Yes,
+  # Only say what would go, the counts included, and stop: nothing is
+  # stopped, held or moved, so it runs with people on. See the header.
+  [switch]$Survey
 )
 
 
@@ -172,6 +225,8 @@ $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missin
 . (Join-Path $Here '..\vps\Vps.ps1')
 . (Join-Path $Here '..\vps\Send-Script.ps1')
 . (Join-Path $Here 'Release-List.ps1')
+# Where each server keeps its world (#6237): its world folder, or MongoDB.
+. (Join-Path $Here '..\deploy\World.ps1')
 # The hold it writes while the servers are stopped (#5155), so the watchdog
 # does not start them while their saves are moved.
 . (Join-Path $Here '..\vps\ServerHold.ps1')
@@ -193,12 +248,16 @@ function Remote($script) {
   return Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script $script
 }
 
-$stamp = (Get-Date).ToString('yyyyMMdd-HHmm')
+# yyyyMMdd-HHmmss, the stamp server-log.js reads to delete a set-aside copy
+# 30 days on (#3620). This was yyyyMMdd-HHmm until 29 Nov 2026, which that
+# rule never matched, so every wipe's copies were kept for good (#5169).
+$stamp = (Get-Date).ToString('yyyyMMdd-HHmmss')
 # What a wipe moves aside, in each server folder: the header says why each one.
 $Moves = @('world', 'private\characters.json', 'private\property.json', 'private\furniture.json', 'private\farm-claims.json',
            'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json',
            'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json',
-           'private\trade-carts.json',
+           'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
+           'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
            'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
            'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in
@@ -213,6 +272,60 @@ function Lit($a) { return (($a | ForEach-Object { "'" + ($_ -replace "'", "''") 
 $movesLit = Lit $Moves
 $wipeDoneLit = Lit $WipeDone
 
+<#
+  THE MERCHANT LEDGER STARTS OVER TOO (29 Nov 2026, the full wipe). It used
+  to be one of the registers a wipe keeps, and the merchant code refuses to
+  start without it (requireMerchantEvidence), so it is never just moved. But
+  kept, every guild trader came up on the fresh world with the old world's
+  purse and the goods people sold it, keys and deeds included, and its
+  pending transfers and commissions. So the wipe puts it aside like the rest
+  and writes a fresh one in its place, with the same entries, every one null:
+  a null entry is a trader nobody has traded with yet, and the first trade
+  gives it its starting purse (250) and an empty shelf (prepareState in
+  npc-merchant-purses.ts). That is allowed only when the deployed roster's
+  worldMode is 'alpha' (gamemode-tables\NPC_POPULATION_DATA.json): an
+  'existing' roster refuses a null purse for an active trader and the server
+  would not start, so on one the wipe stops before it stops anything. Its
+  .initialized mark stays, since the ledger is still there. The sha256 is the
+  one the gamemode checks: of JSON.stringify([version, entries]), which for
+  keys holding no quote, backslash or control character (refused here) is
+  exactly the text built below.
+#>
+$FreshLedger = @'
+function Read-ThornswoodMerchantStart([string]$Root) {
+  $mode = ''
+  foreach ($t in @((Join-Path $Root 'gamemode-tables\NPC_POPULATION_DATA.json'), (Join-Path $Root 'game\gamemode-tables\NPC_POPULATION_DATA.json'))) {
+    if (Test-Path -LiteralPath $t) {
+      try { $mode = [string]((Get-Content -LiteralPath $t -Raw | ConvertFrom-Json).merchantRoster.worldMode) } catch { return ('LEDGERERR|' + $Root + '|the NPC table at ' + $t + ' does not read') }
+      break
+    }
+  }
+  if ($mode -ne 'alpha') { return ('LEDGERERR|' + $Root + '|the deployed merchant roster''s worldMode is ''' + $mode + ''', not ''alpha'', so a fresh merchant ledger would stop the server starting') }
+  $f = Join-Path $Root 'private\merchant-ledger.json'
+  if (-not (Test-Path -LiteralPath $f)) { return ('LEDGERERR|' + $Root + '|there is no private\merchant-ledger.json, which the merchant code needs to start') }
+  try { $doc = Get-Content -LiteralPath $f -Raw -Encoding utf8 | ConvertFrom-Json } catch { return ('LEDGERERR|' + $Root + '|private\merchant-ledger.json does not read') }
+  if ($doc.version -ne 2 -or -not $doc.entries) { return ('LEDGERERR|' + $Root + '|private\merchant-ledger.json is not a version 2 ledger with entries') }
+  $keys = @($doc.entries.PSObject.Properties | ForEach-Object { $_.Name })
+  foreach ($k in $keys) { if ($k -notmatch '^[^"\\\x00-\x1f]+$') { return ('LEDGERERR|' + $Root + '|a merchant ledger entry is named with a quote, backslash or control character') } }
+  $held = @($doc.entries.PSObject.Properties | Where-Object { $null -ne $_.Value }).Count
+  return ('LEDGER|' + $Root + '|' + $keys.Count + '|' + $held)
+}
+function New-ThornswoodFreshMerchantLedger([string]$Root, [string]$Stamp) {
+  $f = Join-Path $Root 'private\merchant-ledger.json'
+  $doc = Get-Content -LiteralPath $f -Raw -Encoding utf8 | ConvertFrom-Json
+  $keys = @($doc.entries.PSObject.Properties | ForEach-Object { $_.Name })
+  $entries = '{' + (($keys | ForEach-Object { '"' + $_ + '":null' }) -join ',') + '}'
+  $utf8 = New-Object Text.UTF8Encoding $false
+  $sha = ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes('[2,' + $entries + ']')))).ToLowerInvariant()
+  $tmp = $f + '.fresh'
+  [IO.File]::WriteAllText($tmp, ('{"version":2,"entries":' + $entries + ',"sha256":"' + $sha + '"}'), $utf8)
+  $aside = Join-Path (Split-Path -Parent $f) ('merchant-ledger-before-' + $Stamp + '.json')
+  Move-Item -LiteralPath $f -Destination $aside -EA Stop
+  Move-Item -LiteralPath $tmp -Destination $f -EA Stop
+  return ('moved  ' + $f + '  ->  ' + $aside + ', and a fresh one with ' + $keys.Count + ' traders and no purse yet put in its place')
+}
+'@
+
 Write-Host ''
 Write-Host '  THORNSWOOD  -  wipe the characters' -ForegroundColor White
 Say "  on $Vps" 'DarkGray'
@@ -221,6 +334,8 @@ Say "  on $Vps" 'DarkGray'
 Head 'What would go'
 $lines = Remote @"
 `$ErrorActionPreference = 'Continue'
+$ThornswoodWorld
+$FreshLedger
 `$roots = @()
 foreach (`$d in (Get-ChildItem 'C:\' -Directory -EA SilentlyContinue)) {
   if (Test-Path (Join-Path `$d.FullName 'server-settings.json')) { `$roots += `$d.FullName }
@@ -248,6 +363,14 @@ foreach (`$t in (Get-ScheduledTask -EA SilentlyContinue)) {
   }
 }
 foreach (`$r in `$roots) {
+  # ONLY A FOLDER A SERVER TASK RUNS IS A SERVER (29 Nov 2026). A deploy
+  # turns the old folder aside with its server-settings.json in it
+  # (C:\Thornswood-Server.prev-<stamp>, C:\Thornswood-Server-Dev.failed-<stamp>),
+  # and the first survey of the full wipe found five of them answering to
+  # dev and main beside the two real servers. No task runs them, and a wipe
+  # that took them would move a copy nobody plays on and call it a server.
+  # So a folder no task runs is said, and left as it is.
+  if (-not `$taskOf.ContainsKey(`$r)) { 'COPY|' + `$r; continue }
   'ROOT|' + `$r
   # Which server this is, as its own settings say (-Server). Settings that
   # cannot be read are said, with why, so -Server never guesses past them.
@@ -256,8 +379,15 @@ foreach (`$r in `$roots) {
   } catch {
     'NAMEERR|' + `$r + '|' + ("`$(`$_.Exception.Message)" -replace '[|\r\n]', ' ')
   }
-  if (`$taskOf.ContainsKey(`$r)) { 'TASK|' + `$r + '|' + `$taskOf[`$r] } else { 'NOTASK|' + `$r }
+  'TASK|' + `$r + '|' + `$taskOf[`$r]
+  # A world in MongoDB is counted there; its server keeps no world folder.
+  `$w = Get-ThornswoodWorld `$r
+  if (`$w.Driver -eq 'mongodb') {
+    `$c = Get-ThornswoodWorldCount `$w
+    if (`$c -like 'COUNT|*') { 'ITEM|' + `$w.Db + ' in MongoDB|0|' + (`$c -split '\|')[1] } else { 'WORLDERR|' + `$r + '|' + (`$c.Substring(5) -replace '[|\r\n]', ' ') }
+  }
   foreach (`$n in @($movesLit)) {
+    if (`$n -eq 'world' -and `$w.Driver -eq 'mongodb') { continue }
     `$p = Join-Path `$r `$n
     if (-not (Test-Path `$p)) { 'NONE|' + `$n; continue }
     `$b = 0; `$c = 0
@@ -272,6 +402,7 @@ foreach (`$r in `$roots) {
     }
     'ITEM|' + `$p + '|' + `$b + '|' + `$c
   }
+  Read-ThornswoodMerchantStart `$r
 }
 "@
 
@@ -290,6 +421,7 @@ $nameOf = @{}
 foreach ($l in $lines) {
   $bits = "$l" -split '\|'
   if ($bits[0] -eq 'NAME') { $nameOf[$bits[1]] = $bits[2] }
+  if ($bits[0] -eq 'WORLDERR') { Die "The world of the server at $($bits[1]) could not be counted ($($bits[2])), so it is not known what a wipe would take. Nothing was wiped." }
   if ($bits[0] -eq 'NAMEERR') {
     # Unreadable settings could be the server asked for, so -Server stops
     # rather than leave it; with no -Server every folder goes anyway.
@@ -298,10 +430,12 @@ foreach ($l in $lines) {
   }
 }
 $keep = $true
+$ledgerBad = @()
 foreach ($l in $lines) {
   $s = "$l"
   if ($s -eq 'NOROOT') { Die 'No server-settings.json anywhere under C:\ on that machine, so there is no server to wipe.' }
   $bits = $s -split '\|'
+  if ($bits[0] -eq 'COPY') { Say "  left as it is: $($bits[1]), which no scheduled task runs (a deploy's set-aside copy, not a server)" 'DarkGray'; $keep = $false; continue }
   if ($bits[0] -eq 'ROOT') {
     $keep = (-not $Server) -or ($nameOf[$bits[1]] -eq $Server)
     if (-not $keep) { Say "  server at $($bits[1]) is not $Server, so it is left as it is" 'DarkGray'; continue }
@@ -310,14 +444,23 @@ foreach ($l in $lines) {
   switch ($bits[0]) {
     'ROOT'   { $roots += $bits[1]; Say "  server at $($bits[1])" 'DarkGray' }
     'TASK'   { $taskOf[$bits[1]] = $bits[2]; Say ("    run by the '{0}' task" -f $bits[2]) 'DarkGray' }
-    'NOTASK' { Say '    no scheduled task runs out of this folder, so it is moved but not restarted' 'Yellow' }
     'ITEM'  { $items += $bits[1]; Say ("  {0,8:n1} MB  {1}   ({2} file(s))" -f ([int64]$bits[2] / 1MB), $bits[1], $bits[3]) 'Yellow' }
     'CHARS' { Say ("  {0} character record(s) in characters.json" -f $bits[1]) 'Yellow' }
+    'LEDGER' { Say ("  merchant ledger: {0} trader(s), {1} with a purse or goods, starts over with none" -f $bits[2], $bits[3]) 'Yellow' }
+    'LEDGERERR' { $ledgerBad += ("  " + $bits[1] + ': ' + $bits[2]) ; Say ("  merchant ledger at {0}: {1}" -f $bits[1], $bits[2]) 'Red' }
     'NONE'  { Say ("  not there: {0}" -f $bits[1]) 'DarkGray' }
   }
 }
 if ($Server -and -not $roots.Count) { Die "No server on that machine says thornswoodServer is $Server in its server-settings.json, so nothing was wiped." }
 if ($items.Count -eq 0) { Die 'Nothing to wipe. Either it is already empty or the paths moved.' }
+if ($ledgerBad.Count) { Die ("The merchant ledger cannot start over on every server named, so nothing was stopped or moved:`n" + ($ledgerBad -join "`n")) }
+
+if ($Survey) {
+  Write-Host ''
+  Say ("  -Survey: {0} thing(s) would go from {1} server folder(s). Nothing was stopped, held or moved." -f $items.Count, $roots.Count) 'Green'
+  if (-not $NoPause) { [void](Read-Host 'Enter to close the survey') }
+  exit 0
+}
 
 # ------------------------------------------------------------------- ask it ---
 Write-Host ''
@@ -396,9 +539,28 @@ Head 'Moving the old storage aside'
 $moved = Remote @"
 `$ErrorActionPreference = 'Continue'
 $ThornswoodReleaseList
+$ThornswoodWorld
+$FreshLedger
 foreach (`$r in @($rootsLit)) {
 `$failed = `$false
+# A world in MongoDB (#6237) is read out into world-before-<stamp>\changeForms,
+# the folder a file world is renamed to, and only then taken out of the
+# database (World.ps1), so the set-aside world is in the same place either way.
+`$w = Open-ThornswoodWorld `$r '$stamp'
+if (`$w.Stop) { `$failed = `$true; 'FAILED ' + `$r + '  ' + `$w.Stop }
+elseif (`$w.Driver -eq 'mongodb') {
+  `$before = Join-Path `$r 'world-before-$stamp\changeForms'
+  try {
+    [void][IO.Directory]::CreateDirectory(`$before)
+    foreach (`$f in @(Get-ChildItem -LiteralPath `$w.Forms -Filter *.json -File)) { Move-Item -LiteralPath `$f.FullName -Destination (Join-Path `$before `$f.Name) -EA Stop }
+    `$saved = Save-ThornswoodWorld `$w
+    if (`$saved -like 'STOP|*') { throw `$saved.Substring(5) }
+    Remove-Item -LiteralPath (Split-Path -Parent `$w.Forms) -Recurse -Force
+    'moved  ' + `$w.Db + ' in MongoDB  ->  ' + `$before + ' (' + `$saved + ')'
+  } catch { `$failed = `$true; 'FAILED ' + `$w.Db + ' in MongoDB  ' + `$_.Exception.Message }
+}
 foreach (`$n in @($movesLit)) {
+  if (`$n -eq 'world' -and `$w.Driver -eq 'mongodb') { continue }
   `$p = Join-Path `$r `$n
   if (-not (Test-Path `$p)) { continue }
   `$leaf = Split-Path -Leaf `$p
@@ -414,6 +576,11 @@ foreach (`$n in @($movesLit)) {
   try { Move-Item -LiteralPath `$p -Destination `$to -Force -EA Stop; 'moved  ' + `$p + '  ->  ' + `$to }
   catch { `$failed = `$true; 'FAILED ' + `$p + '  ' + `$_.Exception.Message }
 }
+# The merchant ledger starts over in its place (the comment above FreshLedger).
+if (-not `$failed) {
+  try { New-ThornswoodFreshMerchantLedger `$r '$stamp' }
+  catch { `$failed = `$true; 'FAILED ' + (Join-Path `$r 'private\merchant-ledger.json') + '  ' + `$_.Exception.Message }
+}
 # The release list (#2668): every character in the world just set aside, by
 # form id, with the ids of a list set aside carried over. Not on a server
 # whose move did not finish, where a register marked done would still be there.
@@ -428,7 +595,7 @@ else {
   `$found.notes
   # The lists set aside are carried: the requests, and what a server took and
   # had not finished (deleted-characters.taken.json, #4920), or was taking.
-  Write-ThornswoodReleaseList -Root `$r -Actors `$found.ids -Carry @((Join-Path `$r 'private\deleted-characters-before-$stamp.json'), (Join-Path `$r 'private\deleted-characters.taken-before-$stamp.json'), (Join-Path `$r 'private\deleted-characters.taking-before-$stamp.json')) -Done @($wipeDoneLit)
+  Write-ThornswoodReleaseList -Root `$r -Actors `$found.ids -Carry @((Join-Path `$r 'private\deleted-characters-before-$stamp.json'), (Join-Path `$r 'private\deleted-characters.taken-before-$stamp.json'), (Join-Path `$r 'private\deleted-characters.taking-before-$stamp.json')) -Done @($wipeDoneLit) -ClearFreezes
 }
 }
 "@

@@ -139,21 +139,78 @@ namespace Thornswood
         ///
         /// The honest source is Vortex's own state.v2, where it records the
         /// slug and the revision NUMBER against the collection's mod. That is
-        /// independent of the folder name, so it answers for both eras. The
-        /// old folder-name parse stays as a fallback. The same rule as
+        /// independent of the folder name, so it answers for both eras. Use
+        /// the old folder name only when there is no database. The same rule as
         /// Get-CollectionRevision in scripts\mods\LoadOrder.ps1.
         /// </summary>
         public static int CollectionRevision(Config cfg)
         {
+            CollectionStateLocked = false;
             try
             {
+                // Once the modlist installs into Mod Organizer 2 the revision
+                // is the one its last whole install put in (#6244), and
+                // Vortex's state is not read again.
+                // Its modlist names the revision in the records' numbering,
+                // main's; on the Dev collection (#7193) the revision this is
+                // held to is Dev's own, so it is given in Dev's numbering.
+                if (OwnGame.FromMods)
+                {
+                    int mods = OwnGame.ModsRevision();
+                    int offset = Updater.ServerRecordRevision > 0 && Updater.ServerCollectionRevision > 0 ? Updater.ServerRecordRevision - Updater.ServerCollectionRevision : 0;
+                    return mods > 0 ? mods - offset : mods;
+                }
                 string slug = CollectionSlug(cfg);
                 if (slug.Length == 0) return 0;
-                int fromState = CollectionRevisionFromState(slug);
-                if (fromState > 0) return fromState;
-                return CollectionRevisionFromFolder(slug);
+                // Only a missing CURRENT makes this a legacy install. An
+                // unreadable database must leave the revision unconfirmed.
+                try { File.GetAttributes(Path.Combine(VortexStateDir(), "CURRENT")); }
+                catch (IOException ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+                {
+                    return CollectionRevisionFromFolder(slug); // No database pointer, so the legacy folder is the source.
+                }
+                return CollectionRevisionFromState(slug);
             }
-            catch { return 0; }
+            catch (Exception ex) { CollectionReadFailed("Checks.CollectionRevision", ex); return 0; }
+        }
+
+        // The last reason a collection read gave 0 for, so the status that
+        // redraws every two seconds (Shell.cs) writes it once and not each
+        // time: "not confirmed" on the card with no line saying why was #4690.
+        static string lastCollectionWhy;
+        static readonly object collectionWhyGate = new object();
+
+        /// <summary>
+        /// True when Vortex was open and holding its database, so the revision
+        /// CollectionRevision read is the one Vortex had when it opened, not
+        /// any change made in Vortex since (VortexProfileState.CurrentValues
+        /// says why that is all another program can read). A revision read
+        /// this way confirms a collection that matches the server's, and
+        /// never calls one behind or ahead (RevisionProblem).
+        /// </summary>
+        public static bool CollectionStateLocked { get; private set; }
+
+        /// <summary>Optional Vortex state.v2 directory override used by isolated tests.</summary>
+        public static string VortexStateDirForTest = null;
+
+        /// <summary>True when Vortex is running on this machine.</summary>
+        public static bool VortexRunning()
+        {
+            try { return Process.GetProcessesByName("Vortex").Length > 0; }
+            catch (Exception ex) { Swallow.Note("Checks.VortexRunning", ex); return false; }
+        }
+
+        static void CollectionReadFailed(string where, Exception ex)
+        {
+            // Failure.Plain: the reason as Why says it, without noting it, so
+            // the same failure on every redraw is compared, not written (#4350).
+            string why = where + ": " + Failure.Plain(ex, null);
+            lock (collectionWhyGate)
+            {
+                if (why == lastCollectionWhy) return;
+                lastCollectionWhy = why;
+            }
+            Swallow.Note(where + ", so the installed collection revision reads as 0", ex);
         }
 
         /// <summary>
@@ -167,16 +224,24 @@ namespace Thornswood
         public static int CollectionRevisionFromState(string slug)
         {
             try {
-                if (string.IsNullOrEmpty(slug)) return 0;
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vortex\\state.v2");
-                return VortexProfileState.CollectionRevision(dir, slug);
+                if (string.IsNullOrEmpty(slug)) { CollectionStateLocked = false; return 0; }
+                string dir = VortexStateDir();
+                bool open;
+                int revision = VortexProfileState.CollectionRevision(dir, slug, out open);
+                CollectionStateLocked = open;
+                return revision;
             }
-            catch { return 0; }
+            catch (Exception ex)
+            {
+                CollectionStateLocked = false;
+                CollectionReadFailed("Checks.CollectionRevisionFromState, Vortex's state.v2", ex);
+                return 0;
+            }
         }
         /// <summary>
         /// The legacy fallback: the revision out of the old folder name, or 0.
         /// Kept for a machine that still has collection_&lt;slug&gt;_&lt;rev&gt;_&lt;when&gt;
-        /// folders and no readable state. Current Vortex does not write these
+        /// folders and no database. Current Vortex does not write these
         /// any more; see CollectionRevision above.
         /// </summary>
         public static int CollectionRevisionFromFolder(string slug)
@@ -184,9 +249,7 @@ namespace Thornswood
             try
             {
                 if (string.IsNullOrEmpty(slug)) return 0;
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Vortex\\skyrimse\\mods");
+                string dir = Path.Combine(Path.GetDirectoryName(VortexStateDir()), "skyrimse", "mods");
                 if (!Directory.Exists(dir)) return 0;
 
                 int best = 0;
@@ -203,28 +266,49 @@ namespace Thornswood
                 }
                 return best;
             }
-            catch { return 0; }
+            catch (Exception ex) { CollectionReadFailed("Checks.CollectionRevisionFromFolder, Vortex's mods folder", ex); return 0; }
         }
 
         /// <summary>
         /// The collection's slug out of its address, "7essxf" from
         /// .../collections/7essxf. Read from the config so a machine pointed at
         /// a different collection still answers about its own.
+        ///
+        /// A dev install whose config names the collection the launcher ships
+        /// with is on the Dev collection the signed record names instead
+        /// (Updater.ServerCollectionSlug, #7193), so every revision it is held
+        /// to, and every page and link it opens, is Dev's own.
         /// </summary>
         public static string CollectionSlug(Config cfg)
         {
             try
             {
-                string url = cfg == null ? "" : (cfg.CollectionUrl ?? "");
-                int at = url.LastIndexOf("/collections/", StringComparison.OrdinalIgnoreCase);
-                if (at < 0) return "";
-                string s = url.Substring(at + "/collections/".Length).Trim();
-                int q = s.IndexOfAny(new char[] { '/', '?', '#' });
-                if (q >= 0) s = s.Substring(0, q);
-                foreach (char c in s) { if (!char.IsLetterOrDigit(c)) return ""; }
+                string s = SlugIn(cfg == null ? "" : cfg.CollectionUrl);
+                string dev = Updater.ServerCollectionSlug ?? "";
+                if (dev.Length > 0 && IsSlug(dev) && string.Equals(s, SlugIn(Config.Collection), StringComparison.OrdinalIgnoreCase)) return dev;
                 return s;
             }
             catch { return ""; }
+        }
+
+        /// <summary>The slug in a collection's address, or "".</summary>
+        static string SlugIn(string url)
+        {
+            url = url ?? "";
+            int at = url.LastIndexOf("/collections/", StringComparison.OrdinalIgnoreCase);
+            if (at < 0) return "";
+            string s = url.Substring(at + "/collections/".Length).Trim();
+            int q = s.IndexOfAny(new char[] { '/', '?', '#' });
+            if (q >= 0) s = s.Substring(0, q);
+            return IsSlug(s) ? s : "";
+        }
+
+        /// <summary>Whether this is a collection's slug: letters and digits, at least one.</summary>
+        public static bool IsSlug(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            foreach (char c in s) { if (!char.IsLetterOrDigit(c)) return false; }
+            return true;
         }
 
         /// <summary>
@@ -366,67 +450,34 @@ namespace Thornswood
         /// </summary>
         public const int MostPluginsWithoutCollection = 40;
 
-        /// <summary>
-        /// Read one Vortex state.v2 file as Latin1 text (every byte one char).
-        /// Same as Get-VortexStateText in scripts\mods\LoadOrder.ps1.
-        /// </summary>
-        static string VortexStateText(string path)
-        {
-            byte[] raw = File.ReadAllBytes(path);
-            var sb = new StringBuilder(raw.Length);
-            foreach (byte b in raw) sb.Append((char)b);
-            return sb.ToString();
-        }
-
         static string VortexStateDir()
         {
+            if (!string.IsNullOrEmpty(VortexStateDirForTest)) return VortexStateDirForTest;
             return Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "Vortex\\state.v2");
+                "Vortex", "state.v2");
         }
 
         /// <summary>
-        /// Vortex profile folder named <paramref name="name"/> (default Thornswood),
-        /// or null. Same as Get-VortexProfileDir (#557).
+        /// Vortex profile folder named <paramref name="name"/> (default
+        /// Thornswood), whether or not Vortex has written its plugins.txt yet,
+        /// or null when Vortex has no such profile (VortexProfileState.Profile,
+        /// both shapes of Vortex's state). Throws when Vortex's state cannot be
+        /// read, which is not the same answer: on 15 November a tester's log
+        /// said "Vortex profile Thornswood was not found" while this had
+        /// swallowed "MANIFEST-000565 is being used by another process" from a
+        /// Vortex that was deploying (#6229). Two profiles with the name throw
+        /// DuplicateProfileException, and a profile with no plugins.txt is the
+        /// caller's to say, so none of the three reads as no profile (#4613).
         /// </summary>
         public static string VortexProfileDir(string name)
         {
-            try
-            {
-                if (string.IsNullOrEmpty(name)) name = "Thornswood";
-                string profilesRoot = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Vortex\\skyrimse\\profiles");
-                if (!Directory.Exists(profilesRoot)) return null;
-                string stateDir = VortexStateDir();
-                if (File.Exists(Path.Combine(stateDir, "CURRENT")))
-                    return VortexProfileState.Find(stateDir, profilesRoot, name);
-                var ids = new HashSet<string>(StringComparer.Ordinal);
-                if (Directory.Exists(stateDir))
-                {
-                    var pairRe = new Regex(
-                        "\"profileId\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"profileName\"\\s*:\\s*\"" +
-                        Regex.Escape(name) + "\"");
-                    var pairRe2 = new Regex(
-                        "\"profileName\"\\s*:\\s*\"" + Regex.Escape(name) +
-                        "\"\\s*,\\s*\"profileId\"\\s*:\\s*\"([^\"]+)\"");
-                    foreach (string f in Directory.GetFiles(stateDir))
-                    {
-                        string txt;
-                        try { txt = VortexStateText(f); } catch { continue; }
-                        foreach (Match m in pairRe.Matches(txt)) ids.Add(m.Groups[1].Value);
-                        foreach (Match m in pairRe2.Matches(txt)) ids.Add(m.Groups[1].Value);
-                    }
-                }
-                foreach (string id in ids)
-                {
-                    string p = Path.Combine(profilesRoot, id);
-                    if (File.Exists(Path.Combine(p, "plugins.txt"))) return p;
-                    if (Directory.Exists(p)) return p;
-                }
-            }
-            catch (Exception ex) { Swallow.Note("Checks.VortexProfileDir", ex); }
-            return null;
+            if (string.IsNullOrEmpty(name)) name = "Thornswood";
+            string profilesRoot = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "Vortex\\skyrimse\\profiles");
+            if (!Directory.Exists(profilesRoot)) return null;
+            return VortexProfileState.Profile(VortexStateDir(), profilesRoot, name);
         }
 
         public static int EnabledPlugins()
@@ -609,7 +660,7 @@ namespace Thornswood
                 catch (Exception ex)
                 {
                     if (say != null)
-                        say("Could not move " + name + " aside: " + ex.Message +
+                        say("Could not move " + name + " aside: " + Failure.Why("Checks.IsolateForeign, " + name, ex, name) + "." +
                             "  Close Skyrim and try again.");
                 }
             }
@@ -770,7 +821,7 @@ namespace Thornswood
                 catch (Exception ex)
                 {
                     if (say != null)
-                        say("Could not move " + name + " aside: " + ex.Message +
+                        say("Could not move " + name + " aside: " + Failure.Why("Checks.IsolateCreations, " + name, ex, name) + "." +
                             "  Close Skyrim and try again.");
                 }
             }
@@ -855,7 +906,51 @@ namespace Thornswood
             return (missing.Count > 0 && wrong.Count == 0) ? "Client files missing" : "Client files not this build's";
         }
 
-        public static List<Check> All(Config cfg)
+        /// <summary>
+        /// The rows. collectionRevision is the revision of the collection
+        /// Vortex installed, when the caller has already read it: DrawStatus
+        /// reads it once a draw and hands it in, so the Mods row and the card
+        /// above Play judge the same reading (#6944). Left at -1 it is read
+        /// here.
+        /// </summary>
+        /// <summary>
+        /// Third-party client runtime files (CEF and Node libraries) shipped by
+        /// the Thornswood Client Runtime mod under Data\Platform\Distribution that
+        /// SkyrimPlatformImpl.dll needs to load.
+        /// </summary>
+        public static readonly string[] DistributionFiles = {
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libcef.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libnode.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\chrome_elf.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\d3dcompiler_47.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libEGL.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libGLESv2.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\icudtl.dat",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\snapshot_blob.bin",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\v8_context_snapshot.bin",
+            "Data\\Platform\\Distribution\\CEF\\chrome_100_percent.pak",
+            "Data\\Platform\\Distribution\\CEF\\chrome_200_percent.pak",
+            "Data\\Platform\\Distribution\\CEF\\resources.pak",
+            "Data\\Platform\\Distribution\\CEF\\locales\\en-US.pak",
+        };
+
+        /// <summary>
+        /// Relative paths in DistributionFiles missing from <paramref name="game"/>
+        /// while SkyrimPlatform is installed there.
+        /// </summary>
+        public static List<string> MissingDistribution(string game)
+        {
+            var missing = new List<string>();
+            if (string.IsNullOrEmpty(game)) return missing;
+            bool hasPlatform = File.Exists(Path.Combine(game, "Data\\SKSE\\Plugins\\SkyrimPlatform.dll"))
+                || File.Exists(Path.Combine(game, "Data\\Platform\\Distribution\\RuntimeDependencies\\SkyrimPlatformImpl.dll"));
+            if (!hasPlatform) return missing;
+            foreach (string rel in DistributionFiles)
+                if (!File.Exists(Path.Combine(game, rel))) missing.Add(rel);
+            return missing;
+        }
+
+        public static List<Check> All(Config cfg, int collectionRevision = -1)
         {
             // The game these rows are about. With the own folder chosen and not
             // made yet (#1226) Paths.Game is Profile\Payload, Thornswood's own
@@ -874,8 +969,10 @@ namespace Thornswood
                   { Problem = "Script Extender missing" });
             // Advisory, so it warns and never shuts Play. See AddressLibraryRow.
             l.Add(AddressLibraryRow(game, bytes == cfg.ExpectedExeBytes));
-            l.Add(new Check("Multiplayer", File.Exists(Paths.MpClient), "SkyMP client")
-                  { Problem = "Multiplayer client missing" });
+            bool mpOk = File.Exists(Paths.MpClient);
+            bool depsOk = Paths.OwnFirst || MissingDistribution(game).Count == 0;
+            l.Add(new Check("Multiplayer", mpOk && depsOk, !mpOk ? "SkyMP client" : !depsOk ? "client dependencies missing" : "SkyMP client")
+                  { Problem = !mpOk ? "Multiplayer client missing" : "Client runtime dependencies missing" });
             // The other half of the client, and the half that connects.
             // See ClientRuntime: every row above this one asks whether a
             // file exists, and a bundle that is present but not ours is
@@ -896,7 +993,17 @@ namespace Thornswood
                 try { issues = Verify.Run(null); }
                 catch { issues = new List<Issue>(); }
             }
-            l.Add(ModsRow(plugins, issues));
+            // The collection revision, for the Mods row (#6944). Without it
+            // the row said "94 plugins" in green while Play was held for a
+            // collection one revision behind the server, and so did the Ready
+            // card: "Everything checks out" over UPDATE THE MODS FIRST.
+            int mine = 0;
+            if (!string.IsNullOrEmpty(cfg.CollectionUrl))
+            {
+                try { mine = collectionRevision < 0 ? CollectionRevision(cfg) : collectionRevision; }
+                catch (Exception ex) { Swallow.Note("Checks.All, collection revision", ex); }
+            }
+            l.Add(ModsRow(plugins, issues, mine));
             l.Add(ModListRow(issues));
 
             string[] foreign = ForeignClients();
@@ -921,8 +1028,16 @@ namespace Thornswood
         /// list but not in Data (Verify FileMissing), because the Mods page
         /// is gone and "94 plugins" / "1 missing" without names was not enough.
         /// Falls back to the enabled-plugin count when nothing is missing.
+        ///
+        /// Then the collection revision (#6944): mine is the one Vortex
+        /// installed, and a full list of plugins from an older or newer
+        /// revision than the server's fails here, because Play is held for it
+        /// (Shell.CollectionProblem) and a green row beside a shut Play said
+        /// nothing was wrong. Only past MostPluginsWithoutCollection, where
+        /// Shell.CollectionProblem asks the revision too, so the row and the
+        /// card above Play give the same answer.
         /// </summary>
-        static Check ModsRow(int plugins, List<Issue> issues)
+        static Check ModsRow(int plugins, List<Issue> issues, int mine)
         {
             var missing = new List<string>();
             if (issues != null)
@@ -943,9 +1058,36 @@ namespace Thornswood
             if (missing.Count > 0)
                 return new Check("Mods", false, MissingDetail(missing))
                        { Problem = missing.Count == 1 ? "1 mod missing" : missing.Count + " mods missing" };
+            int wants = Updater.ServerCollectionRevision;
+            string off = plugins > MostPluginsWithoutCollection ? RevisionProblem(mine, wants) : "";
+            if (off == "stale")
+                return new Check("Mods", false, "revision " + mine + ", the server's is " + wants) { Problem = "Mods need updating" };
+            if (off == "ahead")
+                return new Check("Mods", false, "revision " + mine + ", the server's is " + wants) { Problem = "Mods ahead of the server" };
             if (plugins <= MostPluginsWithoutCollection)
                 return new Check("Mods", false, plugins + " plugins") { Problem = "Mods not installed" };
             return new Check("Mods", true, plugins + " plugins");
+        }
+
+        /// <summary>
+        /// Which way the collection revision installed here (mine) is off
+        /// from the one the server was built against (wants, #5767): "stale"
+        /// behind it, "ahead" in front of it, and "" when they match or either
+        /// reads as 0. The one comparison, for the Mods row and for
+        /// Shell.CollectionProblem, which holds Play on it (#6944).
+        /// </summary>
+        public static string RevisionProblem(int mine, int wants)
+        {
+            // Read while Vortex was open, mine is the revision Vortex had when
+            // it opened, and an update made in Vortex since cannot be seen
+            // until it closes, so a different number is not proof of either.
+            if (CollectionStateLocked) return "";
+            if (mine > 0 && wants > 0)
+            {
+                if (mine < wants) return "stale";
+                if (mine > wants) return "ahead";
+            }
+            return "";
         }
 
         /// <summary>
@@ -1281,6 +1423,15 @@ namespace Thornswood
         /// go. Anything with a window is asked first and given six seconds;
         /// anything without one never had a window to ask, so it is ended
         /// straight away. Returns how many were closed.
+        ///
+        /// Both waits are on the processes' own exit (WaitForExit on each
+        /// handle), so this returns the moment the last one has gone, and by
+        /// then Windows has closed every handle they held, the folders Swap
+        /// moves among them (#4628). Until then it looked again every 250 ms,
+        /// up to 24 times after asking and 12 after ending them, so a game that
+        /// had already gone still cost the rest of each quarter second, and
+        /// Swap.MoveAside tried its move ten more times on top in case the
+        /// handles were still open.
         /// </summary>
         public static int CloseGame()
         {
@@ -1300,29 +1451,67 @@ namespace Thornswood
                 catch (Exception ex) { Swallow.Note("Checks.CloseGame, close", ex); }
             }
 
-            if (asked)
+            // Six seconds to save and go, for a game that was asked.
+            if (asked) WaitForExits(ps, AskedToClose);
+
+            foreach (Process p in ps)
             {
-                for (int i = 0; i < 24; i++)
+                int id = -1;
+                try
                 {
-                    Thread.Sleep(250);
-                    bool any = false;
-                    foreach (Process p in ps) { try { if (!p.HasExited) any = true; } catch (Exception ex) { Swallow.Note("Checks.CloseGame, has exited", ex); } }
-                    if (!any) break;
+                    id = p.Id;
+                    if (p.HasExited) continue;
+                    p.Kill();
+                    lock (ended) { ended[id] = DateTime.Now; refused.Remove(id); }
+                }
+                catch (Exception ex)
+                {
+                    // What Windows answered, kept for StuckReport: only a
+                    // refusal here is Windows not letting the launcher end it.
+                    if (id >= 0) lock (refused) { refused[id] = Failure.Why("Checks.CloseGame, kill", ex, "the game"); }
+                    else Swallow.Note("Checks.CloseGame, kill", ex);
                 }
             }
 
-            foreach (Process p in ps) { try { if (!p.HasExited) p.Kill(); } catch (Exception ex) { Swallow.Note("Checks.CloseGame, kill", ex); } }
+            // Ended, it goes as soon as Windows has torn it down, and a
+            // stuck game is slow to tear down (EndedToGo). The wait is on its
+            // exit, so a game that goes sooner costs no more than that.
+            WaitForExits(ps, EndedToGo);
             Release(ps);
-
-            // A process that has been ended can sit in the table for a moment
-            // afterwards, so this waits for it to leave rather than reporting a
-            // failure on the first look.
-            for (int i = 0; i < 12; i++)
-            {
-                Thread.Sleep(250);
-                if (!GameRunning()) break;
-            }
             return count;
+        }
+
+        static readonly TimeSpan AskedToClose = TimeSpan.FromSeconds(6);
+
+        // How long an ended game may take to go before StuckReport says it
+        // has not. It was three seconds, and that told Patrick on 15 Nov 2026
+        // that Windows would not let the launcher end Skyrim when it had: the
+        // game, stopped at the character page at 3440x1440 with the full mod
+        // list, was ended at 11:13:33 and Windows had it gone by 11:13:55,
+        // 22 seconds later, while the box said to use Task Manager. A minute
+        // is nearly three times what that took; one still there after it is
+        // held in Windows itself (a driver call it is stuck in, or a crash
+        // report being written), which StuckReport says.
+        static readonly TimeSpan EndedToGo = TimeSpan.FromSeconds(60);
+
+        // What happened when CloseGame ended each process, by process id:
+        // when Windows took the end, and what it said when it would not. A
+        // process id is only reused once its process has gone, and StuckReport
+        // reads these only for processes still running.
+        static readonly Dictionary<int, DateTime> ended = new Dictionary<int, DateTime>();
+        static readonly Dictionary<int, string> refused = new Dictionary<int, string>();
+
+        /// <summary>Waits on each process's own exit, all of them within one deadline.</summary>
+        static void WaitForExits(List<Process> ps, TimeSpan within)
+        {
+            DateTime until = DateTime.UtcNow + within;
+            foreach (Process p in ps)
+            {
+                TimeSpan left = until - DateTime.UtcNow;
+                if (left < TimeSpan.Zero) left = TimeSpan.Zero;
+                try { p.WaitForExit(left); }
+                catch (Exception ex) { Swallow.Note("Checks.WaitForExits", ex); }
+            }
         }
 
         /// <summary>
@@ -1336,9 +1525,24 @@ namespace Thornswood
             List<Process> ps = GameProcesses();
             if (ps.Count == 0) { Release(ps); return ""; }
             var names = new List<string>();
+            var refusedSaid = new List<string>();
+            DateTime endedAt = DateTime.MinValue;
             foreach (Process p in ps)
             {
-                try { names.Add(p.ProcessName + ".exe (process " + p.Id + ")"); } catch (Exception ex) { Swallow.Note("Checks.StuckReport, name", ex); }
+                try
+                {
+                    int id = p.Id;
+                    string name = p.ProcessName + ".exe (process " + id + ")";
+                    names.Add(name);
+                    lock (refused)
+                    {
+                        string why;
+                        if (refused.TryGetValue(id, out why)) refusedSaid.Add(name + ": " + why);
+                        DateTime at;
+                        if (ended.TryGetValue(id, out at) && at > endedAt) endedAt = at;
+                    }
+                }
+                catch (Exception ex) { Swallow.Note("Checks.StuckReport, name", ex); }
             }
             Release(ps);
 
@@ -1358,10 +1562,16 @@ namespace Thornswood
             }
 
             string said = "Still running: " + string.Join(", ", names.ToArray()) + ".";
+            // Said as it happened: a refusal only when Windows refused, with
+            // its own words, and an end Windows took but has not finished only
+            // as that (#6124: the old line said Windows refused every time the
+            // game had not gone within three seconds).
             if (reporting)
                 said += " Windows is still writing a crash report for it, and it cannot be ended until that finishes. That usually takes a few minutes.";
-            else
-                said += " Windows would not let the launcher end it. In Task Manager, open the Details tab, end it there, and try again. If it will not end there either, restart the PC.";
+            else if (refusedSaid.Count > 0)
+                said += " Windows would not let the launcher end it (" + string.Join("; ", refusedSaid.ToArray()) + "). In Task Manager, open the Details tab, end it there, and try again. If it will not end there either, restart the PC.";
+            else if (endedAt != DateTime.MinValue)
+                said += " The launcher ended it at " + endedAt.ToString("h:mm:ss tt") + " and Windows has still not finished taking it down a minute later. Something in Windows itself is holding it, so restart the PC.";
             return said;
         }
 

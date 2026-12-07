@@ -22,8 +22,8 @@
        client whose lock script did not run sends it, and onActivate
        refuses it: the cell stays shut and he is told only a guard opens it.
        Torvar opens it.
-    D  The jail building is the Jarl's alone: Corvin's claim at its door is
-       refused and nothing is written; Svana claims it.
+    D  Corvin claims the ordinary building; Svana cannot take his holding.
+       The claim grants no guard authority and leaves actual cells locked.
     E  A restart: the cell is still locked and Torvar still the guard. He
        unlocks it and it opens for Corvin.
     Z  No handler threw, no engine call the engine does not have was made,
@@ -69,8 +69,8 @@ w.run(30000);
 const P = () => w.box().__thornswoodProperty;
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 function law() { return w.readPrivate('law.json') || {}; }
-function shutFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(id) >= 0; }
-function openFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(id) >= 0; }
+function shutFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(w.descOf(id)) >= 0; }
+function openFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(w.descOf(id)) >= 0; }
 const hex = CELL.toString(16);
 
 // ------------------------------------------------------------ A. offices --
@@ -81,6 +81,9 @@ yes('A1 Corvin cannot name anybody to anything (' + last(CORVIN) + ')', /Only th
 w.say(SVANA, '/office hold jarl windhelm');
 yes('A2 Svana chooses this character for Jarl of Windhelm (' + last(SVANA) + ')', P().isJarlOf(3000, 'windhelm'));
 yes('A2 Torvar is no guard until somebody puts a character in the office', !P().isGuard(3001, 'windhelm'));
+// #4836: no office holds the jail building since #7071, so the Jarl is not told they claim it.
+yes('A2 what the Jarl office does names no jail claim (' + last(SVANA) + ')',
+    /You name and remove Windhelm's Court, Steward and Guards/.test(last(SVANA)) && !/jail/.test(last(SVANA)));
 w.say(SVANA, '/office guard windhelm 3001');
 yes('A3 she names Torvar Guard of Windhelm, a role his account holds (' + last(SVANA) + ')',
     /Torvar holds Guard of Windhelm now/.test(last(SVANA)) && P().isGuard(3001, 'windhelm'));
@@ -110,12 +113,24 @@ yes('C3 Torvar opens it', w.activate(CELL, TORVAR).opened);
 // ----------------------------------------------------- D. the building --
 w.activate(FRONT, CORVIN);
 w.say(CORVIN, '/claim');
-yes('D1 the jail is the Jarl\'s alone: Corvin\'s claim is refused and nothing is written (' + last(CORVIN) + ')',
-    /is Windhelm's jail\. Only the Jarl of Windhelm claims it\./.test(last(CORVIN)) && !P().holderOf(BARRACKS));
+yes('D1 Corvin may claim the ordinary jail building (' + last(CORVIN) + ')',
+    /^You claim/.test(last(CORVIN)) && P().holderOf(BARRACKS)?.by === 1002);
 w.activate(FRONT, SVANA);
 w.say(SVANA, '/claim');
-yes('D2 Svana claims it (' + last(SVANA) + ')', !!P().holderOf(BARRACKS) && P().holderOf(BARRACKS).by === 3000);
+yes('D2 Svana cannot take Corvin\'s existing holding without its deed (' + last(SVANA) + ')',
+    /is held by/.test(last(SVANA)) && P().holderOf(BARRACKS)?.by === 1002);
 yes('D2 and her claim leaves the cell as the guard left it', (law().cells || {})[CELL_DESC] === true);
+// #4836: the jail building is Corvin's own property like any other, so it is
+// the one he claims himself (#6894), and no office comes into it.
+w.record('3c:Skyrim.esm', 'WRLD');
+const JORN_DOOR = w.ref(w.idOf('11aeda:WindhelmSSE.esp'), { base: DOOR_BASE, cell: '3c:Skyrim.esm', pos: [130000, -9000, 9000] });
+w.moveTo(CORVIN, '3c:Skyrim.esm', [130040, -9000, 9000]);
+w.activate(JORN_DOOR, CORVIN);
+w.say(CORVIN, '/claim');
+yes('D3 holding the jail building, Corvin cannot claim a house as well (' + last(CORVIN) + ')',
+    /You hold Windhelm Barracks already, and a character claims one property of their own/.test(last(CORVIN)) &&
+    !P().holderOf('115c21:WindhelmSSE.esp'));
+w.moveTo(CORVIN, BARRACKS, [-40, 0, 0]);
 
 // ----------------------------------------------------------- E. restart --
 const r = w.restart();

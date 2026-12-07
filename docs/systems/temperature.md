@@ -3,6 +3,22 @@
 One meter. 0 is freezing. 100 is as hot as it goes. 50 is comfortable.
 It moves both ways, toward whatever the place is worth.
 
+## Contents
+
+- [What you see](#what-you-see)
+- [What it costs](#what-it-costs)
+- [How fast it moves](#how-fast-it-moves)
+- [The place](#the-place)
+- [Weather, wind, night, height](#weather-wind-night-height)
+- [Storms on the road](#storms-on-the-road)
+- [The season and the sky](#the-season-and-the-sky)
+- [On the map](#on-the-map)
+- [Fire](#fire)
+- [Water](#water)
+- [Clothing](#clothing)
+- [A meal](#a-meal)
+- [Where this is](#where-this-is)
+
 ## What you see
 
 | Reading | Word |
@@ -58,10 +74,15 @@ These are the targets before clothing, fire and weather.
 | Outdoors, nothing falling | 40 |
 | Rain | 34 |
 | Wading, about waist deep or less | 26 |
-| Snow | 16 |
+| Snow on the ground | 16 |
 | Swimming | 8 |
 
 A roof stops weather, night, wind and height. A campfire is not a roof.
+
+Snow is the ground under your feet, read in your game from the land's own
+material (the one footsteps are played from): deep snow on a clear day is
+the snow place, and a snowfall on a bare road is outdoors with the falling
+snow on top (#4653). Snow underfoot wins over rain falling.
 
 ## Weather, wind, night, height
 
@@ -70,7 +91,7 @@ Only with no roof. Degrees on or off the place.
 | Factor | Worth |
 | --- | --- |
 | Wind, up to a full gale | as much as 14 colder, scaled by that weather's own wind |
-| Snow falling | 6 colder, on top of the snow place |
+| Snow falling | 6 colder, on top of the place |
 | Rain falling | 4 colder |
 | Overcast | 1 colder |
 | A clear day, not at night | 4 warmer |
@@ -164,11 +185,39 @@ It lasts 20 to 60 real minutes, a whole number of minutes, each
 length as likely as the others. Then it rolls again. The next sky is
 not announced.
 
+A sky whose weather is still loading is not considered applied. Once
+that weather is available, the same shared sky is applied without a new
+roll. A sky already applied is left alone on unchanged frames.
+
 The records are Cathedral Weathers, the mod already in the collection.
 Each record is already clear, cloudy, rain, or snow, which is what
 the meter reads. A season mod that follows the game's months, or that
 turns winter into snow and summer into sun, is not this roll. The 7
 days are real days, and a week of one sky is not the point.
+
+### Worldspaces with their own sky
+
+The season and the roll are the province's: Tamriel and Solstheim.
+Solstheim is one climate of its own and has the season like the rest.
+
+Some places are worldspaces with coordinates of their own, off the
+province's map: Blackreach, the Soul Cairn and the Boneyard, Sovngarde,
+Apocrypha, the Forgotten Vale, the arena's floors, and the caves the
+game lays out as worldspaces of their own. They are the same list a
+death there wakes by (#1909). In them:
+
+- The server forces no sky. The game's own weather for that place
+  stays.
+- That weather counts on the meter like any other.
+- The season does not shift the outdoor target, and winter does not
+  cool faster.
+- A chest there is not cold storage by its climate or its height.
+  Winter still keeps food in every chest, there too (see
+  [Spoilage](spoilage.md)).
+
+Until #4319 each of these got the roll of whichever hold capital its
+own numbers fell nearest on the mainland's map, Whiterun's for the
+Soul Cairn, and the season with it.
 
 Falling snow is still the snow line in the table above, 6 colder, on
 top of the season. A clear winter day does not take that 6. The snow
@@ -181,7 +230,7 @@ The map menu shows a strip at the top while it is open (#3156, Patrick's
 C of 22 Oct 2026):
 
 - The date, the game's own: the day and the month are today's in UTC,
-  and the year is 4E 252 in 2026, turning with the real year. No day of
+  and the year is 4E 205 in 2026, turning with the real year. No day of
   the week, because the game counts that on its own for each person.
 - The season, the next one, and how long until it turns.
 - The server clock: the box's own time, Mountain time, which is the
@@ -196,6 +245,10 @@ At your feet a fire adds 34. At 300 units it adds nothing. Forges,
 smelters, cooking spits and campfires count, including Embers XD.
 Unlit versions do not.
 
+The server measures how far the nearest fire is from where it has you,
+out of a table of every lit fire placed in the load order (#4940). What the
+client says about a fire is not taken, so typing a fire changes nothing.
+
 A master woodworker's fire or kiln adds 48 at your feet and still
 nothing at 300. A blizzard still applies. The fire does not delete the
 weather.
@@ -203,14 +256,42 @@ weather.
 Standing in the coals deals about 7 health a second. That is the flame,
 not the meter. You can read Burning and also be on fire.
 
+A forge's own fire burns like any other flame (#7483). Its heat for the
+smith is where the smith stands, which only warms: using a forge, a
+smelter or a cooking spit never sets you alight.
+
+Being on fire supplies the same 34 warmth as a normal fire at your feet,
+even after you leave the coals or catch fire from someone else. It uses the
+stronger of that heat and a nearby fire, rather than adding both. The target
+changes with the fire; the reading still follows the half-gap curve above.
+When the fire ends, its warmth ends too. A delayed reading counts only the
+time that fire was active. Time logged out gains no warmth from it.
+
+The Body page names a fire on you separately from a nearby fire and its
+distance. Its current reading, target and worn pieces are the server's
+snapshot when K opens or you press Read again.
+
+The server takes "I am on fire" only from someone it measures in a flame's
+coals, or who caught fire from someone else (#4722). Anyone else saying it
+burns nobody and warms nobody.
+
 Fire spreads. Someone burning sets alight anyone in the same cell
 within about two paces (220 units). The caught burn lasts 5 seconds
 unless they stay next to the person who is alight. It does not run
 through a town.
 
+People nearby see flames on the person who is burning, including when
+that person comes into view after the fire began. The flames stop when
+that fire ends. An old fire does not return after death, a disconnect,
+or a server restart.
+
 ## Water
 
-Only while swimming or wading.
+Only while swimming or wading. Wading follows a placed water plane's actual
+rotation and scale. Its surface must be above the feet and less than 70 game
+units above them; standing beside its transformed edge or above its surface
+is dry. A reference whose current transform cannot be read supplies no guessed
+water footprint.
 
 | Class | On top of the water place |
 | --- | --- |
@@ -271,8 +352,10 @@ It does not replace fur. The tailor can weave a garment for hidden
 armour instead, which is not this meter. See
 [Tailor](professions/tailor.md).
 
-A burn on a part of the body, from [Injury](injury.md), means the
-clothing on that part counts at half until the burn heals.
+A bad burn, from [Injury](injury.md), one that has taken 30 health or
+more, means everything you wear counts at half for warmth until the burn
+heals. The server is not told where the fire touched, and the flames
+cover the whole body, so it is everything worn and not one part.
 
 The server reads equipment. A piece handed to the client inside its own
 game and never seen by the server cannot count. The Body page on K
@@ -280,9 +363,16 @@ says so.
 
 ## A meal
 
-A cooked meal that grants cold resistance shifts the target 4 degrees
-warmer for 20 minutes. A feast shifts it 8 degrees for 10 minutes. See
-[Food](food.md).
+A soup, stew or chowder warms: the target is 4 degrees warmer for 20
+minutes, or 30 minutes for a fine one. Other cooked food gives no
+warmth of its own, and a cook's extra ingredient at the pot gives
+stamina or the disease guard instead. One help at a time: a later
+meal's help replaces the one before it.
+
+Of the four festival feasts, only the Saturalia Spice Cake warms: 8
+degrees warmer for 10 minutes, or 15 minutes for a fine one. The First
+Planting Loaf, the Midyear Jazbay Tart and the Harvest's End Roast give
+stamina or the guard, not warmth. See [Food](food.md).
 
 ## Where this is
 
@@ -294,6 +384,5 @@ page on K are in the server.
 In it: the season shift on an outdoor target, the roll of the sky, the
 winter's quarter faster cooling under the sky (#3144), the
 master woodworker's 48, the master tailor's 4 degrees, the cold link
-into hunger and thirst, the 3 minutes of wet, and a storm's 15% on
-the road. Not in it: the burn
-cutting clothing, and the meal's warmth.
+into hunger and thirst, the 3 minutes of wet, a storm's 15% on
+the road, the bad burn halving what is worn, and a meal's warmth.

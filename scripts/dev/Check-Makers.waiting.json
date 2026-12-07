@@ -2,12 +2,6 @@
   "note": "Items the world hands out or a recipe asks for that nobody makes or gathers yet, each with the open issue that gives it a maker. scripts/dev/Check-Makers.js fails on a gap not listed here, and on an entry here that now has a maker or that nothing hands out or asks for any more (#3132). exempt is for named uniques, quest items and what Patrick has set apart as found only (the Ancient Nord burial set), each with why.",
   "items": [
     {
-      "desc": "f:Skyrim.esm",
-      "name": "Gold",
-      "issue": "#4625",
-      "why": "a forge recipe (the Eyepatch) still asks for a gold coin, which no recipe may"
-    },
-    {
       "desc": "2e500:Skyrim.esm",
       "name": "Black Soul Gem",
       "issue": "#4673",
@@ -530,18 +524,6 @@
       "why": "Patrick, 26 Oct, A: a Mage writes tomes of their own school at the writing desk."
     },
     {
-      "desc": "daba9:Skyrim.esm",
-      "name": "Drum",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "daba7:Skyrim.esm",
-      "name": "Flute",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
       "desc": "13985:Skyrim.esm",
       "name": "hunting bow",
       "issue": "#4644",
@@ -550,12 +532,6 @@
     {
       "desc": "3b562:Skyrim.esm",
       "name": "long bow",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "dabab:Skyrim.esm",
-      "name": "Lute",
       "issue": "#4644",
       "why": "Woodwright work with no recipe yet"
     },
@@ -576,18 +552,6 @@
       "name": "Unenchanted Restoration Staff",
       "issue": "#4644",
       "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "a:Skyrim.esm",
-      "name": "lockpick",
-      "issue": "#4646",
-      "why": "Smith work with no recipe yet"
-    },
-    {
-      "desc": "34cd6:Skyrim.esm",
-      "name": "Linen Wrap",
-      "issue": "#4647",
-      "why": "Tailor work with no recipe yet"
     },
     {
       "desc": "34c5e:Skyrim.esm",
@@ -666,49 +630,63 @@
       "name": "Werewolf Pelt",
       "issue": "#4649",
       "why": "an animal part no hunt gives yet; Werewolf's Bane, from Cheddar's Mashups in collection revision 5, asks for it"
-    },
-    {
-      "desc": "f2012:Skyrim.esm",
-      "name": "Empty Wine Bottle",
-      "issue": "#4652",
-      "why": "water is carried in it (NEEDS.waterItems), and nothing hands one out."
     }
   ],
   "exempt": [
     {
       "desc": "cc842:Skyrim.esm",
       "name": "Ancient Nord Amulet",
-      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #3524."
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
+    },
+    {
+      "desc": "18388:Skyrim.esm",
+      "name": "Ancient Nord Armor",
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
     },
     {
       "desc": "34182:Skyrim.esm",
       "name": "Ancient Nord Arrow",
-      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #3524."
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
     },
     {
       "desc": "1cb64:Skyrim.esm",
       "name": "Ancient Nord Battleaxe",
-      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #3524."
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
+    },
+    {
+      "desc": "56a9d:Skyrim.esm",
+      "name": "Ancient Nord Boots",
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
     },
     {
       "desc": "302ca:Skyrim.esm",
       "name": "Ancient Nord Bow",
-      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #3524."
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
+    },
+    {
+      "desc": "56b17:Skyrim.esm",
+      "name": "Ancient Nord Gauntlets",
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
     },
     {
       "desc": "236a5:Skyrim.esm",
       "name": "Ancient Nord Greatsword",
-      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #3524."
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
+    },
+    {
+      "desc": "56a9e:Skyrim.esm",
+      "name": "Ancient Nord Helmet",
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
     },
     {
       "desc": "2c66f:Skyrim.esm",
       "name": "Ancient Nord Sword",
-      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #3524."
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
     },
     {
       "desc": "2c672:Skyrim.esm",
       "name": "Ancient Nord War Axe",
-      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #3524."
+      "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
     }
   ]
 }

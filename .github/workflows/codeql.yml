@@ -56,6 +56,15 @@
 # alone holds actions: write, which deleting a cache needs, runs only on a
 # push to main, checks nothing out and runs nothing but gh.
 #
+# ONLY THE LANGUAGES A PULL REQUEST CHANGES (#7676; Patrick, 29 Nov 2026,
+# answer A on q-codeql-changed-languages). The languages job asks GitHub for
+# the pull request's files and scripts/dev/CodeQL-Languages.js picks the
+# languages whose files it touches; a language it did not touch can gain no
+# alert from it. A push to main and a run by hand read all four, so main's
+# results and its overlay databases cover everything. Every pull request ran
+# all four before: on 29 Nov, 204 scans and 750 job-minutes, 8.9% of the
+# org's runner time while its 60 job slots were full.
+#
 # Every action here is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives.
 name: CodeQL
@@ -67,13 +76,56 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A pull request's newer push replaces its older scan, which nobody reads
+# again. A push to main is never cancelled: each saves the overlay database
+# the pull requests read, and on 29 Nov 40 of 54 main scans in 24 hours were
+# cancelled by the next merge, 22 of them mid-run (about 134 job-minutes
+# thrown away), so main's database was seldom the current one.
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # The header, ONLY THE LANGUAGES A PULL REQUEST CHANGES.
+  languages:
+    name: Pick the CodeQL languages
+    if: ${{ github.event.repository.private == false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      list: ${{ steps.pick.outputs.list }}
+    steps:
+      - name: Check out the picker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/dev/CodeQL-Languages.js
+          sparse-checkout-cone-mode: false
+
+      - name: Pick the languages this run reads
+        id: pick
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED: ${{ github.event.pull_request.changed_files }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            node scripts/dev/CodeQL-Languages.js --all | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
+          node scripts/dev/CodeQL-Languages.js --files "$CHANGED" < "$RUNNER_TEMP/files.txt" | tee -a "$GITHUB_OUTPUT"
+
   analyze:
     name: CodeQL (${{ matrix.language }})
-    if: ${{ github.event.repository.private == false }}
+    needs: languages
+    if: ${{ github.event.repository.private == false && needs.languages.outputs.list != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -83,13 +135,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [actions, csharp, javascript-typescript, python]
+        language: ${{ fromJSON(needs.languages.outputs.list) }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - name: Set up CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -98,7 +152,8 @@ jobs:
             paths-ignore:
               - site/public/marked-12.0.2.min.js
 
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - name: Analyze with CodeQL
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
 

@@ -6,6 +6,8 @@ including later saved-form loads. Main and dev both start this controller:
 `game/gamemode.js` starts it when `thornswoodServer` is main or dev (or unset,
 which reads as main), since 6e4488e4 on 3 October.
 
+## Who is kept
+
 A cut actor is never made on the server, and since #2468 it is meant never to
 be drawn in anybody's game either. Until then each person's game loaded every
 placed actor of a cell from the plugins, and the client's world cleaner
@@ -23,20 +25,30 @@ native acceptance run with the plugin and no list, 13 Oct: all 5,072 kept
 identities loaded and controlled before and after a gamemode reload, none of
 the 9,596 cut ones, peak 1,477 MiB.
 
-The 48-plugin catalogue contains 14,641 placements: 5,072 retained and 9,569
-excluded. Named pets and enemies are cut even without a Unique flag. Fourteen
+The 106-plugin catalogue in [NPC-POPULATION.md](NPC-POPULATION.md), which
+`scripts/dev/Build-NpcPopulation.py` writes, inspects
+14,668 placements: 4,576 retained and 10,092 excluded. Its counts by hold and
+location are there; this page does not repeat them. Named pets and enemies
+are cut even without a Unique flag. Fourteen
 old Justiciars and the embassy soldier are excluded too. Remnant patrols are
 not placed by this catalogue. Traders, outside transport services, ecological
 wildlife and generic hostile encounters remain under habitat caps.
 Authored corpses are excluded from live encounters.
+A placement in a place no door people can use leads into is cut too (#7474):
+`reachable_places` walks the load doors from Tamriel and from each world a
+kept ride stops in, counting a door only when it is not deleted and does not
+start switched off, by its own flag or its enable parent. The Soul Cairn and
+its Boneyard are cut whatever door leads in (Patrick, 28 Nov 2026).
 The native eligibility filter excludes mannequins and permits retained vampires
 and their traders. Humans, profiles and connected identities are protected.
 
+## Where the lists come from
+
 [Population counts and locations](NPC-POPULATION.md),
-[exact NPC spawn coordinates](NPC-SPAWNS.csv),
-[hunting yields and access gates](HUNTING-SPOTS.csv),
-[existing fishing locations](FISHING-SPOTS.csv) and
-[hanging game locations](HANGING-GAME-SPOTS.csv) come from these inputs.
+[exact NPC spawn coordinates](../game/data/NPC-SPAWNS.csv),
+[hunting yields and access gates](../game/data/HUNTING-SPOTS.csv),
+[existing fishing locations](../game/data/FISHING-SPOTS.csv) and
+[hanging game locations](../game/data/HANGING-GAME-SPOTS.csv) come from these inputs.
 The existing fishing placements are a source inventory, before the new fishery
 allocation, poles, traps and scarce quest gates in the Fisher specification.
 
@@ -46,6 +58,8 @@ body. A population rebuild writes it, and so does
 `python scripts/dev/Build-ResourceLocations.py --hunting-only` after a hunt
 table rebuild. `game/tests/test-1874-hunting-spots.js` fails the build when it is not
 what those two tables say.
+
+## How often NPCs are stepped
 
 Loading advances one candidate every 10 ms. Native record and navigation indexes
 are prepared during startup. Navigation preparation shares raw geometry and a
@@ -83,8 +97,17 @@ and the other three every 10 or 100 ms. Dev's 6:35 AM profile put that waking,
 its timers and the minute line's count of each run at about 2.5 s of the
 15.5 s its JavaScript thread was busy in 120 s (#3181).
 
-Movement follows walkable triangles in the local region. It retains the saved
-height above the navigation surface and crosses only verified reciprocal edges.
+## Walking
+
+Movement follows walkable triangles in the local region, on the navigation
+surface, and crosses only verified reciprocal edges. Each game moves a server's
+NPC with translateTo, which neither falls nor collides, so the height the server
+sends is the height everybody sees. A walker found above or below its navmesh,
+where it was placed or where something moved it, is set down onto it where it
+stands, as the game drops a placed actor onto the floor (#6474: until 27 Nov
+2026 a walker kept its placement's height over the navmesh wherever it walked,
+and floated up to 96 units above the ground). The minute report's heights line
+says how far off each was found and how many stand off it now.
 Missing or corrupt geometry, an unsuitable saved position, or a displacement
 outside the prepared region pauses activity. The NPC remains loaded and owned by
 the server. A reliable stopped snapshot prevents continued walking extrapolation.
@@ -111,6 +134,8 @@ and shared density checks before their creation is reported as successful.
 Destroyed dynamic identities release their slots; bodies awaiting return retain
 theirs.
 
+## Creatures staff spawn
+
 A creature made by `/spawn` or `/spawnat` is outside the habitat caps and is
 temporary unless the command ends in `keep` (#2623, Djinn, 17 Oct: "A creature
 spawned by a staff member should never be made permanent unless we want to
@@ -132,15 +157,23 @@ that dies in the seconds after a gamemode reload is removed too. Who may add
 `keep` to `/spawn` is the one switch `SPAWN_KEEP_WHO`: `'playtester'` (testers
 and staff, Djinn's choice on 17 Oct) or `'staff'`.
 
+## Fights
+
 Native inherited aggression, confidence, and current faction membership inform
 target selection. Common membership and ally or friend reactions suppress
-spontaneous hostility. Accepted damage can provoke temporary retaliation.
+spontaneous hostility. An NPC whose AI data has the aggro radius on also
+fights a person inside the larger of its warn or attack and attack radius,
+whatever its aggression, as the game itself does (#6493): an Aggressive
+skeever has no Enemy faction toward people, and it attacks them through its
+radius (1,500 units). The warn radius alone starts no fight. Accepted damage can provoke temporary retaliation.
 Confidence zero flees along safe local navigation. Targets are read again before
 an attack; disconnected human identities and profiles are protected immediately.
 Melee uses owned equipped weapons, or unarmed damage, with the existing native
 reach, cooldown, damage, block, health, and death pipeline. Health, death, attack,
 and terminal stop messages are reliable. Ordinary movement is unreliable, with
 one message per directly connected observer.
+
+## Saves and gamemode reloads
 
 Authority and private activity progress survive world saves. An NPC's
 activity record is written when it is taken on and when a fight or a flight
@@ -175,6 +208,8 @@ load says "Shared NPC runtime carried on from the previous gamemode load"
 with its counts. `game/tests/test-3296-npc-handover.js` holds all of it. A
 server restart still loads the cast from the saved world, as above.
 
+## Dungeon tiers and returns
+
 Fixed cave and dungeon tiers scale maximum health and outgoing weapon or spell
 damage. Tier 1 uses the source baseline, tier 2 uses 1.25 health and 1.10 damage,
 tier 3 uses 1.50 health and 1.20 damage, and tier 4 uses 2.00 health and 1.35 damage.
@@ -185,12 +220,16 @@ before publishing resurrection. Native life generations distinguish each actual
 return, so missed callbacks cannot award another dressing of the same corpse.
 Fishing and hanging racks use shared persisted waits.
 
+## What it does not do
+
 This is shared local activity and melee combat. It does not implement every
 vanilla package, doorway transition, flying behavior, ranged projectile, magic
 decision, or authored work and sleep schedule. NPCs without safe local navigation
 remain stationary rather than moving through unverified geometry. Merchant
 economy, custom quest offers and the new fishery content remain separate
 capabilities. Exact guild relocation is deferred.
+
+## How it is checked
 
 Verification uses the native suite, the shared runtime fixtures, and an offline
 run against the installed 48-plugin load order. The offline acceptance fixture

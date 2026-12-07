@@ -43,7 +43,7 @@
     .\scripts\dev\Build-OreTable.ps1
     .\scripts\dev\Build-OreTable.ps1 -Data 'C:\Thornswood\Game\Data'
     .\scripts\dev\Build-OreTable.ps1 -NoInstall
-    .\scripts\dev\Build-OreTable.ps1 -JsOut "$env:TEMP\ores.js"
+    .\scripts\dev\Build-OreTable.ps1 -JsOut .\temp\ores.js
 
   Exit code 1 if a vein's ore does not resolve to a record, if an ore has no
   value to rank it by, if the game folder changed under it, or if any other
@@ -834,7 +834,7 @@ $jsonEol = $Eol
 $docLines = New-Object 'System.Collections.Generic.List[string]'
 $docLines.Add('{')
 $docLines.Add('  "builtBy": ' + (JsonStr 'scripts\dev\Build-OreTable.ps1') + ',')
-$docLines.Add('  "source": ' + (JsonStr ('the ' + ($VEIN_TYPES -join ' and ') + ' records carrying ' + $VEIN_SCRIPT + ', across ' + $order.Count + ' plugins in load order, and the MISC records their ' + $ORE_PROPERTY + ' property points at')) + ',')
+$docLines.Add('  "source": ' + (JsonStr ('the ' + ($VEIN_TYPES -join ' and ') + ' records carrying ' + $VEIN_SCRIPT + ', across ' + (Get-LoadOrderName $order) + ', and the MISC records their ' + $ORE_PROPERTY + ' property points at')) + ',')
 $docLines.Add('  "language": ' + (JsonStr $LANGUAGE) + ',')
 $docLines.Add('  "readFrom": ' + (JsonStr ('the VMAD subrecord of each vein: script ' + $VEIN_SCRIPT + ', object property ' + $ORE_PROPERTY)) + ',')
 $docLines.Add('  "yield": ' + (JsonStr 'four pairs, novice first: the least and the most one swing gives at that rank, 1 and a chance of one more. A pair of zeroes means that rank cannot work that seam.') + ',')
@@ -959,7 +959,12 @@ if (-not $NoInstall -and $fail -eq 0) {
 Write-Host ''
 Write-Host 'the same table, as JavaScript (the gamemode reads its file in game\gamemode-tables):' -ForegroundColor Cyan
 Write-Host $literal
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

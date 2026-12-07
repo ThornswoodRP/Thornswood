@@ -33,13 +33,15 @@ function slice(src, start, end) {
 
 const GOLD = 0x0000000F;
 const block = slice(gm, '// ==== thornswood carriages ====', '// ==== end thornswood carriages ====');
-const takeSrc = slice(gm, '  function takeGold(actorId, amount) {', '\n  }\n');
+// The fare takes through packFirst since #5908: payFare, goldCut and landFare, run here over a pack first
+// that lands at once, as a save that keeps up does. A held back save and a restart are tests/test-4901-pack-first.js.
+const takeSrc = ['  function payFare(actorId, hold, amount, reason) {', '  function goldCut(amount, refusal) {',
+                 '  function landFare(row, landed) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
 const depositSrc = slice(gm, '  var LEDGER_HOLDS = [', '\n  }\n');
 yes('the carriages block is in the gamemode', block !== null);
-yes('takeGold and deposit are in the property block', !!takeSrc && !!depositSrc && depositSrc.indexOf('function deposit(') > 0);
+yes('payFare and deposit are in the property block', takeSrc.every(Boolean) && !!depositSrc && depositSrc.indexOf('function deposit(') > 0);
 
-const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {',
-                '  function boxFare(hold, amount, reason) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
+const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
 // What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
 function fareBox(dropbox) {
   function row(k) {
@@ -55,15 +57,24 @@ function fareBox(dropbox) {
     }
   });
 }
-/* The real takeGold, deposit and boxFare, over a ledger and drop boxes the test can read.
+/* The real payFare, deposit and landFare, over a ledger and drop boxes the test can read.
    funds here is the fares in each hold's box; ledger is the fee ledger, which a fare never touches. */
 function ledger(mp) {
   const funds = {};
   const dropbox = {};
   const saved = [];
+  const packs = 'var packs = { begin: function (actorId, cut, kind, data) {\n' +
+    '  var inv = mp.get(actorId, "inventory");\n' +
+    '  var out = cut(JSON.parse(JSON.stringify(inv.entries)));\n' +
+    '  if (typeof out === "string") { return { why: out }; }\n' +
+    '  mp.set(actorId, "inventory", { entries: out.entries });\n' +
+    '  var line = landFare({ kind: kind, data: data, human: { profileId: mp.get(actorId, "profileId") } }, true);\n' +
+    '  save();\n' +
+    '  return { line: line };\n' +
+    '} };';
   const fn = new Function('mp', 'funds', 'save', 'plog', 'GOLD_ID', 'dropbox', 'BOX_LOG_KEEP',
-    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') +
-    '\nreturn { takeGold: takeGold, deposit: deposit, boxFare: boxFare, LEDGER_HOLDS: LEDGER_HOLDS };');
+    takeSrc.join('\n') + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + packs +
+    '\nreturn { payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
   const api = fn(mp, funds, function () { saved.push(JSON.stringify(dropbox)); }, function () { }, GOLD, dropbox, 500);
   api.ledger = funds;
   api.funds = fareBox(dropbox);
@@ -77,6 +88,12 @@ function world() {
   const sets = [];
   const refs = {};
   const mp = {
+    getNpcAIState: function (id) {
+      const f = forms[id];
+      if (!f) throw new Error('no actor ' + id);
+      return { profileId: f.pid || -1, isHuman: f.pid > 0, isDead: !!f.isDead, lifeGeneration: 0 };
+    },
+    getActorRuntimeIdentity: function (id) { return String(id); },
     getIdFromDesc: function (desc) { return refs[desc] || 0; },
     get: function (id, key) {
       const f = forms[id];
@@ -122,13 +139,14 @@ function rig(extraProp) {
     Date: { now: function () { return clock; } }
   };
   box.globalThis = box;
-  box.__thornswoodProperty = Object.assign({ takeGold: L.takeGold, deposit: L.deposit, boxFare: L.boxFare }, extraProp || {});
+  box.__thornswoodStaffState = { frozen: {} };
+  box.__thornswoodProperty = Object.assign({ payFare: L.payFare, deposit: L.deposit }, extraProp || {});
   vm.runInNewContext(block, box);
   return { w: w, L: L, C: box.__thornswoodCarriages, box: box };
 }
 
 let C0 = null;
-if (block && takeSrc && depositSrc) {
+if (block && takeSrc.every(Boolean) && depositSrc) {
   try { C0 = rig().C; } catch (e) { console.log('the block would not run: ' + e); }
 }
 yes('the block runs and registers itself', !!C0 && Array.isArray(C0.STOPS));
@@ -466,7 +484,7 @@ if (C0) {
 
   // The pack could pay, and then the server could not write it.
   {
-    const r = rig({ takeGold: function () { return false; } });
+    const r = rig({ payFare: function () { return { why: 'Your pack is busy or could not be checked. Nothing was taken.' }; } });
     const at = by('honrich:riften');
     const me = person(r, at, 50, 0);
     const line = say(r, '/ride ivarstead');
@@ -493,12 +511,19 @@ if (C0) {
       L.deposit('whiterun', 2.5, 'x') === false && L.deposit('whiterun', 'ten', 'x') === false && L.ledger.whiterun === 20);
     yes('deposit refuses a hold that is not one of the ten', L.deposit('__proto__', 5, 'x') === false &&
       L.deposit('', 5, 'x') === false && L.deposit('skyrim', 5, 'x') === false && L.saved.length === 1);
-    // A fare into the box (#2298): the same whole numbers and the same ten holds.
-    yes('boxFare puts a whole number into a known hold\'s box, and saves', L.boxFare('Whiterun', 20, 'test') === true &&
-      L.funds.whiterun === 20 && L.saved.length === 2);
-    yes('boxFare refuses nothing, less than nothing, part of a coin and a hold that is not one of the ten',
-      L.boxFare('whiterun', 0, 'x') === false && L.boxFare('whiterun', 2.5, 'x') === false &&
-      L.boxFare('__proto__', 5, 'x') === false && L.boxFare('skyrim', 5, 'x') === false && L.funds.whiterun === 20);
+    // A fare into the box (#2298), out of a pack through packFirst (#5908).
+    const w0 = world();
+    w0.forms[0xff000555] = { pid: 555, inv: [{ baseId: GOLD, count: 50 }] };
+    const L2 = ledger(w0.mp);
+    const paid = L2.payFare(0xff000555, 'Whiterun', 20, 'test');
+    yes('payFare takes a whole number out of the pack and into a known hold\'s box, and saves', !!paid && !paid.why &&
+      gold(w0.forms[0xff000555]) === 30 && L2.funds.whiterun === 20 && L2.saved.length === 1);
+    yes('payFare refuses nothing, less than nothing, part of a coin and more than the pack holds, with nothing taken',
+      !!L2.payFare(0xff000555, 'whiterun', 0, 'x').why && !!L2.payFare(0xff000555, 'whiterun', -5, 'x').why &&
+      !!L2.payFare(0xff000555, 'whiterun', 2.5, 'x').why && !!L2.payFare(0xff000555, 'whiterun', 500, 'x').why &&
+      gold(w0.forms[0xff000555]) === 30 && L2.funds.whiterun === 20);
+    yes('a paid fare for a hold that is not one of the ten goes into no box', !L2.payFare(0xff000555, 'skyrim', 5, 'x').why &&
+      L2.funds.skyrim === undefined && gold(w0.forms[0xff000555]) === 25);
     yes('and a fare never touches the fee ledger', L.ledger.whiterun === 20);
   }
 }
@@ -513,8 +538,8 @@ if (C0) {
   const branch = slice(gm, "    if (word === '/ride') {", '\n    }\n');
   yes('the chat hands /ride to the carriages block', !!branch && /__thornswoodCarriages/.test(branch) && /\.command\(parts, actorId, profileId, toProfile\)/.test(branch));
   const exp = slice(gm, '  g.__thornswoodProperty = {', '\n  };');
-  yes('the property block hands out deposit and takeGold', !!exp && /deposit: deposit/.test(exp) && /takeGold: takeGold/.test(exp));
-  const save = slice(gm, '  function save() {\n    try {\n      var dir = require(\'path\').dirname(registerPath());', '\n  }\n');
+  yes('the property block hands out deposit and payFare', !!exp && /deposit: deposit/.test(exp) && /payFare: payFare/.test(exp));
+  const save = slice(gm, '  function save(durable) {', '\n  }\n');
   yes('the ledger is in what the register writes, so a fare survives a restart', !!save && /funds: funds/.test(save));
 }
 
@@ -544,4 +569,4 @@ if (C0) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

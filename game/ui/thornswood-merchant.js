@@ -83,6 +83,7 @@
     build();
     if (!data || data.open === false) { close(); return; }
     root.className = 'on';
+    var was = shown;
     shown = true;
     root.querySelector('#' + ID + '-title').textContent =
       (data.trader || 'Trader') + (data.place ? ' at ' + data.place : '');
@@ -90,32 +91,39 @@
       (data.reservedPurse?' ('+data.reservedPurse+' promised for work)':'');
     var body = '';
     if (data.note) body += '<p class="note" role="status">' + esc(data.note) + '</p>';
-    var quests = data.quests || [];
-    if (quests.length) body += '<h3>Work from the guild</h3>';
+    // Offer only work the server says can be taken. Accepted work keeps its
+    // return/leave controls even when its original requirements no longer hold.
+    var quests = (data.quests || []).filter(function (quest) { return quest.state === 'open' || quest.canTake === true; });
+    body += '<h3>Work from the guild</h3>';
+    if (!quests.some(function (quest) { return quest.canTake === true; })) {
+      body += '<p class="note" role="status">I have nothing for you at the moment.</p>';
+    }
     for (var q = 0; q < quests.length; q++) {
       var quest = quests[q];
       var location = typeof quest.locations === 'string' ? quest.locations : Object.keys(quest.locations || {}).map(function(gem){
         return gem + ': ' + quest.locations[gem];
       }).join('; ');
       if (quest.gem && quest.locations && typeof quest.locations === 'object') location = quest.locations[quest.gem] || location;
-      var status = quest.state === 'open' ? (quest.waiting?'Waiting for the saved trade.':quest.kind==='commission'?'Accepted; payment reserved.':quest.kind==='retrieval'?(quest.drawn>=1?'Item collected.':'Find the named item.'):quest.kind==='kill' ? 'Defeated '+quest.kills+' of '+quest.count :
+      var status = quest.state === 'open' ? (quest.waiting?'Waiting for the saved trade.':quest.kind==='commission'?'Accepted; payment reserved.':quest.kind==='lesson'?'Lesson underway.':quest.kind==='bakery'?'Ingredients issued.':quest.kind==='retrieval'?(quest.drawn>=1?'Item collected.':'Find the named item.'):quest.kind==='kill' ? 'Defeated '+quest.kills+' of '+quest.count :
         'Drawn ' + quest.drawn + ' of ' + quest.holds + (quest.gem ? ', ' + quest.gem : '')) :
         quest.state === 'cooldown' ? ('Returns in ' + quest.waitMinutes + ' minutes') : quest.state === 'locked' ? ('Requires ' + quest.who) :
-        quest.state==='unavailable' ? 'This work is unavailable.' : 'Available';
+        quest.state==='complete' ? 'Completed.' : quest.state==='unavailable' ? 'This work is unavailable.' : 'Available';
       var terms=quest.kind==='commission'?'Deliver '+(Array.isArray(quest.goods)?quest.goods.map(function(good){return good.count+' '+good.name;}).join('; '):quest.count+' '+quest.item)+'. '+
         (quest.gold===null?'No submitted payment is available.':'Payment '+quest.gold+' gold.')+
         ' Return to this specialist. This work rests for '+quest.hours+' hours after the trade settles.':quest.kind==='retrieval' ?
         'Retrieve one item. Reward '+quest.gold+' gold. Return to the named specialist. Rests for '+quest.hours+' hours.':quest.kind==='kill' ? 'Defeat '+quest.count+' at this place. Reward '+quest.gold+' gold. '+
         (quest.exactMerchant?'Return to this specialist.':'Return to a guild trader in this hold.')+' Returns after '+quest.hours+' hours.' :
+        quest.kind==='bakery'?'Reward '+quest.gold+' gold. The tavern provides ingredients once every '+quest.hours+' hours.':
+        quest.kind==='lesson'?'Reward '+quest.gold+' gold. Available once per account.':
         'Draw up to '+quest.holds+', return '+quest.ask+' to finish, and keep the rest. Returns after '+quest.hours+' hours.';
-      body += '<div class="line"><div class="quest-copy"><strong>' + esc(quest.name) + '</strong>' +
+      body += '<div class="line" data-row-key="quest:' + esc(quest.id) + '"><div class="quest-copy"><strong>' + esc(quest.name) + '</strong>' +
         '<p>' + esc(location) + '</p><p>'+esc(terms)+'</p>'+(quest.check?'<p>'+esc(quest.check)+'</p>':'')+'<p>' + esc(status) + '</p>'+
         (quest.recovery ? '<p>Leave this older work before taking it again. Its progress could not be verified.</p>' : '')+'</div>';
       if (quest.state === 'open') {
         var token=Number.isSafeInteger(quest.token) && quest.token>0 ? ' data-token="'+esc(quest.token)+'"' : '';
         body += '<button data-quest="' + esc(quest.id) + '" data-action="return"'+token + (quest.canReturn ? '' : ' disabled') + '>Turn in work</button>' +
-          '<button data-quest="' + esc(quest.id) + '" data-action="abandon"'+token + (quest.canAbandon ? '' : ' disabled') + '>'+(quest.kind==='kill'||quest.kind==='commission'?'Leave work':'Give back and leave')+'</button>';
-      } else {
+          '<button data-quest="' + esc(quest.id) + '" data-action="abandon"'+token + (quest.canAbandon ? '' : ' disabled') + '>'+(quest.kind==='kill'||quest.kind==='commission'||quest.kind==='bakery'||quest.kind==='lesson'?'Leave work':'Give back and leave')+'</button>';
+      } else if (quest.state!=='complete') {
         var gems = quest.gems || [], chosen = gemChoices[quest.id] || '';
         if (gems.length) {
           body += '<select data-gem="' + esc(quest.id) + '" aria-label="Gem for ' + esc(quest.name) + '"' + (quest.canTake ? '' : ' disabled') + '><option value="">Choose a gem</option>';
@@ -136,27 +144,30 @@
       var row = rows[i];
       if (!Number.isInteger(row.maxSell) || row.maxSell < 1) continue;
       saleCount++;
-      body += tradeLine(row, 'sell', i, row.maxSell);
+      body += tradeLine(row, 'sell', row.maxSell);
     }
     if (!saleCount) body += '<p class="note" role="status">' + esc(data.sellReason || 'This trader cannot buy anything from your pack right now.') + '</p>';
+    // Pieces of these goods that are not the plain piece stay in the pack (#4721).
+    if (data.keptNote) body += '<p class="note">' + esc(data.keptNote) + '</p>';
     body += '<h3>Buy from their shelf</h3>';
     var shelfCount = 0;
     for (var j = 0; j < rows.length; j++) {
       var shelf = rows[j];
       if (!Number.isInteger(shelf.sell) || shelf.sell < 0 || !(shelf.stock > 0)) continue;
       shelfCount++;
-      body += tradeLine(shelf, 'buy', j, Math.min(shelf.stock, 100000));
+      body += tradeLine(shelf, 'buy', Math.min(shelf.stock, 100000));
     }
     if (!shelfCount) body += '<p class="note">This trader has no goods for sale.</p>';
     var supply = data.supply || [];
     for (var s = 0; s < supply.length; s++) {
       if (!supply[s].ready) continue;
-      body += '<div class="line"><span class="nm">Supply ' + esc(supply[s].count) + ' ' + esc(supply[s].name) +
+      body += '<div class="line" data-row-key="supply:' + esc(supply[s].name) + '"><span class="nm">Supply ' + esc(supply[s].count) + ' ' + esc(supply[s].name) +
         ' for ' + esc(supply[s].pay) + '</span>' +
         '<button data-verb="supply" data-name="' + esc(supply[s].name) + '" data-price="' + supply[s].unit + '"' + (data.canTrade ? '' : ' disabled') + '>Turn in</button></div>';
     }
     var host = root.querySelector('#' + ID + '-body');
-    host.innerHTML = body;
+    // In place, so a count being typed and its focus outlast the update (#4475).
+    if (window.thornswoodDialog) window.thornswoodDialog.patch(host, body, data.sessionId || 'legacy'); else host.innerHTML = body;
     var buttons = host.querySelectorAll('button');
     for (var b = 0; b < buttons.length; b++) {
       buttons[b].onclick = function (ev) {
@@ -194,12 +205,18 @@
         if (take) take.disabled = take.getAttribute('data-ready') !== 'yes' || !el.value;
       };
     }
+    if (!was && window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
-  function tradeLine(row, verb, index, maximum) {
-    var countId = ID + '-' + verb + '-' + index;
+  // A line is known by what it sells, not where it is in the list, so a
+  // count typed into it stays with that item when the list changes (#4475).
+  function named(name) {
+    return String(name).replace(/[^A-Za-z0-9]/g, function (c) { return '_' + c.charCodeAt(0).toString(16); });
+  }
+  function tradeLine(row, verb, maximum) {
+    var countId = ID + '-' + verb + '-' + named(row.name);
     var selling = verb === 'sell';
-    return '<div class="line"><span class="nm">' + esc(row.name) + '</span>' +
+    return '<div class="line" data-row-key="' + verb + ':' + esc(row.name) + '"><span class="nm">' + esc(row.name) + '</span>' +
       '<span>' + esc(selling ? row.buy : row.sell) + ' gold each</span>' +
       '<span>' + (selling ? 'Pack ' + esc(row.carried) : 'Shelf ' + esc(row.stock)) + '</span>' +
       '<label for="' + countId + '">Count</label><input id="' + countId + '" type="number" min="1" max="' + maximum + '" step="1" value="1" aria-label="' +

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using Avalonia.Threading;
@@ -40,7 +41,11 @@ namespace Thornswood
         /// </summary>
         const int GraceHours = 72;
 
-        static DateTime clearedAt = DateTime.MinValue;
+        // When the site last said yes, on the monotonic clock (a
+        // Stopwatch timestamp, 0 for never). Local time jumps an hour when
+        // the clocks change, and a hold timed on it could last 65 minutes
+        // (#4954).
+        static long clearedAt;
 
         /// <summary>The last answer the site gave, kept beside the Discord ticket it was given for.</summary>
         static string AnswerFile
@@ -57,7 +62,7 @@ namespace Thornswood
             try
             {
                 Directory.CreateDirectory(Discord.Folder);
-                File.WriteAllText(AnswerFile, (ok ? "yes" : "no") + "|" + DateTime.UtcNow.Ticks);
+                WholeFile.WriteText(AnswerFile, (ok ? "yes" : "no") + "|" + DateTime.UtcNow.Ticks);
             }
             catch (Exception ex) { Swallow.Note("Door.Remember", ex); }
         }
@@ -86,7 +91,7 @@ namespace Thornswood
 
         public static bool RecentlyCleared
         {
-            get { return (DateTime.Now - clearedAt).TotalSeconds < HoldSeconds; }
+            get { return clearedAt != 0 && Stopwatch.GetElapsedTime(clearedAt).TotalSeconds < HoldSeconds; }
         }
 
         /// <summary>
@@ -95,7 +100,7 @@ namespace Thornswood
         /// </summary>
         public static Standing Last;
 
-        public static void Forget() { clearedAt = DateTime.MinValue; }
+        public static void Forget() { clearedAt = 0; }
 
         /// <summary>
         /// Asks, off the UI thread, then calls onAllowed back ON the UI thread
@@ -124,7 +129,7 @@ namespace Thornswood
                     st = new Standing();
                     st.Ok = false;
                     st.Why = "offline";
-                    st.Message = "Could not reach thornswood.net: " + ex.Message;
+                    st.Message = "Could not reach thornswood.net: " + Failure.Say("Door, checking in", ex, "thornswood.net");
                 }
 
                 Dispatcher.UIThread.Post(delegate
@@ -134,7 +139,7 @@ namespace Thornswood
                         if (st.Ok)
                         {
                             Remember(true);
-                            clearedAt = DateTime.Now;
+                            clearedAt = Stopwatch.GetTimestamp();
                             Last = st;
                             if (st.Name != null && st.Name.Length > 0) log("Discord says yes. " + st.Name + ".");
                             else log("Discord says yes.");
@@ -168,7 +173,7 @@ namespace Thornswood
                                 log(noDiscord
                                     ? "thornswood.net could not ask Discord just now, so the last answer it gave stands and you are let in."
                                     : "thornswood.net did not answer, so the last answer it gave stands and you are let in.");
-                                clearedAt = DateTime.Now;
+                                clearedAt = Stopwatch.GetTimestamp();
                                 if (onAllowed != null) onAllowed();
                                 return;
                             }

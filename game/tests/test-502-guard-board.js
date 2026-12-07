@@ -37,7 +37,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end) {
   const a = src.indexOf(start);
@@ -47,7 +47,7 @@ function slice(src, start, end) {
 }
 const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end thornswood property ====');
 yes('the property block is in the gamemode', !!propBlock);
-if (!propBlock) { done(); }
+if (!propBlock) { done(); } else {
 
 const clock = { t: Date.UTC(2026, 9, 12, 7, 0, 0) };
 class FakeDate extends Date { static now() { return clock.t; } }
@@ -124,7 +124,8 @@ const mp = {
 let tick = null;
 const box = {
   console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
-  require: require, mp: mp, Date: FakeDate,
+  // A payout lands in a pack through packFirst, with receipts (#4258).
+  require: require, mp: require('../../tests/fixtures/pack-first').receipts(mp), Date: FakeDate,
   BUILDING_BY_DOOR: {}, BUILDING_NAME: {}, WAY_OUT: {}, BENCH_BY_BASE: {},
   idOf: function (d) { const m = /^([0-9a-f]+):Skyrim\.esm$/i.exec(String(d || '')); return m ? parseInt(m[1], 16) : 0; },
   notify: function (a, m) { toasts.push([a, m]); }, say: function () { },
@@ -138,11 +139,12 @@ const box = {
              guard: pid === GUARD_W.pid ? ['whiterun'] : (pid === GUARD_R.pid ? ['riften'] : []) };
   }
 };
+box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
 box.globalThis = box;
 inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
 const W = box.__thornswoodProperty;
 yes('the property block runs, with the guards', !!W && typeof W.boardPanel === 'function' && W.isGuard(101, 'whiterun'));
-if (!W) { done(); }
+if (!W) { done(); } else {
 yes('the block hands out the haulTick its timer runs', typeof W.haulTick === 'function' && typeof tick === 'function');
 
 const boards = W.boards();
@@ -158,6 +160,8 @@ function word(p, w, args) {
   const by = {};
   inDir(function () {
     W.command(w, [w].concat(args || []), p.a, p.pid, function (pid, m) { (by[pid] = by[pid] || []).push(m); });
+    // What a word owes into a pack lands on the server's next tick (#4258).
+    W.settlePacks();
   });
   return { mine: (by[p.pid] || []).join(' '), by: by };
 }
@@ -173,35 +177,30 @@ standAt(GUARD_R, 'riften');
 yes('B2 and at Riften\'s board, to Riften\'s guard', panel(GUARD_R).guard === true);
 standAt(GUARD_R, 'whiterun');
 
-/* The real board page, in a stand-in document, drawing what the server sent. */
-function drawn(view) {
-  function el() {
-    return { innerHTML: '', className: '', style: {}, children: [], value: '',
-             appendChild: function (c) { this.children.push(c); return c; },
-             addEventListener: function () { },
-             querySelector: function (q) {
-               if (!this._q) { this._q = {}; }
-               if (!this._q[q]) { this._q[q] = el(); }
-               return this._q[q];
-             },
-             querySelectorAll: function () { return []; },
-             getAttribute: function () { return null; } };
-  }
-  const doc = { head: el(), body: el(), createElement: function () { return el(); },
-                getElementById: function () { return null; }, addEventListener: function () { } };
-  const win = { skyrimPlatform: { sendMessage: function () { } } };
-  vm.runInNewContext(page, { window: win, document: doc, console: console, isFinite: isFinite, JSON: JSON });
-  win.thornswoodBoard.setData({ board: view });
-  win.thornswoodBoard.open();
-  return doc.body.children[0] ? doc.body.children[0].querySelector('.body').innerHTML : '';
+/* The complete board and bridge, drawing the actual server view on mounted nodes. */
+function drawn(view, profileId) {
+  const p = require('../../tests/fixtures/panel-page')();
+  p.run('bridge', read(path.join(REPO_DIR, 'game/ui/thornswood-bridge.js')));
+  p.run('board', page);
+  p.win.thornswoodBoard.setData({ me: profileId, board: view });
+  p.win.thornswoodBoard.open();
+  const root = p.doc.getElementById('ts-board');
+  const buttons = root.querySelectorAll('[data-do="unpin"]');
+  const button = buttons[0];
+  const ev = p.fire(button, 'click', '');
+  if (!ev.defaultPrevented && button.onclick) button.onclick.call(button, ev);
+  yes('mounted Take down controls need a fresh confirming press for profile ' + profileId,
+    buttons.length > 0 && buttons.every(b => root.contains(b) && typeof b.onclick === 'function') &&
+    p.sent.length === 0 && /again/i.test(button.textContent));
+  return root.querySelector('.body').innerHTML;
 }
 let html = '';
-try { html = drawn(pW); } catch (e) { console.log('      threw: ' + e); }
+try { html = drawn(pW, GUARD_W.pid); } catch (e) { console.log('      threw: ' + e); }
 const downs = (html.match(/data-do="unpin"/g) || []).length;
 yes('B3 the board page draws Take down on every post for the guard (' + downs + ' of ' + pW.wall.length + ')',
     pW.wall.length === 5 && downs === 5);
 let htmlA = '';
-try { htmlA = drawn(pA); } catch (e) { console.log('      threw: ' + e); }
+try { htmlA = drawn(pA, ALICE.pid); } catch (e) { console.log('      threw: ' + e); }
 const downsA = (htmlA.match(/data-do="unpin"/g) || []).length;
 yes('B4 and for anybody else only on what is theirs to take down (' + downsA + ' for Alice)', downsA === 3);
 
@@ -252,7 +251,7 @@ yes('A1 Carol is away, so her letter\'s 15 is held for her: "' + r.mine + '"',
     W.funds().whiterun === fundsBefore - 40);
 yes('A2 and the ledger keeps it held, so nothing else spends it', W.heldOn('whiterun') >= 15 + 50);
 online.push(CAROL.a);
-inDir(function () { W.haulTick(); });
+inDir(function () { W.haulTick(); W.settlePacks(); });
 yes('A3 when Carol is back in the world it is in her pack and off the ledger',
     gold(CAROL) === 115 && Number(list('whiterun')[3].owed) === 0 && W.funds().whiterun === fundsBefore - 55);
 yes('A4 and she is told why', toasts.some(function (t) {
@@ -280,3 +279,4 @@ yes('W3 and Riften\'s guard takes it down there', r.mine === 'You take Alice\'s 
     !!list('riften')[0].down);
 
 done();
+}}

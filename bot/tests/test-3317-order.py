@@ -23,7 +23,7 @@ channel under every category is in an order that makes sense". This proves:
      Support under Support; Support Voice becomes Support Staff
   O7 every hold has its Court voice and every faction its voice
 
-Build-Discord.py is imported for real, under another name, so its __main__
+Apply-Discord.py is imported for real, under another name, so its __main__
 block never runs. Never connects to anything.
 """
 import os
@@ -59,7 +59,7 @@ except ImportError:
     sys.exit(0)
 
 spec = importlib.util.spec_from_file_location(
-    'build_discord', os.path.join(HERE, 'Build-Discord.py'))
+    'build_discord', os.path.join(HERE, 'Apply-Discord.py'))
 B = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(B)
 
@@ -198,7 +198,7 @@ yes('O4   and a build puts General before AFK, as the plan has them',
 # ------------------------------------------------------------------ O5 --
 g = build()
 by = dict((c.name, c) for c in g.categories)
-by['Dev'].position, by['Lore'].position = by['Lore'].position, by['Dev'].position
+by['Dev'].position, by['Loremasters'].position = by['Loremasters'].position, by['Dev'].position
 before = [(p.name, p.position) for p in g.categories]
 out = run(g, True)
 yes('O5 -Check says what would move', 'would move' in out)
@@ -209,7 +209,7 @@ yes('O5 a build sends every position in one request',
     len(g.sent) == 1 and len(g.sent[0]) == len(g.categories) and 'moved' in out)
 g = build()
 by = dict((c.name, c) for c in g.categories)
-by['Dev'].position, by['Lore'].position = by['Lore'].position, by['Dev'].position
+by['Dev'].position, by['Loremasters'].position = by['Loremasters'].position, by['Dev'].position
 g.refuse = True
 out = run(g, False)
 yes('O5 a refused order is a failure the run reports, and the run goes on',

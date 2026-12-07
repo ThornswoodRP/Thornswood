@@ -31,7 +31,6 @@ const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
-const net = require('net');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
@@ -68,7 +67,7 @@ fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
   onlineFile: path.join(dir, 'online.json')
 }, null, 2));
 fs.writeFileSync(path.join(dir, 'data', 'linked.json'), JSON.stringify({
-  [ADMIN_ID]: { id: ADMIN_ID, name: 'Tester', profiles: [PROFILE] }
+  [ADMIN_ID]: { id: ADMIN_ID, name: 'Tester', profiles: [PROFILE], chars: [{ id: PROFILE, slot: 1 }] }
 }));
 
 /* Loaded into the site with -r, ahead of server.js. Written out from this
@@ -115,45 +114,6 @@ function stub() {
 }
 fs.writeFileSync(path.join(dir, 'stub.js'), '(' + stub.toString() + ')();\n');
 
-function freePort() {
-  return new Promise((ok) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/*
-  Waits for the site's own "[thornswood-docs] listening on ...:port" line, so
-  nothing is asked of the port before this run's site holds it (#1727). The
-  port came from the system and was let go again, and builds run side by side
-  on the VPS: if something takes it in between, the site stops on EADDRINUSE,
-  and polling the port would have read whatever holds it as this site. The
-  error says which, with what the site printed.
-*/
-function listening(srv, port) {
-  return new Promise((ok, bad) => {
-    let out = '';
-    const said = (d) => {
-      out += d;
-      const m = /\[thornswood-docs\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
-    };
-    const more = (d) => { out += d; };
-    const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
-                                         'the site stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the site did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
-      srv.stdout.removeListener('data', said);
-      srv.stderr.removeListener('data', more);
-      srv.removeListener('close', gone);
-      if (err) { bad(err); } else { ok(); }
-    }
-    srv.stdout.on('data', said);
-    srv.stderr.on('data', more);
-    srv.on('close', gone);
-  });
-}
 
 let PORT = 0;
 function ask(where, headers) {
@@ -222,11 +182,11 @@ function runRefresh(refreshSrc, privDir, FILE, sent, notes) {
 }
 
 (async () => {
-  PORT = await freePort();
+  PORT = 0;
   const srv = spawn(process.execPath, ['-r', path.join(dir, 'stub.js'), 'server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_DOCS_PORT: String(PORT),
+      THORNSWOOD_DOCS_PORT: '0',
       THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1',
       THORNSWOOD_DOCS_LOCAL: '1',
       TS_STUB_LOG: OUTBOUND
@@ -237,7 +197,7 @@ function runRefresh(refreshSrc, privDir, FILE, sent, notes) {
   srv.stderr.on('data', (d) => { out += d; });
 
   try {
-    await listening(srv, PORT);
+    await siteFiles.listening(srv).then((r) => (PORT = r.port, r));
 
     // ==== the key ============================================================
     console.log('');
@@ -386,7 +346,7 @@ function runRefresh(refreshSrc, privDir, FILE, sent, notes) {
     yes('the key is still nowhere in site.log', readLog().indexOf(KEY) < 0);
   } catch (e) {
     fail++;
-    console.log('FAIL  the harness itself threw: ' + (e && e.stack ? e.stack : e));
+    console.log('FAIL  the harness itself threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      '));
   }
 
   // Gone before the folder is removed, because Windows will not delete a log
@@ -394,10 +354,10 @@ function runRefresh(refreshSrc, privDir, FILE, sent, notes) {
   await new Promise((ok) => {
     srv.on('exit', ok);
     try { srv.kill(); } catch (e) { ok(); }
-    setTimeout(ok, 3000);
+    setTimeout(ok, 3000).unref();
   });
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

@@ -10,7 +10,8 @@
   and at what price, and the words the stall's panel sends. It never touches
   the world, a pack or a purse; the market stalls block in game/gamemode.js
   does that, around these calls, and bundles this file
-  (scripts/dev/Build-MarketStallsGamemode.js).
+  (scripts/dev/Build-MarketStallsGamemode.js). The stalls themselves are
+  tables (scripts/dev/Build-MarketStallTables.js).
 
   A STALL is a row of game/data/market-stalls.json: { id, hold, place, world,
   pos, reach }. Which stalls there are is the table's, built out of the
@@ -116,7 +117,13 @@ function entryOk(e) {
 }
 function shape(e) { return JSON.stringify(e); }
 
-function emptyState() { return { stalls: {}, out: [], next: 1 }; }
+function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [] }; }
+
+var DEBIT_KINDS = ['lay', 'buy', 'back', 'owed'];
+var UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+function packEntry(e) {
+  return isObj(e) && Number.isInteger(e.baseId) && e.baseId > 0 && e.baseId <= 0xffffffff && whole(e.count);
+}
 
 /*
   THE REGISTER, private/market-stalls.json: { version: 1, state }. Read row
@@ -159,6 +166,31 @@ function openRegister(text) {
     }
     out.out.push({ receipt: x.receipt, hold: x.hold, entry: copy(x.entry), count: x.count, of: x.of ? copy(x.of) : null, why: x.why });
   });
+  /*
+    THE TAKES OUT OF A PACK (#5908), state.debits: the rows packFirst keeps
+    for a lay-out, a sale or a take back while its pack is not yet saved,
+    and state.owed: a sale's price owed into its keeper's pack. A book from
+    before either was kept has none of each.
+  */
+  if (has(s, 'debits')) {
+    if (!Array.isArray(s.debits)) { throw new Error('The takes out of a pack do not read.'); }
+    s.debits.forEach(function (d) {
+      if (!isObj(d) || DEBIT_KINDS.indexOf(d.kind) < 0 || !isObj(d.human) || !isObj(d.data) || !Array.isArray(d.taken)) {
+        throw new Error('A take out of a pack does not read.');
+      }
+      out.debits.push(copy(d));
+    });
+  }
+  if (has(s, 'owed')) {
+    if (!Array.isArray(s.owed)) { throw new Error('What is owed into a pack does not read.'); }
+    s.owed.forEach(function (o) {
+      if (!isObj(o) || typeof o.id !== 'string' || !UUID_RE.test(o.id) || !party(o.to) || !Array.isArray(o.entries) ||
+          !o.entries.length || !o.entries.every(packEntry) || typeof o.line !== 'string') {
+        throw new Error('A price owed into a pack does not read.');
+      }
+      out.owed.push({ id: o.id, to: copy(o.to), entries: copy(o.entries), line: o.line });
+    });
+  }
   return out;
 }
 
@@ -268,6 +300,35 @@ function sell(state, id, n, count) {
   return { piece: off.piece, cost: cost, keeper: copy(r.keeper), line: off.line };
 }
 
+/*
+  count pieces of a line back onto its stall, when the pack they were going
+  into was not saved with them (#5908). Onto the line when it is still
+  there, as its own line when it is not, and to the hold's drop box for the
+  keeper when the keeping ended meanwhile. hold is the stall's.
+*/
+function returnToStall(state, id, hold, keeper, line, count) {
+  var r = rec(state, id);
+  if (r && r.keeper && same(r.keeper, keeper)) {
+    var at = lineOf(r, line.n);
+    if (at >= 0) { r.lines[at].count += count; return 'stall'; }
+    r.lines.push({ n: line.n, entry: copy(line.entry), count: count, price: copy(line.price) });
+    r.lines.sort(function (a, b) { return a.n - b.n; });
+    return 'stall';
+  }
+  var piece = copy(line.entry);
+  piece.count = count;
+  toBox(state, hold, piece, keeper, 'it was on a stall whose keeping ended');
+  return 'box';
+}
+
+/* A price owed into the keeper's pack, once the buyer's pack is saved without it (#5908). */
+function owePrice(state, id, to, entries, line) {
+  if (!UUID_RE.test(String(id)) || !party(to) || !Array.isArray(entries) || !entries.length || !entries.every(packEntry)) {
+    throw new Error('That price cannot be owed.');
+  }
+  state.owed.push({ id: id, to: copy(to), entries: copy(entries), line: String(line || '') });
+}
+
 /* A line put back as it was, when the rest of a sale or a take back could not be done. */
 function restoreLine(state, id, line) {
   var r = rec(state, id);
@@ -333,7 +394,7 @@ function lapsed(state, now, days) {
   stays, its goods go to the box for them, and they take them back there.
 */
 function release(state, who) {
-  var counts = { stalls: 0, pieces: 0 };
+  var counts = { stalls: 0, pieces: 0, owed: 0 };
   var person = function (p) { return !!p && who.profile(p.profile); };
   var character = function (p) { return !!p && (who.actor(p.actor) || who.profile(p.profile)); };
   Object.keys(state.stalls).forEach(function (id) {
@@ -341,6 +402,10 @@ function release(state, who) {
     if (character(k)) { counts.stalls++; end(state, id, 'its keeper is gone', !person(k)); }
   });
   state.out.forEach(function (x) { if (person(x.of)) { x.of = null; counts.pieces++; } });
+  // A price owed into a character's pack goes with that character, the way the pack itself does.
+  var owed = state.owed.length;
+  state.owed = state.owed.filter(function (o) { return !character(o.to); });
+  counts.owed = owed - state.owed.length;
   return counts;
 }
 
@@ -349,7 +414,7 @@ function countsOf(state) {
   Object.keys(state.stalls).forEach(function (id) {
     if (state.stalls[id].keeper) { kept++; lines += state.stalls[id].lines.length; }
   });
-  return { kept: kept, lines: lines, out: state.out.length };
+  return { kept: kept, lines: lines, out: state.out.length, pending: state.debits.length, owed: state.owed.length };
 }
 
 /*
@@ -451,6 +516,6 @@ module.exports = {
   checkTable: checkTable, priceOf: priceOf, costOf: costOf, priceWords: priceWords,
   openRegister: openRegister, saveRegister: saveRegister, emptyState: emptyState,
   keeperOf: keeperOf, keeps: keeps, claim: claim, touch: touch, lay: lay, setPrice: setPrice,
-  takeBack: takeBack, sell: sell, restoreLine: restoreLine, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
+  takeBack: takeBack, sell: sell, restoreLine: restoreLine, returnToStall: returnToStall, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
   release: release, countsOf: countsOf, parse: parse, stallView: stallView
 };

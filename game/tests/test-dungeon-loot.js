@@ -120,6 +120,16 @@ function rig(random, seed) {
 
 if (block) {
   const api = rig();
+  const canonical = require('../../tests/gamemode-tables.js').table('ITEM_NAMES');
+  const ordinary = api.goodsFor(4);
+  const comparable = ordinary.filter(function (row) { return canonical[row.name.toLowerCase()]; });
+  yes('the ordinary loot rows agree with canonical item names', comparable.length > 20 &&
+    comparable.every(function (row) { return row.desc === canonical[row.name.toLowerCase()][1]; }));
+  ['petty soul gem', 'orichalcum ingot'].forEach(function (name) {
+    const row = ordinary.find(function (it) { return it.name === name; });
+    yes(name + ' is the ordinary recipe-backed record, not its quest homonym',
+      !!row && !!canonical[name] && row.desc === canonical[name][1]);
+  });
   yes('Bleak Falls Temple is tier 1', api.tierOf('371de:Skyrim.esm') === 1);
   yes('the lookup ignores case', api.tierOf('371DE:Skyrim.esm') === 1);
   yes('Temple of Miraak is tier 4', api.tierOf('142f0:Dragonborn.esm') === 4);
@@ -247,7 +257,8 @@ if (block) {
   yes('the knapsack keeps its rest like any chest', api.onChest(actor, 0x1003) === null);
 
   // #510, Patrick 12 Oct: the boss chest at the end of a place pays one
-  // tier above the place. A tier 4 place has nothing above it and stays 4.
+  // tier above the place. Since #8102 a tier 5 place has nothing above it
+  // and stays 5; a tier 4 place's boss chest pays tier 5.
   // The rest is still the place's. Every one of these fails on the gamemode
   // before the change, where a boss chest paid the place's own tier.
   const bossRig = rig(function () { return 0; });
@@ -280,21 +291,33 @@ if (block) {
   bossRig.putActor(3, '142f0:Dragonborn.esm');
   bossRig.putChest(0x2003, 'DLC2TreasRieklingChestBoss');
   const boss4 = bossRig.onChest(3, 0x2003);
-  yes('a boss chest in a tier 4 place stays a tier 4 pile',
-    !!boss4 && boss4.tier === 4 && boss4.gold === bossRig.GOLD_SPAN[4][0]);
+  yes('a boss chest in a tier 4 place pays a tier 5 pile (#8102)',
+    !!boss4 && boss4.tier === 5 && boss4.gold === bossRig.GOLD_SPAN[5][0]);
   bossRig.putChest(0x2004, 'DLC2RR02BossChest');
   const bossName = bossRig.onChest(1, 0x2004);
   yes('a chest named BossChest is a boss chest too', !!bossName && bossName.tier === 2);
   bossRig.putChest(0x2005, 'TreasBanditChestBossEMPTY');
   const bossEmpty = bossRig.onChest(1, 0x2005);
   yes('the boss chests Skyrim leaves empty pay the boss pile', !!bossEmpty && bossEmpty.tier === 2);
-  yes('the tier above stops at 4', typeof bossRig.payTierFor === 'function'
+  yes('the tier above stops at 5 (#8102)', typeof bossRig.payTierFor === 'function'
     && bossRig.payTierFor(3, 'TreasFalmerChestBoss') === 4
-    && bossRig.payTierFor(4, 'TreasFalmerChestBoss') === 4
+    && bossRig.payTierFor(4, 'TreasFalmerChestBoss') === 5
+    && bossRig.payTierFor(5, 'TreasFalmerChestBoss') === 5
     && bossRig.payTierFor(2, 'TreasFalmerChest') === 2);
+  // #8102: tier 5 is a whole row, the next step of every column.
+  yes('tier 5 has a row in every table', [bossRig.RETURN_MIN, bossRig.GOLD_SPAN, bossRig.TOME_CHANCE,
+    bossRig.EXCL_CHANCE, bossRig.GOODS_CHANCE].every(function (t) { return t[5] !== undefined; }));
+  yes('tier 5 rests longest and pays the most gold',
+    bossRig.RETURN_MIN[5] > bossRig.RETURN_MIN[4] && bossRig.GOLD_SPAN[5][0] > bossRig.GOLD_SPAN[4][0]
+    && bossRig.GOLD_SPAN[5][1] > bossRig.GOLD_SPAN[4][1]);
+  yes('tier 5 tomes reach master more often than tier 4', bossRig.ranksFor(5).indexOf('master') >= 0);
+  const top = bossRig.roll(5, function () { return 0; });
+  yes('a tier 5 roll stays tier 5 and pays its least gold', top.tier === 5 && top.gold === bossRig.GOLD_SPAN[5][0]);
+  yes('a roll above the top is a tier 5 roll', bossRig.roll(9, function () { return 0; }).tier === 5);
 
   // #510, Patrick 12 Oct, the extras: every boss chest holds a tome or a
-  // burial piece for certain, and a boss chest in a tier 4 place rolls the
+  // burial piece for certain, and a boss chest in a tier 5 place (tier 4 until
+  // #8102) rolls the
   // burial piece a second time. These fail on the gamemode before the extras.
   const special = function (rolled) {
     return !!rolled && rolled.items.some(function (it) { return it.exclusive || !!it.rank; });
@@ -326,8 +349,12 @@ if (block) {
   luckyRig.putActor(3, '142f0:Dragonborn.esm');
   luckyRig.putChest(0x2200, 'TreasDraugrChestBoss');
   luckyRig.putChest(0x2201, 'TreasureChestLarge');
-  yes('a boss chest in a tier 4 place rolls the burial piece twice', burials(luckyRig.onChest(3, 0x2200)) === 2);
+  const fromFour = luckyRig.onChest(3, 0x2200);
+  yes('a boss chest in a tier 4 place pays tier 5 and rolls the burial piece once (#8102)',
+    !!fromFour && fromFour.tier === 5 && burials(fromFour) === 1);
   yes('an ordinary chest there rolls it once', burials(luckyRig.onChest(3, 0x2201)) === 1);
+  yes('a boss pile at the top tier rolls the burial piece twice',
+    burials(luckyRig.roll(5, function () { return 0; }, { secondExclusive: true })) === 2);
   luckyRig.putActor(4, '142f3:Dragonborn.esm');
   luckyRig.putChest(0x2202, 'TreasDraugrChestBoss');
   const fromThree = luckyRig.onChest(4, 0x2202);
@@ -348,8 +375,15 @@ if (block) {
   const campPile = api.rollBody(true, seqRng([0, 0, 0, 0, 0.99, 0.99, 0.99]));
   yes('a camp body can carry a little coin and a common supply',
     campPile.gold === 1 && campPile.items.length === 1 && campPile.items[0].name === 'lockpick');
-  const wildEmpty = api.rollBody(false, seqRng([0.99, 0.99, 0.99, 0.99, 0.99]));
-  yes('a wild body can be empty', wildEmpty.gold === 0 && wildEmpty.items.length === 0);
+  const wildEmpty = api.rollBody(false, seqRng([0.99, 0.99, 0.99, 0.99, 0.99, 0]));
+  yes('a wild body whose every roll misses still carries one common supply (#6715)',
+    wildEmpty.gold === 0 && wildEmpty.items.length === 1 && wildEmpty.items[0].name === 'lockpick');
+  let neverEmpty = true;
+  for (let n = 0; n < 2000 && neverEmpty; n++) {
+    const body = api.rollBody(n % 2 === 0, Math.random);
+    if (!body.gold && !body.items.length) neverEmpty = false;
+  }
+  yes('no body, camp or wild, ever rolls empty (2000 rolls)', neverEmpty);
   const wildGood = api.rollBody(false, seqRng([0.99, 0.99, 0.99, 0, 0, 0.99]));
   yes('a good find on a body is ordinary gear',
     wildGood.items.length === 1 && wildGood.items[0].name === 'iron sword');
@@ -377,10 +411,10 @@ if (block) {
   const wildRig = rig(function () { return 0.99; });
   wildRig.putActor(1, '371de:Skyrim.esm');
   wildRig.putBody(0x21, 'draugr:Skyrim.esm', dead);
-  yes('an empty body says there is nothing',
-    wildRig.onBody(1, 0x21) === 'There is nothing on this body.');
-  yes('an empty body hands nothing', wildRig.given.length === 0);
-  yes('a second search of an empty body is silence', wildRig.onBody(1, 0x21) === null);
+  const wildTaken = wildRig.onBody(1, 0x21);
+  yes('a wild body whose rolls all missed still hands over a common supply (#6715)',
+    !!wildTaken && wildTaken.indexOf('You take ') === 0 && wildRig.given.length > 0);
+  yes('a second search of it is silence', wildRig.onBody(1, 0x21) === null);
 
   const personRig = rig(function () { return 0; });
   personRig.putActor(1, '371de:Skyrim.esm');
@@ -396,5 +430,26 @@ if (block) {
   yes('a hunter carcass hands nothing', wolfRig.given.length === 0);
 }
 
+// The burial set is dungeon only (Patrick, 26 October 2026, #4676): its four
+// Skyforge armour recipes are cuts since the first pass, which every recipe
+// build applies (game/tests/test-1714-cut-file.js), the maker check exempts
+// the four pieces with the set's reason, and the loot page says so. The cut
+// files themselves are the content build's to write, and a checkout may hold
+// an older laid copy, so this reads what writes them.
+{
+  const REPO = path.join(__dirname, '..', '..');
+  const writer = fs.readFileSync(path.join(REPO, 'scripts', 'dev', 'Write-CutItems.js'), 'utf8');
+  const waiting = JSON.parse(fs.readFileSync(path.join(REPO, 'scripts', 'dev', 'Check-Makers.waiting.json'), 'utf8'));
+  const page = fs.readFileSync(path.join(REPO, 'docs', 'systems', 'dungeon-loot.md'), 'utf8');
+  const BURIAL = ['f46cc:Skyrim.esm', 'f46cd:Skyrim.esm', 'f46cf:Skyrim.esm', 'f46d0:Skyrim.esm'];
+  const PIECES = ['18388:Skyrim.esm', '56a9d:Skyrim.esm', '56a9e:Skyrim.esm', '56b17:Skyrim.esm'];
+  yes('the four Skyforge burial armour recipes are cuts since the first pass, with the set\'s reason (#4676)',
+    BURIAL.every(function (id) { return writer.indexOf("'" + id + "': BURIAL_SET") >= 0; }) && /const BURIAL_SET = 'The Ancient Nord burial set/.test(writer));
+  yes('the maker check exempts the four pieces as the burial set (#4676)', PIECES.every(function (d) {
+    return (waiting.exempt || []).some(function (e) { return e.desc === d && /burial set is found in a dungeon/.test(e.why); });
+  }));
+  yes('the loot page says the burial set is dungeon only (#4676)', /burial set is dungeon only: no bench makes any of it/.test(page.replace(/\s+/g, ' ')));
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
-if (fail) process.exit(1);
+if (fail) process.exitCode = 1;

@@ -62,14 +62,25 @@ class AsyncioShim(object):
         return self._on_sleep(seconds)
 
 
+from types import SimpleNamespace
+from staff_copy_fixture import Room
+
+
 class FakeClient(object):
     guilds = []
+    user = SimpleNamespace(id=50)
+
+    def __init__(self, room):
+        self.room = room
 
     async def wait_until_ready(self):
         return None
 
     def is_closed(self):
         return False
+
+    def get_channel(self, cid):
+        return self.room if cid == self.room.id else None
 
 
 WORK = tempfile.mkdtemp(prefix='thornswood-reports-')
@@ -100,7 +111,7 @@ def ticket(i):
             'from': 'the Discord bot'}
 
 
-def drive(start, steps):
+def drive(start, steps, acknowledged=None):
     """
     Run watch_reports over a file that starts as `start` and becomes each of
     `steps` in turn, one per sleep. Returns (seconds slept, what was said
@@ -110,9 +121,22 @@ def drive(start, steps):
     said = []
     ticks = []
     state = {'i': 0}
+    room = Room()
+    receipt_path = os.path.join(WORK, 'report-posts.json')
+    prior = start if acknowledged is None else acknowledged
+    receipts = {}
+    source = bot.source_key('reports', FILE)
+    for item in prior if isinstance(prior, list) else []:
+        if isinstance(item, dict) and item.get('id') and item.get('kind') not in ('ticket', 'problem'):
+            message = room.add(bot.report_text(item))
+            bot.remember_copy(receipts, source, bot.copy_key(str(item['id'])), message)
+    bot._state_write(receipt_path, receipts)
 
-    async def fake_say(text):
+    async def fake_say(text, *, channel=None, strict=False):
+        assert channel is None or channel is room
+        message = await room.send(text)
         said.append(text)
+        return message
 
     def on_sleep(seconds):
         ticks.append((seconds, list(said)))
@@ -123,11 +147,12 @@ def drive(start, steps):
         state['i'] += 1
 
     keep = (bot.REPORTS_FILE, bot.report_say, bot.client, bot._trouble_channel,
-            bot.asyncio)
+            bot.asyncio, bot.REPORT_POSTS)
     bot.REPORTS_FILE = FILE
     bot.report_say = fake_say
-    bot.client = FakeClient()
-    bot._trouble_channel = lambda: None
+    bot.client = FakeClient(room)
+    bot.REPORT_POSTS = receipt_path
+    bot._trouble_channel = lambda: room
     bot.asyncio = AsyncioShim(on_sleep)
     try:
         try:
@@ -136,7 +161,7 @@ def drive(start, steps):
             pass
     finally:
         (bot.REPORTS_FILE, bot.report_say, bot.client, bot._trouble_channel,
-         bot.asyncio) = keep
+         bot.asyncio, bot.REPORT_POSTS) = keep
     return ticks
 
 
@@ -153,11 +178,11 @@ if not HAS:
 try:
     EVERY = bot.REPORTS_EVERY
 
-    # R1: what is already there when the bot starts is treated as said, so a
-    #     restart is not the last two thousand reports all over again.
+    # R1: confirmed saved receipts keep previously posted reports from repeating.
+    # Unindexed offline arrivals are covered by test-4247-staff-copy-receipts.
     first = [report(2), report(1), ticket(1)]
     ticks = drive(first, [first, first])
-    yes('R1 nothing already in the file is said on start',
+    yes('R1 reports with confirmed saved receipts do not repeat on start',
         all(s == [] for _, s in ticks))
     yes('R1 and it looks again every REPORTS_EVERY seconds',
         [t for t, _ in ticks] == [EVERY, EVERY, EVERY])
@@ -201,10 +226,10 @@ try:
 
     # R6: the same at startup. The bot waits for a file it can read rather
     #     than starting from nothing and announcing everything in it.
-    ticks = drive('{half', [first, first])
+    ticks = drive('{half', [first, first], acknowledged=first)
     yes('R6 a file that will not parse at start is waited out',
         ticks[0][0] == 5)
-    yes('R6 and what was in it once it parsed is treated as said',
+    yes('R6 confirmed prior messages do not repeat when the source recovers',
         all(s == [] for _, s in ticks))
 
     # R7: no file at all is a site that has never had a report, and the first
@@ -297,6 +322,17 @@ try:
                                **{'from': 'the public page, signed in'}))
     yes('R12 a report from the site names the account that sent it',
         'Aela reported Brynjolf on the site' in t and '<@123456>' in t)
+    # The account is the one part as_typed does not escape, so only a number
+    # goes into a mention (#4659): letters or markup in it put none there.
+    # Digits of other scripts are digits to str.isdigit, and none is a
+    # Discord account (#7417): Arabic-Indic, full-width and a superscript.
+    for acct in ('abc', '123abc', '123> <@456', '<@&999>', '@everyone', '12 34',
+                 '\u0661\u0662\u0663', '\uff11\uff12', '\u00b2', '12\u0663'):
+        w = bot.report_text(report(1, kind='report', by='Aela', about='Brynjolf',
+                                   title='harassing people', discordId=acct,
+                                   **{'from': 'the public page, signed in'}))
+        yes('R12 an account that is not a number makes no mention: %r' % acct,
+            'Aela reported Brynjolf on the site' in w and '<@' not in w)
     for w in (bot.report_text(helprow), t):
         if 'player' in w.lower() or '—' in w:
             yes('R12 the words are the site\'s words', False)
@@ -317,6 +353,48 @@ try:
     yes('R11 and by default it reads the inbox beside trouble.json',
         os.path.dirname(bot.REPORTS_FILE) == os.path.dirname(bot.TROUBLE_FILE)
         or 'REPORTS_FILE' in os.environ)
+    prayer_room = Room()
+    member = SimpleNamespace(name='Member')
+    permissions = SimpleNamespace(view_channel=False)
+    prayer_room.name = 'aetherial-prayers'
+    prayer_room.category = SimpleNamespace(name='Gamemasters')
+    prayer_room.permissions_for = lambda role: permissions
+    guild = SimpleNamespace(text_channels=[prayer_room], default_role=object(), roles=[member], me=None)
+    prayer_room.guild = guild
+    fallback = SimpleNamespace(guild=guild)
+    saved = (bot.PRAYERS_FILE, bot.PRAYER_POSTS, bot._trouble_channel, bot.asyncio, bot.client)
+
+    def end_prayer_pass(seconds):
+        raise Stop()
+
+    try:
+        bot.PRAYERS_FILE = os.path.join(WORK, 'prayers.json')
+        bot.PRAYER_POSTS = os.path.join(WORK, 'prayer-posts.json')
+        bot._trouble_channel = lambda: fallback
+        bot.client = FakeClient(prayer_room)
+        bot.asyncio = AsyncioShim(end_prayer_pass)
+        with open(bot.PRAYERS_FILE, 'w', encoding='utf-8') as f:
+            json.dump([{'id': 'prayer-1', 'name': 'Runa', 'deity': 'Kyne',
+                        'said': 'Guide my steps.', 'dev': True}], f)
+        permissions.view_channel = True
+        yes('a prayer channel visible to the default role is rejected', bot.prayer_channel() is None)
+        permissions.view_channel = False
+        yes('a single private Gamemasters destination is accepted', bot.prayer_channel() is prayer_room)
+        for _ in range(2):
+            try:
+                asyncio.run(bot.watch_prayers())
+            except Stop:
+                pass
+        posts = bot.copy_state(bot.PRAYER_POSTS)
+        source = bot.source_key('prayers', bot.PRAYERS_FILE)
+        receipts = posts.get(source, {})
+        yes('the prayer gets exactly one receipt across two deliveries',
+            list(receipts) == [bot.copy_key('prayer-1')] and
+            len(prayer_room.messages) == 1 and
+            'Guide my steps.' in next(iter(prayer_room.messages.values())).content)
+    finally:
+        (bot.PRAYERS_FILE, bot.PRAYER_POSTS, bot._trouble_channel, bot.asyncio, bot.client) = saved
+
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 

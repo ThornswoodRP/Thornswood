@@ -1,6 +1,8 @@
 <#
-  Install-NexusRevision.ps1
+.SYNOPSIS
+  Lays out one revision of the Thornswood collection on Nexus Mods (slug 7essxf) into a game folder, the way Vortex installs and deploys it, without Vortex (#2754).
 
+.DESCRIPTION
   Lays out one revision of the Thornswood collection on Nexus Mods (slug
   7essxf) into a game folder, the way Vortex installs and deploys it, without
   Vortex (#2754).
@@ -28,9 +30,15 @@
        download-link (GET /v3/games/<game>/mod-file-versions/<file id>/download-link)
        into the cache, %LOCALAPPDATA%\Thornswood\nexus-cache\<file id>\<name>,
        kept between runs. A cached archive is used only when its size and md5
-       are the revision's; any other file there is replaced. Every archive is
+       are the revision's; any other file there is replaced. One that passed
+       its md5 is not read again while its size and write time stay what they
+       were (the cache's md5-passed.tsv, #4388). Every archive is
        checked against the revision before it is used. A failed download
-       stops the run and says which file; nothing is tried again;
+       stops the run and says which file; nothing is tried again. Once the
+       cache holds every archive the revision lists, the folder of any file
+       id the revision does not list is taken out (#4324), so the cache holds
+       one revision's archives and no more; anything in it that is not a file
+       id's folder is left;
     4. unpacks each archive (7-Zip, as Vortex does) and works out its files
        with the installer Vortex would pick, the FOMOD choices the revision
        gives, and its patches (NexusLayout.cs says how each is read from
@@ -46,8 +54,15 @@
          files.txt     every file placed: sha256, size, file id, path
          plugins.txt   the plugin order, in the shape LoadOrder.ps1 reads
          loadorder.txt the same names without stars
+         slidersets.json  each BodySlide slider set file placed under
+                       Data\CalienteTools\BodySlide\SliderSets: its path,
+                       sha256, size and file id, and each set's name,
+                       OutputPath, OutputFile and GenWeights. Metadata
+                       only; no .osp is kept (SliderSets.ps1, #5888)
        A folder that already holds a layout has its old files checked (each
-       is still what files.txt says) and taken out first. A file in -Game that
+       is still what files.txt says) and taken out first; one whose size and
+       write time are still what placed.tsv recorded when it was placed is
+       not read again (#4388). A file in -Game that
        no layout put there is never written over: the run stops and names it.
 
   THE PLUGIN ORDER is the collection's plugins list, which Vortex writes from
@@ -66,14 +81,15 @@
   -WhatIf does steps 1 to 5: it downloads into the cache and works the whole
   layout out in the scratch folder, prints it, and changes nothing in -Game.
 
-  -Record <folder>, in place of -Game, does steps 1 to 5 and writes the four
-  records of step 6 into that folder, placing no file anywhere. Each mod's
+  -Record <folder>, in place of -Game, does steps 1 to 5 and writes the five
+  records of step 6 (layout.json, files.txt, plugins.txt, loadorder.txt and
+  slidersets.json) into that folder, placing no file anywhere. Each mod's
   unpacked copy is hashed and deleted as soon as it is worked out, so the
   scratch folder never holds more than one mod. This is how a revision is
   laid out without One (#2969). Since #2841 a cloud session holds no Nexus
   key, so it asks for it with
       pwsh scripts/release/Nexus-Run.ps1 -Line 'Install-NexusRevision -Revision 3'
-  which runs this on a box runner with the key and sends the four records
+  which runs this on a box runner with the key and sends the five records
   back. Off Windows, 7-Zip is the build Get-SevenZip.ps1 fetches and the
   cache is $XDG_CACHE_HOME/thornswood/nexus-cache (~/.cache when that is not
   set); every path in the records is the Windows path the layout has on One.
@@ -93,6 +109,32 @@
   has to be there), so a release that moves the revision can run that check
   with nothing of One's.
 
+  -Modlist, with -Record, also writes the revision as a Wabbajack modlist,
+  thornswood.wabbajack in the record's folder (#6244): every mod's files in
+  a portable Mod Organizer 2 instance, each named by the archive it comes from
+  and its path in it, MO2 itself from its GitHub release (records\mo2.json
+  pins the version, the address and the sha256), and the MO2 profile with the
+  plugin order the record holds. WabbajackModlist.cs says the format. The
+  mods go in MO2's priority by the collection's mod rules, so a file two mods
+  share is the one the rules deploy last, as in files.txt; a dinput mod's
+  Data files are its own like any mod's, and what goes beside the game
+  (skse64_loader.exe) goes under Root in its folder, as Root Builder lays it
+  out. The same record writes the same bytes,
+  and the modlist's sha256 is printed. This is how the launcher installs
+  without Vortex: each Release carries the modlist and its hash.
+
+  -Scripts, with -Record, also writes scripts.json beside the record (#7000):
+  every compiled Papyrus script the layout places, loose in Data\Scripts or
+  inside an archive, with its path, sha256, Nexus file id, whether it is the
+  copy the game reads, and each call it makes to a native function, with
+  the function that calls it and the instruction it is at. A call the
+  collection cannot settle (no script of that type in it, such as the game's
+  own in Skyrim - Misc.bsa) is listed apart with why. Each mod's scripts are
+  read while it is unpacked (scripts\mods\Read-PexCalls.js, so node has to be
+  there), and no byte of a script is kept: names, instruction numbers, paths
+  and hashes only. This is what #5792 compares with the engine's own
+  functions to say which the server is missing (#5035).
+
   Needs PowerShell 7 (NexusLayout.cs reads JSON with System.Text.Json), 7-Zip
   (off Windows, 7-Zip's own build, which Get-SevenZip.ps1 fetches, because
   Ubuntu's cannot unpack the collection's RAR archives),
@@ -111,21 +153,42 @@
 
 .PARAMETER Record
   A folder for the layout's record (layout.json, files.txt, plugins.txt,
-  loadorder.txt), with no file laid out. In place of -Game.
+  loadorder.txt, slidersets.json), with no file laid out. In place of -Game.
 
 .PARAMETER KeepPlugins
   With -Record: keeps the plugins the layout places in <Record>\plugins,
   and what SkyUI's menu check reads in <Record>\menus.
 
+.PARAMETER Modlist
+  With -Record: writes thornswood.wabbajack beside the record, the revision
+  as a Wabbajack modlist that installs a portable Mod Organizer 2 (#6244).
+
+.PARAMETER Scripts
+  With -Record: writes scripts.json beside the record, the native functions
+  every placed compiled script calls (#7000). Metadata only.
+
+.PARAMETER Mo2Record
+  The record that pins Mod Organizer 2 for -Modlist. records\mo2.json unless
+  said otherwise.
+
 .PARAMETER Slug
   The collection. 7essxf unless said otherwise.
+
+.PARAMETER RecordSlug
+  The collection the layout's records name, when the revision laid out is
+  the Dev collection's copy of a revision of it (#7193): records name every
+  revision as main's collection numbers it. Goes with -RecordRevision.
+
+.PARAMETER RecordRevision
+  The revision the layout's records name, with -RecordSlug.
 
 .PARAMETER GameDomain
   The game's domain on Nexus. skyrimspecialedition unless said otherwise.
 
 .PARAMETER Cache
   Where downloaded archives are kept. %LOCALAPPDATA%\Thornswood\nexus-cache
-  unless said otherwise.
+  unless said otherwise. A run that has every archive of its revision takes
+  the folders of other file ids out of it, so give a folder of its own.
 
 .PARAMETER WhatIf
   Downloads and works everything out, and changes nothing in -Game.
@@ -140,7 +203,12 @@ param(
   [string]$Game,
   [string]$Record,
   [switch]$KeepPlugins,
+  [switch]$Modlist,
+  [switch]$Scripts,
+  [string]$Mo2Record,
   [string]$Slug = '7essxf',
+  [string]$RecordSlug,
+  [int]$RecordRevision = 0,
   [string]$GameDomain = 'skyrimspecialedition',
   [string]$Cache,
   [switch]$WhatIf,
@@ -154,8 +222,12 @@ $Repo = Split-Path -Parent (Split-Path -Parent $Here)
 
 $script:Changed = ''
 $script:Work = ''
-function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
-function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
+function Say($m, $c = 'Gray') {
+    # Hosted Windows jobs can pipe the output without a console buffer.
+    if ([Console]::IsOutputRedirected) { Write-Information $m -InformationAction Continue }
+    else { Write-Host $m -ForegroundColor $c }
+}
+function Head($m) { Say ''; Say $m 'Cyan'; Say ('-' * $m.Length) 'DarkGray' }
 function Die($m) {
   Write-Host ''
   Write-Host "STOP. $m" -ForegroundColor Red
@@ -191,7 +263,7 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
 $script:SevenZip = ''
 function Use-SevenZip {
   if (-not $script:SevenZip) { $script:SevenZip = Find-SevenZip }
-  if (-not $script:SevenZip) { throw '7-Zip is not on this machine (7z.exe in Program Files, or 7z, 7zz or 7za on PATH), and Vortex unpacks every archive with it.' }
+  if (-not $script:SevenZip) { throw ('7-Zip is not on this machine (it looked for ' + (Get-SevenZipLooked) + '), and Vortex unpacks every archive with it.') }
 }
 # A scratch folder and everything under it. 7-Zip keeps an archive's
 # read-only attribute on the files it unpacks, and on Windows
@@ -247,11 +319,14 @@ if ($WhatIf) { Say '  -WhatIf: downloads and works it all out, and changes nothi
 # ------------------------------------------------------------ refused up front ---
 if ($Game -and $Record) { Die 'Give -Game to lay the revision out, or -Record to write only its record, not both.' }
 if ($KeepPlugins -and -not $Record) { Die '-KeepPlugins keeps the plugins beside a record, so it goes with -Record. With -Game every file is laid out already.' }
+if ($Modlist -and -not $Record) { Die '-Modlist writes the modlist beside a record, so it goes with -Record.' }
+if ($Scripts -and -not $Record) { Die '-Scripts writes scripts.json beside a record, so it goes with -Record.' }
+if ($Scripts -and -not (Get-Command node -ErrorAction SilentlyContinue)) { Die '-Scripts reads the compiled scripts with node (scripts\mods\Read-PexCalls.js). node is not on this machine.' }
 if ($KeepPlugins -and -not (Get-Command node -ErrorAction SilentlyContinue)) { Die '-KeepPlugins keeps the archives SkyUI''s menu check reads, and node says which those are (scripts\mods\Check-SkyUIMenus.js). node is not on this machine.' }
 if ($Record) {
   $Record = [IO.Path]::GetFullPath($Record).TrimEnd([IO.Path]::DirectorySeparatorChar)
   if ($WhatIf) { Die '-Record already changes nothing but its own folder; leave -WhatIf off.' }
-  if ((Test-Path -LiteralPath $Record) -and @(Get-ChildItem -LiteralPath $Record -Force | Where-Object { @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'plugins', 'menus') -notcontains $_.Name }).Count) { Die ('-Record ' + $Record + ' holds more than a layout''s record. Give it a folder of its own.') }
+  if ((Test-Path -LiteralPath $Record) -and @(Get-ChildItem -LiteralPath $Record -Force | Where-Object { @('layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json', 'scripts.json', 'plugins', 'menus', 'thornswood.wabbajack') -notcontains $_.Name }).Count) { Die ('-Record ' + $Record + ' holds more than a layout''s record. Give it a folder of its own.') }
   if (Test-Path -LiteralPath (Join-Path $Record 'plugins')) {
     if (-not (Test-Path -LiteralPath (Join-Path $Record 'plugins') -PathType Container) -or @(Get-ChildItem -LiteralPath (Join-Path $Record 'plugins') -Force | Where-Object { $_.PSIsContainer -or $_.Name -notmatch '\.(esp|esm|esl)$' }).Count) { Die ('-Record ' + $Record + ' has a plugins entry that holds more than plugins. Give it a folder of its own.') }
   }
@@ -269,25 +344,30 @@ else {
   if ($env:APPDATA -and (Test-Under $Game (Join-Path $env:APPDATA 'Vortex'))) { Die ('-Game ' + $Game + ' is inside Vortex''s own folder.') }
 }
 if ($Slug -notmatch '^[a-z0-9]+$') { Die ('-Slug ' + $Slug + ' is not a collection slug.') }
+if ([bool]$RecordSlug -ne [bool]$RecordRevision) { Die '-RecordSlug and -RecordRevision go together: the collection and revision the layout''s records name.' }
+if ($RecordSlug -and $RecordSlug -notmatch '^[a-z0-9]+$') { Die ('-RecordSlug ' + $RecordSlug + ' is not a collection slug.') }
 if ($GameDomain -notmatch '^[a-z0-9]+$') { Die ('-GameDomain ' + $GameDomain + ' is not a game domain.') }
 if (-not $CollectionArchive -and $Revision -le 0) { Die 'Say which revision with -Revision, or give its archive with -CollectionArchive.' }
+# The cache's place is Nexus.ps1's (Get-NexusCacheDir), the one
+# New-NexusRevision.ps1 takes archives from (#4500).
 if (-not $Cache) {
-  if ($IsWindows) {
-    if (-not $env:LOCALAPPDATA) { Die 'There is no %LOCALAPPDATA% here for the download cache; give one with -Cache.' }
-    $Cache = Join-Path (Join-Path $env:LOCALAPPDATA 'Thornswood') 'nexus-cache'
-  }
-  else {
-    $xdg = if ($env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME } elseif ($HOME) { Join-Path $HOME '.cache' } else { '' }
-    if (-not $xdg) { Die 'There is no XDG_CACHE_HOME or HOME here for the download cache; give one with -Cache.' }
-    $Cache = Join-Path (Join-Path $xdg 'thornswood') 'nexus-cache'
-  }
+  $Cache = Get-NexusCacheDir
+  if (-not $Cache) { Die $(if ($IsWindows) { 'There is no %LOCALAPPDATA% here for the download cache; give one with -Cache.' } else { 'There is no XDG_CACHE_HOME or HOME here for the download cache; give one with -Cache.' }) }
 }
 $Cache = [IO.Path]::GetFullPath($Cache)
 if (Test-Under $Cache $Game) { Die ('The cache ' + $Cache + ' is inside -Game.') }
 if (Test-Under $Cache $Record) { Die ('The cache ' + $Cache + ' is inside -Record.') }
 $skyrimRecord = Join-Path (Join-Path $Repo 'records') 'skyrim-files.json'
 if (-not (Test-Path -LiteralPath $skyrimRecord)) { Die ('records\skyrim-files.json is not in this checkout (' + $skyrimRecord + '), and it is what a FOMOD''s questions about the game are answered from.') }
-Step { Add-Type -LiteralPath (Join-Path $Here 'NexusLayout.cs') } | Out-Null
+Step { Add-Type -LiteralPath @((Join-Path $Here 'NexusLayout.cs'), (Join-Path $Here 'WabbajackModlist.cs'), (Join-Path $Repo 'launcher\app\XxHash64.cs')) } | Out-Null
+. (Join-Path $Here 'HashStamps.ps1')
+. (Join-Path $Here 'SliderSets.ps1')
+if ($Modlist) {
+  if (-not $Mo2Record) { $Mo2Record = Join-Path (Join-Path $Repo 'records') 'mo2.json' }
+  $mo2 = Step { Get-Content -Raw -LiteralPath $Mo2Record | ConvertFrom-Json }
+  foreach ($k in 'version', 'url', 'name', 'size', 'sha256') { if (-not $mo2.$k) { Die ($Mo2Record + ' has no ' + $k + ', so Mod Organizer 2 is not pinned.') } }
+  if ([string]$mo2.url -notmatch '^https://github\.com/ModOrganizer2/modorganizer/releases/download/') { Die ($Mo2Record + ' gives ' + $mo2.url + ', which is not a Mod Organizer 2 release on GitHub.') }
+}
 
 $world = New-Object Thornswood.Layout.Fomod+World
 $sky = Step { Get-Content -Raw -LiteralPath $skyrimRecord | ConvertFrom-Json }
@@ -371,13 +451,20 @@ $total = ($col.Entries | Measure-Object -Property Size -Sum).Sum
 Say ('  ' + $col.Entries.Count + ' archives, ' + ([double]$total / 1GB).ToString('N2') + ' GB')
 $archives = @{}
 $fetched = 0; $reused = 0
+# An archive that passed its md5 is stamped with its size and write time
+# (HashStamps.ps1), so the next run reads it again only when either changed
+# (#4388). A changed one is read and held to the md5 as before.
+$cacheStamps = Read-HashStamps (Join-Path $Cache 'md5-passed.tsv')
 foreach ($e in $col.Entries) {
   $dir = Join-Path $Cache ([string]$e.FileId)
-  $hit = $null
+  # The one lookup New-NexusRevision.ps1 makes too (Nexus.ps1,
+  # Find-NexusCachedArchive); every other file of the folder is not the
+  # revision's archive, and goes.
+  $hit = Find-NexusCachedArchive $Cache ([string]$e.FileId) $e.Size $e.Md5 $cacheStamps
   if (Test-Path -LiteralPath $dir) {
     foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force)) {
+      if ($hit -and $f.FullName -eq $hit) { continue }
       if ($f.Name.EndsWith('.part')) { [IO.File]::Delete($f.FullName); continue }
-      if (-not $hit -and $f.Length -eq $e.Size -and (Get-FileHash -LiteralPath $f.FullName -Algorithm MD5).Hash.ToLowerInvariant() -eq $e.Md5) { $hit = $f.FullName; continue }
       Say ('  ' + $f.FullName + ' is not the archive the revision lists for file ' + $e.FileId + ', so it is replaced') 'Yellow'
       [IO.File]::Delete($f.FullName)
     }
@@ -391,7 +478,7 @@ foreach ($e in $col.Entries) {
   $got = Step { Receive-NexusPresigned $url $dir $what ([string]$e.FileId + '.archive') }
   if ($got.Size -ne $e.Size -or $got.Md5Hex -ne $e.Md5) {
     [IO.File]::Delete($got.Path)
-    Die ('The download of ' + $e.Say() + ' is not the archive the revision lists: it is ' + $got.Size + ' bytes, md5 ' + $got.Md5Hex + ', and the revision says ' + $e.Size + ' bytes, md5 ' + $e.Md5 + '. It was deleted from the cache; ' + $fetched + ' archives were downloaded before it and stay there.')
+    Die ('The download of ' + $e.Say() + ' is not the archive the revision lists: it is ' + $got.Size + ' bytes, md5 ' + $got.Md5Hex + ', and the revision says ' + $e.Size + ' bytes, md5 ' + $e.Md5 + '. It was deleted from the cache; ' + $fetched + ' archives were downloaded before it and stay there. Run it again to tell which: if the second download is the same ' + $got.Size + ' bytes, md5 ' + $got.Md5Hex + ', Nexus now serves other bytes as file ' + $e.FileId + ' and the revision is made again in Vortex on One; if it is the revision''s, the first broke on the way and the run carries on.')
   }
   # Measured on 20 Oct: the CDN sends no Content-Disposition for some files
   # (Crafting Categories for SkyUI, file 493920). Then the archive is named
@@ -408,9 +495,40 @@ foreach ($e in $col.Entries) {
     $got = [pscustomobject]@{ Path = $named; Name = $base + $ext; Size = $got.Size; Md5Hex = $got.Md5Hex }
   }
   $archives[$e.Index] = $got.Path; $fetched++
+  # Held to the revision's size and md5 above, so stamped with no read.
+  Set-HashStamp $cacheStamps ([string]$e.FileId + '\' + $got.Name) $got.Path $e.Md5
   Say ('  ' + $got.Name + ', ' + ([double]$got.Size / 1MB).ToString('N1') + ' MB in ' + [Math]::Round($sw.Elapsed.TotalSeconds) + ' s') 'DarkGray'
 }
+# Only the archives this revision uses keep a stamp; the cache holds no
+# other (the folders of other file ids go just below).
+$keep = @{}
+foreach ($e in $col.Entries) {
+  $k = ([string]$e.FileId + '\' + [IO.Path]::GetFileName($archives[$e.Index])).ToLowerInvariant()
+  if ($cacheStamps.ContainsKey($k)) { $keep[$k] = $cacheStamps[$k] }
+}
+New-Item -ItemType Directory -Force -Path $Cache | Out-Null
+Save-HashStamps (Join-Path $Cache 'md5-passed.tsv') $keep
 Say ('  ' + $reused + ' from the cache, ' + $fetched + ' downloaded, every one the revision''s size and md5') 'Green'
+# The cache keeps one folder per file id, and until #4324 only the folders of
+# the file ids a run's revision lists were ever read, so an archive no
+# revision lists any more stayed for good. Now that this run holds every
+# archive its revision lists, the folder of any other file id is an older
+# revision's, and it goes. What in the cache is not a file id's folder is not
+# this script's, and stays.
+$listed = New-Object 'System.Collections.Generic.HashSet[string]'
+foreach ($e in $col.Entries) { [void]$listed.Add([string]$e.FileId) }
+$gone = New-Object System.Collections.Generic.List[string]
+if (Test-Path -LiteralPath $Cache -PathType Container) {
+  foreach ($d in @(Get-ChildItem -LiteralPath $Cache -Directory -Force)) {
+    if ($d.Name -notmatch '^\d+$' -or $listed.Contains($d.Name) -or ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+    Step { Remove-Tree $d.FullName }
+    $gone.Add($d.Name)
+  }
+}
+if ($gone.Count) { Say ('  taken out of the cache, as no file of this revision: file id ' + ($gone -join ', file id ')) 'DarkGray' }
+# -Modlist names every archive by its xxHash64, as Wabbajack does.
+$script:ArchXx = @{}
+if ($Modlist) { foreach ($e in $col.Entries) { $script:ArchXx[$e.Index] = [Thornswood.XxHash64]::OfFile($archives[$e.Index]) } }
 # A RAR archive needs a 7-Zip that unpacks RAR. Ubuntu's does not: measured
 # 21 Oct (#2969), its 7zip package has no RAR codec ("Unsupported Method" on
 # Skyrim Sewers) and its 7zip-rar codec crashes on every RAR (exit 139). So
@@ -440,7 +558,17 @@ $script:PluginHeads = @{}
 $script:Kept = @{}
 # And what SkyUI's menu check reads, the same way (#4069).
 $script:KeptMenus = @{}
+# And with -Modlist what the modlist names each file by (#6244).
+$script:WjFiles = @{}
+# And the slider sets each BodySlide .osp holds, by its unpacked path, as
+# metadata only for slidersets.json (#5888). No .osp is kept.
+$script:SliderSetsRead = @{}
 $script:MenuCheck = Join-Path $PSScriptRoot '..\mods\Check-SkyUIMenus.js'
+# And with -Scripts what each compiled script calls, a line each, read while
+# its mod is unpacked (#7000). Metadata only.
+$script:PexCalls = Join-Path $PSScriptRoot '..\mods\Read-PexCalls.js'
+$script:ScriptReads = ''
+function Test-ScriptRel([string]$Rel) { return ($Rel -match '^(?i)Scripts\\[^\\]+\.pex$' -or $Rel -match '^(?i)[^\\]+\.bsa$') }
 function Test-MenuInputRel([string]$Rel) {
   return ($Rel -match '^(?i)Scripts\\ski_main\.pex$' -or $Rel -match '^(?i)Interface\\.+\.swf$' -or $Rel -match '^(?i)[^\\]+\.bsa$')
 }
@@ -488,15 +616,48 @@ foreach ($e in $col.Entries) {
     }
     $out = Join-Path $pd ([Thornswood.Layout.WinPath]::FileName($p.Key))
     Step { [Thornswood.Layout.NexusLayout]::BsdiffApply($staged.Full, $blocks[0], $blocks[1], $blocks[2], $head[2], $out) }
-    $staged.Full = $out; $staged.Patched = $p.Key
+    $staged.Origin = $staged.Full; $staged.Full = $out; $staged.Patched = $p.Key
     Say ('  ' + $e.Name + ': patched ' + $p.Key + ' (CRC-32 ' + $crc + ' -> ' + [Thornswood.Layout.NexusLayout]::Crc32Of($out) + ')') 'DarkGray'
   }
   foreach ($w in $plan.Warnings) { Say ('  ' + $e.Name + ': the installer says ' + $w) 'Yellow' }
+  # BodySlide's slider set files, read here in every mode: -Record takes the
+  # unpacked copy just below, and a patched .osp is read as it is placed.
+  if ($e.Type -ne 'dinput') {
+    foreach ($s in $plan.Files.Values) {
+      if (-not (Test-SliderSetRel $s.Rel)) { continue }
+      $script:SliderSetsRead[$s.Full] = Step { Read-SliderSetFile $s.Full $s.Rel }
+    }
+  }
   # -Record places nothing, so each file is measured now and the mod's
   # unpacked copy goes before the next is unpacked.
   if ($Record) {
     foreach ($s in $plan.Files.Values) { $script:Facts[$s.Full] = [pscustomobject]@{ Size = (Get-Item -LiteralPath $s.Full).Length; Sha256 = [Thornswood.Layout.NexusLayout]::Sha256Of($s.Full) } }
     foreach ($s in $plan.Files.Values) { if ($s.Full -match '\.(esp|esm|esl)$') { $script:PluginHeads[$s.Full] = [pscustomobject]@{ Header = (Read-PluginRuleHeader $s.Full) } } }
+    # -Modlist: each file by its xxHash64 and its path in the archive, and a
+    # patched one's delta from the archive's copy, before the copy goes.
+    if ($Modlist) {
+      $wj = New-Object System.Collections.Generic.List[object]
+      foreach ($s in $plan.Files.Values) {
+        if ([Thornswood.Layout.NexusLayout]::Blacklist.IsMatch($s.Rel)) { continue }
+        $one = [pscustomobject]@{ Rel = $s.Rel; Source = $s.Source; Size = $script:Facts[$s.Full].Size; Xx = [Thornswood.XxHash64]::OfFile($s.Full); FromXx = [uint64]0; Delta = $null }
+        if ($s.Patched) { $one.FromXx = [Thornswood.XxHash64]::OfFile($s.Origin); $one.Delta = [Thornswood.Layout.OctoDelta]::Make($s.Origin, $s.Full) }
+        $wj.Add($one)
+      }
+      $script:WjFiles[$e.Index] = $wj
+    }
+    if ($Scripts) {
+      if (-not $script:ScriptReads) { $script:ScriptReads = Join-Path $script:Work 'script-reads.jsonl' }
+      # A dinput mod's paths are from the game folder, so its Data files are
+      # under Data\ (as the deployment places them).
+      $pexIn = @($plan.Files.Values | Where-Object { $dr = if ($e.Type -eq 'dinput') { if ($_.Rel -match '^(?i)Data\\(.+)$') { $Matches[1] } else { '' } } else { $_.Rel }; $dr -and (Test-ScriptRel $dr) } | ForEach-Object { $_.Full })
+      # A few at a time, so no command line gets too long for Windows.
+      for ($i = 0; $i -lt $pexIn.Count; $i += 40) {
+        $some = @($pexIn[$i..([Math]::Min($i + 39, $pexIn.Count - 1))])
+        $global:LASTEXITCODE = 0
+        $said = @(& node $script:PexCalls --read $script:ScriptReads @some)
+        if ($LASTEXITCODE -ne 0) { Die ($e.Say() + ': Read-PexCalls.js --read ended ' + $LASTEXITCODE + ' (' + ($said -join ' ') + '), so what its scripts call is not known.') }
+      }
+    }
     if ($KeepPlugins -and $e.Type -ne 'dinput') {
       foreach ($s in $plan.Files.Values) {
         if ($s.Rel -notmatch '^[^\\]+\.(esp|esm|esl)$') { continue }
@@ -535,7 +696,7 @@ Head 'Deploying, as Vortex would'
 $edges = [Thornswood.Layout.NexusLayout]::Edges($col)
 $cycle = $null
 $before = [Thornswood.Layout.NexusLayout]::Before($edges, [ref]$cycle)
-if ($null -ne $cycle) { Die ('The collection''s mod rules go round in a circle (entries ' + $cycle + '), which Vortex refuses to deploy.') }
+if ($null -ne $cycle) { Die ('The collection''s mod rules go round in a circle (entries ' + $cycle + '), which Vortex refuses to deploy. Take one of those rules out in Vortex on One, and lay out the revision that publishes.') }
 $claims = @{}
 foreach ($plan in $plans) {
   $e = $plan.Entry
@@ -567,7 +728,7 @@ foreach ($key in $claims.Keys) {
   }
   $placed.Add([pscustomobject]@{ Rel = $win.Rel; Full = $win.Staged.Full; Entry = $win.Entry; Over = @($c | Where-Object { $_ -ne $win } | ForEach-Object { $_.Entry }); Size = 0; Sha256 = '' })
 }
-if ($unordered.Count) { Die ("No mod rule says which of these Vortex deploys last, and they share files, so which copy Vortex keeps depends on its own state:`n  " + (($unordered.Keys | Sort-Object | ForEach-Object { $_ + ' (' + $unordered[$_] + ' files)' }) -join "`n  ")) }
+if ($unordered.Count) { Die ("No mod rule says which of these Vortex deploys last, and they share files, so which copy Vortex keeps depends on its own state:`n  " + (($unordered.Keys | Sort-Object | ForEach-Object { $_ + ' (' + $unordered[$_] + ' files)' }) -join "`n  ") + "`nGive each pair a mod rule in Vortex on One, one of the two loading after the other, and lay out the revision that publishes.") }
 Say ('  ' + $placed.Count + ' files; ' + $won + ' copies lost to a mod the rules deploy later')
 
 # Plugins: the collection's list first, in its order (gamebryo.tsx, the
@@ -585,7 +746,7 @@ foreach ($p in $col.Plugins) {
   if (-not $present.ContainsKey($k)) { $missingPlugins += $p.Name; continue }
   $order.Add([pscustomobject]@{ Name = $p.Name; Enabled = $p.Enabled })
 }
-if ($missingPlugins.Count) { Die ('The collection lists plugins no mod in it has: ' + ($missingPlugins -join ', ') + '.') }
+if ($missingPlugins.Count) { Die ('The collection lists plugins no mod in it has: ' + ($missingPlugins -join ', ') + '. Put in the mod that has them, or take them off the plugin list, in Vortex on One, and lay out the revision that publishes.') }
 $unlisted = @($present.Keys | Where-Object { -not $seen.ContainsKey($_) } | Sort-Object | ForEach-Object { $present[$_] })
 foreach ($n in $unlisted) { $order.Add([pscustomobject]@{ Name = $n; Enabled = $false }) }
 # The rules are held over the plugins the game loads, the enabled ones. A
@@ -640,6 +801,18 @@ foreach ($x in $placed) {
 $bytesAll = ($placed | Measure-Object -Property Size -Sum).Sum
 Say ('  ' + ([double]$bytesAll / 1GB).ToString('N2') + ' GB in all')
 
+# A mod's folder in the modlist (mods\<name>), from its name. Windows makes
+# no file or folder whose name is a device name (CON, PRN, AUX, NUL, COM1 to
+# COM9, LPT1 to LPT9), in any case and with any extension after it (#6342),
+# so such a name takes the same "Mod <file id>" as a name that strips to
+# nothing.
+function Get-ModlistFolderName([string]$Name, $FileId) {
+  $nm = (($Name -replace '[<>:"/\\|?*\x00-\x1f]', '') -replace '[. ]+$', '').Trim()
+  if ($nm -match '^(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]) *(\..*)?$') { $nm = '' }
+  if (-not $nm) { $nm = 'Mod ' + $FileId }
+  return $nm
+}
+
 # The record, the same whether it goes beside a layout or alone (-Record).
 # Paths sort by ordinal ignoring case and every line ends in CRLF, so One and
 # a cloud session write the same bytes for the same layout, and files.txt's
@@ -649,13 +822,19 @@ function Write-Crlf([string]$path, $list) { [IO.File]::WriteAllText($path, ((@($
 $sorted = New-Object 'System.Collections.Generic.List[object]'
 foreach ($x in $placed) { $sorted.Add($x) }
 $sorted.Sort([Comparison[object]] { param($a, $b) [StringComparer]::OrdinalIgnoreCase.Compare($a.Rel, $b.Rel) })
+# The collection and revision the records name: this one, or with
+# -RecordSlug and -RecordRevision the one it is the copy of. The Dev
+# collection's revisions are named in records as main's collection will
+# number them once a promotion copies them there (#7193).
+$nameSlug = if ($RecordSlug) { $RecordSlug } else { $Slug }
+$nameRev = if ($RecordRevision) { $RecordRevision } else { $Revision }
 $lines = New-Object System.Collections.Generic.List[string]
-$lines.Add('# Install-NexusRevision.ps1: collection ' + $Slug + ' revision ' + $Revision + '. sha256, size, Nexus file id, path in the game folder.')
+$lines.Add('# Install-NexusRevision.ps1: collection ' + $nameSlug + ' revision ' + $nameRev + '. sha256, size, Nexus file id, path in the game folder.')
 foreach ($x in $sorted) { $lines.Add($x.Sha256 + "`t" + $x.Size + "`t" + $col.Entries[$x.Entry].FileId + "`t" + $x.Rel) }
 $pl = New-Object System.Collections.Generic.List[string]
 $lo = New-Object System.Collections.Generic.List[string]
-$pl.Add('# Install-NexusRevision.ps1: collection ' + $Slug + ' revision ' + $Revision)
-$lo.Add('# Install-NexusRevision.ps1: collection ' + $Slug + ' revision ' + $Revision)
+$pl.Add('# Install-NexusRevision.ps1: collection ' + $nameSlug + ' revision ' + $nameRev)
+$lo.Add('# Install-NexusRevision.ps1: collection ' + $nameSlug + ' revision ' + $nameRev)
 foreach ($p in $order) { $pl.Add($(if ($p.Enabled) { '*' } else { '' }) + $p.Name); $lo.Add($p.Name) }
 $counts = @{}
 foreach ($x in $placed) { $counts[$x.Entry] = 1 + [int]$counts[$x.Entry] }
@@ -663,7 +842,7 @@ $layoutRecord = [ordered]@{
   schema     = 1
   made       = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
   tool       = 'scripts\release\Install-NexusRevision.ps1'
-  collection = [ordered]@{ slug = $Slug; domain = $GameDomain; name = $col.Name; revision = $Revision; revisionId = $revInfo.revisionId; status = $revInfo.status; archive = $revInfo.archive; archiveMd5 = $revInfo.archiveMd5; archiveSize = $revInfo.archiveSize }
+  collection = [ordered]@{ slug = $nameSlug; domain = $GameDomain; name = $col.Name; revision = $nameRev; revisionId = $revInfo.revisionId; status = $revInfo.status; archive = $revInfo.archive; archiveMd5 = $revInfo.archiveMd5; archiveSize = $revInfo.archiveSize }
   gameVersion = $world.GameVersion
   files      = $placed.Count
   bytes      = $bytesAll
@@ -677,12 +856,16 @@ $layoutRecord = [ordered]@{
   # list's order, are what a deployment is held to (Compare-NexusLayout.ps1).
   pluginRules = @($col.PluginRules | ForEach-Object { [ordered]@{ name = $_.Name; after = @($_.After | ForEach-Object { [string]$_ }) } })
 }
+# slidersets.json: each placed BodySlide slider set file, with files.txt's
+# sha256, and the sets it holds, metadata only (#5888, SliderSets.ps1).
+$sliderSetRecord = Step { New-SliderSetRecord $nameSlug $nameRev $placed $script:SliderSetsRead $col.Entries }
 function Write-LayoutRecord([string]$dir, [bool]$withFiles) {
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   if ($withFiles) { Write-Crlf (Join-Path $dir 'files.txt') $lines }
   Write-Crlf (Join-Path $dir 'plugins.txt') $pl
   Write-Crlf (Join-Path $dir 'loadorder.txt') $lo
   [IO.File]::WriteAllText((Join-Path $dir 'layout.json'), ($layoutRecord | ConvertTo-Json -Depth 6), $utf8)
+  [IO.File]::WriteAllText((Join-Path $dir 'slidersets.json'), ($sliderSetRecord | ConvertTo-Json -Depth 6), $utf8)
 }
 
 if ($Record) {
@@ -727,14 +910,138 @@ if ($Record) {
       $menuCount++
     }
   }
+  if ($Scripts) {
+    # The scripts the deployment places, the copy it keeps of each file, and
+    # the plugin order the game loads archives by.
+    Head 'The scripts'
+    $sp = [ordered]@{
+      collection = [ordered]@{ slug = $Slug; revision = $Revision }
+      plugins    = @($order | Where-Object { $_.Enabled } | ForEach-Object { $_.Name })
+      files      = @($placed | Where-Object { $_.Rel -match '^Data\\(.+)$' -and (Test-ScriptRel $Matches[1]) } | ForEach-Object {
+          $ce = $col.Entries[$_.Entry]
+          [ordered]@{ rel = $_.Rel; full = $_.Full; fileId = $ce.FileId; mod = $ce.Name }
+        })
+    }
+    $spPath = Join-Path $script:Work 'placed-scripts.json'
+    [IO.File]::WriteAllText($spPath, ($sp | ConvertTo-Json -Depth 5), $utf8)
+    if (-not $script:ScriptReads) { $script:ScriptReads = Join-Path $script:Work 'script-reads.jsonl'; [IO.File]::WriteAllText($script:ScriptReads, '') }
+    $scriptsPath = Join-Path $Record 'scripts.json'
+    $global:LASTEXITCODE = 0
+    $said = @(& node $script:PexCalls --record $script:ScriptReads --placed $spPath --out $scriptsPath)
+    if ($LASTEXITCODE -ne 0) { Die ('Read-PexCalls.js --record ended ' + $LASTEXITCODE + ': ' + ($said -join ' ')) }
+    Say ('  ' + ($said -join ' ')) 'Green'
+    Say ('  ' + $scriptsPath + ', ' + (Get-Item -LiteralPath $scriptsPath).Length + ' bytes')
+  }
+  if ($Modlist) {
+    Head 'The modlist'
+    $wjPath = Join-Path $Record 'thornswood.wabbajack'
+    $ml = New-Object Thornswood.Layout.Modlist
+    $ml.Name = 'Thornswood'; $ml.Author = 'Thornswood'; $ml.Website = 'https://thornswood.net'
+    $ml.Description = 'The mods the Thornswood servers run: collection ' + $nameSlug + ', revision ' + $nameRev + ', in a portable Mod Organizer 2.'
+    $ml.Version = [string]$nameRev + '.0.0.0'
+    # Mod Organizer 2 itself, from its own release on GitHub, held to the pin.
+    $mo2Dir = Join-Path $Cache 'mo2'
+    New-Item -ItemType Directory -Force -Path $mo2Dir | Out-Null
+    $mo2File = Join-Path $mo2Dir ([string]$mo2.name)
+    $mo2Ok = { param($f) (Test-Path -LiteralPath $f -PathType Leaf) -and (Get-Item -LiteralPath $f).Length -eq [long]$mo2.size -and [Thornswood.Layout.NexusLayout]::Sha256Of($f) -eq ([string]$mo2.sha256).ToLowerInvariant() }
+    if (-not (& $mo2Ok $mo2File)) {
+      if (Test-Path -LiteralPath $mo2File) { Say ('  ' + $mo2File + ' is not the pinned Mod Organizer 2, so it is replaced') 'Yellow'; [IO.File]::Delete($mo2File) }
+      Say ('  downloading Mod Organizer ' + $mo2.version + ' from ' + $mo2.url) 'DarkGray'
+      $part = $mo2File + '.part'
+      $http = New-Object Net.Http.HttpClient
+      try {
+        $resp = $http.GetAsync([string]$mo2.url, [Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+        if (-not $resp.IsSuccessStatusCode) { Die ('GitHub answered ' + [int]$resp.StatusCode + ' for ' + $mo2.url + '.') }
+        $in = $resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult(); $outF = [IO.File]::Create($part)
+        try { $in.CopyTo($outF) } finally { $outF.Dispose(); $in.Dispose() }
+      } finally { $http.Dispose() }
+      [IO.File]::Move($part, $mo2File, $true)
+      if (-not (& $mo2Ok $mo2File)) { [IO.File]::Delete($mo2File); Die ('The download of ' + $mo2.url + ' is not the Mod Organizer 2 ' + $Mo2Record + ' pins (' + $mo2.size + ' bytes, sha256 ' + $mo2.sha256 + '). It was deleted.') }
+    }
+    $mo2Xx = [Thornswood.XxHash64]::OfFile($mo2File)
+    $ml.AddHttpArchive([string]$mo2.name, [long]$mo2.size, $mo2Xx, [string]$mo2.url)
+    $mo2Un = Join-Path $script:Work 'mo2'
+    Step { Expand-Archive7 $mo2File $mo2Un 'Mod Organizer 2' }
+    $mo2Count = 0
+    foreach ($f in [IO.Directory]::EnumerateFiles($mo2Un, '*', [IO.SearchOption]::AllDirectories)) {
+      $rel = [IO.Path]::GetRelativePath($mo2Un, $f).Replace([IO.Path]::DirectorySeparatorChar, '\')
+      $ml.FromArchive($mo2Xx, $rel, [Thornswood.XxHash64]::OfFile($f), (Get-Item -LiteralPath $f).Length, $rel)
+      $mo2Count++
+    }
+    Remove-Tree $mo2Un
+    Say ('  Mod Organizer ' + $mo2.version + ': ' + $mo2Count + ' files')
+    # Each mod's folder, named for the mod as MO2 allows, once.
+    $folders = @{}; $taken = @{}
+    foreach ($plan in $plans) {
+      $e = $plan.Entry
+      $nm = Get-ModlistFolderName $e.Name $e.FileId
+      if ($taken.ContainsKey($nm.ToLowerInvariant())) { $nm = $nm + ' (' + $e.FileId + ')' }
+      $taken[$nm.ToLowerInvariant()] = $true
+      $folders[$e.Index] = $nm
+    }
+    # MO2's priority: a mod comes after every mod the rules deploy before it,
+    # otherwise in the collection's order, so the one the rules deploy last
+    # wins a shared file, as files.txt has it.
+    $prio = New-Object System.Collections.Generic.List[int]
+    $done = New-Object 'System.Collections.Generic.HashSet[int]'
+    while ($prio.Count -lt $plans.Count) {
+      $next = -1
+      foreach ($plan in $plans) {
+        $i = $plan.Entry.Index
+        if ($done.Contains($i)) { continue }
+        $ready = $true
+        foreach ($b in $before[$i]) { if (-not $done.Contains($b)) { $ready = $false; break } }
+        if ($ready) { $next = $i; break }
+      }
+      if ($next -lt 0) { Die 'The mod rules give no order for the modlist, though the deployment found one.' }
+      [void]$done.Add($next); $prio.Add($next)
+    }
+    $byIndex = @{}; foreach ($plan in $plans) { $byIndex[$plan.Entry.Index] = $plan }
+    $fileCount = 0; $patchCount = 0
+    foreach ($i in $prio) {
+      $e = $byIndex[$i].Entry
+      $ax = $script:ArchXx[$i]
+      $ml.AddNexusArchive([IO.Path]::GetFileName($archives[$i]), $e.Size, $ax, $GameDomain, $e.ModId, $e.FileId, $e.Name, $e.Version)
+      $base = 'mods\' + $folders[$i] + '\'
+      foreach ($w in $script:WjFiles[$i]) {
+        # A dinput mod's Rel is from the game folder: its Data files are the
+        # mod's own, as for any mod, and the rest goes under Root.
+        $to = if ($e.Type -ne 'dinput') { $base + $w.Rel } elseif ($w.Rel -match '^(?i)Data\\(.+)$') { $base + $Matches[1] } else { $base + 'Root\' + $w.Rel }
+        if ($w.Delta) { $ml.PatchedFromArchive($ax, $w.Source, $w.FromXx, $w.Delta, $w.Xx, $w.Size, $to); $patchCount++ }
+        else { $ml.FromArchive($ax, $w.Source, $w.Xx, $w.Size, $to) }
+        $fileCount++
+      }
+      $meta = "[General]`r`ngameName=SkyrimSE`r`nmodid=" + $e.ModId + "`r`nversion=" + $e.Version + "`r`ninstallationFile=" + [IO.Path]::GetFileName($archives[$i]) + "`r`nrepository=Nexus`r`n`r`n[installedFiles]`r`n1\modid=" + $e.ModId + "`r`n1\fileid=" + $e.FileId + "`r`nsize=1`r`n"
+      $ml.Inline($utf8.GetBytes($meta), 'mods\' + $folders[$i] + '\meta.ini', $false)
+    }
+    # The profile: MO2 lists the highest priority first.
+    $prof = 'profiles\Thornswood\'
+    $mlTxt = @('# This file was automatically generated by Mod Organizer.') + @(for ($k = $prio.Count - 1; $k -ge 0; $k--) { '+' + $folders[$prio[$k]] })
+    $ml.Inline($utf8.GetBytes(($mlTxt -join "`r`n") + "`r`n"), $prof + 'modlist.txt', $false)
+    $plTxt = @('# This file was automatically generated by Mod Organizer.') + @($order | ForEach-Object { $(if ($_.Enabled) { '*' } else { '' }) + $_.Name })
+    $ml.Inline($utf8.GetBytes(($plTxt -join "`r`n") + "`r`n"), $prof + 'plugins.txt', $false)
+    $loTxt = @('# This file was automatically generated by Mod Organizer.') + @($order | ForEach-Object { $_.Name })
+    $ml.Inline($utf8.GetBytes(($loTxt -join "`r`n") + "`r`n"), $prof + 'loadorder.txt', $false)
+    $ml.Inline($utf8.GetBytes("[General]`r`nLocalSaves=false`r`nLocalSettings=false`r`nAutomaticArchiveInvalidation=false`r`n"), $prof + 'settings.ini', $false)
+    # The instance, with the game and MO2's own folder put in at install.
+    $ini = "[General]`r`ngameName=Skyrim Special Edition`r`nselected_profile=@ByteArray(Thornswood)`r`ngamePath=@ByteArray({--||GAME_PATH_MAGIC_DOUBLE_BACK||--})`r`nversion=" + $mo2.version + "`r`nfirst_start=false`r`n`r`n[Settings]`r`ndownload_directory={--||MO2_PATH_MAGIC_FORWARD||--}/downloads`r`nmod_directory={--||MO2_PATH_MAGIC_FORWARD||--}/mods`r`nprofiles_directory={--||MO2_PATH_MAGIC_FORWARD||--}/profiles`r`noverwrite_directory={--||MO2_PATH_MAGIC_FORWARD||--}/overwrite`r`n"
+    $ml.Inline($utf8.GetBytes($ini), 'ModOrganizer.ini', $true)
+    $ml.Inline($utf8.GetBytes(''), 'portable.txt', $false)
+    Step { $ml.Save($wjPath) }
+    $wjSha = [Thornswood.Layout.NexusLayout]::Sha256Of($wjPath)
+    Say ('  ' + $ml.ArchiveCount + ' archives, ' + $ml.DirectiveCount + ' files (' + $fileCount + ' from the mods, ' + $patchCount + ' patched, ' + $mo2Count + ' of MO2)') 'Green'
+    Say ('  ' + $wjPath + ', ' + (Get-Item -LiteralPath $wjPath).Length + ' bytes, sha256 ' + $wjSha)
+  }
   Remove-Tree $script:Work; $script:Work = ''
   Head 'Done'
   Say ('  revision ' + $Revision + ' of ' + $Slug + ': ' + $placed.Count + ' files, ' + $order.Count + ' plugins, nothing placed') 'Green'
-  Say ('  ' + (Join-Path $Record 'layout.json') + ', files.txt, plugins.txt, loadorder.txt')
+  Say ('  ' + (Join-Path $Record 'layout.json') + ', files.txt, plugins.txt, loadorder.txt, slidersets.json')
   if ($KeepPlugins) {
     Say ('  and ' + $keptCount + ' plugins, the copies the layout places, in ' + (Join-Path $Record 'plugins'))
     Say ('  and ' + $menuCount + ' files SkyUI''s menu check reads, in ' + (Join-Path $Record 'menus'))
   }
+  if ($Scripts) { Say ('  and ' + (Join-Path $Record 'scripts.json') + ', the native functions the placed scripts call') }
+  Say '  Next: for a draft, compare the layout with the collection record before publishing. For a new published revision, follow docs/COLLECTION-REVISIONS.md to update the records and rebuild content.'
   Write-Host ''
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
@@ -743,7 +1050,7 @@ if ($Record) {
 $recDir = Join-Path $Game 'Thornswood Layout'
 if ($WhatIf) {
   Head 'What it would do'
-  Say ('  place ' + $placed.Count + ' files in ' + $Game + ' and write ' + $recDir + '\layout.json, files.txt, plugins.txt and loadorder.txt')
+  Say ('  place ' + $placed.Count + ' files in ' + $Game + ' and write ' + $recDir + '\layout.json, files.txt, plugins.txt, loadorder.txt and slidersets.json')
   Write-Host ''
   Say ('Nothing in ' + $Game + ' was changed.') 'Green'
   Remove-Tree $script:Work; $script:Work = ''
@@ -763,10 +1070,15 @@ if (Test-Path -LiteralPath $oldFiles) {
     $old[$c[3].ToLowerInvariant()] = [pscustomobject]@{ Sha256 = $c[0]; Size = [long]$c[1]; Rel = $c[3] }
   }
   $changedOld = @()
+  # placed.tsv stamps each file as the last run placed it (HashStamps.ps1),
+  # so one still as placed is not read again; the new files.txt has read
+  # this run's copy already (#4388). Any other is read and held to files.txt.
+  $placedStamps = Read-HashStamps (Join-Path $recDir 'placed.tsv')
+  $sha256Of = { param([string]$p) [Thornswood.Layout.NexusLayout]::Sha256Of($p) }
   foreach ($o in $old.Values) {
     $f = Join-Path $Game $o.Rel
     if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { continue }
-    if ((Get-Item -LiteralPath $f).Length -ne $o.Size -or [Thornswood.Layout.NexusLayout]::Sha256Of($f) -ne $o.Sha256) { $changedOld += $o.Rel }
+    if (-not (Test-HashAsRecorded $placedStamps $o.Rel $f $o.Size $o.Sha256 $sha256Of)) { $changedOld += $o.Rel }
   }
   if ($changedOld.Count) { Die ('These files of the layout already in ' + $Game + ' are not what its files.txt says, so something else wrote them and they are not taken out: ' + (($changedOld | Select-Object -First 20) -join ', ') + $(if ($changedOld.Count -gt 20) { ' and ' + ($changedOld.Count - 20) + ' more' } else { '' })) }
   Say ('  the layout there now has ' + $old.Count + ' files, all as its files.txt says')
@@ -779,7 +1091,7 @@ foreach ($o in $old.Values) { $f = Join-Path $Game $o.Rel; if (Test-Path -Litera
 # A run cut part way through a copy leaves that file's .part (CopyWhole in
 # NexusLayout.cs, #4303); it is this script's own, for a name files.txt lists.
 foreach ($o in $old.Values) { $f = Join-Path $Game ($o.Rel + '.part'); if (Test-Path -LiteralPath $f -PathType Leaf) { [IO.File]::SetAttributes($f, [IO.FileAttributes]::Normal); [IO.File]::Delete($f) } }
-foreach ($n in 'layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt') { $f = Join-Path $recDir $n; if (Test-Path -LiteralPath $f) { [IO.File]::Delete($f) } }
+foreach ($n in 'layout.json', 'files.txt', 'plugins.txt', 'loadorder.txt', 'slidersets.json', 'placed.tsv') { $f = Join-Path $recDir $n; if (Test-Path -LiteralPath $f) { [IO.File]::Delete($f) } }
 # Folders the old layout left empty go too, deepest first; Data and the
 # game folder stay.
 foreach ($d in @($old.Values | ForEach-Object { Split-Path -Parent $_.Rel } | Where-Object { $_ } | Sort-Object -Unique | Sort-Object { $_.Length } -Descending)) {
@@ -795,7 +1107,7 @@ foreach ($d in @($old.Values | ForEach-Object { Split-Path -Parent $_.Rel } | Wh
 # leaves a record a run again can take out.
 New-Item -ItemType Directory -Force -Path $recDir | Out-Null
 $whole = $lines[0]
-$lines[0] = '# Install-NexusRevision.ps1: collection ' + $Slug + ' revision ' + $Revision + '. Being placed; layout.json is written when it is whole.'
+$lines[0] = '# Install-NexusRevision.ps1: collection ' + $nameSlug + ' revision ' + $nameRev + '. Being placed; layout.json is written when it is whole.'
 Write-Crlf $oldFiles $lines
 $script:Changed = 'In ' + $Game + ': the earlier layout is out and this one is part way in. Thornswood Layout\files.txt lists every file this run meant to place; run the same command again to put the rest in.'
 $linked = 0; $copied = 0
@@ -813,12 +1125,20 @@ try {
 catch { Die ('Placing ' + $x.Rel + ' failed after ' + ($linked + $copied) + ' files: ' + $_.Exception.Message) }
 $lines[0] = $whole
 Write-LayoutRecord $recDir $true
+# Each placed file stamped with the sha256 files.txt has for it, which this
+# run worked out from the copy it placed: no file is read for it. Written
+# only once the layout is whole, so a stop part way leaves none, and the
+# next run reads every file it takes out.
+$placedNow = @{}
+foreach ($x in $placed) { Set-HashStamp $placedNow $x.Rel (Join-Path $Game $x.Rel) $x.Sha256 }
+Save-HashStamps (Join-Path $recDir 'placed.tsv') $placedNow
 $script:Changed = ''
 Remove-Tree $script:Work; $script:Work = ''
 
 Head 'Done'
 Say ('  revision ' + $Revision + ' of ' + $Slug + ': ' + $placed.Count + ' files (' + $linked + ' linked from the unpacked archives, ' + $copied + ' copied), ' + $order.Count + ' plugins') 'Green'
-Say ('  ' + $recDir + '\layout.json, files.txt, plugins.txt, loadorder.txt')
+Say ('  ' + $recDir + '\layout.json, files.txt, plugins.txt, loadorder.txt, slidersets.json')
+Say '  Next: check a draft on Dev before publishing. For a new published revision, follow docs/COLLECTION-REVISIONS.md to update the records and rebuild content.'
 Write-Host ''
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }
 exit 0

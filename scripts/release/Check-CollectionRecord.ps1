@@ -26,8 +26,7 @@
     - the servers: a plugin they load that the record takes out is named
       under dropped with why, and no full plugin they load moves to another
       index, which would point every form it stored at another plugin
-      (#2320), unless Patrick's decision to wipe both worlds is written
-      under wipe;
+      (#2320). An index change requires a migration that preserves existing characters;
     - the record and records\collection-plugins.json name the same revision.
   It says too, without failing, which plugins the change adds and takes out,
   and which of those the Last plugin's recipe reads, so its rebuild on the

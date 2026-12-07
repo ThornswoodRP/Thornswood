@@ -41,7 +41,6 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
@@ -83,13 +82,6 @@ const adminCookie = () => {
 const memberCookie = () =>
   'tw=' + crypto.createHash('sha256').update('thornswood:' + PASSWORD).digest('hex');
 
-function freePort() {
-  return new Promise((ok) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 let PORT = 0;
 function ask(method, where, headers, body) {
@@ -149,11 +141,11 @@ function blockDelete(name) {
     'live-one.png': { orig: 'e.png', at: T0 - 3 * DAY }
   }, null, 2));
 
-  PORT = await freePort();
+  PORT = 0;
   const srv = spawn(process.execPath, ['server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_DOCS_PORT: String(PORT),
+      THORNSWOOD_DOCS_PORT: '0',
       THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1',
       THORNSWOOD_DOCS_LOCAL: '1',
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
@@ -167,13 +159,12 @@ function blockDelete(name) {
     let up = false;
     /* Up once the site says ready or NOT READY: it says that right after its
        first retention sweep, in the same callback, so the sweep's files are
-       all written by then however busy the machine is (#4082). The minute
-       only bounds a site that never comes up. */
-    for (let i = 0; i < 1200 && !up; i++) {
-      if (/\[thornswood-docs\] (ready|NOT READY): /.test(out)) { up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+       all written by then however busy the machine is (#4082). No clock of
+       its own: the harness clock stops a site that never comes up (#5882). */
+    try {
+      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+      PORT = siteFiles.saidPort(out); up = true;
+    } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     // ---- the retention timer's first pass, as the site came up ----------------
@@ -311,16 +302,16 @@ function blockDelete(name) {
         /if \(!a \|\| !a\.ok\) alert\(\(a && a\.error\)/.test(hub));
   } catch (err) {
     fail++;
-    console.log('FAIL  the harness itself threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the harness itself threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
 
   await new Promise((ok) => {
     srv.on('exit', ok);
     try { srv.kill(); } catch (e) { ok(); }
-    setTimeout(ok, 3000);
+    setTimeout(ok, 3000).unref();
   });
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

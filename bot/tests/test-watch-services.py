@@ -120,7 +120,8 @@ def row(i, at, text='**Thing is down.** It stopped.'):
 T = 1790000000
 lines = ['not json', '{"id": "no-text", "at": %d}' % T, row('a', T),
          row('a', T + 1), row('old', T - 24 * 3600 - 1), row('b', T + 2),
-         '{"id": "", "at": %d, "text": "x"}' % T]
+         '{"id": "", "at": %d, "text": "x"}' % T,
+         row('blank', T, '   ')]
 got = bot.watch_alerts_due(lines, set(), T + 5)
 yes('W3 a line that is not a message is skipped, not the end of the rest',
     [g[0] for g in got] == ['a', 'b'])
@@ -312,8 +313,8 @@ finally:
      bot._watch_lines) = keep
 
 # ------------------------------------------------ nothing but the staff id --
-# #staff-updates (Patrick, 11 Oct), from staff-channel.txt, and never the dev
-# updates channel in dev-channel.txt, where the watchdog spoke until #2501.
+# #staff-updates (Patrick, 11 Oct), from staff-channel.txt, and never
+# #staff-news in dev-channel.txt, where the watchdog spoke until #2501.
 with open(os.path.join(HERE, 'staff-channel.txt')) as f:
     staff_file = int(f.read().strip())
 with open(os.path.join(HERE, 'dev-channel.txt')) as f:
@@ -392,6 +393,11 @@ try:
         and mentions is not None
         and mentions.everyone is False and mentions.users is False
         and mentions.roles is False and mentions.replied_user is False)
+    # #6589: a link in a notice stays a line, as in the failed-session
+    # post (#4281), and the watchdog's webhook sends the same flag
+    # (tests\test-watch-alerts.ps1).
+    yes('W8 and with link previews suppressed',
+        len(rec.sent) == 1 and rec.sent[0][1].get('suppress_embeds') is True)
 finally:
     bot.client, bot.WATCH_ID = keep_c, keep_id
 

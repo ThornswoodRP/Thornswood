@@ -69,10 +69,11 @@ _PANEL_THREAD = ('It asks a few questions, then opens a thread only you and staf
                  'can read it.')
 _PANEL_TOP = ('**Open a ticket**\n\n'
               'Pick the one that fits. ' + _PANEL_THREAD + '\n\n')
-_PANEL_SEATS = ('**Apply: Jarl** and **Apply: Faction Leader** are '
-                'answered in character, and list only the seats nobody holds. A '
-                'Jarl is a faction leader with an application of its own, because '
-                'a hold is a seat like no other. A faction has one leader. ' +
+_PANEL_SEATS = ('**Apply: High King**, **Apply: Jarl** and **Apply: Faction '
+                'Leader** are answered in character, and list only the seats '
+                'nobody holds. The High King sits over every Jarl, and Skyrim has '
+                'one. A Jarl is a faction leader with an application of its own, '
+                'because a hold is a seat like no other. A faction has one leader. ' +
                 STAFF_LEADERSHIP_RULE + ' Somebody who holds a seat cannot apply '
                 'for staff either.')
 _PANEL_ANSWER = 'Applying for one does not give you it. Somebody reads it and answers.'
@@ -116,8 +117,8 @@ def desk_panel(desk):
     if desk == 'apply-for-staff':
         return ('**Apply for staff**\n\n'
                 'These are jobs rather than titles: each one is work somebody is '
-                'currently doing instead of you. Somebody who holds a Jarl seat or '
-                'leads a faction cannot apply. ' + _PANEL_THREAD + '\n\n' + _PANEL_ANSWER)
+                'currently doing instead of you. Somebody who is High King, holds a '
+                'Jarl seat or leads a faction cannot apply. ' + _PANEL_THREAD + '\n\n' + _PANEL_ANSWER)
     return PANEL
 
 # THE ONE SWITCH (#428), read off the site so there is one copy of it: the
@@ -274,7 +275,7 @@ async def ensure_panel(guild):
     if not here and old is None:
         names = ', '.join('#' + c.name for c in guild.text_channels) or 'none'
         log('there is no ticket channel in "%s": none of #%s, and no #%s, so there '
-            'is no panel and no tickets. Text channels there: %s. Build-Discord.py '
+            'is no panel and no tickets. Text channels there: %s. Apply-Discord.py '
             'makes them.' % (guild.name, ', #'.join(d for d, _k in TICKET_DESKS),
                              TICKETS_SAID, names))
         return
@@ -289,7 +290,7 @@ async def ensure_panel(guild):
     gone = [d for d, ch in desks if ch is None]
     if gone:
         log('there is no #%s in "%s", so those tickets have nowhere to open. '
-            'Build-Discord.py makes them.' % (', #'.join(gone), guild.name))
+            'Apply-Discord.py makes them.' % (', #'.join(gone), guild.name))
     for d, ch in here:
         await desk_ready(guild, ch, d, book)
     if old is not None:

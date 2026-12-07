@@ -76,10 +76,10 @@ namespace Thornswood
         {
             var l = new List<Issue>();
             try { Update(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the launcher update", ex); }
-            bool behind = false;
+            bool behind = false, stuck = false;
             if (OwnGame.Active)
             {
-                try { behind = Folder(cfg, l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the own folder", ex); }
+                try { behind = Folder(cfg, l, out stuck); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the own folder", ex); }
                 try { LostFiles(cfg, pressed, behind, l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, lost files", ex); }
             }
             if (!Paths.Collection)
@@ -94,7 +94,13 @@ namespace Thornswood
             {
                 try { Made(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the files made from the game", ex); }
             }
-            if (OwnGame.Active)
+            // Not while the folder is behind Vortex and cannot be brought up
+            // to date: the build reads Vortex's record in the folder the own
+            // folder was last brought up to date from, so what it would say
+            // is about that folder and not the one Vortex deploys into now,
+            // and Folder has said what stops the folder catching up. The
+            // files are judged again once it has.
+            if (OwnGame.Active && !stuck)
             {
                 try { Built(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the animation and body files", ex); }
             }
@@ -106,6 +112,10 @@ namespace Thornswood
             if (!Paths.Collection)
             {
                 try { Client(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the client runtime", ex); }
+            }
+            if (!Paths.OwnFirst)
+            {
+                try { Distribution(cfg, l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the client runtime dependencies", ex); }
             }
             try { SteamUp(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, Steam", ex); }
             try { GameBuild(cfg, l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the Skyrim build", ex); }
@@ -152,11 +162,15 @@ namespace Thornswood
         /// <summary>
         /// Thornswood's own folder against Vortex's deployment: refused when
         /// Vortex deploys into a Thornswood folder, behind when Vortex has
-        /// deployed since the folder was last brought up to date. True when
-        /// it is behind, so the lost files are not judged on the old record.
+        /// deployed since the folder was last brought up to date, or deploys
+        /// into another folder now. True when it is behind, so the lost files
+        /// are not judged on the old record; <paramref name="stuck"/> when it
+        /// is behind and cannot be brought up to date, which is said with
+        /// what stops it (OwnGame.Behind) instead of nothing (29 November).
         /// </summary>
-        static bool Folder(Config cfg, List<Issue> l)
+        static bool Folder(Config cfg, List<Issue> l, out bool stuck)
         {
+            stuck = false;
             string refused = OwnGame.RefusedSource(cfg);
             if (refused != null)
             {
@@ -164,17 +178,41 @@ namespace Thornswood
                 return false;
             }
             bool due;
-            try { due = OwnGame.NeedsRefresh(cfg); }
+            string src, cannot;
+            try { due = OwnGame.Behind(cfg, out src, out cannot); }
             catch (Exception ex)
             {
                 // Not knowing is said, and Fix brings the folder up to date
                 // anyway, because the refresh itself says what is in the way.
-                l.Add(Issue.Of(IssueKind.Behind, "Thornswood could not tell whether its own Skyrim folder matches what Vortex has deployed (" + ex.Message.TrimEnd('.') + ").",
+                l.Add(Issue.Of(IssueKind.Behind, "Thornswood could not tell whether its own Skyrim folder matches what Vortex has deployed (" + Failure.Why("Upkeep, comparing with Vortex", ex) + ").",
                     "Fix brings the folder up to date from Vortex, which says what is in the way if it cannot.", Upkeep.CloseAndRetry, false));
                 return true;
             }
             if (!due) return false;
-            l.Add(Issue.Of(IssueKind.Behind, "Vortex has deployed since Thornswood's own Skyrim folder was last brought up to date, so the folder is behind the collection.",
+            if (cannot != null)
+            {
+                stuck = true;
+                // Two drives is the one refusal Fix can put right itself: it
+                // moves Thornswood onto the drive Vortex uses (InstallMove).
+                string drive = "";
+                try { drive = OwnGame.DriveToFollow(cfg, src); }
+                catch (Exception ex) { Swallow.Note("Upkeep.Folder, the drive Vortex uses", ex); }
+                if (drive.Length > 0 && InstallMove.CanMove)
+                {
+                    string to = InstallMove.Target(drive);
+                    var move = Issue.Of(IssueKind.MoveDrive, OwnGame.BehindWords(src) + " It cannot be brought up to date from " + Paths.Root +
+                        ": a hard link cannot cross a drive, and Vortex keeps the collection on " + drive + ".",
+                        "Fix moves Thornswood to " + to + ", on " + drive + ", and makes its own Skyrim folder there; your settings and Discord sign-in go with it, the launcher restarts, and the old folder is removed once the new one is made.",
+                        "Press Fix on Diagnostics.", true);
+                    move.MoveTo = to;
+                    l.Add(move);
+                    return true;
+                }
+                l.Add(Issue.Of(IssueKind.Behind, OwnGame.BehindWords(src) + " It cannot be brought up to date: " + cannot, null,
+                    "Fix cannot do this: do what that says, then press Scan, and the folder is brought up to date.", true));
+                return true;
+            }
+            l.Add(Issue.Of(IssueKind.Behind, OwnGame.BehindWords(src),
                 "Fix brings it up to date from Vortex first.", "The bring-up-to-date's own line in the log says what stopped it.", true));
             return true;
         }
@@ -259,7 +297,7 @@ namespace Thornswood
             foreach (FromGameFile f in MadeFromGame.Make(off))
                 if (off.Contains(f.Rel) && f.Problem != null)
                 {
-                    why = f.Problem.TrimEnd('.');
+                    why = MadeFromGame.Said(f);
                     mod = MadeFromGame.FromMod(f.Rel);
                     last = f.Rel.Equals(LastPlugin.File, StringComparison.OrdinalIgnoreCase);
                     english = f.NotEnglish;
@@ -292,9 +330,24 @@ namespace Thornswood
                 "Fix said what stopped the build: put that right in Vortex, deploy, then press Scan.", false));
         }
 
-        /// <summary>Windows' Skyrim folders still pointed at Thornswood while Skyrim is not running.</summary>
+        /// <summary>
+        /// Windows' Skyrim folders still pointed at Thornswood while Skyrim is
+        /// not running, and a real folder with its backup beside it (#4698),
+        /// which Play refuses until the person keeps one: Fix has no right
+        /// answer there, so it is not Fixable.
+        /// </summary>
         static void WindowsFolders(List<Issue> l)
         {
+            List<string> twice = Swap.BothKept();
+            if (twice.Count > 0)
+            {
+                var pairs = new List<string>();
+                foreach (string win in twice) pairs.Add(win + " and " + win + ".st-backup");
+                l.Add(Issue.Of(IssueKind.BothFolders,
+                    "Two copies of your Skyrim settings and saves are on this PC: " + string.Join("; ", pairs) +
+                    ". Either can hold saves the other does not, so the launcher will not choose between them, and Play waits.", null,
+                    "Keep the one you want under the name without .st-backup, move the other out of that folder, then press Scan.", true));
+            }
             if (!Swap.LeftRedirected() || Checks.GameRunning()) return;
             l.Add(Issue.Of(IssueKind.WindowsFolders, "Windows' Skyrim settings and saves folders are still pointed at Thornswood, though Skyrim is not running, which is what a game that fell over leaves behind.",
                 "Fix puts them back.", "Windows would not let go of one of them: restart the PC, then press Fix again.", false));
@@ -317,6 +370,21 @@ namespace Thornswood
             l.Add(Issue.Of(IssueKind.Client, "The multiplayer client does not match this build: " + Checks.ClientDetail() + ".",
                 "Fix puts the recorded files back, from the kept copies or the installed launcher's package.",
                 "Neither had the recorded build: reinstall the launcher from thornswood.net, and send the launcher log to the Discord if it says this again.", true));
+        }
+
+        /// <summary>Third-party CEF and Node runtime dependencies under Data\Platform\Distribution (Thornswood Client Runtime).</summary>
+        static void Distribution(Config cfg, List<Issue> l)
+        {
+            List<string> missing = Checks.MissingDistribution(Paths.Game);
+            if (missing.Count == 0) return;
+            var names = new List<string>(missing.Count);
+            foreach (string rel in missing) names.Add(Path.GetFileName(rel));
+            bool inStaging = OwnGame.AllInStaging(cfg, missing);
+            string what = Count(missing.Count, "of the client runtime dependency files") + " missing from Data\\Platform\\Distribution: " + Some(names) +
+                          ". Without them, SkyrimPlatformImpl.dll fails to load.";
+            l.Add(Issue.Of(IssueKind.ClientDeps, what,
+                inStaging ? "Fix puts " + (missing.Count == 1 ? "it" : "them") + " back from Vortex's own copies." : null,
+                "Open Vortex, make sure Thornswood Client Runtime is enabled and installed on the Mods page, press Deploy Mods, then press Scan.", true));
         }
 
         /// <summary>Steam, which the game checks ownership through.</summary>
@@ -360,49 +428,57 @@ namespace Thornswood
             if (kinds.Contains(IssueKind.WindowsFolders))
             {
                 bool put = false;
-                try { put = Swap.Restore(); } catch (Exception ex) { say("Windows' Skyrim folders could not be put back (" + ex.Message.TrimEnd('.') + ")."); }
+                try { put = Swap.Restore(); } catch (Exception ex) { say("Windows' Skyrim folders could not be put back: " + Failure.Say("Upkeep.FixOnDisk, Windows' Skyrim folders", ex)); }
                 if (put) say("Windows' Skyrim settings and saves folders are back to normal.");
             }
             if (kinds.Contains(IssueKind.Steam)) StartSteam(say);
 
             OwnGame.Alone(delegate
             {
+                // Restore the installed package before its recipes are read.
+                // An older first setup could discard the recipe and other
+                // shipped files, so Scan had no MadeFromGame issue yet (#6457).
+                bool restored = false;
+                if (kinds.Contains(IssueKind.OursLost) && Updater.CanResync(cfg))
+                {
+                    try
+                    {
+                        restored = Updater.Resync(cfg, say);
+                        if (!restored) say("This launcher has no installed package to put Thornswood's own files back from.");
+                    }
+                    catch (Exception ex) { say("Thornswood's own files could not be put back: " + Failure.Say("Upkeep.FixOnDisk, the release's files", ex)); }
+                }
                 if (kinds.Contains(IssueKind.Lost))
                 {
                     try { OwnGame.PutBackLost(cfg, OwnGame.Lost(true).Vortex, say); }
-                    catch (Exception ex) { Swallow.Note("Upkeep.FixOnDisk, putting back Vortex's files", ex); say("Vortex's files could not be put back (" + ex.Message.TrimEnd('.') + ")."); }
+                    catch (Exception ex) { say("Vortex's files could not be put back: " + Failure.Say("Upkeep.FixOnDisk, putting back Vortex's files", ex)); }
                 }
                 if (kinds.Contains(IssueKind.BuildFiles)) PutBackBuildFiles(say);
-                if (kinds.Contains(IssueKind.MadeFromGame))
+                if (restored || kinds.Contains(IssueKind.MadeFromGame))
                 {
                     try { string made = MadeFromGame.Ensure(); if (!string.IsNullOrEmpty(made)) say(made); }
-                    catch (Exception ex) { Swallow.Note("Upkeep.FixOnDisk, the files made from the game", ex); say("The files made from your game could not be written (" + ex.Message.TrimEnd('.') + ")."); }
+                    catch (Exception ex) { say("The files made from your game could not be written: " + Failure.Say("Upkeep.FixOnDisk, the files made from the game", ex)); }
                 }
                 if (kinds.Contains(IssueKind.Generated))
                 {
                     try { string built = GeneratedHere.Ensure(say); if (!string.IsNullOrEmpty(built)) say(built); }
-                    catch (GeneratedStop ex) { say(ex.Message); }
-                    catch (Exception ex) { Swallow.Note("Upkeep.FixOnDisk, the animation and body files", ex); say("The animation and body files could not be built (" + ex.Message.TrimEnd('.') + ")."); }
+                    catch (GeneratedStop ex) { say(Failure.Say("Upkeep.FixOnDisk, the generated files", ex)); }
+                    catch (Exception ex) { say("The animation and body files could not be built: " + Failure.Say("Upkeep.FixOnDisk, the animation and body files", ex)); }
+                }
+                if (kinds.Contains(IssueKind.ClientDeps))
+                {
+                    try { OwnGame.RestoreStaged(cfg, Checks.MissingDistribution(Paths.Game), say); }
+                    catch (Exception ex) { say("The client runtime dependencies could not be put back: " + Failure.Say("Upkeep.FixOnDisk, client runtime dependencies", ex)); }
                 }
                 if (kinds.Contains(IssueKind.Client))
                 {
                     try { ClientRuntime.Heal(cfg, say); }
-                    catch (Exception ex) { Swallow.Note("Upkeep.FixOnDisk, the client runtime", ex); say("The client runtime could not be put back (" + ex.Message.TrimEnd('.') + ")."); }
+                    catch (Exception ex) { say("The client runtime could not be put back: " + Failure.Say("Upkeep.FixOnDisk, the client runtime", ex)); }
                 }
                 if (kinds.Contains(IssueKind.Plugins) || kinds.Contains(IssueKind.Personal) || kinds.Contains(IssueKind.OwnFolder))
                 {
                     try { Verify.Fix(cfg, say, Updater.ReleaseCopy(cfg)); }
-                    catch (Exception ex) { Swallow.Note("Upkeep.FixOnDisk, the plugin list", ex); say("The plugin list could not be put right (" + ex.Message.TrimEnd('.') + ")."); }
-                }
-                // Thornswood's own files, from the release this install is
-                // on, when no update is waiting to bring them anyway.
-                if (kinds.Contains(IssueKind.OursLost) && !kinds.Contains(IssueKind.Update) && Updater.CanResync(cfg))
-                {
-                    try
-                    {
-                        if (!Updater.Resync(cfg, say)) say("This launcher has no installed package to put Thornswood's own files back from.");
-                    }
-                    catch (Exception ex) { Swallow.Note("Upkeep.FixOnDisk, the release's files", ex); say("Thornswood's own files could not be put back (" + ex.Message.TrimEnd('.') + ")."); }
+                    catch (Exception ex) { say("The plugin list could not be put right: " + Failure.Say("Upkeep.FixOnDisk, the plugin list", ex, "plugins.txt")); }
                 }
             }, delegate { say("An update or a bring-up-to-date is writing into the game folder. Fix goes on as soon as that is done."); });
 
@@ -447,7 +523,7 @@ namespace Thornswood
             if (exe.Length > 0 && File.Exists(exe))
             {
                 try { Process.Start(new ProcessStartInfo(exe, "-silent") { UseShellExecute = false }); say("Started Steam."); return true; }
-                catch (Exception ex) { say("steam.exe would not start (" + ex.Message.TrimEnd('.') + "), so Steam's link is asked instead."); }
+                catch (Exception ex) { say("steam.exe would not start (" + Failure.Why("Upkeep, starting steam.exe", ex, "steam.exe") + "), so Steam's link is asked instead."); }
             }
             if (Downgrade.AskSteam("steam://open/main", say)) { say("Asked Windows to start Steam."); return true; }
             say("Steam could not be started. Start it yourself.");

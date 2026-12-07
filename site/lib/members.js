@@ -8,7 +8,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { changeOffice, departed, officesForDoor, standing };
+module.exports = { changeOffice, departed, officesForDoor, standing, supportersByRole };
 
 const { cfg } = require('./config');
 const { jsonFile } = require('./store');
@@ -53,8 +53,16 @@ async function guildMembers() {
     membersCache = { at: Date.now(), byId: null };
     return null;
   }
-  const byId = {};
-  r.body.forEach(function (m) { if (m && m.user && m.user.id) byId[String(m.user.id)] = m; });
+  const byId = Object.create(null);
+  for (const member of r.body) {
+    const id = member?.user?.id;
+    if (typeof id !== 'string' || !id || byId[id]) {
+      // An incomplete page cannot prove that an account left the guild.
+      membersCache = { at: Date.now(), byId: null };
+      return null;
+    }
+    byId[id] = member;
+  }
   membersCache = { at: Date.now(), byId: byId };
   return byId;
 }
@@ -71,7 +79,7 @@ async function memberOf(discordId) {
        the page limit rather than the whole guild, so it proves nothing about
        who is missing and the single lookup has to be asked. */
     if (Object.keys(all).length < 1000) {
-      return { ok: false, status: 404, body: null, why: 'not found' };
+      return { ok: false, status: 404, code: 10007, body: null, why: 'not found' };
     }
   }
   return await discordGet('/guilds/' + cfg.discord.guildId + '/members/' + discordId);
@@ -129,8 +137,8 @@ async function standing(discordId) {
         out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
         out.leads = leaderRoles(out.roles);
         out.devRole = holdsNamedRole(out.roles, 'Dev');
-      } else if (r.status !== 404) {
-        out.lookupFailed = r.why;
+      } else if (r.status !== 404 || r.code !== 10007) {
+        out.lookupFailed = r.why || 'Discord did not confirm membership';
       }
     }
     return out;
@@ -145,10 +153,10 @@ async function standing(discordId) {
   }
   const r = await memberOf(discordId);
   if (!r.ok) {
-    // A real 404 is the only one that means "not in the server". Everything
-    // else is the site's problem and has to say so, or somebody who IS in the
+    // Unknown Member (10007) is the absence proof. Every other 404 and failure
+    // is the site's problem and has to say so, or somebody who IS in the
     // server spends an evening being told they are not.
-    if (r.status !== 404) out.lookupFailed = r.why;
+    if (r.status !== 404 || r.code !== 10007) out.lookupFailed = r.why || 'Discord did not confirm membership';
     return out;
   }
   const m = r.body;
@@ -168,6 +176,10 @@ async function standing(discordId) {
   out.dev = out.admin || has(cfg.access.dev);
   out.devBuild = out.admin || has(cfg.access.devBuild);
   out.company = has(cfg.access.company);
+  // A Patreon tier that goes ahead in the line at the menu (#7568).
+  out.priority = has(cfg.access.priority);
+  // The tier at the front of that line (#7593).
+  out.front = has(cfg.access.front);
   out.staffRole = holdsStaffRole(out.roles);
   out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
   out.leads = leaderRoles(out.roles);
@@ -195,7 +207,7 @@ function holdsNamedRole(roles, name) {
 
 /*
   THE FACTION LEADER ROLES HELD (#3317). Every faction's Leader role is its
-  name and " Leader" (bot/Build-Discord.py FACTION_LEADERS), and a faction
+  name and " Leader" (bot/Apply-Discord.py FACTION_LEADERS), and a faction
   that comes in through the application as Other gets one the same way, so
   the site reads them by that shape rather than keeping a second list of the
   factions. Whoever holds one owns that faction's book in the game (Patrick,
@@ -210,12 +222,12 @@ function leaderRoles(roles) {
   THE HOLD OFFICES, FROM THE ROLES (#2551). Patrick, 15 Oct: a Jarl's hold
   comes from their "Jarl of <Hold>" Discord role, and each hold has a Court,
   a Steward and Guards, which are Discord roles too ("<Hold> Court",
-  "Steward of <Hold>", "Guard of <Hold>", made by bot\Build-Discord.py and
+  "Steward of <Hold>", "Guard of <Hold>", made by bot\Apply-Discord.py and
   never hoisted). The role is the one truth: the game keeps no list of who
   holds what, it reads this, through /api/allowed.
 
   The key is the hold as the game names it (its ledger holds); the town is
-  how the role names it. Raven Rock is here although Build-Discord.py makes
+  how the role names it. Raven Rock is here although Apply-Discord.py makes
   no roles for it, so roles made for it by hand are read the same way.
 
   OFFICE_ROLE says, for one office and one hold, the role's exact name. Only
@@ -271,6 +283,33 @@ async function jarlRoleHolders() {
       if (!out[h]) out[h] = new Map();
       out[h].set(String(id), m.nick || (m.user && (m.user.global_name || m.user.username)) || '');
     }
+  }
+  return out;
+}
+
+/*
+  The Patreon supporters on the credits page (#7592): { role name: [the
+  names of the people holding it] } for each of these role names, or null
+  when the member list cannot be read (guildMembers needs the Server Members
+  intent, and says null without it). Somebody holding more than one is
+  under the first of them, so the list goes from the top tier down. The
+  name is the one the Discord shows: the server nickname, else the
+  account's display name, else its username. Bots are left out.
+*/
+async function supportersByRole(roleOrder) {
+  const all = await guildMembers();
+  if (!all) return null;
+  const names = await roleNames();
+  const out = {};
+  for (const r of roleOrder) out[r] = [];
+  for (const id of Object.keys(all)) {
+    const m = all[id] || {};
+    if (m.user && m.user.bot) continue;
+    const held = (m.roles || []).map((r) => names[r]).filter(Boolean);
+    const tier = roleOrder.find((r) => held.indexOf(r) >= 0);
+    if (!tier) continue;
+    const name = String(m.nick || (m.user && (m.user.global_name || m.user.username)) || '').trim();
+    if (name) out[tier].push(name);
   }
   return out;
 }
@@ -427,7 +466,7 @@ async function changeOffice(o, server) {
   if (!roleId) return { ok: false, said: 'There is no ' + role + ' role in the Discord yet. Staff make it with the Discord builder.' };
   const m = await memberOf(whoAcct);
   if (!m.ok) {
-    return { ok: false, said: m.status === 404 ? whoName + ' is not in the Discord, so the role has nobody to go to.'
+    return { ok: false, said: (m.status === 404 && m.code === 10007) ? whoName + ' is not in the Discord, so the role has nobody to go to.'
       : 'Discord could not be asked just now. Try again in a minute.' };
   }
   const has = (m.body.roles || []).map(String).indexOf(String(roleId)) >= 0;
@@ -470,8 +509,9 @@ async function changeOffice(o, server) {
   keep those ids for, and /api/play/join moves them to whoever checks in with
   one next. Left means all of these, and anything short of them is the safe
   side, still holding:
-    - Discord says the account is not in the server: a 404, which is the only
-      failure standing() takes as certain. A lookup that failed is not left.
+    - Discord says Unknown Member (10007), or a complete member list omits it.
+      These are the only absence proofs standing() takes as certain. A
+      lookup that failed is not left.
     - It is not banned in bans.json, which standing() reads before anything.
     - It is not on Discord's own ban list. A ban from inside Discord takes
       somebody out of the server as well, so it reads as a 404 here, and must
@@ -488,7 +528,7 @@ async function hasLeft(discordId) {
   if (!cfg.discord.botToken || !cfg.discord.guildId) return false;
   const ban = await discordGet('/guilds/' + cfg.discord.guildId + '/bans/' +
                                encodeURIComponent(String(discordId)));
-  return !!ban && !ban.ok && ban.status === 404;
+  return !!ban && !ban.ok && ban.status === 404 && ban.code === 10026;
 }
 
 /*

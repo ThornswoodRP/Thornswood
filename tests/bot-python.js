@@ -1,20 +1,20 @@
 'use strict';
 // The Python a harness runs the bot with (issue #2437).
 //
-// The bot runs on Python 3.12 (Install-Bot.ps1) and bot\_pyguard.py refuses
-// anything below 3.10. Plain python is whichever is first on PATH, and on One
+// The bot runs on Python 3.12 (Install-Bot.ps1) and bot\_pyguard.py checks
+// the supported versions. Plain python is whichever is first on PATH, and on One
 // that is 3.9.13, so a harness that ran plain python imported a bot that
 // refused to load, read no output, and failed checks that said nothing about
 // the bot (test-help-report.js, 4 of 45, measured 12 Oct).
 //
-// This makes the same choice Setup-Discord.ps1 and Set-DiscordOnboarding.ps1
+// This makes the same choice Apply-Discord.ps1 and Set-DiscordOnboarding.ps1
 // make (#2421): the py launcher's 3.12 first, then plain python, then python3.
 // Off Windows there is no py launcher, and 3.12 goes by python3.12, so that
 // is asked second (#3005): python3 on a Linux machine can be 3.13, where the
 // hash-pinned bot\requirements.txt does not install (discord.py wants
 // audioop-lts there, which it does not pin).
 // Each candidate is asked to import _pyguard and discord from bot\, so the
-// version floor is the bot's own and not a copy of it, and a Python without
+// supported versions come from the bot's guard, and a Python without
 // the bot's libraries is passed over the same way.
 //
 // find() returns { cmd, args } for the first candidate that loads both, with
@@ -26,12 +26,16 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const BOT = path.join(__dirname, '..', 'bot');
-const CANDIDATES = [
+// THORNSWOOD_BOT_PYTHON, when set, is asked first: the gate's and the
+// nightly's jobs install the hash-pinned libraries into a venv of their own
+// (never the runner's Python) and name its python there (#7114).
+const CANDIDATES = [].concat(
+  process.env.THORNSWOOD_BOT_PYTHON ? [{ cmd: process.env.THORNSWOOD_BOT_PYTHON, args: [] }] : [], [
   { cmd: 'py', args: ['-3.12'] },
   { cmd: 'python3.12', args: [] },
   { cmd: 'python', args: [] },
   { cmd: 'python3', args: [] }
-];
+]);
 
 function lastLine(text) {
   const lines = String(text || '').trim().split(/\r?\n/).filter((l) => l.trim());
@@ -60,4 +64,25 @@ const INSTALL = process.platform === 'win32'
   ? 'py -3.12 -m pip install -r bot\\requirements.txt'
   : 'python3.12 -m pip install --user --break-system-packages --require-hashes -r bot/requirements.txt';
 
-module.exports = { find, BOT, INSTALL };
+// A data folder of this harness's own for every bot it starts. On the box one
+// bot has its data folder (bot_base.py, THORNSWOOD_BOT_DATA), and the bot
+// writes roots.pem there at every start. A harness that named none had its
+// bot write the checkout's bot folder, and the gate runs harnesses side by
+// side: on 30 Nov 2026 two of them wrote bot\roots.pem through the same
+// roots.pem.tmp at once, and one stopped at import with "[WinError 5] Access
+// is denied" (test-3147-lines and test-staff-commands, merge queue runs
+// 46543254365 and 46542558280). Made on first ask, removed when the harness
+// exits.
+const fs = require('fs');
+const os = require('os');
+let dataDir = null;
+function dataFolder() {
+  if (!dataDir) {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-bot-data-'));
+    const made = dataDir;
+    process.on('exit', () => { try { fs.rmSync(made, { recursive: true, force: true }); } catch (e) { /* the runner's TEMP is cleared after */ } });
+  }
+  return dataDir;
+}
+
+module.exports = { find, dataFolder, BOT, INSTALL };

@@ -46,7 +46,7 @@ function attempt(what, f) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end) {
   const a = src.indexOf(start);
@@ -69,39 +69,35 @@ const ITEMS = JSON.parse(/^const ITEMS = (\{.*\});$/m.exec(gm)[1]);
 const BENCH_ACCESS = JSON.parse(/^const BENCH_ACCESS = (\{.*\});$/m.exec(gm)[1]);
 const BENCH_BY_BASE = JSON.parse(/^const BENCH_BY_BASE = (\{.*\});$/m.exec(gm)[1]);
 const pieces = {
-  grades: slice(gm, 'const CHARCOAL_GRADES = [', '\n];'),
-  fuel: lineOf(/^const FUEL_BY_RECIPE = .*$/m),
-  hafted: lineOf(/^const HAFTED_FAMILIES = .*$/m),
-  handle: lineOf(/^const HANDLE_DESC = .*$/m),
   key: lineOf(/^const KEY_RECIPE = .*$/m),
   noProf: lineOf(/^const NO_PROFESSION_AT_A_BENCH = .*$/m),
   // #3151: the quality a weapon or an armour piece comes out at, which onCraft asks.
   quality: [slice(gm, 'const CRAFT_QUALITY = {', '\n};'), lineOf(/^const QUALITY_WEAPON_FAMILIES = .*$/m),
             lineOf(/^const QUALITY_RANKS = .*$/m)].join('\n'),
   toolNumbers: [lineOf(/^const TOOL_USES = .*$/m), lineOf(/^const TOOL_WARN_AT = .*$/m),
-                lineOf(/^const POLE_USES = .*$/m), lineOf(/^const TOOL_PROPERTY = .*$/m)].join('\n'),
+                lineOf(/^const POLE_USES = .*$/m), lineOf(/^const TOOL_LEFT = .*$/m)].join('\n'),
   fns: ['function idOf(descriptor)', 'function mintedEntry(entry)', 'function takeItem(actorId, itemDesc, count)',
-        'function addItem(actorId, itemDesc, count)', 'function craftRow(recipeDesc)', 'function fuelFor(recipeDesc)',
-        'function packCount(actorId, itemDesc)', 'function charcoalHeld(actorId, grade)', 'function fuelRefusal(fuel)',
-        'function wantsAHandle(row)', 'function holdsPerk(actorId, key)', 'function wovenMark(actorId)',
+        'function addItem(actorId, itemDesc, count)', 'function craftRow(recipeDesc)',
+        'function packCount(actorId, itemDesc)', 'function holdsPerk(actorId, key)', 'function wovenMark(actorId)',
         'function wovenOutput(actorId, row)', 'function cookedOutput(actorId, row)',
         'function qualityTier(margin, roll)', 'function qualityRolled(row, baseId)',
         'function qualityMargin(actorId, row)', 'function qualityOutput(actorId, row, margin)',
         // A dish named with its days left (#3163), after the other outputs.
         'function spoilingOutput(actorId)',
-        'function unfitToMake(actorId, workbenchId)', 'function rankWord(rank)', 'function aWord(name)',
+        'function recipeMetadataRefusal(desc)', 'function unfitToMake(actorId, workbenchId)', 'function rankWord(rank)', 'function aWord(name)',
         'function professionName(prof)', 'function craftAnswer(actorId, row)',
-        'function toolFor(key)', 'function holdsTool(actorId, tool)', 'function toolStamps(actorId)',
-        'function handTool(actorId, key)', 'function giveTool(actorId, key)', 'function toolGate(actorId, key)',
-        'function heldToolId(actorId, tool)', 'function takeItemById(actorId, baseId, count)',
+        'function toolFor(key)', 'function holdsTool(actorId, tool)',
+        'function handTool(actorId, key)', 'function toolUse(key)', 'function giveTool(actorId, key)', 'function toolGate(actorId, key)',
+        'function toolIds(tool)', 'function toolUsesLeft(entry, limit)', 'function toolNamed(entry, left)',
+        'function toolToWear(entries, tool, limit)', 'function foldedEntries(entries)',
         'function wearTool(actorId, key)', 'function benchToolKey(row)', 'function professionOfHalf(half)',
         'function benchGate(actorId, baseDesc)'].map(cut),
   onCraft: slice(gm, "mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recipeId, workbenchId, effects) {", '\n});\n')
 };
 yes('TOOLS, the recipe table, the bench tables and every craft piece are in the gamemode',
-    !!TOOLS && !!RECIPES && !!KEPT && !!pieces.grades && !!pieces.fuel && !!pieces.hafted && !!pieces.handle &&
+    !!TOOLS && !!RECIPES && !!KEPT &&
     !!pieces.key && !!pieces.noProf && pieces.fns.every(function (f) { return !!f; }) && !!pieces.onCraft);
-if (!TOOLS || !RECIPES || !pieces.onCraft || !pieces.fns.every(function (f) { return !!f; })) { done(); }
+if (!TOOLS || !RECIPES || !pieces.onCraft || !pieces.fns.every(function (f) { return !!f; })) { done(); } else {
 
 const progression = slice(gm, '// ==== thornswood progression ====', '// ==== end thornswood progression ====');
 const pbox = { console: { log: function () {} } };
@@ -191,9 +187,11 @@ function rig(state, missing) {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, nameOf: function (h) { return h; }, weaveOf: function () { return ''; } },
     __thornswoodNeeds: { NEEDS: { wear: { woven: { degrees: 4, mark: 'Master-Woven ' } } } },
-    __thornswoodManeuvers: { WOVEN: { mark: 'Master-Lined ', less: 0.1 } }
+    __thornswoodManeuvers: { WOVEN: { mark: 'Master-Lined ', less: 0.1 } },
+    // The name a tool's count of uses left is written on (#4906).
+    __thornswoodDurability: { baseName: function () { return 'Hammer'; }, renameWorn: function () { return 0; } }
   };
-  const body = [pieces.grades, pieces.fuel, pieces.hafted, pieces.handle, toolsSrc, pieces.toolNumbers, pieces.key, pieces.noProf, pieces.quality]
+  const body = [toolsSrc, pieces.toolNumbers, pieces.key, pieces.noProf, pieces.quality]
     .concat(pieces.fns).join('\n') + '\n' + pieces.onCraft +
     '\nreturn { onCraft: mp.onCraft, benchGate: benchGate, giveTool: giveTool, benchToolKey: benchToolKey, toolGate: toolGate };';
   const api = new Function('mp', 'globalThis', 'ITEMS', 'RECIPES_BY_ID', 'KEPT_SMELT', 'BENCH_ACCESS', 'BENCH_BY_BASE',
@@ -256,9 +254,10 @@ attempt('a craft with the tool, worn to nothing', function () {
   const r = rig(person('smith', 'edgewright', 'master'));
   r.give(T1, 60);
   r.give(TOOLS.smith.give, 1);
-  yes('C2 with a hammer the same craft goes through and burns its charcoal',
-      r.craft(iron) !== false && r.count(T1) === 59 && r.credited.length === 1);
-  yes('C2 one use comes off the hammer', r.props[r.A][lineOf(/^const TOOL_PROPERTY = '([^']+)'/m).split("'")[1]]['wear:smith'] === 1);
+  yes('C2 with a hammer the same craft goes through, and the server takes no charcoal of its own (#6726)',
+      r.craft(iron) !== false && r.count(T1) === 60 && r.credited.length === 1);
+  yes('C2 one use comes off the hammer, written on the hammer (#4906)',
+      r.packs[r.A].some(function (e) { return e.baseId === r.id(TOOLS.smith.give) && e.name === 'Hammer (49 uses left)'; }));
   let warned = -1;
   for (let i = 2; i <= 49; i++) {
     r.said.length = 0;
@@ -305,7 +304,7 @@ attempt('a plugin not in the load order', function () {
   yes('C7 with Thornswood-Content.esp missing the shears do not resolve, and the craft is not refused for them',
       t.craft(tailorRow) !== false);
 });
-function FUEL_ROW(k) { return new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '":').test(pieces.fuel); }
+function FUEL_ROW(k) { return Object.prototype.hasOwnProperty.call(require('../../scripts/dev/Build-FuelTable.js').read().recipes, k); }
 
 // ------------------------------------------------------------ B. benchGate
 function baseFor(key) {
@@ -326,7 +325,7 @@ attempt('the bench doors', function () {
       r.api.benchGate(r.A, forge) === null);
   r.give(ITEMS.charcoalT1, 1);
   r.give(ITEMS.ironIngot || '5ace4:Skyrim.esm', 1);
-  r.give(lineOf(/^const HANDLE_DESC = '([^']+)'/m).split("'")[1], 1);
+  r.give('15490:Thornswood-Content.esp', 1);
   yes('B1 and forges a hammer there with none in the pack', r.craft(hammerRow) !== false && r.count(TOOLS.smith.give) === 1);
   // A tailor's rows are at the loom since #3120 moved them off the forge.
   const loom = baseFor('6ce000:Update.esm');
@@ -369,7 +368,11 @@ attempt('the bench doors', function () {
       /var noBenchTool = toolGate\(actorId, want\);/.test(rc) &&
       rc.indexOf('toolGate(actorId, want)') < rc.indexOf('creditWork(') &&
       rc.lastIndexOf('wearTool(actorId, want)') > rc.lastIndexOf('creditWork('));
-  yes('R1 the path that finds the menu\'s row asks that row\'s tool', /toolGate\(actorId, benchToolKey\(allowedBy\.row\)\)|benchToolKey\(allowedBy\.row\)/.test(rc));
+  // A craft below the line that matched no recipe makes nothing now (#4695),
+  // so no row is looked up on that path and no tool is asked there.
+  yes('R1 a craft that matches no recipe is refused before any tool is asked',
+      rc.indexOf('NO_RECIPE_MATCHED') !== -1 && rc.indexOf('allowedBy') === -1 &&
+      rc.indexOf('NO_RECIPE_MATCHED') < rc.indexOf('toolGate('));
   const ck = strip(slice(gm, '  function cutKey(actorId, profileId, toProfile, parts) {', '\n  }\n'));
   const cm = strip(slice(gm, '  function cutMasterKey(', '\n  }\n'));
   [['R2 a key cut at a forge', ck], ['R3 a master key', cm]].forEach(function (p) {
@@ -390,6 +393,17 @@ attempt('the pick', function () {
   yes('P2 an alembic is "an alembic", not "a alembic"', /You are handed an alembic\./.test(rig(null).api.giveTool(0xff000001, 'alchemist') || ''));
   yes('P3 the pick hands the tool of a class or a profession, so the five come with the profession pick',
       /var handed = giveTool\(actorId, whose\);/.test(gm));
+  // #7478: a tester handed a fishing pole and shears found neither does
+  // anything in the pack. Every tool says what it is for when it is handed.
+  Object.keys(TOOLS).forEach(function (k) {
+    const line = rig(null).api.giveTool(0xff000001, k) || '';
+    yes('P4 the ' + TOOLS[k].name + ' says it works from the pack and what to press (' + line + ')',
+        typeof TOOLS[k].use === 'string' && TOOLS[k].use.length > 20 &&
+        line.indexOf('It works from your pack, so there is nothing to equip or use. ' + TOOLS[k].use) > 0);
+  });
+  yes('P5 the crude fishing pole names the press and that plain water has nothing',
+      /Press E on a salmon or a clam in the water/.test(TOOLS.fisher.use) && /Plain water has nothing/.test(TOOLS.fisher.use));
 });
 
 done();
+}

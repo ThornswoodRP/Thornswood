@@ -2,20 +2,23 @@
 
 Clothes, robes, and the dress of a faction.
 
-- [Liverywright](tailor/liverywright.md). 102 recipes, all of them
-  reach the server. Robes and faction dress.
-- [Haberdasher](tailor/haberdasher.md). 231 recipes, 227 reach the
-  server. Common and fine clothing. 4 are an armour table and do not.
+- [Liverywright](tailor/liverywright.md) makes robes and faction dress. See the [Liverywright recipe list](../lists/tailor-liverywright.md).
+- [Haberdasher](tailor/haberdasher.md) makes common and fine clothing. See the [Haberdasher recipe list](../lists/tailor-haberdasher.md).
 
 The loom opens for a Tailor, either half, from novice. The tanning rack
-opens for a Haberdasher from novice and a Liverywright at advanced. The
-forge opens for a Tailor too: a few tailor rows are made there. None of
-the three opens for somebody who can make nothing at it.
+opens from novice for a Haberdasher, for a Liverywright as the sister
+half, and for the Smiths, whose leather is Platewright novice work. A
+Liverywright's own rack rows are advanced. The
+forge does not open for a Tailor: no tailor row is made there. Neither
+opens for somebody who can make nothing at it.
 Hair dye is a Tailor's work as well, either half, steeped at a cooking
 spot: [Hair dye](../hair-dye.md).
 At any bench the door is whether you may make one of its recipes, so
-a master line in the forge table does not keep a novice out of the
-forge; the recipe's rank refuses them that row.
+a master line in the loom's table does not keep a novice out of the
+loom; the recipe's rank refuses them that row.
+
+At novice, a Haberdasher makes one Linen Wrap from one Tundra Cotton at the
+loom. This is the ordinary material used by clothing recipes.
 
 ## Master Weaver
 

@@ -27,7 +27,7 @@ function yes(what, cond) {
 
 const bot = require('./bot-files').source().split(CR).join('');
 const install = read('scripts/deploy/Install-Bot.ps1');
-const build = read('bot/Build-Discord.py');
+const build = read('bot/Apply-Discord.py');
 const names = JSON.parse(read('bot/factions.json'));
 // The site is server.js over its modules in site\lib since #5357.
 const site = require('./site-files').source();
@@ -118,7 +118,7 @@ yes('F5 Install-Bot sends factions.json on the artifact list and in the copy loo
 // "<faction> Leader" role per named faction, from factions.json, short names,
 // and its member role, the short name; Trading Company is renamed to the
 // company's member role so its holders keep it (lore/factions.md, 22 Oct).
-yes('F6 Build-Discord makes a member and a Leader role for each faction in factions.json, Trading Company renamed',
+yes('F6 Apply-Discord makes a member and a Leader role for each faction in factions.json, Trading Company renamed',
     build.indexOf("ROLES.append(('Trading Company'") === -1 &&
     /FACTION_MEMBERS = tuple\(FACTION_SHORT\.get\(f, f\) for f in FACTIONS\)/.test(build) &&
     /'Free Skyrim Trading Company': \('Trading Company',\)/.test(build) &&
@@ -132,7 +132,7 @@ yes('F7 is_staff still leaves Trial Gamemaster out, and the seat rule counts eve
     /Lead Gamemaster and Trial Gamemaster carry Manage Threads/.test(bot) &&
     /SEAT_RULE_STAFF = \('Owner', 'Co-Owner',/.test(bot) && /'Trial Gamemaster'/.test(bot) &&
     /def seat_refusal\(kind, who, guild\):/.test(bot) &&
-    /LEADERSHIP_KINDS = \('jarl', 'faction'\)/.test(bot) &&
+    /LEADERSHIP_KINDS = \('highking', 'jarl', 'faction'\)/.test(bot) &&
     /def is_staff\(who\):/.test(bot) &&
     /The one gate on \/close, the Close ticket button/.test(bot));
 
@@ -145,8 +145,9 @@ yes('F8 Faction Leader routing is IDs only; empty list refuses; no staff-log fal
     !/startswith\(['"]Lead/.test(bot) &&
     bot.indexOf("name='faction-seat'") === -1 &&
     install.indexOf('UPPER_STAFF_ROLES') !== -1 &&
-    /Owner role ID/.test(install) &&
-    /Lead Gamemaster role ID/.test(install));
+    /the council: Owner, Co-Owner and each of the six leads/.test(install) &&
+    /Apply-Discord\.ps1 -OnBox -Audit prints as the -UpperStaffRoles line/.test(install) &&
+    build.indexOf("('-UpperStaffRoles', COUNCIL_ROLES)") !== -1);
 
 yes('F15 Install-Bot keeps existing UPPER_STAFF_ROLES unless -UpperStaffRoles is passed, IDs only',
     install.indexOf("ContainsKey('UpperStaffRoles')") !== -1 &&
@@ -208,4 +209,4 @@ yes('F14 the factions page names the lead seats and the confirmed staff rule, wi
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

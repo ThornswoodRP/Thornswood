@@ -18,8 +18,8 @@
 //   seconds, the fifth refused for 20 seconds at the weary cold recovery.
 //   Withered matches the page: five potions or ten restoration casts in an
 //   hour, 30 real minutes at 80% of max health and magicka, kept over a
-//   relog and a restart, and over when the 30 minutes are (the cooked meal
-//   that also clears it waits for #1382).
+//   relog and a restart, and over when the 30 minutes are. The cooked meal
+//   and bed recovery is exercised by test-6239-withered-meal-rest.js.
 //
 // Traps: the two-spell cap and the tome gates are the ones already there,
 // and there is no second spell list. The refusal of Dead Thrall is the
@@ -50,7 +50,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function between(a, b) {
   const i = src.indexOf(a);
@@ -65,7 +65,7 @@ const COLLEGE = between('// ==== thornswood college ====', '// ==== end thornswo
 const ONHIT = between("mp['onPapyrusEvent:OnHit'] = guard(", '\n});');
 const ok = RULES && CHARACTER && TOMES && COLLEGE && ONHIT;
 yes('the rules, the character store, the tomes block, the college block and the OnHit handler are in the gamemode', !!ok);
-if (!ok) { done(); }
+if (!ok) { done(); } else {
 
 // ------------------------------------------------------- a fake load order --
 const PLUG = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm',
@@ -191,7 +191,7 @@ function server(store, opts) {
   vm.runInContext(RULES, ctx, { filename: 'gamemode.js rules' });
   vm.runInContext(CHARACTER, ctx, { filename: 'gamemode.js character' });
   vm.runInContext(TOMES, ctx, { filename: 'gamemode.js tomes' });
-  vm.runInContext(COLLEGE, ctx, { filename: 'gamemode.js college' });
+  vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + COLLEGE, ctx, { filename: 'gamemode.js college' });
   vm.runInContext(ONHIT, ctx, { filename: 'gamemode.js OnHit' });
   const C = ctx.__thornswoodCharacter;
   return {
@@ -405,7 +405,7 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { inv: { entries: [] }, leftSpell: idOf(MENDING), rightSpell: idOf(FLAMES), numChanges: 3 }, true);
   const take = JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]);
   yes('D2: a spell a mod\'s menu put in a hand is taken back, and only that one (' + srv.told(CASTER).join(' ') + ')',
-      take.ids.join() === String(idOf(MENDING)) && take.at === srv.now() &&
+      take.ids.join() === MENDING && take.at === srv.now() &&
       /^Mending Touch is not in the College's book, so it is taken back\. Only the book's spells are granted here\.$/.test(srv.told(CASTER)[0]));
   srv.said.length = 0;
   srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { inv: { entries: [] }, leftSpell: idOf(MENDING), rightSpell: idOf(FLAMES), numChanges: 4 }, true);
@@ -418,7 +418,10 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   // The client's half: one removal per order, and only once the character is there.
   const removed = [];
   const pc = { hasSpell: function (sp) { return sp.id !== 0; }, removeSpell: function (sp) { removed.push(sp.id); } };
-  const SP = { Game: { getPlayer: function () { return pc; }, getFormEx: function (id) { return { id: id }; } },
+  // The order names the spell by plugin (#6245); the client finds it in its own load order.
+  const SP = { Game: { getPlayer: function () { return pc; }, getFormEx: function (id) { return { id: id }; },
+                       getModByName: function (f) { const id = idOf('1:' + f); return id ? id >>> 24 : 255; },
+                       getLightModByName: function () { return 0xffff; } },
                Spell: { from: function (f) { return f; } } };
   const ownerCtx = { sp: SP, state: {}, value: take };
   const script = new Function('ctx', srv.made[srv.CO.TAKE_PROPERTY].updateOwner);
@@ -625,7 +628,7 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
       /stamina: \{ race: 44, npc: 6, floorAtZero: true \}/.test(src));
   yes('W5: the college gets the map so far, so withered is a share of it',
       /var add = co\.effects\(actorId, undefined, base\);/.test(CHARACTER));
-  yes('W6: the page says withered is in the server, and that the cooked meal clear waits for food',
+  yes('W6: the page says withered and the cooked meal recovery are in the server',
       /Withered is in the server/.test(page.potions) && /#1382|cooked meal/.test(page.potions.slice(page.potions.indexOf('## Where this is'))));
 }
 
@@ -658,6 +661,9 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
       set: function (v) { n._text = String(v); n.children = []; }
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
+    n.attrs = {};
+    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
+    n.removeAttribute = function (k) { delete n.attrs[k]; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
     return n;
   }
@@ -719,3 +725,4 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
 }
 
 done();
+}

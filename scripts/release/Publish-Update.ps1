@@ -98,8 +98,12 @@ Assert-FreshCheckout -RepoDir $freshRepo -What 'Publish-Update' -AnyBranch:(Test
 
 Set-StrictMode -Version Latest
 
-function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
-function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
+function Say($m, $c = 'Gray') {
+    # Hosted Windows jobs can pipe the output without a console buffer.
+    if ([Console]::IsOutputRedirected) { Write-Information $m -InformationAction Continue }
+    else { Write-Host $m -ForegroundColor $c }
+}
+function Head($m) { Say ''; Say $m 'Cyan'; Say ('-' * $m.Length) 'DarkGray' }
 function Die($m) { Write-Host ''; Write-Host "STOP. $m" -ForegroundColor Red; Write-Host ''; if (-not $NoPause) { [void](Read-Host 'Enter to exit') }; exit 1 }
 
 $Here = $PSScriptRoot
@@ -943,6 +947,7 @@ $profileChanged = @($changed | Where-Object { $_ -like ':profile:*' })
 # arrived has nothing to compare, and saying "start over" then would be the
 # same false alarm this exists to stop. See Get-ActiveOrderKey.
 $orderMoved     = $prev.ContainsKey(':order:shippedPlugins') -and $now.ContainsKey(':order:shippedPlugins') -and ($prev[':order:shippedPlugins'] -ne $now[':order:shippedPlugins'])
+if ($orderMoved) { Say 'The enabled plugin order changed.' 'DarkGray' }
 # Every key that starts with ':' is about the release, not a file in the game
 # folder: the plugin list, the launcher's source until #4825, and since #1050 what the
 # record says about itself (:record:), the plugin list as shipped (:golden:)
@@ -1038,7 +1043,7 @@ if ($collectionRemovals) {
 # This looks at the total, before anything is zipped. A release is one pack;
 # nothing later caps that zip or splits it.
 #
-# Kept between these markers so tests\test-release-size.ps1 can run the real
+# Kept between these markers so scripts\tests\test-release-size.ps1 can run the real
 # thing against the incident's own number.
 function Get-ReleaseSizeRefusal([int64]$Bytes, [int64]$CapMB, [bool]$Accepted) {
     if ($Accepted) { return '' }
@@ -1098,7 +1103,7 @@ if ($removed.Count -gt $MaxRemovals -and -not $AcceptRemovals) {
 # does), and 0 is what a release that went out returns, so Ship went on to
 # its after-release steps. Measured
 # 6 Oct: a dev Ship from main 2a8ebc9b printed "Nothing to do", then posted
-# the previous night's note to the dev updates channel a second time and told
+# the previous night's note to #staff-news a second time and told
 # the dev server "update in 5 min" for a release that did not exist.
 #
 # A DEV PUBLISH WITH NOTHING NEW STILL MARKS THE DEV FEED (Dev-News.ps1). Its
@@ -1348,7 +1353,7 @@ if ($changed.Count -or $removed.Count -or $profileChanged.Count) {
 }
 
 # ==== thornswood packs gone ====
-# tests\test-feed-rules.ps1 runs the feed append block with what it decides.
+# scripts\tests\test-feed-rules.ps1 runs the feed append block with what it decides.
 # tests\test-record-sync.ps1 ran the real publisher through it until it went
 # with the launcher's feed reader (#5608).
 #
@@ -1848,7 +1853,7 @@ Head 'version.json'
 # Where the last release's packs end, for the release list block below.
 $lastPackBefore = Get-FeedLastPackId $doc
 # ==== thornswood feed append ====
-# tests\test-feed-rules.ps1 runs this block on its own. If the markers move,
+# scripts\tests\test-feed-rules.ps1 runs this block on its own. If the markers move,
 # it stops rather than quietly testing nothing.
 #
 # The feed as pulled, before anything is added to it. What is already there is
@@ -2234,7 +2239,6 @@ if ($changed.Count) {
     $details += ('{0:n0} file{1} to download, {2:n1} MB' -f $changed.Count, $(if ($changed.Count -eq 1) { '' } else { 's' }), ($changedBytes / 1MB))
 }
 else { $details += 'Nothing to download, this one is bookkeeping' }
-if ($orderMoved) { $details += 'The load order moved, so start a new character or expect the old save to complain' }
 
 # One line once. The 1.1.101 note read "Launcher 1.1.101" twice, because the
 # notes carried it and a line this added said it too. First one kept, in order.

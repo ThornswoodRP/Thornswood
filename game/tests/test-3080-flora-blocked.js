@@ -91,7 +91,9 @@ yes('showPicked sets no timer', !!parts.showPicked && !/setTimeout/.test(parts.s
 function runScript(value, refs, state) {
   const calls = [];
   const sp = {
-    Game: { getFormEx: function (id) { return refs[id] ? { id: id } : null; } },
+    // The plant comes by plugin (#6245); this game has Skyrim.esm first.
+    Game: { getFormEx: function (id) { return refs[id] ? { id: id } : null; },
+            getModByName: function (f) { return f === 'Skyrim.esm' ? 0 : 255; }, getLightModByName: function () { return 0xffff; } },
     ObjectReference: {
       from: function (f) {
         if (!f) { return null; }
@@ -106,32 +108,33 @@ function runScript(value, refs, state) {
     }
   };
   const ctx = { value: value, state: state, sp: sp };
-  new Function('ctx', parts.pickedScript ? new Function('return ' + parts.pickedScript.replace(/^function pickedScript\(\)/, 'function ()'))()() : '')(ctx);
+  new Function('ctx', parts.pickedScript ? new Function(require('../../tests/fixtures/form-desc-helpers') + 'return ' + parts.pickedScript.replace(/^function pickedScript\(\)/, 'function ()'))()() : '')(ctx);
   return calls;
 }
 if (parts.pickedScript) {
   const refs = { 0x10: { harvested: false } };
   const state = {};
-  let calls = runScript({ ref: 0x10, at: 5 }, refs, state);
+  let calls = runScript({ ref: '10:Skyrim.esm', at: 5 }, refs, state);
   yes('a new order empties the plant and turns it off and on so the model follows',
       calls.join(',') === 'setHarvested true,disable,enable' && refs[0x10].harvested === true);
-  calls = runScript({ ref: 0x10, at: 5 }, refs, state);
+  calls = runScript({ ref: '10:Skyrim.esm', at: 5 }, refs, state);
   yes('the same order the next frame does nothing', calls.length === 0);
   refs[0x10].harvested = false;
-  calls = runScript({ ref: 0, at: 0 }, refs, state);
+  calls = runScript({ ref: '', at: 0 }, refs, state);
   yes('a cleared order does nothing', calls.length === 0 && refs[0x10].harvested === false);
-  calls = runScript({ ref: 0x99, at: 6 }, refs, state);
+  calls = runScript({ ref: '99:Skyrim.esm', at: 6 }, refs, state);
   yes('a plant that is not loaded is left alone', calls.length === 0);
 }
 
 // The wrapper, against a fake mp and a fake handler.
-const FLOWER = 0x100, CHURN = 0x101, DOOR = 0x102, PERSON = 0x14;
+const FLOWER = 0x100, CHURN = 0x101, DOOR = 0x102, CROP = 0x103, PERSON = 0x14;
 function world(answerer) {
   const rec = { set: [] };
   const packs = { [PERSON]: { entries: [{ baseId: 0x55, count: 1 }] } };
-  const bases = { [FLOWER]: 'f1:Skyrim.esm', [CHURN]: 'c1:Skyrim.esm', [DOOR]: 'd1:Skyrim.esm' };
-  const kinds = { 0xf1: 'FLOR', 0xc1: 'FLOR', 0xd1: 'DOOR' };
+  const bases = { [FLOWER]: 'f1:Skyrim.esm', [CHURN]: 'c1:Skyrim.esm', [DOOR]: 'd1:Skyrim.esm', [CROP]: 'a1:Skyrim.esm' };
+  const kinds = { 0xf1: 'FLOR', 0xc1: 'FLOR', 0xd1: 'DOOR', 0xa1: 'FLOR' };
   const mp = {
+    getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
     get: function (id, key) {
       if (key === 'baseDesc') { return bases[id]; }
       if (key === 'inventory') { return JSON.parse(JSON.stringify(packs[id])); }
@@ -140,10 +143,12 @@ function world(answerer) {
     set: function (id, key, value) { rec.set.push({ id: id, key: key, value: value }); },
     onActivate: function (refrId, casterRefrId) { return answerer(packs, refrId, casterRefrId); }
   };
-  const g = { __thornswoodSpoils: { kindOf: function (id) { return kinds[id] || ''; } } };
+  const g = { __thornswoodSpoils: { kindOf: function (id) { return kinds[id] || ''; } },
+    // The farming block sets a crop's look for everybody (#7472).
+    __thornswoodFarming: { ownsLook: function (desc) { return desc === 'a1:Skyrim.esm'; } } };
   const idOf = function (desc) { return parseInt(String(desc).split(':')[0], 16); };
   const isChurn = function (desc) { return desc === 'c1:Skyrim.esm'; };
-  const body = "'use strict';\nconst PICKED_PROPERTY = 'thornswoodPicked';\n" +
+  const body = "'use strict';\n" + require('../../tests/fixtures/form-desc-helpers') + "const PICKED_PROPERTY = 'thornswoodPicked';\n" +
     [parts.showPicked, parts.packCounts, parts.packGrew, parts.showsPick].join('\n') + '\n' +
     parts.wrap + '\nreturn mp.onActivate;';
   const onActivate = new Function('mp', 'globalThis', 'idOf', 'isChurn', 'log', body)(
@@ -165,7 +170,7 @@ if (parts.wrap && parts.showPicked && parts.packCounts && parts.packGrew && part
   w.onActivate(FLOWER, PERSON);
   yes('an allowed press empties that plant on the presser\'s machine, and only theirs',
       w.rec.set.length === 1 && w.rec.set[0].id === PERSON &&
-      w.rec.set[0].key === 'thornswoodPicked' && w.rec.set[0].value.ref === FLOWER &&
+      w.rec.set[0].key === 'thornswoodPicked' && w.rec.set[0].value.ref === FLOWER.toString(16) + ':Skyrim.esm' &&
       w.rec.set[0].value.at > 0);
 
   w = world(sow);
@@ -178,6 +183,10 @@ if (parts.wrap && parts.showPicked && parts.packCounts && parts.packGrew && part
   yes('a churn is never shown spent', w.rec.set.length === 0);
 
   w = world(give);
+  w.onActivate(CROP, PERSON);
+  yes('a crop brought in is never shown picked to the presser alone (#7472)', w.rec.set.length === 0);
+
+  w = world(give);
   w.onActivate(DOOR, PERSON);
   yes('a press on anything but a plant or a tree is left alone', w.rec.set.length === 0);
 
@@ -188,8 +197,8 @@ if (parts.wrap && parts.showPicked && parts.packCounts && parts.packGrew && part
 // ---- cleared at login ----------------------------------------------------
 
 yes('the last picked plant is cleared in the per-session hook',
-    /mp\.get\(actorId, PICKED_PROPERTY\)[\s\S]{0,120}mp\.set\(actorId, PICKED_PROPERTY, \{ ref: 0, at: 0 \}\)/.test(src) &&
-    src.indexOf('PICKED_PROPERTY, { ref: 0, at: 0 }') < src.indexOf('Their own profession, said back to them'));
+    /mp\.get\(actorId, PICKED_PROPERTY\)[\s\S]{0,120}mp\.set\(actorId, PICKED_PROPERTY, \{ ref: '', at: 0 \}\)/.test(src) &&
+    src.indexOf("PICKED_PROPERTY, { ref: '', at: 0 }") < src.indexOf('Their own profession, said back to them'));
 
 // ---- the fork blocks the press ------------------------------------------
 
@@ -210,4 +219,4 @@ if (!fs.existsSync(path.join(__dirname, '..', '..', 'engine', 'skymp', 'skymp5-c
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

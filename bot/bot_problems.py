@@ -44,6 +44,12 @@ from bot_forums import _bot_threads
 # sessions page (/sessions?find=), where staff read them with the game
 # server's own lines for the same window.
 #
+# The repository is public, so a Discord id never goes in the issue, not even
+# inside a link (#7820; docs/guide/the-board.md). The issue names the character
+# and profile, which the hub's sessions page finds too, and the post for each
+# report in the staff channel carries the link to that account's sessions by
+# their Discord id, where only staff read it.
+#
 # GITHUB_TOKEN needs issues write for this, as for github_say. A refusal is
 # said once in the staff channel and the report stays in the inbox, where the
 # next look files it once GitHub takes it.
@@ -85,6 +91,20 @@ def _issue_text(v, n):
     return '<pre>' + v.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;') + '</pre>'
 
 
+def _issue_words(v, n=None):
+    """Words somebody typed, inside a line of an issue, as typed: in a code
+       span, where GitHub reads no markdown or HTML and links no mention or
+       address (#5497). Every run of spaces and line breaks becomes one
+       space, so a list line stays one line, and the span's fence is one
+       backtick longer than any run of backticks in it, so nothing in it can
+       close the span."""
+    v = re.sub(r'\s+', ' ', str(v or '')).strip()
+    if n is not None:
+        v = v[:n].rstrip()
+    fence = '`' * (max([len(r) for r in re.findall(r'`+', v)] or [0]) + 1)
+    return '%s %s %s' % (fence, v, fence)
+
+
 def _issue_title(text):
     """The issue's title: the first words of what they said, cut at a word."""
     t = re.sub(r'\s+', ' ', str(text or '')).strip()
@@ -100,19 +120,20 @@ def problem_issue(row):
     server = 'the dev server' if row.get('server') == 'dev' else 'the main server'
     session = str(row.get('session') or '')
     pos = row.get('pos') if isinstance(row.get('pos'), list) else []
-    where = str(row.get('cell') or 'an unknown place')
+    # Every part of who and where came in with the row, so each goes in as
+    # typed (#5497), not as markdown that can ping, link or show a picture.
+    where = str(row.get('cell') or 'an unknown place')[:200]
     if len(pos) == 3:
-        where += ', at ' + ', '.join(str(x) for x in pos)
-    who = '%s, profile %s' % (str(row.get('by') or 'Somebody')[:60], row.get('profileId') or 'unknown')
-    if str(row.get('discordId') or '').isdigit():
-        who += ', Discord account %s' % row.get('discordId')
+        where += ', at ' + ', '.join(str(x)[:30] for x in pos)
+    who = '%s, profile %s' % (str(row.get('by') or 'Somebody')[:60], str(row.get('profileId') or 'unknown')[:40])
     if session:
         logs = ('[this game\'s session](%s/sessions?find=%s) on the hub. The launcher sends '
                 'its logs when the game closes; More details there has them, with the game '
                 'server\'s own lines for the same window.' % (SITE, urllib.parse.quote(session)))
     else:
         logs = ('none tied to it: the site found no session open for this account when the '
-                'report came in, so look under their Discord account on the hub\'s sessions page.')
+                'report came in, so the post for this report in the staff channel links all '
+                'their sessions on the hub.')
     # No issue number in the body: each would link itself on that issue.
     body = ('A tester reported this in game on %s with Report a problem on the help panel '
             'of the game. Read it, then give it its area and Main or Dev Findings, or close it.\n\n'
@@ -121,28 +142,42 @@ def problem_issue(row):
             '- **Where:** %s (where the game server had the character)\n'
             '- **When:** %s\n'
             '- **Logs:** %s\n'
-            % (server, _issue_text(row.get('title'), 1000), who, where,
+            % (server, _issue_text(row.get('title'), 1000), _issue_words(who), _issue_words(where),
                _when_text(row.get('at')), logs))
     return _issue_title(row.get('title')), body
 
 
-def problem_issue_discord(name, discord_id, what, doing, server, at_ms):
+def sessions_link(discord_id):
+    """The hub's sessions page found by a Discord id, for the staff channel's
+       post about a report and never for the issue (#7820). '' with no id."""
+    did = str(discord_id or '').strip()
+    return '%s/sessions?find=%s' % (SITE, urllib.parse.quote(did)) if did.isdigit() else ''
+
+
+def staff_post(head, number, said, discord_id):
+    """The staff channel's post for a report on the board: who and how, its
+       number, what they said, and the link to their sessions on the hub."""
+    text = '**%s**, on the board as #%d.\n%s' % (head, number, said)
+    link = sessions_link(discord_id)
+    return text + ('\nTheir sessions on the hub: <%s>' % link if link else '')
+
+
+def problem_issue_discord(name, what, doing, server, at_ms):
     """The issue for a problem sent from the Discord panel: (title, body)."""
     body = ('A tester reported this in Discord with the Report a problem panel in #%s. '
             'Read it, then give it its area and Main or Dev Findings, or close it.\n\n'
             '**What went wrong**\n%s\n\n'
             '**What they were doing, and where**\n%s\n\n'
-            '- **Who:** %s, Discord account %s\n'
+            '- **Who:** %s\n'
             '- **Server:** %s\n'
             '- **When:** %s\n'
-            '- **Logs:** [their sessions](%s/sessions?find=%s) on the hub, newest first. A '
-            'report from Discord is tied to no one game, so the session is the one closest '
-            'to the time above.\n'
+            '- **Logs:** the post for this report in the staff channel links their sessions '
+            'on the hub, newest first. A report from Discord is tied to no one game, so the '
+            'session is the one closest to the time above.\n'
             % (PROBLEM_CHANNEL, _issue_text(what, 1000),
                _issue_text(doing, 1000) if str(doing or '').strip() else 'nothing said',
-               str(name or 'Somebody')[:60], discord_id,
-               str(server or '').strip()[:40] or 'not said', _when_text(at_ms),
-               SITE, urllib.parse.quote(str(discord_id))))
+               _issue_words(str(name or 'Somebody')[:60]),
+               _issue_words(server, 40) if str(server or '').strip() else 'not said', _when_text(at_ms)))
     return _issue_title(what), body
 
 
@@ -204,9 +239,9 @@ async def problems_once(rows, filed, file=None, say=None, save=None):
         filed[str(r['id'])] = number
         await loop.run_in_executor(None, save, filed)
         where = ' on the dev server' if r.get('server') == 'dev' else ''
-        await say('**%s reported a problem in game%s**, on the board as #%d.\n%s'
-                  % (as_typed(r.get('by'), 40) or 'Somebody', where, number,
-                     as_typed(r.get('title'), 300)))
+        await say(staff_post('%s reported a problem in game%s'
+                             % (as_typed(r.get('by'), 40) or 'Somebody', where), number,
+                             as_typed(r.get('title'), 300), r.get('discordId')))
     return failed
 
 
@@ -310,7 +345,7 @@ class ProblemModal(discord.ui.Modal):
         await interaction.response.defer(ephemeral=True, thinking=True)
         who = interaction.user
         title, body = problem_issue_discord(
-            getattr(who, 'display_name', '') or who.name, who.id,
+            getattr(who, 'display_name', '') or who.name,
             field_said(self.what), field_said(self.doing), field_said(self.server), now * 1000)
         try:
             number = await asyncio.get_running_loop().run_in_executor(
@@ -323,9 +358,9 @@ class ProblemModal(discord.ui.Modal):
             return
         await interaction.followup.send(
             'It is on the board for the developers. Thank you.', ephemeral=True)
-        await report_say('**%s reported a problem in Discord**, on the board as #%d.\n%s'
-                         % (as_typed(getattr(who, 'display_name', '') or who.name, 40),
-                            number, as_typed(field_said(self.what), 300)))
+        await report_say(staff_post('%s reported a problem in Discord'
+                                    % as_typed(getattr(who, 'display_name', '') or who.name, 40),
+                                    number, as_typed(field_said(self.what), 300), who.id))
 
 
 class ProblemPanel(discord.ui.View):
@@ -380,7 +415,19 @@ async def ensure_problem_panel(guild):
                 if getattr(th, 'archived', False) or not getattr(getattr(th, 'flags', None), 'pinned', False):
                     await th.edit(archived=False, pinned=True)
                 return
+            # This panel describes the form, not an individual Main/Dev
+            # finding. Use the forum's first configured tag only if required;
+            # do not invent a tag or change the forum's settings (#5241).
+            applied = []
+            if getattr(getattr(ch, 'flags', None), 'require_tag', False):
+                applied = list(getattr(ch, 'available_tags', None) or [])[:1]
+                if not applied:
+                    log('#%s requires a tag but has no available tags. Add a tag '
+                        'in the forum settings before the Report a problem panel '
+                        'can be posted.' % ch.name)
+                    return
             made = await ch.create_thread(name='Report a problem', content=PROBLEM_PANEL,
+                                          applied_tags=applied,
                                           view=ProblemPanel(),
                                           allowed_mentions=discord.AllowedMentions.none(),
                                           reason='Report a problem (#3155)')

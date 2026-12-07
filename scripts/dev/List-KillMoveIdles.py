@@ -15,6 +15,11 @@ measured there, not remembered:
 
     pwsh scripts/mods/Run-OnBox.ps1 scripts/dev/List-KillMoveIdles.py --data '{data}'
 
+or, from any session gh is signed in on, a cloud thread included, through
+the deploy gate's List-GameData verb (#5736):
+
+    pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister KillMoveIdles'
+
 A record is listed when its editor id or animation event, or a parent's
 editor id, says killmove. Each condition is printed as the game stores it
 (CTDA): the function's index, the comparison and its value, the two
@@ -136,11 +141,12 @@ def main():
         if not os.path.isfile(path):
             print('STOP. %s is not in %s' % (name, args.data))
             return 1
-        pl = dt.Plugin(path, name)
-        if not pl.ok:
-            print('STOP. %s is not a plugin' % name)
+        try:
+            pl = dt.Plugin(path, name)
+            walk(pl, rows)
+        except own_plugins.Unreadable as exc:
+            print('STOP. %s' % exc)
             return 1
-        walk(pl, rows)
 
     listed = [d for d in rows if is_killmove(rows, d)]
     parents = set()

@@ -37,10 +37,10 @@
 
   THE CONTRACT with thornswood-front.js:
     window.thornswoodSettings = { open(), close(), toggle(), isOpen(), setState(state) }
-    state  { fov: { value, min, max, def }, chatFade, chatChoices, needsBars,
+    state  { fov: { value, min, max, def }, chatFade, chatChoices, needsBars, textSize, textChoices,
              keys: { IniName: code }, mods: { id: code }, said }
     page -> plugin  'settings:ready' | 'settings:opened' | 'settings:closed'
-                    'settings:set <Name> <value>'  Fov, ChatFade, NeedsBars, or an IniName with a scan code
+                    'settings:set <Name> <value>'  Fov, ChatFade, NeedsBars, TextSize, or an IniName with a scan code
 */
 (function () {
   if (window.thornswoodSettings) { return; }
@@ -64,7 +64,7 @@
     { ini: 'HelpKey', def: 65, group: 'Panels and chat', label: 'Help',
       what: 'Opens the help panel: talking, people, living, work, land and getting help, with every key named as it is bound here. Help on the K, P and J panels opens it too, and its Settings opens this panel.' },
     { ini: 'SkillsKey', def: 37, group: 'Panels and chat', label: 'Profession, class and skill tree',
-      what: 'Your profession, your class and the skill tree. A Master looking at somebody they could take on as an apprentice sees this key named under the crosshair.' },
+      what: 'Your profession, your class and the skill tree. A Master looking at somebody they could take on as an apprentice sees this key named under the crosshair. Looking at anybody else, it writes a contract with them.' },
     { ini: 'PartyKey', def: 25, group: 'Panels and chat', label: 'Friends and party',
       what: 'Who your friends are, who is online, your party, and the bonus for working together.' },
     { ini: 'JournalKey', def: 36, group: 'Panels and chat', label: 'Journals',
@@ -383,10 +383,20 @@
   function screenHtml() {
     var f = state.fov;
     var out = '<div class="group">Field of view</div>' +
-      '<div class="line"><input type="range" id="' + ID + '-fov" min="' + f.min + '" max="' + f.max +
+      '<div class="line"><input type="range" id="' + ID + '-fov" aria-label="Field of view" min="' + f.min + '" max="' + f.max +
       '" step="1" value="' + f.value + '"><span class="key" id="' + ID + '-fovnum">' + f.value + '</span>' +
       '<button id="' + ID + '-fovdef">Skyrim\'s own, ' + f.def + '</button></div>' +
       '<p class="note">How much of the world fits on screen, from ' + f.min + ' to ' + f.max + '. It changes as you let go.</p>';
+    var sizes = state.textChoices || [];
+    if (sizes.length) {
+      out += '<div class="group">Text size</div><div class="line">';
+      for (var z = 0; z < sizes.length; z++) {
+        out += '<button data-text="' + sizes[z] + '"' + (sizes[z] === state.textSize ? ' class="go"' : '') + '>' +
+          sizes[z] + '%</button>';
+      }
+      out += '</div><p class="note">How big every panel is drawn, its words with it. Panels grow with the screen ' +
+        'too, and never past its edge, so on a small screen the biggest sizes stop where the screen does.</p>';
+    }
     out += '<div class="group">Hide the chat after a new line</div><div class="line">';
     for (var c = 0; c < state.chatChoices.length; c++) {
       var s = state.chatChoices[c];
@@ -402,6 +412,13 @@
       '<p class="note">Hunger, Thirst, Rest and Temp. Hidden, your needs carry on as before, the Body page on ' +
       esc(nameOf(state.keys.hasOwnProperty('SkillsKey') ? state.keys.SkillsKey : 37)) +
       ' shows all of them, and /needs in the chat says them as a line of text.</p>';
+    if (state.mods.menu) {
+      out += '<div class="group">Loot popup</div>' +
+        '<p class="note">Open the mod settings window with ' + esc(nameOf(state.mods.menu)) +
+        ' and choose TrueHUD, then Recent Loot. For a smaller popup near the bottom right, try ' +
+        'Recent Loot Scale 0.82, Anchor X 0.97 and Anchor Y 0.93. Scale also shrinks the text and icons. ' +
+        'Keep a note of your current values if you want to switch back.</p>';
+    }
     out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
       'again, so they stay on the launcher\'s Settings.</p>';
     return out;
@@ -441,6 +458,7 @@
     });
     each('button[data-fade]', function () { tell('set ChatFade ' + this.getAttribute('data-fade')); });
     each('button[data-bars]', function () { tell('set NeedsBars ' + this.getAttribute('data-bars')); });
+    each('button[data-text]', function () { tell('set TextSize ' + this.getAttribute('data-text')); });
     var fov = body.querySelector('#' + ID + '-fov');
     if (fov) {
       var num = body.querySelector('#' + ID + '-fovnum');

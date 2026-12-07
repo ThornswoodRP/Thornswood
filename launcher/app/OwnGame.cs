@@ -123,7 +123,8 @@ namespace Thornswood
 
         /// <summary>
         /// One line per file brought in: kind (L linked, C copied), origin (V
-        /// deployed by Vortex, O Skyrim's own, T Thornswood's own; before
+        /// the collection's, deployed by Vortex or from Mod Organizer 2's
+        /// mods (#6244), O Skyrim's own, T Thornswood's own; before
         /// Rules 13 O was anything not Vortex's), size and write time of the
         /// source when it was brought in, then the path under the game folder.
         /// Publish-Update reads the V lines to keep the collection out of packs.
@@ -310,11 +311,25 @@ namespace Thornswood
         /// </summary>
         internal static void SwapCopyIn(string path, string aside)
         {
-            DeleteName(aside);
-            File.Copy(path, aside, false);
-            File.SetAttributes(aside, File.GetAttributes(aside) & ~FileAttributes.ReadOnly);
-            FlushToDisk(aside);
+            StageCopy(path, aside);
             SwapNameIn(aside, path, false);
+        }
+
+        static void StageCopy(string from, string aside)
+        {
+            DeleteName(aside);
+            try
+            {
+                File.Copy(from, aside, false);
+                File.SetAttributes(aside, File.GetAttributes(aside) & ~FileAttributes.ReadOnly);
+                FlushToDisk(aside);
+            }
+            catch
+            {
+                try { DeleteName(aside); }
+                catch (Exception ex) { Swallow.Note("OwnGame.StageCopy, clean up " + aside, ex); }
+                throw;
+            }
         }
 
         /// <summary>ReplaceName, and if it is refused, next goes, so nothing is left beside path.</summary>
@@ -375,13 +390,18 @@ namespace Thornswood
         /// install leaves to do waits on the folder: Thornswood-Last.esp and
         /// the other files made from the game, the plugin list in the
         /// server's order, and the animation and body files. All of it is
-        /// Fix's. The make's finish runs that Fix in the same run and takes
-        /// this note as it starts (ShellOwnGame, FolderWork), so the setup
-        /// restarts once, at the end. The note is for a launcher that closes
-        /// before then: an update going in, or the launcher shut by hand. A
+        /// Fix's. The make's finish runs that Fix in the same run, so the
+        /// setup restarts once, at the end. The note is for a launcher that
+        /// closes before that Fix has finished: an update going in, or the
+        /// launcher shut by hand while Pandora or BodySlide is building. A
         /// restart of the launcher's own (Shell.RestartLauncher) is not
         /// Velopack's, so Velo.Restarted does not say it happened; this file
         /// does, and the next start the person makes runs Fix for it.
+        ///
+        /// So it is taken when that Fix ends (ShellScanFix, MakeFixEnded),
+        /// never as it starts (#6086). Until 27 Nov both the make's finish
+        /// and the next start took it before their Fix ran, and a launcher
+        /// shut during the Fix left no note, so the start after it ran none.
         /// </summary>
         static string FixAfterMakeFile { get { return Path.Combine(Dir, "fix-after-make.txt"); } }
 
@@ -391,10 +411,17 @@ namespace Thornswood
             try { WriteRecord(FixAfterMakeFile, new string[] { DateTime.Now.ToString("o") }); } catch (Exception ex) { Swallow.Note("OwnGame.NoteFixAfterMake, write", ex); }
         }
 
+        /// <summary>True while the note is there: the Fix after the make has not finished. File.Exists answers false for a path it cannot read, and never throws.</summary>
+        public static bool FixAfterMakeWaiting
+        {
+            get { return File.Exists(FixAfterMakeFile); }
+        }
+
         /// <summary>
-        /// True once, on the first start after the folder was made: the note
-        /// is taken away as it is read, so Fix runs once for it and a Fix that
-        /// leaves something wrong is reported, never run again at every start.
+        /// Takes the note away, when the Fix after the make has ended
+        /// (#6086). A Fix that leaves something wrong still ends, so it is
+        /// reported and not run again at every start. True when there was a
+        /// note and it is gone.
         /// </summary>
         public static bool TakeFixAfterMake()
         {
@@ -407,8 +434,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                // Not taken away, so not run: a note that cannot be deleted
-                // would run Fix at every start.
+                // Left, so the next start runs Fix again; said in the log.
                 Swallow.Note("OwnGame.TakeFixAfterMake", ex);
                 return false;
             }
@@ -453,6 +479,14 @@ namespace Thornswood
             // arrives in quotes, and Path.Combine threw on it out of here and
             // out of the Settings card on the window's thread. Found by the
             // verification of hotfix 1.1.93.
+            // Once the modlist installs into Mod Organizer 2 (#6244) the mods
+            // come from there and nothing of Vortex's is read, so the two
+            // never mix in one folder.
+            if (FromMods)
+            {
+                Said("Thornswood takes its mods from Mod Organizer 2 in " + ModsFolder + ", where the modlist installs them, and nothing from Vortex.");
+                return ModsFolder;
+            }
             string s = cfg == null || cfg.VortexGame == null ? "" : cfg.VortexGame.Trim().Trim('"').Trim().TrimEnd('\\');
             bool usable = false;
             try { usable = s.Length > 0 && File.Exists(Path.Combine(s, "SkyrimSE.exe")) && HasRecord(s); }
@@ -464,19 +498,20 @@ namespace Thornswood
             }
             string steam = "";
             try { steam = Steam.SkyrimPath(); } catch { /* no Steam copy: "" is the answer, and WhyNot says so */ }
-            if (steam.Length > 0 && HasRecord(steam))
-            {
-                Chosen(steam, "Vortex's record is in the Steam copy");
-                return steam;
-            }
+            // The Steam copy is one of the folders Find looks at, and comes
+            // first among those holding Thornswood's collection. It is no
+            // longer taken for having a record at all: a record of another
+            // server's collection there would win over the folder that holds
+            // Thornswood's (#6229).
             string why = null, found = "";
-            try { found = Find(out why); }
+            try { found = Find(ShippedPlugins(), out why); }
             catch (Exception ex) { Swallow.Note("OwnGame.DeploysInto, looking through Steam's libraries for Vortex's folder", ex); }
             if (found.Length > 0)
             {
                 Chosen(found, why);
                 return found;
             }
+            if (why != null) Said("No folder Vortex deploys into was taken: " + why + ".");
             return steam;
         }
 
@@ -498,17 +533,18 @@ namespace Thornswood
         /// method: Data\vortex.deployment.json.
         ///
         /// Every folder directly under each library's steamapps\common is
-        /// looked at, not only Skyrim Special Edition. A Steam copy of Skyrim
-        /// Special Edition comes first when more than one has a record, and
-        /// otherwise the most recently written record wins.
+        /// looked at, not only Skyrim Special Edition, and the one taken is
+        /// one whose record names Thornswood's collection (#6229). Until 27
+        /// November the most recently written record won: a tester with five
+        /// Skyrim copies, other servers' among them, had the launcher go from
+        /// "Skyrim Special Edition - Thornswood" to "DEAEDRIC ONLINE" 16
+        /// seconds apart while Vortex deployed, because Thornswood's record
+        /// was being rewritten, and the refresh then found 67 of Thornswood's
+        /// 100 plugins missing from the other server's folder. See Choose.
         /// </summary>
-        static string Find(out string why)
+        static string Find(List<string> want, out string why)
         {
-            why = null;
-            string best = "";
-            long bestAt = -1;
-            bool bestSteam = false;
-            int count = 0;
+            var looked = new List<DeployRecord>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string lib in Steam.Libraries())
             {
@@ -521,26 +557,162 @@ namespace Thornswood
                     try { full = Path.GetFullPath(d).TrimEnd('\\'); } catch { continue; }
                     if (!seen.Add(full)) continue;
                     if (!File.Exists(Path.Combine(full, "SkyrimSE.exe")) || !HasRecord(full)) continue;
-                    count++;
-                    bool steam = Steam.IsSkyrimCopy(full);
-                    long at = 0;
-                    try { at = File.GetLastWriteTimeUtc(Path.Combine(full, "Data\\vortex.deployment.json")).Ticks; } catch { /* unreadable: counts as the oldest record */ }
-                    if (best.Length == 0 || (steam && !bestSteam) || (steam == bestSteam && at > bestAt))
-                    {
-                        best = full;
-                        bestAt = at;
-                        bestSteam = steam;
-                    }
+                    DeployRecord r = ReadRecord(full, Path.Combine(full, "Data\\vortex.deployment.json"), want);
+                    if (r == null) continue;
+                    r.Steam = Steam.IsSkyrimCopy(full);
+                    looked.Add(r);
                 }
             }
-            if (best.Length == 0) return "";
-            if (count == 1)
-                why = "found in Steam's libraries, the one folder there with Vortex's record in it";
-            else if (bestSteam)
-                why = "found in Steam's libraries; " + count + " folders there have Vortex's record, and a Steam copy of Skyrim Special Edition comes first";
-            else
-                why = "found in Steam's libraries; " + count + " folders there have Vortex's record and none is a Steam copy of Skyrim Special Edition, so the newest record wins";
-            return best;
+            return Choose(looked, want.Count, out why);
+        }
+
+        /// <summary>
+        /// For the install window, before there is an install: the folder in
+        /// Steam's libraries Vortex deploys into, found as Find finds it with
+        /// no shipped list yet (every readable record holds it, the Steam copy
+        /// first, then the newest), or "" when none is found. The drive
+        /// Thornswood has to go on is this folder's, not the first Steam copy
+        /// of Skyrim's: on 29 November a tester whose Skyrim and Vortex are on
+        /// D: had Thornswood in C:\Thornswood, the window's answer when the
+        /// first Steam copy it finds is an old one on C:, and Thornswood's own
+        /// folder could not follow Vortex to D: (InstallWindow, InstallMove).
+        /// </summary>
+        public static string VortexFolderAtInstall()
+        {
+            string why;
+            try { return Find(new List<string>(), out why); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                // The install window then starts on the first Steam copy's drive, as before.
+                Swallow.Note("OwnGame.VortexFolderAtInstall", ex);
+                return "";
+            }
+        }
+
+        /// <summary>
+        /// One folder with Vortex's record in it, as Find read it: how many
+        /// of Thornswood's plugins the record names, when it was written, and
+        /// why it could not be read when it could not (Named is then -1).
+        /// </summary>
+        internal sealed class DeployRecord
+        {
+            public string Folder = "";
+            public bool Steam;
+            public int Named = -1;
+            public long At;
+            public string Unreadable;
+        }
+
+        /// <summary>
+        /// Which of the folders Find looked at Vortex deploys Thornswood
+        /// into, or "" when none of them holds its collection, with why in
+        /// both cases. A folder holds it when its record names so many of the
+        /// <paramref name="wanted"/> shipped plugins that the rest is a gap
+        /// and not another collection (NotThisCollection, the test the
+        /// refresh uses). Among those, the Steam copy comes first, then the
+        /// record that names the most, then the newest. A record that could
+        /// not be read is said as unreadable and never taken, and never
+        /// counted as a folder with nothing in it. With no shipped list yet
+        /// (wanted 0) every readable record holds it, which is the rule this
+        /// had before the list was read (#6229).
+        /// </summary>
+        internal static string Choose(List<DeployRecord> looked, int wanted, out string why)
+        {
+            why = null;
+            DeployRecord best = null, closest = null;
+            var unreadable = new List<string>();
+            int holding = 0;
+            foreach (DeployRecord r in looked)
+            {
+                if (r.Unreadable != null) { unreadable.Add(r.Folder + " (" + r.Unreadable + ")"); continue; }
+                if (wanted > 0 && NotThisCollection(wanted - r.Named, wanted))
+                {
+                    if (closest == null || r.Named > closest.Named) closest = r;
+                    continue;
+                }
+                holding++;
+                if (best == null || (r.Steam && !best.Steam) ||
+                    (r.Steam == best.Steam && (r.Named > best.Named || (r.Named == best.Named && r.At > best.At))))
+                    best = r;
+            }
+            string cannot = unreadable.Count == 0 ? "" :
+                "; Vortex's record could not be read in " + string.Join(", ", unreadable) +
+                ", so whether " + (unreadable.Count == 1 ? "that folder holds" : "those folders hold") + " it cannot be told yet";
+            string of = wanted > 0 ? " of Thornswood's " + wanted + " plugins" : "";
+            if (best != null)
+            {
+                why = "found in Steam's libraries, where Vortex's record in it names " + best.Named + of;
+                if (holding > 1)
+                    why += "; " + holding + " folders there hold Thornswood's collection, and " +
+                           (best.Steam ? "a Steam copy of Skyrim Special Edition comes first" : "this record names the most, or names as many and is the newest");
+                if (closest != null)
+                    why += "; " + closest.Folder + " has Vortex's record of another collection, naming " + closest.Named + of;
+                why += cannot;
+                return best.Folder;
+            }
+            if (looked.Count == 0) return "";
+            why = looked.Count + (looked.Count == 1 ? " folder" : " folders") + " in Steam's libraries " +
+                  (looked.Count == 1 ? "has" : "have") + " Vortex's record and none holds Thornswood's collection";
+            if (closest != null) why += ": the most, in " + closest.Folder + ", names " + closest.Named + of;
+            why += cannot;
+            return "";
+        }
+
+        static readonly object deployReadLock = new object();
+        static readonly Dictionary<string, KeyValuePair<string, DeployRecord>> deployRead =
+            new Dictionary<string, KeyValuePair<string, DeployRecord>>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Vortex's record at <paramref name="path"/>, the one in
+        /// <paramref name="folder"/>, read for Find: null when it is not
+        /// there, Unreadable set when it is there and cannot be read whole.
+        /// Read with every share Vortex may hold it with, and once for each
+        /// time and size it is written at, since DeploysInto is asked on
+        /// every scan and a record can run to megabytes.
+        /// </summary>
+        internal static DeployRecord ReadRecord(string folder, string path, List<string> want)
+        {
+            var r = new DeployRecord { Folder = folder };
+            long size;
+            try
+            {
+                var fi = new FileInfo(path);
+                if (!fi.Exists) return null;
+                r.At = fi.LastWriteTimeUtc.Ticks;
+                size = fi.Length;
+            }
+            catch (Exception ex) { r.Unreadable = Failure.Why("Vortex's record", ex); return r; }
+            string stamp = r.At + "|" + size + "|" + string.Join("|", want);
+            lock (deployReadLock)
+            {
+                KeyValuePair<string, DeployRecord> had;
+                if (deployRead.TryGetValue(path, out had) && had.Key == stamp) return had.Value;
+            }
+            string text;
+            try
+            {
+                using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var sr = new StreamReader(fs)) text = sr.ReadToEnd();
+            }
+            catch (FileNotFoundException) { return null; /* gone since it was looked at: no record, as Find counts it */ }
+            catch (DirectoryNotFoundException) { return null; /* its folder gone since: no record either */ }
+            catch (Exception ex) { r.Unreadable = Failure.Why("Vortex's record", ex); return r; }
+            // A record Vortex is writing ends before its closing brace, and
+            // what it names so far is not what it holds.
+            string t = text.TrimEnd();
+            if (!t.TrimStart('\uFEFF').TrimStart().StartsWith("{") || !t.EndsWith("}"))
+            {
+                r.Unreadable = "it is not whole, as a record Vortex is still writing is not";
+                return r;
+            }
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (Match m in RelPath.Matches(text))
+                names.Add(Unescape(m.Groups[1].Value).Replace('/', '\\').TrimStart('\\'));
+            int named = 0;
+            foreach (string p in want) if (names.Contains(p)) named++;
+            r.Named = named;
+            lock (deployReadLock) { deployRead[path] = new KeyValuePair<string, DeployRecord>(stamp, r); }
+            return r;
         }
 
         static readonly object chosenLock = new object();
@@ -549,18 +721,23 @@ namespace Thornswood
         /// <summary>Which folder Vortex deploys into and why, into the log once each time the answer changes.</summary>
         static void Chosen(string folder, string why)
         {
-            string line = "Vortex deploys into " + folder + ": " + why + ".";
+            Said("Vortex deploys into " + folder + ": " + why + ".");
+        }
+
+        /// <summary>A line about where the mods come from, into the log once each time it changes.</summary>
+        static void Said(string line)
+        {
             lock (chosenLock)
             {
                 if (line == lastChosen) return;
                 lastChosen = line;
             }
-            try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + line + Environment.NewLine); }
-            catch { /* the log is only a note of the choice; the choice stands without it */ }
+            LauncherLog.Line(line);
         }
 
         static bool HasRecord(string dir)
         {
+            if (IsMods(dir)) return File.Exists(Path.Combine(dir, ModsRecordName));
             try { return File.Exists(Path.Combine(dir, "Data\\vortex.deployment.json")); }
             catch { return false; }
         }
@@ -652,7 +829,7 @@ namespace Thornswood
             string into = DeploysInto(cfg);
             // Before the folder exists the Skyrim it reads is the Steam copy,
             // also when Paths.Game is Profile\Payload (#1226).
-            if (into.Length == 0 || !HasRecord(into) || SameFolder(into, Paths.Collection ? Paths.SteamCopy : Paths.Game)) return "";
+            if (into.Length == 0 || IsMods(into) || !HasRecord(into) || SameFolder(into, Paths.Collection ? Paths.SteamCopy : Paths.Game)) return "";
             return into;
         }
 
@@ -728,7 +905,7 @@ namespace Thornswood
             // mod put in by hand, so neither Make nor a refresh runs (#1232).
             string noList = NoSkyrimList();
             if (noList != null) return noList;
-            if (string.IsNullOrEmpty(src) || !File.Exists(Path.Combine(src, "SkyrimSE.exe")))
+            if (string.IsNullOrEmpty(src) || (!IsMods(src) && !File.Exists(Path.Combine(src, "SkyrimSE.exe"))))
                 return made
                     ? "Thornswood cannot find the Skyrim folder Vortex deploys into. In Vortex, Mods, Open, Open Game Folder shows which, and Choose Vortex's folder in Settings points Thornswood at it."
                     : "There is no Skyrim to make it from. Steam does not list one.";
@@ -746,17 +923,28 @@ namespace Thornswood
                 if (build != null) return build;
                 // Make takes Thornswood's own files from the Steam copy by
                 // Thornswood's records, the release's file list among them
-                // (#1232). An install an older launcher synced has not kept
-                // that list until it is checked against its release again.
+                // (#1232). An install setup put in (Velopack) always knows
+                // them, from its installed package's game list (#6457), so
+                // this is only a launcher setup did not install, which an
+                // older launcher synced to a release record without keeping
+                // the list or whose list went. Since #5608 every update and
+                // every repair is a sync of the installed package, which such
+                // a launcher has none of, so no update is coming to put the
+                // list back, and saying to wait for one left it waiting for
+                // good (#5795). Setup's install is the way out.
                 if (!OursKnown())
-                    return "Thornswood is checking this install against its release first, which tells it which files in the Steam copy are Thornswood's own. " +
-                           "Let the update finish, then make the folder.";
+                    return "This launcher was not installed by Thornswood's setup, and it no longer has the list of which files in the Steam copy are Thornswood's own " +
+                           "(Profile\\release-files.txt is gone or is another release's). No update brings that list back to a launcher setup did not install, " +
+                           "so install Thornswood again with its setup from thornswood.net, then make the folder.";
             }
             // This install's own folder or any other Thornswood folder (#2210).
             string thornswood = ThornswoodSource(cfg, src);
             if (thornswood != null) return thornswood;
+            if (!HasRecord(src) && IsMods(src))
+                return "The mods in " + src + " are not all installed yet: the install of the modlist was stopped part way, or is still going. " +
+                       "Let it finish, then try again.";
             if (!HasRecord(src))
-                return "Vortex has nothing deployed in " + src + " right now. In Vortex, enable the Thornswood profile and let it deploy, then try again. " +
+                return "Vortex has nothing deployed in " + src + " right now. In Vortex, enable the Thornswood profile (turn on Profile Management in Vortex under Settings, Interface if Profiles is not shown) and let it deploy, then try again. " +
                        "If it is deployed, Vortex is deploying into another folder: in Vortex, Mods, Open, Open Game Folder shows which, " +
                        "and Choose Vortex's folder in Settings points Thornswood at it.";
 
@@ -779,7 +967,7 @@ namespace Thornswood
                 try { oursNow = Ours(deployedHere); }
                 catch (Exception ex)
                 {
-                    return "Thornswood could not read its own records of which files are its own (" + ex.Message.TrimEnd('.') +
+                    return "Thornswood could not read its own records of which files are its own (" + Failure.Why("OwnGame, its own records", ex) +
                            "), so it cannot tell them from mods in the Steam copy yet. Close anything that has Thornswood's Profile folder open and try again.";
                 }
             }
@@ -816,6 +1004,9 @@ namespace Thornswood
                 }
                 catch { missing++; }
             }
+            if (missing == 0 && unstaged > 0 && IsMods(src))
+                return unstaged + " of Thornswood's " + want.Count + " plugins are in Mod Organizer 2's record for " + src +
+                       " but not in its mods folder, so the install of the mods is not whole. Install the mods again, then try again.";
             if (missing == 0 && unstaged > 0)
                 return unstaged + " of Thornswood's " + want.Count + " plugins are in Vortex's record for " + src +
                        " but no longer in Vortex's own mods folder, so that deployment is out of date. In Vortex, press Deploy Mods, then try again.";
@@ -831,6 +1022,9 @@ namespace Thornswood
             // for the same reason, so neither could be used. Half the
             // reference list gone is another profile. See NotThisCollection.
             int gap = missing + unstaged;
+            if (gap > 0 && NotThisCollection(gap, want.Count) && IsMods(src))
+                return gap + " of Thornswood's " + want.Count + " plugins are not among the mods installed in " + src +
+                       ", so those mods are another release's. Install the mods of this release, then try again.";
             if (gap > 0 && NotThisCollection(gap, want.Count))
                 return gap + " of Thornswood's " + want.Count + " plugins are not in " + src +
                        ", so Vortex has another profile deployed, or deploys Thornswood into another folder. In Vortex, enable the Thornswood profile and let it deploy. " +
@@ -1197,6 +1391,136 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Intentionally locally-fetched release plugins (Verify.FetchPlugin) that
+        /// were detached from Vortex staging, mapped to the staging FileId they
+        /// superseded so routine refreshes do not revert them to Vortex's copy.
+        /// </summary>
+        static string FetchedFile { get { return Path.Combine(Dir, "fetched.txt"); } }
+
+        /// <summary>Per-mod staging directory stamps from the last refresh, to spot in-place reinstalls.</summary>
+        static string ModsSeenFile { get { return Path.Combine(Dir, "mods-seen.txt"); } }
+
+        public static void MarkFetched(string rel)
+        {
+            if (!Active || string.IsNullOrEmpty(rel)) return;
+            try
+            {
+                string src = RecordedText("source");
+                if (string.IsNullOrEmpty(src)) return;
+                Record rec = Staged(src);
+                string from;
+                if (!rec.From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from)) return;
+                string fromId = FileId(from);
+                if (string.IsNullOrEmpty(fromId)) return;
+                Dictionary<string, string> d = ReadFetched();
+                d[rel] = fromId;
+                WriteFetched(d);
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.MarkFetched, " + rel, ex); }
+        }
+
+        static Dictionary<string, string> ReadFetched()
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!File.Exists(FetchedFile)) return d;
+                foreach (string line in File.ReadAllLines(FetchedFile))
+                {
+                    int bar = line.IndexOf('|');
+                    if (bar <= 0) continue;
+                    string rel = line.Substring(0, bar);
+                    string id = line.Substring(bar + 1);
+                    if (rel.Length > 0 && id.Length > 0) d[rel] = id;
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.ReadFetched", ex); }
+            return d;
+        }
+
+        static void WriteFetched(Dictionary<string, string> d)
+        {
+            var lines = new List<string>();
+            foreach (KeyValuePair<string, string> kv in d) lines.Add(kv.Key + "|" + kv.Value);
+            WriteRecord(FetchedFile, lines);
+        }
+
+        static bool FetchedOverride(Dictionary<string, string> fetched, string rel, string from)
+        {
+            string expectedId;
+            if (fetched == null || !fetched.TryGetValue(rel, out expectedId)) return false;
+            string currentId = FileId(from);
+            if (!string.IsNullOrEmpty(currentId) && currentId == expectedId) return true;
+            fetched.Remove(rel);
+            return false;
+        }
+
+        static string DirStamp(string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return null;
+                string p = dir.Length >= 260 && !dir.StartsWith(@"\\?\") ? @"\\?\" + Path.GetFullPath(dir) : dir;
+                using (SafeFileHandle h = CreateFile(p, FileReadAttributes, FileShareAll, IntPtr.Zero, OpenExisting, BackupSemantics, IntPtr.Zero))
+                {
+                    if (h.IsInvalid) return null;
+                    FileInfoByHandle info;
+                    if (!GetFileInformationByHandle(h, out info)) return null;
+                    return info.VolumeSerialNumber + ":" + info.FileIndexHigh + ":" + info.FileIndexLow + ":" +
+                           info.CreationTime.dwHighDateTime + ":" + info.CreationTime.dwLowDateTime + ":" +
+                           info.LastWriteTime.dwHighDateTime + ":" + info.LastWriteTime.dwLowDateTime;
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.DirStamp, " + dir, ex); return null; }
+        }
+
+        static Dictionary<string, string> ReadModsSeen(string src)
+        {
+            try
+            {
+                if (!File.Exists(ModsSeenFile)) return null;
+                string[] lines = File.ReadAllLines(ModsSeenFile);
+                if (lines.Length == 0 || !lines[0].StartsWith("source=", StringComparison.Ordinal) ||
+                    !SameFolder(lines[0].Substring("source=".Length), src)) return null;
+                var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 1; i < lines.Length; i++)
+                {
+                    int bar = lines[i].LastIndexOf('|');
+                    if (bar <= 0) continue;
+                    string mod = lines[i].Substring(0, bar);
+                    string stamp = lines[i].Substring(bar + 1);
+                    if (mod.Length > 0 && stamp.Length > 0) d[mod] = stamp;
+                }
+                return d;
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.ReadModsSeen", ex); return null; }
+        }
+
+        static void WriteModsSeen(string src, Record rec)
+        {
+            var lines = new List<string> { "source=" + src };
+            foreach (KeyValuePair<string, string> kv in rec.ModDirs)
+            {
+                string stamp = DirStamp(kv.Value);
+                if (stamp != null) lines.Add(kv.Key + "|" + stamp);
+            }
+            foreach (KeyValuePair<string, string> kv in rec.From)
+            {
+                if (!IsPluginRel(kv.Key)) continue;
+                string fid = FileId(kv.Value);
+                if (fid != null) lines.Add("plugin:" + kv.Key + "|" + fid);
+            }
+            WriteRecord(ModsSeenFile, lines);
+        }
+
+        static bool IsPluginRel(string rel)
+        {
+            return rel.EndsWith(".esp", StringComparison.OrdinalIgnoreCase)
+                || rel.EndsWith(".esm", StringComparison.OrdinalIgnoreCase)
+                || rel.EndsWith(".esl", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// The files whose entry in Vortex's record is not the one the folder
         /// last took in: another mod or another time, new to the record, or
         /// gone from it (#2210, decided by Patrick on 12 Oct). Vortex writes
@@ -1226,11 +1550,96 @@ namespace Thornswood
             return at < 0 ? line.Trim() : line.Substring(0, at);
         }
 
+        /// <summary>
+        /// True when Thornswood's own folder should be brought up to date
+        /// from Vortex now: it is behind (Behind) and nothing stops the
+        /// bring-up-to-date.
+        /// </summary>
         public static bool NeedsRefresh(Config cfg)
         {
+            string src, cannot;
+            return Behind(cfg, out src, out cannot) && cannot == null;
+        }
+
+        /// <summary>
+        /// The folder Thornswood's own folder was last brought up to date
+        /// from (made.txt source=), or "" before it is made.
+        /// </summary>
+        public static string MadeFrom { get { return RecordedText("source"); } }
+
+        /// <summary>
+        /// True when Thornswood's own folder is behind what Vortex deploys
+        /// now, with <paramref name="src"/> the folder Vortex deploys into and
+        /// <paramref name="cannot"/> WhyNot's sentence when the folder cannot
+        /// be brought up to date from there (null when it can).
+        ///
+        /// 29 November, a tester whose Skyrim and Vortex are on D: and whose
+        /// Thornswood is in C:\Thornswood: Scan said only that the animation
+        /// and body files could not be built, because Vortex's record in
+        /// C:\SteamLibrary\steamapps\common\Skyrim Special Edition, an old
+        /// copy, named no Pandora. The build reads Vortex's record in the
+        /// folder made.txt names, which a refresh writes. This answered "not
+        /// due" whenever WhyNot refused a refresh (Thornswood on C: and
+        /// Vortex's folder on D:, which no hard link crosses, is one such
+        /// refusal), so a folder that could not follow Vortex stayed on the
+        /// folder it was last brought up to date from, with nothing said
+        /// anywhere. Now behind is told apart from can be brought up to date:
+        /// Scan says what stops it (Upkeep.Folder) and Play will not start
+        /// from a folder left behind (Shell.OwnGameRefreshIfDue). A folder
+        /// brought up to date from another folder than the one Vortex deploys
+        /// into now is behind too, whatever the two records' times.
+        /// </summary>
+        public static bool Behind(Config cfg, out string src, out string cannot)
+        {
+            src = "";
+            cannot = null;
             if (!Active) return false;
-            string src = DeploysInto(cfg);
-            if (WhyNot(cfg, src) != null) return false;
+            src = DeploysInto(cfg);
+            if (!Due(src)) return false;
+            cannot = WhyNot(cfg, src);
+            return true;
+        }
+
+        /// <summary>What the own folder is behind: Vortex's new deploy, or the folder it deploys into now.</summary>
+        public static string BehindWords(string src)
+        {
+            string from = MadeFrom;
+            if (string.IsNullOrEmpty(src))
+                return "Thornswood's own Skyrim folder holds what Vortex deployed into " + from + ", and no folder Vortex deploys into now is found.";
+            if (!string.IsNullOrEmpty(src) && from.Length > 0 && !string.Equals(from.TrimEnd('\\'), src.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                return "Vortex deploys into " + src + " now, and Thornswood's own Skyrim folder holds what Vortex deployed into " + from + ", so the folder is behind the collection.";
+            return "Vortex has deployed since Thornswood's own Skyrim folder was last brought up to date, so the folder is behind the collection.";
+        }
+
+        /// <summary>
+        /// The drive Thornswood has to move to so its own folder can follow
+        /// Vortex into <paramref name="src"/>, as "D:", or "" when moving it
+        /// would not be enough or is not needed. The folders the links go to
+        /// are the ones WhyNot holds to Thornswood's drive at its end: the
+        /// folder Vortex deploys into once the folder is made (the Steam copy
+        /// the game is taken from before that) and every folder Vortex keeps
+        /// its mods in. Only when they are all on one drive, and that is not
+        /// Thornswood's, does moving Thornswood there put them together, and
+        /// then Fix does it (InstallMove, 29 November).
+        /// </summary>
+        public static string DriveToFollow(Config cfg, string src)
+        {
+            if (string.IsNullOrEmpty(src) || IsMods(src) || !HasRecord(src)) return "";
+            string game = GameFor(src);
+            bool apart = !SameFolder(game, src);
+            var folders = new List<string> { Active ? src : game };
+            if (apart || Active) folders.AddRange(Staged(src).Staging);
+            string drive = Volume(folders[0]);
+            if (drive.Length == 0) return "";
+            foreach (string f in folders) if (!SameVolume(f, drive + "\\")) return "";
+            return SameVolume(drive + "\\", Paths.Root) ? "" : drive;
+        }
+
+        static bool Due(string src)
+        {
+            // Vortex deploys into another folder than the one this folder was
+            // brought up to date from.
+            if (!SameFolder(RecordedText("source"), src)) return true;
 
             // The rules changed under a folder that was already made.
             //
@@ -1391,7 +1800,7 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    left.Add(f.Rel + "  (could not be brought over: " + ex.Message + ")");
+                    left.Add(f.Rel + "  (could not be brought over: " + Failure.Why("OwnGame.Make, " + f.Rel, ex, f.Rel) + ")");
                     failed.Add(f.Rel);
                     continue;
                 }
@@ -1432,7 +1841,9 @@ namespace Thornswood
             Directory.Move(temp, Folder);
             // Vortex's record as the folder took it in, so the first refresh
             // after a Vortex deploy opens only what moved (VortexMoved).
-            WriteVortexSeen(src, Staged(src), failed, null, null);
+            Record initialRec = Staged(src);
+            WriteVortexSeen(src, initialRec, failed, null, null);
+            WriteModsSeen(src, initialRec);
             WriteMade(src, SumCopied(lines), 1, skyrimFrom);
             SettleSettings(true);
             string payloadLeft = DropPayload();
@@ -1486,6 +1897,7 @@ namespace Thornswood
             // red after "already matches". ShellOwnGame applies PutInServerOrder
             // after this returns; when nothing changed that write is a no-op.
             if (!string.IsNullOrEmpty(src)
+                && SameFolder(RecordedText("source"), src)
                 && Recorded("rules") == Rules
                 && !KindsDue()
                 && DeploymentStamp(src) == Recorded("deployment")
@@ -1500,6 +1912,7 @@ namespace Thornswood
                 // is copied on this path too. It is two small files, and
                 // copying them writes nothing but Profile\OwnGame.
                 BakeVortexList();
+                if (IsMods(src)) return "Thornswood's own Skyrim folder already matches the mods in Mod Organizer 2.";
                 return "Thornswood's own Skyrim folder already matches what Vortex has deployed.";
             }
 
@@ -1516,6 +1929,16 @@ namespace Thornswood
             // earlier record of Vortex's for this folder to compare with.
             long rulesWere = Recorded("rules");
             Dictionary<string, string> seenBefore = ReadVortexSeen(src);
+            Dictionary<string, string> modsBefore = ReadModsSeen(src);
+            Dictionary<string, string> fetched = ReadFetched();
+            Dictionary<string, Rec> old = ReadFiles();
+            HashSet<string> deployed = Deployed(src);
+            uiHashedWalkRoot = src;
+            ResetUiHashedOurs();
+            HashSet<string> owned = Owned(deployed);
+            HashSet<string> ours = Ours(deployed);
+            Record currentRec = Staged(src);
+            bool apart = !SameFolder(GameFor(src), src);
             Scope scope = null;
             if (!KindsDue() && Recorded("deployment") != 0)
             {
@@ -1527,8 +1950,50 @@ namespace Thornswood
                 }
                 if (scope != null && DeploymentStamp(src) != Recorded("deployment"))
                 {
-                    scope.Vortex = VortexMoved(seenBefore, Staged(src), Deployed(src));
+                    scope.Vortex = VortexMoved(seenBefore, currentRec, deployed);
                     if (scope.Vortex == null) scope = null;
+                    else
+                    {
+                        if (modsBefore != null)
+                        {
+                            var dirtyMods = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            foreach (KeyValuePair<string, string> kv in currentRec.ModDirs)
+                            {
+                                string prevStamp;
+                                string nowStamp = DirStamp(kv.Value);
+                                if (!modsBefore.TryGetValue(kv.Key, out prevStamp) || (nowStamp != null && nowStamp != prevStamp))
+                                    dirtyMods.Add(kv.Key);
+                            }
+                            if (dirtyMods.Count > 0)
+                            {
+                                foreach (KeyValuePair<string, string> kv in currentRec.Entry)
+                                {
+                                    int bar = kv.Value.IndexOf('|');
+                                    string modName = bar > 0 ? kv.Value.Substring(0, bar) : kv.Value;
+                                    if (dirtyMods.Contains(modName)) scope.Vortex.Add(kv.Key);
+                                }
+                            }
+                        }
+                        foreach (string rel in deployed)
+                        {
+                            if (!IsPluginRel(rel) || scope.Vortex.Contains(rel) || owned.Contains(rel)) continue;
+                            Rec oldRec;
+                            if (!old.TryGetValue(rel, out oldRec) || oldRec.Kind != 'L' || MustCopy(rel, deployed)) continue;
+                            string fromPath = FromVortex(src, rel, apart, currentRec, deployed);
+                            if (fromPath == null || FetchedOverride(fetched, rel, fromPath)) continue;
+                            // Only pull an unchanged-record plugin into scope when Vortex's own
+                            // staging file changed inode (e.g. mod reinstalled with identical size
+                            // and mtime). A pack replacing destPath inside Game\Data leaves Vortex's
+                            // staging file ID unchanged and must stay untouched (#1255).
+                            if (modsBefore != null)
+                            {
+                                string prevId;
+                                string nowId = FileId(fromPath);
+                                if (nowId != null && (!modsBefore.TryGetValue("plugin:" + rel, out prevId) || nowId != prevId))
+                                    scope.Vortex.Add(rel);
+                            }
+                        }
+                    }
                 }
             }
             // What the last refresh left out outside those paths stays on the
@@ -1543,18 +2008,12 @@ namespace Thornswood
                 catch (Exception ex)
                 {
                     throw new Exception("The list of what was left out of Thornswood's folder last time, " + LeftOutFile +
-                                        ", could not be read (" + ex.Message.TrimEnd('.') + "), so nothing was changed.");
+                                        ", could not be read (" + Failure.Why("OwnGame, reading a file", ex) + "), so nothing was changed.");
                 }
                 foreach (string line in before)
                     if (line.Trim().Length > 0 && !InScope(LeftRel(line), scope)) leftBefore.Add(line);
             }
 
-            Dictionary<string, Rec> old = ReadFiles();
-            HashSet<string> deployed = Deployed(src);
-            uiHashedWalkRoot = src;
-            ResetUiHashedOurs();
-            HashSet<string> owned = Owned(deployed);
-            HashSet<string> ours = Ours(deployed);
             // Until every record of Thornswood's own files is here, nothing is
             // taken out for being on none of them (OursKnown).
             bool sortNow = OursKnown();
@@ -1592,7 +2051,8 @@ namespace Thornswood
                 Rec r;
                 bool had = old.TryGetValue(f.Rel, out r);
 
-                if (exists && (owned.Contains(f.Rel) || (had && r.Size == f.Size && r.Ticks == f.Ticks)))
+                bool must = MustCopy(f.Rel, deployed);
+                if (exists && (owned.Contains(f.Rel) || SameInPlace(f, dest, origin, must, had, r, fetched)))
                 {
                     // Unchanged in Vortex, or Thornswood's own update wrote it.
                     // Recorded against what the source holds now either way.
@@ -1616,7 +2076,6 @@ namespace Thornswood
                     // many names it has, which undid what a Thornswood folder
                     // Vortex deployed into, or one hard linked from another,
                     // kept doing, instead of those setups being refused.
-                    bool must = MustCopy(f.Rel, deployed);
                     bool relink = rule6 && !must && origin == 'V'
                                   && f.Rel.StartsWith("Data\\Platform\\Distribution\\", StringComparison.OrdinalIgnoreCase);
                     if (!had || (rule5 && must) || relink)
@@ -1658,7 +2117,7 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    left.Add(f.Rel + "  (could not be brought over: " + ex.Message + ")");
+                    left.Add(f.Rel + "  (could not be brought over: " + Failure.Why("OwnGame.Refresh, " + f.Rel, ex, f.Rel) + ")");
                     failed.Add(f.Rel);
                     if (exists && had) lines.Add(r.Kind + "|" + r.Origin + "|" + r.Size + "|" + r.Ticks + "|" + f.Rel);
                     continue;
@@ -1828,7 +2287,9 @@ namespace Thornswood
             // compare with (VortexMoved), after files.txt and before made.txt:
             // a refresh cut short before files.txt keeps the old one, so the
             // next start looks at the same files again.
-            WriteVortexSeen(src, Staged(src), failed, scope, seenBefore);
+            WriteVortexSeen(src, currentRec, failed, scope, seenBefore);
+            WriteModsSeen(src, currentRec);
+            if (File.Exists(FetchedFile) || fetched.Count > 0) WriteFetched(fetched);
             // Sorted into the three kinds only when every record was here and
             // nothing was held open; otherwise the next start refreshes again
             // once it can finish (KindsDue).
@@ -1860,10 +2321,35 @@ namespace Thornswood
             // refresh cost (#2210).
             string cost = " It took " + Seconds(clock.Elapsed) + Looked(scope) + ".";
             if (added + changed + removed + byHand.Count == 0)
-                return "Thornswood's own Skyrim folder already matches what Vortex has deployed." + own + cost;
-            return "Thornswood's own Skyrim folder is up to date with Vortex: " + added.ToString("n0") + " new, " +
+                return (IsMods(src) ? "Thornswood's own Skyrim folder already matches the mods in Mod Organizer 2."
+                                    : "Thornswood's own Skyrim folder already matches what Vortex has deployed.") + own + cost;
+            return "Thornswood's own Skyrim folder is up to date with " + (IsMods(src) ? "Mod Organizer 2" : "Vortex") + ": " + added.ToString("n0") + " new, " +
                    changed.ToString("n0") + " changed, " + removed.ToString("n0") + " taken out" +
                    (copyBytes > 0 ? ", " + Mb(copyBytes) + " copied" : "") + "." + own + cost;
+        }
+
+        /// <summary>
+        /// True when <paramref name="dest"/> already holds the same source file
+        /// that <paramref name="f"/> points at, honoring fetched served plugin
+        /// overrides and NTFS inode identity for hard-linked Vortex plugins.
+        /// </summary>
+        static bool SameInPlace(Found f, string dest, char origin, bool must, bool had, Rec r,
+            Dictionary<string, string> fetched)
+        {
+            if (!had || r.Size != f.Size || r.Ticks != f.Ticks) return false;
+            if (FetchedOverride(fetched, f.Rel, f.From)) return true;
+            if (!must && origin == 'V' && r.Kind == 'L' && IsPluginRel(f.Rel))
+            {
+                // Same byte size and preserved archive time can still point to
+                // an old inode after Vortex reinstalls or replaces staging.
+                return SameFile(dest, f.From);
+            }
+            try
+            {
+                var di = new FileInfo(dest);
+                return di.Length == f.Size && di.LastWriteTimeUtc.Ticks == f.Ticks;
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.Refresh, dest info " + f.Rel, ex); return false; }
         }
 
         /// <summary>
@@ -1895,7 +2381,7 @@ namespace Thornswood
         /// <summary>
         /// Puts collection plugins the golden list expects but Game\Data does not
         /// have back into Data, from what Vortex has deployed (or its staging).
-        /// Does not remove anything from plugins.txt: Gavin's Diagnostics case
+        /// Does not remove anything from plugins.txt: Patrick's Diagnostics case
         /// (CFTO-Lanterns, CFTO-CoveredCarriages, BeardMaskFix and the like) is
         /// light plugins the person wants kept on, and the server never serves
         /// light plugins, so Fix cannot fetch them. Refreshing the own folder,
@@ -1951,8 +2437,7 @@ namespace Thornswood
                     try { why = WhyNot(cfg, srcOwn); }
                     catch (Exception ex)
                     {
-                        Swallow.Note("OwnGame.RestoreMissingPlugins, asking whether the own folder can refresh", ex);
-                        why = ex.Message;
+                        why = Failure.Why("OwnGame.RestoreMissingPlugins, asking whether the own folder can refresh", ex);
                     }
                 }
                 else why = "Vortex has no folder Thornswood can refresh from.";
@@ -1975,8 +2460,7 @@ namespace Thornswood
                     }
                     catch (Exception ex)
                     {
-                        Swallow.Note("OwnGame.RestoreMissingPlugins, refreshing the own folder", ex);
-                        say("Could not refresh Thornswood's own folder (" + ex.Message.TrimEnd('.') + "). Trying Vortex's files one by one.");
+                        say("Could not refresh Thornswood's own folder (" + Failure.Why("OwnGame.RestoreMissingPlugins, refreshing the own folder", ex) + "). Trying Vortex's files one by one.");
                     }
                 }
                 else
@@ -2006,8 +2490,7 @@ namespace Thornswood
                 try { rec = Staged(src); }
                 catch (Exception ex)
                 {
-                    Swallow.Note("OwnGame.RestoreMissingPlugins, reading Vortex's staging records", ex);
-                    say("Vortex's staging record for " + src + " could not be read (" + ex.Message.TrimEnd('.') + ").");
+                    say("Vortex's staging record for " + src + " could not be read (" + Failure.Why("OwnGame.RestoreMissingPlugins, reading Vortex's staging records", ex, src) + ").");
                 }
             }
 
@@ -2067,9 +2550,161 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    Swallow.Note("OwnGame.RestoreMissingPlugins, placing " + p, ex);
-                    say(p + " could not be put back (" + ex.Message.TrimEnd('.') + "). Close Skyrim and Vortex and press Fix again.");
+                    say(p + " could not be put back (" + Failure.Why("OwnGame.RestoreMissingPlugins, placing " + p, ex, p) + "). Close Skyrim and Vortex and press Fix again.");
                 }
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Updates non-served plugins in Thornswood's own folder when Vortex's
+        /// staging copy differs from the copy in Folder (for instance after a
+        /// mod reinstall whose file size and archive timestamp stayed equal).
+        /// Caller holds the folder (Alone). Returns how many were updated.
+        /// </summary>
+        public static int SyncChangedPlugins(Config cfg, IList<string> plugins, Action<string> say)
+        {
+            if (say == null) say = delegate(string m) { };
+            if (!Active || Paths.OwnFirst || plugins == null || plugins.Count == 0) return 0;
+            string src = "";
+            try { src = DeploysInto(cfg); }
+            catch (Exception ex) { Swallow.Note("OwnGame.SyncChangedPlugins, DeploysInto", ex); return 0; }
+            if (string.IsNullOrEmpty(src) || WhyNot(cfg, src) != null) return 0;
+
+            Record rec;
+            HashSet<string> deployed;
+            try { rec = Staged(src); deployed = Deployed(src); }
+            catch (Exception ex) { Swallow.Note("OwnGame.SyncChangedPlugins, reading staging", ex); return 0; }
+
+            Dictionary<string, Rec> old = ReadFiles();
+            int n = 0;
+            foreach (string p in plugins)
+            {
+                if (string.IsNullOrEmpty(p)) continue;
+                string rel = "Data\\" + p;
+                string from;
+                if (!rec.From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from) || !File.Exists(from)) continue;
+                string dest = Path.Combine(Folder, rel);
+                bool copy = MustCopy(rel, deployed);
+                try
+                {
+                    if (File.Exists(dest) && (copy ? SameBytes(dest, from) : SameFile(dest, from))) continue;
+                    if (File.Exists(dest)) DropName(dest);
+                    bool linked;
+                    Place(from, dest, copy, out linked);
+                    var fi = new FileInfo(from);
+                    old[rel] = new Rec { Kind = linked ? 'L' : 'C', Origin = 'V', Size = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks };
+                    say(p + " was updated from Vortex's mods folder.");
+                    n++;
+                }
+                catch (Exception ex)
+                {
+                    say(p + " could not be updated from Vortex's mods folder (" + Failure.Why("OwnGame.SyncChangedPlugins, " + p, ex, p) + "). Close Skyrim and Vortex and press Fix again.");
+                }
+            }
+            if (n > 0) WriteUpdatedFiles(old);
+            return n;
+        }
+
+        static bool SameBytes(string a, string b)
+        {
+            try
+            {
+                var fa = new FileInfo(a);
+                var fb = new FileInfo(b);
+                if (fa.Length != fb.Length) return false;
+                if (SameFile(a, b)) return true;
+                using (var sa = File.OpenRead(a))
+                using (var sb = File.OpenRead(b))
+                {
+                    var ba = new byte[8192];
+                    var bb = new byte[8192];
+                    while (true)
+                    {
+                        int ra = sa.Read(ba, 0, ba.Length);
+                        int rb = sb.Read(bb, 0, bb.Length);
+                        if (ra != rb) return false;
+                        if (ra == 0) return true;
+                        for (int i = 0; i < ra; i++) if (ba[i] != bb[i]) return false;
+                    }
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.SameBytes", ex); return false; }
+        }
+
+        static void WriteUpdatedFiles(Dictionary<string, Rec> records)
+        {
+            var lines = new List<string>(records.Count);
+            foreach (KeyValuePair<string, Rec> kv in records)
+                lines.Add(kv.Value.Kind + "|" + kv.Value.Origin + "|" + kv.Value.Size + "|" + kv.Value.Ticks + "|" + kv.Key);
+            WriteRecord(FilesList, lines);
+        }
+
+        /// <summary>True when every listed relative path exists in Vortex staging for this install.</summary>
+        public static bool AllInStaging(Config cfg, IList<string> rels)
+        {
+            if (rels == null || rels.Count == 0) return false;
+            try
+            {
+                string src = DeploysInto(cfg);
+                if (string.IsNullOrEmpty(src)) return false;
+                Record rec = Staged(src);
+                foreach (string rel in rels)
+                {
+                    string from;
+                    if (!rec.From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from) || !File.Exists(from))
+                        return false;
+                }
+                return true;
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.AllInStaging", ex); return false; }
+        }
+
+        /// <summary>
+        /// Restores missing Vortex-deployed files into Paths.Game from Vortex
+        /// staging and records them in files.txt when running in the own folder.
+        /// Caller holds the folder (Alone).
+        /// </summary>
+        public static int RestoreStaged(Config cfg, IList<string> rels, Action<string> say)
+        {
+            if (say == null) say = delegate(string m) { };
+            if (Paths.OwnFirst || rels == null || rels.Count == 0) return 0;
+            string src = "";
+            try { src = DeploysInto(cfg); }
+            catch (Exception ex) { Swallow.Note("OwnGame.RestoreStaged, DeploysInto", ex); return 0; }
+            if (string.IsNullOrEmpty(src)) return 0;
+
+            Record rec;
+            HashSet<string> deployed;
+            try { rec = Staged(src); deployed = Deployed(src); }
+            catch (Exception ex) { Swallow.Note("OwnGame.RestoreStaged, Staged", ex); return 0; }
+
+            Dictionary<string, Rec> old = Active ? ReadFiles() : null;
+            int n = 0;
+            string game = Paths.Game;
+            foreach (string rel in rels)
+            {
+                string from;
+                if (!rec.From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from) || !File.Exists(from)) continue;
+                string dest = Path.Combine(game, rel);
+                try
+                {
+                    if (File.Exists(dest)) continue;
+                    bool linked;
+                    Place(from, dest, MustCopy(rel, deployed), out linked);
+                    if (old != null)
+                    {
+                        var fi = new FileInfo(from);
+                        old[rel] = new Rec { Kind = linked ? 'L' : 'C', Origin = 'V', Size = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks };
+                    }
+                    n++;
+                }
+                catch (Exception ex) { say(rel + " could not be put back (" + Failure.Why("OwnGame.RestoreStaged, " + rel, ex, rel) + "). Close Skyrim and Vortex and press Fix again."); }
+            }
+            if (n > 0)
+            {
+                if (old != null) WriteUpdatedFiles(old);
+                say(n + " client runtime dependency file" + (n == 1 ? "" : "s") + " put back from Vortex's mods folder.");
             }
             return n;
         }
@@ -2088,11 +2723,13 @@ namespace Thornswood
             try
             {
                 Directory.CreateDirectory(Paths.LocalAD);
+                // Not from a shipped list that switches nothing on (#6327).
+                bool listUsable = LoadOrder.SwitchesAnyOn(Path.Combine(Paths.Golden, "plugins.txt"));
                 foreach (string n in new string[] { "plugins.txt", "loadorder.txt" })
                 {
                     string shipped = Path.Combine(Paths.Golden, n);
                     string dest = Path.Combine(Paths.LocalAD, n);
-                    if (!File.Exists(shipped)) continue;
+                    if (!File.Exists(shipped) || !listUsable) continue;
                     // A pack or Fix before the folder existed already wrote
                     // this Profile file (#1234). Make keeps it. Golden fills
                     // only a missing file, on Make and on Refresh, so a
@@ -2121,11 +2758,19 @@ namespace Thornswood
         {
             try
             {
-                string tw = Checks.VortexProfileDir("Thornswood");
+                // Mod Organizer 2's profile, once the mods come from there (#6244).
+                // Vortex's state that cannot be read, two profiles of the
+                // name, and a profile with no plugins.txt yet are each said
+                // as that, not as a profile that is not there (#6229, #4613).
+                string tw = null;
+                Exception failed = null;
+                try { tw = FromMods ? Path.Combine(ModsFolder, "profiles", "Thornswood") : Checks.VortexProfileDir("Thornswood"); }
+                catch (Exception ex) { failed = ex; }
                 string livePlugins = Path.Combine(Paths.WinLocalAD, "plugins.txt");
-                if (tw == null)
+                string said = VortexProfileWhy.Line(tw, failed, failed == null ? null : Failure.Why("Vortex's state", failed));
+                if (said != null)
                 {
-                    try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  OwnGame: Vortex profile Thornswood was not found; leaving Profile\\OwnGame plugin list alone rather than copying Windows' live list from another profile." + Environment.NewLine); } catch { /* the log is only a note; leaving OwnGame alone stands without it */ }
+                    LauncherLog.Line(said);
                 }
                 else
                 {
@@ -2141,11 +2786,11 @@ namespace Thornswood
                         string a = File.ReadAllText(livePlugins);
                         string b = File.ReadAllText(twPlugins);
                         if (!string.Equals(a, b, StringComparison.Ordinal))
-                            try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  OwnGame: Windows' live plugins.txt differs from the Thornswood Vortex profile at " + tw + "; baked OwnGame from Thornswood." + Environment.NewLine); } catch { /* the log is only a note; the bake stands without it */ }
+                            LauncherLog.Line("OwnGame: Windows' live plugins.txt differs from the Thornswood Vortex profile at " + tw + "; baked OwnGame from Thornswood.");
                     }
                 }
             }
-            catch (Exception ex) { try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  OwnGame: baking Thornswood profile list failed: " + ex.Message + Environment.NewLine); } catch { /* the log itself failed; nowhere left to say so */ } }
+            catch (Exception ex) { Swallow.Note("OwnGame: baking Thornswood profile list failed", ex); }
         }
 
         /// <summary>The settings a folder gets only when it is made (SettleSettings(true)).</summary>
@@ -2253,14 +2898,17 @@ namespace Thornswood
         /// deploy can put them back here. Scan sees that the moment it runs and
         /// Fix puts it right again, which is a loop somebody can see and get
         /// out of. The other way round is silent and lands on somebody else.
+        ///
+        /// When the name will not come off (Windows refuses the delete), or
+        /// how many names the file has cannot be read, this throws, and the
+        /// caller does not write: a write then would go through the link all
+        /// the same (#4694). Until #4694 it noted the failure and returned as
+        /// if the link were off, and Fix wrote into Vortex's copy without a
+        /// word.
         /// </summary>
         public static void Detach(string path)
         {
-            try
-            {
-                if (File.Exists(path) && Links(path) > 1) File.Delete(path);
-            }
-            catch (Exception ex) { Swallow.Note("OwnGame.Detach, delete", ex); }
+            if (File.Exists(path) && Links(path) > 1) File.Delete(path);
         }
 
         /// <summary>
@@ -2282,9 +2930,42 @@ namespace Thornswood
                 // which every caller already catches.
                 if (h.IsInvalid) Marshal.ThrowExceptionForHR(Marshal.GetHRForLastWin32Error());
                 FileInfoByHandle info;
-                if (!GetFileInformationByHandle(h, out info)) return 1;
+                // A count Windows would not give is not one name: answering
+                // 1 here let Detach write through a link it never saw (#4694).
+                if (!GetFileInformationByHandle(h, out info))
+                    throw new IOException("Windows did not say how many names " + path + " has", Marshal.GetHRForLastWin32Error());
                 return (int)info.NumberOfLinks;
             }
+        }
+
+        /// <summary>
+        /// Volume serial and NTFS file index of <paramref name="path"/>, or null
+        /// when it cannot be asked or is a directory: two hard links to the same
+        /// file share one answer.
+        /// </summary>
+        static string FileId(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return null;
+                string p = path.Length >= 260 && !path.StartsWith(@"\\?\") ? @"\\?\" + Path.GetFullPath(path) : path;
+                using (SafeFileHandle h = CreateFile(p, FileReadAttributes, FileShareAll, IntPtr.Zero, OpenExisting, BackupSemantics, IntPtr.Zero))
+                {
+                    if (h.IsInvalid) return null;
+                    FileInfoByHandle info;
+                    if (!GetFileInformationByHandle(h, out info)) return null;
+                    if ((info.FileAttributes & 0x10) != 0) return null;
+                    return info.VolumeSerialNumber + ":" + info.FileIndexHigh + ":" + info.FileIndexLow;
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.FileId, " + path, ex); return null; }
+        }
+
+        static bool SameFile(string a, string b)
+        {
+            string ia = FileId(a);
+            string ib = FileId(b);
+            return ia != null && ia == ib;
         }
 
         /// <summary>
@@ -2466,9 +3147,10 @@ namespace Thornswood
         /// skeleton's genital sliders (XPMSE's RaceMenuPluginSoS). Each is the
         /// script on a quest in a plugin that stays loaded and inert, the same
         /// as I4IconAddon.esp beside CrashesUs, so the load order does not
-        /// move. RaceMenu's own breast and glute sliders sit in its archive
-        /// beside Height and cannot be left out; the front plugin undoes them
-        /// ("body shape" in thornswood-front.js).
+        /// move. RaceMenu's own breast and glute sliders, in its archive beside
+        /// Height, are not put on the menu at all: the launcher's edit of
+        /// RaceMenu's menu offers Height alone of the sliders Papyrus adds
+        /// (MenuRecipe.RaceMenuMenu, #7087).
         ///
         /// Refresh also deletes them from a folder that has them, as it does
         /// RetiredFiles; Rules 9 makes every folder refresh once to do it.
@@ -2743,7 +3425,7 @@ namespace Thornswood
         static readonly Regex UiHashedName = new Regex("^[0-9a-f]{8,32}\\.(ttf|woff2?|eot|otf|svg|png|jpe?g|gif|wav|mp3|ogg|webp)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         static HashSet<string> uiHashedOurs;
         static string uiHashedWalkRoot = null;
-        static string uiGoneRecordText;
+        static string uiGoneRecordText = null;
         static HashSet<string> uiGoneLeaves;
         static HashSet<string> uiGoneHashes;
 
@@ -2754,7 +3436,7 @@ namespace Thornswood
             try { stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("ui-gone.json"); }
             catch (Exception ex)
             {
-                throw new Exception("This launcher could not open records\\ui-gone.json (" + ex.Message.TrimEnd('.') +
+                throw new Exception("This launcher could not open records\\ui-gone.json (" + Failure.Why("OwnGame, opening ui-gone.json", ex) +
                     "), so a refresh cannot keep another server's menu files out. Update the launcher, or tell staff it said this.");
             }
             if (stream == null)
@@ -2771,8 +3453,8 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                if (ex.Message != null && ex.Message.IndexOf("records\\ui-gone.json", StringComparison.Ordinal) >= 0) throw;
-                throw new Exception("This launcher could not read records\\ui-gone.json (" + ex.Message.TrimEnd('.') +
+                if (ex.GetType() == typeof(Exception)) throw;
+                throw new Exception("This launcher could not read records\\ui-gone.json (" + Failure.Why("OwnGame, reading ui-gone.json", ex) +
                     "), so a refresh cannot keep another server's menu files out. Update the launcher, or tell staff it said this.");
             }
         }
@@ -3041,6 +3723,7 @@ namespace Thornswood
 
         static HashSet<string> Deployed(string src)
         {
+            if (IsMods(src)) return new HashSet<string>(Staged(src).From.Keys, StringComparer.OrdinalIgnoreCase);
             var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ReadDeployment(set, Path.Combine(src, "Data"), "Data\\");
             ReadDeployment(set, src, "");
@@ -3165,7 +3848,7 @@ namespace Thornswood
                     var fi = new FileInfo(kv.Value);
                     if (!fi.Exists)
                     {
-                        left.Add(kv.Key + "  (Vortex's record lists it and its mods folder does not have it)");
+                        left.Add(kv.Key + "  (" + Whose(src) + " record lists it and its mods folder does not have it)");
                         continue;
                     }
                     f.Size = fi.Length;
@@ -3173,7 +3856,7 @@ namespace Thornswood
                 }
                 catch
                 {
-                    left.Add(kv.Key + "  (Vortex's copy of it could not be read)");
+                    left.Add(kv.Key + "  (" + Whose(src) + " copy of it could not be read)");
                     continue;
                 }
                 byRel[f.Rel] = f;
@@ -3291,8 +3974,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                Swallow.Note("OwnGame.DropPayload", ex);
-                return "Some of " + dir + " could not be removed yet (" + ex.Message.TrimEnd('.') + "); the launcher removes the rest the next time it starts.";
+                return "Some of " + dir + " could not be removed yet (" + Failure.Why("OwnGame.DropPayload", ex, dir) + "); the launcher removes the rest the next time it starts.";
             }
         }
 
@@ -3320,7 +4002,7 @@ namespace Thornswood
                 string from = FromVortex(src, rel, apart, rec, deployed);
                 if (from == null)
                 {
-                    left.Add(rel + "  (Vortex's record lists it and its mods folder does not have it)");
+                    left.Add(rel + "  (" + Whose(src) + " record lists it and its mods folder does not have it)");
                     failed.Add(rel);
                     continue;
                 }
@@ -3337,7 +4019,7 @@ namespace Thornswood
                 catch (Exception ex)
                 {
                     Swallow.Note("OwnGame.Vortex, reading " + from, ex);
-                    left.Add(rel + "  (Vortex's copy of it could not be read)");
+                    left.Add(rel + "  (" + Whose(src) + " copy of it could not be read)");
                     failed.Add(rel);
                 }
             }
@@ -3382,6 +4064,7 @@ namespace Thornswood
             // The same paths to "mod|time" as the record has them, which is
             // what a refresh compares with the last one (VortexMoved, #2210).
             public Dictionary<string, string> Entry = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, string> ModDirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             public List<string> Staging = new List<string>();
             public List<string> Refused = new List<string>();
         }
@@ -3400,6 +4083,12 @@ namespace Thornswood
         {
             string key = src + "|" + DeploymentStamp(src);
             lock (recordLock) { if (recordCache != null && recordKey == key) return recordCache; }
+            if (IsMods(src))
+            {
+                Record m = ModsStaged(src);
+                lock (recordLock) { recordKey = key; recordCache = m; }
+                return m;
+            }
 
             var r = new Record();
             foreach (string[] where in new string[][] { new string[] { Path.Combine(src, "Data"), "Data\\" }, new string[] { src, "" } })
@@ -3450,6 +4139,7 @@ namespace Thornswood
                             r.Refused.Add(rel + "  (Vortex's record points outside Thornswood's folder or Vortex's mods folder)");
                             continue;
                         }
+                        if (!r.ModDirs.ContainsKey(e.source)) r.ModDirs[e.source] = mod.TrimEnd('\\');
                         if (!r.From.ContainsKey(rel))
                         {
                             r.From[rel] = mod + under;
@@ -3459,6 +4149,126 @@ namespace Thornswood
                 }
             }
             lock (recordLock) { recordKey = key; recordCache = r; }
+            return r;
+        }
+
+        // ------------------------------------------------------- Mod Organizer 2
+
+        /// <summary>
+        /// The portable Mod Organizer 2 the collection's modlist installs into
+        /// (#6244, ModlistSetup.cs). Once it is there the folder's mods come
+        /// from its mods folder, by the record the install writes, in place of
+        /// Vortex's deployment: DeploysInto names this folder, the game itself
+        /// still comes from the Steam copy or the Downgrade (GameFor), and a
+        /// refresh links the mods' files as it linked Vortex's.
+        /// </summary>
+        public static string ModsFolder { get { return Path.Combine(Paths.Root, "Mods"); } }
+
+        /// <summary>
+        /// The install's record of what goes into the game folder, in
+        /// ModsFolder (ModlistSetup.Deployment): a first line naming the
+        /// modlist by its sha256 and the collection revision it is
+        /// ("modlist=&lt;sha256&gt; revision=&lt;n&gt;"), then one line a file, the
+        /// path in the game folder, the mod, the path in the mod's folder, its
+        /// xxHash64 and its size, joined with |. Set aside before a changed
+        /// modlist is installed and written once every file is in, so it never
+        /// speaks for half an install.
+        /// </summary>
+        public const string ModsRecordName = "thornswood-deployment.txt";
+
+        /// <summary>
+        /// The collection revision the last whole install put into
+        /// ModsFolder, from its record's first line. 0 when there is no
+        /// record, which is also an install part way through, or the line
+        /// names none. Checks.CollectionRevision reads it in place of
+        /// Vortex's once the mods come from there.
+        /// </summary>
+        public static int ModsRevision()
+        {
+            string file = Path.Combine(ModsFolder, ModsRecordName);
+            try
+            {
+                if (!File.Exists(file)) return 0;
+                string first;
+                using (var r = new StreamReader(file)) first = r.ReadLine() ?? "";
+                foreach (string part in first.Split(' '))
+                {
+                    int n;
+                    if (part.StartsWith("revision=", StringComparison.Ordinal) && int.TryParse(part.Substring(9), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out n)) return n;
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.ModsRevision, " + file, ex); }
+            return 0;
+        }
+
+        /// <summary>
+        /// The modlist has begun installing into ModsFolder (its mods folder or
+        /// its record is there), so the mods come from it and never from
+        /// Vortex again. A folder part way through its first install has no
+        /// record yet, and WhyNot says it is not finished.
+        /// </summary>
+        public static bool FromMods
+        {
+            get
+            {
+                try { return Directory.Exists(Path.Combine(ModsFolder, "mods")) || File.Exists(Path.Combine(ModsFolder, ModsRecordName)); }
+                catch (Exception ex) { Swallow.Note("OwnGame.FromMods", ex); return false; }
+            }
+        }
+
+        static bool IsMods(string src)
+        {
+            return !string.IsNullOrEmpty(src) && SameFolder(src, ModsFolder);
+        }
+
+        /// <summary>Whose record and mods folder a file comes from, for a line of left-out.txt.</summary>
+        static string Whose(string src)
+        {
+            return IsMods(src) ? "Mod Organizer 2's" : "Vortex's";
+        }
+
+        /// <summary>
+        /// Mod Organizer 2's record in <paramref name="src"/>, as Staged gives
+        /// Vortex's: each path in the game folder to the mod's file in its
+        /// mods folder, and its mod and xxHash64 as the entry a refresh
+        /// compares (VortexMoved). A line that cannot be read, or that names a
+        /// path outside the game folder or the mods folder, is refused and said.
+        /// </summary>
+        static Record ModsStaged(string src)
+        {
+            var r = new Record();
+            string mods = Path.Combine(src, "mods");
+            string file = Path.Combine(src, ModsRecordName);
+            r.Staging.Add(mods);
+            string[] lines;
+            try { lines = File.ReadAllLines(file); }
+            catch (Exception ex)
+            {
+                r.Refused.Add(ModsRecordName + "  (Mod Organizer 2's record could not be read: " + Failure.Why("OwnGame.ModsStaged", ex, file) + "; so nothing it lists was brought in)");
+                return r;
+            }
+            var folders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 1; i < lines.Length; i++)
+            {
+                if (lines[i].Length == 0) continue;
+                string[] p = lines[i].Split('|');
+                if (p.Length != 5)
+                {
+                    r.Refused.Add(ModsRecordName + ", line " + (i + 1) + "  (Mod Organizer 2's record has a line it could not read, so that file was not brought in)");
+                    continue;
+                }
+                string rel = p[0], mod = p[1], under = p[2];
+                string folder;
+                if (!folders.TryGetValue(mod, out folder)) { folder = ModFolder(mods, mod); folders[mod] = folder; }
+                if (folder == null || !Tidy(rel) || !Tidy(under))
+                {
+                    r.Refused.Add(rel + "  (Mod Organizer 2's record points outside Thornswood's folder or its mods folder)");
+                    continue;
+                }
+                if (r.From.ContainsKey(rel)) continue;
+                r.From[rel] = folder + under;
+                r.Entry[rel] = mod + "|" + p[3];
+            }
             return r;
         }
 
@@ -3524,6 +4334,15 @@ namespace Thornswood
         /// <summary>When Vortex last deployed, as the newest write time of its records.</summary>
         static long DeploymentStamp(string src)
         {
+            if (IsMods(src))
+            {
+                try
+                {
+                    string f = Path.Combine(src, ModsRecordName);
+                    return File.Exists(f) ? File.GetLastWriteTimeUtc(f).Ticks : 0;
+                }
+                catch (Exception ex) { Swallow.Note("OwnGame.DeploymentStamp, Mod Organizer 2's record", ex); return 0; }
+            }
             long newest = 0;
             foreach (string dir in new string[] { src, Path.Combine(src, "Data") })
             {
@@ -3656,7 +4475,7 @@ namespace Thornswood
                 catch (Exception ex)
                 {
                     throw new Exception("Could not read the pack lists in " + Paths.PacksDir +
-                        " (" + ex.Message.TrimEnd('.') + "). Nothing was changed. Close whatever has that folder open and try again.");
+                        " (" + Failure.Why("OwnGame, a folder", ex) + "). Nothing was changed. Close whatever has that folder open and try again.");
                 }
                 foreach (string rec in recs)
                 {
@@ -3666,7 +4485,7 @@ namespace Thornswood
                     {
                         throw new Exception("Could not read " + Path.GetFileName(rec) +
                             ", a pack's list of the files it put into the game (" +
-                            ex.Message.TrimEnd('.') + "). Nothing was changed. Close whatever has that list open and try again.");
+                            Failure.Why("OwnGame, a list", ex) + "). Nothing was changed. Close whatever has that list open and try again.");
                     }
                     foreach (string line in lines)
                     {
@@ -3682,7 +4501,7 @@ namespace Thornswood
             {
                 string list = Path.Combine(Paths.ProfileDir, "installed-into-game.txt");
                 if (File.Exists(list))
-                    foreach (string line in File.ReadAllLines(list))
+                    foreach (string line in SetupOwnership.PathsIn(list, Paths.SteamCopy))
                     {
                         string rel = line.Trim();
                         if (rel.Length > 0 && !deployed.Contains(rel)) set.Add(rel);

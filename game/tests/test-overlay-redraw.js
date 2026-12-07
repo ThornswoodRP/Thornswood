@@ -52,6 +52,7 @@ const timers = [];
 const feed = { 1: { name: 'Me', pos: [0, 0, 0], angleZ: 0, cell: 'c' },
                2: { name: 'Friend', pos: [700, 700, 0], angleZ: 0, cell: 'c' } };
 const window = {
+  listeners: {}, addEventListener: function (type, fn) { (this.listeners[type] || (this.listeners[type] = [])).push(fn); },
   thornswoodVoice: { who: function () { return feed; } },
   skyrimPlatform: { sendMessage: function () { } }
 };
@@ -111,6 +112,9 @@ if (a >= 0 && b > a) {
     'var myMode = "ptt", micError = null;' +
     'Object.defineProperty(this, "x", { value: 1 });' +
     'var self = { get mic() { return st.mic; }, get talking() { return st.talking; } };' +
+    // The page's one test for a voice going out (#4773), as it reads here.
+    'function voiceOut() { return !!(self.mic && self.talking); }' +
+    'function selfHushed() { return false; }' +
     body.replace(/\bmic\b(?!Svg|Overlay|Error)/g, 'self.mic').replace(/\btalking\b/g, 'self.talking') +
     '\nreturn drawMic;');
   const drawMic = make(st, box);
@@ -129,4 +133,4 @@ if (a >= 0 && b > a) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

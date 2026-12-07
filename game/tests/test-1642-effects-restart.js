@@ -29,7 +29,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function between(src, a, b) {
   const i = src.indexOf(a);
@@ -52,7 +52,7 @@ const FIRST_SIGHT = between(gm, '    if (!firstSeen.has(actorId)) {', '    if (n
 const ok = RULES && CHARACTER && PERKS && MANEUVERS && TOMES && COLLEGE && SPELLON && TREE && FIRST_SIGHT;
 yes('the rules, character, skill perks, maneuvers, tomes and college blocks, the chargen tick\'s first sight ' +
     'and the client\'s skill tree hand are where this reads them', !!ok);
-if (!ok) { done(); }
+if (!ok) { done(); } else {
 
 // ------------------------------------------------------- a fake load order --
 const PLUG = ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'];
@@ -324,7 +324,7 @@ yes('A7 and the view kept on the character carries none of the three now',
   !after.panel.perkClocks.fontofmagic.until);
 yes('A7 the day Font of Magic spent is still spent', /^Font of Magic comes back in \d+ hours$/.test(
   (srv.PK.use(W, srv.C.stateOf(W), 'fontofmagic') || {}).why || ''));
-yes('A7 arrival is not a redraw, so it carries no ask time', after.asked === undefined && after.panel.asked === undefined);
+yes('A7 the write\'s sent mark sits beside the panel, not in it (#4785)', typeof after.sent === 'number' && after.panel.sent === undefined);
 
 // ------------------------------------- B. a restart, the game started again --
 srv = server(T0 + 120000);
@@ -345,19 +345,20 @@ yes('B3 arrival writes the view worked out now, still before the panel is in', f
 f.mount();
 srv.pick(F, 'refresh');
 const answer = stored(F);
-yes('B4 the panel is in and asks: the answer carries when it was asked, beside the panel (#1730)',
-  answer.asked === srv.now() && answer.panel.asked === undefined);
+yes('B4 the panel is in and asks: the answer carries a later sent mark than arrival\'s, beside the panel (#1730, #4785)',
+  answer.sent > arrivedView.sent && answer.panel.sent === undefined);
 {
   const a = JSON.parse(JSON.stringify(arrivedView)), b = JSON.parse(JSON.stringify(answer));
-  delete b.asked;
-  yes('B4 and apart from that it is the same view arrival sent', JSON.stringify(a) === JSON.stringify(b));
+  const as = Object.assign({}, a), bs = Object.assign({}, b);
+  delete as.sent; delete bs.sent;
+  yes('B4 and apart from that it is the same view arrival sent', JSON.stringify(as) === JSON.stringify(bs));
   // The trap: the client's script holds back a value it last handed, even to a page with no panel.
   const st = {};
   let handed = 0;
   const probe = { state: st, sp: { browser: { executeJavaScript: function () { handed++; } } } };
   probe.value = a; f.script(probe);
   probe.value = b; f.script(probe);
-  yes('B4 without the time the script would hold that answer back as drawn already', handed === 1);
+  yes('B4 its later mark is what has the script draw the answer over the same view', handed === 2);
 }
 yes('B5 the answer is drawn', f.drawn.length === 1);
 yes('B5 and the tree is set with no Rush and no free spells on it',
@@ -408,9 +409,9 @@ delete srv.ctx.__thornswoodChargen;
   yes('F1 the chargen tick\'s first sight of somebody calls arrival, after the spells',
     at > 0 && at > FIRST_SIGHT.indexOf('c.grantKnown(actorId)') && FIRST_SIGHT.indexOf('wearWhatIsWorn') < 0);
   yes('F2 the character block hands arrival out', /beginCreation: beginCreation, arrival: arrival,/.test(CHARACTER));
-  yes('F3 the refresh answers as a redraw, and a redraw, and nothing else, adds the time (#1730)',
+  yes('F3 the refresh answers as a redraw, which carries a new sent mark (#1730, #4785)',
     /if \(what === 'refresh'\) \{[\s\S]{0,300}writeState\(actorId, s, true\);/.test(CHARACTER) &&
-    (CHARACTER.match(/\.asked = /g) || []).length === 1 && /if \(redraw\) \{ s\.asked = askedNow\(\); \}/.test(CHARACTER));
+    (CHARACTER.match(/\.sent = /g) || []).length === 1 && /s\.panel = view;\n\s*s\.sent = sentNow\(\);/.test(CHARACTER));
   yes('F4 arrival is not a redraw, so a view this server already sent is not sent again',
     // 1600, not 300: withered's end is armed first (#1387), the game is
     // taught what the character knows of alchemy (#3134) and the trade
@@ -422,3 +423,4 @@ delete srv.ctx.__thornswoodChargen;
 }
 
 done();
+}

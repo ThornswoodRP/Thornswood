@@ -7,7 +7,9 @@ const context={Map,Set,Math,Number,JSON};vm.createContext(context);vm.runInConte
 const descriptors=new Map([['1:Skyrim.esm',1],['2:Skyrim.esm',2],['3:Skyrim.esm',3],['a:Skyrim.esm',10],['3c:Skyrim.esm',60]]);
 function fixture(){
   const writes=[],props=new Map(),excluded=[];
-  const api={makeProperty(){},getIdFromDesc:d=>descriptors.get(d),
+  // A descriptor this fake was not given is the Skyrim.esm form it names, as
+  // getDescFromId below writes it (a home's cell, #6245).
+  const api={makeProperty(){},getIdFromDesc:d=>descriptors.has(d)?descriptors.get(d):parseInt(String(d).split(':')[0],16),
     getDescFromId:id=>id.toString(16)+':Skyrim.esm',
     setNpcPlacementExclusions:ids=>excluded.push(...ids),
     get:(id,p)=>p==='baseDesc' ? 'a:Skyrim.esm' : props.get(id+':'+p),
@@ -51,6 +53,21 @@ const next=context.createNpcPopulation(restored.api,restored.data,['Skyrim.esm']
 assert.ok(next.configure(dynamicId,{...state,pos:[190,20,30]}),
   'A restored NPC inside its accepted home leash remains enrolled after moving');
 console.log('NPC population runtime checks passed');
+
+// Broad cleanup can only consider admitted encounter actors. Native identity,
+// safety flags and current hostility are checked separately at the write.
+for (const [role,habitat,wanted] of [
+  ['enemy','wilderness',true],['enemy','dungeon',true],['enemy','bandit-camp',true],
+  ['enemy','city',false],['enemy','interior',false],['enemy',undefined,false],
+  ['animal','wilderness',false],['trader','city',false]
+]) {
+  const t=fixture();t.data.keep[0][6]=role;t.data.keep[0][7]=habitat;
+  const policy=context.createNpcPopulation(t.api,t.data,['Skyrim.esm']);
+  assert.ok(policy.configure(1,state));
+  assert.equal(policy.staffKillable(1),wanted,role+' '+habitat);
+  assert.equal(policy.staffKillable(999),false,'An unknown actor is excluded');
+}
+console.log('Administrative encounter selection checks passed');
 
 const freed=fixture();
 assert.ok(freed.policy.configure(0xff000021,state));

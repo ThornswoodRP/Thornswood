@@ -124,6 +124,10 @@ namespace Thornswood
         /// </summary>
         public static bool ReleaseFilesKnown()
         {
+            // A fresh Velopack install has never synced. Its authenticated
+            // package list, not the legacy install-into-Steam record, owns
+            // the files first copied from Profile\Payload (#6457).
+            if (InstalledReleaseFiles() != null) return true;
             SyncState s = ReadSyncState();
             return s.Synced.Length == 0 || ReleaseFilesSha() == s.Synced;
         }
@@ -136,6 +140,10 @@ namespace Thornswood
         /// </summary>
         public static List<string> ReleaseFiles()
         {
+            // Use this installed version alone. A leftover sync record can
+            // belong to a different version or channel after a reinstall.
+            List<string> installed = InstalledReleaseFiles();
+            if (installed != null) return installed;
             var l = new List<string>();
             SyncState s = ReadSyncState();
             if (s.Synced.Length == 0 || ReleaseFilesSha() != s.Synced) return l;
@@ -365,7 +373,6 @@ namespace Thornswood
 
             // ---- put them in place ------------------------------------------
             var newInGame = new List<string>();
-            var gameWritten = new List<string>();
             bool carriedProfile = false;
             foreach (SyncItem it in need)
             {
@@ -383,7 +390,6 @@ namespace Thornswood
                 File.Copy(src, it.Dest, true);
                 if (it.InGame)
                 {
-                    gameWritten.Add(it.Rel);
                     if (!existed) newInGame.Add(it.Rel);
                 }
                 else if (it.Rel.Equals("plugins.txt", StringComparison.OrdinalIgnoreCase) ||
@@ -446,12 +452,20 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    log("Could not put this update's plugin list in place: " + ex.Message + ". Press Fix in the launcher.");
+                    log("Could not put this update's plugin list in place: " + Failure.Why("Sync, the plugin list", ex, "plugins.txt") + ". Press Fix in the launcher.");
                 }
             }
             Swap.RepairConfigs();
             NoteInstalledIntoGame(newInGame);
-            int kept = Keep.Remember(gameWritten);
+            // Every game file of this release is kept as the release has it,
+            // not only the ones this update wrote. A file that already
+            // matched the release was not written, and its kept copy was
+            // still an older build's, which the next Play put back over the
+            // release's file (#5197, 26 Nov: build-1.3.122 matched the game's
+            // thornswood-test.js, and Play put back build-1.3.121's).
+            var inGame = new List<string>();
+            foreach (SyncItem it in items) if (it.InGame) inGame.Add(it.Rel);
+            int kept = Keep.Remember(inGame);
             if (kept > 0) log("Kept " + kept + " of " + Keep.Build() + "'s own game " + (kept == 1 ? "file" : "files") + " to put back if another server or build changes " + (kept == 1 ? "it." : "them."));
             Keep.Forget(removed);
 

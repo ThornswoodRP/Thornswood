@@ -22,8 +22,10 @@
 //      own (a queue entry the run's token makes starts no checks).
 //   5. the two skips (Patrick's yes on Bramble's card, 2 Nov 2026): one that
 //      changes what runs on the live box, or what a verb reads from main
-//      such as the keys in scripts/vps/box-keys (#5726), stays off unless it
-//      is Patrick's,
+//      such as the keys in scripts/vps/box-keys (#5726), or a script that
+//      changes the box over ssh itself as records/remote-commands.json maps
+//      it, Reset-Character.ps1 among them (#7443), stays off unless it is
+//      Patrick's,
 //      and a Bot's stays off until Bramble approved its head.
 //   6. outside work (Patrick, 8 Nov 2026): one labelled 'outside work' stays
 //      off whoever opened it, and the sweep asks GitHub for the labels.
@@ -88,11 +90,54 @@ for (const f of ['scripts/vps/box-keys/oracle-hermes.json', 'scripts/vps/box-key
   yes('5 one that changes only ' + f + ', not Patrick\'s, stays off', !on5(pr(35, Object.assign({}, worker, { paths: [f] }))));
 }
 yes('  a robot\'s that adds a key stays off too', !on5(pr(36, { author: { login: 'thornswood-pin-robot' }, headRefName: 'engine-pin/next', paths: ['scripts/vps/box-keys/x.json'] })));
-yes('  Patrick\'s that adds a key goes on', on5(pr(37, { paths: ['scripts/vps/box-keys/x.json'] })));
+yes('  Patrick\'s that adds a key goes on', on5(pr(37, { headRefName: 'patrick-keys', paths: ['scripts/vps/box-keys/x.json'] })));
 yes('  a folder entry holds only what is under it', A.boxFiles(['scripts/vps/box-keys-notes.md', 'scripts/vps/box-keys/a.json'], ['scripts/vps/box-keys/']).join(' ') === 'scripts/vps/box-keys/a.json');
 yes('  and says it changes what runs on the live box, naming the file', /changes what runs on the live box \(\.github\/workflows\/build-pr\.yml\)/.test(judge5(pr(30, Object.assign({}, worker, { paths: ['.github/workflows/build-pr.yml'] })))[1]));
 yes('  Dependabot\'s workflow bump stays off too', !on5(pr(31, { author: { login: 'dependabot' }, headRefName: 'dependabot/github_actions/x', paths: ['.github/workflows/build.yml'] })));
-yes('5 Patrick\'s that changes them goes on', on5(pr(32, { paths: ['.github/workflows/build-pr.yml', 'scripts/vps/gate/GateRules.ps1', 'scripts/ops/Reset-Npcs.ps1'] })));
+// #7443: a script that changes the box over ssh outside the gate verbs, as
+// records/remote-commands.json maps it, is held like a verb's script.
+const held = A.boxScripts(REPO);
+const remote = A.remoteScripts(REPO);
+yes('5 the record\'s scripts that change the box are read too (' + remote.length + '), Reset-Character.ps1 among them',
+  remote.indexOf('scripts/ops/Reset-Character.ps1') >= 0 && scripts.indexOf('scripts/ops/Reset-Character.ps1') < 0 &&
+  held.indexOf('scripts/ops/Reset-Character.ps1') >= 0 && scripts.every((x) => held.indexOf(x) >= 0));
+const record = JSON.parse(read(A.REMOTE_RECORD)).calls;
+const onlyThese = (s) => record.filter((r) => r.script === s).every((r) => A.CHANGES_NOTHING.indexOf(r.class) >= 0);
+yes('  a script whose every call only reads or carries its caller\'s is not',
+  record.some((r) => onlyThese(r.script)) && record.filter((r) => onlyThese(r.script)).every((r) => remote.indexOf(r.script) < 0));
+for (const f of ['scripts/ops/Reset-Character.ps1', 'scripts/vps/Harden-VPS.ps1', 'scripts/deploy/Rotate-BotToken.ps1']) {
+  yes('5 a Claude session\'s that changes ' + f + ' stays off', !A.judge(pr(33, { headRefName: 'claude/x', paths: [f] }), 'main', held)[0]);
+}
+yes('  and Patrick\'s own goes on', A.judge(pr(34, { headRefName: 'patrick-reset', paths: ['scripts/ops/Reset-Character.ps1'] }), 'main', held)[0]);
+{
+  const os = require('os');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tw7443-'));
+  const write = (calls) => { fs.mkdirSync(path.join(root, 'records'), { recursive: true }); fs.writeFileSync(path.join(root, A.REMOTE_RECORD), JSON.stringify({ calls })); };
+  try {
+    write([{ script: 'a.ps1', class: 'admin' }, { script: 'b.ps1', class: 'read-status' }, { script: 'c.ps1', class: 'transport' },
+      { script: 'd.ps1', class: 'stage' }, { script: 'e.ps1', class: 'something new' }, { script: 'f.ps1' }, { script: 'a.ps1', class: 'swap' }]);
+    yes('  a class that is not read-status or transport counts, a new one or none too, each script once',
+      A.remoteScripts(root).join(' ') === 'a.ps1 d.ps1 e.ps1 f.ps1');
+    write([]);
+    let threw = '';
+    try { A.remoteScripts(root); } catch (e) { threw = e.message; }
+    yes('  a record with no calls stops the run rather than holding nothing', /lists no calls/.test(threw));
+    write([{ class: 'admin' }]);
+    threw = '';
+    try { A.remoteScripts(root); } catch (e) { threw = e.message; }
+    yes('  and so does a call with no script', /no script/.test(threw));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+}
+yes('5 Patrick\'s that changes them goes on', on5(pr(32, { headRefName: 'patrick-gate', paths: ['.github/workflows/build-pr.yml', 'scripts/vps/gate/GateRules.ps1', 'scripts/ops/Reset-Npcs.ps1'] })));
+// Ops #353 (Patrick's A on his page, 15 Nov 2026): a Claude session's
+// branch is opened with Patrick's sign-in, and counts as his only for what
+// does not run on the box.
+const claude = (paths) => pr(38, { headRefName: 'claude/project-thread-abc123', paths });
+yes('5 a Claude session\'s, authored as Patrick, that changes a workflow, the gate or a verb\'s file stays off',
+  !on5(claude(['.github/workflows/build-pr.yml'])) && !on5(claude(['scripts/vps/gate/verbs.json'])) && !on5(claude(['scripts/ops/Reset-Npcs.ps1'])) && !on5(claude(['scripts/vps/box-keys/x.json'])));
+yes('  and says it merges on Patrick\'s Main card, which Bramble opens', /a Claude session's branch that changes what runs on the live box \(\.github\/workflows\/build-pr\.yml\); it merges on Patrick's Main card, which Bramble opens/.test(judge5(claude(['.github/workflows/build-pr.yml']))[1]));
+yes('  a Claude session\'s that changes nothing the box runs goes on', on5(claude(['game/gamemode/a.ts', 'tests/test-auto-merge.js'])));
+yes('  a branch whose name only starts like claude counts as Patrick\'s', on5(pr(39, { headRefName: 'claudette/x', paths: ['.github/workflows/build-pr.yml'] })));
 yes('5 one changing only what the box does not run goes on, whoever\'s it is', on5(pr(33, Object.assign({}, worker, { paths: ['scripts/ops/Auto-Merge.js', 'tests/test-auto-merge.js'] }))));
 const bot = (more) => pr(34, Object.assign({ author: { login: 'thornswood-workers' }, headRefName: 'magpie/5327-dependabot-rebase', headRefOid: 'h34' }, more || {}));
 const review = (login, oid) => ({ nodes: [{ author: { login }, commit: { oid } }] });
@@ -157,8 +202,8 @@ function fake(pages, refuse) {
     /\n        with:\n          ref: main\n          persist-credentials: false\n          sparse-checkout: \|\n            scripts\/ops\n/.test(wf) && !/pull_request_target|head_sha|head_branch|github\.event\.pull_request/.test(code_));
   yes('4 it runs in the engine-pin environment, and the run\'s own token only reads',
     /\n    environment: engine-pin\n    permissions:\n      contents: read\n    steps:\n/.test(wf));
-  yes('4 it mints the pin robot\'s token there, with contents and pull requests write, and reads no other secret',
-    /\n      - name: The pin robot's token\n        id: app\n        uses: actions\/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n/.test(wf) &&
+  yes('4 it mints the pin robot\'s token there, with contents, pull requests and issues write (a queue merge closes its Closes issues as the one who queued it), and reads no other secret',
+    /\n      - name: The pin robot's token\n        id: app\n        uses: actions\/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n          permission-issues: write\n/.test(wf) &&
     (code_.match(/secrets\.\w+/g) || []).every(x => x === 'secrets.PIN_APP_KEY'));
   yes('4 it runs the script with the App\'s token, never the run\'s own (whose queue entries start no checks)',
     /\n        env:\n          GH_TOKEN: \$\{\{ steps\.app\.outputs\.token \}\}\n          REPO: \$\{\{ github\.repository \}\}\n        run: node scripts\/ops\/Auto-Merge\.js\n/.test(wf) && !/github\.token/.test(code_));
@@ -171,10 +216,10 @@ function fake(pages, refuse) {
   yes('5 a file past the first hundred is read: one changing a workflow there stays off',
     code === 0 && JSON.stringify(f.enabled()) === '["PR_41"]' && f.calls.some(c => c.q === A.FILES && c.v.number === 40 && c.v.after === 'c1') &&
     said.some(l => /^#40 left: it changes what runs on the live box/.test(l)));
-  yes('5 the workflow checks out the verb lists beside the script, and the script reads them',
-    /\n          sparse-checkout: \|\n            scripts\/ops\n            scripts\/vps\/gate\/verbs\.json\n            scripts\/release\/nexus-verbs\.json\n          sparse-checkout-cone-mode: false\n/.test(wf) &&
-    /verbScripts\(require\('path'\)\.join\(__dirname, '\.\.', '\.\.'\)\)/.test(read('scripts/ops/Auto-Merge.js')));
+  yes('5 the workflow checks out the verb lists and the remote command record beside the script, and the script reads them',
+    /\n          sparse-checkout: \|\n            scripts\/ops\n            scripts\/vps\/gate\/verbs\.json\n            scripts\/release\/nexus-verbs\.json\n            records\/remote-commands\.json\n          sparse-checkout-cone-mode: false\n/.test(wf) &&
+    /boxScripts\(require\('path'\)\.join\(__dirname, '\.\.', '\.\.'\)\)/.test(read('scripts/ops/Auto-Merge.js')));
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
-})().catch((e) => { console.log('FAIL  ' + e.stack); process.exit(1); });
+  process.exitCode = fail ? 1 : 0;
+})().catch((e) => { console.log('FAIL  ' + e.stack); process.exitCode = 1; });

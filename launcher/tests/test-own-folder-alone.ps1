@@ -90,7 +90,7 @@ Yes ('the .NET SDK the launcher builds with is on this machine (' + $LauncherDot
 # OwnGameKinds and Verify name LastPlugin (#2791), which reads the game's archives through FromGameArchive.cs.
 # Config and OwnGame read their JSON through LooseString since the move to System.Text.Json, and
 # Downgrade opens the clipboard for Ask.Owner, the window its boxes belong to (#4823).
-$real = @('OwnGame.cs', 'OwnGameShare.cs', 'OwnGameKinds.cs', 'Downgrade.cs', 'Steam.cs', 'Paths.cs', 'Config.cs', 'Secrets.cs', 'LoadOrder.cs', 'Swallow.cs', 'Progress.cs', 'LastPlugin.cs', 'FromGameArchive.cs', 'LooseString.cs', 'Ask.cs') |
+$real = @('OwnGame.cs', 'OwnGameShare.cs', 'OwnGameKinds.cs', 'PathFence.cs', 'Downgrade.cs', 'Steam.cs', 'Paths.cs', 'Config.cs', 'Secrets.cs', 'LoadOrder.cs', 'Swallow.cs', 'Failure.cs', 'Progress.cs', 'LastPlugin.cs', 'FromGameArchive.cs', 'LooseString.cs', 'Ask.cs', 'WholeFile.cs', 'VortexProfileWhy.cs', 'VortexProfileState.cs') |
     ForEach-Object { Join-Path $AppPath $_ }
 foreach ($f in $real) {
     Yes "launcher\app\$([IO.Path]::GetFileName($f)) is there" (Test-Path -LiteralPath $f)
@@ -763,6 +763,24 @@ namespace Thornswood
             Yes("an untouched shared archive is not called changed", !OwnGame.Changed().Contains(Tex));
 
             List<string> depots = Download(s);
+            string ownMesh = Path.Combine(own, Mesh);
+            string steamMesh = Path.Combine(s.Game, Mesh);
+            string downloadedMesh = Path.Combine(depots[1], Mesh);
+            string sharedId = Id(steamMesh);
+            string refusedCopy = null;
+            using (new FileStream(downloadedMesh, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                try { OwnGame.TakePinned(s.Cfg, depots, null, null); }
+                catch (Exception ex) { refusedCopy = ex.Message; }
+            }
+            Yes("an unreadable downloaded archive stops the Downgrade and names the file",
+                refusedCopy != null && refusedCopy.Contains("Skyrim - Meshes0.bsa"));
+            Yes("a failed Downgrade copy leaves the installed name, bytes and Steam link intact",
+                File.Exists(ownMesh) && Id(ownMesh) == sharedId &&
+                Text(ownMesh) == "MODDED-MESH" && Id(steamMesh) == sharedId);
+            Yes("a failed Downgrade copy leaves no staged archive beside the installed one",
+                !File.Exists(ownMesh + ".thornswood-downgrade"));
+            File.SetAttributes(steamMesh, File.GetAttributes(steamMesh) | FileAttributes.ReadOnly);
             steamNow = Snap(s.Game);
             string took = null;
             try { took = OwnGame.TakePinned(s.Cfg, depots, null, null); } catch (Exception ex) { Console.WriteLine("      TakePinned said: " + ex.Message); }
@@ -772,6 +790,8 @@ namespace Thornswood
             Yes("nothing is on record as changed any more, the check passes and the card goes",
                 OwnGame.Changed().Count == 0 && OwnGame.CheckShared(OwnGame.Source(s.Cfg), null) == null && !Downgrade.Needed(s.Cfg));
             Yes("the Steam copy still has what the person put there, untouched", Same(steamNow, Snap(s.Game)) && Text(Path.Combine(s.Game, Mesh)) == "MODDED-MESH");
+            Yes("replacing the local name leaves the Steam archive read-only",
+                (File.GetAttributes(steamMesh) & FileAttributes.ReadOnly) != 0);
             Yes("Vortex's files were left as they are", Id(Path.Combine(own, "Data\\TsOne.esp")) == Id(Path.Combine(s.Staging, "ModA\\TsOne.esp")));
             string files = File.ReadAllText(Path.Combine(OwnGame.Dir, "files.txt"));
             Yes("the record lists the archive as the folder's own copy", files.Contains("C|O|" + new FileInfo(Path.Combine(own, Mesh)).Length));
@@ -910,6 +930,44 @@ namespace Thornswood
                 !File.Exists(Path.Combine(own, "Data\\FromDepot.esp")));
         }
         // ---- 7: what Build-Generated.ps1 made in the folder (#1247) ------------
+        // What a refresh said and left about one file, for a check on it that
+        // failed (#4134): the refresh's own line (or that it threw), the
+        // file's line in each of the folder's records, the deployment the
+        // folder has on record against Vortex's newest, and what the folder
+        // holds at that name. A file kept as it was reads one way (files.txt
+        // still has the old size and time, nothing in left-out.txt), a file
+        // that could not be brought over another (left-out.txt says why).
+        static void RefreshSaid(string said, string rel, string at, string vortexCopy)
+        {
+            Console.WriteLine("      the refresh said: " + (said ?? "(nothing: it threw, as printed above)"));
+            foreach (string name in new string[] { "files.txt", "left-out.txt", "vortex.txt", "made.txt" })
+            {
+                string f = Path.Combine(OwnGame.Dir, name);
+                string find = name == "made.txt" ? "deployment=" : rel;
+                var found = new List<string>();
+                try
+                {
+                    if (!File.Exists(f)) found.Add("(no " + name + ")");
+                    else foreach (string l in File.ReadAllLines(f)) if (l.IndexOf(find, StringComparison.OrdinalIgnoreCase) >= 0) found.Add(l);
+                }
+                catch (Exception ex) { found.Add("(" + name + " could not be read: " + ex.Message + ")"); }
+                if (found.Count == 0) found.Add("(no line)");
+                foreach (string l in found) Console.WriteLine("      " + name + ": " + l);
+            }
+            string vortexRecord = Path.Combine(Paths.SteamCopy, "Data\\vortex.deployment.json");
+            Console.WriteLine("      Vortex's record written at: " + (File.Exists(vortexRecord) ? File.GetLastWriteTimeUtc(vortexRecord).Ticks.ToString() : "(none)"));
+            Console.WriteLine("      Vortex's copy: " + (Text(vortexCopy) ?? "(unreadable)") + ", written at " +
+                              (File.Exists(vortexCopy) ? File.GetLastWriteTimeUtc(vortexCopy).Ticks.ToString() : "(none)"));
+            string held = "(none)";
+            if (File.Exists(at))
+            {
+                string same;
+                try { same = Id(at) == Id(vortexCopy) ? "the same file as Vortex's copy" : "a file of its own"; }
+                catch (Exception ex) { same = "(its id could not be read: " + ex.Message + ")"; }
+                held = (Text(at) ?? "(unreadable)") + ", " + same;
+            }
+            Console.WriteLine("      the folder holds: " + held);
+        }
         static void GeneratedStays()
         {
             Scene s = NewScene("generated", false);
@@ -975,7 +1033,11 @@ namespace Thornswood
             vortexBringsOut("VORTEX-DDS-THREE");
             string second = null;
             try { second = OwnGame.Refresh(s.Cfg, null); } catch (Exception ex) { Console.WriteLine("      Refresh said: " + ex.Message); }
-            Yes("without the record, a refresh puts Vortex's new file in its place", second != null && Text(atBody) == "VORTEX-DDS-THREE");
+            bool replaced = second != null && Text(atBody) == "VORTEX-DDS-THREE";
+            Yes("without the record, a refresh puts Vortex's new file in its place", replaced);
+            // It failed once on a build machine with nothing printed, so which
+            // way the refresh went was never known (#4134): print it.
+            if (!replaced) RefreshSaid(second, body, atBody, staged);
             Yes("and takes out the one from the Steam copy as none of the three kinds", second != null && !File.Exists(atBehavior));
 
             // A folder made anew holds nothing Build-Generated made, so the

@@ -29,6 +29,19 @@ $fakeTask = [pscustomobject]@{
 $tf = ConvertTo-TaskFact $fakeTask | ConvertTo-Json -Compress
 T ($tf -notmatch 'PLANTED') 'a task argument never leaves the collector'
 T ($tf -match '"argsSha256":"[0-9a-f]{64}"') 'only its sha256 does'
+# A task with no trigger: Windows PowerShell gives $null for its triggers
+# (#4822). It reads as none, and a task with one reads as that one.
+$bare = [pscustomobject]@{ TaskName = 'Thornswood Fake Bare'; State = 'Ready'; Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Triggers = $null; Actions = $null }
+$bf = ConvertTo-TaskFact $bare | ConvertTo-Json -Compress
+T ($bf -match '"triggers":\[\]') ('a task whose triggers are $null reads as no trigger (' + $bf + ')')
+$daily = [pscustomobject]@{ CimClass = [pscustomobject]@{ CimClassName = 'MSFT_TaskDailyTrigger' } }
+$boot = [pscustomobject]@{ CimClass = [pscustomobject]@{ CimClassName = 'MSFT_TaskBootTrigger' } }
+$one = [pscustomobject]@{ TaskName = 'Thornswood Fake One'; State = 'Ready'; Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Triggers = $daily; Actions = $null }
+$of = ConvertTo-TaskFact $one | ConvertTo-Json -Compress
+T ($of -match '"triggers":\["Daily"\]') ('a task with one trigger reads as that one (' + $of + ')')
+$two = [pscustomobject]@{ TaskName = 'Thornswood Fake Two'; State = 'Ready'; Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Triggers = @($boot, $daily); Actions = $null }
+$wf = ConvertTo-TaskFact $two | ConvertTo-Json -Compress
+T ($wf -match '"triggers":\["Boot","Daily"\]') ('and a task with two reads as both (' + $wf + ')')
 $shape = ConvertTo-SettingShape ([pscustomobject]@{ botKey = 'PLANTED-SECRET-VALUE'; port = 3001; on = $true; list = @(1, 2); blank = '' }) | ConvertTo-Json -Compress
 T ($shape -notmatch 'PLANTED') 'a setting value never leaves the collector'
 T ($shape -match '"botKey":"string"' -and $shape -match '"port":"number"' -and $shape -match '"on":"bool"' -and $shape -match '"blank":"empty"') 'only key names and value types do'
@@ -117,10 +130,23 @@ try {
     T ($x.Out -match 'REVIEW  listener tcp 3001: expected loopback node, found public node') 'the site on every address is caught'
     T ($x.Out -match 'REVIEW  listener tcp 8080: expected not listed in the record') 'a public port nobody wrote down is caught'
     T ($x.Out -match 'REVIEW  task Thornswood Docs: expected as LOCAL SERVICE, found as SYSTEM') 'a task running as the wrong account is caught'
+
     T ($x.Out -match 'REVIEW  env THORNSWOOD_DOCS_EXPOSE') 'an exposing environment variable is caught by name'
     T ($x.Out -match 'REVIEW  tls thornswood.net: expected valid, 14\+ days, found 4 days left') 'a certificate close to lapsing is caught'
     T ($x.Out -match 'REVIEW  file C:\\Thornswood-Caddy\\Caddyfile') 'a live Caddyfile that differs is caught'
     T ($x.Out -match 'REVIEW  service ThornswoodBot') 'a stopped bot service is caught'
+
+    # #4246: a listener on one of the box's own addresses is as reachable as
+    # an any-address one; only loopback, in any form, stays out of the sweep.
+    $n = Facts
+    $n.listeners += @{ proto = 'tcp'; address = '203.0.113.5'; port = 8081; process = 'node' }
+    $n.listeners += @{ proto = 'udp'; address = 'fe80::1'; port = 8082; process = 'node' }
+    $n.listeners += @{ proto = 'tcp'; address = '127.0.0.2'; port = 8083; process = 'node' }
+    $n.listeners += @{ proto = 'tcp'; address = '::1'; port = 8084; process = 'node' }
+    $x = Run $n ''
+    T ($x.Out -match 'REVIEW  listener tcp 8081: expected not listed in the record, found address node') 'an unlisted listener on one of the box''s own addresses is caught'
+    T ($x.Out -match 'REVIEW  listener udp 8082: expected not listed in the record, found address node') 'an unlisted listener on an IPv6 address is caught'
+    T ($x.Out -notmatch 'listener tcp 8083' -and $x.Out -notmatch 'listener tcp 8084') 'an unlisted loopback listener, 127.0.0.2 or ::1, gives no row'
 
     # #5357: the site's modules, each held by name, and one only the box has.
     $m = Facts
@@ -196,6 +222,29 @@ try {
     $g = Facts; $g.Remove('firewallProfiles'); $g.Remove('edgeVersion')
     $x = Run $g ''
     T ($x.Code -eq 1 -and $x.Out -match 'REVIEW  firewall local rules' -and $x.Out -match 'REVIEW  program Microsoft Edge') 'facts that carry neither are not taken for a clean box'
+    # The active store still lists a rule an installer put in the local store
+    # after the firewall was told to ignore local rules (8 Nov). Such a rule
+    # opens nothing, so it is not a door, and it does not hold a required one
+    # open either.
+    $craw2 = Get-Content -LiteralPath $collector -Raw
+    T ($craw2 -match 'store = \[string\]\$fw\.PolicyStoreSourceType' -and $craw2 -match 'profiles = \[string\]\$fw\.Profile') 'the collector says which store each rule came from and which profiles it covers'
+    $mdns = @{ name = '{AAAA0000-1111-2222-3333-444455556666}'; displayName = 'Microsoft Edge (mDNS-In)'; protocol = 'UDP'; ports = @('5353'); remote = @('Any'); store = 'Local'; profiles = 'Any' }
+    $g = Facts; $g.inboundRules += $mdns
+    $x = Run $g ''
+    T ($x.Code -eq 0 -and $x.Out -notmatch 'REVIEW  firewall Microsoft Edge') 'a local rule an installer added is not to review while every profile ignores local rules'
+    T ($x.Report -match '\| firewall \| Microsoft Edge \(mDNS-In\) \|[^\n]*\| ignored: a local rule, UDP 5353 from Any \| ok \|') 'the report names it as ignored'
+    $g = Facts; $g.inboundRules += $mdns; $g.firewallProfiles[2] = @{ name = 'Public'; allowLocalRules = 'NotConfigured' }
+    $x = Run $g ''
+    T ($x.Out -match 'REVIEW  firewall Microsoft Edge \(mDNS-In\): expected not listed in the record, found on, UDP 5353 from Any') 'it is still caught where a profile it covers takes local rules'
+    $g = Facts; $g.inboundRules += ($mdns.Clone()); $g.inboundRules[-1].profiles = 'Public'; $g.firewallProfiles[0] = @{ name = 'Domain'; allowLocalRules = 'NotConfigured' }
+    $x = Run $g ''
+    T ($x.Out -notmatch 'REVIEW  firewall Microsoft Edge') 'a local rule for the Public profile alone is ignored when Public ignores local rules'
+    $g = Facts; ($g.inboundRules | Where-Object { $_.displayName -eq 'Thornswood game (UDP)' }) | ForEach-Object { $_.store = 'Local'; $_.profiles = 'Any' }
+    $x = Run $g ''
+    T ($x.Code -eq 1 -and $x.Out -match 'REVIEW  firewall Thornswood game \(UDP\): expected on \(required\), found off, or not on the box') 'a required rule held only in the ignored local store is not taken as on'
+    $g = Facts; $g.inboundRules += @{ name = 'x'; displayName = 'Microsoft Edge (mDNS-In)'; protocol = 'UDP'; ports = @('5353'); remote = @('Any') }
+    $x = Run $g ''
+    T ($x.Out -match 'REVIEW  firewall Microsoft Edge \(mDNS-In\)') 'a rule from facts that do not say its store is judged as before'
 
     $rec2 = Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw
     T ($rec2 -notmatch '(?i)password\s*[=:]|BEGIN ') 'records\prod-parity.json holds no secret'

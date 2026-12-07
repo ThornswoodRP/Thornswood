@@ -7,18 +7,19 @@
 
 const path = require('path');
 const fs = require('fs');
-const crypto = require('crypto');
 const siteFiles = require('../../tests/site-files');
+// The privacy page's day is read from the history that landed, by the same
+// code main's build runs on the landed commit (#6537): the cross-midnight
+// test merge and squash are in tests/test-6537-landed-privacy.js.
+const { PRIVACY, wording, sha, longDate, forMode, gitIn, lastWordingDay, privacyErrors } =
+  require('../../scripts/dev/Check-PrivacyDay.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGES = ['terms', 'privacy', 'rules'];
 const EXPECT = {
   terms: '2026-10-26',
-  privacy: '2026-11-12',
-  rules: '2026-10-26'
+  rules: '2026-12-04'
 };
-const MONTHS = [null, 'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'];
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -26,22 +27,7 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-function longDate(iso) {
-  const parts = iso.split('-');
-  return Number(parts[2]) + ' ' + MONTHS[Number(parts[1])] + ' ' + parts[0];
-}
-
-function forMode(md, open) {
-  const drop = open === true ? 'alpha' : 'open';
-  return String(md)
-    .replace(new RegExp('^<!-- ' + drop + ' -->[ \\t]*\\r?\\n[\\s\\S]*?^<!-- /' + drop +
-                        ' -->[ \\t]*(?:\\r?\\n|$)', 'gm'), '')
-    .replace(/^<!-- \/?(?:alpha|open) -->[ \t]*(?:\r?\n|$)/gm, '');
-}
-
-function sha(s) {
-  return crypto.createHash('sha256').update(String(s), 'utf8').digest('hex');
-}
+const git = gitIn(ROOT);
 
 const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'site', 'public', 'page-versions.json'), 'utf8'));
 const server = siteFiles.source();
@@ -53,6 +39,16 @@ yes('and /api/page sends the hash and the day',
 
 for (const name of PAGES) {
   const raw = fs.readFileSync(path.join(ROOT, 'site', 'data', 'site', name + '.md'), 'utf8');
+  if (name === 'privacy') {
+    const day = lastWordingDay(git);
+    yes('privacy wording matches the commit whose history is checked',
+      wording(raw) === wording(git('show', 'HEAD:' + PRIVACY)));
+    const errors = privacyErrors(raw, list.pages.privacy, day);
+    yes('privacy date and all served hashes agree with the wording day ' + day, !errors.length);
+    for (const error of errors) console.log('      ' + error);
+    yes('privacy keeps earlier wordings too', list.pages.privacy.some(row => row.changed < day));
+    continue;
+  }
   const day = EXPECT[name];
   const line = 'Last changed: ' + longDate(day) + '.';
   yes(name + ' shows its own day: ' + line, raw.indexOf(line) >= 0);
@@ -61,7 +57,8 @@ for (const name of PAGES) {
   const bySha = {};
   rows.forEach(function (row) { bySha[row.sha256] = row.changed; });
   [false, true].forEach(function (open) {
-    [raw, raw.replace(/\r\n/g, '\n')].forEach(function (text) {
+    const lf = raw.replace(/\r\n/g, '\n');
+    [raw, lf].forEach(function (text) {
       const digest = sha(forMode(text, open));
       const which = open ? 'open' : 'alpha';
       yes(name + ' as served (' + which + ') is listed as ' + day, bySha[digest] === day);
@@ -81,4 +78,4 @@ yes('an unknown hash is absent', JSON.stringify(list).indexOf('00000000000000000
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -62,6 +62,7 @@ const file = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'food-gr
 const recipes = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'recipes.json'), 'utf8')).recipes;
 const Q = (GROUPS && GROUPS.quality) || {};
 const FINE = Q.fine || {};
+const SEASONED = (GROUPS && GROUPS.season && GROUPS.season.dishes) || {};
 
 // ------------------------------------------------------------ 1. the table --
 yes('1 the gamemode\'s FOOD_GROUPS is game/data/food-groups.json exactly', JSON.stringify(GROUPS) === JSON.stringify(file));
@@ -74,7 +75,8 @@ for (const k in recipes) {
   if (g === 'cooked' || g === 'soup' || g === 'feast') { dishes[r.out] = r.name; }
 }
 yes('1 every dish the Cook makes at the pot and the oven has a fine record (' + Object.keys(dishes).length + ')',
-  Object.keys(dishes).length === 67 && Object.keys(dishes).every(function (d) { return !!FINE[d]; }));
+  Object.keys(dishes).filter(function (d) { return !SEASONED[d]; }).length === 67 &&
+  Object.keys(dishes).every(function (d) { return !!FINE[d]; }));
 yes('1 and nothing else has one', Object.keys(FINE).every(function (d) { return !!dishes[d]; }));
 const fineIds = Object.values(FINE);
 yes('1 each fine record is the content plugin\'s own, one record each',
@@ -328,9 +330,11 @@ function fakePlugin(masters, alchs) {
 }
 // A dish: its bounds, a mesh of its own, MODT, the pick up and eating sounds
 // (Skyrim.esm's, through the file's own numbering), weight, worth.
-function dishRecord(fid, own, sound, i) {
+// It is named as the recipe table names it, since the tool names a fine dish
+// from its plain dish's winning record (#6351).
+function dishRecord(fid, own, sound, i, name) {
   const enit = Buffer.concat([u32(10 + i, 0x2, sound, 0), u32(sound)]);
-  return rec('ALCH', fid, [['EDID', z('Dish' + i)], ['OBND', Buffer.alloc(12, i % 7)], ['FULL', z('Dish ' + i)],
+  return rec('ALCH', fid, [['EDID', z('Dish' + i)], ['OBND', Buffer.alloc(12, i % 7)], ['FULL', z(name || ('Dish ' + i))],
     ['MODL', z('Clutter\\Food\\Dish' + i + '.nif')], ['MODT', Buffer.alloc(12, 3)], ['YNAM', u32(sound)], ['ZNAM', u32(sound)],
     ['DATA', f32(0.5)], ['ENIT', enit], ['EFID', u32(0x3eb15)], ['EFIT', Buffer.alloc(12)]]);
 }
@@ -349,11 +353,11 @@ const dir = fs.mkdtempSync(path.join(tmpRoot, 'ts-2906-'));
 // stand-in masters, its records and the two effects written into a plugin
 // of their own with the tool's header, so section 4's checks read them.
 const MAKE = [
-  'import importlib.util, struct, sys',
+  'import importlib.util, os, struct, sys',
   'spec = importlib.util.spec_from_file_location("acr", sys.argv[1])',
   'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
   'problems = []',
-  'made = m.quality_records(sys.argv[2], list(m.PLUGIN_MASTERS), problems)',
+  'made = m.quality_records(sys.argv[2], os.path.join(sys.argv[2], "plugins.txt"), list(m.PLUGIN_MASTERS), problems)',
   'eff = m.quality_effects()',
   'def grp(tag, recs):',
   '    body = b"".join(r.bytes() for r in recs)',
@@ -365,7 +369,7 @@ const MAKE = [
 try {
   // Stand-in masters: each dish in the file that made it, and the burnt meal's look.
   const byFile = {};
-  const looks = Object.keys(FINE).concat(['721e8:Skyrim.esm']);
+  const looks = Object.keys(FINE).filter(function (d) { return !SEASONED[d]; }).concat(['721e8:Skyrim.esm']);
   looks.forEach(function (d, i) { const f = d.split(':')[1]; (byFile[f] = byFile[f] || []).push([d, i]); });
   const masters = path.join(dir, 'Data');
   fs.mkdirSync(masters);
@@ -374,10 +378,15 @@ try {
       const own = f === 'Gourmet.esp' ? ['Skyrim.esm'] : (f === 'Skyrim.esm' ? [] : ['Skyrim.esm']);
       const alchs = byFile[f].map(function (x) {
         const sound = f === 'Gourmet.esp' && gourmetSound !== undefined ? gourmetSound : SOUND;
-        return dishRecord((own.length << 24) | parseInt(x[0].split(':')[0], 16), own, sound, x[1]);
+        return dishRecord((own.length << 24) | parseInt(x[0].split(':')[0], 16), own, sound, x[1], dishes[x[0]]);
       });
       fs.writeFileSync(path.join(masters, f), fakePlugin(own, alchs));
     }
+    // The five masters load whatever plugins.txt says, and Gourmet.esp after them.
+    ['Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm'].forEach(function (m) {
+      if (!byFile[m]) { fs.writeFileSync(path.join(masters, m), fakePlugin(m === 'Skyrim.esm' ? [] : ['Skyrim.esm'], [])); }
+    });
+    fs.writeFileSync(path.join(masters, 'plugins.txt'), '*Gourmet.esp\n');
   }
   writeMasters();
   const out = path.join(dir, 'quality.esp');
@@ -385,7 +394,7 @@ try {
   yes('5 python is on this machine', run !== null);
   if (run) {
     yes('5 the tool makes the records from the masters, every one of them', run.status === 0 &&
-      /^68 made$/m.test(run.stdout) && !/PROBLEM/.test(run.stdout));
+      run.stdout.split(/\r?\n/).includes((Object.keys(FINE).length + 1) + ' made') && !/PROBLEM/.test(run.stdout));
     if (run.status !== 0 || /PROBLEM/.test(run.stdout)) { console.log(run.stdout + run.stderr); }
     const made = readPlugin(fs.readFileSync(out));
     const by = checkRecords(made, '5');
@@ -407,7 +416,9 @@ try {
     // Gourmet.esp, so it cannot point at it, and the tool names every such dish.
     writeMasters(0x01000801);
     const stop = python(['-c', MAKE, TOOL, masters, out]);
-    const gourmetCount = Object.keys(FINE).filter(function (d) { return /Gourmet\.esp$/.test(d); }).length;
+    const gourmetCount = Object.keys(FINE).filter(function (d) {
+      return /Gourmet\.esp$/.test(SEASONED[d] ? SEASONED[d].of : d);
+    }).length;
     const named = stop && stop.status === 0 ? stop.stdout.split(/\r?\n/).filter(function (l) { return /^PROBLEM .*Gourmet\.esp.* which this plugin does not master$/.test(l); }).length : -1;
     yes('5 a dish whose look names Gourmet.esp\'s own record is a problem the tool names, every such dish (' + gourmetCount + ')',
       named === gourmetCount);
@@ -421,4 +432,4 @@ try {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

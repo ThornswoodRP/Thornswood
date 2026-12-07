@@ -17,11 +17,14 @@ const fs     = require('fs');
 const path   = require('path');
 const crypto = require('crypto');
 const { ROOT } = require('./base');
-const { INBOX, jsonFile, putFile, putJson } = require('./store');
+const { INBOX, PRAYERS, jsonFile, putFile, putJson } = require('./store');
 const { trimInbox } = require('./limits');
 const { GPENDING, GREPORTS, pruneRemovedUploads, UPMETA } = require('./uploads');
 const { BANS, bansNow, MODLOG, NOTES, PK } = require('./staff');
 const { sweepSignIns } = require('./signins');
+const { sweepLedger } = require('./ledger');
+const { sweepTakeBack } = require('./takeback');
+const { sweepPcs } = require('./pcs');
 const { sweepSignOuts } = require('./auth');
 const { pruneSessionLogs, retentionSay, sessionKey, sessionRows, slogFile,
   SLOGS, sweepSessions, writeSlogSet } = require('./sessions');
@@ -145,14 +148,14 @@ function stalePending(list, now) {
    not read (jsonFile answers its empty fallback for one, and an empty table
    changes nothing), and says a write that fails: the store and the counts,
    never what the rows hold (#2354). */
-function sweepInbox(now) {
-  const raw = jsonFile(INBOX, []);
+function sweepInbox(now, file = INBOX) {
+  const raw = jsonFile(file, []);
   const rows = Array.isArray(raw) ? raw : [];
   const kept = trimInbox(rows, now);
   const out = { rows: rows.length, kept: kept.length, written: false };
   if (kept.length === rows.length) return out;
-  out.written = putJson(INBOX, kept);
-  if (!out.written) retentionSay('inbox', { event: 'write-failed', rows: rows.length, kept: kept.length });
+  out.written = putJson(file, kept);
+  if (!out.written) retentionSay(path.basename(file), { event: 'write-failed', rows: rows.length, kept: kept.length });
   return out;
 }
 function sweepStaffRecords(now) {
@@ -408,9 +411,10 @@ function retentionSweep() {
   return { sessions, keptChat, sessionLogs: pruneSessionLogs(),
            trouble: sweepTrouble(now), pending: expirePending(now),
            removedUploads: pruneRemovedUploads(now),
-           signIns: sweepSignIns(now), signOuts: sweepSignOuts(now), inbox: sweepInbox(now),
+           signIns: sweepSignIns(now), signOuts: sweepSignOuts(now), inbox: sweepInbox(now), prayers: sweepInbox(now, PRAYERS),
            staff: sweepStaffRecords(now), moderationLog: sweepModLog(now),
-           galleryReports: sweepGalleryReports(now),
+           galleryReports: sweepGalleryReports(now), ledger: sweepLedger(now),
+           takeBack: sweepTakeBack(now), pcs: sweepPcs(now),
            restoreCopies: sweepRestoreCopies(now) };
 }
 setInterval(retentionSweep, RETENTION_EVERY_MS).unref?.();

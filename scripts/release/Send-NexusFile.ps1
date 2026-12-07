@@ -1,6 +1,8 @@
 <#
-  Send-NexusFile.ps1
+.SYNOPSIS
+  Uploads a new version of one of our files on Nexus Mods, in place of the version it has now, from a local archive (#2914).
 
+.DESCRIPTION
   Uploads a new version of one of our files on Nexus Mods, in place of the
   version it has now, from a local archive (#2914).
 
@@ -178,7 +180,7 @@ foreach ($f in $files) {
 function Latest($vs) {
   $live = @($vs | Where-Object { @('removed', 'archived') -notcontains [string](Get-NexusField $_ 'category') })
   if (-not $live.Count) { $live = @($vs) }
-  return ($live | Sort-Object { [DateTime](Get-NexusField $_ 'uploaded_at') } | Select-Object -Last 1)
+  return ($live | Sort-Object { [DateTimeOffset](Get-NexusField $_ 'uploaded_at') } | Select-Object -Last 1)
 }
 function Describe($f) {
   $l = Latest $byFile[[string](Get-NexusField $f 'id')]
@@ -257,15 +259,18 @@ if ($WhatIf) {
 
 Head 'Uploading'
 $said = { param($line) Say ('  ' + $line) }
+# This script can carry on from an upload, so its stop names -UploadId (#4495).
+$carryOn = 'Run the same command again with -UploadId {0} to carry on from the wait.'
 if ($UploadId) {
   Say ('  carrying on from upload ' + $UploadId)
-  $asked = Step { Wait-NexusUpload $UploadId $WaitSeconds }
+  $asked = Step { Wait-NexusUpload $UploadId $WaitSeconds $carryOn }
   Say ('  available, after ' + $asked + ' asks')
   $up = $UploadId
 }
 else {
-  $up = Step { Send-NexusUpload $facts $said $WaitSeconds }
+  $up = Step { Send-NexusUpload $facts $said $WaitSeconds { param($id) $script:Done.Add('upload ' + $id + ', started and not available yet, attached to nothing') } $carryOn }
 }
+$script:Done.Clear()
 $script:Done.Add('upload ' + $up + ' is processed and available, attached to nothing')
 
 Head 'The new version'

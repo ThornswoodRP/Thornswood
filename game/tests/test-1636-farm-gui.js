@@ -66,7 +66,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end, includeEnd) {
   const a = src.indexOf(start);
@@ -101,7 +101,7 @@ let tuning = null;
 try { tuning = eval('({' + gm.slice(tstart, tend + 6) + '})').farming; } catch (e) { tuning = null; }
 yes('the crop table, the farming and property blocks and the farming tuning are in the gamemode',
     !!cropCode && !!farmBlock && !!propBlock && !!tuning);
-if (!cropCode || !farmBlock || !propBlock || !tuning) { done(); }
+if (!cropCode || !farmBlock || !propBlock || !tuning) { done(); } else {
 
 // ================================================================ the server
 const clock = { t: Date.UTC(2026, 9, 4, 20, 0, 0) };
@@ -191,12 +191,16 @@ const box = {
   }
 };
 box.globalThis = box;
+// The look of the sown plots (#7472) is looked at again on a timer, which no
+// check here runs.
+box.setInterval = function () { return 0; };
+box.clearInterval = function () { };
 box.__thornswoodProgression = { has: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); },
                                 TABLE: { tuning: { farming: tuning } } };
-inDir(function () { vm.runInNewContext(cropCode + '\n' + farmBlock, box, { filename: 'gamemode.js farming' }); });
+inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + cropCode + '\n' + farmBlock, box, { filename: 'gamemode.js farming' }); });
 const F = box.__thornswoodFarming;
 yes('the farming block runs and publishes itself', !!F && typeof F.command === 'function');
-if (!F) { done(); }
+if (!F) { done(); } else {
 const CROPS = box.CROPS;
 
 const said = [];
@@ -216,7 +220,7 @@ function give(a, desc, n) { box.addItem(a, desc, n); }
 {
   const out = look(BRYNJA, P1);
   const l = lineOf(BRYNJA);
-  yes('L1 a look is answered on the line and not in the chat', out === '' && !!l && l.hex === hexOf(P1));
+  yes('L1 a look is answered on the line and not in the chat', out === '' && !!l && l.ref === hexOf(P1) + ':Skyrim.esm');
   yes('L1 the line says what is in the ground and whose farm it is: "' + (l && l.t) + '"',
       !!l && /Cabbage standing from before anybody farmed here/.test(l.t) && /Nobody holds this ground/.test(l.t));
   yes('L1 and offers the claim to a farmer on ground nobody holds', !!l && l.x === 'Claim this farm');
@@ -276,7 +280,7 @@ function give(a, desc, n) { box.addItem(a, desc, n); }
   look(KJELD, ROCK);
   yes('L7 so does a reference that is not a crop', lineOf(KJELD).t === '');
   word(KJELD, '/plot', ['zz']);
-  yes('L7 and an id that is not one', lineOf(KJELD).t === '' && lineOf(KJELD).hex === 'zz');
+  yes('L7 and an id that is not one', lineOf(KJELD).t === '' && lineOf(KJELD).ref === '');
   const out = word(KJELD, '/claim', [hexOf(ROCK)]);
   yes('L7 a claim at something that is not a crop claims nothing', /No plot within reach/.test(out));
 }
@@ -319,13 +323,16 @@ function give(a, desc, n) { box.addItem(a, desc, n); }
 {
   const sm = /function plotLineScript\(\) \{[\s\S]*?\n  \}\n/.exec(farmBlock);
   let script = '';
-  try { script = new Function(sm[0] + '\nreturn plotLineScript();')(); } catch (e) { script = ''; }
+  try { script = new Function('mp', require('../../tests/fixtures/form-desc-helpers') + sm[0] + '\nreturn plotLineScript();')(mp); } catch (e) { script = ''; }
   const G = {};
   const run = function (v, now) {
-    new Function('ctx', 'globalThis', 'Date', script)({ value: v }, G, { now: function () { return now; } });
+    // The crop comes by plugin (#6245); this game has Skyrim.esm first.
+    const sp = { Game: { getModByName: function (f) { return f === 'Skyrim.esm' ? 0 : 255; },
+      getLightModByName: function () { return 0xffff; } } };
+    new Function('ctx', 'globalThis', 'Date', script)({ value: v, sp: sp }, G, { now: function () { return now; } });
   };
-  run({ at: 5, hex: '12d', t: 'Cabbage growing.', e: '', x: 'Claim this farm' }, 1000);
-  run({ at: 5, hex: '12d', t: 'Cabbage growing.', e: '', x: 'Claim this farm' }, 8000);
+  run({ at: 5, ref: '12d:Skyrim.esm', t: 'Cabbage growing.', e: '', x: 'Claim this farm' }, 1000);
+  run({ at: 5, ref: '12d:Skyrim.esm', t: 'Cabbage growing.', e: '', x: 'Claim this farm' }, 8000);
   yes('L11 the script puts the answer where the plugin reads it, and a repeat does not restart its clock',
       !!G.thornswoodPlotLine && G.thornswoodPlotLine.hex === '12d' && G.thornswoodPlotLine.seen === 1000 &&
       G.thornswoodPlotLine.x === 'Claim this farm');
@@ -368,6 +375,8 @@ const CLIENT = {
   gameMenuOpen: liftFrom(front, 'function gameMenuOpen() {', '  '),
   busyMenuOpenNow: liftFrom(front, 'function busyMenuOpenNow(except) {', '  '),
   stampedMolds: liftFrom(front, 'function stampedMolds(pc, base) {', '  '),
+  // The client tables (#5191) are read through clientTable; the rig loads none.
+  clientTable: 'const clientTableSaid = {};\n' + liftFrom(front, 'function clientTable(name) {', '  '),
   menus: (function () {
     const a = front.indexOf('  const KEYBOARD_MENUS = [');
     const b = a < 0 ? -1 : front.indexOf('\n  ];\n', a);
@@ -416,7 +425,7 @@ function client() {
   };
   const body = [
     CLIENT.iniNumber, CLIENT.keyName, CLIENT.anyClaim, CLIENT.gameMenuOpen, CLIENT.menus,
-    CLIENT.busyMenuOpenNow,
+    CLIENT.busyMenuOpenNow, CLIENT.clientTable,
     'const LOCK_KEY = 45; const LOCK_NAME = keyName(LOCK_KEY);',
     "const MOLD_FILE = 'Thornswood-Content.esp'; const MOLD_ITEM = 0x15495; const DOOR_TYPE = 29;",
     'let moldBase = 0;',
@@ -541,3 +550,4 @@ try {
 }
 
 done();
+}}

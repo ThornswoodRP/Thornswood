@@ -39,7 +39,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function between(src, a, b) {
   const i = src.indexOf(a);
@@ -69,6 +69,10 @@ const FNS = {
   setChargen: fnOf('function setChargen(actorId, state) {'),
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   townsForPanel: fnOf('function townsForPanel() {'),
+  hallDoorForms: fnOf('function hallDoorForms() {'),
+  hallDoorView: fnOf('function hallDoorView(actorId) {'),
+  setHallDoorWalk: fnOf('function setHallDoorWalk(actorId, walking) {'),
+  activateHallDoor: fnOf('function activateHallDoor(refrId, actorId, baseDesc) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
   giveShift: fnOf('function giveShift(actorId) {'),
@@ -96,7 +100,7 @@ const missing = Object.keys(FNS).filter(function (k) { return !FNS[k]; })
   .concat(CHARGEN ? [] : ['CHARGEN']);
 yes('the chargen tick, its steps, its handle, the rules and the character block are where this reads them' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
-if (missing.length) { done(); }
+if (missing.length) { done(); } else {
 
 const HALL = new Function('return ' + HALL_SRC)();
 const PASSAGES = CHARGEN.towns;
@@ -153,7 +157,7 @@ function server(t0) {
     guard: function (name, fn) { return fn; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     setTimeout: function () { return 1; },
-    HALL: HALL, SHIFT: SHIFT, PASSAGES: PASSAGES, TOWN_BY_KEY: TOWN_BY_KEY,
+    HALL: HALL, SHIFT: SHIFT, PASSAGES: PASSAGES, TOWN_BY_KEY: TOWN_BY_KEY, CHARGEN: CHARGEN,
     CHARGEN_PROPERTY: PROP, CHARGEN_ENABLED: true,
     idOf: idOf,
     closeRaceMenu: function () { }, resolveArrival: function () { return null; },
@@ -166,7 +170,7 @@ function server(t0) {
   for (const n of NUMS) { ctx[n] = K[n]; }
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext('const firstSeen = new Map();\n' +
+  vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + 'const firstSeen = new Map();\nlet hallDoorRecords;\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') + HANDLE, ctx, { filename: 'gamemode.js chargen' });
   vm.runInContext(SPELLON, ctx, { filename: 'gamemode.js spellOn' });
   vm.runInContext(RULES, ctx, { filename: 'gamemode.js rules' });
@@ -331,8 +335,8 @@ yes('A6 a panel that went down without saying later is back within the thirty se
 
 {
   const v = stored(ME);
-  yes('A8 the reminder\'s write carries when it was asked, beside the panel and not in it',
-    typeof v.asked === 'number' && v.asked > 0 && !!v.panel && v.panel.asked === undefined);
+  yes('A8 the reminder\'s write carries its sent mark, beside the panel and not in it',
+    typeof v.sent === 'number' && v.sent > 0 && !!v.panel && v.panel.sent === undefined);
 }
 
 // ---------------------------------------- B. a redraw, on writeState itself --
@@ -351,8 +355,8 @@ let s = srv.C.stateOf(W);
   const one = stored(W);
   srv.C.writeState(W, srv.C.stateOf(W), true);
   const two = stored(W);
-  yes('B1 two redraws in the same millisecond with nothing changed each carry an ask, the second later',
-    typeof one.asked === 'number' && two.asked > one.asked);
+  yes('B1 two redraws in the same millisecond with nothing changed each carry a sent mark, the second later',
+    typeof one.sent === 'number' && two.sent > one.sent);
   yes('B1 and the panel on each is the same', JSON.stringify(one.panel) === JSON.stringify(two.panel));
   probe.value = one; me.script(probe);
   probe.value = one; me.script(probe);
@@ -361,21 +365,47 @@ let s = srv.C.stateOf(W);
 
   srv.C.writeState(W, srv.C.stateOf(W));
   const three = stored(W);
-  yes('B2 a write that is not a redraw carries no ask, and with nothing changed, no panel: the signature still holds it back',
-    three.asked === undefined && three.panel === undefined);
+  yes('B2 a write that is not a redraw, with nothing changed, carries no panel and no mark: the signature still holds it back',
+    three.sent === undefined && three.panel === undefined);
 
   srv.clock += 1000;
   srv.C.command('/pick', ['/pick', 'class', 'nosuchclass'], W, WPID, function () { });
   const four = stored(W);
-  yes('B3 a refusal is a redraw: it carries an ask beside the panel, and the note in it',
-    typeof four.asked === 'number' && four.asked > two.asked && !!four.panel && !!four.panel.note &&
-    four.panel.asked === undefined);
+  yes('B3 a refusal is a redraw: it carries a later mark beside the panel, and the note in it',
+    typeof four.sent === 'number' && four.sent > two.sent && !!four.panel && !!four.panel.note &&
+    four.panel.sent === undefined);
 }
 {
-  const before = stored(W).asked;
+  const before = stored(W).sent;
   srv = server(T0 + 3600000);
   srv.C.writeState(W, srv.C.stateOf(W), true);
-  yes('B4 after a restart the first redraw carries a later ask than the last one before it', stored(W).asked > before);
+  yes('B4 after a restart the first redraw carries a later mark than the last one before it', stored(W).sent > before);
+}
+
+// ------------------------------------- D. an unchanged value costs nothing (#4785) --
+{
+  // The script used to turn the whole value into text every frame to compare
+  // it with the last frame's. A frame whose value has the mark it last drew
+  // now does nothing at all.
+  const v = stored(ME);
+  const st = {};
+  let handed = 0, text = 0;
+  const probe = { state: st, value: v, sp: { browser: { executeJavaScript: function () { handed++; } } } };
+  const real = JSON.stringify;
+  JSON.stringify = function () { text++; return real.apply(JSON, arguments); };
+  try { for (let i = 0; i < 600; i++) { me.script(probe); } } finally { JSON.stringify = real; }
+  yes('D1 600 frames of one value draw it once and turn it into text once (was 600 times, ' +
+      real(v).length + ' characters each)', handed === 1 && text === 1);
+  const again = Object.assign({}, v);
+  probe.value = again;
+  JSON.stringify = function () { text++; return real.apply(JSON, arguments); };
+  try { me.script(probe); } finally { JSON.stringify = real; }
+  yes('D2 the same write handed over again as a fresh value, as the client does, is still not drawn twice',
+    handed === 1 && text === 1);
+  srv.C.writeState(ME, srv.C.stateOf(ME), true);
+  probe.value = stored(ME);
+  me.script(probe);
+  yes('D3 the next write is drawn', handed === 2);
 }
 
 // ------------------------------------------------------------ the wiring --
@@ -386,11 +416,12 @@ let s = srv.C.stateOf(W);
     /if \(!openCreation\(actorId\)\)/.test(FNS.chargenTick) && /const opened = openCreation\(actorId\);/.test(FNS.beginChoosing));
   yes('C2 beginCreation writes as a redraw',
     /function beginCreation\(actorId\) \{[\s\S]{0,700}writeState\(actorId, stateOf\(actorId\), true\);/.test(CHARACTER));
-  yes('C3 a redraw, and only a redraw, adds the ask, after the signature is worked out',
-    /var sig = drawn\(view\);[\s\S]{0,200}delete s\.asked;[\s\S]{0,900}if \(redraw\) \{ s\.asked = askedNow\(\); \}/.test(CHARACTER) &&
-    (CHARACTER.match(/\.asked = /g) || []).length === 1);
+  yes('C3 every write that carries a panel carries a new sent mark, after the signature is worked out, and one with no panel none',
+    /var sig = drawn\(view\);[\s\S]{0,900}s\.panel = view;\n\s*s\.sent = sentNow\(\);\n\s*\} else \{[\s\S]{0,200}delete s\.panel;\n\s*delete s\.sent;/.test(CHARACTER) &&
+    (CHARACTER.match(/\.sent = /g) || []).length === 1);
   yes('C4 no redraw of its own kind is left: the panel\'s refresh is a redraw like the rest',
     !/ASKED/.test(CHARACTER) && /if \(what === 'refresh'\) \{[\s\S]{0,300}writeState\(actorId, s, true\);/.test(CHARACTER));
 }
 
 done();
+}

@@ -32,6 +32,14 @@ namespace Thornswood
             "I have read and agree to the Rules",
         };
 
+        /// <summary>
+        /// What a screen reader says for each page's link, in the order of
+        /// Pages, which names its page: the words it shows are "Read them"
+        /// twice (#4693). The same as Acceptance.LinkNames in the launcher's
+        /// own terms window (#4329).
+        /// </summary>
+        public static readonly string[] LinkNames = { "Read the Terms and Conditions", "Read the Privacy Policy", "Read the Rules" };
+
         /// <summary>The age box, which sits above the three.</summary>
         public const string AgeWords = "I am 18 or over. Thornswood is an adult server.";
 
@@ -110,8 +118,7 @@ namespace Thornswood
         /// Writes Profile\accepted.json in the install. The site not answering
         /// is not a stop: the boxes were ticked whatever it says, and a page
         /// it did not answer for is recorded with an empty hash. A record that
-        /// cannot be written is said, and the install's own check of the
-        /// record then stops it before anything is installed.
+        /// cannot be written is (Write).
         /// </summary>
         public static void Record(string profileDir, DateTime at, Action<string> say)
         {
@@ -124,19 +131,37 @@ namespace Thornswood
                     try { shas[i] = PageSha(FetchPage(http, Pages[i])); }
                     catch (Exception e) when (e is HttpRequestException || e is System.Threading.Tasks.TaskCanceledException || e is JsonException)
                     {
-                        say("  The site did not answer for the " + Pages[i] + " page (" + e.Message + "), so its version is recorded empty.");
+                        say("  The site did not answer for the " + Pages[i] + " page (" + Failure.Why("InstallAgreements, " + Pages[i], e, "thornswood.net") + "), so its version is recorded empty.");
                         shas[i] = "";
                     }
                 }
             }
+            Write(profileDir, at, shas);
+        }
+
+        /// <summary>
+        /// Profile\accepted.json, written, or a stop that says why it was not.
+        ///
+        /// Until #4712 a write that failed was said in one line and setup went
+        /// on, so the steps' own check then stopped it with "Setup found no
+        /// note that you accepted", which blamed answers the person had just
+        /// given and sent them round again into the same failure. The stop is
+        /// here now, before the steps start, and it names the file, what
+        /// Windows refused and what to do.
+        /// </summary>
+        public static void Write(string profileDir, DateTime at, string[] shas)
+        {
+            string file = Path.Combine(profileDir, AcceptedFile);
             try
             {
                 Directory.CreateDirectory(profileDir);
-                File.WriteAllText(Path.Combine(profileDir, AcceptedFile), Json(at, shas), new UTF8Encoding(false));
+                File.WriteAllText(file, Json(at, shas), new UTF8Encoding(false));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                say("Could not note what you accepted: " + e.Message);
+                // The file is named once, in the lead; the reason says "it".
+                throw new InstallStop("Setup could not save what you accepted to " + file + ", so nothing was installed: " +
+                                      Failure.Say("InstallAgreements, noting what was accepted", e, "it"));
             }
         }
     }

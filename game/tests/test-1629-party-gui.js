@@ -144,6 +144,7 @@ function rig(opts) {
     'function furniturePress() { return false; }\n' +
     'function arrangePress() { return false; }\n' +
     'function deliverPress() { return false; }\n' +
+    'function returnFromHallWalk() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
     'function driverPress() { return false; }\n' +
@@ -272,12 +273,12 @@ function world() {
   function run(block) {
     new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
-      'JSON', 'isFinite', 'parseInt', require('../../tests/fixtures/ordinary-quest-items') + block)(
+      'JSON', 'isFinite', 'parseInt', 'WORLDSPACES', require('../../tests/fixtures/ordinary-quest-items') + block)(
       g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
       function () { return 1; }, function () { }, function (n, f) { return f; },
       function (id, line) { said.push({ to: id, line: line }); },
       function () { },
-      Math, Number, String, Object, Array, JSON, isFinite, parseInt);
+      Math, Number, String, Object, Array, JSON, isFinite, parseInt, new Set(['3c:Skyrim.esm']));
   }
   run(social);
   run(trade);
@@ -320,7 +321,7 @@ if (social && trade && branch) {
   yes('S1 P\'s line puts a party ask in front of the person looked at',
       !!o && o.kind === 'party' && o.from === 701);
   yes('S1 they are told to answer on the prompt', /Accept or refuse on the prompt/.test(w.last(B)));
-  yes('S1 and the asker is told it went', /^Asked Second\. They have \d+ seconds\./.test(w.last(A)));
+  yes('S1 and the asker is told it went', /^Asked a stranger\. They have \d+ seconds\./.test(w.last(A)));
 
   // Accept on the prompt.
   w.send(B, '/yes');
@@ -336,7 +337,7 @@ if (social && trade && branch) {
   // whatever the near list said when the key went down.
   w.send(A, '/party ff000004');
   yes('S3 the server will not ask somebody already in your party',
-      /^Second is already in your party\.$/.test(w.last(A)) && !w.soc.standingOffer(702));
+      /^A stranger is already in your party\.$/.test(w.last(A)) && !w.soc.standingOffer(702));
 
   // Anyone in the party can ask.
   w.send(B, '/party ff000005');
@@ -398,7 +399,7 @@ if (social && trade && branch) {
   // Every string in the gamemode that says /party is the bare word the
   // handler compares against: no line tells anybody to type it.
   const lits = (code(gm).match(/'[^'\n]*\/party[^'\n]*'/g) || []).filter(function (l, i, all) {
-    return all.indexOf(l) === i;
+    return all.indexOf(l) === i && l !== "'/party-action-v1'";
   });
   yes('W3 no line the gamemode says names /party' +
       (lits.length > 1 || (lits.length === 1 && lits[0] !== "'/party'") ? ' (' + lits.join(', ') + ')' : ''),
@@ -415,8 +416,9 @@ if (social && trade && branch) {
   const p = code(panel);
   yes('P1 the P panel sends Leave, Disband, Kick, Lead and Ask as the lines the server answers',
       /verb === 'leave'\) \{ net\('\/party leave'\); \}/.test(p) &&
-      /verb === 'disband'\) \{ net\('\/party disband'\); \}/.test(p) &&
-      /verb === 'kick'\) \{ net\('\/party kick ' \+ who\); \}/.test(p) &&
+      /verb === 'disband' \|\| verb === 'kick' \|\| verb === 'drop'/.test(p) &&
+      /confirmDestructive\(this, verb, who\)/.test(p) &&
+      /line: '\/party-action-v1 ' \+ verb \+ ' ' \+ intent.id \+ ' ' \+ intent.version/.test(p) &&
       /verb === 'lead'\) \{ net\('\/party lead ' \+ who\); \}/.test(p) &&
       /verb === 'ask'\) \{ net\('\/party ' \+ who\); \}/.test(p));
   yes('P2 Kick, Lead and Disband are drawn for the leader only',
@@ -436,4 +438,4 @@ if (social && trade && branch) {
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -49,9 +49,13 @@
   var shown = false;
   // What is typed in the problem box, kept across redraws (#3155).
   var problemDraft = '';
+  var prayerView = null;
+  var prayerDraft = '';
+  var prayerPending = false;
   var PROBLEM_MAX = 1000;
   var root = null;
   var topic = 'talking';
+  var topicButtons = null;
 
   /* A fresh install's keys: Thornswood.ini's, and the game's own E. */
   var keys = {
@@ -70,6 +74,8 @@
       return [
         k.chat + ' opens the chat box, and Escape gives the keyboard back to the game. ' +
           'A line typed there reaches the people near you.',
+        'With the box open, Page Up reads back through the last 50 lines and Page Down ' +
+          'comes forward again. Shutting the box goes back to the newest line.',
         'Hold ' + k.talk + ' to talk out loud. ' + k.voiceMode + ' steps your voice between a ' +
           'whisper, your normal voice and a yell, and each carries a different distance. ' +
           k.voiceLock + ' locks the microphone open until you press it again, for a song or ' +
@@ -160,8 +166,8 @@
     } },
     { id: 'help', title: 'Getting help', text: function (k) {
       return [
-        '/helpme and what is wrong reaches staff from here, stuck or otherwise. /report, ' +
-          'the person\'s name and what they did, reports somebody to staff and nobody else.',
+        '/helpme and what is wrong reaches staff. To report someone privately to staff, ' +
+          'type /report, the # number below their name or their full name, and what happened.',
         '/stuck, when you are wedged in the world, takes you back a few steps or to the ' +
           'nearest temple: once every 5 minutes, a 15 second wait in a fight, and every use ' +
           'is logged for staff. It does not move anybody out of a jail while a guard has a cell ' +
@@ -244,7 +250,7 @@
       '<div class="panel">' +
       '<h2>Help</h2>' +
       '<div class="nav" id="' + ID + '-nav"></div>' +
-      '<div class="body" id="' + ID + '-body"></div>' +
+      '<div class="body" id="' + ID + '-body" role="region"></div>' +
       '<div class="foot"><span id="' + ID + '-foot"></span><span style="flex:1"></span>' +
       '<button id="' + ID + '-settings">Settings</button>' +
       '<button id="' + ID + '-close">Close</button></div>' +
@@ -288,20 +294,39 @@
     var nav = root.querySelector('#' + ID + '-nav');
     var body = root.querySelector('#' + ID + '-body');
     var foot = root.querySelector('#' + ID + '-foot');
-    var html = '';
-    for (var i = 0; i < TOPICS.length; i++) {
-      html += '<button data-topic="' + TOPICS[i].id + '"' +
-              (TOPICS[i].id === topic ? ' class="go"' : '') + '>' + esc(TOPICS[i].title) + '</button>';
+    var settings = root.querySelector('#' + ID + '-settings');
+    nav.style.display = prayerView ? 'none' : '';
+    settings.hidden = !!prayerView;
+    root.querySelector('h2').textContent = prayerView ? 'Prayer to ' + prayerView.deity : 'Help';
+    if (prayerView) {
+      drawPrayer(body, foot);
+      return;
     }
-    nav.innerHTML = html;
-    var buttons = nav.querySelectorAll('button[data-topic]');
-    for (var b = 0; b < buttons.length; b++) {
-      buttons[b].onclick = function () {
-        topic = this.getAttribute('data-topic');
-        draw();
-      };
+    // The topics are static. Keep their actual buttons mounted so selecting
+    // one, or refreshing key names, cannot discard keyboard focus.
+    if (!topicButtons) {
+      var html = '';
+      for (var i = 0; i < TOPICS.length; i++) {
+        html += '<button id="' + ID + '-topic-' + TOPICS[i].id + '" data-topic="' + TOPICS[i].id + '">' +
+                esc(TOPICS[i].title) + '</button>';
+      }
+      nav.innerHTML = html;
+      topicButtons = nav.querySelectorAll('button[data-topic]');
+      for (var b = 0; b < topicButtons.length; b++) {
+        topicButtons[b].onclick = function () {
+          topic = this.getAttribute('data-topic');
+          draw();
+        };
+      }
+    }
+    for (var c = 0; c < topicButtons.length; c++) {
+      var current = topicButtons[c].getAttribute('data-topic') === topic;
+      topicButtons[c].className = current ? 'go' : '';
+      if (current) { topicButtons[c].setAttribute('aria-current', 'page'); }
+      else { topicButtons[c].removeAttribute('aria-current'); }
     }
     var t = find(topic) || TOPICS[0];
+    body.setAttribute('aria-labelledby', ID + '-topic-' + t.id);
     var out = '<p class="lead">' + esc(lead(keys)) + '</p>';
     var paras = t.text(keys);
     for (var p = 0; p < paras.length; p++) { out += '<p>' + esc(paras[p]) + '</p>'; }
@@ -318,7 +343,7 @@
       '<p>Say what went wrong and what you were doing. It goes on the board for the ' +
       'developers, with where you are standing and the logs of this game, which are ' +
       'sent when you close it.</p>' +
-      '<textarea id="' + ID + '-ptext" maxlength="' + PROBLEM_MAX + '">' + esc(problemDraft) + '</textarea>' +
+      '<textarea id="' + ID + '-ptext" aria-label="Problem report" maxlength="' + PROBLEM_MAX + '">' + esc(problemDraft) + '</textarea>' +
       '<div class="row"><button class="go" id="' + ID + '-psend">Send</button>' +
       '<span id="' + ID + '-psaid"></span></div>' +
       '</div>';
@@ -341,6 +366,53 @@
     };
   }
 
+  function drawPrayer(body, foot) {
+    body.removeAttribute('aria-labelledby');
+    var sent = prayerView.result === 'sent';
+    body.innerHTML = '<div class="problem"><p>Your prayer goes privately to the Aetherials.</p>' +
+      '<label id="' + ID + '-prayer-label" for="' + ID + '-prayer">Your prayer</label>' +
+      '<textarea id="' + ID + '-prayer" aria-labelledby="' + ID + '-prayer-label" maxlength="600"></textarea>' +
+      '<div class="row"><button class="go" id="' + ID + '-pray">Send prayer</button>' +
+      '<span role="status" id="' + ID + '-prayer-status"></span></div></div>';
+    foot.textContent = 'You can close this any time.';
+    var box = body.querySelector('textarea');
+    var button = body.querySelector('button');
+    var status = body.querySelector('#' + ID + '-prayer-status');
+    box.value = prayerDraft;
+    box.readOnly = sent || prayerPending;
+    button.disabled = sent || prayerPending;
+    status.textContent = sent ? 'Your prayer was saved for the Aetherials.' : (prayerView.result || '');
+    box.oninput = function () { prayerDraft = box.value; };
+    button.onclick = function () {
+      var text = prayerDraft.replace(/\s+/g, ' ').trim();
+      if (!text) { status.textContent = 'Write your prayer first.'; box.focus(); return; }
+      if (Date.now() >= prayerView.until) { status.textContent = 'Come back to the shrine to send your prayer.'; return; }
+      prayerPending = true;
+      box.readOnly = true;
+      button.disabled = true;
+      status.textContent = 'Sending your prayer.';
+      var sentView = prayerView;
+      window.setTimeout(function () {
+        if (!shown || prayerView !== sentView || !prayerPending) { return; }
+        prayerPending = false;
+        prayerView.result = 'Still waiting for a reply. You can try again.';
+        draw();
+      }, 12000);
+      tell('prayer ' + prayerView.id + ' ' + text);
+    };
+  }
+
+  function prayer(view) {
+    if (!view || typeof view.id !== 'string' || typeof view.deity !== 'string') { return; }
+    if (!prayerView || prayerView.id !== view.id) {
+      if (view.result) { return; }
+      prayerDraft = '';
+    }
+    prayerView = view;
+    prayerPending = false;
+    open();
+  }
+
   function open(which) {
     build();
     if (typeof which === 'string' && find(which)) { topic = which; }
@@ -348,12 +420,16 @@
     if (shown) { return; }
     shown = true;
     root.className = 'on';
+    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
 
   function close() {
     if (!shown) { return; }
     shown = false;
+    prayerView = null;
+    prayerDraft = '';
+    prayerPending = false;
     if (root) { root.className = ''; }
     tell('closed');
   }
@@ -374,7 +450,7 @@
   }
 
   window.thornswoodHelp = {
-    open: open, close: close, toggle: toggle, setKeys: setKeys,
+    open: open, close: close, toggle: toggle, setKeys: setKeys, prayer: prayer,
     isOpen: function () { return shown; }
   };
   build();

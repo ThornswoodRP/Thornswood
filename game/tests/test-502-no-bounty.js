@@ -5,18 +5,20 @@
 // removed in its entirety". Nothing Thornswood wrote adds a bounty; Skyrim's
 // own crime system does, in each person's game, through the faction that
 // tracks the crime. The front plugin sets all six ignore flags (murder,
-// assault, stealing, trespass, pickpocket, werewolf) on every faction that
-// tracks crime, once a game is loaded. scripts\dev\Build-CrimeTable.py reads
+// assault, stealing, trespass, pickpocket, werewolf, which cover crimes
+// against somebody of another crime faction) and "do not report crimes
+// against members" (#6718: without it a theft from a hold's own people was
+// still charged) on every faction that tracks crime, once a game is loaded. scripts\dev\Build-CrimeTable.py reads
 // the factions and every script out of the load order.
 //
 // This holds together:
 //   - the load order itself, when this machine has one: the script is run
 //     against it and must read exactly what game\data\crime-factions.json
 //     says, so the committed table is the load order and not an old reading;
-//   - the plugin's NO_BOUNTY_FACTIONS block and the json, the same factions,
+//   - the client table NO_BOUNTY_FACTIONS and the json, the same factions,
 //     every one of them tracking crime, and every hold's crime faction the
 //     gamemode knows among them, with the ones that carry their own amounts;
-//   - the plugin's noBounty, run against a stand-in Skyrim Platform: all six
+//   - the plugin's noBounty, run against a stand-in Skyrim Platform: all seven
 //     flags on every faction, read back, and the log line naming any faction
 //     that is missing or did not take them; it runs on loadGame, through guard;
 //   - the scripts: none that adds gold or jails somebody can run here, and a
@@ -39,6 +41,10 @@ function yes(what, cond) {
 
 const IGNORE = { murder: 0x80, assault: 0x100, stealing: 0x200, trespass: 0x400, pickpocket: 0x2000, werewolf: 0x10000 };
 const ALL = Object.keys(IGNORE).reduce(function (a, k) { return a | IGNORE[k]; }, 0);
+// Do not report crimes against members (#6718). The six above are crimes
+// against non-members only.
+const MEMBERS = 0x800;
+const SET = ALL | MEMBERS;
 const ADDS = ['modcrimegold', 'setcrimegold', 'setcrimegoldviolent', 'sendplayertojail'];
 const REPORTS = ['sendassaultalarm', 'sendstealalarm', 'sendtrespassalarm'];
 
@@ -51,7 +57,7 @@ yes('game/data/crime-factions.json is in the repo, written by the script',
     !!table && table.builtBy === 'scripts/dev/Build-CrimeTable.py' && !!table.factions && !!table.scripts);
 yes('scripts/dev/Build-CrimeTable.py is in the repo',
     fs.existsSync(path.join(REPO_DIR, 'scripts', 'dev', 'Build-CrimeTable.py')));
-yes('the json names the six ignore flags the plugin sets',
+yes('the json names the six ignore flags against non-members the plugin sets',
     !!table && !!table.ignoreFlags && Object.keys(table.ignoreFlags).length === 6 &&
     Object.keys(IGNORE).every(function (k) { return table.ignoreFlags[k] === '0x' + IGNORE[k].toString(16); }));
 
@@ -84,24 +90,28 @@ if (fs.existsSync(data) && fs.existsSync(plugins)) {
   console.log('      no load order on this machine (' + data + '), so the committed reading is what is checked');
 }
 
-/* ------------------------------------------- the json and the plugin block */
-const START = '  // ==== NO_BOUNTY_FACTIONS, generated ====';
+/* -------------------------------------------- the json and the client table */
+// The list is a plugin of its own since #5191 (scripts/dev/ClientTables.js),
+// which noBounty reads as clientTable('NO_BOUNTY_FACTIONS') when it runs.
+const START = '  const IGNORE_CRIMES = ';
 const END = "  sp.on('loadGame', guard('no bounty', noBounty));";
 const a = front.indexOf(START);
 const b = front.indexOf(END);
-yes('the front plugin carries the generated block and the function after it', a >= 0 && b > a);
+yes('the front plugin carries noBounty and its crimes', a >= 0 && b > a);
 yes('they are in the plugin once', front.indexOf(START, a + 1) < 0 && front.indexOf(END, b + 1) < 0);
 yes('the kill-only list it replaces is gone', front.indexOf('KILL_CRIME_FACTIONS') < 0 && front.indexOf('noKillBounty') < 0);
 const body = (a >= 0 && b > a) ? front.slice(a, b) : '';
+yes('noBounty reads the client table, and the plugin holds no copy of it',
+    /const NO_BOUNTY_FACTIONS = clientTable\('NO_BOUNTY_FACTIONS'\);/.test(body) && front.indexOf('NO_BOUNTY_FACTIONS = [') < 0);
 
 let rows = null;
-try { rows = new Function(body.slice(0, body.indexOf('  function noBounty(')) + '\nreturn NO_BOUNTY_FACTIONS;')(); } catch (e) { rows = null; }
-yes('the block is a list of [form id, plugin, editor id]', Array.isArray(rows) && rows.length > 0 &&
+try { rows = require('../../scripts/dev/ClientTables.js').read('NO_BOUNTY_FACTIONS'); } catch (e) { rows = null; }
+yes('the table is a list of [form id, plugin, editor id]', Array.isArray(rows) && rows.length > 0 &&
     rows.every(function (r) { return Array.isArray(r) && r.length === 3 && Number.isInteger(r[0]) &&
                                      typeof r[1] === 'string' && typeof r[2] === 'string'; }));
 const descs = (rows || []).map(function (r) { return r[0].toString(16) + ':' + r[1]; });
 const fromJson = table ? Object.keys(table.factions).sort() : [];
-yes('the block and the json list the same factions (' + descs.length + ')',
+yes('the table and the json list the same factions (' + descs.length + ')',
     descs.slice().sort().join(',') === fromJson.join(','));
 yes('and give each the same editor id', (rows || []).every(function (r) {
   const j = table && table.factions[r[0].toString(16) + ':' + r[1]];
@@ -200,7 +210,7 @@ function run(opts) {
     }
   };
   const say = function (t) { logged.push(t); };
-  const fn = new Function('sp', 'say', body + '\nreturn noBounty;')(sp, say);
+  const fn = new Function('sp', 'say', 'clientTable', body + '\nreturn noBounty;')(sp, say, function () { return rows; });
   fn();
   return { flags: flags, logged: logged };
 }
@@ -212,7 +222,10 @@ if (r) {
   const every = descs.filter(function (d) { return ((r.flags[d] || 0) & ALL) === ALL; });
   yes('every faction on the list now ignores all six crimes (' + every.length + ' of ' + descs.length + ')',
       every.length === descs.length);
-  yes('no other flag is touched', Object.keys(r.flags).every(function (k) { return r.flags[k] === ALL; }));
+  const members = descs.filter(function (d) { return ((r.flags[d] || 0) & MEMBERS) === MEMBERS; });
+  yes('and reports no crime against its own members either, which the six do not cover (' +
+      members.length + ' of ' + descs.length + ')', members.length === descs.length);
+  yes('no other flag is touched', Object.keys(r.flags).every(function (k) { return r.flags[k] === SET; }));
   yes('the log says all of them took it', r.logged.length === 1 &&
       r.logged[0].indexOf(descs.length + ' of ' + descs.length + ' crime factions now ignore') >= 0 &&
       r.logged[0].indexOf('REFUSED') < 0);
@@ -253,4 +266,4 @@ yes('no gamemode, plugin or page code adds a bounty or raises an alarm', adds.le
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

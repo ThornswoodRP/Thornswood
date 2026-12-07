@@ -23,7 +23,9 @@
   and how much each kind holds, keeps the newest of each kind, and removes the
   rest. -IncludeNewest removes the newest ones too, but only once a nightly
   backup newer than each has been made (C:\Thornswood-Backup), so the last copy
-  of anything goes only after a backup holds it.
+  of anything goes only after a backup holds it. The backup it looks for is
+  the encrypted one the nightly run keeps, thornswood-<stamp>.zip.enc: a plain
+  .zip is a -Plain run, which is never a kept backup (#4852).
 
   WHAT IT REFUSES.
     - anywhere that is not the box: a Windows workstation, which a gaming PC
@@ -34,7 +36,7 @@
     - anything not named as above
   -WhatIf lists and adds up, and removes nothing.
 
-  tests\test-clear-world-copies.ps1 runs it against scratch folders.
+  scripts\tests\test-clear-world-copies.ps1 runs it against scratch folders.
 #>
 param(
     [switch]$WhatIf,
@@ -110,10 +112,14 @@ foreach ($g in @($found | Group-Object Kind | Sort-Object Name)) {
 }
 Say ('  all together ' + $found.Count + ' folder(s), ' + (MB $total))
 
-# The newest nightly backup, for -IncludeNewest.
+# The newest nightly backup, for -IncludeNewest. A kept nightly backup is
+# thornswood-<stamp>.zip.enc. A plain thornswood-<stamp>.zip is a -Plain run,
+# which vps-nightly-backup.ps1 says is never a backup that is kept, so it does
+# not count, and neither does a .partial the encryption is still writing.
 $lastBackup = $null
 if (Test-Path -LiteralPath $BackupDir) {
-    $z = @(Get-ChildItem -LiteralPath $BackupDir -File -Filter 'thornswood-*.zip' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+    $z = @(Get-ChildItem -LiteralPath $BackupDir -File -Filter 'thornswood-*.zip.enc' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip\.enc$' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
     if ($z.Count) { $lastBackup = $z[0].LastWriteTime }
 }
 
@@ -123,7 +129,7 @@ foreach ($g in @($found | Group-Object Kind)) {
     $newest = $sorted[0]
     if ($IncludeNewest -and $lastBackup -and $lastBackup -gt $newest.At) { $go += $sorted }
     else {
-        if ($IncludeNewest) { Say ('  kept ' + $newest.Path + ': no backup newer than it yet') }
+        if ($IncludeNewest) { Say ('  kept ' + $newest.Path + ': no encrypted nightly backup newer than it yet') }
         else { Say ('  kept ' + $newest.Path + ', the newest ' + $g.Name + ', until a backup has run') }
         $go += @($sorted | Select-Object -Skip 1)
     }

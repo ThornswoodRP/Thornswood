@@ -195,6 +195,8 @@ function world(opts) {
     'isVein', 'mineOre', 'loot', 'milk', 'log', 'ITEMS', 'floraHanded', 'isChurn', 'churn',
     'HARVESTS_BY_BASE', 'HARVESTS', 'isStation', 'GATHER_UNRANKED', 'isHive', 'hive'];
   const body = "'use strict';\n" + 'function economyGathered() { }\n' +
+    // At the thing pressed: test-4795-gather-reach.js holds the reach (#4795).
+    'function withinResourceReach() { return true; }\n' +
     [parts.coolBlock, parts.waitLine, parts.nestsLine,
      parts.waitWord, parts.isChickenNest, parts.collectEgg, parts.plantAt].filter(Boolean).join('\n') + '\n' +
     'const onActivate = ' + (parts.handler || 'null') + ';\n' +
@@ -386,4 +388,4 @@ function readJson(file) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

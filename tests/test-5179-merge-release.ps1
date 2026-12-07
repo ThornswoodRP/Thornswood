@@ -16,6 +16,10 @@
       is none, never velopack or main, the two Velopack packages); and the
       Release before read from a planted list: drafts and other tags skipped,
       a manifest that names another tag refused.
+      Resolve-ContentBuiltCommit (#7050): a Content build's success releases
+      the merge the box built, named by its draft, when main moved on
+      during the build, and main as it is when the build is main's, reused
+      from older inputs, not held by main, or not named whole.
     - New-SignedManifest.ps1 -Add and -LauncherVersion: the parts it may add,
       each a list, refused for an unknown part, a missing file, two files of
       one name in a part or across parts, an agent Release, or a launcher
@@ -149,6 +153,22 @@ try {
     Yes '  or the game files did' (Test-MergeReleaseVelopack -LauncherVersion '2026.1031.1915' -GameZipSha256 'g2' -Previous $prev)
     Yes '  or there is no Release before' (Test-MergeReleaseVelopack -LauncherVersion '2026.1031.1915' -GameZipSha256 'g1')
     Yes '  and not when neither moved, so the launcher before is carried' (-not (Test-MergeReleaseVelopack -LauncherVersion '2026.1031.1915' -GameZipSha256 'G1' -Previous $prev))
+    # The files beside Game against those of the package dev is on (#6298).
+    function SF([string[]]$pairs) { [pscustomobject]@{ schema = 1; commit = 'c'; channel = 'dev'; files = @($pairs | ForEach-Object { $a = $_ -split '=', 2; [pscustomobject]@{ path = $a[0]; size = 1; sha256 = $a[1] } }) } }
+    $sfBefore = SF @('config.json=c1', 'profile/plugins.txt=p7', 'profile/loadorder.txt=l7')
+    Yes 'a new reference load order alone is a new package' (Test-MergeReleaseSetupChanged -SetupFiles (SF @('config.json=c1', 'profile/plugins.txt=p8', 'profile/loadorder.txt=l8')) -Before $sfBefore)
+    Yes '  and the same files in another order with the hex in capitals are not' (-not (Test-MergeReleaseSetupChanged -SetupFiles (SF @('profile/loadorder.txt=L7', 'config.json=c1', 'profile/plugins.txt=P7')) -Before $sfBefore))
+    Yes '  a file added is, and a package that lists none is' ((Test-MergeReleaseSetupChanged -SetupFiles (SF @('config.json=c1', 'profile/plugins.txt=p7', 'profile/loadorder.txt=l7', 'applied.txt=a1')) -Before $sfBefore) -and
+        (Test-MergeReleaseSetupChanged -SetupFiles $sfBefore))
+    $threw = $false; try { [void](Test-MergeReleaseSetupChanged -SetupFiles (SF @())) } catch { $threw = $true }
+    Yes '  and a list that names no file stops it' $threw
+    $devRels = @(
+        [pscustomobject]@{ tag_name = 'build-1.3.9'; draft = $false; published_at = '2026-11-16T03:00:00Z'; assets = @([pscustomobject]@{ name = 'releases.dev.json' }) },
+        [pscustomobject]@{ tag_name = 'build-1.3.11'; draft = $false; published_at = '2026-11-16T04:00:00Z'; assets = @([pscustomobject]@{ name = 'game.zip' }) },
+        [pscustomobject]@{ tag_name = 'build-1.3.10'; draft = $false; published_at = '2026-11-16T03:30:00Z'; assets = @([pscustomobject]@{ name = 'releases.dev.json' }) },
+        [pscustomobject]@{ tag_name = 'build-1.3.12'; draft = $true; published_at = $null; assets = @([pscustomobject]@{ name = 'releases.dev.json' }) })
+    Yes 'the package dev is on is the newest published Release with dev''s feed' ([string](Get-MergeReleaseDevPackage -Releases $devRels).tag_name -eq 'build-1.3.10' -and
+        $null -eq (Get-MergeReleaseDevPackage -Releases @($devRels[1])))
 
     # ---- the Release before -----------------------------------------------------------
     $rd = Join-Path $tmp 'releases'
@@ -202,9 +222,52 @@ try {
     Yes '  and a Release with none has none' ($null -eq (Get-VelopackFullOf -Release ([pscustomobject]@{ tag_name = 'x'; assets = @() }) -Channel dev))
     $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))
     Yes 'merge-release.yml takes the delta''s base from dev''s newest Release by its time, only when numbered below this one, and never by vpk download' (
-        $wf -notmatch 'vpk download github' -and $wf -match 'Get-VelopackFullOf -Release \$before\[0\] -Channel dev' -and
-        $wf -match '\[version\]\$was\.Version -lt \[version\]\$env:VERSION' -and $wf -match "Sort-Object \{ \`$_\.published_at \} -Descending")
+        $wf -notmatch 'vpk download github' -and $wf -match 'Get-VelopackFullOf -Release \$on -Channel dev' -and $wf.Contains('$on = Get-MergeReleaseDevPackage -Releases $rels') -and
+        $wf -match '\[version\]\$was\.Version -lt \[version\]\$env:VERSION' -and
+        [IO.File]::ReadAllText((Join-Path $Repo 'scripts/release/MergeRelease.ps1')) -match "Sort-Object \{ \`$_\.published_at \} -Descending")
 
+    # ---- which merge a finished content build releases (#7050) ---------------------
+    $asked = '1' * 40; $builtC = '2' * 40; $head = '3' * 40; $key = ('ab' * 32)
+    function CEv([string]$desc, $payload = $null, [string]$envName = 'Content', [string]$state = 'success') {
+        if ($null -eq $payload) { $payload = [pscustomobject]@{ content = $key; server = 'dev'; commit = $asked } }
+        [pscustomobject]@{ deployment = [pscustomobject]@{ environment = $envName; payload = $payload }; deployment_status = [pscustomobject]@{ state = $state; description = $desc } }
+    }
+    $cDraft = [pscustomobject]@{ tag_name = "content-dev-$key"; draft = $true; target_commitish = $builtC }
+    $order = @($asked, $builtC, $head)
+    $afterOk = { param($Base, $Commit) $order.IndexOf($Commit) -ge $order.IndexOf($Base) }
+    $desc = "built $($key.Substring(0, 12)) from $($builtC.Substring(0, 7))"
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk
+    Yes 'a Content build''s success releases the merge the box built, named whole by its draft, when main moved on during the build (#7050)' ($r.Commit -eq $builtC -and $r.Why -match 'main moved on')
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk -HeadContentKey $key
+    Yes 'a newer merge with the same content inputs supplies the code and tests for release' ($r.Commit -eq $head)
+    $otherKey = $key.Substring(0, 12) + ('f' * 52)
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk -HeadContentKey $otherKey
+    Yes 'an equal short key never substitutes for matching content inputs' ($r.Commit -eq $builtC)
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc ([pscustomobject]@{ content = $key; server = 'dev'; commit = $asked } | ConvertTo-Json -Compress)) -Head $head -Releases @($cDraft) -After $afterOk
+    Yes '  and so it does when GitHub hands the payload over as a string' ($r.Commit -eq $builtC)
+    $r = Resolve-ContentBuiltCommit -Event (CEv "built $($key.Substring(0, 12)) from 3333333") -Head $head -Releases @([pscustomobject]@{ tag_name = "content-dev-$key"; draft = $true; target_commitish = $head }) -After $afterOk
+    Yes '  and releases main as it is when the box built main as it is' ($r.Commit -eq $head)
+    $oldAfter = { param($Base, $Commit) if ($Base -eq $asked -and $Commit -eq $builtC) { $false } else { $true } }
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $oldAfter
+    Yes '  and never a build the box reused from before the commit that asked, which would put an older merge out' ($r.Commit -eq $head -and $r.Why -match 'from before')
+    $notHeld = { param($Base, $Commit) if ($Commit -eq $head) { $false } else { $true } }
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $notHeld
+    Yes '  nor one main does not hold' ($r.Commit -eq $head -and $r.Why -match 'does not hold')
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @() -After $afterOk
+    Yes '  with no draft of the build it releases main as it is, and says why' ($r.Commit -eq $head -and $r.Why -match '0 drafts')
+    $r = Resolve-ContentBuiltCommit -Event (CEv "built $($key.Substring(0, 12)) from 4444444") -Head $head -Releases @($cDraft) -After $afterOk
+    Yes '  and so it does when the draft targets another commit than its status names' ($r.Commit -eq $head -and $r.Why -match 'not the 4444444')
+    $r = Resolve-ContentBuiltCommit -Event (CEv 'not built: Build-Content ended with exit 1') -Head $head -Releases @($cDraft) -After $afterOk
+    Yes '  and when the status names no build' ($r.Commit -eq $head -and $r.Why -match 'names no build')
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc $null 'Dev') -Head $head -Releases @($cDraft) -After $afterOk
+    Yes '  and a run a push or another Deployment started releases its own commit' ($r.Commit -eq $head -and $r.Why -match 'not started by a content build')
+    $r = Resolve-ContentBuiltCommit -Event ([pscustomobject]@{ ref = 'refs/heads/main' }) -Head $head -After $afterOk
+    Yes '  as does a push, whose event has no Deployment' ($r.Commit -eq $head)
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc ([pscustomobject]@{ content = $key; server = 'dev'; commit = 'nope' })) -Head $head -Releases @($cDraft) -After $afterOk
+    Yes '  and a Content Deployment that names no commit releases main as it is' ($r.Commit -eq $head)
+    $mainDraft = [pscustomobject]@{ tag_name = "content-main-$key"; draft = $true; target_commitish = $builtC }
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($mainDraft) -After $afterOk
+    Yes '  and only the draft of the Deployment''s own server names the build' ($r.Commit -eq $head)
     # ---- main's launcher package, for promote-main.yml (#5181) ---------------------
     Yes 'build tags order by their number' ((Get-MergeReleaseOrder 'build-1.3.27') -gt (Get-MergeReleaseOrder 'build-1.3.21') -and
         (Get-MergeReleaseOrder 'build-1.3.100') -gt (Get-MergeReleaseOrder 'build-1.3.99') -and (Get-MergeReleaseOrder 'main-build-1.3.21') -eq -1)
@@ -409,7 +472,27 @@ try {
     $rc2 = $LASTEXITCODE
     $z1 = Join-Path $tmp 'g1/game.zip'; $z2 = Join-Path $tmp 'g2/game.zip'
     Yes 'Build-GameFiles.ps1 writes game.zip and game-files.json' ($rc1 -eq 0 -and $rc2 -eq 0 -and (Test-Path -LiteralPath $z1) -and (Test-Path -LiteralPath (Join-Path $tmp 'g1/game-files.json')))
-    Yes '  the same bytes when built twice, whatever the files'' times' ((Test-Path -LiteralPath $z2) -and (Sha $z1) -eq (Sha $z2) -and (Sha (Join-Path $tmp 'g1/game-files.json')) -eq (Sha (Join-Path $tmp 'g2/game-files.json')))
+    $sameGame = (Test-Path -LiteralPath $z2) -and (Sha $z1) -eq (Sha $z2) -and (Sha (Join-Path $tmp 'g1/game-files.json')) -eq (Sha (Join-Path $tmp 'g2/game-files.json'))
+    if (-not $sameGame) {
+        $j1 = Join-Path $tmp 'g1/game-files.json'; $j2 = Join-Path $tmp 'g2/game-files.json'
+        if ((Sha $j1) -ne (Sha $j2)) {
+            Write-Host "    game-files.json differs: g1 sha $(Sha $j1) vs g2 sha $(Sha $j2)"
+        }
+        if ((Test-Path -LiteralPath $z2) -and (Sha $z1) -ne (Sha $z2)) {
+            $b1 = [IO.File]::ReadAllBytes($z1); $b2 = [IO.File]::ReadAllBytes($z2)
+            $firstDiff = -1
+            $minLen = [Math]::Min($b1.Length, $b2.Length)
+            for ($idx = 0; $idx -lt $minLen; $idx++) {
+                if ($b1[$idx] -ne $b2[$idx]) { $firstDiff = $idx; break }
+            }
+            if ($firstDiff -ge 0) {
+                Write-Host ("    game.zip differs at byte {0} (0x{0:x}): 0x{1:x2} in g1 vs 0x{2:x2} in g2 (len {3} vs {4})" -f $firstDiff, $b1[$firstDiff], $b2[$firstDiff], $b1.Length, $b2.Length)
+            } else {
+                Write-Host ("    game.zip differs in length: {0} vs {1}" -f $b1.Length, $b2.Length)
+            }
+        }
+    }
+    Yes '  the same bytes when built twice, whatever the files'' times' $sameGame
     $list = [IO.File]::ReadAllText((Join-Path $tmp 'g1/game-files.json')) | ConvertFrom-Json
     $paths = @($list.files | ForEach-Object { $_.path })
     Yes '  the list is sorted by path, in forward slashes, with each file''s sha256' (($paths -join ',') -eq 'Data/Platform/Plugins/x.dll,Data/a.esp,Data/b.esp,skse64_loader.exe' -and
@@ -462,6 +545,7 @@ try {
     $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))
     Yes 'merge-release.yml runs on main for the game, the launcher, the records and the bot pass' ($wf -match "(?m)^\s+branches: \[main\]\s*$" -and
         $wf -match "(?m)^\s+- 'game/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'launcher/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'records/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'scripts/bot/Bot-Pass\.js'\s*$")
+    Yes 'a change to the recipe table builder triggers a release' ($wf -match "(?m)^\s+- 'scripts/dev/Build-RecipeTable\.ps1'\s*$")
     $self = @('Build-GameFiles.ps1', 'Build-SetupFiles.ps1', 'Source-Notice.ps1', 'MergeRelease.ps1', 'New-SignedManifest.ps1', 'Build-Launcher.ps1', 'Go.ps1', 'Build-Front.ps1') | Where-Object { $wf -notmatch ("(?m)^\s+- 'scripts/release/" + [regex]::Escape($_) + "'\s*$") }
     Yes ('  and for the scripts it runs that decide what is built' + $(if ($self) { ': not ' + ($self -join ', ') } else { '' })) (-not $self)
     Yes '  and for a new step after a deploy, carried as the part after with the gate''s verbs (#5186)' ($wf -match "(?m)^\s+- 'deploy/after/\*\.json'\s*$" -and
@@ -469,7 +553,8 @@ try {
     # A run in progress is never cancelled (#6008): with merges landing every
     # 5 minutes and a release taking 10, cancelling meant no release at all
     # (22 runs cancelled in a row on 12 Nov). GitHub keeps the newest waiting.
-    Yes '  in the release environment, on main only, one run at a time, a newer merge waiting for the run in progress (#6008)' ($wf -match '(?m)^\s+environment: release\s*$' -and $wf.Contains("if: `${{ github.ref == 'refs/heads/main' }}") -and $wf -match '(?m)^\s+group: merge-release\s*$' -and $wf -match '(?m)^\s+cancel-in-progress: false\s*$')
+    # On the release job (#5191), after the content job finds the box's build.
+    Yes '  in the release environment, on main only, after the box''s content build is found, one run at a time, a newer merge waiting for the run in progress (#6008)' ($wf -match '(?m)^\s+environment: release\s*$' -and $wf.Contains("if: `${{ github.ref == 'refs/heads/main' && ") -and $wf -match '(?m)^\s+needs: content\s*$' -and $wf -match '(?m)^\s+group: merge-release\s*$' -and $wf -match '(?m)^\s+cancel-in-progress: false\s*$' -and $wf -notmatch '(?m)^\s+cancel-in-progress: true\s*$')
     # GitHub refuses the run's token a tag on a commit whose workflow files
     # differ from main's (probe runs 41375894899 and 41376016183, #5398), so
     # a merge main has moved past is published only when its workflow files
@@ -480,9 +565,9 @@ try {
     # Deployments.
     $newestStep = if ($newestAt -gt 0 -and $publishAt -gt $newestAt) { $wf.Substring($newestAt, $publishAt - $newestAt) } else { '' }
     Yes 'main''s newest merge is published' ($newestAt -gt 0 -and $publishAt -gt $newestAt -and
-        $wf.Contains('gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha') -and $wf.Contains("if ([string]`$head -eq `$env:GITHUB_SHA) { Add-Content -LiteralPath `$env:GITHUB_OUTPUT -Value 'release=yes'; exit 0 }") -and
+        $wf.Contains('gh api "repos/$($env:GITHUB_REPOSITORY)/commits/main" --jq .sha') -and $wf.Contains("if ([string]`$head -eq `$env:RELEASE_SHA) { Add-Content -LiteralPath `$env:GITHUB_OUTPUT -Value 'release=yes'; exit 0 }") -and
         ([regex]::Matches($wf, [regex]::Escape("if: `${{ steps.newest.outputs.release == 'yes'"))).Count -eq 5)
-    Yes '  and so is a merge main moved past, only when no workflow file differs between it and main, and fewer than 300 files do' ($newestStep.Contains('compare/$($env:GITHUB_SHA)...$head') -and
+    Yes '  and so is a merge main moved past, only when no workflow file differs between it and main, and fewer than 300 files do' ($newestStep.Contains('compare/$($env:RELEASE_SHA)...$head') -and
         $newestStep.Contains("Where-Object { `$_ -like '.github/workflows/*' }") -and $newestStep.Contains('if ($files.Count -lt 300 -and -not $flows.Count) {'))
     # A merge outside the paths above starts no run, so it cancels nothing and
     # releases nothing: the site fix #5451 was built and dropped that way on
@@ -514,7 +599,7 @@ try {
     }
     Yes 'the notes step''s script is found in merge-release.yml' ($step.Count -gt 3 -and ($step -join "`n").Contains('Collect-ReleaseNotes.ps1'))
     $pwsh = (Get-Process -Id $PID).Path
-    $stepEnv = 'RUNNER_TEMP', 'GITHUB_OUTPUT', 'GITHUB_SHA', 'GITHUB_REPOSITORY', 'SINCE', 'QUIET_NOTE'
+    $stepEnv = 'RUNNER_TEMP', 'GITHUB_OUTPUT', 'GITHUB_SHA', 'RELEASE_SHA', 'GITHUB_REPOSITORY', 'SINCE', 'QUIET_NOTE'
     $before = @{}; foreach ($v in $stepEnv) { $before[$v] = [Environment]::GetEnvironmentVariable($v) }
     foreach ($case in @(@{ Code = 0; Ok = $true; Says = 'a note' }, @{ Code = 3; Ok = $true; Says = 'nothing to tell' }, @{ Code = 2; Ok = $false; Says = 'a pull request with no line' }, @{ Code = 1; Ok = $false; Says = 'GitHub unread' })) {
         $w = Join-Path $tmp ('notes-step-' + $case.Code)
@@ -523,7 +608,7 @@ try {
         $out = Join-Path $w 'github-output'; Put $out ''
         $file = Join-Path $w 'step.ps1'
         Put $file ("`$ErrorActionPreference = 'stop'`n" + ($step -join "`n") + "`nif ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit `$LASTEXITCODE }`n")
-        $env:RUNNER_TEMP = $rt; $env:GITHUB_OUTPUT = $out; $env:GITHUB_SHA = $commit; $env:GITHUB_REPOSITORY = 'ThornswoodRP/Thornswood'; $env:SINCE = ''
+        $env:RUNNER_TEMP = $rt; $env:GITHUB_OUTPUT = $out; $env:GITHUB_SHA = $commit; $env:RELEASE_SHA = $commit; $env:GITHUB_REPOSITORY = 'ThornswoodRP/Thornswood'; $env:SINCE = ''
         $env:QUIET_NOTE = 'Various bug fixes and improvements'
         Push-Location $w
         try { $null = & $pwsh -NoProfile -command ". '$file'" 2>&1; $code = $LASTEXITCODE } finally { Pop-Location }
@@ -553,6 +638,14 @@ try {
     Yes 'the game files are built first, against the Release before''s list held to its manifest (#4825)' ($gameAt -gt 0 -and $launcherAt -gt $gameAt -and
         $wf.Contains("gh release download `$env:PREVIOUS -R `$env:GITHUB_REPOSITORY -p 'game-files.json'") -and $wf.Contains("`$a['PreviousList'] = `$plist") -and
         $wf.Contains('is not the one its manifest names'))
+    $setupAt = $wf.IndexOf('- name: Build the files the install reads beside the game files')
+    Yes 'the setup files are built on every run before the launcher step, which builds a package when dev''s differ from the package dev is on (#6298)' (
+        $setupAt -gt $gameAt -and $launcherAt -gt $setupAt -and -not $wf.Substring($setupAt, 900).Contains('if: ${{') -and
+        $wf.Contains('SETUP_DEV_LIST: ${{ steps.setup.outputs.dev_list }}') -and
+        $wf.Contains('$setupMoved = Test-MergeReleaseSetupChanged -SetupFiles $setupNow -Before $setupBefore') -and
+        $wf.Contains("-p 'manifest.json' -p 'setup-files.dev.json'") -and $wf.Contains('is not the one its manifest names') -and
+        $wf.Contains('$on = Get-MergeReleaseDevPackage -Releases $rels') -and
+        $wf -match "(?m)^\s+- 'scripts/release/Reference-List\.ps1'\s*$")
     Yes 'the setup files are built for dev and for main' ($wf.Contains("foreach (`$ch in 'dev', 'main')") -and
         $wf.Contains("Build-SetupFiles.ps1 -Out `$out -GameRoot (Join-Path `$env:RUNNER_TEMP 'game-root') -Channel `$ch") -and $wf.Contains('"setup-files.$ch.json"'))
     Yes 'Velopack is pinned and packs both channels from the same files, signing its programs only' ($wf -match "VPK_VERSION: '\d+\.\d+\.\d+'" -and $wf.Contains('--channel $ch') -and
@@ -565,7 +658,7 @@ try {
     $publishAt = $wf.IndexOf('- name: Publish the Release'); $keepAt = $wf.IndexOf('- name: Keep main''s package for the approval')
     Yes 'main''s package is attested and kept as a GitHub Package for the approval, once the Release is out, never published here (#5181, #3399)' ($keepAt -gt $publishAt -and $publishAt -gt 0 -and
         $wf.Contains('subject-path: ${{ steps.files.outputs.held_subjects }}') -and $wf -notmatch 'name: main-\$\{\{' -and
-        $wf.Contains('Push-MainPackage -Folder $env:HELD -Tag $env:TAG -Commit $env:GITHUB_SHA') -and $wf.Contains('HELD: ${{ steps.files.outputs.held }}') -and
+        $wf.Contains('Push-MainPackage -Folder $env:HELD -Tag $env:TAG -Commit $env:RELEASE_SHA') -and $wf.Contains('HELD: ${{ steps.files.outputs.held }}') -and
         $wf -match '(?m)^\s+packages: write\s*$' -and
         $wf.Contains("Get-ChildItem -LiteralPath (Join-Path `$env:DIR 'assets') -File"))
     Yes 'a merge packs main''s launcher again when its newest package has no main tag, and the parts step releases that launcher' (
@@ -574,7 +667,7 @@ try {
         $wf.IndexOf("if (`$env:LAUNCHER_REPACK -eq 'yes'") -lt $wf.IndexOf("`$velopack = `$(if (`$changed -contains 'launcher'"))
     $tagAt = $wf.IndexOf('- name: Tag main''s package for the approval (main-<tag>)')
     Yes '  and its tag main-<tag> is made on this merge as the package is kept, the tag promote-main.yml publishes on' ($tagAt -gt $keepAt -and $keepAt -gt 0 -and
-        $wf.Contains('-f "ref=refs/tags/main-$($env:TAG)" -f "sha=$($env:GITHUB_SHA)"') -and
+        $wf.Contains('-f "ref=refs/tags/main-$($env:TAG)" -f "sha=$($env:RELEASE_SHA)"') -and
         $wf.Substring($tagAt, 200).Contains("if: `${{ steps.newest.outputs.release == 'yes' && steps.files.outputs.held != '' }}"))
     Yes 'every file of the Release is attested, by a pinned action' ($wf -match 'uses: actions/attest-build-provenance@[0-9a-f]{40} # v' -and $wf.Contains('subject-path: ${{ steps.files.outputs.subjects }}') -and
         $wf -match '(?m)^\s+id-token: write\s*$' -and $wf -match '(?m)^\s+attestations: write\s*$')

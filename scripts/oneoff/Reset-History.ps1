@@ -1,6 +1,14 @@
 <#
   Reset-History.ps1
 
+  RETIRED. DO NOT RUN. The reset was done on 25 September (#567 closed with
+  "History reset already landed 25 Sep"). Run again, it would make a commit
+  with no parent from main's files, force push it over main, and delete every
+  branch on GitHub but main and the hotfix branch. It refuses to run (#4745),
+  and the rest of the file is kept for the history of how the reset was done.
+
+  What it used to do, and what is left of it:
+
   Replaces the repository's git history with one commit, once (issue #567).
   Decided by Patrick on 25 September: "We can delete the repo history anyways
   just as a safe measure I want like nice clean orgaized state", and, asked
@@ -34,7 +42,7 @@
   WHAT IT CANNOT DO. GitHub keeps every pull request's commits for good, and
   nobody can delete them, so the old commits stay reachable from the old pull
   request pages. What anybody clones is clean. The engine fork
-  (EvilPatrick06/skymp) and Thornswood-Releases are other repositories and are
+  (ThornswoodRP/skymp) and Thornswood-Releases are other repositories and are
   not touched; the engine\skymp pin is part of the tree and stays.
 
   AFTER IT. Every other clone is on history that no longer exists. Each other
@@ -53,6 +61,14 @@ param(
     [string]$Hotfix = 'hotfix/1.1.94-downgrade',
     [string]$BundleDir = [Environment]::GetFolderPath('UserProfile')
 )
+
+# The refusal comes before anything else, above the first git or gh call, so
+# no part of the reset can run by accident, -Yes and -DryRun included.
+throw ('STOP. Reset-History.ps1 is retired and resets nothing. ' +
+       'The history reset was done on 25 September (#567), and running it again would replace ' +
+       'main with one commit with no parent and delete every other branch on GitHub. ' +
+       'The file is kept for the history of how it was done (#4745). Delete this line only if ' +
+       'Patrick decides on another reset, and read the header first.')
 
 $ErrorActionPreference = 'Stop'
 function Say([string]$t, [string]$c = 'Gray') { Write-Host $t -ForegroundColor $c }

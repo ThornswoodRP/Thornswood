@@ -126,18 +126,31 @@ const needsSrc = between('// ==== thornswood needs: hunger, thirst and exhaustio
 const underSrc = liftFn('underSeason'), coolSrc = liftFn('outdoorCooling');
 const outdoorCooling = (underSrc && coolSrc)
   ? new Function('g', underSrc + '\n' + coolSrc + '\nreturn outdoorCooling;')(global) : null;
+const needsClock = 1800000000000;
+const needsAPI = new Function('globalThis','mp','Date','setInterval','clearInterval','guard','notify','say',
+  needsSrc + '\nreturn globalThis.__thornswoodNeeds;')({}, {makeProperty() {}}, {now: () => needsClock},
+  () => 0, () => {}, (_, fn) => fn, () => {}, () => {});
+function projectedTemperature(temp, target, cooling) {
+  const n = needsAPI.fresh(); n.temp = temp; n.at = needsClock - 60000;
+  return needsAPI.project(n, needsClock, false, {restingGain: () => 0,
+    warmthTarget: () => target, outdoorCooling: cooling}).needs.temp;
+}
+const coolValue = projectedTemperature(80,20,() => 1.25);
+const warmValue = projectedTemperature(20,80,() => {throw new Error('warming must not read the cooling share');});
+const coolingExpected = 80 + (20-80)*(1-Math.pow(0.5,1/(needsAPI.NEEDS.settleMinutes/1.25)));
+const warmingExpected = 20 + (80-20)*(1-Math.pow(0.5,1/(needsAPI.NEEDS.settleWarmMinutes || needsAPI.NEEDS.settleMinutes)));
 yes('the needs block cuts the cooling half life by the season share, and leaves warming alone',
-  !!needsSrc && /\? \(NEEDS\.settleWarmMinutes \|\| NEEDS\.settleMinutes\)\s*: NEEDS\.settleMinutes \/ outdoorCooling\(n\);/.test(needsSrc));
+  Math.abs(coolValue-coolingExpected) < 1e-9 && Math.abs(warmValue-warmingExpected) < 1e-9);
 season('winter');
 yes('winter out under the sky cools a quarter faster: 90 seconds is 72',
-  !!outdoorCooling && outdoorCooling({ place: 'outdoors' }) === 1.25 &&
-  outdoorCooling({ place: 'snow' }) === 1.25 && outdoorCooling({ place: 'water' }) === 1.25 &&
-  Math.round(90 / outdoorCooling({ place: 'rain' })) === 72);
+  !!outdoorCooling && outdoorCooling(1, { place: 'outdoors' }) === 1.25 &&
+  outdoorCooling(1, { place: 'snow' }) === 1.25 && outdoorCooling(1, { place: 'water' }) === 1.25 &&
+  Math.round(90 / outdoorCooling(1, { place: 'rain' })) === 72);
 yes('a roof, indoors and an unknown place ignore the winter',
-  !!outdoorCooling && outdoorCooling({ place: 'indoors' }) === 1 &&
-  outdoorCooling({ place: 'outdoors', roof: true }) === 1 && outdoorCooling({ place: 'fire' }) === 1);
+  !!outdoorCooling && outdoorCooling(1, { place: 'indoors' }) === 1 &&
+  outdoorCooling(1, { place: 'outdoors', roof: true }) === 1 && outdoorCooling(1, { place: 'fire' }) === 1);
 season('summer');
-yes('summer outdoors cools at the written speed', !!outdoorCooling && outdoorCooling({ place: 'outdoors' }) === 1);
+yes('summer outdoors cools at the written speed', !!outdoorCooling && outdoorCooling(1, { place: 'outdoors' }) === 1);
 
 // ---- a plant picked, run -------------------------------------------------------
 const given = [], work = [], stamped = [], counted = [];
@@ -153,6 +166,7 @@ const plantCtx = {
   // The hold economy's count (#3164) is what the season let the pick give.
   economyGathered: (id, desc, n) => { counted.push(n); },
   harvestCrimson: () => 'crimson',
+  withinResourceReach: () => true,
   // No seasonal herb here (#3152): every plant is in season, so only the
   // quarter decides what a pick gives.
   FOOD_GROUPS: { inSeason: {} }
@@ -250,4 +264,4 @@ yes('a spring catch is the rank\'s and says nothing more: "' + line + '"',
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

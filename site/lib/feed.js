@@ -244,10 +244,32 @@ function siteToken() {
     tokenLog(SITE_TOKEN + ' did not read (' + e.message + '), so GitHub is asked without one', true);
     return '';
   }
+  /* What a token may hold (#6186): the characters of GitHub's installation
+     token shapes, which can go into the authorization header as they are,
+     and nothing else, so a damaged file never puts a line break or a space
+     in a request. Since GitHub's stateless tokens (rolled out by 2 Oct
+     2026) one is ghs_<App id>_<a JWT>: about 520 characters, its length
+     varying with what it carries, with the JWT's dots and its base64url
+     hyphens in it. The old check took only letters, digits and _ up to 255,
+     so it refused every token the admin service has written since the site
+     first asked with one (#5608, 9 Nov). The site asked GitHub without a
+     token from then on, sixty calls an hour, and on 15 Nov at 1:59 PM
+     Mountain, after three restarts emptied what it kept, GitHub answered 403
+     and every /release/ file answered 503 until the hour turned over. */
   const token = doc && typeof doc.token === 'string' ? doc.token : '';
   const left = Date.parse(String((doc && doc.expires_at) || '')) - Date.now();
-  if (!/^[A-Za-z0-9_]{20,255}$/.test(token) || !(left > 2 * 60 * 1000)) {
-    tokenLog(SITE_TOKEN + ' holds no token with more than two minutes left, so GitHub is asked without one; the admin service writes a new one every half hour', true);
+  // Each reason said apart: one line for both hid for six days that the
+  // token was there, and current, and refused only by its shape.
+  if (!token) {
+    tokenLog(SITE_TOKEN + ' holds no token, so GitHub is asked without one; the admin service writes one every half hour', true);
+    return '';
+  }
+  if (!/^[A-Za-z0-9._-]{20,4096}$/.test(token)) {
+    tokenLog(SITE_TOKEN + ' holds a token of ' + token.length + ' characters that is not in the shape of a GitHub token, so GitHub is asked without one', true);
+    return '';
+  }
+  if (!(left > 2 * 60 * 1000)) {
+    tokenLog(SITE_TOKEN + ' holds a token with less than two minutes left, so GitHub is asked without one; the admin service writes a new one every half hour', true);
     return '';
   }
   tokenLog('signed in, from ' + SITE_TOKEN, false);
@@ -279,7 +301,7 @@ function releaseGitHub(apiPath, asset) {
       res.on('error', (e) => settle({ status: 0, why: e.message }));
       res.on('end', () => {
         if (res.statusCode !== 200) return settle({ status: res.statusCode, why: 'GitHub answered ' + res.statusCode });
-        try { settle({ status: 200, body: JSON.parse(out) }); }
+        try { settle({ status: 200, body: JSON.parse(out), link: String(res.headers.link || '') }); }
         catch (e) { settle({ status: 0, why: 'GitHub\'s answer did not read' }); }
       });
     });
@@ -474,17 +496,24 @@ function newestSetup(channel) {
   askSetups();
   return setups[channel] || null;
 }
-/* THE RELEASE ROUTE (#5608). The launcher holds no token, and asked without
-   one GitHub allows sixty calls an hour from an address, which a household
-   of launchers sharing one would spend on a single update. So the launcher
-   asks GitHub nothing: it reads the list of Releases from this site
-   (/api/launcher/releases, releaseList) and fetches each file of a Release
-   from /release/<tag>/<name> here, which answers 302 to where GitHub keeps
-   it (releaseAsset, then assetLocation). Its Velopack feed and packages, the
-   signed release record and its lists (VeloUpdate.cs, VeloRecord.cs), and an
-   old launcher's move program (feedMove) all go this way. Only a tag of
-   letters, digits, dots, hyphens and underscores has a route, which every
-   build and main Release has.
+/* THE RELEASE ROUTE (#5608), FOR LAUNCHERS FROM BEFORE #5796. The launcher
+   of today never asks this site for an update: it reads its channel's
+   Releases from GitHub's API itself, with no token (launcher\app\GitHub.cs,
+   Velo.cs), so an update never waits on thornswood.net (Patrick, 11 Nov
+   2026). Two older launchers still come here, and each takes its next
+   update this way:
+   - a Velopack launcher built from #5615 (9 Nov 2026) until #5796 (11 Nov),
+     that is main-build-1.3.20 or dev build-1.3.24 and older. It reads the
+     list of Releases from this site (/api/launcher/releases, releaseList)
+     and fetches each file of a Release, its Velopack feed and packages and
+     the signed release record and its lists, from /release/<tag>/<name>
+     here, which answers 302 to where GitHub keeps it (releaseAsset, then
+     assetLocation);
+   - the launcher from before Velopack, whose move program (feedMove) the
+     feed names at /release/<tag>/<name>, a host that launcher allows.
+   So the routes stay while either may still be installed somewhere (#7248).
+   Only a tag of letters, digits, dots, hyphens and underscores has a route,
+   which every build and main Release has.
 
    Which asset a name is comes from what GitHub already said: the list of the
    newest hundred Releases (releaseList) and the setup programs' Releases
@@ -550,8 +579,9 @@ function assetIds(assets) {
   }
   return files;
 }
-/* The Releases as the launcher reads them (/api/launcher/releases): the
-   newest hundred, published, each with its tag, when it was published and
+/* The Releases as a launcher from before #5796 reads them
+   (/api/launcher/releases, THE RELEASE ROUTE above): the
+   published Releases, each with its tag, when it was published and
    its files, each file's address this site's Release route. GitHub's own
    shape, so Velopack's GithubSource reads it as it is (VeloUpdate.cs
    ChannelSource). Asked again at most every LIST_SIGNED_MS while the site
@@ -583,25 +613,38 @@ function listFromGitHub(list) {
   }
   return { body: JSON.stringify(out), files, notes };
 }
+// GitHub's list order is not publication order. Read all pages before
+// replacing the cache, so an error on a later page cannot drop old notes.
+async function readReleasePages() {
+  const releases = new Map();
+  for (let page = 1; ; page++) {
+    const got = await releaseGitHub('/releases?per_page=100&page=' + page);
+    if (got.status !== 200 || !Array.isArray(got.body)) {
+      throw new Error(got.why || 'page ' + page + ' did not read');
+    }
+    for (const r of got.body) {
+      if (!r || r.draft || typeof r.tag_name !== 'string' || !RELEASE_ROUTE_TAG.test(r.tag_name) || !Array.isArray(r.assets)) continue;
+      if (!releases.has(r.tag_name)) releases.set(r.tag_name, r);
+    }
+    // Read the relation, not the URL: every request stays on our repository.
+    if (!/<[^>]+>\s*;\s*rel="next"/.test(got.link || '')) break;
+  }
+  return listFromGitHub([...releases.values()].sort((a, b) =>
+    (Date.parse(b.published_at) || 0) - (Date.parse(a.published_at) || 0)));
+}
 function askReleaseList() {
   if (releaseListHeld.busy) return releaseListHeld.busy;
   const every = githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS;
   if (releaseListHeld.at && Date.now() - releaseListHeld.at < every) return Promise.resolve();
-  releaseListHeld.busy = releaseGitHub('/releases?per_page=100&page=1').then((got) => {
-    releaseListHeld.busy = null;
-    releaseListHeld.at = Date.now();
-    if (got.status === 200 && Array.isArray(got.body)) {
-      const made = listFromGitHub(got.body);
-      releaseListHeld.body = made.body;
-      releaseListHeld.files = made.files;
-      releaseListHeld.notes = made.notes;
-    } else {
-      console.error('[thornswood-docs] the Release list for launchers: ' + (got.why || 'did not read'));
-    }
+  releaseListHeld.busy = readReleasePages().then((made) => {
+    releaseListHeld.body = made.body;
+    releaseListHeld.files = made.files;
+    releaseListHeld.notes = made.notes;
   }, (e) => {
+    console.error('[thornswood-docs] the Release list: ' + (e && e.message));
+  }).finally(() => {
     releaseListHeld.busy = null;
     releaseListHeld.at = Date.now();
-    console.error('[thornswood-docs] the Release list for launchers: ' + (e && e.message));
   });
   return releaseListHeld.busy;
 }
@@ -610,10 +653,9 @@ async function releaseList() {
   if (releaseListHeld.body === null) await asking;
   return releaseListHeld.body;
 }
-// The same newest hundred published Releases as the News page reads them
-// (news.js): [{ tag, name, body, published_at }], newest first as GitHub
-// lists them, or null when GitHub has not answered yet. One list, one call,
-// for the launchers and the page.
+// The News page's published Releases (news.js), newest by publication
+// date first, or null until a complete list has been read. The page still
+// picks notes for the builds Main has reached.
 async function releaseNotes() {
   const asking = askReleaseList();
   if (releaseListHeld.notes === null) await asking;

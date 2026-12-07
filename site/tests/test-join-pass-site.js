@@ -90,7 +90,8 @@ yes('config.json is where the key lives, made by the site and never a value in t
 if (!ROUTE || !HELPERS.every(function (h) { return h.length > 10; })) {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(1);
+  process.exitCode = 1;
+  return;
 }
 
 // ------------------------------------------------------------ the shared pass
@@ -138,13 +139,22 @@ async function ask(o) {
   const env = {
     p: '/api/play/pass', req: { method: 'POST' }, res: {},
     body: async function () { return JSON.stringify(o.body); },
+    // The route reads its body as an object (lib/http.js, #4382).
+    bodyObject: async function () {
+      const v = JSON.parse(JSON.stringify(o.body));
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+      return v;
+    },
     readTicket: function (s) { return s ? { d: String(s), n: 'name-' + s } : null; },
     standingCached: async function (d) {
       return Object.assign({ id: String(d), name: 'n', inGuild: true, banned: false, play: true,
                              dev: false, devBuild: false, admin: false, roles: ['Playtester'] },
                            (o.standing && o.standing[String(d)]) || {});
     },
-    discordGet: async function () { return { ok: false, status: 404, body: null, why: 'not found' }; },
+    discordGet: async function (resource) {
+      if (resource.indexOf('/bans/') < 0) throw new Error('unexpected Discord resource');
+      return { ok: false, status: 404, code: 10026, body: null, why: 'not found' };
+    },
     cfg: { passKey: o.key === undefined ? KEY : o.key, access: { dev: ['Owner', 'Dev'], devBuild: ['Owner', 'Dev'] },
            discord: { botToken: 'x', guildId: 'g' } },
     andList: function (a) { return (a || []).join(' and '); },
@@ -174,6 +184,8 @@ async function ask(o) {
       return { status: 200, body: r };
     },
     newestSetup: function (ch) { return (o.setups && o.setups[ch]) || null; },
+    // Which PC asked (#6278, pcs.js): kept here so a check can read it.
+    notePc: function (account, pc) { (o.pcs = o.pcs || []).push([account, pc]); return true; },
     sendJson: null
   };
   let sent = null;
@@ -305,10 +317,9 @@ async function main() {
   // One character, not the account (#1010).
   const P = { body: { ticket: '111', profileId: 700, version: '1.1.102' }, linked: MINE };
   r = await ask(Object.assign({}, P, { pk: { 700: { at: 1, by: 'Aela', why: 'died in the siege' } } }));
-  yes('a character staff killed for good is refused with why pk, and no pass', r.code === 403 && r.obj.why === 'pk' && !r.obj.pass);
-  yes('and told it cannot be played again and to pick or make another, without staff\'s reason',
-      /died for good and cannot be played again/.test(r.obj.message) && /make a new one/.test(r.obj.message) &&
-      r.obj.message.indexOf('siege') < 0);
+  // Played on in the Soul Cairn (#7475): the dead get a pass, and staff's reason stays theirs.
+  yes('a character staff killed for good gets its pass, for the Soul Cairn', r.code === 200 && readPass(r.obj.pass).p === 700);
+  yes('and the answer carries none of staff\'s reason', JSON.stringify(r.obj).indexOf('siege') < 0);
   r = await ask(Object.assign({}, P, { body: { ticket: '111', profileId: 701, version: '1.1.102' },
                                        pk: { 700: { at: 1 } } }));
   yes('the same account\'s other character still gets a pass', r.code === 200 && readPass(r.obj.pass).p === 701);
@@ -326,6 +337,9 @@ async function main() {
   yes('a character ban that has run out lets it back at once', r.code === 200);
   r = await ask(Object.assign({}, P, { bans: { 'p:700': { until: 0, why: 'for good' } } }));
   yes('a character ban for good holds', r.code === 403 && /for good/.test(r.obj.message));
+  r = await ask(Object.assign({}, P, { pk: { 700: { at: 1 } }, bans: { 'p:700': { until: 0, why: 'haunting' } } }));
+  yes('a dead character banned by itself as well is refused, the ban and its why (#7475)',
+      r.code === 403 && r.obj.why === 'banned character' && !r.obj.pass && /haunting/.test(r.obj.message));
 
   // ---- Velopack launchers (#4825) ----
   const DEVREL = { tag_name: 'build-20261102.3', draft: false, assets: [{ name: 'releases.dev.json', state: 'uploaded' }] };
@@ -373,7 +387,7 @@ async function main() {
   try { fs.rmSync(FEEDROOT, { recursive: true, force: true }); } catch (e) { }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
-main().catch(function (e) { console.log('FAIL  threw: ' + (e && e.stack ? e.stack : e)); process.exit(1); });
+main().catch(function (e) { console.log('FAIL  threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

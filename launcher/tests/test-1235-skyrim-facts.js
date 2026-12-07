@@ -65,7 +65,7 @@ yes('Paths.Skyrim is the Steam copy while OwnFirst and Game otherwise',
     /public static string Skyrim \{ get \{ return OwnFirst \? SteamCopy : Game; \} \}/.test(paths));
 yes('Paths.SkyrimExe is SkyrimSE.exe in it',
     /public static string SkyrimExe \{ get \{ return Path\.Combine\(Skyrim, "SkyrimSE\.exe"\); \} \}/.test(paths));
-const all = member(checks, 'public static List<Check> All(Config cfg)');
+const all = member(checks, 'public static List<Check> All(Config cfg, int collectionRevision = -1)');
 yes('Checks.All reads the game by the same rule, so the rows and the facts cannot disagree',
     /string game = Paths\.OwnFirst \? Paths\.SteamCopy : Paths\.Game;/.test(all));
 yes('Exe, Loader and MpClient stay under Game, so no writer is pointed at the Steam copy',
@@ -117,4 +117,4 @@ yes('test-own-folder-first.ps1 runs the rule chosen and not made, made, chosen o
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

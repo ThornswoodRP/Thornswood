@@ -216,7 +216,7 @@ if (harvestFn && plantAtFn && HARVESTS_BY_BASE && HARVESTS) {
     const harvest = new Function(
       'classGate', 'rankStep', 'rankWord', 'RANK_LADDER', 'addItem', 'creditWork',
       'isCrop', 'plantAt', 'lastUse', 'stampCooldown', 'HARVEST_COOLDOWN_MS', 'Date', 'outOfSeason',
-      'function economyGathered() { }\n' + harvestFn + '\nreturn harvest;'
+      'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + harvestFn + '\nreturn harvest;'
     )(
       classGate,
       rankStep,
@@ -284,4 +284,4 @@ if (harvestFn && plantAtFn && HARVESTS_BY_BASE && HARVESTS) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

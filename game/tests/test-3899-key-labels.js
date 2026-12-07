@@ -38,7 +38,7 @@ function done() {
   if (dir) { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
 // ================================================ the tables the server carries
@@ -51,7 +51,7 @@ const BUILDING_NAME = table('BUILDING_NAME');
 const WAY_OUT = table('WAY_OUT');
 yes('U0 the door table, the names and the ways out are in the gamemode',
     !!BUILDING_BY_DOOR && !!BUILDING_NAME && !!WAY_OUT);
-if (!BUILDING_BY_DOOR || !BUILDING_NAME || !WAY_OUT) { done(); }
+if (!BUILDING_BY_DOOR || !BUILDING_NAME || !WAY_OUT) { done(); } else {
 // The town gates are added to the same tables at start (#2484), and a gate
 // is held the way a house is, so they are run in too.
 {
@@ -71,7 +71,7 @@ const propBlock = (function () {
   return a >= 0 && b > a ? gm.slice(a, b) : null;
 })();
 yes('U0 the property block is in the gamemode', !!propBlock);
-if (!propBlock) { done(); }
+if (!propBlock) { done(); } else {
 
 const HOUR = 3600000;
 const clock = { t: Date.UTC(2026, 9, 27, 20, 0, 0) };
@@ -175,7 +175,7 @@ function boot() {
       return online.filter(function (a) { return refs[a] && refs[a].worldOrCellDesc === cell; });
     },
     lookupEspmRecordById: function (id) {
-      return id === idOf(MASTER_DESC) ? { record: { type: 'MISC' } } : null;
+      return id === idOf(MASTER_DESC) ? { record: { type: 'KEYM' } } : null;
     }
   };
   function takeItem(actorId, desc, n) {
@@ -219,7 +219,7 @@ const box = boot();
 const W = box.__thornswoodProperty;
 yes('U0 the property block publishes the labels', !!W && typeof W.keyLabel === 'function' &&
     typeof W.placeOf === 'function' && !!W.LABEL_NO);
-if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); }
+if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); } else {
 
 // ========================================================= U. the build check
 {
@@ -231,7 +231,7 @@ if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); }
   [['key', W.keyLabel], ['key mold', W.moldLabel], ['deed', W.deedLabel]].forEach(function (k) {
     const by = {};
     buildings.forEach(function (b) {
-      const l = k[1](b);
+      const l = k[1](b, 1);
       (by[l] = by[l] || []).push(b);
     });
     const shared = Object.keys(by).filter(function (l) { return by[l].length > 1; });
@@ -253,13 +253,16 @@ if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); }
       (lone.length ? ': ' + lone.join('; ') : ''), lone.length === 0);
   yes('U5 the hold is on the name: "' + W.keyLabel(WHITERUN_HALL) + '"',
       W.keyLabel(WHITERUN_HALL) === 'Key to Hall of the Dead, Whiterun' &&
-      W.moldLabel(MARKARTH_HALL) === 'Key mold for Hall of the Dead, Markarth' &&
+      W.moldLabel(MARKARTH_HALL, 1) === 'Key mold for Hall of the Dead, Markarth (mold 1)' &&
       W.deedLabel(MARKARTH_HALL) === 'Deed to Hall of the Dead, Markarth');
   yes('U5 and a number where name and hold still clash: "' + W.keyLabel('965b3:Skyrim.esm') + '"',
       W.keyLabel('90232:WindhelmSSE.esp') === 'Key to Warehouse, Windhelm, no. 1' &&
       W.keyLabel('965b3:Skyrim.esm') === 'Key to Warehouse, Windhelm, no. 2');
   yes('U5 a building whose name is its own still says its hold: "' + W.deedLabel('165a8:Skyrim.esm') + '"',
       W.deedLabel('165a8:Skyrim.esm') === 'Deed to Breezehome, Whiterun');
+  yes('U6 town gate keys and molds keep their issued names when the hold table adds those gates',
+      W.keyLabel('gate:whiterun-main') === 'Key to Whiterun Main Gate' &&
+      W.moldLabel('gate:riften-main', 1) === 'Key mold for Riften Main Gate (mold 1)');
 }
 
 // ============================================= B. two Halls of the Dead
@@ -271,17 +274,17 @@ function at(p, door) { W.touched(p.a, door); }
 function claim(p, door) { at(p, door); return W.claim(p.a, p.pid, to); }
 function lock(p, door) { at(p, door); W.setLock(p.a, p.pid, to, true); }
 function holder(b) { const c = W.claims()[b]; return c ? c.by : 0; }
-function shutTo(p, door) { return W.shutFor(p.a, p.pid).shut.indexOf(idOf(door)) !== -1; }
+function shutTo(p, door) { return W.shutFor(p.a, p.pid).shut.indexOf(door) !== -1; }
 
 yes('B0 a street door into each of two Halls of the Dead: ' + W_DOOR + ', ' + M_DOOR, !!W_DOOR && !!M_DOOR);
-if (!W_DOOR || !M_DOOR) { done(); }
+if (!W_DOOR || !M_DOOR) { done(); } else {
 {
   claim(HULDA, W_DOOR);
   claim(CAROL, M_DOOR);
   yes('B1 Hulda holds Whiterun\'s and Carol Markarth\'s', holder(WHITERUN_HALL) === HULDA.pid &&
       holder(MARKARTH_HALL) === CAROL.pid);
-  yes('B1 and each deed names its own hall', named(HULDA, DEED_DESC)[0] === 'Deed to Hall of the Dead, Whiterun' &&
-      named(CAROL, DEED_DESC)[0] === 'Deed to Hall of the Dead, Markarth');
+  yes('B1 and each numbered deed names its own hall', named(HULDA, DEED_DESC)[0] === 'Deed to Hall of the Dead, Whiterun (deed 1)' &&
+      named(CAROL, DEED_DESC)[0] === 'Deed to Hall of the Dead, Markarth (deed 2)');
   lock(HULDA, W_DOOR);
   lock(CAROL, M_DOOR);
   give(EVE, KEY_DESC, 1, W.keyLabel(WHITERUN_HALL));
@@ -312,7 +315,9 @@ if (!W_DOOR || !M_DOOR) { done(); }
 }
 {
   // A mold pressed at Markarth's hall, in a smith's pack: it is Markarth's.
-  give(ADRIAN, MOLD_DESC, 1, W.moldLabel(MARKARTH_HALL));
+  // The claim names the mold pressed for it (#4837).
+  W.claims()[MARKARTH_HALL].mold = { for: W.claims()[MARKARTH_HALL].by, no: 1 };
+  give(ADRIAN, MOLD_DESC, 1, W.moldLabel(MARKARTH_HALL, 1));
   yes('B7 a mold for Markarth\'s is read back as Markarth\'s, not the first hall in the table',
       W.moldInHand(ADRIAN.a) === MARKARTH_HALL);
   yes('B8 and a mold for Markarth\'s is not one for Whiterun\'s', W.holdsMold(ADRIAN.a, WHITERUN_HALL) === false &&
@@ -329,3 +334,4 @@ if (!W_DOOR || !M_DOOR) { done(); }
 }
 
 done();
+}}}}

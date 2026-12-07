@@ -1,3 +1,4 @@
+const observedOfferVersion = require('../../tests/fixtures/trade-version');
 // test-social.js
 //
 // Friends, parties, mutes, journals and trading.
@@ -76,6 +77,13 @@ function world() {
       if (key === 'inventory') { store[id].inventory = (v && v.entries) || []; return; }
       store[id][key] = v;
     },
+    // The fork's two-pack write (#5814): both packs, as set writes each.
+    setInventoriesTogether: function (a, packA, b, packB) {
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      mp.set(a, 'inventory', packA);
+      mp.set(b, 'inventory', packB);
+      return true;
+    },
     lookupEspmRecordById: function (baseId) {
       const n = kinds[baseId];
       return n ? { record: { type: 'MISC', editorId: n, fields: [{ type: 'FULL', data: n }] } } : null;
@@ -84,18 +92,18 @@ function world() {
 
   function run(block) {
     return new Function(
-      'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
+      'require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
-      'JSON', 'isFinite', 'parseInt',
-      require('../../tests/fixtures/ordinary-quest-items') + block)(
-      g, mp, { now: function () { return clock.now; } },
+      'JSON', 'isFinite', 'parseInt', 'WORLDSPACES',
+      require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + block)(
+      require, g, mp, { now: function () { return clock.now; } },
       { log: function () { } },
       function (f) { timers.push(f); return timers.length; },
       function () { },
       function (n, f) { return f; },
       function (id, line) { said.push({ to: id, line: line }); },
       function (id, line) { said.push({ to: id, line: line }); },
-      Math, Number, String, Object, Array, JSON, isFinite, parseInt);
+      Math, Number, String, Object, Array, JSON, isFinite, parseInt, new Set(['3c:Skyrim.esm']));
   }
 
   run(social);
@@ -158,11 +166,16 @@ if (social && trade) {
 
     const mine = w.near(A);
     yes('somebody standing next to you is near', !!mine[B.toString(16)]);
-    yes('and is named, so the prompt can say who it is', mine[B.toString(16)].n === 'Sera');
+    // #7476: a name shows as Stranger until you are friends.
+    yes('and is called Stranger, since you are not friends', mine[B.toString(16)].n === 'Stranger');
     yes('somebody across the hold is not', !mine[C.toString(16)]);
     yes('somebody through a door is not, whatever the coordinates say',
         !mine[D.toString(16)]);
     yes('and you are not near yourself', !mine[A.toString(16)]);
+    w.soc.befriend(A, B);
+    w.soc.nearTick();
+    yes('once you are friends the prompt says their name', w.near(A)[B.toString(16)].n === 'Sera');
+    yes('and they see yours', w.near(B)[A.toString(16)].n === 'Bjorn');
 
     /*
       THE OTHER HALF OF THE LOOP, in the plugin. The server can publish a
@@ -206,6 +219,8 @@ if (social && trade) {
         !w.near(A)[NEW.toString(16)]);
 
     w.store[NEW].appearance = { name: '' };
+    // A friend, so the row says the name they have (#7476).
+    w.soc.addFriend(A, NEW);
     w.soc.nearTick();
     const row = w.near(A)[NEW.toString(16)];
     yes('once an appearance object is stored they are near, even with a blank name',
@@ -467,6 +482,30 @@ if (social && trade) {
     w4.soc.addFriend(M, N);
     yes('U4 a friend added again starts with nothing shared',
         w4.soc.sharedWithMe(N).length === 0);
+
+    // Two journals made in the same millisecond that draw the same number
+    // are still two journals. The world's clock stands still, so every
+    // journal here is made in one millisecond; the draw is held to one value.
+    const w5 = world();
+    const R = w5.person(0xff000001, 'Bjorn', 101, 'town:X.esm', [0, 0, 0]);
+    const draw = Math.random;
+    let jA, jB, jC;
+    try {
+      Math.random = function () { return 0.5; };
+      jA = w5.soc.newJournal(R, 'First').journal;
+      jB = w5.soc.newJournal(R, 'Second').journal;
+      jC = w5.soc.newJournal(R, 'Third').journal;
+    } finally { Math.random = draw; }
+    yes('J1 journals made in the same millisecond with the same draw have ids of their own',
+        jA.id !== jB.id && jB.id !== jC.id && jA.id !== jC.id);
+    w5.soc.writePage(R, jB.id, '', 'Only here', 'in the second');
+    const mine = w5.soc.stateOf(R);
+    yes('J2 and a page written to the second goes to the second, not the first',
+        w5.soc.findJournal(mine, jA.id).pages.length === 0 &&
+        w5.soc.findJournal(mine, jB.id).pages.length === 1);
+    yes('J3 and dropping the third leaves the other two',
+        w5.soc.dropJournal(R, jC.id) && w5.soc.stateOf(R).journals.length === 2 &&
+        !w5.soc.findJournal(w5.soc.stateOf(R), jC.id));
   }
 
   // ---------------------------------------------------------------- trading
@@ -515,7 +554,7 @@ if (social && trade) {
       THE ONE RULE THAT MAKES A TRADE SAFE. What you agreed to is what you
       get: changing either pile takes both agreements back.
     */
-    w.trade.confirm(A);
+    w.trade.confirm(A, observedOfferVersion(w.trade, A));
     yes('one side agreeing does not swap anything', w.count(B, 0x900) === 0);
     /*
       A REAL change, not a no-op. The first version of this added a fourth
@@ -527,8 +566,8 @@ if (social && trade) {
     yes('and changing the pile takes the agreement back', t.okA === false);
     w.trade.add(A, 'Iron Sword', 3);
 
-    w.trade.confirm(A);
-    w.trade.confirm(B);
+    w.trade.confirm(A, observedOfferVersion(w.trade, A));
+    w.trade.confirm(B, observedOfferVersion(w.trade, B));
     yes('both agreeing swaps it', w.count(B, 0x900) === 3 && w.count(A, 0x901) === 5);
     yes('and the gold with it', w.count(B, GOLD) === 40 && w.count(A, GOLD) === 60);
     yes('and the trade is over', !w.trade.tradeOf(A) && !w.trade.tradeOf(B));
@@ -542,9 +581,9 @@ if (social && trade) {
     w2.trade.begin(X, Y);
     w2.trade.add(X, 'Iron Sword', 1);
     w2.trade.add(Y, 'Leek', 1);
-    w2.trade.confirm(X);
+    w2.trade.confirm(X, observedOfferVersion(w2.trade, X));
     w2.store[X].inventory = [];            // they dropped it
-    const refused = w2.trade.confirm(Y);
+    const refused = w2.trade.confirm(Y, observedOfferVersion(w2.trade, Y));
     yes('a thing that is gone by the time both agree refuses the whole trade',
         /does not have/.test(refused) && w2.count(Y, 0x901) === 1);
     yes('and nothing moved', w2.count(X, 0x901) === 0);
@@ -621,7 +660,7 @@ if (social && trade) {
     const A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
     command(w, A, '/friend ff000004');
     yes('D2: the friend command reaches the target and acknowledges the sender',
-      !!w.soc.standingOffer(702) && w.lines(A).some(s => /Asked Second/.test(s)));
+      !!w.soc.standingOffer(702) && w.lines(A).some(s => /Asked a stranger/.test(s)));
     command(w, B, '/yes');
     yes('D2: accepting the request updates both friends lists',
       w.soc.isFriend(A, 702) && w.soc.isFriend(B, 701));
@@ -649,7 +688,7 @@ if (social && trade) {
     const newPage={thornswoodTrade:{setData(v){received=v;}}};
     command(w,A,'/trade refresh');
     deliver(w,'thornswoodTrade',A,newPage,state);
-    yes('D6: a fresh browser receives the current trade after ready even in the same millisecond', !!received&&received.open===true&&received.them==='Second'&&received.at>before);
+    yes('D6: a fresh browser receives the current trade after ready even in the same millisecond', !!received&&received.open===true&&received.them==='Stranger'&&received.at>before);
     yes('D6: refreshing a trade changes only the requesting owner view', w.store[B].thornswoodTrade.at===otherBefore);
     command(w,A,'/trade cancel');
     command(w,A,'/trade refresh');
@@ -662,14 +701,14 @@ if (social && trade) {
     w.g.__thornswoodJoinPass={requiring(){return true;}};
     const da=src.indexOf('  if (!globalThis.__thornswoodLastActor)'), db=src.indexOf('  /** key -> where /tp sends staff',da);
     const words=/^const WORDS = (\[[\s\S]*?\]);$/m.exec(src);
-    const api=new Function('globalThis','g','mp','WORDS','handle','toProfile','log','Date',src.slice(da,db)+'; return {dispatch,actorOf};')(
+    const api=new Function('globalThis','g','mp','WORDS','handle','toProfile','log','Date',lift('  function commandParts(', '  function savedTextPayload(')+src.slice(da,db)+'; return {dispatch,actorOf};')(
       w.g,w.g,w.mp,new Function('return '+words[1])(),
       cmd=>command(w,api.actorOf(Number(cmd.profileId)),cmd.text),
       (pid,line)=>w.said.push({to:w.soc.actorForProfile(pid),line}),()=>{}, {now(){return w.clock.now;}});
     api.dispatch({profileId:701,actorId:B,name:'Second',text:'/friend ff000004',proven:false});
     yes('D4: an unproven social request produces neither an offer nor a reply under a claimed profile', !w.soc.standingOffer(702)&&w.said.length===0);
     api.dispatch({profileId:701,actorId:B,name:'Second',text:'/friend ff000004',proven:true});
-    yes('D4: a proven request uses the connected profile rather than a supplied actor or name', w.soc.standingOffer(702).from===701&&w.lines(A).some(x=>/Asked Second/.test(x)));
+    yes('D4: a proven request uses the connected profile rather than a supplied actor or name', w.soc.standingOffer(702).from===701&&w.lines(A).some(x=>/Asked a stranger/.test(x)));
     api.dispatch({profileId:702,text:'/yes',proven:true});
     yes('D4: acceptance through dispatch updates the two authenticated characters', w.soc.isFriend(A,702)&&w.soc.isFriend(B,701));
     api.dispatch({profileId:701,text:'/party refresh',proven:true});
@@ -701,14 +740,14 @@ if (social && trade) {
   const run = new Function('sp', 'guard', 'globalThis', 'nearList', 'drawPrompt', 'say',
     // Nothing open: no panel claim and no menu (#1739 hides the prompt under
     // them; test-1739-look-covered.js has those cases).
-    'let nearAt=0, lookingAt="", lookingSig="", lookCover=""; const NEAR_EVERY=1; ' +
+    'let nearAt=0, lookingAt="", lookingCamera=-1, lookingSig="", lookCover=""; const NEAR_EVERY=1; ' +
     // The game's own prompt, written down per new look (#2473), is
     // game\tests\test-2473-look-prompt.js's.
     'function anyClaim() { return false; } function lookCoveredBy() { return ""; } ' +
     'function gamePromptSaid() { return ""; } ' + FRONT.slice(start,end+8) + '; return function(fn){ fn(); return lookingAt; };');
   const next = run(sp, (label, fn) => fn, client, () => client.thornswoodNear, row => { prompt=row; }, () => {});
   target = next(update);
-  yes('D3: a differently mapped client actor arms the prompt with its server ID', target === 'ff000004' && !!prompt && prompt.n === 'Second');
+  yes('D3: a differently mapped client actor arms the prompt with its server ID', target === 'ff000004' && !!prompt && prompt.n === 'Stranger');
   const va=FRONT.indexOf('  function lookVerb(cmd) {'), vb=FRONT.indexOf('\n  }',va);
   const scripts=[], lines=[], notices=[];
   const page={ thornswoodNet: { say(line, how) { lines.push({line,quiet:!!(how&&how.quiet)}); return true; } },
@@ -722,7 +761,7 @@ if (social && trade) {
   // Run chat's real offline queue path, not a stand-in acknowledgement.
   const chat = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-chat.js'), 'utf8');
   // send is what say and typed share since #2732; the methods are lifted with it.
-  const fa = chat.indexOf('  function send(text, press, notice) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
+  const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
   const offline = new Function('note',
     'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn"; ' + chat.slice(fa,fb) +
@@ -768,4 +807,4 @@ if (social && trade) {
 }
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

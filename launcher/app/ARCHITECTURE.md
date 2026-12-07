@@ -41,7 +41,7 @@ named below is in `launcher\app` unless the path says otherwise.
 
 ## Reading the references, and keeping them true
 
-A reference looks like `ShellPlay.cs:143 Play()`: the file, the line, and the
+A reference looks like `ShellPlay.cs:167 Play()`: the file, the line, and the
 name found on that line. A name ending in `()` is where that method is
 declared. A name without them is the line that calls it, sets it, or wires it.
 
@@ -108,7 +108,13 @@ has been drawn, and `StateChanged`. So:
   opens it), ShellProgress.cs (the Play button as a progress bar),
   ShellScanFix.cs (Scan and Fix on Diagnostics), ShellUpdate.cs,
   ShellChars.cs, ShellPlay.cs, ShellNews.cs, ShellCollection.cs,
-  ShellVortexWatch.cs, Waiting.cs and Stall.cs.
+  ShellVortexWatch.cs, ShellAudioSettings.cs, Waiting.cs and Stall.cs.
+
+  Opening Settings also refreshes the active recording-input list through
+  `Mics.All`. `AudioDevicePicker` keeps an unavailable saved input selected;
+  only an explicit selection saves `Config.MicrophoneName` through the usual
+  config save path. It does not replace a running audio worker. The choice
+  applies after restarting the launcher.
 
 Message boxes are Windows' own, through Ask.cs (MessageBoxW): Avalonia has
 none, and every caller waits for the answer on its next line. They work
@@ -125,11 +131,11 @@ unless it says a pool thread.
 |---|---|---|
 | 1 | `Shell.cs:203 Main()` | First `Shell.cs:207 Velo.Start`: when Velopack runs the exe to tell it about an install, an update or an uninstall, Velopack answers and the process ends there (`Velo.cs:52 Start()`). Then a mutex named for this install folder (`Shell.cs:307 MutexName()`), so the main and dev builds can both be open. A second copy of the same build says so and exits. Anything thrown out of Run is appended to the install's own `Profile\launcher.log` as COULD NOT START (Paths as Run made it; made from the recorded install only when Run did not get that far). Unless the window's own check already staged one, `Updater.AfterFailedStart` then asks this install's channel for a newer launcher with no window, fetches and checks it like any other and stages it, so a launcher whose window cannot open still reaches the one that fixes it (2 Nov 2026). With a newer launcher staged no box is shown, since a box held open keeps the process up and the newer one waits behind it; it goes in as the process ends and starts by itself. Only a start nothing newer can mend gets the box. After Run returns, `Shell.cs:296 Velo.ExitApply` is the last line: an update downloaded and checked while the launcher ran goes in now (Velo, section 2). |
 | 2 | `Shell.cs:334 Run()` | Reads `-root` and `-uninstall` off the command line, then `Shell.cs:346 AppBuilder.Configure` sets Avalonia up without starting it, since no window can be made before that; Run keeps the message loop to itself (row 27). |
-| 2a | `Shell.cs:361 Velo.InstallRoot` | The folder the install recorded beside Velopack's own (InstallPlace.cs), else `-root`, else the folder above the exe's. On the first start after Velopack's Setup.exe there is none, so `Shell.cs:367 installing.Show` opens the install window (InstallWindow.cs, #4824) and `Shell.cs:368 Pump` keeps it answering until it has installed or been closed. Closed without installing, Run returns and the launcher ends. Installed, it stays up until the launcher's own window is on screen (row 27). Not on a start to uninstall. |
-| 3 | `Shell.cs:373 Paths.Init` | `Paths.cs:71 Init()` works out Root, Game and every Profile path. Making the game folder runs it again for the new folder (`ShellOwnGame.cs FolderWork`), so the first setup's Fix runs in that folder in the same run, and the setup restarts the launcher once at its end, into a newer launcher when there is one (`ShellScanFix.cs FirstSetupRestart`, #5937). Then `Shell.cs:377 LocalKeep.Tidy` cuts `Profile\launcher.log` to its last 30 days and deletes support zips in `Profile\Reports` older than that (`LocalKeep.cs:44 Tidy()`, #3679), before anything else writes the log. Then `Shell.cs:383 Acceptance.Ensure` asks for the terms when there is no record of them (below the table). |
+| 2a | `Shell.cs:361 Velo.InstallRoot` | The folder the install recorded beside Velopack's own (InstallPlace.cs), else `-root`, else the folder above the exe's. On the first start after Velopack's Setup.exe there is none, so `Shell.cs:367 installing.Show` opens the install window (InstallWindow.cs, #4824) and `Shell.cs:368 Pump` keeps it answering until it closes. Closed without installing, Run returns and the launcher ends. After success, setup keeps its next steps and focuses Close, then returns the installed folder when closed. Not on a start to uninstall. |
+| 3 | `Shell.cs:373 Paths.Init` | `Paths.cs:71 Init()` works out Root, Game and every Profile path, and `Discord.Folder` is set to Profile at once, since `YourSettings.TakeLauncher`, before the window is made, already asks whether this copy is linked (before 29 Nov 2026 it was set in Bind, so an install outside C:\Thornswood read no ticket and said Not linked every start). Making the game folder runs it again for the new folder (`ShellOwnGame.cs FolderWork`), so the first setup's Fix runs in that folder in the same run, and the setup restarts the launcher once at its end, into a newer launcher when there is one (`ShellScanFix.cs FirstSetupRestart`, #5937). Then `Shell.cs:377 LocalKeep.Tidy` cuts `Profile\launcher.log` to its last 30 days and deletes support zips in `Profile\Reports` older than that (`LocalKeep.cs:44 Tidy()`, #3679), and takes away what the old menu music browser left, `Profile\MusicBrowser` and `Profile\Music\menu-music-host.html` (`LocalKeep.DropOldMusic`, #4814), before anything else writes the log. Then `Shell.cs:383 Acceptance.Ensure` asks for the terms when there is no record of them (below the table). |
 | 4 | `Shell.cs:384 Config.Load` | Reads `<Root>\config.json` (`Config.cs:356 Load()`). Then `Stats.Load` reads `Profile\stats.txt`. |
 | 5 | `Shell.cs:391 MainWindow` | Makes the compiled window. |
-| 6 | `Shell.cs:393 Bind` | Takes the controls, and sets `Discord.Folder` to Profile. |
+| 6 | `Shell.cs:393 Bind` | Takes the controls. |
 | 7 | `Shell.cs:394 Themes.Apply` | Colours from config.json's theme. |
 | 8 | `Shell.cs:395 Wire` | Attaches every handler, including the Play button, calls `WirePages` and `WireOwnGame`, and starts the two second timer (`Shell.cs:2513 DispatcherTimer`). |
 | 9 | `Shell.cs:396 BuildThemeRow` | Then `Shell.cs:397 BuildThemeEditor`, `Shell.cs:398 BuildDisplay`, `Shell.cs:399 BuildStatRow`, `Shell.cs:400 BuildPathRows`: the theme buttons and the colour editor, the display rows on Settings, the strip of figures from `Profile\stats.txt` (time played, sessions, last played, last update), and the install and game folder rows. They draw controls and write nothing. |
@@ -150,7 +156,7 @@ unless it says a pool thread.
 | 24 | `Shell.cs:582 win.ContentRendered` | Once the window has drawn its first frame (MainWindow.axaml.cs), `Shell.cs:584 LogStartTime` writes one line to `Profile\launcher.log`, `Launcher start: the window was on screen <s> s after the launcher started, <s> s of it the mod check, on launcher <version>.`, timed from the process's own start and the Stopwatch around RunScan (#3534); the weekly review totals them with `scripts\vps\Read-LauncherStarts.ps1`. When `Shell.cs:585 Velo.Restarted` says Velopack started this launcher straight after putting an update to it in, a pool thread brings the shortcut icons up to date (`Shell.cs:589 Icons.Ensure`) and then, in Thornswood's own folder, Fix runs as it does after any update (`Shell.cs:595 RunFix`, #3201), so the update that restarted the launcher ends the way Install now does. Every other start skips that. Last, `Shell.cs:599 Ask.Owner` gives message boxes the window. |
 | 25 | `Shell.cs:603 WindowFit.Keep` | The window inside the screen's work area at any display scale (#463), then `Shell.cs:604 CentreOnMainScreen`. |
 | 26 | `Shell.cs:623 win.Closed` | Ends the message loop when this window closes, whatever else is open. `Shell.cs:630 Dispatcher.UIThread.UnhandledException` logs a fault, with each frame's offset into the native exe, and keeps the launcher up. `Shell.cs:663 StartStallWatch` logs when the window stops answering. When the terms were already on record, `Shell.cs:677 Acceptance.Recheck` asks again from a pool thread about any page that changed (below the table). |
-| 27 | `Shell.cs:692 win.Show` | The window goes on screen, then `Shell.cs:693 installing.Close` closes the install window if this start installed, and `Shell.cs:694 Dispatcher.UIThread.MainLoop` is the message loop. Run does not go past it until the window closes; then voice, presence and the hold are let go (`Shell.cs:696 Voice.Stop`), and Main ends with the update waiting, if any (row 1). |
+| 27 | `Shell.cs:692 win.Show` | The launcher window goes on screen, and `Shell.cs:694 Dispatcher.UIThread.MainLoop` is the message loop. Run does not go past it until the window closes; then voice, presence and the hold are let go (`Shell.cs:696 Voice.Stop`), and Main ends with the update waiting, if any (row 1). |
 | 28 | `ShellOwnGame.cs:49 OnceOnScreen` | Once the window is on screen: `ShellOwnGame.cs:102 OwnGameAtStart()` refreshes the game folder by itself when Vortex has deployed since it was made (`OwnGame.cs:1197 NeedsRefresh()`), or offers to make it in the shared shape. When Vortex deploys into a Thornswood game folder it logs why nothing is refreshed and what to do (`OwnGame.RefusedSource`). Play also asks that same test now, through `OwnGameRefreshIfDue`. When the launcher closed between the make and its Fix (an update going in, or a close by hand), the next start's `OwnGame.TakeFixAfterMake` finds the note the make left in `Profile\OwnGame\fix-after-make.txt` (deleting it as it reads it) and Fix runs whole, after the bring-up-to-date when one is due (`RunFix(false, false, true)`, #5937): Thornswood-Last.esp and the other files made from the game, the plugin list in the server's order, and the animation and body files, so an install ends with no press of Fix. |
 
 An install made before the terms lock has no Profile\accepted.json. Run asks
@@ -166,8 +172,20 @@ network or a large file runs on a pool thread and comes back with
 `Dispatcher.UIThread.Post`. `Log` (`Shell.cs:1075 Log()`) writes a control as
 well as `Profile\launcher.log`, so it throws off the window's thread; code on
 a pool thread logs through `PresenceLog`, `SafeLog` or `LogOnly`. A caught
-exception that nothing acts on goes to `Swallow.cs:26 Note()`, one line in
-`launcher.log` from any thread and never a throw. `Waiting.cs:53 OffThread()`
+exception that nothing acts on goes to `Swallow.cs:26 Note()`, one record in
+`launcher.log` from any thread. Every log caller uses `LauncherLog`, defined
+beside `Swallow` in Swallow.cs. One gate covers appends, rollover, age pruning
+and the report's snapshot. Each UTF-8 file is capped at 4 MiB; crossing that
+limit moves the current file to `launcher.log.1`, replacing the previous older
+file. An unusually large record spans bounded files without splitting UTF-8
+code points. An old unbounded log keeps only its newest 4 MiB on its first
+roll. Both files also follow LocalKeep's 30-day rule. There is no log retry.
+A refused file write never becomes its caller's exception: fault handlers,
+the stall watch and every catch at a Swallow call continue as written. The
+record and the refusal reason go to two bounded 4 MiB memory generations for
+this session, and the support report appends them to its copy of
+`launcher.log`.
+`Waiting.cs:53 OffThread()`
 runs one piece of work on a pool thread, with the controls off and the wait
 cursor up, for its caller to await: the window's own loop carries on while
 it runs, and the caller comes back on the window's thread when it is done.
@@ -177,8 +195,10 @@ Fix and the update are awaited paths (`PlayAsync`, `RunScanAsync`,
 with `Waiting.cs:105 Begin()`. Until #4582 the wait was `Waiting`, a nested
 dispatcher frame that Avalonia refuses during layout, after which the window
 thread waited plainly and froze.
-`Waiting.cs:124 Pump` takes the answer of something Avalonia only offers as a
-task, such as Windows' own folder picker, and `Waiting.cs:144 OnceOnScreen()`
+`Waiting.cs:124 Pump` runs the message loop until the install window at the
+first start has answered, before the launcher's own loop exists; nothing in the
+window's own life uses it, since a task is awaited there, Windows' own folder
+picker among them (#4582). `Waiting.cs:144 OnceOnScreen()`
 runs work once the window is first on screen and laid out. Voice runs on
 threads of its own (VoiceSession.cs, VoiceAudio.cs) and never on the window's.
 The HTTP requests of the launcher's own go through one shared client
@@ -239,6 +259,48 @@ site, and the Skyrim build pin (`Config.PinnedExeBytes` and the depots
 between the pin's markers in Downgrade.cs). A new collection or pin goes out
 as a new launcher.
 
+The thirty-two keys in `config.json` and what reads each:
+
+| Key | Default | What reads it | Set by Settings |
+|---|---|---|---|
+| `ServerAddress` | `"play.thornswood.net"` | `Config.VoiceSocket()`, `Shell.cs` ping and status checks, `Checks.cs`, `SkyMp.cs`, `AutoJoin.cs` | No |
+| `ServerPort` | `"7777"` | `Config.VoiceSocket()`, `AutoJoin.cs`, `Shell.cs` ping checks, `SkyMp.cs` | No |
+| `CollectionUrl` | `Config.Collection` | `ShellCollection.cs` (opens the collection link in browser) | No |
+| `ServerFolder` | `""` | `SkyMp.cs` (where it looks for a local server) | No |
+| `VoicePort` | `"7778"` | `Config.VoiceSocket()`, `Voice.cs` proximity voice socket port | No |
+| `VoiceUrl` | `""` | `Config.VoiceBase()`, `Config.VoiceSocket()`, `Voice.cs` | No |
+| `MicrophoneName` | `""` | `Mics.cs` (the device voice opens), `ShellAudioSettings.cs` | Yes (recording input selector) |
+| `AudioOutputId` | `""` | `AudioOutput.cs`, `ShellAudioSettings.cs` | Yes (audio output selector) |
+| `AudioOutputName` | `""` | `AudioOutput.cs`, `ShellAudioSettings.cs` | Yes (audio output selector) |
+| `AudioOutputConfigured` | `false` | `AudioOutput.cs`, `ShellAudioSettings.cs` | Yes (marked when output chosen) |
+| `MaxOnline` | `0` | `Shell.cs` (format string for awake count) | No |
+| `UpdateBranch` | `"main"` | `Velo.cs`, `Updater.cs` (fallback channel name) | No |
+| `Theme` | `"Forge"` | `Themes.cs:Apply`, `Shell.cs` | Yes (theme selector buttons) |
+| `CustomColors` | `null` | `Themes.cs:ApplyCustom` | Yes (custom theme color editor) |
+| `CustomLight` | `false` | `Themes.cs:ApplyCustom` | Yes (custom theme light toggle) |
+| `Channel` | `""` | `Config.cs` (`IsDev`, `BuildName`, `VoiceSocket()`), `DevBuild.cs`, `Updater.cs`, `Shell.cs` | Yes (server card dev switch) |
+| `DiscordAppId` | `"1549251507361292418"` | `Discord.cs` (Discord RPC client initialization) | No |
+| `SiteUrl` | `"https://thornswood.net"` | `Discord.cs` (presence links), `Shell.cs` | No |
+| `PresenceImage` | `"https://thornswood.net/presence.png"` | `Discord.cs` (presence image link) | No |
+| `DisplaySet` | `false` | `Shell.cs` (checks whether resolution has ever been auto-matched) | No |
+| `KeepLauncherOpen` | `false` | `ShellPlay.cs` (keeps launcher open instead of minimizing during play) | Yes (checkbox) |
+| `CrashSnapshots` | `false` | `CrashDump.cs`, `Shell.cs` (controls full memory crash dumps) | Yes (checkbox) |
+| `CrashSnapshotFolder` | `""` | `CrashDump.cs` (folder for crash snapshots) | No |
+| `LockResolution` | `false` | `Display.cs`, `Shell.cs` (prevents auto-matching screen resolution) | Yes (checkbox) |
+| `MusicOff` | `false` | `Shell.cs` (`StartMenuMusic`), `AudioPlayer.cs` | Yes (music toggle) |
+| `MusicLevel` | `"50"` | `Shell.cs` (`StartMenuMusic`), `AudioPlayer.cs` | Yes (volume slider) |
+| `VortexGame` | `""` | `Paths.cs`, `OwnGame.cs` (override path for Vortex deployment staging) | No |
+| `MakeOwnGame` | `true` | `ShellOwnGame.cs` (whether to make own game folder without prompting) | No |
+| `BrowserBackend` | `""` | `Chars.cs` (written to `SkyrimPlatform.ini`), `YourSettings.cs`, `Diag.cs` | No |
+| `StopServerOnExit` | `true` | `Shell.cs` (stops local server when launcher closes) | No |
+| `AutoUpdate` | `true` | `Updater.cs`, `VeloUpdate.cs`, `ShellUpdate.cs` (downloads and stages updates) | Yes (checkbox) |
+| `AutoJoin` | `true` | `AutoJoin.cs`, `ShellPlay.cs` (joins the server from the main menu); `Shell.cs` sets a false back to true at every start | No: forced on, since unticking it left people at a main menu with no way in |
+
+Environment variables and registry reads outside `config.json`:
+- Environment variables: `PATH` is read by `SkyMp.cs` to locate `node.exe` when launching a local server; `ProgramFiles(x86)` is read by `Uninstall.cs` as a fallback location for the Steam copy; `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` was previously used when menu music ran through WebView2 before the launcher migrated to Avalonia and native audio.
+- Registry reads: `HKCU\Software\Valve\Steam` (`SteamExe`, `SteamPath`) and `HKLM\SOFTWARE\Wow6432Node\Valve\Steam` (`InstallPath`) are read by `Steam.cs` to find the Steam client and Skyrim installation; `HKCR\nxm\shell\open\command` is read by `Checks.cs` to check whether Vortex is registered for NXM links; `HKLM\SOFTWARE\Microsoft\Cryptography` (`MachineGuid`) is read by `Discord.cs` to build the machine identifier hash for join passes; and `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall` is managed by `Register.cs` for the Windows Installed apps entry.
+- Command-line switches: `-root <path>` overrides the install root folder, and `-uninstall` opens the launcher in uninstall mode on the Settings page.
+
 **Updater** (Updater.cs, Sync.cs, SyncPackage.cs, UpdateStages.cs,
 VeloUpdate.cs, GitHub.cs, ReleaseNews.cs, MainVersion.cs). Every update, held
 on GitHub (#5608, Patrick, 11 Nov 2026: the site or the VPS being down may
@@ -256,16 +318,21 @@ minute, a file once read is kept, and when GitHub says the hour's calls are
 spent nothing more is asked until the time it gives for the reset, and every
 caller is told that time.
 
-`VeloUpdate.cs:75 CheckLauncher()` asks this install's channel for its
+`VeloUpdate.cs:81 CheckLauncher()` asks this install's channel for its
 release: `ChannelSource` reads the newest Releases that carry
 `releases.<channel>.json` (the newest and the `MaxDeltas` before it, for
 deltas) and hands Velopack the newest Release's package, up or down
 (`ChannelRelease`, `AllowVersionDowngrade`), so a promotion of an older build
 reaches the channel too. The collection revision the channel's servers run is
 read from that Release's signed record at the same time
-(`ServerCollectionRevision`, #5767). `VeloUpdate.cs:116 FetchLauncher()`
+(`ServerCollectionRevision`, #5767). On the dev channel it is the Dev
+collection's revision the record names in `devCollection`, and
+`ServerCollectionSlug` sends Vortex, the collection page and every link to
+the Dev collection instead of 7essxf (#7193); `ServerRecordRevision` is the
+same revision in the records' numbers, which the Mod Organizer 2 modlist
+names. `VeloUpdate.cs:145 FetchLauncher()`
 downloads the package into Velopack's own folder and checks it (Velo,
-below), and `VeloUpdate.cs:184 ApplyLauncher()` leaves it to go in once the
+below), and `VeloUpdate.cs:213 ApplyLauncher()` leaves it to go in once the
 launcher has closed. `Version` at the top of Updater.cs is the launcher's
 version, read from the exe: the build passes it as `-p:Version`
 (`scripts\release\LauncherVersion.ps1` works it out, #5179), in a merge
@@ -393,13 +460,15 @@ ThornswoodRelease signed.
 
 **Keep** (Keep.cs). Thornswood's own files under `Game\Data\Platform`, kept
 pristine in `Profile\Keep` and put back before every Play by
-`Keep.cs:323 Restore()`. Which files are ours is learned from the packs that
-wrote them (`Keep.cs:175 Remember()`), plus the fixed `Core` list and any
-plugin named `thornswood-*.js`. Any other script in
+`Keep.cs:331 Restore()`. Which files are ours is learned from the packs that
+wrote them (`Keep.cs:182 Remember()`), plus the fixed `Core` list and any
+plugin named `thornswood-*.js`; `UnderPlatform` excludes the per-session
+`Game\Data\Platform\UI\thornswood-characters.js` written by `Chars.Prepare`
+so `Restore()` and `Hold.Take()` never overwrite or lock it. Any other script in
 `Game\Data\Platform\Plugins` is parked in `Profile\Parked`, listed in
-`Profile\Parked\parked.txt`, until `Keep.cs:472 Unpark()` puts it back. Also
+`Profile\Parked\parked.txt`, until `Keep.cs:480 Unpark()` puts it back. Also
 writes and deletes the session note `Game\Data\Platform\thornswood-session.txt`
-(`Keep.cs:540 LeaveNote()`), which the plugins read to know the session is
+(`Keep.cs:548 LeaveNote()`), which the plugins read to know the session is
 ours. `Changed()` and `PutBack()` are Restore's first half for Scan and Fix
 (#2627): which kept files differ, and putting them back without parking
 anything. `Profile\developer.flag` makes a newer game copy win over the kept one;
@@ -429,24 +498,32 @@ In the shared shape Apply does nothing, because Vortex owns those folders
 there.
 
 **Verify and LoadOrder** (Verify.cs, LoadOrder.cs). Whether this install's
-plugin list is the server's. `Verify.cs:144 Run()` reads, and writes nothing:
+plugin list is the server's. `Verify.cs:148 Run()` reads, and writes nothing:
 the shipped reference `Profile\Default\plugins.txt`, the live list
 `Profile\LocalAppData\plugins.txt`, the server's manifest over HTTP on its
 resources port (3000 for the main server, 7788 for dev), and the size and
-CRC of each plugin. Only the Fix button writes: the reference list into the
-live one, Thornswood's own plugins put in from the installed launcher's
-package when their bytes differ from the server's or they are missing, each
-held to the sha256 the package's signed game-files.json gives it, and only
-when that copy is the one the server's manifest describes
-(`Updater.ReleaseCopy`, #3386, #5608; the old one kept in
-`Profile\Replaced`; no other author's plugin, #1180),
-one of ours the server's order names switched on in its place
-(`PutInServerOrder`), and other servers' files moved into
-`Profile\Isolated`. With no folder of its own yet (`Paths.Collection`) Run
-says only that, and Fix makes the folder and writes nothing into the Steam
-copy (#2403). Each issue carries its kind, the problem alone, whether Fix can
-do anything about it, and what will put it right when Fix cannot.
-`Verify.cs:1435 DeployPersonal()` copies `<Root>\Your Mods` into `Game\Data`.
+CRC of each plugin (keyed on size, write time and NTFS file ID so a hard-link
+swap with preserved size and timestamp is never served a stale CRC). Only the
+Fix button writes: the reference list into the live one, non-served plugins
+whose bytes differ synced from Vortex's staging copy when staging has changed
+(`OwnGame.SyncChangedPlugins`, then remaking `Thornswood-Last.esp` if its
+recipe is out of date), Thornswood's own plugins put in from the installed
+launcher's package when their bytes differ from the server's or they are
+missing, each held to the sha256 the package's signed game-files.json gives it,
+and only when that copy is the one the server's manifest describes
+(`Updater.ReleaseCopy`, #3386, #5608; recorded with `OwnGame.MarkFetched` so a
+later Refresh keeps it; the old one kept in `Profile\Replaced`; no other
+author's plugin, #1180), one of ours the server's order names switched on in
+its place (`PutInServerOrder`), and other servers' files moved into
+`Profile\Isolated`. When a locally made recipe plugin (`LastPlugin.Makes`)
+cannot be built because a source plugin differs (`CanMakeLast`), Scan marks
+that issue and any order mismatch on it as unfixable by Fix and names the
+stopping plugin instead of claiming Fix will fetch it. With no folder of its
+own yet (`Paths.Collection`) Run says only that, and Fix makes the folder and
+writes nothing into the Steam copy (#2403). Each issue carries its kind, the
+problem alone, whether Fix can do anything about it, and what will put it right
+when Fix cannot. `Verify.cs:1691 DeployPersonal()` copies `<Root>\Your Mods`
+into `Game\Data`.
 
 **Upkeep** (Upkeep.cs, with ShellScanFix.cs for Scan and Fix on
 Diagnostics, #2627). Everything Scan finds wrong that is not the plugin list:
@@ -455,7 +532,9 @@ Thornswood's own folder
 behind Vortex or refused, files the folder lost (`OwnGameLost.cs`), this
 build's own files changed or missing (Keep's kept files, `Thornswood.ini`,
 the shipped settings files), Windows' Skyrim folders left pointed at
-Profile, the shortcut icon, the client runtime, Steam not running, the
+Profile, the shortcut icon, the client runtime and its third-party CEF/Node
+distribution dependencies (`IssueKind.ClientDeps`, `Checks.MissingDistribution`,
+restored from Vortex staging by `FixOnDisk` when staged), Steam not running, the
 Skyrim build, and the three files made from the game (below). `Look()` reads and writes nothing in the game folder.
 `FixOnDisk()` is Fix's steps that write files, with the folder to itself
 (`OwnGame.Alone`); the shell's Fix brings the folder up to date from Vortex
@@ -550,14 +629,23 @@ without opening or writing the database. Deleted, ambiguous, corrupt or
 incomplete profile metadata is refused. Finish deployment and close Vortex
 before a bake or Ship so its exclusively held database can be read.
 
-**Checks** (Checks.cs). The rows on the Play page (`Checks.cs:844 All()`):
-game build, script extender, Address Library, multiplayer, client, mods, mod
-list, other servers, auto load, Steam. A failed row shuts Play unless it is
-advisory, which is drawn amber and leaves Play alone. Address Library
-(`Checks.cs:58 AddressLibraryRow()`) is advisory, because a new row that
-blocks and is wrong on somebody's machine locks them out with nothing they
-can press. Finding and closing the game's processes
-(`Checks.cs:1082 GameRunning()`, `Checks.cs:1271 CloseGame()`). Writes nothing
+**Checks** (Checks.cs). The rows on the Play page (`Checks.cs:977 All()`):
+game build, script extender, Address Library, multiplayer (including
+`MissingDistribution()`, which verifies the Thornswood Client
+Runtime CEF/Node files under `Data\Platform\Distribution` when SkyrimPlatform
+is installed), client, mods, mod list, other servers, auto load, Steam. A
+failed row shuts Play unless it is advisory, which is drawn amber and leaves
+Play alone. Address Library (`Checks.cs:58 AddressLibraryRow()`) is advisory,
+because a new row that blocks and is wrong on somebody's machine locks them out
+with nothing they can press. While Vortex runs it holds the MANIFEST and the
+current log of `state.v2` with no sharing, so `VortexProfileState` reads the
+tables, which hold everything Vortex had when it opened, and
+`CollectionStateLocked` says the revision is that one. It confirms the server's
+revision; any other is a note, never a hold, and its button opens Vortex rather
+than a download, because the change may have been made in Vortex since it
+opened. ShellVortexWatch watches `VortexRunning()` to read it again as soon as
+Vortex exits. Finding and closing the game's processes
+(`Checks.cs:1258 GameRunning()`, `Checks.cs:1456 CloseGame()`). Writes nothing
 except when Fix moves a file aside.
 
 **Door and Discord** (Door.cs, Discord.cs). Who is allowed in. The Discord
@@ -576,8 +664,8 @@ There is no class called Creation: the person picks or makes a character at
 the game's own main menu, and these three prepare that menu and read its
 answer. The account's character list (each character's slot, last played
 and play time, the spare id for New character, the ids forgotten) is the
-site's, kept under the Discord account (`/api/play/characters`, #5938);
-`Chars.cs:895 Prepare()` asks for it at every Play and holds the answer in
+site's, kept under the Discord account, one list for each game server (`/api/play/characters`, #5938, #6904);
+`Chars.cs:600 Prepare()` asks for it at every Play and holds the answer in
 memory, and owns the saves folder `Profile\Characters\saves`, the menu's list
 `Game\Data\Platform\thornswood-characters.json` and
 `Game\Data\Platform\UI\thornswood-characters.js`, and the two files the menu
@@ -607,7 +695,10 @@ the exe and there is no browser data folder. Voice.cs is the launcher's side,
 as it always was. It talks to the game through small files in both
 `Game\Data\Platform` and Profile (`voice-status.txt`, and `voice-muted.txt`
 written by the game, passed on to the session by `Voice.cs:720 PassMuted()`),
-and hears push to talk from the game plugin on a loopback port.
+and hears push to talk from the game plugin on a loopback port. The fifth
+word of `voice-status.txt` says the microphone is silent: held for five
+seconds with nothing over -100 dBFS in it (`MicSilence` in VoiceMeter.cs,
+#6470), and the game's indicator then reads MIC SILENT.
 `Voice.cs:525 Reconfigure()` tells it which character is being played. A join
 token opens one connection and is good for two minutes (#1322), so nothing
 keeps one: the session asks for a token before every try (`PageToken()`), and
@@ -620,15 +711,21 @@ connection and lets the microphone and speakers go when the window closes
 (row 27).
 
 **OwnGame** (OwnGame.cs, OwnGameShare.cs, OwnGameKinds.cs, OwnGameClean.cs and OwnGameLost.cs, with
-ShellOwnGame.cs for its card and offer). `<Root>\Game` itself. `OwnGame.cs:1254 Make()` builds it in
-`<Root>\Game.new` and moves it into place; `OwnGame.cs:1425 Refresh()` brings it
+ShellOwnGame.cs for its card and offer). `<Root>\Game` itself. `OwnGame.cs:1568 Make()` builds it in
+`<Root>\Game.new` and moves it into place; `OwnGame.cs:1755 Refresh()` brings it
 up to date with Vortex. A refresh looks only at what can have changed and
 carries the rest of the record forward without opening it (#2210): when the
 rules moved, the paths the new rules are about (RulesScope and RuleTouches in
 OwnGame.cs, which every new rule number joins); when Vortex has deployed
 since, the files whose entry in Vortex's record (its mod and time) is not the
 one the folder last took in, which `Profile\OwnGame\vortex.txt` keeps
-(VortexMoved). A folder with no vortex.txt for that Vortex folder, files
+(VortexMoved), plus any deployed plugin whose staging folder changed
+(`Profile\OwnGame\mods-seen.txt`) or whose NTFS file ID no longer matches the
+link in `Game\Data` (`SameFile`), so reinstalling a mod with preserved file
+size and timestamp never leaves a stale hard link behind. Release-fetched
+served plugins recorded in `Profile\OwnGame\fetched.txt` (`MarkFetched`) stay
+in place across unrelated Vortex deploys until Vortex updates that plugin
+itself. A folder with no vortex.txt for that Vortex folder, files
 still to sort into the three kinds, or a rule with no line, is walked whole.
 The separations of rules 5, 6 and 11 are made once, by the refresh of a
 folder whose record is older than the rule, and never at every refresh. Its
@@ -663,8 +760,8 @@ BodySlide bodies, #1247, #3715: Thornswood's own, kept as made by a refresh even
 name (`Owned`), and forgotten when the folder is made anew),
 `shared.txt`, `differs.txt` and `changed.txt` (the archives, OwnGameShare.cs),
 `made.txt`, `left-out.txt`, `declined.txt`, and Vortex's `plugins.txt` and
-`loadorder.txt`. `OwnGame.cs:677 WhyNot()` names the one thing stopping the
-folder being made. Every writer into Game calls `OwnGame.cs:2145 Unshare()` or
+`loadorder.txt`. `OwnGame.cs:850 WhyNot()` names the one thing stopping the
+folder being made. Every writer into Game calls `OwnGame.cs:2704 Unshare()` or
 Detach first, so a write never lands in Vortex's copy through a hard link.
 Make takes `Profile\Payload` in too, Thornswood's own files when the folder was
 chosen at install, and removes it (#1226). `OwnGameClean.cs CleanSteamCopy()`
@@ -676,6 +773,28 @@ only a file whose bytes are Thornswood's. Nothing Vortex deployed, nothing of
 Skyrim's own, the person's own mods and the client's shared settings file
 stay. It notes what it did in `Profile\OwnGame\steam-copy-cleaned.txt` and
 never runs again; a file it could not delete keeps it running at each start.
+Once the collection's modlist installs into the portable Mod Organizer 2 in
+`<Root>\Mods` (ModlistSetup.cs, #6244), the mods come from there in place of
+Vortex: `DeploysInto` names `<Root>\Mods`, the game itself still comes from
+the Steam copy or the Downgrade, and the install's record
+`<Root>\Mods\thornswood-deployment.txt` (`ModlistSetup.Deployment`: each path
+in the game folder, its mod, its path in the mod's folder and its xxHash64,
+the mod higher in the profile's modlist.txt winning a shared path) stands
+where Vortex's deployment record stood (`OwnGame.ModsStaged`). The record is
+set aside (`thornswood-deployment-last.txt`) before a changed modlist is
+installed and written once every file is in, so a folder is never made from
+half an install; its V lines in `files.txt` are the modlist's mods. Pandora's
+build reads the same record (`ModsDeployed` in Generated.cs). The last whole
+install's record also says which of a mod's settings files (.ini, .toml) the
+person changed in Mod Organizer 2 since: those are kept as they left them,
+and the rest take the new modlist's copy (`ModlistInstall.Changed`). The
+install itself starts from Diagnostics (ShellModlist.cs): a card beside
+Vortex's offers it, and once the mods come from Mod Organizer 2 the
+collection card and the bar's button are that install's, with the
+revision its record names (`OwnGame.ModsRevision`, which
+`Checks.CollectionRevision` reads in place of Vortex's). It installs the
+modlist of the Release the channel is on (`Updater.ChannelOn`,
+`ModlistSetup.FromRelease`), off the window's thread, with a Stop.
 
 **ClientRuntime** (ClientRuntime.cs). The six files that are the SkyMP client,
 checked by SHA-256 against `records\client-build.json`, which is compiled into
@@ -716,8 +835,8 @@ The question no longer follows a downgrade, which never writes the Steam
 copy now.
 Play is never held on it.
 
-**The settings Play writes every time.** Enforce.cs (`SkyrimSoulsRE.ini` and
-`OpenAnimationReplacer.ini`, which those mods rewrite on exit; `SkyrimPlatform.ini`'s
+**The settings Play writes every time.** Enforce.cs (
+`OpenAnimationReplacer.ini`, which that mod rewrites on exit; `SkyrimPlatform.ini`'s
 log level and text window; the actor draw distance in `SkyrimPrefs.ini`), ThornIni.cs
 (`Thornswood.ini` from the template when missing), Mics.cs (the microphone
 name and voice address in `Thornswood.ini`), Display.cs
@@ -751,8 +870,9 @@ install folder, rewritten at every start.
 
 **Uninstall** (Uninstall.cs). Removing the install. Swap.Restore always runs
 first, because deleting Profile with the junctions live would follow them
-into the person's real Skyrim folders. It only ever deletes under Root, and
-the last part runs from a script in the temp folder after the launcher exits.
+into the person's real Skyrim folders. What it removes, and what an install
+leaves on the PC that it does not, is one list: installer\README.md, What an install leaves on the PC (#4431).
+The last part runs from a script in the temp folder after the launcher exits.
 Uninstall under Windows' Installed apps runs the exe with `-uninstall`, and
 the launcher opens on Settings without starting up to play (startup step 10,
 ShellUninstall.cs).
@@ -767,7 +887,7 @@ Root\Game is made with hard links that cannot cross a drive (InstallPlace.cs);
 Thornswood's own folder; and the boxes that lock Install, with the record
 Acceptance reads (InstallAgreements.cs). InstallSteps runs the steps on a
 thread of its own, every line in the window and in `Profile\setup-log.txt`:
-no Skyrim left running (InstallSkyrim.cs, which asks before it ends one),
+no Skyrim left running (InstallSkyrim.cs, which asks before it sends the game anything, #4705),
 then Thornswood's game files from the package into `Profile\Payload` or the
 Steam copy (#1226), Profile with the licence texts beside `SOURCE CODE.txt`,
 `config.json`, a shortcut in Root (InstallShortcut.cs, through the shell's
@@ -795,7 +915,7 @@ update check then takes that channel's package from GitHub, the launcher and
 the game files it carries, up or down, and restarts into it. The same
 `Profile` and `Game` serve both. Until #5608 the dev build was a second copy
 in `<Root>-DevBuild`, which read the dev update feed; `IsOldCopy` tells such
-a copy, which has no update source now, and `RemoveSelf` and `Remove` take it
+a copy, which has no update source now, and `RemoveSelf`, from its own Settings, takes it
 away.
 
 **Smaller pieces.** Stats.cs (`Profile\stats.txt`), Leaks.cs (the shipped sign
@@ -812,7 +932,11 @@ for the support report), Secrets.cs (DPAPI and locking a file to this account), 
 Skyrim), Online.cs (the headcount the server publishes), Art.cs (the art inside the exe, and the
 moving strip behind the title, `launcher-header.webp`, an animated WebP that
 `HeaderFrames` decodes a frame at a time with SkiaSharp),
-Themes.cs (every colour; the install window is drawn in its Forge too, #2851), Gallery.cs (the pictures the site shows from the world, read
+Themes.cs (every colour; the install window is drawn in its Forge too, #2851,
+or in Contrast, the person's own colours, when Windows has a contrast theme
+on, #4409), SystemLook.cs (what Windows asks of a window's look: its contrast
+theme, that theme's colours and its text size, read once for the install
+window, #4409), Gallery.cs (the pictures the site shows from the world, read
 from `/api/public` for Play's rotating spotlight and the Gallery page; the
 Gallery page uploads via `/api/gallery/submit` and then sends the picture's
 800 and 1600 pixel JPEG copies to `/api/gallery/copy` (#3218), reports via
@@ -848,7 +972,7 @@ appearing".
 ### The gate
 
 `Shell.cs:2743 DrawStatus()` runs on every page change, scan and recheck. It
-draws a row for each check in `Checks.cs:844 All()`, and a failed row counts
+draws a row for each check in `Checks.cs:977 All()`, and a failed row counts
 against Play unless it is advisory (`Shell.cs:2762 c.Blocks`); an advisory row
 that fails is drawn amber instead. The rows live in `StatusList` on the
 Diagnostics page now (#607); the Play page shows a one line summary of them
@@ -886,55 +1010,55 @@ cleared at once.
 | # | Where | What happens | Left behind |
 |---|---|---|---|
 | 1 | `Shell.cs:2305 btnPlay.Click` | Wired in Wire. A game this launcher already started goes to Play; otherwise StartPlay. | |
-| 2 | `ShellChars.cs:38 StartPlay()` | | |
-| 3 | `ShellChars.cs:43 OwnGameRequired` | `ShellOwnGame.cs:304 OwnGameRequired()` returns straight away in this shape. In the shared shape it offers to make the folder, or says what is in the way, and Play stops. | nothing |
-| 3b | `ShellChars.cs:46 OwnGameRefreshIfDue` | `ShellOwnGame.cs:210 OwnGameRefreshIfDue()` asks `OwnGame.NeedsRefresh` off the window's thread (OffThread, awaited), then reads `ownGameBusy` again, since a bring-up-to-date queued at startup can begin inside that wait. When Vortex has deployed since the folder was made, it runs the same bring-up-to-date as Diagnostics, Bring it up to date from Vortex, and Play stops for it. When that succeeds, StartPlay runs again from step 1 (awaited inside `ShellOwnGame.cs:269 PlayAfterRefresh()`, so a folder still due straight after is caught), so one press ends in the game; when it fails, nothing more runs and the reason is shown. A folder that still does not match straight after is said and not refreshed again. When NeedsRefresh cannot be answered, a log line says so and Play goes on. | the game folder, through OwnGame.Refresh, only when due |
-| 4 | `ShellChars.cs:53 Door.RecentlyCleared` | A yes from the site in the last five minutes skips the next step. | |
-| 5 | `ShellChars.cs:58 Door.Check` | `Door.cs:106 Check()` on a pool thread: `Discord.cs:467 Join()` posts the ticket and the profile id currently in `skymp5-client-settings.txt` to thornswood.net `/api/play/join`. A yes comes back through `ShellChars.cs:72 StartPlay`, which runs StartPlay again from the top and passes this step. A no shows why (`Door.cs:204 Explain()`) and nothing more runs. | `Profile\door.txt` (the answer and when); `discord-name.txt` and `dev-allowed.txt` when they changed |
-| 6 | `ShellChars.cs:90 Checks.GameRunning` | A Skyrim started by hand goes straight to Play with nothing under Data touched, because a write to the client settings reloads every plugin in a running game. | |
-| 7 | `ShellChars.cs:101 Chars.Prepare` | Off the window's thread, awaited (OffThread). `Chars.cs:895 Prepare()`, below in its own table. It throws when the client settings or the character list cannot be written, and Play stops. | see below |
-| 8 | `ShellChars.cs:114 Chars.KnownIds` | Every profile id this install could pick, then `ShellChars.cs:120 CheckIn` for each on a pool thread, posting each one to `/api/play/join` so the server's allowed list has it before the person picks. A failure is a log line; the game still starts. | |
-| 9 | `ShellChars.cs:130 PlayAsync` | Into PlayAsync in ShellPlay.cs, awaited. Its first lines check `updatePending`, `collectionBarUp`, `ownGameBusy` and `OwnGameRefreshIfDue` again, because the button is not the only way in: Play() starts the same PlayAsync for those. | |
-| 9b | `ShellPlay.cs:158 OwnGameRefreshIfDue` | Same as step 3b, for the ways in that are not the button. | |
-| 10 | `ShellPlay.cs:160 Paths.Loader` | `Game\skse64_loader.exe` has to exist, and `ShellPlay.cs:161 Paths.MpClient` (`Game\Data\SKSE\Plugins\MpClientPlugin.dll`). | |
-| 11 | `ShellPlay.cs:166 ClearStuckGame` | A Skyrim with no window is closed; one on screen is asked about. Then, off the window's thread and awaited, `ShellPlay.cs:178 OwnGame.CheckShared`: every archive the folder shares with the Steam copy still has the bytes on record (the change time is read, and the bytes only when it moved). One that changed stops Play and brings up the Downgrade card. | `Profile\OwnGame\shared.txt` and `changed.txt`, when anything moved |
-| 12 | `ShellPlay.cs:192 Verify.Run` | Off the window's thread, awaited. Reads the plugin list, the server's manifest and the plugins' bytes. Any problem that would get the person refused: the Diagnostics page (Scan and Fix) opens with a message saying what to do, and Play stops. | nothing |
-| 13 | `ShellPlay.cs:251 Verify.DeployPersonal` | `<Root>\Your Mods` copied into `Game\Data`, never a plugin. | those files in `Game\Data` |
-| 14 | `ShellPlay.cs:265 Display.MatchScreen` | Skipped when Lock resolution is ticked. The game's window size and Display Tweaks' resolution follow the screen. | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, `Profile\MyGames\SkyrimPrefs.ini`, each only when it changes |
-| 14a | `ShellPlay.cs:270 Display.PinMode` | Every Play, locked resolution or not. The mode the launcher shows (borderless unless the Display page says otherwise) written as Display Tweaks' own Fullscreen and Borderless lines. Commented out, as the collection ships them, Display Tweaks takes Skyrim's bFull Screen instead, and the game ran in exclusive full screen while the launcher said borderless (#5946). | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, only when the lines do not already say the mode |
-| 15 | `ShellPlay.cs:273 Enforce.Apply` | Settings two mods rewrite on the way out, put back; SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963). Then `ShellPlay.cs:277 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). | `Game\Data\SKSE\Plugins\SkyrimSoulsRE.ini`, `OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted |
-| 16 | `ShellPlay.cs:284 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the server address and port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
-| 17 | `ShellPlay.cs:293 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
-| 18 | `ShellPlay.cs:296 Mics.Apply` | This machine's microphone name, the voice port and the voice address. | `Thornswood.ini` |
-| 18a | `ShellPlay.cs:311 GeneratedHere.Ensure` | Off the window's thread, awaited. The behavior files and the covered bodies (#3715), built with the collection's own Pandora and BodySlide only when `generated.txt` is missing or stale: the mod list, the files the tools read, the build list compiled into the launcher, or a built file changed. A build that stops, or any body in the folder that is nude, stops Play with a message box saying why (#405). | when it builds: `Game\Data\meshes\actors\*\behaviors`, `characters`, `animationdatasinglefile.txt` and `animationsetdatasinglefile.txt`, the six bodies in `character assets`, BodySlide's own copies of its settings, presets and groups, and `Profile\OwnGame\generated.txt`; `Profile\OwnGame\build-generated` while it runs |
-| 18b | `ShellPlay.cs:334 MadeFromGame.Ensure` | The main menu, the notice board's two meshes and the collection's menus with no gold values (#3113) made from this machine's game and mod archives, only those missing or changed. A game that cannot make them still plays, and the log line says which file differs. | `Game\Data\Interface\startmenu.swf`, `Game\Data\meshes\thornswood\noticeboard01.nif` and `dropbox01.nif`; `Game\Data\Interface\skyui\config.txt` and `itemcard.swf`, `Game\Data\Interface\hudmenu.swf`, `AHZHudInfo.swf` and `exported\AHZHudInfo.swf`; `Game\Data\Interface\quest_journal.swf` (#3127); `Game\Data\Thornswood-Last.esp` from the release's recipe and the person's own plugins (#2791) |
-| 19 | `ShellPlay.cs:341 EnsureServer` | `ShellPlay.cs:106 EnsureServer()`: `SkyMp.Up` connects to the resources port. A server elsewhere that does not answer is asked about; one on this machine is started. | `Profile\server.pid` and `server.log`, local server only |
-| 20 | `ShellPlay.cs:348 Keep.Restore` | Last thing before the game that can still say no, so nothing is left parked by a refusal. Our Data\Platform files back from `Profile\Keep`; other servers' plugins parked. | changed files in `Game\Data\Platform`; `Profile\Parked\*` and `parked.txt` |
-| 21 | `ShellPlay.cs:350 Keep.LeaveNote` | The note that says this session is ours. The plugins idle without it. | `Game\Data\Platform\thornswood-session.txt` |
-| 22 | `ShellPlay.cs:356 Hold.Take` | Read only handles on every kept file and the client settings, and an empty held stand-in where each parked plugin was. | locks, and the stand-ins |
-| 23 | `ShellPlay.cs:360 Swap.Apply` | Windows' two Skyrim folders pointed at Profile. Throws, with the folder named, when Windows will not let one go. On the next line `playing` goes true, the theme music and the video behind the title stop, the button reads RUNNING and Quit game appears. | two junctions, two `.st-backup` folders, `Profile\swap.json` |
-| 24 | `ShellPlay.cs:379 ProcessStartInfo` | For `Game\skse64_loader.exe`, with Game as the working directory and no arguments, started at `ShellPlay.cs:402 Process.Start`. The loader starts `SkyrimSE.exe` beside it. Then one log line names the launcher version, the newest pack applied and the display mode. | |
-| 25 | `ShellPlay.cs:428 Discord.NewSession` | An id for this session, then `ShellPlay.cs:432 Discord.SessionStart` on a pool thread posts it to `/api/play/start`. | `Profile\logs-pending.txt` |
-| 26 | `ShellPlay.cs:439 Presence.Start` | The Discord card, on its own thread. | |
-| 27 | `ShellPlay.cs:441 PlayedFile` | Then `ShellPlay.cs:443 Stats.StartedPlaying`, a pause of 1.2 seconds, and the window minimises unless Keep launcher open is ticked. | `Profile\played.flag`, `Profile\stats.txt` |
+| 2 | `ShellChars.cs:39 StartPlay()` | | |
+| 3 | `ShellChars.cs:46 OwnGameRequired` | `ShellOwnGame.cs:304 OwnGameRequired()` returns straight away in this shape. In the shared shape it offers to make the folder, or says what is in the way, and Play stops. | nothing |
+| 3b | `ShellChars.cs:49 OwnGameRefreshIfDue` | `ShellOwnGame.cs:210 OwnGameRefreshIfDue()` asks `OwnGame.NeedsRefresh` off the window's thread (OffThread, awaited), then reads `ownGameBusy` again, since a bring-up-to-date queued at startup can begin inside that wait. When Vortex has deployed since the folder was made, it runs the same bring-up-to-date as Diagnostics, Bring it up to date from Vortex, and Play stops for it. When that succeeds, StartPlay runs again from step 1 (awaited inside `ShellOwnGame.cs:269 PlayAfterRefresh()`, so a folder still due straight after is caught), so one press ends in the game; when it fails, nothing more runs and the reason is shown. A folder that still does not match straight after is said and not refreshed again. When NeedsRefresh cannot be answered, a log line says so and Play goes on. | the game folder, through OwnGame.Refresh, only when due |
+| 4 | `ShellChars.cs:56 Door.RecentlyCleared` | A yes from the site in the last five minutes skips the next step. | |
+| 5 | `ShellChars.cs:61 Door.Check` | `Door.cs:106 Check()` on a pool thread: `Discord.cs:467 Join()` posts the ticket and the profile id currently in `skymp5-client-settings.txt` to thornswood.net `/api/play/join`. A yes comes back through `ShellChars.cs:75 StartPlay`, which runs StartPlay again from the top and passes this step. A no shows why (`Door.cs:204 Explain()`) and nothing more runs. | `Profile\door.txt` (the answer and when); `discord-name.txt` and `dev-allowed.txt` when they changed |
+| 6 | `ShellChars.cs:97 Checks.GameRunning` | If a leftover or hand-started Skyrim is running and no Play hold is up, `ClearStuckGame(true)` closes it (asking first if visible) before Prepare touches `Data\Platform`; saying No stops without touching `Data\`, and clearing it falls straight into step 7 so the new session still gets a fresh character list and cleared choice file. | |
+| 7 | `ShellChars.cs:112 Chars.Prepare` | Off the window's thread, awaited (OffThread). `Chars.cs:600 Prepare()`, below in its own table. It throws when the client settings or the character list cannot be written, and Play stops. | see below |
+| 8 | `ShellChars.cs:125 Chars.KnownIds` | Every profile id this install could pick, then `ShellChars.cs:131 CheckIn` for each on a pool thread, posting each one to `/api/play/join` so the server's allowed list has it before the person picks. A failure is a log line; the game still starts. | |
+| 9 | `ShellChars.cs:138 PlayAsync` | Into PlayAsync in ShellPlay.cs, awaited. Its first lines check `updatePending`, `collectionBarUp`, `ownGameBusy` and `OwnGameRefreshIfDue` again, because the button is not the only way in: Play() starts the same PlayAsync for those. | |
+| 9b | `ShellPlay.cs:184 OwnGameRefreshIfDue` | Same as step 3b, for the ways in that are not the button. | |
+| 10 | `ShellPlay.cs:186 Paths.Loader` | `Game\skse64_loader.exe` has to exist, `ShellPlay.cs:187 Paths.MpClient` (`Game\Data\SKSE\Plugins\MpClientPlugin.dll`) has to exist, and `ShellPlay.cs:190 Checks.MissingDistribution` must find no missing Thornswood Client Runtime files under `Data\Platform\Distribution`. | |
+| 11 | `ShellPlay.cs:208 ClearStuckGame` | A Skyrim with no window is closed; one on screen is asked about. Then, off the window's thread and awaited, `ShellPlay.cs:235 OwnGame.CheckShared`: every archive the folder shares with the Steam copy still has the bytes on record (the change time is read, and the bytes only when it moved). One that changed stops Play and brings up the Downgrade card. | `Profile\OwnGame\shared.txt` and `changed.txt`, when anything moved |
+| 11b | `ShellPlay.cs:255 MadeFromGame.Ensure` | The main menu, the notice board's two meshes and the collection's menus with no gold values (#3113) made from this machine's game and mod archives, only those missing or changed. A game that cannot make them still plays, and the log line says which file differs. Before Verify.Run, because the server's plugin list names Thornswood-Last.esp: judged first, a game that had not made it yet was refused as a mod that is not installed (#6181). | `Game\Data\Interface\startmenu.swf`, `Game\Data\meshes\thornswood\noticeboard01.nif` and `dropbox01.nif`; `Game\Data\Interface\skyui\config.txt` and `itemcard.swf`, `Game\Data\Interface\hudmenu.swf`, `AHZHudInfo.swf` and `exported\AHZHudInfo.swf`; `Game\Data\Interface\quest_journal.swf` (#3127); `Game\Data\Thornswood-Last.esp` from the release's recipe and the person's own plugins (#2791) |
+| 12 | `ShellPlay.cs:265 Verify.Run` | Off the window's thread, awaited. Reads the plugin list, the server's manifest and the plugins' bytes. Any problem that would get the person refused: the Diagnostics page (Scan and Fix) opens with a message saying what to do, and Play stops. | nothing |
+| 13 | `ShellPlay.cs:347 Verify.DeployPersonal` | `<Root>\Your Mods` copied into `Game\Data`, never a plugin. | those files in `Game\Data` |
+| 14 | `ShellPlay.cs:361 Display.MatchScreen` | Skipped when Lock resolution is ticked. The game's window size and Display Tweaks' resolution follow the screen. | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, `Profile\MyGames\SkyrimPrefs.ini`, each only when it changes |
+| 14a | `ShellPlay.cs:366 Display.PinMode` | Every Play, locked resolution or not. The mode the launcher shows (borderless unless the Display page says otherwise) written as Display Tweaks' own Fullscreen and Borderless lines. Commented out, as the collection ships them, Display Tweaks takes Skyrim's bFull Screen instead, and the game ran in exclusive full screen while the launcher said borderless (#5946). | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, only when the lines do not already say the mode |
+| 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted |
+| 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the server address and port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
+| 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
+| 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
+| 18a | `ShellPlay.cs:428 GeneratedHere.Ensure` | Off the window's thread, awaited. The behavior files and the covered bodies (#3715), built with the collection's own Pandora and BodySlide only when `generated.txt` is missing or stale: the mod list, the files the tools read, the build list compiled into the launcher, or a built file changed. A build that stops, or any body in the folder that is nude, stops Play with a message box saying why (#405). | when it builds: `Game\Data\meshes\actors\*\behaviors`, `characters`, `animationdatasinglefile.txt` and `animationsetdatasinglefile.txt`, the six bodies in `character assets`, BodySlide's own copies of its settings, presets and groups, and `Profile\OwnGame\generated.txt`; `Profile\OwnGame\build-generated` while it runs |
+| 19 | `ShellPlay.cs:444 EnsureServer` | `ShellPlay.cs:129 EnsureServer()`: `SkyMp.Up` connects to the resources port. A server elsewhere that does not answer is asked about; one on this machine is started. | `Profile\server.pid` and `server.log`, local server only |
+| 20 | `ShellPlay.cs:462 Keep.Restore` | Last thing before the game that can still say no, so nothing is left parked by a refusal. Our Data\Platform files back from `Profile\Keep`; other servers' plugins parked. | changed files in `Game\Data\Platform`; `Profile\Parked\*` and `parked.txt` |
+| 21 | `ShellPlay.cs:463 Keep.LeaveNote` | The note that says this session is ours. The plugins idle without it. | `Game\Data\Platform\thornswood-session.txt` |
+| 22 | `ShellPlay.cs:470 Hold.Take` | Read only handles on every kept file and the client settings, and an empty held stand-in where each parked plugin was. | locks, and the stand-ins |
+| 23 | `ShellPlay.cs:479 Swap.Apply` | Windows' two Skyrim folders pointed at Profile. Throws, with the folder named, when Windows will not let one go. On the next line `playing` goes true, the theme music and the video behind the title stop, the button reads RUNNING and Quit game appears. | two junctions, two `.st-backup` folders, `Profile\swap.json` |
+| 24 | `ShellPlay.cs:501 ProcessStartInfo` | For `Game\skse64_loader.exe`, with Game as the working directory and no arguments, started at `ShellPlay.cs:529 Process.Start`. The loader starts `SkyrimSE.exe` beside it. Then one log line names the launcher version, the newest pack applied and the display mode. | |
+| 25 | `ShellPlay.cs:555 Discord.NewSession` | An id for this session, then `ShellPlay.cs:559 Discord.SessionStart` on a pool thread posts it to `/api/play/start`. | `Profile\logs-pending.txt` |
+| 26 | `ShellPlay.cs:566 Presence.Start` | The Discord card, on its own thread. | |
+| 27 | `ShellPlay.cs:568 PlayedFile` | Then `ShellPlay.cs:570 Stats.StartedPlaying`, a pause of 1.2 seconds, and the window minimises unless Keep launcher open is ticked. | `Profile\played.flag`, `Profile\stats.txt` |
 
 If anything in Play throws, the catch at the end of it undoes the work in
-this order: `ShellPlay.cs:457 Swap.Restore`, `ShellPlay.cs:458 Hold.Release`,
-`ShellPlay.cs:459 Keep.Unpark`, `ShellPlay.cs:460 Presence.Stop`,
-`ShellPlay.cs:461 Keep.TakeNote`. A reason longer than one line is shown in a
+this order: `ShellPlay.cs:584 Swap.Restore`, `ShellPlay.cs:585 Hold.Release`,
+`ShellPlay.cs:586 Keep.Unpark`, `ShellPlay.cs:587 Presence.Stop`,
+`ShellPlay.cs:588 Keep.TakeNote`. A reason longer than one line is shown in a
 box.
 
 ### Inside Chars.Prepare (step 7)
 
 | Where | What happens | Left behind |
 |---|---|---|
-| `Chars.cs:895 Prepare()` | The saves folder Skyrim will see, `Profile\MyGames\Saves`, becomes a junction to `Profile\Characters\saves`. A real folder there with files in it is moved aside whole, never deleted. SkyrimPlatform's scaffolding saves are deleted. | `Profile\Characters\saves`, the junction, maybe `Saves-before-Thornswood-<time>` |
-| `Chars.cs:984 Ask` | Before the saves folder: the account's characters from the site (`/api/play/characters`), which mints the spare, buries the dead, brings back a PK undone and tidies the slots. Throws, and Play stops, when the site cannot hand them over. | |
-| `Chars.cs:1001 AutoJoin.SetChooseAtMenu` | `AutoJoin.cs:295 SetChooseAtMenu()`: the id played last and `chooseAtMenu` inside `gameData`, read back, and a throw if the file does not say what was written. | `skymp5-client-settings.txt` |
-| `Chars.cs:1003 WriteBrowserBackend` | Which in-game browser SkyrimPlatform uses (its log level and text window are Enforce's, step 15). Edited, never rewritten, and only when a value changes. | `Game\Data\SKSE\Plugins\SkyrimPlatform.ini` |
-| `Chars.cs:1010 Voice.Reconfigure` | Voice fetches a token for that id for its session, when the voice address is https. The game's chat asks for its own (`voice-token-ask.txt`). | |
-| `Chars.cs:1034 WriteCharacters` | Names from the site's roster, then the list the menu draws. Throws when it cannot be written. | `Game\Data\Platform\thornswood-characters.json`, `Game\Data\Platform\UI\thornswood-characters.js` |
-| `Chars.cs:1038 ChoiceFile` | Last session's choice and forget files deleted, so neither is read as this session's. | |
+| `Chars.cs:600 Prepare()` | The saves folder Skyrim will see, `Profile\MyGames\Saves`, becomes a junction to `Profile\Characters\saves`. A real folder there with files in it is moved aside whole, never deleted. SkyrimPlatform's scaffolding saves are deleted. | `Profile\Characters\saves`, the junction, maybe `Saves-before-Thornswood-<time>` |
+| `Chars.cs:610 Ask` | Before the saves folder: the account's characters from the site (`/api/play/characters`), which mints the spare, buries the dead, brings back a PK undone and tidies the slots. Throws, and Play stops, when the site cannot hand them over. | |
+| `Chars.cs:690 AutoJoin.SetChooseAtMenu` | `AutoJoin.cs:262 SetChooseAtMenu()`: the id played last and `chooseAtMenu` inside `gameData`, read back, and a throw if the file does not say what was written. | `skymp5-client-settings.txt` |
+| `Chars.cs:692 WriteBrowserBackend` | Which in-game browser SkyrimPlatform uses (its log level and text window are Enforce's, step 15). Edited, never rewritten, and only when a value changes. | `Game\Data\SKSE\Plugins\SkyrimPlatform.ini` |
+| `Chars.cs:699 Voice.Reconfigure` | Voice fetches a token for that id for its session, when the voice address is https. The game's chat asks for its own (`voice-token-ask.txt`). | |
+| `Chars.cs:703 WriteCharacters` | Names from the site's roster, then the list the menu draws. Throws when it cannot be written. | `Game\Data\Platform\thornswood-characters.json`, `Game\Data\Platform\UI\thornswood-characters.js` |
+| `Chars.cs:707 ChoiceFile` | Last session's choice and forget files deleted, so neither is read as this session's. | |
 
 ### What is on disk when the game window appears
 
@@ -949,7 +1073,7 @@ Written or rewritten, when anything needed changing:
   put back, `thornswood-session.txt`, `thornswood-characters.json`,
   `UI\thornswood-characters.js`.
 - `Game\Data\SKSE\Plugins`: `SkyrimPlatform.ini`,
-  `SSEDisplayTweaks.ini`, `SkyrimSoulsRE.ini`, `OpenAnimationReplacer.ini`,
+  `SSEDisplayTweaks.ini`, `OpenAnimationReplacer.ini`,
   `Thornswood.ini`.
 - The files made from the game and the collection's mods (MadeFromGame),
   the behavior files and bodies built with the collection's Pandora and
@@ -968,8 +1092,8 @@ empty stand-ins where parked plugins were.
 
 `Shell.cs:2515 timer.Tick` keeps going. `Shell.cs:2541 PollChoice` reads
 `Game\Data\Platform\thornswood-choice.txt`, which the menu plugin writes when
-the person picks (`Chars.cs:598 ReadChoice()`); a new id is told to the
-site, which keeps the list (`Chars.cs:623 Chose()`), handed to voice and
+the person picks (`Chars.cs:310 ReadChoice()`); a new id is told to the
+site, which keeps the list (`Chars.cs:336 Chose()`), handed to voice and
 checked in. The same tick keeps a join pass for the character picked
 (`JoinPass.cs:82 Tick()`, #937): fetched from the site when they pick and
 every minute after (a pass proves one session, #1320), and left in `Game\Data\Platform\thornswood-pass.txt`
@@ -1000,6 +1124,12 @@ snapshot beside it), `Shell.cs:2635 Checks.LastRunFrom` (a
 warning if that session ran some other Skyrim), and `Shell.cs:2648 Verify.Run`
 on a pool thread. A game closed for an update then fetches and installs it
 (`Shell.cs:2684 CheckUpdatesBackground`).
+
+The window then comes back to the front (`win.Activate`) with the keyboard
+on its frame rather than on Play: the game's start moved it there
+(`MainWindow.FocusOffButtons`), because the window gives the keyboard back
+to the last control that had it, and a key still going to the game pressed
+Play and started it again (#4550, `launcher\tests\test-4550-play-after-quit.ps1`).
 
 ### Closing the launcher
 

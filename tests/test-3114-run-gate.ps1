@@ -37,6 +37,12 @@
        cannot trust runs nothing and fails. #5292: it makes no more shares
        than there are harnesses to run, and none (shares=[]) for a change
        that reaches none.
+    8. -Pick N -Content (merge-release.yml, #5191) picks the harnesses a new
+       content build can affect, by the map; with CONTENT_SAME=no (the
+       newest build is of other inputs) the pick leaves out each content
+       check that reads an input changed since the build's commit, or that
+       the map cannot clear and names what the build writes, and says why;
+       with no commit to measure from it stops.
 
   Writes only its scratch folder, in the system's temp folder, and deletes it.
 #>
@@ -58,7 +64,7 @@ function Gzip([string]$text) {
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('run-gate-' + [Guid]::NewGuid().ToString('N'))
 $keepEnv = @{}
-foreach ($n in 'RUNNER_ENVIRONMENT', 'RUNNER_TEMP', 'GITHUB_EVENT_NAME', 'GITHUB_REF', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_OUTPUT', 'STUB_RECORD', 'STUB_CODE', 'STUB_MAP', 'STUB_TOKEN', 'GATE_MAP_TOKEN', 'GATE_PLAN', 'RUNNER_NAME', 'COMPUTERNAME') {
+foreach ($n in 'RUNNER_ENVIRONMENT', 'RUNNER_TEMP', 'GITHUB_EVENT_NAME', 'GITHUB_REF', 'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'GITHUB_OUTPUT', 'STUB_RECORD', 'STUB_CODE', 'STUB_MAP', 'STUB_TOKEN', 'GATE_MAP_TOKEN', 'GATE_PLAN', 'RUNNER_NAME', 'COMPUTERNAME', 'CONTENT_SAME', 'CONTENT_COMMIT') {
     $keepEnv[$n] = [Environment]::GetEnvironmentVariable($n)
 }
 $here = Get-Location
@@ -71,7 +77,7 @@ try {
     Set-Content -LiteralPath (Join-Path $dev 'Gate-Harnesses.ps1') -Value "'test-a.js'`n'test-b.js'`n'test-c.js'`nexit 0"
     Set-Content -LiteralPath (Join-Path $dev 'Nightly-Harnesses.ps1') -Value @'
 param([string]$Only = '', [int]$Throttle = 0, [int]$Share = 0, [int]$BudgetSeconds = 0, [string]$StartLog = '')
-[IO.File]::WriteAllText($env:STUB_RECORD, (@{ Only = $Only; StartLog = $StartLog; Throttle = $Throttle; Share = $Share; Budget = $BudgetSeconds; Token = [string]$env:GATE_MAP_TOKEN } | ConvertTo-Json -Compress))
+[IO.File]::WriteAllText($env:STUB_RECORD, (@{ Only = $Only; StartLog = $StartLog; Throttle = $Throttle; Share = $Share; Budget = $BudgetSeconds; Token = [string]$env:GATE_MAP_TOKEN; InheritedPlan = [string]$env:GATE_PLAN } | ConvertTo-Json -Compress))
 if ($StartLog) { [IO.File]::WriteAllText($StartLog, "{`"name`":`"test-a.js`",`"pid`":1}`n") }
 exit [int]$env:STUB_CODE
 '@
@@ -88,7 +94,8 @@ Copy-Item -Path (Join-Path $env:STUB_MAP '*') -Destination $Fetch
 Write-Host 'the handed-on map, standing in'
 exit 0
 '@
-    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'build-runners.json') -Value '{"runners":[1,2]}'
+    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'box-runners.json') -Value '{"label":"z","runners":[1,2]}'
+    Copy-Item -LiteralPath (Join-Path $repo 'scripts/dev/OwnPlugins.ps1') -Destination $dev
     foreach ($f in 'a.txt', 'b.txt', 'd.txt') { Set-Content -LiteralPath (Join-Path $sr $f) -Value $f }
     $null = GitOk init -q $sr
     $null = GitOk -C $sr config user.name 'Run gate test'
@@ -106,9 +113,9 @@ exit 0
     $null = New-Item -ItemType Directory -Force -Path $temp, $traced
     $key = '39800000001-1'
     $traces = @(
-        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"a.txt":"read"}}',
-        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"b.txt":"read"}}',
-        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{}}'
+        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-a.js":"read","a.txt":"read"}}',
+        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-b.js":"read","b.txt":"read"}}',
+        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{"tests/test-c.js":"read"}}'
     ) -join "`n"
     [IO.File]::WriteAllBytes((Join-Path $traced ($key + '.traces.jsonl.gz')), (Gzip $traces))
     & node (Join-Path $dev 'Affected-Harnesses.js') tree HEAD (Join-Path $traced ($key + '.tree.gz'))
@@ -258,13 +265,14 @@ exit 0
     Yes ('two harnesses picked for five shares make two shares, and say so (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and [int]$p.of -eq 2 -and @($p.shares).Count -eq 2 -and $r.Outputs -match '(?m)^shares=\[1,2\]\s*$' -and $r.Text -match '2 share\(s\), not 5')
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Shard', '1', '-Of', '1') -plan '{"of":1,"whole":false,"gate":3,"shares":[["test-a.js"]]}'
     Yes ('share 1 of 1, given a plan, runs the plan''s one part and fetches no map (' + $(if ($r.Asked) { $r.Asked.Only } else { 'nothing' }) + ')') ($r.Code -eq 0 -and $r.Asked -and $r.Asked.Only -eq 'test-a.js' -and -not (Test-Path -LiteralPath $tokenFile) -and $r.Text -match 'Share 1 of 1 of what this change can reach')
+    Yes 'the selected harness does not inherit the gate plan' ($r.Asked -and -not $r.Asked.InheritedPlan)
     $quiet = Join-Path $scratch 'quiet'
     $null = New-Item -ItemType Directory -Path $quiet
     $quietTraces = Join-Path $scratch 'quiet.traces.jsonl.gz'
     [IO.File]::WriteAllBytes($quietTraces, (Gzip ((@(
-        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"a.txt":"read"}}',
-        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"b.txt":"read"}}',
-        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"a.txt":"read"}}'
+        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-a.js":"read","a.txt":"read"}}',
+        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-b.js":"read","b.txt":"read"}}',
+        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-c.js":"read","a.txt":"read"}}'
     )) -join "`n")))
     $null = & node (Join-Path $dev 'Affected-Harnesses.js') build $quietTraces (Join-Path $quiet ($key + '.map.json')) $base
     Copy-Item -LiteralPath (Join-Path $handed ($key + '.tree.gz')), (Join-Path $handed 'latest.json') -Destination $quiet
@@ -351,14 +359,100 @@ exit 0
     $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
     Yes ('with no map the pick is the whole gate by place in the list, saying why (' + $r.Plan + ')') ($r.Code -eq 0 -and $p -and $p.whole -and (@(@($p.shares)[0]) -join ' ') -eq 'test-a.js test-c.js' -and (@(@($p.shares)[1]) -join ' ') -eq 'test-b.js' -and $r.Text -match 'The whole gate runs: main''s nightly gate map could not be fetched' -and $r.Text -match 'Split by place in the list')
 
+    # ---- 8. the content checks (#5191, stage 4). b.txt stands for what
+    # the content build writes and d.txt for one of its inputs; test-b reads
+    # both, test-c always runs and names b.txt in its text.
+    $mods = Join-Path (Join-Path $sr 'scripts') 'mods'
+    $null = New-Item -ItemType Directory -Force -Path $mods, (Join-Path $sr 'tests')
+    Set-Content -LiteralPath (Join-Path $mods 'ContentPaths.ps1') -Value "function Get-ThornswoodContentPaths { param([string]`$Repo, [string]`$Tool) [pscustomobject]@{ Paths = @('d.txt'); Writes = @('b.txt') } }; function Assert-ThornswoodLaidTableOrders {}"
+    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'tests') 'test-c.js') -Value "// reads b.txt"
+    $cm = Join-Path $scratch 'content-map'
+    $null = New-Item -ItemType Directory -Path $cm
+    $ctraces = @(
+        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-a.js":"read","a.txt":"read"}}',
+        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-b.js":"read","b.txt":"read","d.txt":"read"}}',
+        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{"tests/test-c.js":"read"}}'
+    ) -join "`n"
+    [IO.File]::WriteAllBytes((Join-Path $scratch 'content.traces.jsonl.gz'), (Gzip $ctraces))
+    $null = & node (Join-Path $dev 'Affected-Harnesses.js') build (Join-Path $scratch 'content.traces.jsonl.gz') (Join-Path $cm ($key + '.map.json')) $base
+    Copy-Item -LiteralPath (Join-Path $handed ($key + '.tree.gz')), (Join-Path $handed 'latest.json') -Destination $cm
+    $env:STUB_MAP = $cm
+    $r = Invoke-Gate 'push' 'github-hosted' -extra @('-Pick', '2', '-Content')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    $all = @(); if ($p) { foreach ($q in @($p.shares)) { $all += @($q) } }
+    Yes ('-Content picks the harnesses a new build can affect, by the map, and those it cannot clear (' + ($all -join ' ') + ')') ($r.Code -eq 0 -and (($all | Sort-Object) -join ' ') -eq 'test-b.js test-c.js' -and -not $p.whole -and $r.Text -match 'The content checks: 2 of the gate''s 3')
+    # A pull request that changes the input d.txt and a.txt, over a build
+    # of $base: test-b holds the old b.txt to the new d.txt and test-c names
+    # b.txt, so neither says anything of the change; test-a runs.
+    $null = GitOk -C $sr remote add origin $sr
+    Set-Content -LiteralPath (Join-Path $sr 'a.txt') -Value 'a, changed'
+    Set-Content -LiteralPath (Join-Path $sr 'd.txt') -Value 'd, changed'
+    $null = GitOk -C $sr commit -q -am 'change a and an input'
+    $env:CONTENT_SAME = 'no'; $env:CONTENT_COMMIT = $base
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    $all = @(); if ($p) { foreach ($q in @($p.shares)) { $all += @($q) } }
+    Yes ('with the newest build of other inputs, the pick leaves out the content checks that read a changed input (' + ($all -join ' ') + ')') ($r.Code -eq 0 -and ($all -join ' ') -eq 'test-a.js' -and -not $p.whole -and
+        $r.Text -match 'test-b\.js: reads b\.txt, and reads d\.txt' -and $r.Text -match 'test-c\.js: the map cannot clear it .*names b\.txt' -and $r.Text -match '2 content checks do not run here')
+    $env:CONTENT_SAME = 'yes'
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
+    $p = $null; if ($r.Plan) { $p = $r.Plan | ConvertFrom-Json }
+    $all = @(); if ($p) { foreach ($q in @($p.shares)) { $all += @($q) } }
+    Yes '  with the build of its own inputs it leaves none out' ($r.Code -eq 0 -and (($all | Sort-Object) -join ' ') -eq 'test-a.js test-b.js test-c.js' -and $r.Text -notmatch 'do not run here')
+    $env:CONTENT_SAME = 'no'; $env:CONTENT_COMMIT = ''
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
+    Yes '  and with no telling which commit the build is of, the pick stops and says so' ($r.Code -eq 1 -and $r.Text -match 'CONTENT_COMMIT names no commit' -and -not $r.Plan)
+    $env:CONTENT_SAME = ''; $env:CONTENT_COMMIT = ''
+    $null = GitOk -C $sr reset -q --hard $base
+    Remove-Item -LiteralPath (Join-Path $sr 'tests'), $mods -Recurse -Force
+
+    # #4452: read tables already in the checkout, through the real pick.
+    $null = New-Item -ItemType Directory -Force -Path $mods, (Join-Path $sr 'game/data')
+    Copy-Item -LiteralPath (Join-Path $repo 'scripts/mods/ContentPaths.ps1') -Destination $mods
+    $releaseHelpers = Join-Path $sr 'scripts/release'
+    [void][IO.Directory]::CreateDirectory($releaseHelpers)
+    foreach ($helper in 'RecordShape.ps1', 'Read-JsonFile.ps1') {
+        Copy-Item -LiteralPath (Join-Path $repo "scripts/release/$helper") -Destination $releaseHelpers
+    }
+    . (Join-Path $dev 'OwnPlugins.ps1')
+    $masters = @('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
+    $order = $masters + @('A.esp', 'B.esp', 'Thornswood-Last.esp')
+    Set-Content -LiteralPath (Join-Path $sr 'records/load-order.json') -Value (@{loadOrder = $order} | ConvertTo-Json)
+    Set-Content -LiteralPath (Join-Path $sr 'records/collection.json') -Value '{"collection":"test","revision":1,"plugins":[]}'
+    Set-Content -LiteralPath (Join-Path $sr 'records/collection-plugins.json') -Value ('{"version":1,"collection":"test","revision":1,"plugins":[{"name":"A.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}')
+    Set-Content -LiteralPath (Join-Path $mods 'content-tables.json') -Value '{"orderProof":{"game/data/hunts.json":"phase"},"steps":[{"tool":"scripts/dev/must-not-run.ps1","writes":["game/data/hunts.json"]},{"tool":"scripts/mods/Build-LastPlugin.py"}]}'
+    Set-Content -LiteralPath (Join-Path $sr 'game/data/npc-population.json') -Value (@{loadOrder = @($order | ForEach-Object { @{name = $_} })} | ConvertTo-Json)
+    $table = Join-Path $sr 'game/data/hunts.json'
+    $env:CONTENT_SAME = 'yes'
+    $env:STUB_MAP = ''
+    $wrong = Get-LoadOrderName ($masters + @('B.esp', 'A.esp'))
+    $right = Get-LoadOrderName ($masters + @('A.esp', 'B.esp'))
+    Set-Content -LiteralPath $table -Value (@{source = "fixture of $wrong"} | ConvertTo-Json)
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
+    # The refusal is a workflow error line. Its words are shown here without
+    # the ::error:: in front, so this harness passing puts no error on the
+    # job that runs it (#7762).
+    $refusal = @($r.Text -split "`n" | Where-Object { $_ -match '^::error::.*game/data/hunts\.json' }) | Select-Object -First 1
+    $said = if ($refusal) { $refusal.Substring('::error::'.Length) } else { '(no error line)' }
+    Yes ('#4452 the pick rejects a same-count reorder without a rebuild, as an error line: ' + $said) (
+        $r.Code -eq 1 -and -not $r.Plan -and $refusal -and $refusal.Contains($right) -and $refusal.Contains($wrong))
+    Set-Content -LiteralPath $table -Value (@{source = "fixture of $right"} | ConvertTo-Json)
+    $bytes = [IO.File]::ReadAllText($table)
+    $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
+    Yes '#4452 the pick accepts a matching table and leaves it untouched' ($r.Code -eq 0 -and $r.Plan -and [IO.File]::ReadAllText($table) -ceq $bytes)
+    $env:CONTENT_SAME = ''
+    Remove-Item -LiteralPath $mods, (Join-Path $sr 'game') -Recurse -Force
+
     # ---- this build's share of the cores (#3860): the machine's cores over
     # the builds it runs at once. One's five builds took the box's count
-    # until 27 Oct 2026, six cores each of its 22, and ran out of time.
+    # until 27 Oct 2026, six cores each of its 22, and ran out of time. No
+    # build has gone to the box since 31 Oct (#5119), so a box runner builds
+    # alone whatever a record lists for the box (#7528).
     $pc = [Environment]::ProcessorCount
     function Want([int]$n) { [int][Math]::Min(6, [Math]::Max(1, [Math]::Floor($pc / $n))) }
     $env:RUNNER_NAME = 'thornswood-vps-2'; $env:COMPUTERNAME = 'BOX'
     $r = Invoke-Gate 'workflow_dispatch'
-    Yes ("on the box, a build's share is the cores over the box's build runners ({0} of {1})" -f $(if ($r.Asked) { $r.Asked.Share } else { '?' }), $pc) ($r.Asked -and $r.Asked.Share -eq (Want 2) -and $r.Text -match '2 build\(s\) at once on this machine')
+    Yes ("on the box, a build has the cores to itself, though a record lists two box runners ({0} of {1})" -f $(if ($r.Asked) { $r.Asked.Share } else { '?' }), $pc) ($r.Asked -and $r.Asked.Share -eq (Want 1) -and $r.Text -match '1 build\(s\) at once on this machine')
     Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json') -Value '{"label":"x","runners":[2],"offBox":["thornswood-pr-one","thornswood-pr-one-2","thornswood-pr-one-3","thornswood-pr-elsewhere"]}'
     Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'other-runners.json') -Value '{"label":"y","runners":[1],"offBox":["thornswood-pr-one-3","thornswood-pr-one-4"]}'
     $env:RUNNER_NAME = 'thornswood-pr-one-3'; $env:COMPUTERNAME = 'ONE'

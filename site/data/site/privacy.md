@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 12 November 2026.
+Last changed: 30 November 2026.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -31,6 +31,12 @@ support tickets.
 this is how the server knows who you are and whether you are allowed in. It is
 the only identity Thornswood has: there are no passwords here and no email
 addresses.
+
+**Your name on the credits page, if you support the Patreon.** Every Patreon
+tier puts your name on the public [credits page](/credits), the name the
+Discord shows for you there, under your tier. It is read from your tier's
+role each time the page is served and is not kept anywhere else, so it goes
+when the role does.
 
 **Your application.** Applying in the Discord keeps what you wrote in a
 private ticket only you and staff can read, and on the site for staff. Your
@@ -87,6 +93,24 @@ staff channel is told. A character killed for good is kept, not deleted. Only
 staff read these: somebody who is not staff never sees a note, even one
 about them.
 
+**Gold and trades.** Each trade between two characters, each sale to the
+trading company, and each time gold is taken out of a container or off a
+body, dropped, or put away, is kept with both characters' names, their
+profile numbers and the Discord accounts they are on, the gold and the
+things that moved, and where. Staff search it by account or character, so
+gold gained by cheating can be taken back from the one who has it instead
+of wiping everybody. When 1000 gold or more goes to somebody, a line naming
+both and the amount is posted in the staff channel in the Discord, and that
+post stays in the channel.
+
+**This PC.** Each time you press Play, the launcher sends a scrambled form
+of the id Windows gave your PC when it was installed. The scrambling only
+goes one way, so the id itself never leaves your PC, and this site scrambles
+it again with a key only it holds before keeping it beside your Discord
+account. Staff can then see which accounts have played from the same PC, to
+spot a second account of somebody banned. A family PC shared by two people
+looks the same, so it is only shown to staff and never acts on its own.
+
 **Your join number.** When you join the Discord, the bot writes down which
 arrival you were against your Discord id, so the number on the welcome card
 is never handed to two people, and is yours again if you leave and come
@@ -126,6 +150,9 @@ report or a ban about that session rests on:
   window's kind and process number.
 - **thornswood-loadorder.txt** and **thornswood-plugins-light.txt**: the name
   of every plugin the game loaded, including any you added yourself.
+- **thornswood-load.log**, how the game's start went, up to the moment its
+  data had loaded: how long each step took, how much processor and disk it
+  used, and the names of the parts of the game and its mods it was busy in.
 - **skyrim-platform.log**, Skyrim Platform's own log: a second copy of the
   game's lines above, every message passed between the game and its pages,
   the server it connected to, and Skyrim Platform's own lines about the
@@ -232,6 +259,8 @@ until 24 September 2026, and both are served from here now.
   front door takes the address from Cloudflare only when the connection
   really comes from Cloudflare. That is enforced by the site rather than
   promised: old rows go whenever the log is written or read.
+- **This PC**, the scrambled id above, is kept for 30 days after your
+  account last played from it, then deleted. The site checks every hour.
 - **When you last signed out of the site** is kept for 30 days, so a copy
   of a sign-in made before then is refused. It is the time alone, filed
   under a scrambled form of your Discord id that only this site can make,
@@ -268,9 +297,13 @@ until 24 September 2026, and both are served from here now.
   records, unless staff mark the session kept. So is the line copied from
   them onto the session's record.
   Of launcher.log, the copy on your PC keeps each line for 30 days (below).
-- **A gallery submission that is removed** has its file deleted then. One
-  taken down after somebody reported it is kept out of sight for 30 days, so
-  staff can look into the report, then deleted. The site checks every hour.
+- **A gallery submission that staff remove** is no longer available from the
+  site on a new request, at full size or smaller. The site tells browsers and
+  shared caches not to store gallery pictures. That does not clear copies
+  already stored or take a picture off a screen that already loaded it.
+  The site deletes the file on removal unless somebody reported it. A reported
+  picture is kept out of sight for 30 days so staff can look into the report,
+  then deleted. The site checks every hour.
 - **A gallery submission waiting for staff** waits for 90 days at most. One
   staff have neither accepted nor deleted by then is taken off the queue and
   its file deleted. An accepted one stays up until it is removed.
@@ -302,6 +335,8 @@ until 24 September 2026, and both are served from here now.
   one an admin undid is kept for 365 days after it was undone, then deleted.
   A staff note is kept for 365 days from when it was written. The site
   checks every hour.
+- **Gold and trades**, each one above, are kept for 90 days, then dropped.
+  The site checks every hour.
 - **The game server's door log** keeps each line, a character connecting
   and whether it was let in, for 90 days, the same as the gamemode's own
   log. The game server checks every hour.
@@ -338,7 +373,12 @@ it leaves your PC except as this page says above.
 - **Your Discord sign-in**, so you are not asked to sign in every time. The
   sign-in itself is locked so only your Windows account can read it, and your
   Discord name and picture are kept beside it in plain files, for the Discord
-  card at the top of the launcher. They are kept until you uninstall.
+  card at the top of the launcher. With them are the site's last two answers
+  about that account: whether it may join, and whether it is staff. They are
+  kept until you sign out or until you uninstall. **Sign out**, under your
+  Discord name on the launcher's Discord card, deletes all of them from this
+  PC; close the game first. It changes nothing the site keeps about your
+  account (above).
 - **The launcher's record of what it installed**, kept until you uninstall.
 
 Your characters and settings are not among them: the site keeps them with
@@ -365,10 +405,11 @@ correct it. Use a private ticket for account details rather than a public
 Discord message. Do not send a government identity document.
 
 A request covers what Thornswood keeps, not your PC: what the launcher keeps
-there is yours, and uninstalling removes it (above).
+there is yours. Sign out on the launcher removes your Discord sign-in, name
+and picture from it, and uninstalling removes all of it (above).
 
-What deletion means here: your Discord link, your session records and the
-logs your launcher sent with them, your chat, your character, your list of
+What deletion means here: your Discord link, which PCs your account played
+from, your session records and the logs your launcher sent with them, your chat, your character, your list of
 characters and your settings, your answer to the rules, the applications and calls for
 help you sent through the site, your gallery pictures and your join number.
 A ticket in the Discord, and the bot's lines about it in the staff ticket
@@ -378,7 +419,8 @@ else has already quoted in a report, because that now belongs to the report.
 Staff's own records stay for the same reason: a ban, a note, a character
 killed for good, a report you made or one made about you, a line in a staff
 log, a session staff marked kept because a report rests on it, with its logs,
-and a log line already posted in the staff channel. A request
+a line in the gold and trade log, and a log line already posted in the
+staff channel. A request
 does not delete them, and they still go when their time above is up. A completed request is written down
 with your Discord id and character numbers and nothing else, so that an older
 backup put back into service has you removed again first. Until every game
@@ -391,7 +433,8 @@ back.
 The Owner, the Co-Owner and the Dev rank, who run the site and the servers,
 can see all of it, chat and session records included. The other staff ranks
 see the parts their job needs: the staff who work in the world (Gamemasters
-and Loremasters) see the staff records and the gallery queue, and calls for
+and Loremasters) see the staff records, which accounts played from the same
+PC, the gold and trade log and the gallery queue, and calls for
 help and reports reach staff in the Discord's staff channels. The logs sent
 when a session ends are read on the site by the Owner, the Co-Owner and the
 Dev rank only; the one line from them that shows a crash or an error is

@@ -2,6 +2,13 @@
 
 Part of the [Developer Guide](../../Developer-Guide.md), the index of every page and section.
 
+## Contents
+
+- [Everything we need to do goes on the board](#everything-we-need-to-do-goes-on-the-board)
+- [How an issue and a comment are written](#how-an-issue-and-a-comment-are-written)
+- [Test tasks and known issues](#test-tasks-and-known-issues)
+- [What is not a reason to skip an issue](#what-is-not-a-reason-to-skip-an-issue)
+
 ## Everything we need to do goes on the board
 
 The one record of outstanding work is the Thornswood To Do board, a board of
@@ -47,10 +54,12 @@ How to use it:
 - Work that fits an existing issue is an edit or a comment on it, not a
   second issue. Say in it what is left; what was measured goes with the
   evidence ("How an issue and a comment are written", below). A new issue
-  whose title is like an open one's gets a comment naming it
-  (`.github\workflows\duplicate-check.yml`, #5185); if it is the same
-  problem, close the new one as a duplicate of the old, and if not, say on
-  it how it differs. Nothing is closed for you.
+  with the same title as an open one, or asking for the same `deploy\after`
+  step, is closed as a duplicate of it, with a comment naming it
+  (`.github\workflows\duplicate-check.yml`, #5185); reopen it and say how
+  it differs if it is not the same. One whose title is only like an open
+  one's gets a comment naming it; if it is the same problem, close the new
+  one as a duplicate of the old, and if not, say on it how it differs.
 - Uncommitted changes sitting in the repo are outstanding work and belong on
   the board too.
 - Labels: `area:` is the part of the project, `needs: patrick` marks what
@@ -65,41 +74,69 @@ How to use it:
   marks an issue whose title did not say which part it is:
   `.github\workflows\area-label.yml` gives a new issue with no `area:` label
   the one its title names, or this one, and a person swaps it for the right
-  area. `weekly-review` marks what the weekly project review found,
+  area. Taking the last `area:` label off an open issue puts one back the
+  same way (#5607), so swap it rather than only removing it. A report from one of the forms gets its area from its own answer
+  first, and never `area: triage` ("Sorting a report", below). Every `area:` label is in "Area labels", below, and no other is
+  used. `weekly-review` marks what the weekly project review found,
   `Suggestion` an idea somebody asked for, and `bug` something broken;
   nothing reads these three, they are for people sorting the board.
-  `claimed: <name>` marks who is on an issue ("What this is" says how the
-  Bots use it). Assign yourself when you start one. The stage is Order and
+  `Suggestion` is only for an idea a person put forward: the Suggestion
+  form, a #suggestions post, or a tester's or staff member's own ask. What
+  an audit, a lane, a Bot, a Claude or a workflow finds about our own work
+  (a missing test, a gate verb, launcher code, a stale doc) never carries
+  it, even when the fix is something new: it is filed as a Feature or a Task
+  (`-f type=Feature`) with its `area:` label. `Tester report`, `Main
+  Findings` and `Dev Findings` are the same: only what a tester reported
+  (TWHermesAgents #290: 24 tooling findings carried `Suggestion` on 6 Dec).
+  `claimed: Bramble`, `claimed: Echo`, `claimed: Magpie`, `claimed: Rift`,
+  `claimed: Sprocket` and `claimed: Wisp` mark which Bot is on an issue
+  ("What this is" says how the Bots use them). Assign yourself when you start one. The stage is Order and
   Status: the `wave:` labels and `needs: the live server` were retired on
   22 Oct (#3192), because nothing read them and Order had replaced them.
-- Status: In Progress the moment work starts, Done when it is merged and only
-  needs testing (Patrick, 19 Oct). Nobody moves a card: the Status follows
+### Status, and how an issue finishes
+
+- Status: In Progress the moment work starts, Merged when its fix is merged
+  with its test task and only needs a main release (Patrick, 19 Oct; Merged
+  since his A on 26 Nov 2026, #6878), Done once the issue is closed. Nobody moves a card: the Status follows
   what GitHub knows (#5185, `.github\workflows\board.yml` and
   `scripts\ops\Sync-Board.js`). A closed issue is Done. An open one is In
   Progress while a pull request that names it (`Closes`, `Fixes`,
   `Resolves`, `Refs` or `Part of #N`, or its test task) is open, or while it
-  carries a `claimed:` label; Done once a merged pull request carries its
-  test task; Todo otherwise. So to move a card, change the fact: open the
+  carries a `claimed:` label; Merged once a merged pull request carries its
+  test task; Todo otherwise. Done is never put on an open issue: while the
+  board's issue status sync is on, GitHub keeps an issue's own status and a
+  board Status of the same name together, so an open issue put in Done is
+  closed a second later, as the board App, which sent testers to look for
+  fixes main did not have (#6878). The sync was turned off on 26 Nov 2026
+  at 10:48 AM MT; Merged is no issue status, so its issue stays open
+  whether the sync is on or off. So to move a card, change the fact: open the
   pull request, put the claim on, or close the issue, and the card follows
-  within a minute. The Status options are Todo, In Progress and Done; never
-  add one through the API, which rewrites every option and can clear the
-  Status on every card. The `board:` labels did this by hand until #5185 and
+  within a minute. The Status options are Todo, In Progress, Merged and
+  Done. GitHub's API replaces every option when one is added: an option
+  given without its old id is a new one, and every card's Status on it is
+  cleared. Merged went in that way on 26 Nov 2026 with each old option's
+  id, name, colour and description given back, and every card kept its
+  Status; `pwsh scripts/ops/Check-Board.ps1` says when the options differ. The `board:` labels did this by hand until #5185 and
   are gone. To see the cards, `pwsh scripts/ops/Read-Board.ps1` starts
   `.github\workflows\board-read.yml`, which reads every card's Status and
   Order and changes nothing, and writes them to board.json (#3192).
-- A pull request that finishes an issue says `Closes #N`, so merging closes
-  it and its card goes to Done. Say in the pull request which issues moved.
-- A fix people would notice is the exception: its pull request says `Refs #N`,
-  and the issue stays open until the fix reaches main (Patrick, 11 Oct: dev
+- A pull request that finishes an issue says one of two things, and which
+  one depends on whether anybody would notice the change. Only a change
+  nobody would notice in the game, the launcher, the site, Discord or the
+  staff tools (a test, a workflow, a doc, a script only the team runs) says
+  `Closes #N`, so merging closes it and its card goes to Done. Say in the
+  pull request which issues moved.
+- Every other fix says `Refs #N` and carries its test task, and the issue
+  stays open until the fix reaches main (Patrick, 11 Oct: dev
   is where the team checks that nothing breaks the game, and main is where
   testers test, since we are in alpha). The pull request carries the test
   task as `Test task for #N: <a title of at most 45 characters>`, then
   numbered steps in plain English and what should happen, with no issue
-  numbers, links or code. At the merge its card goes to Done by itself, and
+  numbers, links or code. At the merge its card goes to Merged by itself, and
   `.github\workflows\done-on-merge.yml` writes the test task on the issue. The main Ship that
   carries the merge closes it (#3279): after it tags the release,
   `scripts\release\Close-ShippedIssues.ps1` reads the board and closes every
-  open issue in Done whose done-on-merge comment names a merge the release was
+  open issue in Merged whose done-on-merge comment names a merge the release was
   built from, with a comment whose first line is `Test task: <title>` and the
   steps under it, and names the ones that stay open. Nobody closes these by
   hand. The bot turns that comment into a post in the #test-tasks forum the
@@ -109,15 +146,19 @@ How to use it:
   only a developer can make the check (Dev, below). To better the test task
   after the merge, write a newer `Test task:` comment of the same kind on
   the issue and leave it open: the Ship closes it with yours instead. A
-  Dev test task never keeps the issue open. Whoever moves an issue to Done
+  Dev test task never keeps the issue open. Whoever finishes an issue
   by hand (a fix spread over several pull requests, a pin, a change on the
   box) writes on it a comment whose first line is `Fixed by <merge commit,
   12 characters> (pull request #N).`, naming the last merge the fix needs,
-  then either its Main test task in a fenced block, or the line
+  as main has it: `git log origin/main --grep "(#N)"` finds it. A pull
+  request merged before main's history was rewritten (#3684) still names
+  its old merge on GitHub, which no release carries, and the Ship stops on
+  a line that names one (#4397's did, on 26 November 2026). Then either its Main test task in a fenced block, or the line
   `No test task: nobody would notice this fix.` The Ship reads that line as
   it reads done-on-merge's comment, from anybody, the newer of the two
   winning, and closes the issue when the release carries that merge (#3411).
-  A line with neither a test task nor the no-task line keeps the issue open,
+  It finds the line by searching the open issues' comments, so the issue
+  closes whether or not the board had put its card in Merged. A line with neither a test task nor the no-task line keeps the issue open,
   and the Ship names it as trouble. To see what a main Ship
   would close, without closing anything:
   `.\scripts\release\Close-ShippedIssues.ps1 -Commit origin/main -Check`.
@@ -135,6 +176,68 @@ How to use it:
   missed. A step file under `deploy\after` writes the comment by itself
   when its step ends 0, and the issue it names is held the same way. A main
   Ship's `Close-ShippedIssues.ps1` leaves such an issue open and names it.
+
+### Sorting a report
+
+A report from one of the three forms (something broken, a crash, an idea)
+carries `triage`, the form's mark that nobody on the team has read it yet.
+`.github\workflows\area-label.yml` gives it the area its answer to where
+the problem is names: the launcher or the installer is `area: Launcher`, the
+website `area: Website`, the Discord bot `area: Discord`, voice
+`area: Voice`, and a game crash `area: Client`. An answer that names no one
+area ("In the game", "The world and roleplay", "Somewhere else") leaves it
+to the title, as for any issue. When neither names one, the report gets no
+area label, and `triage` alone says it waits to be sorted; it never carries
+`area: triage` as well (#4261).
+
+A post in Discord's #suggestions or #test-findings comes the same way: the
+bot files it with `triage`, as a `Suggestion` or a `Tester report`, and
+answers on the post when its issue closes or goes on the roadmap
+(`bot\README.md`, Testing).
+
+To sort one, read it, put on the right `area:` label if it has none or the
+wrong one, and take `triage` off. `area: triage` is for issues the team
+opened by hand whose title named no area; swap it for the right area the
+same way.
+
+### Area labels
+
+One label for each part of the project, each with what it covers, and the
+same words are each label's description on GitHub. An issue may carry more
+than one. `.github\workflows\area-label.yml` puts on the one area a new
+issue's title names, from a table of words for each of these and no other,
+and `tests\test-4144-area-labels.ps1` holds that table to this list and to
+real titles (#4144). A new area is a row here and a line in that table, in
+one pull request, and the label itself made with this description.
+
+| Label | What it covers |
+|---|---|
+| `area: Accessibility` | Using any part with a keyboard, a screen reader, high contrast or larger text. |
+| `area: Client` | The game client: in-game panels, the front and emote plugins, crashes in the game. |
+| `area: Content` | Our plugins, the records in them and the content tables built from them. |
+| `area: Discord` | The Discord bot, its posts, tickets, cards and commands, and the server's layout. |
+| `area: Docs` | Docs, guides and READMEs, and help text that says how things work. |
+| `area: Engine` | The SkyMP engine fork: its builds, the pin, and what only the engine can change. |
+| `area: Gamemode` | The gamemode on the server: quests, trade, guilds, saves, joining and its rules. |
+| `area: GitHub & CI` | Workflows, checks, the gate's harness runs, runners and GitHub's settings. |
+| `area: In-game` | Things to do in the world: crafting, recipes, benches, professions, couriers. |
+| `area: Launcher` | The launcher and the setup window: installing, playing, updating, uninstalling. |
+| `area: Legal` | Licences, permissions, privacy and the terms. |
+| `area: Load order` | The plugin load order, light plugins and the checks that hold them. |
+| `area: Moderation` | Staff tools: bans, silences, freezes and reports. |
+| `area: Mods` | The Nexus collection, the mods in it and their settings, and Vortex. |
+| `area: Operations` | The box and its services: deploys, backups, restores, the watchdog, outages. |
+| `area: Packaging` | Building and packing what ships: the installer, zips and VirusTotal. |
+| `area: Performance` | Something slow or heavy: load times, frame cost, page weight. |
+| `area: Release` | Releases and Ships: the feeds, tags, manifests, rollback and scrub. |
+| `area: Security` | Secrets, tokens, sign-ins and anything that could let someone in. |
+| `area: Server` | The game server process: its load, its ticks and its sessions. |
+| `area: Testing` | Tests and harnesses that check the code, and flaky ones. |
+| `area: Tools` | Scripts and tools people run by hand. |
+| `area: Voice` | Voice and typed chat, captions and emotes, and the voice service. |
+| `area: Website` | The public site and the staff hub. |
+| `area: World` | The world and its people: NPCs, travel, weather, guards, property. |
+| `area: triage` | No area yet: the title did not say which part of the project. A person picks one. |
 
 ## How an issue and a comment are written
 
@@ -186,9 +289,16 @@ Dev: no step a Claude, the Desk, logs, the box, a harness, a workflow or a
 command could do (a Dev test task is only for what a human dev must do in
 the game; the rest is a "Check (Claude):" comment with its result), and not
 ordinary playtester steps with no staff or dev command (that is Main). Main:
-the fix commit is in the newest `release/main/` tag, and no staff or dev
-command. Known issues: open, no merged pull request names it, no test task.
+the fix commit is in the newest main Release (`main-build-...`, or an older
+`release/main/` tag), and no staff or dev command. Known issues: open, no merged pull request names it, no test task.
 One post per issue per forum. The bot's token needs issues write to comment.
+A Main test task refused because no main Release carries its fix yet, or
+because another issue's post holds its title, is read again by itself once
+a newer main Release is out or that title is free, with no edit to the issue
+(#8128). A post is never deleted by hand: one deleted in Discord while its
+comment stands is made again on the bot's next pass, whoever deleted it. A
+post comes down through its issue: "Checked: passed", or the test task
+taken back.
 
 The same rules run on a pull request before it merges (#5199). The check
 `Test tasks in the pull request` (`.github\workflows\test-tasks.yml`, with
@@ -198,8 +308,11 @@ its Server line names. It also refuses what only a pull request gets wrong:
 two of one kind for one issue, a Main one longer than the bot's first post,
 a body that also says `Closes #N` for that issue (the merge would close it
 before the test task is copied), and an issue that is closed or is not an
-issue. Main's ruleset requires it beside `Build check result`. A body with
-no test task passes. When it is red, edit the body; the edit runs it again.
+issue, and a test task in another shape (a `## Test task` heading or a
+`Main test task` line with no `Test task for #N:` line), which done-on-merge
+never copies, so its issue would never close. Main's ruleset requires it
+beside `Build check result`. A body with no test task passes, and so does
+one that says none (`No test task: nobody would notice this fix.`). When it is red, edit the body; the edit runs it again.
 To run it on a body before you push:
 `python bot\pr_tasks.py --file <the body, saved as a file>`.
 
@@ -209,6 +322,17 @@ things that only devs can test and can still be there while on main; main
 is for just regular testing for our playtesters, only when it's on main",
 and known issues are what is on the board whose fix has not landed yet
 (Patrick, 26 Oct, #3140). Test tasks never go on the report page; they go in Discord.
+
+Use `/test-queue` in Discord for a private list of active Main tests.
+Choose Dev if you can read the staff test forum. Search by words in the title
+or choose a page and change the order. Each entry opens its forum post.
+Tests with no result or replies appear first on each page. Mark the opening
+post ✅ for a pass, ❌ for a failure, or 📌 when it partly works, and use the
+thread to say what you saw. A result with conflicting marks needs review.
+Read the replies before retiring a post, including one marked passed.
+Staff record the result and link any follow-up fix on GitHub before taking a
+finished or blocked task out of the queue. A new build carrying a follow-up
+fix gets a fresh test task.
 
 - **#test-tasks, Main test tasks.** An ordinary check any playtester can do
   with the normal game. If a playtester could do it once it is on main, it
@@ -226,7 +350,12 @@ and known issues are what is on the board whose fix has not landed yet
   Plain words for testers: no issue numbers, links, commit ids, file
   names, commands they cannot type, or "dev". Commands anyone can type,
   such as `/stuck` or `/needs`, are fine. Nothing else goes in the comment; what
-  shipped and where is said in a separate comment.
+  shipped and where is said in a separate comment. The bot and the pull
+  request's check refuse a Main test task with no What should happen line,
+  a Release note line, a Whose work line or a review or draft note (#8127).
+  The merge copies only the test task's own lines from the pull request: a
+  Release note or Whose work line ends it, and after a blank line it goes on
+  only with a step, What should happen, What it checks, Server or Build.
 - **#dev-test-tasks, Dev test tasks.** A check only a dev can do: it needs
   staff or dev commands, the dev server, logs, the box, or a setup testers
   cannot make (a planted record or a hand-edited file counts; owning two
@@ -255,14 +384,14 @@ and known issues are what is on the board whose fix has not landed yet
   Main one in #test-tasks once it closes. A newer `Server: Dev` comment
   replaces the older Dev post; put every measurement the issue still needs
   in the newest. Put what was measured on the issue.
+### The known issues
+
 - **#known-issues.** An open issue labelled `Main Findings` or `Dev
-  Findings` whose fix has not landed: it has no test task and is not in
-  Done. The bot takes the post down the moment a `Test task:` comment is
-  written on it, Done on merge writes its `Pull request #N merged` comment
-  on it, or it closes or loses its label. Nobody moves a card by hand since
-  #5185, so the comment and the board's Done always come together. A merged
-  pull request alone does not take it down (Patrick, 26 Oct, #3140), so a
-  measuring step or a partial fix leaves the post up. Every known issue is
+  Findings`. It stays visible until a successful Dev deployment carries its
+  issue-specific fix and the issue has a valid Main test task. The deployment
+  workflow records that handoff. The bot archives the known-issue thread
+  with its discussion and waits for Main to ship before posting the test
+  task. Diagnostic and partial fixes leave the known issue visible. Every known issue is
   in the threads' work queue, so one is fixed in its turn and none waits
   for somebody to remember it (Patrick, 26 Oct). The site's Known Issues
   page is the same list. Its words come from the last `Known
@@ -279,6 +408,17 @@ and known issues are what is on the board whose fix has not landed yet
       Where: <where it happens>
       How to avoid it: <what a tester can do meanwhile, if anything>
       What is being done: <where the fix stands>
+
+  A pull request keeps it current (#7080). One that names an open finding
+  (Refs, Closes, Fixes or Resolves) and carries no test task for it carries
+  that issue's known issue as it will stand after the merge, as a block
+  `Known issue for #N: <title>` with the lines above under it, or
+  `Known issue for #N: unchanged` when nothing changes for testers. The
+  check "Test tasks in the pull request" holds the block to the bot's rules
+  and refuses a pull request that names an open finding with neither, and
+  Done on merge writes the block on the issue as its newest `Known issue:`
+  comment. The engine pin's own pull request is not asked: the fork's pull
+  requests are where those changes are said.
 - **One post per issue per forum, never two.** A changed test task or known
   issue is an edit of its comment, or a newer comment, never a second post
   by hand. Never post a test task by hand (`/test-task`) for something on
@@ -296,6 +436,14 @@ and known issues are what is on the board whose fix has not landed yet
   `Checked: failed` with what was seen, and its post stays up; what failed
   goes on the board as a finding. A newer test task posts again. A post
   whose issue was deleted comes down too.
+- **A tester's mark is that comment** (#8126). A playtester or staff member
+  who reacts on a post's first message with a white check mark (it worked)
+  or a red cross (it did not) has the bot write it on the issue at once:
+  `Checked: passed` with who and when, or, for a cross, the finding filed
+  (`Main Findings`, or `Dev Findings` from `#dev-test-tasks`, with the
+  issue's area) and `Checked: failed` naming it, both with the post's
+  replies. A mark from anybody else changes nothing. Nobody copies a mark
+  onto the board by hand.
 
 ## What is not a reason to skip an issue
 

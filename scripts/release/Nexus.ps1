@@ -1,6 +1,8 @@
 <#
-  Nexus.ps1
+.SYNOPSIS
+  The one place the release scripts talk to Nexus Mods from, with Patrick's personal API key (#2914).
 
+.DESCRIPTION
   The one place the release scripts talk to Nexus Mods from, with Patrick's
   personal API key (#2914).
 
@@ -54,10 +56,14 @@
       Invoke-NexusApi GET|POST|PATCH path [body]
                                           one request to the v3 API
       Invoke-NexusGraph query [variables] one request to the v2 GraphQL API
+      Edit-NexusCollection id fields      a collection's own category, summary
+                                          and description, which a publish needs
       Get-NexusArchiveFacts path          size and md5 of a local archive
-      Send-NexusUpload facts              the whole upload: create, send,
+      Send-NexusUpload facts said seconds onNexus carryOn
+                                          the whole upload: create, send,
                                           finalise, wait until it is available
-      Wait-NexusUpload id seconds         only the wait, for -UploadId
+      Wait-NexusUpload id seconds carryOn only the wait, for Send-NexusFile's
+                                          -UploadId
       Receive-NexusPresigned url folder   one download from a signed address
                                           Nexus handed back, into a folder
 #>
@@ -109,22 +115,12 @@ function Get-NexusBase {
   return $s.TrimEnd('/')
 }
 
-# The 7-Zip that unpacks and packs the collection's archives, for
-# Install-NexusRevision.ps1 and New-NexusRevision.ps1 alike. Off Windows,
-# 7-Zip's own build that Get-SevenZip.ps1 puts in place comes first: Ubuntu's
-# cannot unpack RAR (#2969). Each script had its own copy of this until
-# 21 Oct, and New-NexusRevision's asked for 7z before 7zz, so a cloud session
-# with Ubuntu's 7z installed stopped on the first RAR plugin it had to patch
-# ("Unsupported Method", LSFX-SSE-Audiosettings.esp).
-function Find-SevenZip {
-  if ($env:ProgramFiles) { $p = Join-Path $env:ProgramFiles '7-Zip\7z.exe'; if (Test-Path -LiteralPath $p) { return $p } }
-  if (-not $IsWindows) {
-    $own = & (Join-Path $script:NexusHere 'Get-SevenZip.ps1') -Check 6>$null
-    if ($LASTEXITCODE -eq 0 -and $own) { return [string]$own }
-  }
-  foreach ($n in '7zz', '7z', '7za') { $g = Get-Command $n -ErrorAction SilentlyContinue; if ($g) { return $g.Source } }
-  return ''
-}
+# The 7-Zip that unpacks and packs the collection's archives, for every Nexus
+# script: SevenZip.ps1's Find-SevenZip, the one rule LoadOrder.ps1 and the
+# Add scripts use too (#4424). Off Windows, 7-Zip's own build that
+# Get-SevenZip.ps1 puts in place comes before any 7z on PATH: Ubuntu's cannot
+# unpack RAR (#2969).
+. (Join-Path $script:NexusHere 'SevenZip.ps1')
 
 function Test-NexusStandIn { return [bool]$env:THORNSWOOD_NEXUS_STANDIN }
 
@@ -287,6 +283,34 @@ function Invoke-NexusGraph([string]$Query, $Variables = $null, [string]$What = '
   $errs = @(@(Get-NexusField $j 'errors') | Where-Object { $_ })
   if ($errs.Count) { throw ($What + ' was refused: ' + ((@($errs | ForEach-Object { Get-NexusField $_ 'message' })) -join '; ')) }
   return (Get-NexusField $j 'data')
+}
+
+# Nexus publishes no revision of a collection whose own details are not
+# filled in (#7193). The Dev collection made with POST /v3/collections on
+# 27 Nov 2026 had no category, an empty summary and an empty description:
+# its first publish was refused with "CollectionRevision cannot be published
+# without a category", and once it had one, with "Collection metadata is
+# missing". A revision's collection.json carries its own name, summary and
+# description, but those are the revision's; the collection's are apart, and
+# only editCollection in the v3 OpenAPI sets them:
+# PATCH /v3/collections/<id> with any of name (3 to 36 characters), summary
+# (at most 255), description and category_id, which answers 204.
+function Edit-NexusCollection([string]$CollectionId, $Fields, [string]$What = '') {
+  if ($CollectionId -notmatch '^[0-9]+$') { throw ('"' + $CollectionId + '" is not a collection id.') }
+  $body = [ordered]@{}
+  foreach ($k in @($Fields.Keys)) {
+    $v = $Fields[$k]
+    switch ($k) {
+      'category_id' { if ([int]$v -lt 1) { throw ('' + $v + ' is not a collection category id.') }; $body.category_id = [int]$v }
+      'name' { $t = [string]$v; if ($t.Length -lt 3 -or $t.Length -gt 36) { throw ('A collection''s name has 3 to 36 characters, and "' + $t + '" has ' + $t.Length + '.') }; $body.name = $t }
+      'summary' { $t = [string]$v; if (-not $t.Trim() -or $t.Length -gt 255) { throw ('A collection''s summary has 1 to 255 characters, and this one has ' + $t.Length + '.') }; $body.summary = $t }
+      'description' { $t = [string]$v; if (-not $t.Trim()) { throw 'A collection''s description is not empty.' }; $body.description = $t }
+      default { throw ('A collection has no detail "' + $k + '" this sets.') }
+    }
+  }
+  if (-not $body.Count) { throw 'Nothing to set on the collection.' }
+  if (-not $What) { $What = 'Setting the ' + (@($body.Keys) -join ', ') + ' of collection ' + $CollectionId }
+  [void](Invoke-NexusApi 'PATCH' ('/v3/collections/' + $CollectionId) ($body | ConvertTo-Json -Compress) $What)
 }
 
 # ------------------------------------------------------------ the archive ---
@@ -455,6 +479,46 @@ function Get-NexusFileArchive([string]$Game, [string]$FileId, [string]$Folder) {
   return (Receive-NexusPresigned $url (Join-Path $Folder $FileId) ('Downloading file ' + $FileId) ($FileId + '.archive'))
 }
 
+# THE DOWNLOAD CACHE. Install-NexusRevision.ps1 keeps every archive a
+# revision lists in one folder per file id, <cache>\<file id>\<name>, each
+# held to the revision's size and md5 and stamped in md5-passed.tsv
+# (HashStamps.ps1, #4388). New-NexusRevision.ps1 takes an archive from there
+# before it downloads one (#4500), so a light flag made from a layout that
+# run left downloads nothing it already holds.
+. (Join-Path $script:NexusHere 'HashStamps.ps1')
+
+# Where the cache is when no -Cache is given: %LOCALAPPDATA%\Thornswood\nexus-cache
+# on Windows, $XDG_CACHE_HOME/thornswood/nexus-cache (~/.cache when that is
+# not set) elsewhere. '' when the machine has none of those.
+function Get-NexusCacheDir {
+  if ($IsWindows) {
+    if (-not $env:LOCALAPPDATA) { return '' }
+    return (Join-Path (Join-Path $env:LOCALAPPDATA 'Thornswood') 'nexus-cache')
+  }
+  $xdg = if ($env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME } elseif ($HOME) { Join-Path $HOME '.cache' } else { '' }
+  if (-not $xdg) { return '' }
+  return (Join-Path (Join-Path $xdg 'thornswood') 'nexus-cache')
+}
+
+# The archive the cache holds for file $FileId with exactly $Size bytes and
+# md5 $Md5, by the stamps read from its md5-passed.tsv ($Stamps), or $null.
+# A file whose stamp no longer fits is read and held to the md5; a pass
+# stamps it in $Stamps and a fail takes its stamp out, so a caller that saves
+# the stamps keeps them true. It deletes nothing: the files that are not the
+# archive are the caller's to keep or replace. A half download (.part) is
+# never the archive.
+function Find-NexusCachedArchive([string]$Cache, [string]$FileId, [long]$Size, [string]$Md5, [hashtable]$Stamps) {
+  if (-not $Cache) { return $null }
+  $dir = Join-Path $Cache $FileId
+  if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $null }
+  $md5Of = { param([string]$p) (Get-FileHash -LiteralPath $p -Algorithm MD5).Hash.ToLowerInvariant() }
+  foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force | Sort-Object Name)) {
+    if ($f.Name.EndsWith('.part')) { continue }
+    if (Test-HashAsRecorded $Stamps ($FileId + '\' + $f.Name) $f.FullName $Size $Md5.ToLowerInvariant() $md5Of) { return $f.FullName }
+  }
+  return $null
+}
+
 # The archive of revision $Revision of collection $Slug (its collection.json
 # and the folders Vortex packs beside it), downloaded with the key through
 # the revision's downloadLink into $Folder. Returns Path, Name, Size and
@@ -478,8 +542,11 @@ function Receive-NexusRevisionArchive([string]$Slug, [string]$Game, [int]$Revisi
 # goes created then available, and Nexus has no way to be told when, so it is
 # asked every two seconds. It stops at the first state the spec does not name,
 # or after $Seconds, saying which, so nothing is ever attached to an upload
-# that is not available.
-function Wait-NexusUpload([string]$UploadId, [int]$Seconds = 600) {
+# that is not available. $CarryOn is the calling script's own sentence for
+# going on after the time runs out, with {0} for the upload's id: only
+# Send-NexusFile.ps1 takes -UploadId, so the wait names no switch itself
+# (#4495).
+function Wait-NexusUpload([string]$UploadId, [int]$Seconds = 600, [string]$CarryOn = '') {
   $until = [DateTime]::UtcNow.AddSeconds($Seconds)
   $asked = 0
   while ($true) {
@@ -488,15 +555,18 @@ function Wait-NexusUpload([string]$UploadId, [int]$Seconds = 600) {
     $state = [string](Get-NexusField (Get-NexusField $a 'data') 'state')
     if ($state -eq 'available') { return $asked }
     if ($state -ne 'created') { throw ('Nexus says upload ' + $UploadId + ' is "' + $state + '", which is neither created nor available, so nothing was made from it.') }
-    if ([DateTime]::UtcNow -ge $until) { throw ('Upload ' + $UploadId + ' was still being processed after ' + $Seconds + ' seconds (' + $asked + ' asks). Nothing was made from it yet; run the same command again with -UploadId ' + $UploadId + ' to carry on from the wait.') }
+    if ([DateTime]::UtcNow -ge $until) { throw ('Upload ' + $UploadId + ' was still being processed after ' + $Seconds + ' seconds (' + $asked + ' asks). Nothing was made from it yet.' + $(if ($CarryOn) { ' ' + ($CarryOn -f $UploadId) } else { '' })) }
     Start-Sleep -Seconds 2
   }
 }
 
 # The whole upload flow for one local archive: create the session, send the
 # bytes, finalise, wait until it is available. Returns the upload id. $Said is
-# called with a line for each step so the script can print it.
-function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600) {
+# called with a line for each step so the script can print it. $OnNexus is
+# called with the upload's id as soon as Nexus has made it, so a stop from
+# then on can say an upload is on Nexus (#4495). $CarryOn goes to
+# Wait-NexusUpload.
+function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600, [scriptblock]$OnNexus = $null, [string]$CarryOn = '') {
   $limit = $script:NexusSinglePartMax
   # The harness lowers the line so it can drive a multipart upload with a small file.
   if ((Test-NexusStandIn) -and $env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX) { $limit = [long]$env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX }
@@ -506,6 +576,7 @@ function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600) {
     $made = Invoke-NexusApi 'POST' '/v3/uploads' $body 'Starting the upload (POST /v3/uploads)'
     $d = Get-NexusField $made 'data'
     $id = [string](Get-NexusField $d 'id'); $url = [string](Get-NexusField $d 'presigned_url')
+    if ($id -and $OnNexus) { & $OnNexus $id }
     if (-not $id -or -not $url) { throw 'Nexus started an upload but did not say its id and address, so nothing was sent.' }
     & $Said ('upload ' + $id + ' started, one part, md5 ' + $Facts.Md5Hex)
     $fs = [IO.File]::OpenRead($Facts.Path)
@@ -531,6 +602,7 @@ function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600) {
     $partSize = [long](Get-NexusField $d 'part_size_bytes')
     $parts = @(Get-NexusField $d 'part_presigned_urls')
     $complete = [string](Get-NexusField $d 'complete_presigned_url')
+    if ($id -and $OnNexus) { & $OnNexus $id }
     if (-not $id -or $partSize -le 0 -or -not $parts.Count -or -not $complete) { throw 'Nexus started a multipart upload but did not say its id, part size and addresses, so nothing was sent.' }
     $need = [long][Math]::Ceiling($Facts.Size / [double]$partSize)
     if ($need -ne $parts.Count) { throw ('Nexus gave ' + $parts.Count + ' part addresses for upload ' + $id + ', but ' + $Facts.Size + ' bytes in parts of ' + $partSize + ' is ' + $need + ' parts, so nothing was sent.') }
@@ -580,7 +652,7 @@ function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600) {
   }
   [void](Invoke-NexusApi 'POST' ('/v3/uploads/' + $id + '/finalise') '' ('Finalising upload ' + $id))
   & $Said 'finalised; waiting for Nexus to process it'
-  $asked = Wait-NexusUpload $id $WaitSeconds
+  $asked = Wait-NexusUpload $id $WaitSeconds $CarryOn
   & $Said ('available, after ' + $asked + ' asks')
   return $id
 }

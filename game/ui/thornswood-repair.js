@@ -9,7 +9,7 @@
 
     window.thornswoodRepair = { open, close, isOpen, setData }
     page -> plugin  'repair:ready' | 'repair:opened' | 'repair:closed'
-    page -> server  '/repair mend <base in hex> <condition> <name>', through
+    page -> server  '/repair mend-name-v1 <base in hex> <condition> <encoded name>', through
                     window.thornswoodNet.say, the one line a button sends
 
   The server owns the pack, the kits and the numbers. This page only draws
@@ -34,8 +34,7 @@
   function net(line) {
     try {
       if (window.thornswoodNet && window.thornswoodNet.say) {
-        window.thornswoodNet.say(line);
-        return true;
+        return window.thornswoodNet.say(line) !== false;
       }
     } catch (e) { }
     return false;
@@ -63,19 +62,19 @@
     '  box-shadow:0 24px 80px rgba(0,0,0,.7);overflow:hidden}',
     '#' + ID + ' h2{margin:0;padding:18px 24px 14px;font-size:26px;font-weight:normal;line-height:1.1;',
     '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22);display:flex;align-items:baseline;gap:14px}',
-    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.6);font-style:italic}',
+    '#' + ID + ' h2 .sub{font-size:14px;color:rgba(217,207,180,.7);font-style:italic}',
     '#' + ID + ' .body{overflow:auto;padding:16px 24px;display:block;font-size:16px}',
     '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
     '  display:flex;gap:10px;align-items:center;justify-content:flex-end}',
     '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
     '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
     '#' + ID + ' .row .nm{flex:1;min-width:160px;font-size:16px;line-height:1.35}',
-    '#' + ID + ' .row .why{color:rgba(217,207,180,.6);font-style:italic;font-size:14px}',
+    '#' + ID + ' .row .why{color:rgba(217,207,180,.7);font-style:italic;font-size:14px}',
     '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
     '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
     '  padding:6px 12px;font-size:15px;line-height:20px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap}',
     '#' + ID + ' button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.6);font-style:italic;padding:6px 2px}',
+    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px}',
     '#' + ID + ' .note{color:rgba(217,207,180,.7);font-size:12.5px;line-height:1.5;margin-top:8px}',
     '#' + ID + ' ::-webkit-scrollbar{width:10px;height:10px}',
     '#' + ID + ' ::-webkit-scrollbar-track{background:rgba(0,0,0,.25)}',
@@ -108,6 +107,8 @@
   function why(row, kitsByKind) {
     var kit = kitsByKind[row.kind] || {};
     if (row.cond >= row.to) { return 'A repair by you would not raise it.'; }
+    // Not your trade, or not its bench (#4578): the server says where it is mended.
+    if (row.where) { return row.where; }
     if (!kit.made) { return 'No ' + row.kit + ' has been made in the world yet.'; }
     return 'You carry no ' + row.kit + '. ' + (/^[aeiou]/i.test(row.maker) ? 'An ' : 'A ') +
       row.maker + ' makes them.';
@@ -146,8 +147,8 @@
     }
     // Who mends to what is the server's (repairTo, #3442): each row already
     // says the number, so the note does not say the rule again.
-    out += '<div class="note">One kit mends one piece. Each row says what a repair by you ' +
-      'comes out at.</div>';
+    out += '<div class="note">One kit mends one piece, by the trade that makes it, at the bench it is made at. ' +
+      'Each row says what a repair by you comes out at.</div>';
     body.innerHTML = out;
     var buttons = body.querySelectorAll('button[data-n]');
     for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onMend; }
@@ -156,8 +157,15 @@
   function onMend() {
     var row = ((data && data.rows) || [])[Number(this.getAttribute('data-n'))];
     if (!row) { return; }
+    var encoded;
+    try { encoded = encodeURIComponent(row.name); } catch (e) { encoded = ''; }
+    // Keep the entire ASCII request below the transport's command limit.
+    if (!encoded || encoded.length > 8000) {
+      this.textContent = 'Cannot send this name';
+      return;
+    }
     this.disabled = true;
-    net('/repair mend ' + row.base + ' ' + row.cond + ' ' + row.name);
+    if (!net('/repair mend-name-v1 ' + row.base + ' ' + row.cond + ' ' + encoded)) { this.disabled = false; }
   }
 
   function open() {
@@ -166,6 +174,7 @@
     if (shown) { return; }
     shown = true;
     root.className = 'on';
+    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
 

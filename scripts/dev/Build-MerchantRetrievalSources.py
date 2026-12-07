@@ -147,15 +147,11 @@ def build(data):
         owned = ROOT / 'game/content' / name
         path = owned if owned.is_file() else data / name
         plugin = C.Plugin(str(path), name)
-        if not plugin.ok:
-            raise ValueError('Invalid source plugin: ' + name)
         sha = hashlib.sha256(plugin.buf).hexdigest()
         verify_plugin_sha(name, sha, entry['sha256'])
         winning_refs(plugin, index, sha, wanted, winners)
         C.read(plugin, tables)
         P.read_details(plugin, tables)
-        if plugin.failed:
-            raise ValueError('Unreadable compressed records: ' + name)
     cast = C.Cast(tables)
     rows, fixtures = [], []
     for i, (quest, ref, hold, role, gold, hours) in enumerate(TERMS):
@@ -181,12 +177,32 @@ def build(data):
     return {'version': 1, 'loadOrderSha256': order,
         'contentSha256': hashlib.sha256(content).hexdigest(), 'sources': rows}, fixtures, measure_scarce(tables[b'REFR'], cast.off, order)
 
+def check_hold_only(scarce):
+    """Reject a hold-only change to a source before writing retrieval evidence."""
+    manifest = json.loads((ROOT / 'game/data/last-plugin.json').read_text(encoding='utf-8'))
+    hold = manifest.get('holdOnly', {})
+    outside = {ref.lower() for field in ('off', 'heldByServer', 'deleted', 'alreadyOff')
+               for ref in hold.get(field, [])}
+    outside.update(row['ref'].lower() for row in hold.get('swapped', []))
+    sources = list(scarce)
+    for name in ('merchant-scarce-fishing.json', 'merchant-orchard.json'):
+        target = 'game/data/' + name
+        sources.append((target, json.loads((ROOT / target).read_text(encoding='utf-8'))))
+    for target, doc in sources:
+        for row in doc['sources']:
+            ref = row['reference']
+            if ref.lower() in outside:
+                raise SystemExit('STOP. %s is outside its hold and %s draws from it. '
+                                 'Decide it on #3150. No retrieval evidence was written.' % (ref, target))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', type=Path, default=Path('C:/Thornswood/Game/Data'))
     ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
     doc, fixtures, scarce = build(args.data)
+    check_hold_only(scarce)
     for target, value in [('game/data/merchant-retrievals.json', doc),
                           ('tests/fixtures/merchant-retrieval-records.json', fixtures)] + scarce:
         text = json.dumps(value, indent=2, ensure_ascii=False) + '\n'

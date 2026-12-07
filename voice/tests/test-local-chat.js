@@ -37,7 +37,6 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 
 const SERVER = process.env.VOICE_SERVER || path.join(__dirname, '..', 'voice-server.js');
@@ -51,41 +50,28 @@ function yes(what, cond) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* A port nobody is on right now, from the machine. Builds run side by side on
-   the VPS, so a fixed number can be another run's (#1703). Nothing is asked
-   of it until this run's service has said it is listening there. */
-function freePort() {
-  return new Promise((done) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => {
-      const p = s.address().port;
-      s.close(() => done(p));
-    });
-  });
-}
-
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -94,7 +80,6 @@ function listening(srv, port) {
 }
 
 async function service(range) {
-  const port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'localchat-'));
   fs.copyFileSync(SERVER, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(__dirname, '..', 'headlines.js'), path.join(dir, 'headlines.js'));
@@ -102,7 +87,7 @@ async function service(range) {
   // mints (joinToken); one token opens one connection, offered with the
   // handshake (#1337, #1322).
   const env = Object.assign({}, process.env, {
-    THORNSWOOD_VOICE_PORT: String(port),
+    THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: SITE,
     THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
@@ -115,8 +100,8 @@ async function service(range) {
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
 
+  const port = await listening(srv, 0);
   const base = 'http://127.0.0.1:' + port;
-  await listening(srv, port);
   const r = await fetch(base + '/health');
   if (!r.ok) {
     srv.kill();
@@ -197,11 +182,11 @@ async function join(svc, profileId, name) {
     ws.onmessage = (ev) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.t === 'welcome') { ok = true; svc.socks.push(c); done(c); }
+      if (m.t === 'welcome') { ok = true; svc.socks.push(c); clearTimeout(late); done(c); }
       if (m.t === 'chat') { c.got.push(m); }
     };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
-    setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
+    const late = setTimeout(() => { if (!ok) { failed(new Error('no welcome for ' + name)); } }, 4000);
   });
 }
 
@@ -425,6 +410,47 @@ async function on() {
         !!oom && oom.kind === 'ooc' && oom.text === 'brb' && oom.head === '(( brb ))');
     yes('ON and /ooc is not queued', (await queued(svc)).length === 0);
 
+    // The rest of /ooc lives here too: the game server never sees it
+    // (#4238), so its alias, usage line, cut, nobody-near line and silence
+    // are this service's to prove.
+    await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
+    heard = await say(svc, b, '/o fine', ['Aela', 'Brand', 'Dagny']);
+    yes('ON /o is /ooc', heardBy(heard, ['Aela', 'Brand', 'Dagny']) &&
+        !!lineOf(a) && lineOf(a).kind === 'ooc' && lineOf(a).head === '(( fine ))');
+    yes('ON and /o is not queued', (await queued(svc)).length === 0);
+
+    heard = await say(svc, a, '/ooc', ['Aela']);
+    yes('ON /ooc on its own goes to nobody else', heardBy(heard, ['Aela']));
+    yes('ON and says how it is used',
+        !!noteOf(a) && noteOf(a).text === 'Say /ooc and then whatever you meant to say.');
+    yes('ON and is not queued', (await queued(svc)).length === 0);
+
+    heard = await say(svc, a, '/ooc ' + 'a'.repeat(400), ['Aela', 'Brand', 'Dagny']);
+    const cutLine = lineOf(b);
+    yes('ON an /ooc over 300 characters is cut to 300',
+        heardBy(heard, ['Aela', 'Brand', 'Dagny']) && !!cutLine && cutLine.text === 'a'.repeat(300));
+
+    heard = await say(svc, c, '/ooc anyone?', ['Cass']);
+    yes('ON an /ooc nobody is near enough for goes back to the sender alone', heardBy(heard, ['Cass']));
+    yes('ON and they are told nobody heard it',
+        !!noteOf(c) && noteOf(c).text === 'Nobody near enough to hear that.');
+
+    const hushed = await fetch(svc.base + '/silenced', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ profiles: { 101: Date.now() + 5 * 60000 } })
+    });
+    yes('ON (staff silence Aela)', hushed.status === 200);
+    heard = await say(svc, a, '/ooc can you hear me', ['Aela']);
+    yes('ON a silenced /ooc reaches nobody else', heardBy(heard, ['Aela']) && !lineOf(b));
+    yes('ON and she is told how long is left',
+        !!noteOf(a) && /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/.test(noteOf(a).text));
+    yes('ON and it is not queued for the game server either', (await queued(svc)).length === 0);
+    await fetch(svc.base + '/silenced', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })
+    });
+    heard = await say(svc, a, '/ooc back', ['Aela', 'Brand', 'Dagny']);
+    yes('ON and once it is lifted she is heard again', heardBy(heard, ['Aela', 'Brand', 'Dagny']));
+
     for (const line of ['/roll 20', '/meow', '/spawn cheese']) {
       await place(svc, rows(['Aela', 'Brand', 'Cass', 'Dagny', 'Eorlund']));
       await queued(svc);
@@ -523,9 +549,9 @@ function page() {
     await values();
   } catch (e) {
     fail++;
-    console.log('FAIL  the run itself threw: ' + (e && e.stack || e));
+    console.log('FAIL  the run itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   }
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

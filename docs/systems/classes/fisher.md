@@ -1,8 +1,7 @@
 # Fisher
 
-A pole in the pack, then press E at the water. The fishing mod can
-be replaced. Its scripts do not fire, and three poles plus fifteen
-pieces of water are not a class.
+A fishing pole in the pack, then press E at the water. Thornswood
+handles the catch and the wait.
 
 The poles are remade as our own records when that mod goes: Crude,
 Fine, and Master. A woodwright still makes them. The master pole
@@ -15,19 +14,18 @@ water. A pole under the water's rank is refused. When it breaks, a
 woodwright makes the next one. A new fisher is handed a crude pole,
 the same way a miner is handed a pick.
 
-Salmon staying on eight spots, ten minutes apart, is on purpose.
-Those eight are not the class. The other water that stands today is
-three clams, one small pearl, one pearl, one horker, and one egg.
-That is the whole of a new fisher's evening, and it is not enough to
-climb.
+The server has 21 water records. The [fisher's list](../lists/fisher.md)
+shows each catch, its rank and how many records give it. Salmon wait
+ten minutes between catches at each of their eight spots. Six of the
+records are the new water. Of those, only the Abecean longfin stands
+in the world, at eight spots on Haafingar's northern coast. Histcarp,
+river betty, slaughterfish scales, silverside perch and Cyrodilic
+spadetail have their records and no spot yet.
 
-The table under Every record is that current book. The same rows are
-in [lists/fisher.md](../lists/fisher.md).
+## Planned waters
 
-## The water this server places
-
-Each of the nine mainland holds gets water on the river or the coast
-it actually has. A hold with no sea does not grow a sea fish.
+The plan adds water on the rivers and coasts of the nine mainland holds.
+A hold with no sea does not grow a sea fish.
 Solstheim does not get these counts. Solstheim stays scarce.
 
 | Per mainland hold | Spots | What they are |
@@ -37,8 +35,11 @@ Solstheim does not get these counts. Solstheim stays scarce.
 | Expert | 3 | Silverside perch, Cyrodilic spadetail, pearl |
 
 The eight salmon stay where they already stand, on top of the 12.
-Abecean longfin is master, eight spots on the sea, scarce the way
-salmon is scarce. The slaughterfish egg stays the one nest. The
+Abecean longfin is not ordinary water. Its eight markers on Haafingar's
+northern coast are the [longfin work](../merchant-longfin-work.md),
+which the Haafingar Alchemist offers a Master Fisher with a suitable
+pole. A cast there is refused until that work is taken, and the
+[quests page](../quests.md) lists it. The slaughterfish egg stays the one nest. The
 horker stays the one piece on Solstheim.
 
 A press from someone who is not a fisher does not take the water.
@@ -55,6 +56,15 @@ taken from the fishing mod. Set it in water you are allowed to fish.
 Up to 3 at once. The wait is that water's rank. Collecting it is a
 catch of that water. Setting it and collecting it are each one piece
 of work.
+
+How (#4655): press E on the water. With a trap in your pack the line
+under the crosshair names the lock key, X unless you moved it, and
+says Set a fish trap here. The lock key sets it. Pressing E there
+later says how long is left, and once the wait is over the lock key
+takes the trap up with the catch in it, and the trap comes back to
+your pack. One trap to a water. Not in a pearl bed or the longfin
+water, whose catch is a quest's. The trap's wait is its own: it does
+not fish the water out for anybody casting a pole there.
 
 A cook turns the meat into a meal. The fisher does not.
 
@@ -114,6 +124,14 @@ fishes the water out for its wait and is no piece of work. The line
 says "Summer gives more." or "Winter gives less." The pearl bed and
 the longfin water count what their work hands over, not the season.
 
+The pearl bed is not ordinary water either. Its three oysters on the
+Raven Rock coast give a pearl only while you hold the
+[pearl-bed work](../merchant-pearl-bed.md), which the Solstheim
+Enchanter offers an Expert Fisher with a suitable pole. One press
+gives one pearl, and one taking of the work gives three at most. A
+press there before the work is taken is refused, and the
+[quests page](../quests.md) lists it.
+
 One successful press is one piece of work, whatever the yield. 100,
 then 250, then 600.
 
@@ -135,41 +153,19 @@ cast is a press on water this server owns. You cannot dress a live
 slaughterfish. If one is on the hunter list, that is the hunter's.
 The egg nest is yours.
 
-<!-- detail:begin -->
-
-## Every record
-
-Generated from the work tables by `scripts/dev/Write-SystemLists.js`. The same rows are in [fisher](../lists/fisher.md).
-
-| Name | Rank | Records | You receive | In the world |
-| --- | --- | --- | --- | --- |
-| Clam Meat | novice | 3 | Clam Meat | Clam |
-| Salmon Meat | novice | 8 | Salmon Meat | Salmon |
-| Histcarp | advanced | 1 | Histcarp | Histcarp |
-| Horker Meat | advanced | 1 | Horker Meat | Horker meat |
-| River Betty | advanced | 1 | River Betty | River Betty |
-| Slaughterfish Scales | advanced | 1 | Slaughterfish Scales | Slaughterfish Scales |
-| Small Pearl | advanced | 1 | Small Pearl | Pearl Oyster |
-| Cyrodilic Spadetail | expert | 1 | Cyrodilic Spadetail | Cyrodilic Spadetail |
-| Pearl | expert | 1 | Pearl | Pearl Oyster |
-| Silverside Perch | expert | 1 | Silverside Perch | Silverside Perch |
-| Abecean Longfin | master | 1 | Abecean Longfin | Abecean Longfin |
-| Slaughterfish Egg | master | 1 | Slaughterfish Egg | Slaughterfish Egg Nest |
-
-<!-- detail:end -->
-
 ## Where this is
 
-The fifteen records, the waits, the yields and the season's quarter
-on them are in the server. The
-wait is kept on the water, shared by everyone who fishes it and kept
+The server tracks the water, the waits, the yields and the season's effect.
+The wait is kept on the water, shared by everyone who fishes it and kept
 through a restart (#1413), and a fished-out water says how long is left
 in minutes and hours (#1826). Until 5 October this page said the wait
 was kept per person and cleared by a restart, which it was before #1413
 (#1887). A pole is required, and a new fisher is
 handed a crude pole. The fishing mod's rods are in the collection and
 do nothing, and its three pole recipes are cut (the cut file, #1766),
-so the Woodwright's book holds only our three poles and the trap. None
-of the new water is placed. The poles and the trap
+so the Woodwright's book holds only our three poles and the trap. Of
+the new water, the eight longfin spots are placed, as quest sites in
+Thornswood-Content.esp, and the other five catches are records with no
+placement. The poles and the trap
 are Woodwright recipes at the ranks above, in Thornswood-Content.esp
 and the recipe table.

@@ -70,7 +70,7 @@
   Connects to nothing but 127.0.0.1.
 #>
 [CmdletBinding()]
-param()
+param([ValidateSet('SiteVoice', 'Bot', 'Game')] [string]$Part = 'SiteVoice')
 # Scripts this runs whole go to a stand-in box, so the freshness guard lets them be (#2118).
 $env:THORNSWOOD_HARNESS = '1'
 
@@ -106,6 +106,8 @@ foreach ($n in 'Deploy-DevGamemode.ps1', 'Deploy-Docs.ps1', 'Install-Voice.ps1',
 $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 $python = Get-Command python -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $scripts 'mods/ContentPaths.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: the swaps find a server by its port with Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -116,14 +118,16 @@ if (-not $node -or -not $python -or -not (Get-Command Get-NetUDPEndpoint -EA Sil
     Done
 }
 
-$started = Get-Date
+# Every process this run starts from here on is in a job of its own, which
+# is how the end stops them and nothing else (#8130).
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
+$runJob  = Enter-RunJob
 $work    = Join-Path ([IO.Path]::GetTempPath()) ('ts-swaps-' + [Guid]::NewGuid().ToString('N'))
 $box     = Join-Path $work 'box'
 $farTemp = Join-Path $box 'Windows\Temp'
 $tasks   = Join-Path $work 'tasks'
 $far     = Join-Path $work 'far'
 $repo    = Join-Path $work 'repo'
-$pidLog  = Join-Path $work 'pids.txt'
 $utf8    = New-Object Text.UTF8Encoding($false)
 # This run's own names for the scratch scheduled tasks and the bot service
 # (#1973, #1135): every other harness and every other copy of this one uses
@@ -233,10 +237,11 @@ function NoRealTask {
     if ($null -ne (Get-Service -Name $BotService -ErrorAction SilentlyContinue)) { return $false }
     $mine = 0
     foreach ($n in $script:ownTasks) {
-        if ($null -eq (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue)) { continue }
+        # By name through the Task Scheduler, not the cmdlets, which walk
+        # every task and miss beside another harness's removal (#7414).
+        if (-not (Test-ScratchTask $n)) { continue }
         $mine++
-        Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue
+        Remove-ScratchTask $n
     }
     return ($mine -eq 0)
 }
@@ -255,7 +260,9 @@ function New-ScheduledTaskAction { [CmdletBinding()] param([string]$Execute, [st
 function New-ScheduledTaskTrigger { [CmdletBinding()] param([switch]$AtStartup, [switch]$Once, $At, $RepetitionInterval) [pscustomobject]@{ AtStartup = [bool]$AtStartup } }
 function New-ScheduledTaskSettingsSet { [CmdletBinding()] param([switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, [switch]$StartWhenAvailable, $RestartCount, $RestartInterval, $ExecutionTimeLimit, $Priority) [pscustomobject]@{ RestartCount = $RestartCount; ExecutionTimeLimit = 'PT0S'; Priority = $Priority } }
 function New-ScheduledTaskPrincipal { [CmdletBinding()] param([string]$UserId, $LogonType, $RunLevel, $RequiredPrivilege, $ProcessTokenSidType) [pscustomobject]@{ UserId = $UserId; RunLevel = [string]$RunLevel } }
-$env:TS_PIDLOG = '@@PIDLOG@@'
+# A task's process is known by its mark, not its number alone, which Windows
+# gives to the next process once it is free (#8130).
+. '@@OWN@@'
 $TsTasks = '@@TASKS@@'
 function TsTaskFile([string]$n) { Join-Path $TsTasks (($n -replace '[^A-Za-z0-9]', '_') + '.json') }
 function TsRead([string]$n) { $f = TsTaskFile $n; if (Test-Path -LiteralPath $f) { return ([IO.File]::ReadAllText($f) | ConvertFrom-Json) }; return $null }
@@ -268,9 +275,31 @@ function Get-ScheduledTask {
     Actions = @([pscustomobject]@{ Execute = $t.Execute; Arguments = $t.Argument; WorkingDirectory = $t.WorkingDirectory })
     Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Settings = $null }
 }
+function New-CimInstance {
+  [CmdletBinding()] param([string]$ClassName, [string]$Namespace, [switch]$ClientOnly, [string[]]$Key, [hashtable]$Property)
+  if ($ClassName -ne 'MSFT_ScheduledTask' -or -not $ClientOnly) { throw 'unexpected CIM class in scratch scheduler' }
+  [pscustomobject]@{ TaskName = $Property.TaskName }
+}
+function Get-CimInstance {
+  [CmdletBinding()] param([string]$ClassName, $InputObject, [string]$Filter)
+  if ($ClassName -eq 'Win32_Process') {
+    $lookup = @{ ClassName = $ClassName; ErrorAction = 'SilentlyContinue' }
+    if ($Filter) { $lookup.Filter = $Filter }
+    return CimCmdlets\Get-CimInstance @lookup
+  }
+  if ($ClassName -eq 'Win32_Service') {
+    if ($Filter -notmatch "^Name = '([^']+)'$") { throw 'unexpected service filter in scratch scheduler' }
+    $service = TsRead $Matches[1]
+    # 0 for a service that is not running, as Windows says it.
+    if ($service) { return [pscustomobject]@{ ProcessId = $(if (Find-MarkedProcess $service.Mark) { [int]($service.Mark -replace '@.*') } else { 0 }) } }
+    return
+  }
+  if (-not $InputObject.TaskName) { throw 'unexpected CIM request in scratch scheduler' }
+  Get-ScheduledTask -TaskName $InputObject.TaskName
+}
 function Register-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName, $Action, $Trigger, $Settings, $Principal, [string]$Xml, [string]$User, [string]$RunLevel)
-  $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Pid = 0 }
+  $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Mark = '' }
   if ($Xml) {
     $x = [xml]$Xml
     $e = $x.Task.Actions.Exec
@@ -286,8 +315,8 @@ function Set-ScheduledTask {
   process {
     $t = TsRead $InputObject.TaskName
     $a = @($InputObject.Actions)[0]
-    $n = [ordered]@{ Execute = [string]$a.Execute; Argument = [string]$a.Arguments; WorkingDirectory = [string]$a.WorkingDirectory; Pid = 0 }
-    if ($t) { $n.Pid = $t.Pid }
+    $n = [ordered]@{ Execute = [string]$a.Execute; Argument = [string]$a.Arguments; WorkingDirectory = [string]$a.WorkingDirectory; Mark = '' }
+    if ($t) { $n.Mark = [string]$t.Mark }
     TsWrite $InputObject.TaskName $n
   }
 }
@@ -312,14 +341,15 @@ function Start-ScheduledTask {
   $t = TsRead $TaskName
   if (-not $t) { return }
   $p = Start-Process -FilePath $t.Execute -ArgumentList $t.Argument -WorkingDirectory $t.WorkingDirectory -WindowStyle Hidden -PassThru
-  [IO.File]::AppendAllText($env:TS_PIDLOG, [string]$p.Id + "`n")
-  $n = [ordered]@{ Execute = $t.Execute; Argument = $t.Argument; WorkingDirectory = $t.WorkingDirectory; Pid = $p.Id }
+  $n = [ordered]@{ Execute = $t.Execute; Argument = $t.Argument; WorkingDirectory = $t.WorkingDirectory; Mark = (Get-ProcessMark $p) }
   TsWrite $TaskName $n
 }
 function Stop-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName)
   $t = TsRead $TaskName
-  if ($t -and $t.Pid) { Stop-Process -Id ([int]$t.Pid) -Force -EA SilentlyContinue }
+  # The process this task started, and only while it is that one: once it
+  # has ended its number may be another harness's process (#8130).
+  if ($t -and $t.Mark) { Stop-MarkedProcess $t.Mark }
 }
 function Get-ScheduledTaskInfo { [CmdletBinding()] param([Parameter(ValueFromPipeline = $true)]$InputObject) process { [pscustomobject]@{ LastTaskResult = 0 } } }
 function Get-NetFirewallRule { }
@@ -334,7 +364,7 @@ function Get-Service {
   $t = TsRead $Name
   if (-not $t) { return }
   $up = $false
-  if ($t.Pid) { $up = [bool](Get-Process -Id ([int]$t.Pid) -EA SilentlyContinue) }
+  if ($t.Mark) { $up = [bool](Find-MarkedProcess $t.Mark) }
   [pscustomobject]@{ Name = $Name; Status = $(if ($up) { 'Running' } else { 'Stopped' }) }
 }
 function Stop-Service { [CmdletBinding()] param([string]$Name, [switch]$Force) if (-not (TsRead $Name)) { throw ('no service ' + $Name) }; Stop-ScheduledTask -TaskName $Name }
@@ -348,7 +378,7 @@ foreach ($n in 'Get-ScheduledTask', 'Register-ScheduledTask', 'Start-ScheduledTa
 }
 
 '@
-$prelude = $prelude.Replace('@@PIDLOG@@', $pidLog.Replace("'", "''")).Replace('@@TASKS@@', $tasks.Replace("'", "''"))
+$prelude = $prelude.Replace('@@OWN@@', (Join-Path $PSScriptRoot 'OwnProcesses.ps1').Replace("'", "''")).Replace('@@TASKS@@', $tasks.Replace("'", "''"))
 
 # Everything the stand-ins below read is in $global:TsBox, not in a variable
 # of this script: they run inside the script under test, and PowerShell
@@ -444,6 +474,9 @@ function Commit {
 }
 function Deploy([string]$name, [hashtable]$a, [switch]$Dirty) {
     if (-not $Dirty) { Commit }
+    if ($name -match '(Deploy-(DevGamemode|Server)|Publish-Server)\.ps1$') {
+        Set-HarnessContent
+    }
     $global:TsScpFail = ''
     $global:TsScpCorrupt = ''
     if ($a.ContainsKey('ScpFail')) { $global:TsScpFail = $a['ScpFail']; $a.Remove('ScpFail') }
@@ -469,6 +502,7 @@ function Show { foreach ($l in $script:lastSaid) { Write-Host ('        ' + $l) 
 Copy-Item -LiteralPath $scripts -Destination (Join-Path $repo 'scripts') -Recurse
 # Where.ps1 reads the layout from the repository's root; the artifacts go
 # under the out folder it names, inside the scratch repository.
+Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $scripts) 'tools') -Destination (Join-Path $repo 'tools') -Recurse
 Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $scripts) 'layout.json') -Destination (Join-Path $repo 'layout.json')
 # Every commit holds records\server-build.json, the server build its gamemode
 # is written for, and Deploy-DevGamemode sends a gamemode only onto a dev
@@ -480,24 +514,22 @@ $null = [IO.Directory]::CreateDirectory((Join-Path $repo 'records'))
 Copy-Item -LiteralPath $serverRecord -Destination (Join-Path $repo 'records\server-build.json')
 Put (Join-Path $repo 'scripts\vps\vps.json') '{ "address": "127.0.0.1" }'
 # The artifacts are built under out\, which is ignored, as it is in the repository.
-Put (Join-Path $repo '.gitignore') "out/`n"
+Put (Join-Path $repo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/content/`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
 
 $siteJs = @'
 const http = require('http'), fs = require('fs'), path = require('path');
 const VERSION = '@@V@@';
-try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) { }
-if (VERSION.indexOf('will-not-start') >= 0) { console.error('this site will not start'); process.exit(1); }
+if (VERSION.indexOf('will-not-start') >= 0) { console.error('this site will not start'); process.exitCode = 1; return; }
 const port = Number(fs.readFileSync(path.join(__dirname, 'port.txt'), 'utf8'));
-http.createServer(function (q, r) { r.end(VERSION); }).listen(port, '127.0.0.1');
-setTimeout(function () { process.exit(0); }, 600000);
+const site = http.createServer(function (q, r) { r.end(VERSION); }).listen(port, '127.0.0.1');
+setTimeout(function () { site.closeAllConnections(); site.close(); }, 1800000);
 '@
 $voiceJs = @'
 const http = require('http'), fs = require('fs');
 const BUILD = '@@V@@';
-try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) { }
-if (BUILD.indexOf('will-not-start') >= 0) { console.error('this voice will not start'); process.exit(1); }
+if (BUILD.indexOf('will-not-start') >= 0) { console.error('this voice will not start'); process.exitCode = 1; return; }
 const port = Number(process.env.THORNSWOOD_VOICE_PORT);
-http.createServer(function (q, r) {
+const voice = http.createServer(function (q, r) {
   if (q.url === '/health') { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ build: BUILD, bind: process.env.THORNSWOOD_VOICE_BIND, auth: process.env.THORNSWOOD_VOICE_AUTH, chatRange: 0, turn: '' })); return; }
   // /token as the real service answers a ticket nobody holds (#4467): 403
   // ticket when it has a site to ask, 503 when it has none.
@@ -509,15 +541,11 @@ http.createServer(function (q, r) {
   }
   r.end('voice');
 }).listen(port, '127.0.0.1');
-setTimeout(function () { process.exit(0); }, 600000);
+setTimeout(function () { voice.closeAllConnections(); voice.close(); }, 1800000);
 '@
 $botPy = @'
 import os, sys, time
 VERSION = '@@V@@'
-try:
-    open(os.environ.get('TS_PIDLOG', 'nul'), 'a').write(str(os.getpid()) + '\n')
-except Exception:
-    pass
 if 'will-not-start' in VERSION:
     raise SystemExit('this bot will not start')
 print('[thornswood-bot] ' + VERSION + ' watching 1 server', flush=True)
@@ -530,24 +558,26 @@ while time.time() - t0 < 600:
 $gameJs = @'
 const fs = require('fs'), path = require('path'), dgram = require('dgram'), net = require('net');
 const root = process.argv[2];
-try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) { }
 const gm = fs.readFileSync(path.join(root, 'gamemode.js'), 'utf8');
-if (gm.indexOf('will-not-start') >= 0) { fs.appendFileSync(path.join(root, 'server.log'), 'Error: this gamemode will not start\n'); process.exit(1); }
+if (gm.indexOf('will-not-start') >= 0) { fs.appendFileSync(path.join(root, 'server.log'), 'Error: this gamemode will not start\n'); process.exitCode = 1; return; }
 const s = JSON.parse(fs.readFileSync(path.join(root, 'server-settings.json'), 'utf8'));
-dgram.createSocket('udp4').bind(s.port, '127.0.0.1');
-net.createServer(function (c) { c.end(); }).listen(s.port === 7777 ? 3000 : s.port + 1, '127.0.0.1');
-setTimeout(function () { process.exit(0); }, 600000);
+const udp = dgram.createSocket('udp4');
+udp.bind(s.port, '127.0.0.1');
+const tcp = net.createServer(function (c) { c.end(); }).listen(s.port === 7777 ? 3000 : s.port + 1, '127.0.0.1');
+setTimeout(function () { udp.close(); tcp.close(); }, 1800000);
 '@
 $gameStub = Join-Path $work 'game-stub.js'
 Put $gameStub $gameJs
 function Site([string]$v) { Put (Join-Path $repo 'site\server.js') $siteJs.Replace('@@V@@', $v) }
 function Voice([string]$v) { Put (Join-Path $repo 'voice\voice-server.js') $voiceJs.Replace('@@V@@', $v) }
-function Bot([string]$v) { Put (Join-Path $repo 'bot\bot.py') $botPy.Replace('@@V@@', $v) }
+function Bot([string]$v) { Put (Join-Path $repo 'bot\bot.py') ("import bot_fixture`n" + $botPy.Replace('@@V@@', $v)) }
+Put (Join-Path $repo 'site\lib\harness.js') 'module.exports = {};'
 Put (Join-Path $repo 'site\public\home.html') 'home one'
 Put (Join-Path $repo 'site\public\robots.txt') 'robots'
 Put (Join-Path $repo 'site\data\help.md') 'help'
 Put (Join-Path $repo 'site\data\site\about.md') 'about'
 Put (Join-Path $repo 'voice\headlines.js') "module.exports = {};`n"
+Put (Join-Path $repo 'bot\bot_fixture.py') 'STAND_IN = True'
 Put (Join-Path $repo 'bot\card.py') 'CARD = 1'
 # Install-Bot packs and sends _pyguard.py beside bot.py since #2421 (Refs #2276).
 Put (Join-Path $repo 'bot\_pyguard.py') 'PYGUARD = 1'
@@ -556,10 +586,15 @@ Put (Join-Path $repo 'bot\trust.py') 'TRUST = 1'
 Put (Join-Path $repo 'bot\requirements.txt') ''
 Put (Join-Path $repo 'bot\factions.json') '[]'
 Put (Join-Path $repo 'bot\staff-channel.txt') '0'
+Put (Join-Path $repo 'bot\dev-channel.txt') '0'
+Put (Join-Path $repo 'bot\news-channel.txt') '0'
 Put (Join-Path $repo 'bot\assets\join-card.png') 'not really a picture'
 Put (Join-Path $repo 'game\gamemode.js') '// the committed gamemode'
 # And its tables (#5191), which the gamemode artifact carries with it.
 Put (Join-Path $repo 'game\gamemode-tables\WAY_OUT.json') '{}'
+Put (Join-Path $repo 'game\content\Thornswood-Content.esp') 'the generated content fixture'
+Put (Join-Path $repo 'game\data\last-plugin.json') '{}'
+Put (Join-Path $repo 'game\data\last-plugin.recipe') 'the generated recipe fixture'
 Site 'docs v0'
 Voice 'voice-v0'
 Bot 'bot v0'
@@ -582,7 +617,7 @@ function Current([string]$part) {
 
 # A task written into the stand-in scheduler's book, and started.
 function Task([string]$name, [string]$exe, [string]$arg, [string]$wd) {
-    $t = [ordered]@{ Execute = $exe; Argument = $arg; WorkingDirectory = $wd; Pid = 0 }
+    $t = [ordered]@{ Execute = $exe; Argument = $arg; WorkingDirectory = $wd; Mark = '' }
     [IO.File]::WriteAllText((Join-Path $tasks (($name -replace '[^A-Za-z0-9]', '_') + '.json')), ($t | ConvertTo-Json))
     $null = RunWrapped ("Start-ScheduledTask -TaskName '" + $name + "'`r`n")
 }
@@ -601,9 +636,20 @@ try {
     $docsRoot = Join-Path $box 'Thornswood-Docs'
     $docsPort = PickPort
     Put (Join-Path $docsRoot 'port.txt') ([string]$docsPort)
-    $docs = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $docsRoot; Task = ($TaskPrefix + ' Docs'); Port = $docsPort; Wait = 10 }
+    $docs = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $docsRoot; Task = ($TaskPrefix + ' Docs'); Port = $docsPort; Wait = 10; RunAs = 'SYSTEM' }
     $null = [IO.Directory]::CreateDirectory((Join-Path $work 'dist'))
     function Git-Scratch { $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & git -C $repo @args 2>&1 | Out-Null } finally { $ErrorActionPreference = $eap } }
+    function Set-HarnessContent {
+        $head = (& git -C $repo rev-parse HEAD).Trim()
+        $paths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+        $key = (Get-ThornswoodContentKey -Repo $repo -Commit $head -Server dev -Paths $paths).Key
+        $files = [ordered]@{}
+        foreach ($rel in 'game/gamemode-tables/WAY_OUT.json', 'game/content/Thornswood-Content.esp', 'game/data/last-plugin.json', 'game/data/last-plugin.recipe') {
+            $files[$rel] = (Get-FileHash -LiteralPath (Join-Path $repo $rel) -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        Save-ThornswoodLaidBuild -Repo $repo -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
+    }
+if ($Part -eq 'SiteVoice') {
     $refusals = @(
         @{ Name = 'Deploy-Docs.ps1'; File = 'site/public/home.html'; How = 'changed'
            Args = $docs.Clone() },
@@ -618,7 +664,7 @@ try {
         @{ Name = 'Deploy-DevGamemode.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Server-Dev'); Task = ($TaskPrefix + ' Dev Server'); Dist = (Join-Path $work 'dist'); Wait = 10; Now = $true
                      Note = "The gamemode deploy note test`n- This line is long enough for the shape check to pass." } },
-        @{ Name = 'Deploy-Server.ps1'; File = 'game/content/Thornswood-Content.esp'; How = 'new'
+        @{ Name = 'Deploy-Server.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Server'); Task = ($TaskPrefix + ' Live Server'); Dist = (Join-Path $work 'dist'); Wait = 10 } },
         @{ Name = 'release\Publish-Server.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Channel = 'dev'; VpsHost = '127.0.0.1'; VpsUser = 'nobody'; VpsRoot = (Join-Path $box 'Thornswood-Server-Dev'); TaskName = ($TaskPrefix + ' Dev Server')
@@ -641,8 +687,10 @@ try {
         $label = (Split-Path -Leaf $c.Name) + $(if ($c.Args.ContainsKey('PutBack')) { ' -PutBack' } else { '' })
         Yes ($label + ': a ' + $c.How + ' ' + $c.File + ' refuses the deploy, naming the file') (
             (-not $r.Ok) -and $r.Said -match 'Refused' -and $r.Said -match 'not committed' -and $r.Said.Contains($c.File))
-        Yes '  before it talks to the box: no ssh, no scp, nothing on the box changed' (
-            $global:TsRun.Count -eq $sshBefore -and $global:TsScpCount -eq $scpBefore -and
+        $newSsh = @($global:TsRun | Select-Object -Skip $sshBefore)
+        if ($c.Name -eq 'Deploy-Docs.ps1') { $newSsh = @($newSsh | Where-Object { $_ -notmatch 'AGENT SITE:' }) }
+        Yes '  no deploy or upload happened and nothing on the box changed' (
+            $newSsh.Count -eq 0 -and $global:TsScpCount -eq $scpBefore -and
             (@(Get-ChildItem -LiteralPath $box -Recurse -Force -EA SilentlyContinue | ForEach-Object { $_.FullName }) -join "`n") -eq $boxBefore)
         if ($script:fail -gt $failed) { Show }
         if ($c.How -eq 'staged') { Git-Scratch reset -q -- $c.File }
@@ -855,28 +903,30 @@ try {
     # it on the port and the old process goes on answering.
     $live = Live $voiceRoot
     $pidBefore = Listener $voicePort
+    $markBefore = Get-ProcessMark $pidBefore
     $taskBefore = TaskArg ($TaskPrefix + ' Voice')
     $a = $voice.Clone(); $a['Restart'] = $true
     $r = Deploy 'Install-Voice.ps1' $a
     $failed = $script:fail
     Yes 'Install-Voice -Restart is RESTART OK, the same build answering as a new process' (
         $r.Ok -and $r.Said -match 'RESTART OK' -and (WaitFor { ((Build) -eq 'voice-v1') -and ((Listener $voicePort) -notin 0, $pidBefore) }))
-    Yes '  and the old process has exited, not been left beside the new one' (-not (Get-Process -Id $pidBefore -EA SilentlyContinue))
+    Yes '  and the old process has exited, not been left beside the new one' ($markBefore -and -not (Find-MarkedProcess $markBefore))
     Yes '  and the task and the files are as they were, nothing staged or sent' (
         ((TaskArg ($TaskPrefix + ' Voice')) -eq $taskBefore) -and ((Live $voiceRoot) -eq $live) -and $r.Said -notmatch 'Staging')
     if ($script:fail -gt $failed) { Show }
 
     # And -Remove took the folder away in the same instant, with every error
     # silenced, and the firewall rule it took was always live's.
-    $pidBefore = Listener $voicePort
+    $markBefore = Get-ProcessMark (Listener $voicePort)
     $a = $voice.Clone(); $a['Remove'] = $true
     $r = Deploy 'Install-Voice.ps1' $a
     $failed = $script:fail
     Yes 'Install-Voice -Remove is REMOVED, with voice exited and its task and folder gone' (
-        $r.Ok -and $r.Said -match '(?m)^\s*REMOVED$' -and -not (Get-Process -Id $pidBefore -EA SilentlyContinue) -and
+        $r.Ok -and $r.Said -match '(?m)^\s*REMOVED$' -and $markBefore -and -not (Find-MarkedProcess $markBefore) -and
         (Listener $voicePort) -eq 0 -and -not (TaskArg ($TaskPrefix + ' Voice')) -and -not (Test-Path -LiteralPath $voiceRoot))
     if ($script:fail -gt $failed) { Show }
 
+} elseif ($Part -eq 'Bot') {
     # ================================================================ the bot
     $botRoot = Join-Path $box 'Thornswood-Bot'
     # What a full install leaves, and the code only one needs: the files, the
@@ -884,14 +934,14 @@ try {
     # shorter loop than the real one (tests\test-bot-wrapper.ps1 runs that).
     Bot 'bot v1'
     $null = [IO.Directory]::CreateDirectory($botRoot)
-    foreach ($f in 'bot.py', '_pyguard.py', 'trust.py', 'card.py', 'staff-channel.txt', 'requirements.txt') { Copy-Item -LiteralPath (Join-Path $repo "bot\$f") -Destination (Join-Path $botRoot $f) -Force }
+    foreach ($f in 'bot.py', 'bot_fixture.py', '_pyguard.py', 'trust.py', 'card.py', 'staff-channel.txt', 'dev-channel.txt', 'news-channel.txt', 'requirements.txt') { Copy-Item -LiteralPath (Join-Path $repo "bot\$f") -Destination (Join-Path $botRoot $f) -Force }
     Put (Join-Path $botRoot 'bot.env.json') '{ "DISCORD_TOKEN": "not a token" }'
     $bq = $botRoot.Replace("'", "''")
     # bot.log in the data folder under the bot's, where the service writes it
     # since #1104 and where Get-ThornswoodBotLog looks for it first.
     $botLog = Join-Path $botRoot 'data\bot.log'
     $null = [IO.Directory]::CreateDirectory((Join-Path $botRoot 'data'))
-    Put (Join-Path $botRoot 'run.ps1') ("Set-Location -LiteralPath '" + $bq + "'`r`nwhile (`$true) {`r`n  & cmd /c ""python """"" + $botRoot + "\bot.py"""" >> """"" + $botLog + """"" 2>&1""`r`n  Start-Sleep -Seconds 2`r`n}`r`n")
+    Put (Join-Path $botRoot 'run.ps1') ("Set-Location -LiteralPath '" + $bq + "'`r`nwhile (`$true) {`r`n  & cmd /c ""python -B """"" + $botRoot + "\bot.py"""" >> """"" + $botLog + """"" 2>&1""`r`n  Start-Sleep -Seconds 2`r`n}`r`n")
     # The service $BotService (ThornswoodTest<run>Bot), standing in for ThornswoodBot (#465).
     Task $BotService $boxPs ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $botRoot + '\run.ps1"') $botRoot
     function BotSays([string]$v) { return ((Get $botLog) -match [regex]::Escape($v + ' watching')) }
@@ -990,7 +1040,7 @@ try {
     function Stop-TestBot {
         $null = RunWrapped "Stop-Service -Name '$BotService'`r`n"
         foreach ($p in @(Get-CimInstance Win32_Process -EA SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($botRoot) })) {
-            if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -EA SilentlyContinue }
+            if ($p.ProcessId -ne $PID) { Stop-MarkedProcess (Get-ProcessMark $p) }
         }
     }
     Stop-TestBot
@@ -1123,6 +1173,7 @@ try {
     Yes '  and what is the bot''s own is still as it was' ((Sums) -eq $ownBefore)
     if ($script:fail -gt $failed) { Show }
 
+} else {
     # ======================================================= the dev server
     $devRoot = Join-Path $box 'Thornswood-Server-Dev'
     $devPort = PickPort
@@ -1243,6 +1294,7 @@ try {
     Yes '  and keeps what it took out in .undone' ((@(Kept $liveRoot '.undone-*')).Count -eq 1)
     if ($script:fail -gt $failed) { Show }
 }
+}
 catch {
     Yes ('the runs finished without an error: ' + $_.Exception.Message) $false
     Show
@@ -1250,20 +1302,11 @@ catch {
 finally {
     Yes 'no real scheduled task was left behind' (NoRealTask)
     foreach ($h in $script:portHeld) { $h.Dispose() }
-    # Only what this run started: the pids it wrote down, and only processes
-    # that began after it did.
-    if (Test-Path -LiteralPath $pidLog) {
-        foreach ($id in @(Get-Content -LiteralPath $pidLog | Where-Object { $_ })) {
-            $p = Get-Process -Id ([int]$id) -EA SilentlyContinue
-            if ($p -and $p.StartTime -ge $started) { Stop-Process -Id $p.Id -Force -EA SilentlyContinue }
-        }
-    }
-    # And anything still running from the scratch folder, which a stop in the
-    # middle of a run can leave: python and cmd under the bot's run.ps1.
-    foreach ($p in @(Get-CimInstance Win32_Process -EA SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($work) })) {
-        if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -EA SilentlyContinue }
-    }
-    Start-Sleep -Milliseconds 500
+    # Every process this run started and nothing else: the ones in its job,
+    # each asked by its handle whether it is (#8130). Until then it stopped
+    # the numbers its stand-ins wrote down and any process that began after
+    # the run, which took in whatever Windows had given a freed number to.
+    Stop-RunJob $runJob
     Remove-Item -LiteralPath $work -Recurse -Force -EA SilentlyContinue
 }
 

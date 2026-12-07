@@ -1,6 +1,8 @@
 <#
-  Nexus-Run.ps1
+.SYNOPSIS
+  Runs one of the Nexus scripts with Patrick's Nexus API key from a session that does not hold the key, a cloud thread included (#2841).
 
+.DESCRIPTION
   Runs one of the Nexus scripts with Patrick's Nexus API key from a session
   that does not hold the key, a cloud thread included (#2841):
 
@@ -35,8 +37,8 @@
       from Nexus, which is the archive that was uploaded as that file. Its
       -Add names a JSON file of main under records\, and each mod's archive
       is downloaded by its fileId the same way.
-      Its -Rule names a JSON file of main under docs\ (plugin rules, such
-      as docs\COLLECTION-REVISION-6-RULE.json), read as main holds it.
+      Its -Rule names a JSON file of main under records\ (plugin rules, such
+      as records\collection-revision-6-rule.json), read as main holds it.
     - Install-NexusRevision always runs with -Record, into a folder of the
       run's own, which comes back with the output.
   Anything else that reads a file of the machine it runs on (-From, -Layout,
@@ -50,8 +52,9 @@
   them, prints the output and puts the files in nexus-run\<run>\ in the
   scratch folder.
 
-  Exit code: the script's own, or 1 when it was refused or the answer could
-  not be read.
+  Exit code: the script's own; 124 when it ran past its timeoutMinutes in
+  scripts\release\nexus-verbs.json and was ended on the runner; or 1 when it
+  was refused or the answer could not be read.
 #>
 param(
     [string]$Line = '',
@@ -154,7 +157,23 @@ function Get-NexusRunTracked([string]$RepoRoot, [string]$Rel) {
     return $files
 }
 
-# The zip Send-NexusFile uploads, from files of main alone. Entries in
+# What the box's content build writes at or under $Rel, as paths from the
+# repository's root: the content plugin and the tables are never committed
+# (#5191, stage 4e), so they are packed from the build laid over the checkout
+# (nexus-run.yml lays it), held to this commit's inputs and to the sha256
+# each was laid at (Get-ThornswoodLaidBuild). It is the dev server's build,
+# the one every Release carries. Nothing for a path the build does not write.
+function Get-NexusRunLaid([string]$RepoRoot, [string]$Rel) {
+    . (Join-Path $RepoRoot 'scripts/mods/ContentPaths.ps1')
+    $built = @(Get-ThornswoodBuiltPaths -Repo $RepoRoot -NotCommitted | Where-Object { $_ -ceq $Rel -or $_.StartsWith($Rel + '/') -or $Rel.StartsWith($_ + '/') })
+    if (-not $built.Count) { return @() }
+    try { $laid = Get-ThornswoodLaidBuild -Repo $RepoRoot -Server dev }
+    catch { throw ($Rel + ' is the box''s content build, which is never committed (#5191): ' + $_.Exception.Message + ' Nothing was run.') }
+    return @(@($laid.Files.Keys) | Where-Object { $_ -ceq $Rel -or $_.StartsWith($Rel + '/') } | Sort-Object -CaseSensitive)
+}
+
+# The zip Send-NexusFile uploads, from files of main alone and the content
+# build laid over it. Entries in
 # ordinal order, each with the commit's time, so the same commit packs the
 # same bytes. Returns @{ Path; Entries }.
 function New-NexusRunPack([string]$RepoRoot, [string]$Root, [string[]]$Items, [string]$Name, [string]$Into, [DateTimeOffset]$When) {
@@ -163,7 +182,7 @@ function New-NexusRunPack([string]$RepoRoot, [string]$Root, [string[]]$Items, [s
     foreach ($it in $Items) {
         $it = $it.Trim()
         if (-not (Test-NexusRunPath $it)) { throw ('-Pack ' + $it + ' is not a path under -PackRoot. Nothing was run.') }
-        $got = @(Get-NexusRunTracked $RepoRoot ($Root + '/' + $it))
+        $got = @(Get-NexusRunTracked $RepoRoot ($Root + '/' + $it)) + @(Get-NexusRunLaid $RepoRoot ($Root + '/' + $it))
         if (-not $got.Count) { throw ($Root + '/' + $it + ' is no file of main. Nothing was run.') }
         foreach ($f in $got) { $entries[$f.Substring($Root.Length + 1)] = $f }
     }
@@ -193,8 +212,8 @@ if ($OnTheRunner) {
     }
     . (Join-Path $Here 'Nexus.ps1')
     $recipient = ([string]$env:NEXUS_RECIPIENT).Trim()
-    $base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-    $work = Join-Path $base ('thornswood-nexus-run-' + [Guid]::NewGuid().ToString('N'))
+    $name = 'thornswood-nexus-run-' + [Guid]::NewGuid().ToString('N')
+    $work = if ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP $name } else { & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') $name }
     $outDir = Join-Path $work 'out'
     $filesDir = Join-Path $outDir 'files'
     $outText = Join-Path $outDir 'output.txt'

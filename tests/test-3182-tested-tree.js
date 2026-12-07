@@ -89,7 +89,8 @@ function jobs(id, name, conclusion, stepConclusion, shares, tree) {
   return [{ id: id * 10, name: name, conclusion: conclusion, steps: steps }].concat(
     gate.map((g, i) => Object.assign({ id: id * 100 + i, steps: [{ name: 'Run the gate harnesses', conclusion: g.conclusion }] }, g)),
     tree === null ? [] : [{ id: id * 1000, name: 'Tree checks', conclusion: tree || 'success', steps: [{ name: 'Lint (warnings only)', conclusion: 'success' }] }],
-    [{ id: 1, name: 'Build check result', conclusion: conclusion, steps: [] }]);
+    [{ id: 1, name: 'Build check result', conclusion: conclusion, steps: [] },
+     { id: 2, name: 'Bot harnesses', conclusion: 'success', steps: [] }]);
 }
 function shares(fix) { return [1, 2, 3, 4, 5].map(n => ({ name: 'Gate harnesses (' + n + ' of 5)', conclusion: 'success' })).map(fix); }
 // A job's log as GitHub hands it over: timestamps, the step's echo of its
@@ -119,6 +120,14 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   let r = await ask(good);
   yes('a green build of this tree, for the head of the pull request merged as HEAD, counts, and names its run: ' + r.why,
       r.run === 'https://github.com/' + REPO_NAME + '/actions/runs/11' && /#3190/.test(r.why));
+  for (const state of ['failure', 'cancelled', 'skipped', 'missing']) {
+    const w = world(11);
+    w.jobs[11] = state === 'missing' ? w.jobs[11].filter(x => x.name !== 'Bot harnesses') :
+      w.jobs[11].map(x => x.name === 'Bot harnesses' ? Object.assign({}, x, { conclusion: state }) : x);
+    r = await ask(w);
+    yes('a green aggregate cannot reuse a tree whose bot job is ' + state + ': ' + r.why,
+      r.run === '' && /its Bot harnesses job did not pass/.test(r.why));
+  }
   r = await ask(world(12, 'Launcher builds (VPS fallback)'));
   yes('the box\'s old fallback job does not (it never wrote the note, #3874; gone since #4983)', r.run === '');
   r = await ask(good, OTHER);
@@ -235,6 +244,17 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   yes('  nor a fork\'s', r.run === '' && /not this repository/.test(r.why));
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(g => Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
   yes('  nor one whose gate ran only what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
+  // 29 Nov 2026: main built all 15 jobs again after 21 of 24 merges, because
+  // the queue's run left out the content checks the newest content build
+  // cannot check, and main's own build left out the same ones. A queue run
+  // that left out only those is main's build early; a pull request's is not.
+  const contentLeft = g => Object.assign(g, { name: g.name.replace(')', T.CONTENT_LEFT + ')') });
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(contentLeft)) } }));
+  yes('  one whose gate left out only the content checks a release runs counts: ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  r = await ask(world(21, null, { jobs: { 21: jobs(21, 'Launcher builds', 'success', 'success', shares(contentLeft)) } }));
+  yes('  but a pull request\'s own run like that does not: ' + r.why, r.run === '' && /not the merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? contentLeft(g) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
+  yes('  nor a queue run with any share of what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', null) } }));
   yes('  nor one whose launcher job never reached the note', r.run === '' && /no Launcher builds job passed/.test(r.why));
   r = await ask(Object.assign(world(11), { groups: [group(31, { head_commit: { id: COMMIT, tree_id: OTHER }, head_sha: 'f'.repeat(40) })] }));
@@ -258,7 +278,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
     yes('a tree that passed writes run=<its address> for the jobs to read', r2.run !== '' && up === 'run=' + r2.run + '\n');
   } finally { console.log = log; fs.rmSync(scratch, { recursive: true, force: true }); }
   const src = read(path.join(REPO, 'scripts', 'dev', 'Tested-Tree.js'));
-  yes('run as a command it always ends 0, so it can never fail main', /\.then\(\(\) => process\.exit\(0\), \(\) => process\.exit\(0\)\)/.test(src));
+  yes('run as a command it always ends 0, so it can never fail main', /\.then\(\(\) => \{ process\.exitCode = 0; \}, \(\) => \{ process\.exitCode = 0; \}\)/.test(src));
 
   // ---- 2. build.yml's wiring -------------------------------------------------
   const build = read(path.join(REPO, '.github', 'workflows', 'build.yml'));
@@ -277,7 +297,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
       /node scripts\/dev\/Tested-Tree\.js --tree \$tree --commit \$env:GITHUB_SHA --repo \$env:GITHUB_REPOSITORY\n/.test(tj) && /git rev-parse 'HEAD\^\{tree\}'/.test(tj));
   yes('the build waits for the answer and builds only when it found nothing',
       /\n  launcher:\n    name: Launcher builds\n    needs: \[tested, pick\]\n    if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.run == '' \}\}\n/.test(build) &&
-      /\n  checks:\n    name: Tree checks\n    needs: tested\n    if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.run == '' \}\}\n/.test(build));
+      /\n  checks:\n    name: Tree checks\n    needs: \[tested, pick\]\n    if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.run == '' && needs\.pick\.result == 'success' \}\}\n/.test(build));
   // The checks are the launcher job's steps and, since #5292, the Tree
   // checks job's, each without the comments that stand before the next one.
   // The launcher job is the last job; Tree checks is the one before it.
@@ -316,7 +336,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   const linuxJob = glj < 0 ? '' : build.slice(glj, cj > glj ? cj : undefined);
   const gateStep = (gateJob.split(/\n(?=      - )/).find(x => /^      - name: Run the gate harnesses\n/.test(x)) || '');
   const rg = read(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'));
-  const part = "${{ needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }}";
+  const part = "${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }}";
   yes('the gate is a job of its own before the launcher job, in shares the script reads by name, a part saying so',
       gj > 0 && gj < lj && gateJob.indexOf('\n    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}' + part + ')\n') >= 0 &&
       T.GATE.test('Gate harnesses (1 of 5)') && T.GATE.exec('Gate harnesses (1 of 5, what the change reaches)')[3] && /\n      fail-fast: false\n/.test(gateJob));
@@ -345,10 +365,16 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
       /\n          SHARD: \$\{\{ matrix\.shard \}\}\n          OF: \$\{\{ strategy\.job-total \}\}\n          GATE_PLAN: \$\{\{ needs\.pick\.outputs\.plan \}\}\n/.test(linuxStep) &&
       !/GATE_MAP_TOKEN|github\.token/.test(linuxJob));
 
+  yes('  the pick says what a run that is not the whole gate left out, and the shares name it',
+      /\n      left: \$\{\{ steps\.pick\.outputs\.left \}\}\n/.test(pickJob) &&
+      /\n\$left = ''\n/.test(rg) && /\n                \$whole = \$false\n                if \(-not \$left\) \{ \$left = 'content' \}\n/.test(rg) &&
+      rg.indexOf("Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })") >= 0 &&
+      T.GATE.exec('Gate harnesses (1 of 5' + T.CONTENT_LEFT + ')')[3] === T.CONTENT_LEFT &&
+      T.GATE_LINUX.exec('Gate harnesses on Linux (1 of 5' + T.CONTENT_LEFT + ')')[3] === T.CONTENT_LEFT);
   yes('  and the plan says whole only when it holds every gate harness',
       (rg.match(/Set-StepOutput 'whole'/g) || []).length === 2 && /\nif \(\$whole\) \{ Set-StepOutput 'whole' 'true' \}\n/.test(rg) &&
       /Set-StepOutput 'whole' \$\(if \(\$whole\) \{ 'true' \} else \{ 'false' \}\)/.test(rg) &&
-      /\n\$run = \$gate\n\$whole = \$true\n/.test(rg) && /\{ \$list = \$picked; \$whole = \$false \}/.test(rg) &&
+      /\n\$run = \$gate\n\$whole = \$true\n/.test(rg) && /\{ \$list = \$picked; \$whole = \$false; \$left = 'change' \}/.test(rg) &&
       /if \(\$picked\.Count -ge \$gate\.Count\) \{ return \$null \}/.test(rg) &&
       /if \(\$whole -and \$all\.Count -ne \$gate\.Count\)/.test(rg));
   yes('  writing the tree git gives for HEAD, in the line the script reads', /git rev-parse 'HEAD\^\{tree\}'/.test(note) &&
@@ -356,25 +382,30 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   yes('  the pull request number and head through env, never pasted into the script', /\n          PR_NUMBER: \$\{\{ github\.event\.pull_request\.number \}\}\n          PR_HEAD: \$\{\{ github\.event\.pull_request\.head\.sha \}\}\n/.test(note) &&
       !/\$\{\{/.test(note.split('        run: |')[1] || ''));
   yes('the pull request build has the same note step', pr.indexOf(note) >= 0);
-  // The gate's reports are the one artifact a build keeps (#5295, public
-  // since 30 Oct 2026): the Windows shares', the Linux shares' (#5293) and
-  // the merged one. The note is never one (#3399).
+  // The gate's reports are what a build keeps (#5295, public since 30 Oct
+  // 2026): the Windows shares', the Linux shares' (#5293) and the merged
+  // one; and the content build the pick laid, handed to the shares for a
+  // day so they lay the same one and hold no token (#5191, stage 4). The
+  // note is never one (#3399).
   const uploads = (y) => (y.replace(/^\s*#.*$/gm, '').match(/uses: actions\/upload-artifact@[\s\S]*?\n\s+name: (.+)/g) || []).map(m => m.replace(/[\s\S]*name: /, ''));
-  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n));
-  yes('no step of either build uploads an artifact but the gate\'s reports, and the note is never one (#3399, #5295)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 3 && !/tested-tree/i.test(uploads(build).join(' ')));
+  const onlyReports = (y) => uploads(y).every(n => /^gate-report(-(linux-)?\$\{\{ matrix\.shard \}\})?$/.test(n) || n === 'content-laid');
+  yes('no step of either build uploads an artifact but the gate\'s reports and the content build the pick laid, and the note is never one (#3399, #5295, #5191)', onlyReports(build) && onlyReports(pr) && uploads(build).length === 4 && !/tested-tree/i.test(uploads(build).join(' ')));
   for (const n of T.JOBS) { yes('the script\'s job name "' + n + '" is a job in build-pr.yml', pr.indexOf('\n    name: ' + n + '\n') >= 0); }
   yes('the script\'s workflow is the pull request build', fs.existsSync(path.join(REPO, T.WORKFLOW)) && /\non:\n  pull_request:\n/.test(pr));
   yes('  and runs in the merge queue, whose run the script reads first (#5182)', /\non:\n  pull_request:\n  merge_group:\n    types: \[checks_requested\]\n/.test(pr));
 
   // ---- 3. why the tree is enough ---------------------------------------------
-  const checkout = steps.find(st => /^      - uses: actions\/checkout@/.test(st)) || '';
+  // A step that runs an action carries a name of its own (#4166), so the
+  // checkout's first line is its name and its uses comes next.
+  const CHECKOUT = /^      - (name: .+\n        )?uses: actions\/checkout@[0-9a-f]{40} # v\d+(\.\d+)*\n/;
+  const checkout = steps.find(st => CHECKOUT.test(st + '\n')) || '';
   const treeCheckout = treeSteps[0] || '';
   // persist-credentials: false keeps the token out of .git/config (#4162)
   // and changes nothing the checks see; any other with: (a depth, a filter,
   // a ref) would.
   const oneCommit = (c) => !/^\s+with:/m.test(c.replace(/\n        with:\n          persist-credentials: false(?=\n|$)/, ''));
-  yes('the checks check out one commit, with no history on either build, in both jobs', /^      - uses: actions\/checkout@[0-9a-f]{40} # v\d+(\.\d+)*\n/.test(checkout + '\n') && oneCommit(checkout) &&
-      /^      - uses: actions\/checkout@[0-9a-f]{40} # v\d+(\.\d+)*\n/.test(treeCheckout + '\n') && oneCommit(treeCheckout));
+  yes('the checks check out one commit, with no history on either build, in both jobs', CHECKOUT.test(checkout + '\n') && oneCommit(checkout) &&
+      CHECKOUT.test(treeCheckout + '\n') && oneCommit(treeCheckout));
   yes('  and keep no credentials in .git/config (#4162)', /\n          persist-credentials: false(\n|$)/.test(checkout) && /\n          persist-credentials: false(\n|$)/.test(treeCheckout));
   // The lint step is the one step that reads the event and fetches the
   // base (#3185): it reports warnings and cannot fail a build, and it is the
@@ -392,13 +423,17 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   // only where named here, each with why it is not a check of a build.
   const ALLOWED = {
     'tests/test-5181-promote-main.ps1': 'reads promote-main.yml\'s text for the run id its Deployment names; promote-main.yml is started by hand on main and is no check of a build (#5181)',
+    'tests/test-7548-promote-on-dev.ps1': 'sets GITHUB_EVENT_PATH for promote-on-dev.yml\'s step, run in a scratch process over a stand-in gh; promote-on-dev.yml runs after the box runs a Dev release and is no check of a build (#7548)',
     'scripts/dev/Run-Gate.ps1': 'the gate step: the event chooses only how much of the gate runs (#3114), and a build that ran less than all of it keeps no note, held above',
     'tests/test-3114-run-gate.ps1': 'sets those names for Run-Gate.ps1 in scratch processes, to hold what it does on each event',
     'scripts/release/Sign-OnRunner.ps1': 'signs in the release workflows only, never in a check of a build: it reads the ref to refuse signing on any branch but main (#3930)',
     'scripts/dev/Launcher-Reach.ps1': 'the pick\'s path rule (#5292): the event chooses only whether the launcher job builds, and a pull request build that built nothing keeps no note, so main builds',
     'tests/test-5292-path-rule.ps1': 'sets those names for Launcher-Reach.ps1 in scratch processes, to hold what it says on each event',
     'tests/test-5179-merge-release.ps1': 'sets GITHUB_SHA for merge-release.yml\'s notes step, run in a scratch process over a stand-in; merge-release.yml runs on main after a merge and is no check of a build (#5179)',
-    'scripts/ops/Box-Step.js': 'box-step.yml\'s issue event: which issue was opened, edited or closed (#5611); it runs on issues and a schedule, never in a check of a build'
+    'tests/test-5191-content-take.ps1': 'reads merge-release.yml\'s text to hold that the release names the merge the box built and not the run\'s own commit (#7050); merge-release.yml runs on main after a merge and is no check of a build',
+    'scripts/ops/Box-Step.js': 'box-step.yml\'s issue event: which issue was opened, edited or closed (#5611); it runs on issues and a schedule, never in a check of a build',
+    'tests/pr-read-cases.py': 'sets GITHUB_EVENT_NAME and GITHUB_RUN_ATTEMPT for bot/pr_tasks.py in its own process, over a stand-in GitHub, to hold where test-tasks.yml reads the body from on each event (#5900); test-tasks.yml is no check of a build',
+    'bot/tests/test-5199-pr-tasks.py': 'sets GITHUB_EVENT_NAME, GITHUB_EVENT_PATH and GITHUB_RUN_ATTEMPT for bot/pr_tasks.py in its own process, over a stand-in GitHub, to hold that a merge group, a first pull request event and a rerun each take the engine pin\'s head from that same pull request (#7164); test-tasks.yml is no check of a build'
   };
   const ENVREAD = /\b(GITHUB_(EVENT_NAME|EVENT_PATH|REF|REF_NAME|REF_TYPE|SHA|HEAD_REF|BASE_REF|RUN_ID|RUN_NUMBER|ACTOR))\b/;
   const found = [];
@@ -420,5 +455,5 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   for (const f of Object.keys(ALLOWED)) { yes('  ' + f + ' is still one (' + ALLOWED[f] + ')', found.indexOf(f) >= 0); }
 
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
-})().catch(e => { console.log('  FAIL ' + (e && e.stack || e)); process.exit(1); });
+  process.exitCode = fail ? 1 : 0;
+})().catch(e => { console.log('  FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

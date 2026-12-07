@@ -34,7 +34,10 @@
        Fenna, at Master, mends a piece to 120%. Dagny, a Haberdasher of any
        rank, mends her clothes to 120% with a Sewing Kit. Corvin, a novice,
        mends his sword to 100%, and a repair that would not raise a piece is
-       refused with nothing used.
+       refused with nothing used. Each mends at the bench the piece is made
+       at, a forge or a loom, standing beside it (#4578). Dagny cannot mend
+       her sword at her loom: it is a smith's work. Corvin, across the city,
+       is told his sword is mended at a forge.
     E  The sharpening wheel and the armour table do not open, for anybody,
        and say a piece is mended with a kit.
     F  The server restarts: every condition is on its piece where it was.
@@ -69,6 +72,12 @@ w.record(TABLE_BASE, 'FURN');
 const id = w.idOf;
 const WHEEL = w.ref(0xff200050, { base: WHEEL_BASE, cell: CITY, pos: [2300, 0, 0] });
 const TABLE = w.ref(0xff200051, { base: TABLE_BASE, cell: CITY, pos: [2300, 200, 0] });
+// A forge and a loom among them (#4578): a piece is mended by its trade at the bench it is made at.
+const FORGE_BASE = 'bf9e1:Skyrim.esm', LOOM_BASE = '801:MoreCraftableEquipment.esp';   // by BENCH_BY_BASE
+w.record(FORGE_BASE, 'FURN');
+w.record(LOOM_BASE, 'FURN');
+w.ref(0xff200052, { base: FORGE_BASE, cell: CITY, pos: [2160, 150, 0] });
+w.ref(0xff200053, { base: LOOM_BASE, cell: CITY, pos: [2160, -150, 0] });
 
 /* A piece in the pack and on the body: the pack's entry flagged worn, and the equipment record naming it. */
 function wearing(list) { return list.map(function (x) { return Object.assign({ baseId: id(x[0]), count: 1, worn: true }, x[1] ? { name: x[1] } : {}); }); }
@@ -160,27 +169,41 @@ yes('D1 Brenna\'s key draws the panel: her armour and shield at 98%, a repair by
 w.hit(BRENNA, DAGNY, SWORD, { blocked: true, damage: 1 });   // Dagny's sword at 99% lands it; Brenna's shield is up
 w.hit(CORVIN, BRENNA, SWORD, { damage: 1 });                 // and Brenna's sword lands one: it is 99% now
 w.run(300);
-answer = say(BRENNA, '/repair mend ' + id(SWORD).toString(16) + ' 99 Iron Sword');
+answer = say(BRENNA, '/repair mend ' + encodeURIComponent(w.descOf(id(SWORD))) + ' 99 Iron Sword');
 yes('D2 she has no Weapon Kit for her sword, and is told who makes one (' + answer + ')',
   answer === 'Your Iron Sword is mended with a Weapon Kit, and you have none. An Edgewright makes them.' && has(BRENNA, 'Iron Sword (99%) worn') === 1);
-answer = say(BRENNA, '/repair mend ' + id(ARMOR).toString(16) + ' 97 Iron Armor');
+answer = say(BRENNA, '/repair mend ' + encodeURIComponent(w.descOf(id(ARMOR))) + ' 97 Iron Armor');
 yes('D3 her Armor Kit mends her armour to 100%, a novice\'s number, and is used up (' + answer + ', ' + show(BRENNA) + ')',
   answer === 'Your Iron Armor is at 100% now. The Armor Kit is used up.' && has(BRENNA, 'plain ' + id(ARMOR).toString(16) + ' worn') === 1 &&
   w.count(BRENNA, id(ARMOR_KIT)) === 0);
-answer = say(FENNA, '/repair mend ' + id(ARMOR).toString(16) + ' 90 Iron Armor');
+answer = say(FENNA, '/repair mend ' + encodeURIComponent(w.descOf(id(ARMOR))) + ' 90 Iron Armor');
 yes('D4 Fenna, a Platewright at Master, mends hers to 120% (' + answer + ')',
   answer === 'Your Iron Armor is at 120% now. The Armor Kit is used up.' && has(FENNA, 'Iron Armor (120%) worn') === 1);
-answer = say(DAGNY, '/repair mend ' + id(CLOTHES).toString(16) + ' 99 Belted Tunic');
+answer = say(DAGNY, '/repair mend ' + encodeURIComponent(w.descOf(id(CLOTHES))) + ' 99 Belted Tunic');
 yes('D5 Dagny, a novice Haberdasher, mends her clothes to 120% with a Sewing Kit (' + answer + ')',
   answer === 'Your Belted Tunic is at 120% now. The Sewing Kit is used up.' && has(DAGNY, 'Belted Tunic (120%) worn') === 1);
 const corvinSword = Object.keys(held(CORVIN)).filter(function (k) { return /^Iron Sword \(\d+%\) worn$/.test(k); })[0] || '';
 const corvinCond = Number((/\((\d+)%\)/.exec(corvinSword) || [])[1]);
-answer = say(CORVIN, '/repair mend ' + id(SWORD).toString(16) + ' ' + corvinCond + ' Iron Sword');
+answer = say(CORVIN, '/repair mend ' + encodeURIComponent(w.descOf(id(SWORD))) + ' ' + corvinCond + ' Iron Sword');
 yes('D6 Corvin, a novice Edgewright, mends his sword from ' + corvinCond + '% to 100% (' + answer + ')',
   answer === 'Your Iron Sword is at 100% now. The Weapon Kit is used up.' && has(CORVIN, plainSword) === 1 && w.count(CORVIN, id(WEAPON_KIT)) === 1);
-answer = say(CORVIN, '/repair mend ' + id(SWORD).toString(16) + ' 100 Iron Sword');
+answer = say(CORVIN, '/repair mend ' + encodeURIComponent(w.descOf(id(SWORD))) + ' 100 Iron Sword');
 yes('D7 a repair that would not raise it is refused, and nothing is used (' + answer + ')',
   answer === 'Your Iron Sword is at 100%. A repair by you would not raise it.' && w.count(CORVIN, id(WEAPON_KIT)) === 1);
+// Dagny's sword wore 1% blocking in B and 1% landing the hit above, so its
+// row is read off her pack, the way Corvin's is below.
+const dagnySword = Object.keys(held(DAGNY)).filter(function (k) { return /^Iron Sword \(\d+%\) worn$/.test(k); })[0] || '';
+const dagnyCond = Number((/\((\d+)%\)/.exec(dagnySword) || [])[1]);
+answer = say(DAGNY, '/repair mend ' + encodeURIComponent(w.descOf(id(SWORD))) + ' ' + dagnyCond + ' Iron Sword');
+yes('D8 Dagny, a tailor at her loom, cannot mend her ' + dagnyCond + '% sword: it is a smith\'s work, at a forge (' + answer + ')',
+  dagnyCond === 98 && answer === 'Your Iron Sword is a smith\'s work. It is mended by a smith at a forge.' &&
+  has(DAGNY, 'Iron Sword (98%) worn') === 1);
+w.moveTo(CORVIN, CITY, [6000, 0, 0]);
+w.hit(DAGNY, CORVIN, SWORD, { damage: 1 });   // his sword lands one: it is 99% again
+w.run(300);
+answer = say(CORVIN, '/repair mend ' + encodeURIComponent(w.descOf(id(SWORD))) + ' 99 Iron Sword');
+yes('D9 across the city from the forge, Corvin is told where his sword is mended, and keeps his kit (' + answer + ')',
+  answer === 'Your Iron Sword is mended at a forge. Stand at one and mend it there.' && w.count(CORVIN, id(WEAPON_KIT)) === 1);
 
 // ------------------------------------------------------------ E. the benches --
 const e1 = w.activate(WHEEL, BRENNA);

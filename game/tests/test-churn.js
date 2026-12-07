@@ -199,6 +199,8 @@ function world(opts) {
     'isPlant', 'harvest', 'ALLOW',
     'isVein', 'mineOre', 'loot', 'milk', 'log', 'ITEMS', 'floraHanded', 'isHive', 'hive'];
   const body = "'use strict';\n" + 'function economyGathered() { }\n' +
+    // At the thing pressed: test-4795-gather-reach.js holds the reach (#4795).
+    'function withinResourceReach() { return true; }\n' +
     [parts.coolBlock, parts.waitLine, parts.churnsLine,
      parts.waitWord, parts.isChurn, parts.churn,
      parts.ownerLists, parts.isWorldProduce, parts.worldProduce].filter(Boolean).join('\n') + '\n' +
@@ -496,4 +498,4 @@ function world(opts) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

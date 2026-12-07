@@ -15,15 +15,6 @@
     .\Deploy-Docs.ps1          the app only, documents untouched
     .\Deploy-Docs.ps1 -Site    also the public pages, which nobody edits in
                                the browser, so this is safe
-    .\Deploy-Docs.ps1 -Boards  also board.json, which DOES overwrite anything
-                               typed into a board on the site
-    .\Deploy-Docs.ps1 -Board active
-                               replaces just the named board inside the live
-                               board.json with the repo's, .bak first, and
-                               leaves every other board as it was typed. A
-                               board the repo marks "seeded" goes in once by
-                               itself, on the first deploy that finds the
-                               live copy without that mark (#2414)
     .\Deploy-Docs.ps1 -SeedDocs
                                flattens every document with the repo copy.
                                First install only. Takes a .bak of each first.
@@ -56,7 +47,7 @@
   agent swaps them in when they changed (docs\DEPLOY-AGENT.md). This asks
   the box whether the agent's agent.json names the site. When it does, a
   plain run sends no app and no public pages, -Site is refused before
-  anything is sent, and the documents, the boards, -Password, -RunAs, the
+  anything is sent, and the documents, -Password, -RunAs, the
   task and the firewall go on as below. Two senders of the same files would
   each put back what the other put in. -PutBack still puts back the newest
   .prev folder, which the agent's swap leaves the same way. Before the agent
@@ -104,16 +95,6 @@ param(
   # people have been typing into on the site. It is for a first install and for
   # nothing else. It now takes a backup and says what it stood on.
   [switch]$SeedDocs,
-  # Just the boards. -SeedDocs would also flatten every markdown document up
-  # there, which is too big a hammer when only the runbook moved.
-  [switch]$Boards,
-  # One board out of board.json, by its key (active), put in place of the
-  # live one while every other board stays exactly as typed on the site
-  # (#2414). -Boards flattens them all. The live board.json goes to .bak
-  # first, and the board's revision moves on, so a hub page still open on the
-  # old copy is told to reload rather than saving over the new one. A board
-  # the repo marks "seeded" does not need it: see BOARDS THE REPO SEEDS.
-  [string[]]$Board,
   # Just the public pages under data\site. Those are not editable in the
   # browser, so pushing them overwrites nobody's work. This is what you want
   # nine times out of ten when the wording on the public site changed.
@@ -177,11 +158,8 @@ if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
 $App  = Join-Path $Here '..\..\site'
 
 if (-not (Test-Path -LiteralPath $App)) { throw "not found: $App" }
-if ($PutBack -and ($Password -or $SeedDocs -or $Boards -or $Board -or $Site -or $Docs -or $RunAs)) {
-  throw '-PutBack puts the last app back and sends nothing else, so it takes none of -Password, -SeedDocs, -Boards, -Board, -Site, -Docs or -RunAs.'
-}
-if ($Board -and ($Boards -or $SeedDocs)) {
-  throw '-Board replaces one board and keeps the rest; -Boards and -SeedDocs replace all of board.json. Use one of them.'
+if ($PutBack -and ($Password -or $SeedDocs -or $Site -or $Docs -or $RunAs)) {
+  throw '-PutBack puts the last app back and sends nothing else, so it takes none of -Password, -SeedDocs, -Site, -Docs or -RunAs.'
 }
 
 # Asked before anything is sent, so a deploy never stops halfway for it.
@@ -217,19 +195,6 @@ foreach ($d in @($Docs)) {
   $n = if ($d -match '[.](md|json)$') { $d } else { "$d.md" }
   if (-not (Test-Path -LiteralPath (Join-Path $App "data/$n"))) { throw "no such document in the repo: data/$n" }
   $docNames += $n
-}
-
-# -Board names have to be boards the repo's board.json has, for the same
-# reason, and only the plain names a board key is made of.
-$boardNames = @()
-if ($Board) {
-  $repoBoards = Get-Content -Raw -LiteralPath (Join-Path $App 'data/board.json') | ConvertFrom-Json
-  foreach ($b in @($Board)) {
-    if (-not $b) { continue }
-    if ($b -notmatch '^[a-z]+$') { throw "-Board takes a board's key, such as active: $b" }
-    if (-not ($repoBoards.PSObject.Properties.Name -contains $b)) { throw "no board named $b in the repo's data/board.json" }
-    $boardNames += $b
-  }
 }
 
 # Whether the box deploy agent has the site (header, ONCE THE DEPLOY AGENT
@@ -469,15 +434,13 @@ Get-ChildItem (Join-Path $App 'data/site') -Filter *.md -EA SilentlyContinue | F
 # is missing goes, unless -SeedDocs says to overwrite the lot.
 Write-Host ''
 Write-Host 'Documents...'
-if ($SeedDocs -or $Boards -or $docNames.Count -or $boardNames.Count) {
-  # Every document on the VPS goes to .bak first. Both of these have thrown
-  # away an evening of edits before now: -SeedDocs flattens the lot, -Boards
-  # flattens board.json, and a board is the thing most likely to have been
-  # typed into five minutes ago.
+if ($SeedDocs -or $docNames.Count) {
+  # Every document on the VPS goes to .bak first. -SeedDocs has thrown away
+  # an evening of edits before now by flattening the lot.
   #
   # The \* matters. -Include filters only what a wildcard or -Recurse has
   # already gathered, so on the bare folder it matched nothing and this said
-  # "backed up 0 document(s)" on every run: no -Docs, -Boards or -SeedDocs
+  # "backed up 0 document(s)" on every run: no -Docs or -SeedDocs
   # ever left the .bak the messages below promise. Measured 24 September on
   # Windows PowerShell 5.1: 0 files without it, every .md and .json with it.
   Remote @"
@@ -494,7 +457,7 @@ $there = @((Remote "Get-ChildItem '$rootWin\data' -File -EA SilentlyContinue | F
 $sent = 0
 Get-ChildItem (Join-Path $App 'data') | Where-Object { $_.Extension -in '.md','.json' } |
   ForEach-Object {
-    $force = $SeedDocs -or ($Boards -and $_.Name -eq 'board.json') -or ($docNames -contains $_.Name)
+    $force = $SeedDocs -or ($docNames -contains $_.Name)
     if ($force -or ($there -notcontains $_.Name)) {
       Push $_.FullName "$Root/data/$($_.Name)"
       Write-Host "  sent $($_.Name)"
@@ -503,78 +466,6 @@ Get-ChildItem (Join-Path $App 'data') | Where-Object { $_.Extension -in '.md','.
   }
 if (-not $sent) {
   Write-Host '  all present, nothing overwritten (use -SeedDocs to replace them)'
-}
-# BOARDS THE REPO SEEDS, AND -Board (#2414). Every deploy puts a board from
-# the repo into the live board.json when it carries a "seeded" mark the live
-# copy does not have yet: the first deploy after it lands seeds it, whatever
-# that deploy was for, and every later one leaves it as typed on the site,
-# because hub saves keep the mark. -Board puts the named boards in whatever
-# the live copy says. Nothing else in the file moves. The repo's board.json
-# goes up beside it, node on the box (the site's own) swaps the keys and moves
-# each one's _rev on, so a hub page still open on the old copy reloads rather
-# than saving over it, and the result replaces the file in one rename, after a
-# board.json.bak of what was there.
-$seedNames = @()
-$repoBoardFile = Join-Path $App 'data/board.json'
-if (-not $SeedDocs -and -not $Boards -and (Test-Path -LiteralPath $repoBoardFile)) {
-  $repoAll = Get-Content -Raw -LiteralPath $repoBoardFile | ConvertFrom-Json
-  foreach ($bp in $repoAll.PSObject.Properties) {
-    if ($bp.Name -match '^[a-z]+$' -and $boardNames -notcontains $bp.Name -and
-        $bp.Value -is [System.Management.Automation.PSCustomObject] -and
-        $bp.Value.PSObject.Properties.Name -contains 'seeded') { $seedNames += $bp.Name }
-  }
-}
-$boardArgs = @($boardNames | ForEach-Object { $_ + '=force' }) + @($seedNames | ForEach-Object { $_ + '=seed' })
-if ($boardArgs.Count) {
-  Push (Join-Path $App 'data/board.json') "$Root/data/board.json.from-repo"
-  $boardOut = @(Remote @"
-`$node = (Get-Command node -EA SilentlyContinue).Source
-if (-not `$node) { 'BOARD NOT REPLACED: node is not on this machine'; return }
-`$js = Join-Path `$env:TEMP ('ts-board-' + [guid]::NewGuid().ToString('N') + '.js')
-Set-Content -LiteralPath `$js -Encoding ASCII -Value @'
-var fs = require('fs');
-var a = process.argv.slice(2), live = a[0], repo = a[1], asks = a.slice(2);
-var BOM = String.fromCharCode(0xFEFF);
-function read(f) { var t = fs.readFileSync(f, 'utf8'); return JSON.parse(t.charAt(0) === BOM ? t.slice(1) : t); }
-var L = read(live), R = read(repo), moved = 0;
-var rev = (L._rev && typeof L._rev === 'object') ? L._rev : {};
-for (var i = 0; i < asks.length; i++) {
-  var n = asks[i].split('=')[0], how = asks[i].split('=')[1];
-  if (!R[n] || typeof R[n] !== 'object') { console.log('BOARD NOT REPLACED: the repo has no board ' + n); process.exit(1); }
-  if (how === 'seed' && L[n] && typeof L[n] === 'object' && L[n].seeded === R[n].seeded) {
-    console.log('BOARD KEPT ' + n + ', already seeded ' + R[n].seeded + ', as typed on the site');
-    continue;
-  }
-  L[n] = R[n];
-  rev[n] = (typeof rev[n] === 'number' ? rev[n] : 0) + 1;
-  moved++;
-  console.log('BOARD REPLACED ' + n + ', now at revision ' + rev[n]);
-}
-if (moved) {
-  L._rev = rev;
-  fs.copyFileSync(live, live + '.bak');
-  fs.writeFileSync(live + '.new', JSON.stringify(L, null, 2) + '\n', 'utf8');
-  fs.renameSync(live + '.new', live);
-}
-'@
-& `$node `$js '$rootWin\data\board.json' '$rootWin\data\board.json.from-repo' $($boardArgs -join ' ')
-Remove-Item -LiteralPath `$js, '$rootWin\data\board.json.from-repo' -Force -EA SilentlyContinue
-"@ | Where-Object { $_ -is [string] } | ForEach-Object { "$_".Trim() })
-  $boardOut | ForEach-Object { Write-Host "  $_" }
-  $answered = @($boardOut | Where-Object { $_ -like 'BOARD REPLACED *' -or $_ -like 'BOARD KEPT *' }).Count
-  $forced = @($boardOut | Where-Object { $_ -like 'BOARD REPLACED *' }).Count
-  if ($answered -ne $boardArgs.Count -or $forced -lt $boardNames.Count) {
-    Write-Host ''
-    Write-Host '  THE BOARDS WERE NOT PUT IN PLACE. The live board.json is as it was.' -ForegroundColor Red
-    Write-Host '  The lines above say why. Nothing after this step was done.' -ForegroundColor Red
-    exit 1
-  }
-}
-if ($Boards -and -not $SeedDocs) {
-  Write-Host ''
-  Write-Host '  -Boards replaced board.json with the repo copy.' -ForegroundColor Yellow
-  Write-Host '  Anything typed into a board on the site since the last deploy is now' -ForegroundColor Yellow
-  Write-Host '  only in board.json.bak on the VPS. Plain Deploy-Docs never does this.' -ForegroundColor Yellow
 }
 if ($docNames.Count -and -not $SeedDocs) {
   Write-Host ''
@@ -587,7 +478,7 @@ if ($SeedDocs -and $sent) {
   Write-Host "  -SeedDocs overwrote $sent document(s) with the repo copy." -ForegroundColor Yellow
   Write-Host '  Anything typed into the site since the last deploy is now in the .bak' -ForegroundColor Yellow
   Write-Host '  file beside it on the VPS. Use -Site next time if you only meant the' -ForegroundColor Yellow
-  Write-Host '  public pages, or -Boards if you only meant the runbook.' -ForegroundColor Yellow
+  Write-Host '  public pages, or -Docs if you only meant one document.' -ForegroundColor Yellow
 }
 }
 
@@ -616,17 +507,28 @@ if ($Password) {
   # ssh's standard input from the prompt. What writes it is the same.
   $setTail = Get-ThornswoodSiteConfigSet -ConfigPath "$rootWin\config.json" -Key 'password' -What 'password'
   if ($pwFromBox) {
-    Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script ((Get-ThornswoodDocsPasswordSetHead $PasswordFile) + $setTail) |
-      Where-Object { $_ -is [string] } | ForEach-Object { "  $_" }
+    $said = Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script ((Get-ThornswoodDocsPasswordSetHead $PasswordFile) + $setTail) |
+      Where-Object { $_ -is [string] }
   } else {
     $setHead = @"
 `$ErrorActionPreference = 'Stop'
 `$pw = `$ThornswoodSecret; `$ThornswoodSecret = `$null
 if (-not `$pw) { 'NOTHING ARRIVED on standard input. Nothing written, the password is unchanged.'; return }
 "@
-    Invoke-ThornswoodSecretRemote -Target "$User@$Vps" -SshArgs $ssh -Secret $newPassword -Script ($setHead + "`n" + $setTail) | ForEach-Object { "  $_" }
+    $said = Invoke-ThornswoodSecretRemote -Target "$User@$Vps" -SshArgs $ssh -Secret $newPassword -Script ($setHead + "`n" + $setTail)
   }
   $newPassword = $null
+  # Held to the line the write says when it worked (#4210): a refused
+  # password file, an unreadable config.json, a throw or no answer at all is
+  # FAILED and ends 1 here, before anything of the deploy is sent. Until then
+  # whatever came back was printed and the deploy carried on.
+  $said = @($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+  $said | ForEach-Object { "  $_" }
+  if (-not @($said | Where-Object { $_ -match '^set password, \d+ other setting' }).Count) {
+    Write-Host ''
+    Write-Host ('  FAILED    writing the new password into the site''s config.json did not happen. ' + $(if ($said.Count) { 'The box said: ' + $said[-1] } else { 'The box said nothing back.' })) -ForegroundColor Red
+    throw 'The site password was not written, so nothing else of the deploy was sent.'
+  }
 }
 
 if (-not $PutBack) {
@@ -729,7 +631,10 @@ elseif (-not `$fwHas) {
 `$already = `$false
 if (-not `$runAs) {
   `$runAs = 'LOCAL SERVICE'
-  `$was = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Principal
+  # By its key, not Get-ScheduledTask, which misses a task that is there
+  # while another task is removed (Get-ThornswoodTask, #7849).
+  try { `$was = (Get-ThornswoodTask '$Task').Principal }
+  catch { 'COULD NOT READ THE TASK ${Task}: ' + `$_.Exception.Message + '. Nothing was stopped or changed.'; return }
   if (`$was) {
     try { `$sid = (New-Object Security.Principal.NTAccount([string]`$was.UserId)).Translate([Security.Principal.SecurityIdentifier]).Value }
     catch { 'the task runs as ' + `$was.UserId + ', which does not translate to an account here (' + `$_.Exception.Message + ')' }
@@ -787,11 +692,14 @@ if (-not `$node) { 'NODE NOT FOUND ON THIS MACHINE'; return }
 # site and for Caddy, while the build runners, the bot and lsass ran Normal,
 # 2 and 5. Low I/O priority is what held the game server's reads back
 # (#1931, Install-ThornswoodServer.ps1). 4 gives I/O priority 2 and memory
-# priority 5 as well. tests\test-service-task-priority.ps1 measures all three.
+# priority 5 as well. scripts\tests\test-service-task-priority.ps1 measures all three.
 `$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries ``
       -DontStopIfGoingOnBatteries -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) ``
       -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -Priority 4
-`$have = Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue
+# A task that is there and read as missing would be registered again over
+# itself, so a read that fails stops here (#7849).
+try { `$have = Get-ThornswoodTask '$Task' }
+catch { 'COULD NOT READ THE TASK ${Task}: ' + `$_.Exception.Message + '. Nothing was stopped or changed.'; return }
 # Through the launcher when the site is on its own SID (#4077, the account
 # block above). OWNER NEW tells the deploy the running site still makes its
 # files as LOCAL SERVICE, so it is restarted even when no file changed.
@@ -954,7 +862,9 @@ if (`$own) {
 
 # Read back rather than assumed. Set-ScheduledTask is quiet about settings
 # it did not apply.
-`$chk = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Settings
+`$back = `$null
+try { `$back = Get-ThornswoodTask '$Task' } catch { 'COULD NOT READ THE TASK BACK: ' + `$_.Exception.Message }
+`$chk = `$back.Settings
 if (`$chk) {
   'task settings: restart count ' + `$chk.RestartCount +
   ', execution time limit ' + (`$(if (`$chk.ExecutionTimeLimit -eq 'PT0S') { 'none' } else { `$chk.ExecutionTimeLimit })) +
@@ -962,7 +872,7 @@ if (`$chk) {
 }
 # And the account, compared by SID, because the task says SYSTEM or LOCAL
 # SERVICE where -RunAs may have said it with NT AUTHORITY in front.
-`$who = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Principal
+`$who = `$back.Principal
 if (`$who) {
   `$got = ''
   `$gotWhy = ''
@@ -1100,7 +1010,7 @@ function Why {
     Stop-Process -Id $h.Id -Force -EA SilentlyContinue
   }
   Get-Content $o, $e -EA SilentlyContinue | Select-Object -First 25
-  (Get-ScheduledTask -TaskName $Task -EA SilentlyContinue | Get-ScheduledTaskInfo).LastTaskResult |
+  (Get-ScheduledTaskInfo -TaskName $Task -EA SilentlyContinue).LastTaskResult |
     ForEach-Object { 'task last result: ' + $_ }
 }
 
@@ -1108,26 +1018,37 @@ function Why {
 # ==== end thornswood site hooks ====
 
 Write-Host ''
+# A deploy with nothing in the app to swap still restarts the site when what
+# it reads only at start has changed: its account (OWNER NEW, #4077), or the
+# member password -Password just wrote into config.json (#4210). The site
+# reads config.json once, when it starts (site\lib\config.js), so until
+# #4210 a -Password with no app change said the password was set and left
+# the site running on the old one.
+$restartWhy = ''
+if ($appUnchanged -and -not $PutBack) {
+  if ($ownerNew) { $restartWhy = 'the site starts through the launcher now' }
+  elseif ($Password) { $restartWhy = 'the site reads its password only when it starts' }
+}
 if ($PutBack) { Write-Host "Putting back the newest .prev folder in $rootWin..." }
-elseif ($appUnchanged -and $ownerNew) { Write-Host 'Nothing in the app to swap, but the site starts through the launcher now: restarting it.' }
+elseif ($restartWhy) { Write-Host "Nothing in the app to swap, but $($restartWhy): restarting it." }
 elseif ($appUnchanged) { Write-Host 'Nothing in the app to swap; site left running.' }
 else { Write-Host 'Stopping, swapping in and starting...' }
 # The site's own SID for StartIt (#4077), and the account helpers it uses.
 $ownerVars = $siteAccountHelpers + "`$Owner = '" + $owner + "'`r`n"
-# Nothing to swap and the site still writes as LOCAL SERVICE (OWNER NEW):
-# stopped, given what LOCAL SERVICE made in its folder, and started through
-# the launcher, the way the swap does it, so nothing it writes from here on
-# is every service's.
-if ($appUnchanged -and $ownerNew -and -not $PutBack) {
+# Nothing to swap, and the site still writes as LOCAL SERVICE (OWNER NEW) or
+# has a new password to read: stopped, given what LOCAL SERVICE made in its
+# folder, and started through the launcher, the way the swap does it.
+if ($restartWhy) {
   $restartVars = "`$Root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n`$Wait = " + $Wait + "`r`n" +
                  "`$Task = '" + $Task.Replace("'", "''") + "'`r`n`$Port = " + $Port + "`r`n" +
-                 "`$HoldBy = '" + (Get-ThornswoodHoldBy 'Deploy-Docs.ps1').Replace("'", "''") + "'`r`n"
+                 "`$HoldBy = '" + (Get-ThornswoodHoldBy 'Deploy-Docs.ps1').Replace("'", "''") + "'`r`n" +
+                 "`$RestartWhy = '" + $restartWhy.Replace("'", "''") + "'`r`n"
   $eap = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
     $restartOut = @(Remote ($ownerVars + $restartVars + $ThornswoodHoldText + $ThornswoodStopAndMoveText + $siteHooks + @'
 # Held while it is stopped (#5155, ServerHold.ps1), so the watchdog leaves it.
-Set-ThornswoodHold -Target $Task -Why 'restarting the site to start it through its launcher' -By $HoldBy
+Set-ThornswoodHold -Target $Task -Why ('restarting the site: ' + $RestartWhy) -By $HoldBy
 StopIt
 StartIt
 $ok = Healthy
@@ -1153,7 +1074,8 @@ try {
   $swapOut = @(Remote ($ownerVars + $vars + $siteHooks + $pick + $serviceSwapBlock) |
                ForEach-Object { Write-Host ('  ' + $_); "$_".Trim() })
 } finally { $ErrorActionPreference = $eap }
-if (-not (Show-SwapResult $swapOut "$rootWin\.prev-<stamp>")) { exit 1 }
+$prevWhere = if ($PutBack) { "$rootWin\.undone-<stamp>" } else { "$rootWin\.prev-<stamp>" }
+if (-not (Show-SwapResult $swapOut $prevWhere)) { exit 1 }
 
 # The site's files are in place and it answers: the box records that it runs
 # this artifact, read back at /api/deploys (Artifact.ps1), and the record it

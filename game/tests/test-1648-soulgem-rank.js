@@ -35,7 +35,7 @@ yes('mp.onCraft keeps the signature the other tests cut by', !!onCraft);
 yes('mp.onCraft asks the gem gate with the seventh argument before recipelessCraft',
   !!onCraft && /var inputs = arguments\[6\];/.test(onCraft) &&
   onCraft.indexOf('soulGemRefusal(actorId, inputs)') !== -1 &&
-  onCraft.indexOf('soulGemRefusal(actorId, inputs)') < onCraft.indexOf('return recipelessCraft(') &&
+  onCraft.indexOf('soulGemRefusal(actorId, inputs)') < onCraft.indexOf('= recipelessCraft(actorId, craftedItemBaseId') &&
   /if \(gemNo\) \{[\s\S]*?return false;/.test(onCraft));
 
 // Skyrim.esm records, editor ids as the CK has them.
@@ -110,4 +110,4 @@ state = { prof: 'smith', half: 'edgewright', ranks: { edgewright: 'master' } };
 yes('somebody with no enchanter half is left to recipelessCraft', ask(DAGGER, 0x2e4f4) === '');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

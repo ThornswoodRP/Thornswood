@@ -35,7 +35,6 @@ const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const net = require('net');
 const http = require('http');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
@@ -50,42 +49,28 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -131,55 +116,57 @@ const relayOf = (r) => (r.list || []).find((s) => [].concat(s.urls)[0] === 'turn
   fs.copyFileSync(VOICE, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, 'headlines.js'));
   fs.writeFileSync(path.join(dir, 'token-key.txt'), KEY);
-  PORT = await freePort('127.0.0.1');
   const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir,
-    env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: String(PORT), THORNSWOOD_VOICE_BIND: '127.0.0.1',
+    env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1',
                                           THORNSWOOD_SITE: '', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
                                           THORNSWOOD_TURN_URL: 'turn:relay.example.net:3478',
                                           THORNSWOOD_TURN_SECRET: SECRET, THORNSWOOD_TURN_TTL: '600' }) });
   let srvLog = '';
   srv.stdout.on('data', (d) => { srvLog += d; });
   srv.stderr.on('data', (d) => { srvLog += d; });
-  await listening(srv, PORT);
-  const good = tokenFor(41);
+  try {
+    PORT = await listening(srv, 0);
+    const good = tokenFor(41);
 
-  console.log('a stranger, through Caddy:');
-  let r = await ice('GET', null, true);
-  yes('a plain GET is handed the STUN list and nothing else', stunOnly(r));
-  r = await ice('POST', JSON.stringify({}), true);
-  yes('a POST with no token is handed the STUN list', stunOnly(r));
-  r = await ice('POST', JSON.stringify({ token: 'v1.41.' + (Date.now() + 3600000) + '.madeup' }), true);
-  yes('a made up token is handed the STUN list', stunOnly(r));
-  r = await ice('POST', JSON.stringify({ token: tokenFor(41, Date.now() - 121000) }), true);
-  yes('an expired token is handed the STUN list', stunOnly(r));
-  r = await ice('GET', null, true);
-  yes('and every one of those may be read from a null origin', r.cors === '*');
+    console.log('a stranger, through Caddy:');
+    let r = await ice('GET', null, true);
+    yes('a plain GET is handed the STUN list and nothing else', stunOnly(r));
+    r = await ice('POST', JSON.stringify({}), true);
+    yes('a POST with no token is handed the STUN list', stunOnly(r));
+    r = await ice('POST', JSON.stringify({ token: 'v1.41.' + (Date.now() + 3600000) + '.madeup' }), true);
+    yes('a made up token is handed the STUN list', stunOnly(r));
+    r = await ice('POST', JSON.stringify({ token: tokenFor(41, Date.now() - 121000) }), true);
+    yes('an expired token is handed the STUN list', stunOnly(r));
+    r = await ice('GET', null, true);
+    yes('and every one of those may be read from a null origin', r.cors === '*');
 
-  console.log('\na page that holds a join token that checks out (#1821: the relay comes on the roster):');
-  r = await ice('POST', JSON.stringify({ token: good }), true);
-  yes('is handed the STUN list and nothing else', stunOnly(r));
-  yes('readable from a null origin', r.cors === '*');
+    console.log('\na page that holds a join token that checks out (#1821: the relay comes on the roster):');
+    r = await ice('POST', JSON.stringify({ token: good }), true);
+    yes('is handed the STUN list and nothing else', stunOnly(r));
+    yes('readable from a null origin', r.cors === '*');
 
-  console.log('\nthis machine itself:');
-  r = await ice('GET', null, false);
-  const relay = relayOf(r);
-  yes('a plain GET is handed the relay, which is what Install-Voice.ps1 reads', !!relay);
-  const until = relay ? Number(relay.username) : 0;
-  const now = Math.floor(Date.now() / 1000);
-  yes('with a username that is an expiry about ten minutes out', until > now + 500 && until < now + 700);
-  yes('and a password coturn takes, HMAC-SHA1 of it',
-      !!relay && relay.credential === crypto.createHmac('sha1', SECRET).update(relay.username).digest('base64'));
+    console.log('\nthis machine itself:');
+    r = await ice('GET', null, false);
+    const relay = relayOf(r);
+    yes('a plain GET is handed the relay, which is what Install-Voice.ps1 reads', !!relay);
+    const until = relay ? Number(relay.username) : 0;
+    const now = Math.floor(Date.now() / 1000);
+    yes('with a username that is an expiry about ten minutes out', until > now + 500 && until < now + 700);
+    yes('and a password coturn takes, HMAC-SHA1 of it',
+        !!relay && relay.credential === crypto.createHmac('sha1', SECRET).update(relay.username).digest('base64'));
 
-  console.log('\nthe log and the pages:');
-  yes('the token never reaches the service\'s log', srvLog.indexOf(good) < 0);
-  const overlay = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-voice.js'), 'utf8').split(CR).join('');
-  const chat = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-chat.js'), 'utf8').split(CR).join('');
-  const host = ['VoiceSession.cs', 'Voice.cs'].map((f) => fs.readFileSync(path.join(REPO_DIR, 'launcher', 'app', f), 'utf8').split(CR).join('')).join('\n');
-  yes('the chat socket hands its token to nothing else on the page (#1821)', !/token: function/.test(chat));
-  yes('the game\'s voice overlay sends no token to /ice, nor asks it anything', !/\/ice'/.test(overlay) && !/\.token\(\)/.test(overlay));
-  yes('nor does the launcher\'s voice', !/\/ice["']/.test(host));
-
-  await new Promise((ok) => { srv.once('exit', ok); srv.kill(); });
+    console.log('\nthe log and the pages:');
+    yes('the token never reaches the service\'s log', srvLog.indexOf(good) < 0);
+    const overlay = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-voice.js'), 'utf8').split(CR).join('');
+    const chat = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-chat.js'), 'utf8').split(CR).join('');
+    const host = ['VoiceSession.cs', 'Voice.cs'].map((f) => fs.readFileSync(path.join(REPO_DIR, 'launcher', 'app', f), 'utf8').split(CR).join('')).join('\n');
+    yes('the chat socket hands its token to nothing else on the page (#1821)', !/token: function/.test(chat));
+    yes('the game\'s voice overlay sends no token to /ice, nor asks it anything', !/\/ice'/.test(overlay) && !/\.token\(\)/.test(overlay));
+    yes('nor does the launcher\'s voice', !/\/ice["']/.test(host));
+  } finally {
+    // Gone before the harness ends, whether its checks finished or threw.
+    if (srv.exitCode === null && srv.signalCode === null) await new Promise((ok) => { srv.once('exit', ok); srv.kill(); });
+  }
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
-})().catch((e) => { console.log('FAIL  the harness itself: ' + (e && e.stack || e)); process.exit(1); });
+  process.exitCode = fail ? 1 : 0;
+})().catch((e) => { console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

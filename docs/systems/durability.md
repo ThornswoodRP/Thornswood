@@ -5,6 +5,9 @@ not the grindstone and it is not the armour table.
 
 Three kits. Smiths and tailors make them.
 
+The repair panel keeps an enchanted piece's exact name, including repeated
+spaces or spaces at either end, when choosing the piece to mend.
+
 | Kit | Who makes it | What it repairs |
 | --- | --- | --- |
 | Weapon Kit | Edgewright | Weapons |
@@ -30,16 +33,35 @@ makings from day one. All three are novice.
 | Armor Kit | 1 Iron Ingot, 1 Leather | Forge | Smith, Platewright |
 | Sewing Kit | 1 Tundra Cotton, 1 Leather Strips | Tanning rack | Tailor, Haberdasher |
 
-The Sewing Kit was first offered as linen wrap and leather strips.
-No class supplies linen wrap, so tundra cotton, a gatherer's, takes
-its place. The tanning rack, because the loom comes from a mod and
-these recipes use only Skyrim's own records.
+The bench also burns fuel for each, besides the makings, the way every
+forge burns charcoal of the grade the metal asks for
+([Smith](professions/smith.md)). Iron asks for Poor Charcoal. The
+tanning rack burns nothing.
+
+| Kit | The bench burns |
+| --- | --- |
+| Weapon Kit | 1 Poor Charcoal |
+| Armor Kit | 1 Poor Charcoal |
+| Sewing Kit | Nothing |
+
+The Sewing Kit recipe was settled when linen wrap had no maker, so it uses
+the gatherer's tundra cotton directly. The Haberdasher can now also make
+linen wrap from cotton at the loom. The kit uses the tanning rack and
+Skyrim's own records.
 
 ## Using a kit
 
-The person holding the kit can use it on a piece they are repairing.
-One kit mends one piece, and the kit is used up. The result depends
-on who they are.
+The person holding the kit can use it on a piece they are repairing,
+when it is their trade's work and they are standing at its bench
+(Patrick, 21 October). A piece is mended by the profession that makes
+it, at the bench it is made at: smiths mend weapons and armour at the
+forge, tailors mend clothing at the loom, a woodworker mends a bow at
+the woodworking bench. Either half of that profession may mend it. A
+piece nobody makes, a unique or a dungeon find, is mended where its
+kit is made, by the trade that makes the kit. Anywhere else, the
+repair says where the piece is mended and by whom, and nothing is
+used. One kit mends one piece, and the kit is used up. The result
+depends on who they are.
 
 | Who uses the kit | Condition after |
 | --- | --- |
@@ -106,17 +128,26 @@ can put a piece past a plain repair, and below Master mends to 100%
 like anybody else (#3442). The perk is not a second system on top of
 the kit.
 
+## Testing repair
+
+`/repairgear` restores carried equipment below 100% for a playtester on Dev or Main. Admins can add `for <person>` to repair another character's equipment. The testing command leaves stronger pieces at their existing condition and retains each item's other saved details. It uses one authoritative inventory and equipment update so the worn names match the pack. It is unavailable on a server without that native operation. [Staff commands](../guide/staff-commands.md#repair-equipment-for-testing) has the permissions and refusal behavior.
+
 ## Where this is
 
 In the server. A piece's condition is written on its name when it is
 not 100%: Iron Sword (85%). A piece made crude or masterwork at a
 bench carries that before its condition, Iron Sword (Masterwork) (85%),
 and keeps it through every repair ([Professions](professions.md)). A plain piece is at 100%, and so is every
-piece as it is made. Rings, amulets and circlets carry no condition.
+piece as it is made. An enchanted piece keeps the name it had, so a
+worn, crude or masterwork piece can be enchanted and keeps its
+condition and its make (#4608). Rings, amulets and circlets carry no condition.
 The pickaxe, the woodcutter's axe and the shovel wear out by use
 instead, 50 uses each, and so do the fishing pole and the bench trades'
-hammer, shears, ladle, alembic and rune knife (#3162). A trade hands a piece over at the condition on
-its name, and the pieces left in your pack keep theirs.
+hammer, shears, ladle, alembic and rune knife (#3162). The uses left
+are on the end of the tool's name the same way, "Pickaxe (12 uses
+left)" (#4906). A trade hands a piece over at the condition on
+its name, and a tool with its uses left, and the pieces left in your
+pack keep theirs.
 
 The three kits are records in the plugin, with the recipes above
 (`scripts/mods/Add-ContentRecords.py`). Open the inventory with a kit
@@ -127,7 +158,11 @@ would raise to 120%, worst first, each with the kit it takes and
 what a repair by you comes out at. Mend uses one kit on one piece,
 to 120% for the half that makes that kit (at Master, for the two
 smith kits) and to 100% for anyone else. A piece already at or above that number has no button, and the
-row says why. No command does any of this.
+row says why. A piece that is not your trade's work, or whose bench
+you are not standing at, has no button either, and the row says where
+it is mended and by whom. The server finds the bench itself: a bench
+of that kind within a few steps of you, in the same place (#4578). No
+command does any of this.
 
 Each hit takes 1% off the armour and clothing worn by the person hit,
 off the weapon it was landed with, and off the weapon that blocked
@@ -163,8 +198,10 @@ Not yet:
 
 - The 5% more damage and armour at 120% is not applied, because the
   engine works damage out on its own.
-- A piece that is not at 100% cannot be enchanted, because the engine
-  takes a plain piece for an enchantment.
+- With a plain copy and a worn or masterwork copy of the same piece in
+  the pack, an enchantment takes the plain copy whichever one was put on
+  the enchanter, because the client names the piece by its record alone
+  (#4608).
 - The shut grindstone and armour table are on main and not in a
   release yet. Until a release carries them, both still open the
   crafting menu and only the temper is refused.

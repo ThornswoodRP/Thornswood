@@ -91,7 +91,7 @@ __OWNGAME__
         static string Flat(string s) { return s == null ? "(none)" : s.Replace("\r", " ").Replace("\n", " "); }
 
         // apply   <game> <mygames> <on 0|1> <folder or ->
-        // after   <game> <mygames> <on 0|1> <folder or -> <since, local ticks>
+        // after   <game> <mygames> <on 0|1> <folder or -> <since, UTC ticks>
         // tidy    <game> <mygames> <on 0|1> <folder or -> [looked at, csv or -]   (what Keep does)
         // remember <game> <mygames> <on 0|1> <folder or -> <crash log> <session>
         public static int Main(string[] a)
@@ -112,7 +112,7 @@ __OWNGAME__
             }
             if (a[0] == "after")
             {
-                DateTime since = new DateTime(long.Parse(a[5]), DateTimeKind.Local);
+                DateTime since = new DateTime(long.Parse(a[5]), DateTimeKind.Utc);
                 string snapshot;
                 Console.WriteLine("SAID=" + Flat(CrashDump.AfterSession(since, CrashDump.Wanted(cfg), CrashDump.KeptIn(cfg), out snapshot)));
                 Console.WriteLine("SNAP=" + (snapshot ?? "(none)"));
@@ -155,7 +155,7 @@ try {
     $driver = $driver.Replace('__OWNGAME__', $region.Groups[1].Value.TrimEnd() + "`n" + $block.Groups[1].Value.TrimEnd())
 
     $exe = $null
-    try { $exe = Build-LauncherCode -Exe -Main 'Thornswood.CrashSnapshotTest' -Source $driver -File (Join-Path $app 'CrashDump.cs'), (Join-Path $app 'Enforce.cs') }
+    try { $exe = Build-LauncherCode -Exe -Main 'Thornswood.CrashSnapshotTest' -Source $driver -File (Join-Path $app 'CrashDump.cs'), (Join-Path $app 'Enforce.cs'), (Join-Path $app 'Failure.cs') }
     catch { ($_.Exception.Message -split "`n") | ForEach-Object { Write-Host "      $_" } }
     Yes 'CrashDump.cs and Enforce.cs build with the .NET SDK the launcher builds with' ($null -ne $exe)
     if (-not $exe) { Done }
@@ -198,7 +198,9 @@ try {
     Yes 'the check in sends the sessions held and takes the site''s lookedAt only from an answer that carried it' ($discord -match 'string held = CrashDump\.HeldSessions\(\);' -and $discord -match '",\\"snapshots\\":\\"" \+ Escape\(held\)' -and $discord -match 'if \(st\.Ok && reply\.Contains\("\\"lookedAt\\""\)\) CrashDump\.NoteLookedAt\(Field\(reply, "lookedAt"\)\);')
     Yes 'the session logs remember the crash''s session before they go up' ($discord -match 'CrashDump\.Remember\(want\[1\]\[1\], session\);' -and $discord.IndexOf('CrashDump.Remember(') -lt $discord.IndexOf('/api/play/logs", sb.ToString()'))
     Yes 'the person is told at the prompt that a kept snapshot waits for staff, two at most' ($shell -match 'Yes keeps it until staff mark this crash looked at on the sessions page' -and $shell -match 'Two are kept at most')
-    Yes 'and the setting says so before it is ticked' ($ui -match 'Each is kept until staff have looked at that crash, two at most\.' -and $src -match 'Each is kept until staff have looked at that crash, two at most\.')
+    # The words people read are MainWindow.axaml's, the one copy (#4632 took
+    # out a second copy in CrashDump.cs that nothing showed).
+    Yes 'and the setting says so before it is ticked' ($ui -match 'Each is kept until staff have looked at that crash, two at most\.')
 
     # ------------------------------------------- driven, on Windows
     if (-not $OnWindows) {
@@ -307,7 +309,7 @@ try {
     # ------------------------------------------- 5. as the game closes
     $s = NewInstall 'session'
     $chosen = Join-Path $tmp 'chosen-session'
-    $since = (Get-Date).AddMinutes(-30)
+    $since = [DateTime]::UtcNow.AddMinutes(-30)
     [IO.File]::WriteAllText((Join-Path $s.Skse 'crash-2026-09-28-09-00-00.log'), 'yesterday')
     (Get-Item -LiteralPath (Join-Path $s.Skse 'crash-2026-09-28-09-00-00.log')).LastWriteTime = (Get-Date).AddMinutes(-1500)
     $r = After $s $true $chosen $since

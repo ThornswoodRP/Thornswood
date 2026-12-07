@@ -1,6 +1,8 @@
 <#
-  Build-ContentOnBox.ps1
+.SYNOPSIS
+  The deploy gate's Build-Content verb (#5191, stage 3): the content plugin and every table read out of the load order, built on the box from main as the gate reads it, and kept there by what they were built from, so a build whose inputs did not change is taken from the last one and not built again.
 
+.DESCRIPTION
   The deploy gate's Build-Content verb (#5191, stage 3): the content plugin
   and every table read out of the load order, built on the box from main as
   the gate reads it, and kept there by what they were built from, so a build
@@ -33,12 +35,20 @@
   Get-ThornswoodContentOrder). The first build on the box, 12 Nov, read the
   dev server's folder and order, which are revision 7's, so it stopped at
   Build-BuildingHolds.py naming revision 8's Improved Eyes Skyrim.esp: no
-  machine but One's Vortex game could move the recorded order (#5648). When
-  the order moves, the catalogue is built from it first, as content-tables.json's
-  notInChain says it is when the collection's order moves:
-  scripts\dev\Build-NpcPopulation.py, then scripts\dev\Build-ResourceLocations.py
-  (game\data\resource-locations.json; the docs' CSV lists it also writes are
-  not brought back). The chain then reads that order.
+  machine but One's Vortex game could move the recorded order (#5648).
+
+  ORDER. The order is records\load-order.json's, which the pull request that
+  moves the records to a new revision moves too (Set-LoadOrder.ps1). Until
+  16 Nov 2026 it was game\data\npc-population.json's, a table this build
+  writes, so a build read its order back from the build before it. So the
+  catalogue, scripts\dev\Build-NpcPopulation.py, is built from the order
+  first in every build, and the chain then reads that order. It reads none of
+  Thornswood-Last.esp's records (#5191), which its folder has from the
+  server; the chain's own catalogue step, after Build-LastPlugin.py, holds
+  the bytes of the plugin that step made. Until 16 Nov 2026
+  scripts\dev\Build-ResourceLocations.py was built here too, out of the
+  server's Last plugin and the tables of the build before; it is a step of
+  the chain now, after the catalogue.
 
   WHAT A BUILD IS KEPT BY. Its inputs: the server it was built against and
   every file Run-OnBox.ps1 sends for the chain (ContentPaths.ps1), by the
@@ -57,6 +67,66 @@
   WHAT COMES BACK. Every file of the build into -Out, the gate's out folder
   for the run, at its repository path, and build.json beside them; and the
   lines BUILT <key> or REUSED <key>, and FROM <commit>.
+
+  THE STATIONS, WHEN THE ORDER MOVES (-Stations, #6192). Where the content
+  plugin's stations stand is a measurement, game\data\station-sites.json,
+  which a pull request commits with the docs page that names each site
+  (docs\systems\station-placement.md). Build-StationSites.py measures over
+  the load order last-plugin.json names, the woodworking benches and the
+  harvests, which this chain writes after the plugin, and the benches are
+  measured with the plugin's stations in the way, so neither can come first
+  in a build: the sites are measured on purpose, as a step a person asks
+  for, and every build places them from the committed table. When the order
+  moves, test-2553-station-sites.js says the table was measured against
+  another order, and
+
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Stations'
+
+  lays the newest build of this server kept here over the checkout (the
+  tables of the order it builds against), measures the stations over the
+  record's plugins, then builds the plugin from the new table and runs the
+  chain over it, as a build does, so every table is checked against them.
+  Nothing is kept: every file comes back in -Out, station-sites.json among
+  them, for that pull request, and the line MEASURED <key> says which build
+  it measured over.
+
+  A MERGE THE QUEUE HOLDS (-Queued <commit>, #6879). Patrick's A on #6879
+  (26 Nov 2026): a pull request that changes a content input is built and
+  checked while the merge queue holds it, so a red content check drops it
+  from the queue instead of stopping the release after it merged. The
+  commit is built only when it is the head of one of the queue's
+  gh-readonly-queue/main/ branches on GitHub, as git ls-remote reads them
+  with the gate's deploy key. It is fetched and laid out in a worktree of
+  this checkout, and main's own scripts (this one, Run-OnBox.ps1,
+  ContentPaths.ps1, the collection's fetch) build it: none of the queued
+  commit's files runs here. Every tool of it runs on the box as the box's
+  limited account (Run-OnBox.ps1 -Limited; OnBox.ps1, THE LIMITED RUN),
+  which reads the game data and changes only its run's folder. The build is
+  kept apart, under <Cache>\queue-<server>, so no release ever takes it: the
+  merge release builds the merge again once it is on main. The deploy agent
+  puts it on its own draft for the merge group's content checks
+  (ContentBuild.cs).
+
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Queued <commit>'
+
+  -Limited without -Queued builds main the same way, under
+  <Cache>\limited-<server>, and says MATCHES or DIFFERS against the
+  administrator's build of the same key: the measurement that the limited
+  account makes the same build, taken on the box before the queue waits on
+  it.
+
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Limited'
+
+  WITHOUT THE LAST PLUGIN BEFORE IT IS MADE (#5191). Patrick's B on
+  q-5191-last-plugin-loop (15 Nov 2026): the steps of the chain before
+  Build-LastPlugin.py never read Thornswood-Last.esp, which is made from
+  their own tables, and each takes what the Last plugin changes from the data
+  that decides it. Rebuild-ContentTables.ps1 gives them the order without it
+  on every build. Until 16 Nov 2026 that was a measurement,
+  'Build-Content -WithoutLast', which built the commit so and held every file
+  to the build kept for its key; its run that day found the four tables that
+  read the plugin of the build before (doors, cast, crime and recipes), and
+  each was changed on its own before the measurement became the build.
 #>
 [CmdletBinding()]
 param(
@@ -80,7 +150,23 @@ param(
 
     # The store of the collection's plugins at the record's revision. A test
     # gives a folder of its own; on the box it is CollectionStore.ps1's.
-    [string]$Store = ''
+    [string]$Store = '',
+
+    # Measure the stations over the newest build kept here, then build over
+    # them and keep nothing (THE STATIONS, above).
+    [switch]$Stations,
+
+    # A merge the queue holds, by its commit: the head of a
+    # gh-readonly-queue/main/ branch on GitHub. Built as the box's limited
+    # account and kept apart from main's builds (A MERGE THE QUEUE HOLDS,
+    # above).
+    [ValidatePattern('^([0-9a-f]{40})?$')]
+    [string]$Queued = '',
+
+    # Build main as the limited account, kept apart, and say whether every
+    # file is the administrator's build of the same key: how the limited run
+    # is measured on the box before the queue waits on it.
+    [switch]$Limited
 )
 
 $ErrorActionPreference = 'Stop'
@@ -89,6 +175,9 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here 'ContentPaths.ps1')
 if (-not $Runner) { $Runner = Join-Path $Here 'Run-OnBox.ps1' }
 $repo = (Resolve-Path -LiteralPath (Join-Path $Here '..\..')).ProviderPath
+# The gate's checkout of main, whose scripts run; $repo is what is built,
+# the queued merge's own checkout with -Queued.
+$mainRepo = $repo
 $Plugin = 'game/content/Thornswood-Content.esp'
 
 function Invoke-BuildGit([string[]]$Words) {
@@ -96,36 +185,67 @@ function Invoke-BuildGit([string[]]$Words) {
     try { $o = @(& git -C $repo @Words 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $was }
     return [pscustomobject]@{ Out = $o; Code = $LASTEXITCODE }
 }
-function Stop-Build([string]$Why) { Write-Host ('STOP. ' + $Why) -ForegroundColor Red; exit 1 }
+function Stop-Build([string]$Why) { Write-Output ('STOP. ' + $Why); exit 1 }
+# Every way this ends 1 says why on a STOP line, which the deploy agent puts
+# in the Deployment's status (ContentBuild.cs). An error nothing here caught,
+# such as a throw from Run-OnBox.ps1 before it reaches the box, ended the
+# script with exit 1 and no line at all, so #6351's status said only "ended
+# with exit 1:" and the reason had to be read off the box.
+trap {
+    $at = [IO.Path]::GetFileName([string]$_.InvocationInfo.ScriptName)
+    Stop-Build ($_.Exception.Message + $(if ($at) { " ($at line $($_.InvocationInfo.ScriptLineNumber))" } else { '' }) + ' Nothing was kept.')
+}
 function Get-Sha256([string]$Path) {
     $s = [IO.File]::OpenRead($Path)
     try { return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($s)).ToLowerInvariant() } finally { $s.Dispose() }
 }
 
+if ($Queued -and $Stations) { Stop-Build '-Queued builds a merge the queue holds, and -Stations measures over main''s builds; they do not go together. Nothing was built.' }
+if ($Queued) {
+    # Only the head of one of the merge queue's branches, as GitHub has it
+    # now: a commit nobody may push there but the queue.
+    $heads = Invoke-BuildGit @('ls-remote', 'origin', 'refs/heads/gh-readonly-queue/main/*')
+    if ($heads.Code -ne 0) { Stop-Build ('git could not list the merge queue''s branches on GitHub: ' + (@($heads.Out | Select-Object -Last 2) -join ' ') + ' Nothing was built.') }
+    $queueRef = @($heads.Out | ForEach-Object { if ($_ -cmatch ('^' + $Queued + '\t(refs/heads/gh-readonly-queue/main/[A-Za-z0-9._/-]+)$')) { $Matches[1] } } | Select-Object -First 1)
+    if (-not $queueRef.Count) { Stop-Build "$Queued is the head of no branch of the merge queue, so it is not built: the queue has moved on or never held it. Nothing was built." }
+    $f = Invoke-BuildGit @('fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', ('+' + $queueRef[0] + ':refs/remotes/origin/queued'))
+    $got = (Invoke-BuildGit @('rev-parse', '--verify', 'refs/remotes/origin/queued^{commit}')).Out -join ''
+    if ($f.Code -ne 0 -or $got -cne $Queued) { Stop-Build ("git could not fetch $($queueRef[0]) as $Queued (it fetched '$got'): " + (@($f.Out | Select-Object -Last 2) -join ' ') + ' Nothing was built.') }
+    $null = Invoke-BuildGit @('worktree', 'prune')
+    $tree = Join-Path $mainRepo ('worktrees\queue-' + $Queued.Substring(0, 12))
+    if (Test-Path -LiteralPath $tree) { $null = Invoke-BuildGit @('worktree', 'remove', '--force', $tree); if (Test-Path -LiteralPath $tree) { Remove-Item -LiteralPath $tree -Recurse -Force } }
+    $w = Invoke-BuildGit @('worktree', 'add', '--quiet', '--detach', $tree, $Queued)
+    if ($w.Code -ne 0) { Stop-Build ("git could not lay out $Queued in $tree" + ': ' + (@($w.Out | Select-Object -Last 2) -join ' ') + ' Nothing was built.') }
+    $repo = (Resolve-Path -LiteralPath $tree).ProviderPath
+    $Limited = $true
+    Write-Host ("the merge queue's $($queueRef[0]), at $Queued, laid out in $repo; its tools run as the box's limited account")
+}
 $commit = (Invoke-BuildGit @('rev-parse', '--verify', 'HEAD^{commit}')).Out -join ''
+if ($Queued -and $commit -cne $Queued) { Stop-Build "the queued merge's checkout is at $commit, not $Queued. Nothing was built." }
 if ($commit -cnotmatch '^[0-9a-f]{40}$') { Stop-Build 'this checkout has no commit to build. Nothing was built.' }
 $dirty = Invoke-BuildGit @('status', '--porcelain', '--untracked-files=no')
 if ($dirty.Code -ne 0 -or $dirty.Out.Count) { Stop-Build ('this checkout has uncommitted changes, so its commit is not what would be built: ' + ($dirty.Out | Select-Object -First 3) -join ' ') }
 
 # THE KEY. The server, then every input file's mode, blob id and path in the
-# commit, in git's order, one a line.
+# commit, in ordinal order, one a line (Get-ThornswoodContentKey).
 $content = Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py'
-$tree = Invoke-BuildGit (@('ls-tree', '-r', '--full-tree', $commit, '--') + $content.Paths)
-if ($tree.Code -ne 0) { Stop-Build ('the inputs could not be listed: ' + ($tree.Out -join ' ')) }
-$keyText = "server $Server`n" + (($tree.Out | Sort-Object -CaseSensitive) -join "`n") + "`n"
-$key = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($keyText))).ToLowerInvariant()
-Write-Host ("inputs: $($tree.Out.Count) files at $commit, against the $Server server's plugins; key $key")
+try { $k = Get-ThornswoodContentKey -Repo $repo -Commit $commit -Server $Server -Paths $content.Paths } catch { Stop-Build $_.Exception.Message }
+$key = $k.Key
+Write-Host ("inputs: $($k.Files) files at $commit, against the $Server server's plugins; key $key")
 
-$home_ = Join-Path $Cache $Server
+# A queued merge's builds and the limited measurement's are kept apart from
+# main's: neither is ever taken for a release.
+$home_ = Join-Path $Cache $(if ($Queued) { 'queue-' + $Server } elseif ($Limited) { 'limited-' + $Server } else { $Server })
+if ($Queued -or $Limited) { $Keep = [Math]::Min($Keep, 4) }
 New-Item -ItemType Directory -Force -Path $home_ | Out-Null
 $done = Join-Path $home_ $key
 
 # A finished build is used again only when every file is what it names.
-function Test-Build([string]$Dir) {
+function Test-Build([string]$Dir, [string]$Key = $key) {
     $rec = Join-Path $Dir 'build.json'
     if (-not (Test-Path -LiteralPath $rec -PathType Leaf)) { return $null }
     try { $b = [IO.File]::ReadAllText($rec) | ConvertFrom-Json } catch { return $null }
-    if ($b.key -cne $key -or $b.server -cne $Server) { return $null }
+    if ($b.key -cne $Key -or $b.server -cne $Server) { return $null }
     foreach ($f in $b.files.PSObject.Properties) {
         $p = Join-Path (Join-Path $Dir 'files') $f.Name
         if (-not (Test-Path -LiteralPath $p -PathType Leaf) -or (Get-Sha256 $p) -cne $f.Value) { return $null }
@@ -133,7 +253,7 @@ function Test-Build([string]$Dir) {
     return $b
 }
 
-$built = Test-Build $done
+$built = if ($Stations) { $null } else { Test-Build $done }
 if ($built) {
     # Used again, so it is the newest to keep.
     (Get-Item -LiteralPath $done).LastWriteTimeUtc = [DateTime]::UtcNow
@@ -141,52 +261,114 @@ if ($built) {
     Write-Host ("FROM $($built.commit)")
     Write-Host ("the build of $($built.commit) on $($built.built) has the same inputs; $(@($built.files.PSObject.Properties).Count) files")
 } else {
-    if (Test-Path -LiteralPath $done) {
+    if (-not $Stations -and (Test-Path -LiteralPath $done)) {
         Write-Host "the build kept as $key is not whole or not what its build.json says, so it is built again" -ForegroundColor Yellow
         Remove-Item -LiteralPath $done -Recurse -Force
     }
     # What each tool wrote came back into this checkout. Run-OnBox.ps1 sends
     # a commit, never the tree, so it is committed here, in a commit the
-    # gate's next run throws away.
+    # gate's next run throws away. What a build writes is ignored by git
+    # (#5191, stage 4e), so it is added by name, past the ignore.
+    $builtHere = Get-ThornswoodBuiltPaths -Repo $repo
     function Save-Step([string]$Tool) {
         $c = Invoke-BuildGit @('add', '--all')
+        $made = @($builtHere | Where-Object { Test-Path -LiteralPath (Join-Path $repo $_) })
+        if ($c.Code -eq 0 -and $made.Count) { $c = Invoke-BuildGit (@('add', '--force', '--') + $made) }
         if ($c.Code -eq 0) { $c = Invoke-BuildGit @('-c', 'user.name=Thornswood Gate', '-c', 'user.email=gate@thornswood.invalid', 'commit', '--quiet', '--allow-empty', '-m', "what $Tool wrote") }
         if ($c.Code -ne 0) { Stop-Build ("what $Tool wrote could not be committed in the checkout: " + ($c.Out -join ' ') + ' Nothing was kept.') }
+    }
+    # The files -Names as the checkout's HEAD holds them, written under -Into
+    # at their repository paths: the bytes of each blob, as Run-OnBox.ps1
+    # sends a commit's (Artifact.ps1). Returns each name with its sha256.
+    function Save-CommittedFiles([string[]]$Names, [string]$Into) {
+        . (Join-Path $Here '..\deploy\Artifact.ps1')
+        Initialize-ThornswoodArtifactType
+        $ids = @{}
+        $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        try { $lines = @(& git -C $repo ls-tree -r --full-tree HEAD -- @Names 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $was }
+        foreach ($l in $lines) { if ($l -match '^\d{6} blob ([0-9a-f]{40})\t(.+)$') { $ids[$Matches[2]] = $Matches[1] } }
+        $lost = @($Names | Where-Object { -not $ids.ContainsKey($_) })
+        if ($lost.Count) { throw ("the build's commit does not hold " + (@($lost | Select-Object -First 5) -join ', ') + ', which the chain wrote.') }
+        $git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+        $datas = [ThornswoodArtifactZip]::ReadBlobs($git, $repo, [string[]]@($Names | ForEach-Object { $ids[$_] }))
+        for ($i = 0; $i -lt $Names.Count; $i++) {
+            $to = Join-Path $Into $Names[$i]
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+            [IO.File]::WriteAllBytes($to, $datas[$i])
+            [pscustomobject]@{ Name = $Names[$i]; Sha = Get-Sha256 $to }
+        }
     }
     # The record's plugins (the header says why) and the order it moves to.
     try {
         $order = Get-ThornswoodContentOrder -Repo $repo
         if (-not $Store) {
             . (Join-Path $Here '..\deploy\CollectionStore.ps1')
-            $Store = (Get-ThornswoodCollectionStore -RecordPath (Join-Path $repo 'records\collection-plugins.json') -Fetch { param($w, $h) Invoke-ThornswoodCollectionFetch -Work $w -Head $h -Repo $repo } -Say { param($m) Write-Host $m }).Dir
+            # The record is the built commit's; the fetch is main's own
+            # scripts, never the queued merge's (Invoke-ThornswoodCollectionFetch
+            # runs the Nexus-Run of the checkout it is given).
+            $Store = (Get-ThornswoodCollectionStore -RecordPath (Join-Path $repo 'records\collection-plugins.json') -Fetch { param($w, $h) Invoke-ThornswoodCollectionFetch -Work $w -Head $h -Repo $mainRepo } -Say { param($m) Write-Host $m }).Dir
         }
     } catch { Stop-Build ('the record''s plugins are not on the box: ' + $_.Exception.Message + ' Nothing was built.') }
     Write-Host ("the load order: collection $($order.Slug) revision $($order.Revision), $($order.Names.Count) plugins" +
-        $(if ($order.Moved) { ', moved from the ' + $order.Recorded.Count + ' the catalogue records' + $(if ($order.Added.Count) { ', adding ' + ($order.Added -join ', ') } else { '' }) + $(if ($order.Dropped.Count) { ', taking out ' + ($order.Dropped -join ', ') } else { '' }) } else { ', as the catalogue records it' }) +
+        $(if ($order.Moved) { ', moved from the ' + $order.Recorded.Count + ' records\load-order.json records' + $(if ($order.Added.Count) { ', adding ' + ($order.Added -join ', ') } else { '' }) + $(if ($order.Dropped.Count) { ', taking out ' + ($order.Dropped -join ', ') } else { '' }) } else { ', as records\load-order.json records it' }) +
         "; the collection's plugins from $Store")
     # Quoted, so each goes to the runner as one of the tool's words and never
     # as a parameter of its own.
+    # A step that ends other than 0 stops the build with the step's own
+    # reason: the runner's last STOP line (Run-OnBox.ps1 says the tool's
+    # last, #6351). What the runner says is passed on as it is said.
     function Invoke-Step([string]$Tool, [string[]]$Words, [string]$Then) {
-        & $Runner $Tool @Words -Server $Server -Collection $Store
-        if ($LASTEXITCODE -ne 0) { Stop-Build ("$(Split-Path -Leaf $Tool) ended with exit $LASTEXITCODE. $Then") }
+        $as = @{ Server = $Server; Collection = $Store }
+        if ($repo -cne $mainRepo) { $as.From = $repo }
+        if ($Limited) { $as.Limited = $true }
+        $said = @(& $Runner $Tool @Words @as 6>&1 | ForEach-Object { $t = [string]$_; Write-Host $t; $t })
+        $code = $LASTEXITCODE
+        if ($code -ne 0) {
+            $why = @($said | Where-Object { $_ -cmatch '^STOP\. ' }) | Select-Object -Last 1
+            Stop-Build ("$(Split-Path -Leaf $Tool) ended with exit $code" + $(if ($why) { ': ' + $why.Substring(6).TrimEnd('.') } else { '' }) + ". $Then")
+        }
         Save-Step (Split-Path -Leaf $Tool)
     }
-    Invoke-Step 'scripts/mods/Add-ContentRecords.py' @('--masters', '{data}') 'The chain did not run and nothing was kept.'
-    $moves = @()
-    if ($order.Moved) {
-        # The catalogue first, in the order it moves to; the chain holds its
-        # plugin list to the catalogue's order (Rebuild-ContentTables.ps1).
-        Invoke-Step 'scripts/dev/Build-NpcPopulation.py' @('--settings', '{settings}') 'The order did not move, the chain did not run and nothing was kept.'
-        Invoke-Step 'scripts/dev/Build-ResourceLocations.py' @('--settings', '{settings}', '--strings-dir', '{data}') 'The chain did not run and nothing was kept.'
-        $moves = @('game/data/npc-population.json', 'game/data/resource-locations.json')
+    if ($Stations) {
+        # The newest whole build of this server, whatever its key: the tables
+        # of the order it builds against, which the stations are measured over.
+        $from = @(Get-ChildItem -LiteralPath $home_ -Directory | Where-Object { $_.Name -match '^[0-9a-f]{64}$' } |
+                Sort-Object LastWriteTimeUtc -Descending | ForEach-Object { $b = Test-Build $_.FullName $_.Name; if ($b) { [pscustomobject]@{ Dir = $_.FullName; Build = $b } } } |
+                Select-Object -First 1)
+        if (-not $from.Count) { Stop-Build "no whole build of the $Server server is kept here, so there are no tables of its order to measure the stations over. Run Build-Content first. Nothing was measured." }
+        foreach ($f in $from[0].Build.files.PSObject.Properties) {
+            $to = Join-Path $repo $f.Name
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
+            Copy-Item -LiteralPath (Join-Path (Join-Path $from[0].Dir 'files') $f.Name) -Destination $to -Force
+        }
+        Save-Step ('the build ' + $from[0].Build.key)
+        Write-Host ("the stations are measured over the build $($from[0].Build.key) of $($from[0].Build.commit), $(@($from[0].Build.files.PSObject.Properties).Count) files")
+        Invoke-Step 'scripts/dev/Build-StationSites.py' @('--data', '{data}') 'The plugin was not built and nothing was measured.'
     }
+    # The plugin names its fine dishes from the load order (#6351), so it is
+    # given the order's plugin list as well as its data folder.
+    Invoke-Step 'scripts/mods/Add-ContentRecords.py' @('--masters', '{data}', '--plugins', '{plugins}') 'The chain did not run and nothing was kept.'
+    # The catalogue first, in the build's order; the chain holds its plugin
+    # list to the catalogue's order (Rebuild-ContentTables.ps1). Every build,
+    # since the order is records\load-order.json's and not the last build's
+    # catalogue (ORDER, above).
+    Invoke-Step 'scripts/dev/Build-NpcPopulation.py' @('--settings', '{settings}') 'The chain did not run and nothing was kept.'
+    $moves = @('game/data/npc-population.json')
     Invoke-Step 'scripts/mods/Rebuild-ContentTables.ps1' @('-Data', '{data}', '-PluginsTxt', '{plugins}') 'Nothing was kept.'
 
     # The build: the plugin and every file the chain writes, a folder it
     # writes taken whole.
     $part = $done + '.part'
     if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Recurse -Force }
-    $files = [ordered]@{}
+    # Each file is taken from the commit the last step made, as git holds it,
+    # never from this checkout's working tree. A file no step changed is
+    # one the gate's checkout wrote, with whatever line endings that checkout
+    # gave it when its blob last changed: a .gitattributes rule added later
+    # does not rewrite it, so on the box (core.autocrlf true) the build of
+    # 29e6a4c carried docs/FISHING-SPOTS.csv and HANGING-GAME-SPOTS.csv CRLF,
+    # which git and their builder hold LF, and every merge release after it
+    # stopped on test-3029-builder-eol.js (16 Nov 2026).
+    $names = New-Object 'Collections.Generic.List[string]'
     foreach ($w in @($Plugin) + @($moves) + @($content.Writes)) {
         $full = Join-Path $repo $w
         $each = @()
@@ -195,13 +377,22 @@ if ($built) {
             $each = @(Get-ChildItem -LiteralPath $full -Recurse -File | ForEach-Object {
                     $w + '/' + [IO.Path]::GetRelativePath($full, $_.FullName).Replace('\', '/') })
         } else { Stop-Build "the chain says it writes $w, and there is no such file after it ran. Nothing was kept." }
-        foreach ($f in $each) {
-            if ($files.Contains($f)) { continue }
-            $to = Join-Path (Join-Path $part 'files') $f
-            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null
-            Copy-Item -LiteralPath (Join-Path $repo $f) -Destination $to
-            $files[$f] = Get-Sha256 $to
+        foreach ($f in $each) { if (-not $names.Contains($f)) { $names.Add($f) } }
+    }
+    $files = [ordered]@{}
+    try { Save-CommittedFiles $names.ToArray() (Join-Path $part 'files') | ForEach-Object { $files[$_.Name] = $_.Sha } }
+    catch { Stop-Build ($_.Exception.Message + ' Nothing was kept.') }
+    if ($Stations) {
+        # Kept nowhere: the measurement goes back for a pull request.
+        if ($Out) {
+            try { $null = Save-CommittedFiles ([string[]]@(@($files.Keys) + @('game/data/station-sites.json'))) $Out }
+            catch { Stop-Build ($_.Exception.Message + ' Nothing was handed back.') }
         }
+        Remove-Item -LiteralPath $part -Recurse -Force
+        Write-Host ("MEASURED $($from[0].Build.key)")
+        Write-Host ("FROM $commit")
+        Write-Host ("$($files.Count + 1) files, station-sites.json among them; nothing was kept")
+        exit 0
     }
     $record = [ordered]@{
         issue  = 5191
@@ -210,6 +401,8 @@ if ($built) {
         collection = [ordered]@{ slug = $order.Slug; revision = $order.Revision; plugins = $order.Names.Count; moved = [bool]$order.Moved }
         key    = $key
         commit = $commit
+        queued = [bool]$Queued
+        limited = [bool]$Limited
         built  = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
         files  = $files
     }
@@ -224,6 +417,18 @@ if ($built) {
     # The newest $Keep builds of this server stay.
     $old = @(Get-ChildItem -LiteralPath $home_ -Directory | Where-Object { $_.Name -match '^[0-9a-f]{64}$' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -Skip $Keep)
     foreach ($o in $old) { Remove-Item -LiteralPath $o.FullName -Recurse -Force; Write-Host ("removed the older build $($o.Name)") }
+}
+
+if ($Limited -and -not $Queued) {
+    # The measurement: the administrator's build of the same key, file by file.
+    $admin = Test-Build (Join-Path (Join-Path $Cache $Server) $key)
+    if (-not $admin) { Write-Host "no administrator's build of $key is kept here to hold this one to; Build-Content makes it" }
+    else {
+        $mine = $built.files
+        $differ = @(@($mine.PSObject.Properties.Name) + @($admin.files.PSObject.Properties.Name) | Sort-Object -Unique | Where-Object { [string]$mine.$_ -cne [string]$admin.files.$_ })
+        if ($differ.Count) { Write-Host ("DIFFERS from the administrator's build of $key in $($differ.Count) file(s): " + (@($differ | Select-Object -First 10) -join ', ')) }
+        else { Write-Host ("MATCHES the administrator's build of $key, every one of its $(@($mine.PSObject.Properties).Count) files") }
+    }
 }
 
 if ($Out) {

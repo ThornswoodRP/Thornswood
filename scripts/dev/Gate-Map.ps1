@@ -32,7 +32,7 @@
   The token needs actions: read (an artifact's download needs a token even
   on a public repository). -Fetch reads it from GATE_MAP_TOKEN and takes it
   out of the environment before anything else, so it is never typed or on a
-  command line (#4079, tests\test-secrets-off-command-lines.ps1). Run-Gate.ps1
+  command line (#4079, scripts\tests\test-secrets-off-command-lines.ps1). Run-Gate.ps1
   takes it out of the step's environment before any harness starts and sets
   it only around this call. tests\test-4009-gate-map.ps1 holds this.
 
@@ -94,8 +94,8 @@ foreach ($run in $runs) {
     }
     $art = @($arts.artifacts | Where-Object { [string]$_.name -eq $Artifact -and -not $_.expired } | Select-Object -First 1)
     if (-not $art.Count) { Say ('Passed over ' + $what + ': it kept no ' + $Artifact + ' artifact that has not expired (the trace was refused, or the gate did not finish).'); continue }
-    $zip = Join-Path ([IO.Path]::GetTempPath()) ('gate-map-' + $art[0].id + '.zip')
-    $into = Join-Path ([IO.Path]::GetTempPath()) ('gate-map-' + $art[0].id)
+    $zip = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('gate-map-' + $art[0].id + '.zip')
+    $into = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('gate-map-' + $art[0].id)
     try {
         # The answer is a redirect to the zip, and PowerShell 7 drops the
         # token on it, as it should.

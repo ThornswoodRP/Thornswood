@@ -56,13 +56,31 @@ trap { $script:fail++; Write-Host ('FAIL  the harness itself stopped: ' + $_.Exc
 function Q([string]$s) { return '"' + (($s -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"' }
 New-Item -ItemType Directory -Force -Path (Join-Path $T 'records') | Out-Null
 $rec = Join-Path (Join-Path $T 'records') 'collection-plugins.json'
-function Rec([int]$n) { [IO.File]::WriteAllText($rec, ('{ "collection": "7essxf", "revision": ' + $n + ', "plugins": [] }'), (New-Object Text.UTF8Encoding($false))) }
+function Rec([int]$n) { [IO.File]::WriteAllText($rec, ('{"version":1,"collection":"7essxf","revision":' + $n + ',"plugins":[{"name":"A.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}')) }
+
+# ---- 4. where it is wired -------------------------------------------------------------
+Write-Host 'where it is wired'
+$ship = [IO.File]::ReadAllText((Join-Path $rel 'Ship.ps1')).Replace("`r`n", "`n")
+$at = $ship.IndexOf('$newestWhy = Get-ShipNewestRevisionProblem -RepoDir $RepoDir')
+$bump = $ship.IndexOf("Head 'Animation and body files'")
+Yes 'Ship.ps1 asks, and stops on the answer, before anything is built' ($at -gt 0 -and $bump -gt $at -and $ship.Contains('if ($newestWhy) { Die $newestWhy }'))
+$pu = [IO.File]::ReadAllText((Join-Path $rel 'Publish-Update.ps1')).Replace("`r`n", "`n")
+$at = $pu.IndexOf('$newestWhy = Get-ShipNewestRevisionProblem -RepoDir $RepoDir')
+$held = $pu.IndexOf('loose files held for the collection until then still ship')
+Yes 'Publish-Update.ps1 asks, and stops on the answer, before anything is packed' ($at -gt 0 -and $held -gt $at -and $pu.Contains('if ($newestWhy) { Die $newestWhy }'))
+$wf = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\collection-revision.yml')).Replace("`r`n", "`n")
+Yes 'collection-revision.yml runs every hour and by hand' ($wf -match "(?m)^\s+- cron: '\d{1,2} \* \* \* \*'" -and $wf -match '(?m)^\s+workflow_dispatch:')
+Yes '  on GitHub''s Windows runner, main only (#4983)' ($wf -match '(?m)^    runs-on: windows-latest$' -and $wf -match "(?m)^    if: github\.ref == 'refs/heads/main'$" -and $wf -notmatch 'self-hosted')
+Yes '  with -Issue, the run''s own token and the repository' ($wf -match 'Check-CollectionRevisions\.ps1 -Issue' -and $wf -match 'GH_TOKEN: \$\{\{ github\.token \}\}' -and $wf -match 'REPO: \$\{\{ github\.repository \}\}')
+Yes '  and a token that can read the code and edit issues, nothing more' ($wf -match "(?ms)^permissions:\n  contents: read\n  issues: write\n(?!  )")
 
 # ---- 1. NexusPublished.ps1 against the stand-in -------------------------------------
 Write-Host 'NexusPublished.ps1'
 $node = Get-Command node -ErrorAction SilentlyContinue
 Yes 'node is on PATH, for the stand-in Nexus' ($null -ne $node)
 if ($null -eq $node) { Done }
+$shallow = "$(& git -C $Repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
+if ($shallow) { Write-Host "SKIP  sections 1 to 3, every one of which asks the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
 $KEY = 'standin-' + [Guid]::NewGuid().ToString('N')
 $psi = New-Object Diagnostics.ProcessStartInfo
 $psi.FileName = $node.Source; $psi.Arguments = Q (Join-Path $Repo 'tests\fixtures\nexus-standin.js')
@@ -205,10 +223,10 @@ Yes "all four on 6: the issue is closed as done, saying so ($said)" ((Rebuilds).
 $copy = Join-Path $T 'copy'
 $crel = Join-Path (Join-Path $copy 'scripts') 'release'
 New-Item -ItemType Directory -Force -Path $crel, (Join-Path $copy 'records') | Out-Null
-foreach ($f in 'Check-CollectionRevisions.ps1', 'CollectionRevision.ps1') { Copy-Item -LiteralPath (Join-Path $rel $f) -Destination $crel }
+foreach ($f in 'Check-CollectionRevisions.ps1', 'CollectionRevision.ps1', 'RecordShape.ps1', 'Read-JsonFile.ps1') { Copy-Item -LiteralPath (Join-Path $rel $f) -Destination $crel }
 [IO.File]::WriteAllText((Join-Path $crel 'NexusPublished.ps1'), "param([string]`$Slug, [string]`$Game)`r`nif (`$env:TS_4068_NEXUS -eq 'none') { throw 'no answer' }`r`nreturn [int]`$env:TS_4068_NEXUS`r`n")
 [IO.File]::WriteAllText((Join-Path $crel 'ReleaseRevision.ps1'), "function Get-ChannelReleaseRevision([string]`$Channel, [string]`$Repo) { return [pscustomobject]@{ Tag = 'build-1.3.1'; Revision = [int]`$env:TS_4068_FEEDS } }`r`n")
-[IO.File]::WriteAllText((Join-Path (Join-Path $copy 'records') 'collection-plugins.json'), '{ "collection": "7essxf", "revision": 7, "plugins": [] }')
+[IO.File]::WriteAllText((Join-Path (Join-Path $copy 'records') 'collection-plugins.json'), ('{"version":1,"collection":"7essxf","revision":7,"plugins":[{"name":"A.esp","size":12,"sha256":"' + ('0' * 64) + '"}]}'))
 $shell = (Get-Process -Id $PID).Path
 function Invoke-Check([string]$nexus, [string]$feeds) {
     $env:TS_4068_NEXUS = $nexus; $env:TS_4068_FEEDS = $feeds
@@ -223,19 +241,4 @@ $c = Invoke-Check 'none' '7'
 Yes "  2 when Nexus cannot be read, never 0 ($($c.Code))" ($c.Code -eq 2 -and $c.Text -match 'could not read Nexus')
 $env:TS_4068_NEXUS = $null; $env:TS_4068_FEEDS = $null
 
-# ---- 4. where it is wired -------------------------------------------------------------
-Write-Host ''; Write-Host 'where it is wired'
-$ship = [IO.File]::ReadAllText((Join-Path $rel 'Ship.ps1')).Replace("`r`n", "`n")
-$at = $ship.IndexOf('$newestWhy = Get-ShipNewestRevisionProblem -RepoDir $RepoDir')
-$bump = $ship.IndexOf("Head 'Animation and body files'")
-Yes 'Ship.ps1 asks, and stops on the answer, before anything is built' ($at -gt 0 -and $bump -gt $at -and $ship.Contains('if ($newestWhy) { Die $newestWhy }'))
-$pu = [IO.File]::ReadAllText((Join-Path $rel 'Publish-Update.ps1')).Replace("`r`n", "`n")
-$at = $pu.IndexOf('$newestWhy = Get-ShipNewestRevisionProblem -RepoDir $RepoDir')
-$held = $pu.IndexOf('loose files held for the collection until then still ship')
-Yes 'Publish-Update.ps1 asks, and stops on the answer, before anything is packed' ($at -gt 0 -and $held -gt $at -and $pu.Contains('if ($newestWhy) { Die $newestWhy }'))
-$wf = [IO.File]::ReadAllText((Join-Path $Repo '.github\workflows\collection-revision.yml')).Replace("`r`n", "`n")
-Yes 'collection-revision.yml runs every hour and by hand' ($wf -match "(?m)^\s+- cron: '\d{1,2} \* \* \* \*'" -and $wf -match '(?m)^\s+workflow_dispatch:')
-Yes '  on GitHub''s Windows runner, main only (#4983)' ($wf -match '(?m)^    runs-on: windows-latest$' -and $wf -match "(?m)^    if: github\.ref == 'refs/heads/main'$" -and $wf -notmatch 'self-hosted')
-Yes '  with -Issue, the run''s own token and the repository' ($wf -match 'Check-CollectionRevisions\.ps1 -Issue' -and $wf -match 'GH_TOKEN: \$\{\{ github\.token \}\}' -and $wf -match 'REPO: \$\{\{ github\.repository \}\}')
-Yes '  and a token that can read the code and edit issues, nothing more' ($wf -match "(?ms)^permissions:\n  contents: read\n  issues: write\n(?!  )")
 Done

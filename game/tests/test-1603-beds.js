@@ -9,7 +9,8 @@
 // the property page of the K panel. A night is 8 hours. The server sells no
 // night: "they pay from a regular trade and then the owner can grant bed
 // access", so /bed, its price and the two-step /rest bed payment are gone,
-// and gold #1392 kept for a holder who was away is handed over once. And the
+// and so is the gold #1392 kept for a holder who was away, which was paid
+// into a pack from a second file with nothing tying the two (#4258). And the
 // rest ladder, "use some common sense": a seat 20, a bed or bedroll nobody
 // can lend you 25, a seat by a fire 35, that bed by a fire 45, a bed you are
 // allowed in 50, your own bed 80. A key or the deed still counts as allowed.
@@ -45,7 +46,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(start, end) {
   const a = gm.indexOf(start);
@@ -73,7 +74,7 @@ const charBlock = slice('// ==== thornswood character ====', '// ==== end thorns
 const socialBlock = slice('// ==== thornswood social', '// ==== end thornswood social ====');
 yes('the property, needs, character and social blocks and the /rest branch are in the gamemode',
     !!propBlock && !!needsBlock && !!restBranch && !!charBlock && !!socialBlock);
-if (!propBlock || !needsBlock || !restBranch || !charBlock || !socialBlock) { done(); }
+if (!propBlock || !needsBlock || !restBranch || !charBlock || !socialBlock) { done(); } else {
 
 // ------------------------------------------------------------ the wiring --
 
@@ -224,10 +225,10 @@ fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ cl
   [HOME]: { by: ALICE.pid, name: 'Alice', at: clock.t, touched: clock.t }
 } }));
 /*
-  THE BOOK. Eve a guest at the inn an hour ago, of its holder Hulda, and 20
-  gold kept for Hulda while she was away. And the prices and paid nights
-  #1392's book held, which are not read (#3265): Carol's night there would
-  have made her a guest. Read by the first boot below.
+  THE BOOK. Eve a guest at the inn an hour ago, of its holder Hulda. And
+  the prices, paid nights and kept takings #1392's book held, which are not
+  read (#3265, #4258): Carol's night there would have made her a guest, and
+  the 20 would have been paid to Hulda. Read by the first boot below.
 */
 const BOOK = path.join(dir, 'private', 'beds.json');
 const BOOK_TEXT = JSON.stringify({
@@ -244,6 +245,8 @@ let told = [];
 let ticks = [];
 let redraws = [];
 
+// The fires the server measures from (#4940); fireAt below sets them.
+const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const store = {};
   const g = {};
@@ -251,14 +254,15 @@ function needsRig() {
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       if (key === 'worldOrCellDesc') { return refs[id] ? refs[id].worldOrCellDesc : ''; }
+      if (key === 'pos') { return refs[id] ? refs[id].pos : null; }
       return store[id];
     },
     set: function (id, key, v) { store[id] = v; }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   return fn(g, fake, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
-            function (n, f) { return f; }, function () { }, function () { });
+            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS);
 }
 
 function boot(needs) {
@@ -313,7 +317,7 @@ const first = box.__thornswoodBeds;
 yes('the property block publishes the beds',
     !!first && typeof first.rest === 'function' && typeof first.sleepHere === 'function' &&
     typeof first.mark === 'function' && typeof first.guestsOf === 'function' && !first.command);
-if (!first || !box.__thornswoodProperty) { done(); }
+if (!first || !box.__thornswoodProperty) { done(); } else {
 const NIGHT_MS = first.NIGHT_MS;
 yes('a night is 8 hours (Patrick, #1603)', NIGHT_MS === 8 * HOUR);
 yes('the beds watch on a timer of their own', ticks.some(function (t) { return t.ms === first.BED_EVERY_MS; }));
@@ -352,8 +356,13 @@ function lastTold(p) {
   for (let i = told.length - 1; i >= 0; i--) { if (told[i].id === p.a) { return heard(told[i].text); } }
   return '';
 }
-// The client's warmth report: a fire this far away, or none.
-function fireAt(p, away) { needs.place(p.a, '', '-', '0', '1', '0', away === null ? '-' : String(away)); }
+// A fire this far from where they stand, or none, and the client's /place,
+// at which the server measures it (#4940).
+function fireAt(p, away) {
+  const r = refs[p.a];
+  FIRE_SPOTS.items = away === null ? {} : { [r.worldOrCellDesc]: [[r.pos[0] + away, r.pos[1], r.pos[2], 1, 0]] };
+  needs.place(p.a, '', '-', '0', '1', '0');
+}
 function up(p) { return rest(p, 'up'); }
 
 // ----------------------------------------------------------- the book --
@@ -363,7 +372,7 @@ function up(p) { return rest(p, 'up'); }
   yes('O1 the book is read as written: Eve is a guest of Hulda at the inn, to the same end',
       !!book.guests[INN] && !!book.guests[INN][EVE.pid] && book.guests[INN][EVE.pid].by === HULDA.pid &&
       book.guests[INN][EVE.pid].at === clock.t - HOUR);
-  yes('O1 the gold kept for Hulda is still kept, for her', book.takings[HULDA.pid] === 20);
+  yes('O1 the takings #1392 kept for Hulda are not read (#4258)', !('takings' in book));
   yes('O1 a paid night of #1392\'s book is not read: Carol is no guest (#3265)', !book.guests[INN][CAROL.pid]);
   yes('O1 and the book is not written over as it is read', fs.readFileSync(BOOK, 'utf8') === BOOK_TEXT);
 }
@@ -374,9 +383,27 @@ function up(p) { return rest(p, 'up'); }
   const r = needs.NEEDS.recover;
   // common and commonfire are an inn or a temple nobody holds (#2246):
   // Patrick, 12 Oct 2026, 40 an hour and 45 by a fire.
-  yes('L1 the rates are Patrick\'s ladder: seat 20, rough 25, campfire 35, camp 45, inn 50, own bed 80, inn or temple 40 (45 by a fire)',
+  // #8129, Patrick, 6 Dec 2026: "bedrolls shouldnt rest as much as a
+  // normal bed though aswell", so each bed kind has a bedroll's, below it.
+  yes('L1 the rates are Patrick\'s ladder: seat 20, rough 25, campfire 35, camp 45, inn 50, own bed 80, inn or temple 40 (45 by a fire), and a bedroll\'s below each bed\'s',
       JSON.stringify(r) === JSON.stringify({ sit: 20, rough: 25, campfire: 35, camp: 45, inn: 50, bed: 80,
-                                             common: 40, commonfire: 45 }));
+                                             common: 40, commonfire: 45,
+                                             rollrough: 22, rollcamp: 38, rollcommon: 35, rollcommonfire: 40,
+                                             rollinn: 45, rollbed: 70 }));
+  yes('L1 a bedroll rests less than the bed of the same kind, and more than sitting',
+      ['rough', 'camp', 'common', 'commonfire', 'inn', 'bed'].every(function (k) {
+        const roll = r['roll' + k];
+        return typeof roll === 'number' && roll < r[k] && roll > r.sit;
+      }));
+  yes('L1 a bedroll by a fire rests more than the campfire\'s seat', r.rollcamp > r.campfire);
+  // A chill is shaken off in any bed or bedroll (injury-and-disease.ts IN_BED):
+  // every lying kind of the ladder, the seats left out.
+  const inBed = /var IN_BED = (\{[\s\S]*?\});/.exec(gm);
+  let lying = null;
+  try { lying = inBed ? new Function('return ' + inBed[1])() : null; } catch (e) { lying = null; }
+  yes('L1 every lying kind of the ladder shakes a chill off, bedrolls included, and no seat does',
+      !!lying && JSON.stringify(Object.keys(lying).sort()) ===
+        JSON.stringify(Object.keys(r).filter(function (k) { return k !== 'sit' && k !== 'campfire'; }).sort()));
   yes('L1 an inn or temple bed nobody holds sits above the road and under a bed you are allowed in',
       r.rough < r.common && r.common < r.inn && r.commonfire <= r.inn);
   yes('L1 and each rung is above the one under it',
@@ -488,7 +515,7 @@ function up(p) { return rest(p, 'up'); }
   standBy(HULDA, INN_ROLL);
   press(HULDA, INN_ROLL);
   rest(HULDA, 'bed');
-  yes('H1 a bedroll in her own building is her own bed: whose it is decides', restingOf(HULDA) === 'bed');
+  yes('H1 a bedroll in her own building is her own bedroll: whose it is decides, and a bedroll rests less (#8129)', restingOf(HULDA) === 'rollbed');
   up(HULDA);
 }
 
@@ -664,14 +691,14 @@ function up(p) { return rest(p, 'up'); }
   standBy(BOB, ROAD_ROLL);
   press(BOB, ROAD_ROLL);
   rest(BOB, 'bed');
-  yes('U2 a bedroll on the road is 25', restingOf(BOB) === 'rough');
+  yes('U2 a bedroll on the road is a bedroll\'s rough, 22 (#8129)', restingOf(BOB) === 'rollrough');
   fireAt(BOB, 90);
   tick();
-  yes('U2 a bedroll by a campfire is 45, better than the campfire\'s seat', restingOf(BOB) === 'camp' &&
-      needs.NEEDS.recover.camp > needs.NEEDS.recover.campfire);
+  yes('U2 a bedroll by a campfire is a bedroll\'s camp, 38, better than the campfire\'s seat', restingOf(BOB) === 'rollcamp' &&
+      needs.NEEDS.recover.rollcamp > needs.NEEDS.recover.campfire);
   fireAt(BOB, null);
   tick();
-  yes('U2 and back to 25 when the fire is out of reach', restingOf(BOB) === 'rough');
+  yes('U2 and back to 22 when the fire is out of reach', restingOf(BOB) === 'rollrough');
   up(BOB);
   standBy(BOB, ROAD_BED);
   press(BOB, ROAD_BED);
@@ -698,16 +725,12 @@ function up(p) { return rest(p, 'up'); }
   yes('C1 and Alice is a stranger there now', /have not let you sleep there/.test(rest(ALICE, 'bed')));
 }
 
-// -------------------------------------------- the gold #1392 kept, once --
+// ------------------------------------------ the gold #1392 kept, never --
 
 {
-  // Hulda has been in the world all along in this test, so the first tick
-  // already handed it over. Count from a fresh boot instead, below.
-  yes('M1 the takings are handed to the holder on the first tick she is in the world',
-      !beds().book().takings[HULDA.pid] && goldOf(HULDA) === 20);
-  yes('M1 and she is told', told.some(function (t) {
-    return t.id === HULDA.a && /20 gold was paid for nights in your beds/.test(t.text);
-  }));
+  // Hulda has been in the world all along in this test, through every tick.
+  yes('M1 the takings #1392 kept are never handed to the holder (#4258)',
+      goldOf(HULDA) === 0 && !told.some(function (t) { return /paid for nights in your beds/.test(t.text); }));
 }
 
 // ------------------------------------------------------- a restart --
@@ -839,3 +862,4 @@ function up(p) { return rest(p, 'up'); }
 }
 
 done();
+}}

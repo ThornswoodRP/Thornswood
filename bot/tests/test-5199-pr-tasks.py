@@ -6,9 +6,11 @@ reads the "Test task for #N" blocks the way .github/workflows/done-on-merge.yml
 does, and holds each against the bot's own post rules before the merge.
 
 It holds:
-  - the grammar is done-on-merge.yml's: the same three patterns are in that
+  - the grammar is done-on-merge.yml's: the same patterns are in that
     workflow's text, a block ends where that workflow ends one (a heading, a
-    "---" line, an emoji line, the next block), and Dev is decided the same way;
+    "---" line, an emoji line, the next block, a Release note or Whose work
+    line, and after a blank line any line that is not the test task's own,
+    #8127), and Dev is decided the same way;
   - a good Main and a good Dev test task pass, and so does a body with none;
   - each post rule is refused before the merge: a long title, no Server line,
     a link, code, a footer, unnumbered steps, a Dev step a workflow could do,
@@ -20,7 +22,11 @@ It holds:
   - main() exits 1 on a bad body and 0 on a good one, and says when it could
     not read the issues;
   - with a token it reads the body from GitHub, by number or through the one
-    open pull request a branch heads, and passes a branch with none.
+    open pull request a branch heads, and passes a branch with none;
+  - a "Known issue for #N" block is read with done-on-merge.yml's pattern,
+    held to the bot's rules for known issue posts and to an open finding,
+    and every open finding the body names with no test task needs one, or
+    "unchanged" (#7080); the engine pin's pull request is not asked.
 
 The real bot module is imported. Never connects to anything.
 """
@@ -33,6 +39,8 @@ sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import contextlib
 import io
+import json
+import tempfile
 
 os.environ.setdefault('DISCORD_TOKEN', 'not-a-real-token')
 os.environ.pop('GITHUB_TOKEN', None)
@@ -105,6 +113,48 @@ yes("the template's own example, #N, is not a block", pr_tasks.blocks(
 yes('the comment written for a block is "Test task: <title>" and the steps',
     pr_tasks.comment_of(pr_tasks.blocks(MAIN)[0]).startswith('Test task: Forge makes a dagger\nServer: Main\n1. '))
 
+# ---- only the test task's own lines (#8127)
+for ps in (r"'(?i)^\s*(?:Release note|Whose work)\s*:'",
+           r"'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'"):
+    yes('done-on-merge.yml still reads with %s, the pattern pr_tasks.py copies' % ps, ps in wf)
+yes('  and pr_tasks.py holds the same text',
+    pr_tasks.FIELD.pattern == r'(?i)^\s*(?:Release note|Whose work)\s*:'
+    and pr_tasks.OWN.pattern == r'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)')
+yes('  and the bot refuses a post with the same lines',
+    bot.TASK_OWN_LINE.pattern == pr_tasks.OWN.pattern)
+# The shape of 74 of the 263 Main posts up on 6 Dec 2026 and of PR #4620's
+# body: the Release note block, Whose work and a review note under the task.
+TAIL = ('\nRelease note: Forge makes daggers\n- You can make an iron dagger.\n\n'
+        'Whose work: mine\n\n\nCurrent-head review also covers held Enter.\n')
+got = pr_tasks.blocks(MAIN + TAIL + '\n## Before you send it\n')
+yes('a Release note line ends a block, and nothing under it is copied',
+    got[0]['steps'].endswith('one dagger.') and 'Release note' not in got[0]['steps']
+    and 'Whose work' not in got[0]['steps'] and 'Current-head' not in got[0]['steps'])
+yes('  even with no blank line above it',
+    'Release note' not in pr_tasks.blocks(MAIN + 'Release note: Forge makes daggers\n- x\n')[0]['steps'])
+yes('a Whose work line ends a block',
+    'Whose work' not in pr_tasks.blocks(MAIN + '\nWhose work: mine\n')[0]['steps'])
+got = pr_tasks.blocks(MAIN + '\nDraft pending independent source review and exact-head CI.\n')
+yes('a draft note after a blank line ends a block', 'Draft' not in got[0]['steps'])
+got = pr_tasks.blocks(MAIN + '\n- [x] The gamemode on the dev server\n')
+yes("  and so do the template's checkboxes", '[x]' not in got[0]['steps'])
+got = pr_tasks.blocks('Test task for #7: A thing\nServer: Main\n\n1. Do it.\n\n2. Again.\n\n'
+                      'What should happen: it works.\n\nRelease note: none\n')
+yes('a blank line before a step or the What should happen line keeps the block going',
+    got[0]['steps'] == 'Server: Main\n\n1. Do it.\n\n2. Again.\n\nWhat should happen: it works.')
+got = pr_tasks.blocks('Test task for #8: Dev thing\nServer: Dev\n\nBuild: dev release x\n\n'
+                      '1. Read it.\nWhat should happen: it prints.\n')
+yes('  and before a Build line', 'Build: dev release x' in got[0]['steps'] and got[0]['kind'] == 'Dev')
+got = pr_tasks.blocks('Test task for #8: Dev thing\nServer: Dev\n\nWhat it checks: the log line.\n\n'
+                      '1. Read it.\nWhat should happen: it prints.\n')
+yes('  and before the Dev shape\'s What it checks line', 'What it checks' in got[0]['steps']
+    and got[0]['steps'].endswith('it prints.'))
+yes('a known issue block ends at a Release note line too', pr_tasks.known_blocks(
+    'Known issue for #9: Doors stick\nWhat happens: they stick.\nRelease note: none\n')[0]['text']
+    == 'What happens: they stick.')
+yes('a Main test task with no What should happen line is refused before the merge',
+    any('What should happen' in r for r in rules_of(MAIN.replace('What should happen: you get one dagger.\n', ''))))
+
 # ---- good bodies pass
 yes('a good Main test task passes', rules_of(MAIN) == [])
 yes('a good Dev test task passes', rules_of(DEV) == [])
@@ -176,6 +226,34 @@ yes('main() fails a bad body with exit 1 and names the rule', code == 1 and 'FAI
     and 'Server: Main' in out)
 code, out = run('Closes #9\n')
 yes('main() passes a body with no test task', code == 0 and 'nothing to check' in out)
+
+# ---- a test task in another shape (15 Nov: six Bot pull requests wrote one
+# that done-on-merge.yml never copied, so their issues never closed)
+yes('"## Test task (Dev)" with steps under it is found',
+    pr_tasks.loose('Refs #9\n\n## Test task (Dev)\n\nA person on Dev: log in.\n') == [(3, '## Test task (Dev)')])
+yes('"Main test task, for two staff:" is found', [n for n, _ in pr_tasks.loose(
+    'Refs #9\nMain test task, for two members of staff:\n1. Go.\n')] == [2])
+yes('"### Test tasks" over "- [ ] Main:" lines is found', len(pr_tasks.loose(
+    '### Test tasks\n- [ ] Main: open the inbox.\n')) == 1)
+yes('"Test tasks: none" passes', pr_tasks.loose('Test tasks: none; nobody would notice.\n') == [])
+yes('a heading whose next line says none passes', pr_tasks.loose('## Test task\nMain: none. Nothing changes.\n') == [])
+yes('"No test task: nobody would notice this fix." passes',
+    pr_tasks.loose('No test task: nobody would notice this fix.\n') == [])
+yes('prose that names test tasks mid-line passes',
+    pr_tasks.loose('- Dev test tasks and findings move to the Dev space.\nThat is the test task below.\n') == [])
+yes('a fenced example passes', pr_tasks.loose('```\n## Test task\nsteps\n```\n') == [])
+yes('a heading over real blocks passes', pr_tasks.loose('## Test task\n\n' + MAIN) == [])
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '.github',
+                       'pull_request_template.md'), encoding='utf-8') as f:
+    TEMPLATE = f.read()
+yes("the pull request template's own notes, left in, pass", pr_tasks.loose(TEMPLATE) == [])
+yes('  a line after a comment keeps its own line number',
+    pr_tasks.loose('<!-- a\nb -->\nMain test task:\n1. Go.\n') == [(3, 'Main test task:')])
+code, out = run('Refs #9\n\n## Test task (Dev)\n\nA person on Dev: log in.\n')
+yes('main() fails a test task in another shape with exit 1 and names the shape', code == 1
+    and 'line 3, "## Test task (Dev)"' in out and 'Test task for #N: <title>' in out)
+code, out = run('Refs #9\nTest tasks: none; nobody would notice.\n')
+yes('main() passes "Test tasks: none"', code == 0)
 os.environ.pop('PR_BODY', None)
 
 
@@ -200,6 +278,61 @@ def fake_get(token, path):
         return {'number': int(path.rsplit('/', 1)[1]), 'state': 'open'}
     return None
 
+
+# ---- known issues in the pull request (#7080)
+yes('done-on-merge.yml reads "Known issue for #N" blocks with the pattern pr_tasks.py holds',
+    r"'^\s*Known issue for #(\d+)\s*:\s*(.+?)\s*$'" in wf
+    and pr_tasks.KNOWN_START.pattern == r'^\s*Known issue for #(\d+)\s*:\s*(.+?)\s*$')
+KNOWN = ('Known issue for #201: Stall lists do not open\n'
+         'Server: Main\n'
+         'What happens: the item list does not open.\n'
+         'Where: any market stall.\n'
+         'How to avoid it: nothing yet.\n'
+         'What is being done: the fix goes out with the next engine update.\n')
+kb = pr_tasks.known_blocks(MAIN + KNOWN + '\n## After\nmore\n')
+yes('a known issue block is read, and ends at a heading',
+    len(kb) == 1 and kb[0]['issue'] == 201 and kb[0]['title'] == 'Stall lists do not open'
+    and kb[0]['text'].startswith('Server: Main\nWhat happens') and 'more' not in kb[0]['text'])
+yes('  and a test task block ends where a known issue block starts',
+    'Stall' not in pr_tasks.blocks(MAIN + KNOWN)[0]['steps'])
+yes('  the comment the merge writes is "Known issue: <title>" and the lines under it',
+    pr_tasks.known_comment_of(kb[0]).startswith('Known issue: Stall lists do not open\nServer: Main\n'))
+yes('"Known issue for #N: unchanged" with nothing under it copies nothing',
+    pr_tasks.known_blocks('Known issue for #201: unchanged\n')[0]['unchanged'])
+yes('Refs, Closes and lists of issues are all read as named, but not inside a comment',
+    pr_tasks.named('Refs #1, #2 and #3\nFixes #4\n<!-- Closes #9 -->') == {1, 2, 3, 4})
+
+
+def finding(n, state='open', labels=('Main Findings',)):
+    return {'number': n, 'state': state, 'labels': [{'name': l} for l in labels]}
+
+
+ISSUES = {201: finding(201), 202: finding(202), 203: finding(203, labels=('bug',)),
+          204: finding(204, state='closed')}
+
+
+def kp(body, head=''):
+    got, _s = pr_tasks.known_problems(body, lambda n: ISSUES.get(n), bot=bot, head_ref=head)
+    return got
+
+
+yes('a good known issue for an open finding passes', all(not r for _w, r in kp('Refs #201\n' + KNOWN)))
+bad = kp(KNOWN.replace('nothing yet.', 'see https://example.com'))
+yes('  one with a link breaks the bot\'s rule for posts', any(has(r, 'Format') for _w, r in bad))
+long_title = kp('Known issue for #201: ' + 'x' * 50 + '\nWhat happens: it.\n')
+yes('  and so does a title over 45 characters', any(has(r, 'Format') for _w, r in long_title))
+yes('  one for an issue that is no finding is refused, since the bot posts only findings',
+    any(has(r, 'Issue') for _w, r in kp(KNOWN.replace('#201', '#203'))))
+yes('  and so is one for a closed issue', any(has(r, 'Issue') for _w, r in kp(KNOWN.replace('#201', '#204'))))
+miss = kp('Refs #202\n')
+yes('an open finding named with no test task and no known issue is refused',
+    len(miss) == 1 and has(miss[0][1], 'Known issues'))
+yes('  "unchanged" answers it', all(not r for _w, r in kp('Refs #202\nKnown issue for #202: unchanged\n')))
+yes('  and so does a test task for it', all(not r for _w, r in kp('Refs #202\n' + MAIN.replace('#101', '#202'))))
+yes('  a named issue that is no finding, or closed, needs none', kp('Refs #203, #204\n') == [])
+yes('  and the engine pin\'s pull request is not asked', kp('Refs #202\n', head='engine-pin/next') == [])
+yes('  nor is anything asked with no issue reader',
+    pr_tasks.known_problems('Refs #202\n', None, bot=bot)[0] == [])
 
 real_get = pr_tasks._get
 pr_tasks._get = fake_get
@@ -226,6 +359,98 @@ finally:
     pr_tasks._get = real_get
     for k in ('GITHUB_TOKEN', 'GITHUB_REPOSITORY', 'PR_NUMBER', 'HEAD_REF', 'PR_BODY'):
         os.environ.pop(k, None)
+
+# Queue refs identify the request, not its actual source branch. Exemption
+# context must come from that same PR, never a caller's claimed HEAD_REF.
+context_env = ('GITHUB_TOKEN', 'GITHUB_REPOSITORY', 'PR_NUMBER', 'HEAD_REF',
+               'PR_BODY', 'GITHUB_EVENT_NAME', 'GITHUB_RUN_ATTEMPT',
+               'PR_EVENT_BODY', 'GITHUB_EVENT_PATH')
+saved_context_env = {k: os.environ.get(k) for k in context_env}
+context_calls = []
+context_pr = {'number': 8, 'body': 'Refs #202\n',
+              'base': {'repo': {'full_name': 'o/r'}},
+              'head': {'ref': 'engine-pin/next', 'repo': {'full_name': 'o/r'}}}
+
+
+def context_get(token, path):
+    context_calls.append(path)
+    if path == 'repos/o/r/pulls/8':
+        return context_pr
+    if path.startswith('repos/o/r/issues/'):
+        return ISSUES.get(int(path.rsplit('/', 1)[1]))
+    raise AssertionError('unexpected context read: ' + path)
+
+
+pr_tasks._get = context_get
+try:
+    os.environ.update({'GITHUB_TOKEN': 'fixture-token', 'GITHUB_REPOSITORY': 'o/r',
+                       'PR_NUMBER': '8', 'HEAD_REF': 'gh-readonly-queue/main/pr-8-' + 'a' * 40,
+                       'GITHUB_EVENT_NAME': 'merge_group', 'GITHUB_RUN_ATTEMPT': '1'})
+    os.environ.pop('PR_EVENT_BODY', None)
+    code, out = run_env()
+    yes('merge queue uses the requested PR actual verified engine-pin head',
+        code == 0 and 'Known issues:' not in out and context_calls.count('repos/o/r/pulls/8') == 1)
+
+    context_pr['body'] = 'Refs #202\nKnown issue for #202: ' + 'x' * 50 + '\n'
+    code, out = run_env()
+    yes('verified engine pins still validate explicitly supplied known-issue blocks',
+        code == 1 and 'Format' in out)
+    context_pr['body'] = 'Refs #202\n'
+    context_pr['head']['ref'] = 'ordinary/change'
+    os.environ['HEAD_REF'] = 'engine-pin/claimed-by-caller'
+    code, out = run_env()
+    yes('a caller-supplied engine-pin prefix cannot exempt an ordinary PR',
+        code == 1 and 'Known issues:' in out)
+    context_pr['head']['ref'] = 'engine-pin/next'
+    context_pr['head']['repo']['full_name'] = 'someone/fork'
+    code, out = run_env()
+    yes('a foreign fork engine-pin branch cannot claim the repository automation exemption',
+        code == 1 and 'Known issues:' in out)
+    context_pr['head']['repo']['full_name'] = 'o/r'
+    context_pr['base']['repo']['full_name'] = 'other/repo'
+    code, out = run_env()
+    yes('a mismatched base repository cannot supply engine-pin exemption context',
+        code == 1 and 'Known issues:' in out)
+    context_pr['base']['repo']['full_name'] = 'o/r'
+    context_pr['number'] = 9
+    code, out = run_env()
+    yes('metadata for a different PR cannot exempt the requested number', code == 1)
+    context_pr['number'] = 8
+
+    with tempfile.TemporaryDirectory(prefix='tw-pr-head-context-') as owned:
+        event_path = os.path.join(owned, 'event.json')
+        os.environ.update({'GITHUB_EVENT_NAME': 'pull_request', 'PR_EVENT_BODY': context_pr['body'],
+                           'GITHUB_EVENT_PATH': event_path, 'HEAD_REF': '8/merge'})
+        with open(event_path, 'w', encoding='utf-8') as f:
+            json.dump({'number': 8, 'pull_request': context_pr}, f)
+        context_calls.clear()
+        code, out = run_env()
+        yes('first event uses matching event PR metadata without re-reading its body from GitHub',
+            code == 0 and 'reading the body the pull_request event carries' in out
+            and 'repos/o/r/pulls/8' not in context_calls)
+        os.environ['PR_EVENT_BODY'] = 'Refs #201\n'
+        code, out = run_env()
+        yes('an event payload for another body cannot exempt caller body text',
+            code == 1 and 'Known issues:' in out)
+        os.environ['PR_EVENT_BODY'] = context_pr['body']
+        os.environ['GITHUB_EVENT_PATH'] = os.path.join(owned, 'absent.json')
+        os.environ['HEAD_REF'] = 'engine-pin/claimed-by-caller'
+        code, out = run_env()
+        yes('missing event provenance cannot turn a caller prefix into an exemption',
+            code == 1 and 'Known issues:' in out)
+        os.environ['GITHUB_EVENT_PATH'] = event_path
+        os.environ['GITHUB_RUN_ATTEMPT'] = '2'
+        context_pr['head']['ref'] = 'ordinary/change'
+        code, out = run_env()
+        yes('reruns use current API PR metadata instead of an old event engine-pin head',
+            code == 1 and 'Known issues:' in out and 'repos/o/r/pulls/8' in context_calls)
+finally:
+    pr_tasks._get = real_get
+    for key, value in saved_context_env.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
 
 print()
 if FAIL:

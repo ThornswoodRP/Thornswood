@@ -17,7 +17,7 @@ with the Attach Files overwrite on #welcome-travelers, planned far more:
 Plus a hand-made gated channel and two server or channel settings that the
 approval did not cover.
 
-What this checks, with Build-Discord.py imported for real under another name
+What this checks, with Apply-Discord.py imported for real under another name
 and every guild, role and channel a stand-in that records what would have
 been asked of Discord:
   1. role_order: roles already in the plan's order are not moved, whatever
@@ -74,7 +74,7 @@ def yes(what, cond):
 
 
 spec = importlib.util.spec_from_file_location(
-    'build_discord_2519', os.path.join(HERE, 'Build-Discord.py'))
+    'build_discord_2519', os.path.join(HERE, 'Apply-Discord.py'))
 B = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(B)
 
@@ -319,7 +319,8 @@ def live_server(other_between=False, booster_low=False):
                 continue
             want = s['name'].lower().replace(' ', '-') if s['kind'] != 'voice' else s['name']
             ow = B.with_bot(g, B.overwrites(bare, s.get('mode', 'open'), roles, s.get('hold'),
-                                            space=s.get('space'), read_extra=s.get('read_extra'),
+                                            extra=s.get('extra_roles'), space=s.get('space'),
+                                            read_extra=s.get('read_extra'),
                                             faction=s.get('faction')),
                             B.bot_needs(s)) if s.get('key') != 'JOIN' else {}
             ch = Channel(g, want, s['kind'], category=cat, topic=s.get('topic'), ow=ow)
@@ -341,6 +342,8 @@ def run(g, check=False, posts=False, only='', prune=False):
     B.POSTS = posts
     B.PRUNE = prune
     B.ROLES_ONLY = False
+    # The whole build (#6961: a plain run applies only the plan's changes).
+    B.WHOLE = True
     B.ONLY = [n.strip() for n in only.split(',') if n.strip()]
     B.GUILD = ''
     B.client = Client(g)
@@ -478,10 +481,10 @@ try:
     roles_before = [(r.name, r.position) for r in g.roles]
     out = run(g, only='Gamemasters,welcome-travelers')
     made = [c[1] for c in g.calls if c[0].startswith('create_')]
-    yes('ONLY Gamemasters,welcome-travelers makes the category and its eight channels',
+    yes('ONLY Gamemasters,welcome-travelers makes the category and its nine channels',
         made == ['Gamemasters', 'gm-announcements', 'gm-rules', 'gm-event-plans',
                  'gm-scene-summaries', 'gm-chat', 'gm-suggestions', 'gm-discipline',
-                 'GM Voice'])
+                 'aetherial-prayers', 'GM Voice'])
     perms = [c for c in g.calls if c[0] in ('set_permissions', 'overwrites')]
     wel = [c for c in g.channels if c.name == 'welcome-travelers'][0]
     yes('  gives #welcome-travelers the bot\'s Attach Files overwrite, and writes no other channel',
@@ -540,6 +543,16 @@ try:
             'lore, factions. Nothing else was touched' in out and 'made 0' in out)
 
         g = live_server()
+        # Put the archive copy first so a name-only lookup picks it (#4499).
+        category, results = next((cat, s) for cat, specs in B.PLAN for s in specs
+                                 if s.get('key') == 'RESULTS')
+        planned = next(ch for ch in g.channels if ch.name == results['name']
+                       and getattr(ch.category, 'name', None) == category)
+        archive = Channel(g, 'Archive', 'category')
+        copy = Channel(g, planned.name, planned.kind, category=archive)
+        archive.channels.append(copy)
+        g.categories.append(archive)
+        g.channels[0:0] = [archive, copy]
         out = written(g, only='rules', posts=True)
         links = wrote[0][2] if wrote else {}
         named = dict((s['key'], s['name']) for _c, ss in B.PLAN for s in ss if s.get('key'))
@@ -549,6 +562,8 @@ try:
             [w[0] for w in wrote] == ['rules'] and len(said) > 0 and
             all(getattr(links.get(k), 'name', None) == named[k] for k in said)
             and g.calls == [])
+        yes('  the rules link test-findings in its planned category, not the archive copy',
+            'RESULTS' in said and links.get('RESULTS') is planned)
 
         g = live_server()
         out = written(g, only='lore,factions')
@@ -565,9 +580,19 @@ try:
             and '#factions and its changelog' in out)
 
         g = live_server()
-        out = written(g, only='playtester-rules', posts=True)
-        yes('a named channel whose words are a draft is never written',
-            wrote == [] and 'its words are a draft waiting on approval' in out)
+        saved_drafts = B.C.DRAFTS
+        try:
+            B.C.DRAFTS = saved_drafts + ('TESTERRULES',)
+            out = written(g, only='playtester-rules', posts=True)
+            yes('a named channel whose words are a draft is never written',
+                wrote == [] and 'its words are a draft waiting on approval' in out)
+        finally:
+            B.C.DRAFTS = saved_drafts
+
+        g = live_server()
+        written(g, only='playtester-rules', posts=True)
+        yes('the approved playtesting rules are written',
+            [w[0] for w in wrote] == ['playtester-rules'])
 
         g = live_server()
         out = written(g, posts=True)

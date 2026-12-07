@@ -119,6 +119,8 @@ $ShipMachineFiles = @(
     'Data\Platform\thornswood-forget.txt',
     # Whether this person turned the scroll in front of the choice off.
     'Data\Platform\thornswood-intro.txt',
+    # SkyUI's favourite groups, every character this machine played (#4511).
+    'Data\Platform\thornswood-favourite-groups.json',
     # The same list as a script beside the page (Chars.WriteCharacters), so
     # the choice draws before any plugin runs. Every profile id the install
     # owns, so never in a pack.
@@ -844,7 +846,10 @@ function Test-ShipMadeFromGame([string]$rel) {
 # draw one: SkyUI's item lists and item card, SkyHUD's line under an item
 # somebody looks at, and moreHUD's value to weight. And SkyUI's journal puts
 # Quick Save, Save, Load, Help and the Creation Club on its System page, which
-# Thornswood does not use (#3127). The launcher makes these six from each
+# Thornswood does not use (#3127). SkyUI's inventory closes with its mapped
+# key (#7008). RaceMenu's creation menu loses its tabs, ALL, COLORS, MAKEUP,
+# the paints and the sliders nobody else sees (#7087). The launcher makes
+# these menus from each
 # machine's own copy of those mods, out of their archives
 # (launcher\app\FromGameModMenus.cs, written by scripts\mods\Build-ModMenus.py),
 # the same way and at the same times as the three above. They are their
@@ -859,7 +864,9 @@ $ShipMadeFromMods = @(
     'Data\Interface\hudmenu.swf',
     'Data\Interface\AHZHudInfo.swf',
     'Data\Interface\exported\AHZHudInfo.swf',
-    'Data\Interface\quest_journal.swf'
+    'Data\Interface\quest_journal.swf',
+    'Data\Interface\inventorymenu.swf',
+    'Data\Interface\racesex_menu.swf'
 )
 
 function Test-ShipMadeFromMods([string]$rel) {
@@ -1118,6 +1125,12 @@ function Test-ShipBethesda([string]$rel) {
 #     repository nor the shipping machine's game today. A setting Thornswood
 #     wants everybody to have is Thornswood's own file (the Thornswood Content
 #     mod, or a launcher Enforce rule), never one machine's saved menu file.
+#   - What a person saved from QuickLoot's menu: everything under
+#     Data\SKSE\Plugins\QuickLootIE (its DefaultConfig.json, which the front
+#     plugin writes when the journal closes and QuickLoot reads back at each
+#     session's start, and the presets its buttons save, #4511). QuickLoot's
+#     archive puts nothing in that folder; its DLL's own config,
+#     Data\SKSE\Plugins\QuickLootIE.json, is ours and ships.
 #   - What a mod saves from the game itself: Engine Fixes' EngineFixes_SNCT.ini,
 #     the sound volumes, which its archive ships empty.
 #   - Saves and profiles: a Saves folder, *.ess and *.skse, and a Profile or
@@ -1168,6 +1181,7 @@ function Test-ShipOneMachine([string]$rel) {
     if ($leaf -like '*.vortex_backup') { return $true }
     if ($leaf -ieq 'imgui.ini' -or $leaf -like '*_ImGui.ini') { return $true }
     if ($rel.StartsWith('Data\MCM\Settings\', 'OrdinalIgnoreCase')) { return $true }
+    if ($rel.StartsWith('Data\SKSE\Plugins\QuickLootIE\', 'OrdinalIgnoreCase')) { return $true }
     if ($leaf -match '\.(ess|skse)$') { return $true }
     if ($rel -match '(^|\\)(Saves|ShaderCache)\\') { return $true }
     if ($rel -match '^(Profile|My Games)\\') { return $true }
@@ -1559,26 +1573,9 @@ function Get-ShipCollectionRevision([string]$Root) {
     return [int](Get-CollectionRevision (Get-CollectionSlug (Get-ShipCollectionUrl $Root)))
 }
 
-# The collection config.json under $Root names, or the launcher's own when it
-# names none. Throws when config.json is there and does not read.
-function Get-ShipCollectionUrl([string]$Root) {
-    # No config.json, or one naming no collection, is the launcher's own
-    # collection. One that is there and does not read stops whatever asked,
-    # before anything is packed (Patrick, 19 Oct, #2711 decision 2 B): the
-    # revision decides which held files ship, and the launcher's own
-    # collection's may not be the one it meant to name. Until then it fell
-    # back to it, with an empty catch.
-    $url = ''
-    $cfg = Join-Path $Root 'config.json'
-    if (Test-Path -LiteralPath $cfg) {
-        $cfgDoc = $null
-        try { $cfgDoc = Get-Content -LiteralPath $cfg -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
-        catch { throw ("$cfg does not read (" + ($_.Exception.Message -replace '\s+', ' ') + "), so the collection revision it names is not known, and nothing held for a later revision may ship. Fix config.json and run it again.") }
-        if ($cfgDoc -and $cfgDoc.PSObject.Properties['CollectionUrl']) { $url = [string]$cfgDoc.CollectionUrl }
-    }
-    if (-not $url) { $url = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf' }
-    return $url
-}
+# Which collection config.json under $Root names, or the launcher's own when
+# it names none, is Get-ShipCollectionUrl in CollectionRevision.ps1, loaded
+# below, so Check-ShipReady.ps1 asks the same rule Ship does (#4761).
 
 # The revision a release names is the recorded one, and the source it is built
 # from has to be on it (#3597). Vortex's number above says what this machine
@@ -2210,14 +2207,17 @@ function Get-ShipSkyUIFeedChange([string]$GameDir, [hashtable]$Record, [string[]
 }
 
 function Get-ShipLastPluginProblem([string]$RepoDir, [string[]]$Enabled, [string[]]$Ccc = @()) {
-    $rebuild = 'Build it again for this load order: python scripts\mods\Build-LastPlugin.py --data <a Data folder holding the collection''s bytes>, then commit game\data\last-plugin.recipe and game\data\last-plugin.json.'
+    $rebuild = 'Lay the box''s content build of this commit, which makes both at each merge and commits neither (#5191): pwsh scripts\release\Get-ContentBuild.ps1 -Take. On a PC with the game, python scripts\mods\Build-LastPlugin.py --data <a Data folder holding the collection''s bytes> builds them for this load order.'
     $recipe = Join-Path $RepoDir $ShipLastRecipe
     $mpath = Join-Path $RepoDir $ShipLastManifest
     if (-not (Test-Path -LiteralPath $mpath)) { return "the checkout has the recipe for $ShipLastPlugin and no $ShipLastManifest saying what it was built against." }
     try { $m = ([IO.File]::ReadAllText($mpath) -replace '^\uFEFF', '') | ConvertFrom-Json } catch { return "$ShipLastManifest does not read as JSON: " + $_.Exception.Message }
     $rpath = Join-Path $RepoDir 'records\collection-plugins.json'
     if (-not (Test-Path -LiteralPath $rpath)) { return "there is no records\collection-plugins.json, so nothing says which bytes the collection gives people." }
-    try { $record = ([IO.File]::ReadAllText($rpath) -replace '^\uFEFF', '') | ConvertFrom-Json } catch { return "records\collection-plugins.json does not read as JSON: " + $_.Exception.Message }
+    # Through RecordShape.ps1, as the deploys read it (#4279): a version this
+    # checkout does not know or a plugin listed twice is not a record of
+    # which bytes the collection gives people.
+    try { $record = Read-ThornswoodRecord -Path $rpath -Kind collection-plugins } catch { return $_.Exception.Message }
     $rows = @{}
     foreach ($r in @($record.plugins)) { $rows[([string]$r.name).ToLowerInvariant()] = $r }
     $sha = [Security.Cryptography.SHA256]::Create()

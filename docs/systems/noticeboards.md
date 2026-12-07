@@ -4,6 +4,15 @@ One board a town. You stand at it to post, to read the one in front of
 you, and to take a job. Reading another town's board does not require
 standing there: J has every one, under Boards.
 
+## Contents
+
+- [Where a board is](#where-a-board-is)
+- [The drop box](#the-drop-box)
+- [A notice and a job](#a-notice-and-a-job)
+- [What the board shows](#what-the-board-shows)
+- [Taking, handing back, taking down](#taking-handing-back-taking-down)
+- [Where this is](#where-this-is)
+
 ## Where a board is
 
 The object is the message board. One stands at every board, wherever
@@ -47,7 +56,8 @@ The nine mainland towns have a spot each: Solitude, Whiterun, Riften,
 Windhelm, Markarth, Falkreath, Morthal, Dawnstar, Winterhold. Raven
 Rock's board starts at that town's inn, The Retching Netch, where
 Geldis Sadri stands, until a steward walks it somewhere better. Ten
-boards, one per town in [Creation](creation.md).
+boards: one in each of the nine towns of [Creation](creation.md), and
+Raven Rock's, which is not a starting town.
 
 ## The drop box
 
@@ -100,6 +110,11 @@ the body, up to 600, and Job or Notice. Both the title and the body are
 needed. The server checks both lengths as well as the page, and refuses
 an empty or too long one with a plain line before any gold is taken.
 
+Posting keeps the title and body as written, including colons,
+backslashes, line breaks, repeated spaces and indentation. A refused
+post leaves that draft in the form. If you reach another hold's board
+before the post arrives, nothing is posted and no gold is taken.
+
 A notice is 20 gold. It is read only. There is nothing to take.
 
 A job is 30 gold and its reward, a whole number of gold above nothing,
@@ -108,6 +123,19 @@ hold's ledger, the way a haul's pay is held, until the person who posted
 the job says it is done with Pay the reward on it, at that board. Then
 the whole reward goes to whoever took it. The server does not judge
 whether a job was done; its poster says so.
+
+A wanted poster is a job a person writes about somebody wanted (decided
+22 Oct, #4565). Make a post offers Wanted beside Notice and Job: a title,
+who is wanted and for what, and a bounty, a whole number of gold above
+nothing. It costs what a job costs, the 30 and the bounty, taken from the
+pack the same way, and the bounty is held on the hold's ledger. Anybody
+may put one up and anybody but its poster may take it, the way a job is
+taken. Then a guard of that hold, at its board, confirms it was earned
+with Confirm the bounty, and the whole bounty goes to whoever took it, or
+is held for them while they are away. Nobody else confirms one: not its
+poster, not the Jarl, and not a guard who took it themselves. The server
+does not judge whether it was earned; the guard says so. Nothing in the
+game notices a crime, and Skyrim's own bounty plays no part.
 
 The fee and a job's reward are taken from the pack before it goes up. If
 the gold is not there, nothing is posted. They are counted on that
@@ -123,10 +151,17 @@ A haul is a job with a pay and a destination. The posting fee is still
 this fee. The pay is extra. See
 [Free Skyrim Trading Company](trading-company.md).
 
-A letter is a job with a named person at the other end. You post it
+A letter is a job with one character at the other end. You post it
 from the board's panel: Write a letter, with who it is for and the
 words. The words are the letter, up to 300 characters, the same cap
 as `/ooc`.
+
+Who it is for is picked, not typed (Patrick, 30 Nov, #4834): the list
+is your friends, the characters whose names you know (#7476), and two
+with the same name show their profile beside it. The letter is for that
+one character, by its profile, so somebody else who carries the same
+name is not it. A friend who is not in the world can be written to.
+With no friends yet, the panel says so and offers no letter.
 
 It costs 35 gold up front. 20 is the board fee and stays with the hold.
 15 is the courier's pay, and it is held
@@ -138,9 +173,12 @@ words. Take takes it the way it takes a job. One taker. Looking at
 the named person, within the trade reach, about 10 metres, the
 courier's look prompt shows E, Hand over the letter. E hands them the
 words and pays the courier the 15. The row is there only while you
-carry a letter for the person you are looking at. A wrong person is
-refused. The server does not judge what the letter says. It checks
-the name.
+carry a letter for the character you are looking at. Anybody else is
+refused, the letter stays with the courier and nothing is paid, and the
+refusal names them only if the courier knows their name. The server
+does not judge what the letter says. It checks the character. A
+letter for a character that ends is for nobody, since the profile
+comes back as a new character: its sender takes it down for the 15.
 
 Put it back puts the letter back on the board. Take down, by the
 sender, before it is delivered, returns the 15 and keeps the board fee. A
@@ -150,6 +188,30 @@ it. There is no cooldown. The sender's gold is the limit.
 You post from the board. A notice sent from the other side of the
 province is not a notice. A letter is the same: you write it standing
 there.
+
+A parcel is a letter with something in it (#4560). Send a parcel, on
+the board's panel, asks which friend it is for, as a letter does, what goes in it, picked from your
+pack (not gold, and nothing you are wearing), how many, a letter to go
+with it, and the courier's pay. It costs 20 for the board and the pay
+you name, at least 15 (Patrick, 12 Nov), held the way a haul's pay is.
+The gold and what you picked leave your pack together, and the parcel
+is on the board once your pack is saved; if they are not there, nothing
+is posted and nothing is taken. While it is up, what is in it is held
+with the parcel on the hold's ledger, never in your pack and never in
+the drop box.
+
+The wall shows a sealed parcel and who it is for. It is taken like a
+letter and handed over the same way, face to face: looking at the
+character it is for within about 10 metres, E hands it over. What is in it goes into
+their pack, and the parcel comes off the board once their pack is saved
+with it. The courier's pay comes out of the ledger then. A server that
+stops between the two never loses it or makes two: it is still on the
+board for the courier to hand over, or it is in the recipient's pack and
+delivered. Taken down before it is carried, by you or by a guard or the
+Jarl, the pay comes back to you and what was in it goes into this
+hold's drop box under your name, where you take it back like anything
+you put in. While it is going into somebody's pack it cannot be put back
+or taken down.
 
 ## What the board shows
 
@@ -186,6 +248,12 @@ who is away is paid when they are next in the world. A letter's 15 is
 paid when it is delivered to the named person, from gold the sender
 already put up.
 
+Take down asks for a second fresh press within five seconds, naming the
+post and board. A held key does not confirm. A changed board or post,
+another action, editing a field, or closing the panel cancels it. If the
+post changes before the request arrives, review the current board and
+confirm again. Nothing is retried automatically.
+
 Take down is the poster's. The fee stays with the hold, and a job's
 reward comes back to the poster. A job somebody has taken stays up until
 they hand it back.
@@ -196,6 +264,12 @@ to whoever posted it: a job's reward, a letter's 15, a haul's pay. When they are
 is held for them and handed over when they are back. Whoever had taken
 it is told it is off their list. At another hold's board a guard or a
 Jarl is anybody. See [Offices](offices.md).
+
+A wanted poster comes down only by that hold's guards and its Jarl, taken
+or not; its poster cannot take it down. The 30 stays with the hold, and
+the held bounty goes back to whoever put the poster up, or is held for
+them while they are away and handed over when they are back. Whoever had
+taken it is told it is off their list, and no bounty is paid for it after.
 
 ## Where this is
 
@@ -226,17 +300,25 @@ Letters are in the server and on the panels (#1595): Write a letter
 on the board's panel, the 35, the 300 characters, the sealed line on
 the wall and the panels, Take, Put it back, the 15 back on Take
 down, and Hand over the letter on the look prompt, which pays the
-courier the 15 out of the ledger it was held on. The name on a letter
-matches the whole of a character's name or its first words. The
-prompt's row comes from the server's list of who is near you, which
-marks a person you carry a letter for; the key sends the id the
-crosshair gives, the same as Trade, and the server checks the name,
-the reach and the place again. The key is E, Skyrim's own Activate,
+courier the 15 out of the ledger it was held on. A letter is for one
+character, picked from the sender's friends and kept by profile
+(#4834). The prompt's row comes from the server's list of who is near
+you, which marks the character you carry a letter for; the key sends
+the id the crosshair gives, the same as Trade, and the server checks
+the character, the reach and the place again. The key is E, Skyrim's own Activate,
 wherever it is bound: which key was asked on #1595, and E is the
 suggested answer, because every letter is already taken and U, the
 other key on a person, is Let sleep here, which can be up at the same
 time. Nothing is typed for a letter, and no help text names a line
 for one.
+
+Parcels are in the server and on the panel (#4560): Send a parcel on the
+board's panel with the pack's stacks from the server, the 20 and a pay of
+15 or more, the stack held on the parcel, Take, Put it back, Hand over
+on the look prompt into the recipient's pack, the courier paid once that
+pack is saved, and a take down sending the stack to the drop box for its
+sender. Each move of the stack is one pack written with a receipt and the
+register written only once that pack is saved (#4901). Nothing is typed.
 
 Hauls are in the server, on the panel: Send a haul, the 30 fee and
 the pay on the ledger, the pay and the destination on the wall, and

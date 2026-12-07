@@ -71,12 +71,18 @@ namespace Thornswood
         */
         static bool updatePending = true;
         static bool updateAnswered;
-        static DateTime playStartedAt;
-        // When the last session's game closed, for PlayPressedBy (#2215).
-        static DateTime gameClosedAt;
+        // When this session's game started: on the monotonic clock (a
+        // Stopwatch timestamp) for how long it ran, and as a UTC instant for
+        // the crash log written since (#4954). Local time jumps an hour when
+        // the clocks change, so a span timed on it was an hour off.
+        static long playStartedAt;
+        static DateTime playStartedUtc;
+        // When the last session's game closed, for PlayPressedBy (#2215);
+        // a Stopwatch timestamp, 0 before any has.
+        static long gameClosedAt;
         // The last key that went down on this window, for PlayPressedBy.
         static Key lastKeyDown = Key.None;
-        static DateTime lastKeyDownAt;
+        static long lastKeyDownAt;
         static KeyModifiers lastKeyModifiers = KeyModifiers.None;
         // What was used last on this window: "mouse", "keyboard", "pen" or
         // "touch", or null while nothing has been. Avalonia keeps no record of
@@ -98,7 +104,7 @@ namespace Thornswood
                          txtUpdateTitle, txtUpdateNote,
                          txtPageTitle, txtHeroLine, txtVerifyTitle, txtVerifyNote,
                          txtDisplayNote,
-                         txtReadyTitle, txtReadyNote;
+                         txtReadyTitle;
         static Ellipse dotServer, dotVerify, dotReady;
         static StackPanel statusList, themeRow, themeEditor, pathRows, displayModeRow,
                           firstRunCard, quickKeysCard, quickKeys;
@@ -109,7 +115,7 @@ namespace Thornswood
         static Image galleryImage; static TextBlock galleryBy;
         // The pictures /api/public is showing and where the card is in turning
         // through them. Null until the feed has answered with at least one.
-        static List<Gallery.Shot> galleryShots;
+        static List<Gallery.Shot> galleryShots, galleryApproved;
         static int galleryAt = -1;
         static DispatcherTimer galleryTimer;
         // Gallery page tools (#731). Play keeps the rotating spotlight only.
@@ -125,13 +131,12 @@ namespace Thornswood
         // Each chosen picture's own description, by its path (#4575): the
         // picture's alt text on the site, typed in its row on the Gallery page.
         static readonly Dictionary<string, string> galleryAlts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        static TextBlock txtGalleryChosen, txtGalleryPageSaid, txtGalleryDropLead,
+        static TextBlock txtGalleryChosen, txtGalleryPageSaid,
                          txtGalleryApprovedEmpty;
         static Control galleryPageReportRow;
         static Border galleryDrop;
         static StackPanel galleryChosenList;
         static WrapPanel galleryApprovedList;
-        static List<Gallery.Pending> galleryPending;
         static TextBox boxResolution, boxFrameLimit;
         static CheckBox chkAutoUpdate, chkVSync, chkKeepOpen, chkLockRes;
         static CheckBox chkCrashSnapshots; static TextBlock txtCrashFolder; static Button btnCrashFolder;
@@ -159,8 +164,8 @@ namespace Thornswood
         static TextBlock txtDowngradeNote, txtDowngradeTitle;
         static Button btnDowngrade;
         static ProgressBar prgDowngrade;
-        static Grid titleBar;
         static Button buttonDiscord;
+        static Button buttonDiscordOut;
         static TextBlock labelDiscord;
         static Ellipse discordAvatar;
         static Button btnPlay, btnCopy, btnUpdate, btnMin, btnMax, btnClose,
@@ -170,12 +175,18 @@ namespace Thornswood
         static Button[] navButtons;
         static Control[] pages;
 
+        // What Velo.LeaveCurrentFolder said, for launcher.log (#6129).
+        static string leftCurrentFolder;
+
         [STAThread]
         static void Main(string[] args)
         {
             // Velopack first (#4825): when it runs the exe about an install, an
             // update or an uninstall, this answers and the process ends here.
             Velo.Start(args, Uninstall.FromVelopack);
+            // Out of the folder an update moves aside, before anything is
+            // started from here (#6129). Said in launcher.log once it is open.
+            leftCurrentFolder = Velo.LeaveCurrentFolder();
 
             // PerMonitorV2 is in the application manifest (#463), and Avalonia
             // rescales on WM_DPICHANGED by itself; WindowFit keeps the window
@@ -236,11 +247,7 @@ namespace Thornswood
                         try { Paths.Init(Velo.InstallRoot); }
                         catch (Exception initEx) { Swallow.Note("Shell.Main, paths", initEx); }
                     }
-                    Action<string> log = delegate (string line)
-                    {
-                        try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + line + Environment.NewLine); }
-                        catch (Exception logEx) { Swallow.Note("Shell.Main, log", logEx); }
-                    };
+                    Action<string> log = delegate (string line) { LauncherLog.Line(line); };
                     log("COULD NOT START: " + ex.ToString());
                     // The update check is otherwise asked from the window, so a
                     // launcher that cannot open its window asks here, unless the
@@ -264,6 +271,7 @@ namespace Thornswood
             // The very last thing: an update downloaded and checked while the
             // launcher ran goes in now that the window has closed, everything
             // it put back is back and the lock is let go (Velo.ExitApply).
+            HandOverUpdate(Velo.StagedVersion);
             Velo.ExitApply();
         }
 
@@ -321,11 +329,12 @@ namespace Thornswood
         {
             double window;
             using (var me = Process.GetCurrentProcess())
-                window = (DateTime.Now - me.StartTime).TotalSeconds;
+                window = (DateTime.UtcNow - me.StartTime.ToUniversalTime()).TotalSeconds;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             LogOnly("Launcher start: the window was on screen " + window.ToString("F1", inv) + " s after the launcher started" +
                     (startScanSeconds >= 0 ? ", " + startScanSeconds.ToString("F1", inv) + " s of it the mod check" : "") +
                     ", on launcher " + Updater.Version + ".");
+            if (leftCurrentFolder != null) LogOnly(leftCurrentFolder);
         }
 
         static void Run(string[] args)
@@ -351,20 +360,19 @@ namespace Thornswood
             // is the install (#4824): Velopack installed it, no folder is
             // recorded and none was given, so the install window asks where
             // and puts Thornswood there. Closed without installing, the
-            // launcher ends. Installed, it stays up until the launcher's own
-            // window is on screen (InstallWindow says why), and closing it then
-            // does not end anything. Somebody sent here by Windows Settings to
+            // launcher ends. After success, setup keeps its next steps on
+            // screen until it is closed, then hands the folder to the launcher.
+            // Somebody sent here by Windows Settings to
             // uninstall is not asked to install.
             string recorded = Velo.InstallRoot;
             // A launcher from before Velopack handed its folder over and ran
             // this setup (InstallPlace.TakeHandover, launcher\move): that
             // folder is the install, already made, and nothing is asked.
             if (recorded == null && root == null && Velo.Installed && !askedToUninstall) recorded = InstallPlace.TakeHandover();
-            InstallWindow installing = null;
             if (recorded != null) root = recorded;
             else if (root == null && Velo.Installed && !askedToUninstall)
             {
-                installing = new InstallWindow();
+                var installing = new InstallWindow();
                 installing.Show();
                 string installed = Pump(installing.Done);
                 if (installed == null) return;
@@ -372,6 +380,13 @@ namespace Thornswood
             }
 
             Paths.Init(root);
+            // Discord.cs keeps the ticket beside launcher.log rather than in
+            // config.json, so a config that gets copied between machines does
+            // not carry somebody else's account with it. Set here, the moment
+            // Profile is known, because the settings fetch below already asks
+            // whether this copy is linked (Discord.Folder says what asking
+            // before this did).
+            Discord.Folder = Paths.ProfileDir;
             // The log and the support zips are kept for LocalKeep.Days days on
             // this PC, and the privacy page says so (#3679). Here, inside this
             // install's mutex and before anything else in it writes the log.
@@ -457,7 +472,8 @@ namespace Thornswood
                 // Only the part of the session this launcher can see is
                 // counted. Stats.StartedPlaying already ran in the instance
                 // that started the game, so it is not run again here.
-                playStartedAt = DateTime.Now;
+                playStartedAt = Stopwatch.GetTimestamp();
+                playStartedUtc = DateTime.UtcNow;
                 btnPlay.Content = "RUNNING";
                 Log("Skyrim is still running, so this session is taken over rather than pulled apart under it. Your Windows folders stay pointed at this build until the game closes.");
                 int holding = 0;
@@ -558,7 +574,7 @@ namespace Thornswood
             // starting, with the window built and nothing on it.
             var scanClock = Stopwatch.StartNew();
             try { RunScan(); }
-            catch (Exception ex) { Log("Could not check the mod list on the way in: " + ex.Message); }
+            catch (Exception ex) { Log("Could not check the mod list on the way in: " + Failure.Say("Shell.Run, the mod list on the way in", ex)); }
             startScanSeconds = scanClock.Elapsed.TotalSeconds;
             if (DrawStatus()) Log("Ready."); else Log("Something needs attention before you can play.");
             // Nobody should have to press anything to get a client file back.
@@ -568,6 +584,7 @@ namespace Thornswood
             AutoDisplayOnce();
             StartPing();
             StartGallery();
+            WirePlayPauses();
             // Always: config.json cannot switch the check off (#937), and Play
             // reads CHECKING until GitHub has answered or could not be asked.
             ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(false); });
@@ -592,6 +609,7 @@ namespace Thornswood
             win.ContentRendered += delegate
             {
                 try { LogStartTime(); } catch (Exception ex) { Swallow.Note("Shell.Run, saying how long the start took", ex); }
+                try { SayHandedUpdate(); } catch (Exception ex) { Swallow.Note("Shell.Run, the update the last launcher handed over", ex); }
                 if (Velo.Restarted)
                     ThreadPool.QueueUserWorkItem(delegate
                     {
@@ -640,7 +658,7 @@ namespace Thornswood
             Dispatcher.UIThread.UnhandledException += delegate (object faultSender, DispatcherUnhandledExceptionEventArgs fault)
             {
                 try { Log("Fault on the launcher's own thread: " + fault.Exception.GetType().Name + ": " + fault.Exception.Message); } catch (Exception ex) { Swallow.Note("Shell.Run", ex); }
-                try { File.AppendAllText(Paths.LogFile, fault.Exception.ToString() + Environment.NewLine); } catch (Exception ex) { Swallow.Note("Shell.Run, append", ex); }
+                LauncherLog.Text(fault.Exception.ToString() + Environment.NewLine);
                 // The launcher is native code with no symbols on the customer's
                 // machine, so each frame is also written as its method and its
                 // offset into the exe. The pdb the native build writes, kept on
@@ -665,7 +683,7 @@ namespace Thornswood
                         at.Append(ip != 0 && image != 0 ? " +0x" + (ip - image).ToString("x8") : " (no native offset)");
                         at.AppendLine();
                     }
-                    File.AppendAllText(Paths.LogFile, at.ToString());
+                    LauncherLog.Text(at.ToString());
                 }
                 catch (Exception atEx) { Swallow.Note("Shell.UnhandledException, native offsets", atEx); }
                 fault.Handled = true;
@@ -700,7 +718,6 @@ namespace Thornswood
                 });
             }
             win.Show();
-            if (installing != null) installing.Close();
             Dispatcher.UIThread.MainLoop(closed.Token);
 
             StopLauncherPoll(); Voice.Stop(); try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); } try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); }
@@ -771,12 +788,12 @@ namespace Thornswood
             chkMusic = win.ChkMusic; sldMusic = win.SldMusic; txtMusic = win.TxtMusic;
             dotServer = win.DotServer; dotVerify = win.DotVerify;
             dotReady = win.DotReady;
-            txtReadyTitle = win.TxtReadyTitle; txtReadyNote = win.TxtReadyNote;
+            txtReadyTitle = win.TxtReadyTitle;
             statusList = win.StatusList;
             themeRow = win.ThemeRow; themeEditor = win.ThemeEditor;
             pathRows = win.PathRows;
             chkAutoUpdate = win.ChkAutoUpdate;
-            updateBar = win.UpdateBar; titleBar = win.TitleBar;
+            updateBar = win.UpdateBar;
             downgradeBar = win.DowngradeBar; txtDowngradeNote = win.TxtDowngradeNote; btnDowngrade = win.BtnDowngrade;
             prgDowngrade = win.PrgDowngrade;
             txtDowngradeTitle = win.TxtDowngradeTitle;
@@ -820,7 +837,6 @@ namespace Thornswood
             boxGalleryNote = win.BoxGalleryNote;
             boxGalleryWhy = win.BoxGalleryWhy;
             txtGalleryChosen = win.TxtGalleryChosen;
-            txtGalleryDropLead = win.TxtGalleryDropLead;
             txtGalleryPageSaid = win.TxtGalleryPageSaid;
             txtGalleryApprovedEmpty = win.TxtGalleryApprovedEmpty;
             galleryPageReportRow = win.GalleryPageReportRow;
@@ -859,13 +875,9 @@ namespace Thornswood
               where Scan and Fix are since #607.
             */
             buttonDiscord  = win.ButtonDiscord;
+            buttonDiscordOut = win.ButtonDiscordOut;
             labelDiscord   = win.LabelDiscord;
             discordAvatar  = win.DiscordAvatar;
-
-            // Discord.cs keeps the ticket beside launcher.log rather than in
-            // config.json, so a config that gets copied between machines does
-            // not carry somebody else's account with it.
-            Discord.Folder = Paths.ProfileDir;
 
             BindPages();
         }
@@ -921,7 +933,7 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    string why = ex.Message;
+                    string why = Failure.Why("Shell.ConnectDiscord", ex, "Discord") + ".";
                     Dispatcher.UIThread.Post(new Action(delegate
                     {
                         linkingDiscord = false;
@@ -955,6 +967,34 @@ namespace Thornswood
         static void SetLinkButtons(bool on)
         {
             if (buttonDiscord != null) buttonDiscord.IsEnabled = on;
+            if (buttonDiscordOut != null) buttonDiscordOut.IsEnabled = on;
+        }
+
+        /// <summary>
+        /// Sign out (#4794): what Connect Discord kept on this PC goes, the
+        /// sign-in, the name, the picture and the site's last answers for that
+        /// account (Discord.Forget, which deletes Discord.AccountFiles), and the
+        /// card says Not linked. Until this nothing called Forget, so the only
+        /// way to take a Discord name and picture off a shared PC was to
+        /// uninstall.
+        ///
+        /// Not while a game is running: the game's join pass is renewed from
+        /// this sign-in every minute (JoinPass), so signing out then would take
+        /// the character off the server part way through.
+        /// </summary>
+        static void SignOutDiscord()
+        {
+            if (linkingDiscord || !Discord.Linked) return;
+            if (playing)
+            {
+                Log("Close the game first, then sign out of Discord.");
+                return;
+            }
+            Discord.Forget();
+            Door.Forget();          // the site's last answer was for that account
+            RefreshDiscord();
+            DrawStatus();
+            Log("Signed out of Discord on this PC. Press Connect Discord to sign in again.");
         }
 
         /// <summary>The Discord account block above Settings. Called whenever it changes.</summary>
@@ -964,6 +1004,11 @@ namespace Thornswood
             // This function is what says the card is now correct, so it is also
             // what puts the button back. Nothing else gets to leave it grey.
             if (buttonDiscord != null) buttonDiscord.IsEnabled = !linkingDiscord;
+            if (buttonDiscordOut != null)
+            {
+                buttonDiscordOut.IsEnabled = !linkingDiscord;
+                buttonDiscordOut.IsVisible = Discord.Linked;
+            }
             if (Discord.Linked)
             {
                 string who = Discord.Name;
@@ -1085,8 +1130,7 @@ namespace Thornswood
         {
             lastLogged = m;
             txtStatus.Text = m;
-            try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + m + Environment.NewLine); }
-            catch (Exception ex) { Swallow.Note("Shell.Log, append", ex); }
+            LauncherLog.Line(m);
         }
 
         /// <summary>
@@ -1096,8 +1140,7 @@ namespace Thornswood
         /// </summary>
         static void LogOnly(string m)
         {
-            try { File.AppendAllText(Paths.LogFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + m + Environment.NewLine); }
-            catch { /* the log is the only place this line could have gone */ }
+            LauncherLog.Line(m);
         }
 
         /// <summary>
@@ -1116,15 +1159,15 @@ namespace Thornswood
                     by = "the mouse (left button " + (leftButtonDown ? "still down" : "up") + ")";
                 else if (lastInput == "keyboard")
                     by = "the keyboard (last key " + lastKeyDown + ", " +
-                         (lastKeyDownAt == DateTime.MinValue ? "never" : (int)(DateTime.Now - lastKeyDownAt).TotalMilliseconds + " ms ago") +
+                         (lastKeyDownAt == 0 ? "never" : (int)Stopwatch.GetElapsedTime(lastKeyDownAt).TotalMilliseconds + " ms ago") +
                          (lastKeyModifiers != KeyModifiers.None ? ", " + lastKeyModifiers + " held" : "") + ")";
                 else
                     by = lastInput == null ? "no input device (UI Automation or a program)" : lastInput;
-                string when = gameClosedAt == DateTime.MinValue ? "no game closed yet this run"
-                    : (DateTime.Now - gameClosedAt).TotalSeconds.ToString("0.0") + " s after the last game closed";
+                string when = gameClosedAt == 0 ? "no game closed yet this run"
+                    : Stopwatch.GetElapsedTime(gameClosedAt).TotalSeconds.ToString("0.0") + " s after the last game closed";
                 return "Play pressed by " + by + ", window " + (win != null && win.IsActive ? "active" : "not active") + ", " + when + ".";
             }
-            catch (Exception ex) { return "Play pressed (what pressed it could not be read: " + ex.Message + ")."; }
+            catch (Exception ex) { return "Play pressed (what pressed it could not be read: " + Failure.Why("Shell, what pressed Play", ex) + ")."; }
         }
 
         // ------------------------------------------------------------- pages
@@ -1152,6 +1195,11 @@ namespace Thornswood
             else if (i == PageNews) BuildNews();
             else if (i == PageDiag) BuildDiag();
             else if (i == PageGallery) BuildGalleryPage();
+            else if (i == PageSettings)
+            {
+                BuildMicrophoneSettings();
+                BuildOutputSettings();
+            }
 
             // The Play spotlight turns only on the Play page, so a page
             // change starts or stops it, the way the title video follows
@@ -1200,7 +1248,7 @@ namespace Thornswood
 
             HeaderFrames frames;
             try { frames = Art.HeaderVideo(); }
-            catch (Exception ex) { Stamp("Title band: the video did not play (" + ex.Message + "), the still picture stays"); return; }
+            catch (Exception ex) { Stamp("Title band: the video did not play (" + Failure.Why("Shell, the title band video", ex) + "), the still picture stays"); return; }
             if (frames == null) return;
 
             // The frame on screen. The decoding thread copies each finished
@@ -1223,7 +1271,7 @@ namespace Thornswood
             Action decide = delegate
             {
                 if (gone) return;
-                bool seen = win.IsVisible && page.IsVisible && win.WindowState != WindowState.Minimized && !playing;
+                bool seen = win.IsVisible && page.IsVisible && win.WindowState != WindowState.Minimized && !playing && !videoPaused;
                 if (seen) seenNow.Set(); else seenNow.Reset();
             };
 
@@ -1245,7 +1293,7 @@ namespace Thornswood
                     }
                     catch (Exception ex)
                     {
-                        string why = ex.Message;
+                        string why = Failure.Why("Shell, a title band frame", ex);
                         Dispatcher.UIThread.Post(delegate { drop(why); });
                         frames.Dispose();
                         return;
@@ -1334,19 +1382,19 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                Stamp("Menu music: could not copy the track out of the game folder (" + ex.Message + ")");
+                Stamp("Menu music: could not copy the track out of the game folder (" + Failure.Why("Shell, copying the menu track", ex) + ")");
                 return;
             }
             try
             {
                 double vol = Math.Max(0, Math.Min(100, cfg.MusicVolume)) / 100.0;
-                MenuMusic.Start(file, vol, cfg.BuildName, Icons.IconFile(), Stamp);
+                MenuMusic.Start(file, vol, cfg.BuildName, Icons.IconFile(), Stamp, cfg.AudioOutputId);
                 MusicDecide();
                 win.StateChanged += delegate { MusicDecide(); };
             }
             catch (Exception ex)
             {
-                Stamp("Menu music: " + ex.Message);
+                Stamp("Menu music: " + Failure.Why("Shell, starting the menu music", ex));
             }
         }
 
@@ -1394,7 +1442,9 @@ namespace Thornswood
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
                     galleryWho = who;
-                    galleryShots = (shots != null && shots.Count > 0) ? shots : null;
+                    galleryApproved = shots;
+                    galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
+                    if (galleryShots?.Count == 0) galleryShots = null;
                     galleryAt = -1;
                     PaintGalleryPage();
                     if (galleryShots == null) return;
@@ -1492,13 +1542,14 @@ namespace Thornswood
                     // A list that could not be read leaves the pictures as
                     // they are rather than hiding Play's card; one that was
                     // read keeps every picture already loaded.
-                    if (shots == null) shots = galleryShots;
-                    else Gallery.KeepLoaded(shots, galleryShots);
+                    if (shots == null) shots = galleryApproved;
+                    else Gallery.KeepLoaded(shots, galleryApproved);
+                    galleryApproved = shots;
                     // Keep Play's rotation in step with what the Gallery page
                     // just learnt, without forcing a turn mid-page.
-                    if (shots != null && shots.Count > 0)
+                    galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
+                    if (galleryShots?.Count > 0)
                     {
-                        galleryShots = shots;
                         if (galleryAt < 0 || galleryAt >= galleryShots.Count) galleryAt = -1;
                         if (galleryTimer == null)
                         {
@@ -1515,10 +1566,10 @@ namespace Thornswood
                     {
                         galleryShots = null;
                         galleryAt = -1;
+                        if (galleryTimer != null) galleryTimer.Stop();
                         if (galleryCard != null) galleryCard.IsVisible = false;
                     }
 
-                    galleryPending = pending;
                     PaintGalleryPage();
                     FillGalleryGrid(shots, pending, pendingBad);
                 }));
@@ -1592,29 +1643,29 @@ namespace Thornswood
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
-            var img = new Image();
-            img.Stretch = Stretch.UniformToFill;
-            img.HorizontalAlignment = HorizontalAlignment.Stretch;
-            img.VerticalAlignment = VerticalAlignment.Stretch;
-            RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
-            if (shot.Image != null) img.Source = shot.Image;
-            frame.Child = img;
-            stack.Children.Add(frame);
-
-            if (shot.Image == null && shot.ImageUrl != null && shot.ImageUrl.Length > 0)
+            if (GalleryVideo.IsVideo(shot.Name))
             {
-                Gallery.Shot hold = shot;
-                Image holdImg = img;
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    Bitmap bi = Gallery.Fetch(hold);
-                    if (bi == null) return;
-                    Dispatcher.UIThread.Post(new Action(delegate
-                    {
-                        if (holdImg != null) holdImg.Source = bi;
-                    }));
-                });
+                frame.Child = GalleryVideoButton(shot.Name, shot.By, false);
             }
+            else
+            {
+                var img = new Image();
+                img.Stretch = Stretch.UniformToFill;
+                img.HorizontalAlignment = HorizontalAlignment.Stretch;
+                img.VerticalAlignment = VerticalAlignment.Stretch;
+                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                if (shot.Image != null) img.Source = shot.Image;
+                frame.Child = img;
+                if (shot.Image == null && !string.IsNullOrEmpty(shot.ImageUrl))
+                {
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        Bitmap bi = Gallery.Fetch(shot);
+                        if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
+                    });
+                }
+            }
+            stack.Children.Add(frame);
 
             var meta = new StackPanel();
             meta.Margin = new Thickness(12, 10, 12, 12);
@@ -1669,8 +1720,33 @@ namespace Thornswood
         /// </summary>
         static string GalleryPictureName(string name, string by)
         {
-            string what = "the picture " + (name ?? "");
+            string what = (GalleryVideo.IsVideo(name) ? "the video " : "the picture ") + (name ?? "");
             return string.IsNullOrEmpty(by) ? what : what + " by " + by;
+        }
+
+        static Button GalleryVideoButton(string name, string by, bool pending)
+        {
+            var button = new Button
+            {
+                Theme = Look("Solid"),
+                Content = "Play video",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            AutomationProperties.SetName(button, "Play " + GalleryPictureName(name, by));
+            button.Click += delegate
+            {
+                try
+                {
+                    if (!GalleryVideo.TryShow(win, name, pending, out string error)) SayGallery(error);
+                }
+                catch (Exception ex)
+                {
+                    Swallow.Note("Shell, opening a gallery video", ex);
+                    SayGallery("Could not open the video player. Try again or play approved videos on the Gallery website.");
+                }
+            };
+            return button;
         }
 
         static Border BuildPendingCard(Gallery.Pending item)
@@ -1689,24 +1765,25 @@ namespace Thornswood
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
-            var img = new Image();
-            img.Stretch = Stretch.UniformToFill;
-            RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
-            if (item.Image != null) img.Source = item.Image;
-            frame.Child = img;
-            stack.Children.Add(frame);
-
             Gallery.Pending holdItem = item;
-            Image holdImg = img;
-            ThreadPool.QueueUserWorkItem(delegate
+            if (GalleryVideo.IsVideo(item.Name))
             {
-                Bitmap bi = Gallery.FetchPending(holdItem);
-                if (bi == null) return;
-                Dispatcher.UIThread.Post(new Action(delegate
+                frame.Child = GalleryVideoButton(item.Name, item.By, true);
+            }
+            else
+            {
+                var img = new Image();
+                img.Stretch = Stretch.UniformToFill;
+                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                if (item.Image != null) img.Source = item.Image;
+                frame.Child = img;
+                ThreadPool.QueueUserWorkItem(delegate
                 {
-                    if (holdImg != null) holdImg.Source = bi;
-                }));
-            });
+                    Bitmap bi = Gallery.FetchPending(holdItem);
+                    if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
+                });
+            }
+            stack.Children.Add(frame);
 
             var meta = new StackPanel();
             meta.Margin = new Thickness(12, 10, 12, 12);
@@ -1855,48 +1932,37 @@ namespace Thornswood
         static async void GalleryChooseFile()
         {
             var ask = new FilePickerOpenOptions();
-            ask.Title = "Choose pictures for the gallery";
+            ask.Title = "Choose pictures or videos for the gallery";
             ask.AllowMultiple = true;
             ask.FileTypeFilter = new[] {
-                new FilePickerFileType("Pictures") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif" } },
+                new FilePickerFileType("Pictures and videos") { Patterns = GalleryUpload.PickerPatterns() },
                 new FilePickerFileType("All files") { Patterns = new[] { "*.*" } } };
             IReadOnlyList<IStorageFile> picked;
             try { picked = await win.StorageProvider.OpenFilePickerAsync(ask); }
             catch (Exception ex) { Swallow.Note("Shell.GalleryChooseFile", ex); return; }
             if (picked == null || picked.Count == 0) return;
-            GalleryAddChosen(LocalPaths(picked));
+            GalleryAddChosen(GalleryLocalPaths(picked));
         }
 
-        /// <summary>
-        /// The paths on this PC of files picked or dropped. One that is not a
-        /// file on this PC (nothing Windows hands over is that) is left out.
-        /// </summary>
-        static List<string> LocalPaths(IEnumerable<IStorageItem> items)
+        static IEnumerable<(string Path, string Name)> GalleryLocalPaths(IEnumerable<IStorageItem> items)
         {
-            var paths = new List<string>();
             foreach (IStorageItem item in items)
-            {
-                string path = item.TryGetLocalPath();
-                if (!string.IsNullOrEmpty(path)) paths.Add(path);
-            }
-            return paths;
+                yield return (item.TryGetLocalPath(), item.Name);
         }
 
-        static bool GalleryAllowedPath(string path)
-        {
-            if (path == null || path.Length == 0) return false;
-            string ext = Path.GetExtension(path).ToLowerInvariant();
-            return ext == ".png" || ext == ".jpg" || ext == ".jpeg" ||
-                   ext == ".webp" || ext == ".gif";
-        }
-
-        static void GalleryAddChosen(System.Collections.IEnumerable paths)
+        static void GalleryAddChosen(IEnumerable<(string Path, string Name)> items)
         {
             if (galleryChosenPaths == null) galleryChosenPaths = new List<string>();
-            foreach (string path in paths)
+            var problems = new List<string>();
+            foreach (var item in items)
             {
-                if (!GalleryAllowedPath(path)) continue;
-                if (!File.Exists(path)) continue;
+                string path = item.Path;
+                string problem = GalleryUpload.FileProblem(path);
+                if (problem.Length > 0)
+                {
+                    problems.Add(item.Name + ": " + problem);
+                    continue;
+                }
                 bool have = false;
                 for (int i = 0; i < galleryChosenPaths.Count; i++)
                     if (string.Equals(galleryChosenPaths[i], path, StringComparison.OrdinalIgnoreCase))
@@ -1905,7 +1971,7 @@ namespace Thornswood
             }
             PaintGalleryChosen();
             PaintGalleryPage();
-            SayGallery("");
+            SayGallery(string.Join(Environment.NewLine, problems));
         }
 
         static void GalleryRemoveChosen(string path)
@@ -1926,12 +1992,13 @@ namespace Thornswood
             if (txtGalleryChosen != null)
                 txtGalleryChosen.Text = n == 0 ? "No file chosen"
                     : (n == 1 ? Path.GetFileName(galleryChosenPaths[0])
-                              : (n + " pictures chosen"));
+                              : (n + " files chosen"));
             if (n == 0) return;
 
             for (int i = 0; i < galleryChosenPaths.Count; i++)
             {
                 string path = galleryChosenPaths[i];
+                bool video = GalleryUpload.IsVideo(path);
                 var row = new Border();
                 row.Theme = Look("Slab");
                 row.Padding = new Thickness(8, 8, 8, 8);
@@ -1946,15 +2013,27 @@ namespace Thornswood
                 thumb.Width = 56; thumb.Height = 56;
                 thumb.ClipToBounds = true;
                 thumb.Background = Res("Line");
-                var img = new Image();
-                img.Stretch = Stretch.UniformToFill;
-                try
+                if (video)
                 {
-                    using (FileStream fs = File.OpenRead(path))
-                        img.Source = Bitmap.DecodeToWidth(fs, 112);
+                    var kind = new TextBlock();
+                    kind.Theme = Look("Small");
+                    kind.Text = "Video";
+                    kind.HorizontalAlignment = HorizontalAlignment.Center;
+                    kind.VerticalAlignment = VerticalAlignment.Center;
+                    thumb.Child = kind;
                 }
-                catch (Exception ex) { Swallow.Note("Shell.PaintGalleryChosen thumb", ex); }
-                thumb.Child = img;
+                else
+                {
+                    var img = new Image();
+                    img.Stretch = Stretch.UniformToFill;
+                    try
+                    {
+                        using (FileStream fs = File.OpenRead(path))
+                            img.Source = Bitmap.DecodeToWidth(fs, 112);
+                    }
+                    catch (Exception ex) { Swallow.Note("Shell.PaintGalleryChosen thumb", ex); }
+                    thumb.Child = img;
+                }
                 Grid.SetColumn(thumb, 0);
                 grid.Children.Add(thumb);
 
@@ -1986,7 +2065,7 @@ namespace Thornswood
                 alt.Margin = new Thickness(0, 6, 0, 0);
                 alt.Padding = new Thickness(10, 6, 10, 6);
                 alt.MaxLength = GalleryAlt.Most;
-                alt.PlaceholderText = "What the picture shows, in a few words";
+                alt.PlaceholderText = video ? "What the video shows, in a few words" : "What the picture shows, in a few words";
                 AutomationProperties.SetName(alt, "Description of " + Path.GetFileName(path) + ", required");
                 string had;
                 alt.Text = galleryAlts.TryGetValue(path, out had) ? had : "";
@@ -1999,7 +2078,7 @@ namespace Thornswood
                 var rem = new Button();
                 rem.Theme = Look("Ghost");
                 rem.Content = "Remove";
-                AutomationProperties.SetName(rem, "Remove " + Path.GetFileName(path) + " from the pictures to send");
+                AutomationProperties.SetName(rem, "Remove " + Path.GetFileName(path) + " from the files to send");
                 rem.Padding = new Thickness(10, 4, 10, 4);
                 rem.VerticalAlignment = VerticalAlignment.Center;
                 string hold = path;
@@ -2028,7 +2107,7 @@ namespace Thornswood
                 galleryDrop.Background = new SolidColorBrush(Color.FromArgb(0x8C, 0x0B, 0x0E, 0x0A));
                 IStorageItem[] files = e.DataTransfer == null ? null : e.DataTransfer.TryGetFiles();
                 if (files == null || files.Length == 0) return;
-                GalleryAddChosen(LocalPaths(files));
+                GalleryAddChosen(GalleryLocalPaths(files));
             });
             galleryDrop.PointerReleased += delegate (object s, PointerReleasedEventArgs e)
             {
@@ -2060,12 +2139,11 @@ namespace Thornswood
             }
             if (galleryChosenPaths == null || galleryChosenPaths.Count == 0)
             {
-                SayGallery("Choose a picture to send first.");
+                SayGallery("Choose a picture or video to send first.");
                 return;
             }
             string[] paths = galleryChosenPaths.ToArray();
-            // Every picture its own description, before anything goes (#4575).
-            // The first one without says which picture and why.
+            // Every file needs its own description before anything goes (#4575).
             string[] alts = new string[paths.Length];
             for (int i = 0; i < paths.Length; i++)
             {
@@ -2083,7 +2161,7 @@ namespace Thornswood
             if (btnGallerySend != null) btnGallerySend.IsEnabled = false;
             SayGallery(paths.Length == 1
                 ? "Sending that to thornswood.net..."
-                : ("Sending " + paths.Length + " pictures to thornswood.net..."));
+                : ("Sending " + paths.Length + " files to thornswood.net..."));
 
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -2095,7 +2173,7 @@ namespace Thornswood
                     string copyBad;
                     string bad = Gallery.Submit(paths[i], by, note, alts[i], out copyBad);
                     if (bad.Length == 0) ok++;
-                    else if (firstBad.Length == 0) firstBad = bad;
+                    else if (firstBad.Length == 0) firstBad = Path.GetFileName(paths[i]) + ": " + bad;
                     if (copyBad.Length > 0 && firstCopy.Length == 0) firstCopy = copyBad;
                 }
                 // A smaller copy that did not go (#3218) is said after the rest.
@@ -2110,7 +2188,7 @@ namespace Thornswood
                         if (boxGalleryNote != null) boxGalleryNote.Text = "";
                         SayGallery((ok == 1
                             ? "Sent. It is waiting for staff to Accept it onto the gallery."
-                            : ("Sent " + ok + " pictures. They are waiting for staff to Accept.")) + copyNote);
+                            : ("Sent " + ok + " files. They are waiting for staff to Accept.")) + copyNote);
                         BuildGalleryPage();
                     }
                     else if (ok > 0)
@@ -2212,12 +2290,7 @@ namespace Thornswood
         {
             if (shot == null || shot.Image == null) return;
             if (galleryImage != null)
-            {
-                galleryImage.Stretch = Stretch.UniformToFill;
-                galleryImage.HorizontalAlignment = HorizontalAlignment.Stretch;
-                galleryImage.VerticalAlignment = VerticalAlignment.Stretch;
                 galleryImage.Source = shot.Image;
-            }
             if (galleryBy != null)
                 galleryBy.Text = (shot.By != null && shot.By.Length > 0)
                     ? "By " + shot.By
@@ -2228,14 +2301,17 @@ namespace Thornswood
 
         /// <summary>
         /// Runs the Play spotlight rotation only when the Play page is up, the
-        /// window is not minimised and no game is running.
+        /// window is not minimised and no game is running, and never while the
+        /// person paused it or has the pointer or keyboard focus on it (#4133,
+        /// ShellPlayPause.cs).
         /// </summary>
         static void GalleryDecide()
         {
             if (galleryTimer == null || galleryShots == null) return;
             bool seen = win.IsVisible && pages != null && pages[PagePlay] != null &&
                         pages[PagePlay].IsVisible &&
-                        win.WindowState != WindowState.Minimized && !playing;
+                        win.WindowState != WindowState.Minimized && !playing &&
+                        !galleryPaused && !GalleryHeld();
             if (seen) { if (!galleryTimer.IsEnabled) galleryTimer.Start(); }
             else { if (galleryTimer.IsEnabled) galleryTimer.Stop(); }
         }
@@ -2346,7 +2422,7 @@ namespace Thornswood
             win.AddHandler(InputElement.KeyDownEvent, delegate (object s, KeyEventArgs e)
             {
                 lastKeyDown = e.Key;
-                lastKeyDownAt = DateTime.Now;
+                lastKeyDownAt = Stopwatch.GetTimestamp();
                 lastKeyModifiers = e.KeyModifiers;
                 lastInput = "keyboard";
             }, RoutingStrategies.Tunnel, true);
@@ -2376,6 +2452,7 @@ namespace Thornswood
                 StartPlay();
             };
             if (buttonDiscord != null) buttonDiscord.Click += delegate { ConnectDiscord(); };
+            if (buttonDiscordOut != null) buttonDiscordOut.Click += delegate { SignOutDiscord(); };
 
             // The card above Play and Settings' button are one button in two
             // places (#3201). The card's used to run the update whatever the
@@ -2420,7 +2497,7 @@ namespace Thornswood
                         "Thornswood Dev", Ask.Icon.Question);
                     if (!r) return;
                     try { Log(DevBuild.RemoveSelf()); }
-                    catch (Exception ex) { Log("Could not remove the dev build: " + ex.Message); return; }
+                    catch (Exception ex) { Log("Could not remove the dev build: " + Failure.Say("Shell, removing the dev build", ex)); return; }
                     try { Voice.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
                     Quit();
                 };
@@ -2540,7 +2617,24 @@ namespace Thornswood
                 // Not while Skyrim is being closed. Play or the update that
                 // asked for it carries on once it is gone, window or no window.
                 // The launcher ending itself (Quit) is not asked either.
-                if (!quitting && waitDepth > 0) { e.Cancel = true; Log("Wait for Skyrim to finish closing."); return; }
+                // What is running is said as it is: the line used to blame
+                // Skyrim for every wait, the scan after an update among them
+                // (#6129). An update that has to close the launcher closes it
+                // the moment the last wait ends (LetWindowGo); before, its
+                // close was dropped here and the launcher sat on Updating.
+                if (!quitting && waitDepth > 0)
+                {
+                    e.Cancel = true;
+                    string doing = stallDoing;
+                    if (Velo.Staged)
+                    {
+                        closeWhenWaitsEnd = true;
+                        Log("The update goes in as soon as the launcher has finished " + (string.IsNullOrEmpty(doing) ? "what it is doing" : doing) + ".");
+                    }
+                    else
+                        Log("Wait for the launcher to finish " + (string.IsNullOrEmpty(doing) ? "what it is doing" : doing) + ", then close it.");
+                    return;
+                }
                 if (!quitting && playing)
                 {
                     bool r = Ask.YesNo(
@@ -2598,12 +2692,12 @@ namespace Thornswood
                     int parked = Keep.Unpark();
                     if (parked > 0) Log("Put back " + parked + " parked " + (parked == 1 ? "plugin" : "plugins") + " from another server or build now that " + cfg.BuildName + " has closed.");
                 }
-                Stats.StoppedPlaying(playStartedAt);
+                Stats.StoppedPlaying(Stopwatch.GetElapsedTime(playStartedAt));
                 // The other end of the session for the site's log: how long it
                 // ran, who was played, and why it stopped (a quit: the launcher
                 // closes no game for an update since #5608). Off this thread and wrapped: the game has already closed and
                 // nothing here is worth a wait on a network.
-                double ranFor = (DateTime.Now - playStartedAt).TotalMinutes;
+                double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
                 int playedAs = chosenId;
                 // Against the character, not just the install. Skyrim keeps its
                 // own play time inside the save, and under SkyMP the character
@@ -2613,15 +2707,15 @@ namespace Thornswood
                 // character is whoever the menu's choice file named this
                 // session; 0 when it never did, and then nothing is counted.
                 // Since its pick, when Change character came first (#3128).
-                TimeSpan counted = DateTime.Now - PlayCountedFrom();
+                TimeSpan counted = Stopwatch.GetElapsedTime(PlayCountedFrom());
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     try { Chars.AddPlaytime(playedAs, counted); }
-                    catch (Exception ex) { PresenceLog("Could not add the play time of character " + playedAs + ": " + ex.Message); }
+                    catch (Exception ex) { PresenceLog("Could not add the play time of character " + playedAs + ": " + Failure.Say("Shell, play time of " + playedAs, ex, "thornswood.net")); }
                     // The settings as the game left them, to the Discord
                     // account that keeps them (#5939).
                     try { YourSettings.SendBack(); }
-                    catch (Exception ex) { PresenceLog("Your settings were not sent to your Discord account: " + ex.Message); }
+                    catch (Exception ex) { PresenceLog("Your settings were not sent to your Discord account: " + Failure.Say("Shell, sending settings", ex, "thornswood.net")); }
                     try { Discord.SessionEnd(playedAs, ranFor, "quit"); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
                     // Then the logs, on the same thread so they go after the
                     // row they attach to exists. This is the only moment they
@@ -2634,8 +2728,8 @@ namespace Thornswood
                 BuildStatRow();
                 btnPlay.Content = "PLAY";
                 btnQuitGame.IsVisible = false;
-                gameClosedAt = DateTime.Now;
-                Log("Game closed after " + (int)(DateTime.Now - playStartedAt).TotalMinutes + " minutes. Your Windows Skyrim folders are back to normal.");
+                gameClosedAt = Stopwatch.GetTimestamp();
+                Log("Game closed after " + (int)Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes + " minutes. Your Windows Skyrim folders are back to normal.");
                 {
                     // Where the crash log is, and the snapshot when the
                     // person turned snapshots on (#2626). A snapshot is shown
@@ -2647,7 +2741,7 @@ namespace Thornswood
                     // takes minutes.
                     bool keptAtPlay = CrashDump.AppliedAtPlay;
                     string keptIn = CrashDump.KeptIn(cfg);
-                    DateTime crashSince = playStartedAt;
+                    DateTime crashSince = playStartedUtc;
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         string snapshot = null, crashed = null;
@@ -2748,7 +2842,7 @@ namespace Thornswood
                 DateTime started;
                 try { started = p.StartTime; }
                 catch { continue; }
-                if ((DateTime.Now - started).TotalSeconds < seconds) { young = true; break; }
+                if ((DateTime.UtcNow - started.ToUniversalTime()).TotalSeconds < seconds) { young = true; break; }
             }
             foreach (Process p in ps) { try { p.Dispose(); } catch (Exception ex) { Swallow.Note("Shell.JustStarted, dispose", ex); } }
             return young;
@@ -2757,7 +2851,7 @@ namespace Thornswood
         static void Open(string path)
         {
             try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
-            catch (Exception ex) { Log("Could not open it: " + ex.Message); }
+            catch (Exception ex) { Log("Could not open it: " + Failure.Say("Shell, opening a file", ex)); }
         }
 
         // ------------------------------------------------------------- checks
@@ -2773,7 +2867,16 @@ namespace Thornswood
             // every time it checks, it should just update in place if numbers
             // change". Only a row whose text or colour actually differs is
             // touched now, so an unchanged pass moves nothing on screen.
-            List<Check> checks = Checks.All(cfg);
+            //
+            // The build and the collection revision come first, so the rows
+            // judge the same reading the card above Play does (#6944): the
+            // Mods row fails for a collection behind or ahead of the server,
+            // which holds Play, and the Ready card says so. The comment where
+            // they are used, below, says why each is read the way it is.
+            bool wrongBuild = Downgrade.Needed(cfg);
+            // One current observation per draw, with no stale cache between draws.
+            int collectionRevision = updateBar != null && btnInstallNow != null && !wrongBuild ? Checks.CollectionRevision(cfg) : 0;
+            List<Check> checks = Checks.All(cfg, collectionRevision);
             bool all = true;
             var blocking = new List<Check>();
             foreach (Check c in checks)
@@ -2840,9 +2943,9 @@ namespace Thornswood
             // moved on after Thornswood's own folder was made no longer brings
             // the card up: the folder holds 1.6.1170 itself and follows Vortex
             // whatever build the Steam copy is on.
-            bool wrongBuild = Downgrade.Needed(cfg);
-            // One current observation per draw, with no stale cache between draws.
-            int collectionRevision = updateBar != null && btnInstallNow != null && !wrongBuild ? Checks.CollectionRevision(cfg) : 0;
+            //
+            // wrongBuild and collectionRevision are read at the top, before the
+            // rows (#6944).
             if (updateBar != null && btnInstallNow != null && ModsMissing(collectionRevision) && !wrongBuild)
             {
                 ShowCollectionBar(collectionRevision);
@@ -2867,10 +2970,11 @@ namespace Thornswood
                 if (unsure && (collectionNoteUp || !updateBar.IsVisible))
                 {
                     txtUpdateTitle.Text = "Your mods could not be confirmed";
-                    txtUpdateNote.Text =
-                        "The launcher could not read which revision of the Thornswood collection " +
-                        "Vortex has installed. If you have not installed it, or are not sure, open " +
-                        "the collection and let Vortex install or update it. Play is not held for this.";
+                    txtUpdateNote.Text = Checks.CollectionStateLocked
+                        ? VortexOpenNote(collectionRevision)
+                        : "The launcher could not read which revision of the Thornswood collection " +
+                          "Vortex has installed. If you have not installed it, or are not sure, open " +
+                          "the collection and let Vortex install or update it. Play is not held for this.";
                     InstallLabel(CollectionButtonText(collectionRevision));
                     btnInstallNow.IsEnabled = true;
                     updateBar.IsVisible = true;
@@ -2901,6 +3005,7 @@ namespace Thornswood
             // Vortex (ShellVortexWatch.cs, #5136), which draws it again only
             // when Vortex's answer moves away from this.
             collectionDrawn = CollectionKey(collectionRevision, CollectionProblem(collectionRevision));
+            SayCollectionHold(collectionRevision);
 
             // Wrong Skyrim build: the one thing on this page with a button that
             // fixes it. Below the update bar in priority, because an update can
@@ -3270,7 +3375,7 @@ namespace Thornswood
                 psi.UseShellExecute = true;
                 Process.Start(psi);
             }
-            catch (Exception ex) { Log("Could not open the folder: " + ex.Message); }
+            catch (Exception ex) { Log("Could not open the folder: " + Failure.Say("Shell, opening a folder", ex)); }
         }
 
         // ------------------------------------------------------------- settings
@@ -3887,7 +3992,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                Log("Could not delete the crash snapshot " + snapshot + ": " + ex.Message);
+                Log("Could not delete the crash snapshot " + snapshot + ": " + Failure.Say("Shell, deleting a crash snapshot", ex, snapshot));
             }
         }
 
@@ -4210,7 +4315,7 @@ namespace Thornswood
                     st = new Standing();
                     st.Ok = false;
                     st.Why = "offline";
-                    st.Message = "Could not reach thornswood.net: " + ex.Message;
+                    st.Message = "Could not reach thornswood.net: " + Failure.Say("Shell, checking in", ex, "thornswood.net");
                 }
 
                 Dispatcher.UIThread.Post(new Action(delegate
@@ -4234,7 +4339,7 @@ namespace Thornswood
                         if (!st.Dev)
                         {
                             Ask.Tell(
-                                "The dev build is for the staff roles: Owner, Dev, Gamemaster, Moderator and Loremaster. Your account does not have one; ask Patrick if you need it.",
+                                "The dev build is for the staff roles, and your account does not have one. Ask Patrick if you need it.",
                                 "Thornswood", Ask.Icon.Warning);
                             return;
                         }
@@ -4282,7 +4387,7 @@ namespace Thornswood
         {
             if (playing) { Log("Quit the game first."); return; }
             try { Log(DevBuild.Switch(cfg, channel)); }
-            catch (Exception ex) { Log("Could not switch to " + channel + ": " + ex.Message); return; }
+            catch (Exception ex) { Log("Could not switch to " + channel + ": " + Failure.Say("Shell, switching to " + channel, ex)); return; }
             // What the old channel offered is not this one's.
             pendingLauncher = null;
             updateTried = null;
@@ -4453,8 +4558,9 @@ namespace Thornswood
             catch (Exception ex)
             {
                 btnUninstall.IsEnabled = true;
-                Log("Uninstall stopped: " + ex.Message);
-                Ask.Tell(ex.Message + "\n\nNothing was removed.",
+                string stopped = Failure.Say("Shell, uninstall", ex);
+                Log("Uninstall stopped: " + stopped);
+                Ask.Tell(stopped + "\n\nNothing was removed.",
                                 "Thornswood", Ask.Icon.Warning);
                 return;
             }
@@ -4565,7 +4671,7 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    string why = ex.Message;
+                    string why = Failure.Why("Shell, uninstall step", ex);
                     Dispatcher.UIThread.Post(new Action(delegate
                     {
                         Log("Could not put the client runtime back: " + why);
@@ -4631,16 +4737,14 @@ namespace Thornswood
                 // and ahead are different problems and get different words:
                 // behind means update, ahead means the server has not caught
                 // up with you yet and Play will refuse you on the load order.
+                //
+                // The comparison is Checks.RevisionProblem, which the Mods row
+                // makes too (#6944), so the row cannot be green while this
+                // holds Play.
                 int mine = revision < 0 ? Checks.CollectionRevision(cfg) : revision;
-                int wants = Updater.ServerCollectionRevision;
-                if (mine > 0 && wants > 0)
-                {
-                    if (mine < wants) return "stale";
-                    if (mine > wants) return "ahead";
-                }
+                return Checks.RevisionProblem(mine, Updater.ServerCollectionRevision);
             }
             catch { return ""; }
-            return "";
         }
 
         static bool ModsMissing(int revision = -1)
@@ -4657,6 +4761,11 @@ namespace Thornswood
         /// True when CollectionProblem found nothing wrong only because it could
         /// not read which collection revision Vortex installed (Djinn, 2 Oct).
         /// </summary>
+        ///
+        /// Read while Vortex is open, a revision is the one Vortex had when it
+        /// opened (Checks.CollectionStateLocked): the server's own revision
+        /// confirms the mods, and any other stays unconfirmed until Vortex
+        /// closes, because the change may have been made in Vortex since.
         static bool CollectionUnconfirmed(int revision = -1)
         {
             if (string.IsNullOrEmpty(cfg.CollectionUrl)) return false;
@@ -4664,7 +4773,8 @@ namespace Thornswood
             {
                 if (revision < 0) revision = Checks.CollectionRevision(cfg);
                 if (CollectionProblem(revision).Length > 0) return false;
-                return revision <= 0;
+                int wants = Updater.ServerCollectionRevision;
+                return revision <= 0 || (Checks.CollectionStateLocked && wants > 0 && revision != wants);
             }
             catch (Exception ex) { Swallow.Note("Shell.CollectionUnconfirmed", ex); return false; }
         }
@@ -4685,7 +4795,12 @@ namespace Thornswood
                 int mine = revision;
                 int wants = Updater.ServerCollectionRevision;
                 txtUpdateTitle.Text = "Your mods need updating";
-                txtUpdateNote.Text =
+                if (OwnGame.FromMods)
+                    txtUpdateNote.Text =
+                        "The server was built against collection revision " + wants + " and the mods in Mod Organizer 2 are on " + mine +
+                        ", so part of what the server expects is not installed. Update installs revision " + wants + " in place of " + mine +
+                        " and keeps each mod settings file you changed.";
+                else txtUpdateNote.Text =
                     "The server was built against collection revision " + wants + " and this copy is on " + mine +
                     ", so part of what the server expects is not installed. The button brings Vortex " +
                     "forward: open Collections there and press Update on the Thornswood collection, which " +
@@ -4710,7 +4825,11 @@ namespace Thornswood
             else
             {
                 txtUpdateTitle.Text = "Your mods are not installed yet";
-                txtUpdateNote.Text =
+                if (OwnGame.FromMods)
+                    txtUpdateNote.Text =
+                        "The install of Thornswood's mods into Mod Organizer 2 in " + OwnGame.ModsFolder + " has not finished. " +
+                        "The button goes on from where it stopped; every file it has is kept.";
+                else txtUpdateNote.Text =
                     "Thornswood's mods are a collection on Nexus, and Vortex installs them into a " +
                     "profile of its own, so the Skyrim you already play is left alone. Nothing else " +
                     "here comes right until that is done, updates included.";
@@ -4770,13 +4889,18 @@ namespace Thornswood
         /// </summary>
         static void OpenCollection()
         {
+            // The mods come from the launcher's own Mod Organizer 2 (#6244):
+            // the button installs, updates or stops that install.
+            if (OwnGame.FromMods) { InstallModlist(); return; }
             int mine = Checks.CollectionRevision(cfg);
             string command = Checks.NxmCommand();
             try
             {
-                if (mine > 0)
+                if (mine > 0 || Checks.CollectionStateLocked)
                 {
-                    Log(UpdateInVortexLine(mine));
+                    Log(Checks.CollectionStateLocked
+                        ? "Vortex is open, so finish the Thornswood collection there. The launcher reads it again by itself once Vortex closes."
+                        : UpdateInVortexLine(mine));
                     string exe = Checks.VortexExe(command);
                     if (exe.Length > 0) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
                     else LogOnly("Vortex does not answer Nexus links on this machine, so the launcher does not know where it is; open it yourself.");
@@ -4795,7 +4919,26 @@ namespace Thornswood
                     LogOnly("Vortex does not answer Nexus links on this machine, so the collection opens on the site.");
                 Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
             }
-            catch (Exception ex) { Log("Could not open the collection: " + ex.Message); }
+            catch (Exception ex) { Log("Could not open the collection: " + Failure.Say("Shell, opening the collection", ex, "Vortex")); }
+        }
+
+        /// <summary>
+        /// The note above Play while Vortex is open (Checks.CollectionStateLocked):
+        /// what Vortex had when it opened, and that anything done in Vortex
+        /// since is read once it closes. Before this, the note said only that
+        /// Vortex held its database and offered the revision's download, so
+        /// somebody who had the collection installed was sent to download it
+        /// again (29 Nov, #get-help).
+        /// </summary>
+        static string VortexOpenNote(int mine)
+        {
+            int wants = Updater.ServerCollectionRevision;
+            string had = mine > 0
+                ? "revision " + mine + " of the Thornswood collection" + (wants > 0 ? ", and the server's is revision " + wants : "")
+                : "no Thornswood collection";
+            return "Vortex is open, and until it closes the launcher can read only what Vortex had when it opened: " + had + ". " +
+                   "If you installed or updated the collection in Vortex since, there is nothing more to do; the launcher reads it again the moment Vortex closes. " +
+                   "If not, do it in Vortex. Play is not held for this.";
         }
 
         /// <summary>
@@ -4823,6 +4966,11 @@ namespace Thornswood
         {
             int mine = revision < 0 ? Checks.CollectionRevision(cfg) : revision;
             int wants = Updater.ServerCollectionRevision;
+            if (OwnGame.FromMods) return ModlistButtonText(mine);
+            // Vortex is open, and what it did since it opened is not readable
+            // yet: the collection may be installed or updated there already,
+            // so the button goes to Vortex, never to a download.
+            if (Checks.CollectionStateLocked) return "Open Vortex";
             if (mine > 0) return wants > mine ? "Update in Vortex" : "Open Vortex";
             return wants > 0 ? "Open revision " + wants : "Open the collection";
         }
@@ -4833,11 +4981,14 @@ namespace Thornswood
         /// "the collection is not installed yet" for all three cases, which
         /// was wrong for a copy behind the server and for one ahead of it.
         /// </summary>
-        static string[] CollectionWait()
+        static string[] CollectionWait(int revision = -1)
         {
-            int mine = 0;
-            try { mine = Checks.CollectionRevision(cfg); }
-            catch (Exception ex) { Swallow.Note("Shell.CollectionWait", ex); }
+            int mine = revision < 0 ? 0 : revision;
+            if (revision < 0)
+            {
+                try { mine = Checks.CollectionRevision(cfg); }
+                catch (Exception ex) { Swallow.Note("Shell.CollectionWait", ex); }
+            }
             int wants = Updater.ServerCollectionRevision;
             string problem = CollectionProblem(mine);
             if (problem == "stale")
@@ -4847,6 +4998,47 @@ namespace Thornswood
                 return new[] { "The collection here is on revision " + mine + ", ahead of the server's " + wants + ".",
                                "for the server to be rebuilt on revision " + mine };
             return new[] { "The collection is not installed yet.", "for it to be installed" };
+        }
+
+        /// <summary>
+        /// What launcher.log last said about Play waiting on the mods (#6944):
+        /// the wait it named (CollectionKey and the server's revision), or ""
+        /// when it named none or said the wait was over.
+        /// </summary>
+        static string collectionHoldSaid = "";
+
+        /// <summary>
+        /// launcher.log's account of Play waiting on the mods (#6944): a line
+        /// when the wait starts, saying why and what it waits for; another when
+        /// either revision moves while it waits; and one when it ends.
+        ///
+        /// Play is held on collectionBarUp (DrawStatus), and nothing wrote
+        /// that down. On 26 Nov, on One, Play said UPDATE THE MODS FIRST for
+        /// 15 minutes, with Vortex on revision 11 and the server on 12, and
+        /// launcher.log had no line that said Play was held or why, so the log
+        /// alone could not explain the wait. DrawStatus calls this on every
+        /// draw, with its one reading of the revision, and it writes only when
+        /// what it would say changes.
+        ///
+        /// It replaces the line VortexChanged wrote when the revision moved
+        /// and the card stayed up, which said the same thing from one of the
+        /// ways the wait can change.
+        /// </summary>
+        static void SayCollectionHold(int revision)
+        {
+            int wants = Updater.ServerCollectionRevision;
+            string now = collectionBarUp ? CollectionKey(revision, CollectionProblem(revision)) + "|" + wants : "";
+            if (now == collectionHoldSaid) return;
+            collectionHoldSaid = now;
+            if (now.Length > 0)
+            {
+                string[] wait = CollectionWait(revision);
+                LogOnly(wait[0] + " Play waits " + wait[1] + ".");
+                return;
+            }
+            LogOnly(revision > 0 && revision == wants
+                ? "Play no longer waits on the mods: the collection here is on revision " + revision + ", the one the server was built against."
+                : "Play no longer waits on the mods.");
         }
 
         /// <summary>What Play says when a press reaches it with the collection card up (#4115).</summary>

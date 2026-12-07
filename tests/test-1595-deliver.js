@@ -14,9 +14,12 @@
 // What is checked: the server marks the person you carry a letter for on
 // the near list (`d`, from lettersCarried); the prompt draws Hand over the
 // letter only then, and its key sends /deliver with their form id; Write a
-// letter on the board panel sends /letter with the name in quotes; the
-// server's own lines and every help list stop naming /letter and /deliver;
-// and the lines the panel and the prompt send still post and deliver.
+// letter on the board panel sends the private submission with the profile
+// id of the friend picked (#4834); the server's own lines and every help
+// list stop naming /letter and /deliver; and the lines the panel and the
+// prompt send still post and deliver. The mark and the hand over follow the
+// character the letter is for, by profile: another with the same name is
+// never marked (#4834).
 //
 // The real functions, lifted out of game/gamemode.js and
 // game/plugins/thornswood-front.js, over a pretend engine. Read only.
@@ -42,7 +45,7 @@ function attempt(what, f) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end) {
   const a = src.indexOf(start);
@@ -59,7 +62,7 @@ const prop = slice(gm, '// ==== thornswood property ====', '// ==== end thornswo
 const SOCIAL = slice(gm, '// ==== thornswood social:', '// ==== end thornswood social ====');
 const character = slice(gm, '// ==== thornswood character ====', '// ==== end thornswood character ====');
 yes('the property, social and character blocks are in the gamemode', !!prop && !!SOCIAL && !!character);
-if (!prop || !SOCIAL || !character) { done(); }
+if (!prop || !SOCIAL || !character) { done(); return; }
 
 function fn(name) {
   const head = '\n  function ' + name + '(';
@@ -68,10 +71,13 @@ function fn(name) {
   const b = prop.indexOf('\n  }\n', a + 1);
   return b < 0 ? null : prop.slice(a + 1, b + 4);
 }
-const NAMES = ['takeGold', 'payOut', 'payHeld', 'sealed', 'nameIs', 'postWords', 'post', 'board', 'take',
+const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
+               'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach', 'lettersCarried',
                'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
-               'haulTenth', 'haulText'];
+               'haulTenth', 'haulText',
+               // Who is in the world, for the tick that pays what is owed into a pack (#4258).
+               'profileOf', 'onlineActorOf'];
 const lifted = {};
 const missing = [];
 NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n); } });
@@ -81,6 +87,7 @@ const fees = slice(prop, '  var NOTICE_FEE = ', 'var LETTER_REACH = 700;');
 const holds = slice(prop, '  var LEDGER_HOLDS = [', '];');
 // The company's cut of a haul is its terms now (#512, #2695), read by the company terms block.
 const COMPANY = require('./fixtures/company-block').companyApi(gm);
+const PACK_FIRST = require('./fixtures/pack-first');
 const reads = slice(prop, '  var boardReads = ', ';');
 const seeding = (function () {
   const a = prop.indexOf('  var BOARD_REACH = 400;');
@@ -90,7 +97,7 @@ const seeding = (function () {
 const chargenLine = gm.split('\n').find(function (l) { return l.indexOf('const CHARGEN = ') === 0; });
 const PASSAGES = chargenLine ? JSON.parse(chargenLine.slice('const CHARGEN = '.length).replace(/;$/, '')).towns : null;
 yes('the fees, the ledgers, the seeding and the town table read', !!fees && !!holds && !!COMPANY && !!reads && !!seeding && !!PASSAGES);
-if (missing.length || !fees || !holds || !COMPANY || !reads || !seeding || !PASSAGES) { done(); }
+if (missing.length || !fees || !holds || !COMPANY || !reads || !seeding || !PASSAGES) { done(); return; }
 
 const GOLD = 15;
 const TAMRIEL = '3c:Skyrim.esm';
@@ -137,6 +144,8 @@ function world() {
       }
     }
   };
+  // A post takes out of the pack through packFirst, with receipts (#4901).
+  PACK_FIRST.receipts(w.mp);
   return w;
 }
 
@@ -166,13 +175,16 @@ function boot(w) {
     reads, holds, fees, seeding,
     'function save() { }',
     'function refreshPanel() { }',
+    (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
     'function cancelHaul() { return true; }', 'function haulCmd() { return true; }',
     ['deeds', 'setLock', 'mold', 'moldHere', 'cutKey', 'here', 'claim', 'officeCmd',
      'evict', 'boxCmd', 'rentCmd', 'sleepHere'].map(function (n) { return 'function ' + n + '() { return true; }'; }).join('\n')
   ];
   NAMES.forEach(function (n) { body.push(lifted[n]); });
-  body.push('return { boards: boards, notices: function () { return notices; }, command: command, ' +
-            'lettersCarried: lettersCarried, funds: function () { return funds; } };');
+  // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
+  body.push(PACK_FIRST.pieces(prop));
+  body.push('return { packTick: packTick, boards: boards, notices: function () { return notices; }, command: command, ' +
+            'lettersCarried: lettersCarried, submitBoard: submitBoard, funds: function () { return funds; } };');
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', body.join('\n'));
   const api = make(reg, w.mp, function () { }, function (k, fb) { return fb; }, PASSAGES, ctx, function () { return false; });
   ctx.__thornswoodProperty = { lettersCarried: api.lettersCarried };
@@ -183,8 +195,24 @@ function boot(w) {
     const said = [];
     const to = function (pid, m) { api.every.push(m); if (pid === p.pid) { said.push(m); } };
     const answered = api.command(parts[0].toLowerCase(), parts, p.actor, p.pid, to);
+    // What a word owes into a pack lands on the server's next tick (#4258).
+    api.packTick();
     return answered ? said.join('\n') : null;
   };
+  /* Write a letter on the panel (#4834): the submission with the profile id the pick sends. */
+  let request = 0;
+  api.letter = function (p, to, words) {
+    const said = [];
+    const tell = function (pid, m) { api.every.push(m); if (pid === p.pid) { said.push(m); } };
+    request++;
+    const id = ('0'.repeat(32) + request.toString(16)).slice(-32);
+    const owner = [p.pid, w.mp.getDescFromId(p.actor), w.mp.getActorRuntimeIdentity(p.actor)];
+    api.submitBoard(['letter', id, 'whiterun', owner, String(to.pid), words], p.actor, p.pid, tell);
+    api.packTick();
+    return said.join('\n');
+  };
+  /* Two people become friends, through the real social block (#7476). */
+  api.befriend = function (a, b) { ctx.__thornswoodSocial.befriend(a.actor, b.actor); };
   /* What the near list tells `p` about `them`, after one tick. */
   api.near = function (p, them) {
     ctx.__thornswoodSocial.nearTick();
@@ -199,37 +227,42 @@ const BOB = { actor: 0xff000102, pid: 102, name: 'Bob', gold: 10 };
 const LYDIA = { actor: 0xff000103, pid: 103, name: 'Lydia Stormblade', gold: 0 };
 const CYRUS = { actor: 0xff000104, pid: 104, name: 'Cyrus', gold: 50 };
 const LYLE = { actor: 0xff000105, pid: 105, name: 'Lyle', gold: 0 };
+// Another character with Lydia's name (#4834).
+const TWIN = { actor: 0xff000106, pid: 106, name: 'Lydia Stormblade', gold: 0 };
 
 // ------------------------------------------------- what the server marks
 attempt('who carries a letter for whom', function () {
   const w = world();
-  [ALICE, BOB, LYDIA, CYRUS, LYLE].forEach(w.add);
+  [ALICE, BOB, LYDIA, CYRUS, LYLE, TWIN].forEach(w.add);
   const s = boot(w);
-  yes('M1 nobody carries anything on an empty board', !s.lettersCarried().carries(BOB.pid, 'Lydia Stormblade') &&
+  [LYDIA, CYRUS, LYLE].forEach(function (p) { s.befriend(ALICE, p); });
+  yes('M1 nobody carries anything on an empty board', !s.lettersCarried().carries(BOB.pid, LYDIA.pid) &&
       !s.near(BOB, LYDIA).d);
 
-  // The line Write a letter sends: the name in double quotes.
-  const posted = s.say(ALICE, '/letter "Lydia" ' + WORDS_OF_IT);
-  yes('M2 the panel\'s line posts the letter, for the name in the quotes', /Your letter for Lydia is on the board/.test(posted) &&
-      s.notices().whiterun[0].to === 'Lydia' && s.notices().whiterun[0].text === WORDS_OF_IT && w.gold(ALICE) === 165);
+  // What Write a letter sends: the profile id of the friend picked (#4834).
+  const posted = s.letter(ALICE, LYDIA, WORDS_OF_IT);
+  yes('M2 the panel\'s submission posts the letter, for the friend picked', /Your letter for Lydia Stormblade is on the board/.test(posted) &&
+      s.notices().whiterun[0].to === 'Lydia Stormblade' && s.notices().whiterun[0].toPid === LYDIA.pid &&
+      s.notices().whiterun[0].text === WORDS_OF_IT && w.gold(ALICE) === 165);
   s.say(ALICE, '/job 5 Clear the cellar :: Rats, and a lot of them.');
   yes('M3 a letter on the board that nobody has taken is carried by nobody',
-      !s.lettersCarried().carries(BOB.pid, 'Lydia Stormblade') && !s.near(BOB, LYDIA).d);
+      !s.lettersCarried().carries(BOB.pid, LYDIA.pid) && !s.near(BOB, LYDIA).d);
 
   s.say(BOB, '/take 1');
   s.say(CYRUS, '/take 2');
   const c = s.lettersCarried();
-  yes('M4 the courier carries it for Lydia Stormblade, by her first name', c.carries(BOB.pid, 'Lydia Stormblade'));
-  yes('M4 and for nobody else: not Cyrus, not a name that only starts the same',
-      !c.carries(BOB.pid, 'Cyrus') && !c.carries(BOB.pid, 'Lyle') && !c.carries(BOB.pid, 'Lydiana'));
-  yes('M5 somebody carrying a plain job carries no letter', !c.carries(CYRUS.pid, 'Lydia Stormblade') &&
-      !c.carries(CYRUS.pid, 'Alice'));
-  yes('M6 the near list marks Lydia for the courier with d, and nobody else for anybody',
-      s.near(BOB, LYDIA).d === 1 && !s.near(BOB, CYRUS).d && !s.near(BOB, LYLE).d &&
+  yes('M4 the courier carries it for Lydia Stormblade, by her profile', c.carries(BOB.pid, LYDIA.pid));
+  yes('M4 and for nobody else: not Cyrus, not Lyle, not another Lydia Stormblade (#4834)',
+      !c.carries(BOB.pid, CYRUS.pid) && !c.carries(BOB.pid, LYLE.pid) && !c.carries(BOB.pid, TWIN.pid) &&
+      !c.carries(BOB.pid, 'Lydia Stormblade'));
+  yes('M5 somebody carrying a plain job carries no letter', !c.carries(CYRUS.pid, LYDIA.pid) &&
+      !c.carries(CYRUS.pid, ALICE.pid));
+  yes('M6 the near list marks Lydia for the courier with d, and nobody else for anybody, her namesake included',
+      s.near(BOB, LYDIA).d === 1 && !s.near(BOB, CYRUS).d && !s.near(BOB, LYLE).d && !s.near(BOB, TWIN).d &&
       !s.near(CYRUS, LYDIA).d && !s.near(LYDIA, BOB).d && !s.near(ALICE, LYDIA).d);
 
   s.say(BOB, '/dropjob 1');
-  yes('M7 handed back, it is not carried and the mark goes', !s.lettersCarried().carries(BOB.pid, 'Lydia Stormblade') &&
+  yes('M7 handed back, it is not carried and the mark goes', !s.lettersCarried().carries(BOB.pid, LYDIA.pid) &&
       !s.near(BOB, LYDIA).d);
   s.say(BOB, '/take 1');
   yes('M7 and taken again, the mark comes back', s.near(BOB, LYDIA).d === 1);
@@ -237,17 +270,23 @@ attempt('who carries a letter for whom', function () {
   // The line the prompt's key sends: their form id.
   w.move(BOB, [WHITERUN[0] + 300, WHITERUN[1], WHITERUN[2]]);
   w.move(LYDIA, [WHITERUN[0] + 900, WHITERUN[1], WHITERUN[2]]);
+  w.move(TWIN, [WHITERUN[0] + 800, WHITERUN[1], WHITERUN[2]]);
+  const twin = s.say(BOB, '/deliver ' + TWIN.actor.toString(16));
+  yes('D0 her namesake within reach is refused: nothing handed, nothing paid, the words unread (#4834)',
+      /A stranger is not who it is for\. What you carry is for Lydia Stormblade\. Nothing was handed over\./.test(twin) &&
+      w.gold(BOB) === 10 && !s.notices().whiterun[0].delivered &&
+      s.every.join(' ').indexOf('Huntsman') === -1);
   const said = s.say(BOB, '/deliver ' + LYDIA.actor.toString(16));
   yes('D1 the prompt\'s line hands the letter over with her form id, and pays the courier',
       /You hand Lydia Stormblade the letter\. 15 gold is yours\./.test(said) && w.gold(BOB) === 25 &&
       !!s.notices().whiterun[0].delivered);
   yes('D2 delivered, it is carried no more and the prompt loses the row',
-      !s.lettersCarried().carries(BOB.pid, 'Lydia Stormblade') && !s.near(BOB, LYDIA).d);
+      !s.lettersCarried().carries(BOB.pid, LYDIA.pid) && !s.near(BOB, LYDIA).d);
   yes('D3 a delivered letter cannot be handed over again',
       /You are not carrying a letter/.test(s.say(BOB, '/deliver ' + LYDIA.actor.toString(16))) && w.gold(BOB) === 25);
 
   // Taken down by the sender: carried by nobody.
-  s.say(ALICE, '/letter "Cyrus" again');
+  s.letter(ALICE, CYRUS, 'again');
   s.say(BOB, '/take 3');
   yes('D4 a second letter, for Cyrus, marks Cyrus', s.near(BOB, CYRUS).d === 1);
   s.say(BOB, '/dropjob 3');
@@ -258,13 +297,13 @@ attempt('who carries a letter for whom', function () {
       s.every.length > 8 && s.every.every(function (m) { return !NAMES_A_LETTER_WORD.test(String(m)); }));
   yes('S2 the courier taking a letter is told to use the prompt\'s key',
       (function () {
-        s.say(ALICE, '/letter "Lyle" hello');
+        s.letter(ALICE, LYLE, 'hello');
         const t = s.say(CYRUS, '/take 4');
         return /look at them within about 10 metres, and hand it over with the key the prompt shows/.test(t);
       })());
-  yes('S3 a /letter with no name, or /deliver with nobody, names no command',
-      s.say(ALICE, '/letter') === 'Say who the letter is for.' &&
-      s.say(CYRUS, '/deliver') === 'Look at the person the letter is for, and use the key the prompt shows.');
+  yes('S3 /deliver with nobody names no command, and a typed /letter is no line the server answers (#4834)',
+      s.say(CYRUS, '/deliver') === 'Look at the person the letter is for, and use the key the prompt shows.' &&
+      s.say(ALICE, '/letter "Lyle" hello') === null);
 });
 
 // ---------------------------------------------------------------- the words
@@ -276,9 +315,9 @@ attempt('the words', function () {
   }
   const WORDS = arrayOf('WORDS');
   const PLAYER_WORDS = arrayOf('PLAYER_WORDS');
-  yes('W1 the server answers /letter and /deliver, the lines the panel and the prompt send',
-      !!WORDS && WORDS.indexOf('/letter') !== -1 && WORDS.indexOf('/deliver') !== -1 &&
-      /word === '\/letter' \|\| word === '\/deliver' \|\|/.test(character));
+  yes('W1 the server answers /deliver, the line the prompt sends, and no typed /letter (#4834)',
+      !!WORDS && WORDS.indexOf('/letter') === -1 && WORDS.indexOf('/letter-post-v1') === -1 &&
+      WORDS.indexOf('/deliver') !== -1 && /word === '\/deliver' \|\|/.test(character) && !/'\/letter/.test(character));
   yes('W2 and the list named to everybody names neither', !!PLAYER_WORDS &&
       PLAYER_WORDS.indexOf('/letter') === -1 && PLAYER_WORDS.indexOf('/deliver') === -1);
   let told = '';
@@ -293,8 +332,9 @@ attempt('the words', function () {
       /Write a letter, with who it is for and the\s+words/.test(pages) &&
       /E, Hand over the letter/.test(pages) && !/`\/letter|`\/deliver/.test(pages));
   const commands = read('docs/systems/commands.md');
-  yes('W5 the commands page says nobody is told of either',
-      /\| `\/letter "<name>" <words>`, `\/deliver <id>` \| Anybody \|[^\n]*\| Nowhere\.[^\n]*Never in the list or the help\. \| #1595 \|/.test(commands));
+  yes('W5 the commands page says nobody is told of /deliver, and has no /letter row',
+      /\| `\/deliver <id>` \| Anybody \|[^\n]*\| Nowhere\.[^\n]*Never in the list or the help\. \| #1595 \|/.test(commands) &&
+      !/`\/letter/.test(commands));
   yes('W7 the systems page lists E on the look prompt',
       /E to hand over a letter you carry for\s+them/.test(read('docs/GAME-SYSTEMS.md')));
 });
@@ -366,27 +406,45 @@ attempt('Write a letter', function () {
   let parses = true;
   try { new vm.Script(page); new vm.Script(front); } catch (e) { parses = false; }
   yes('B1 the board panel and the front plugin parse', parses);
-  yes('B2 the panel has Write a letter: who it is for, held to 60, and the words, held to 300',
+  yes('B2 the panel has Write a letter: who it is for, picked from your friends, and the words, held to 300',
       page.indexOf("out += '<h3>Write a letter</h3>';") !== -1 &&
-      /id="' \+ ID \+ '-to" maxlength="60"/.test(page) && /id="' \+ ID \+ '-letter" maxlength="300"/.test(page) &&
+      /pickAddressee\('to', 'Letter recipient', letterTo\)/.test(page) && /id="' \+ ID \+ '-letter"[^>]*maxlength="300"/.test(page) &&
       /data-do="letter">Post the letter<\/button>/.test(page));
   const branch = slice(page, "    if (verb === 'letter') {", '\n    }\n');
-  yes('B3 it sends /letter with the name in double quotes, quotes taken out of the name', !!branch &&
-      /field\(ID \+ '-to'\)\.replace\(\/"\/g, ''\)/.test(branch) && branch.indexOf("net('/letter \"' + to + '\" ' + words);") !== -1);
-  // The chat socket cuts a command at COMMAND_CHARS, and a line said at 400 (voice/voice-server.js, #2554).
+  yes('B3 the panel sends the private letter request with the profile picked', !!branch &&
+      /sendSubmission\('letter', \[to, words\]\)/.test(branch));
   const voice = read('voice/voice-server.js');
-  const longest = ('/letter "' + 'x'.repeat(60) + '" ' + 'y'.repeat(300)).length;
   const cap = Number((/const COMMAND_CHARS = (\d+);/.exec(voice) || [])[1]);
-  yes('B4 the longest line the form can send fits what the chat socket carries for a command (' + cap + ')',
-      /pageText\(msg\.text\)\.slice\(0, COMMAND_CHARS\)/.test(voice) && longest <= 400 && cap >= 400);
-  // Run the branch: what it sends for a name with quotes and spaces in it.
+  const carry=require('./fixtures/chat-relay-cut')(voice);
+  const privateLongest='/board-submit-v1 '+JSON.stringify(['letter','a'.repeat(32),'windhelm',[1000,'delivery-fixture','1'],'9'.repeat(16),'雪'.repeat(300)]);
+  yes('B4 the private JSON letter fits the unchanged relay bound ('+cap+')',privateLongest.length<=cap&&carry(privateLongest)===privateLongest);
   if (branch) {
-    const sent = [];
-    const fields = { 'ts-board-to': '  "Lydia   Stormblade" ', 'ts-board-letter': WORDS_OF_IT };
-    new Function('verb', 'ID', 'field', 'net', branch)('letter', 'ts-board',
-      function (id) { return String(fields[id] || '').trim(); }, function (l) { sent.push(l); });
-    yes('B5 a name with quotes and doubled spaces goes over as one clean name',
-        sent.length === 1 && sent[0] === '/letter "Lydia Stormblade" ' + WORDS_OF_IT);
+    const mounted=require('./fixtures/panel-page')();
+    mounted.win.crypto={getRandomValues:a=>require('node:crypto').randomFillSync(a)};
+    mounted.run('bridge',read('game/ui/thornswood-bridge.js'));
+    mounted.run('board',page);
+    mounted.win.thornswoodBoard.setData({me:1000,boardSubmissions:{owner:{profileId:1000,actorDesc:'delivery-fixture',runtime:'1'},results:[]},board:{hold:'windhelm',where:'Windhelm',here:true,
+      x:1,y:2,z:3,wall:[],jobs:[],dests:[],arrivals:[],submit:[],
+      letterTo:[{pid:103,name:'Lydia Stormblade'},{pid:106,name:'Lydia Stormblade'}]}});
+    mounted.win.thornswoodBoard.open();
+    const pick=mounted.doc.getElementById('ts-board-to');
+    const shown=pick?pick.innerHTML:'';
+    yes('B5 the pick lists each friend once, by profile, and names the profile when two share a name',
+      !!pick&&pick.tagName==='SELECT'&&/<option value="">who it is for<\/option>/.test(shown)&&
+      /<option value="103">Lydia Stormblade, profile 103<\/option>/.test(shown)&&
+      /<option value="106">Lydia Stormblade, profile 106<\/option>/.test(shown));
+    const recipient='106';
+    pick.value=recipient;
+    mounted.doc.getElementById('ts-board-letter').value=WORDS_OF_IT;
+    const button=mounted.doc.querySelector('[data-do="letter"]');
+    yes('B5 the actual open board owns its mounted letter control',
+      !!button&&mounted.doc.getElementById('ts-board').contains(button)&&typeof button.onclick==='function');
+    if(button){
+      const event=mounted.fire(button,'click','');
+      if(!event.defaultPrevented&&button.onclick)button.onclick.call(button,event);
+    }
+    const sent=mounted.sent.length===1&&mounted.sent[0].startsWith('/board-submit-v1 ')?JSON.parse(mounted.sent[0].slice('/board-submit-v1 '.length)):null;
+    yes('B5 the private request carries the profile picked and the words as written',!!sent&&sent[0]==='letter'&&/^[0-9a-f]{32}$/.test(sent[1])&&sent[2]==='windhelm'&&JSON.stringify(sent[3])===JSON.stringify([1000,'delivery-fixture','1'])&&sent[4]===recipient&&sent[5]===WORDS_OF_IT);
   }
 });
 

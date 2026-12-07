@@ -45,6 +45,10 @@ function log() { }
 var failInventory = false, failPlot = false;
 var mp = {
   makeProperty: function () { },
+  getDescFromId: function (id) {
+    for (var d in ids) { if (ids[d] === id) { return d; } }
+    return (id >>> 0).toString(16) + ':Skyrim.esm';
+  },
   get: function (id, key) {
     if (Object.prototype.hasOwnProperty.call(actors, id)) {
       var a = actors[id];
@@ -132,7 +136,7 @@ process.on('exit', function () {
   try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { }
 });
 
-eval(cropCode + '\n' + farmCode);
+eval(require('../../tests/fixtures/form-desc-helpers') + cropCode + '\n' + farmCode);
 var F = globalThis.__thornswoodFarming;
 
 var CELL = '3c:Skyrim.esm';
@@ -229,11 +233,37 @@ check('H3 the line says it is composted', /^Cabbage growing, composted, \d+ minu
 F.command('/plot', ['/plot', '12e'], 101, 22, quiet);
 check('H4 nobody else is offered it', actors[101].line.e === '', JSON.stringify(actors[101].line));
 
+// ------------------------------- J compost goes in with the seed (#7472) --
+// A sown plot shows picked and Skyrim takes no E on a picked plant, so the
+// sowing press is the one that works spoiled food in.
+addPlot(310, CABBAGE);
+objects[310].props.thornswoodPlot = { by: 0, crop: '', at: 0, ms: 0, step: 0 };
+actors[100].inv = [];
+addItem(100, CROPS[CABBAGE].produce, 1);
+addItem(100, SPOILED, 1, 'Leek (spoiled)');
+F.command('/plot', ['/plot', '136'], 100, 11, quiet);
+check('J1 the line at an emptied plot names both', actors[100].line &&
+      actors[100].line.e === 'Sow a Cabbage and work in spoiled food', JSON.stringify(actors[100].line));
+said = F.activate(100, 310, CABBAGE);
+check('J2 the sowing press works it in', /^You sow the Cabbage\. You work the Leek \(spoiled\) into the ground\./.test(said), said);
+check('J3 the plot is sown and fed', plotOf(310).crop === CABBAGE && plotOf(310).fed === 1, JSON.stringify(plotOf(310)));
+check('J4 the piece is used', count(100, SPOILED) === 0, count(100, SPOILED));
+check('J5 and the plot shows picked', objects[310].props.isHarvested === true, objects[310].props.isHarvested);
+addPlot(311, CABBAGE);
+objects[311].props.thornswoodPlot = { by: 0, crop: '', at: 0, ms: 0, step: 0 };
+addItem(100, CROPS[CABBAGE].produce, 1);
+addItem(100, SPOILED, 1, 'Apple (spoiled)');
+failInventory = true;
+said = F.activate(100, 311, CABBAGE);
+failInventory = false;
+check('J6 a pack that will not give the food up still sows, and says so',
+      /^You sow the Cabbage\. It will be ready in \d+ minutes?\. The spoiled food would not go in/.test(said) && !plotOf(311).fed, said);
+
 // ------------------------------------------------------------ I the docs --
 var spoilDoc = fs.readFileSync(path.join(REPO, 'docs', 'systems', 'spoilage.md'), 'utf8');
 var farmerDoc = fs.readFileSync(path.join(REPO, 'docs', 'systems', 'classes', 'farmer.md'), 'utf8');
 check('I1 spoilage.md says what compost does', /quarter less/.test(spoilDoc) && /one more/.test(spoilDoc) && spoilDoc.indexOf('Not built yet') < 0);
-check('I2 farmer.md has compost', /## Compost/.test(farmerDoc) && /Work in spoiled food/.test(farmerDoc));
+check('I2 farmer.md has compost', /## Compost/.test(farmerDoc) && /work in spoiled\s+food/.test(farmerDoc));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

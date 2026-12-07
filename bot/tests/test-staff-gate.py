@@ -9,7 +9,7 @@ The audit said some admin commands had no staff role check. Measured on
 answer to is_staff, and /test-task (the four /live-smoke commands until
 11 October) to is_task_poster.
 The hole was inside is_staff, which also let in anybody the channel trusted
-with threads. On the server Build-Discord.py makes, that is Lead Gamemaster
+with threads. On the server Apply-Discord.py makes, that is Lead Gamemaster
 and Trial Gamemaster, whose GM permissions carry Manage Threads on every
 channel, and neither is a staff role. Both could close any ticket and skip
 the ticket limits. Since #3317 every lead is on the council and staff; a
@@ -77,12 +77,16 @@ bot.OPEN_TICKETS = os.path.join(TMP, 'open-tickets.json')
 # bot/README.md say it. A command or a button that is not in here fails below.
 STAFF = 'staff'                    # is_staff: STAFF_ROLES, by id or name
 TASKS = 'test task poster'         # is_task_poster: TEST_TASK_ROLES
+FORUM = 'test forum reader'        # Discord forum View Channel and Read Message History
 ANYBODY = 'anybody'                # somebody's own button, with its own limits
 GATED = (STAFF, TASKS)
 
 COMMANDS = {
     'close': STAFF,
     'test-task': TASKS,
+    # Read-only. The real callback's permitted and refused viewers are
+    # exercised alongside forum setup in test-testing-channels.py.
+    'test-queue': FORUM,
 }
 
 # Persistent buttons and menus, by their custom_id. One ending in a colon is
@@ -124,11 +128,11 @@ OUTSIDERS = {
                  ['Loremaster']],
 }
 
-# Every role GM or ADMIN carries in Build-Discord.py has Manage Threads on
+# Every role GM or ADMIN carries in Apply-Discord.py has Manage Threads on
 # every channel. Read from the builder, so this cannot drift from it.
 import importlib.util  # noqa: E402
 _spec = importlib.util.spec_from_file_location(
-    'build_discord', os.path.join(HERE, 'Build-Discord.py'))
+    'build_discord', os.path.join(HERE, 'Apply-Discord.py'))
 _built = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_built)
 MANAGES_THREADS = set(n for n, _c, _h, p in _built.ROLES
@@ -463,8 +467,8 @@ for name in STAFF_ROLES:
     ask, ticket = close_as(Person([name]))
     yes('%s closes a ticket: archived, locked and written down' % name,
         ask.response.said and ask.response.said[0][0].startswith('Closed by')
-        and ticket.edited and ticket.edited[0].get('archived')
-        and ticket.edited[0].get('locked') and len(BOOK) == 1)
+        and ticket.edited == [{'locked': True}, {'archived': True}]
+        and len(BOOK) == 1)
 
 for name in TASK_ROLES:
     # No test-tasks forum and no dev-test-tasks forum, so nothing is posted.

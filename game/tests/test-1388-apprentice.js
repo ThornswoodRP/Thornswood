@@ -52,7 +52,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function between(a, b) {
   const i = src.indexOf(a);
@@ -80,7 +80,7 @@ const GATE_PARTS = [
 ];
 const ok = RULES && CHARACTER && SOCIAL && SOCIAL_CMDS && GATE_PARTS.every(function (p) { return p !== null; });
 yes('the rules, the character store, the social block, the /yes branch and the craft gate are in the gamemode', !!ok);
-if (!ok) { done(); }
+if (!ok) { done(); } else {
 
 const tableAt = src.indexOf('  var RECIPES_BY_ID = {');
 const tableEnd = tableAt < 0 ? -1 : src.indexOf('\n  };\n', tableAt);
@@ -285,7 +285,7 @@ yes('B1: nobody is owed one: somebody who is not a Master cannot take anybody on
 
 lines = srv.type(MASTER, '/apprentice Lina');
 yes('B2: a Master offers with /apprentice <name>, and is told it is asked (' + lines.join(' ') + ')',
-    /Asked Lina to be your apprentice in Platewright/.test(lines.join(' ')));
+    /Asked Stranger to be your apprentice in Platewright/.test(lines.join(' ')));
 const offer = srv.soc.standingOffer(102);
 yes('B2: the offer stands on Lina\'s prompt as an apprentice offer for the Platewright half',
     !!offer && offer.kind === 'apprentice' && offer.half === 'platewright' && offer.master === MASTER &&
@@ -484,3 +484,4 @@ yes('C8: an offer that no longer holds when it is answered writes nothing, and t
 }
 
 done();
+}

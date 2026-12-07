@@ -32,7 +32,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function fnOf(head) {
   const a = gm.indexOf(head);
@@ -55,7 +55,7 @@ const HANDLE = (function () {
 yes('the social block, hasStoredAppearance and publishedForOthers are where this reads them', !!(SOCIAL && HAS && PUB));
 yes('and the chargen block hands both of them out',
   !!HANDLE && /\n  hasStoredAppearance: hasStoredAppearance,/.test(HANDLE) && /\n  publishedForOthers: publishedForOthers,/.test(HANDLE));
-if (!(SOCIAL && HAS && PUB)) { done(); }
+if (!(SOCIAL && HAS && PUB)) { done(); } else {
 
 // ------------------------------------------------------------ the store --
 const PEOPLE = 20;
@@ -94,6 +94,10 @@ const NOTHING = person(0xff000201, 901, undefined);    // no appearance at all y
 const BLANK = person(0xff000202, 902, { name: '' });   // a face, no name
 person(THROWS, 903, null);
 const ALL = ids.length;
+// The first person is friends with everybody, so their near list names each
+// one: a name shows as Stranger until you are friends (#7476).
+store[ids[0]].thornswoodSocial = { friends: {} };
+ids.forEach(function (id) { store[ids[0]].thornswoodSocial.friends[store[id].profileId] = { name: '', since: 1 }; });
 
 const g = {};
 const hasStoredAppearance = new Function('return ' + HAS)();
@@ -106,7 +110,7 @@ new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterva
   function () { return 1; }, function () { }, function (n, f) { return f; }, function () { }, function () { });
 const S = g.__thornswoodSocial;
 yes('the social block loads and hands out its tick', !!(S && S.tick));
-if (!(S && S.tick)) { done(); }
+if (!(S && S.tick)) { done(); } else {
 
 function onePass() {
   for (const k in reads) { delete reads[k]; }
@@ -164,6 +168,22 @@ S.nameOfPerson(ids[4]); S.nameOfPerson(ids[4]);
 counting = false;
 yes('D2 and outside a pass nothing is held: two asks are two reads', reads.appearance === 2);
 
+// Outcome expiry uses raw membership, not the appearance-filtered near list.
+const saves=g.__thornswoodJournalSaveState, absent=0xff009999;
+const oldFace=store[NOFACE].appearance;store[NOFACE].appearance=null;
+saves[NOFACE]={result:{status:'uncertain'}};onePass();
+yes('D3 loading faces retain their save outcome while raw online membership remains',!!saves[NOFACE]);
+const originalGet=mp.get;
+for(const failure of ['null','throw']){
+ saves[absent]={result:{status:'uncertain'}};
+ mp.get=function(id,key){const got=originalGet(id,key);if(id===0&&key==='onlinePlayers'){if(failure==='throw')throw Error('online unavailable');return null;}return got;};
+ const counted=onePass();
+ yes('D4 unknown online presence retains outcomes and is read once ('+failure+')',!!saves[absent]&&!!saves[NOFACE]&&counted.onlinePlayers===1);
+}
+mp.get=originalGet;onePass();
+yes('D5 a fresh known raw list retires a disconnected outcome and retains a loading face',!saves[absent]&&!!saves[NOFACE]);
+store[NOFACE].appearance=oldFace;
+
 // ------------------------------------------------------------ the wiring --
 yes('E1 the publish test and the name share one read a pass: online() asks hasStoredAppearance of it, ' +
     'and nothing in the social block calls publishedForOthers',
@@ -172,3 +192,4 @@ yes('E1 the publish test and the name share one read a pass: online() asks hasSt
   (SOCIAL.match(/mp\.get\([a-zA-Z]+, 'appearance'\)/g) || []).length === 1);
 
 done();
+}}

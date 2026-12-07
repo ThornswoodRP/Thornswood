@@ -1,6 +1,8 @@
 <#
-  Audit-Mods.ps1
+.SYNOPSIS
+  Measures the build and says which parts carry a plugin and which are pure assets, because only the second kind can ever be optional.
 
+.DESCRIPTION
   Measures the build and says which parts carry a plugin and which are pure
   assets, because only the second kind can ever be optional.
 
@@ -102,7 +104,7 @@ function Get-LooseFiles([string]$dir) {
     try { return @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force) }
     catch {
         Write-Host ''
-        Write-Host ('STOP. A folder under ' + $dir + ' cannot be read: ' + $_.Exception.Message) -ForegroundColor Red
+        Write-Output ('STOP. A folder under ' + $dir + ' cannot be read: ' + $_.Exception.Message)
         Write-Host 'Nothing was written. Give this account read access to it and run this again.' -ForegroundColor Yellow
         exit 1
     }
@@ -190,6 +192,6 @@ $out = Join-Path $outDir 'mod-audit.json'
 [IO.File]::WriteAllText($out, ($report | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding($false)))
 
 Write-Host ''
-Say "  Written to local\mod-audit.json. Tell Claude it is done." 'Green'
+Say "  Written to local\mod-audit.json. What it marks optional, and the archives no plugin loads, are the only parts of this build that could be an optional download; everything else has to be on every machine." 'Green'
 Write-Host ''
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }

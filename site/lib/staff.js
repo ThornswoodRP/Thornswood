@@ -126,9 +126,11 @@ const STATE_BROKEN_WHY = 'the site cannot read who holds which character or who 
   Patrick, 28 September: the character "can never be played or selected
   again, but it is kept, not deleted, so staff can run events with PKed
   characters", it is quiet, and the account can make a new character. So
-  nothing here or in the game server deletes anything: the join pass refuses
-  the character, the door's lists leave it out, the launcher's menu shows it
-  as dead in no slot, and staff read the row.
+  nothing here or in the game server deletes anything, the launcher's menu
+  shows it as dead in no slot, and staff read the row. Patrick, 28 Nov 2026
+  (#7475): "We will use Soul Cairn as the place for PKs". So the join pass
+  lets it in, the door keeps it on its list but off every role and office,
+  and the game server keeps it in the Soul Cairn.
 
   UNDONE BY AN ADMIN (Patrick, 29 September: a PK made by mistake can be
   undone, by the admin role only, from the hub and with the game's /unpk,
@@ -165,8 +167,9 @@ function banActive(b, now) {
   return !!b && typeof b === 'object' && (!(Number(b.until) > 0) || Number(b.until) > now);
 }
 /*
-  Why this one character may not be played, or null (#1010): killed for good
-  by staff (pk), or under a ban on the character itself. A ban on the whole
+  What holds this one character, or null (#1010): killed for good by staff
+  (pk, with banned when a ban on it holds too), or under a ban on the
+  character itself. A ban on the whole
   account is standing()'s, asked before this. Read from the files every time,
   so a ban that runs out lets the character back at once.
 */
@@ -178,14 +181,17 @@ function characterBar(pid, now) {
   const readP = heldNow(PK), readL = heldNow(LINKED);
   if (readP.broken || readL.broken) return { pk: false, shut: true, why: STATE_BROKEN_WHY, until: 0 };
   const pk = readP.doc;
-  if (pkActive(pk[String(n)])) {
-    return { pk: true, at: Number((pk[String(n)] || {}).at) || 0 };
-  }
   const readB = bansNow();
-  if (readB.broken) return { pk: false, why: BANS_BROKEN_WHY, until: 0 };
-  const byChar = readB.table;
+  const byChar = readB.broken ? null : readB.table;
   const b = byChar && byChar['p:' + n];
-  if (banActive(b, now)) return { pk: false, why: String(b.why || ''), until: Number(b.until) || 0 };
+  const ban = readB.broken ? { why: BANS_BROKEN_WHY, until: 0 }
+    : (banActive(b, now) ? { why: String(b.why || ''), until: Number(b.until) || 0 } : null);
+  /* Dead for good is played on in the Soul Cairn (#7475), so a ban on the
+     dead character itself rides along as banned, for the pass to refuse. */
+  if (pkActive(pk[String(n)])) {
+    return { pk: true, at: Number((pk[String(n)] || {}).at) || 0, banned: ban };
+  }
+  if (ban) return { pk: false, why: ban.why, until: ban.until };
   return null;
 }
 /* Whether a pk.json row is a PK that holds: there, and not undone by an admin. */
@@ -343,6 +349,13 @@ async function undoPk(pid, by, byId, why, from) {
 */
 function findDead(o) {
   const table = jsonFile(PK, {}) || {};
+  if (Object.prototype.hasOwnProperty.call(o, 'characterProfileId')) {
+    const exact = o.characterProfileId;
+    if (!Number.isSafeInteger(exact) || exact < 1) return { message: 'Use a character number like #123456789.' };
+    return pkActive(table[String(exact)])
+      ? { pid: exact }
+      : { message: 'Character #' + exact + ' is not dead for good.' };
+  }
   const dead = Object.keys(table).filter((k) => pkActive(table[k])).map(Number).filter((n) => n > 0);
   const linked = jsonFile(LINKED, {});
   const nameOf = (n) => String((table[String(n)] || {}).name || '') || ('profile ' + n);
@@ -414,10 +427,11 @@ function staffRecords(now) {
   }
   return { bans: out, notes: freshNotes(jsonFile(NOTES, {}), now), pk: freshPk(jsonFile(PK, {}), now), names };
 }
-/* Minutes as a ban length: 0 is for good, anything else is capped. */
+/* Only explicit numeric whole minutes. 0 means for good; null is refused
+   by each caller before saving or logging a ban (#5512). */
 function banMinutes(v) {
-  const n = Math.floor(Number(v) || 0);
-  return n > 0 ? Math.min(n, BAN_MOST_MIN) : 0;
+  if (typeof v !== 'number' || !Number.isFinite(v) || !Number.isInteger(v) || v < 0) return null;
+  return Math.min(v, BAN_MOST_MIN);
 }
 
 Object.assign(module.exports, { BANS, BANS_BROKEN_WHY, MODLOG, NOTES, PK });

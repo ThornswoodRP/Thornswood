@@ -15,7 +15,8 @@
        engine-pin.yml takes, and that it never starts engine.yml again for a
        head whose record ended red;
     4. Get-EnginePinNotes: the fork pull requests by merge commit, the
-       Thornswood issues they name, and their Test tasks in the shape
+       Thornswood issues they name, and their Test tasks and explicitly authored
+       known issues in the shape
        done-on-merge.yml reads;
     5. engine-pin.yml's shape: the tick, the three jobs, which token each
        holds, that only the read only job runs the npm build, every action by
@@ -47,7 +48,7 @@ function Yes([string]$what, [bool]$cond) {
 
 # ---- 1. the pages match the records ------------------------------------------
 $diff = @(Update-EnginePinText -Repo $root -Check)
-Yes ('every pin block of THIRD-PARTY.md and credits.md matches the records (' + $(if ($diff.Count) { 'differs: ' + ($diff -join '; ') } else { 'all five' }) + ')') ($diff.Count -eq 0)
+Yes ('every pin block of THIRD-PARTY.md and credits.md matches the records (' + $(if ($diff.Count) { 'differs: ' + ($diff -join '; ') } else { 'all seven' }) + ')') ($diff.Count -eq 0)
 $facts = Get-EnginePinFacts $root
 Yes 'the records name one engine, and the facts read from them' ($facts.Commit -match '^[0-9a-f]{40}$' -and $facts.ServerSha256 -match '^[0-9a-f]{64}$' -and $facts.FrontFiles -gt 0)
 
@@ -55,7 +56,7 @@ Yes 'the records name one engine, and the facts read from them' ($facts.Commit -
 $plant = Join-Path ([IO.Path]::GetTempPath()) ('test-5148-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 try {
     foreach ($d in 'records', 'site/data/site') { $null = New-Item -ItemType Directory -Force -Path (Join-Path $plant $d) }
-    foreach ($f in 'records/server-build.json', 'records/client-build.json', 'records/front-build.json', 'site/data/site/credits.md') {
+    foreach ($f in 'records/server-build.json', 'records/client-build.json', 'records/front-build.json', 'records/client-licences.json', 'site/data/site/credits.md') {
         Copy-Item -LiteralPath (Join-Path $root $f) -Destination (Join-Path $plant $f)
     }
     # THIRD-PARTY.md with CR LF, as a Windows checkout holds it.
@@ -70,20 +71,24 @@ try {
     $s = [IO.File]::ReadAllText($sp) | ConvertFrom-Json
     $s.source.commit = $new; $s.sha256 = ('5' * 64)
     [IO.File]::WriteAllText($sp, ($s | ConvertTo-Json -Depth 10))
-    foreach ($n in 'client-build.json', 'front-build.json') {
+    foreach ($n in 'client-build.json', 'front-build.json', 'client-licences.json') {
         $p = Join-Path $plant "records/$n"
         $j = [IO.File]::ReadAllText($p) | ConvertFrom-Json
-        $j.forkCommit = $(if ($n -eq 'client-build.json') { $new.Substring(0, 8) } else { $new })
+        $j.forkCommit = $(if ($n -ne 'front-build.json') { $new.Substring(0, 8) } else { $new })
+        # The fork's skymp5-front changed too, so build.js has a new size and hash (#6200).
+        if ($n -eq 'front-build.json') { $j.files.'build.js'.sha256 = ('7' * 64); $j.files.'build.js'.bytes = 1234567 }
         [IO.File]::WriteAllText($p, ($j | ConvertTo-Json -Depth 10))
     }
     $named = @(Update-EnginePinText -Repo $plant -Check)
-    Yes ('a moved record makes -Check name all five blocks (' + ($named -join '; ') + ')') ($named.Count -eq 5)
+    Yes ('a moved source record makes -Check name its five source blocks (' + ($named -join '; ') + ')') ($named.Count -eq 5)
     $wrote = @(Update-EnginePinText -Repo $plant)
     Yes 'a write changes the two pages' ($wrote.Count -eq 2)
     Yes '  and then every block matches' (@(Update-EnginePinText -Repo $plant -Check).Count -eq 0)
     $after = [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md'))
     Yes '  THIRD-PARTY.md keeps its CR LF line ends' (-not ($after -replace "`r`n", '').Contains("`n"))
     Yes '  it names the new commit and the new SHA256' ($after.Contains($new) -and $after.Contains('5' * 64))
+    $frontBlock = [regex]::Match($after, '(?s)<!-- engine-pin:front -->(.*?)<!-- /engine-pin:front -->').Groups[1].Value
+    Yes '  and the new build.js by its size and hash, not the old ones' ($frontBlock.Contains('7' * 64) -and $frontBlock.Contains('Its build.js is 1,234,567') -and -not $frontBlock.Contains($facts.FrontJsSha256))
     Yes '  and no longer the old commit, apart from main''s' (-not $after.Contains($facts.Commit) -or $facts.Commit -eq $main)
     Yes '  main''s engine is kept' ((Get-EnginePinMain $plant) -eq $main)
     $outside = { param($t) ([regex]::Replace($t.Replace("`r`n", "`n"), '(?ms)^[ ]*<!-- engine-pin:(\w+) -->\n.*?^[ ]*<!-- /engine-pin:\1 -->', '')) }
@@ -96,6 +101,43 @@ try {
     $same = [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md'))
     Yes 'when main runs the pin the page says so, with one source link' ($same.Contains("Main runs ``$new`` as well") -and -not $same.Contains('For the engine Main runs until then'))
     Yes '  and main is read back from that line' ((Get-EnginePinMain $plant) -eq $new)
+
+    # A new link layout brings new ports and fork libraries, not just a new SHA.
+    $lp = Join-Path $plant 'records/client-licences.json'
+    $licences = [IO.File]::ReadAllText($lp) | ConvertFrom-Json
+    $licences.ports | Add-Member -NotePropertyName 'fixture-port' -NotePropertyValue ([pscustomobject]@{
+        version = '1.2.3'; licence = 'fixture-declaration'; in = @('Data\SKSE\Plugins\MpClientPlugin.dll')
+    })
+    $licences.libraries | Add-Member -NotePropertyName 'fixture-library' -NotePropertyValue ([pscustomobject]@{
+        kind = 'fork'; version = $null; licence = $null; in = @('Data/SKSE/Plugins/MpClientPlugin.dll')
+    })
+    [IO.File]::WriteAllText($lp, ($licences | ConvertTo-Json -Depth 10))
+    $tables = @(Update-EnginePinText -Repo $plant -Check)
+    Yes 'changed measured libraries name exactly the two inventory blocks' ($tables.Count -eq 2 -and $tables -contains 'THIRD-PARTY.md ports' -and $tables -contains 'THIRD-PARTY.md libraries')
+    $tableWrote = @(Update-EnginePinText -Repo $plant)
+    Yes 'a library-only change writes only THIRD-PARTY.md' ($tableWrote.Count -eq 1 -and $tableWrote[0] -eq 'THIRD-PARTY.md')
+    $measuredPage = [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md'))
+    Yes 'both measured rows retain declared values and normalize their file leaves' ($measuredPage.Contains('| fixture-port | 1.2.3 | fixture-declaration | `MpClientPlugin.dll` |') -and $measuredPage.Contains('| fixture-library | the fork''s | not declared; its text is in `fixture-library.txt` | `MpClientPlugin.dll` |'))
+    Yes 'generated inventory tables round trip through Check' (@(Update-EnginePinText -Repo $plant -Check).Count -eq 0)
+    Yes 'library updates preserve unrelated text and the credits page' ((& $outside $same) -eq (& $outside $measuredPage) -and [IO.File]::ReadAllText((Join-Path $plant 'site/data/site/credits.md')).Contains("/tree/$new)"))
+    $badRecord = [IO.File]::ReadAllText($lp) | ConvertFrom-Json
+    $badRecord.forkCommit = '0' * 8
+    [IO.File]::WriteAllText($lp, ($badRecord | ConvertTo-Json -Depth 10))
+    $threw = $false; try { $null = Update-EnginePinText -Repo $plant } catch { $threw = $true }
+    Yes 'a licence record from another client stops before writing pages' ($threw -and [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md')) -eq $measuredPage)
+    $badRecord = [IO.File]::ReadAllText($lp) | ConvertFrom-Json
+    $badRecord.forkCommit = $licences.forkCommit
+    $badRecord.ports.'fixture-port'.in = @()
+    [IO.File]::WriteAllText($lp, ($badRecord | ConvertTo-Json -Depth 10))
+    $threw = $false; try { $null = Update-EnginePinText -Repo $plant } catch { $threw = $true }
+    Yes 'a measured port with no client association stops before writing pages' ($threw -and [IO.File]::ReadAllText((Join-Path $plant 'THIRD-PARTY.md')) -eq $measuredPage)
+    [IO.File]::WriteAllText($lp, ($licences | ConvertTo-Json -Depth 10))
+    foreach ($table in 'ports', 'libraries') {
+        [IO.File]::WriteAllText((Join-Path $plant 'THIRD-PARTY.md'), $measuredPage.Replace("<!-- /engine-pin:$table -->", ''))
+        $threw = $false; try { $null = Update-EnginePinText -Repo $plant } catch { $threw = $true }
+        Yes "a missing $table end marker stops its write" $threw
+        [IO.File]::WriteAllText((Join-Path $plant 'THIRD-PARTY.md'), $measuredPage)
+    }
 
     $broken = $after -replace '<!-- /engine-pin:front -->', ''
     [IO.File]::WriteAllText((Join-Path $plant 'THIRD-PARTY.md'), $broken)
@@ -110,8 +152,8 @@ try {
 $H = '1111111111111111111111111111111111111111'
 $P = '2222222222222222222222222222222222222222'
 function New-World { return @{ head = $H; prs = @(); files = @{}; branchPin = $null; pinBehind = 0; pinCheck = $null; pinMergeable = $null; forkRuns = @(); arts = @{}; engineRuns = @(); compare = @{} } }
-$PinHead = '6666666666666666666666666666666666666666'
 function Get-Answer($w) {
+    $PinHead = '6666666666666666666666666666666666666666'
     return {
         param([string]$path)
         if ($path -eq 'repos/ThornswoodRP/Thornswood/branches/engine-pin%2Fnext') { return [pscustomobject]@{ commit = [pscustomobject]@{ sha = $PinHead } } }
@@ -287,6 +329,57 @@ $script:body81 = "Refs Thornswood #1649.`n`nRelease note: An equipped form stays
 $n = Get-EnginePinNotes $P $H $fake
 Yes '  two notes join into one, the second headline as a line under the first' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- An equipped form stays on`n- A worn piece is never drunk by mistake.")
 $pin = [IO.File]::ReadAllText((Join-Path $root 'scripts/release/Update-EnginePin.ps1'))
+
+# Explicit fork-authored known issues travel beside test tasks. A reference
+# alone must never invent an unchanged declaration for the author.
+$script:body81 = @'
+Refs Thornswood #1649.
+Known issue for Thornswood #4511: unchanged
+
+Known issue for Thornswood #5053: A drop remains out of reach
+Server: Main
+What happens: A dropped item can remain out of reach.
+Where: Beside a container.
+How to avoid it: Leave room beside the container.
+What is being done: The remaining placement case is being checked.
+Test task for Thornswood #6885: A character keeps the same view
+Server: Main
+1. Join and look around.
+What should happen: The view stays where you set it.
+Known issue for Thornswood #6886: unchanged
+'@
+$mixed = Get-EnginePinNotes $P $H $fake
+Yes 'explicit unchanged declarations survive without invented body lines' (@($mixed.KnownIssues).Count -eq 3 -and $mixed.KnownIssues[0] -ceq 'Known issue for #4511: unchanged' -and $mixed.KnownIssues[2] -ceq 'Known issue for #6886: unchanged')
+Yes 'a full known-issue block preserves authored lines and stops at the next test task' (@($mixed.KnownIssues).Count -eq 3 -and $mixed.KnownIssues[1] -ceq "Known issue for #5053: A drop remains out of reach`nServer: Main`nWhat happens: A dropped item can remain out of reach.`nWhere: Beside a container.`nHow to avoid it: Leave room beside the container.`nWhat is being done: The remaining placement case is being checked.")
+Yes 'a test task stops at a following known-issue block without losing its own steps' ($mixed.TestTasks.Count -eq 2 -and $mixed.TestTasks[1] -ceq "Test task for #6885: A character keeps the same view`nServer: Main`n1. Join and look around.`nWhat should happen: The view stays where you set it.")
+Yes 'known-only issues are still included among the pin references' ((@($mixed.Issues) -join ',') -eq '1649,3130,4511,5053,6885,6886')
+
+foreach ($ending in @('## Another section', '---', ([char]::ConvertFromUtf32(0x1F332) + ' Footer'))) {
+    $script:body81 = "Known issue for Thornswood #4511: unchanged`r`n$ending`r`nnot part of this block"
+    $bounded = Get-EnginePinNotes $P $H $fake
+    Yes ('known issue ends at the existing task terminator: ' + $ending) ($null -ne $bounded.KnownIssues -and @($bounded.KnownIssues).Count -eq 1 -and $bounded.KnownIssues[0] -ceq 'Known issue for #4511: unchanged')
+}
+$script:body81 = "Refs Thornswood #1649.`n> Known issue for Thornswood #4511: unchanged`nKnown issue for #5053: unchanged"
+$unwritten = Get-EnginePinNotes $P $H $fake
+Yes 'ordinary references, quoted headings and unqualified issue headings do not invent declarations' (@($unwritten.KnownIssues | Where-Object { $null -ne $_ }).Count -eq 0)
+$script:body81 = "Known issue for Thornswood #4511: unchanged`nUnexpected body text remains for the gate to reject."
+$invalid = Get-EnginePinNotes $P $H $fake
+Yes 'an invalid unchanged body is preserved for the existing gate, not silently sanitized' ($null -ne $invalid.KnownIssues -and @($invalid.KnownIssues).Count -eq 1 -and $invalid.KnownIssues[0].EndsWith('Unexpected body text remains for the gate to reject.'))
+
+# Execute only the actual formatter's three metadata loops. The full updater
+# also fetches/builds/stages an engine; none of those steps belongs in a unit
+# fixture. AST selection fails if the production seam is missing or changes.
+$tokens = $null; $parseErrors = $null
+$pinAst = [Management.Automation.Language.Parser]::ParseInput($pin, [ref]$tokens, [ref]$parseErrors)
+$emit = @($pinAst.FindAll({ param($node) $node -is [Management.Automation.Language.ForEachStatementAst] -and $node.Condition.Extent.Text -in @('$notes.Issues', '$notes.TestTasks', '$notes.KnownIssues') }, $true))
+Yes 'the actual pin formatter emits references, tasks and authored known issues' ($parseErrors.Count -eq 0 -and $emit.Count -eq 3)
+if ($parseErrors.Count -eq 0 -and $emit.Count -eq 3) {
+    $notes = $mixed; $body = New-Object System.Collections.Generic.List[string]
+    & ([scriptblock]::Create((@($emit | ForEach-Object { $_.Extent.Text }) -join "`n")))
+    $formatted = $body -join "`n"
+    Yes 'formatted pin metadata carries unchanged and full known issues without cross-block leakage' ($formatted.Contains($mixed.KnownIssues[0]) -and $formatted.Contains($mixed.KnownIssues[1]) -and $formatted.Contains($mixed.KnownIssues[2]) -and $formatted.Contains($mixed.TestTasks[1]))
+    Yes 'formatted references do not infer unchanged for an uncovered issue' ($formatted.Contains('Refs #1649') -and -not $formatted.Contains('Known issue for #1649:'))
+}
 Yes '  the pin body writes the joined note, none, or names the fork pull requests with no line' ($pin -match "'Release note: ' \+ \`$nl\[0\]" -and $pin -match "'Release note: none'" -and $pin -match 'carry no "Release note:" line')
 Yes '  a heading ends the last Test task before the ticked parts, so the Test tasks check does not read them as steps' ($pin.IndexOf("`$body.Add('### Which parts it touches, and what runs after the merge')") -gt $pin.IndexOf('foreach ($t in $notes.TestTasks)') -and $pin.IndexOf('foreach ($t in $notes.TestTasks)') -gt 0 -and $pin.IndexOf("`$body.Add('### Which parts it touches, and what runs after the merge')") -lt $pin.IndexOf("`$body.Add('- [x] The live server build"))
 
@@ -311,6 +404,22 @@ Yes '  the workflow''s own token reads only' ($code -match '(?m)^permissions:\n 
 Yes '  four jobs, look, open, make and push' ($look -and $open -and $make -and $push)
 Yes '  make holds a token that only reads' ($make -match '(?m)^    permissions:\n      contents: read\n      actions: read\n(?!      )')
 Yes '  the npm build (Update-EnginePin.ps1, which runs Build-Front.ps1) is in make alone' ($make -match 'Update-EnginePin\.ps1' -and $look -notmatch 'Update-EnginePin|Build-Front|setup-node|yarn|npx' -and $push -notmatch 'Update-EnginePin|Build-Front|setup-node|yarn|npx')
+Yes '  the trusted Look checkout records the Main base for Make and Push' (
+    $look -match '(?m)^      base: \$\{\{ steps\.main\.outputs\.commit \}\}$' -and
+    $look -match '(?m)^        id: main\n        uses: actions/checkout@[^\n]+\n        with:\n          ref: main\n' -and
+    $make -match '(?m)^          ref: \$\{\{ needs\.look\.outputs\.base \}\}$' -and
+    $push -match '(?m)^          ref: \$\{\{ needs\.look\.outputs\.base \}\}$')
+Yes '  the maker hands back a bundle over that exact base and push checks against its local copy' (
+    $make -match 'git bundle create \$f "\$env:PIN_BASE\.\.engine-pin/next"' -and
+    $push -match 'git diff --name-only \$main engine-pin/next')
+Yes '  push refuses a Main base that is no longer on main before minting its write token' (
+    $push -match 'compare/\$main\.\.\.main" --jq \.status' -and
+    $push -match "\`$onMain -notin @\('identical', 'ahead'\)" -and
+    $push.IndexOf('compare/$main...main') -lt $push.IndexOf('id: app'))
+# #7239: main moving on while make runs (3 to 9 minutes) is no reason to drop
+# the pin. Behind main alone is no reason (#4523), and runs 208 and 209 on the
+# night of 26 Nov 2026 were lost that way.
+Yes '  and a base only behind main is pushed, not refused (#7239)' ($push -notmatch 'git/ref/heads/main' -and $push -notmatch 'currentMain')
 Yes '  push holds the pin to one commit on main with only a pin''s paths before it pushes' ($push -match 'is not one commit on main' -and $push -match 'changes more than a pin' -and $push.IndexOf('changes more than a pin') -lt $push.IndexOf('push --force'))
 Yes '  push pushes the branch, then opens or updates the pull request' ($push.IndexOf('push --force') -ge 0 -and $push.IndexOf('push --force') -lt $push.IndexOf('Open-EnginePinPr.ps1'))
 # #5256: the robot's own App token pushes and opens, so the pull request

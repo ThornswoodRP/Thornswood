@@ -58,7 +58,7 @@
   Discord where a pasted webhook points and refuses any other channel, and
   the report this prints with no switch says where the one on the box points
   (#2501: until 12 Oct nothing checked, and the bot itself was saying the
-  watchdog's messages in the dev updates channel).
+  watchdog's messages in #staff-news).
 
   Anything else on this box that needs to tell staff something (the bot's own
   wrapper, issue #449) appends a line of the same shape to alerts.jsonl and
@@ -84,8 +84,9 @@
     bot       the python the ThornswoodBot service started is alive (#3189).
               And its heartbeat, C:\Thornswood-Bot\data\heartbeat.json, says it is on
               Discord: a bot hung or off Discord for ten minutes while its
-              process runs is down too (issue #449). That file is written once
-              Install-Bot.ps1 -NoToken has run. The bot is the Windows
+              process runs is down too (issue #449), and so is one with no
+              heartbeat it can read ten minutes after it started (#4287).
+              That file is written once Install-Bot.ps1 -NoToken has run. The bot is the Windows
               service ThornswoodBot (issue #465), so either way it is
               restarted by that name, under the same three an hour
     dev game  answers on 7788, the dev server's resources port
@@ -199,6 +200,23 @@ function Remote($script) {
   # Send-Script.ps1 (issue #1070): a long script goes by scp and its run takes
   # it off the box before it runs, and the far side's exit code comes back.
   return Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script $script
+}
+
+# What the box said for -Install and -SetWebhook, a line each, and whether it
+# failed: a FAILED line, or nothing back at all. Each of their steps on the
+# box says FAILED with why when it does not work, so this is the one place
+# that turns that into the exit code (#5155, #4207). Called with @(...), so
+# an answer of nothing stays empty and is not taken for one empty line.
+function Show-BoxLines([object[]]$out) {
+  $failed = -not @($out).Count
+  if ($failed) { Say '  FAILED    the box said nothing back' 'Red' }
+  foreach ($l in $out) {
+    $c = 'Gray'
+    if ("$l" -match '^FAILED') { $c = 'Red'; $failed = $true }
+    if ("$l" -match '^(wrote|made|ran|saved|posted)') { $c = 'Green' }
+    Say "  $l" $c
+  }
+  return $failed
 }
 
 Write-Host ''
@@ -327,8 +345,11 @@ function BotAlive() {
 # that name like a bot whose process is gone, under the same three restarts
 # an hour. Nothing here reads a command line to stop anything.
 #
-# No file at all says nothing either way: that is a bot from before this
-# went in, and the process check above is all there is for it.
+# Every bot writes the file, once before it logs in and every minute after
+# (bot\bot_heartbeat.py, by a whole-file replace), so no file, or one that
+# cannot be read, is a bot that never got going or cannot write it. Either
+# way nothing says it is working: past the same ten minutes from its start it
+# is down (#4287). Until then it may still be starting.
 #
 # In data under the bot's folder since #1104, the one folder the bot's account
 # may write; the code beside it is read only to it.
@@ -348,10 +369,15 @@ function BotProcs() {
   return $list
 }
 
-# heartbeat.json as an object, or $null when it is not there or not readable.
+# heartbeat.json as an object, $null when it is not there, or the string
+# 'unreadable' when it is there but cannot be read as a heartbeat. A string,
+# not an object with a field of its own, so BeatProblem reads no field off
+# $beat that the bot does not write (bot/tests/test-heartbeat.py holds that).
 function ReadBeat($path) {
   if (-not (Test-Path -LiteralPath $path)) { return $null }
-  try { return (Get-Content -LiteralPath $path -Raw -Encoding UTF8 -EA Stop | ConvertFrom-Json) } catch { return $null }
+  try { $b = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -EA Stop | ConvertFrom-Json -EA Stop } catch { return 'unreadable' }
+  if ($null -eq $b -or $null -eq -not ($b -is [pscustomobject]) -or $null -eq $b.PSObject.Properties['written']) { return 'unreadable' }
+  return $b
 }
 
 function Mins($s) {
@@ -365,13 +391,22 @@ function Mins($s) {
 # unix seconds. Nothing in here looks at the world, so it can be tested.
 function BeatProblem($beat, $procs, $at) {
   $procs = @($procs)
-  if ($procs.Count -eq 0 -or $null -eq $beat) { return '' }
-  $mine = $false
+  if ($procs.Count -eq 0) { return '' }
   $young = [int64]::MaxValue
   foreach ($p in $procs) {
-    if ([int64]$p.Id -eq [int64]$beat.pid) { $mine = $true }
     if ([int64]$p.Started -gt 0 -and $at - [int64]$p.Started -lt $young) { $young = $at - [int64]$p.Started }
   }
+  # No heartbeat to go by (#4287): fine while it is starting, down once it is
+  # old. A process Windows gave no start time for is not judged on its age.
+  $none = ''
+  if ($null -eq $beat) { $none = 'there is no heartbeat file, so it is stuck before it got going or cannot write the file' }
+  elseif ($beat -is [string]) { $none = 'its heartbeat file cannot be read, so nothing says it is working' }
+  if ($none) {
+    if ($young -le $beatStale -or $young -eq [int64]::MaxValue) { return '' }
+    return ('Its python process has been running for ' + (Mins $young) + ' and ' + $none)
+  }
+  $mine = $false
+  foreach ($p in $procs) { if ([int64]$p.Id -eq [int64]$beat.pid) { $mine = $true } }
   $heard = ''
   if ([int64]$beat.last_event -gt 0) { $heard = '. The last thing it heard from Discord was ' + (Mins ($at - [int64]$beat.last_event)) + ' ago' }
   if (-not $mine) {
@@ -833,11 +868,13 @@ function WebhookUrl() {
 }
 
 # '' when Discord took it, else a short reason that never holds the address.
-# No mentions, so nothing in a message can ping anybody.
+# No mentions, so nothing in a message can ping anybody, and flags 4
+# (SUPPRESS_EMBEDS), so a link in a message does not unfold into a preview,
+# as the bot's own post of it does not (#6589).
 function PostWebhook($url, $text) {
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $body = ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() } } -Compress
+    $body = ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() }; flags = 4 } -Compress
     $null = Invoke-WebRequest -Uri $url -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UseBasicParsing -TimeoutSec 15
     return ''
   } catch {
@@ -956,6 +993,14 @@ $checks = @(
   # Ready, unlike Health, is restarted for: the header says why.
   @{ Name = 'tunnel';    Task = 'Thornswood Tunnel';     Port = 20241; Say = 'The Cloudflare tunnel, which carries the website, both update feeds and the ssh bridge'; Ready = 'http://127.0.0.1:20241/ready' }
 )
+# MongoDB, where each game server keeps its world (#6237): a server whose
+# database does not answer cannot load or save. Put first, so a run starts
+# it before it looks at the game servers. Only once
+# Install-Mongo.ps1 has installed it (bin\installed.json), so a box without
+# it is not told about a task that is not there.
+if (Test-Path -LiteralPath 'C:\Thornswood-Mongo\bin\installed.json') {
+  $checks = @(@{ Name = 'mongo'; Task = 'Thornswood Mongo'; Port = 27017; Say = 'MongoDB, which keeps the game servers'' worlds' }) + $checks
+}
 
 # Told about and never restarted. The runner's service name is the one
 # Install-Runner.ps1 registers, actions.runner.<owner>-<repo>.<runner name>,
@@ -972,7 +1017,7 @@ $tellOnly = @(
      Fix = 'A restart does not mend a file, so the watchdog leaves the website running, and the site writes nothing over a file it cannot read. Repair the file by hand on the box, from the backup in C:\Thornswood-Backup; the site reads it again at its next request.' },
   # Caddy's own certificate (#2995), which only this box can reach now.
   @{ Name = 'cert'; Say = 'The certificate Caddy holds for thornswood.net'; Fails = 'needs a look'; Recovers = 'is fine again'; Cert = 'https://thornswood.net/'; Days = 14
-     Fix = 'Caddy renews it by itself about 30 days before the end, so a renewal has been failing: read Caddy''s log in C:\Thornswood-Caddy. Cloudflare reaches it over port 443 for the renewal, so Set-WebFirewall.ps1 -Check says whether 443 still takes Cloudflare.' }
+     Fix = 'Caddy renews it by itself about 30 days before the end, so a renewal has been failing: read Caddy''s log in C:\Thornswood-Caddy. Let''s Encrypt''s check reaches Caddy through Cloudflare, down the tunnel to 443 on the box (#5351), so Set-WebFirewall.ps1 -Check says whether the tunnel carries both names.' }
 )
 
 # What is wrong with one of $checks when it does not answer, in words.
@@ -1237,14 +1282,30 @@ TrimAlerts
 # ------------------------------------------------------------------ off ---
 if ($Remove) {
   Head 'Taking it off'
+  # The task is looked for by name before it is taken off, so a task that is
+  # not there is no error and any error is a real one. Until #4855 this ran
+  # schtasks /delete and took any exit but 0 for a task that was not there,
+  # and ended 0: schtasks ends 1 for a task it may not delete as well.
   $out = Remote @"
 `$ErrorActionPreference = 'Continue'
-`$null = & schtasks /delete /tn '$Task' /f 2>&1
-if (`$LASTEXITCODE -eq 0) { 'the task is gone' } else { 'there was no task called $Task' }
+`$ProgressPreference = 'SilentlyContinue'
+try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+if (`$there.Count) {
+  try { Unregister-ScheduledTask -TaskName '$Task' -TaskPath '\' -Confirm:`$false -ErrorAction Stop }
+  catch { 'FAILED    Windows would not take $Task off: ' + `$_.Exception.Message; exit 1 }
+  try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+  catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+  if (`$there.Count) { 'FAILED    $Task is still there, although Windows took the removal without an error'; exit 1 }
+  'the task is gone'
+} else { 'there was no task called $Task' }
 'the log is still at $Root\watch.log if you want to read it'
 "@
-  foreach ($l in $out) { Say "  $l" }
+  $code = $LASTEXITCODE
+  $failed = $false
+  foreach ($l in $out) { if ("$l" -match '^FAILED') { $failed = $true; Say "  $l" 'Red' } else { Say "  $l" } }
   Write-Host ''
+  if ($code -ne 0 -or $failed) { Say "  STOP. The task was not shown to be gone (the box ended $code)." 'Red'; if (-not $NoPause) { [void](Read-Host 'Enter to close') }; exit 1 }
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
 }
@@ -1282,10 +1343,9 @@ if ($SetWebhook) {
   Say '  In Discord: #staff-updates, Edit Channel, Integrations, Webhooks,' 'DarkGray'
   Say '  New Webhook, then Copy Webhook URL. Paste it below. It is not shown,' 'DarkGray'
   Say '  not printed and not kept on this machine.' 'DarkGray'
-  $sec = Read-Host '  Webhook address' -AsSecureString
-  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
-  try { $url = ('' + [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)).Trim() }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+  # Read-ThornswoodSecret, which also takes the value piped in with no keyboard (#4346).
+  . (Join-Path $Here 'Send-Secret.ps1')
+  $url = ('' + (Read-ThornswoodSecret '  Webhook address')).Trim()
   if ($url -notmatch $hookRx) { Die 'That is not a Discord webhook address (https://discord.com/api/webhooks/...). Nothing was sent.' }
   # Before anything goes to the box: a webhook made in any other channel
   # would say the outages there while the bot says them in #staff-updates.
@@ -1314,16 +1374,12 @@ try {
   'FAILED    the test message: ' + `$(if (`$code) { 'HTTP ' + `$code } else { `$_.Exception.GetType().Name })
 }
 "@
-  $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($put))
-  $out = $url | Invoke-ThornswoodNative { $input | & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $e" } 2>&1
+  $farLine = Get-ThornswoodFarCommand -Script $put
+  $out = $url | Invoke-ThornswoodNative { $input | & ssh @ssh "$User@$Vps" $farLine } 2>&1
   $url = $null
-  foreach ($l in $out) {
-    $c = 'Gray'
-    if ("$l" -match '^FAILED') { $c = 'Red' }
-    if ("$l" -match '^(saved|posted)') { $c = 'Green' }
-    Say "  $l" $c
-  }
+  $failed = Show-BoxLines @($out)
   Write-Host ''
+  if ($failed) { Die 'The webhook is not set as it should be: the FAILED line above says which step. Run -SetWebhook again once that is mended.' }
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
 }
@@ -1341,10 +1397,14 @@ if ($Install) {
   $out = Remote @"
 `$ErrorActionPreference = 'Continue'
 $(Get-ThornswoodLockedFolderScript $Root)
-[IO.File]::WriteAllBytes('$Root\watch.ps1', [Convert]::FromBase64String('$b64'))
-'wrote     $Root\watch.ps1  ' + (Get-Item '$Root\watch.ps1').Length + ' bytes'
-[IO.File]::WriteAllBytes('$Root\say-staff.ps1', [Convert]::FromBase64String('$sayB64'))
-'wrote     $Root\say-staff.ps1  ' + (Get-Item '$Root\say-staff.ps1').Length + ' bytes, for staff notices from agents'
+try {
+  [IO.File]::WriteAllBytes('$Root\watch.ps1', [Convert]::FromBase64String('$b64'))
+  'wrote     $Root\watch.ps1  ' + (Get-Item '$Root\watch.ps1').Length + ' bytes'
+} catch { 'FAILED    $Root\watch.ps1 could not be written: ' + `$_.Exception.Message }
+try {
+  [IO.File]::WriteAllBytes('$Root\say-staff.ps1', [Convert]::FromBase64String('$sayB64'))
+  'wrote     $Root\say-staff.ps1  ' + (Get-Item '$Root\say-staff.ps1').Length + ' bytes, for staff notices from agents'
+} catch { 'FAILED    $Root\say-staff.ps1 could not be written: ' + `$_.Exception.Message }
 
 # Every five minutes, as SYSTEM, so it keeps going when nobody is logged in.
 #
@@ -1362,12 +1422,18 @@ $(Get-ThornswoodLockedFolderScript $Root)
 `$p = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
 try {
   Register-ScheduledTask -TaskName '$Task' -Action `$a -Trigger `$tr -Settings `$s -Principal `$p -Force -ErrorAction Stop | Out-Null
-  'made      the task, every five minutes, at priority ' + (Get-ScheduledTask -TaskName '$Task').Settings.Priority
+  # Read back, so a task the scheduler did not keep is said and not taken
+  # for registered (#4207).
+  `$made = Get-ScheduledTask -TaskName '$Task' -ErrorAction SilentlyContinue
+  if (`$made) { 'made      the task, every five minutes, at priority ' + `$made.Settings.Priority }
+  else { 'FAILED    the task is not there after registering it' }
 } catch { 'FAILED    the task could not be registered: ' + `$_.Exception.Message }
 
 # Run it once now so the log has something in it and any problem shows up
 # here rather than in five minutes when nobody is watching.
-`$null = & schtasks /run /tn '$Task' 2>&1
+`$said = & schtasks /run /tn '$Task' 2>&1
+if (`$LASTEXITCODE -ne 0) { 'FAILED    its first run was refused: ' + ((@(`$said) | ForEach-Object { "`$_" }) -join ' ') }
+else { 'ran       the task once' }
 Start-Sleep -Seconds 8
 if (Test-Path '$Root\watch.log') {
   'first run:'
@@ -1381,14 +1447,10 @@ if (Test-Path '$Root\alerts-webhook.txt') {
 "@
 
   # A FAILED line, or nothing back, is exit 1, so a run through the gate
-  # (Box-Run.ps1 -Line 'Watch-Services -Install') says it did not work (#5155).
-  $failed = -not @($out).Count
-  foreach ($l in $out) {
-    $c = 'Gray'
-    if ("$l" -match '^FAILED') { $c = 'Red'; $failed = $true }
-    if ("$l" -match '^(wrote|made)') { $c = 'Green' }
-    Say "  $l" $c
-  }
+  # (Box-Run.ps1 -Line 'Watch-Services -Install') says it did not work
+  # (#5155), and nothing here says the watchdog runs when it may not (#4207).
+  $failed = Show-BoxLines @($out)
+  if ($failed) { Die 'The watchdog is not set up as it should be: the FAILED line above says which step. Run -Install again once that is mended.' }
 
   Head 'From now on'
   Say '  Anything that stops gets started again within five minutes,' 'DarkGray'
@@ -1397,7 +1459,6 @@ if (Test-Path '$Root\alerts-webhook.txt') {
   Say '  Run this script with no switches to see what it has been doing.' 'DarkGray'
   Write-Host ''
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
-  if ($failed) { exit 1 }
   exit 0
 }
 

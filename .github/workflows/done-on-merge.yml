@@ -20,18 +20,35 @@
 # A line "Test task for #N: <title>" in the pull request's body, with the
 # steps under it, marks it as the fix for #N. The block runs to the next such
 # line, a heading, a --- rule, a line that starts with an emoji (the
-# "Generated with" footer) or the end. Patrick approved this on the board
-# review page, 21 Oct. bot/pr_tasks.py reads the body with the same three
+# "Generated with" footer), one of the pull request's own lines or the end.
+#
+# ONLY THE TEST TASK'S OWN LINES (#8127). A "Release note:" or "Whose work:"
+# line is the pull request's, never the test task's, and ends the block
+# wherever it is. After a blank line, the block goes on only with a line of
+# its own: a numbered step, "What should happen:", "What it checks:",
+# "Server:" or "Build:".
+# Anything else there, a review or draft note, the template's checkboxes, is
+# the pull request talking and ends it. Until then the block ran to the next
+# heading, so the Release note block and the draft notes written under the
+# test task were copied onto the issue and posted for testers: on 6 Dec 2026
+# 74 of the 263 Main posts up ended in a Release note block and 12 in
+# "Whose work" or a draft note. Of 400 merged pull requests with a test task
+# read that day, the only text this rule leaves out that was not one of those
+# was one note to developers. Patrick approved this on the board
+# review page, 21 Oct. bot/pr_tasks.py reads the body with the same
 # patterns while the pull request is open, and test-tasks.yml holds every
 # block to the bot's post rules there (#5199); change a pattern here and
 # change it there, or bot/tests/test-5199-pr-tasks.py fails.
 #
-# WHAT IT DOES. On each push to main, for every commit in it, it asks GitHub
-# which merged pull request the commit came from, and reads its body. For each
+# WHAT IT DOES. On each push to main, for every commit in it, it reads the
+# pull request number the commit's own message names, reads that pull
+# request, and takes it only when it merged into main with that commit as
+# its merge (#4135). It reads its body. For each
 # "Test task for #N" naming an open issue of this repository it writes a
 # comment on the issue with the test task in a fenced block, so the bot never
-# reads it as a test task to post. The card moves to Done by itself: board.yml
-# reads the same merged test task (#5185). Until then this put a board: Done
+# reads it as a test task to post. The card moves to Merged by itself: board.yml
+# reads the same merged test task (#5185), and never to Done, which GitHub
+# would close the open issue for (#6878). Until then this put a board: Done
 # label on with Patrick's board token for board-status.yml to carry out.
 # The main release that carries the merge closes the issue with that block as
 # its "Test task:" comment, once the live server runs it (close-shipped.yml,
@@ -42,6 +59,18 @@
 # issue or a pull request number is said and passed over. It checks out
 # nothing and runs no action.
 #
+# A KNOWN ISSUE IN THE PULL REQUEST (#7080). A line "Known issue for #N:
+# <title>" starts a block of the same grammar, which also ends at the next
+# block of either kind. For each one naming an open issue, the merge writes
+# "Known issue: <title>" and the lines under it on the issue as they are, with
+# no fence and no footer, so the bot posts them in #known-issues in place of
+# the words before. "Known issue for #N: unchanged" with nothing under it
+# writes nothing. test-tasks.yml asks every pull request that names an open
+# finding with no test task for one (bot/pr_tasks.py, known_problems), so what
+# a change does to a problem testers still meet is said with the change. On
+# 26 Nov 2026 five of the sixteen open findings had no post at all and three
+# said what was true two weeks before.
+#
 # THE TOKEN. The run's own, for the reads and the comment. It has no secret
 # and no environment since #5185.
 #
@@ -49,7 +78,7 @@
 # no pull request behind its commits, so the merges of that morning moved
 # nothing and wrote no comment. A push event is not sent again, and the main
 # Ship closes only an issue whose done-on-merge comment names a merge it
-# carries, so those issues would sit in Done for ever. Started by hand with
+# carries, so those issues would sit in Merged for ever. Started by hand with
 # the merge commits, it does for them exactly what the push would have done.
 # An issue that already holds this workflow's comment for that pull request
 # is said and passed over, so running it twice writes nothing twice.
@@ -58,7 +87,7 @@
 #
 # WHERE IT RUNS. On GitHub's Windows runner (#4983). Every push to main
 # takes a few seconds; a push with no test task in its pull request
-# makes one call per commit and stops.
+# makes two calls per commit and stops.
 name: Done on merge
 on:
   push:
@@ -76,7 +105,7 @@ jobs:
   done:
     name: Move test-tasked issues to Done
     runs-on: windows-latest
-    # A call per commit and three per issue. Past this it is stuck, not slow.
+    # Two calls per commit and three per issue. Past this it is stuck, not slow.
     timeout-minutes: 3
     steps:
       - name: Read the merged pull request and move what it finishes
@@ -98,27 +127,77 @@ jobs:
           }
           $prs = @{}
           foreach ($sha in $shas) {
-            # Through ForEach-Object so the list is one pull request per item:
-            # Invoke-RestMethod hands a JSON array on as one object, and @() alone
-            # kept the whole list as a single item (#2798, #3273).
-            foreach ($p in @(Invoke-RestMethod -Method Get -Uri "$api/commits/$sha/pulls" -Headers $h | ForEach-Object { $_ })) {
-              if ((Has $p 'merged_at') -and [string]$p.base.ref -eq 'main') { $prs[[int]$p.number] = $p }
+            # The pull request the commit's own message names, held to this
+            # commit (#4135). GitHub's commit-to-pull-request lookup
+            # (commits/<sha>/pulls) is not asked: it answered with server
+            # errors, and this run stopped on them, so the issue a merged test
+            # task named never heard of it. Every merge to main comes from a
+            # pull request, and GitHub writes its number in the first line of
+            # the message in one of two shapes: "<title> (#N)" for a squash, as
+            # the merge queue makes, and "Merge pull request #N from ..." for a
+            # merge commit. The pull request is then read by its number and
+            # taken only when it merged into main with this commit as its
+            # merge, so a message that names another pull request moves nothing.
+            $c = Invoke-RestMethod -Method Get -Uri "$api/commits/$sha" -Headers $h
+            $full = ([string]$c.sha).ToLowerInvariant()
+            $first = (((([string]$c.commit.message) -replace "`r`n", "`n") -split "`n")[0]).Trim()
+            $m = [regex]::Match($first, '^Merge pull request #(\d+) from \S')
+            if (-not $m.Success) { $m = [regex]::Match($first, '\(#(\d+)\)$') }
+            if (-not $m.Success) { Write-Host ("{0}: its message names no pull request; passed over" -f $sha); continue }
+            $n = [int]$m.Groups[1].Value
+            # A number that is an issue, not a pull request, answers 404: said
+            # and passed over. Any other failure stops the run, as before.
+            try { $p = Invoke-RestMethod -Method Get -Uri "$api/pulls/$n" -Headers $h }
+            catch {
+              if (-not ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404)) { throw }
+              Write-Host ("{0} names #{1}, which is no pull request; passed over" -f $sha, $n); continue
             }
+            $not = ''
+            if (-not (Has $p 'merged_at')) { $not = 'it is not merged' }
+            elseif ([string]$p.base.ref -ne 'main') { $not = 'it merged into ' + [string]$p.base.ref + ', not main' }
+            elseif (([string]$p.merge_commit_sha).ToLowerInvariant() -ne $full -or $full -notmatch '^[0-9a-f]{40}$') { $not = 'its merge is ' + [string]$p.merge_commit_sha + ', not ' + $full }
+            if ($not) { Write-Host ("{0} names #{1}, but {2}; passed over" -f $sha, $n, $not); continue }
+            $prs[[int]$p.number] = $p
           }
           if ($prs.Count -eq 0) { Write-Host ("no merged pull request behind {0} commit(s)" -f $shas.Count); return }
           foreach ($num in @($prs.Keys | Sort-Object)) {
             $p = $prs[$num]
             $lines = @((([string]$p.body) -replace "`r`n", "`n") -split "`n")
             $tasks = New-Object System.Collections.Generic.List[object]
+            $known = New-Object System.Collections.Generic.List[object]
             $cur = $null
             foreach ($l in $lines) {
               $m = [regex]::Match($l, '^\s*Test task for #(\d+)\s*:\s*(.+?)\s*$')
-              if ($m.Success) {
-                $cur = [ordered]@{ issue = [int]$m.Groups[1].Value; title = $m.Groups[2].Value; rest = New-Object System.Collections.Generic.List[string] }
-                $tasks.Add($cur); continue
+              $k = [regex]::Match($l, '^\s*Known issue for #(\d+)\s*:\s*(.+?)\s*$')
+              if ($m.Success -or $k.Success) {
+                $g = if ($m.Success) { $m } else { $k }
+                $cur = [ordered]@{ issue = [int]$g.Groups[1].Value; title = $g.Groups[2].Value; rest = New-Object System.Collections.Generic.List[string]; task = $m.Success; gap = $false }
+                if ($m.Success) { $tasks.Add($cur) } else { $known.Add($cur) }
+                continue
               }
               if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]')) { $cur = $null; continue }
-              if ($cur) { $cur.rest.Add($l) }
+              # The pull request's own lines are never the block's (#8127,
+              # header, ONLY THE TEST TASK'S OWN LINES).
+              if ($cur -and $l -match '(?i)^\s*(?:Release note|Whose work)\s*:') { $cur = $null; continue }
+              if ($cur -and $cur.task -and $cur.gap -and $l.Trim() -and $l -notmatch '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)') { $cur = $null; continue }
+              if ($cur) { $cur.rest.Add($l); $cur.gap = -not $l.Trim() }
+            }
+            # Each known issue, as the bot reads it (header, A KNOWN ISSUE).
+            foreach ($t in $known) {
+              $text = (($t.rest -join "`n").Trim())
+              if ($t.title -match '^\s*unchanged\b' -and -not $text) { Write-Host ("#{0} leaves the known issue of #{1} as it is" -f $num, $t.issue); continue }
+              $i = Invoke-RestMethod -Method Get -Uri ("$api/issues/" + $t.issue) -Headers $h
+              if ((Has $i 'pull_request') -or [string]$i.state -ne 'open') { Write-Host ("#{0} names #{1} for a known issue, which is no open issue; passed over" -f $num, $t.issue); continue }
+              $kbody = 'Known issue: ' + $t.title + "`n" + $text
+              $said = $false
+              for ($pg = 1; -not $said; $pg++) {
+                $page = @(Invoke-RestMethod -Method Get -Uri ("$api/issues/" + $t.issue + "/comments?per_page=100&page=$pg") -Headers $h | ForEach-Object { $_ })
+                foreach ($c in $page) { if ((Has $c 'user') -and [string]$c.user.login -eq 'github-actions[bot]' -and ([string]$c.body -replace "`r`n", "`n") -eq $kbody) { $said = $true } }
+                if ($page.Count -lt 100) { break }
+              }
+              if ($said) { Write-Host ("#{0}: the known issue of #{1} already says this; passed over" -f $num, $t.issue); continue }
+              Invoke-RestMethod -Method Post -Uri ("$api/issues/" + $t.issue + '/comments') -Headers $h -Body (@{ body = $kbody } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
+              Write-Host ("#{0} updates the known issue of #{1}" -f $num, $t.issue)
             }
             if ($tasks.Count -eq 0) { Write-Host ("#{0}: no test task in the body, nothing to move" -f $num); continue }
             foreach ($t in $tasks) {
@@ -148,7 +227,10 @@ jobs:
               } else {
                 $when = 'The main release that carries it closes this issue once the live server runs it, with a comment holding exactly this (close-shipped.yml, scripts/release/Close-ShippedIssues.ps1):'
               }
-              $body = ('Pull request #{0} merged ({1}), so this is in Done and stays open: the merge puts the fix on the main branch, not on the main server testers play. {2}' -f $num, ([string]$p.merge_commit_sha).Substring(0, 12), $when) + "`n`n" + '```' + "`n" + 'Test task: ' + $t.title + "`n" + $steps + "`n" + '```' + "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
+              $unchanged = @($known | Where-Object { $_.issue -eq $t.issue -and $_.title -match '^\s*unchanged\b' -and -not (($_.rest -join "`n").Trim()) }).Count -gt 0
+              $body = ('Pull request #{0} merged ({1}), so this is in Merged and stays open: the merge puts the fix on the main branch, not on the main server testers play. {2}' -f $num, ([string]$p.merge_commit_sha).Substring(0, 12), $when) + "`n`n" + '```' + "`n" + 'Test task: ' + $t.title + "`n" + $steps + "`n" + '```'
+              if ($unchanged) { $body += "`n`n<!-- tw-known-unchanged -->" }
+              $body += "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
               Invoke-RestMethod -Method Post -Uri ("$api/issues/" + $t.issue + '/comments') -Headers $h -Body (@{ body = $body } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
               Write-Host ("#{0} finishes #{1}: test task written on the issue" -f $num, $t.issue)
             }

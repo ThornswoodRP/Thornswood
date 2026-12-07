@@ -15,7 +15,8 @@
   three things the three kits mend. A ring, an amulet or a circlet is on no
   kit's list, so it carries none. The pickaxe, the woodcutter's axe and the
   shovel wear out by use in the tool block (wearTool) and carry none either,
-  because two clocks on one pickaxe is one too many. Ammunition is not a
+  because two clocks on one pickaxe is one too many: their count of uses
+  left goes on the end of the name the same way (#4906). Ammunition is not a
   piece. Armour or clothing is the record's own armour type in BOD2 (light
   and heavy are armour, clothing is clothing), read once per base and kept.
 
@@ -45,8 +46,9 @@
           keeps the condition and nothing here watches drops any more.
     a craft. CraftEvent::OnFireSuccess takes away plain entries and adds a
           plain one. A temper is refused (recipelessCraft), so it is not a
-          way round this. Enchanting a piece that is not at 100% fails in
-          the engine, because the plain piece it asks to take is not there.
+          way round this. An enchantment takes the piece by its name and
+          the bench names the enchanted piece the same (#4608,
+          enchantedPiece in the bench block), so its condition goes with it.
   A trade was a third, and it was this file's: moveById in the trade block
   wrote a base and a count and nothing else. It moves a piece with its name
   now, and leaves every other stack's alone (#1594).
@@ -98,6 +100,23 @@
   on PANEL_PROPERTY, which draws game/ui/thornswood-repair.js. Each row's
   button sends /repair mend with that piece. Nobody is told to type either.
 
+  WHO MENDS A PIECE, AND WHERE (#4578). Decided 21 October: gear is mended
+  by the profession that makes it, at that profession's own bench (smiths
+  at the forge, tailors at their bench), not by anybody holding a kit. A
+  repair used to be checked against the kit alone, so a cook in a field
+  mended a sword. A piece's makers are read off the tables the bench gate
+  reads: each recipe whose output is the piece names its owner
+  (RECIPES_BY_ID), and the bench it is made at is the bench whose rows hold
+  that recipe (BENCH_ACCESS). A piece no recipe makes, a unique or a
+  dungeon find, is mended by the trade that makes its kit, at the bench the
+  kit is made at. The bench a person stands at is the server's own
+  reckoning: the references around them (getNeighborsByPosition), each
+  furniture base the bench table knows (BENCH_BY_BASE), in their cell and
+  within REPAIR_REACH. Nothing is remembered from an earlier press, and the
+  client names no bench. Anywhere else the panel row and the refusal say
+  where it is mended, and by whom. The kit, the 120% repair and who reaches
+  it (repairTo) are unchanged.
+
   NOTHING HERE TOUCHES A NUMBER ON THE PAGE. 120% does not yet add 5% to a
   weapon's damage or an armour piece's rating: the server works damage out
   in the fork's TES5DamageFormula, which this file cannot reach.
@@ -129,6 +148,23 @@
   var CLOCK_PROPERTY = 'thornswoodDull';
   // The repair panel's view, the owner's only (game/ui/thornswood-repair.js).
   var PANEL_PROPERTY = 'thornswoodRepairView';
+  // How near a bench a person stands to mend at it (#4578): the reach the
+  // key cut at a forge uses for standing at one (MOLD_REACH in property).
+  var REPAIR_REACH = 400;
+  /*
+    What a person calls each bench a weapon or a garment is made at, by the
+    editor id BENCH_ACCESS names it by. test-4578-repair-at-bench.js fails
+    when a bench that makes one has no words here.
+  */
+  var BENCH_WORDS = {
+    CraftingSmithingForge: 'a forge',
+    CraftingSmithingSkyforge: 'the skyforge',
+    CraftingTanningRack: 'a tanning rack',
+    MCE_CraftingLoom: 'a loom',
+    ThornswoodCraftingWoodworking: 'a woodworking bench',
+    DLC2StaffEnchanter: 'a staff enchanter',
+    DLC1CraftingDawnguard: 'the Dawnguard bench'
+  };
 
   /*
     THE THREE KITS, by what they mend. half is the half that makes it and
@@ -331,6 +367,65 @@
       return out;
     }
 
+    /* A staff repair is prepared without writes, kits or profession changes.
+       Every carried unit below sound is repaired. Stronger pieces retain
+       their condition, and the worn record must identify the exact old extra. */
+    function prepareTestingRepair(inventory, equipment) {
+      function no(line) { return { ok: false, line: line }; }
+      if (!inventory || !Array.isArray(inventory.entries) || !equipment ||
+          !equipment.inv || !Array.isArray(equipment.inv.entries)) {
+        return no('The server could not read your inventory and equipment. Nothing was requested.');
+      }
+      function valid(entry) {
+        return entry && Number.isInteger(entry.baseId) && entry.baseId > 0 && entry.baseId <= 0xffffffff &&
+          Number.isInteger(entry.count) && entry.count > 0 && entry.count <= 0xffffffff;
+      }
+      if (!inventory.entries.every(valid) || !equipment.inv.entries.every(valid)) {
+        return no('The saved inventory or equipment is invalid. Nothing was requested.');
+      }
+      function identity(entry) {
+        function ordered(value) {
+          if (Array.isArray(value)) { return value.map(ordered); }
+          if (!value || typeof value !== 'object') { return value; }
+          var sorted = {};
+          Object.keys(value).sort().forEach(function (key) { sorted[key] = ordered(value[key]); });
+          return sorted;
+        }
+        var extra = copy(entry);
+        delete extra.count; delete extra.worn; delete extra.wornLeft;
+        return JSON.stringify(ordered(extra));
+      }
+      var nextInventory = JSON.parse(JSON.stringify(inventory));
+      var nextEquipment = JSON.parse(JSON.stringify(equipment));
+      var identities = inventory.entries.map(identity), used = {};
+      var items = 0, stacks = 0;
+      for (var i = 0; i < inventory.entries.length; i++) {
+        var entry = inventory.entries[i];
+        if (pieceKind(entry.baseId) && conditionOf(entry) < CONDITION.sound) {
+          nextInventory.entries[i] = withCondition(entry, CONDITION.sound);
+          items += entry.count; stacks++;
+        }
+      }
+      if (!Number.isSafeInteger(items) || items > 0xffffffff) { return no('Too much equipment for one repair. Nothing was requested.'); }
+      for (var w = 0; w < equipment.inv.entries.length; w++) {
+        var worn = equipment.inv.entries[w];
+        if (!pieceKind(worn.baseId)) { continue; }
+        var key = identity(worn), matching = [];
+        for (var j = 0; j < identities.length; j++) {
+          if (identities[j] === key && inventory.entries[j].count - (used[j] || 0) >= worn.count) { matching.push(j); }
+        }
+        if (matching.length !== 1) {
+          return no('The worn equipment record does not identify one carried stack. Change equipment and try again.');
+        }
+        var index = matching[0]; used[index] = (used[index] || 0) + worn.count;
+        var renamed = nextInventory.entries[index];
+        if (renamed.name === undefined) { delete nextEquipment.inv.entries[w].name; }
+        else { nextEquipment.inv.entries[w].name = renamed.name; }
+      }
+      return { ok: true, items: items, stacks: stacks,
+        inventory: nextInventory, equipment: nextEquipment };
+    }
+
     /** The entries with n units of entries[i] set to that condition. */
     function setUnits(entries, i, n, cond) {
       var out = entries.map(copy);
@@ -386,6 +481,97 @@
       return CONDITION.highest;
     }
 
+    /*
+      WHO MAKES A PIECE, AND AT WHICH BENCH (#4578): the output of every
+      owned recipe, to { prof, bench } pairs, read once out of the recipe
+      table and the bench table. prof is the owner in lower case, the key
+      the character's prof is (benchToolKey reads it the same way); bench
+      is the BENCH_ACCESS key whose rows hold the recipe.
+    */
+    var makers = null;
+    var access = null;
+    function makersTable() {
+      if (makers) { return makers; }
+      var recipes = api.recipes() || {};
+      access = api.benchAccess() || {};
+      makers = {};
+      for (var bench in access) {
+        if (!own(access, bench)) { continue; }
+        // A shut bench (the sharpening wheel, the armour table) is nobody's
+        // bench, so nothing is mended at it.
+        if (!access[bench] || access[bench].shut) { continue; }
+        var rows = access[bench].rows || [];
+        for (var i = 0; i < rows.length; i++) {
+          var r = own(recipes, rows[i]) ? recipes[rows[i]] : null;
+          var prof = (r && r.owner) ? String(r.owner).toLowerCase() : '';
+          if (!prof || !r.out) { continue; }
+          var list = own(makers, r.out) ? makers[r.out] : (makers[r.out] = []);
+          var had = false;
+          for (var j = 0; j < list.length; j++) {
+            if (list[j].prof === prof && list[j].bench === bench) { had = true; break; }
+          }
+          if (!had) { list.push({ prof: prof, bench: bench }); }
+        }
+      }
+      return makers;
+    }
+
+    /** Who mends a piece and where: its own makers, else its kit's. */
+    function makersOf(baseId, kind) {
+      var t = makersTable();
+      var desc = String(api.descOf(baseId) || '');
+      if (desc && own(t, desc)) { return t[desc]; }
+      var kit = kits[kind];
+      return (kit && kit.item && own(t, kit.item)) ? t[kit.item] : [];
+    }
+
+    function benchWords(key) {
+      var name = (access && own(access, key) && access[key]) ? String(access[key].name || '') : '';
+      return own(BENCH_WORDS, name) ? BENCH_WORDS[name] : 'the bench it is made at';
+    }
+
+    /** The benches in a list of makers, as a person reads them: 'a forge or a skyforge'. */
+    function placesOf(list) {
+      var words = [];
+      for (var i = 0; i < list.length; i++) {
+        var w = benchWords(list[i].bench);
+        if (words.indexOf(w) === -1) { words.push(w); }
+      }
+      return words.join(' or ');
+    }
+
+    /*
+      WHY THIS PERSON CANNOT MEND THIS PIECE WHERE THEY STAND, or '' when
+      they can. here is the bench keys they stand at (api.benchesHere). The
+      wrong trade is said first, because no bench changes that.
+    */
+    function whereToMend(state, here, p) {
+      var list = makersOf(p.entry.baseId, p.kind);
+      if (!list.length) {
+        return 'Nobody makes your ' + p.name + ' or its kit, so nobody can mend it yet.';
+      }
+      var prof = (state && state.prof) ? String(state.prof).toLowerCase() : '';
+      var mine = [];
+      var trades = [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].prof === prof) { mine.push(list[i]); }
+        if (trades.indexOf(list[i].prof) === -1) { trades.push(list[i].prof); }
+      }
+      if (!mine.length) {
+        var by = [];
+        for (var t = 0; t < trades.length; t++) {
+          var theirs = list.filter(function (m) { return m.prof === trades[t]; });
+          by.push(aWord(trades[t]) + ' at ' + placesOf(theirs));
+        }
+        return 'Your ' + p.name + ' is ' + trades.map(function (x) { return aWord(x) + '\'s'; }).join(' or ') +
+               ' work. It is mended by ' + by.join(' or ') + '.';
+      }
+      for (var k = 0; k < mine.length; k++) {
+        if (here.indexOf(mine[k].bench) !== -1) { return ''; }
+      }
+      return 'Your ' + p.name + ' is mended at ' + placesOf(mine) + '. Stand at one and mend it there.';
+    }
+
     function heldOf(entries, id) {
       var n = 0;
       for (var i = 0; i < entries.length; i++) {
@@ -419,6 +605,12 @@
         return no('Your ' + p.name + ' is mended with ' + aWord(kit.name) +
                   ', and no ' + kit.name + ' has been made in the world yet.');
       }
+      var state = null;
+      try { state = api.stateOf(actorId); } catch (e) { state = null; }
+      // Only the piece's own trade, at its own bench (#4578), before the kit
+      // is looked for: a kit in the pack changes neither.
+      var where = whereToMend(state, api.benchesHere(actorId) || [], p);
+      if (where) { return no(where); }
       var k = -1;
       for (var i = 0; i < entries.length; i++) {
         if (entries[i] && entries[i].baseId === id && Number(entries[i].count) > 0) { k = i; break; }
@@ -428,8 +620,6 @@
         return no('Your ' + p.name + ' is mended with ' + aWord(kit.name) + ', and you have none. ' +
                   maker.charAt(0).toUpperCase() + maker.slice(1) + ' makes them.');
       }
-      var state = null;
-      try { state = api.stateOf(actorId); } catch (e) { state = null; }
       var to = repairTo(state, p.kind);
       if (p.cond >= to) {
         return no('Your ' + p.name + ' is at ' + p.cond + '%. A repair by you would not raise it.');
@@ -487,6 +677,7 @@
       }
       var rows = [];
       var byKey = {};
+      var here = api.benchesHere(actorId) || [];
       var pieces = piecesIn(entries);
       for (var i = 0; i < pieces.length; i++) {
         var p = pieces[i];
@@ -500,9 +691,13 @@
           byKey[rowKey].worn = byKey[rowKey].worn || worn;
           continue;
         }
-        var row = { base: p.entry.baseId.toString(16), cond: p.cond, name: p.name, count: n, worn: worn,
+        // Where it is mended, and by whom, when it is not here (#4578).
+        var where = whereToMend(state, here, p);
+        // The item by its plugin, never the raw id, in what the view keeps (#6245).
+        var row = { base: descWord(p.entry.baseId), cond: p.cond, name: p.name, count: n, worn: worn,
                     kind: p.kind, kit: kits[p.kind].name, maker: kits[p.kind].maker, to: to,
-                    can: p.cond < to && held[p.kind] > 0 };
+                    can: !where && p.cond < to && held[p.kind] > 0 };
+        if (where) { row.where = where; }
         byKey[rowKey] = row;
         rows.push(row);
       }
@@ -512,16 +707,31 @@
 
     /*
       WHAT THE PANEL AND THE INVENTORY KEY SEND, as the words after /repair.
-      Nothing, the key: draw the panel. 'mend <base in hex> <condition>
-      <name>', a row's button: mend that piece, then draw the panel again.
+      Nothing, the key: draw the panel. 'mend <base> <condition>
+      <name>' is retained for old panels. The base is the view's word for
+      the item (descWord, #6245). New buttons send mend-name-v1 with
+      one percent-encoded name, keeping every space before the same repair.
       Answers the line to say in the chat, or '' for none.
     */
     function panel(actorId, words) {
       words = words || [];
       var line = '';
-      if (String(words[0] || '').toLowerCase() === 'mend') {
+      var action = String(words[0] || '').toLowerCase();
+      if (action === 'mend-name-v1') {
+        var name = null;
+        if (words.length === 4 && idOfWord(words[1]) > 0 && /^(0|[1-9][0-9]{0,2})$/.test(String(words[2])) &&
+            Number(words[2]) <= CONDITION.highest && String(words[3]).length <= 8000) {
+          try { name = decodeURIComponent(String(words[3])); } catch (e) { name = null; }
+        }
+        if (!name) { line = 'That repair request could not be read. Open the repair panel again.'; }
+        else {
+          line = repairWithKit(actorId, {
+            baseId: idOfWord(words[1]), cond: Number(words[2]), name: name
+          }).line;
+        }
+      } else if (action === 'mend') {
         line = repairWithKit(actorId, {
-          baseId: parseInt(String(words[1] || ''), 16) || 0,
+          baseId: idOfWord(words[1]),
           cond: Number(words[2]),
           name: words.slice(3).join(' ')
         }).line;
@@ -720,6 +930,29 @@
       answers for as many worn entries as it has units, and entries that
       already match claim theirs first.
     */
+    /*
+      ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
+      on a unit in the pack: a tool's count of uses left (#4906, wearTool in
+      the tool block). The record's worn entry of that base named from
+      (no name, or the base's own, is a plain one) takes the name to, the
+      way a hit renames a worn piece. Nothing worn by that name, nothing
+      renamed. Answers how many were.
+    */
+    function renameWorn(actorId, baseId, from, to) {
+      if (!api.record || !api.setRecord) { return 0; }
+      var rec = null;
+      try { rec = api.record(actorId); } catch (e) { rec = null; }
+      var list = rec && rec.inv && rec.inv.entries;
+      if (!list) { return 0; }
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (e && (e.worn || e.wornLeft) && e.baseId === baseId && sameNameOrPlain(e.name, from, baseId)) {
+          return renameInRecord(actorId, [{ worn: e, to: to }]);
+        }
+      }
+      return 0;
+    }
+
     function sameNameOrPlain(a, b, baseId) {
       a = String(a || '');
       b = String(b || '');
@@ -842,13 +1075,16 @@
       CONDITION: CONDITION, DULL_PER_DAY: DULL_PER_DAY, DAY_MS: DAY_MS,
       BREAK_CHANCE: BREAK_CHANCE, WEAR_PER_HIT: WEAR_PER_HIT, KITS: kits,
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
+      prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading,
+      baseName: baseName, renameWorn: renameWorn
     };
   }
 
   g.__thornswoodDurabilityCreate = create;
   g.__thornswoodDurabilityKits = KITS;
+  g.__thornswoodDurabilityBenchWords = BENCH_WORDS;
   if (typeof mp === 'undefined' || !mp) { return; }
 
   try {
@@ -968,6 +1204,36 @@
     },
     nameOf: displayName,
     idOf: idOf,
+    // The tables the bench gate reads, for who makes a piece and where (#4578).
+    recipes: function () { return table('RECIPES_BY_ID'); },
+    benchAccess: function () { return BENCH_ACCESS; },
+    descOf: function (baseId) { return String(mp.getDescFromId(baseId) || ''); },
+    /*
+      The benches this person stands at (#4578), by the server's own
+      reckoning: what the engine has around their position, each a furniture
+      base the bench table knows, in their cell and within REPAIR_REACH.
+      Answers the BENCH_ACCESS keys, once each.
+    */
+    benchesHere: function (actorId) {
+      var cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      var pos = mp.get(actorId, 'pos');
+      if (!cell || !pos) { return []; }
+      var near = mp.getNeighborsByPosition(cell, pos) || [];
+      var out = [];
+      for (var i = 0; i < near.length; i++) {
+        var id = near[i];
+        if (!id || id === actorId) { continue; }
+        var base = String(mp.get(id, 'baseDesc') || '');
+        if (!own(BENCH_BY_BASE, base)) { continue; }
+        if (String(mp.get(id, 'worldOrCellDesc') || '') !== cell) { continue; }
+        var at = mp.get(id, 'pos');
+        if (!at) { continue; }
+        var dx = at[0] - pos[0], dy = at[1] - pos[1], dz = at[2] - pos[2];
+        if (Math.sqrt(dx * dx + dy * dy + dz * dz) > REPAIR_REACH) { continue; }
+        if (out.indexOf(BENCH_BY_BASE[base]) === -1) { out.push(BENCH_BY_BASE[base]); }
+      }
+      return out;
+    },
     stateOf: function (actorId) {
       var C = g.__thornswoodCharacter;
       return (C && C.stateOf) ? C.stateOf(actorId) : null;

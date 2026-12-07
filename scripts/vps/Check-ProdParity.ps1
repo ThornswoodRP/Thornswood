@@ -8,7 +8,9 @@
   -Collect sends scripts\vps\Get-ProdFacts.ps1 to the VPS through
   Remote.ps1 and saves what it prints to -Facts. Get-ProdFacts only reads:
   no write, no start, no stop, no setting changed. Collecting is a live
-  step, so it is Claude's to run (the ops repo's ops\claude-queue\2165-prod-parity.md).
+  step, so it is Claude's to run, after every Deploy-Docs, Setup-Domain,
+  Install-Voice or Install-Bot and at least monthly (the ops repo's
+  docs\SERVER.md).
 
   Without -Collect it reads a saved -Facts file and compares it with
   records\prod-parity.json and the repository's own files. That part is
@@ -83,9 +85,12 @@ function Row([string]$Area, [string]$Item, [string]$Expected, [string]$Actual, [
     $rows.Add([pscustomobject]@{ area = $Area; item = $Item; expected = $Expected; actual = $Actual; class = $cls; why = $why })
 }
 
+# public is the any-address form; address is one of the box's own addresses,
+# which is just as reachable from outside unless it is loopback (#4246).
 function Get-BindKind([string]$a) {
-    if ($a -in '127.0.0.1', '::1') { return 'loopback' }
     if ($a -in '0.0.0.0', '::') { return 'public' }
+    $ip = $null
+    if ([Net.IPAddress]::TryParse($a, [ref]$ip) -and [Net.IPAddress]::IsLoopback($ip)) { return 'loopback' }
     return 'address'
 }
 
@@ -100,11 +105,13 @@ foreach ($e in $r.listeners) {
     $procOk = ($e.process -eq '*') -or ($procs -contains $e.process)
     Row 'listener' $item "$($e.bind) $($e.process)" (($kinds -join '+') + ' ' + ($procs -join '+')) ($bindOk -and $procOk)
 }
-# Anything public the record does not name is a door nobody wrote down.
+# Anything reachable from outside that the record does not name is a door
+# nobody wrote down: the any-address form or one of the box's own addresses.
 $named = @($r.listeners | ForEach-Object { "$($_.proto) $($_.port)" })
-$f.listeners | Where-Object { (Get-BindKind $_.address) -eq 'public' -and "$($_.proto) $($_.port)" -notin $named -and [int]$_.port -lt 49152 } |
+$f.listeners | Where-Object { (Get-BindKind $_.address) -ne 'loopback' -and "$($_.proto) $($_.port)" -notin $named -and [int]$_.port -lt 49152 } |
     Group-Object { "$($_.proto) $($_.port)" } | ForEach-Object {
-        Row 'listener' $_.Name 'not listed in the record' ('public ' + (@($_.Group.process | Sort-Object -Unique) -join '+')) $false
+        $kinds = @($_.Group | ForEach-Object { Get-BindKind $_.address } | Sort-Object -Unique) -join '+'
+        Row 'listener' $_.Name 'not listed in the record' ($kinds + ' ' + (@($_.Group.process | Sort-Object -Unique) -join '+')) $false
     }
 
 # ---- tasks -----------------------------------------------------------------
@@ -180,16 +187,31 @@ foreach ($e in $r.files) {
 # whatever is not listed; one that shows up afterwards is a door nobody wrote
 # down. The row names a rule by its DisplayName: a Name can be a long run of
 # letters and dashes that the secret scan below refuses.
+# A rule from the local store opens nothing while every profile it covers
+# ignores local rules (Set-InboundRules.ps1 -Own, #3896): Edge's updater still
+# adds one, and the active store still lists it. Facts from before the
+# collector said each rule's store are judged as they were.
+$ignoresLocal = @{}
+foreach ($p in @($f.firewallProfiles)) { if ($p) { $ignoresLocal[[string]$p.name] = ([string]$p.allowLocalRules -eq 'False') } }
+function Test-RuleIgnored($Rule) {
+    if (-not ($Rule.PSObject.Properties.Name -contains 'store') -or [string]$Rule.store -ne 'Local') { return $false }
+    $covers = @(([string]$Rule.profiles -split ',\s*') | Where-Object { $_ })
+    if (-not $covers.Count -or $covers -contains 'Any') { $covers = @('Domain', 'Private', 'Public') }
+    foreach ($c in $covers) { if (-not $ignoresLocal[$c]) { return $false } }
+    return $true
+}
 if ($f.PSObject.Properties.Name -contains 'inboundRules') {
     $listed = @($r.inboundRules | ForEach-Object { [string]$_.rule })
     foreach ($e in @($r.inboundRules | Where-Object { $_.required })) {
-        $on = @($f.inboundRules | Where-Object { $_.name -eq $e.rule -or $_.displayName -eq $e.rule })
+        $on = @($f.inboundRules | Where-Object { ($_.name -eq $e.rule -or $_.displayName -eq $e.rule) -and -not (Test-RuleIgnored $_) })
         Row 'firewall' $e.rule 'on (required)' $(if ($on) { 'on' } else { 'off, or not on the box' }) ([bool]$on)
     }
     foreach ($x in @($f.inboundRules)) {
         if ($listed -contains [string]$x.name -or $listed -contains [string]$x.displayName) { continue }
         $ports = if (@($x.ports).Count) { @($x.ports) -join ',' } else { 'Any' }
-        Row 'firewall' $x.displayName 'not listed in the record' ('on, ' + $x.protocol + ' ' + $ports + ' from ' + (@($x.remote) -join ',')) $false
+        $what = $x.protocol + ' ' + $ports + ' from ' + (@($x.remote) -join ',')
+        if (Test-RuleIgnored $x) { Row 'firewall' $x.displayName 'not listed in the record, or ignored' ('ignored: a local rule, ' + $what) $true; continue }
+        Row 'firewall' $x.displayName 'not listed in the record' ('on, ' + $what) $false
     }
 } else { Row 'firewall' 'inbound rules' 'collected' 'facts from before #3807 carry none' $false }
 

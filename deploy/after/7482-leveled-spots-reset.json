@@ -1,0 +1,7 @@
+{
+  "issue": 7482,
+  "environment": "dev",
+  "steps": [
+    { "run": "Reset-Npcs-Dev" }
+  ]
+}

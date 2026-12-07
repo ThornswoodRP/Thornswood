@@ -108,23 +108,23 @@ if (outdoorSrc && underSrc) {
 if (S) { S.setEpoch(Date.now() - (3 * WEEK) - 1000); }
 yes('indoors and a roof ignore the season shift, and winter outdoors is -6',
   !!outdoorSeason && !!S && S.seasonAt(Date.now()) === 'winter' &&
-  outdoorSeason({ place: 'indoors' }) === 0 &&
-  outdoorSeason({ place: 'outdoors', roof: true }) === 0 &&
-  outdoorSeason({ place: 'outdoors' }) === -6 &&
-  outdoorSeason({ place: 'snow' }) === -6 &&
-  outdoorSeason({ place: 'rain' }) === -6 &&
-  outdoorSeason({ place: 'water' }) === -6 &&
-  outdoorSeason({ place: 'shallow' }) === -6 &&
-  outdoorSeason({ place: 'fire' }) === 0);
+  outdoorSeason(1, { place: 'indoors' }) === 0 &&
+  outdoorSeason(1, { place: 'outdoors', roof: true }) === 0 &&
+  outdoorSeason(1, { place: 'outdoors' }) === -6 &&
+  outdoorSeason(1, { place: 'snow' }) === -6 &&
+  outdoorSeason(1, { place: 'rain' }) === -6 &&
+  outdoorSeason(1, { place: 'water' }) === -6 &&
+  outdoorSeason(1, { place: 'shallow' }) === -6 &&
+  outdoorSeason(1, { place: 'fire' }) === 0);
 if (S) { S.setEpoch(Date.now() - WEEK); }
 yes('summer outdoors is 4 warmer',
-  !!outdoorSeason && !!S && S.seasonAt(Date.now()) === 'summer' && outdoorSeason({ place: 'outdoors' }) === 4);
+  !!outdoorSeason && !!S && S.seasonAt(Date.now()) === 'summer' && outdoorSeason(1, { place: 'outdoors' }) === 4);
 if (S) { S.setEpoch(Date.now() - 2 * WEEK); }
 yes('autumn outdoors is 2 colder',
-  !!outdoorSeason && !!S && outdoorSeason({ place: 'outdoors' }) === -2);
+  !!outdoorSeason && !!S && outdoorSeason(1, { place: 'outdoors' }) === -2);
 if (S) { S.setEpoch(Date.now()); }
 yes('spring outdoors is 0',
-  !!outdoorSeason && !!S && outdoorSeason({ place: 'outdoors' }) === 0);
+  !!outdoorSeason && !!S && outdoorSeason(1, { place: 'outdoors' }) === 0);
 
 const climates = ['open', 'WinterholdHoldLocation', 'PaleHoldLocation', 'mountains',
   'WhiterunHoldLocation', 'RiftHoldLocation', 'FalkreathHoldLocation', 'DLC2SolstheimLocation'];
@@ -274,7 +274,7 @@ if (hiveSrc && isHiveSrc) {
   const hives = src.slice(src.indexOf('const HIVES = {'), src.indexOf('function isHive('));
   hiveApi = new Function(
     'classGate', 'addItem', 'creditWork', 'cooldownLeft', 'stampCooldown', 'waitWord', 'ITEMS', 'HARVEST_COOLDOWN_MS',
-    'function economyGathered() { }\n' + hives + '\n' + isHiveSrc + '\n' + hiveSrc + '\nreturn { hive: hive, isHive: isHive, HIVES: HIVES };'
+    'function economyGathered() { }\n' + 'function withinResourceReach() { return true; }\n' + hives + '\n' + isHiveSrc + '\n' + hiveSrc + '\nreturn { hive: hive, isHive: isHive, HIVES: HIVES };'
   )(
     function (actorId) { return actorId === 2 ? 'Only a farmer can bring a crop in. Ask one.' : null; },
     function (actorId, desc, n) { hiveApi && hiveApi.given.push({ actorId: actorId, desc: desc, n: n }); return true; },
@@ -318,4 +318,4 @@ yes('the activate chain answers the hive as the farmer, after the churn and befo
 process.chdir(prevCwd);
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-if (fail) { process.exit(1); }
+if (fail) { process.exitCode = 1; }

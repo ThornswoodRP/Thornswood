@@ -56,7 +56,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 const EM = String.fromCharCode(0x2014);
 const FORBIDDEN = new RegExp('pla' + 'yer', 'i');
@@ -85,7 +85,7 @@ yes('and no seat count is built into the launcher', /\[JsonInclude\] public int 
 const a = src.indexOf('// ==== thornswood seats ====');
 const b = src.indexOf('// ==== end thornswood seats ====');
 yes('the seats block is in gamemode.js between its markers', a >= 0 && b > a);
-if (!(a >= 0 && b > a)) done();
+if (!(a >= 0 && b > a)) { done(); return; }
 const block = src.slice(a, b);
 yes('the seats block comes after the join pass block, whose passes it reads',
     src.indexOf('// ==== end thornswood join pass ====') >= 0 && src.indexOf('// ==== end thornswood join pass ====') < a);
@@ -518,9 +518,11 @@ yes('the front joins the relay only with this character own voice token, and ask
     /if \(!tok \|\| tokenProfile\(tok\) !== lineId\) \{/.test(front) &&
     /function tokenProfile\(tok\) \{ return Number\(String\(tok \|\| ''\)\.split\('\.'\)\[1\]\) \|\| 0; \}/.test(front) &&
     /askToken\(lineId\)/.test(front));
-yes('the front says /line every ten seconds, sends the pass, and tells the client to stay',
+// The client waits for the pick however long the line takes (#7687), so
+// nothing tells it to stay.
+yes('the front says /line every ten seconds and sends the pass',
     /const LINE_EVERY_MS = 10000;/.test(front) && /thornswoodNet\.say\("\/line",\{quiet:true\}\)/.test(front) &&
-    /'\/joinpass ' \+ pass/.test(front) && /sendMessage\("thornswood","stay"\)/.test(front));
+    /'\/joinpass ' \+ pass/.test(front) && !/sendMessage\("thornswood","stay"\)/.test(front));
 yes('closing the game from the page gives the place up', /log\('menu: closing the game, asked from the character choice page'\);[\s\S]{0,80}try \{ lineLeave\(\); \} catch \(e\) \{ \}/.test(front));
 yes('the words on the page have no em dash and never the forbidden word',
     clean((page.match(/KEEP_OPEN = [\s\S]*?;\n/) || [''])[0]) && clean((page.match(/function lineSays[\s\S]*?\n  \}\n/) || [''])[0]));
@@ -605,7 +607,7 @@ const next = site.indexOf("if ((p === '/api/play/start' || p === '/api/play/end'
 let route = (from >= 0 && next > from) ? site.slice(from, next) : '';
 if (route) route = route.slice(0, route.lastIndexOf('/*'));
 yes('the check in route is in server.js where this expects it', !!route);
-if (!route) done();
+if (!route) { done(); return; }
 yes('the route no longer refuses anybody for numbers', route.indexOf("why:'full'") < 0);
 yes('the launcher logs a yes that carries a message', /if \(st\.Message != null && st\.Message\.Length > 0\) log\(st\.Message\);/.test(doorCs));
 
@@ -617,6 +619,8 @@ async function join(standing, status, channel) {
     chars: require('../site/lib/characters'),
     body: async function () { return JSON.stringify({ ticket: 'D1', profileId: 4242, channel: channel || '' }); },
     readTicket: function (s) { return s ? { d: String(s), n: 'name' } : null; },
+    // A yes hands back a fresh ticket (#7957); test-play-join.js runs that answer.
+    makeTicket: function (d) { return String(d); },
     standing: async function () {
       return Object.assign({ id: 'D1', name: 'name', inGuild: true, banned: false, play: true,
                              dev: false, admin: false, staffRole: false, roles: ['Playtester'] }, standing || {});
@@ -644,6 +648,12 @@ async function join(standing, status, channel) {
     slotsFor: function () { return 2; },
     sendJson: function (r, c, obj) { sent = { code: c, obj: obj }; return sent; },
     console: { log: function () { }, error: function () { } }
+  };
+  // The routes read their body with lib/http.js bodyObject (#4382): JSON, and an object.
+  if (env.body && !env.bodyObject) env.bodyObject = async function () {
+    const v = JSON.parse(await env.body.apply(null, arguments));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new SyntaxError('the body is JSON, but not an object');
+    return v;
   };
   const names = Object.keys(env);
   const fn = new AsyncFunction(names.join(','), route + '\nreturn "fell through";');

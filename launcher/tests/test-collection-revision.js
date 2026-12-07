@@ -152,7 +152,7 @@ yes('the launcher reads the installed revision from Vortex state',
     CS.indexOf('collectionSlug') >= 0 && CS.indexOf('revisionNumber') >= 0 &&
   CS.indexOf('newestFileId') >= 0);
 yes('the launcher delegates current installed metadata to the shared reader',
-    CS.indexOf('return VortexProfileState.CollectionRevision(dir, slug);') >= 0 &&
+    CS.indexOf('VortexProfileState.CollectionRevision(dir, slug, out open);') >= 0 &&
     READER.indexOf('prefix + "revisionNumber"') >= 0);
 yes('the launcher keeps the legacy folder parse as a fallback',
     CS.indexOf('CollectionRevisionFromFolder') >= 0 && CS.indexOf('collection_') >= 0);
@@ -175,4 +175,4 @@ yes('nothing decides staleness from po3_StartOnSave any more',
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

@@ -37,7 +37,7 @@ const LAST = path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py');
 
 let pass = 0, fail = 0;
 function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } }
-function done() { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0); }
+function done() { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0; }
 function python(args, input) {
   for (const exe of ['python', 'py', 'python3']) {
     const p = spawnSync(exe, args, { encoding: 'utf8', input: input, maxBuffer: 1 << 26,
@@ -106,15 +106,20 @@ const coinRows = Object.keys(recipes).filter((k) => rule.benches.indexOf(putAt(r
 const coinTable = table.recipes.filter((r) => r.inputs.some((i) => i.item === 'f:Skyrim.esm'));
 const coinHeld = (table.notCopied || []).filter((r) => r.inputs.some((i) => i.item === 'f:Skyrim.esm'));
 const coinCarried = coinTable.filter((r) => recipes[r.recipe] && !charges(recipes[r.recipe]) && carried(r, recipes[r.recipe]));
+// A never-copied plugin's row is listed as each game asks it once the recipe
+// table reads notCopied too (#4625); a table built before that still lists
+// its coins.
+const heldCarried = coinHeld.filter((r) => recipes[r.recipe] && !charges(recipes[r.recipe]) && carried(r, recipes[r.recipe]));
 const coinListed = new Set(coinTable.concat(coinHeld).map((r) => r.recipe));
 yes('T7 every forge recipe that charges gold coins has them taken out, and nothing else of it changes unless ' +
     'its peers say so (q-3115 B; ' + coinTable.length + ' taken out, ' + coinCarried.length +
-    ' of them already by Thornswood-Last.esp, ' + coinHeld.length + ' a never-copied plugin\'s, ' +
+    ' of them already by Thornswood-Last.esp, ' + coinHeld.length + ' a never-copied plugin\'s (' +
+    heldCarried.length + ' listed as each game asks them), ' +
     coinRows.length + ' still charging)',
     (rule.notMaterial || []).join() === 'f:Skyrim.esm' && coinRows.length + coinCarried.length > 0 &&
     coinRows.every((k) => coinListed.has(k)) &&
-    coinRows.length + coinCarried.length === coinTable.length + coinHeld.length &&
-    coinHeld.every((r) => recipes[r.recipe] && charges(recipes[r.recipe])) &&
+    coinRows.length + coinCarried.length + heldCarried.length === coinTable.length + coinHeld.length &&
+    coinHeld.every((r) => recipes[r.recipe] && (charges(recipes[r.recipe]) || heldCarried.indexOf(r) >= 0)) &&
     table.counts.coinsTakenOut === coinTable.length &&
     coinTable.every((r) => r.why.indexOf('coins') >= 0 && r.inputs.every((i) => i.item === 'f:Skyrim.esm' ? i.to === 0
       : (r.why.indexOf('peers') >= 0 || i.to === i.count))));
@@ -125,11 +130,61 @@ const policy = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'last-
 const blocked = new Set((policy.notCopiedFrom || []).map((r) => r.plugin.toLowerCase()));
 const carriedCobj = new Set((policy.notCopiedFrom || []).flatMap((r) => r.carried || []).map((c) => c.toLowerCase()));
 const ownerOf = (r) => r.recipe.split(':').slice(1).join(':').toLowerCase();
-yes('T9 no re-costed recipe is a plugin\'s the last plugin never copies from (#2454) unless the policy carries it; ' +
-    'those are under notCopied, each with why (' + (table.notCopied || []).length + ')',
-    blocked.size > 0 && table.recipes.every((r) => !blocked.has(ownerOf(r)) || carriedCobj.has(('COBJ ' + r.recipe).toLowerCase())) &&
+// The plugin whose copy the game uses (wonBy, #6726): a never-copied one that
+// wins a recipe somebody else owns keeps it out of the last plugin too.
+const wonBy = (r) => String((recipes[r.recipe] && recipes[r.recipe].wonBy) || ownerOf(r)).toLowerCase();
+const neverCopied = (r) => blocked.has(ownerOf(r)) || blocked.has(wonBy(r));
+yes('T9 no re-costed recipe is one the last plugin never copies (#2454), a never-copied plugin\'s own or one it wins, ' +
+    'unless the policy carries it; those are under notCopied, each with why (' + (table.notCopied || []).length + ')',
+    blocked.size > 0 && table.recipes.every((r) => !neverCopied(r) || carriedCobj.has(('COBJ ' + r.recipe).toLowerCase())) &&
     (table.notCopied || []).length === table.counts.notCopied &&
-    (table.notCopied || []).every((r) => blocked.has(ownerOf(r)) && /notCopiedFrom/.test(r.whyNot || '')));
+    (table.notCopied || []).every((r) => neverCopied(r) && /notCopiedFrom/.test(r.whyNot || '')));
+
+// ------------------------------------------------------- settles in one re-run
+// The box's chain starts from no recost.json: Build-Recost.py measures the
+// recipe table as the mods have it, the recipe table reads the counts back
+// and is built again, and Build-Recost.py runs once more, which must give
+// the same file (Rebuild-ContentTables.ps1 stops on a second change). A row's
+// rank is read off the counts it is asked: an Immersive Weapons forge recipe
+// whose coins came out went from expert to advanced, so the second run wrote
+// a new rank and every content build after f7dd2d1 stopped (#6351).
+const TWICE = String.raw`
+import copy, importlib.util, json, sys
+spec = importlib.util.spec_from_file_location('rc', sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+INGOT, COIN = {'item': '5ace5:Skyrim.esm', 'name': 'Steel Ingot', 'type': 'MISC'}, {'item': 'f:Skyrim.esm', 'name': 'Gold', 'type': 'MISC'}
+def row(out, rank, ingots, coins=0, family='Swords'):
+    ins = [dict(INGOT, count=ingots)] + ([dict(COIN, count=coins)] if coins else [])
+    return {'owner': 'Smith', 'benchName': 'CraftingSmithingForge', 'fires': True, 'out': out, 'family': family,
+            'rank': rank, 'editorId': 'R' + out, 'name': 'Sword ' + out, 'plugin': 'Mod.esp', 'inputItems': ins}
+recipes = {'recipes': {}}
+for i, (rank, n, coins) in enumerate([('advanced', 2, 0), ('advanced', 2, 0), ('advanced', 2, 0), ('advanced', 9, 0),
+                                       ('expert', 2, 20)]):
+    out = '%x:Mod.esp' % (0x900 + i)
+    recipes['recipes']['%x:Mod.esp' % (0x800 + i)] = row(out, rank, n, coins)
+    recipes['recipes']['%x:Mod.esp' % (0xa00 + i)] = {'owner': 'Smith', 'benchName': 'CraftingSmithingSharpeningWheel',
+                                                      'out': out, 'inputItems': [dict(INGOT, count=1)]}
+first = m.build(recipes, None, {})
+# The recipe table again, with the counts read back: the coins come off the
+# last row, and with nothing unplaced holding it up its rank falls.
+again = copy.deepcopy(recipes)
+for r in first['recipes']:
+    again['recipes'][r['recipe']]['inputItems'] = [dict(INGOT if i['item'] == INGOT['item'] else COIN, count=i['to'])
+                                                  for i in r['inputs'] if i['to'] > 0]
+again['recipes']['804:Mod.esp']['rank'] = 'advanced'
+second = m.build(again, first, {})
+print(json.dumps({'same': m.dump(first) == m.dump(second),
+                  'listed': sorted(r['recipe'] for r in first['recipes']),
+                  'coinRank': [r['rank'] for r in second['recipes'] if r['recipe'] == '804:Mod.esp']}))
+`;
+const twice = python(['-', TOOL], TWICE);
+let tw = null;
+try { tw = JSON.parse(twice.stdout); } catch (e) { tw = null; }
+yes('T10 from no recost.json, the run after the recipe table reads it back gives the same file' +
+    (tw ? '' : ' (' + (twice ? twice.stderr.slice(-300) : 'no python') + ')'),
+    !!tw && tw.same && JSON.stringify(tw.listed) === JSON.stringify(['803:Mod.esp', '804:Mod.esp']));
+yes('T10 and a listed row keeps the rank it was first measured at, though its rank moved with its coins taken out',
+    !!tw && JSON.stringify(tw.coinRank) === JSON.stringify(['expert']));
 
 // ------------------------------------------------------------------ the builder
 const RIG = String.raw`
@@ -163,7 +218,7 @@ e = got[0][0]
 L.copy_record(plugins[e.pi], e, rn, None, 'test')
 rn.masters = ['skyrim.esm', 'mod.esp']
 pairs = L.recount(L.copy_record(plugins[e.pi], e, rn, None, 'test'), row)
-made = {'achr': [], 'refr': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [],
+made = {'achr': [], 'refr': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'alch': [],
         'cobj': [(rn.one(plugins[e.pi], e.fid, 'test'), 0, L.pack_subrecords(pairs), e)]}
 built = L.write_plugin(made, ['Skyrim.esm', 'Mod.esp'], plugins, rn)
 back = L.read_plugin(built, 'Thornswood-Last.esp', 2)
@@ -178,6 +233,7 @@ out['rest'] = [t.decode() for t, b in subs]
 out['same'] = [b.hex() for t, b in subs if t != b'CNTO'] == [b.hex() for t, b in L.subrecords(plugins[1].data(e)) if t != b'CNTO']
 out['masters'] = back.masters
 out['light'] = bool(back.hflags & L.LIGHT)
+out['groupOrder'] = [tag.decode() for tag in L.GROUP_ORDER]
 row2 = dict(row, inputs=[dict(row['inputs'][0], count=9), row['inputs'][1]])
 try:
     L.recost_entries({'recipes': [row2]}, plugins, win); out['refused'] = ''
@@ -201,7 +257,7 @@ const run = python(['-', LAST], RIG);
 let r = null;
 try { r = JSON.parse(run.stdout.trim().split('\n').pop()); } catch (e) { r = null; }
 yes('L0 the builder runs over two small plugins written here' + (r ? '' : ' (' + (run ? run.stderr.slice(-400) : 'no python') + ')'), !!r);
-if (!r) { done(); }
+if (!r) { done(); } else {
 yes('L1 the re-costed recipe is one override in a COBJ group of a light plugin', r.records === 1 &&
     r.groups[0] === 'GRUP' && r.groups[1] === 'COBJ' && r.light);
 yes('L2 it asks the table\'s counts, each input in the new plugin\'s numbering (' + JSON.stringify(r.cnto) + ')',
@@ -220,9 +276,12 @@ yes('L6 an input the table takes to 0 (gold coins, q-3115 B) is left out, and CO
     !!r && JSON.stringify(r.dropped) === JSON.stringify({ cnto: [[0x01000900, 7]], coct: [1] }));
 yes('L7 a recipe the table would leave with no input stops the build',
     !!r && /takes every input out/.test(r.empty));
-yes('W1 the builder reads game/data/recost.json, puts COBJ first among its groups, and checks the re-costed counts win',
+yes('W1 the builder reads game/data/recost.json, keeps recipes before world groups, and checks the re-costed counts win',
     /RECOST = os\.path\.join\(ROOT, 'game', 'data', 'recost\.json'\)/.test(tool) &&
-    /GROUP_ORDER = \[b'COBJ', b'CELL'/.test(tool) && /does not ask the re-costed counts/.test(tool) &&
+    r.groupOrder.filter(tag => tag === 'COBJ').length === 1 &&
+    r.groupOrder.indexOf('COBJ') < r.groupOrder.indexOf('CELL') &&
+    r.groupOrder.indexOf('COBJ') < r.groupOrder.indexOf('WRLD') && /does not ask the re-costed counts/.test(tool) &&
     /re-costed by recost\.json, won by/.test(tool));
 
 done();
+}

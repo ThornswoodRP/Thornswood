@@ -70,7 +70,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
 function slice(src, start, end) {
@@ -110,7 +110,7 @@ const mintedSrc = liftFrom(gm, 'function mintedEntry(entry) {', '');
 const unfitSrc = liftFrom(gm, 'function unfitToMake(actorId, workbenchId) {', '');
 yes('the property, character and farming blocks and the pack helpers are in the gamemode',
     !!propBlock && !!charBlock && !!farmBlock && !!addItemSrc && !!takeItemSrc && !!unfitSrc);
-if (!propBlock || !charBlock || !farmBlock || !addItemSrc || !takeItemSrc || !unfitSrc) { done(); }
+if (!propBlock || !charBlock || !farmBlock || !addItemSrc || !takeItemSrc || !unfitSrc) { done(); return; }
 
 // ================================================================ the server
 const clock = { t: Date.UTC(2026, 9, 4, 20, 0, 0) };
@@ -219,12 +219,12 @@ const box = {
 };
 box.globalThis = box;
 inDir(function () {
-  vm.runInNewContext(mintedSrc + '\n' + addItemSrc + '\n' + takeItemSrc + '\n' + unfitSrc + '\n' + propBlock, box,
+  vm.runInNewContext(require('./fixtures/form-desc-helpers') + mintedSrc + '\n' + addItemSrc + '\n' + takeItemSrc + '\n' + unfitSrc + '\n' + propBlock, box,
                      { filename: 'gamemode.js property' });
 });
 const W = box.__thornswoodProperty;
 yes('the property block runs and publishes itself', !!W && typeof W.command === 'function');
-if (!W) { done(); }
+if (!W) { done(); return; }
 
 const every = [];
 function word(p, w, args) {
@@ -262,8 +262,9 @@ open(ALICE, DOOR_OUT);
   const l = lineOf(ALICE);
   yes('D1 opening a door of a building nobody holds writes Claim, with its name',
       !!l && l.x === 'claim' && l.n === 'Honeyside');
-  yes('D1 and both halves of its front door, as the crosshair hands them back',
-      !!l && l.d.indexOf(hex(DOOR_OUT)) !== -1 && l.d.indexOf(hex(DOOR_IN)) !== -1 && l.d.length === 2);
+  // By plugin (#6245): the owner's script turns them into the crosshair's hex (S1).
+  yes('D1 and both halves of its front door, by plugin',
+      !!l && l.d.indexOf(DOOR_OUT) !== -1 && l.d.indexOf(DOOR_IN) !== -1 && l.d.length === 2);
   yes('D1 and the whole minute the server takes it as the door just opened', !!l && l.left === 60000);
 }
 
@@ -274,7 +275,7 @@ open(ALICE, DOOR_OUT);
   const held = W.holderOf(HOME);
   yes('D2 the claim the key sends is answered by the property block', r.handled === true);
   yes('D2 and Honeyside is Alice\'s, with the deed in her pack',
-      !!held && held.by === ALICE.pid && holds(ALICE, DEED_DESC, W.deedLabel(HOME)));
+      !!held && held.by === ALICE.pid && holds(ALICE, DEED_DESC, W.deedLabel(HOME, held.deed)));
   yes('D2 and the line at the door says Lock now, as a new write',
       lineOf(ALICE).x === 'lock' && lineOf(ALICE).at > was);
 }
@@ -327,7 +328,8 @@ yes('D4 Bob at his own shop is offered Lock', lineOf(BOB).x === 'lock' && lineOf
 // D7: the deed carried to the door moves the place, and the line follows.
 {
   const entries = pack(ALICE);
-  const at = entries.findIndex(function (e) { return e.name === W.deedLabel(HOME); });
+  const deed = W.deedLabel(HOME, W.holderOf(HOME).deed);
+  const at = entries.findIndex(function (e) { return e.name === deed; });
   pack(CAROL).push(entries.splice(at, 1)[0]);
   open(CAROL, DOOR_OUT);
   yes('D7 Carol carries the deed through the door and holds Honeyside', W.holderOf(HOME).by === CAROL.pid);
@@ -341,7 +343,9 @@ function give(p, baseDesc, n, name) {
   if (name) { e.name = name; }
   pack(p).push(e);
 }
-give(ALICE, MOLD_DESC, 1, W.moldLabel(HOME));
+// The claim names the mold pressed for it, and the mold's name carries its number (#4837).
+W.claims()[HOME].mold = { for: W.holderOf(HOME).by, no: 1 };
+give(ALICE, MOLD_DESC, 1, W.moldLabel(HOME, 1));
 give(ALICE, INGOT, 2);
 smithAt(ALICE, 1100);
 {
@@ -349,7 +353,7 @@ smithAt(ALICE, 1100);
   yes('K1 a smith at the forge with the mold cuts a key named for the building: "' + r.told + '"',
       holds(ALICE, KEY_DESC, W.keyLabel(HOME)));
   yes('K1 for one iron ingot, the Key\'s price at a forge', count(ALICE, INGOT) === 1);
-  yes('K1 and the mold is kept', holds(ALICE, MOLD_DESC, W.moldLabel(HOME)));
+  yes('K1 and the mold is kept', holds(ALICE, MOLD_DESC, W.moldLabel(HOME, 1)));
 }
 function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf(KEY_DESC); }).length; }
 {
@@ -364,7 +368,7 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
   const z = word(ALICE, '/key', ['zz']);
   yes('K4 an id that is not one cuts nothing', keys(ALICE) === had && count(ALICE, INGOT) === 1);
   refs[CAROL.a].pos = [1100, 1000, 0];
-  give(CAROL, MOLD_DESC, 1, W.moldLabel(HOME));
+  give(CAROL, MOLD_DESC, 1, W.moldLabel(HOME, 1));
   give(CAROL, INGOT, 1);
   const c = word(CAROL, '/key', [FORGE_REF.toString(16)]);
   yes('K5 somebody who is not a smith is told it is a smith\'s work', /smith/.test(c.told) && keys(CAROL) === 0 && count(CAROL, INGOT) === 1);
@@ -389,18 +393,26 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
 {
   const m = /function doorLineScript\(\) \{[\s\S]*?\n  \}\n/.exec(propBlock);
   let script = '';
-  try { script = new Function(m[0] + '\nreturn doorLineScript();')(); } catch (e) { script = ''; }
+  try { script = new Function(require('./fixtures/form-desc-helpers') + m[0] + '\nreturn doorLineScript();')(); } catch (e) { script = ''; }
   const G = {};
+  // A game whose load order has Skyrim.esm first and Light.esp as light plugin 3.
+  const sp = { Game: {
+    getModByName: function (f) { return f === 'Skyrim.esm' ? 0 : 255; },
+    getLightModByName: function (f) { return f === 'Light.esp' ? 3 : 0xffff; }
+  } };
   const run = function (v, now) {
-    new Function('ctx', 'globalThis', 'Date', script)({ value: v }, G, { now: function () { return now; } });
+    new Function('ctx', 'globalThis', 'Date', script)({ value: v, sp: sp }, G, { now: function () { return now; } });
   };
-  run({ at: 5, x: 'claim', n: 'Honeyside', d: ['1002'], left: 60000 }, 1000);
+  run({ at: 4, x: 'claim', n: 'Honeyside', d: ['812:Light.esp', '1002:Gone.esp', 'abc'], left: 60000 }, 500);
+  yes('S0 the script finds each door by plugin in its own game: a light one, none for a plugin it lacks, and the server\'s own',
+      !!G.thornswoodDoorLine && JSON.stringify(G.thornswoodDoorLine.d) === JSON.stringify(['fe003812', 'ff000abc']));
+  run({ at: 5, x: 'claim', n: 'Honeyside', d: ['1002:Skyrim.esm'], left: 60000 }, 1000);
   yes('S1 the script puts the line where the plugin reads it, on the client\'s clock',
       !!G.thornswoodDoorLine && G.thornswoodDoorLine.x === 'claim' && G.thornswoodDoorLine.seen === 1000 &&
       G.thornswoodDoorLine.d[0] === '1002' && G.thornswoodDoorLine.left === 60000);
-  run({ at: 5, x: 'claim', n: 'Honeyside', d: ['1002'], left: 60000 }, 9000);
+  run({ at: 5, x: 'claim', n: 'Honeyside', d: ['1002:Skyrim.esm'], left: 60000 }, 9000);
   yes('S2 and the same stamp every frame after does not restart the minute', G.thornswoodDoorLine.seen === 1000);
-  run({ at: 6, x: 'lock', n: 'Honeyside', d: ['1002'], left: 30000 }, 9000);
+  run({ at: 6, x: 'lock', n: 'Honeyside', d: ['1002:Skyrim.esm'], left: 30000 }, 9000);
   yes('S3 a new stamp does', G.thornswoodDoorLine.seen === 9000 && G.thornswoodDoorLine.x === 'lock');
 }
 
@@ -449,8 +461,11 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
 
   // And the page draws them.
   const parts = ['function propertyRows() {', 'function drawProperty() {', 'function rentLine(rent) {',
-                 'function drawGuests(card, r) {', 'function el(tag, cls, text) {']
+                 'function drawGuests(card, r) {', 'function upkeepHours(h) {', 'function drawUpkeep(card, r) {',
+                 'function el(tag, cls, text) {', 'function drawGiveUp(card, line, what) {']
     .map(function (f) { return liftFrom(skills, f, '  '); });
+  // Give it up on each card you hold (#7471), and the press it waits on.
+  parts.push('var GIVE_UP_ARM_MS = 5000, giveUpArmed = null;');
   yes('the page\'s pieces are in thornswood-skills.js', parts.every(Boolean));
   if (parts.every(Boolean)) {
     function node(tag) {
@@ -486,6 +501,8 @@ const CLIENT = {
   gameMenuOpen: liftFrom(front, 'function gameMenuOpen() {', '  '),
   busyMenuOpenNow: liftFrom(front, 'function busyMenuOpenNow(except) {', '  '),
   stampedMolds: liftFrom(front, 'function stampedMolds(pc, base) {', '  '),
+  // The client tables (#5191) are read through clientTable; the rig loads none.
+  clientTable: 'const clientTableSaid = {};\n' + liftFrom(front, 'function clientTable(name) {', '  '),
   menus: (function () {
     const a = front.indexOf('  const KEYBOARD_MENUS = [');
     const b = a < 0 ? -1 : front.indexOf('\n  ];\n', a);
@@ -547,7 +564,7 @@ function client() {
   };
   const body = [
     CLIENT.iniNumber, CLIENT.keyName, CLIENT.anyClaim, CLIENT.gameMenuOpen, CLIENT.menus,
-    CLIENT.busyMenuOpenNow,
+    CLIENT.busyMenuOpenNow, CLIENT.clientTable,
     'const LOCK_KEY = 45; const LOCK_NAME = keyName(LOCK_KEY);',
     'const MOLD_KEY = 22; const MOLD_NAME = keyName(MOLD_KEY);',
     "const MOLD_FILE = 'Thornswood-Content.esp'; const MOLD_ITEM = 0x15495; const DOOR_TYPE = 29;",
@@ -626,7 +643,10 @@ try {
       w.door('claim', 'Honeyside', ['1002', '1004']);
       w.crosshair = null;
       w.tick();
-      yes('C4 nothing under the crosshair, nothing', w.lineText() === '' && w.api.lockPress() === false && w.sent.length === 0);
+      // The looks at doors no line covered above asked about them (#6980,
+      // /doorlook); no key press sent anything.
+      yes('C4 nothing under the crosshair, nothing', w.lineText() === '' && w.api.lockPress() === false &&
+          w.sent.filter(function (l) { return l.indexOf('/doorlook ') !== 0; }).length === 0);
     }
     // C5: never over a menu or the chat.
     {

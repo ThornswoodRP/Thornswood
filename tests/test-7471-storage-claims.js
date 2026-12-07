@@ -1,0 +1,378 @@
+'use strict';
+/*
+  test-7471-storage-claims.js
+
+      node tests/test-7471-storage-claims.js
+
+  Claiming storage, and giving up storage, a building or a farm (#7471).
+
+  Patrick, 28 Nov: "We need to add a feature to claim stoarges, for people
+  to unclaimed storage, properties, and farms, staff to be able to unclaim
+  people's storages properties and farms". Buttons, not commands, for what
+  people do; staff's stays a command.
+
+  The real property block runs over a pretend engine: Breezehome held by
+  Alice, a chest in Riverwood's inn nobody holds, a chest inside
+  Breezehome, a chest in a dungeon and a chest the server set down. Bob
+  claims the inn's chest with the lock key's line, Alice is refused it,
+  Bob gives it up on K, Alice gives up Breezehome and her farm, and staff
+  list and end Bob's claims with /unclaim. It also checks that everything
+  is read back after a restart, the property page's Give it up, the front
+  plugin's line at a container, and the press that refuses the chest.
+*/
+const REPO_DIR = require('path').join(__dirname, '..');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const vm = require('vm');
+const CR = String.fromCharCode(13);
+const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
+const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
+const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
+const front = read(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
+let pass = 0, fail = 0;
+function yes(what, cond) {
+  if (cond) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); }
+}
+function done() {
+  console.log('');
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+}
+function slice(src, start, end) {
+  const a = src.indexOf(start);
+  if (a < 0) { return null; }
+  const b = src.indexOf(end, a + start.length);
+  return b < 0 ? null : src.slice(a, b + end.length);
+}
+function liftFrom(src, first, indent) {
+  const from = '\n' + indent + first;
+  const a = src.indexOf(from);
+  if (a < 0 || src.indexOf(from, a + 1) >= 0) { return null; }
+  const end = '\n' + indent + '}\n';
+  const b = src.indexOf(end, a + 1);
+  return b < 0 ? null : src.slice(a + 1, b + end.length);
+}
+const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end thornswood property ====');
+yes('the property block is in the gamemode', !!propBlock);
+if (!propBlock) { done(); return; }
+
+const DAY = 86400000;
+const T0 = Date.UTC(2026, 10, 30, 18, 0, 0);
+const clock = { t: T0 };
+class FakeDate extends Date {
+  constructor() { if (arguments.length) { super(...arguments); } else { super(clock.t); } }
+  static now() { return clock.t; }
+}
+const HOUSE = '133c6:Skyrim.esm';      // Breezehome, held by Alice
+const INN = '133c7:Skyrim.esm';        // the Sleeping Giant, held by nobody
+const DOOR = 'a1b2:Skyrim.esm';
+const STREET = '3c:Skyrim.esm';
+const CAVE = '1382e:skyrim.esm';       // a dungeon by the dungeon loot table's own row
+const CHEST_BASE = 'c0de:Skyrim.esm';
+const BARREL_BASE = 'c0df:Skyrim.esm';
+const ROCK_BASE = 'c0e0:Skyrim.esm';
+const INN_CHEST = 0x00101001;
+const HOUSE_CHEST = 0x00101002;
+const CAVE_CHEST = 0x00101003;
+const SET_DOWN = 0xff000777;           // a chest the server set down
+const INN_BARREL = 0x00101004;
+const ROCK = 0x00101005;
+
+const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };
+const BOB = { a: 0xff000404, pid: 404, name: 'Bob' };
+const STAFF = { a: 0xff000505, pid: 505, name: 'Sven' };
+const PEOPLE = [ALICE, BOB, STAFF];
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-7471-storage-'));
+fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
+fs.mkdirSync(path.join(dir, 'private'));
+fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: {} }));
+fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({
+  claims: { [HOUSE]: { by: ALICE.pid, name: 'Alice', at: T0, touched: T0, locked: true,
+                       rent: { amount: 50, everyDays: 7, owed: 0, since: T0 } } },
+  funds: {}, notices: {}, steps: { jailRule: T0 }
+}));
+function inDir(f) {
+  const was = process.cwd();
+  process.chdir(dir);
+  try { return f(); } finally { process.chdir(was); }
+}
+
+const ids = {};
+let nextId = 0x05000000;
+function idOf(desc) {
+  desc = String(desc || '');
+  if (!desc) { return 0; }
+  if (!ids[desc]) {
+    const m = /^([0-9a-f]+):Skyrim\.esm$/i.exec(desc);
+    ids[desc] = m ? parseInt(m[1], 16) : (nextId++);
+  }
+  return ids[desc];
+}
+const refs = {};
+PEOPLE.forEach(function (p) {
+  refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: INN,
+                pos: [0, 0, 0], inventory: { entries: [] } };
+});
+refs[INN_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
+refs[INN_BARREL] = { baseDesc: BARREL_BASE, worldOrCellDesc: INN, pos: [0, 100, 0] };
+refs[HOUSE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: HOUSE, pos: [100, 0, 0] };
+refs[CAVE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: CAVE, pos: [100, 0, 0] };
+refs[SET_DOWN] = { baseDesc: CHEST_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
+refs[ROCK] = { baseDesc: ROCK_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
+const told = [];
+const farm = { held: { [ALICE.pid]: true }, saves: true };
+function makeMp() {
+  return {
+    makeProperty: function () { },
+    get: function (id, key) {
+      if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
+      if (!refs[id]) { throw new Error('no reference ' + id); }
+      const v = refs[id][key];
+      return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
+    },
+    set: function (id, key, v) {
+      if (!refs[id]) { refs[id] = {}; }
+      refs[id][key] = JSON.parse(JSON.stringify(v));
+    },
+    getDescFromId: function (id) { return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
+    lookupEspmRecordById: function () { return null; },
+    getNeighborsByPosition: function () { return []; }
+  };
+}
+let box = null;
+function makeBlock() {
+  box = {
+    console: { log: function () { } },
+    require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
+    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
+    WAY_OUT: {}, BENCH_BY_BASE: {},
+    ITEM_NAMES: {}, idOf: idOf,
+    kindIsContainer: function (base) { return base === CHEST_BASE || base === BARREL_BASE; },
+    clientHexOfDesc: function () { return 'function (sp, d) { return ""; }'; },
+    clientIdOfDesc: function () { return 'function (sp, d) { return 0; }'; },
+    notify: function (id, line) { told.push({ id: id, line: line }); }, say: function () { },
+    guard: function (n, f) { return f; },
+    setInterval: function () { return 1; }, clearInterval: function () { },
+    log: function () { },
+    __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; },
+    __thornswoodIsStaff: function (pid) { return pid === STAFF.pid; },
+    __thornswoodToProfile: function (pid, line) { told.push({ pid: pid, line: line }); },
+    __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } },
+    __thornswoodDungeonLoot: { tierOf: function (cell) { return String(cell).toLowerCase() === CAVE ? 1 : 0; } },
+    __thornswoodPlaceName: function (cell) { return cell === STREET ? 'Riverwood, Whiterun Hold' : ''; },
+    __thornswoodFarming: {
+      farmOf: function (pid) { return farm.held[pid] ? { days: 14, reach: 1500 } : null; },
+      giveUp: function (pid) {
+        if (!farm.held[pid]) { return { had: false, saved: true }; }
+        if (!farm.saves) { return { had: true, saved: false }; }
+        delete farm.held[pid];
+        return { had: true, saved: true };
+      }
+    }
+  };
+  box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
+  box.globalThis = box;
+  inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
+  return box.__thornswoodProperty;
+}
+let W = makeBlock();
+yes('the property block runs, with storage in it', !!W && typeof W.storageOf === 'function' &&
+    typeof W.storageOpened === 'function' && typeof W.unclaimFor === 'function');
+if (!W || typeof W.storageOf !== 'function') { done(); return; }
+
+function say(p, text) {
+  const said = [];
+  const parts = text.trim().split(/\s+/);
+  inDir(function () {
+    W.command(parts[0], parts, p.a, p.pid, function (pid, m) { if (pid === p.pid) { said.push(m); } },
+              { proven: true, profileId: p.pid, text: text });
+  });
+  return said.join(' ');
+}
+function lineFor(p, ref) {
+  say(p, '/storagelook ' + ref.toString(16));
+  return refs[p.a].thornswoodStorageLine || {};
+}
+function opened(p, ref) {
+  let no = null;
+  inDir(function () { no = W.storageOpened(p.a, ref); });
+  return no;
+}
+function onDisk() { return JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')); }
+const lines = [];
+function heard(s) { lines.push(s); return s; }
+const INN_DESC = INN_CHEST.toString(16) + ':Skyrim.esm';
+
+// ------------------------------------------------- A. the line at a chest, and what may be claimed
+let l = lineFor(BOB, INN_CHEST);
+yes('A1 at a chest nobody holds in a building nobody holds, the line offers the claim (' + JSON.stringify(l) + ')',
+    l.x === 'Claim this as your storage' && l.ref === INN_DESC);
+l = lineFor(BOB, HOUSE_CHEST);
+yes('A2 a chest in a building somebody holds offers nothing', !l.x);
+l = lineFor(BOB, CAVE_CHEST);
+yes('A3 a chest in a dungeon offers nothing', !l.x);
+l = lineFor(BOB, SET_DOWN);
+yes('A4 a chest the server set down offers nothing', !l.x);
+l = lineFor(BOB, ROCK);
+yes('A5 something that is not a container writes a line with no words', !l.x && !l.t);
+refs[BOB.a].pos = [2000, 0, 0];
+l = lineFor(BOB, INN_CHEST);
+yes('A6 from across the room it offers nothing', !l.x);
+heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
+yes('A7 and the key from there claims nothing', !W.storageHolder(INN_DESC));
+refs[BOB.a].pos = [0, 0, 0];
+refs[BOB.a].worldOrCellDesc = CAVE;
+yes('A8 the key at a dungeon chest is refused, and says why (' + heard(say(BOB, '/storage claim ' + CAVE_CHEST.toString(16))) + ')',
+    /dungeon/.test(lines[lines.length - 1]) && Object.keys(W.storage()).length === 0);
+refs[BOB.a].worldOrCellDesc = HOUSE;
+refs[ALICE.a].worldOrCellDesc = HOUSE;
+yes('A9 the key at a chest in somebody\'s house is refused (' + heard(say(BOB, '/storage claim ' + HOUSE_CHEST.toString(16))) + ')',
+    /which somebody holds/.test(lines[lines.length - 1]) && Object.keys(W.storage()).length === 0);
+yes('A10 and Alice is told it is hers already (' + heard(say(ALICE, '/storage claim ' + HOUSE_CHEST.toString(16))) + ')',
+    /which you hold/.test(lines[lines.length - 1]));
+refs[BOB.a].worldOrCellDesc = INN;
+refs[ALICE.a].worldOrCellDesc = INN;
+
+// ------------------------------------------------- B. Bob claims the inn's chest
+let said = heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
+let held = W.storageHolder(INN_DESC);
+yes('B1 the lock key claims it (' + said + ')', !!held && held.by === BOB.pid && /You claim this as your storage/.test(said));
+yes('B2 it goes by its place', held && held.label === 'Storage in The Sleeping Giant, Whiterun');
+yes('B3 and it is in the register on disk, by its plugin', onDisk().storage && onDisk().storage[INN_DESC] &&
+    onDisk().storage[INN_DESC].by === BOB.pid);
+l = refs[BOB.a].thornswoodStorageLine;
+yes('B4 the line after the press says it is his', l && !l.x && /Your storage/.test(l.t));
+l = lineFor(ALICE, INN_CHEST);
+yes('B5 to anybody else it says it is claimed, and offers nothing', !l.x && /Claimed storage/.test(l.t));
+yes('B6 a second press is refused (' + heard(say(ALICE, '/storage claim ' + INN_CHEST.toString(16))) + ')',
+    /claimed this already/.test(lines[lines.length - 1]) && W.storageHolder(INN_DESC).by === BOB.pid);
+l = lineFor(BOB, INN_BARREL);
+yes('B7 one storage a character: the barrel beside it is not offered to Bob (' + l.t + ')',
+    !l.x && /Give it up on the property page of K/.test(l.t));
+said = heard(say(BOB, '/storage claim ' + INN_BARREL.toString(16)));
+yes('B8 and the key there is refused (' + said + ')', /one storage/.test(said) && !W.storageHolder(INN_BARREL.toString(16) + ':Skyrim.esm'));
+
+// ------------------------------------------------- C. opening it
+yes('C1 Bob opens his storage', opened(BOB, INN_CHEST) === '');
+said = opened(ALICE, INN_CHEST);
+yes('C2 Alice is refused, and is not told whose it is (' + said + ')', !!said && /only they open it/.test(said) && said.indexOf('Bob') < 0);
+lines.push(said);
+yes('C3 a chest nobody claimed opens for anybody', opened(ALICE, INN_BARREL) === '');
+clock.t = T0 + 10 * DAY;
+opened(BOB, INN_CHEST);
+yes('C4 opening it keeps it: its clock starts again', W.storageHolder(INN_DESC).touched === T0 + 10 * DAY);
+W = makeBlock();
+yes('C5 after a restart it is still Bob\'s, with the clock it had', W.storageHolder(INN_DESC) &&
+    W.storageHolder(INN_DESC).by === BOB.pid && W.storageHolder(INN_DESC).touched === T0 + 10 * DAY);
+let rows = W.storageOf(BOB.pid);
+yes('C6 the property page row says what it is and the days left', rows.length === 1 && rows[0].s === INN_DESC &&
+    rows[0].name === 'Storage in The Sleeping Giant, Whiterun' && rows[0].days === 14);
+
+// ------------------------------------------------- D. giving storage up
+said = heard(say(ALICE, '/giveup storage ' + INN_DESC));
+yes('D1 Alice cannot give up Bob\'s storage (' + said + ')', /not your storage/.test(said) && W.storageHolder(INN_DESC).by === BOB.pid);
+said = heard(say(BOB, '/giveup storage ' + INN_DESC));
+yes('D2 Bob gives it up, and is told it opens for anybody with what is in it left in it (' + said + ')',
+    /You give up Storage in The Sleeping Giant/.test(said) && !W.storageHolder(INN_DESC) && !onDisk().storage[INN_DESC]);
+yes('D3 and it opens for Alice now', opened(ALICE, INN_CHEST) === '');
+said = heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
+yes('D4 claimed again (' + said + ')', W.storageHolder(INN_DESC) && W.storageHolder(INN_DESC).by === BOB.pid);
+clock.t = T0 + 25 * DAY;
+yes('D5 storage nobody opens for 14 days goes back',
+    !inDir(function () { return W.storageHolder(INN_DESC); }) && !onDisk().storage[INN_DESC]);
+
+// ------------------------------------------------- E. giving a building and a farm up
+clock.t = T0 + 8 * DAY;
+W = makeBlock();
+said = heard(say(BOB, '/giveup property ' + HOUSE));
+yes('E1 Bob cannot give up Alice\'s house (' + said + ')', /You do not hold Breezehome/.test(said) && W.holderOf(HOUSE).by === ALICE.pid);
+said = heard(say(ALICE, '/giveup property ' + HOUSE));
+yes('E2 Alice gives up Breezehome, and is told what that does (' + said + ')',
+    /You give up Breezehome/.test(said) && /doors are unlocked/.test(said) && /rent you owed on it stays owed/.test(said) &&
+    !W.holderOf(HOUSE));
+const disk = onDisk();
+yes('E3 the claim is gone from the register, and the rent she owed is kept as hers', !disk.claims[HOUSE] &&
+    Array.isArray(disk.arrears[HOUSE]) && disk.arrears[HOUSE][0].by === ALICE.pid && disk.arrears[HOUSE][0].owed === 50);
+yes('E4 her doors are open to anybody now', W.mayPass(BOB.a, BOB.pid, HOUSE));
+farm.saves = false;
+said = heard(say(ALICE, '/giveup farm'));
+yes('E5 a farm that cannot be written is still hers, and she is told (' + said + ')', /still yours/.test(said) && farm.held[ALICE.pid]);
+farm.saves = true;
+said = heard(say(ALICE, '/giveup farm'));
+yes('E6 she gives up her farm (' + said + ')', /You give up your farm/.test(said) && !farm.held[ALICE.pid]);
+said = heard(say(ALICE, '/giveup farm'));
+yes('E7 and with none, there is nothing to give up (' + said + ')', /hold no farm/.test(said));
+
+// ------------------------------------------------- F. staff, with /unclaim
+W.claims()[HOUSE] = { by: BOB.pid, name: 'Bob', at: clock.t, touched: clock.t, locked: false };
+farm.held[BOB.pid] = true;
+heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
+let got = W.unclaimFor(BOB.pid, '');
+yes('F1 staff see what Bob holds (' + got.held.join('; ') + ')', got.held.length === 3 &&
+    got.held.indexOf('Breezehome, Whiterun') >= 0 && got.held.indexOf('a farm') >= 0 && got.held.indexOf('Storage in The Sleeping Giant, Whiterun') >= 0 &&
+    got.ended.length === 0 && W.holderOf(HOUSE));
+told.length = 0;
+inDir(function () { got = W.unclaimFor(BOB.pid, 'storage'); });
+yes('F2 /unclaim storage ends his storage alone', got.ended.length === 1 && !W.storageHolder(INN_DESC) &&
+    W.holderOf(HOUSE) && farm.held[BOB.pid]);
+yes('F3 and he is told staff ended it', told.some(function (t) { return t.pid === BOB.pid && /Staff ended your claim on Storage/.test(t.line); }));
+inDir(function () { got = W.unclaimFor(BOB.pid, 'all'); });
+yes('F4 /unclaim all ends the house and the farm', got.ended.length === 2 && !W.holderOf(HOUSE) && !farm.held[BOB.pid]);
+lines.push.apply(lines, told.map(function (t) { return t.line; }));
+
+// The staff block routes /unclaim through the staff gate and writes the staff log.
+const staffBlock = slice(gm, '// ==== thornswood staff ====', '// ==== end thornswood staff ====') || '';
+yes('F5 /unclaim is a staff word, gated with the others', /var WORDS_STAFF = \[[^\]]*'\/unclaim'/.test(staffBlock));
+yes('F6 it asks the property block and writes one staff log line for each claim it ends',
+    /propU\.unclaimFor\(whoU\.pid, kindU\)/.test(staffBlock) && /record\('unclaim', pid, me, whoU\.pid, whoU\.name, gotU\.ended\[ui\], 0\)/.test(staffBlock));
+yes('F7 the chat knows the words, so none of them says "unknown command"',
+    ['/storagelook', '/storage', '/giveup', '/unclaim'].every(function (w) { return gm.indexOf("'" + w + "'") >= 0; }));
+
+// ------------------------------------------------- G. the press, the bench, the release
+yes('G1 a press on a container asks the storage check, and a refusal opens nothing',
+    /prop\.storageOpened\(casterRefrId, refrId\)/.test(gm) && /if \(storageNo\) \{[\s\S]{0,140}return false;/.test(gm));
+yes('G2 a bench does not draw from storage somebody else claimed', /claimedBy && claimedBy\.by !== pid\) \{ continue; \}/.test(propBlock));
+heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));
+let rel = null;
+inDir(function () { rel = W.release({ profile: function (n) { return n === BOB.pid; } }); });
+yes('G3 a deleted character\'s storage opens for anybody', rel && rel.counts.storage === 1 && !W.storageHolder(INN_DESC));
+
+// ------------------------------------------------- H. the property page and the front plugin
+const pieces = ['function drawGiveUp(card, line, what) {'].map(function (f) { return liftFrom(skills, f, '  '); });
+yes('H1 the property page has Give it up on what you hold', pieces.every(Boolean) &&
+    /drawGiveUp\(card, '\/giveup farm', 'your farm'\)/.test(skills) &&
+    /drawGiveUp\(card, '\/giveup storage ' \+ String\(r\.s \|\| ''\)/.test(skills) &&
+    /if \(r\.mine\) drawGiveUp\(card, '\/giveup property ' \+ String\(r\.b \|\| ''\)/.test(skills));
+if (pieces.every(Boolean)) {
+  function node(tag, cls, text) {
+    return { tag: tag, className: cls || '', textContent: text || '', kids: [], title: '', onclick: null,
+             appendChild: function (k) { this.kids.push(k); return k; } };
+  }
+  const sent = [];
+  const draw = new Function('el', 'window',
+    'var GIVE_UP_ARM_MS = 5000, giveUpArmed = null;\n' + pieces.join('\n') + '\nreturn drawGiveUp;')(
+    node, { thornswoodNet: { say: function (s) { sent.push(s); } } });
+  const card = node('div', 'card');
+  draw(card, '/giveup property ' + HOUSE, 'Breezehome, Whiterun');
+  const b = card.kids[0].kids[0];
+  yes('H2 it says Give it up', b.textContent === 'Give it up');
+  b.onclick({ stopPropagation: function () { } });
+  yes('H3 the first press asks again and sends nothing', sent.length === 0 && /Press again to give up Breezehome/.test(b.textContent));
+  b.onclick({ stopPropagation: function () { } });
+  yes('H4 the second press sends the line for that building', sent.length === 1 && sent[0] === '/giveup property ' + HOUSE);
+}
+const charBlock = slice(gm, '// ==== thornswood character ====', '// ==== end thornswood character ====') || '';
+yes('H5 the property page is sent the storage rows', /W\.storageOf\(profileId\)/.test(charBlock) &&
+    /storage: true, s: stores\[si\]\.s/.test(charBlock));
+yes('H6 the front plugin asks about a container under the crosshair and the lock key claims it',
+    /const CONTAINER_TYPE = 28;/.test(front) && /tellServer\('\/storagelook ' \+ hex\)/.test(front) &&
+    /verb: st\.x \? 'storage claim' : ''/.test(front) && /globalThis\.thornswoodStorageLine/.test(front));
+
+// ------------------------------------------------- I. the writing
+lines.push.apply(lines, told.map(function (t) { return t.line; }));
+const bad = lines.filter(function (s) { return s.indexOf(String.fromCharCode(0x2014)) !== -1 || /\bplayers?\b/i.test(s); });
+yes('I1 nothing said uses an em dash or the word for a person at the keyboard', bad.length === 0);
+
+done();

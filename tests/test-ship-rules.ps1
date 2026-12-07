@@ -36,7 +36,9 @@
   Test-ShipNotOurs, which test-not-ours.ps1 holds.
 
   Where this machine has a pack baseline and a Profile\OwnGame\files.txt, it
-  measures against them too, and says SKIP where it cannot.
+  measures against them too, and says SKIP where it cannot. The baselines are
+  the published.json a Ship last received into this machine's working copy of
+  each channel's feed store (Where.ps1 Releases and ReleasesDev, #907).
 
   -RulesPath runs it against another copy of Ship-Rules.ps1, so a scratch copy
   with a rule taken out can be shown to turn it red.
@@ -126,7 +128,10 @@ foreach ($rel in @(
     'Data\Platform\thornswood-session.txt',
     'Data\Platform\menu-music-duck.txt',
     'Data\Platform\overlay-boot.count',
-    'Data\Platform\thornswood-voice.log'
+    'Data\Platform\thornswood-voice.log',
+    # What somebody set in QuickLoot's menu, and its saved presets (#4511).
+    'Data\SKSE\Plugins\QuickLootIE\DefaultConfig.json',
+    'Data\SKSE\Plugins\QuickLootIE\SortPresets\Mine.json'
 )) {
     Yes "$rel is one machine's own" (Test-ShipMachine $rel)
     # A runtime path is listed as removed and taken off every install, which
@@ -135,6 +140,7 @@ foreach ($rel in @(
 }
 # Matched exactly, so a file of ours that merely sits beside one is not caught.
 Yes 'a different ini in the same folder still ships' (-not (Test-ShipMachine 'Data\SKSE\Plugins\ThornswoodExtra.ini'))
+Yes 'QuickLoot''s own config, which is ours, still ships' (-not (Test-ShipMachine 'Data\SKSE\Plugins\QuickLootIE.json'))
 
 # ---- the voice join token, which nine packs carried --------------------------
 #
@@ -264,8 +270,14 @@ Yes 'Ship-Rules.ps1 has no second hand-copied Daedric list' (
     $rulesText.Contains('ui-gone.json') -and ($rulesText.IndexOf($sampleGone, [StringComparison]::OrdinalIgnoreCase) -lt 0))
 Yes 'OwnGame.cs has no second hand-copied Daedric list' (
     $ogText.Contains('ui-gone.json') -and ($ogText.IndexOf($sampleGone, [StringComparison]::OrdinalIgnoreCase) -lt 0))
+# The launcher project embeds it, and Build-Launcher.ps1 checks every record
+# the project embeds, read off its EmbeddedResource items (#4684).
+$shipRulesProj = [IO.File]::ReadAllText((Join-Path $Here 'launcher\app\Thornswood.csproj'))
+$shipRulesBl = [IO.File]::ReadAllText((Join-Path $Here 'scripts\release\Build-Launcher.ps1'))
 Yes 'Build-Launcher.ps1 embeds that record' (
-    ([IO.File]::ReadAllText((Join-Path $Here 'scripts\release\Build-Launcher.ps1'))).Contains('ui-gone.json'))
+    $shipRulesProj -match '<EmbeddedResource Include="\.\.\\\.\.\\records\\ui-gone\.json"><LogicalName>ui-gone\.json</LogicalName>' -and
+    $shipRulesBl.Contains("SelectNodes(`"//*[local-name()='EmbeddedResource']`")") -and
+    $shipRulesBl.Contains('Read-ThornswoodRecord -Path $path -Kind $kinds[0]'))
 
 Yes 'the real shipped build.js''s asset modules are committed as a test fixture' (Test-Path -LiteralPath $uiFixtureJs)
 $uiExpected = Get-UiFrontFixtureExpectedNames
@@ -690,21 +702,23 @@ Yes 'Go.ps1 writes each file kept in game\ours' (Same-List $written $onDisk)
 Yes 'and those paths are the ShipOursFiles entries, no more and no less' (Same-List $written $inRules)
 
 # ---- measured on this machine, where it can be ------------------------------------
-$baseline = $null
-foreach ($cand in @(
-    (Join-Path (Split-Path -Parent ($Here)) 'Thornswood-Releases\published.json'),
-    (Join-Path (& (Join-Path $Here 'scripts\release\Where.ps1') MachineData) 'published.json')
-)) {
-    if ($cand -and (Test-Path -LiteralPath $cand)) { $baseline = $cand; break }
-}
-if ($baseline) {
-    $keys = @(((Get-Content -LiteralPath $baseline -Raw) -replace '^\uFEFF', '' | ConvertFrom-Json).PSObject.Properties.Name)
+# The baselines are where Ship receives them since #907: this machine's working
+# copy of each channel's feed store (Feed-Store.ps1, Where.ps1 Releases and
+# ReleasesDev), not a Thornswood-Releases clone beside the repository (#5026).
+$where = Join-Path $Here 'scripts\release\Where.ps1'
+$baselines = @(foreach ($place in 'Releases', 'ReleasesDev') {
+    $cand = Join-Path (& $where $place) 'published.json'
+    if (Test-Path -LiteralPath $cand) { [pscustomobject]@{ Place = $place; Path = $cand } }
+})
+foreach ($b in $baselines) {
+    $keys = @(((Get-Content -LiteralPath $b.Path -Raw) -replace '^\uFEFF', '' | ConvertFrom-Json).PSObject.Properties.Name)
     if ($keys -contains $bsa) {
-        Write-Host "      this machine's last pack carried $bsa, so a vanilla rule would have deleted it"
+        Write-Host "      the last $($b.Place) pack received here carried $bsa, so a vanilla rule would have deleted it"
     }
-    Yes 'whatever the last pack carried, the archive is not removed by the next' (@($keys | Where-Object { $_ -ieq $bsa -and -not (Test-Machine $_) }).Count -eq 0)
-} else {
-    Write-Host 'SKIP  no pack baseline on this machine'
+    Yes "whatever the last $($b.Place) pack carried, the archive is not removed by the next" (@($keys | Where-Object { $_ -ieq $bsa -and -not (Test-Machine $_) }).Count -eq 0)
+}
+if (-not $baselines.Count) {
+    Write-Host 'SKIP  no pack baseline received on this machine'
 }
 
 # Join-Path stops on a drive this machine does not have (C: off Windows),

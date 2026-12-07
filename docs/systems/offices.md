@@ -71,9 +71,11 @@ nothing is typed. See
 
 The roles are made for the nine holds of Skyrim and for Raven Rock
 (Patrick, 16 October): "Jarl of Raven Rock", "Raven Rock Court", "Steward
-of Raven Rock" and "Guard of Raven Rock". Raven Rock has no Citizen role
-or hold channel. Its board, its drop box and its jail answer to them like
-any hold's.
+of Raven Rock" and "Guard of Raven Rock". Raven Rock is a hold like the nine
+in Discord too (#3317): it has a "Citizen of Raven Rock" role and a category
+of its own, with its announcements, town, court and guard channels
+([Discord](discord.md#raven-rock)). Its board, its drop box and its jail
+answer to them like any hold's.
 
 The [Merchant's Guild](merchants-guild.md) is the merchant NPCs.
 It has no joinable roll or factor appointment for people.
@@ -99,13 +101,14 @@ Dour Dungeon, Riften Jail, Windhelm Barracks, Cidhna Mine, Falkreath
 Jail, Morthal Jail, Dawnstar Jail, The Chill and The Bulwark Jail.
 Claiming the jail building does not touch its cells.
 
-The rest of the jail, as Patrick decided on 12 October (#502):
+Building ownership follows the general claim policy (#7071); the cell rules
+remain separate (#502):
 
-- Only the Jarl of a hold claims its jail building. Nobody else is
-  offered the claim at its door, and its deed presented by anybody else
-  claims nothing. A claim made on a jail before this rule, by anybody
-  but that hold's Jarl, ended once at the first server start with the
-  rule, and the server log names each.
+- A jail building is an ordinary claimable property. Its holder gains no
+  authority over actual cell locks: those remain controlled by that hold's
+  guards. Startup no longer removes an ordinary holder's claim. It is
+  its holder's one property of their own, like any other, and no office
+  holds it, so a Jarl who loses the role keeps nothing by it.
 - There is no timer. Whoever is locked in stays until a guard of that
   hold unlocks the cell, or until they pick the lock, which is allowed.
 - The game's own jail keys open nothing: the world does not hand one
@@ -134,8 +137,7 @@ role is what will open them.
 ## Ambassador
 
 One, for the embassy in Solitude. Keeps the roll of 20, of whom 6 may
-be armed. Does not evict the Accord and is not evicted by Haafingar's
-steward. See [The Imperial Embassy](embassy.md).
+be armed. The embassy operates separately from Haafingar's steward. See [The Imperial Embassy](embassy.md).
 
 Not in the server. The word is not a command yet. Until it is, an
 admin writes the roll with `/embassy`.
@@ -170,14 +172,15 @@ It does not grant a recipe, a spell, a class verb, or a rank. It does
 not mint coin. A Jarl who wants gold takes it from the hold's drop box,
 which holds the fares and what people put in, or from somebody under the
 theft rule. The fees are the hold's ledger, a record only: only the
-payouts on the trading company page leave it. See
+payouts on the trading company page, a job's reward and a letter's 15
+leave it. See
 [Notice boards](noticeboards.md), the drop box.
 
 ## Where this is
 
 The Jarl, the Court, the Steward and the Guards are in the server,
 including eviction, rent, the box, the board and the jail. Each is a
-Discord role (`bot\Build-Discord.py` makes them, never hoisted, and never
+Discord role (`bot\Apply-Discord.py` makes them, never hoisted, and never
 deletes them), which the site reads with the other roles and hands the
 game server for each profile (`/api/allowed`); the game reads every
 office through one function, `officeOf` in the property block. They are
@@ -200,7 +203,9 @@ Evict, Set rent and No rent, and Rent paid beside each person who owes
 there, the holder or somebody who held it before (#3893, #3895); and their own hold's board, moved to where
 the steward stands. A steward no longer marks a container as a hold's
 box: the drop box on the board is the only one (Patrick, 15 Oct, #2298). Evict and moving a
-board ask for a second press. The Court, a Steward and a guard each see
+board ask for a second press. Office confirmations last five seconds and
+reset after an attempted send, another Office action, a page redraw or closing
+the panel. The Court, a Steward and a guard each see
 which hold they serve and what it lets them do, and a guard which jail
 they keep. A Jarl whose role another account holds too sees that they
 do not act, and why. The server checks every press again and answers in

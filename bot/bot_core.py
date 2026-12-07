@@ -5,9 +5,11 @@ the log, escaping, pushing to the site, finding channels.
 Part of the bot: bot.py loads it (#5357).
 """
 import asyncio
+import http.client
 import json
 import os
 import traceback
+import urllib.error
 import urllib.request
 
 import discord
@@ -39,7 +41,7 @@ TICKETS_SAID = ' or #'.join(TICKETS)
 # THE TICKET DESKS (#3317, Patrick's page card q-3317-ticket-split, A): one
 # channel a kind of ticket, each with a panel offering only its kinds, and the
 # private threads open off it. A Tickets category holds help and reports, an
-# Applications category the three kinds of application; Build-Discord.py makes
+# Applications category the three kinds of application; Apply-Discord.py makes
 # them by these names. TICKETS above is the one channel of before the split,
 # #tickets-and-applications. It is used only on a server that has none of
 # these, so a server not yet built again keeps working, and where it is still
@@ -48,8 +50,8 @@ TICKET_DESKS = [
     ('get-help',          ('help',)),
     ('report-someone',    ('report',)),
     ('apply-to-playtest', ('playtest',)),
-    ('apply-for-a-seat',  ('jarl', 'faction')),
-    ('apply-for-staff',   ('gamemaster', 'loremaster', 'moderator', 'dev', 'creator')),
+    ('apply-for-a-seat',  ('highking', 'jarl', 'faction')),
+    ('apply-for-staff',   ('gamemaster', 'loremaster', 'moderator', 'dev', 'creator', 'support')),
 ]
 # Every channel a ticket thread can be off.
 TICKET_NAMES = [d for d, _k in TICKET_DESKS] + [n for n in TICKETS
@@ -230,7 +232,7 @@ FACTION_THREAD_FAILED = ('This application could not be opened. '
 # unlike the webhook files next to it, so the id is not a secret. Install-Bot
 # sends it with the code.
 #
-# NOT dev-channel.txt. That one is the dev updates channel, where dev releases
+# NOT dev-channel.txt. That one is #staff-news, where dev releases
 # are announced, and only Set-DevNews.ps1 reads it, to check the dev release
 # webhook. The watchdog read it until 12 Oct (#2501), from a comment here that
 # called that channel "the staff channel", so every outage and the disk
@@ -262,7 +264,7 @@ WATCH_ID = _int_env('WATCH_CHANNEL_ID', _staff_channel_id())
 # The channel that hears about a session that went wrong: the same one.
 #
 # It once read `_staff_channel_id() or _dev_channel_id()`, so with no
-# staff-channel.txt it took the dev updates channel's id and never reached the
+# staff-channel.txt it took #staff-news's id and never reached the
 # name lookup in _trouble_channel. The first deploy on 22 September logged
 # "speaking in #news": right kind of place, wrong place, and it would have put
 # every crash report in with the release announcements.
@@ -370,6 +372,36 @@ def log(*a):
     print('[thornswood-bot]', *a, flush=True)
 
 
+# The parts of the bot that act on a reaction: the rules gate gives Member
+# (bot_rules_gate.py) and a tester's mark on a test task post is written on
+# its issue (bot_marks.py, #8126). discord.py keeps one on_raw_reaction_add
+# per client, and a second @client.event of that name replaces the first, so
+# these two are the only ones, and each part adds its own handler to the
+# list. Every handler hears every reaction, in the order the parts load, and
+# one that fails is logged without stopping the ones after it.
+REACTION_ADDS = []
+REACTION_REMOVES = []
+
+
+async def _each_reaction(handlers, payload, what):
+    for handle in list(handlers):
+        try:
+            await handle(payload)
+        except Exception:
+            log('%s: %s failed:\n%s' % (what, getattr(handle, '__qualname__', handle),
+                                        traceback.format_exc()))
+
+
+@client.event
+async def on_raw_reaction_add(payload):
+    await _each_reaction(REACTION_ADDS, payload, 'a reaction')
+
+
+@client.event
+async def on_raw_reaction_remove(payload):
+    await _each_reaction(REACTION_REMOVES, payload, 'a reaction taken off')
+
+
 def as_typed(v, n=1000):
     """
     Words somebody else typed, as Discord will show them and no more.
@@ -391,9 +423,13 @@ def as_typed(v, n=1000):
 
 # ------------------------------------------------------------------ site --
 def push(kind, title, detail, by, discord_id, rules=None):
-    """Send a ticket to the site. Runs off the event loop, and a failure here
-       is never allowed to lose the ticket: the thread in Discord is the
-       record, this is the convenience.
+    """Send a ticket to the site. Runs off the event loop.
+
+       True means the site confirmed a save. False means the request was not
+       sent or the ticket endpoint explicitly refused it. None means the
+       outcome is unknown: a reply can be lost after a save (#4230).
+       Where Discord holds a copy, the thread is the record and nobody waits
+       on this. Where it holds none, the reply waits for the site's answer.
 
        rules is the application's answer to the rules question, as
        {'said': their words, 'yes': whether it read as a yes}, or None on a
@@ -404,10 +440,9 @@ def push(kind, title, detail, by, discord_id, rules=None):
         # Silent for as long as this has existed, which means a bot with no key
         # set looked exactly like a working one: the thread appeared, the site
         # inbox stayed empty, and nothing anywhere said why.
-        log('THORNSWOOD_KEY is not set, so this ticket did NOT reach the site '
-            'inbox. The thread in Discord is the only copy. Install-Bot.ps1 '
-            'sets the key in bot.env.json on the VPS.')
-        return
+        log('THORNSWOOD_KEY is not set, so the ticket was not sent to the site. '
+            'Install-Bot.ps1 sets the key in bot.env.json on the VPS.')
+        return False
     sent = {
         'key': KEY, 'kind': kind, 'title': title,
         'detail': detail, 'by': by, 'discordId': str(discord_id)
@@ -420,16 +455,43 @@ def push(kind, title, detail, by, discord_id, rules=None):
         headers={'Content-Type': 'application/json'}, method='POST')
     try:
         with urllib.request.urlopen(req, timeout=12) as r:
-            r.read()
-    except Exception as e:
-        log('site push failed:', e)
+            status = r.status
+            answer = json.load(r)
+    except urllib.error.HTTPError as e:
+        log('site push failed: HTTP', e.code)
+        try:
+            with e:
+                problem = json.load(e)
+        except (OSError, ValueError, http.client.HTTPException):
+            return None
+        # These are the ticket endpoint's refusals before it saves the row.
+        # A proxy error or a reply we cannot read leaves storage unconfirmed.
+        refusals = {
+            400: ('bad json', 'no title'),
+            401: ('no',),
+            404: ('not set up',),
+            500: ('could not save',),
+        }
+        if isinstance(problem, dict) and problem.get('error') in refusals.get(e.code, ()):
+            return False
+        return None
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        log('site push failed: delivery unconfirmed (%s)' % type(e).__name__)
+        return None
+
+    if status == 200 and isinstance(answer, dict) and answer.get('ok') is True:
+        return True
+    log('site push failed: HTTP %s did not confirm storage' % status)
+    return None
 
 
 async def push_async(*a):
+    """Run push off the event loop and return its delivery result."""
     try:
-        await asyncio.get_running_loop().run_in_executor(None, push, *a)
+        return await asyncio.get_running_loop().run_in_executor(None, push, *a)
     except Exception as e:
-        log('site push failed:', e)
+        log('site push failed: delivery unconfirmed (%s)' % type(e).__name__)
+        return None
 
 
 # Site copies still on their way. The event loop holds a task only weakly, so a
@@ -516,7 +578,7 @@ async def log_channel(guild, make=True):
     ticket that is not an application to join it.
 
     CHECKED, NOT TRUSTED BY NAME. TICKET_LOG's first name is tickets. Until
-    24 September Build-Discord.py's PLAN made a #tickets in Help with
+    24 September Apply-Discord.py's PLAN made a #tickets in Help with
     mode='open', which everybody in the server could read. The PLAN now makes
     #tickets staff only, in Applications beside the panel, and that is the
     channel this is meant to find. But the PLAN's modes only apply to a
@@ -566,7 +628,7 @@ async def log_channel(guild, make=True):
             if _role_hit(r, STAFF_IDS, STAFF_NAMES):
                 over[r] = discord.PermissionOverwrite(view_channel=True,
                                                       send_messages=True)
-        # In Staff, where Build-Discord.py has #ticket-log (#3317).
+        # In Staff, where Apply-Discord.py has #ticket-log (#3317).
         where = discord.utils.get(getattr(guild, 'categories', None) or [], name='Staff')
         ch = await guild.create_text_channel(
             free[0],

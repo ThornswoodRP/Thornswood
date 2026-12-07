@@ -25,10 +25,9 @@
                                  (Install-Voice.ps1, vps-dev-instance.ps1), so
                                  voice.log is rolled at midnight and at 4 MB and
                                  kept to 90 days rather than held open by cmd's
-                                 >> and rolled only at a start. Voice's lines carry
-                                 no time of their own, so --stamp puts this
-                                 process's in front of each one, which is what
-                                 lets a line be aged at all.
+                                 >> and rolled only at a start. Every child line
+                                 now gets this process's UTC receipt time;
+                                 --stamp remains accepted by existing tasks.
 
   WHY (#2349). The engine writes the address of every connection into its
   console ("Connecting a user N with ip ...", skymp5-server ts/systems/login.ts),
@@ -56,10 +55,19 @@
   the millisecond (server.log.20261012235959123). Nothing is renumbered, so a
   roll is one rename and no reader holding an older file can stop it.
 
-  THE 30 DAYS. Every line the engine writes starts with its local time,
-  "[2026-10-12 21:40:03.155]" (the site's serverLogSlice reads the same
-  stamp); a line without one belongs to the line above it, which is what a
-  stack trace is. At a start, at every roll and once an hour, each rolled file
+  THE CLOCK (#4948). Every child line starts with this writer's UTC receipt
+  time, "[2026-11-01T08:25:00.000Z]". The engine's original event text stays
+  after it, including any local timestamp. Receipt time is when this process
+  receives the complete line or reaches the end of its pipe. Split pipe
+  chunks get one prefix per line. Each pipe is framed independently and lines
+  are written in the order they finish. A line over the log's size limit is
+  split into separately stamped chunks.
+  This distinguishes the two occurrences of an hour when clocks go back.
+
+  THE 30 DAYS. The site and retention read that UTC prefix first. Older local
+  stamps such as "[2026-10-12 21:40:03.155]" remain readable; their repeated
+  hour has no offset to recover. An unstamped continuation belongs to its
+  stamped line. At a start, at every roll and once an hour, each rolled file
   loses every line from before 30 days ago, with the unstamped lines that
   belong to them, and a file with nothing left is deleted. So no line older
   than 30 days and an hour is ever on disk, and the files Roll-Log.ps1 left
@@ -70,8 +78,8 @@
   "2026-10-12 21:40:03 [thornswood] ...", the gamemode's, counts too.
 
   WHAT IS SAID. Each roll that deletes or cuts anything, and every failure, is
-  a line in server.log itself, "[<time>] [server-log] ...", stamped like the
-  engine's. A file that could not be cut or deleted is named with the error,
+  a line in server.log itself, "[<UTC time>] [server-log] ...". A file that
+  could not be cut or deleted is named with the error,
   and the next hourly pass is the next try (another program holding a file is
   the one failure here outside our control). A write that fails is said on
   stderr at once and in server.log as soon as a write works again, with how
@@ -97,17 +105,20 @@ const KEEP_DAYS = 30;
 const ALSO_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_BYTES = 4 * 1024 * 1024;
+// Leave room for a bracketed UTC prefix, its space and a terminating newline.
+const CHILD_LINE_BYTES = MAX_BYTES - 28;
 const SWEEP_MS = 60 * 60 * 1000;
 const HEAD_BYTES = 64 * 1024;
 const STAMP = /^\[?(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/;
 
 function pad(n, w) { return String(n).padStart(w || 2, '0'); }
 function stampOf(d) {
-  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' +
-    pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()) + '.' + pad(d.getMilliseconds(), 3);
+  return d.toISOString();
 }
 function dayKey(t) { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
 function lineTime(text) {
+  const utc = /^\[?(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z)\]/.exec(text);
+  if (utc) { const at = Date.parse(utc[1]); return Number.isFinite(at) ? at : null; }
   const m = STAMP.exec(text);
   return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : null;
 }
@@ -135,7 +146,7 @@ function rolledName(log, at) {
 function firstStamp(buf) {
   let at = 0;
   while (at < buf.length) {
-    const t = lineTime(buf.toString('latin1', at, Math.min(buf.length, at + 24)));
+    const t = lineTime(buf.toString('latin1', at, Math.min(buf.length, at + 40)));
     if (t !== null) return t;
     const nl = buf.indexOf(10, at);
     if (nl < 0) break;
@@ -166,7 +177,7 @@ function trimFile(file, cutoff) {
   const buf = (head.length < HEAD_BYTES) ? head : fs.readFileSync(file);
   let at = 0, cut = -1, stamped = false;
   while (at < buf.length) {
-    const t = lineTime(buf.toString('latin1', at, Math.min(buf.length, at + 24)));
+    const t = lineTime(buf.toString('latin1', at, Math.min(buf.length, at + 40)));
     if (t !== null) {
       stamped = true;
       if (t >= cutoff) { cut = at; break; }
@@ -321,8 +332,8 @@ function rollNow(log, now, o) {
       { "profiles": [ 5001 ], "actors": [ 4278192641 ], "done": { ... } }
 
   Its actors are runtime form ids, 0xff000000 | the local hex of a change
-  form's formDesc (#2870); a list with an actor outside that range is the old
-  shape and is left as it is, as one that is not a list is.
+  form's formDesc (#2870); a list with an actor outside that range is not a
+  list and is left as it is.
 
   Here is its part "saves": every change form of theirs in the engine's own
   folder (<databaseName, world>\changeForms, the files the engine loads at its
@@ -403,7 +414,11 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     }
     var v = null;
     try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { v = null; }
-    return valid(v) ? { list: v } : { bad: v, file: p };
+    var wipes = v && v.freezeWipeIds;
+    var wipesOk = v && (v.clearFreezes === undefined || typeof v.clearFreezes === 'boolean') &&
+      (wipes === undefined || (Array.isArray(wipes) && wipes.every(function (id) { return typeof id === 'string' && /^[0-9a-f]{32}$/.test(id); }) && new Set(wipes).size === wipes.length)) &&
+      (v.clearFreezes === true ? Array.isArray(wipes) && wipes.length > 0 : !wipes || wipes.length === 0);
+    return valid(v) && wipesOk ? { list: v } : { bad: v, file: p };
   }
   function ids(a, b) {
     var seen = {}, out = [];
@@ -429,6 +444,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (Object.prototype.hasOwnProperty.call(b, k)) { done[k] = Math.max(a[k], b[k]); }
   });
   var list = { profiles: ids(was.profiles, taking.list.profiles), actors: ids(was.actors, taking.list.actors), done: done };
+  function pendingWipes(v) { return v.clearFreezes === true && !(v.done && v.done.restraints) ? v.freezeWipeIds : []; }
+  var wipes = ids(pendingWipes(was), pendingWipes(taking.list)).sort();
+  if (wipes.length) { list.clearFreezes = true; list.freezeWipeIds = wipes; }
   try {
     fs.writeFileSync(TAKEN + '.tmp', JSON.stringify(list));
     fs.renameSync(TAKEN + '.tmp', TAKEN);
@@ -440,7 +458,79 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   return { list: list, file: TAKEN, left: left };
 }
 // -- the release list, taken (#4920), end --
-const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'merchants'];
+/*
+  A WORLD IN MONGODB (#6237). A server whose server-settings.json says
+  databaseDriver "mongodb" keeps its change forms in the changeForms
+  collection of databaseName, signed in to with databaseUriFile (the
+  server's own connection file, which its task may read). Two things here
+  reach it, through the box's mongosh (Install-Mongo.ps1 lets the server's
+  task run it):
+    forget   the part "saves" below: every form whose profileId is one of
+             the list's, taken out of the database before the engine starts,
+             with the engine's own write concern (journaled).
+    people   --people <ids>: the formDesc of every such form, one FORM| line
+             each and PEOPLE|<n>, for Delete-Person.ps1 to count and to name
+             the characters' form ids in the release list, without a copy of
+             the world anywhere. It runs this file beside the server, so the
+             two read the database the same way.
+  The script is carried here because server-log.js goes up alone beside a
+  server; scripts\vps\world.js is the tools' (read out, write back) and
+  signs in the same way: the connection file is read inside mongosh and
+  nothing prints it. A failure is the line WORLD FAILED: <why>.
+*/
+const WORLD_SHELL = process.env.THORNSWOOD_MONGOSH || 'C:\\Thornswood-Mongo\\bin\\mongosh.exe';
+const WORLD_PEOPLE_JS = [
+  "const fs = require('fs');",
+  "function fail(m) { print('WORLD FAILED: ' + m); quit(1); }",
+  "let plan;",
+  "try { plan = JSON.parse(fs.readFileSync(process.env.THORNSWOOD_WORLD_PLAN, 'utf8')); } catch (e) { fail('the plan does not read: ' + e.message); }",
+  "if (!/^thornswood-[a-z]+$/.test(String(plan.db))) fail('the plan names no world database: ' + plan.db);",
+  "try {",
+  "  const text = fs.readFileSync(plan.uri, 'utf8').trim();",
+  "  if (!/^mongodb:\\/\\//.test(text)) fail('the connection file is not a mongodb: URI: ' + plan.uri);",
+  "  const coll = new Mongo(text).getDB(plan.db).getCollection('changeForms');",
+  "  const theirs = { profileId: { $in: plan.profiles } };",
+  "  if (plan.op === 'people') {",
+  "    let n = 0;",
+  "    coll.find(theirs, { _id: 0, formDesc: 1 }).sort({ formDesc: 1 }).forEach((d) => { print('FORM|' + d.formDesc); n++; });",
+  "    print('PEOPLE|' + n);",
+  "  } else if (plan.op === 'forget') {",
+  "    const r = coll.deleteMany(theirs, { writeConcern: { w: 1, j: true } });",
+  "    const left = coll.countDocuments(theirs);",
+  "    if (left) fail(left + ' of their forms are still there');",
+  "    print('FORGOT|' + r.deletedCount);",
+  "  } else fail('the plan names no step this knows: ' + plan.op);",
+  "} catch (e) { fail(String(e && e.message ? e.message : e)); }"
+].join('\n');
+// Runs that script for a server's settings; { lines } or { error }.
+function worldPeople(settings, op, profiles) {
+  if (!/^thornswood-[a-z]+$/.test(String(settings.databaseName || ''))) return { error: 'server-settings.json names no world database (databaseName ' + settings.databaseName + ')' };
+  if (!settings.databaseUriFile) return { error: 'server-settings.json names no databaseUriFile' };
+  if (!fs.existsSync(WORLD_SHELL)) return { error: WORLD_SHELL + ' is not there; Install-Mongo puts it there' };
+  let tmp;
+  try {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-people-'));
+    const js = path.join(tmp, 'people.js'), planFile = path.join(tmp, 'plan.json');
+    fs.writeFileSync(js, WORLD_PEOPLE_JS, 'utf8');
+    fs.writeFileSync(planFile, JSON.stringify({ op, uri: String(settings.databaseUriFile), db: String(settings.databaseName), profiles }), 'utf8');
+    const r = cp.spawnSync(WORLD_SHELL, ['--nodb', '--quiet', '--file', js], {
+      encoding: 'utf8', windowsHide: true, timeout: 5 * 60 * 1000,
+      env: Object.assign({}, process.env, { THORNSWOOD_WORLD_PLAN: planFile })
+    });
+    const lines = String(r.stdout || '').split(/\r?\n/).filter((l) => l);
+    const failed = lines.filter((l) => l.indexOf('WORLD FAILED: ') === 0);
+    if (failed.length) return { error: failed[0].slice('WORLD FAILED: '.length) };
+    if (r.error) return { error: 'mongosh did not run: ' + (r.error.code || r.error.message) };
+    if (r.status !== 0) return { error: 'mongosh exited with ' + r.status };
+    return { lines };
+  } catch (e) {
+    return { error: e.code || e.message };
+  } finally {
+    if (tmp) { try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* the temp folder holds no password */ } }
+  }
+}
+
+const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'restraints', 'merchants'];
 
 function startDeletions(dir, now) {
   const out = [];
@@ -506,7 +596,13 @@ function startDeletions(dir, now) {
       const P = new Set(list.profiles);
       const mine = (v) => P.has(Number(v));
       let whole = true;
-      if (settings.databaseDriver && settings.databaseDriver !== 'file') {
+      if (settings.databaseDriver === 'mongodb') {
+        // The engine is not started yet, so nothing writes their forms back.
+        const r = worldPeople(settings, 'forget', list.profiles);
+        const got = r.lines ? r.lines.filter((l) => /^FORGOT\|\d+$/.test(l)) : [];
+        if (got.length) count('characters', Number(got[0].split('|')[1]));
+        else { say('their characters in ' + settings.databaseName + ' were not taken out: ' + (r.error || 'mongosh said nothing')); whole = false; }
+      } else if (settings.databaseDriver && settings.databaseDriver !== 'file') {
         say('the saves are in ' + settings.databaseDriver + ', not in files, so their characters were not removed and the part waits');
         whole = false;
       } else {
@@ -564,7 +660,7 @@ function startDeletions(dir, now) {
         if (RELEASE_PARTS.every((k) => has(done, k))) {
           try { fs.unlinkSync(listFile); say('saves: ' + said() + '; every part is done, and the list is gone'); }
           catch (e) { say('saves: ' + said() + '; the list could not be deleted (' + e.code + ')'); }
-        } else if (writeFile(listFile, JSON.stringify({ profiles: list.profiles, actors: list.actors || [], done }))) {
+        } else if (writeFile(listFile, JSON.stringify(Object.assign({}, list, { profiles: list.profiles, actors: list.actors || [], done })))) {
           say('saves: ' + said() + '; the gamemode lets go of the registers as it loads');
         } else {
           say('saves: ' + said() + '; the list could not be marked, so this part runs again at the next start');
@@ -642,6 +738,10 @@ function startDeletions(dir, now) {
       <root>\<privDir>\<name>-before-<stamp>          a wipe's other marks
       <root>\<world>\changeForms\_discarded-<stamp>   a character reset's forms
       <root>\<world>\changeForms\<id>.json.bak-<stamp>  an appearance reset's copy
+      <root>\world-mongo-<stamp>                      a tool's read-out of a world in
+                                                      MongoDB (World.ps1): once saved
+                                                      it holds only what the tool set
+                                                      aside (changeForms\_discarded-*)
 
   Only a game server's folder (a server-settings.json in it), only those
   names, and only directly where each step puts them. A link is left as it is
@@ -666,6 +766,7 @@ function ageAside(dir, now, days) {
   const world = settings.databaseName ? String(settings.databaseName) : 'world';
   const places = [
     [dir, /^world-before-(?:restore-)?(\d{8}-\d{6})$/, true],
+    [dir, /^world-mongo-(\d{8}-\d{6})$/, true],
     [path.join(dir, settings.privDir ? String(settings.privDir) : 'private'), /^.+-before-(\d{8}-\d{6})(?:\.json)?$/, false],
     [path.join(dir, world, 'changeForms'), /^_discarded-(\d{8}-\d{6})$/, true],
     [path.join(dir, world, 'changeForms'), /^.+\.json\.bak-(\d{8}-\d{6})$/, false]
@@ -701,20 +802,28 @@ function ageAside(dir, now, days) {
 
 function run(o) {
   const log = o.log;
-  const state = { fd: null, bytes: 0, day: 0, atLineStart: true, rollAfter: 0, lost: 0, lostSince: 0, lostWhy: '' };
+  const state = { fd: null, bytes: 0, day: 0, rollAfter: 0, lost: 0, lostSince: 0, lostWhy: '' };
   const pending = [];
   const sayLine = (msg) => Buffer.from('[' + stampOf(new Date()) + '] [server-log] ' + msg + '\n');
 
   // The day a file belongs to is the day of its first line, so one that
   // could not be rolled stays due until it is, whoever opens it again.
   function open(now) {
-    state.fd = fs.openSync(log, 'a');
+    state.fd = fs.openSync(log, 'a+');
     const st = fs.fstatSync(state.fd);
     state.bytes = st.size;
     let first = null;
     if (st.size) { try { first = firstStamp(readHead(log)); } catch (e) { first = null; } }
     state.day = dayKey(first !== null ? first : (st.size ? st.mtimeMs : now));
-    state.atLineStart = true;
+    if (st.size) {
+      // A power loss can leave a partial write. Start the next UTC record on
+      // its own line even when the previous run's file is kept at restart.
+      const last = Buffer.alloc(1);
+      if (fs.readSync(state.fd, last, 0, 1, st.size - 1) === 1 && last[0] !== 10) {
+        fs.writeSync(state.fd, '\n');
+        state.bytes++;
+      }
+    }
   }
   function raw(buf) {
     if (state.fd === null) {
@@ -723,7 +832,6 @@ function run(o) {
     try {
       fs.writeSync(state.fd, buf);
       state.bytes += buf.length;
-      state.atLineStart = buf.length ? buf[buf.length - 1] === 10 : state.atLineStart;
     } catch (e) { lose(buf, e); return; }
     if (state.lost) {
       const lost = state.lost, since = state.lostSince, why = state.lostWhy;
@@ -772,33 +880,54 @@ function run(o) {
     if (!rolled) state.day = wasDay;
     for (const l of lines.concat(sweep(log, now, o.days), ageAlsos(o, now))) say(l);
   }
-  // --stamp: this process's time in front of every line, for a program whose
-  // lines carry none, so each can be aged (#2166).
-  function stamped(buf) {
-    if (!o.stamp || !buf.length) return buf;
-    const parts = [];
-    let at = 0, lineStart = state.atLineStart;
-    while (at < buf.length) {
-      if (lineStart) parts.push(Buffer.from('[' + stampOf(new Date()) + '] '));
-      const nl = buf.indexOf(10, at);
-      const end = nl < 0 ? buf.length : nl + 1;
-      parts.push(buf.subarray(at, end));
-      lineStart = nl >= 0;
-      at = end;
-    }
-    return Buffer.concat(parts);
-  }
-  function write(buf) {
-    buf = stamped(buf);
+  function writeChildLine(parts, complete) {
     const now = Date.now();
-    if (due(now)) {
-      if (state.atLineStart) { roll(now); }
-      else {
-        const nl = buf.indexOf(10);
-        if (nl >= 0) { raw(buf.subarray(0, nl + 1)); roll(now); buf = buf.subarray(nl + 1); }
+    const line = [Buffer.from('[' + stampOf(new Date(now)) + '] '), ...parts];
+    if (!complete) line.push(Buffer.from('\n'));
+    const buf = Buffer.concat(line);
+    if (due(now) || (now >= state.rollAfter && state.bytes > 0 && state.bytes + buf.length > MAX_BYTES)) roll(now);
+    raw(buf);
+  }
+
+  // Use one bounded buffer per pipe, so an stderr line cannot be appended to
+  // a stdout fragment before that line finishes. --stamp remains accepted.
+  function childPipe(stream) {
+    let parts = [], bytes = 0;
+    function flush(complete, ended = false) {
+      let carry = null;
+      if (bytes && !complete && !ended) {
+        // A size boundary must not put a newline inside a UTF-8 character.
+        // Retain only its unfinished bytes for the next stamped fragment.
+        const line = Buffer.concat(parts, bytes);
+        let start = bytes - 1;
+        while (start > Math.max(0, bytes - 4) && (line[start] & 0xc0) === 0x80) start--;
+        const lead = line[start];
+        const width = lead >= 0xf0 && lead <= 0xf4 ? 4 : lead >= 0xe0 && lead <= 0xef ? 3 : lead >= 0xc2 && lead <= 0xdf ? 2 : 1;
+        if (start + width > bytes) {
+          carry = line.subarray(start);
+          parts = [line.subarray(0, start)];
+          bytes = start;
+        }
+      }
+      if (bytes) writeChildLine(parts, complete);
+      parts = carry ? [carry] : [];
+      bytes = carry ? carry.length : 0;
+    }
+    function receive(buf) {
+      for (let at = 0; at < buf.length;) {
+        const nl = buf.indexOf(10, at);
+        const limit = Math.min(buf.length, at + CHILD_LINE_BYTES - bytes);
+        const complete = nl >= 0 && nl < limit;
+        const end = complete ? nl + 1 : limit;
+        parts.push(buf.subarray(at, end));
+        bytes += end - at;
+        if (complete || bytes === CHILD_LINE_BYTES) flush(complete);
+        at = end;
       }
     }
-    if (buf.length) raw(buf);
+    stream.on('data', receive);
+    stream.on('end', () => flush(false, true));
+    return () => flush(false, true);
   }
 
   // The start: the files Roll-Log.ps1 or an earlier run left cut to the
@@ -819,7 +948,8 @@ function run(o) {
 
   if (!o.program.length) {
     say('nothing to run: server-log.js was started with no program after its own switches');
-    process.exit(2);
+    process.exitCode = 2;
+    return;
   }
 
   const child = cp.spawn(process.execPath, o.program, { cwd: process.cwd(), stdio: ['inherit', 'pipe', 'pipe'], windowsHide: true });
@@ -827,34 +957,65 @@ function run(o) {
     try { os.setPriority(child.pid, os.getPriority()); }
     catch (e) { say('could not give the server this process\'s priority: ' + (e.code || e.message)); }
   }
-  child.stdout.on('data', write);
-  child.stderr.on('data', write);
+  const finishStdout = childPipe(child.stdout);
+  const finishStderr = childPipe(child.stderr);
   const tick = setInterval(() => {
     const t = Date.now();
-    if (due(t) && state.atLineStart) roll(t);
+    if (due(t)) roll(t);
     else for (const l of sweep(log, t, o.days).concat(ageAlsos(o, t))) say(l);
     for (const l of ageAside(process.cwd(), t)) say(l);
   }, SWEEP_MS);
+  // Node ends by itself once the server has and the sweep is stopped: it sets
+  // process.exitCode rather than calling node's exit function, which can hang
+  // on Node 24 (#6036). A program that never started says so once, not
+  // again as a server that ended.
+  let started = true;
   child.on('error', (e) => {
+    started = false;
     say('could not start ' + o.program.join(' ') + ': ' + (e.code || e.message));
     clearInterval(tick);
-    process.exit(1);
+    process.exitCode = 1;
   });
   child.on('close', (code, signal) => {
     clearInterval(tick);
-    if (!state.atLineStart) raw(Buffer.from('\n'));
+    if (!started) return;
+    finishStdout();
+    finishStderr();
     say('the server ended, ' + (signal ? 'stopped by ' + signal : 'exit code ' + code));
-    process.exit(code === null ? 1 : code);
+    process.exitCode = code === null ? 1 : code;
   });
 }
 
 if (require.main === module) {
+  const code = cli();
+  if (code !== undefined) process.exitCode = code;
+} else {
+  module.exports = { WORLD_PEOPLE_JS, worldPeople, KEEP_DAYS, ALSO_DAYS, MAX_BYTES, rolledFiles, trimFile, sweep, rollFile, rollAtStart, rollNow, lineTime, parseArgs, ageAlso, startDeletions, RELEASE_PARTS, ASIDE_DAYS, ageAside };
+}
+
+// Run as a program. A function, so a stop is a return and not node's exit
+// function, which can hang on Node 24 (#6036).
+function cli() {
+  // --people <ids, by commas>: run beside a server, in its folder, by
+  // Delete-Person.ps1 (above, A WORLD IN MONGODB). Exit 0 with the lines,
+  // 1 with WORLD FAILED, 2 when the folder's world is not in MongoDB.
+  if (process.argv[2] === '--people') {
+    const profiles = String(process.argv[3] || '').split(',').map(Number);
+    if (!profiles.length || !profiles.every((n) => Number.isSafeInteger(n) && n > 0)) { console.log('WORLD FAILED: --people takes profile ids, by commas'); return 1; }
+    let settings;
+    try { settings = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'server-settings.json'), 'utf8').replace(/^\uFEFF/, '')); }
+    catch (e) { console.log('WORLD FAILED: server-settings.json will not read: ' + (e.code || e.message)); return 1; }
+    if (!settings || settings.databaseDriver !== 'mongodb') { console.log('NOT MONGODB'); return 2; }
+    const r = worldPeople(settings, 'people', profiles);
+    if (r.error) { console.log('WORLD FAILED: ' + r.error); return 1; }
+    for (const l of r.lines) console.log(l);
+    return r.lines.some((l) => /^PEOPLE\|\d+$/.test(l)) ? 0 : 1;
+  }
   const o = parseArgs(process.argv.slice(2));
   if (o.roll) {
     for (const l of rollNow(o.log, Date.now(), o)) console.log(l);
-    process.exit(0);
+    return 0;
   }
   run(o);
-} else {
-  module.exports = { KEEP_DAYS, ALSO_DAYS, MAX_BYTES, rolledFiles, trimFile, sweep, rollFile, rollAtStart, rollNow, lineTime, parseArgs, ageAlso, startDeletions, RELEASE_PARTS, ASIDE_DAYS, ageAside };
+  return undefined;
 }

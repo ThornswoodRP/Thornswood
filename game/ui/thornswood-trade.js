@@ -32,9 +32,17 @@
   var root = null;
   var filter = '';
   var cat = '';
-  // Counts typed into a row, kept across a redraw so a server push does not
-  // wipe the box while somebody is still deciding how many to offer.
+  // Counts typed into a row, kept for the piece while Find or a category
+  // hides its row, so it is still there when the row comes back.
   var typed = {};
+  var goldDraft = null;
+  var sessionId = '';
+
+  function resetDrafts() {
+    typed = {}; goldDraft = null; filter = ''; cat = '';
+    var active = document.activeElement;
+    if (root && active && root.contains(active) && active.blur) active.blur();
+  }
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'trade:' + what); }
@@ -44,8 +52,7 @@
   function net(line) {
     try {
       if (window.thornswoodNet && window.thornswoodNet.say) {
-        window.thornswoodNet.say(line);
-        return true;
+        return window.thornswoodNet.say(line) !== false;
       }
     } catch (e) { }
     return false;
@@ -92,14 +99,14 @@
     '#' + ID + ' .col{overflow:auto;padding:14px 16px;border-right:1px solid rgba(198,170,109,.22);',
     '  font-size:16px}',
     '#' + ID + ' .col:last-child{border-right:none}',
-    '#' + ID + ' h3{margin:0 0 9px;padding-bottom:6px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;',
+    '#' + ID + ' h3{margin:0 0 9px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
     '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
     '#' + ID + ' .line{display:flex;align-items:stretch;gap:8px;padding:10px 12px;flex-wrap:wrap;',
     '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
     '#' + ID + ' .top{display:flex;align-items:center;gap:10px;flex:1 1 100%;min-width:0}',
     '#' + ID + ' .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}',
     '#' + ID + ' .line .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:17px}',
-    '#' + ID + ' .line .c{color:rgba(217,207,180,.66);font-variant-numeric:tabular-nums;font-size:16px}',
+    '#' + ID + ' .line .c{color:rgba(217,207,180,.7);font-variant-numeric:tabular-nums;font-size:16px}',
     '#' + ID + ' .qty{width:88px;margin:0;flex:none}',
     '#' + ID + ' button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
     '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
@@ -110,7 +117,7 @@
     '#' + ID + ' input{font-family:inherit;font-size:16px;line-height:22px;color:#f6e9c8;background:rgba(0,0,0,.35);',
     '  border:1px solid rgba(198,170,109,.30);padding:8px 10px;width:100%;margin-bottom:9px}',
     '#' + ID + ' input:focus{border-color:rgba(198,170,109,.55)}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.6);font-style:italic;padding:6px 2px;line-height:1.5}',
+    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:6px 2px;line-height:1.5}',
     '#' + ID + ' .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}',
     '#' + ID + ' .chips button.on{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
     '#' + ID + ' .cat{margin:12px 0 6px;font-size:15px;letter-spacing:.16em;text-transform:uppercase;',
@@ -120,7 +127,7 @@
     '#' + ID + ' .ok{color:#9fcf92}',
     '#' + ID + ' .sale{padding:10px 12px;margin-bottom:10px;line-height:1.5;',
     '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.20)}',
-    '#' + ID + ' .wait{color:rgba(217,207,180,.6)}',
+    '#' + ID + ' .wait{color:rgba(217,207,180,.7)}',
     '#' + ID + ' .foot{padding:12px 20px;border-top:1px solid rgba(198,170,109,.22);display:flex;gap:12px;',
     '  align-items:center;font-size:13.5px;font-style:italic;color:rgba(217,207,180,.7)}',
     // The K panel's scrollbars, the same rules scoped to this window, so it
@@ -157,15 +164,25 @@
     root.querySelector('#' + ID + '-cancel').onclick = function () { net('/trade cancel'); };
     // A sale out of Skyrim (#1393): only a company worker sees it.
     root.querySelector('#' + ID + '-sale').onclick = function () { net('/trade sale'); };
-    root.querySelector('#' + ID + '-ok').onclick = function () { net('/trade ok'); };
     /*
-      Escape WALKS AWAY rather than hiding the panel, and that is deliberate.
+      Escape outside an editing field WALKS AWAY rather than hiding the panel.
       A trade you cannot see is a trade you have forgotten you are in, holding
-      somebody else standing there waiting.
+      somebody else standing there waiting. In a text box its first press
+      only leaves that edit; a fresh second press can then walk away.
     */
     document.addEventListener('keydown', function (ev) {
       if (!shown) { return; }
-      if (ev.key === 'Escape') { ev.preventDefault(); net('/trade cancel'); }
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        if (ev.repeat) { return; }
+        var field = ev.target || document.activeElement;
+        if (field && root.contains(field) &&
+            (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA' || field.isContentEditable)) {
+          field.blur();
+          return;
+        }
+        net('/trade cancel');
+      }
     });
     return root;
   }
@@ -173,6 +190,19 @@
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // Text and double-quoted HTML attributes have different escaping rules.
+  function attr(s) { return esc(s).replace(/"/g, '&quot;'); }
+
+  function submitGold(value) {
+    var draft = goldDraft, sentSession = sessionId;
+    if (net('/trade gold ' + value)) {
+      // This is local delivery acceptance, not a server receipt. Subsequent
+      // authoritative views own submitted text; unrelated views keep unsent text.
+      if (sessionId === sentSession && goldDraft === draft) goldDraft = null;
+      if (shown) draw();
+    }
   }
 
   /*
@@ -194,14 +224,17 @@
   */
   function saleLine(s) {
     if (!s) { return ''; }
-    var split = s.cut
+    var split = s.available !== true
+      ? (s.price ? 'The company payout is unavailable. Read the trade again before agreeing.'
+                 : (s.mine ? 'Put the price up as gold.' : 'No price is up yet.'))
+      : (s.cut || s.gone)
       ? (s.mine
         ? 'Of ' + s.price + ' gold, ' + esc(data.them) + ' receives ' + s.seller + ', ' + s.cut +
           ' stays with you for handling it, and ' + s.gone + ' leaves the world.'
         : 'Of ' + s.price + ' gold, you receive ' + s.seller + ', ' + s.cut + ' is ' + esc(s.worker) +
           '\'s for handling it, and ' + s.gone + ' leaves the world.')
       : (s.price
-        ? 'Under 10 gold nothing is cut: the whole ' + s.price + ' goes to ' + (s.mine ? esc(data.them) : 'you') + '.'
+        ? 'Nothing is cut: the whole ' + s.price + ' goes to ' + (s.mine ? esc(data.them) : 'you') + '.'
         : (s.mine ? 'Put the price up as gold.' : 'No price is up yet.'));
     return '<div class="sale">' + (s.mine
       ? 'You are buying for the Free Skyrim Trading Company. What ' + esc(data.them) +
@@ -232,10 +265,10 @@
     kinds.sort();
     if (cat && kinds.indexOf(cat) < 0) { cat = ''; }
     var ph = '<h3>Your pack</h3>' +
-             '<input id="' + ID + '-find" placeholder="Find by name" value="' + esc(filter) + '">';
+             '<input id="' + ID + '-find" aria-label="Find by name" placeholder="Find by name" value="' + attr(filter) + '">';
     ph += '<div class="chips"><button data-cat=""' + (cat ? '' : ' class="on"') + '>All</button>';
     for (var c = 0; c < kinds.length; c++) {
-      ph += '<button data-cat="' + esc(kinds[c]) + '"' + (cat === kinds[c] ? ' class="on"' : '') + '>' +
+      ph += '<button data-cat="' + attr(kinds[c]) + '"' + (cat === kinds[c] ? ' class="on"' : '') + '>' +
             esc(kinds[c]) + '</button>';
     }
     ph += '</div>';
@@ -245,8 +278,10 @@
         String(it.k || '').toLowerCase().indexOf(low) !== -1;
     });
     if (!items.length) {
-      ph += '<div class="none">' + (low || cat ? 'Nothing in that category.' : 'You are carrying nothing.') + '</div>';
+      ph += '<div class="none">' + (low ? 'No matches. Try a different name or choose All.'
+        : cat ? 'Nothing in that category.' : 'You are carrying nothing.') + '</div>';
     } else {
+      if (items.length > 200) ph += '<div class="none">Showing 200 of ' + items.length + ' matches. Use Find or a category to narrow the list.</div>';
       var grouped = {};
       var order = [];
       for (var i = 0; i < items.length && i < 200; i++) {
@@ -259,11 +294,11 @@
         var rows = grouped[order[g]];
         for (var r = 0; r < rows.length; r++) {
           var it = rows[r];
-          var itRef = esc(ref(it));
+          var itRef = attr(ref(it));
           var addKey = 'add:' + ref(it);
-          ph += '<div class="line"><div class="top"><span class="nm">' + esc(it.n) + '</span>' +
+          ph += '<div class="line" data-row-key="' + attr(addKey) + '"><div class="top"><span class="nm">' + esc(it.n) + '</span>' +
                 '<span class="c">' + it.c + '</span></div><div class="acts">' +
-                '<input class="qty" data-side="add" data-for="' + itRef + '" placeholder="How many" value="' + esc(typed[addKey] || '') + '">' +
+                '<input class="qty" data-side="add" data-for="' + itRef + '" aria-label="Count to offer" placeholder="How many" value="' + attr(typed[addKey] || '') + '">' +
                 '<button data-qty="' + itRef + '">Add</button>' +
                 '<button data-add="' + itRef + '" data-n="1">Add 1</button>' +
                 (it.c >= 5 ? '<button data-add="' + itRef + '" data-n="5">Add 5</button>' : '') +
@@ -273,7 +308,7 @@
         }
       }
     }
-    pack.innerHTML = ph;
+    put(pack, ph);
 
     var mine = root.querySelector('#' + ID + '-mine');
     var mh = '<h3>You are offering ' + (data.iAgreed ? '<span class="ok">&#10003; agreed</span>' : '') + '</h3>' +
@@ -281,21 +316,21 @@
     if (!(data.mine || []).length) { mh += '<div class="none">Nothing yet.</div>'; }
     for (var j = 0; j < (data.mine || []).length; j++) {
       var mineRow = data.mine[j];
-      var mineRef = esc(ref(mineRow));
+      var mineRef = attr(ref(mineRow));
       var remKey = 'rem:' + ref(mineRow);
-      mh += '<div class="line"><div class="top"><span class="nm">' + esc(mineRow.n) + '</span>' +
+      mh += '<div class="line" data-row-key="' + attr(remKey) + '"><div class="top"><span class="nm">' + esc(mineRow.n) + '</span>' +
             '<span class="c">' + mineRow.c + '</span></div><div class="acts">' +
-            '<input class="qty" data-side="rem" data-for="' + mineRef + '" placeholder="How many" value="' + esc(typed[remKey] || '') + '">' +
+            '<input class="qty" data-side="rem" data-for="' + mineRef + '" aria-label="Count to take back" placeholder="How many" value="' + attr(typed[remKey] || '') + '">' +
             '<button data-take="' + mineRef + '">Take</button>' +
             (mineRow.c > 1 ? '<button data-rem="' + mineRef + '" data-n="1">Take 1</button>' : '') +
             '<button data-rem="' + mineRef + '">Take back</button></div></div>';
     }
     mh += '<div class="gold"><span>Gold</span>' +
-          '<input id="' + ID + '-gold" value="' + (data.myGold || 0) + '">' +
+          '<input id="' + ID + '-gold" aria-label="Gold to offer" value="' + attr(goldDraft === null ? (data.myGold || 0) : goldDraft) + '">' +
           '<button data-do="gold">Set</button>' +
           '<button data-do="goldall">All</button>' +
           '<button data-do="goldclear">None</button></div>';
-    mine.innerHTML = mh;
+    put(mine, mh);
 
     var theirs = root.querySelector('#' + ID + '-theirs');
     var th = '<h3>' + esc(data.them) + ' is offering ' +
@@ -308,25 +343,60 @@
     if (data.theirGold) {
       th += '<div class="line"><div class="top"><span class="nm">gold</span><span class="c">' + data.theirGold + '</span></div></div>';
     }
-    theirs.innerHTML = th;
+    put(theirs, th);
 
+    var offerVersion = data.offerVersion;
+    var versioned = typeof offerVersion === 'string' && /^[0-9a-f]{48}$/.test(offerVersion);
     root.querySelector('#' + ID + '-state').textContent =
-      data.iAgreed && data.theyAgreed ? 'Swapping...'
+      !versioned ? 'Waiting for a current trade offer.'
+      : data.iAgreed && data.theyAgreed ? 'Swapping...'
       : (data.iAgreed ? 'Waiting for ' + data.them + '.'
                       : 'Changing either side takes both agreements back.');
     var okBtn = root.querySelector('#' + ID + '-ok');
     okBtn.className = data.iAgreed ? 'off' : 'go';
     okBtn.textContent = data.iAgreed ? 'Agreed' : 'Agree';
+    var payoutAvailable = !data.sale || data.sale.available === true;
+    okBtn.disabled = !versioned || !payoutAvailable || !!data.iAgreed;
+    // Capture this draw, rather than reading whichever data arrives after a
+    // click. The server checks it again before recording any agreement.
+    var canAgree = versioned && payoutAvailable && !data.iAgreed;
+    okBtn.onclick = function () { if (canAgree) { net('/trade agree ' + offerVersion); } };
 
     var find = root.querySelector('#' + ID + '-find');
     if (find) {
-      find.oninput = function () { filter = this.value; draw(); this.focus(); };
+      find.oninput = function () { filter = this.value; draw(); };
     }
     var chips = pack.querySelectorAll('button[data-cat]');
     for (var ci = 0; ci < chips.length; ci++) {
       chips[ci].onclick = function () { cat = this.getAttribute('data-cat') || ''; draw(); };
     }
     wire(pack); wire(mine);
+    root.querySelector('#' + ID + '-gold').oninput = function () { goldDraft = this.value; };
+    showDrafts();
+  }
+
+  /*
+    What each box holds is this page's to say: what is typed and not yet
+    sent, or else what the server says. A box kept through an update keeps
+    whatever was in it, so it is told here, and only when it differs, so
+    the caret stays where it was.
+  */
+  function showDrafts() {
+    var gold = root.querySelector('#' + ID + '-gold');
+    setValue(gold, goldDraft === null ? String(data.myGold || 0) : goldDraft);
+    setValue(root.querySelector('#' + ID + '-find'), filter);
+    var boxes = root.querySelectorAll('input[data-for]');
+    for (var i = 0; i < boxes.length; i++) {
+      setValue(boxes[i], typed[(boxes[i].getAttribute('data-side') || 'add') + ':' + boxes[i].getAttribute('data-for')] || '');
+    }
+  }
+  function setValue(box, value) {
+    if (box && box.value !== value) { box.value = value; }
+  }
+
+  // In place, so a count being typed and its focus outlast the update (#4475).
+  function put(host, html) {
+    if (window.thornswoodDialog) { window.thornswoodDialog.patch(host, html, sessionId); } else { host.innerHTML = html; }
   }
 
   function readQty(where, name) {
@@ -368,15 +438,17 @@
         }
         var act = this.getAttribute('data-do');
         var g = root.querySelector('#' + ID + '-gold');
-        if (act === 'gold') { net('/trade gold ' + (g ? g.value : '0')); }
+        if (act === 'gold') { submitGold(g ? g.value : '0'); }
         else if (act === 'goldall') {
           var all = (data && data.heldGold) || 0;
           if (g) { g.value = String(all); }
-          net('/trade gold ' + all);
+          goldDraft = String(all);
+          submitGold(all);
         }
         else if (act === 'goldclear') {
           if (g) { g.value = '0'; }
-          net('/trade gold 0');
+          goldDraft = '0';
+          submitGold(0);
         }
       };
     }
@@ -388,14 +460,14 @@
     shown = true;
     root.className = 'on';
     draw();
+    if (window.thornswoodDialog) window.thornswoodDialog.open(root.querySelector('.panel'), root.querySelector('h2'));
     tell('opened');
   }
 
   function close() {
+    resetDrafts(); sessionId = '';
     if (!shown) { return; }
     shown = false;
-    filter = '';
-    cat = '';
     if (root) { root.className = ''; }
     tell('closed');
   }
@@ -413,6 +485,9 @@
     setData: function (d) {
       data = d || null;
       if (!data || !data.open) { close(); return; }
+      var nextSession = typeof data.sessionId === 'string' && /^[0-9a-f]{48}$/.test(data.sessionId) ? data.sessionId : '';
+      if (!nextSession || nextSession !== sessionId) resetDrafts();
+      sessionId = nextSession;
       if (!shown) { open(); } else { draw(); }
     }
   };

@@ -123,7 +123,7 @@ if (answer) {
       (Buffer.byteLength(said || '', 'latin1') + 1) + ')',
       !!said && Buffer.byteLength(said, 'latin1') + 1 <= answer.most);
   yes('1 it names no skill manual, which left the plugin on 21 September', !!said && !/manual/i.test(said));
-  yes('1 it is still Thornswood\'s, as #400 asks', !!said && /^Thornswood's crafting and gathering content: /.test(said));
+  yes('1 it is still Thornswood\'s, as #400 asks', !!said && /^Thornswood's content: /.test(said));
 
   // ---------------------------------------------------------- 2. the rows --
   yes('2 every record of the committed plugin is named by a row (' + keys.length + ')' +
@@ -138,7 +138,9 @@ if (answer) {
       idle.length === 0);
 
   // ------------------------------------------------- 3. rows come and go --
-  const others = answer.rows.filter((r, i) => used.has(i) && r.words && r.words !== 'the welcome letter');
+  const welcomeRow = rowOf('BOOK ThornswoodWelcome');
+  yes('3 the welcome letter has its own description row', welcomeRow >= 0);
+  const others = answer.rows.filter((r, i) => used.has(i) && r.words && i !== welcomeRow);
   yes('3 with the welcome letter gone, its words leave the description: ' + JSON.stringify(noWelcome.text),
       noWelcome.unnamed.length === 0 && noWelcome.text.indexOf('welcome letter') < 0);
   yes('3 and every other row\'s words stay', others.every(r => noWelcome.text.indexOf(r.words) >= 0));
@@ -178,4 +180,4 @@ try {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

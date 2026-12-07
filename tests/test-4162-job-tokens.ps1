@@ -113,15 +113,26 @@ $Scope = @('nightly.yml', 'merge-release.yml', 'promote-main.yml', 'release-file
 $Writes = [ordered]@{
     # Nightly-Issue.ps1 opens, comments on and closes "Nightly checks failed".
     'nightly.yml/board'           = @('issues')
+    # Release-Stopped.ps1 opens, comments on and closes "The Dev release
+    # stopped" (issues).
+    'merge-release.yml/board'     = @('issues')
     # gh release create/upload/edit and the main-<tag> ref (contents); POST
     # deployments (deployments); Sign-OnRunner.ps1's federated sign-in and
     # the provenance attestations (id-token, attestations); Push-MainPackage
     # to ghcr.io (packages); gh workflow run merge-release.yml when main
     # moved on (actions).
     'merge-release.yml/release'   = @('actions', 'attestations', 'contents', 'deployments', 'id-token', 'packages')
+    # Get-ContentBuild.ps1 -Ask: a draft Release is listed only to a token
+    # that may write Contents (contents); POST deployments to Content when
+    # there is no draft yet (deployments).
+    'merge-release.yml/content'   = @('contents', 'deployments')
     # gh release create/upload/edit of main-<tag> (contents); POST
     # deployments to Main (deployments).
-    'promote-main.yml/promote'    = @('contents', 'deployments')
+    'promote-main.yml/deploy'     = @('contents', 'deployments')
+    # Promote-Waits.ps1 opens, comments on and closes the "notice: main
+    # approval" issue, and makes that label the first time.
+    'promote-main.yml/waits'      = @('issues')
+    'promote-main.yml/decided'    = @('issues')
     # Publish-ReleaseFiles.ps1: a draft Release, its files, then published.
     'release-files.yml/files'     = @('contents')
     # Publish-FridaSources.ps1: the same, for the sources' Release.

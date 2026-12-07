@@ -17,7 +17,13 @@ collection's own mod quests with that kind of talk
 (`game/data/last-plugin-policy.json`).
 
 A trader of that hold's [Merchant's Guild](merchants-guild.md) gives
-them. Staff do not. The traders are the actors
+them. Staff do not. A supply quest comes from any trader who buys the
+goods. Each scarce and scene quest in the tables below has one trader,
+named in its Trader column, and no other trader offers it, not one of
+the same trade and not another in the same hold.
+[Appointed specialists for original work](merchant-legacy-offers.md)
+and [Merchant retrieval work](merchant-retrieval-work.md) give each
+one's exact reference. The traders are the actors
 on [People who are not people](npcs.md). You speak to the trader.
 The server accepts the goods, because the actor's own scripts do
 not run.
@@ -44,8 +50,12 @@ You may take the asked amount and the extra. You turn in the asked
 amount. The extra stays in your pack. Then the place shuts for you
 until the cooldown ends.
 
-Until the turn-in, the extra is not yours. Walking away without it
-puts the goods back and shuts the place. The cooldown does not start.
+Until the turn-in, the extra is not yours. Walking away returns the
+remaining goods up to the recorded draw and shuts the place. Spending
+some or all of that draw does not trap the open work. Missing goods start
+that work's normal cooldown, so leaving cannot refresh a spent draw.
+Giving back the whole draw, or leaving before drawing anything, starts
+no cooldown.
 You cannot take more from the place while the quest is unfinished.
 
 The rare mine is this second kind. Ebony, the gems, stalhrim, and
@@ -60,18 +70,18 @@ applies. These are the rest. A place holds
 more than the asked count. You keep the extra. The rank on the work
 still applies.
 
-| Quest | Who | Ask | The place holds | Cooldown |
-| --- | --- | --- | --- | --- |
-| The ebony | Miner, master | 4 ebony ore | 12 | 24 hours |
-| A gem | Miner, master | 2 of the gem they name | 6 | 24 hours |
-| The stalhrim | Miner, master | 3 stalhrim | 8 | 24 hours |
-| The heart stone | Miner, master | 3 heart stone | 8 | 24 hours |
-| The longfin | Fisher, master | 2 Abecean longfin | 8 spots | 12 hours |
-| The pearl bed | Fisher, expert | 1 pearl | 3 spots | 8 hours |
-| The crimson | Gatherer | 3 crimson nirnroot | 8 | 12 hours |
-| The mammoth ground | Hunter, master | Dress 1 mammoth | 3 mammoths | 24 hours |
-| The orchard | Farmer, expert | 4 apples | 10 | 12 hours |
-| The geode | Enchanter | 2 petty soul gems | 6 | 12 hours |
+| Quest | Who | Ask | The place holds | Cooldown | Trader |
+| --- | --- | --- | --- | --- | --- |
+| The ebony | Miner, master | 4 ebony ore | 12 | 24 hours | Solstheim Smith |
+| A gem | Miner, master | 2 of the gem they name | 6 | 24 hours | Solstheim Enchanter |
+| The stalhrim | Miner, master | 3 stalhrim | 8 | 24 hours | Solstheim Smith |
+| The heart stone | Miner, master | 3 heart stone | 8 | 24 hours | Solstheim Smith |
+| The longfin | Fisher, master | 2 Abecean longfin | 8 spots | 12 hours | Haafingar Alchemist |
+| The pearl bed | Fisher, expert | 1 pearl | 3 spots | 8 hours | Solstheim Enchanter |
+| The crimson | Gatherer | 3 crimson nirnroot | 8 | 12 hours | Winterhold Alchemist |
+| The mammoth ground | Hunter, master | Dress 1 mammoth | 3 mammoths | 24 hours | Whiterun Cook |
+| The orchard | Farmer, expert | 4 apples | 10 | 12 hours | Whiterun Cook |
+| The geode | Enchanter | 2 petty soul gems | 6 | 12 hours | Winterhold Enchanter |
 
 A scene quest is a deed, not a purchase. The trader does not buy
 food, cooked meals, ore, or anything a person made. Those prices
@@ -91,21 +101,21 @@ board, and the sender pays the courier. See
 [Notice boards](noticeboards.md). The dispatch below is the guild's
 case, not a letter a person wrote.
 
-| Quest | What the server checks | Gold | Cooldown |
-| --- | --- | --- | --- |
-| The satchel | A satchel in a sack they name, by a road in this hold. | 20 | 3 hours |
-| The ledger | A book on a shelf they name. It grants no skill. | 30 | 6 hours |
-| The signet | A ring in a chest they name. | 40 | 8 hours |
-| The locket | A locket in an urn they name. | 45 | 10 hours |
-| The case | A sealed case in a strongbox they name. It does not open. | 50 | 8 hours |
-| The dispatch | That same kind of case, in a chest in this hold, handed to the trader in a hold they name. | 60 | 12 hours |
-| The seal | A stamp in a chest in a ruin they name. | 70 | 14 hours |
-| A wolf | You kill a wolf in the place they name in this hold. | 25 | 3 hours |
-| A sabre cat | You kill a sabre cat in the place they name. | 40 | 6 hours |
-| The camp | You kill three bandits in the camp they name. | 45 | 6 hours |
-| A bear | You kill a bear in the place they name. | 50 | 8 hours |
-| The barrow | You kill a draugr in the barrow they name. | 60 | 10 hours |
-| A giant | You kill a giant in this hold. | 100 | 18 hours |
+| Quest | What the server checks | Gold | Cooldown | Trader |
+| --- | --- | --- | --- | --- |
+| The satchel | A satchel in a sack they name, by a road in this hold. | 20 | 3 hours | Whiterun Woodworker |
+| The ledger | A book on a shelf they name. It grants no skill. | 30 | 6 hours | Whiterun Enchanter |
+| The signet | A ring in a chest they name. | 40 | 8 hours | Whiterun Smith |
+| The locket | A locket in an urn they name. | 45 | 10 hours | Falkreath Tailor |
+| The case | A sealed case in a strongbox they name. It does not open. | 50 | 8 hours | Whiterun Tailor |
+| The dispatch | That same kind of case, in a chest in this hold, handed to the trader in a hold they name. | 60 | 12 hours | Whiterun Cook, handed to the Eastmarch Cook |
+| The seal | A stamp in a chest in a ruin they name. | 70 | 14 hours | Whiterun Alchemist |
+| A wolf | You kill a wolf in the place they name in this hold. | 25 | 3 hours | Whiterun Tailor |
+| A sabre cat | You kill a sabre cat in the place they name. | 40 | 6 hours | Eastmarch Tailor |
+| The camp | You kill three bandits in the camp they name. | 45 | 6 hours | Whiterun Smith |
+| A bear | You kill a bear in the place they name. | 50 | 8 hours | Rift Tailor |
+| The barrow | You kill a draugr in the barrow they name. | 60 | 10 hours | Falkreath Smith |
+| A giant | You kill a giant in this hold. | 100 | 18 hours | Whiterun Smith |
 
 A retrieval is one item. It is not a craft, not food, not ore, and
 it is not sold. You bring it back and it is taken. Walk away before
@@ -129,8 +139,11 @@ that names none of them is open to anyone who can speak to that
 trader.
 
 One copy at a time. You cannot take it again while it is open, and
-you cannot take it again during the cooldown. The cooldown is yours.
-Another person can hold the same quest.
+you cannot take it again during the cooldown. The cooldown is yours,
+across all your characters on that server: while one of them holds a
+quest or waits on it, none of the others can take it. The daily gold
+limit on the new guild jobs is shared by all your characters the same
+way. Another person can hold the same quest.
 
 ## The cooldown
 
@@ -152,8 +165,9 @@ accepting it. Goods and payment persist through reconnects and restarts.
 The trader panel implements the four miner offers: ebony, a chosen gem,
 stalhrim, and heart stone. It shows their places, draw limits, required
 returns, progress, rank gates and personal cooldowns. Choose a gem before
-taking its work. Turn in the required goods to finish, or give back the
-whole draw to leave without a cooldown. These inventory steps require the
+taking its work. Turn in the required goods to finish, or give back what
+you still carry of the draw to leave. If anything is missing, its normal
+cooldown applies. These inventory steps require the
 native transaction that saves the quest, inventory and receipt together.
 An unfinished merchant transfer or unsaved inventory receipt holds them
 until its exact save acknowledgement; no reward is inferred from a timer.
@@ -168,7 +182,8 @@ implementation does not establish availability on either server.
 The [pearl bed](merchant-pearl-bed.md) is connected to its three selected sources, with Expert Fisher and pole rules and existing shared stock. The [seven retrievals](merchant-retrieval-work.md) connect exact specialists, source items and fixed rewards. The [mammoth ground](merchant-mammoth-work.md) now uses its three existing bodies, normal Master hunting goods and exact one-body return. The [orchard](merchant-orchard-work.md) connects its ten trees through existing Farmer claims, sowing, seasonal growth and complete harvest yields. Source implementation is not a deployment record.
 Scene gold is created when the quest is finished. It is not taken
 from a trader's purse. Walking
-away puts the goods back and does not start the cooldown. The rank on
+away returns what remains of the draw. Missing goods start its normal
+cooldown; a full return does not. The rank on
 a scarce row still applies.
 
 The four miner rows are bound to the buildings named above, by each

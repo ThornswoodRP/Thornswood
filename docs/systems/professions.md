@@ -19,6 +19,22 @@ counts, and the item list sit.
 | [Tailor](professions/tailor.md) | [Liverywright](professions/tailor/liverywright.md), [Haberdasher](professions/tailor/haberdasher.md) |
 | [Woodworker](professions/woodworker.md) | [Charburner](professions/woodworker/charburner.md), [Woodwright](professions/woodworker/woodwright.md) |
 
+## Contents
+
+- [The ladder](#the-ladder)
+- [How a recipe gets its rank](#how-a-recipe-gets-its-rank)
+- [What the server allows](#what-the-server-allows)
+- [Crude, fine and masterwork](#crude-fine-and-masterwork)
+- [Apprentices](#apprentices)
+- [Benches, in one picture](#benches-in-one-picture)
+- [The tool of each trade](#the-tool-of-each-trade)
+- [The book on K](#the-book-on-k)
+- [The guides on K](#the-guides-on-k)
+- [Everything has a maker](#everything-has-a-maker)
+- [Names that are not a profession](#names-that-are-not-a-profession)
+- [Staff](#staff)
+- [Where this is](#where-this-is)
+
 ## The ladder
 
 Four ranks: novice, advanced, expert, master. Everyone starts at novice.
@@ -68,8 +84,9 @@ A swing of your own work also costs rest, by the rank you are climbing:
 Under 15 rest, crafting is refused. The class verbs still happen, and
 they still cost the rest.
 
-Work done while somebody from your party is in the same cell banks
-15% of a piece. At a whole piece it pays one extra. That is every
+Work done while somebody from your party is with you (the same
+building or cave, or outdoors near enough to be in your Near you
+list) banks 15% of a piece. At a whole piece it pays one extra. That is every
 seventh piece. Listed on a party and standing somewhere else pays
 nothing. See [People beside you](people.md).
 
@@ -162,6 +179,11 @@ asks the same question the craft does, recipe by recipe, so a rank, a
 race's own gear and a roll all count. The menu then lists only what you
 may make.
 
+Before a recipe's work starts, the server checks who may make it:
+its race, profession, half, rank and any required roll. A refusal is
+said at once, with no wait or materials taken. The same check runs
+again when the work ends, in case something changed while waiting.
+
 It sorts that list by kind first, with material groups inside (#3133).
 Weapons, armour, and arrows and bolts each have a header of their own,
 beside clothing, jewellery and food, and under each header the pieces sit
@@ -180,21 +202,21 @@ are made by whoever the bench opens for.
 | Bench | Who |
 | --- | --- |
 | Oven | Hearthcook or Confectioner, from novice |
-| Cookpot | Hearthcook, from novice |
-| Grain mill | Hearthcook, from novice |
-| Charcoal kiln | Charburner, from novice |
+| Cookpot | Hearthcook or Confectioner, from novice |
+| Grain mill | Hearthcook, at advanced |
+| Charcoal kiln | Charburner or Woodwright, from novice |
 | Alchemy lab | Blightbrewer or Physicker, from novice |
 | Arcane enchanter | Bladebinder or Wardweaver, from novice |
-| Staff enchanter | Bladebinder, from novice |
+| Staff enchanter | Bladebinder or Wardweaver, from novice |
 | Sharpening wheel | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
-| Skyforge | Edgewright, Platewright, or Woodwright, at advanced |
+| Skyforge | Platewright, at advanced |
 | Dawnguard bench | Woodwright, at advanced |
-| Forge | Smiths and Tailors, and the Woodwright for bows and arrows, from novice |
-| Tanning rack | Platewright or Haberdasher, from novice. Liverywright at advanced |
+| Forge | Platewright or Edgewright, from novice |
+| Tanning rack | Platewright, Edgewright, Haberdasher, or Liverywright, from novice |
 | Loom | Haberdasher or Liverywright, from novice |
 | Armour table | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Aetherium forge | Shut for everybody. Nobody works it |
-| Smelter | Platewright, from novice |
+| Smelter | Platewright or Edgewright, from novice |
 
 A cooking spit is a cookpot: the same recipes, so it opens for the
 Hearthcook and nobody else. Boiling water there is not cooking, and
@@ -276,8 +298,10 @@ can be read before it is picked. A page says three things:
 The facts are read out of `game\data\recipes.json`,
 `game\data\mine-buildings.json`, `game\data\hunts.json` and the
 gamemode's bench table, maneuvers and tuning by
-`scripts\dev\Build-ProfessionGuides.js`, which writes them into
-`game\ui\thornswood-skills.js`. Run it after any of those change;
+`scripts\dev\Build-ProfessionGuides.js`, which writes them into a file of
+their own, `game\ui\thornswood-profession-guides.js`, that the K panel
+reads when it draws a page. It is a step of the content chain, so a content
+build rebuilds the guides with the tables they come from;
 `game\tests\test-3165-profession-guides.js` fails while the page is behind.
 
 ## Everything has a maker
@@ -288,7 +312,7 @@ Ancient Nord burial set, which is found in a dungeon and nowhere else
 (Patrick, 26 October 2026, #3524). That covers
 what a chest or a body pays, the clothes and tool a new character is
 handed, and whatever a recipe asks for. [Who makes what the world hands
-out](lists/who-makes-it.md) lists each item and its maker, and the few
+out](who-makes-it.md) lists each item and its maker, and the few
 that have none yet, each with the issue that gives it one. The build
 fails when something new is handed out that nobody makes.
 
@@ -325,8 +349,9 @@ name of the staff member who made it.
 ## Where this is
 
 The eight professions, the halves, the ladder with the count resetting,
-the sister half at novice, the bench table, the charcoal and the
-handle, each trade's tool, and the recipe lists are in the server. Smelting is a smith's
+the sister half at novice, the bench table, each trade's tool, and the
+recipe lists are in the server. The forge's charcoal and handle are
+ingredients on the recipes (#6726). Smelting is a smith's
 and tanning is the Platewright's, as above, and neither is one of the
 two outside trades. A master takes someone on in the sister half or
 in an outside trade from the look prompt, and either of them ends it on
@@ -348,9 +373,9 @@ Not in the world yet: the tenth less or more for a crude or masterwork
 piece, which the engine's damage formula reads off the name (the fork
 has it since 26 October, and it waits on the next engine pin), the
 parts of a warrior's maneuvers the game
-has to do itself (see [Warrior](professions/warrior.md)), the repair
-kits on [Durability](durability.md), and the check of which effect a
-brew or an enchantment carries (the engine does not pass it yet).
+has to do itself (see [Warrior](professions/warrior.md)), and the
+check of which effect a brew or an enchantment carries (the engine
+does not pass it yet).
 Each profession page says which of those is its own. Skyrim's perk lines
 come off every recipe in Thornswood-Last.esp, Immersive Armors' included
 (#4826), so the crafting menu hides only what the server refuses.

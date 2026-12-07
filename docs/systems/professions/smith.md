@@ -2,16 +2,14 @@
 
 Armour and weapons. The largest craft in the book.
 
-- [Platewright](smith/platewright.md). 2198 recipes. 864 reach the
-  server. 1334 are tempering and do not.
-- [Edgewright](smith/edgewright.md). 700 recipes. 299 reach the
-  server. 401 are the sharpening wheel and do not.
+- [Platewright](smith/platewright.md) makes armour. See the [Platewright recipe list](../lists/smith-platewright.md).
+- [Edgewright](smith/edgewright.md) makes weapons. See the [Edgewright recipe list](../lists/smith-edgewright.md).
 
-The forge opens for a Smith from novice, and for the Tailors and the
-Woodwright who have rows there; it does not open for anybody else. The
+The forge opens for a Smith from novice, either half, and for nobody
+else: no Tailor or Woodwright row is made there. The
 recipe's owner and rank refuse you what is not yours. The skyforge opens
-for Edgewright, Platewright, or Woodwright, at advanced. A novice smith
-cannot use it. The aetherium forge is shut for everybody.
+for a Platewright at advanced. Its Edgewright and Woodwright rows were
+cut, so an Edgewright and a novice smith cannot use it. The aetherium forge is shut for everybody.
 
 Every forge and every skyforge burns one charcoal. No charcoal of
 the grade the metal asks for, the piece is not made. The four grades
@@ -64,8 +62,7 @@ should take. That is the 120% repair now: an Edgewright's Weapon Kit
 on a weapon, a Platewright's Armor Kit on armour, past new. Below
 Master a smith mends with their own kit to 100%, like anybody else;
 at Master, to 120% (Patrick, 26 October, #3442). See
-[Durability](../durability.md). The armour table and the sharpening
-wheel are still in the lists and marked server asked: no.
+[Durability](../durability.md). Tempering is not in the open recipe lists.
 
 ## What you are handed
 
@@ -74,11 +71,14 @@ half places one more.
 
 ## Where this is
 
-The recipe gates, the skyforge's advanced line, the charcoal, and
-the taking of one handle are in the server. The forge, the skyforge,
-and the smelter burn the grade the table above names, and nothing is
-taken when the grade or the handle is missing. The ingredient column
-on the recipe pages still omits the handle, because the plugin record
-does. The grindstone and the armour table do not open, and a temper that
+The recipe gates and the skyforge's advanced line are in the server.
+The charcoal and the handle are ingredients of each recipe (#6726): the
+forge, the skyforge and the smelter list the grade the table above
+names, and a hafted weapon lists its handle, beside the rest, and take
+them as they take the rest. Thornswood-Last.esp writes them into the
+records, and a recipe of a plugin it never copies is given them in each
+game. Without the grade or the handle the piece cannot be made. The
+ingredient column on the recipe pages lists the record's own
+ingredients, without the charcoal and the handle. The grindstone and the armour table do not open, and a temper that
 reaches the server anyway is refused and not counted as work. The kits are records in the plugin, and
 the 120% repair at Master is in the server (#3442).

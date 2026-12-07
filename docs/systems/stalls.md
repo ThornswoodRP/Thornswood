@@ -48,8 +48,8 @@ the stall go.
 ## Laying out goods
 
 The keeper's panel lists what they carry. Pick a piece, say how many,
-name a price and press Lay it out. The pieces leave the pack and are on
-the stall. Gold is never laid out; gold is a price. Worn pieces are not
+name a price and press Lay it out. The pieces leave the pack, and are on
+the stall once the pack is saved without them, in a moment. Gold is never laid out; gold is a price. Worn pieces are not
 offered.
 
 A price is for one piece, and it is either:
@@ -78,10 +78,11 @@ whether the keeper is here. The keeper is never named on the panel:
 whoever is standing at the stall is who sells there.
 
 Buy takes the price out of the buyer's pack, gold or the goods named,
-and puts the piece in it. The price goes into the keeper's pack, because
-the keeper is standing there, and they are told in their chat what
-sold. When the buyer's pack will not take the piece, the sale stands and
-the piece waits in the hold's drop box for them.
+and puts the piece in it, in one change to that pack. Once the pack is
+saved that way the keeper is told in their chat what sold, and the price
+goes into the keeper's pack, because the keeper is standing there. A
+buyer's pack that was not saved with the sale puts the piece back on the
+stall, and nothing was bought.
 
 A stall sells only while its keeper is at it, in the world, as the
 character who claimed it. With the keeper away, Buy is greyed, the panel
@@ -117,7 +118,8 @@ naming the stall, the way a staff eviction at a door is
 The book of stalls is `game/market-stalls.js`: who keeps each stall,
 what is on it, at what price, and the words the panel sends. The
 gamemode carries it, bundled by
-`scripts/dev/Build-MarketStallsGamemode.js`, and the market stalls
+`scripts/dev/Build-MarketStallsGamemode.js`, and the stalls themselves
+are tables that `scripts/dev/Build-MarketStallTables.js` writes. The market stalls
 block in `game/gamemode.js` is the world's side of it: the packs and
 purses a sale moves, who stands where, the panel, and the drop box. The
 register is `private/market-stalls.json`. The panel is
@@ -125,15 +127,21 @@ register is `private/market-stalls.json`. The panel is
 `game/plugins/thornswood-front.js` (`stallNow`). The lines the panel
 sends are in [Chat commands](commands.md), and no help names them.
 
-The order of every move is written so a failure never makes or loses a
-piece or a coin: what is laid out leaves the pack before the book is
-written, what leaves the stall leaves the book before it reaches a pack,
-the keeper is paid before the piece moves, and a write that fails puts
-it back. What goes to a drop box carries a
+The order of every move is written so a failure or a restart never makes
+or loses a piece or a coin (#5908). A lay-out, a sale and a take back are
+each a row in the book, written before the pack is touched; the pack is
+written once, with the engine's receipt, and the book lands the move (the
+goods on the stall, the price owed to the keeper, the line off the stall)
+only once the engine says the pack was saved with it. A pack that was not
+saved lands nothing, and what was on its way goes back on the stall. A
+price owed to a keeper is paid into their pack the same way, and stays
+owed in the book until their pack is saved with it. What goes to a drop box carries a
 receipt the box keeps, so it never goes in twice.
 
 `tests/test-3160-market-stalls.js` drives every rule above through the
-real property and market stalls blocks.
+real property and market stalls blocks, and
+`tests/test-5908-stalls-pack-first.js` holds a pack's save back and
+restarts the server between each step.
 
 Which stalls there are is `game/data/market-stalls.json`, one row a
 stall with the middle of its counter and how near counts as at the

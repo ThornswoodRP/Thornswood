@@ -257,7 +257,7 @@ namespace Thornswood
             {
                 bool ok = false;
                 try { ok = Run(cfg, log, status); }
-                catch (Exception ex) { Stop("The downgrade stopped: " + ex.Message, log, status); }
+                catch (Exception ex) { Stop("The downgrade stopped: " + Failure.Say("Downgrade, the run", ex), log, status); }
                 finally { running = false; }
                 try { done(ok); } catch (Exception ex) { Swallow.Note("Downgrade.Start, done callback", ex); }
             });
@@ -389,10 +389,10 @@ namespace Thornswood
                 // should one ever get through. The log is proof, and so is a
                 // folder that was not there before the command and is now; the
                 // fallback below needs one of them.
-                DateTime askedAt = DateTime.Now;
+                long askedAt = Stopwatch.GetTimestamp();
                 bool started = false;
                 bool sawStart = false;
-                while ((DateTime.Now - askedAt).TotalSeconds < 45)
+                while (Stopwatch.GetElapsedTime(askedAt).TotalSeconds < 45)
                 {
                     string said = steamLog.Since();
                     if (Refused(said, depot, i + 1, cmd, log, status)) return false;
@@ -431,8 +431,8 @@ namespace Thornswood
                     if (!started)
                     {
                         typed = TypeIntoConsole(cmd, log);
-                        askedAt = DateTime.Now;
-                        while ((DateTime.Now - askedAt).TotalSeconds < 30)
+                        askedAt = Stopwatch.GetTimestamp();
+                        while (Stopwatch.GetElapsedTime(askedAt).TotalSeconds < 30)
                         {
                             string said = steamLog.Since();
                             if (Refused(said, depot, i + 1, cmd, log, status)) return false;
@@ -465,7 +465,7 @@ namespace Thornswood
                 // is the size of the folder Steam is filling.
                 long lastSize = -1;
                 long total = 0;
-                DateTime lastGrowth = DateTime.Now;
+                long lastGrowth = Stopwatch.GetTimestamp();
                 bool warned = false;
                 string downloading = Path.Combine(steam, "steamapps\\downloading\\" + AppId);
                 while (true)
@@ -474,13 +474,13 @@ namespace Thornswood
                     if (LogHasCompletion(said, depot)) break;
                     if (Refused(said, depot, i + 1, cmd, log, status)) return false;
                     long size = FolderSize(folder);
-                    if (size != lastSize) { lastSize = size; lastGrowth = DateTime.Now; warned = false; }
+                    if (size != lastSize) { lastSize = size; lastGrowth = Stopwatch.GetTimestamp(); warned = false; }
                     // Steam says how big the part is when it starts it; until
                     // then the bar moves without a number.
                     if (total <= 0) total = DepotBytes(said, depot);
                     status(SizedLine(i + 1, Depots.Length, size, total, pasted));
                     Progress(total > 0 ? Percent(i, Stages, size, total) : -2);
-                    double quiet = (DateTime.Now - lastGrowth).TotalMinutes;
+                    double quiet = Stopwatch.GetElapsedTime(lastGrowth).TotalMinutes;
                     if (!warned && quiet > 10)
                     {
                         warned = true;
@@ -626,7 +626,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                return Stop(ex.Message, log, status);
+                return Stop(Failure.Say("Downgrade, putting the files in place", ex), log, status);
             }
             log(took);
 
@@ -679,7 +679,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                log("Windows would not open " + link + " (" + ex.Message + "), so steam.exe is asked directly.");
+                log("Windows would not open " + link + " (" + Failure.Why("Downgrade, opening " + link, ex, link) + "), so steam.exe is asked directly.");
             }
             string root = "";
             try { root = Steam.Path_() ?? ""; }
@@ -698,7 +698,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                log("steam.exe would not take " + link + " either: " + ex.Message);
+                log("steam.exe would not take " + link + " either: " + Failure.Say("Downgrade, steam.exe with " + link, ex, "steam.exe"));
                 return false;
             }
         }
@@ -714,13 +714,13 @@ namespace Thornswood
                 // ninety seconds waiting for a Steam nobody had asked for.
                 if (!AskSteam("steam://open/main", log))
                     return Stop("Steam could not be started: Windows would not open its link and steam.exe is not where Steam's install says it is. Start Steam yourself, sign in, then press the button again.", log, status);
-                DateTime t = DateTime.Now;
-                while (SteamProcess() == null && (DateTime.Now - t).TotalSeconds < 90) Thread.Sleep(1000);
+                long t = Stopwatch.GetTimestamp();
+                while (SteamProcess() == null && Stopwatch.GetElapsedTime(t).TotalSeconds < 90) Thread.Sleep(1000);
                 if (SteamProcess() == null) { Stop("Steam did not start. Start Steam yourself, sign in, then press the button again.", log, status); return false; }
                 // Give it time to sign in and draw its window.
                 status("Waiting for Steam to sign in...");
-                DateTime t2 = DateTime.Now;
-                while (MainWindow() == IntPtr.Zero && (DateTime.Now - t2).TotalSeconds < 120) Thread.Sleep(1000);
+                long t2 = Stopwatch.GetTimestamp();
+                while (MainWindow() == IntPtr.Zero && Stopwatch.GetElapsedTime(t2).TotalSeconds < 120) Thread.Sleep(1000);
             }
             return true;
         }
@@ -741,15 +741,15 @@ namespace Thornswood
             bool front = false;
             bool reopened = false;
             IntPtr h = IntPtr.Zero;
-            DateTime start = DateTime.Now;
-            while (!front && (DateTime.Now - start).TotalSeconds < 20)
+            long start = Stopwatch.GetTimestamp();
+            while (!front && Stopwatch.GetElapsedTime(start).TotalSeconds < 20)
             {
                 Thread.Sleep(500);
                 // Asked again halfway whether or not a window has turned up.
                 // This used to sit below the check for a window, so Steam in
                 // the tray with no window at all was never asked a second time
                 // and the whole twenty seconds went by on the first request.
-                if (!reopened && (DateTime.Now - start).TotalSeconds > 8)
+                if (!reopened && Stopwatch.GetElapsedTime(start).TotalSeconds > 8)
                 {
                     reopened = true;
                     AskSteam(MainWindow() == IntPtr.Zero ? "steam://open/main" : "steam://open/console", log);
@@ -786,19 +786,28 @@ namespace Thornswood
             // type the command a second time onto the first one, and Steam ran
             // "download_depot ... 8442952117333549665download_depot ..." (Djinn,
             // 17 Sep). Select all, delete, then type.
+            //
+            // Steam is checked again before every step and before every
+            // character (#4700): a chat or the Friends list taking the front
+            // part way through would otherwise get the rest of the line and
+            // the Enters, and send them to a friend. A step that finds Steam
+            // gone stops there, with nothing more sent.
             Chord(VK_CONTROL, VK_A);
             Thread.Sleep(80);
+            if (!SteamInFront(h)) return false;
             Key(VK_BACK);
             Thread.Sleep(120);
-            Type(cmd);
+            if (!Type(h, cmd)) return false;
             Thread.Sleep(250);
             // Twice. Steam's console suggests commands as you type, and while a
             // suggestion is up the first Enter takes the suggestion instead of
             // running the line; that is how the command sat there typed and not
             // run. With no suggestion up, the second Enter runs an empty line,
             // which Steam ignores.
+            if (!SteamInFront(h)) return false;
             Key(VK_RETURN);
             Thread.Sleep(350);
+            if (!SteamInFront(h)) return false;
             Key(VK_RETURN);
             return true;
         }
@@ -989,7 +998,17 @@ namespace Thornswood
             return false;
         }
 
-        /// <summary>Steam's biggest visible top level window, drawn by steam or by steamwebhelper.</summary>
+        /// <summary>
+        /// Steam's main window: the one visible top level window drawn by
+        /// steam or steamwebhelper whose class is SDL_app and whose title is
+        /// exactly "Steam", as measured on 24 September. Zero when there is
+        /// none, and zero when there is more than one, because then nothing
+        /// says which of them is the console and keys sent to the other land
+        /// somewhere else (#4700). Until #4700 it took the biggest visible
+        /// Steam window, and a chat or the Friends list drawn bigger than the
+        /// main window won. The title is read here only to compare it, and
+        /// never logged (#3627).
+        /// </summary>
         static IntPtr MainWindow()
         {
             var pids = new HashSet<uint>();
@@ -999,8 +1018,13 @@ namespace Thornswood
             GCHandle handle = GCHandle.Alloc(search);
             try { unsafe { EnumWindows(&OnWindow, GCHandle.ToIntPtr(handle)); } }
             finally { handle.Free(); }
-            return search.Best;
+            return search.Matches == 1 ? search.Found : IntPtr.Zero;
         }
+
+        // What Steam's main window is called and what it is, measured on
+        // Patrick's machine on 24 September (SteamNames, above).
+        const string MainClass = "SDL_app";
+        const string MainTitle = "Steam";
 
         /// <summary>
         /// What MainWindow's walk over the windows has found so far. Windows
@@ -1011,8 +1035,8 @@ namespace Thornswood
         sealed class WindowSearch
         {
             public HashSet<uint> Pids;
-            public IntPtr Best;
-            public long BestArea;
+            public IntPtr Found;
+            public int Matches;
         }
 
         [UnmanagedCallersOnly]
@@ -1025,13 +1049,22 @@ namespace Thornswood
                 uint pid;
                 GetWindowThreadProcessId(h, out pid);
                 if (!s.Pids.Contains(pid)) return 1;
-                RECT r;
-                if (!GetWindowRect(h, out r)) return 1;
-                long area = (long)Math.Max(0, r.Right - r.Left) * Math.Max(0, r.Bottom - r.Top);
-                if (area > s.BestArea) { s.BestArea = area; s.Best = h; }
+                if (!IsMainWindow(h)) return 1;
+                s.Matches++;
+                s.Found = h;
             }
-            catch (Exception ex) { Swallow.Note("Downgrade.MainWindow, measuring window", ex); }
+            catch (Exception ex) { Swallow.Note("Downgrade.MainWindow, reading window", ex); }
             return 1;
+        }
+
+        /// <summary>The window's class is SDL_app and its title is exactly "Steam".</summary>
+        static unsafe bool IsMainWindow(IntPtr h)
+        {
+            char* b = stackalloc char[64];
+            int n = GetClassNameW(h, b, 64);
+            if (n <= 0 || new string(b, 0, n) != MainClass) return false;
+            n = GetWindowTextW(h, b, 64);
+            return n > 0 && new string(b, 0, n) == MainTitle;
         }
 
         /// <summary>
@@ -1578,7 +1611,7 @@ namespace Thornswood
             }
             catch (Exception ex)
             {
-                string why = "Could not remove " + folder + ", left over from an earlier attempt: " + ex.Message +
+                string why = "Could not remove " + folder + ", left over from an earlier attempt: " + Failure.Why("Downgrade, removing " + folder, ex, folder) +
                              " If Steam is still downloading into it, let that finish or restart Steam. Then delete that folder and press the button again.";
                 // Through Stop, so the bar goes too, as every other early stop does.
                 return Stop(why, log, status);
@@ -1637,6 +1670,8 @@ namespace Thornswood
 
         [LibraryImport("user32.dll")] private static unsafe partial int EnumWindows(delegate* unmanaged<IntPtr, IntPtr, int> cb, IntPtr lParam);
         [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool IsWindowVisible(IntPtr hWnd);
+        [LibraryImport("user32.dll")] private static unsafe partial int GetClassNameW(IntPtr hWnd, char* name, int max);
+        [LibraryImport("user32.dll")] private static unsafe partial int GetWindowTextW(IntPtr hWnd, char* text, int max);
         [LibraryImport("user32.dll")] private static partial uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
         [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GetWindowRect(IntPtr hWnd, out RECT rect);
         [LibraryImport("user32.dll")] private static partial IntPtr GetForegroundWindow();
@@ -1665,10 +1700,16 @@ namespace Thornswood
         [LibraryImport("kernel32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool GlobalUnlock(IntPtr mem);
         [LibraryImport("kernel32.dll")] private static partial IntPtr GlobalFree(IntPtr mem);
 
-        static void Type(string text)
+        /// <summary>
+        /// Types text one character at a time into <paramref name="h"/>,
+        /// checking before each that it is still in front. False, with the
+        /// rest not sent, as soon as it is not (#4700).
+        /// </summary>
+        static bool Type(IntPtr h, string text)
         {
             foreach (char c in text)
             {
+                if (!SteamInFront(h)) return false;
                 var down = new INPUT(); down.type = INPUT_KEYBOARD;
                 down.u.ki.wScan = c; down.u.ki.dwFlags = KEYEVENTF_UNICODE;
                 var up = new INPUT(); up.type = INPUT_KEYBOARD;
@@ -1676,6 +1717,7 @@ namespace Thornswood
                 SendInput(2, new[] { down, up }, Marshal.SizeOf<INPUT>());
                 Thread.Sleep(12);
             }
+            return true;
         }
 
         static void Key(ushort vk)

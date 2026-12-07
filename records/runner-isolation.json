@@ -1,7 +1,7 @@
 {
   "about": "What a GitHub Actions runner account on the VPS should and should not reach. scripts/vps/Check-RunnerIsolation.ps1 compares Get-RunnerFacts.ps1 output, the workflows and the repository's Actions settings against it. Issue #2161. No secret belongs here.",
   "productionLabel": "thornswood-vps",
-  "decision": "Patrick, 11 Oct 2026, final (replaces the first write-up in #2295): GitHub-hosted runners are the default for builds; the VPS runners (productionLabel) are a backup only, by hand or automatically when hosted runs fail for lack of Actions minutes or usage. Codex lane owns that design and build.yml; release and Ship stay where they are unless it conflicts. The VPS runner accounts get outbound limits allowing only GitHub and the package feeds builds use (pypi.org, files.pythonhosted.org, registry.npmjs.org), a live step for Claude. the ops repo's RUNNER-ISOLATION.md section 6.",
+  "decision": "Patrick, 11 Oct 2026, final (replaces the first write-up in #2295): GitHub-hosted runners are the default for builds; the VPS runners (productionLabel) are a backup only, by hand or automatically when hosted runs fail for lack of Actions minutes or usage. Codex lane owns that design and build.yml; release and Ship stay where they are unless it conflicts. The VPS runner accounts get outbound limits allowing only GitHub and the package feeds builds use (pypi.org, files.pythonhosted.org, registry.npmjs.org); putting them on is a live step for Claude, and section 6 of the ops repo's docs/RUNNER-ISOLATION.md holds the decision in full.",
   "forbiddenGroups": ["Administrators", "Backup Operators", "Remote Desktop Users", "Remote Management Users", "Hyper-V Administrators", "Network Configuration Operators"],
   "noReach": [
     "C:\\Thornswood-Docs\\config.json", "C:\\Thornswood-Docs\\feed", "C:\\Thornswood-Docs\\feed-dev",
@@ -12,9 +12,13 @@
   ],
   "writeOnly": ["C:\\Thornswood-Dumps"],
   "tempMaxHours": 24,
+  "repository": {
+    "about": "What this repository's visibility should be. It went public at 6:22 PM on 30 Oct 2026 (#3721, Patrick's A of 26 Oct), with no self-hosted runner registered to it, so scripts/vps/Check-RunnerIsolation.ps1 counts private as the risk, not public (#5111).",
+    "visibility": "public"
+  },
   "mainOnlyEnvironments": {
     "about": "Environments whose deployment branch policy lets only main use them (Settings, Environments). A job in one of these runs only main's code (#3550), and scripts/vps/Check-RunnerIsolation.ps1 -Collect reads each one's policy from GitHub and says so when it lets in any other ref. Until #4033 the check also counted such a job as held to main on the signing runner; no runner of the box signs since #4013.",
-    "names": ["board", "desk", "notices"]
+    "names": ["board", "desk"]
   },
   "intentional": []
 }

@@ -1,13 +1,15 @@
 <#
 .SYNOPSIS
-  Closes the issues in Done whose fix a main Ship carries, each with the test
+  Closes the issues in Merged whose fix a main Ship carries, each with the test
   task its pull request wrote, and says which it closed and which stay open;
   with -Dev, writes the Dev test tasks a dev Ship carries, closing nothing.
 
 .DESCRIPTION
   WHY (#3279). A fix people would notice merges with "Test task for #N" in its
-  pull request, and .github\workflows\done-on-merge.yml moves #N to Done and
-  writes the test task on it, ready for when a main Ship puts the fix on the
+  pull request, scripts\ops\Sync-Board.js moves #N to Merged (#6878: an
+  open issue put in Done is closed by GitHub a second later, since GitHub
+  keeps an issue's own status and a board Status of the same name together),
+  .github\workflows\done-on-merge.yml writes the test task on it, ready for when a main Ship puts the fix on the
   main server testers play (#2796). Nothing did that close. It was a hand step
   for whoever ran the Ship, one issue at a time, and on 22 Oct 2026 two threads
   closed noticeable fixes at the merge instead, with no main Ship since 18 Oct,
@@ -16,8 +18,8 @@
   owner (#3192). The main Ship owns it now: Ship.ps1 runs this after it tags
   the release, with the commit the release was built from.
 
-  WHAT IT CLOSES. Every open issue of this repository whose card is in Done on
-  the board, read through scripts\ops\Read-Board.ps1 (the board is read only
+  WHAT IT CLOSES. Every open issue of this repository whose card is in Merged
+  on the board, or still in Done from before Merged was made (26 Nov 2026), read through scripts\ops\Read-Board.ps1 (the board is read only
   through GraphQL, which a cloud session is refused, so that script reads it
   on a VPS runner and works from One and the cloud alike). For each, the
   issue's last done-on-merge comment, written by github-actions[bot], names
@@ -43,6 +45,9 @@
   of which a main Ship could close.
 
   WHAT STAYS OPEN, each said by number:
+    - an issue with done-on-merge's comment whose card is not in Merged or
+      Done (#4289): the board did not move it, or someone moved it back, and
+      only a person can tell which, so it is named with its card's Status;
     - an issue whose merge the shipped commit does not contain: its fix is not
       on the main server yet, so the next main Ship that carries it closes it.
       That merge has to be on main, though: one that is not, such as an id from
@@ -105,6 +110,12 @@
 .PARAMETER Build
   With -Dev, the dev release's name, as its release record gives it.
 
+.PARAMETER DevDeployment
+  With -Dev, the successful GitHub deployment ID that proves Dev runs this build.
+
+.PARAMETER MainDeployment
+  Successful Main deployment ID to confirm when publishing issue test tasks.
+
 .PARAMETER Check
   Read and say what would close, and change nothing on GitHub. The board read
   still starts board-read.yml, which changes nothing either.
@@ -126,6 +137,8 @@ param(
     [switch]$Check,
     [switch]$Dev,
     [string]$Build = '',
+    [long]$DevDeployment = 0,
+    [long]$MainDeployment = 0,
     [switch]$NoPause
 )
 
@@ -150,11 +163,37 @@ function Stop-Here($m) { Say "STOP. $m" 'Red'; Finish 1 }
 $Footer = '_Done on merge, .github/workflows/done-on-merge.yml_'
 $MergedLine = '^Pull request #(\d+) merged \(([0-9a-fA-F]{7,40})\)'
 $Robot = 'github-actions[bot]'
+$HandoffFooter = '_Known issue handoff, .github/workflows/close-shipped.yml_'
 $TaskMark = '^\s*test task\s*:'
 # The line a person writes for an issue moved to Done by hand (#3411), first
 # in its comment, and the line that says the fix needs no test task.
 $HandLine = '^Fixed by ([0-9a-fA-F]{7,40}) \(pull request #(\d+)\)\.'
+$HandAuthors = @('OWNER', 'MEMBER', 'COLLABORATOR')
 $NoTaskLine = '(?m)^No test task: nobody would notice this fix\.\s*$'
+# Only the test task's own lines go on the issue (#8127), read with
+# done-on-merge.yml's grammar: a "Release note:" or "Whose work:" line ends
+# the task, and after a blank line it goes on only with a line of its own (a
+# numbered step, "What should happen:", "What it checks:", "Server:" or
+# "Build:"). A block that
+# done-on-merge wrote before that grammar, or a person's Fixed by comment,
+# can hold the pull request's Release note block and draft notes under the
+# test task; until 6 Dec 2026 this posted them for testers as they were.
+$FieldLine = '(?i)^\s*(?:Release note|Whose work)\s*:'
+$OwnLine = '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'
+function Get-OwnLines([string]$Task) {
+    $all = @(($Task -replace "`r`n", "`n") -split "`n")
+    $keep = New-Object System.Collections.Generic.List[string]
+    $keep.Add($all[0])
+    $gap = $false
+    for ($i = 1; $i -lt $all.Count; $i++) {
+        $l = $all[$i]
+        if ($l -match $FieldLine) { break }
+        if ($gap -and $l.Trim() -and $l -notmatch $OwnLine) { break }
+        $keep.Add($l)
+        $gap = -not $l.Trim()
+    }
+    return (($keep -join "`n").Trim())
+}
 # Dev when "Server: Dev" is the line under the title, as the bot reads it.
 function Kind-Of([string[]]$Lines) {
     if ($Lines.Count -gt 1 -and $Lines[1] -match '^\s*server\s*:\s*dev\s*$') { return 'Dev' }
@@ -237,6 +276,23 @@ if ($g.Code -ne 0 -or -not $g.First) { Stop-Here "commit $Commit is not in $Repo
 $shipped = $g.First
 Say ("  the release was built from {0}" -f $shipped.Substring(0, 12)) 'DarkGray'
 
+if (($Dev -and $DevDeployment -gt 0) -or (-not $Dev -and $MainDeployment -gt 0)) {
+    $channel = if ($Dev) { 'Dev' } else { 'Main' }
+    $deploymentId = if ($Dev) { $DevDeployment } else { $MainDeployment }
+    $deploymentPath = "repos/$GitHubRepo/deployments/$deploymentId"
+    try {
+        $deployment = Invoke-GitHub 'GET' $deploymentPath $null
+        $payload = $deployment.payload
+        if ($payload -is [string]) { $payload = $payload | ConvertFrom-Json }
+        $latest = @(Invoke-GitHub 'GET' "$deploymentPath/statuses?per_page=1" $null)[0]
+        if ($deployment.environment -ne $channel -or $deployment.sha -ne $shipped -or
+            $payload.release -notmatch '^build-[0-9][0-9A-Za-z._-]*$' -or ($Dev -and $payload.release -cne $Build) -or
+            $latest.state -ne 'success' -or $latest.creator.login -ne 'thornswood-box-admin[bot]') {
+            Stop-Here "The $channel deployment does not confirm this build is running."
+        }
+    } catch { Stop-Here "The $channel deployment receipt could not be confirmed: $($_.Exception.Message)" }
+}
+
 # ------------------------------------------------------------- the board
 Head 'The board'
 $scratch = $null
@@ -257,16 +313,82 @@ catch { Stop-Here "could not read ${BoardFile}: $($_.Exception.Message)" }
 finally { if ($scratch) { Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue } }
 
 $done = @(@($board.items) | Where-Object {
-        $_.kind -eq 'Issue' -and $_.state -eq 'OPEN' -and $_.status -eq 'Done' -and -not $_.archived -and
+        $_.kind -eq 'Issue' -and $_.state -eq 'OPEN' -and $_.status -in @('Merged', 'Done') -and -not $_.archived -and
         [string]$_.repo -eq $GitHubRepo -and $null -ne $_.number
     } | Sort-Object { [int]$_.number })
-Say ("  {0} open issue(s) in Done, read at {1}" -f $done.Count, $board.read_at) 'DarkGray'
+Say ("  {0} open issue(s) in Merged or Done, read at {1}" -f $done.Count, $board.read_at) 'DarkGray'
+
+# An issue moved to Done by hand (#3411) is not in Done on the board: since
+# #5185 a card's Status follows only what GitHub knows, and a "Fixed by" line
+# in a comment is not one of those facts, so its card stays In Progress or
+# Todo. Read from the board alone, every such issue stayed open for ever: on
+# 15 Nov 2026 #3314, #3751 and #3752 had held their lines since 1 Nov through
+# three main releases. So the open issues whose comments say "Fixed by" are
+# found with GitHub's issue search as well, and each is read the same way as
+# a card in Done. One the search finds whose comments hold no Fixed by line
+# at the start of a comment is passed over without a word: the search matches
+# the words anywhere.
+$byHandOnly = New-Object 'System.Collections.Generic.HashSet[int]'
+$seen = New-Object 'System.Collections.Generic.HashSet[int]'
+foreach ($card in $done) { [void]$seen.Add([int]$card.number) }
+$q = [uri]::EscapeDataString(('repo:{0} is:issue is:open in:comments "Fixed by"' -f $GitHubRepo))
+for ($page = 1; $page -le 10; $page++) {
+    try { $found = Invoke-GitHub 'GET' ("search/issues?q=$q&per_page=100&page=$page") $null }
+    catch { Stop-Here "GitHub's issue search for the Fixed by lines did not answer, so nothing was closed: $($_.Exception.Message)" }
+    $items = @(if ($found -and $found.PSObject.Properties['items']) { $found.items })
+    foreach ($it in $items) {
+        if ($it.PSObject.Properties['pull_request'] -and $it.pull_request) { continue }
+        $num = [int]$it.number
+        if ($seen.Add($num)) {
+            [void]$byHandOnly.Add($num)
+            $done += [pscustomobject]@{ number = $num; repo = $GitHubRepo; kind = 'Issue'; state = 'OPEN'; status = 'Fixed by'; archived = $false }
+        }
+    }
+    if ($items.Count -lt 100) { break }
+}
+if ($byHandOnly.Count) {
+    $done = @($done | Sort-Object { [int]$_.number })
+    Say ("  {0} more open issue(s) with a Fixed by line, which the board does not put in Done" -f $byHandOnly.Count) 'DarkGray'
+}
+
+# A merge's done-on-merge comment whose card never reached Merged (#4289).
+# board.yml moves the card when it reads the merged test task, and when that
+# run is refused or dropped the comment is there and the card is not, so a
+# read of Merged and Done alone passed the issue over without a word. The
+# card may also have been moved back on purpose, a fix that did not hold, so
+# each one is named and left open for a person: its card's Status and the
+# comment are both there to read. Found with the issue search on the
+# comment's footer, and held to a comment that really is done-on-merge's.
+$offCard = New-Object System.Collections.Generic.List[string]
+$q = [uri]::EscapeDataString(('repo:{0} is:issue is:open in:comments "{1}"' -f $GitHubRepo, 'Done on merge'))
+$cardOf = @{}
+foreach ($it in @($board.items)) { if ($it.kind -eq 'Issue' -and [string]$it.repo -eq $GitHubRepo -and $null -ne $it.number) { $cardOf[[int]$it.number] = [string]$it.status } }
+for ($page = 1; $page -le 10; $page++) {
+    try { $found = Invoke-GitHub 'GET' ("search/issues?q=$q&per_page=100&page=$page") $null }
+    catch { Stop-Here "GitHub's issue search for the merges' done comments did not answer, so nothing was closed: $($_.Exception.Message)" }
+    $items = @(if ($found -and $found.PSObject.Properties['items']) { $found.items })
+    foreach ($it in $items) {
+        if ($it.PSObject.Properties['pull_request'] -and $it.pull_request) { continue }
+        $num = [int]$it.number
+        if ($seen.Contains($num)) { continue }
+        try { $cs = @(Get-Comments $num) }
+        catch { Stop-Here "the comments of #$num could not be read, so nothing was closed: $($_.Exception.Message)" }
+        # Not $robot: PowerShell names are not case sensitive, and $Robot is the bot's login.
+        $merged = @($cs | Where-Object { [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($Footer) -and ([string]$_.body) -match $MergedLine }) | Select-Object -Last 1
+        if (-not $merged) { continue }
+        [void]$seen.Add($num)
+        $offCard.Add(('#{0} ({1}, pull request #{2})' -f $num, $(if ($cardOf.ContainsKey($num)) { $cardOf[$num] } else { 'not on the board' }), [regex]::Match([string]$merged.body, $MergedLine).Groups[1].Value))
+    }
+    if ($items.Count -lt 100) { break }
+}
+if ($offCard.Count) { Say ("  {0} open issue(s) with a merge's done comment whose card is not in Merged or Done" -f $offCard.Count) 'Yellow' }
 
 # ------------------------------------------------------------ each issue
 Head 'Each issue'
 $closed = New-Object System.Collections.Generic.List[string]
 $notCarried = New-Object System.Collections.Generic.List[string]
 $noTask = New-Object System.Collections.Generic.List[string]
+$knownAgain = New-Object System.Collections.Generic.List[string]
 $trouble = New-Object System.Collections.Generic.List[string]
 $waitBox = New-Object System.Collections.Generic.List[string]
 
@@ -283,7 +405,29 @@ foreach ($card in $done) {
         if ([string]$c.user.login -eq $Robot -and $body.Contains($Footer) -and $body -match $MergedLine) { $mark = $i; break }
         if ($body.TrimStart() -match $HandLine) { $mark = $i; $byHand = $true; break }
     }
-    if ($mark -lt 0) { $noTask.Add("#$n"); continue }
+    if ($mark -lt 0) {
+        if (-not $byHandOnly.Contains($n)) { $noTask.Add("#$n") }
+        continue
+    }
+
+    # Staff may confirm the issue again after testing a released fix. That
+    # evidence supersedes the old merge for both deployment channels.
+    $reportedAgain = $false
+    for ($i = $mark + 1; $i -lt $comments.Count; $i++) {
+        $c = $comments[$i]
+        $firstLine = (([string]$c.body).Trim() -split '\r?\n', 2)[0]
+        if ($firstLine -match '^\s*Known issue\s*:\s*(.*?)\s*$' -and $Matches[1] -and
+                $Matches[1] -ne 'unchanged' -and ([string]$c.user.login -eq $Robot -or
+                ($c.PSObject.Properties['author_association'] -and [string]$c.author_association -in $HandAuthors))) {
+            $reportedAgain = $true
+            break
+        }
+    }
+    if ($reportedAgain) {
+        Say "  #${n}: stays open, staff confirmed the known issue again after this fix" 'DarkGray'
+        $knownAgain.Add("#$n")
+        continue
+    }
 
     $body = ([string]$comments[$mark].body) -replace "`r`n", "`n"
     if ($byHand) {
@@ -299,6 +443,7 @@ foreach ($card in $done) {
     }
     $fence = [regex]::Match($body, '(?ms)^```\n(.*?)\n```\s*$')
     $task = if ($fence.Success) { $fence.Groups[1].Value.Trim() } else { '' }
+    if ($task -match $TaskMark) { $task = Get-OwnLines $task }
     $none = $byHand -and $task -notmatch $TaskMark -and $body -match $NoTaskLine
     if ($task -notmatch $TaskMark -and -not $none) {
         Say "  #${n}: $whose holds no Test task: block and does not say it needs none, so there is nothing to close it with" 'Red'
@@ -349,6 +494,39 @@ foreach ($card in $done) {
     }
 
     if ($Dev) {
+        if ($DevDeployment -gt 0 -and -not $none -and $kind -eq 'Main' -and
+                $task -match '(?i)^Test task:[^\n]+\nServer: Main[ \t]*(?:\n|$)' -and
+                -not $body.Contains('<!-- tw-known-unchanged -->') -and
+                (-not $byHand -or ($comments[$mark].PSObject.Properties['author_association'] -and
+                  [string]$comments[$mark].author_association -in $HandAuthors)) -and
+                $comments[$mark].PSObject.Properties['id']) {
+            $fixId = [long]$comments[$mark].id
+            $existing = 'Main task prepared for fix comment ' + $fixId + '.'
+            $prepared = @($comments | Where-Object {
+                [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($existing) -and
+                ([string]$_.body).Contains($HandoffFooter)
+            })
+            if (-not $prepared.Count) {
+                try {
+                    $fixPr = Invoke-GitHub 'GET' "repos/$GitHubRepo/pulls/$pr" $null
+                    $mergeFull = (Invoke-Git @('rev-parse', '--verify', ($merge + '^{commit}'))).First
+                    if ($fixPr.merge_commit_sha -cne $mergeFull -or $fixPr.base.ref -cne 'main' -or -not $fixPr.merged_at) {
+                        throw 'The prepared task does not name the actual merge of this pull request.'
+                    }
+                    $unchanged = [string]$fixPr.body -match "(?im)^\s*Known issue for #${n}\s*:\s*unchanged\s*$"
+                    if ($unchanged) { Say "  #${n}: its pull request keeps the known issue visible" 'DarkGray' }
+                    elseif ($Check) { Say "  #${n}: would prepare its Main test task after Dev deployment $DevDeployment" 'Green' }
+                    else {
+                        $receipt = "Dev deployment $DevDeployment runs $Build ($shipped). $existing`n`n$HandoffFooter"
+                        $null = Invoke-GitHub 'POST' "repos/$GitHubRepo/issues/$n/comments" @{ body = $receipt }
+                        Say "  #${n}: its Main test task is prepared after Dev deployment $DevDeployment" 'Green'
+                    }
+                } catch {
+                    Say "  #${n}: $($_.Exception.Message)" 'Red'
+                    $trouble.Add("#$n")
+                }
+            }
+        }
         # Only a Dev block goes up on a dev release, once.
         if ($none -or $kind -ne 'Dev') { Say ("  #{0}: its test task is for main, so the main Ship that carries it writes it" -f $n) 'DarkGray'; $notCarried.Add("#$n"); continue }
         if ($own) { Say ("  #{0}: its Dev test task is already written after the merge" -f $n) 'DarkGray'; $closed.Add("#$n"); continue }
@@ -403,7 +581,9 @@ if (-not $closed.Count) { Say $(if ($Dev) { '  No Dev test task in Done is carri
 Line $verb $closed 'Green'
 Line $(if ($Dev) { 'Not written, not carried or for main' } else { 'Stay open, their merge is not in this release' }) $notCarried 'DarkGray'
 Line 'Stay open, in Done with no test task from a merge to close them with' $noTask 'DarkGray'
+Line 'Stay open, staff confirmed the known issue again after the fix' $knownAgain 'DarkGray'
 Line 'Stay open, their box step has no output on them yet' $waitBox 'DarkGray'
+Line 'Left open, a merge''s done comment is on them but their card is not in Merged or Done: move the card to Merged for the next release, or back to work if the fix did not hold' $offCard 'Yellow'
 if ($trouble.Count) {
     Line 'Stopped, the lines above say why' $trouble 'Red'
     Say ("  .\scripts\release\Close-ShippedIssues.ps1 -Commit {0}{1}   runs it again; it does only what is still to do" -f $shipped, $(if ($Dev) { ' -Dev -Build ' + $Build } else { '' })) 'Yellow'

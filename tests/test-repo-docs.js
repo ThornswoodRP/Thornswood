@@ -100,7 +100,7 @@ if (readme !== null) {
 // Kept while it shipped: the old installer's Package-Thornswood.ps1 copied it
 // into every installer until #4824. Velopack's Setup.exe carries no loose
 // page and opens the launcher, whose install window says each step, so it
-// went with the batch files it named, and a copy of the join guide that
+// went with the batch files it named (#4752, #4824), and a copy of the join guide that
 // nothing ships cannot drift from it. installer\README.md says so and points
 // at the join guide, which is what a person reads now.
 const RMF = 'installer/READ ME FIRST.txt';
@@ -112,42 +112,40 @@ try {
 } catch (e) {
   console.log('SKIP  git ls-files did not answer, so the tracked-file checks are left out: ' + e.message);
 }
-if (tracked) yes(RMF + ' is not tracked (#4824)', tracked.indexOf(RMF) < 0);
+if (tracked) yes(RMF + ' is not tracked (#4752, #4824)', tracked.indexOf(RMF) < 0);
 yes(RMF + ' is gone', read(RMF) === null);
 const instReadme = read('installer/README.md') || '';
 yes('installer/README.md says what a person reads is the join guide on the site',
     /\bhttps:\/\/thornswood\.net\/join\b/.test(instReadme) && instReadme.indexOf('site\\data\\site\\join.md') >= 0);
 
-// ------------------------------------------------------ config.example.json
+// --------------------------------------------- launcher/config.example.json
+// Beside the launcher since #6300, as site/config.example.json is beside the site.
 // Either gone or the same as what the launcher defaults to. Config.cs is the
 // one place those defaults live, so the example is read against it rather
 // than against numbers copied into this file.
-const cfgText = read('config.example.json');
+const cfgText = read('launcher/config.example.json');
 if (cfgText === null) {
-  yes('config.example.json is gone, so it cannot drift', true);
+  yes('launcher/config.example.json is gone, so it cannot drift', true);
 } else {
   let cfg = null;
   try { cfg = JSON.parse(cfgText); } catch (e) { cfg = null; }
-  yes('config.example.json is valid JSON', cfg !== null);
+  yes('launcher/config.example.json is valid JSON', cfg !== null);
   const cs = read('launcher/app/Config.cs') || '';
   const m1 = /public string ServerAddress = "([^"]+)"/.exec(cs);
   const m2 = /public string ServerPort = "([^"]+)"/.exec(cs);
-  // The site feed, the only update source since #907 (it was the GitHub
-  // repository Thornswood-Releases until then).
-  const m3 = /:\s*"(https:\/\/[^"]+\/feed\/version\.json)"/.exec(cs);
-  yes('Config.cs defaults can be read (address, port, update feed)', !!(m1 && m2 && m3));
-  if (cfg && m1 && m2 && m3) {
-    yes('config.example.json ServerAddress ' + cfg.ServerAddress + ' is the launcher default ' + m1[1],
+  const mTheme = /public string Theme = "([^"]+)"/.exec(cs);
+  yes('Config.cs defaults can be read (address, port, theme)', !!(m1 && m2 && mTheme));
+  if (cfg && m1 && m2 && mTheme) {
+    yes('launcher/config.example.json ServerAddress ' + cfg.ServerAddress + ' is the launcher default ' + m1[1],
         cfg.ServerAddress === m1[1]);
-    yes('config.example.json ServerPort ' + cfg.ServerPort + ' is the launcher default ' + m2[1],
+    yes('launcher/config.example.json ServerPort ' + cfg.ServerPort + ' is the launcher default ' + m2[1],
         String(cfg.ServerPort) === m2[1]);
-    yes('config.example.json UpdateFeedUrl ' + cfg.UpdateFeedUrl + ' is the launcher default ' + m3[1],
-        cfg.UpdateFeedUrl === m3[1]);
-    yes('config.example.json names no GitHub repository to update from (#907)', !('UpdateRepo' in cfg));
+    yes('launcher/config.example.json Theme ' + cfg.Theme + ' is the launcher default ' + mTheme[1],
+        cfg.Theme === mTheme[1]);
+    yes('launcher/config.example.json carries no update feed address, repository or token (#5608)',
+        !('UpdateFeedUrl' in cfg) && !('UpdateRepo' in cfg) && !('UpdateToken' in cfg));
   }
-  yes('config.example.json carries an empty UpdateToken, never a real one',
-      cfg !== null && cfg.UpdateToken === '');
-  yes('config.example.json does not name the old product or its box',
+  yes('launcher/config.example.json does not name the old product or its box',
       !/skyrim\s*-?\s*together|25565|192\.135\.119\.166/i.test(cfgText));
 }
 
@@ -159,11 +157,13 @@ if (tracked) {
   // copy of either would only drift again, the way this one did.
   yes('SETUP.md is not tracked', tracked.indexOf('SETUP.md') < 0);
   // #578: one suffix for committed config templates. Root already used
-  // .example; the site file was renamed from config.sample.json.
+  // .example; the site file was renamed from config.sample.json. Since #6300
+  // the launcher's sits beside the launcher, and none is at the top.
   yes('site/config.sample.json is not tracked (suffix unified to .example)',
       tracked.indexOf('site/config.sample.json') < 0);
-  yes('site/config.example.json is tracked (same suffix as root config.example.json)',
+  yes('site/config.example.json is tracked (same suffix as launcher/config.example.json)',
       tracked.indexOf('site/config.example.json') >= 0);
+  yes('no config.example.json is at the top of the repository (#6300)', tracked.indexOf('config.example.json') < 0);
   // The long CLAUDE.md is in the private ops repo since #3693; its
   // tests/test-ops-docs.js holds the same check of it there.
   // The guide is its index and its pages (tests/guide-text.js).
@@ -174,6 +174,11 @@ if (tracked) {
       yes(rel + ' does not list SETUP.md, which is gone' + where(t, /SETUP\.md/), !/SETUP\.md/.test(t));
     }
   });
+  const devGuide = read('Developer-Guide.md') || '';
+  yes('Developer-Guide.md contents link to "The version comes from the build" (#5285)',
+      /\[The version comes from the build\]\(docs\/guide\/release-to-main\.md#the-version-comes-from-the-build\)/.test(devGuide));
+  yes('Developer-Guide.md does not link to "Move the version first"',
+      !/Move the version first/i.test(devGuide));
   const TEXT = /\.(js|mjs|cjs|ps1|psm1|psd1|py|cs|xaml|md|json|html|htm|css|txt|yml|yaml|toml|cmd|bat|sh|ini|xml)$/i;
   const drive = [];
   tracked.filter(function (f) { return TEXT.test(f); }).forEach(function (rel) {
@@ -196,4 +201,4 @@ if (tracked) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

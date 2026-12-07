@@ -33,7 +33,6 @@
 // touched.
 const fs = require('fs');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -66,36 +65,28 @@ function siteThatSaysYes() {
   });
 }
 
-function freePort() {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-
-/* Waits for the service's own "listening on ...:port" line. If it stops
-   first, something took the port in between or it could not start, and the
-   error says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -107,19 +98,18 @@ async function service(site, most) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-3570-'));
   fs.copyFileSync(SERVER, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(ROOT, 'voice', 'headlines.js'), path.join(dir, 'headlines.js'));
-  const port = await freePort();
   const env = Object.assign({}, process.env, {
-    THORNSWOOD_VOICE_PORT: String(port),
+    THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: site,
     THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
     THORNSWOOD_VOICE_MOST: String(most)
   });
   const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir, env: env });
-  const s = { dir: dir, port: port, proc: srv, log: '' };
+  const s = { dir: dir, port: 0, proc: srv, log: '' };
   srv.stdout.on('data', (d) => { s.log += d; });
   srv.stderr.on('data', (d) => { s.log += d; });
-  await listening(srv, port);
+  s.port = await listening(srv, 0);
   return s;
 }
 
@@ -161,8 +151,14 @@ const opened = [];
   handshake, with what it was sent from then on: { welcomed, closed, code,
   peer, chat, rosters, sdp, ws }. A refused handshake is told by error before
   open, since Node 22's WebSocket never follows it with close (#2818).
+
+  rosterLag (ms) records each roster this socket is sent that much later,
+  in the order sent. Each socket gets its own roster message, so one can
+  arrive after another's, and a check that waits for one socket's roster
+  and reads a second one's fails now and then (#6049). One socket here
+  always lags, so a check like that fails every run, not one in four.
 */
-async function page(s, pid) {
+async function page(s, pid, rosterLag) {
   const token = await joinToken(s, pid);
   return new Promise((ok) => {
     const ws = new WebSocket('ws://127.0.0.1:' + s.port + '/', ['thornswood', token]);
@@ -176,7 +172,10 @@ async function page(s, pid) {
       try { m = JSON.parse(String(ev.data)); } catch (e) { return; }
       if (m.t === 'welcome') { me.welcomed = true; me.peer = m.peer; clearTimeout(late); ok(me); }
       if (m.t === 'chat') me.chat.push(m);
-      if (m.t === 'peers') me.rosters.push(m.peers || []);
+      if (m.t === 'peers') {
+        const roster = m.peers || [];
+        if (rosterLag) { setTimeout(() => me.rosters.push(roster), rosterLag).unref(); } else { me.rosters.push(roster); }
+      }
       if (m.t === 'sdp') me.sdp.push(m);
     };
     ws.onclose = (ev) => { me.closed = true; me.code = ev.code; clearTimeout(late); ok(me); };
@@ -231,7 +230,9 @@ function finish() {
 
   // ---------------------------------------- two seated, one waiting: full
   // Seated people have the launcher's voice page and the game's chat open.
-  const a = await page(s, 101);
+  // a's rosters come in late on purpose (page, rosterLag): every check that
+  // reads a's roster has to wait for it.
+  const a = await page(s, 101, 300);
   const a2 = await page(s, 101);
   const b = await page(s, 102);
   await inWorld(s, [101, 102]);
@@ -254,7 +255,9 @@ function finish() {
   yes('a staff member opening voice and chat while somebody waits is let in, not closed with 1013',
       staff.welcomed && staff2.welcomed && !staff.closed && !staff2.closed, 'closed with ' + staff.code + ' / ' + staff2.code);
   await inWorld(s, [101, 102, 201]);
-  await until(() => names(lastRoster(staff)) === '101,102,201');
+  // Each socket gets its own roster message: wait for both rosters the check
+  // reads, staff's and a's, not one (#6049, as #5613 did for the seated pair).
+  await until(() => names(lastRoster(staff)) === '101,102,201' && names(lastRoster(a)) === '101,102,201');
   yes('in the world, the staff member takes the third voice place and is on the roster with the seated',
       names(lastRoster(staff)) === '101,102,201' && names(lastRoster(a)) === '101,102,201',
       names(lastRoster(staff)) + ' / ' + names(lastRoster(a)));
@@ -293,7 +296,8 @@ function finish() {
   // --------------------------------- seated from the line, back to the menu
   // 102 is moved out for being idle and 103, first in line, is seated.
   await inWorld(s, [101, 201, 103]);
-  await until(() => names(lastRoster(w)) === '101,103,201');
+  // Both rosters the check reads, w's and a's (#6049).
+  await until(() => names(lastRoster(w)) === '101,103,201' && names(lastRoster(a)) === '101,103,201');
   yes('seated from the line, they take a voice place and are sent the roster',
       names(lastRoster(w)) === '101,103,201' && names(lastRoster(a)) === '101,103,201',
       names(lastRoster(w)) + ' / ' + names(lastRoster(a)));
@@ -326,6 +330,6 @@ function finish() {
   finish();
 })().catch((err) => {
   fail++;
-  console.log('FAIL  the harness stopped: ' + (err && err.stack || err));
+  console.log('FAIL  the harness stopped: ' + String(err && err.stack || err).replace(/\n/g, '\n      '));
   finish();
 });

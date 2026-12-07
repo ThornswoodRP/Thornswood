@@ -34,7 +34,6 @@ const fs = require('fs');
 const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
-const net = require('net');
 const { spawn } = require('child_process');
 
 const REPO_DIR = path.join(__dirname, '..', '..');
@@ -63,25 +62,22 @@ function tokenFor(pid) {
   return body + '.' + crypto.createHmac('sha256', KEY).update(body).digest('base64')
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
-    const said = (d) => { out += d; const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && Number(m[1]) === port) { end(null); } };
+    const said = (d) => { out += d; const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); } };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port + ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said); srv.stderr.removeListener('data', more); srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said); srv.stderr.on('data', more); srv.on('exit', gone);
   });
@@ -93,20 +89,19 @@ let PORT = 0, srv = null, srvLog = '', exited = null;
 const sockets = [];
 async function up() {
   if (srv && exited === null) return;
-  PORT = await freePort('0.0.0.0');
   exited = null;
   srvLog = '';
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT), THORNSWOOD_SITE: '',
+      THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_SITE: '',
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'), THORNSWOOD_CAPTIONS: 'on'
     })
   });
   srv.stdout.on('data', (d) => { srvLog += d; });
   srv.stderr.on('data', (d) => { srvLog += d; });
   srv.on('exit', (code) => { exited = code; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
 }
 // Still running, and still answering a new socket on its port.
 async function stillUp() {
@@ -129,12 +124,12 @@ function join(profileId, name, raw) {
       let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
       got.push(m);
       if (m.t === 'welcome') {
-        done({ got: got, welcome: m, closed: () => closed, send: (o) => ws.send(typeof o === 'string' ? o : JSON.stringify(o)) });
+        clearTimeout(late); done({ got: got, welcome: m, closed: () => closed, send: (o) => ws.send(typeof o === 'string' ? o : JSON.stringify(o)) });
       }
     };
     ws.onclose = () => { closed = true; };
     ws.onerror = () => bad(new Error('could not join'));
-    setTimeout(() => bad(new Error('no welcome')), 4000);
+    const late = setTimeout(() => bad(new Error('no welcome')), 4000);
   });
 }
 
@@ -211,7 +206,7 @@ async function plainComesBack(me, words) {
     const feed = (/\n  feed\(chunk\) \{[\s\S]*?\n  \}\n/.exec(src) || [''])[0];
     const hand = (/try \{\s*this\.onmessage\(msg\);?\s*\} catch \((\w+)\) \{([\s\S]*?)\n\s*\}/.exec(feed)) || null;
     yes('Sock.feed hands each message to onmessage inside a try', !!hand, feed.slice(-600));
-    yes('whose catch closes this socket', !!hand && /this\.close\(\)/.test(hand[2]), hand && hand[2]);
+    yes('whose catch closes this socket as a handler failure', !!hand && /this\.close\('handler'\)/.test(hand[2]), hand && hand[2]);
     yes('and says in the log what it was', !!hand && /console\.(log|error)\(/.test(hand[2]) && new RegExp('\\b' + hand[1] + '\\b').test(hand[2]),
         hand && hand[2]);
   } catch (e) {
@@ -222,5 +217,5 @@ async function plainComesBack(me, words) {
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { console.log('      the temp folder was not removed: ' + e.message); }
   }
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 })();

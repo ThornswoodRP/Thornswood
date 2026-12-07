@@ -83,7 +83,7 @@ namespace Thornswood
 
                 if (!Directory.Exists(Paths.LauncherDir)) return null;
                 string want = Path.Combine(Paths.LauncherDir, "icon-" + hash + ".ico");
-                if (!File.Exists(want) || new FileInfo(want).Length != bytes.Length)
+                if (!WholeFile.Holds(want, bytes))
                 {
                     File.WriteAllBytes(want, bytes);
                     // The shortcuts may have been drawn while it was gone, and
@@ -402,7 +402,7 @@ namespace Thornswood
                 if (bytes != null && Directory.Exists(Paths.LauncherDir))
                 {
                     icon = Path.Combine(Paths.LauncherDir, "icon-" + Hash(bytes) + ".ico");
-                    if (!File.Exists(icon) || new FileInfo(icon).Length != bytes.Length) l.Add("the icon file " + Path.GetFileName(icon) + " is not beside the launcher");
+                    if (!WholeFile.Holds(icon, bytes)) l.Add("the icon file " + Path.GetFileName(icon) + " is not beside the launcher, or is not the launcher's icon");
                 }
             }
             catch (Exception ex) { Swallow.Note("Icons.OutOfDate, the icon file", ex); }
@@ -484,7 +484,20 @@ namespace Thornswood
             catch (Exception ex) { Swallow.Note("Icons.Repair", ex); }
             finally
             {
-                try { Process.Start("explorer.exe"); restarted = true; } catch (Exception ex) { Swallow.Note("Icons.Repair, restart explorer", ex); }
+                try
+                {
+                    // Explorer runs until the PC shuts down, and works from
+                    // the folder it is started in for all that time. Started
+                    // from the Windows folder, never from the launcher's: an
+                    // Explorer working from current\ held it, and every
+                    // launcher update after failed on it (#6129).
+                    var psi = new ProcessStartInfo("explorer.exe");
+                    psi.UseShellExecute = false;
+                    psi.WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                    Process.Start(psi);
+                    restarted = true;
+                }
+                catch (Exception ex) { Swallow.Note("Icons.Repair, restart explorer", ex); }
             }
 
             try { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero); } catch (Exception ex) { Swallow.Note("Icons.Repair, notify", ex); }

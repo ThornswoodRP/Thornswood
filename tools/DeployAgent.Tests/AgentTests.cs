@@ -35,6 +35,8 @@ sealed class FakeGitHub : HttpMessageHandler
     /// answered, with that environment: a test holds one environment's pass
     /// here to stand for an apply that takes a long time.</summary>
     public Func<string, Task>? BeforeDeployments { get; set; }
+    /// <summary>The repository's files at a commit, by "path@commit" (#6209).</summary>
+    public readonly Dictionary<string, byte[]> Contents = new();
     /// <summary>What a compare of two commits names; null answers 404.</summary>
     public List<string>? Changed { get; set; } = new();
     public readonly List<string> Compared = new();
@@ -191,6 +193,14 @@ sealed class FakeGitHub : HttpMessageHandler
                 var aid = long.Parse(p["/repos/O/R/releases/assets/".Length..]);
                 Downloaded.Add(Names[aid]);
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Files[aid]) };
+            }
+            const string cn = "/repos/O/R/contents/";
+            if (r.Method == HttpMethod.Get && p.StartsWith(cn))
+            {
+                if (r.Headers.Accept.ToString() != "application/vnd.github.raw") return new HttpResponseMessage(HttpStatusCode.UnsupportedMediaType);
+                return Contents.TryGetValue(Uri.UnescapeDataString(p[cn.Length..]) + "@" + q["ref"], out var cb)
+                    ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(cb) }
+                    : Json(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}");
             }
             const string cp = "/repos/O/R/compare/";
             if (p.StartsWith(cp))
@@ -1320,7 +1330,8 @@ public sealed partial class AgentTests : IDisposable
         Assert.NotEqual(oldTree, newTree);
         Assert.Contains($"with tables tree {newTree[..12]}", (string)gh.Last(id)!["description"]!);
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
-        Assert.Contains($"gamemode tables are git tree {newTree}", log);
+        Assert.DoesNotContain($"gamemode tables are git tree {newTree}", log);
+        Assert.Contains($"gamemode tables are git tree {newTree}", s.Read(Path.Combine("private", $"deploy-{id}.server.log")));
         var prevs = Directory.GetDirectories(s.Root, ".prev-*");
         Assert.Single(prevs);
         Assert.Equal("{\n\"a\":1\n}\n", File.ReadAllText(Path.Combine(prevs[0], Tables.Dir, "DATA.json")));
@@ -1474,10 +1485,56 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id, "failure", last: true);
         Assert.Contains("previous gamemode is back", (string)last["description"]!);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        // The served log holds the agent's own lines and says where the
+        // server's are; the server's lines, address and all, are kept in the
+        // private folder, which nothing serves (#5268).
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
         Assert.DoesNotContain("10.1.2.3", log);
-        Assert.Contains("<address>", log);
+        Assert.DoesNotContain("SyntaxError", log);
+        Assert.DoesNotContain(FakeServer.EngineSays, log);
+        Assert.Contains($"server.log while the new gamemode loaded: 1 line, kept on the box in the server's private folder as deploy-{id}.server.log, not here (Get-Logs brings it)", log);
+        Assert.Contains("server.log since the new gamemode went in, last lines: 2 lines, kept on the box", log);
+        Assert.Contains("server.log while the old gamemode loaded again: 2 lines, kept on the box", log);
+        var kept = s.Read(Path.Combine("private", $"deploy-{id}.server.log"));
+        Assert.Contains("--- server.log while the new gamemode loaded ---\r\n  " + FakeServer.EngineSays + "\r\n", kept);
+        Assert.Contains("--- server.log since the new gamemode went in, last lines ---\r\n  SyntaxError: Unexpected token at 10.1.2.3:7787\r\n", kept);
+        Assert.Contains("--- server.log while the old gamemode loaded again ---", kept);
+        Assert.False(File.Exists(Path.Combine(s.Root, "data", $"deploy-{id}.server.log")), "the server's lines went into the served folder");
         Assert.False(File.Exists(Path.Combine(s.Root, "data", "thornswood-deploy.json")), "a record was written for a deploy that did not take");
+    }
+
+    /// <summary>The private folder keeps the newest ten deploys' quotes, as
+    /// the data folder keeps the newest ten logs, and leaves every other file
+    /// in it alone (#5268).</summary>
+    [Fact]
+    public void TheServersLinesAreKeptForTheNewestTenDeploys()
+    {
+        var root = Directory.CreateTempSubdirectory("tw-quotes-").FullName;
+        using var http = new HttpClient();
+        var srv = new Server(new EnvConfig { Root = root }, http);
+        var at = Path.Combine(root, "private");
+        Directory.CreateDirectory(at);
+        File.WriteAllText(Path.Combine(at, "door.log"), "the door\r\n");
+        File.WriteAllText(Path.Combine(at, "deploy-x.log"), "not a quote\r\n");
+        for (var i = 0; i < 12; i++)
+        {
+            Assert.Equal("", Records.PublishQuotes(srv, $"7{i:00}", [$"line {i}"]));
+            File.SetLastWriteTimeUtc(Path.Combine(at, $"deploy-7{i:00}.server.log"), DateTime.UtcNow.AddMinutes(i - 20));
+        }
+        var left = Directory.GetFiles(at).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["deploy-702.server.log", "deploy-703.server.log", "deploy-704.server.log", "deploy-705.server.log", "deploy-706.server.log",
+            "deploy-707.server.log", "deploy-708.server.log", "deploy-709.server.log", "deploy-710.server.log", "deploy-711.server.log",
+            "deploy-x.log", "door.log"], left);
+        Assert.Equal("line 11\r\n", File.ReadAllText(Path.Combine(at, "deploy-711.server.log")));
+        // Nothing quoted writes nothing.
+        Assert.Equal("", Records.PublishQuotes(srv, "800", []));
+        Assert.False(File.Exists(Path.Combine(at, "deploy-800.server.log")));
+        // An id that would make a path, not a file name, keeps nothing and says so.
+        var outside = Path.Combine(root, "outside");
+        Assert.NotEqual("", Records.PublishQuotes(srv, "1/../../outside", ["line"]));
+        Assert.NotEqual("", Records.PublishQuotes(srv, outside, ["line"]));
+        Assert.DoesNotContain(Directory.GetFiles(root, "*.server.log", SearchOption.AllDirectories), f => Path.GetDirectoryName(f) != at);
+        Directory.Delete(root, true);
     }
 
     // The cause of AFailedHealthCheckPutsTheOldOneBack failing now and then on
@@ -1634,14 +1691,14 @@ public sealed partial class AgentTests : IDisposable
     public async Task TheFirstDevDeploymentMovesTheLoadOrderAndFilesEachParityRowOnce()
     {
         var (a, gh, s, cfg, gate) = MakeAfter(null);
-        gate.Answers[Agent.LoadOrderLine] = new GateRun(0, ["gate run x: Deploy-DevGamemode", "main at " + Commit, "the dev server runs the new order"]);
+        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["gate run x: Deploy-DevGamemode", "main at " + Commit, "the dev server runs the new order"]);
         gate.Answers["Check-ProdParity"] = new GateRun(0, ["main at " + Commit, Review1, Review2, "40 rows, 2 to review"]);
         gh.Issues.Add(new JsonObject { ["title"] = "Parity: firewall Thornswood Dev UDP differs on the box", ["state"] = "open", ["labels"] = new JsonArray("parity") });
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
         Assert.EndsWith("load order moved", (string)gh.Last(id)!["description"]!);
-        Assert.Equal([Agent.LoadOrderLine, "Check-ProdParity"], gate.Asked);
+        Assert.Equal([Agent.LoadOrderLineAt(Commit), "Check-ProdParity"], gate.Asked);
         Assert.Empty(gh.Compared);
         Assert.Equal(Commit, MovedTo(cfg));
         var filed = Assert.Single(gh.Issues.Skip(1));
@@ -1659,7 +1716,8 @@ public sealed partial class AgentTests : IDisposable
     public async Task ADeploymentThatChangesNothingTheOrderIsMadeFromLeavesItAlone()
     {
         var (a, gh, s, cfg, gate) = MakeAfter(Before);
-        gh.Changed = ["game/gamemode.js", "docs/GAMEMODE.md"];
+        // Our own plugins are the Release's (#6175), not the order's.
+        gh.Changed = ["game/gamemode.js", "docs/GAMEMODE.md", "game/content/Thornswood-Content.esp", "game/data/last-plugin.recipe"];
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
@@ -1671,20 +1729,59 @@ public sealed partial class AgentTests : IDisposable
 
     [Theory]
     [InlineData("records/collection-plugins.json")]
-    [InlineData("game/content/Thornswood-Content.esp")]
+    [InlineData("records/load-order.json")]
+    [InlineData("records/collection.json")]
     [InlineData(null)]
     public async Task ARecordChangeMovesTheOrderAndAMoveThatFailsFailsTheDeploymentAndIsTriedByTheNext(string? changed)
     {
         var (a, gh, s, cfg, gate) = MakeAfter(Before);
         gh.Changed = changed == null ? null : ["game/gamemode.js", changed];
-        gate.Answers[Agent.LoadOrderLine] = new GateRun(1, ["main at " + Commit, "the store is not whole and Nexus did not answer"]);
+        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(1, ["main at " + Commit, "the store is not whole and Nexus did not answer"]);
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,failure");
         Assert.Contains("the plugins are not", (string)gh.Last(id)!["description"]!);
         Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
-        Assert.Equal([Agent.LoadOrderLine], gate.Asked);
+        Assert.StartsWith("the plugins are not in", (string)gh.Last(id)!["description"]!);
+        Assert.Equal([Agent.LoadOrderLineAt(Commit)], gate.Asked);
         // Not moved, so the next Deployment compares from the last move again.
+        Assert.Equal(Before, MovedTo(cfg));
+    }
+
+    [Fact]
+    public void TheLoadOrderStepSendsOnlyTheOrderFromTheDeploymentsCommit()
+    {
+        // #6166: the step ran main as it was and sent main's gamemode and
+        // committed tables over the Release's. It now names the order only,
+        // and the commit it must be.
+        Assert.Contains(" -OrderOnly", Agent.LoadOrderLine);
+        Assert.Equal(Agent.LoadOrderLine + " -At " + Commit, Agent.LoadOrderLineAt(Commit));
+    }
+
+    [Fact]
+    public async Task WhenTheGateRanMainPastTheReleaseTheOrderIsKeptAsTheReleasesCommit()
+    {
+        var (a, gh, s, cfg, gate) = MakeAfter(Before);
+        gh.Changed = ["records/collection-plugins.json"];
+        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(0, ["main at " + Before.Replace('f', 'e'), "the dev server runs the new order"]);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal(Commit, MovedTo(cfg));
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
+    }
+
+    [Fact]
+    public async Task WhenMainMovedTheOrderPastTheReleaseNothingIsMovedAndTheNextDeploymentMovesIt()
+    {
+        var (a, gh, s, cfg, gate) = MakeAfter(Before);
+        gh.Changed = ["records/collection-plugins.json"];
+        gate.Answers[Agent.LoadOrderLineAt(Commit)] = new GateRun(3, ["NOT THIS COMMIT'S ORDER: main's records/collection-plugins.json is not 0123456's"]);
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,failure");
+        Assert.StartsWith("the plugins are not this Release's", (string)gh.Last(id)!["description"]!);
+        Assert.Equal("// new gamemode\n", s.Read("gamemode.js"));
         Assert.Equal(Before, MovedTo(cfg));
     }
 
@@ -1993,6 +2090,12 @@ public sealed partial class AgentTests : IDisposable
     /// archive, a world and a private folder that must never be copied.</summary>
     (Agent a, FakeGitHub gh, FakeServer s, BotPass bp) MakeWithPass(Func<BotPass, string?> work)
     {
+        var (a, gh, s, bp, _) = MakeWithPassAndConfig(work);
+        return (a, gh, s, bp);
+    }
+
+    (Agent a, FakeGitHub gh, FakeServer s, BotPass bp, Config cfg) MakeWithPassAndConfig(Func<BotPass, string?> work)
+    {
         var (a, gh, s, server, cfg) = Make();
         var env = cfg.Environments["dev"];
         env.BotPassRoot = Temp();
@@ -2024,7 +2127,7 @@ public sealed partial class AgentTests : IDisposable
         var bp = made = new BotPass(env, tasks) { Tick = TimeSpan.FromMilliseconds(20), InUse = () => (new() { 7900 }, new() { 7904 }) };
         a.Tasks = tasks;
         a.MakeBotPass = _ => bp;
-        return (a, gh, s, bp);
+        return (a, gh, s, bp, cfg);
     }
 
     static string? WriteResult(BotPass bp, bool ok, string failAt = "")
@@ -2150,9 +2253,10 @@ public sealed partial class AgentTests : IDisposable
     }
 
     /// <summary>A pass that runs out says where it got to: what Task
-    /// Scheduler says of it, the pass's own last lines (bot-pass.log, which
-    /// Bot-Pass.js writes as each step starts) and the copy's server's, all
-    /// redacted. Deployment 7480554210 said only that it ran out.</summary>
+    /// Scheduler says of it and the pass's own last lines (bot-pass.log, which
+    /// Bot-Pass.js writes as each step starts), redacted, and where the copy's
+    /// server's last lines are kept, which only the gate reads (#5268).
+    /// Deployment 7480554210 said only that it ran out.</summary>
     [Fact]
     public async Task APassThatRunsOutSaysWhereItGot()
     {
@@ -2170,10 +2274,12 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("Task Scheduler at the limit: Running", log);
         Assert.Contains(", this run", log);
         Assert.Contains("  2026-11-01T23:11:41.000Z  the server started; it has 600 s to say gamemode.js loaded", log);
-        Assert.Contains("  [thornswood] loading plugins", log);
-        Assert.Contains("listening on <address>", log);
+        Assert.DoesNotContain("[thornswood] loading plugins", log);
+        Assert.DoesNotContain("listening on", log);
         Assert.DoesNotContain("10.0.0.5", log);
+        Assert.Contains($"the copy's server said, last 40 lines (bot-pass-server.log): 2 lines, kept on the box in the server's private folder as deploy-{id}.server.log", log);
         Assert.True(log.IndexOf("bot-pass.log") < log.IndexOf("bot-pass-server.log"), "the pass's own lines come first");
+        Assert.Contains("  [thornswood] loading plugins\r\n  listening on 10.0.0.5:7901", s.Read(Path.Combine("private", $"deploy-{id}.server.log")));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
     }
 

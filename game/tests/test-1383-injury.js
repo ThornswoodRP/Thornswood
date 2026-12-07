@@ -6,7 +6,7 @@
 // half warmth, the cures (a potion of cure disease, the temple shrine, rest
 // and warmth for a chill, the healing spells by rank), the costs the needs
 // block now reads, the bench refused while a disease is bad or an arm is
-// broken, the wound kept through a death, and /hurt for staff.
+// broken, the temple wake clearing soft wounds, and /hurt for staff.
 //
 // It drives the REAL injury and disease block and the REAL needs block out of
 // gamemode.js over one fake mp and one fake clock, the way test-temp.js does.
@@ -82,6 +82,7 @@ function rig() {
       const e = extra[id] || {};
       if (key === 'profileId') { return e.pid || 0; }
       if (key === 'isDead') { return !!e.dead; }
+      if (key === 'isGodMode') { return e.god === true; }
       if (key === 'worldOrCellDesc') { return e.cell || '3c:Skyrim.esm'; }
       if (key === 'baseDesc') { return e.base || ''; }
       if (key === 'inventory') { return { entries: e.worn || [] }; }
@@ -375,7 +376,8 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('a body does not bleed', r.damage.length === 0);
     r.set(me, 'dead', false);
     r.H.died(me);
-    yes('a death stops the bleed and keeps the cut', r.H.bleedRate(r.rec(me)) === 0 && !!woundOf(r, me, 'cut'));
+    yes('a death clears the cut and stops the bleed (#6616)', r.H.bleedRate(r.rec(me)) === 0 && !woundOf(r, me, 'cut') &&
+      r.rec(me).show.indexOf('Open cut') === -1);
 
     // The fever roll, in a rig of its own so nobody else's wound takes the dice.
     const r2 = rig();
@@ -464,6 +466,21 @@ if (NEEDS_SRC && HURT_SRC && P) {
   }
 
   // ---------------------------------------------------------------- burns
+  {
+    const r = rig(), me = r.person(0x7f);
+    r.set(me, 'god', true);
+    r.H.burning(me, true);
+    r.clock.now += 5000;
+    r.H.burning(me, true);
+    r.clock.now += 1000;
+    yes('god mode prevents fire reports from writing a burn wound',
+      r.H.burning(me, false) === '' && !woundOf(r, me, 'burn'));
+    r.set(me, 'god', false);
+    r.H.burning(me, true);
+    r.clock.now += 1000;
+    yes('ordinary fire resumes without accruing protected time',
+      r.H.burning(me, false) === '' && !woundOf(r, me, 'burn'));
+  }
   {
     const r = rig();
     const me = r.person(0x80);
@@ -646,12 +663,18 @@ if (NEEDS_SRC && HURT_SRC && P) {
     const deathBody = death >= 0 ? src.slice(death, src.indexOf("mp.onRespawn = guard('onRespawn'", death)) : '';
     yes('mp.onDeath tells the injury block of a person\'s death, after the people only test',
       deathBody.indexOf('hurt.died(actorId)') > deathBody.indexOf('if (!(pid > 0)) { return; }'));
-    const hitAt = src.indexOf("mp['onPapyrusEvent:OnHit'] = guard(");
-    yes('the one OnHit handler hands a hit to the injury block', hitAt >= 0 &&
-      /hurt\.hit\(targetId, aggressor, source\)/.test(src.slice(hitAt, hitAt + 1500)));
+    const hitBody = slice("mp['onPapyrusEvent:OnHit'] = guard(", '\n});');
+    const hitCalls = [];
+    if (hitBody) {
+      const hitApi = {};
+      const hitGlobals = { __thornswoodHurt: { hit: (...args) => hitCalls.push(args) } };
+      new Function('mp', 'guard', 'globalThis', 'log', hitBody)(hitApi, (_name, handler) => handler, hitGlobals, () => {});
+      hitApi['onPapyrusEvent:OnHit'](11, 22, 33);
+    }
+    yes('the one OnHit handler hands a hit to the injury block', JSON.stringify(hitCalls) === '[[11,22,33]]');
     yes('there is one OnSpellCast handler in the file', (src.match(/mp\['onPapyrusEvent:OnSpellCast'\] =/g) || []).length === 1);
     yes('one OnHit handler, still', (src.match(/mp\['onPapyrusEvent:OnHit'\] =/g) || []).length === 1);
-    const bless = slice('function bless(actorId, baseDesc) {', '\n}\n');
+    const bless = slice('function bless(actorId, refrId, baseDesc) {', '\n}\n');
     yes('a shrine press asks for the temple rite', !!bless && /hurt\.rite\(actorId\)/.test(bless));
     yes('the needs block reads a disease and a wound', /H\.forNeeds\(actorId\)/.test(NEEDS_SRC) && /H\.burntWear\(actorId\)/.test(NEEDS_SRC));
     const words = /^const WORDS = \[([\s\S]*?)\];/m.exec(src);
@@ -665,10 +688,10 @@ if (NEEDS_SRC && HURT_SRC && P) {
       /\(row\.c \? '<div/.test(FRONT) && /\|' \+ \(row\.c \|\| ''\)/.test(FRONT));
     yes('the near list carries the scar as c, never over the sleep key s',
       /w\[them\.id\.toString\(16\)\]\.c = them\.scar/.test(src) && !/\]\.s = them\.scar/.test(src));
-    yes('no line the block says calls anybody a player', !/player/i.test(HURT_SRC.replace(/'onlinePlayers'/g, '')));
+    yes('no line the block says calls anybody a player', !/player/i.test(HURT_SRC.replace(/'onlinePlayers'|\b(?:getPlayer|disablePlayerControls|enablePlayerControls)\b/g, '')));
     yes('no em dash in the block', HURT_SRC.indexOf('—') === -1);
   }
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

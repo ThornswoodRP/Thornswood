@@ -1,11 +1,11 @@
-"""
-The Thornswood bot. This one stays running, unlike Build-Discord.py which sets
+r"""
+The Thornswood bot. This one stays running, unlike Apply-Discord.py which sets
 the server up once and exits.
 
 What it does:
 
   Joins    draws a card and puts it in JOIN_CHANNEL, #welcome-travelers on
-           the server Build-Discord.py makes
+           the server Apply-Discord.py makes
   Tickets  a panel in each ticket desk (TICKET_DESKS: #get-help,
            #report-someone, #apply-to-playtest, #apply-for-a-seat and
            #apply-for-staff), one private thread per
@@ -28,12 +28,19 @@ What it does:
            python bot.py --post-task). #dev-test-tasks, a staff only forum
            in Staff, holds the test tasks whose comment says "Server: Dev":
            a measurement someone on dev has to take, open issue or closed,
-           and any posted by hand tagged Dev. The same read writes the
+           and any posted by hand tagged Dev. A playtester's or staff
+           member's check mark or cross on a post is written on its issue
+           as Checked: passed or Checked: failed (#8126). The same read writes the
            site's Known Issues page (the #known-issues list) and its
            roadmap (the "roadmap:" labels) for the site to show (#3140).
            The channels get there once, by hand, with
            python bot.py --setup-channels [--apply] (the testing channels
            section below)
+  Posts    files each new post in #suggestions (Suggestion) and
+           #test-findings (Tester report) on the board, with the area its
+           forum tag names, and answers on the post with the issue and,
+           later, what became of it: done, planned, closed without the
+           change (#8125)
   Heartbeat writes heartbeat.json in its data folder every minute, so the
            watchdog can tell a bot that is running from one that is on
            Discord (issue #449)
@@ -45,7 +52,17 @@ Everything it needs is in env:
   DISCORD_TOKEN    the bot token
   THORNSWOOD_SITE  https://thornswood.net
   THORNSWOOD_KEY   shared secret the site checks on /api/ticket
+  THORNSWOOD_BOT_DATA  bot records folder, read from the process environment
+                      before --env-file is loaded. Unset or empty uses data
+                      beside bot.py if it exists, else the bot folder itself
+  THORNSWOOD_OPEN  overrides the site for the play application panel: 1, true,
+                   yes or open for open; 0, false, no, alpha or closed for
+                   alpha. Unset, blank or unrecognized reads /api/public at
+                   startup; only a true open value selects open mode. If the
+                   read fails, the panel stays in alpha mode
   JOIN_CHANNEL     name of the channel join cards go in, default general
+  JOIN_NUMBER_FLOOR  highest arrival number assumed already issued, default
+                     28. A new number starts at 29 or higher by default
   TICKET_CHANNEL   public channel the panel lives in, comma separated, first wins
   TICKET_LOG       staff only channel closed tickets are recorded in, and where
                    a ticket goes when its thread will not open. Checked by its
@@ -57,7 +74,7 @@ Everything it needs is in env:
   UPPER_STAFF_ROLES comma separated role IDs only, who is pinged and added
                    to Faction Leader tickets. Must include the council's
                    role IDs: Owner, Co-Owner and each lead, which
-                   Setup-Discord.ps1 -OnBox -Audit prints as the
+                   Apply-Discord.ps1 -OnBox -Audit prints as the
                    -UpperStaffRoles line.
                    Names are ignored and logged. Empty or unset means a
                    Faction Leader ticket is refused: nobody else is added,
@@ -69,6 +86,19 @@ Everything it needs is in env:
   WATCH_DIR        the watchdog's folder, default the one Watch-Services.ps1
                    makes on the VPS
   WATCH_READ_EVERY seconds between reads of its outbox, default 60
+  TROUBLE_CHANNEL_ID  staff channel ID for session failures, site reports and
+                      moderation notices. Unset, invalid or nonpositive uses
+                      staff-channel.txt beside the bot code. Without a usable
+                      ID, nothing is posted and no channel name is tried
+  TROUBLE_EVERY    seconds between checks for failed sessions, default 120
+  REPORTS_EVERY    seconds between checks of the site report inbox, default 120
+  MODERATION_LOG   Main moderation log, default for-bot/moderation.log under
+                   C:/Thornswood-Server
+  MODERATION_LOG_DEV  Dev moderation log, default for-bot/moderation.log under
+                      C:/Thornswood-Server-Dev
+  MODERATION_LOG_SITE  hub moderation log, default moderation.log beside the
+                       file named by TROUBLE_FILE
+  MODERATION_EVERY seconds between moderation log reads, default 30
   HOLD_CHANNEL     channel the hold panel lives in, default choose-your-hold
   MEMBER_ROLE      role ID (preferred) or name that may pick a hold, default Member
   TEST_TASK_ROLES  comma separated role IDs (preferred) or names, who may
@@ -92,8 +122,15 @@ Everything it needs is in env:
   PROBLEM_LABELS   labels a filed problem gets, default Tester report,area: triage
   PROBLEM_CHANNEL  channel the Report a problem panel lives in, default
                    TEST_FINDINGS_CHANNEL
+  SUGGESTIONS_CHANNEL  the forum of suggestions filed on the board, default
+                   suggestions
   TESTER_ROLES     comma separated role IDs (preferred) or names that may use
                    that panel besides staff, default Playtester
+  GITHUB_API       GitHub API base URL, default https://api.github.com when
+                   unset. Trailing slashes are removed
+  FORCE_COMMAND_SYNC  set to 1 to register slash commands even when the saved
+                      command list and servers match. Default 0 leaves the
+                      normal change and new-server checks in place
   KNOWN_ISSUES_REPO   default ThornswoodRP/Thornswood
   KNOWN_ISSUES_LABELS default Dev Findings,Main Findings
   KNOWN_ISSUES_EVERY  seconds between GitHub reads, default 300, never under 60
@@ -113,7 +150,7 @@ It is written to keep going when a piece of it fails. A card that will not
 draw still gets a greeting, a site that is down still gets a thread, and a
 thread that cannot be made still gets an answer to the person who asked.
 """
-# First, before anything else: Python 3.11 or newer, or a plain message
+# First, before anything else: a supported Python, or a plain message
 # saying so (#2276). Shared with every bot test.
 import _pyguard  # noqa: F401
 import json
@@ -164,10 +201,14 @@ import bot_post_rules  # noqa: E402,F401
 import bot_forums  # noqa: E402,F401
 import bot_roadmap  # noqa: E402,F401
 import bot_notices  # noqa: E402,F401
+import bot_main_news  # noqa: E402,F401
 import bot_news  # noqa: E402,F401
 import bot_restarts  # noqa: E402,F401
+import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
+import bot_marks  # noqa: E402,F401
+import bot_posts  # noqa: E402,F401
 import bot_moderation  # noqa: E402,F401
 import bot_heartbeat  # noqa: E402,F401
 import bot_uptime  # noqa: E402,F401

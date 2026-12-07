@@ -36,13 +36,22 @@
   a physicker setting a bone. Yours from the inventory, somebody else's from
   the look prompt, both through one panel (game/ui/thornswood-treat.js).
 
-  GOING DOWN IS NOT HERE YET. The engine now asks mp.onDying before health
-  reaching zero kills, before anything is sent (#1626), so that is the moment
-  this file can say "down, not dead": refuse the death and keep them at a
-  health of its own. The rest of going down (the downed flag the clients are
-  sent, no fighting or casting while down, being stabilized, the wake) is
-  #2681. Until it is built a bleed that empties your health is a death with
-  no killer, the world's, and the temple keeps your wounds.
+  GOING DOWN (#4607, docs/systems/injury.md, "Down"). The engine asks
+  mp.onDying before health reaching zero kills, before anything is sent
+  (#1626, fork #101), and a refusal with dyingHealth keeps the person alive
+  at that share of their most: no death, no ragdoll, nothing undone. So a
+  person whose health would reach zero goes down here instead (goDown): kept
+  at DOWN.keep, held from fighting and casting on their own machine (the
+  thornswoodDown property's script), crawling in the bleedout pose and
+  never standing, and able to talk (#7705). Somebody near helping them up with nothing in
+  hand, a bandage from somebody else, a healing spell landing on them, or a
+  healing potion stands them up at a quarter of their health (standUp).
+  Their own panel opens when they go down, with Give up on it, which lets
+  the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
+  lets the death through (wake): the ordinary wake at the temple, with the
+  breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
+  #7705). Staff seeing who is down, confirming the outcome and changing the
+  minutes is #6409; a potion brewed at a lab standing somebody up is #6407.
   ============================================================================
 */
 (function () {
@@ -201,6 +210,21 @@
   var MEAL_GUARD = { cooked: { mult: 0.5, min: 20 }, feast: { mult: 0.25, min: 10 } };
 
   /*
+    DOWN (#4607). injury.md: "The clock is 1 real minute", and "Health
+    returns to 25% of its max, not to full". It was 3 minutes until Patrick
+    said on 30 Nov that the wait was far too long; on main it measured 3
+    minutes 8 seconds before the 25 second body (#7705).
+    keep is the share of their most a person is held at while down: the
+    engine takes any share above nothing (DyingHealthBinding), and 1% is the
+    least a health bar still shows.
+  */
+  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
+  function downFor() { return DOWN.minutes + (DOWN.minutes === 1 ? ' minute' : ' minutes'); }
+  // The down person's own machine reads this (downScript, below), and so does
+  // anybody near them, for the look prompt.
+  var DOWN_PROPERTY = 'thornswoodDown';
+
+  /*
     BENCHES THAT TAKE BOTH HANDS, by the keyword a bench carries (BENCH_BY_BASE).
     A broken arm and a missing hand refuse these. The page does not list them,
     and Patrick's answer on #1383 (4 October) is these: the forges, the armour
@@ -226,7 +250,8 @@
   // ------------------------------------------------------------ the record --
 
   function fresh() {
-    return { wounds: [], ills: [], crooked: {}, agreed: {}, cold: 0, ground: 0, show: [], brews: [], guard: null };
+    return { wounds: [], ills: [], crooked: {}, agreed: {}, cold: 0, ground: 0, show: [], brews: [], guard: null,
+             down: null, wake: false };
   }
 
   /*
@@ -282,6 +307,11 @@
     if (gd && num(gd.until, 0) > 0 && num(gd.mult, 1) > 0 && num(gd.mult, 1) < 1) {
       out.guard = { until: num(gd.until, 0), mult: num(gd.mult, 1) };
     }
+    var dn = (v.down && typeof v.down === 'object') ? v.down : null;
+    if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
+      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)) };
+    }
+    out.wake = v.wake === true;
     return out;
   }
 
@@ -449,6 +479,7 @@
      never shows". */
   function lines(rec, now) {
     var out = [];
+    if (rec.down) { out.push('Down'); }
     var bleeding = 0, slowed = true;
     for (var i = 0; i < rec.wounds.length; i++) {
       var w = rec.wounds[i];
@@ -473,7 +504,24 @@
       if (stage === 'caught') { continue; }
       out.push(WORDS[rec.ills[k].k] + (stage === 'bad' ? ', bad' : ''));
     }
-    return out;
+    return once(out);
+  }
+
+  /*
+    ONE LINE FOR ONE KIND (#6616). Every wound is a line, so three bites in a
+    fight with skeevers were three "Open bite" lines down the edge of the
+    screen, and a tester read them as the same line drawn again and again.
+    Lines that read the same are one line now, with how many after it, in
+    the order the first of them came: "Open bite (3)".
+  */
+  function once(list) {
+    var order = [], count = {};
+    for (var i = 0; i < list.length; i++) {
+      if (Object.prototype.hasOwnProperty.call(count, list[i])) { count[list[i]]++; continue; }
+      count[list[i]] = 1;
+      order.push(list[i]);
+    }
+    return order.map(function (l) { return count[l] > 1 ? l + ' (' + count[l] + ')' : l; });
   }
 
   function tell(actorId, line) {
@@ -514,9 +562,12 @@
     try { return N.read(actorId); } catch (e) { return null; }
   }
 
-  // The rest kinds that are lying in a bed or a bedroll (NEEDS.recover), and
-  // bedroll for a record stored before the ladder.
-  var IN_BED = { rough: true, camp: true, inn: true, bed: true, bedroll: true };
+  // The rest kinds that are lying in a bed or a bedroll (NEEDS.recover): the
+  // beds, an inn or temple bed nobody holds (#2246), and each bed's bedroll
+  // (#8129).
+  var IN_BED = { rough: true, camp: true, inn: true, bed: true, common: true, commonfire: true,
+                 rollrough: true, rollcamp: true, rollinn: true, rollbed: true,
+                 rollcommon: true, rollcommonfire: true };
 
   var ILL_WORDS = {
     chill: 'A chill has settled in. A fire, a bed or getting warm again will shake it.',
@@ -544,7 +595,7 @@
       sitting, 20 an hour"), with no roof and not indoors. Or an hour at spent
       cold. Each clock starts again once it has caught.
     */
-    if (n && N) {
+    if (n && N && !(N.ignoresNeeds && N.ignoresNeeds(actorId))) {
       var open = n.resting === 'sit' && !n.roof && !!n.place && n.place !== 'indoors';
       if (open) {
         if (!rec.ground) { rec.ground = now; changed = true; }
@@ -562,6 +613,9 @@
           rec.cold = now; changed = true;
         }
       } else if (rec.cold) { rec.cold = 0; changed = true; }
+    } else if (n && N && N.ignoresNeeds && N.ignoresNeeds(actorId)) {
+      // God mode cannot accrue an hour of cold exposure for a later tick.
+      if (rec.ground || rec.cold) { rec.ground = 0; rec.cold = 0; changed = true; }
     }
 
     /*
@@ -628,7 +682,7 @@
         var tb = N.tempBand ? N.tempBand(n.temp) : { name: 'fine', cold: false };
         var reach = (N.NEEDS && N.NEEDS.fire) ? N.NEEDS.fire.reach : 300;
         var fire = typeof n.fire === 'number' && n.fire >= 0 && n.fire < reach;
-        // Any bed or bedroll, whoever's: the ladder's rough, camp, inn and bed (#1603).
+        // Any bed or bedroll, whoever's: every lying kind of the ladder (#1603, #8129).
         var bed = has(IN_BED, n.resting);
         var warm = tb.name === 'fine' && ill.cold;
         if (fire || bed || warm) {
@@ -668,6 +722,8 @@
       var who = online[i];
       try {
         var rec = read(who);
+        // Down past the clock, and nobody came (#4607).
+        if (rec.down && now >= rec.down.until) { wake(who); continue; }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
         var shown = lines(rec, now).join('|');
@@ -706,7 +762,9 @@
       // The wounds first: most people are not bleeding, and asking everybody
       // whether they are dead before that was a second engine read a person
       // every second for nothing (#5431).
-      var rate = bleedRate(read(who));
+      var held = read(who);
+      // Somebody down is held at DOWN.keep, not bled further (#4607).
+      var rate = held.down ? 0 : bleedRate(held);
       if (!rate) { continue; }
       var dead = false;
       try { dead = !!mp.get(who, 'isDead'); } catch (e) { continue; }
@@ -753,6 +811,7 @@
   if (!g.__thornswoodHurtFires) { g.__thornswoodHurtFires = {}; }
   var fires = g.__thornswoodHurtFires;
   var FIRE_GAP_MS = 6000;  // the needs block lets go of a silent client after three of its beats
+  function clearFireExposure(actorId) { delete fires[actorId]; }
 
   /*
     A FIRE NOBODY PUT OUT STILL BURNT (#2260). The burn used to be written
@@ -762,6 +821,10 @@
     hurt tick for somebody who never came back to send one.
   */
   function burning(actorId, on, now) {
+    var needs = g.__thornswoodNeeds;
+    if (needs && needs.ignoresNeeds && needs.ignoresNeeds(actorId)) {
+      clearFireExposure(actorId); return '';
+    }
     now = now || Date.now();
     var f = has(fires, actorId) ? fires[actorId] : null;
     if (on) {
@@ -856,6 +919,8 @@
     var s = spellRank(source);
     if (!s || s.self || !personal(targetId)) { return; }
     tell(targetId, healed(targetId, s.rank));
+    // Any healing spell from somebody else stands them back up (#4607).
+    tell(targetId, standUp(targetId, 'a healing spell'));
   }
 
   // ----------------------------------------------- the blow that opens one --
@@ -1005,6 +1070,13 @@
   function blow(targetId, aggressor, source, projectile, power, sneak, bash, blocked) {
     var target = Number(targetId) || 0;
     if (!target || !personal(target)) { return; }
+    /*
+      Somebody down takes no new wound (#7705). A blow on them does not kill
+      them (goDown), and a cut it opened bled them back down seconds after
+      they were helped up: on main on 27 Nov one person down took three cuts
+      in a minute.
+    */
+    if (read(target).down) { return; }
     var by = idOfForm(aggressor);
     if (!by || by === target) { return; }
     var k = woundFrom(by, idOfForm(source), !!power, !!sneak, !!bash, !!blocked);
@@ -1051,11 +1123,18 @@
   }
 
   /*
-    SOMETHING DRUNK FROM THE PACK (mp.onEatItem, below). A potion of cure
-    disease clears one ordinary disease. It is still the thirst sip, which the
-    needs block gives from the same event (eaten). Answers a line, or ''.
+    SOMETHING DRUNK FROM THE PACK (mp.onEatItem, below). A healing potion
+    stands somebody down back up (#4607). A potion of cure disease clears one
+    ordinary disease. Either is still the thirst sip, which the needs block
+    gives from the same event (eaten). Answers a line, or ''.
   */
   function swallowed(actorId, baseId) {
+    var up = healsHealth(baseId) ? standUp(actorId, 'a healing potion') : '';
+    var cured = cureSwallowed(actorId, baseId);
+    return [up, cured].filter(function (s) { return !!s; }).join(' ');
+  }
+
+  function cureSwallowed(actorId, baseId) {
     var cure = false;
     for (var i = 0; i < CURE_DISEASE.length; i++) {
       var id = 0;
@@ -1219,20 +1298,233 @@
   }
 
   /*
-    A DEATH. The temple stopped the death and did not wash the cuts
-    (death.md), so every wound and disease stays on the record. The bleed
-    stops: the wake is the death being stopped, and a cut still bleeding in
-    the temple would kill again before anybody could reach it (Patrick's
-    answer on #1383, 4 October). The fire goes out with the body.
+    A DEATH. The temple's wake clears the cuts, bites and burns, and keeps
+    the breaks, the crooked heals and every disease (Patrick's answer B on
+    #6616, 27 November; death.md). Before it the record kept every wound,
+    and somebody woke with the same row of open cuts each time they died.
+    Nothing left bleeds: the cuts and bites are gone, and a cut still
+    bleeding in the temple would kill again before anybody could reach it
+    (Patrick's answer on #1383, 4 October). The fire goes out with the body.
   */
   function died(actorId) {
     delete fires[actorId];
+    var needs = g.__thornswoodNeeds;
+    if (needs && needs.clearBurning) { needs.clearBurning(actorId); }
     var rec = read(actorId);
-    var any = false;
+    var kept = [];
     for (var i = 0; i < rec.wounds.length; i++) {
-      if (rec.wounds[i].bleed) { rec.wounds[i].bleed = false; any = true; }
+      if (rec.wounds[i].k === 'break') { rec.wounds[i].bleed = false; kept.push(rec.wounds[i]); }
     }
+    var any = kept.length !== rec.wounds.length;
+    rec.wounds = kept;
+    // Down ends with the death (#4607): the wake is the temple's. Their machine
+    // is told by what it was last sent, because the wake's own death has
+    // already taken the down off the record (wake, below).
+    var wasDown = !!rec.down || rec.wake;
+    if (wasDown) { rec.down = null; rec.wake = false; any = true; }
     if (any) { write(actorId, rec); }
+    var shown = null;
+    try { shown = mp.get(actorId, DOWN_PROPERTY); } catch (e) { shown = null; }
+    if (wasDown || (shown && shown.down)) { showDown(actorId, false); closeTreat(actorId); }
+  }
+
+  // -------------------------------------------------------- going down --
+
+  function profileOf(id) {
+    try { return Math.max(0, Number(mp.get(id, 'profileId')) || 0); } catch (e) { return 0; }
+  }
+
+  /*
+    WHAT THE DOWN PERSON'S MACHINE IS SENT, and anybody near them: whether
+    they are down. at moves on every change, so the script acts once a change.
+  */
+  function showDown(actorId, down) {
+    try { mp.set(actorId, DOWN_PROPERTY, { down: !!down, at: Date.now(), actorId: actorId }); return true; }
+    catch (e) { hlog('could not send down to', actorId.toString(16) + ':', e); return false; }
+  }
+
+  // An owner with no value would leave the previous character's controls held.
+  function cameIn(actorId) {
+    showDown(actorId, !!read(actorId).down);
+  }
+
+  /*
+    ASKED BY mp.onDying (event-handlers.ts), after Cheat Death: this person's
+    health is about to reach nothing. Answers the share of their most the
+    engine keeps them at, or 0 to let the death through.
+
+      somebody who is not a person   0: an animal, a bandit or a guard dies.
+      wake set                       0, once: DOWN.minutes ran out (wake,
+                                     below), and this is that death.
+      already down                   DOWN.keep, and the clock is not moved: a
+                                     blow on somebody down does not kill them.
+                                     A death needs a yes (death.md).
+      anybody else                   down now, for DOWN.minutes.
+
+    by is the profile of whoever's blow it was, 0 for the world's (a fall, a
+    fire, a bleed): death.md asks the question only when it was a person.
+    A record that cannot be written lets the death through, because a down
+    nothing remembers could never end.
+  */
+  function goDown(actorId, killerId) {
+    if (!personal(actorId)) { return 0; }
+    var rec = read(actorId);
+    if (rec.wake) {
+      rec.wake = false;
+      write(actorId, rec);
+      hlog(actorId.toString(16), 'lets the death through, and wakes at the temple');
+      return 0;
+    }
+    if (rec.down) { return DOWN.keep; }
+    var now = Date.now();
+    var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
+    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by };
+    if (!write(actorId, rec)) { return 0; }
+    showDown(actorId, true);
+    redraw(actorId);
+    hlog(actorId.toString(16), 'went down', by ? ('to profile ' + by) : 'to the world');
+    tell(actorId, 'You are down. You can talk and crawl, but not stand, fight or cast. Somebody near you can help you up, ' +
+                  'or you can drink a healing potion. If nobody comes in ' + downFor() +
+                  ', you wake at the temple. Give up, on your wounds, takes you there now.');
+    // Their own panel, with Give up and the time left (#7705).
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    return DOWN.keep;
+  }
+
+  /*
+    BACK UP: the property says so, and health is a quarter of their most, or
+    what they have if that is more. The record is already written without
+    the down.
+  */
+  function rise(actorId, how) {
+    showDown(actorId, false);
+    closeTreat(actorId);
+    var p = null;
+    try { p = mp.get(actorId, 'percentages'); } catch (e) { p = null; }
+    if (!p || typeof p !== 'object') {
+      hlog('could not read the health of', actorId.toString(16), 'to stand them up');
+    } else {
+      try {
+        mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), DOWN.stable),
+                                         magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
+      } catch (e) { hlog('could not stand', actorId.toString(16), 'up:', e); }
+    }
+    hlog(actorId.toString(16), 'is back up:', how);
+  }
+
+  /* Stood up by a healing spell or a potion. Answers the line to tell them, or ''. */
+  function standUp(actorId, how) {
+    var rec = read(actorId);
+    if (!rec.down) { return ''; }
+    rec.down = null;
+    if (!write(actorId, rec)) { return ''; }
+    redraw(actorId);
+    rise(actorId, how);
+    return 'You are back on your feet, still hurt.';
+  }
+
+  /*
+    THE CLOCK RAN OUT with nobody standing them up: the death goes through.
+    wake tells goDown to let the next one go, and health written to nothing
+    is that death, through the engine's own onDying and onDeath, so the wake
+    is the temple's with the breaks and diseases they had (died, above). A write the
+    engine refuses puts the down back, so the record never says less than
+    the truth.
+  */
+  function wake(actorId, why) {
+    var rec = read(actorId);
+    if (!rec.down) { return false; }
+    hlog(actorId.toString(16), (why || ('was not stood up in ' + downFor())) + ':', 'the death goes through');
+    var p = null;
+    try { p = mp.get(actorId, 'percentages'); } catch (e) { p = null; }
+    if (!p || typeof p !== 'object') {
+      hlog('could not read the health of', actorId.toString(16), 'for the wake');
+      return false;
+    }
+    var down = rec.down;
+    rec.down = null;
+    rec.wake = true;
+    if (!write(actorId, rec)) { return false; }
+    try {
+      mp.set(actorId, 'percentages', { health: 0, magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
+      return true;
+    } catch (e) {
+      hlog('could not let the death of', actorId.toString(16), 'through:', e);
+      rec.down = down;
+      rec.wake = false;
+      write(actorId, rec);
+      return false;
+    }
+  }
+
+  /*
+    STAFF /HEAL (staff-heal.ts, #6733, #7705). The bars alone were all it
+    filled: somebody down stayed down, held from fighting, and the clock still
+    let their death through a minute later at full health; their cuts kept
+    bleeding and their diseases kept running. So the heal is the whole body
+    here: up from down, every cut, bite, burn and break gone, a crooked heal
+    put right, every disease and a hangover ended, and the fire out. An agreed
+    loss (a hand, an eye, a scar) stays: it is a decision, not a wound.
+    Answers { ok, did: [what it cleared] } or { ok: false, why }. The caller
+    writes the bars after it, so a person stood up here is stood up whole.
+  */
+  function staffHeal(actorId) {
+    var rec = read(actorId);
+    var did = [];
+    if (rec.down || rec.wake) { did.push('the down'); }
+    if (rec.wounds.length) { did.push('the wounds'); }
+    if (rec.crooked.arm || rec.crooked.leg) { did.push('the crooked bone'); }
+    if (rec.ills.length) { did.push('the sickness'); }
+    var wasDown = !!rec.down;
+    if (did.length) {
+      rec.down = null; rec.wake = false;
+      rec.wounds = []; rec.crooked = {}; rec.ills = [];
+      if (!write(actorId, rec)) { return { ok: false, why: 'The wound record could not be written.' }; }
+    }
+    delete fires[actorId];
+    var needs = g.__thornswoodNeeds;
+    try { if (needs && needs.clearBurning) { needs.clearBurning(actorId); } } catch (e) { hlog('heal: the fire threw:', e); }
+    try { if (needs && needs.soberUp && needs.soberUp(actorId)) { did.push('the hangover'); } }
+    catch (e) { hlog('heal: the hangover threw:', e); }
+    if (wasDown) { showDown(actorId, false); closeTreat(actorId); }
+    if (did.length) {
+      redraw(actorId);
+      hlog(actorId.toString(16), 'healed by staff:', did.join(', '));
+    }
+    return { ok: true, did: did };
+  }
+
+  /*
+    WHETHER A DRINK HEALS: a potion record (ALCH without the food flag, ENIT's
+    second word, bit 2) with a restore health effect, the AlchRestoreHealth
+    family named by editor id the way Build-IngredientTable.js names them.
+    Asked once per record. A potion brewed at a lab has no record: #6407.
+  */
+  var healsSeen = {};
+  function healsHealth(baseId) {
+    baseId = Number(baseId) || 0;
+    if (!baseId) { return false; }
+    if (has(healsSeen, baseId)) { return healsSeen[baseId]; }
+    var heals = false;
+    var res = recordOf(baseId);
+    if (res && res.record && String(res.record.type || '') === 'ALCH') {
+      var enit = fieldOf(res, 'ENIT');
+      var flags = (enit && enit.length >= 8) ? (enit[4] | (enit[5] << 8) | (enit[6] << 16)) + enit[7] * 0x1000000 : 0;
+      var fields = res.record.fields || [];
+      for (var i = 0; !(flags & 2) && !heals && i < fields.length; i++) {
+        if (!fields[i] || String(fields[i].type) !== 'EFID') { continue; }
+        var d = fields[i].data || [];
+        if (d.length < 4) { continue; }
+        var local = (d[0] | (d[1] << 8) | (d[2] << 16)) + d[3] * 0x1000000;
+        var global = local;
+        try {
+          if (typeof res.toGlobalRecordId === 'function') { global = Number(res.toGlobalRecordId(local)) || local; }
+        } catch (e) { global = local; }
+        if (editorIdOf(recordOf(global)).indexOf('AlchRestoreHealth') === 0) { heals = true; }
+      }
+    }
+    healsSeen[baseId] = heals;
+    return heals;
   }
 
   /*
@@ -1285,9 +1577,20 @@
   };
   // The panel's rows, in order, and what each is called.
   var TREAT_ROWS = [
+    ['up', 'Help them up'], ['giveup', 'Give up'],
     ['cloth', 'Torn cloth'], ['bandage', 'Bandage'], ['splint', 'Splint'],
     ['poultice', 'Poultice'], ['remedy', 'Physicker\'s remedy'], ['set', 'Set the bone']
   ];
+  /*
+    The two rows only somebody down has (#7705): Help them up on somebody
+    else, Give up on yourself. Anywhere else they are left off the panel
+    rather than shown refused.
+  */
+  function rowFits(what, rec, self) {
+    if (what === 'up') { return !!rec.down && !self; }
+    if (what === 'giveup') { return !!rec.down && self; }
+    return true;
+  }
   // About 4 metres. The look prompt offers only somebody under the
   // crosshair, and the server measures again when the line arrives.
   var TREAT_REACH = 300;
@@ -1320,6 +1623,8 @@
 
   /* Whether anybody could tend anything on this record. */
   function needsCare(rec) {
+    // Somebody down is the first thing anybody near could tend (#4607).
+    if (rec.down) { return true; }
     for (var i = 0; i < rec.wounds.length; i++) {
       var w = rec.wounds[i];
       if (bandageHelps(w) || poulticeHelps(w) || (w.k === 'break' && !w.set)) { return true; }
@@ -1384,6 +1689,34 @@
     var self = doerId === targetId;
     var your = self ? 'your' : (nameOf(targetId) + '\'s');
     var by = self ? '' : nameOf(doerId);
+    /*
+      HELP THEM UP, with nothing in hand (#7705). injury.md: "Up, still
+      hurt, if someone stabilizes you". On main on 28 and 29 Nov eight people
+      went down and none got up, because every way up took a bandage, a
+      healing spell from somebody else or a potion. A hand up from anybody
+      near stands them at a quarter; their open wounds still bleed, which a
+      bandage or a healing spell stops.
+    */
+    if (what === 'up') {
+      if (self) { return { why: 'You cannot get yourself back up. Somebody near you has to.' }; }
+      if (!rec.down) { return { why: 'They are not down.' }; }
+      return { item: '', apply: function () {
+        rec.down = null;
+        return { line: 'You help ' + nameOf(targetId) + ' back to their feet.',
+                 them: by + ' helps you back to your feet.', up: true };
+      } };
+    }
+    /*
+      GIVE UP, on yourself (#7705): the death goes through now, the same wake
+      the clock gives (death.md: silence is the temple, with no new loss).
+    */
+    if (what === 'giveup') {
+      if (!self) { return { why: 'Only they can give up.' }; }
+      if (!rec.down) { return { why: 'You are not down.' }; }
+      return { item: '', apply: function () {
+        return { line: 'You give up, and wake at the temple.', them: '', giveUp: true };
+      } };
+    }
     if (what === 'cloth') {
       var bleeding = rec.wounds.filter(function (w) { return cutOrBite(w) && w.bleed; });
       if (!bleeding.length) { return { why: 'Nothing is bleeding.' }; }
@@ -1397,15 +1730,29 @@
     }
     if (what === 'bandage') {
       var wb = firstWound(rec, bandageHelps, function (w) { return cutOrBite(w) && w.bleed; });
-      if (!wb) { return { why: 'There is no open wound a bandage would help.' }; }
+      // A bandage stands somebody down back up (#4607), wound or none. Somebody
+      // else's: injury.md, "if someone stabilizes you".
+      var downed = !!rec.down && !self;
+      if (!wb && !downed) {
+        return { why: (rec.down && self) ? 'You cannot get yourself back up. Somebody near you has to.'
+                                         : 'There is no open wound a bandage would help.' };
+      }
       if (carried(doerId, 'bandage') < 1) { return { why: 'You carry no bandage. ' + TREAT.bandage.maker }; }
       return { item: 'bandage', apply: function () {
+        if (!wb) {
+          rec.down = null;
+          return { line: 'You bandage ' + nameOf(targetId) + ' and help them back up.',
+                   them: by + ' bandages you and helps you back up.', up: true };
+        }
         var bled = cutOrBite(wb) && wb.bleed;
         wb.bandage = true;
         if (cutOrBite(wb)) { wb.bleed = false; }
         var after = bled ? ' The bleeding stops.' : '';
-        return { line: 'You bandage ' + your + ' ' + wordFor(wb) + '.' + after,
-                 them: by + ' bandages your ' + wordFor(wb) + '.' + after };
+        var up = downed ? ' You help them back up.' : '';
+        var upThem = downed ? ' You are back on your feet.' : '';
+        if (downed) { rec.down = null; }
+        return { line: 'You bandage ' + your + ' ' + wordFor(wb) + '.' + after + up,
+                 them: by + ' bandages your ' + wordFor(wb) + '.' + after + upThem, up: downed };
       } };
     }
     if (what === 'splint') {
@@ -1509,7 +1856,11 @@
     write(targetId, rec);
     redraw(targetId);
     hlog(doerId.toString(16), 'tended', targetId.toString(16) + ':', what);
-    return { ok: true, line: said.line, them: self ? '' : said.them };
+    if (said.up) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
+    if (said.giveUp && !wake(targetId, 'gave up')) {
+      return { ok: false, line: 'The server could not let that through. You are still down.' };
+    }
+    return { ok: true, line: said.line, them: self ? '' : said.them, gaveUp: !!said.giveUp };
   }
 
   /* What the panel shows: the wounds, and each treatment with whether it can be done and why not. */
@@ -1521,12 +1872,15 @@
     var rows = [];
     for (var i = 0; i < TREAT_ROWS.length; i++) {
       var what = TREAT_ROWS[i][0];
+      if (!rowFits(what, rec, self)) { continue; }
       var p = dead ? { why: 'It is too late for that.' } : plan(doerId, targetId, rec, what, now);
       rows.push({ id: what, name: TREAT_ROWS[i][1], can: !p.why, why: p.why || '',
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
+    // How long until the wake, for the page to count down (#7705).
+    var down = (rec.down && !dead) ? { left: Math.max(0, rec.down.until - now) } : null;
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
-             lines: lines(rec, now), rows: rows, note: String(note || '') };
+             lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
   }
 
   var treatShownAt = 0;
@@ -1538,6 +1892,8 @@
       hlog('could not send the treatment panel to', actorId.toString(16) + ':', e);
     }
   }
+  /* Their own panel shut, when the down it was opened for is over (#7705). */
+  function closeTreat(actorId) { showTreat(actorId, { open: false, close: true }); }
 
   /*
     WHAT THE INVENTORY KEY, THE LOOK PROMPT AND THE PANEL SEND, as the words
@@ -1565,6 +1921,8 @@
       var r = treat(actorId, target, what);
       note = r.line;
       if (r.ok && r.them) { tell(target, r.them); }
+      // The wake has shut their panel (died, above).
+      if (r.gaveUp) { return note; }
     }
     showTreat(actorId, viewFor(actorId, target, note));
     return note;
@@ -1724,6 +2082,116 @@
   }
 
   /*
+    DOWN, ON THEIR OWN MACHINE (#4607). Once a change of the record: down
+    names each control it holds for this reason, turns them off, puts the
+    weapon away, says so in sp.storage.thornswoodDown and plays the bleedout
+    pose; up takes the reason off, gives each control back only when no
+    other reason still holds it (the cuffs name fighting the same way), says
+    so, and ends the pose. Only the server's record stands them up: the
+    script never ends the down on its own.
+
+    THE CRAWL STAYS, GETTING UP DOES NOT (#7705). Patrick, 30 Nov: "you
+    should be able to crawl just not get up, run, jump, use a weapon, magic",
+    and "the crawling animation thing we had before was great it's just
+    people could glitch it and get up". Walking in the bleedout pose is that
+    crawl, so walking stays theirs. What stood people up was everything else
+    left to them: only fighting was held. So these are held too:
+
+      sneaking   the sneak key, a change of stance;
+      activate   doors, chairs, beds and horses, each of which stands the
+                 body up into its own animation;
+
+    and the front plugin refuses, while sp.storage.thornswoodDown is set,
+    the animation events that take the body out of the pose: a jump, a
+    sprint, a change of stance, a stagger and a forced return to the default
+    state (thornswood-front.js, "held down"). It logs each one it refuses
+    once, so the session logs say which one people were using.
+
+    The pose is played again only after a load: a new interior cell or a
+    new worldspace. Crossing from one outdoor cell to the next is no load,
+    and playing the pose there threw a crawling body flat again. The flags
+    are disablePlayerControls' own order: movement, fighting, camera,
+    looking, sneaking, menus, activate, journal.
+  */
+  function downScript() {
+    return [
+      '(function(){',
+      '  var sp = ctx.sp, st = ctx.state, v = ctx.value;',
+      '  if (!st) { return; }',
+      '  function step(what, f) {',
+      '    try { f(); } catch (e) {',
+      '      var seen = st.thornswoodDownReported || (st.thornswoodDownReported = {});',
+      '      if (seen[what]) { return; }',
+      '      seen[what] = true;',
+      '      sp.printConsole("[thornswood] down: could not " + what + ": " + e);',
+      '    }',
+      '  }',
+      '  var HELD = ["fighting", "sneaking", "activate"];',
+      '  function reasons(c) {',
+      '    var held = sp.storage.thornswoodControlsHeld || {};',
+      '    return String(held[c] || "").split(",").filter(function (r) { return !!r; });',
+      '  }',
+      '  function name(c, list) {',
+      '    var held = sp.storage.thornswoodControlsHeld || {};',
+      '    if (list.length) { held[c] = list.join(","); } else { delete held[c]; }',
+      '    sp.storage.thornswoodControlsHeld = held;',
+      '  }',
+      '  function flags(free) {',
+      '    return [false, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
+      '  }',
+      '  var down = !!(v && v.down);',
+      '  var pc = sp.Game.getPlayer();',
+      '  if (!pc) { return; }',
+      '  var cell = pc.getParentCell();',
+      '  var where = 0;',
+      '  if (cell) {',
+      '    var ws = null;',
+      '    try { ws = cell.isInterior() ? null : pc.getWorldSpace(); } catch (e) { ws = null; }',
+      '    where = ws ? ("w" + ws.getFormID()) : ("c" + cell.getFormID());',
+      '  }',
+      '  var at = v ? v.at : 0;',
+      '  var actorId = v ? v.actorId : 0;',
+      '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
+      '    var was = !!st.thornswoodDown;',
+      '    st.thornswoodDownAt = at;',
+      '    st.thornswoodDownActorId = actorId;',
+      '    st.thornswoodDown = down;',
+      '    st.thornswoodDownWhere = where;',
+      '    sp.storage.thornswoodDown = down;',
+      '    if (down) {',
+      '      step("name the controls held", function () { HELD.forEach(function (c) { var r = reasons(c); if (r.indexOf("down") < 0) { r.push("down"); } name(c, r); }); });',
+      '      step("turn the controls off", function () { var all = {}; HELD.forEach(function (c) { all[c] = true; }); var f = flags(all); sp.Game.disablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); });',
+      '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
+      '      step("go down", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStart"); });',
+      '      return;',
+      '    }',
+      '    if (!was) { return; }',
+      '    var free = {};',
+      '    step("stop naming the controls held", function () { HELD.forEach(function (c) { var left = reasons(c).filter(function (r) { return r !== "down"; }); name(c, left); free[c] = !left.length; }); });',
+      '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
+      '    step("get up", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStop"); });',
+      '    return;',
+      '  }',
+      '  if (!down || !where || st.thornswoodDownWhere === where) { return; }',
+      '  st.thornswoodDownWhere = where;',
+      '  step("go down after a load", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStart"); });',
+      '})();'
+    ].join('\n');
+  }
+
+  try {
+    mp.makeProperty(DOWN_PROPERTY, {
+      // The owner's machine holds them; a neighbour sees the record, for the look prompt.
+      isVisibleByOwner: true,
+      isVisibleByNeighbors: true,
+      updateOwner: downScript(),
+      updateNeighbor: ''
+    });
+  } catch (e) {
+    // Already made by a previous load. The script cannot change until a restart, which a deploy is.
+  }
+
+  /*
     THE TREATMENT PANEL'S VIEW, seen by its owner only, handed to the page the
     way the repair panel's is; game/ui/thornswood-treat.js draws it, and a
     view with open set opens it. at moves on every send, so the key pressed
@@ -1839,8 +2307,11 @@
     read: read, write: write, step: step, tick: tick, bleedTick: bleedTick, bleedRate: bleedRate,
     stageOf: stageOf, lines: lines, chanceFor: chanceFor,
     forNeeds: forNeeds, burntWear: burntWear, wound: wound, burning: burning, settleQuietFires: settleQuietFires,
+    clearFireExposure: clearFireExposure,
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
+    DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
+    healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
     needsCare: needsCare, careOf: careOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel

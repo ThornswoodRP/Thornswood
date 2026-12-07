@@ -82,10 +82,31 @@ forms.forEach(function (f) {
   if (!forTeam) {
     yes(f + ' is for reports from outside, so it puts on triage', !!label && /"triage"/.test(label[1]));
     yes(f + ' uses none of the team\'s own words', !TEAM_WORDS.test(t.replace(/^description:.*$/m, '')) && !STAFF.test(t));
+    // A form that says which log to send, and offers the installer, names the
+    // installer's log too. The install is the launcher's first start and
+    // writes Profile\setup-log.txt (launcher/app/InstallWindow.cs), and
+    // somebody whose install broke has no launcher.log to give.
+    if (/\.log\b/.test(t) && /^\s+- The installer\s*$/m.test(t)) {
+      yes(f + ' offers the installer and names its log, Profile\\setup-log.txt', /Profile\\setup-log\.txt/.test(t));
+    }
   } else {
     yes(f + ' is for the team and puts on no triage label', !label || !/"triage"/.test(label[1]));
   }
 });
+
+// The crash form says where the game's own crash log is, as the help page
+// does: crash-*.log in Profile\MyGames\SKSE under the install folder, where
+// the launcher reads it (launcher/app/Files.cs, SkseLogDir), and that the
+// launcher's report zip goes to a Discord ticket, not into a public issue
+// (#4288).
+{
+  const crash = read(DIR + '/crash.yml') || '';
+  const help = read('site/data/help.md') || '';
+  yes('crash.yml names the newest crash log and its folder, Profile\\MyGames\\SKSE, the one help.md names (#4288)',
+      /newest crash log/.test(crash) && /crash-\(date and time\)\.log in Profile\\MyGames\\SKSE/.test(crash) && /Profile\\MyGames\\SKSE\\/.test(help));
+  yes('  and says the launcher\'s Build the report zip goes in a ticket in the Discord, as help.md does (#4288)',
+      /Build the report/.test(crash) && /ticket in the Discord/.test(crash) && /ticket in the Discord/.test(help));
+}
 
 // ------------------------------------------------------------ the pull request template
 const tpl = read('.github/pull_request_template.md') || '';
@@ -113,4 +134,4 @@ yes('the CODEOWNERS note above the rules is a few lines (' + note.length + ')', 
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

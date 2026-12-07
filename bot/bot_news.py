@@ -5,19 +5,26 @@ Part of the bot: bot.py loads it (#5357).
 """
 import asyncio
 import datetime
+import io
 import json
+import base64
 import os
 import re
+import shutil
+import subprocess
 import time
+from email.policy import HTTP as HEADER_POLICY
 
+import aiohttp
 import discord
 
-from bot_base import DATA_DIR, HERE
+from bot_base import CONTEXT, DATA_DIR, HERE
 from bot_core import SITE, _int_env, _state_read, _state_write, client, log
 from bot_task_text import strip_footer
 from bot_notices import _github_time
-from bot_pings import NEWS_PING_ROLE, ping_role
+from bot_pings import UPDATES_PING_ROLE, ping_role
 from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
+from bot_main_news import main_release_range
 
 
 # A release's news is posted when it is deployed, not when somebody remembers
@@ -26,9 +33,10 @@ from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
 # NEWS_DIR as news-<environment>.json (tools\DeployAgent\News.cs), a folder
 # only SYSTEM, Administrators and this bot's account read. Each pass reads
 # them and posts each tag not said yet: a dev release (every merge, to Dev,
-# Site or Discord bot) in the dev updates channel, by the id in
-# dev-channel.txt, and a main release in #news, by the id in news-channel.txt
-# (by id and never by name: there are two channels called news). One post a
+# Site or Discord bot) in #staff-news, by the id in
+# dev-channel.txt, and a main release in #updates, by the id in
+# news-channel.txt (by id and never by name). #updates was #news until
+# Patrick renamed it on 28 Nov 2026; the id, and the file, stayed. One post a
 # tag, however many environments it reached, written down in news-said.json.
 # Every release is posted (Patrick, 9 Nov: "still make an announcement"), so
 # the numbers in the channel never jump. One whose notes are empty, or the line
@@ -122,7 +130,7 @@ def news_plan(docs, state, now):
 # the site (and docs or tests) goes live on its merge, not to dev: its note
 # is kept out of the build Release's notes (scripts/release/
 # Collect-ReleaseNotes.ps1, by scripts/release/main-server-paths.json) and
-# posted here in #news, where main updates go, labelled Main Server (Patrick,
+# posted here in #updates, where main updates go, labelled Main Server (Patrick,
 # 12 Nov: "Those are live and not dev and should be put where main updates
 # go", "It should be labeled Main Server").
 AREAS = (
@@ -173,30 +181,63 @@ def is_main_server_change(files):
     return live
 
 
-_NOTE_LINE = re.compile(r'^\s*(\*\*)?Release note:(\*\*)?\s*(.*?)\s*$')
+# How a pull request's "Release note:" line is read is tools/ReleaseNotes/
+# NoteRules.cs, the one copy (#5354): PrNote.Read, which the "Release note"
+# check and Collect-ReleaseNotes.ps1 use. The bot has no reader of its own
+# (#6004). It asks that file, compiled by pwsh's Add-Type the way the
+# release scripts compile it, with every body on standard input as JSON, and
+# reads back one answer each. On the box the file is beside the bot
+# (Install-Bot.ps1 and App-Part.ps1 send it); in a checkout it is in tools.
+_READ_NOTES = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -LiteralPath $env:THORNSWOOD_NOTE_RULES
+$bodies = @([Console]::In.ReadToEnd() | ConvertFrom-Json)
+$answers = @(foreach ($b in $bodies) {
+    $n = [Thornswood.ReleaseNotes.PrNote]::Read([string]$b)
+    [ordered]@{ found = $n.Found; none = $n.None; headline = $n.Headline; details = @($n.Details) }
+})
+ConvertTo-Json -InputObject $answers -Depth 4 -Compress
+"""
 
 
-def pr_release_note(body):
-    """(headline, [details]) of a pull request body's Release note line, as
-       PrNote.Read in tools/ReleaseNotes/NoteRules.cs reads it, or None for
-       none or no line."""
-    text = re.sub(r'(?s)<!--.*?-->', '', str(body or ''))
-    lines = re.split(r'\r?\n', text)
-    for i, line in enumerate(lines):
-        m = _NOTE_LINE.match(line)
-        if not m:
-            continue
-        head = m.group(3).strip()
-        if not head or re.match(r'(?i)^none\.?$', head):
-            return None
-        details = []
-        for nxt in lines[i + 1:]:
-            if re.match(r'^\s*-\s+\S', nxt):
-                details.append(nxt.strip())
-            else:
-                break
-        return head, details
+def note_rules_file():
+    """NoteRules.cs beside the bot, or in the checkout's tools; None without."""
+    for path in (os.path.join(HERE, 'NoteRules.cs'),
+                 os.path.join(os.path.dirname(HERE), 'tools', 'ReleaseNotes', 'NoteRules.cs')):
+        if os.path.isfile(path):
+            return path
     return None
+
+
+def _pwsh():
+    return shutil.which('pwsh') or r'C:\Program Files\PowerShell\7\pwsh.exe'
+
+
+def pr_release_notes(bodies):
+    """For each pull request body, (headline, [details]) of its Release note
+       line as PrNote.Read in tools/ReleaseNotes/NoteRules.cs reads it, or
+       None for none or no line. Raises when the rules cannot be asked, so
+       the release is tried again next pass."""
+    bodies = [str(b or '') for b in bodies]
+    if not bodies:
+        return []
+    rules = note_rules_file()
+    if not rules:
+        raise RuntimeError('NoteRules.cs is not beside the bot, so no release note can be read')
+    script = base64.b64encode(_READ_NOTES.encode('utf-16-le')).decode('ascii')
+    env = dict(os.environ, THORNSWOOD_NOTE_RULES=rules)
+    done = subprocess.run([_pwsh(), '-NoProfile', '-NonInteractive', '-EncodedCommand', script],
+                          input=json.dumps(bodies).encode('utf-8'), capture_output=True,
+                          env=env, timeout=120)
+    if done.returncode != 0:
+        raise RuntimeError('the release note rules did not answer: '
+                           + done.stderr.decode('utf-8', 'replace').strip()[-400:])
+    answers = json.loads(done.stdout.decode('utf-8'))
+    if not isinstance(answers, list) or len(answers) != len(bodies):
+        raise RuntimeError('the release note rules gave %r answers for %d bodies'
+                           % (len(answers) if isinstance(answers, list) else answers, len(bodies)))
+    return [(a['headline'], list(a.get('details') or []))
+            if a.get('found') and not a.get('none') else None for a in answers]
 
 
 def _version(tag):
@@ -208,6 +249,41 @@ def _cut(body):
         cut = body[:4000].rsplit('\n', 1)[0]
         body = (cut if cut else body[:4000]).rstrip() + '\n...'
     return body
+
+
+def news_picture(line):
+    """One captioned first-party screenshot, matching the site and launcher."""
+    m = re.fullmatch(r'!\[([^\]\r\n]{1,160})\]\((https://thornswood\.net/news-[a-z0-9][a-z0-9-]{0,119}\.(?:png|jpg|webp))\)', line)
+    if not m:
+        return None
+    # ECMAScript's trim set, shared with the native and browser parsers.
+    alt = m[1].strip('\u0009\u000a\u000b\u000c\u000d \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff')
+    if not alt or len(m[1].encode('utf-16-le', errors='surrogatepass')) > 320 or re.search(r'[\x00-\x1f\x7f]', alt):
+        return None
+    return {'url': m[2], 'alt': alt}
+
+
+def _news_literal(text):
+    # Keep backticks themselves outside the code spans rather than replacing
+    # them. Everything else, including links and Discord tags, stays literal.
+    return '\\`'.join('`' + part + '`' if part else '' for part in text.split('`'))
+
+
+def _news_picture_lines(lines):
+    image, rest = None, []
+    for line in lines:
+        said = line.strip()
+        bullet = said.startswith('- ')
+        if bullet:
+            said = said[2:].strip()
+        picture = news_picture(said) if bullet and image is None else None
+        if picture:
+            image = picture
+        else:
+            # Invalid image notation is literal, never a masked external
+            # link or a spoiler. A code span also stops URL auto-linking.
+            rest.append(_news_literal(line) if '![' in said else line)
+    return image, rest
 
 
 def news_post_parts(channel, doc, areas=None):
@@ -234,18 +310,64 @@ def news_post_parts(channel, doc, areas=None):
     if areas:
         footer.append(', '.join(areas))
     footer.append('build ' + _version(tag))
+    image, rest = _news_picture_lines(rest)
     return {'title': title, 'description': _cut('\n'.join(rest).strip()),
+            'image': image,
             'footer': ' \u00b7 '.join(footer),
             'color': DEV_COLOUR if dev else MAIN_COLOUR,
             'author': 'Thornswood dev' if dev else 'Thornswood',
             'at': _github_time(doc.get('deployedUtc'))}
 
 
+def main_news_parts(doc, history):
+    """Use the entire promotion range. Large updates get a single text attachment."""
+    parts = news_post_parts('main', doc)
+    previous = history['previous']
+    if history['kind'] != 'forward' or not previous:
+        return parts
+
+    sections = []
+    for release in reversed(history['releases']):
+        body = strip_footer(str(release.get('body') or '')).strip()
+        if body and body != NEWS_QUIET and not NEWS_WAS_NOTHING.match(body):
+            image, lines = _news_picture_lines(body.splitlines())
+            if image:
+                lines.append('Screenshot: ' + image['url'])
+            sections.append((_version(release['tag_name']), '\n'.join(lines)))
+    if not sections:
+        return parts
+
+    label = 'Changes since Main ' + _version(previous)
+    sections_text = ['**%s**\n%s' % section for section in sections]
+    parts['title'] = 'Main update ' + _version(doc['tag'])
+    description = label + '\n\n' + '\n\n'.join(sections_text)
+    if len(description.encode('utf-16-le')) <= 7800:
+        parts['description'] = description
+        return parts
+
+    highlights = []
+    budget = 3400
+    for _version_text, section in sections:
+        headline = '- ' + section.splitlines()[0].lstrip('- ')
+        width = len(headline.encode('utf-16-le')) // 2 + 1
+        if width > budget:
+            break
+        highlights.append(headline)
+        budget -= width
+    parts['description'] = (label + '. Open the attached file for the full notes.\n\n'
+                            + '\n'.join(highlights))
+    parts['full_notes'] = (parts['title'] + '\n' + label + '\n\n'
+                           + '\n\n'.join('%s\n%s' % section for section in sections))
+    return parts
+
+
 def main_server_parts(note, areas, at=None):
-    """A Main Server change's post in #news: its headline, its lines, and
+    """A Main Server change's post in #updates: its headline, its lines, and
        the footer "Main Server · Discord"."""
     head, details = note
+    image, details = _news_picture_lines(details)
     return {'title': head[:250], 'description': _cut('\n'.join(details)),
+            'image': image,
             'footer': ' \u00b7 '.join(['Main Server'] + ([', '.join(areas)] if areas else [])),
             'color': MAIN_COLOUR, 'author': 'Thornswood', 'at': at}
 
@@ -256,7 +378,8 @@ def release_about(tag, get=None):
        Server changes that have a note}. The pull requests are the merges
        since the published build Release before it, as
        Collect-ReleaseNotes.ps1 reads them. None for a tag that is not a
-       build-1.3.<n>. Raises when GitHub does not answer."""
+       build-1.3.<n>. Raises when GitHub does not answer, or when the
+       release note rules cannot be asked (pr_release_notes)."""
     get = get or _github_get
     m = TAG_NUMBER.match(str(tag or '').strip())
     if not m:
@@ -289,11 +412,11 @@ def release_about(tag, get=None):
             if len(got) < 100:
                 break
         if is_main_server_change(files):
-            note = pr_release_note(pr.get('body'))
-            if note:
-                live.append((number, note, areas_of(files)))
+            live.append((number, pr.get('body'), areas_of(files)))
         else:
             areas.update(areas_of(files))
+    notes = pr_release_notes([body for _n, body, _a in live])
+    live = [(number, note, where) for (number, _b, where), note in zip(live, notes) if note]
     return {'areas': [a for a in AREA_ORDER if a in areas], 'live': live}
 
 
@@ -302,7 +425,7 @@ def _keep_newest(mine):
         mine.pop(old, None)
 
 
-async def news_once(state, docs, send, save, now=None, about=None):
+async def news_once(state, docs, send, save, now=None, about=None, main_range=None):
     """
     One pass. send(channel, parts) posts and gives the message or None.
     state is news-said.json's dict, changed in place; save(state) after each
@@ -312,9 +435,12 @@ async def news_once(state, docs, send, save, now=None, about=None):
 
     about(tag), when given, is release_about's answer for a tag, or None when
     GitHub could not say: the dev post's footer names the areas from it, and
-    each Main Server change it names is posted in #news once (said['live-pr']
+    each Main Server change it names is posted in #updates once (said['live-pr']
     by pull request), a tag written down in said['live'] when all of them
     are. A tag GitHub could not say is tried again next pass.
+
+    main_range(doc) supplies curated notes from the last successful Main
+    deployment. A missing range never records the update as announced.
     """
     now = time.time() if now is None else now
     said = state.setdefault('said', {})
@@ -325,9 +451,16 @@ async def news_once(state, docs, send, save, now=None, about=None):
         tag = str(doc.get('tag')).strip()
         rec = {'at': int(now), 'how': how}
         if how == 'post':
-            info = await about(tag) if (about and channel == 'dev') else None
-            msg = await send(channel, news_post_parts(channel, doc,
-                                                      (info or {}).get('areas')))
+            if main_range and channel == 'main' and TAG_NUMBER.fullmatch(tag):
+                history = await main_range(doc)
+                if history is None:
+                    stuck.add(channel)
+                    continue
+                parts = main_news_parts(doc, history)
+            else:
+                info = await about(tag) if (about and channel == 'dev') else None
+                parts = news_post_parts(channel, doc, (info or {}).get('areas'))
+            msg = await send(channel, parts)
             if msg is None:
                 stuck.add(channel)
                 continue
@@ -376,9 +509,21 @@ async def news_once(state, docs, send, save, now=None, about=None):
     return done
 
 
+async def _news_picture_ready(image):
+    """Do not announce a screenshot before the site has deployed its file."""
+    timeout = aiohttp.ClientTimeout(total=8, ceil_threshold=9)
+    async with aiohttp.ClientSession(timeout=timeout, cookie_jar=aiohttp.DummyCookieJar()) as session:
+        async with session.head(image['url'], allow_redirects=False, ssl=CONTEXT,
+                                headers={'User-Agent': 'ThornswoodNews/1'}) as response:
+            types = response.headers.getall('Content-Type', [])
+            kind = HEADER_POLICY.header_factory('Content-Type', types[0]) if len(types) == 1 else None
+            return (response.status == 200 and str(response.url) == image['url'] and kind is not None
+                    and not kind.defects and kind.content_type in ('image/png', 'image/jpeg', 'image/webp'))
+
+
 async def _news_send(channel, parts, said_once):
     cid = DEV_NEWS_ID if channel == 'dev' else MAIN_NEWS_ID
-    where = 'the dev updates channel' if channel == 'dev' else '#news'
+    where = '#staff-news' if channel == 'dev' else '#updates'
     ch = client.get_channel(cid) if cid else None
     if ch is None:
         if channel not in said_once:
@@ -388,20 +533,45 @@ async def _news_send(channel, parts, said_once):
                    % ('dev-channel.txt' if channel == 'dev' else 'news-channel.txt')))
             said_once.add(channel)
         return None
+    if parts.get('image'):
+        deadline = time.monotonic() + 8
+        try:
+            ready = await asyncio.wait_for(_news_picture_ready(parts['image']), timeout=8)
+        except Exception as ex:
+            if channel not in said_once:
+                log('news: screenshot unavailable (%s); the %s post waits for the site' % (type(ex).__name__, channel))
+            said_once.add(channel)
+            return None
+        if not ready or time.monotonic() >= deadline:
+            if channel not in said_once:
+                log('news: screenshot is not served as an image yet; the %s post waits for the site' % channel)
+            said_once.add(channel)
+            return None
     logo = SITE + '/logo.png'
     e = discord.Embed(title=parts['title'], url=SITE + '/news',
                       description=parts['description'], color=parts['color'])
     e.set_author(name=parts['author'], url=SITE, icon_url=logo)
     e.set_thumbnail(url=logo)
     e.set_footer(text=parts['footer'], icon_url=logo)
+    if parts.get('image'):
+        e.set_image(url=parts['image']['url'])
+        caption = _news_literal(parts['image']['alt'])
+        e.add_field(name='Screenshot', value=caption + '\n[Open full screenshot](' + parts['image']['url'] + ')', inline=False)
     if parts.get('at'):
         e.timestamp = datetime.datetime.fromtimestamp(parts['at'], datetime.timezone.utc)
-    # A post in #news pings News Pings, the role its button in #welcome
-    # promises (bot_pings.py); nothing pinged it before 12 Nov 2026. The dev
-    # channel pings nobody.
-    role = ping_role(getattr(ch, 'guild', None), NEWS_PING_ROLE) if channel != 'dev' else None
+    # A post pings Updates Pings (News Pings until 28 Nov 2026), the role its
+    # button in #welcome promises (bot_pings.py); nothing pinged it before
+    # 12 Nov 2026. #staff-news, the staff side of #updates, pings it too, so staff who took the role hear of
+    # a dev release the way everybody hears of a main one (Patrick, 15 Nov
+    # 2026). Only staff see #staff-news, so only staff are pinged there.
+    role = ping_role(getattr(ch, 'guild', None), UPDATES_PING_ROLE)
+    attachment = None
+    if parts.get('full_notes'):
+        filename = 'main-' + parts['footer'].rsplit(' ', 1)[-1] + '-notes.txt'
+        attachment = discord.File(io.BytesIO(parts['full_notes'].encode('utf-8')), filename=filename)
     try:
         msg = await ch.send(content=role.mention if role else None, embed=e,
+                            **({'file': attachment} if attachment else {}),
                             allowed_mentions=discord.AllowedMentions(
                                 everyone=False, users=False,
                                 roles=[role] if role else False))
@@ -410,6 +580,9 @@ async def _news_send(channel, parts, said_once):
             log('news: could not post in %s: %s' % (where, type(ex).__name__))
             said_once.add(channel)
         return None
+    finally:
+        if attachment:
+            attachment.close()
     said_once.discard(channel)
     return msg
 
@@ -443,6 +616,18 @@ async def watch_release_news():
         said_once.discard('about')
         known[tag] = info or {'areas': [], 'live': []}
         return known[tag]
+    async def main_range(doc):
+        try:
+            history = await loop.run_in_executor(None, main_release_range, doc)
+        except Exception as e:
+            if 'main-range' not in said_once:
+                log('news: Main update %s awaits its release history (%s)'
+                    % (doc['tag'], pass_failure(e)))
+                said_once.add('main-range')
+            return None
+        said_once.discard('main-range')
+        return history
+
     while not client.is_closed():
         try:
             docs = await loop.run_in_executor(None, news_docs)
@@ -468,7 +653,7 @@ async def watch_release_news():
                 said_once.discard('folder')
                 done = await news_once(
                     state, docs, lambda c, p: _news_send(c, p, said_once),
-                    lambda s: _state_write(NEWS_SAID, s), about=about)
+                    lambda s: _state_write(NEWS_SAID, s), about=about, main_range=main_range)
                 for channel, tag, how in done:
                     log('news: %s %s (%s)' % (tag, 'posted' if how == 'post' else
                                               'not posted: ' + how, channel))

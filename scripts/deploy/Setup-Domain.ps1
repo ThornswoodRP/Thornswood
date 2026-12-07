@@ -88,6 +88,8 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here 'ServiceAccount.ps1')
 # The hold it writes while it has Caddy stopped (#5155).
 . (Join-Path $Here '..\vps\ServerHold.ps1')
+# The docs site started again on loopback, waited for (#4147).
+. (Join-Path $Here 'SiteRestart.ps1')
 # Where the box keeps its firewall rules, and the refresh that makes the
 # firewall take a change to them (#3896).
 . (Join-Path $Here '..\vps\BoxFirewall.ps1')
@@ -173,7 +175,7 @@ foreach ($need in @('Strict-Transport-Security', 'X-Content-Type-Options', 'Refe
 }
 $cfg64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($caddyfile))
 
-Remote @"
+$caddySaid = @(Remote @"
 `$ErrorActionPreference = 'Stop'
 `$dir = '$caddyWin'
 $(Get-ThornswoodLockedFolderScript $caddyWin)
@@ -209,16 +211,18 @@ if (-not (Test-Path (Join-Path `$dir 'caddy.exe'))) {
 # A Caddyfile already on the box is kept beside the new one before it is
 # replaced, so a route somebody added by hand can be put back.
 `$cf = Join-Path `$dir 'Caddyfile'
-`$bytes = [Convert]::FromBase64String('$cfg64')
-if (Test-Path -LiteralPath `$cf) {
-  `$old = [IO.File]::ReadAllBytes(`$cf)
-  if ([Convert]::ToBase64String(`$old) -ne '$cfg64') {
-    `$keep = `$cf + '.before-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-    Copy-Item -LiteralPath `$cf -Destination `$keep -Force
-    'the Caddyfile that was there is kept as ' + (Split-Path -Leaf `$keep)
+try {
+  `$bytes = [Convert]::FromBase64String('$cfg64')
+  if (Test-Path -LiteralPath `$cf) {
+    `$old = [IO.File]::ReadAllBytes(`$cf)
+    if ([Convert]::ToBase64String(`$old) -ne '$cfg64') {
+      `$keep = `$cf + '.before-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+      Copy-Item -LiteralPath `$cf -Destination `$keep -Force
+      'the Caddyfile that was there is kept as ' + (Split-Path -Leaf `$keep)
+    }
   }
-}
-[IO.File]::WriteAllBytes(`$cf, `$bytes)
+  [IO.File]::WriteAllBytes(`$cf, `$bytes)
+} catch { throw ('Could not write the Caddyfile: ' + `$_.Exception.Message) }
 'Caddyfile written, from scripts\deploy\Caddyfile'
 
 # The web rules live in the box's own policy store, the only one the firewall
@@ -234,19 +238,32 @@ $(Get-ThornswoodFirewallScript)
 foreach (`$p in 80,443) {
   `$n = 'Thornswood Web ' + `$p
   if (-not (Get-NetFirewallRule -PolicyStore ActiveStore -DisplayName `$n -EA SilentlyContinue)) {
-    New-NetFirewallRule -PolicyStore localhost -DisplayName `$n -Direction Inbound -Protocol TCP ``
-      -LocalPort `$p -Action Allow | Out-Null
+    try {
+      New-NetFirewallRule -PolicyStore localhost -DisplayName `$n -Direction Inbound -Protocol TCP ``
+        -LocalPort `$p -Action Allow -ErrorAction Stop | Out-Null
+    } catch { throw ('Could not open TCP port ' + `$p + ': ' + `$_.Exception.Message) }
     `$fwMade++
     'opened ' + `$p + ' to any address. Once the name is behind Cloudflare, Set-WebFirewall.ps1 takes it to Cloudflare''s ranges only (#2995)'
   }
 }
 if (`$fwMade) { Sync-ThornswoodFirewall }
-"@ | ForEach-Object { "  $_" }
+"@)
+$caddyRc = $LASTEXITCODE
+$caddySaid | ForEach-Object { "  $_" }
+# A Caddy folder the box could not lock stops the run there, and the box's
+# script stopped at the lock, so no caddy.exe or Caddyfile went into it (#4212).
+$lockFailed = Get-ThornswoodLockFailure $caddySaid
+if ($lockFailed) { throw ('The box could not lock ' + $caddyWin + ', so nothing was put in it and the run stops here. The next run locks it again: ' + $lockFailed) }
+
+if ($caddyRc -ne 0) {
+  Write-Host "Caddy setup failed (remote exit $caddyRc). The lines above say why. No restart was requested." -ForegroundColor Red
+  exit 1
+}
 
 # The docs site moves to loopback, so 3001 is no longer a plain HTTP way in.
 Write-Host ''
 Write-Host 'Closing port 3001 to the outside...'
-Remote @"
+$docsSaid = @(Remote @"
 `$ErrorActionPreference = 'Continue'
 $(Get-ThornswoodFirewallScript)
 if (Get-NetFirewallRule -PolicyStore localhost -DisplayName 'Thornswood Docs' -EA SilentlyContinue) {
@@ -259,13 +276,16 @@ if (Get-NetFirewallRule -PolicyStore localhost -DisplayName 'Thornswood Docs' -E
 # set here took that off at every run.
 [Environment]::SetEnvironmentVariable('THORNSWOOD_DOCS_LOCAL','1','Machine')
 
-Get-CimInstance Win32_Process |
-  Where-Object { `$_.Name -eq 'node.exe' -and `$_.CommandLine -like '*Thornswood-Docs*' } |
-  ForEach-Object { Stop-Process -Id `$_.ProcessId -Force -EA SilentlyContinue }
-Start-Sleep -Seconds 1
-Start-ScheduledTask -TaskName 'Thornswood Docs' -EA SilentlyContinue
-'docs restarted on loopback'
-"@ | ForEach-Object { "  $_" }
+# Started again on loopback, the old site waited for until it has exited and
+# the new one until it answers (SiteRestart.ps1, #4147).
+$(Get-ThornswoodSiteRestartScript -Script 'Setup-Domain.ps1')
+Restart-ThornswoodSite -Root '$rootWin' -Why 'moving the docs site onto loopback'
+"@)
+$docsSaid | ForEach-Object { "  $_" }
+if (-not @($docsSaid | Where-Object { "$_" -eq 'site restarted' }).Count) {
+  Write-Host 'The docs site did not come back on loopback. The lines above say why. Caddy was not restarted onto the new Caddyfile.' -ForegroundColor Red
+  exit 1
+}
 
 }
 
@@ -313,10 +333,22 @@ if ((Test-Path -LiteralPath `$kept) -and -not (Test-Path -LiteralPath (Join-Path
 
 # Held from the stop until it is started again (#5155, ServerHold.ps1), so
 # the watchdog does not start the old Caddy in the middle.
+# Each caddy is opened before anything is asked to stop and waited for until
+# it has exited (StopAndMove.ps1, #2928), so the new one finds 443 free
+# (#4147: until 30 Nov this only asked Windows to end it and went on).
+$(Get-ThornswoodProcessWaitScript)
 $(Get-ThornswoodHoldScript -Script 'Setup-Domain.ps1')
+`$held = @(Get-ThornswoodProcessHeld @(Get-Process caddy -EA SilentlyContinue | ForEach-Object { `$_.Id }))
+`$ThornswoodNotHeld
 Set-ThornswoodHold -Target 'Thornswood Web' -Why 'putting Caddy on its new task and settings' -By `$HoldBy
 Stop-ScheduledTask -TaskName 'Thornswood Web' -EA SilentlyContinue
-Get-Process caddy -EA SilentlyContinue | Stop-Process -Force -EA SilentlyContinue
+foreach (`$p in `$held) { 'stopped caddy, pid ' + `$p.Id }
+Stop-ThornswoodProcessHeld `$held
+if (`$ThornswoodNotHeld.Count -or `$ThornswoodStillRunning.Count) {
+  Clear-ThornswoodHold -Target 'Thornswood Web'
+  'CADDY DID NOT STOP, so it was not moved or started again. The watchdog starts the task once it has.'
+  exit 1
+}
 
 `$a = New-ScheduledTaskAction -Execute `$exe ``
       -Argument 'run --config Caddyfile' -WorkingDirectory `$dir
@@ -355,7 +387,7 @@ Get-Process caddy -EA SilentlyContinue | Stop-Process -Force -EA SilentlyContinu
 # 2, measured on the VPS on 5 October, and in the kernel trace of 4 October
 # 17:18 its reads took a median of 47 ms, held back the way the game
 # server's were (#1931). 4 gives Normal, I/O priority 2 and memory priority
-# 5, what the services on the box run at. tests\test-service-task-priority.ps1
+# 5, what the services on the box run at. scripts\tests\test-service-task-priority.ps1
 # measures all three.
 `$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries ``
       -DontStopIfGoingOnBatteries -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) ``
@@ -415,11 +447,22 @@ if (`$chk) {
 }
 
 Start-ScheduledTask -TaskName 'Thornswood Web'
-# The first start asks Let's Encrypt for a certificate, which takes a moment.
-Start-Sleep -Seconds 12
+# Up once a caddy listens on 443, which it does as soon as it has read the
+# Caddyfile. A certificate it still has to ask Let's Encrypt for comes after
+# that, in the background, and the end of this script says the first load
+# can wait on it. Until 30 Nov this slept 12 seconds for the certificate and
+# then called any caddy process up, which no certificate decided (#4147).
+`$until = (Get-Date).AddSeconds(60)
+`$on = `$null
+while (-not `$on -and (Get-Date) -lt `$until) {
+  foreach (`$c in @(Get-Process caddy -EA SilentlyContinue)) {
+    if (@(Get-NetTCPConnection -LocalPort 443 -State Listen -EA SilentlyContinue | Where-Object { `$_.OwningProcess -eq `$c.Id }).Count) { `$on = `$c }
+  }
+  if (-not `$on) { Start-Sleep -Milliseconds 500 }
+}
 Clear-ThornswoodHold -Target 'Thornswood Web'
-`$p = Get-Process caddy -EA SilentlyContinue
-if (`$p) { 'caddy up, pid ' + `$p.Id } else { 'CADDY DID NOT START'; exit 1 }
+if (`$on) { 'caddy up, pid ' + `$on.Id + ', listening on 443' }
+else { 'CADDY DID NOT START: no caddy listened on 443 within 60 seconds of the start. Its task is ' + (Get-ScheduledTask -TaskName 'Thornswood Web').State; exit 1 }
 "@
 
 # Get-ThornswoodDetachedRun (Send-Script.ps1) writes it on the box and

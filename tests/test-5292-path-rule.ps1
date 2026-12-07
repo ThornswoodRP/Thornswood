@@ -4,7 +4,7 @@
       pwsh -NoProfile -File .\tests\test-5292-path-rule.ps1
 
   Issue #5292: a pull request that changes only docs, the site or the bot
-  starts no Windows job. The checks of the tree that need no Windows run in
+  starts no Windows launcher job. The independent bot suite (#5958) still runs. The checks of the tree that need no Windows run in
   build.yml's job "Tree checks" on Linux for every change; the pick says
   whether the job "Launcher builds" has anything to check
   (scripts\dev\Launcher-Reach.ps1), and when it has not, that job still runs,
@@ -66,7 +66,9 @@ $pick = Get-Job $build 'pick'
 # MSBuild check (test-498-msbuild.ps1) went; the publish took their place.
 # Since #5524 the published exe is started for real after the publish.
 # Since #5988 .NET goes on the work drive, its SDK from main's cache, first.
-$want = @('Say why there is nothing to build', 'Put .NET and NuGet''s packages on the work drive', 'Take the .NET SDK from main''s cache', 'Publish the native launcher', 'Start the native launcher', 'Build the ship root tool',
+# Since #4166 each step that runs an action has a name of its own too.
+$want = @('Say why there is nothing to build', 'Check out the code', 'Set up Node', 'Set up Python', 'Put .NET and NuGet''s packages on the work drive',
+    'Take the .NET SDK from main''s cache', 'Set up .NET', 'Publish the native launcher', 'Start the native launcher', 'Build the ship root tool',
     'Write down the tree these checks passed on')
 $have = Get-StepNames $launcher
 Yes ('the job "Launcher builds" has exactly the step that says why there is nothing to build, the steps that need Windows, and the note (' + ($have -join '; ') + ')') (($have -join '|') -eq ($want -join '|'))
@@ -95,19 +97,20 @@ $runs += @([regex]::Matches($launcher, '(?m)(scripts\\release\\ShipRoot\\ShipRoo
 $runs += @([regex]::Matches($launcher, '(?m)^\s*(?:&\s*)?\.\\(scripts\\\S+\.ps1)') | ForEach-Object { $_.Groups[1].Value.Replace('\', '/') })
 $unlisted = @($runs | Where-Object { $_ -notin $reads })
 Yes ('  and every script or project the job runs is one of those (' + ($runs -join ', ') + ')') ($runs.Count -ge 4 -and -not $unlisted.Count)
-Yes 'the writing check''s harness runs in Tree checks for every change too' ($checks -match "foreach \(\`$n in 'test-check-words\.ps1', 'test-note-rules\.ps1', 'test-ship-check-words\.ps1'\)")
-Yes 'Tree checks is on Linux and always runs, once "tested" found no green pull request build' ($checks -match '(?m)^    runs-on: ubuntu-latest$' -and $checks -match "(?m)^    needs: tested\n    if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.run == '' \}\}$")
+Yes 'the writing check''s harness runs in Tree checks for every change too' ($checks -match "foreach \(\`$n in 'tests/test-check-words\.ps1', 'scripts/tests/test-note-rules\.ps1', 'tests/test-ship-check-words\.ps1'\)")
+Yes 'Tree checks is on Linux and always runs, once "tested" found no green pull request build and the pick laid the content build it reads (#7115)' ($checks -match '(?m)^    runs-on: ubuntu-latest$' -and $checks -match "(?m)^    needs: \[tested, pick\]\n    if: \$\{\{ !cancelled\(\) && needs\.tested\.outputs\.run == '' && needs\.pick\.result == 'success' \}\}$")
 $code = ($checks -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n"
 Yes '  and none of its steps needs Windows: no Windows PowerShell, no MSBuild, no backslash path handed to node' ($code -notmatch 'shell: powershell|Find-MSBuild|\bmsbuild\b|node\s+\S*\\|Scripts\\python\.exe')
 Yes 'the pick runs Launcher-Reach.ps1 with the base, and hands on launcher=' ($pick -match '(?m)^      launcher: \$\{\{ steps\.reach\.outputs\.launcher \}\}$' -and $pick -match '(?m)^          ./scripts/dev/Launcher-Reach\.ps1 -Base \$env:BASE$' -and $pick -match '(?m)^          BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}$')
 $prResult = Get-Job $pr 'result'
-Yes 'Build check result needs the pick, the tree checks, the launcher build and the gate on both platforms' ($prResult -match '(?m)^    needs: \[pick, checks, launcher, gate, gate-linux\]$')
+Yes 'Build check result needs the pick, the tree checks, the launcher build and the gate on both platforms' ($prResult -match '(?m)^    needs: \[pick, checks, launcher, gate, gate-linux, bot\]$')
 
 # ---- 2. Build check result's script, run --------------------------------------
 $script = ''
 $m = [regex]::Match($prResult, '(?ms)^        run: \|\n(.*)\z')
 if ($m.Success) { $script = (($m.Groups[1].Value -split "`n") | ForEach-Object { $_ -replace '^          ', '' }) -join "`n" }
-$bash = Get-Command bash -ErrorAction SilentlyContinue
+$bash = Get-Command 'C:\Program Files\Git\bin\bash.exe' -ErrorAction SilentlyContinue
+if (-not $bash) { $bash = Get-Command bash -ErrorAction SilentlyContinue }
 if (-not $script) { Yes 'Build check result has a script to run' $false }
 elseif (-not $bash) { Write-Host 'SKIP  Build check result''s script: no bash here, which GitHub''s ubuntu-latest runs it with' }
 else {
@@ -138,13 +141,23 @@ else {
             @('a Linux share failed', 'success', 'success', 'success', 'success', 'true', '[1]', 'failure', '[1]', 1),
             @('a Linux share was cancelled', 'success', 'success', 'success', 'success', 'true', '[1]', 'cancelled', '[1]', 1))
         foreach ($c in $cases) {
+            $env:BOT = 'success'
             $env:PICK = $c[1]; $env:CHECKS = $c[2]; $env:BUILD = $c[3]; $env:GATE = $c[4]; $env:REACHES_LAUNCHER = $c[5]; $env:SHARES = $c[6]; $env:GATE_LINUX = $c[7]; $env:LINUX_SHARES = $c[8]
-            $null = & bash $file 2>&1
+            $null = & $bash $file 2>&1
             $rc = $LASTEXITCODE
             Yes ("Build check result: {0}: {1}" -f $c[0], $(if ($c[9] -eq 0) { 'passes' } else { 'fails' })) ($rc -eq $c[9])
         }
+        # Run the real generated aggregate, with every old job green. An old
+        # successful result without the new bot job must not be enough.
+        $env:PICK = $env:CHECKS = $env:BUILD = $env:GATE = $env:GATE_LINUX = 'success'
+        $env:SHARES = $env:LINUX_SHARES = '[1]'
+        foreach ($state in 'failure', 'cancelled', 'skipped', '') {
+            $env:BOT = $state
+            $null = & $bash $file 2>&1
+            Yes ("Build check result rejects bot result '{0}'" -f $state) ($LASTEXITCODE -ne 0)
+        }
     } finally {
-        foreach ($n in 'PICK', 'CHECKS', 'BUILD', 'GATE', 'REACHES_LAUNCHER', 'SHARES', 'GATE_LINUX', 'LINUX_SHARES') { Remove-Item -LiteralPath "Env:$n" -ErrorAction SilentlyContinue }
+        foreach ($n in 'PICK', 'CHECKS', 'BUILD', 'GATE', 'REACHES_LAUNCHER', 'SHARES', 'GATE_LINUX', 'LINUX_SHARES', 'BOT') { Remove-Item -LiteralPath "Env:$n" -ErrorAction SilentlyContinue }
         Remove-Item -LiteralPath $scratch0 -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

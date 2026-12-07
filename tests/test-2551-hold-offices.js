@@ -9,7 +9,7 @@
     - If two accounts hold the same Jarl role, neither acts as Jarl until staff
       fix it, and staff are told which accounts clash.
     - Each hold has "<Hold> Court", "Steward of <Hold>" and "Guard of <Hold>"
-      (bot/Build-Discord.py; bot/tests/test-2551-hold-offices.py holds the roles and
+      (bot/Apply-Discord.py; bot/tests/test-2551-hold-offices.py holds the roles and
       the bot's panel).
     - That hold's Jarl gives and takes those three. In the game the Office
       page asks the site, and the bot's account sets the role, so the role
@@ -35,13 +35,14 @@ const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { Readable } = require('node:stream');
 const vm = require('vm');
 const siteFiles = require('./site-files');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
 const site = siteFiles.source();
 const gm = require('./gamemode-tables.js').joined(read(path.join(REPO_DIR, 'game', 'gamemode.js')));
-const builder = read(path.join(REPO_DIR, 'bot', 'Build-Discord.py'));
+const builder = read(path.join(REPO_DIR, 'bot', 'Apply-Discord.py'));
 const botSrc = require('./bot-files').source().split(CR).join('');
 
 let pass = 0, fail = 0;
@@ -52,7 +53,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function toClose(text, from) {
   const b = text.indexOf('{', from);
@@ -123,7 +124,7 @@ function siteWith(opts) {
       env.memberAsked.push(id);
       const m = env.members && env.members[id];
       if (opts.memberFails) { return { ok: false, status: 0, why: 'Discord did not answer' }; }
-      return m ? { ok: true, status: 200, body: { roles: m.roles.map(idOf) } } : { ok: false, status: 404, why: 'not found' };
+      return m ? { ok: true, status: 200, body: { roles: m.roles.map(idOf) } } : { ok: false, status: 404, code: 10007, why: 'not found' };
     },
     discordWrite: async function (method, p, reason) {
       env.writes.push([method, p, reason]);
@@ -154,7 +155,7 @@ function siteWith(opts) {
   // ------------------------------------------------------- S1. the names
   {
     const S = siteWith({});
-    yes('S1 each office of each hold has the role name Build-Discord.py makes',
+    yes('S1 each office of each hold has the role name Apply-Discord.py makes',
         S.OFFICE_ROLE('jarl', 'whiterun') === 'Jarl of Whiterun' && S.OFFICE_ROLE('court', 'whiterun') === 'Whiterun Court' &&
         S.OFFICE_ROLE('steward', 'riften') === 'Steward of Riften' && S.OFFICE_ROLE('guard', 'ravenrock') === 'Guard of Raven Rock' &&
         S.OFFICE_ROLE('guard', 'narnia') === '' && S.OFFICE_ROLE('thane', 'whiterun') === '');
@@ -171,7 +172,7 @@ function siteWith(opts) {
     const S = siteWith({
       members: { A: { name: 'Ann', roles: ['Jarl of Whiterun'] }, B: { name: 'Bo', roles: ['Guard of Whiterun'] },
                  C: { name: 'Cy', roles: [] } },
-      linked: { A: { profiles: [11, 12] }, B: { profiles: [21] }, C: { profiles: [31] } }
+      linked: { A: { profiles: [11, 12], chars: [{ id: 11, slot: 1 }, { id: 12, slot: 2 }] }, B: { profiles: [21], chars: [{ id: 21, slot: 1 }] }, C: { profiles: [31], chars: [{ id: 31, slot: 1 }] } }
     });
     const answers = new Map([['A', { roles: ['Jarl of Whiterun'] }], ['B', { roles: ['Guard of Whiterun'] }],
                              ['C', { roles: [] }]]);
@@ -192,7 +193,7 @@ function siteWith(opts) {
       members: { A: { name: 'Ann', roles: ['Jarl of Whiterun', 'Guard of Riften'] },
                  B: { name: 'Bo', roles: ['Jarl of Whiterun'] },
                  Z: { name: 'Zed', roles: ['Jarl of Riften'] } },
-      linked: { A: { profiles: [11] }, B: { profiles: [21, 22] }, Z: { profiles: [91] } }
+      linked: { A: { profiles: [11], chars: [{ id: 11, slot: 1 }] }, B: { profiles: [21, 22], chars: [{ id: 21, slot: 1 }, { id: 22, slot: 2 }] }, Z: { profiles: [91], chars: [{ id: 91, slot: 1 }] } }
     });
     const answers = new Map([['A', { roles: ['Jarl of Whiterun', 'Guard of Riften'] }], ['B', { roles: ['Jarl of Whiterun'] }],
                              ['Z', { roles: ['Jarl of Riften'] }]]);
@@ -220,7 +221,7 @@ function siteWith(opts) {
     // A second holder who never played still counts, from the member list.
     const S = siteWith({
       members: { A: { name: 'Ann', roles: ['Jarl of Whiterun'] }, N: { name: 'New', roles: ['Jarl of Whiterun'] } },
-      linked: { A: { profiles: [11] } }
+      linked: { A: { profiles: [11], chars: [{ id: 11, slot: 1 }] } }
     });
     const out = { offices: {}, people: [{ id: 'A', profiles: [11] }] };
     const clash = await S.officesForDoor(out, new Map([['A', { roles: ['Jarl of Whiterun'] }]]), S.env.linked);
@@ -228,7 +229,7 @@ function siteWith(opts) {
   }
   {
     // No member list (the intent off): the accounts the door asked about.
-    const S = siteWith({ members: null, linked: { A: { profiles: [11] }, B: { profiles: [21] } } });
+    const S = siteWith({ members: null, linked: { A: { profiles: [11], chars: [{ id: 11, slot: 1 }] }, B: { profiles: [21], chars: [{ id: 21, slot: 1 }] } } });
     const answers = new Map([['A', { roles: ['Jarl of Whiterun'], name: 'Ann' }], ['B', { roles: ['Jarl of Whiterun'], name: 'Bo' }]]);
     const out = { offices: {}, people: [{ id: 'A', profiles: [11] }, { id: 'B', profiles: [21] }] };
     const clash = await S.officesForDoor(out, answers, S.env.linked);
@@ -243,7 +244,7 @@ function siteWith(opts) {
         roles: roles,
         members: { J: { name: 'Balgruuf', roles: ['Jarl of Whiterun'] }, P: { name: 'Proventus', roles: [] },
                    O: { name: 'Other', roles: [] } },
-        linked: { J: { profiles: [11] }, P: { profiles: [21, 22] }, X: { profiles: [31] } }
+        linked: { J: { profiles: [11], chars: [{ id: 11, slot: 1 }] }, P: { profiles: [21, 22], chars: [{ id: 21, slot: 1 }, { id: 22, slot: 2 }] }, X: { profiles: [31], chars: [{ id: 31, slot: 1 }] } }
       }, extra || {}));
     };
     const ask = function (S, o) {
@@ -320,17 +321,18 @@ function siteWith(opts) {
       let sent = null;
       const S = siteWith({ members: null, linked: linked });
       const f = new Function('route', 'devDoor', 'req', 'res', 'cfg', 'url', 'sameSecret', 'sendJson', 'jsonFile', 'LINKED',
-        'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor',
+        'standingCached', 'keyInAddress', 'standingsForDoor', 'activeBans', 'pkProfiles', 'officesForDoor', 'chars',
         'return (async function () {\n' + allowed + '\n})();');
       await f('/api/allowed', false, { method: 'GET', headers: { 'x-thornswood-key': 'k' } }, {}, { botKey: 'k' }, null,
         function (a, b) { return a === b; }, function (r, c, b) { sent = JSON.parse(JSON.stringify(b)); },
         function () { return linked; }, 'linked.json', null, new Set(),
         async function (ids) { return new Map(ids.map(function (id) { return [id, standings[id]]; })); },
         function () { const b = (extra && extra.bans) || []; if (extra && extra.broken) { b.broken = true; } return b; },
-        function () { return (extra && extra.pk) || []; }, S.officesForDoor);
+        function () { return (extra && extra.pk) || []; }, S.officesForDoor,
+        require('../site/lib/characters'));
       return sent;
     };
-    const linked = { A: { profiles: [11] }, B: { profiles: [21] } };
+    const linked = { A: { profiles: [11], chars: [{ id: 11, slot: 1 }] }, B: { profiles: [21], chars: [{ id: 21, slot: 1 }] } };
     const st = { A: { play: true, roles: ['Playtester', 'Jarl of Whiterun'], name: 'Ann' },
                  B: { play: true, roles: ['Playtester', 'Guard of Whiterun'], name: 'Bo' } };
     let out = await run(linked, st);
@@ -347,10 +349,11 @@ function siteWith(opts) {
     const post = async function (route, headers, text) {
       let sent = null;
       const asked = [];
-      const f = new Function('route', 'req', 'cfg', 'sameSecret', 'sendJson', 'body', 'changeOffice', 'res',
+      const f = new Function('route', 'req', 'cfg', 'sameSecret', 'sendJson', 'bodyObject', 'changeOffice', 'res',
         'return (async function () {\n' + office + '\n})();');
-      await f(route, { method: 'POST', headers: headers }, { botKey: 'k' }, function (a, b) { return a === b; },
-        function (r, c, b) { sent = { code: c, body: b }; }, async function () { return text; },
+      const req = Object.assign(Readable.from([Buffer.from(text)]), { method: 'POST', headers: headers });
+      await f(route, req, { botKey: 'k' }, function (a, b) { return a === b; },
+        function (r, c, b) { sent = { code: c, body: b }; }, require('../site/lib/http').bodyObject,
         async function (o, server) { asked.push([o, server]); return { ok: true, said: 'done' }; }, {});
       return { sent: sent, asked: asked };
     };
@@ -597,4 +600,4 @@ function siteWith(opts) {
         /return town \+ ' Court';/.test(gm) && /return 'Steward of ' \+ town;/.test(gm) && /return 'Guard of ' \+ town;/.test(gm));
   }
   done();
-})().catch(function (e) { console.log('FAIL  the harness threw: ' + (e && e.stack || e)); fail++; done(); });
+})().catch(function (e) { console.log('FAIL  the harness threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); fail++; done(); });

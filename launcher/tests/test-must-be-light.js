@@ -33,11 +33,17 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
+// The launcher's source as text with plain line feeds. A Windows checkout has
+// .cs files with CRLF (.gitattributes names no line end for them), and the
+// patterns below end a method at a line feed, so read as it was they found no
+// Verify.Run on Windows and failed the checks on its report (#4594).
+function source(p) { return fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n'); }
+
 const appDir = path.join(REPO_DIR, 'launcher', 'app');
 const all = fs.readdirSync(appDir).filter(function (f) { return /\.cs$/.test(f); })
-  .map(function (f) { return { name: f, text: fs.readFileSync(path.join(appDir, f), 'utf8') }; });
-const checks = fs.readFileSync(path.join(appDir, 'Checks.cs'), 'utf8');
-const verify = fs.readFileSync(path.join(appDir, 'Verify.cs'), 'utf8');
+  .map(function (f) { return { name: f, text: source(path.join(appDir, f)) }; });
+const checks = source(path.join(appDir, 'Checks.cs'));
+const verify = source(path.join(appDir, 'Verify.cs'));
 
 // Nothing writes a flag and nothing guesses a light set any more.
 ['FlagLight', 'NotLight', 'MustBeLight'].forEach(function (n) {
@@ -75,8 +81,18 @@ const runText = run ? run[0] : '';
 const at = runText.indexOf('FlagNotServers(cfg)');
 yes('Verify.Run reports it', at >= 0);
 const issue = at >= 0 ? runText.slice(at, runText.indexOf('true));', at)) : '';
-yes('with no Fix line, because Fix does not write the flag', /null,\s*FromVortex\(cfg, f\.Key\)/.test(issue));
-yes('and sends the person to Vortex for that mod', issue.indexOf('FromVortex(cfg, f.Key)') >= 0);
+yes('with no Fix line, because Fix does not write the flag', /null,\s*FlagFromCollection\(cfg, f\.Key\)/.test(issue));
+yes('and sends the person to Vortex for that mod', issue.indexOf('FlagFromCollection(cfg, f.Key)') >= 0);
+// #6888: the flag is the collection's patch, which Vortex applies only to a
+// copy it installs from the collection, so the way to it is the collection's
+// latest revision, never a reinstall of the mod, which lays the author's file.
+const flagFrom = /static string FlagFromCollection\(Config cfg, string plugin\)[\s\S]*?\n        \}\n/.exec(verify);
+const flagText = flagFrom ? flagFrom[0] : '';
+yes('it names the mod by Vortex\'s record and sends the person to the collection\'s latest revision, not a reinstall (#6888)',
+    flagText.indexOf('OwnGame.VortexModOf(cfg, plugin)') >= 0 &&
+    flagText.indexOf('install its latest revision, then press Scan') >= 0 &&
+    flagText.indexOf('Reinstalling the mod you have puts back its author\'s copy') >= 0 &&
+    !/right click it on the Mods page, Reinstall/.test(flagText));
 yes('both directions are said: light on the server, and full on the server',
     issue.indexOf('is light on the server and not flagged light in your copy') >= 0 &&
     issue.indexOf('is flagged light in your copy and is a full plugin on the server') >= 0);
@@ -85,4 +101,4 @@ yes('before the order walk, so one problem reads as one problem',
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

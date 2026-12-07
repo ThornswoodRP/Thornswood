@@ -24,7 +24,7 @@ function read(rel) { return fs.readFileSync(path.join(REPO_DIR, rel), "utf8").sp
 const ps = read("scripts/dev/Build-RecipeTable.ps1").replace(/^﻿/, "");
 const gm = require('../../tests/gamemode-tables.js').joined(read("game/gamemode.js"));
 const recipes = JSON.parse(read("game/data/recipes.json"));
-const cutDoc = JSON.parse(read("docs/systems/cut-items.json"));
+const cutDoc = JSON.parse(read("game/data/cut-items.json"));
 const fisher = read("docs/systems/classes/fisher.md");
 
 let pass = 0, fail = 0;
@@ -91,8 +91,8 @@ yes("and both gamemode tables go to their own files through GamemodeTables.ps1, 
   (ps.match(/Write-GamemodeTable '(RECIPES_BY_ID|STAFF_SPELLS)'/g) || []).length === 2 && ps.indexOf('"`r`n"') < 0);
 
 // ---- the cut file (#1391) ------------------------------------------------
-yes("the build reads docs/systems/cut-items.json",
-  ps.indexOf("$CUT_FILE = Join-Path $PSScriptRoot '..\\..\\docs\\systems\\cut-items.json'") >= 0);
+yes("the build reads game/data/cut-items.json",
+  ps.indexOf("$CUT_FILE = Join-Path $PSScriptRoot '..\\..\\game\\data\\cut-items.json'") >= 0);
 const rolls = knob("CUT_ROLLS") || {};
 const rollsLine = /^\$CUT_ROLLS = \[ordered\]@\{ 'embassy' = 'embassy'; 'thalmor' = 'remnant' \}$/m.test(ps);
 yes("embassy rows go on the embassy roll and thalmor rows on the remnant roll", rollsLine || (rolls.embassy === "embassy" && rolls.thalmor === "remnant"));
@@ -264,11 +264,13 @@ Object.keys(TREAT).forEach(function (name) {
 });
 
 // Patrick, 4 October, on #1622: "B, each college book staff at its spell's
-// rank". The college book is the mage school pages; each staff's spell is the
-// HasSpell its recipe carries.
+// rank". The college book is the mage schools' books, which
+// Write-SystemLists.js writes beside the lists (docs/systems/lists, since
+// #5191 no longer into the school pages); each staff's spell is the HasSpell
+// its recipe carries.
 const bookRank = {};
 ["destruction", "restoration", "alteration", "conjuration", "illusion"].forEach(function (school) {
-  read("docs/systems/professions/mage/" + school + ".md").split("\n").forEach(function (line) {
+  read("docs/systems/lists/mage-" + school + ".md").split("\n").forEach(function (line) {
     const m = /^\| ([^|]+?) \| (novice|advanced|expert|master) \| `([^`]+)` \|$/.exec(line);
     if (m) { bookRank[m[3]] = { name: m[1], rank: m[2] }; }
   });
@@ -318,4 +320,4 @@ yes("and nothing in the build or recipes.json still says the stone is advanced m
   ps.indexOf("which Patrick made advanced mining") < 0 && JSON.stringify(recipes).indexOf("advanced mining") < 0);
 
 console.log(pass + " passed, " + fail + " failed");
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

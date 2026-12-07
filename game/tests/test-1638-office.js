@@ -100,7 +100,7 @@ const NAMES = ['officeView', 'officeHolders', 'officeRedraw', 'officeCmd', 'offi
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
                'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
                'rentDue', 'nameOf', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
-               'boardHere', 'holdOfBuilding', 'notStewardHere',
+               'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance',
                // Staff at any door (#2551, Patrick, 17 Oct).
                'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord',
                // Who owes rent at the door, and Rent paid (#3893, #3895).
@@ -113,6 +113,7 @@ NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n
 yes('every piece of the offices is in the property block, once' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 const VARS = [
+  line(/  var CITY_ENTRANCES = \{[^}]*\};/),
   line(/  var LEDGER_HOLDS = \[[^\]]*\];/),
   line(/  var OFFICE_AT_DOOR = '[^\n]*';/),
   line(/  var OFFICE_PEOPLE_MAX = \d+;/),
@@ -356,7 +357,7 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     const ov = strip(lifted.officeView);
     yes('B2 the page never reads the character itself: writeState is where it is asked from, and stateOf there would ask for itself',
         !/stateOf/.test(ov));
-    const ws = slice(charBlock, '  function writeState(actorId, s, redraw) {', '\n  }\n');
+    const ws = slice(charBlock, '  function writeState(', '\n  }\n');
     yes('B3 the character block puts the page on the K panel view, with the actor and the profile',
         !!ws && /W\.officeView\(actorId, pid\)/.test(ws) && /view\.officePage = desk;/.test(ws) &&
         /if \(view && !view\.creating\)/.test(ws));
@@ -717,6 +718,9 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
   const lines = [];     // what the page sent the server through the chat line
   function node(tag) {
     const n = { tag: tag, children: [], style: {}, className: '', _text: '', id: '', onclick: null, title: '' };
+    const attrs = {};
+    n.setAttribute = function (name, value) { attrs[name] = String(value); };
+    n.getAttribute = function (name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; };
     Object.defineProperty(n, 'textContent', {
       get: function () { return n._text + n.children.map(function (c) { return c.textContent; }).join(''); },
       set: function (v) { n._text = String(v); n.children = []; }
@@ -948,4 +952,4 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

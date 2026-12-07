@@ -25,9 +25,8 @@ namespace Thornswood
             catch { return false; }
         }
 
-        static bool MakeLink(string link, string target)
+        static bool MakeLink(string link, string target, out string why)
         {
-            string why;
             return Junction.Create(link, target, out why);
         }
 
@@ -143,12 +142,18 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Moves a folder aside, with a second go if the first is refused.
-        /// Windows says access denied when anything still holds the folder
-        /// open, and a game that has just fallen over holds it for a few
-        /// seconds after it has stopped showing in the task list. Clearing
-        /// whatever is left of Skyrim and waiting is what turns this from a
-        /// failed launch into a pause nobody notices.
+        /// Moves a folder aside. Windows says access denied when anything still
+        /// holds the folder open, and a game that has just fallen over can
+        /// still hold it after it has stopped showing in the task list. So a
+        /// refused move closes whatever is left of Skyrim, which returns once
+        /// those processes have exited and Windows has closed every handle
+        /// they held (Checks.CloseGame), and moves once more. A move refused
+        /// after that is held by something that is not the game, and waiting
+        /// does not make it let go.
+        ///
+        /// Until #4628 the second move was ten, 400 ms apart: four seconds of
+        /// the launcher not answering, hoping the handles had closed by one
+        /// of them.
         /// </summary>
         static void MoveAside(string from, string to)
         {
@@ -158,23 +163,59 @@ namespace Thornswood
 
             try { Checks.CloseGame(); } catch (Exception ex) { Swallow.Note("Swap.MoveAside, CloseGame", ex); }
 
-            for (int i = 0; i < 10; i++)
-            {
-                System.Threading.Thread.Sleep(400);
-                try { Directory.Move(from, to); return; }
-                catch (UnauthorizedAccessException ex) { Swallow.Note("Swap.MoveAside, retry UnauthorizedAccess", ex); }
-                catch (IOException ex) { Swallow.Note("Swap.MoveAside, retry IO", ex); }
-            }
+            try { Directory.Move(from, to); }
+            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException) { throw StillHeld(from, ex); }
+        }
 
-            // Out of ideas, so name the folder and the two causes that are
-            // actually worth acting on, rather than repeating the word
-            // Windows used.
-            throw new Exception(
+        /// <summary>
+        /// What a refused second move says: the folder, and the cause worth
+        /// acting on rather than the word Windows used. A game that would not
+        /// go is named by StuckReport; anything else is not Skyrim.
+        /// </summary>
+        static Exception StillHeld(string from, Exception refused)
+        {
+            string left = "";
+            try { left = Checks.StuckReport(); } catch (Exception ex) { Swallow.Note("Swap.MoveAside, StuckReport", ex); }
+            return new Exception(
                 "Windows would not let go of\n\n    " + from + "\n\n" +
-                "Something still has it open. Almost always that is Skyrim or the " +
-                "multiplayer client left over from a crash, so a restart clears it. " +
-                "If it happens again straight after a restart, that folder is most " +
-                "likely in OneDrive, and moving it out of OneDrive fixes it for good.");
+                (left.Length > 0
+                    ? left
+                    : "Something other than Skyrim still has it open (" + refused.Message.TrimEnd('.') + "). " +
+                      "If it happens again straight after a restart, that folder is most " +
+                      "likely in OneDrive, and moving it out of OneDrive fixes it for good."),
+                refused);
+        }
+
+        /// <summary>
+        /// Windows' Skyrim folders that are there as real folders with
+        /// something in them while their .st-backup is there too (#4698). The
+        /// backup is what an earlier session that did not finish moved aside,
+        /// so both can hold saves, settings and plugin lists the other does
+        /// not, and neither is the launcher's to set aside. Reads only. Empty
+        /// under the collection, where Apply stands down.
+        /// </summary>
+        public static List<string> BothKept()
+        {
+            var l = new List<string>();
+            if (Paths.Collection) return l;
+            string[] ours;
+            foreach (string win in Pairs(out ours))
+            {
+                if (IsLink(win) || !Directory.Exists(win) || IsEmpty(win)) continue;
+                if (Directory.Exists(win + ".st-backup")) l.Add(win);
+            }
+            return l;
+        }
+
+        /// <summary>What Play and Scan say about BothKept: both folders by name, and what to do.</summary>
+        public static string BothKeptSays(List<string> wins)
+        {
+            var both = new System.Text.StringBuilder();
+            foreach (string win in wins) both.Append("\n    ").Append(win).Append("\n    ").Append(win).Append(".st-backup\n");
+            return "Two copies of your Skyrim settings and saves are on this PC:\n" + both +
+                   "\nThe .st-backup one is your own folder, set aside by a session that did not finish. " +
+                   "Either can hold saves the other does not, so the launcher will not choose between them or move either. " +
+                   "Keep the one you want under the name without .st-backup, move the other out of that folder, then press Play.";
         }
 
         public static void Apply()
@@ -186,6 +227,13 @@ namespace Thornswood
             // down and leaves the folders alone.
             if (Paths.Collection) return;
 
+            // Before anything is moved: a real folder and its backup both
+            // there is the person's to choose between (#4698). It used to
+            // rename the backup to a dated folder nothing read again, which
+            // hid their own saves beside the real ones.
+            List<string> twice = BothKept();
+            if (twice.Count > 0) throw new Exception(BothKeptSays(twice));
+
             Directory.CreateDirectory(Paths.MyGames);
             Directory.CreateDirectory(Paths.LocalAD);
             Directory.CreateDirectory(Path.Combine(Paths.MyGames, "Saves"));
@@ -195,16 +243,32 @@ namespace Thornswood
             for (int i = 0; i < wins.Length; i++)
             {
                 string win = wins[i], bak = win + ".st-backup";
-                if (IsLink(win)) DropLink(win);
+                string found;
+                if (IsLink(win)) { DropLink(win); found = "a link there, taken off"; }
+                else if (Directory.Exists(win) && Directory.Exists(bak) && IsEmpty(win))
+                {
+                    // A session that fell over half way: the person's own
+                    // folder is already the backup and this one is empty, so
+                    // it is cleared and the backup stays as it is, as Restore
+                    // does. BothKept stopped Apply above if it was not empty.
+                    Directory.Delete(win);
+                    found = "an empty folder there beside the backup, cleared";
+                }
                 else if (Directory.Exists(win))
                 {
-                    if (Directory.Exists(bak))
-                        try { Directory.Move(bak, bak + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss")); } catch (Exception ex) { Swallow.Note("Swap.Apply, renaming leftover backup", ex); }
+                    found = "a folder there, moved aside";
                     MoveAside(win, bak);
                 }
+                else found = "nothing there";
+                if (Directory.Exists(win)) found += ", and a folder is there again";
                 Directory.CreateDirectory(Path.GetDirectoryName(win));
-                if (!MakeLink(win, ours[i]))
-                    throw new Exception("Could not redirect " + win);
+                // What Windows said goes with it, and what was found there.
+                // Until 26 Nov the reason Junction gave was dropped here, and
+                // a Play that failed on One left "Could not redirect" and
+                // nothing to say why, or which way it had gone (#5197).
+                string why;
+                if (!MakeLink(win, ours[i], out why))
+                    throw new Exception("Could not redirect " + win + " (" + why + "; found " + found + ")");
             }
             File.WriteAllText(Paths.StateFile, "{\"swappedAt\":\"" + DateTime.Now.ToString("o") + "\"}");
         }
@@ -221,6 +285,17 @@ namespace Thornswood
         /// after every update is exactly why those changes kept vanishing.
         /// </summary>
         public static int RepairConfigs() { return RepairConfigs(false); }
+
+        /// <summary>LoadOrder.SwitchesAnyOn, here too because Swap builds
+        /// alone in its harnesses: the list is there and has a line that
+        /// starts with *.</summary>
+        static bool SwitchesAnyOn(string file)
+        {
+            if (!File.Exists(file)) return false;
+            foreach (string raw in File.ReadAllLines(file))
+                if (raw.Trim().StartsWith("*")) return true;
+            return false;
+        }
 
         /// <param name="overwriteSettings">
         /// True only for the Fix button, where putting the originals back over
@@ -240,6 +315,10 @@ namespace Thornswood
             if (Paths.Collection) return 0;
 
             if (!Directory.Exists(Paths.Golden)) return 0;
+            // A shipped list that switches nothing on is not put over the
+            // game's, or every plugin would be off (#6327). Scan says why
+            // (Verify.ShippedListProblem) and Play waits.
+            bool listUsable = SwitchesAnyOn(Path.Combine(Paths.Golden, "plugins.txt"));
             foreach (string f in Directory.GetFiles(Paths.Golden))
             {
                 string name = Path.GetFileName(f);
@@ -251,6 +330,7 @@ namespace Thornswood
                 for (int i = 0; i < Forced.Length; i++)
                     if (string.Equals(name, Forced[i], StringComparison.OrdinalIgnoreCase)) forced = true;
 
+                if (forced && !listUsable) continue;
                 if (!forced && !overwriteSettings && File.Exists(target)) continue;
 
                 File.Copy(f, target, true);

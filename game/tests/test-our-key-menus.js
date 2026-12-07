@@ -203,6 +203,7 @@ function rig(opts) {
     'function wantTyping(on, fill) { typed.push([on, fill]); }\n' +
     'function lookVerb() { }\n' +
     'function tellServer() { }\n' +
+     'let hallDoorEscapeAt = 0; function returnFromHallWalk() { return false; }\n' +
     'function log() { }\n' +
     'function moldPress() { return false; }\n' +
     // The sleep key is the mold's, on a person (#1603). Nobody is looked at here.
@@ -527,4 +528,4 @@ function T_claim(h, who, on) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

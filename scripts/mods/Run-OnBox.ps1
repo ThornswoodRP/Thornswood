@@ -1,13 +1,15 @@
 <#
-  Run-OnBox.ps1
+.SYNOPSIS
+  Runs one of the repository's content tools on the VPS box, against the game plugins a game server there already holds, and brings back what the tool wrote into the repository's game\, records\ and docs\systems\ folders.
 
+.DESCRIPTION
   Runs one of the repository's content tools on the VPS box, against the game
   plugins a game server there already holds, and brings back what the tool
   wrote into the repository's game\, records\ and docs\systems\ folders.
   Issue #2899.
 
-      pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Add-ContentRecords.py --check --masters '{data}'
-      pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Add-ContentRecords.py --masters '{data}'
+      pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Add-ContentRecords.py --check --masters '{data}' --plugins '{plugins}'
+      pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Add-ContentRecords.py --masters '{data}' --plugins '{plugins}'
       pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Build-LastPlugin.py --data '{data}'
       pwsh scripts/mods/Run-OnBox.ps1 scripts/mods/Rebuild-ContentTables.ps1 -Data '{data}' -PluginsTxt '{plugins}'
 
@@ -18,7 +20,8 @@
   21 Oct 2026 though the box held what they read. The last line above runs
   the whole chain of scripts\mods\content-tables.json. Since #3105 its
   tables are the ones a game PC writes: every builder reads the load order
-  game\data\npc-population.json records, on the box and on a PC alike, and
+  the commit records (records\load-order.json since #5191), on the box and
+  on a PC alike, and
   the crime table reads the script pack a PC made (records\papyrus-scripts.json).
 
   WHY. Patrick, 20 Oct 2026: "let's make the content plugin available in the
@@ -86,6 +89,21 @@
   It is put into this checkout at the same path, and listed, so git diff
   shows what the run did. A tool that changed nothing brings nothing back.
 
+  A COMMIT NOT ON MAIN (-From, -Limited; #6879). -From names the checkout
+  whose commit goes up, a merge the queue holds (Build-ContentOnBox.ps1
+  -Queued); this checkout's scripts send it and run none of its files here.
+  A READER OF WHAT THE SERVER RUNS (-AsTheServerRuns, #7483). A content
+  build makes Thornswood's own plugins, so its run leaves the server's copy
+  of each out of the Data folder (OnBox.ps1, -Own). A lister of the game's
+  data (List-GameDataOnBox.ps1) makes nothing: it measures the plugins the
+  server runs, and without the server's Thornswood-Content.esp, which no
+  commit holds since #5191, a lister of the whole load order stopped on it
+  being missing. -AsTheServerRuns keeps the server's copy of every plugin.
+
+  -Limited runs the tool on the box as its limited account, which reads the
+  game data and changes only the run's folder (OnBox.ps1, THE LIMITED RUN),
+  never as the administrator every other run is.
+
   The tools themselves are unchanged: run on One, they read
   C:\Thornswood\Game\Data as before.
 #>
@@ -106,16 +124,24 @@ param(
     [string]$VpsHost = '',
     [string]$VpsUser = '',
 
-    # A folder that gets a copy of every file the tool wrote, at its
-    # repository path, as well as this checkout. The deploy gate's
-    # Rebuild-ContentTables verb sets it to the run's out folder, so what the
-    # box wrote goes back to the session that asked (Rebuild-OnBox.ps1).
-    [string]$Out = '',
-
     # The box's store of the collection's plugins at the revision
     # records\collection-plugins.json names (CollectionStore.ps1): the run is
     # then built from the commit's record, the header says how.
-    [string]$Collection = ''
+    [string]$Collection = '',
+
+    # The checkout whose commit goes up, when it is not this one: a commit
+    # not on main yet, laid out by Build-ContentOnBox.ps1 -Queued, which this
+    # checkout's scripts send and never run (#6879).
+    [string]$From = '',
+
+    # Run the tool as the box's limited account, not as its administrator
+    # (OnBox.ps1, THE LIMITED RUN): every run of a commit not on main yet.
+    [switch]$Limited,
+
+    # A tool that reads the plugins as the server runs them and makes none:
+    # the server's copy of each of Thornswood's own plugins stays in the
+    # run's Data folder (A READER OF WHAT THE SERVER RUNS, above).
+    [switch]$AsTheServerRuns
 )
 
 $ErrorActionPreference = 'Stop'
@@ -126,7 +152,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here 'ContentPaths.ps1')
 if (-not $VpsUser) { $VpsUser = Get-ThornswoodVpsUser }
 if (-not $VpsHost) { $VpsHost = Get-ThornswoodVpsAddress }
-$repo = (Resolve-Path -LiteralPath (Join-Path $Here '..\..')).ProviderPath
+$repo = (Resolve-Path -LiteralPath $(if ($From) { $From } else { Join-Path $Here '..\..' })).ProviderPath
 $target = "$VpsUser@$VpsHost"
 $ssh = @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes')
 
@@ -158,12 +184,22 @@ if ($Collection) {
         $(if ($recordOrder.Added.Count) { ', with ' + ($recordOrder.Added -join ', ') + ' added' } else { '' }) +
         $(if ($recordOrder.Dropped.Count) { ', without ' + ($recordOrder.Dropped -join ', ') } else { '' })) 'DarkGray'
 }
+# What a content build writes is not committed (#5191, stage 4e), so a
+# written file the commit does not have yet, or a folder that holds only
+# such files (game/content, #6351), is one an earlier step of this build has
+# still to make, and goes up only once that step's run committed it
+# (Build-ContentOnBox.ps1, Save-Step).
+$paths = Select-ThornswoodSentPaths -Repo $repo -Commit 'HEAD' -Paths $paths
+# The plugins the build makes, whose server copies the run leaves out of its
+# Data folder even while the commit has none of them yet (OnBox.ps1, #6351).
+$own = @(if (-not $AsTheServerRuns) { Get-ThornswoodBuiltPaths -Repo $repo | Where-Object { $_ -cmatch '^game/content/[^/]+\.(esp|esm|esl)$' } | ForEach-Object { $_.Substring('game/content/'.Length) } })
+if ($AsTheServerRuns -and ($Collection -or $From)) { throw '-AsTheServerRuns reads the plugins the server runs, so it takes neither -Collection nor -From. Nothing was sent.' }
 $artifact = New-ThornswoodArtifact -Component tools -RepoDir $repo -Paths $paths
 Say ('artifact ' + (Format-ThornswoodArtifact $artifact)) 'DarkGray'
 
 # Not named like the box's run folders, so a run on a machine whose temp
 # folder is C:\Windows\Temp is never taken for one of them.
-$local = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-runonbox-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
+$local = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('thornswood-runonbox-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
 New-Item -ItemType Directory -Force -Path $local | Out-Null
 $box = $null
 $code = 1
@@ -174,13 +210,13 @@ try {
     $runFar = $box.Far
     foreach ($l in $box.Said) { Say ('box  ' + $l) 'DarkGray' }
     if (-not $box.Made) { throw ('could not make ' + $run + ' on the box. What ssh said is above.') }
-    $farRun = Get-ThornswoodOnBoxScript -Run $run -ServerRoot $serverRoot -Tool $tool -Arguments $Arguments -Watch $watch -Order $order -Collection $Collection
+    $farRun = Get-ThornswoodOnBoxScript -Run $run -ServerRoot $serverRoot -Tool $tool -Arguments $Arguments -Watch $watch -Order $order -Collection $Collection -Own $own -Limited:$Limited
     # The run's own script goes into its folder, so it goes with the folder.
     $farFile = Join-Path $local 'run.ps1'
     [IO.File]::WriteAllText($farFile, $farRun, (New-Object Text.UTF8Encoding($true)))
     Send-ThornswoodArtifactFile $artifact.Zip $target $ssh ($runFar + '/tools.zip')
     Send-ThornswoodArtifactFile $farFile $target $ssh ($runFar + '/run.ps1')
-    Say ("running $tool on the box, against the $Server server's plugins" + $(if ($Collection) { ' with the collection''s store over them, in the order this commit records' } else { '' })) 'Cyan'
+    Say ("running $tool on the box" + $(if ($Limited) { ' as its limited account' } else { '' }) + ", against the $Server server's plugins" + $(if ($Collection) { ' with the collection''s store over them, in the order this commit records' } else { '' })) 'Cyan'
     $eap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try { $lines = @(Invoke-ThornswoodRemote -Target $target -SshArgs $ssh -Bypass -Script ("& '" + $run + "\run.ps1'") | Where-Object { $_ -is [string] } | ForEach-Object { $_.Trim() }) } finally { $ErrorActionPreference = $eap }
@@ -191,7 +227,14 @@ try {
         if ($l -cmatch '^EXIT (-?\d+)\s*$') { $exit = [int]$Matches[1]; continue }
         Write-Host $l
     }
-    if ($null -eq $exit) { throw 'the box did not say how the tool ended, so nothing was brought back.' }
+    if ($null -eq $exit) {
+        # The run stopped before the tool ended; its STOP line says why
+        # (OnBox.ps1), and goes on in what this throws, so a content build's
+        # status carries it (#6351).
+        $why = @($lines | Where-Object { $_ -cmatch '^STOP\. ' }) | Select-Object -Last 1
+        if ($why) { throw ('the run on the box stopped before the tool ended, so nothing was brought back: ' + $why.Substring(6)) }
+        throw 'the box did not say how the tool ended, so nothing was brought back.'
+    }
     $code = $exit
 
     if ($changed.Count) {
@@ -214,11 +257,9 @@ try {
             Say ''
             Say ('the tool wrote ' + $changed.Count + ' file(s), now in this checkout:') 'Green'
             foreach ($e in $zip.Entries) {
-                foreach ($into in @($repo, $Out | Where-Object { $_ })) {
-                    $dest = Join-Path $into $e.FullName
-                    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
-                    [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
-                }
+                $dest = Join-Path $repo $e.FullName
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+                [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $dest, $true)
                 Say ('  ' + $e.FullName)
             }
         } finally { $zip.Dispose() }
@@ -236,5 +277,11 @@ try {
     }
     Remove-Item -LiteralPath $local -Recurse -Force -ErrorAction SilentlyContinue
 }
-Say ('the tool exited ' + $code) $(if ($code -eq 0) { 'Green' } else { 'Yellow' })
+Write-Output ('the tool exited ' + $code)
+# Why, on a STOP line of its own, last, so whoever ran this can carry it on:
+# Build-ContentOnBox.ps1 puts it in the content build's status (#6351).
+if ($code -ne 0) {
+    $why = Get-ThornswoodToolReason $lines
+    if ($why) { Write-Output ('STOP. ' + $why) }
+}
 exit $code

@@ -76,7 +76,11 @@ if (-not (Test-Path -LiteralPath $LauncherDotnet)) { Done }
 # Paths.LogFile. A null log file makes Swallow write nothing.
 $paths = 'namespace Thornswood { static class Paths { public static string LogFile = null; } }'
 $swallow = [IO.File]::ReadAllText((Join-Path $repo 'launcher\app\Swallow.cs'))
+# And Failure, which says a caught exception through Swallow (#4633).
+$failure = [IO.File]::ReadAllText((Join-Path $repo 'launcher\app\Failure.cs'))
 $music = [IO.File]::ReadAllText((Join-Path $repo 'launcher\app\MenuMusic.cs'))
+$audioOutput = [IO.File]::ReadAllText((Join-Path $repo 'launcher\app\AudioOutput.cs'))
+$voiceCom = [IO.File]::ReadAllText((Join-Path $repo 'launcher\app\VoiceCom.cs'))
 
 # The harness's side: what MenuMusic logs, and the mixer's view of this
 # process, read the way the mixer reads it.
@@ -93,10 +97,13 @@ namespace Thornswood
         public static readonly List<string> Lines = new List<string>();
         public static readonly ManualResetEvent On = new ManualResetEvent(false);
         public static readonly ManualResetEvent Failed = new ManualResetEvent(false);
+        static readonly System.Diagnostics.Stopwatch Since = new System.Diagnostics.Stopwatch();
 
+        // Each line is printed as MenuMusic says it, with how long after Play,
+        // so a run the harness clock stops still shows what it said and when (#7424).
         static void Log(string m)
         {
-            lock (Lines) Lines.Add(m);
+            lock (Lines) { Lines.Add(m); Console.WriteLine("      logged after " + Since.ElapsedMilliseconds + " ms: " + m); }
             if (m.StartsWith("Menu music: the theme is on", StringComparison.Ordinal)) On.Set();
             else if (m.StartsWith("Menu music:", StringComparison.Ordinal) && m.IndexOf("mixer entry", StringComparison.Ordinal) < 0) Failed.Set();
         }
@@ -107,6 +114,7 @@ namespace Thornswood
 
         public static void Play(string track, string name)
         {
+            Since.Start();
             MenuMusic.Start(track, 0.0, name, null, Log);
             MenuMusic.Decide(true, 0.0);
         }
@@ -204,7 +212,7 @@ namespace Thornswood
 '@
 
 $asm = $null
-try { $asm = Add-LauncherType -Source $paths, $swallow, $music, $probe }
+try { $asm = Add-LauncherType -Source $paths, $swallow, $failure, $music, $audioOutput, $voiceCom, $probe }
 catch { ($_.Exception.Message -split "`n") | Select-Object -First 20 | ForEach-Object { Write-Host "      $_" } }
 Yes 'MenuMusic.cs compiles with the .NET SDK the launcher builds with, NLayer from its package' ($null -ne $asm)
 if (-not $asm) { Done }
@@ -228,11 +236,14 @@ $name = 'Thornswood Dev'
 $browsersBefore = @(Get-Process -Name msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object Id)
 $P::Play($theme, $name)
 # What it waits on is MenuMusic's own line, written after the first buffers
-# are queued; ten seconds is the most a working output takes to open, and
-# running out of them is a failure that says so, not a pass.
-$which = [Threading.WaitHandle]::WaitAny(@($P::On, $P::Failed), 10000)
+# are queued, or its line saying why it could not. The wait has no clock of
+# its own: on a Windows gate share whose system disk the builds beside it
+# saturate, every program there is slow, and a working output missed the ten
+# seconds this once gave it (#7424, measured for #5882). The harness clock
+# stops a MenuMusic that never says either, and its lines are printed above
+# as it says them.
+$which = [Threading.WaitHandle]::WaitAny(@($P::On, $P::Failed))
 $said = @($P::Said())
-foreach ($l in $said) { Write-Host "      logged: $l" }
 
 if ($which -eq 1 -and @($said | Where-Object { $_ -like 'Menu music: Windows would not open a sound output*' }).Count -gt 0) {
     Write-Host 'SKIP  1 to 5: this machine has no sound output to open (the line above), so there is no mixer entry to read'
@@ -252,13 +263,15 @@ Yes '4. no msedgewebview2.exe was started for the theme' ($browsersAfter.Count -
 
 $P::Close()
 # Close lets the playback thread end the sound by itself; it reports nothing
-# back, so this reads the session until it is no longer active, for at most
-# five seconds, and a session still active after that is a failure.
-$deadline = [DateTime]::UtcNow.AddSeconds(5)
+# back, so this reads the session until it is no longer active. Like the
+# wait above it has no clock of its own: a session that never ends is
+# stopped by the harness clock, and the last line says how long it was read.
+$closed = [Diagnostics.Stopwatch]::StartNew()
+Write-Host '      reading the sessions until none of this process is active'
 do {
     $still = @(@($P::Sessions()) | Where-Object { $_ -like '1|*' })
     if ($still.Count -eq 0) { break }
     [Threading.Thread]::Sleep(100)
-} while ([DateTime]::UtcNow -lt $deadline)
-Yes '5. after Close no session of this process is active' ($still.Count -eq 0)
+} while ($true)
+Yes ('5. after Close no session of this process is active (' + $closed.ElapsedMilliseconds + ' ms)') ($still.Count -eq 0)
 Done

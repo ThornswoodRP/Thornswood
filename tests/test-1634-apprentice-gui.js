@@ -60,7 +60,7 @@ function yes(what, cond) {
 }
 function done() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function between(text, a, b) {
   const i = text.indexOf(a);
@@ -75,7 +75,7 @@ const SOCIAL_CMDS = between(src, "    if (word === '/friend' || word === '/party
                             "    if (word === '/rest') {");
 yes('the rules, the character store, the social block and the /yes branch are in the gamemode',
     !!(RULES && CHARACTER && SOCIAL && SOCIAL_CMDS));
-if (!(RULES && CHARACTER && SOCIAL && SOCIAL_CMDS)) { done(); }
+if (!(RULES && CHARACTER && SOCIAL && SOCIAL_CMDS)) { done(); return; }
 
 /* One server over a store, the way test-1388-apprentice.js builds it. */
 function server(store, online, gone) {
@@ -221,7 +221,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   // Take on, as K's button sends it: the form id from the crosshair, and the half.
   let lines = heard(srv.send(EORLUND, '/apprentice ' + hex(LINA) + ' platewright'));
   yes('C1: Take on sends the form id and the half, and the offer stands on her prompt (' + lines.join(' ') + ')',
-      /Asked Lina to be your apprentice in Platewright/.test(lines.join(' ')) &&
+      /Asked Stranger to be your apprentice in Platewright/.test(lines.join(' ')) &&
       !!srv.soc.standingOffer(202) && srv.soc.standingOffer(202).half === 'platewright');
   heard(srv.answer(LINA, '/yes'));
   yes('C1: she accepts on the prompt and both sides are recorded',
@@ -313,7 +313,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   // Lines typed without the half or the id say where the buttons are.
   lines = heard(srv.send(HROKI, '/apprentice ' + hex(LINA)));
   yes('C7: a Master of two halves asked without the half is pointed at the prompt (' + lines.join(' ') + ')',
-      /could take Lina on in Hearthcook or Confectioner/.test(lines.join(' ')) && /press the key the prompt names/.test(lines.join(' ')));
+      /could take Stranger on in Hearthcook or Confectioner/.test(lines.join(' ')) && /press the key the prompt names/.test(lines.join(' ')));
   lines = heard(srv.send(LINA, '/apprentice'));
   yes('C7: and the line on its own points at K (' + lines.join(' ') + ')', /K lists all of it under Masters and apprentices/.test(lines.join(' ')));
 
@@ -336,6 +336,9 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
       set: function (v) { n._text = String(v); n.children = []; }
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
+    n.attrs = {};
+    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
+    n.removeAttribute = function (k) { delete n.attrs[k]; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
     return n;
   }
@@ -366,7 +369,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   try { vm.runInContext(ui, box, { filename: 'thornswood-skills.js' }); } catch (e) { ran = false; console.log(e); }
   const api = win.thornswoodSkills;
   yes('D: the K panel runs in a stand-in document and has takeOn', ran && !!api && typeof api.takeOn === 'function');
-  if (!api) { done(); }
+  if (!api) { done(); return; }
   const root = docu.body.children[0];
   const nav = root._q['.nav'], body = root._q['.body'], status = root._q['.status'], confirmBtn = root._q['[data-act="confirm"]'];
   const navNames = function () {
@@ -483,10 +486,12 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   yes('E1: the row is on K, the skills key, and not a new key', /(?:const|let) APPRENTICE_KEY = SKILLS_KEY;/.test(front) &&
       !/iniNumber\(ini, 'Apprentice/.test(front));
   const dp = between(front, '  function drawPrompt(row) {', '\n  }\n');
+  const htmlEscape = between(front, '  function escapeHtml(s) {', '\n  }\n');
+  yes('E2: the prompt uses its actual shared HTML helper', !!htmlEscape);
   let drawn = [];
-  const draw = dp && new Function('T', 'FRIEND_NAME', 'TRADE_NAME', 'MUTE_NAME', 'PARTY_NAME', 'SLEEP_NAME', 'APPRENTICE_NAME', 'LOOK_CSS',
-    'var lookingSig = "";\n' + dp + '\n  }\nreturn drawPrompt;')(
-    { js: function (s) { drawn.push(s); return true; } }, 'Y', 'H', 'L', 'P', 'U', 'K', '');
+  const draw = dp && new Function('T', 'FRIEND_NAME', 'TRADE_NAME', 'MUTE_NAME', 'PARTY_NAME', 'SLEEP_NAME', 'APPRENTICE_NAME', 'CONTRACT_NAME', 'LOOK_CSS',
+    'var lookingSig = "";\n' + htmlEscape + '\n  }\n' + dp + '\n  }\nreturn drawPrompt;')(
+    { js: function (s) { drawn.push(s); return true; } }, 'Y', 'H', 'L', 'P', 'U', 'K', 'K', '');
   yes('E2: drawPrompt is in the front plugin and runs', typeof draw === 'function');
   if (draw) {
     draw({ n: 'Lina', f: 0, m: 0, y: 0, s: 0 });
@@ -520,8 +525,8 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
         press({ lookingAt: hex(LINA), near: near, open: true }) === false &&
         press({ lookingAt: hex(LINA), near: near, busy: true }) === false && calls.length === 0);
     yes('E3: and the key handler asks it before K opens or shuts the panel',
-        // The hair dye's K (#2675) may come between: it is asked after this one.
-        /if \(e\.code === APPRENTICE_KEY && apprenticePress\(\)\) \{ return; \}\n(?:    \/\/[^\n]*\n    if \(e\.code === HAIR_DYE_KEY && hairDyePress\(\)\) \{ return; \}\n)?    if \(e\.code === SKILLS_KEY\) \{/.test(front));
+        // The hair dye's K (#2675) and the contract's (#4561) may come between: each is asked after this one.
+        /if \(e\.code === APPRENTICE_KEY && apprenticePress\(\)\) \{ return; \}\n(?:    \/\/[^\n]*\n    if \(e\.code === HAIR_DYE_KEY && hairDyePress\(\)\) \{ return; \}\n)?(?:    \/\/[^\n]*\n    if \(e\.code === CONTRACT_KEY && contractPress\(\)\) \{ return; \}\n)?    if \(e\.code === SKILLS_KEY\) \{/.test(front));
   }
   // The row on Settings in the game (#3126), where the Controls page's was.
   const settingsPage = read('game', 'ui', 'thornswood-settings.js');

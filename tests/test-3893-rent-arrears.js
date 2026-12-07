@@ -43,7 +43,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 function slice(src, start, end) {
   const a = src.indexOf(start);
@@ -53,7 +53,7 @@ function slice(src, start, end) {
 }
 const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end thornswood property ====');
 yes('the property block is in the gamemode', !!propBlock);
-if (!propBlock) { done(); }
+if (!propBlock) { done(); return; }
 
 const DAY = 86400000;
 const T0 = Date.UTC(2026, 9, 20, 18, 0, 0);
@@ -138,7 +138,8 @@ const logged = [];
 function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
-    require: require, mp: makeMp(), Date: FakeDate,
+    // Gold leaves the pack through packFirst, with receipts (#4901).
+    require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
     BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_NAME: { [HOUSE]: 'Breezehome' }, WAY_OUT: {}, BENCH_BY_BASE: {},
     ITEM_NAMES: {}, idOf: idOf,
     notify: function () { }, say: function () { },
@@ -153,6 +154,7 @@ function makeBlock() {
     },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } }
   };
+  box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
   inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
@@ -160,7 +162,7 @@ function makeBlock() {
 let W = makeBlock();
 yes('the property block runs, with the rent and the arrears in it', !!W && typeof W.arrears === 'function' &&
     typeof W.officeView === 'function');
-if (!W) { done(); }
+if (!W) { done(); return; }
 yes('rows of the register\'s arrears that are not debts are dropped as it is read, and said',
     JSON.stringify(W.arrears()) === '{}' && logged.some(function (l) { return /dropped 2 row\(s\) of rent still owed/.test(l); }));
 
@@ -321,6 +323,9 @@ yes('G1 the deed back to Alice: she holds it at nothing owed, and what Bob owed 
 door(STEWARD);
 say(STEWARD, '/evict');
 yes('G2 an eviction ends the claim; what Bob owes from before is his still', !claim() && owedBefore(BOB.pid) === 50);
+door(ALICE);
+yes('G2 opening the door with the ended legacy deed does not restore the claim',
+    !claim() && refs[ALICE.a].inventory.entries.some((e) => e.name === W.deedLabel(HOUSE)));
 o = owing(STEWARD);
 yes('G3 and with nobody holding it the steward still sees it, and marks it paid', o.length === 1 && o[0].pid === BOB.pid &&
     say(STEWARD, '/rent paid ' + BOB.pid + ' 50') === 'Bob paid 50 gold of rent on Breezehome. Nothing is owed now.' &&

@@ -99,8 +99,8 @@
 
 .PARAMETER Notes
   What customers read about this release: the launcher's News tab, the site
-  and #news for a main release, the dev launcher's News tab and the dev
-  updates channel for a dev release. Mandatory, and the only option taken by
+  and #news for a main release, the dev launcher's News tab and
+  #staff-news for a dev release. Mandatory, and the only option taken by
   position, so it can come first without its name. The first line is the
   title, a line starting with a dash becomes a bullet, and the rest becomes
   the body. The server's warning before the restart carries the title only.
@@ -576,6 +576,21 @@ if (-not $DryRun -and (Test-Path (Join-Path $RepoDir '.git'))) {
     }
 }
 
+# ------------------------------------------------------------ the content build
+# Our plugin, the Last plugin's recipe and record, the client tables in
+# game\plugins and every other table are never committed (#5191, stage 4e):
+# they are the box's content build of this commit, laid over this checkout
+# before the ship root or a pack reads one (on the box from the builds it
+# keeps, elsewhere from the build's draft Release). On either channel it is
+# the dev server's build, the one every Release carries: merge-release.yml
+# takes it, and a main release is one of those promoted (#6175).
+# They are ignored by git, so the gate above never counts them.
+Head 'The content build'
+. (Join-Path $RepoDir 'scripts\mods\ContentPaths.ps1')
+try { $laidBuild = Use-ThornswoodContentBuild -Repo $RepoDir -Server dev }
+catch { Die ($_.Exception.Message + ' Nothing was built or published.') }
+Say ("  the dev server's build {0}, built from {1}, laid over this checkout" -f $laidBuild.Key.Substring(0, 12), $laidBuild.Commit.Substring(0, 12)) 'DarkGray'
+
 # ------------------------------------------------------------ the ship root
 # Issue #2019. The folder this release is built from is a launcher install
 # whose launcher is never started (Patrick, 15 Oct: his own installs stay
@@ -809,7 +824,7 @@ if ($FromFeed) {
     $diffs += @(Get-LoadOrderCopyDiffs $loCopies)
     if ($diffs.Count -gt 0) {
         foreach ($line in $diffs) { Say "  $line" 'Red' }
-        Die ("Load order copies that must match diverge:`n  " + ($diffs -join "`n  ") + "`nBake OwnGame from the Thornswood Vortex profile (launcher Settings, Maintenance, bring the folder up to date), or fix the lists, then Ship again.")
+        Die ("Load order copies that must match do not, or could not all be compared:`n  " + ($diffs -join "`n  ") + "`nBake OwnGame from the Thornswood Vortex profile (launcher Settings, Maintenance, bring the folder up to date), or fix the lists, then Ship again.")
     }
     Say ("  Thornswood profile at $twProfile; load order copies agree") 'Green'
 }
@@ -996,7 +1011,7 @@ if ($DryRun) {
         (Join-Path $ReleaseDir 'published.json')
     )) {
         if (Test-Path -LiteralPath $f) {
-            $tmp = [IO.Path]::GetTempFileName()
+            $tmp = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('ship-dry-keep-' + [Guid]::NewGuid().ToString('N'))
             Copy-Item -LiteralPath $f -Destination $tmp -Force
             $dryKeep += [pscustomobject]@{ Path = $f; Copy = $tmp }
         } else {
@@ -1127,7 +1142,7 @@ if ($published -ne 0 -and $published -ne 2) {
 if ($published -eq 2) {
     Head 'Done'
     Say 'Nothing was released. The build already matches the last release.' 'Yellow'
-    Say ('  No news entry was added, ' + $(if ($Dev) { 'the dev updates channel' } else { '#news' }) +
+    Say ('  No news entry was added, ' + $(if ($Dev) { '#staff-news' } else { '#news' }) +
          ' was not posted to, and no server was told.') 'Yellow'
     $devMarks = $global:ThornswoodDevMarks
     if (-not $Dev) {
@@ -1215,9 +1230,11 @@ function Invoke-PostShip([string]$what, [string]$leaf, [hashtable]$withArgs, [st
 
 $chan = if ($Dev) { 'dev' } else { 'main' }
 $chanArg = if ($Dev) { ' -Channel dev' } else { '' }
-# What both calls give it: the same channel, the same install, the same staging
-# folder, one half each. The remirror works its own clone out from the channel,
-# so nothing here passes it one.
+# One call, -Only Remirror, keyed off the channel. Since #907 there is no clone:
+# the remirror puts this machine's working copy of the feed, received from the
+# VPS (Feed-Store.ps1), on the site, so nothing here passes it a folder. -Root
+# and -DistRoot go along only because Publish-PostShip.ps1 still declares them;
+# it uses neither (#7619).
 $postArgs = @{ Channel = $chan; Root = $Root; DistRoot = $DistRoot; NoPause = $true }
 
 if (-not $DryRun) {
@@ -1254,7 +1271,7 @@ if (-not $DryRun) {
 # was set up, the script worked, and #news sat empty through every release.
 # It exits quietly on its own if no webhook is configured, so there is nothing
 # to guard here.
-# A dev release goes to the dev updates channel and nowhere else. Not #news,
+# A dev release goes to #staff-news and nowhere else. Not #news,
 # not the website (which reads main's feed only), and not the main
 # launcher, which reads main's feed. The dev launcher's News tab gets it from
 # the dev feed, as it always did; this is so the people testing it are told
@@ -1273,7 +1290,7 @@ if (-not $DryRun) {
         }
     } else {
         Say ('  Publish-Discord.ps1 is missing, ' +
-             $(if ($Dev) { 'the dev updates channel' } else { '#news' }) +
+             $(if ($Dev) { '#staff-news' } else { '#news' }) +
              ' was not told.') 'Yellow'
     }
 }
@@ -1353,7 +1370,7 @@ if (-not $DryRun -and $global:ThornswoodPublishedRelease) {
 # ==== end thornswood release tag ====
 
 # THE DONE ISSUES THIS RELEASE CARRIES ARE CLOSED (#3279). A fix people would
-# notice stays open in Done after its merge, with its test task written on it
+# notice stays open in Merged after its merge, with its test task written on it
 # by done-on-merge.yml, until a main Ship puts it on the main server; this is
 # that Ship. Close-ShippedIssues.ps1 reads the board, closes each open issue in
 # Done whose merge the commit this release was built from contains, with its
@@ -1379,7 +1396,7 @@ if (-not $DryRun -and -not $Dev -and $global:ThornswoodPublishedRelease) {
 # A DEV RELEASE WRITES THE DEV TEST TASKS IT CARRIES (#5199). A Dev test task
 # is for developers and goes up as soon as a dev release carries the fix
 # (Patrick, 22 Oct), which was a hand step with no owner. The same script,
-# with -Dev and this release's name: each issue in Done whose Dev block this
+# with -Dev and this release's name: each issue in Merged whose Dev block this
 # release carries gets that block with its Build: line naming this release,
 # and the bot posts it in #dev-test-tasks. Nothing is closed.
 if (-not $DryRun -and $Dev -and $global:ThornswoodPublishedRelease) {
@@ -1404,7 +1421,7 @@ Head 'Done'
 # do not know it. Said here because this is the screen that gets looked at.
 if ($global:ThornswoodDiscordResult -eq 'failed') {
     Say ('The release went out, but ' +
-         $(if ($Dev) { 'the dev updates channel' } else { '#news' }) +
+         $(if ($Dev) { '#staff-news' } else { '#news' }) +
          ' was NOT told.') 'Yellow'
     Say ('  .\scripts\ops\Publish-Discord.ps1' + $(if ($Dev) { ' -Dev' } else { '' }) +
          '   posts it on its own') 'Yellow'

@@ -51,7 +51,7 @@ function yes(what, cond) {
 function done() {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
+  process.exitCode = fail ? 1 : 0;
 }
 
 // The member that starts with head, through its closing brace.
@@ -105,7 +105,7 @@ yes('the two second tick redraws the rows when Steam\'s answer differs from what
     /if \(!playing\)\s*\{\s*if \(Checks\.SteamStillRunning\(\) != steamShown\) DrawStatus\(\);[^{}]*?return;\s*\}/.test(tick));
 
 // ============================================== D. Checks
-const all = lift(checksCs, 'public static List<Check> All(Config cfg)');
+const all = lift(checksCs, 'public static List<Check> All(Config cfg, int collectionRevision = -1)');
 yes('the Steam row is named by Checks.SteamRow', !!all && all.includes('new Check(SteamRow, steam,'));
 yes('SteamRow is "Steam"', /public const string SteamRow = "Steam";/.test(checksCs));
 const still = lift(checksCs, 'public static bool SteamStillRunning()');

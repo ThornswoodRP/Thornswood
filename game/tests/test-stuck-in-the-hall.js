@@ -16,8 +16,9 @@
 // the rescues written for exactly that person were the ones they could never
 // reach. A playtester described the same evening from the other side.
 //
-// chargentest.js beside this covers the new-or-returning decision and has 17
-// checks, none of which go near this, which is why it passed throughout.
+// The chargen harness of that time checked the new-or-returning decision
+// (gone since the wipe, #7487) and never went near this, which is why it
+// passed throughout.
 //
 // This lifts the appearance stage out of the shipped file and drives it with a
 // clock. Nothing is stubbed that decides anything: the stage is the real text.
@@ -373,6 +374,27 @@ function inRaceMenu(t0, opened, lastSeen) {
   const out = tickAs(back, t0 + 310000, 2);
   yes('S12 a reconnect clears the last session\'s race menu report',
       out.chose === null && !out.state.faceOpenAt && !out.state.faceSeenAt && !out.state.faceHeld);
+
+  // #6724: the last session ended with its race menu closed on the way out,
+  // so it had said /face done with no face stored. The new session opens its
+  // own menu; that close is not this session's, so the menu is believed and
+  // is never asked for over itself.
+  const ended = inRaceMenu(t0, t0 + 5000, t0 + 250000);
+  ended.faceDone = t0 + 252000;
+  const came = tickAs(ended, t0 + 310000, 2);
+  yes('S12 a reconnect clears the last session\'s race menu close (#6724)', !came.state.faceDone);
+  const own = Object.assign({}, came.state, { faceOpenAt: t0 + 315000, faceSeenAt: t0 + 315000 });
+  let asks = 0;
+  const said = [];
+  let st = own;
+  for (let t = t0 + 320000; t <= t0 + 320000 + 3 * NUDGE_MS; t += 3000) {
+    const o = tickAs(st, t, 2);
+    asks += o.asks;
+    o.log.forEach(function (l) { said.push(l); });
+    st = o.state;
+  }
+  yes('S12 and the new session\'s own race menu is never asked for over itself (' + asks + ' asks)', asks === 0);
+  yes('S12 nor logged as closed with no face', !said.some(function (l) { return /closed but no appearance/.test(l); }));
 }
 
 /** tick(), but with the actor seen online at `cameOn` rather than seenAt. */
@@ -509,11 +531,12 @@ function tickAs(state, now, cameOn) {
     const sp = { on: function (ev, fn) { if (ev === 'update') { handler = fn; } } };
     // closingGame is the flag closeGame sets while Skyrim is being closed from
     // the face and body menu; this watcher reads it, and it is false here.
-    new Function('sp', 'guard', 'raceMenuOpen', 'log', 'tellServer', 'T', 'Date', 'closingGame',
+    // menuAsks: the frame line's count, which the watcher adds to (#4478).
+    new Function('sp', 'guard', 'raceMenuOpen', 'log', 'tellServer', 'T', 'Date', 'closingGame', 'menuAsks',
       fsrc.slice(a, b))(
       sp, function (n, fn) { return fn; }, function () { return menu.open; },
       function () { }, function (l) { told.push(l); }, T,
-      { now: function () { return clock.t; } }, false);
+      { now: function () { return clock.t; } }, false, 0);
     function frames(ms) {
       const end = clock.t + ms;
       while (clock.t < end) { handler(); clock.t += 16; }
@@ -522,7 +545,9 @@ function tickAs(state, now, cameOn) {
     frames(2000);
     yes('S15 nothing is told before the overlays are in', told.length === 0);
     T.ready = true;
-    frames(100);
+    // The watcher asks about the menu four times a second (#4478), so "at
+    // once" is inside a quarter second.
+    frames(300);
     yes('S15 the race menu being up is told as soon as it can be',
         told.length === 1 && told[0] === '/racemenu');
     frames(59000);
@@ -534,13 +559,13 @@ function tickAs(state, now, cameOn) {
     yes('S15 about once a minute, not once a frame (' + beats + ' in seven minutes)',
         beats >= 6 && beats <= 8);
     menu.open = false;
-    frames(100);
+    frames(300);
     yes('S15 closing it tells the server /face done', told[told.length - 1] === '/face done');
     const after = told.length;
     frames(120000);
     yes('S15 and nothing more while it is shut', told.length === after);
     menu.open = true;
-    frames(100);
+    frames(300);
     yes('S15 a second race menu is told at once, not a minute later',
         told.length === after + 1 && told[after] === '/racemenu');
 
@@ -548,13 +573,15 @@ function tickAs(state, now, cameOn) {
     let quitHandler = null;
     const quitMenu = { open: true };
     const quitSp = { on: function (ev, fn) { if (ev === 'update') { quitHandler = fn; } } };
-    new Function('sp', 'guard', 'raceMenuOpen', 'log', 'tellServer', 'T', 'Date', 'closingGame',
+    const quitClock = { t: 2000000 };
+    new Function('sp', 'guard', 'raceMenuOpen', 'log', 'tellServer', 'T', 'Date', 'closingGame', 'menuAsks',
       fsrc.slice(a, b))(
       quitSp, function (n, fn) { return fn; }, function () { return quitMenu.open; },
       function () { }, function (l) { quitTold.push(l); }, { ready: true },
-      { now: function () { return 2000000; } }, true);
+      { now: function () { return quitClock.t; } }, true, 0);
     quitHandler();
     quitMenu.open = false;
+    quitClock.t += 250;
     quitHandler();
     yes('S15 a close while the game is quitting tells /racedown, not /face done',
         quitTold.indexOf('/racedown') >= 0 && quitTold.indexOf('/face done') === -1);
@@ -666,4 +693,4 @@ function tickAs(state, now, cameOn) {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;

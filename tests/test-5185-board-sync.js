@@ -5,9 +5,10 @@
 // the workflows read from their files. Nothing reaches GitHub.
 //
 // What is held here:
-//   1. the rules: which text names an issue, the Status order (closed or a
-//      merged test task is Done, an open pull request or a claim is In
-//      Progress, anything else Todo), the order: labels, the type an
+//   1. the rules: which text names an issue, the Status order (closed is
+//      Done, a merged test task on an open issue is Merged and never Done,
+//      since GitHub closes an open issue put in Done (#6878), an open pull
+//      request or a claim is In Progress, anything else Todo), the order: labels, the type an
 //      issue with none gets, and which timeline entries count;
 //   2. the script against a stand-in GitHub: one issue, a pull request's
 //      issues (with the issues it named before an edit, and itself read
@@ -16,7 +17,9 @@
 //      Orders copied, an issue already on the board put right through the
 //      add that gives back its card (REST's add answers 422 for one, #5185),
 //      a dry run that writes nothing, a type somebody set left alone, an
-//      issue that fails named and the run red, a board without its Status
+//      issue that fails named and the run red, a deleted issue or a number
+//      that is no issue in a pull request's text said and the run green
+//      (#7313), a board without its Status
 //      options refused, and nothing run without its settings;
 //   3. the wiring: board.yml runs on issue events for the labels it reads,
 //      on pr-events.yml's completion and by hand, on main, in the board
@@ -57,8 +60,9 @@ yes('an open pull request naming it makes it In Progress', st({}, [pr(1)]) === '
 yes('  a draft one too', st({}, [pr(1, { draft: true })]) === 'In Progress');
 yes('  named in the title only, too', st({}, [pr(1, { title: 'Faster (Refs #10)', body: '' })]) === 'In Progress');
 yes('an open pull request that names another issue does not', st({}, [pr(1, { body: 'Refs #11' })]) === 'Todo');
-yes('a merged pull request with its test task makes it Done',
-    st({}, [pr(1, { state: 'closed', merged: true, body: 'Refs #10\n\nTest task for #10: Forge works\nServer: Main\n\n1. Open it' })]) === 'Done');
+yes('a merged pull request with its test task makes it Merged, never Done while it is open (#6878)',
+    st({}, [pr(1, { state: 'closed', merged: true, body: 'Refs #10\n\nTest task for #10: Forge works\nServer: Main\n\n1. Open it' })]) === 'Merged');
+yes('  and once the main release closes it, Done', st({ state: 'closed' }, [pr(1, { state: 'closed', merged: true, body: 'Test task for #10: Forge works' })]) === 'Done');
 yes('  but not while another pull request naming it is open',
     st({}, [pr(1, { state: 'closed', merged: true, body: 'Test task for #10: Forge works' }), pr(2)]) === 'In Progress');
 yes('a merged pull request that only Refs it leaves it where the rest says (part of the work)',
@@ -99,7 +103,7 @@ function github(o) {
   const writes = [];
   const reads = [];
   const fields = () => [
-    { id: 101, name: 'Status', data_type: 'single_select', options: (o.statuses || ['Todo', 'In Progress', 'Done']).map((n, i) => OPT('s' + i, n)) },
+    { id: 101, name: 'Status', data_type: 'single_select', options: (o.statuses || ['Todo', 'In Progress', 'Merged', 'Done']).map((n, i) => OPT('s' + i, n)) },
   ].concat(o.order === false ? [] : [{ id: 102, name: 'Order', data_type: 'number' }]);
   async function f(url, init) {
     const method = (init && init.method) || 'GET';
@@ -143,6 +147,7 @@ function github(o) {
     if ((m = /^repos\/ThornswoodRP\/Thornswood\/issues\/(\d+)\/timeline\?per_page=100$/.exec(p))) { return answer(200, (o.timelines || {})[m[1]] || []); }
     if ((m = /^repos\/ThornswoodRP\/Thornswood\/issues\/(\d+)$/.exec(p))) {
       const i = (o.issues || {})[m[1]];
+      if ((o.deleted || []).indexOf(Number(m[1])) >= 0) { return answer(410, { message: 'This issue was deleted' }); }
       if (!i || o.broken === Number(m[1])) { return answer(o.broken === Number(m[1]) ? 502 : 404, { message: 'Not Found' }); }
       return answer(200, Object.assign({ node_id: 'I_' + m[1] }, i));
     }
@@ -191,7 +196,7 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
       r.writes.some(x => x.method === 'PATCH' && x.path === 'repos/ThornswoodRP/Thornswood/issues/11' && x.body.type === 'Feature') &&
       w && JSON.stringify(w.body.fields) === JSON.stringify([{ id: 101, value: 's0' }, { id: 102, value: 10011 }]) && /Order 10011 \(it had none\)/.test(r.lines[0]));
   r = await go(['--issues', '12'], { issues: { 12: issue(12, { state: 'closed' }) } });
-  yes('a closed issue goes to Done, and its Order is not read or given', JSON.stringify(fieldWrite(r.writes, 12).body.fields) === JSON.stringify([{ id: 101, value: 's2' }]) &&
+  yes('a closed issue goes to Done, and its Order is not read or given', JSON.stringify(fieldWrite(r.writes, 12).body.fields) === JSON.stringify([{ id: 101, value: 's3' }]) &&
       !r.reads.some(p => /items\/9012\?/.test(p)));
   r = await go(['--issues', '14'], { issues: { 14: issue(14, { labels: [{ name: 'order: 52.5' }, { name: 'bug' }] }) }, cardOrder: { 14: 10014 } });
   w = fieldWrite(r.writes, 14);
@@ -220,13 +225,29 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
     pulls: { 56: { number: 56, state: 'closed', merged_at: '2026-11-01T20:00:00Z', title: 'x', body: 'Refs #10\n\nTest task for #10: Forge works\nServer: Main\n\n1. Open it' } },
     issues: { 10: issue(10) }, timelines: { 10: [xref(56)] },
   });
-  yes('a merged pull request with its test task: Done', fieldWrite(r.writes, 10).body.fields[0].value === 's2');
+  yes('a merged pull request with its test task: Merged', fieldWrite(r.writes, 10).body.fields[0].value === 's2');
+
+  // #7313: PR #7009 named #2351, a deleted issue, and its board run went red.
+  r = await go(['--pull', '57'], {
+    pulls: { 57: { number: 57, state: 'open', merged_at: null, title: 'x', body: 'Refs #10, #2351 and #64274' } },
+    issues: { 10: issue(10) }, timelines: { 10: [] }, deleted: [2351],
+  });
+  yes('a pull request naming a deleted issue and a number that is no issue: said, the rest set, and green: ' + r.lines.slice(1, 3).join(' / '),
+      r.code === 0 && fieldWrite(r.writes, 10) && /#2351 was deleted, so it has no card/.test(r.out) && /#64274 is no issue of ThornswoodRP\/Thornswood, so it has no card/.test(r.out) && !/not put right/.test(r.out));
+  r = await go(['--pull', '57'], {
+    pulls: { 57: { number: 57, state: 'open', merged_at: null, title: 'x', body: 'Refs #10, #11 and #2351' } },
+    issues: { 10: issue(10), 11: issue(11) }, timelines: { 10: [], 11: [] }, deleted: [2351], broken: 11,
+  });
+  yes('  but one that GitHub fails to answer for it still turns it red',
+      r.code === 1 && /#11: not put right: GET repos\/ThornswoodRP\/Thornswood\/issues\/11 answered 502/.test(r.out) && /not put right: #11$/.test(r.lines[r.lines.length - 1]) && fieldWrite(r.writes, 10));
+  r = await go(['--issues', '2351'], { deleted: [2351] });
+  yes('  and a deleted number given by hand is still a failure', r.code === 1 && /#2351: not put right: .* answered 410/.test(r.out));
 
   r = await go(['--all'], { open: [issue(1), issue(2, { pull_request: {} }), issue(3), issue(4), issue(5)], issues: { 1: issue(1), 3: issue(3), 4: issue(4), 5: issue(5, { state: 'closed' }) } });
   yes('every open issue, across pages, never a pull request: ' + r.lines[0], r.code === 0 && /^4 open issues$/.test(r.lines[0]) &&
       [1, 3, 4, 5].every(n => fieldWrite(r.writes, n)) && !fieldWrite(r.writes, 2) && !r.reads.some(p => /issues\/2$/.test(p)));
   yes('  each read again at its turn: one the list had open, closed since, goes to Done, not back to Todo',
-      [1, 3, 4, 5].every(n => r.reads.indexOf('repos/ThornswoodRP/Thornswood/issues/' + n) >= 0) && fieldWrite(r.writes, 5).body.fields[0].value === 's2');
+      [1, 3, 4, 5].every(n => r.reads.indexOf('repos/ThornswoodRP/Thornswood/issues/' + n) >= 0) && fieldWrite(r.writes, 5).body.fields[0].value === 's3');
 
   r = await go(['--issues', '10', '--dry-run'], { issues: { 10: issue(10, { type: null }) } });
   yes('a dry run reads and says, and writes nothing: ' + r.lines[0], r.code === 0 && r.writes.length === 0 && /nothing written/.test(r.lines[0]) && /type Task/.test(r.lines[0]));
@@ -236,7 +257,9 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
       r.code === 1 && /#10: not put right/.test(r.out) && fieldWrite(r.writes, 11) && /not put right: #10$/.test(r.lines[r.lines.length - 1]));
 
   r = await go(['--issues', '10'], { issues: { 10: issue(10) }, statuses: ['Todo', 'Doing', 'Done'] });
-  yes('a board whose Status lacks an option is refused, and none is added: ' + r.out.split('\n').pop(), r.code === 1 && /has no In Progress/.test(r.out) && r.writes.length === 0);
+  yes('a board whose Status lacks an option is refused, and none is added: ' + r.out.split('\n').pop(), r.code === 1 && /has no In Progress, Merged/.test(r.out) && r.writes.length === 0);
+  r = await go(['--issues', '10'], { issues: { 10: issue(10) }, statuses: ['Todo', 'In Progress', 'Done'] });
+  yes('  one without Merged too (#6878): ' + r.out.split('\n').pop(), r.code === 1 && /has no Merged;/.test(r.out) && r.writes.length === 0);
   r = await go(['--issues', '10'], { issues: { 10: issue(10, { labels: [{ name: 'order: 5' }] }) }, order: false });
   yes('with no Order field yet: Status is still set, the label stays, and it says so', r.code === 0 && /no Order field yet/.test(r.out) &&
       JSON.stringify(fieldWrite(r.writes, 10).body.fields) === JSON.stringify([{ id: 101, value: 's0' }]) && !r.writes.some(x => x.method === 'DELETE'));
@@ -370,7 +393,9 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
         const page = Number(/page=(\d+)/.exec(p.split('per_page')[1])[1]);
         const all = o.open.concat([{ number: 4000, title: 'a pull request', pull_request: {} }]);
         out = all.slice((page - 1) * 100, page * 100);
-      } else if (m === 'POST') out = { id: 1 };
+      } else if (m === 'GET' && /^repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(p)) {
+        out = Object.assign({ number: Number(p.split('/').pop()), title: 'from GitHub', state: 'open', body: '', labels: [] }, o.me || {});
+      } else if (m === 'POST' || m === 'PATCH') out = { id: 1 };
       return { ok: status < 400, status: status, text: async () => JSON.stringify(out) };
     };
     return { f, writes };
@@ -395,6 +420,43 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
   d = await find(['--issue', '5'], { open: OPEN }, { GITHUB_TOKEN: '' });
   yes('  no token is exit 2', d.code === 2);
 
+  // ---- an exact repeat is closed (15 Nov: commenting never stopped one)
+  yes('a title is read the same without case, spaces or punctuation',
+      D.sameTitle('Nightly  checks failed!') === D.sameTitle('nightly checks: FAILED'));
+  yes('a step is read from its file and from the deploy agent\'s line',
+      JSON.stringify(D.stepsOf('The step file deploy/after/4549-after-mining-log.json asks. Step 4584-look-prompt-log#2 of deploy/after.')) ===
+      JSON.stringify([{ file: '4549-after-mining-log', step: null }, { file: '4584-look-prompt-log', step: 2 }]));
+  const EX = [
+    { number: 6039, title: 'Check in game: On dev, mine a vein with a pickaxe', body: 'From #4549. Step 4549-after-mining-log#1 of deploy/after.', labels: ['check: in game'] },
+    { number: 6040, title: 'Check in game: second step', body: 'Step 4584-look-prompt-log#1 of deploy/after.', labels: ['check: in game'] },
+    { number: 5798, title: 'The install window says Thornswood runs from its own folder', body: '', labels: [] },
+    { number: 5528, title: 'Staff notice from claude', body: 'x', labels: ['notice: staff'] },
+  ];
+  const ex = (n, t, b, l) => D.exactRepeat({ number: n, title: t, body: b || '', labels: l || [] }, EX);
+  yes('#6111 is a repeat of #6039: it names the same step file',
+      (ex(6111, 'Dev check: front log lines after one mining swing', 'The step file deploy/after/4549-after-mining-log.json asks for them.') || {}).number === 6039);
+  yes('  another step of the same file is not', ex(6200, 'Check in game: a later step', 'Step 4584-look-prompt-log#2 of deploy/after.') === null);
+  yes('  the same step again is', (ex(6201, 'Check in game: again', 'Step 4584-look-prompt-log#1 of deploy/after.') || {}).number === 6040);
+  yes('#5799 is a repeat of #5798: the same title, read without case or punctuation',
+      (ex(5799, 'The install window says thornswood runs from its own folder.') || {}).number === 5798);
+  yes('  an older issue is never closed for a newer one', ex(5700, EX[2].title) === null);
+  yes('  a staff notice is never closed for its title, which is meant to repeat',
+      ex(5600, 'Staff notice from claude', 'y', ['notice: staff']) === null);
+  yes('  nor is an issue closed for a staff notice\'s title', ex(5601, 'Staff notice from claude') === null);
+  yes('  a title that is only alike is not an exact repeat', ex(6202, 'The install window says Thornswood runs from the wrong folder') === null);
+  const cc = D.closeCommentFor({ number: 5798, title: EX[2].title, why: 'it has the same title' });
+  yes('  the closing comment names the open issue and how to undo it, plainly',
+      /^Closed as a duplicate of #5798, which is open: it has the same title\./.test(cc) && /reopen this one/.test(cc) && !/---|Claude|Generated|@/.test(cc));
+  d = await find(['--issue', '5799'], { open: pad.concat(EX), me: { title: EX[2].title.toUpperCase() } });
+  yes('run: an exact repeat gets the one comment and is closed as a duplicate',
+      d.code === 0 && d.writes.length === 2 && d.writes[0].method === 'POST' && /#5798/.test(d.writes[0].body.body) &&
+      d.writes[1].method === 'PATCH' && d.writes[1].path === 'repos/' + HERE + '/issues/5799' &&
+      d.writes[1].body.state === 'closed' && d.writes[1].body.state_reason === 'duplicate');
+  d = await find(['--issue', '5799', '--dry-run'], { open: EX, me: { title: EX[2].title } });
+  yes('  a dry run closes nothing and says it', d.code === 0 && d.writes.length === 0 && /dry run, not closed/.test(d.out));
+  d = await find(['--issue', '5799'], { open: EX, me: { title: EX[2].title, state: 'closed' } });
+  yes('  one already closed is left be', d.code === 0 && d.writes.length === 0 && /closed already/.test(d.out));
+
   const dup = read('.github/workflows/duplicate-check.yml');
   yes('duplicate-check.yml runs when an issue is opened, on main, on GitHub\'s runner',
       JSON.stringify(on(dup)) === '["issues"]' && /\n    types: \[opened\]\n/.test(dup) && /github\.ref == 'refs\/heads\/main'/.test(dup) && /runs-on: ubuntu-latest/.test(dup));
@@ -404,5 +466,5 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
   yes('  every action pinned by a full commit', (code(dup).match(/uses: [^\n]+/g) || []).every(u => /@[0-9a-f]{40} # v/.test(u)));
 
   console.log(pass + ' passed, ' + fail + ' failed');
-  process.exit(fail ? 1 : 0);
-})().catch(e => { console.log('  FAIL ' + (e && e.stack || e)); process.exit(1); });
+  process.exitCode = fail ? 1 : 0;
+})().catch(e => { console.log('  FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

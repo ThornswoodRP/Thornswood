@@ -60,7 +60,7 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-2758-'));
 
 // One start under server-log.js, of a program that only exits.
 function start(root, env) {
-  put(path.join(root, 'exit.js'), 'process.exit(0);');
+  put(path.join(root, 'exit.js'), 'process.exitCode = 0;');
   const r = cp.spawnSync(process.execPath, [WRITER, '--log', path.join(root, 'server.log'), 'exit.js'],
     { cwd: root, env: Object.assign({}, process.env, env || {}), encoding: 'utf8' });
   return { code: r.status, log: rd(path.join(root, 'server.log')) || '' };
@@ -180,12 +180,14 @@ try {
     put(path.join(D, 'linked.json'), { [ME]: { profiles: [P1, P2, 5003] }, [YOU]: { profiles: [PY, P2] } });
     put(path.join(D, 'rules-accepted.json'), { [ME]: 1, [YOU]: 1 });
     put(path.join(D, 'signins.json'), [{ id: ME, ip: '203.0.113.1' }, { id: YOU, ip: '203.0.113.2' }]);
+    put(path.join(D, 'pcs.json'), [{ id: ME, pc: 'a'.repeat(32), at: 1 }, { id: YOU, pc: 'a'.repeat(32), at: 1 }]);
     put(path.join(D, 'sessions.json'), [{ session: 's1', who: ME, profile: P1 }, { session: 's2', who: ME, profile: P1, keep: true }, { session: 's3', who: YOU }]);
     put(path.join(D, 'session-logs', 's1.json'), { session: 's1', who: ME });
     put(path.join(D, 'session-logs', 's2.json'), { session: 's2', who: ME });
     put(path.join(D, 'session-logs', 's3.json'), { session: 's3', who: YOU });
     put(path.join(FB, 'trouble.json'), [{ session: 's1', who: ME }, { session: 's2', who: ME }, { session: 's3', who: YOU }]);
     put(path.join(D, 'roster.json'), { who: { [P1]: {}, 5003: {}, [P2]: {}, [PY]: {} }, servers: { main: { checked: [P1, PY], held: [P1] } } });
+    put(path.join(FB, 'prayers.json'), [{ id: 'mine', profileId: P1 }, { id: 'yours', profileId: PY }]);
     put(path.join(FB, 'inbox.json'), [{ kind: 'ticket', discordId: ME }, { kind: 'help', profileId: P1 }, { kind: 'report', profileId: P1 }, { kind: 'ticket', discordId: YOU }]);
     put(path.join(D, 'gallery-pending.json'), [{ name: 'mine.png', discordId: ME }, { name: 'yours.png', discordId: YOU }]);
     put(path.join(D, 'gallery.json'), [{ name: 'approved.png' }, { name: 'reported.png' }, { name: 'yours2.png' }]);
@@ -202,12 +204,12 @@ try {
     const logged = [];
     const putJson = (p, o) => { try { fs.writeFileSync(p, JSON.stringify(o, null, 2)); return true; } catch (e) { return false; } };
     const fn = new Function('fs', 'path', 'console', 'putJson', 'DATA', 'UP', 'LINKED', 'RULES_OK', 'ATTEMPTS', 'SESSIONS', 'SLOGS',
-      'TROUBLE_FILE', 'ROSTER', 'INBOX', 'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', cut[1] + '\napplyDeletionRequests();');
+      'TROUBLE_FILE', 'ROSTER', 'INBOX', 'PRAYERS', 'GPENDING', 'GALLERY', 'GREPORTS', 'UPMETA', 'SETTINGS', 'PCS', cut[1] + '\napplyDeletionRequests();');
     fn(fs, path, { log: (l) => logged.push(l), error: (l) => logged.push(l) }, putJson, D, UP,
       path.join(D, 'linked.json'), path.join(D, 'rules-accepted.json'), path.join(D, 'signins.json'), path.join(D, 'sessions.json'),
-      path.join(D, 'session-logs'), path.join(FB, 'trouble.json'), path.join(D, 'roster.json'), path.join(FB, 'inbox.json'),
+      path.join(D, 'session-logs'), path.join(FB, 'trouble.json'), path.join(D, 'roster.json'), path.join(FB, 'inbox.json'), path.join(FB, 'prayers.json'),
       path.join(D, 'gallery-pending.json'), path.join(D, 'gallery.json'), path.join(D, 'gallery-reports.json'), path.join(UP, 'uploads.json'),
-      path.join(D, 'settings.json'));
+      path.join(D, 'settings.json'), path.join(D, 'pcs.json'));
     return logged.join('\n');
   }
   if (cut) {
@@ -219,7 +221,8 @@ try {
     yes('the site: their settings go, the others\' stay (#5939)', !(ME in kept) && (YOU in kept));
     yes('the site: their Discord link, rules answer and sign-in rows go, the others stay',
         !lk[ME] && !!lk[YOU] && J(path.join(D, 'rules-accepted.json'))[ME] === undefined &&
-        J(path.join(D, 'signins.json')).length === 1 && J(path.join(D, 'signins.json'))[0].id === YOU);
+        J(path.join(D, 'signins.json')).length === 1 && J(path.join(D, 'signins.json'))[0].id === YOU &&
+        J(path.join(D, 'pcs.json')).length === 1 && J(path.join(D, 'pcs.json'))[0].id === YOU);
     yes('  their session row and its logs and alert go; the kept session\'s stay',
         J(path.join(D, 'sessions.json')).map((x) => x.session).join(',') === 's2,s3' &&
         !fs.existsSync(path.join(D, 'session-logs', 's1.json')) && fs.existsSync(path.join(D, 'session-logs', 's2.json')) &&
@@ -229,6 +232,8 @@ try {
         !ro.who[P1] && !ro.who[5003] && !!ro.who[P2] && ro.servers.main.checked.join(',') === String(PY) && ro.servers.main.held.length === 0);
     yes('  their ticket and call for help go, their report stays',
         J(path.join(FB, 'inbox.json')).map((x) => x.kind).join(',') === 'report,ticket');
+    yes('  their shrine prayer goes and the other prayer stays',
+        J(path.join(FB, 'prayers.json')).map((x) => x.id).join(',') === 'yours');
     yes('  their waiting and approved pictures go with the file; the reported one and the others stay',
         J(path.join(D, 'gallery-pending.json')).length === 1 && !fs.existsSync(path.join(UP, 'mine.png')) && !fs.existsSync(path.join(UP, 'approved.png')) &&
         J(path.join(D, 'gallery.json')).map((g) => g.name).join(',') === 'reported.png,yours2.png' && fs.existsSync(path.join(UP, 'reported.png')) &&
@@ -250,6 +255,8 @@ try {
     const ROUTE = new Function('route', 'o_body', 'ROSTER', 'fs',
       'const req = { method: "POST" }, res = {}, cfg = { botKey: "k" };\n' +
       'function body() { return Promise.resolve(o_body); }\n' +
+      // What lib/http.js bodyObject does (#4382): JSON, and an object.
+      'async function bodyObject() { const v = JSON.parse(o_body); if (!v || typeof v !== "object" || Array.isArray(v)) throw new SyntaxError("the body is JSON, but not an object"); return v; }\n' +
       'function passBodyFailure() {}\n' +
       'function sameSecret(x, y) { return x === y; }\n' +
       'function jsonFile(p, d) { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch (e) { return d; } }\n' +
@@ -306,5 +313,5 @@ try {
 }
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
 })();
