@@ -9,6 +9,7 @@
 [CmdletBinding()]
 param([string]$Python = 'python')
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $runner = Join-Path (Split-Path $PSScriptRoot) 'scripts/dev/Run-BotHarnesses.ps1'
 $scratchParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $scratch = Join-Path $scratchParent ('bot-runner-5958-' + [Guid]::NewGuid().ToString('N'))
@@ -133,9 +134,9 @@ print('err' * 30000, file=sys.stderr)
         $bins = foreach ($v in 'named-first', 'named-second') {
             $venv = Join-Path $scratch $v
             & $pythonPath -m venv --without-pip $venv
-            Join-Path $venv $(if ($IsWindows) { 'Scripts' } else { 'bin' })
+            Join-Path $venv $(if ($OnWindows) { 'Scripts' } else { 'bin' })
         }
-        $name = if ($IsWindows) { 'python.exe' } else { 'python' }
+        $name = if ($OnWindows) { 'python.exe' } else { 'python' }
         $purelib = & (Join-Path $bins[1] $name) -c "import sysconfig; print(sysconfig.get_path('purelib'))"
         $marker = Join-Path $purelib 'second-python-ran'
         [IO.File]::WriteAllText((Join-Path $purelib 'second-python.pth'), "import pathlib, sys; pathlib.Path(r'$marker').write_text('yes'); sys.exit(9)`n")
