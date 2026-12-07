@@ -32,6 +32,8 @@
     "reads": [], "uses": ["game/ui/thornswood-skills.js"], "writes": ["game/data/spells.json", "game/gamemode-tables/SPELL_IDS.json"] },
   { "tool": "scripts/dev/Build-FireTable.js", "data": "--data", "plugins": "--plugins",
     "reads": [], "writes": ["game/data/fires.json", "game/gamemode-tables/FIRE_SPOTS.json"] },
+  { "tool": "scripts/dev/Build-TentTable.js", "data": "--data", "plugins": "--plugins",
+    "reads": [], "writes": ["game/data/tents.json", "game/gamemode-tables/TENT_SPOTS.json"] },
   { "tool": "scripts/dev/Build-WarmthTable.js", "data": "--data", "plugins": "--plugins",
     "reads": [], "writes": ["game/data/warmth.json", "game/gamemode-tables/WARMTH.json"] },
   { "tool": "scripts/dev/Build-WaterTable.js", "data": "--data", "plugins": "--plugins",

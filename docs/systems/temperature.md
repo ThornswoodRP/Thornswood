@@ -143,11 +143,21 @@ Inside a town the walls and the houses break the wind: it takes half
 of what it takes in the open. The town is the game's own answer, the
 same one a bedroll on the road reads. A roof keeps all of it off.
 
+A tent keeps off the wind and what falls: inside one there is no wind,
+no snow, rain or cloud on you, and rain is the open air, so you dry
+off in there across the 3 minutes. Night, height and the season still
+reach you, because a tent is not a house or a fire. Every tent placed
+in the world counts: the Nordic and Imperial camp tents, the Falmer
+huts and the Riekling tents, each with the box its model fills, turned
+and scaled the way it stands. The server measures it every second from
+where it has you (#6479). A blizzard or a storm does not slow you in a
+tent either.
+
 ## Moving and standing still
 
 Running warms you 3, and so does working: a swing, a craft or a
 gather counts for 2 minutes. Standing still for a minute out of doors
-cools you 2; under a roof it costs nothing. The server reads it every
+cools you 2; under a roof or in a tent it costs nothing. The server reads it every
 second from where it has you, so nothing the client says can change it
 (#6479).
 
@@ -459,8 +469,8 @@ as it goes down, and that is gone in 3 minutes (#6479).
 The place targets, the weather numbers, the fire of 34 at 300 units,
 the water classes, the clothing table, the 60 degrees a whole person
 is worth, the cap of 0.80, the quarter past 50, everyday clothes' 10,
-the weight of what you wear, the settle times, the fire measured every
-second, the on-fire damage, the spread, and the Body page on K are in
+the weight of what you wear, the settle times, the fire and the tents
+measured every second, the on-fire damage, the spread, and the Body page on K are in
 the server. The bar on screen runs the server's curve between records
 and measures the fire every frame from the fires the server sends.
 

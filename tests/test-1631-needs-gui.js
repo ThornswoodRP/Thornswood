@@ -474,7 +474,13 @@ function needsRig() {
   yes('D7 it says how wet you are, what moving and a warm drink are worth, and the walls',
       /worth 25 while you are wet \(50 per cent\)/.test(rt) && /Running is worth 3\./.test(rt) &&
       /A warm drink is worth 4\./.test(rt) && /town's walls breaking the wind/.test(rt));
-  yes('D7 and none of it while there is nothing to say', !/wet \(|Running|warm drink|walls/.test(t));
+  yes('D7 and none of it while there is nothing to say', !/wet \(|Running|warm drink|walls|tent/.test(t));
+  // A tent over you (#6479).
+  const tented = node('div');
+  draw({ body: Object.assign({}, view, { roof: false, tent: true }) }, node, tented, function () { }).draw();
+  const tt = textOf(tented);
+  yes('D8 in a tent it says so, and what the tent keeps off',
+      /, in a tent/.test(tt) && /tent keeping off the wind, rain and snow/.test(tt) && !/with no roof/.test(tt));
   const creating = node('div');
   draw({ creating: true }, node, creating, function () { }).draw();
   yes('D6 and no body, nothing drawn', creating.kids.length === 0);

@@ -79,6 +79,8 @@ function rig() {
   // block's inTown, #6479), and the fires, under 'cell:X.esm'.
   const G = {};
   const FIRES = { reach: 300, inside: 90, items: {} };
+  // And the tents, under the same cell (Build-TentTable.js, #6479).
+  const TENTS = { items: {} };
   const worn = {};
   const equipped = {};
   const cells = {};
@@ -129,7 +131,7 @@ function rig() {
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS',
+    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'TENT_SPOTS',
     block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     G, Fake, { now: function () { return clock.now; } },
@@ -141,11 +143,18 @@ function rig() {
     function (n, f) { return f; },
     function () { }, function () { },
     Math, Number, String, Object, isFinite,
-    idOf, WARMTH, WEATHER, WATERS, FIRES);
+    idOf, WARMTH, WEATHER, WATERS, FIRES, TENTS);
   api.clock = clock;
   api.G = G;
   /** A lit fire at xyz in the rig's one cell. */
   api.fireAt = function (xyz) { (FIRES.items['cell:X.esm'] = FIRES.items['cell:X.esm'] || []).push([xyz[0], xyz[1], xyz[2], 1, 0]); };
+  /**
+   * A tent in the rig's one cell: at xyz, turned by rot (radians), at scale,
+   * with box (Build-TentTable.js's row).
+   */
+  api.tentAt = function (xyz, rot, scale, box) {
+    (TENTS.items['cell:X.esm'] = TENTS.items['cell:X.esm'] || []).push(xyz.concat(rot, [scale], box));
+  };
   /** The needs record, changed and put back as the server would hold it. */
   api.change = function (id, f) { const n = Fake.get(id, 'thornswoodNeeds'); f(n); Fake.set(id, 'thornswoodNeeds', n); };
   api.idOf = idOf;
@@ -1187,6 +1196,76 @@ if (block) {
     roofed.G.__thornswoodFurniture = town.G.__thornswoodFurniture;
     roofed.view(9); roofed.place(9, 'indoors', sky(roofed, windiest), '0', '1', '0');
     yes('and a roof still keeps all of it off', roofed.view(9).exposure === 0);
+
+    /*
+      A tent (NEEDS.tent): a small Nordic tent's box, turned a quarter and
+      drawn half again as large, as Build-TentTable.js writes it. A quarter
+      turn takes the model's +x to the world's -y, so the tent's long side,
+      x out to 136 x 1.5 = 204, runs south of its middle in the world.
+    */
+    const BOX = [-133, -131, -20, 136, 137, 161];
+    const tented = rig();
+    tented.tentAt([1000, 1000, 0], [0, 0, Math.PI / 2], 1.5, BOX);
+    tented.putAt(9, [1000, 1000 - 190, 10]);
+    tented.view(9); tented.dress(9, EVERYDAY);
+    tented.place(9, 'rain', sky(tented, windiest), '0', '0', '0');
+    const inTent = tented.view(9);
+    const out = rig();
+    out.putAt(9, [1000, 1000 - 190, 10]);
+    out.view(9); out.dress(9, EVERYDAY);
+    out.place(9, 'rain', sky(out, windiest), '0', '0', '0');
+    const inRain = out.view(9);
+    yes('inside a tent there is no wind and no rain on you (' + inTent.exposure + ' against ' + inRain.exposure + ' outside)',
+        inTent.tent && !inRain.tent && inTent.exposure === 0 && inRain.exposure < 0 && !inTent.sheltered);
+    yes('and the rain is the open air in there: dry clothes and the outdoor target (' + inTent.tempTarget + ' against ' + inRain.tempTarget + ')',
+        inTent.wet === 0 && inRain.wet === 100 && inTent.tempTarget > inRain.tempTarget);
+    const nightTent = rig();
+    nightTent.tentAt([1000, 1000, 0], [0, 0, Math.PI / 2], 1.5, BOX);
+    nightTent.putAt(9, [1000, 1000 - 190, 10]);
+    nightTent.view(9);
+    nightTent.place(9, 'outdoors', '-', '1', '0', '12000');
+    const dayTent = rig();
+    dayTent.tentAt([1000, 1000, 0], [0, 0, Math.PI / 2], 1.5, BOX);
+    dayTent.putAt(9, [1000, 1000 - 190, 10]);
+    dayTent.view(9);
+    dayTent.place(9, 'outdoors', '-', '0', '0', '0');
+    yes('but the night and the height still reach you in a tent (' + nightTent.view(9).exposure + ')',
+        nightTent.view(9).exposure < 0 && dayTent.view(9).exposure === 0);
+
+    // Walking out of the tent: the server measures it each second, the rain
+    // falls on you again, and walking back in starts you drying.
+    tented.putAt(9, [1000, 1000 + 300, 10]);
+    tented.fireTick();
+    const left = tented.view(9);
+    yes('a step past its box is out of the tent: wind and rain again (' + left.exposure + ')',
+        !left.tent && left.wet === 100 && left.exposure === inRain.exposure);
+    tented.clock.now += 1000;
+    tented.putAt(9, [1000 - 40, 1000 + 120, 150 * 1.5]);
+    tented.fireTick();
+    yes('back in, high under the canvas on its north side, is in it again', tented.view(9).tent === true);
+    tented.minutes(NEEDS.wetMinutes / 2);
+    yes('and the wet dries off in there across the wet minutes (' + tented.view(9).wet + '% wet half way)',
+        tented.view(9).wet === 50);
+    const over = rig();
+    over.tentAt([1000, 1000, 0], [0, 0, Math.PI / 2], 1.5, BOX);
+    over.putAt(9, [1000, 1000, 161 * 1.5 + 10]);
+    over.view(9);
+    over.place(9, 'rain', sky(over, windiest), '0', '0', '0');
+    yes('standing on top of a tent is not in it', over.view(9).tent === false);
+    const turned = rig();
+    turned.tentAt([1000, 1000, 0], [0, 0, Math.PI / 2], 1.5, BOX);
+    turned.putAt(9, [1000 + 190, 1000, 10]);
+    turned.view(9);
+    turned.place(9, 'rain', sky(turned, windiest), '0', '0', '0');
+    yes('and the turn counts: 190 east of a tent 137 x 1.5 = 205 wide that way is in it, 190 south of one turned the other way is not',
+        turned.view(9).tent === true && (function () {
+          const other = rig();
+          other.tentAt([1000, 1000, 0], [0, 0, -Math.PI / 2], 1, BOX);
+          other.putAt(9, [1000, 1000 - 190, 10]);
+          other.view(9);
+          other.place(9, 'rain', sky(other, windiest), '0', '0', '0');
+          return other.view(9).tent === false;
+        })());
   } else { yes('the weather table has a windiest weather', false); }
   // 5. Moving warms, standing still out of doors cools.
   {

@@ -186,7 +186,7 @@
     body: { food, drink, rest, temp, foodBand, drinkBand, restBand, tempBand,
             resting, place, roof, night, fireAway, fireWorth, tempTarget,
             exposure, clothes, everyday, wet, moving, movingBand, drinkWarm,
-            sheltered, worn: [ { name, worth, known } ] }
+            sheltered, tent, worn: [ { name, worth, known } ] }
       The Body page (#1631), the needs block's view, sent with every panel
       in the world and never while creating. What /needs used to say: the
       four meters and their bands, where you are resting, the warmth with
@@ -2386,10 +2386,11 @@
       : (v.burning ? 'no nearby fire in reach' : 'no fire in reach');
     card.appendChild(el('div', 'inn',
       'You are ' + (PLACE_WORDS[v.place] || 'somewhere the server does not know yet') +
-      (v.roof ? ', under a roof' : ', with no roof') + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
+      (v.roof ? ', under a roof' : (v.tent ? ', in a tent' : ', with no roof')) + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
       'Weather and height are worth ' + (Number(v.exposure) || 0) +
       // Walls breaking the wind, moving, and a drink's heat (#6479).
-      (v.sheltered ? ', with the town\'s walls breaking the wind' : '') + '. ' +
+      (v.sheltered ? ', with the town\'s walls breaking the wind' : '') +
+      (v.tent ? ', with the tent keeping off the wind, rain and snow' : '') + '. ' +
       (MOVING_WORDS[v.movingBand] && Number(v.moving) ? MOVING_WORDS[v.movingBand] + ' is worth ' + Number(v.moving) + '. ' : '') +
       (Number(v.drinkWarm) > 0 ? 'A warm drink is worth ' + Number(v.drinkWarm) + '. ' : '') +
       (v.burning ? 'You are on fire. It counts as a fire at your feet. ' : '') +
