@@ -680,6 +680,38 @@ function craftAnswer(actorId, row) {
 
 
   /*
+    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672). Patrick, 26 October: a
+    Mage writes tomes of their own school at the writing desk, up to their rank
+    in that school, and nobody else does. A tome row's half is its spell's
+    school and its rank the spell's rank in the College's book. canWork alone
+    would let somebody a Master mage taught write the novice tomes of the
+    school they were taught (a taught school is a rank like any other), so the
+    profession is asked first, then the school, then the rank.
+  */
+  if (owner === 'mage') {
+    const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
+    if (s.prof !== 'mage') {
+      out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
+                    aWord(professionName(s.prof)) + '. Ask one.';
+      return out;
+    }
+    if ((s.schools || []).indexOf(half) === -1) {
+      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes the tomes of their own ' +
+                    'schools only. ' + halfName + ' is not one of yours.';
+      return out;
+    }
+    if (!P.canWork(s, half, rank)) {
+      const have = P.rankOf(s, half);
+      out.refusal = made + ' is ' + word(rank) + ' ' + halfName + ' work' +
+                    (have ? ', and you are ' + word(have) + ' in ' + halfName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = half;
+    return out;
+  }
+
+  /*
     The one question every other gate in this file asks, and it answers three of
     the allowed cases at once: your own half at or under your rank, your sister
     half at novice, and a half a Master of another profession taught you, which
