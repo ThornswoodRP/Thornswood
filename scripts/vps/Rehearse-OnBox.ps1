@@ -6,7 +6,7 @@
   character (#5196) where a person used to load it on One:
 
       pwsh scripts/vps/Box-Run.ps1 -Line 'Start-Backup'
-      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which live'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -ProfileId 858917097 -Reorder'
 
   It runs once a month by itself (#5953): the ops repository's

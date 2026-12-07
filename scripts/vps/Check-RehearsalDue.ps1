@@ -6,7 +6,7 @@
   Issues #1046 and #5953. Patrick ruled on 18 October 2026 that the restore
   rehearsal runs monthly, and on 6 December 2026 that it runs on the live
   box by itself. The ops repository's rehearsal.yml does that: on the 1st of
-  each month it sends Start-Backup and then Rehearse-Restore -Which dev
+  each month it sends Start-Backup and then Rehearse-Restore -Which live
   through the gate, and the run ends green only when the rehearsal printed
   REHEARSAL PASSED (Rehearse-OnBox.ps1 exits 0 only then). So the record is
   that workflow's own runs, which nobody writes by hand. Until #5953 it was a
