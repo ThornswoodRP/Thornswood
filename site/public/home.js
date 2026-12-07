@@ -414,8 +414,8 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         '<button class="btn gal-pick" type="button" aria-describedby="galFileName galKinds" id="galPick">Choose pictures</button>' +
         '<span class="file-name" id="galFileName">No file chosen</span>' +
         '</div>' +
-        '<ul class="gal-chosen" id="galChosen" hidden></ul>' +
         '<p class="hint" id="galAltHint">Each picture needs a short description of what it shows, up to 200 characters. Someone using a screen reader hears it in place of the picture, and staff check it before it goes up.</p>' +
+        '<ul class="gal-chosen" id="galChosen" hidden></ul>' +
         '</div></div>' +
         '<div class="gal-field">' +
         '<label class="gal-label" for="galBy">By</label>' +

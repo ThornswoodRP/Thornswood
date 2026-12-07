@@ -2549,9 +2549,9 @@ function loadGalleryStaff(after) {
             'from ' + esc(g.from || '?') + '  &middot;  ' + new Date(g.at).toLocaleString() +
             (g.note ? '<br>' + esc(g.note) : '') +
             (copies.length ? '<br>Beside it, its smaller copies: what most screens are shown once it is accepted.' : '') + '</div>' +
-          '<label class="meta" for="' + altId + '">Description, read out in place of the picture' +
+          '<label class="meta" id="' + altId + '-label" for="' + altId + '">Description, read out in place of the picture' +
             (g.alt ? '' : ' (none was sent: write one before Accept)') + '</label>' +
-          '<input type="text" id="' + altId + '" maxlength="200" data-galalt="' + esc(g.name) + '" value="' + esc(g.alt || '') + '"></div>' +
+          '<input type="text" id="' + altId + '" aria-labelledby="' + altId + '-label" maxlength="200" data-galalt="' + esc(g.name) + '" value="' + esc(g.alt || '') + '"></div>' +
           (!copies.length && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + href + '">Make smaller copies</button>' : '') +
           '<button class="btn key" data-galok="' + esc(g.name) + '" data-galshown="' + copies.join(',') + '">Accept</button>' +
           '<button class="btn" data-galdel="' + esc(g.name) + '" data-galpend="1">Delete</button>' +
