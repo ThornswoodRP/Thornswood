@@ -6224,16 +6224,16 @@
   let cameraSaid = 0;
   function wheelNow() {
     const bits = [];
-    let cam = -1;
+    let cam;
     try { cam = Number(sp.Game.getCameraState()); } catch (e) { cam = -1; }
     bits.push('camera ' + landingCamera(cam));
-    let sw = 'unknown';
+    let sw;
     try { sw = sp.Game.isCamSwitchControlsEnabled() ? 'on' : 'off'; } catch (e) { sw = 'unknown'; }
     bits.push('camera switch ' + sw);
-    let menu = 'unknown';
+    let menu;
     try { menu = sp.Utility.isInMenuMode() ? 'yes' : 'no'; } catch (e) { menu = 'unknown'; }
     bits.push('menu ' + menu);
-    let page = 'unknown';
+    let page;
     try { page = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { page = 'unknown'; }
     bits.push('page focus ' + page);
     return bits.join(', ');
