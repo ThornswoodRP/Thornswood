@@ -16,8 +16,9 @@
 # merged: #6245 (held by #7602, closed on 6 Dec with a conflict) and #7077
 # (held by #7093) sat open on Main 1.3.180, because close-shipped.yml closes
 # only an issue whose card is in Merged. Of the ten pull requests closed
-# unmerged most recently on 7 Dec 2026, the four with a conflict had no run
-# and the six without had one. pull_request_target runs on the base branch's
+# unmerged most recently on 7 Dec 2026, the three that still show a conflict
+# had no run after their close, nor had one whose merge state no longer
+# reads, and the six others had one each. pull_request_target runs on the base branch's
 # workflow whatever the merge state. It is safe here for what the job does
 # not have: no permission at all, no checkout, no action and no secret, so
 # nothing of the pull request runs and there is nothing to take;
