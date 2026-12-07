@@ -98,7 +98,7 @@
   function llog() {
     var a = ['[thornswood legends]'];
     for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
-    try { console.log(a.join(' ')); } catch (e) { }
+    console.log(a.join(' '));
   }
 
   /*
@@ -141,11 +141,12 @@
     var fs = require('fs');
     var path = require('path');
     var priv = 'private';
-    try {
-      var cfg = mp.getServerSettings();
-      if (cfg && cfg.privDir) { priv = String(cfg.privDir); }
-    } catch (e) { }
-    try { if (!fs.existsSync(priv)) { fs.mkdirSync(priv, { recursive: true }); } } catch (e2) { }
+    var cfg = mp.getServerSettings();
+    if (cfg && cfg.privDir) { priv = String(cfg.privDir); }
+    // A folder that cannot be made says so here; the write after it then
+    // fails, says so, and clears nobody.
+    try { if (!fs.existsSync(priv)) { fs.mkdirSync(priv, { recursive: true }); } }
+    catch (e2) { llog('could not make', priv + ':', e2); }
     return path.join(priv, 'legends.json');
   }
 
@@ -181,7 +182,7 @@
       return emptyRecord();
     }
     var raw = null;
-    try { raw = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e2) { raw = null; }
+    try { raw = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { raw = null; }
     if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared) ||
         (raw.opened !== undefined && (!raw.opened || typeof raw.opened !== 'object' || Array.isArray(raw.opened))) ||
         (raw.timeline !== undefined && !Array.isArray(raw.timeline))) {
@@ -250,11 +251,12 @@
     var fs = require('fs');
     var path = require('path');
     var dir = 'data';
-    try {
-      var cfg = mp.getServerSettings();
-      if (cfg && cfg.dataDir) { dir = String(cfg.dataDir); }
-    } catch (e) { }
-    try { if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); } } catch (e2) { }
+    var cfg = mp.getServerSettings();
+    if (cfg && cfg.dataDir) { dir = String(cfg.dataDir); }
+    // A folder that cannot be made says so here; the write after it then
+    // fails and says so, and the record keeps every entry for the next one.
+    try { if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); } }
+    catch (e2) { llog('could not make', dir + ':', e2); }
     return path.join(dir, 'lore-timeline.json');
   }
 
@@ -447,11 +449,7 @@
       rec.renown += RENOWN_PER_LEGEND;
       try { mp.set(who, LEGEND_PROPERTY, rec); }
       catch (e3) { llog('could not give', who.toString(16), 'the title of', place + ':', e3); continue; }
-      try {
-        if (typeof say === 'function') {
-          say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
-        }
-      } catch (e4) { /* the title is already theirs */ }
+      say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
     }
     llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
          champions.map(function (a) { return a.toString(16); }).join(' '));
