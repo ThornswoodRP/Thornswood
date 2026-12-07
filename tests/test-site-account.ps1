@@ -801,9 +801,15 @@ try {
                 RequiredPrivilege = $privsSay; ProcessTokenSidType = $sidTypeSays
             }
             $back = [pscustomobject]@{ Principal = $script:taskPrincipal }
+            # The setup script keeps every shouted line, so SETUP DONE is
+            # never said after one (#4219).
+            $notDone = [Collections.Generic.List[string]]::new()
+            function Failed([string]$line) { [void]$notDone.Add($line); $line }
             # The comma keeps a one-line answer an array, so [0] is the line
             # and not its first letter.
-            return ,@(. ([ScriptBlock]::Create($readBack)))
+            $out = @(. ([ScriptBlock]::Create($readBack)))
+            $script:keptNotDone = @($notDone)
+            return ,$out
         }
         $cut = @('SeChangeNotifyPrivilege')
         $said = ReadBack 'LOCAL SERVICE' 'S-1-5-19' 'LOCAL SERVICE' $cut 'Unrestricted'
@@ -827,9 +833,24 @@ try {
         $said = ReadBack 'LOCAL SERVICE' 'S-1-5-19' 'LOCAL SERVICE' $cut 'Default'
         Yes 'read-back: and so is one whose token SID type did not take' (
             $said.Count -eq 2 -and $said[1] -like 'THE TASK KEEPS MORE THAN IT SHOULD:*token SID type Default*')
+        Yes 'read-back: and each shouted line is kept as a step not done (#4219)' (
+            $script:keptNotDone.Count -eq 1 -and $script:keptNotDone[0] -like 'THE TASK KEEPS MORE THAN IT SHOULD:*')
         $said = ReadBack 'SYSTEM' 'S-1-5-18' 'SYSTEM' $null 'Default'
         Yes 'read-back: SYSTEM asked and SYSTEM there says so, and nothing about privileges' (
             $said.Count -eq 1 -and $said[0] -like 'task runs as SYSTEM*')
+        Yes 'read-back: and keeps nothing as not done' ($script:keptNotDone.Count -eq 0)
+        $null = ReadBack 'LOCAL SERVICE' 'S-1-5-19' 'SYSTEM' $null 'Default'
+        Yes 'read-back: a task on the wrong account is kept as not done' (
+            $script:keptNotDone.Count -ge 1 -and $script:keptNotDone[0] -eq 'THE TASK RUNS AS SYSTEM, NOT LOCAL SERVICE')
+        # Every shouted line in the setup script is kept, and SETUP DONE is
+        # said only after the check that none was.
+        $whole = Build 'LOCAL SERVICE' 'C:\Thornswood-Docs'
+        $bare = @([regex]::Matches($whole, "(?m)^\s*(?:\}\s*catch\s*\{\s*|else\s*\{\s*|catch\s*\{\s*)?'(COULD NOT (UPDATE|TAKE|DENY|READ THE TASK BACK)|THE TASK (RUNS AS|KEEPS))") | ForEach-Object { $_.Value.Trim() })
+        Yes ('setup script: no shouted line after the task is set goes unkept' + $(if ($bare.Count) { ' (' + ($bare -join ' | ') + ')' } else { '' })) ($bare.Count -eq 0)
+        $notDoneAt = $whole.IndexOf('if ($notDone.Count) {')
+        Yes 'setup script: SETUP DONE comes after the check, which returns with SETUP NOT DONE' (
+            $notDoneAt -gt 0 -and $whole.IndexOf("'SETUP DONE'") -gt $notDoneAt -and
+            $whole.Substring($notDoneAt, $whole.IndexOf("'SETUP DONE'") - $notDoneAt) -match "'SETUP NOT DONE: '[^\n]*\n\s*return")
     }
 
     # ---- on a real task, when this is elevated ------------------------------------
