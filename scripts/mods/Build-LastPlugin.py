@@ -422,7 +422,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'ARMO', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -845,8 +845,24 @@ FIELDS = {
         'fid': {b'YNAM', b'ZNAM', b'EFID'},
         'array': {b'KWDA'},
         'structs': {b'ENIT': (20, (8, 16))},
+        'swaps': {b'MODS'},
         'plain': {b'EDID', b'OBND', b'KSIZ', b'MODL', b'MODT', b'DATA', b'EFIT'},
         'strings': {b'FULL'},
+        'drop': set(),
+    },
+    # An armour piece given the material keyword it lacks (#4650). Its
+    # addons (MODL after each INDX) and its template (TNAM) are form ids, and
+    # its alternate textures (MO2S, MO4S) name texture sets the way an
+    # ALCH's MODS does. A piece that can be destroyed (DEST and the rest)
+    # carries fields this does not know, and stops the build.
+    b'ARMO': {
+        'fid': {b'EITM', b'YNAM', b'ZNAM', b'ETYP', b'BIDS', b'BAMT', b'RNAM', b'MODL', b'TNAM'},
+        'array': {b'KWDA'},
+        'swaps': {b'MO2S', b'MO4S'},
+        'plain': {b'EDID', b'OBND', b'EAMT', b'MOD2', b'MO2T', b'ICON', b'MICO', b'MOD4', b'MO4T',
+                  b'ICO2', b'MIC2', b'BODT', b'BOD2', b'BMCT', b'KSIZ', b'INDX', b'DATA', b'DNAM'},
+        'strings': {b'FULL'},
+        'dlstrings': {b'DESC'},
         'drop': set(),
     },
     b'CELL': {
@@ -1063,7 +1079,7 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
             b = struct.pack('<I', rn.one(src, struct.unpack_from('<I', b, 0)[0], what)) + b[4:]
         elif t == b'VMAD':
             b = rn.vmad(src, b, entry.tag == b'QUST', what)
-        elif t == b'MODS' and entry.tag == b'ALCH':
+        elif t in table.get('swaps', ()):
             b = model_swaps(src, b, rn, what)
         elif t in table['strings'] or t in table.get('dlstrings', ()):
             if src.localised:
@@ -1204,6 +1220,83 @@ def food_effects(src, entry, what):
         raise SystemExit('STOP. %s has an unexpected ALCH effect layout. Nothing was written.' % what)
     return pairs[:first], [(src.gid(struct.unpack('<I', effect_id)[0]), (effect_id, effect_data))
                            for (_, effect_id), (_, effect_data) in zip(effects[::2], effects[1::2])]
+
+
+def keyword_ids(plugins, names, blocked):
+    """Each keyword editor id in names as the (owning plugin, object id) of
+    the one KYWD record of the load order that carries it (#4650). A name no
+    plugin has, or two records carry, stops the build: the keyword a piece
+    is given is never a guess."""
+    want = {n.lower(): n for n in names}
+    found = {}
+    for p in plugins:
+        if p.name.lower() in blocked:
+            continue
+        for e in p.walk({b'KYWD'}):
+            if e.flags & DELETED:
+                continue
+            edid = dict(subrecords(p.data(e))).get(b'EDID', b'').rstrip(b'\x00').decode('latin1').lower()
+            if edid in want:
+                found.setdefault(edid, set()).add(p.gid(e.fid))
+    out, problems = {}, []
+    for low, name in sorted(want.items()):
+        ids = found.get(low, set())
+        if len(ids) != 1:
+            problems.append('%s is the editor id of %d keywords of the load order, not one' % (name, len(ids)))
+            continue
+        out[name] = next(iter(ids))
+    if problems:
+        raise SystemExit('STOP. ' + '; '.join(problems) + '. Nothing was written.')
+    return out
+
+
+def armour_material_entries(policy, plugins, win, blocked):
+    """The armour pieces armourMaterials names (#4650), each as its winning
+    record and the keyword it is given: (entry, row, keyword id). A piece no
+    plugin has, one deleted, one a never-copied plugin wins, and one that
+    already carries a keyword its material group names stop the build, so the
+    list stays the pieces that need it."""
+    table = policy.get('armourMaterials', {})
+    rows = table.get('pieces', [])
+    kw = keyword_ids(plugins, sorted({row['keyword'] for row in rows}), blocked)
+    out, problems, seen = [], [], set()
+    for row in rows:
+        g = ref_key(row['armour'])
+        if g in seen:
+            problems.append('%s is named twice' % row['armour'])
+            continue
+        seen.add(g)
+        e = win.get((b'ARMO', g))
+        if e is None or e.flags & DELETED:
+            problems.append('%s (%s) has no winning armour record' % (row['armour'], row.get('name', '')))
+            continue
+        src = plugins[e.pi]
+        if src.name.lower() in blocked:
+            problems.append('%s is won by %s, which nothing is copied from' % (row['armour'], src.name))
+            continue
+        have = {src.gid(v) for t, b in subrecords(src.data(e)) if t == b'KWDA'
+                for v in struct.unpack('<%dI' % (len(b) // 4), b)}
+        if kw[row['keyword']] in have:
+            problems.append('%s already carries %s; take it off the list' % (row['armour'], row['keyword']))
+            continue
+        out.append((e, row, kw[row['keyword']]))
+    if problems:
+        raise SystemExit('STOP. armourMaterials: ' + '; '.join(problems) + '. Nothing was written.')
+    return out
+
+
+def armour_with_keyword(src, entry, rn, strings, kw, what):
+    """The winning armour record copied with the keyword kw, (owning plugin,
+    object id), added after its own (#4650), and its keyword count with it."""
+    pairs = copy_record(src, entry, rn, strings, what)
+    at = [i for i, (t, _) in enumerate(pairs) if t == b'KWDA']
+    size = [i for i, (t, _) in enumerate(pairs) if t == b'KSIZ']
+    if len(at) != 1 or len(size) != 1 or size[0] + 1 != at[0]:
+        raise SystemExit('STOP. %s has no single KSIZ and KWDA pair. Nothing was written.' % what)
+    ids = pairs[at[0]][1] + struct.pack('<I', rn.gid(kw))
+    pairs[at[0]] = (b'KWDA', ids)
+    pairs[size[0]] = (b'KSIZ', struct.pack('<I', len(ids) // 4))
+    return pairs
 
 
 def load(data_dir, catalogue):
@@ -2040,6 +2133,11 @@ def build(data_dir, tables_dir=None):
             if gid == keep:
                 pairs.extend(((b'EFID', effect_id), (b'EFIT', effect_data)))
         foods.append((entry, pairs, what))
+    # The armour pieces that name no material (#4650): the crafting menu
+    # files a piece in a material group by its keyword alone, so a piece
+    # with none sat under the Armour header in no group. Each is copied from
+    # the record that wins it with the keyword its material is.
+    armours = armour_material_entries(policy, plugins, win, blocked)
     perks_off = perk_recipes_copied(policy)
     carried = {r.lower(): r for row in policy.get('notCopiedFrom', []) for r in row.get('carried', [])}
     used = set()
@@ -2471,7 +2569,7 @@ def build(data_dir, tables_dir=None):
 
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
-               'alch': [], 'race': [], 'hdpt': [], 'acti': []}
+               'alch': [], 'armo': [], 'race': [], 'hdpt': [], 'acti': []}
         for row in hall_doors:
             base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
             if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
@@ -2486,6 +2584,11 @@ def build(data_dir, tables_dir=None):
             cooked = copy_record(src, e, rn, strings, what, pairs)
             out['alch'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(cooked), e))
+        for e, row, kw in armours:
+            src = plugins[e.pi]
+            what = '%s ARMO %s' % (src.name, row['armour'])
+            out['armo'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                pack_subrecords(armour_with_keyword(src, e, rn, strings, kw, what)), e))
         for e in gates:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
@@ -2848,6 +2951,10 @@ def build(data_dir, tables_dir=None):
     }
     manifest['seasonedRecipes'] = [{key: row[key] for key in ('recipe', 'source', 'item', 'extra')} for row in seasoned]
     manifest['counts']['seasonedRecipes'] = len(seasoned)
+    manifest['armourMaterials'] = [{'armour': row['armour'], 'editorId': edid_of(plugins, e), 'name': row.get('name', ''),
+                                    'wonBy': plugins[e.pi].name, 'keyword': row['keyword'],
+                                    'keywordId': desc_of(kw, canon)} for e, row, kw in armours]
+    manifest['counts']['armourMaterials'] = len(armours)
     return plugin, manifest, recipe
 
 
@@ -2859,7 +2966,7 @@ def make_recipe(plugin, made, plugins):
                       (b'ACTI', made.get('acti', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
-                      (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
+                      (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'ARMO', made.get('armo', []))):
         for fid, flags, data, e in rows:
             key = (tag or e.tag, fid)
             if key in index:
@@ -3398,6 +3505,9 @@ def write_plugin(made, masters, plugins, rn):
     if made['alch']:
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
+    if made.get('armo'):
+        out[b'ARMO'] = g(b'ARMO', 0, b''.join(r(b'ARMO', f, i, d)
+                                              for i, f, d, e in sorted(made['armo'], key=lambda x: x[0])))
 
     for tag in (b'HDPT', b'RACE', b'ACTI'):
         rows = made.get(tag.decode('ascii').lower(), [])
@@ -3527,6 +3637,21 @@ def verify(data_dir, plugin_bytes, manifest):
         _, effects = food_effects(last, e, row['food'])
         if [gid for gid, _ in effects] != [ref_key(food_policy['keep'])]:
             fails.append('food %s does not keep only frost resistance' % row['food'])
+    # Every armour piece armourMaterials names (#4650) wins here, carrying
+    # its material keyword, and the manifest lists exactly those pieces.
+    pieces = policy.get('armourMaterials', {}).get('pieces', [])
+    if sorted((r['armour'], r['keyword']) for r in manifest.get('armourMaterials', [])) != \
+            sorted((r['armour'], r['keyword']) for r in pieces):
+        fails.append('the armour pieces in the manifest are not the ones armourMaterials names')
+    for row in manifest.get('armourMaterials', []):
+        e = win.get((b'ARMO', ref_key(row['armour'])))
+        if e is None or e.pi != last.index or e.flags & DELETED:
+            fails.append('armour %s has no winning override here' % row['armour'])
+            continue
+        have = {last.gid(v) for t, b in subrecords(last.data(e)) if t == b'KWDA'
+                for v in struct.unpack('<%dI' % (len(b) // 4), b)}
+        if ref_key(row['keywordId']) not in have:
+            fails.append('armour %s does not carry %s' % (row['armour'], row['keyword']))
     # Every re-costed recipe (#613) wins here, asking the counts the manifest
     # says, and the charcoal and handle on top of them when it takes those.
     added = {row['recipe']: [(ref_key(i), n) for i, n in row['add']] for row in manifest.get('fuel', [])}
