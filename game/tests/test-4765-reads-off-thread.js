@@ -309,7 +309,7 @@ if (READER && TOKEN_BLOCK && PASS_PROFILE && LINE_BLOCK) {
     readText: function (p) { d.syncReads++; return d.files[p] || ''; },
     log: function () { },
     inject: function () { },
-    HOST: '127.0.0.1', VOICE_PORT: 7778, VOICE_URL: '', VOICE_SOCKET_URL: '', CHAT_FADE: 10, NEEDS_BARS: true, TEXT_SIZE: 100,
+    HOST: '127.0.0.1', VOICE_PORT: 0, VOICE_URL: '', VOICE_SOCKET_URL: '', CHAT_FADE: 10, NEEDS_BARS: true, TEXT_SIZE: 100,
     RESOURCE_URL: '', CHOICE_FILE: 'Data/Platform/thornswood-choice.txt', PROFILE: 0, menuChosenId: 0,
     T: { js: function (src) {
       const m = src.match(/say\(("\/joinpass [^"]*")/);
