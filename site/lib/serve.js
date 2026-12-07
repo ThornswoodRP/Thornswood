@@ -1232,8 +1232,7 @@ async function handle(req, res) {
       'content-type': KIND[path.extname(file).toLowerCase()] || 'application/octet-stream',
       // Staff can remove approval for the original and every width at once.
       // A later request must reach this approval check, not a cached picture.
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff'
+      'cache-control': 'no-store'
     };
     // Byte range when asked: a recording will not play in Safari/iOS without it,
     // the same reason public/ and /file already call rangeReply.
