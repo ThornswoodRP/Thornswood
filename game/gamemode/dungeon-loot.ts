@@ -86,6 +86,15 @@
             r.visit.at<=0 || typeof r.visit.counted!=='boolean')) throw new Error('Invalid tier 1 run');
         }
       }
+      // Who took each one-of-a-kind item (#8114); actor 0 went with a deleted character.
+      if(ledger.uniques!==undefined) {
+        if(!ledger.uniques || typeof ledger.uniques!=='object' || Array.isArray(ledger.uniques)) throw new Error('Invalid one-of-a-kind ledger');
+        for(var one of Object.keys(ledger.uniques)) {
+          var u=ledger.uniques[one];
+          if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(one) || !u || !Number.isInteger(u.actor) || u.actor<0 ||
+            !Number.isSafeInteger(u.at) || u.at<=0 || typeof u.place!=='string') throw new Error('Invalid one-of-a-kind holder');
+        }
+      }
     }
   } catch(error) { active=false;console.log('[dungeon] rewards unavailable: '+error); }
   var LOOT_WORD = new RegExp('chest|urn|coffin|sarcophag|strongbox|coffer|safe|knapsack', 'i');
@@ -615,6 +624,29 @@
     { desc: '2e500:Skyrim.esm', name: 'Black Soul Gem', tier: 4, weight: 2 }
   ];
 
+  /*
+    ONE OF A KIND (#8114). Patrick, 6 Dec 2026: tier 4 and tier 5 give rare
+    and one-of-a-kind items, once, never duplicated by another run. Each row
+    is made once in the world: the end chest (BOSS_WORD) of its place at its
+    tier puts it in the pile of whoever opens that chest first, and the
+    ledger keeps who that was, when and in which room. A later clear of the
+    same tier gets the ordinary pile only. The item is then like anything
+    else in a pack: it can be traded, sold or kept, and it goes with a
+    deleted character, never made again.
+    These are the items Skyrim itself put at these places (Wuuthrad at
+    Ysgramor's Tomb, the Golden Claw at Bleak Falls Barrow), measured on
+    7 Dec in the masters: the only other holders are a test cell's chests,
+    Ysgramor himself in Sovngarde and a placed Golden Claw Skyrim starts
+    switched off, none of which anybody reaches, and neither item is cut or
+    made. Morokei is not here: the
+    rooms of Labyrinthian anybody can reach have no end chest, and Morokei's
+    own chamber is reached only by a quest (docs\systems\npcs.md).
+  */
+  var UNIQUES = [
+    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 },
+    { desc: '39647:Skyrim.esm', name: 'Golden Claw', say: 'the Golden Claw', place: 'Bleak Falls Barrow', tier: 4 }
+  ];
+
   function clampTier(tier) {
     tier = Number(tier) || 1;
     if (tier < 1) return 1;
@@ -793,6 +825,7 @@
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
+      else if (it.say) bits.push(it.say);
       else bits.push(article(it.name));
     }
     if (!bits.length) return '';
@@ -963,6 +996,38 @@
     return 'You have ' + left + ' of your ' + RUN_LIMIT + ' tier 1 runs left. One is used when you open a chest inside.';
   }
 
+  /* The place a tiered room belongs to (dungeon-tiers.json), by name, or ''. */
+  function placeNameOf(cell) {
+    var key = String(cell || '').toLowerCase();
+    for (var i = 0; i < TIER_PLACES.length; i++) {
+      var place = TIER_PLACES[i];
+      var rooms = place.cells.slice();
+      Object.keys(place.copies || {}).forEach(function (t) {
+        var cells = place.copies[t].cells;
+        Object.keys(cells).forEach(function (c) { rooms.push(cells[c]); });
+      });
+      for (var j = 0; j < rooms.length; j++) {
+        if (String(rooms[j]).toLowerCase() === key) return place.name;
+      }
+    }
+    return '';
+  }
+  /* Who took a one-of-a-kind item, or null while it has not been made (#8114). */
+  function uniqueHolder(desc) {
+    var all = (ledger && ledger.uniques) || {};
+    return Object.prototype.hasOwnProperty.call(all, desc) ? all[desc] : null;
+  }
+  /* The one-of-a-kind item this end chest makes now: its place and tier match, and it has never been made. */
+  function uniqueFor(cell, tier) {
+    var name = placeNameOf(cell);
+    if (!name) return null;
+    for (var i = 0; i < UNIQUES.length; i++) {
+      var row = UNIQUES[i];
+      if (row.place === name && row.tier === tier && !uniqueHolder(row.desc)) return row;
+    }
+    return null;
+  }
+
   /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). The pile goes into the pack of the person
@@ -1012,9 +1077,16 @@
     }
     var rolled = roll(payTierFor(tier, baseName), Math.random,
       boss ? { secondExclusive: tier === TOP_TIER } : null, themeOf(cell));
+    // The end chest makes its place's one-of-a-kind item, once (#8114).
+    var unique = boss ? uniqueFor(cell, tier) : null;
+    if (unique) {
+      rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
+        exclusive: false, rank: '', unique: true, say: unique.say });
+    }
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     if (counted) { next.runs = next.runs || {}; next.runs[runKey(actorId)] = counted.run; }
+    if (unique) { next.uniques = next.uniques || {}; next.uniques[unique.desc] = { actor: actorId, at: now, place: String(cell).toLowerCase() }; }
     // Reserve durably before touching inventory. The ledger is the only
     // record of when a chest paid, so an uncertain inventory write cannot be
     // replayed by reopening or reload.
@@ -1023,12 +1095,13 @@
     if (!give(actorId, rolled)) return null;
     var line = heldLine(rolled);
     if (counted && counted.fresh) line = (line ? line + ' ' : '') + 'This is your tier 1 run ' + counted.run.count + ' of ' + RUN_LIMIT + '.';
+    if (unique) line = (line ? line + ' ' : '') + 'There is only one ' + unique.name + ' in the world, and nobody will find another.';
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }
     try {
       console.log('[dungeon] tier ' + tier + (rolled.tier !== tier ? ' boss chest paid tier ' + rolled.tier + ',' : '') +
-        ' paid ' + rolled.gold + ' gold from ' + cell);
+        ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
     } catch (e7) { /* logging is not the pay */ }
     return rolled;
   }
@@ -1295,7 +1368,12 @@
     Object.keys(next.runs || {}).forEach(function (key) {
       if (who.actor(parseInt(key, 16))) { delete next.runs[key]; c.runs = (c.runs || 0) + 1; }
     });
-    if (!c.chests && !c.runs) { return { counts: c, saved: true }; }
+    // A one-of-a-kind item a deleted character took is not made again (#8114); only the name goes.
+    Object.keys(next.uniques || {}).forEach(function (key) {
+      var u = next.uniques[key];
+      if (u.actor > 0 && who.actor(u.actor)) { u.actor = 0; c.uniques = (c.uniques || 0) + 1; }
+    });
+    if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] release failed: ' + error);
       return { counts: c, saved: false };
@@ -1315,6 +1393,8 @@
     beginRun: beginRun,
     runsLine: runsLine,
     RUN_LIMIT: RUN_LIMIT,
+    UNIQUES: UNIQUES,
+    uniqueHolder: uniqueHolder,
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,

@@ -214,6 +214,23 @@ recipe, and its helmet, armour, boots and gauntlets, which Skyrim makes
 at the Skyforge, are in the cut file
 ([Cut items](cut-items.md)).
 
+## One of a kind
+
+A few items are made once in the world and never again. Each belongs to
+one place at one tier, and the end chest of that place at that tier puts
+it in the pile of whoever opens it first, with a line saying there is
+only one. The record keeps who that was, when, and in which room. A later
+clear of the same tier pays the end chest's ordinary pile only, and a
+restart does not change that. After that the item is like anything else
+in a pack: it can be traded, sold or kept. If the character who holds it
+is deleted it goes with them, and it is not made again.
+
+- Wuuthrad, at Ysgramor's Tomb, tier 5
+- The Golden Claw, at Bleak Falls Barrow, tier 4
+
+Nothing else in the world holds either of them, and neither is cut or
+made by a bench. Decided by Patrick on 6 December 2026 (#8114).
+
 ## Mines
 
 A mine is on the chest table only when the population catalogue gives

@@ -627,6 +627,69 @@ if (block) {
   yes('#8104 forty chests in a barrow pay nothing from outside the barrow\'s pile', paid === 40 && outside.length === 0);
   yes('#8104 and the barrow\'s own goods turn up', themed > 0);
 }
+// #8114: a one-of-a-kind item is made once, by its place's end chest at its
+// tier, and the ledger says who took it. Every check here fails on the
+// gamemode before the change, which had no such item and no such record.
+if (block) {
+  const WUUTHRAD = '956b5:Skyrim.esm', CLAW = '39647:Skyrim.esm';
+  const tomb = '15254:Skyrim.esm';
+  const got = function (r, actor, desc) { return r.given.some(function (x) { return x.actorId === actor && x.desc === desc; }); };
+  const r = rig(function () { return 0; });
+  r.putActor(1, tomb);
+  r.putActor(2, tomb);
+  r.putChest(0x5000, 'TreasDraugrChestBoss');
+  r.putChest(0x5001, 'TreasDraugrChest');
+  yes('#8114 the table names Wuuthrad and the Golden Claw, each at its place and tier',
+    r.UNIQUES.length === 2 && r.UNIQUES.some(function (u) { return u.desc === WUUTHRAD && u.tier === 5 && u.place === 'Ysgramor\'s Tomb'; }) &&
+    r.UNIQUES.some(function (u) { return u.desc === CLAW && u.tier === 4 && u.place === 'Bleak Falls Barrow'; }));
+  yes('#8114 every place the table names is a place with that tier', r.UNIQUES.every(function (u) {
+    const p = TIERS.places.find(function (q) { return q.name === u.place; });
+    return !!p && p.tiers.indexOf(u.tier) >= 0;
+  }));
+  yes('#8114 nobody holds it before the end chest is opened', r.uniqueHolder(WUUTHRAD) === null);
+  r.onChest(2, 0x5001);
+  yes('#8114 an ordinary chest in the place does not make it', !got(r, 2, WUUTHRAD) && r.uniqueHolder(WUUTHRAD) === null);
+  const first = r.onChest(1, 0x5000);
+  yes('#8114 the end chest at its tier puts it in the pile of whoever opens it first',
+    !!first && first.items.some(function (it) { return it.desc === WUUTHRAD && it.count === 1; }) && got(r, 1, WUUTHRAD));
+  yes('#8114 the ledger says who took it, when and in which room',
+    r.uniqueHolder(WUUTHRAD).actor === 1 && r.uniqueHolder(WUUTHRAD).at === r.clock() && r.uniqueHolder(WUUTHRAD).place === '15254:skyrim.esm' &&
+    r.ledger().uniques[WUUTHRAD].actor === 1);
+  yes('#8114 and says what it is', r.said.some(function (l) { return /Wuuthrad/.test(l) && /only one Wuuthrad/.test(l); }));
+  r.advance(121 * 60 * 1000);
+  const second = r.onChest(2, 0x5000);
+  yes('#8114 a second clear pays the end chest\'s pile and no second Wuuthrad',
+    !!second && !second.items.some(function (it) { return it.desc === WUUTHRAD; }) && !got(r, 2, WUUTHRAD));
+  const back = rig(function () { return 0; }, r.ledger());
+  back.putActor(3, tomb);
+  back.putChest(0x5000, 'TreasDraugrChestBoss');
+  back.advance(121 * 60 * 1000);
+  back.onChest(3, 0x5000);
+  yes('#8114 after a restart it is still made only once', !got(back, 3, WUUTHRAD) && back.uniqueHolder(WUUTHRAD).actor === 1);
+  const out = back.release({ actor: function (n) { return n === 1; } });
+  yes('#8114 a deleted character\'s item is gone with them, and the name goes from the ledger',
+    out.saved && out.counts.uniques === 1 && back.uniqueHolder(WUUTHRAD).actor === 0);
+  back.advance(121 * 60 * 1000);
+  back.onChest(3, 0x5000);
+  yes('#8114 and it is never made again', !got(back, 3, WUUTHRAD));
+  // Bleak Falls Barrow: the Golden Claw is the tier 4 copy's, not the other tiers'.
+  const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
+  const claws = {};
+  ['1', '2', '3', '4'].forEach(function (t) {
+    const room = t === '1' ? '371dd:Skyrim.esm' : bf.copies[t].cells['371dd:Skyrim.esm'];
+    const c = rig(function () { return 0; });
+    c.putActor(5, room);
+    c.putChest(0x5100, 'TreasDraugrChestBoss');
+    c.onChest(5, 0x5100);
+    claws[t] = got(c, 5, CLAW);
+  });
+  yes('#8114 the Golden Claw comes from Bleak Falls Barrow\'s tier 4 end chest and no other tier\'s',
+    claws['4'] && !claws['1'] && !claws['2'] && !claws['3']);
+  const broken = rig(function () { return 0; }, { version: 1, entries: {}, uniques: { 'nonsense': { actor: 1, at: 1, place: 'x' } } });
+  broken.putActor(1, tomb);
+  broken.putChest(0x5000, 'TreasDraugrChestBoss');
+  yes('#8114 a holder record that does not read right turns rewards off instead of making another', broken.onChest(1, 0x5000) === null);
+}
 
 // the four pieces with the set's reason, and the loot page says so. The cut
 // files themselves are the content build's to write, and a checkout may hold
