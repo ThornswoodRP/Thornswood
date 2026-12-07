@@ -226,9 +226,12 @@ link beside it that opens the page on the site in the browser
 reads is the current text, never a copy inside the launcher.
 
 When Install is pressed, the install writes `Profile\accepted.json`: the time
-in UTC, and for each page its address and the SHA-256 of its text as
-`https://thornswood.net/api/page/<name>` serves it at that moment, which is the
-version accepted. A page the site did not answer for is recorded with an empty
+in UTC; the age statement in the words that were ticked, with that time, kept
+as a record of a statement as the terms page says, not as proof of age
+(#4417); for each page its address and the SHA-256 of its text as
+`https://thornswood.net/api/page/<name>` serves it once Skyrim is closed, which
+is the version accepted; and `pagesRead`, the time the pages were read. A page
+the site did not answer for is recorded with an empty
 hash, and the install carries on: the boxes were ticked either way. Nothing
 about the person or the machine goes in it. A note that cannot be written
 stops setup there, before its steps start, with the file, the reason and what

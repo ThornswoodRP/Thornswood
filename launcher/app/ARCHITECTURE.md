@@ -249,7 +249,9 @@ record, which is an install made before the lock, and writes that file only
 after all three are ticked. After that `Recheck()` asks again only when a
 page's text has changed since it was accepted, shows only the changed pages,
 and writes their new hash beside the others' stored ones (#2616, Patrick,
-16 Oct 2026). Nothing changed asks nothing.
+16 Oct 2026). Nothing changed asks nothing. The launcher has no age box, so
+`Write()` carries the setup's age statement over from the record already
+there (`AgeOf()`, #4417), and a record it writes from nothing has none.
 
 **Config** (Config.cs). `<Root>\config.json`, read by `Config.cs:356 Load()`
 and written by Save, which locks the file to this Windows account. The

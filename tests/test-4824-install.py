@@ -284,7 +284,7 @@ static class Driver
             }
             else if (a[0] == "agree")
             {
-                w.WriteString("json", InstallAgreements.Json(new DateTime(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc), new string[] { "aa", "", null }));
+                w.WriteString("json", InstallAgreements.Json(new DateTime(2026, 11, 1, 12, 0, 0, DateTimeKind.Utc), new string[] { "aa", "", null }, new DateTime(2026, 11, 1, 12, 0, 4, DateTimeKind.Utc)));
                 w.WriteStartArray("gate");
                 for (int m = 0; m < 16; m++)
                 {
@@ -626,9 +626,17 @@ else:
         check('Install is on for exactly one of the sixteen ways the four boxes can be ticked',
               a['gate'] == [False] * 15 + [True])
         rec = json.loads(a['json'])
-        check('accepted.json has the time, the three pages and the about line, and nothing else',
-              sorted(rec) == ['about', 'accepted', 'pages'] and rec['accepted'] == '2026-11-01T12:00:00Z'
-              and sorted(rec['pages']) == ['privacy', 'rules', 'terms'])
+        check('accepted.json has the time, the age statement, the three pages, when they were read and the about line, and nothing else',
+              sorted(rec) == ['about', 'accepted', 'age', 'pages', 'pagesRead'] and rec['accepted'] == '2026-11-01T12:00:00Z'
+              and sorted(rec['pages']) == ['privacy', 'rules', 'terms'] and rec['pagesRead'] == '2026-11-01T12:00:04Z')
+        age_words = re.search(r'AgeWords = "([^"]+)"', agree).group(1)
+        check('the age box is recorded as the statement that was ticked, when it was, with nothing about the person (#4417)',
+              rec['age'] == {'statement': age_words, 'ticked': '2026-11-01T12:00:00Z'})
+        terms_md = read(ROOT / 'site' / 'data' / 'site' / 'terms.md')
+        check('the terms page says the installer\'s age box is kept as a record, as the record does',
+              'the checkbox in the installer, are kept as a record of a statement' in terms_md)
+        check('the about line says when the pages were read, not that it was when Install was pressed',
+              'served it at pagesRead' in rec['about'] and 'when Install was pressed' not in rec['about'])
         check('each page is recorded with its address and hash, empty when the site did not answer',
               rec['pages']['terms'] == {'url': 'https://thornswood.net/terms', 'sha256': 'aa'}
               and rec['pages']['privacy']['sha256'] == '' and rec['pages']['rules']['sha256'] == '')
