@@ -1343,7 +1343,7 @@ jobs:
   # releases nothing, so it says nothing; the run the box's build starts does.
   board:
     name: Say on the board whether the release reached Dev
-    needs: [content, checks-pick, checks, checks-linux, release]
+    needs: [content, checks-pick, checks, checks-linux, starting-save, release]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.content.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1359,7 +1359,7 @@ jobs:
           persist-credentials: false
 
       - name: Put a stopped release on the board
-        if: ${{ needs.content.result == 'failure' || needs.checks-pick.result == 'failure' || needs.checks.result == 'failure' || needs.checks-linux.result == 'failure' || needs.release.result == 'failure' }}
+        if: ${{ needs.content.result == 'failure' || needs.checks-pick.result == 'failure' || needs.checks.result == 'failure' || needs.checks-linux.result == 'failure' || needs.starting-save.result == 'failure' || needs.release.result == 'failure' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}

@@ -291,7 +291,7 @@ try {
         $content -match 'Resolve-ContentBuiltCommit -Event \$event -Head \$env:GITHUB_SHA .* -HeadContentKey \$headKey')
     $after = $wf.Substring($wf.IndexOf("`n  checks-pick:"))
     Check '5 every job after it checks out that merge, and the release names it, never the run''s own commit' (
-        ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.commit \}\}')).Count -eq 4 -and
+        ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.commit \}\}')).Count -eq 5 -and
         $job -match 'RELEASE_SHA: \$\{\{ needs\.content\.outputs\.commit \}\}' -and $job -notmatch '\$env:GITHUB_SHA' -and $job -match '--target \$env:RELEASE_SHA')
     # ------------------------------------------- 6. the content checks (4d)
     $pre = $wf.Substring(0, $wf.IndexOf("`n  release:"))
@@ -310,9 +310,10 @@ try {
         Check "6 $j lays that build, held to the key, before it runs its share of the plan" ($at -ge 0 -and
             $body -match '(?s)name: content-taken.*?Get-ContentBuild\.ps1 -Server dev -Newest -ArtifactDir .*?-BuildKey \$env:CONTENT_KEY.*?GATE_PLAN: \$\{\{ needs\.checks-pick\.outputs\.plan \}\}.*?Run-Gate\.ps1 -Shard')
     }
-    Check '6 the release runs only when every content check passed, so a build kept as content-dev passed its checks' (
-        $job -match 'needs: \[content, checks-pick, checks, checks-linux\]' -and $job -match "needs\.checks-pick\.result == 'success'" -and
-        $job -match "\(needs\.checks\.result == 'success' \|\| needs\.checks\.result == 'skipped'\)" -and $job -match "\(needs\.checks-linux\.result == 'success' \|\| needs\.checks-linux\.result == 'skipped'\)")
+    Check '6 the release runs only when every content check and the starting save check passed (#8366), so a build kept as content-dev passed its checks' (
+        $job -match 'needs: \[content, checks-pick, checks, checks-linux, starting-save\]' -and $job -match "needs\.checks-pick\.result == 'success'" -and
+        $job -match "\(needs\.checks\.result == 'success' \|\| needs\.checks\.result == 'skipped'\)" -and $job -match "\(needs\.checks-linux\.result == 'success' \|\| needs\.checks-linux\.result == 'skipped'\)" -and
+        $job -match "needs\.starting-save\.result == 'success'")
     # Every other run of the harnesses lays the newest build first.
     foreach ($f in 'build.yml', 'build-pr.yml') {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github\workflows\$f")) -replace "`r`n", "`n")
