@@ -166,6 +166,7 @@ const plantCtx = {
   // The hold economy's count (#3164) is what the season let the pick give.
   economyGathered: (id, desc, n) => { counted.push(n); },
   harvestCrimson: () => 'crimson',
+  withinResourceReach: () => true,
   // No seasonal herb here (#3152): every plant is in season, so only the
   // quarter decides what a pick gives.
   FOOD_GROUPS: { inSeason: {} }

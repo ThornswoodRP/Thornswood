@@ -103,6 +103,13 @@ function tradeWorld(company) {
       }
       if (store[id]) { store[id][prop] = value; }
     },
+    // The fork's two-pack write (#5814): both packs, each as set keeps it.
+    setInventoriesTogether: function (a, packA, b, packB) {
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      mp.set(a, 'inventory', packA);
+      mp.set(b, 'inventory', packB);
+      return true;
+    },
     makeProperty: function () { },
     lookupEspmRecordById: function (baseId) {
       const r = RECORDS[baseId];

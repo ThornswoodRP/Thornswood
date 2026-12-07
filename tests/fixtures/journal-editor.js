@@ -13,7 +13,8 @@ module.exports = function journalEditor(options) {
    node.value=node.tagName==='INPUT'?(node.getAttribute('value')||''):text?unesc(text[1]):'';node._nativeValue=true;
  }return node;};
  p.api=p.win.thornswoodJournal;p.field=id=>panel.querySelector('#ts-journal-'+id);
- p.feed=()=>p.api.setData(options.view());
+ // options.journals: the journals property, which the server sends apart from the panel (#4485).
+ p.feed=()=>{p.api.setData(options.view());if(options.journals)p.api.setJournals(options.journals());};
  p.feed();p.api.open();panel.querySelector('[data-book="'+jid+'"]').click();panel.querySelector('[data-page="'+pid+'"]').click();
  p.type=(title,text)=>{for(const [id,value]of[['ptitle',title],['text',text]]){const node=p.field(id);node.value=value;if(node.oninput)node.oninput.call(node);}};
  p.save=()=>{const button=panel.querySelector('[data-do="save"]');button.focus();button.click();return p.sent.at(-1)||'';};

@@ -139,12 +139,13 @@ namespace Thornswood
         ///
         /// The honest source is Vortex's own state.v2, where it records the
         /// slug and the revision NUMBER against the collection's mod. That is
-        /// independent of the folder name, so it answers for both eras. The
-        /// old folder-name parse stays as a fallback. The same rule as
+        /// independent of the folder name, so it answers for both eras. Use
+        /// the old folder name only when there is no database. The same rule as
         /// Get-CollectionRevision in scripts\mods\LoadOrder.ps1.
         /// </summary>
         public static int CollectionRevision(Config cfg)
         {
+            CollectionStateLocked = false;
             try
             {
                 // Once the modlist installs into Mod Organizer 2 the revision
@@ -155,16 +156,20 @@ namespace Thornswood
                 // held to is Dev's own, so it is given in Dev's numbering.
                 if (OwnGame.FromMods)
                 {
-                    CollectionStateLocked = false;
                     int mods = OwnGame.ModsRevision();
                     int offset = Updater.ServerRecordRevision > 0 && Updater.ServerCollectionRevision > 0 ? Updater.ServerRecordRevision - Updater.ServerCollectionRevision : 0;
                     return mods > 0 ? mods - offset : mods;
                 }
                 string slug = CollectionSlug(cfg);
-                if (slug.Length == 0) { CollectionStateLocked = false; return 0; }
-                int fromState = CollectionRevisionFromState(slug);
-                if (fromState > 0) return fromState;
-                return CollectionRevisionFromFolder(slug);
+                if (slug.Length == 0) return 0;
+                // Only a missing CURRENT makes this a legacy install. An
+                // unreadable database must leave the revision unconfirmed.
+                try { File.GetAttributes(Path.Combine(VortexStateDir(), "CURRENT")); }
+                catch (IOException ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+                {
+                    return CollectionRevisionFromFolder(slug); // No database pointer, so the legacy folder is the source.
+                }
+                return CollectionRevisionFromState(slug);
             }
             catch (Exception ex) { CollectionReadFailed("Checks.CollectionRevision", ex); return 0; }
         }
@@ -220,9 +225,7 @@ namespace Thornswood
         {
             try {
                 if (string.IsNullOrEmpty(slug)) { CollectionStateLocked = false; return 0; }
-                string dir = !string.IsNullOrEmpty(VortexStateDirForTest)
-                    ? VortexStateDirForTest
-                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vortex\\state.v2");
+                string dir = VortexStateDir();
                 bool open;
                 int revision = VortexProfileState.CollectionRevision(dir, slug, out open);
                 CollectionStateLocked = open;
@@ -238,7 +241,7 @@ namespace Thornswood
         /// <summary>
         /// The legacy fallback: the revision out of the old folder name, or 0.
         /// Kept for a machine that still has collection_&lt;slug&gt;_&lt;rev&gt;_&lt;when&gt;
-        /// folders and no readable state. Current Vortex does not write these
+        /// folders and no database. Current Vortex does not write these
         /// any more; see CollectionRevision above.
         /// </summary>
         public static int CollectionRevisionFromFolder(string slug)
@@ -246,9 +249,7 @@ namespace Thornswood
             try
             {
                 if (string.IsNullOrEmpty(slug)) return 0;
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Vortex\\skyrimse\\mods");
+                string dir = Path.Combine(Path.GetDirectoryName(VortexStateDir()), "skyrimse", "mods");
                 if (!Directory.Exists(dir)) return 0;
 
                 int best = 0;
@@ -449,33 +450,25 @@ namespace Thornswood
         /// </summary>
         public const int MostPluginsWithoutCollection = 40;
 
-        /// <summary>
-        /// Read one Vortex state.v2 file as Latin1 text (every byte one char).
-        /// Same as Get-VortexStateText in scripts\mods\LoadOrder.ps1.
-        /// </summary>
-        static string VortexStateText(string path)
-        {
-            byte[] raw = File.ReadAllBytes(path);
-            var sb = new StringBuilder(raw.Length);
-            foreach (byte b in raw) sb.Append((char)b);
-            return sb.ToString();
-        }
-
         static string VortexStateDir()
         {
+            if (!string.IsNullOrEmpty(VortexStateDirForTest)) return VortexStateDirForTest;
             return Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "Vortex\\state.v2");
+                "Vortex", "state.v2");
         }
 
         /// <summary>
-        /// Vortex profile folder named <paramref name="name"/> (default Thornswood),
-        /// or null when Vortex has no such profile. Same as Get-VortexProfileDir
-        /// (#557). Throws when Vortex's state cannot be read, which is not the
-        /// same answer: on 15 November a tester's log said "Vortex profile
-        /// Thornswood was not found" while this had swallowed "MANIFEST-000565
-        /// is being used by another process" from a Vortex that was deploying
-        /// (#6229).
+        /// Vortex profile folder named <paramref name="name"/> (default
+        /// Thornswood), whether or not Vortex has written its plugins.txt yet,
+        /// or null when Vortex has no such profile (VortexProfileState.Profile,
+        /// both shapes of Vortex's state). Throws when Vortex's state cannot be
+        /// read, which is not the same answer: on 15 November a tester's log
+        /// said "Vortex profile Thornswood was not found" while this had
+        /// swallowed "MANIFEST-000565 is being used by another process" from a
+        /// Vortex that was deploying (#6229). Two profiles with the name throw
+        /// DuplicateProfileException, and a profile with no plugins.txt is the
+        /// caller's to say, so none of the three reads as no profile (#4613).
         /// </summary>
         public static string VortexProfileDir(string name)
         {
@@ -484,32 +477,7 @@ namespace Thornswood
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "Vortex\\skyrimse\\profiles");
             if (!Directory.Exists(profilesRoot)) return null;
-            string stateDir = VortexStateDir();
-            if (File.Exists(Path.Combine(stateDir, "CURRENT")))
-                return VortexProfileState.Find(stateDir, profilesRoot, name);
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            if (Directory.Exists(stateDir))
-            {
-                var pairRe = new Regex(
-                    "\"profileId\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"profileName\"\\s*:\\s*\"" +
-                    Regex.Escape(name) + "\"");
-                var pairRe2 = new Regex(
-                    "\"profileName\"\\s*:\\s*\"" + Regex.Escape(name) +
-                    "\"\\s*,\\s*\"profileId\"\\s*:\\s*\"([^\"]+)\"");
-                foreach (string f in Directory.GetFiles(stateDir))
-                {
-                    string txt = VortexStateText(f);
-                    foreach (Match m in pairRe.Matches(txt)) ids.Add(m.Groups[1].Value);
-                    foreach (Match m in pairRe2.Matches(txt)) ids.Add(m.Groups[1].Value);
-                }
-            }
-            foreach (string id in ids)
-            {
-                string p = Path.Combine(profilesRoot, id);
-                if (File.Exists(Path.Combine(p, "plugins.txt"))) return p;
-                if (Directory.Exists(p)) return p;
-            }
-            return null;
+            return VortexProfileState.Profile(VortexStateDir(), profilesRoot, name);
         }
 
         public static int EnabledPlugins()

@@ -48,7 +48,7 @@ function audit(p,label,minimum){
 }
 {
   const p=page('board'),api=p.win.thornswoodBoard;
-  api.setData({board:{here:true,hold:'whiterun',where:'Whiterun',steward:true,dests:[{hold:'riften',where:'Riften'}],x:0,y:0,z:0},rows:[],mine:[]});api.open();audit(p,'notice board letters and hauling',4);
+  api.setData({board:{here:true,hold:'whiterun',where:'Whiterun',steward:true,dests:[{hold:'riften',where:'Riften'}],x:0,y:0,z:0,letterTo:[{pid:12,name:'Brenna'}]},rows:[],mine:[]});api.open();audit(p,'notice board letters and hauling',3);// a letter's reader is a pick of friends, not a text field (#4834)
   const make=p.doc.querySelector('[data-do="compose"]');
   yes('the real board exposes its post form action',!!make);if(make){make.click();audit(p,'notice board post form',3);}
 }

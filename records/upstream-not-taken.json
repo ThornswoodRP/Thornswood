@@ -1,4 +1,11 @@
 {
   "_note": "Upstream SkyMP commits the fork is not taking, each with why (issue #1791). tests\\test-fork-upstream.js goes red every night upstream skyrim-multiplayer/skymp main has a commit that thornswood/engine-changes does not, unless that commit is merged into the fork or is listed here. sha is the upstream commit in full, subject its first line, why the reason it is not taken, decided who said so and when. Changed by hand in a pull request; take an entry out if the commit is taken after all.",
-  "commits": []
+  "commits": [
+    {
+      "sha": "9fb39136d1d75cd9415d7e903f64279e205185d9",
+      "subject": "feat(skyrim-platform)!: add Skyrim 1.7.104 support, drop 1.6.1170 and 1.6.640 (#2819)",
+      "why": "Thornswood runs Skyrim Special Edition 1.6.1170 (records/skyrim-pin.json). This commit replaces the 1.6.1170 SKSE64 runtime DLL lookup with 1.7.104 and moves to NirnLabUIPlatform 4.0, which targets 1.7.104 and 1.5.97. It drops 1.6.1170 and 1.6.640 rather than adding support alongside them. The fork keeps its existing runtime support and the app pin stays unchanged.",
+      "decided": "Compatibility decline proposed in #7939, 2 Dec 2026"
+    }
+  ]
 }

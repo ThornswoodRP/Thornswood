@@ -32,12 +32,14 @@ This keeps no copy of it. A script fires only where both halves let it:
 
   On the server. Its own Papyrus machine attaches a script only to a placed
   reference (the reference's record and its base record), only when its
-  storage holds the script (the built in scripts, data\\scripts and any
-  archive the "archives" setting names) and nothing drops it by name, and
-  sends it only the event names the record lists. Quests, aliases, dialogue,
-  packages, perks, scenes and magic effects get nothing there. One rule this
-  does not apply, and the report says so: with disableVanillaScriptsInExterior
-  on, a reference below 05000000 in an exterior keeps only Sweet* scripts.
+  storage holds the script (the built in scripts, data\\scripts, the folders
+  the "scriptFolders" setting names, which hold the load order's own scripts,
+  issue #5035, and any archive the "archives" setting names) and nothing drops
+  it by name, and sends it only the event names the record lists. Quests,
+  aliases, dialogue, packages, perks, scenes and magic effects get nothing
+  there. One rule this does not apply, and the report says so: while the
+  record has the exterior rule on, a reference below 05000000 in an exterior
+  keeps only Sweet* scripts.
 
 Each plugin gets a verdict on each half ("status" for the machine, "server"
 for the server), and "firesNowhere" when it has scripts and neither half runs
@@ -177,6 +179,11 @@ class Rule(object):
         self.sends = {n.lower(): n for n in s['sends']}
         self.server_scripts = {n.lower() for n in loads['builtIn'] + loads['dataScripts']}
         self.archives = list(loads.get('archives') or [])
+        # The folders of loose game scripts Thornswood lays out for a server
+        # (issue #5035): the load order's scripts as the game resolves them,
+        # the same index this audit reads. Counted only when the fork reads
+        # the setting.
+        self.script_folders = list(loads.get('scriptFolders') or []) if loads.get('foldersSetting') else []
         self.drops = {n.lower() for n in s.get('dropsByName') or []}
         self.exterior = s.get('exterior') or {}
         self.record = record
@@ -740,12 +747,16 @@ def exempt(name, scripts, rule):
     return rule.frees(real)
 
 
-def server_storage(rule, data_dir, stats):
+def server_storage(rule, data_dir, stats, index=None):
     """Every script name, in lower case, the server's script storage holds by
-    the record: the built in scripts, data\\scripts, and the scripts in each
-    archive the "archives" setting names, read here from the same Data folder
-    (the server's copy of an archive is the same file)."""
+    the record: the built in scripts, data\\scripts, every script of the load
+    order when the record names a "scriptFolders" folder (a deploy lays that
+    folder out from the same scripts this reads, issue #5035), and the scripts
+    in each archive the "archives" setting names, read here from the same Data
+    folder (the server's copy of an archive is the same file)."""
     names = set(rule.server_scripts)
+    if rule.script_folders and index:
+        names |= set(index)
     for archive in rule.archives:
         path = archive if os.path.isabs(archive) else os.path.join(data_dir, archive)
         try:
@@ -804,7 +815,7 @@ def audit(data_dir, plugins_txt, rule):
 
     index = script_index(data_dir, order, stats)
     scripts = Scripts(index)
-    on_server = server_storage(rule, data_dir, stats)
+    on_server = server_storage(rule, data_dir, stats, index)
 
     # Credit each script on each record to the plugin that first put it there,
     # following the run of overrides back from the one that wins.
@@ -1000,9 +1011,11 @@ def report(result, out=sys.stdout):
         w('  Each person\'s machine: the blocker is off, every event reaches its script.\n')
     loads = rs['loads']
     w('  The server: attaches scripts only to placed references, and only the ones\n'
-      '  its storage holds (%d built in; data\\scripts: %s; archives: %s).\n'
+      '  its storage holds (%d built in; data\\scripts: %s; script folders: %s;\n'
+      '  archives: %s).\n'
       '%s\n'
       % (len(loads['builtIn']), ', '.join(loads['dataScripts']) or 'none',
+         (', '.join(loads.get('scriptFolders') or []) or 'none set') if loads.get('foldersSetting') else 'not read',
          ', '.join(loads['archives']) or 'none set',
          textwrap.fill('It sends ' + ', '.join(rs['sends']) + '.', 76, initial_indent='  ', subsequent_indent='  ')))
     w('  %d plugins. %d scripts read, %d unreadable. %d loose and %d in archives,\n'
