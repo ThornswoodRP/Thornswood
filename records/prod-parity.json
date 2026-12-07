@@ -209,6 +209,14 @@
         "Boot"
       ],
       "why": "scripts/deploy/Install-Gate.ps1, from boot as SYSTEM (#2841): the deploy gate's broker, which runs only the verbs of scripts/vps/gate/verbs.json, each a script of main, and those reach the box as Administrator over loopback because the deploys' box halves need administrator (the ops repo's DEPLOY-IDENTITIES.md sections 2a and 9)"
+    },
+    {
+      "name": "Thornswood Runner Firewall",
+      "user": "SYSTEM",
+      "triggers": [
+        "Weekly"
+      ],
+      "why": "scripts/vps/Refresh-RunnerFirewall.ps1 -Install, weekly as SYSTEM (#4141), by design: rewrites each build runner's outbound rules in the box's policy store from GitHub's published lists and the package feeds, with Install-Runner.ps1's own code, and tells the watchdog's outbox when it cannot"
     }
   ],
   "services": [

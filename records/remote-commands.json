@@ -2381,6 +2381,42 @@
                       "reason":  "carries what its caller hands it; each caller is mapped"
                   },
                   {
+                      "script":  "scripts/vps/Refresh-RunnerFirewall.ps1",
+                      "scope":  "Remote",
+                      "via":  "Invoke-ThornswoodRemote",
+                      "anchor":  "function Remote($script) { return Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script }",
+                      "does":  "sends a script for its caller",
+                      "class":  "transport",
+                      "reason":  "carries what its caller hands it; each caller is mapped"
+                  },
+                  {
+                      "script":  "scripts/vps/Refresh-RunnerFirewall.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
+                      "anchor":  "the task is gone; the runners keep the rules they have",
+                      "does":  "takes the weekly runner firewall task (Thornswood Runner Firewall) off the box (#4141)",
+                      "class":  "admin",
+                      "reason":  "unregisters a SYSTEM task"
+                  },
+                  {
+                      "script":  "scripts/vps/Refresh-RunnerFirewall.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
+                      "anchor":  "/sc weekly /d $Day /st $At /ru SYSTEM /rl HIGHEST",
+                      "does":  "writes runner-firewall.ps1 into C:\\Thornswood-Watch, registers it as a weekly SYSTEM task and runs it once, which rewrites each build runner\u0027s outbound rules with Install-Runner.ps1\u0027s code (#4141)",
+                      "class":  "admin",
+                      "reason":  "registers a SYSTEM task and changes firewall rules"
+                  },
+                  {
+                      "script":  "scripts/vps/Refresh-RunnerFirewall.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
+                      "anchor":  "-Tail 20 | ForEach-Object",
+                      "does":  "reads the weekly runner firewall task and the end of its log",
+                      "class":  "read-status",
+                      "reason":  "reads files, settings, logs or status only"
+                  },
+                  {
                       "script":  "scripts/vps/Send-Secret.ps1",
                       "scope":  "Invoke-ThornswoodSecretRemote",
                       "via":  "Invoke-ThornswoodRemote",
