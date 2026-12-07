@@ -586,21 +586,21 @@ namespace Thornswood
         public static string[] RemoveNow(string[] targets, string runningFrom)
         {
             string root;
-            try { root = Path.GetFullPath(Paths.Root).TrimEnd('\\') + "\\"; }
+            try { root = Path.GetFullPath(Paths.Root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; }
             catch { return new string[0]; }
             if (root.Length < 4) return new string[0];
             string from = "";
-            try { from = Path.GetFullPath(runningFrom ?? "").TrimEnd('\\') + "\\"; } catch (Exception ex) { Swallow.Note("Uninstall.RemoveNow, running from", ex); }
+            try { from = Path.GetFullPath(runningFrom ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; } catch (Exception ex) { Swallow.Note("Uninstall.RemoveNow, running from", ex); }
 
             var later = new System.Collections.Generic.List<string>();
             foreach (string t in targets)
             {
                 if (string.IsNullOrEmpty(t)) continue;
                 string full;
-                try { full = Path.GetFullPath(t).TrimEnd('\\'); }
+                try { full = Path.GetFullPath(t).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar); }
                 catch { continue; }
                 if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
-                if (from.Length > 0 && from.StartsWith(full + "\\", StringComparison.OrdinalIgnoreCase)) { later.Add(full); continue; }
+                if (from.Length > 0 && from.StartsWith(full + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) { later.Add(full); continue; }
                 try
                 {
                     if (Directory.Exists(full))
@@ -740,8 +740,14 @@ namespace Thornswood
             // Root. Every caller already gets that right; this is here so that
             // one wrong path in a list somewhere can never turn into rmdir /s
             // /q pointed at somebody's game or their documents.
+            //
+            // Ended with the separator GetFullPath writes, not a typed
+            // backslash. The same on Windows; elsewhere the typed one fenced
+            // out every target, so the harnesses that run this off Windows
+            // read a script with nothing in it (#8392). RemoveNow's fence is
+            // written the same way.
             string root;
-            try { root = Path.GetFullPath(Paths.Root).TrimEnd('\\') + "\\"; }
+            try { root = Path.GetFullPath(Paths.Root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; }
             catch { return null; }
             if (root.Length < 4) return null;
 
