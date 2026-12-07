@@ -114,8 +114,10 @@ const lookedAtFor = () => [];
 eval(grab('guildMembers') + '\n' + grab('memberOf') + '\n' + grab('roleNames') + '\n' + grab('standing') +
      '\n' + route('function holdsStaffRole(') +
      // The Business Owner and Dev roles standing reads by name (#1417, #1420),
-     // and the faction Leader roles by their shape (#3317).
+     // and the faction Leader roles by their shape (#3317), and the factions
+     // an account is in, which standing reads beside them (#8110).
      '\n' + route('function holdsNamedRole(') + '\n' + route('function leaderRoles(') +
+     '\n' + route('function factionsHeld(') +
      '\n' + grab('standingCached') + '\n' + grab('hasLeft') + '\n' + grab('departed') +
      '\n' + route('function notAcceptedYet(') +
      // What a banned account is told at Play (#1010).
