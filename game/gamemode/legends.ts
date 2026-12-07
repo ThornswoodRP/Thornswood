@@ -269,11 +269,7 @@
       rec.renown += RENOWN_PER_LEGEND;
       try { mp.set(who, LEGEND_PROPERTY, rec); }
       catch (e3) { llog('could not give', who.toString(16), 'the title of', place + ':', e3); continue; }
-      try {
-        if (typeof say === 'function') {
-          say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
-        }
-      } catch (e4) { /* the title is already theirs */ }
+      say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
     }
     llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
          champions.map(function (a) { return a.toString(16); }).join(' '));
