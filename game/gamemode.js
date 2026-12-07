@@ -37001,7 +37001,7 @@ module.exports = {
       return {};
     }
     var raw = null;
-    try { raw = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e2) { raw = null; }
+    try { raw = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { raw = null; }
     if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared)) {
       readable = false;
       llog(file, 'is not readable; no place is cleared until it is, and the file is left as it is');
