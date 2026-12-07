@@ -65,7 +65,7 @@
       each one keeps its account, and with -RunAs against each to see that
       what -RunAs says wins
     runs the read-back after the task is registered against a task that
-      stands in for Get-ScheduledTask, for the account and for the cut
+      stands in for Get-ThornswoodTask, for the account and for the cut
     when it is elevated, which the build check on GitHub is, runs the account
       block, the code that registers or updates the task and the read-back,
       all cut from the script that goes up, against one real scratch task,
@@ -91,6 +91,7 @@ if (-not $RepoPath) { $RepoPath = $Here }
 # Deploy-Docs sends these up as text in front of the setup script.
 . (Join-Path $RepoPath 'scripts\deploy\ServiceAccount.ps1')
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
 # Deploy-Docs also loads BoxFirewall.ps1 and puts Sync-ThornswoodFirewall in
 # the setup script (#3896).
 . (Join-Path $RepoPath 'scripts\vps\BoxFirewall.ps1')
@@ -680,7 +681,7 @@ try {
     $script:taskWas = $null
     $script:taskAsked = 0
     $standins = 'function icacls { $script:icaclsCalls++; $global:LASTEXITCODE = 0 }' + "`n" +
-                'function Get-ScheduledTask { $script:taskAsked++; if ($script:taskWas) { [pscustomobject]@{ Principal = $script:taskWas } } }' + "`n"
+                'function Get-ThornswoodTask { $script:taskAsked++; if ($script:taskWas) { [pscustomobject]@{ Principal = $script:taskWas } } }' + "`n"
     function Against([string]$given, [string]$taskRunsAs) {
         $script:icaclsCalls = 0
         $script:taskAsked = 0
@@ -773,18 +774,25 @@ try {
     $sent = [System.Management.Automation.Language.Parser]::ParseInput((Build 'LOCAL SERVICE' 'C:\Thornswood-Docs'), [ref]$null, [ref]$null)
     $top = @($sent.EndBlock.Statements)
     $at = -1
+    $backAt = -1
     for ($i = 0; $i -lt $top.Count; $i++) {
         $s = $top[$i]
+        if ($s -is [System.Management.Automation.Language.TryStatementAst] -and
+            $s.Body.Extent.Text -match '\$back = Get-ThornswoodTask ') { $backAt = $i }
         if ($s -is [System.Management.Automation.Language.AssignmentStatementAst] -and
-            $s.Left.Extent.Text -eq '$who' -and $s.Right.Extent.Text -match 'Get-ScheduledTask') { $at = $i }
+            $s.Left.Extent.Text -eq '$who' -and $s.Right.Extent.Text -eq '$back.Principal') { $at = $i }
     }
-    Yes 'the account the task runs as is read back after it is registered' (
+    # #7849: by its key (Get-ThornswoodTask), which a task removed elsewhere
+    # at the same moment cannot make miss, as it could Get-ScheduledTask.
+    Yes 'the account the task runs as is read back by its key after it is registered' (
         $at -gt 0 -and $at + 1 -lt $top.Count -and $top[$at + 1] -is [System.Management.Automation.Language.IfStatementAst] -and
-        $top[$at].Extent.StartOffset -gt @(CallsOf $sent 'Set-ScheduledTask')[0].Extent.StartOffset)
+        $backAt -gt 0 -and $backAt -lt $at -and
+        $top[$backAt].Extent.StartOffset -gt @(CallsOf $sent 'Set-ScheduledTask')[0].Extent.StartOffset -and
+        @(CallsOf $sent 'Get-ScheduledTask').Count -eq 0)
     if ($at -gt 0 -and $at + 1 -lt $top.Count) {
         $readBack = $top[$at].Extent.Text + "`n" + $top[$at + 1].Extent.Text
         # The stand-in task carries a privilege list and token SID type as
-        # well as the account, as Get-ScheduledTask's principal does.
+        # well as the account, as the real task's principal does.
         function ReadBack([string]$askedFor, [string]$sidAsked, [string]$taskSays, $privsSay, [string]$sidTypeSays) {
             $runAs = $askedFor
             $sid = $sidAsked
@@ -792,7 +800,7 @@ try {
                 UserId = $taskSays; RunLevel = 'Limited'
                 RequiredPrivilege = $privsSay; ProcessTokenSidType = $sidTypeSays
             }
-            function Get-ScheduledTask { [pscustomobject]@{ Principal = $script:taskPrincipal } }
+            $back = [pscustomobject]@{ Principal = $script:taskPrincipal }
             # The comma keeps a one-line answer an array, so [0] is the line
             # and not its first letter.
             return ,@(. ([ScriptBlock]::Create($readBack)))
@@ -898,7 +906,8 @@ try {
             # Kept as what it said, so the checks below fail by name instead.
             try { $ran = Run $code }
             catch { $ran = @{ said = @('THREW: ' + $_.Exception.Message) } }
-            $task = Get-ScheduledTask -TaskName $scratchTask -ErrorAction SilentlyContinue
+            $task = $null
+            try { $task = Get-ThornswoodTask $scratchTask } catch { $ran.said += @('READ BACK: ' + $_.Exception.Message) }
             $p = $null
             if ($task) { $p = $task.Principal }
             return @{ said = ($ran.said -join "`n"); task = $task; p = $p }
@@ -982,10 +991,10 @@ try {
                     $r.said -notmatch 'COULD NOT UPDATE')
             }
             finally {
-                Unregister-ScheduledTask -TaskName $scratchTask -Confirm:$false -ErrorAction SilentlyContinue
+                Remove-ScratchTask $scratchTask
             }
         }
-        Yes 'real task: the scratch task is gone again' ($null -eq (Get-ScheduledTask -TaskName $scratchTask -ErrorAction SilentlyContinue))
+        Yes 'real task: the scratch task is gone again' (-not (Test-ScratchTask $scratchTask))
     }
 }
 finally {

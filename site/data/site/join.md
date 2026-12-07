@@ -158,6 +158,11 @@ no password to remember.
 
 ## Your first character
 
+Thornswood starts in 4E 205, shortly after the Skyrim Civil War and the
+Dragon Crisis. Think about where your character was during those events and
+what they need now. The [world guide](https://thornswood.net/world) explains
+the setting.
+
 A new character arrives in a quiet stone hall in a tunic and boots, and the
 race menu opens. That is where you make your face and give your character a
 name that belongs in Skyrim.

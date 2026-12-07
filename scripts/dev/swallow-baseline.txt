@@ -162,13 +162,17 @@
 # and Online.AskPort write it), the in play update check's hand back to the
 # window, and the install and removal paths in Updater.cs. 173 are left,
 # below. Each is later work on its own path; converting one lowers its line.
+#
+# Issue #5050. SteamUpdates.WaitClosed, with its catch { return false; } on
+# the list of steam.exe, gave way to WaitGone, which waits on the Steam asked
+# to exit and says what it could not do with Swallow.Note. SteamUpdates.cs
+# goes from 5 to 4.
 AutoJoin.cs 2
 Chars.cs 7
 Checks.cs 18
 ClientRuntime.cs 1
 CrashDump.cs 1
 Discord.cs 13
-Display.cs 3
 Door.cs 1
 Downgrade.cs 7
 Gallery.cs 2
@@ -190,7 +194,7 @@ Shell.cs 6
 ShellChars.cs 2
 SkyMp.cs 3
 Steam.cs 1
-SteamUpdates.cs 5
+SteamUpdates.cs 4
 Swap.cs 1
 Sync.cs 3
 ThornIni.cs 2
@@ -328,7 +332,7 @@ game\gamemode\asking-staff.ts 6
 game\gamemode\carriages.ts 3
 game\gamemode\character-creation.ts 2
 game\gamemode\character-roster.ts 6
-game\gamemode\character.ts 10
+game\gamemode\character.ts 9
 game\gamemode\college.ts 4
 game\gamemode\company-terms.ts 5
 game\gamemode\contracts.ts 2
@@ -377,7 +381,7 @@ game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
 game\plugins\thornswood-emotes.js 6
-game\plugins\thornswood-front.js 183
+game\plugins\thornswood-front.js 181
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
 game\plugins\thornswood-voice.js 6
@@ -405,7 +409,7 @@ game\ui\thornswood-skills.js 5
 game\ui\thornswood-stall.js 2
 game\ui\thornswood-trade.js 2
 game\ui\thornswood-treat.js 2
-game\ui\thornswood-voice.js 24
+game\ui\thornswood-voice.js 22
 launcher\move\Program.cs 2
 tools\DeployAgent\Agent.cs 4
 tools\DeployAgent\AppControl.cs 2

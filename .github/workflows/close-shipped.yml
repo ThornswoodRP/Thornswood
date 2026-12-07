@@ -22,7 +22,8 @@
 #     is what testers play now, so every issue in Merged whose merge it carries
 #     is closed with its test task.
 #   - Dev (merge-release.yml): each Dev test task it carries is written with
-#     a "Build: dev release <tag>" line, for #dev-test-tasks; nothing closes.
+#     its build for #dev-test-tasks. For a Main task, its confirmed deployment
+#     records that the task is ready. The issue stays open in both cases.
 # The Deployment's sha is the commit its Release was built from, and its
 # payload names the Release. GitHub also makes a Deployment of its own for
 # promote-main's job that waits on the Main environment, with an empty
@@ -33,6 +34,8 @@
 # Deployment whose payload names a Release starts this.
 # Site and Discord bot Deployments close nothing: a site fix's issue closes
 # with the next main release, which carries its merge too, never before.
+# Run this workflow with an earlier successful Dev deployment ID to record
+# a handoff for a fix documented after its deployment.
 #
 # THE BOARD. Close-ShippedIssues.ps1 reads it through scripts/ops/Read-Board.ps1,
 # which starts board-read.yml on main and reads board.json back out of its log
@@ -50,26 +53,33 @@ run-name: Close what ${{ github.event.deployment.environment }} runs now
 
 on:
   deployment_status:
+  workflow_dispatch:
+    inputs:
+      dev_deployment:
+        description: Successful Dev deployment ID to reconcile
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: close-shipped-${{ github.event.deployment.environment }}
+  group: close-shipped-${{ github.event.deployment.environment || 'Dev' }}
   cancel-in-progress: false
 
 jobs:
   close:
     name: Close the issues it carries, or write its Dev test tasks
     if: >-
-      ${{ github.event.deployment_status.state == 'success' &&
+      ${{ github.event_name == 'workflow_dispatch' || (github.event.deployment_status.state == 'success' &&
           github.event.deployment.payload.release != '' &&
-          (github.event.deployment.environment == 'Main' || github.event.deployment.environment == 'Dev') }}
+          (github.event.deployment.environment == 'Main' || github.event.deployment.environment == 'Dev')) }}
     runs-on: ubuntu-latest
     # The board read is most of it (Read-Board.ps1 waits up to 15 minutes).
     timeout-minutes: 30
     permissions:
       contents: read
+      deployments: read
       issues: write
       actions: write
     steps:
@@ -89,19 +99,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COMMIT: ${{ github.event.deployment.sha }}
           DEPLOY_ENVIRONMENT: ${{ github.event.deployment.environment }}
+          DEV_DEPLOYMENT: ${{ github.event.deployment.id || inputs.dev_deployment }}
         run: |
           # The Release's tag, from the Deployment's payload in the event
           # file, never pasted into this script's text.
           $event = Get-Content -Raw -LiteralPath $env:GITHUB_EVENT_PATH | ConvertFrom-Json
-          $payload = $event.deployment.payload
+          $deployment = $event.deployment
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            if ($env:DEV_DEPLOYMENT -notmatch '^[1-9][0-9]*$') { throw 'Enter a numeric Dev deployment ID.' }
+            $reply = gh api "repos/$env:GITHUB_REPOSITORY/deployments/$env:DEV_DEPLOYMENT"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $deployment = $reply | ConvertFrom-Json
+            if ($deployment.environment -cne 'Dev') { throw 'Only Dev deployments can be reconciled here.' }
+            $env:COMMIT = $deployment.sha
+            $env:DEPLOY_ENVIRONMENT = 'Dev'
+          }
+          $payload = $deployment.payload
           if ($payload -is [string]) { try { $payload = $payload | ConvertFrom-Json } catch { $payload = $null } }
           $tag = if ($payload -and $payload.PSObject.Properties['release']) { [string]$payload.release } else { '' }
           if ($env:COMMIT -notmatch '^[0-9a-f]{40}$') { Write-Host "::error::the Deployment names $($env:COMMIT), not a commit"; exit 1 }
           if ($tag -notmatch '^build-[0-9][0-9A-Za-z._-]*$') { Write-Host "::error::the Deployment names no build Release ($tag)"; exit 1 }
           $close = './scripts/release/Close-ShippedIssues.ps1'
           if ($env:DEPLOY_ENVIRONMENT -eq 'Main') {
-            & $close -Commit $env:COMMIT -GitHubRepo $env:GITHUB_REPOSITORY -NoPause
+            & $close -Commit $env:COMMIT -GitHubRepo $env:GITHUB_REPOSITORY -NoPause -MainDeployment $env:DEV_DEPLOYMENT
           } else {
-            & $close -Commit $env:COMMIT -GitHubRepo $env:GITHUB_REPOSITORY -Dev -Build $tag -NoPause
+            & $close -Commit $env:COMMIT -GitHubRepo $env:GITHUB_REPOSITORY -Dev -Build $tag -NoPause -DevDeployment $env:DEV_DEPLOYMENT
           }
           exit $LASTEXITCODE

@@ -45,7 +45,7 @@ const { DATA } = require('./base');
 */
 const LEDGER = path.join(DATA, 'ledger');
 const LEDGER_KEEP_DAYS = 90;
-const LEDGER_KINDS = ['trade', 'halftrade', 'sale', 'take', 'drop', 'put', 'takeback'];
+const LEDGER_KINDS = ['trade', 'sale', 'take', 'drop', 'put', 'takeback'];
 // The most rows one push may carry, and the most one search hands back.
 const LEDGER_PUSH_MOST = 5000;
 const LEDGER_FIND_MOST = 500;
@@ -101,7 +101,7 @@ function cleanLedgerRow(o, srv, now) {
     source: cleanText(o.source, 120), where: cleanText(o.where, 80),
     flagged: o.flagged === true
   };
-  if (kind === 'trade' || kind === 'halftrade' || kind === 'sale') {
+  if (kind === 'trade' || kind === 'sale') {
     row.backGold = cleanGold(o.backGold);
     row.backThings = cleanThings(o.backThings);
   }

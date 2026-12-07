@@ -868,11 +868,13 @@ function WebhookUrl() {
 }
 
 # '' when Discord took it, else a short reason that never holds the address.
-# No mentions, so nothing in a message can ping anybody.
+# No mentions, so nothing in a message can ping anybody, and flags 4
+# (SUPPRESS_EMBEDS), so a link in a message does not unfold into a preview,
+# as the bot's own post of it does not (#6589).
 function PostWebhook($url, $text) {
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $body = ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() } } -Compress
+    $body = ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() }; flags = 4 } -Compress
     $null = Invoke-WebRequest -Uri $url -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UseBasicParsing -TimeoutSec 15
     return ''
   } catch {
@@ -991,9 +993,9 @@ $checks = @(
   # Ready, unlike Health, is restarted for: the header says why.
   @{ Name = 'tunnel';    Task = 'Thornswood Tunnel';     Port = 20241; Say = 'The Cloudflare tunnel, which carries the website, both update feeds and the ssh bridge'; Ready = 'http://127.0.0.1:20241/ready' }
 )
-# MongoDB, where a game server keeps its world once Move-World has moved it
-# (#6237): a server whose database does not answer cannot load or save. Put
-# first, so a run starts it before it looks at the game servers. Only once
+# MongoDB, where each game server keeps its world (#6237): a server whose
+# database does not answer cannot load or save. Put first, so a run starts
+# it before it looks at the game servers. Only once
 # Install-Mongo.ps1 has installed it (bin\installed.json), so a box without
 # it is not told about a task that is not there.
 if (Test-Path -LiteralPath 'C:\Thornswood-Mongo\bin\installed.json') {
@@ -1280,14 +1282,30 @@ TrimAlerts
 # ------------------------------------------------------------------ off ---
 if ($Remove) {
   Head 'Taking it off'
+  # The task is looked for by name before it is taken off, so a task that is
+  # not there is no error and any error is a real one. Until #4855 this ran
+  # schtasks /delete and took any exit but 0 for a task that was not there,
+  # and ended 0: schtasks ends 1 for a task it may not delete as well.
   $out = Remote @"
 `$ErrorActionPreference = 'Continue'
-`$null = & schtasks /delete /tn '$Task' /f 2>&1
-if (`$LASTEXITCODE -eq 0) { 'the task is gone' } else { 'there was no task called $Task' }
+`$ProgressPreference = 'SilentlyContinue'
+try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+if (`$there.Count) {
+  try { Unregister-ScheduledTask -TaskName '$Task' -TaskPath '\' -Confirm:`$false -ErrorAction Stop }
+  catch { 'FAILED    Windows would not take $Task off: ' + `$_.Exception.Message; exit 1 }
+  try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+  catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+  if (`$there.Count) { 'FAILED    $Task is still there, although Windows took the removal without an error'; exit 1 }
+  'the task is gone'
+} else { 'there was no task called $Task' }
 'the log is still at $Root\watch.log if you want to read it'
 "@
-  foreach ($l in $out) { Say "  $l" }
+  $code = $LASTEXITCODE
+  $failed = $false
+  foreach ($l in $out) { if ("$l" -match '^FAILED') { $failed = $true; Say "  $l" 'Red' } else { Say "  $l" } }
   Write-Host ''
+  if ($code -ne 0 -or $failed) { Say "  STOP. The task was not shown to be gone (the box ended $code)." 'Red'; if (-not $NoPause) { [void](Read-Host 'Enter to close') }; exit 1 }
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
 }
@@ -1356,8 +1374,8 @@ try {
   'FAILED    the test message: ' + `$(if (`$code) { 'HTTP ' + `$code } else { `$_.Exception.GetType().Name })
 }
 "@
-  $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($put))
-  $out = $url | Invoke-ThornswoodNative { $input | & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $e" } 2>&1
+  $farLine = Get-ThornswoodFarCommand -Script $put
+  $out = $url | Invoke-ThornswoodNative { $input | & ssh @ssh "$User@$Vps" $farLine } 2>&1
   $url = $null
   $failed = Show-BoxLines @($out)
   Write-Host ''

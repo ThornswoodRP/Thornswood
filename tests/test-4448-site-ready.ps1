@@ -49,10 +49,22 @@ $listener = New-Object Net.HttpListener
 $listener.Prefixes.Add("http://127.0.0.1:$port/")
 $listener.Start()
 $site = [hashtable]::Synchronized(@{ Code = 200; Body = '{"ok":true,"broken":[]}'; Asked = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)) })
+# The serving runspace waits for a request or for $stop, whichever comes
+# first, and never sits in GetContext. On Windows a Stop from this thread
+# while the runspace was entering GetContext left GetContext in its native
+# call for ever, so the EndInvoke after it never came back (#8256; measured
+# 7 Dec 2026 on a GitHub-hosted Windows runner, .NET 10.0.15: 4 of 4 copies
+# of that order hung within 33 runs, the stack in GetContext; 0 of 800 runs
+# of this order). .NET's Stop disposes the request queue handle, which a
+# call already inside it keeps open, and its cancel then finds the handle
+# disposed, so nothing wakes that call. So the runspace is ended first, by
+# $stop, and only then is the listener stopped.
 $answer = {
-    param($l, $site)
-    while ($l.IsListening) {
-        try { $ctx = $l.GetContext() } catch { break }
+    param($l, $site, $stop)
+    while ($true) {
+        try { $wait = $l.BeginGetContext($null, $null) } catch { break }
+        if ([Threading.WaitHandle]::WaitAny(@($wait.AsyncWaitHandle, $stop)) -ne 0) { break }
+        try { $ctx = $l.EndGetContext($wait) } catch { break }
         $path = $ctx.Request.Url.AbsolutePath
         [void]$site.Asked.Add($path)
         $code = 404; $body = '{}'
@@ -71,17 +83,21 @@ $answer = {
 # The stand-in up, answering on its port.
 function SiteUp() {
     $listener.Start()
+    $script:stop = New-Object Threading.ManualResetEvent($false)
     $script:serve = [powershell]::Create()
-    $null = $script:serve.AddScript($answer).AddArgument($listener).AddArgument($site)
+    $null = $script:serve.AddScript($answer).AddArgument($listener).AddArgument($site).AddArgument($script:stop)
     $script:serving = $script:serve.BeginInvoke()
 }
 # The stand-in gone, its port refusing, as a site whose process stopped. Not
 # a listener that aborts a request: measured on Linux, HttpListener's
-# Response.Abort() before anything is written sends HTTP 200, empty.
+# Response.Abort() before anything is written sends HTTP 200, empty. The
+# runspace ends first, then the listener stops (#8256, above $answer).
 function SiteGone() {
-    $listener.Stop()
+    $null = $script:stop.Set()
     try { $script:serve.EndInvoke($script:serving) } catch { }
     $script:serve.Dispose()
+    $script:stop.Dispose()
+    $listener.Stop()
 }
 SiteUp
 function Ready([int]$code, $broken) {

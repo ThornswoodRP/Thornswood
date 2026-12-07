@@ -46,6 +46,6 @@ All seven retrievals are bound too, each to one hold's trade: the satchel
 to Whiterun's Woodworker, the ledger to its Enchanter, the signet to its
 Smith, the case to its Tailor, the dispatch to its Cook and the seal to its
 Alchemist, and the locket to Falkreath's Tailor
-([Merchant retrieval work](merchant-retrieval-work.md)). The 241 parcel
+([Merchant retrieval work](merchant-retrieval-work.md)). The 242 parcel
 commissions and four expanded combat offers retain their immutable
 appointed references and terms.
