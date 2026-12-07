@@ -170,6 +170,11 @@ function charterOf(tc, who) {
     /ship draft <edit ...>           see editDraft
     /ship confirm <base>
     /ship add <port>                 a new hold (ship) at a port, staff only
+    /ship move <hold> <port>         staff only: a docked ship stands at that
+                                     port; one at sea is bound there (#4686)
+    /ship settle <hold> <out> have   staff only: a piece left being handed
+    /ship settle <hold> <out> back   out is finished (they have it) or goes
+                                     back aboard (they do not) (#4885)
 */
 function parse(parts) {
   var p = Array.isArray(parts) ? parts.map(function (x) { return String(x); }) : [];
@@ -196,6 +201,15 @@ function parse(parts) {
   if (verb === 'add') {
     var a = { verb: 'add', port: key(p[2]) };
     return a.port ? a : { why: 'Say which port.' };
+  }
+  if (verb === 'move') {
+    var m = { verb: 'move', hold: key(p[2]), to: key(p[3]) };
+    return m.hold && m.to ? m : { why: 'Say which ship and which port.' };
+  }
+  if (verb === 'settle') {
+    var t = { verb: 'settle', hold: key(p[2]), out: n(p[3]), how: String(p[4] || '').toLowerCase() };
+    return t.hold && whole(t.out) && (t.how === 'have' || t.how === 'back') ? t
+      : { why: 'Say which ship, which piece, and whether they have it.' };
   }
   return { why: 'The ship does not know that.' };
 }
@@ -291,6 +305,29 @@ function takenOf(reg, names) {
 }
 
 /*
+  WHAT IS STILL BEING HANDED OUT, oldest first, for staff to settle (#4885).
+  A piece is marked as being handed out before it goes into a pack and
+  finished after; a stop or a failed write between the two leaves it
+  waiting, and a ship with one waiting cannot sail or move. Staff look in
+  the person's pack, then finish it or put it back aboard. names as takenOf.
+*/
+function waitingOf(reg, names) {
+  var nameOf = (names && names.nameOf) || function () { return ''; };
+  var itemName = (names && names.itemName) || function () { return 'Goods'; };
+  var all = [];
+  Object.keys(reg.state.holds).sort().forEach(function (id) {
+    var h = reg.state.holds[id];
+    h.outs.forEach(function (o) {
+      if (o.receipt !== null) { return; }
+      var l = h.lines[String(o.line)];
+      all.push({ hold: id, out: o.seq, item: l ? itemName(l.entry) : 'Goods', count: o.count, how: o.how,
+                 to: o.who ? (nameOf(o.who) || 'someone') : 'nobody now', at: o.at });
+    });
+  });
+  return all.sort(function (a, b) { return a.out - b.out; });
+}
+
+/*
   WHAT STAFF SEE: the list in force, the draft, the server's proposal of
   what confirming the draft would do, and what was taken lately, by
   character name (Patrick's A: staff see it).
@@ -299,10 +336,14 @@ function staffView(cargo, reg, draft, crate, names) {
   var d = draft || reg.routes;
   var p = cargo.proposeRoutes(reg.routes, d, reg.state);
   var c = cargo.countsOf(reg);
-  var holdsAt = {};
+  var holdsAt = {}, ships = [];
+  function placeName(k) { var x = portOf(reg.routes, k); return x ? x.name : k; }
   Object.keys(reg.state.holds).sort().forEach(function (id) {
     var h = reg.state.holds[id];
     (holdsAt[h.port] = holdsAt[h.port] || []).push({ id: id, sailing: !!h.sailing });
+    // Every ship, where it stands or where it is bound, for staff to move (#4686).
+    ships.push(h.sailing ? { id: id, from: placeName(h.sailing.from), to: placeName(h.sailing.to), bound: h.sailing.to, left: h.sailing.from }
+                         : { id: id, at: placeName(h.port), port: h.port });
   });
   return {
     open: true, mode: 'staff',
@@ -316,6 +357,8 @@ function staffView(cargo, reg, draft, crate, names) {
              routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
+    waiting: waitingOf(reg, names),
+    ships: ships,
     changes: p.changes.slice(), strands: p.strands.slice(),
     canConfirm: p.changes.length > 0 && p.strands.length === 0,
     crate: crate ? { here: true, dockOf: portOfCrate(d, crate.desc) || null } : null
@@ -488,7 +531,7 @@ return module.exports;
          n.ports, 'port(s),', n.routes, 'route(s),', n.holds, 'hold(s),', n.sailing, 'at sea,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
-      slog(n.pending, 'piece(s) were being handed out when the server stopped; they stay counted on the manifest until each is finished or undone, and their hold cannot sail before');
+      slog(n.pending, 'piece(s) were being handed out when the server stopped; they stay counted on the manifest until each is finished or undone, and their hold cannot sail before. Staff settle each under Being handed out on the ports and routes panel (#4885)');
     }
   }
 
@@ -1091,7 +1134,8 @@ return module.exports;
       }
       try { act('finish')(w.hold, out.out, receipt('credit')); } catch (eFinish) {
         // The piece is in the pack and the line is still being handed out on
-        // the manifest. Said, with what staff need to settle it by hand.
+        // the manifest. Said, with what staff need to settle it on the
+        // panel's Being handed out (#4885).
         slog('handed', JSON.stringify(out.entry), 'from', w.hold, 'to', String(actorId.toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the ship\'s book could not be written. Tell staff with /helpme.');
@@ -1149,6 +1193,38 @@ return module.exports;
         slog('staff put a ship at a port:', Object.keys(reg.state.holds).length, 'ship(s) in all');
         return 'A ship is at the dock.';
       }
+      if (w.verb === 'move') {
+        // A docked ship stands at the port; one at sea is bound there, its
+        // cargo and its time to arrive as they were (amend). Either way a
+        // port with a ship at it can come off the list (#4686).
+        var mh = reg.state.holds[w.hold];
+        if (!mh) { throw new Error('There is no ship ' + w.hold + '.'); }
+        var where = reg.routes.ports.filter(function (p) { return p.key === w.to; })[0];
+        if (!where) { throw new Error('No port ' + w.to + ' in force.'); }
+        if (mh.sailing) {
+          act('amend')(w.hold, { to: w.to });
+          slog('staff sent a ship at sea to another port');
+          return w.hold + ' is bound for ' + where.name + '.';
+        }
+        act('move')(w.hold, w.to);
+        slog('staff moved a ship to another port');
+        return w.hold + ' is at ' + where.name + '.';
+      }
+      if (w.verb === 'settle') {
+        // A piece a stop or a failed write left being handed out (#4885).
+        // Staff have looked in the person's pack first: have finishes it
+        // under a staff receipt, back puts it back aboard (undo). Either way
+        // the ship can sail again, and the staff log says which.
+        if (!reg.state.holds[w.hold]) { throw new Error('There is no ship ' + w.hold + '.'); }
+        if (w.how === 'have') {
+          act('finish')(w.hold, w.out, receipt('staff'));
+          slog('staff settled piece', w.out, 'of', w.hold, 'as received');
+          return 'Settled: they have it.';
+        }
+        act('undo')(w.hold, w.out);
+        slog('staff settled piece', w.out, 'of', w.hold, 'back aboard');
+        return 'Settled: it is back aboard ' + w.hold + '.';
+      }
       return '';
     }
 
@@ -1162,9 +1238,9 @@ return module.exports;
       if (w.why) { return w.why; }
       var said = '';
       if (w.verb === 'close') { sessions[actorId] = null; push(actorId, { open: false }); return ''; }
-      if (w.verb === 'staff' || w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add') {
+      if (w.verb === 'staff' || w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move' || w.verb === 'settle') {
         if (!hook('__thornswoodIsStaff', profileId)) { return 'Only staff keep the ports and routes.'; }
-        if (w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add') {
+        if (w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move' || w.verb === 'settle') {
           var staffLog = g.__thornswoodStaff;
           if (staffLog && typeof staffLog.unproven === 'function') {
             var unp = staffLog.unproven(cmd, profileId);
