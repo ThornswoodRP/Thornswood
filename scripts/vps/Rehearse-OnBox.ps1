@@ -8,6 +8,14 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'Start-Backup'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -ProfileId 1909688825'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -ProfileId 1909688825 -Reorder'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which live'
+
+  With no -ProfileId the bot loads the character with the most in its
+  record (#5953): Restore-Server.ps1 lists the restored world's living
+  characters in rehearsal.json, that one first. So the monthly run, which
+  the ops repository's rehearsal.yml starts on its schedule, needs nobody to
+  name a character, and a wipe or a deleted character never leaves it
+  naming one the backup does not hold.
 
   Until now it ran on One: the backup was fetched there, the server put
   together there by hand, and somebody at the game loaded a character. The
@@ -29,7 +37,9 @@
     4. Restore-Server.ps1 -Rehearse -Expect <ProfileId>: the world and private
        folder back, the load order checked against the folder's plugins, the
        character there, then free ports from 7800 up, no door.json and no
-       join pass hold.
+       join pass hold. With no -ProfileId, -Expect is left out and the
+       character is the first rehearsal.json names, the one with the most
+       in its record.
     5. The firewall, read before node starts: every profile on with inbound
        blocked by default, and no enabled inbound Allow rule taking the game,
        resources or voice port from anywhere but this machine. A rehearsal
@@ -70,7 +80,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory = $true)][ValidatePattern('^[0-9]{1,10}$')][string]$ProfileId,
+  [ValidatePattern('^[0-9]{1,10}$')][string]$ProfileId = '',
   [ValidateSet('live', 'dev')][string]$Which = 'dev',
   [string]$Backup = '',
   [string]$Backups = 'C:\Thornswood-Backup',
@@ -282,12 +292,21 @@ try {
   Say ('  copied (robocopy ' + $rc + ')')
 
   Step '4. restore as a rehearsal'
-  $out4 = & pwsh -NoProfile -File (Join-Path $Here 'Restore-Server.ps1') -Backup $Backup -Root $Root -Which $Which -KeyFile $KeyFile -Expect $ProfileId -Work $Work -Rehearse -NoPause 2>&1
+  # -Expect only with a profile id: an empty argument would not reach the
+  # restore as one, and -Work would be read as the id.
+  $expect = @(if ($ProfileId) { '-Expect'; $ProfileId })
+  $out4 = & pwsh -NoProfile -File (Join-Path $Here 'Restore-Server.ps1') -Backup $Backup -Root $Root -Which $Which -KeyFile $KeyFile @expect -Work $Work -Rehearse -NoPause 2>&1
   $rc = $LASTEXITCODE
   $out4 | ForEach-Object { Say ('  ' + $_) }
   $said = ($out4 | Out-String)
   if ($rc -ne 0 -or $said -notmatch 'RESTORE OK' -or $said -notmatch 'REHEARSAL READY') { Fail ('Restore-Server.ps1 did not end RESTORE OK and REHEARSAL READY (exit ' + $rc + ').') }
   $rh = Get-Content -LiteralPath (Join-Path $Root 'rehearsal.json') -Raw | ConvertFrom-Json
+  if (-not $ProfileId) {
+    $ids = @($rh.characters | Where-Object { [string]$_ -match '^[0-9]{1,10}$' })
+    if (-not $ids.Count) { Fail 'rehearsal.json names no living character for the bot to load, and no -ProfileId was given.' }
+    $ProfileId = [string]$ids[0]
+    Say ('  no -ProfileId given, so the bot loads ' + $ProfileId + ', the one of ' + $ids.Count + ' character(s) with the most in its record')
+  }
   $ports = @([int]$rh.port, [int]$rh.resources, [int]$rh.voicePort)
   if ($ports -contains 0) { Fail 'rehearsal.json does not name the game, resources and voice ports.' }
   if (Test-Path -LiteralPath (Join-Path $Root 'private\door.json')) { Fail 'private\door.json is still in the folder.' }

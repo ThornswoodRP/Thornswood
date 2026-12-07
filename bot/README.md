@@ -213,8 +213,8 @@ kept from `ThornswoodRP/Thornswood`, every five minutes (`KNOWN_ISSUES_EVERY`,
 never under a minute), with a token for that repository's issues: the one
 the box admin service's App makes every half hour into
 `C:\Thornswood-Admin\for-bot\github-token.json` (`GITHUB_TOKEN_FILE`), issues
-write on Thornswood alone (#5184), or while that has none, `GITHUB_TOKEN` from
-`bot.env.json`. Reading them is all these forums need; the token
+write on Thornswood alone (#5184). The old `GITHUB_TOKEN` in `bot.env.json`
+is no longer read (#6073): it expired. Reading them is all these forums need; the token
 also needs issues write, for the comments the bot leaves on an issue and for
 Report a problem below, which files new ones. No token, none is kept, said
 once in the log.
@@ -267,6 +267,13 @@ once in the log.
   confirm creation, the bot keeps checking for that receipt before recording
   the post. It does not send another copy while the outcome is uncertain.
   Staff close a test task in Discord once it is confirmed.
+  A tester's mark on a post's first message is written on its issue
+  (#8126, `bot_marks.py`): a white check mark from a playtester or staff
+  member writes `Checked: passed`, which takes the post down, and a red
+  cross files the finding and writes `Checked: failed` naming it, both with
+  who, when and the post's replies. The same holds in `#dev-test-tasks`.
+  Each mark is written once (`test-marks.json` in the data folder), and
+  each time the bot connects it writes the marks made while it was away.
 - `#dev-test-tasks`, in Staff and seen only by staff (Patrick, 12 Oct): one
   post per issue from its last `Test task:` comment that has `Server: Dev`
   straight under its first line, tagged Dev. That is a check only a dev can do: it
@@ -390,14 +397,58 @@ board themselves, from two places, and each one becomes an issue in
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
 hub's Sessions page at that session (`/sessions?find=<session>`). The
-repository is public, so no Discord id goes in the issue, not even in a link
-(#7820): the issue names the character and profile, and the bot's post for
-the report in the staff channel links the account's sessions by Discord id,
-which is where a report from Discord, or one with no open session, sends
-staff. What the tester typed goes into the
+repository is public, so nothing that says who sent a report or where they
+stood goes in the issue: no Discord id, not even in a link (#7820), and no
+name, profile, cell or position (#5505). A problem from the game names its
+row in the site's inbox by id (`report i...`), which the Inbox on the hub
+shows beside the character and place, and which goes at 365 days with the
+other reports. A problem from Discord has no row there; the bot's post for
+it in the staff channel names the sender beside the issue's number. Either
+way that post links the account's sessions by Discord id, which is where a
+report from Discord, or one with no open session, sends staff. What the
+tester typed goes into the
 issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
-`tests\test-3155-report-problem.js` the game's and the site's.
+`tests\test-3155-report-problem.js` the game's and the site's, and
+`bot\tests\test-5505-report-issue-private.py` that nothing of who or where
+reaches the issue.
+
+**Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
+nothing read these two forums: every suggestion and finding posted there
+reached the board only when somebody copied it by hand, and no post was told
+what became of it. `watch_posts` (`bot_posts.py`) reads both every
+`KNOWN_ISSUES_EVERY` seconds and files each new post once, oldest first, as
+an issue labelled `Suggestion` (#suggestions, `SUGGESTIONS_CHANNEL`) or
+`Tester report` (#test-findings), with `triage` and the `area:` label each of
+the post's forum tags names by its name (a tag called Launcher gives
+`area: Launcher`). A post whose tags name no area gets one from its title,
+by `area-label.yml`. The issue holds the post's words in a `<pre>` block, with
+Discord ids and email addresses left out, the forum and the post's title as
+the way back, and never who wrote it: a link to the post would be a run of
+Discord ids on a public board. The bot's own posts are not filed, and one
+person's posts are filed five an hour; more wait on the forum for the next
+hour.
+
+The post is answered with its issue at once, and again whenever the issue's
+outcome changes: put on the roadmap (with its column), closed as done,
+closed without the change, closed as a duplicate, or opened again. Once every
+issue a post is on is closed and the post has been told, the post is
+archived, so the forum's open list is what is still being worked on (Patrick,
+6 Dec 2026); an answer after that, for an issue opened again, brings it back
+up. `KEPT_UP` names the posts that stay up even when done: Kaltec's findings
+in #test-findings, at Patrick's word. The board
+is read as one list of the issues changed since the last pass.
+`data\forum-posts.json` is the record, written after every step. A post is
+marked as being filed before GitHub is asked, and the mark goes into the
+issue as an HTML comment, so a stop between GitHub making the issue and the
+record holding its number finds that issue by its mark rather than filing a
+second. A refusal from GitHub or Discord is said once in the staff channel
+and the post waits, filed or answered as soon as it is taken. Discord giving
+a post's words as empty means the bot's Message Content Intent is off, and is
+said once the same way. The posts the team had filed by hand before this are
+in `ON_THE_BOARD`, by forum and title, with their issues, and are answered
+like the rest. `bot\tests\test-8125-forum-posts.py` holds all of it,
+restarts included.
 
 **The one-time setup.** Moving a server from the old shape is the only channel
 change the bot makes, Patrick's explicit exception for these three changes. It
@@ -745,7 +796,8 @@ the roots it trusts, loaded first), `bot_core.py` (its settings, its client,
 the log and what every part uses), then joins, holds, the staff channel,
 reports, tickets, the Member reaction in `#rules`, hold offices, factions, the testing channels, the GitHub
 reads, the forums' post text, rules and passes, the site's lists, staff
-notices, release news, the watchdog, Report a problem, staff in the world,
+notices, release news, the watchdog, Report a problem, the posts in
+#suggestions and #test-findings, staff in the world,
 the heartbeat, the uptime ping, `on_ready`, the by-hand jobs and deletion
 requests. Each module imports what it uses from the ones before it, by name,
 so the build check's name check (ruff, `F821`) still reads every name the bot

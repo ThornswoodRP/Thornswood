@@ -20,6 +20,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const cp = require('child_process');
+const url = require('url');
 
 function find() {
   const tries = [];
@@ -54,6 +55,16 @@ function version(exe) {
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /* Runs expression in a blank page and gives back its value (returnByValue).
+
+   The page is a file of its own in the temp folder (page.html), opened from
+   a file: address with --allow-file-access-from-files, so an expression
+   reads the files it needs itself, by their fileUrl, with readText's lines
+   in the page. Nothing a harness read from disk is sent over the DevTools
+   socket, only the expression and the addresses in it: CodeQL counted the
+   socket as a network request carrying file data (js/file-access-to-http,
+   alert 334) while the harnesses read each page script in node and put its
+   text in the expression.
+
    ms is the whole run's time, Chrome's start with it: on a runner with every
    core busy, Chrome took more than the 20 s its start once had of its own
    (gate run 41503513653), and a start that is only slow is no failure. */
@@ -64,7 +75,7 @@ async function evaluate(exe, expression, ms) {
   finally { await page.close(); }
 }
 
-/* A blank page that stays open, for a harness that talks to it more than
+/* The same blank page, kept open for a harness that talks to it more than
    once (tests\test-7897-overlay-ice-restart.js):
 
      const page = await C.open(exe, { ms: 120000, args: ['--some-flag'] });
@@ -78,8 +89,11 @@ async function open(exe, opts) {
   const limit = opts.ms || 60000;
   const by = Date.now() + limit;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-chrome-'));
+  const blank = path.join(dir, 'page.html');
+  fs.writeFileSync(blank, '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>');
   const chrome = cp.spawn(exe, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-first-run',
-    '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + dir].concat(opts.args || [], ['about:blank']),
+    '--no-default-browser-check', '--allow-file-access-from-files', '--remote-debugging-port=0',
+    '--user-data-dir=' + dir].concat(opts.args || [], ['about:blank']),
   { stdio: ['ignore', 'pipe', 'pipe'] });
   let said = '';
   let browserWs = '';
@@ -129,8 +143,17 @@ async function open(exe, opts) {
   let id = 0;
   const waits = new Map();
   const bindings = new Map();
+  // A load that comes before its navigation's own answer is kept until asked.
+  const loads = new Set();
+  const loadWaits = new Map();
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
+    if (m.method === 'Page.lifecycleEvent' && m.params.name === 'load') {
+      loads.add(m.params.loaderId);
+      const lw = loadWaits.get(m.params.loaderId);
+      if (lw) { loadWaits.delete(m.params.loaderId); lw(); }
+      return;
+    }
     if (m.method === 'Runtime.bindingCalled') {
       const fn = bindings.get(m.params.name);
       if (fn) { fn(m.params.payload); }
@@ -148,6 +171,21 @@ async function open(exe, opts) {
       waits.set(n, { ok: (r) => { clearTimeout(late); ok(r); }, bad: (e) => { clearTimeout(late); bad(e); } });
       ws.send(JSON.stringify({ id: n, method: method, params: params || {} }));
     });
+  }
+  try {
+    await call('Page.enable');
+    await call('Page.setLifecycleEventsEnabled', { enabled: true });
+    const went = await call('Page.navigate', { url: fileUrl(blank) });
+    if (went.errorText) { throw new Error('Chrome did not open its page: ' + went.errorText); }
+    if (!loads.has(went.loaderId)) {
+      await new Promise((ok, bad) => {
+        const late = setTimeout(() => { loadWaits.delete(went.loaderId); bad(new Error('Chrome did not load its page in ' + Math.round(limit / 1000) + ' s')); }, Math.max(0, by - Date.now()));
+        loadWaits.set(went.loaderId, () => { clearTimeout(late); ok(); });
+      });
+    }
+  } catch (e) {
+    await shut();
+    throw e;
   }
   return {
     by: by,
@@ -196,4 +234,17 @@ async function close(chrome, exited, browserWs, dir) {
   if (r.status !== 0) { throw new Error('Chrome left processes on its profile after it closed: ' + ((r.stdout || '') + (r.stderr || '')).trim()); }
 }
 
-module.exports = { find: find, version: version, evaluate: evaluate, open: open };
+/* The address a page in evaluate reads a file at. */
+function fileUrl(file) {
+  return url.pathToFileURL(path.resolve(file)).href;
+}
+
+/* The page's side of fileUrl: put this in an expression and call
+   readText(address) for the file's text, with any CR taken out, as the
+   harnesses read their sources. A file that cannot be read throws. */
+const readText = 'function readText(address) {' +
+  ' var x = new XMLHttpRequest(); x.open("GET", address, false); x.send();' +
+  ' if (x.status !== 0 && x.status !== 200 || !x.responseText) { throw new Error("the page could not read " + address); }' +
+  ' return x.responseText.split(String.fromCharCode(13)).join(""); }';
+
+module.exports = { find: find, version: version, evaluate: evaluate, open: open, fileUrl: fileUrl, readText: readText };

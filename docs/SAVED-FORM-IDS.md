@@ -35,6 +35,8 @@ The helpers are the form ids by plugin block in `game/gamemode/small-helpers.ts`
 is not a row here, and when a script hands a value it was sent to
 `Game.getFormEx`.
 
+## The properties
+
 Kind: **state** is read back by the server; a **view** is drawn by a page;
 an **order** is acted on by the owner's or a neighbour's script.
 
@@ -43,6 +45,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodAlchemy` | alchemy.ts | descriptors (eaten, known, recipes) | state |
 | `thornswoodAlchemyLearn` | alchemy.ts | descriptors (the ingredients to teach), since #6245 | order |
 | `thornswoodRideView` | carriages.ts | no form id | view |
+| `thornswoodDungeonView` | dungeon-entry.ts | no form id | view |
 | `thornswoodKeptCharacters` | character-creation.ts | server-made ids (the characters kept aside) | state |
 | `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
@@ -91,7 +94,6 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodPropertyDebit` | property.ts | no form id (a marker) | state |
 | `thornswoodCameIn` | respawn-resolution.ts | descriptors (the door, the world) | state |
 | `thornswoodSoulCairnFrom` | soul-cairn.ts | descriptor (the world or room the dead were taken from, #7475) | state |
-| `thornswoodTools` | respawn-resolution.ts | no form id | state |
 | `thornswoodSwing` | respawn-resolution.ts | descriptor (the tool), since #6245 | order |
 | `thornswoodPicked` | respawn-resolution.ts | descriptor (the plant), since #6245 | order |
 | `thornswoodAlert` | respawn-resolution.ts | no form id | order |
@@ -142,6 +144,8 @@ upgrades the current ledger and loaded merchant copies. Deploy this first
 under the existing order. A pending trade from before plugin-based hashes must
 finish under the order that wrote it.
 `dungeon-rewards-ledger.json` keeps descriptors already.
+
+## Registers outside the properties
 
 `cargo-pack-debits.json` also keeps items by plugin while a ship or cart load
 waits for the character's pack save. Upgrade legacy debits under the order

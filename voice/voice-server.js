@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -602,7 +602,6 @@ function commandLogText(me, text, press) {
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
   if (/^\/party-action-v1(?:\s|$)/i.test(text)) return '/party-action-v1 [private party action]';
   if (/^\/journal-write-v1(?:\s|$)/i.test(text)) return '/journal-write-v1 [private page]';
-  if (/^\/letter-post-v1(?:\s|$)/i.test(text)) return '/letter-post-v1 [sealed letter]';
   if (press === true && pluginReport(text)) return '';
   if (/^\/joinpass\b/i.test(text)) return '/joinpass [pass]';
   if (/^\/line\s*$/i.test(text) && me && me.inLine) return '';
@@ -2684,8 +2683,8 @@ function spendToken(raw, now) {
   timestamp and the password is an HMAC of it. Nobody gets a standing password
   to a relay, which matters because that relay would carry their bandwidth bill.
 
-  A plain username and password are supported too, for a service that does not
-  do the REST scheme, but the ephemeral one is better and is what to prefer.
+  A shared key is required to offer TURN. Fixed logins do not expire, so
+  the service never includes them in its ICE list (#5519).
 */
 const TURN_URL = String(process.env.THORNSWOOD_TURN_URL || '').trim();
 /*
@@ -2702,11 +2701,10 @@ const TURN_URL = String(process.env.THORNSWOOD_TURN_URL || '').trim();
   folder on the VPS, put there by hand, and is read once at start. The
   variable still wins when it is set.
 
-  No file, which is every box today, changes nothing: nothing is logged, /ice
-  answers the same bytes, and /health the same fields, with only the build name
-  moved so an install can tell this copy is the one running.
-  voice/tests/test-turn-key.js holds it to that. The key itself is never logged,
-  only where it was read from.
+  An absent file does not log a file error. Without a key from either source,
+  a configured relay URL is ignored and warned about at startup. Without a URL,
+  the service offers STUN only. The key itself is never logged, only where it
+  was read from. voice/tests/test-turn-key.js checks the file handling.
 
   Written by hand on Windows, so it may arrive as UTF-16 with a byte order
   mark, which is what Windows PowerShell's > and Out-File write, or as UTF-8
@@ -2742,9 +2740,11 @@ if (TURN_SECRET && !TURN_SECRET_SET) {
   console.log('[voice] relay key read from ' + TURN_KEY_FILE +
               (TURN_URL ? '' : ', but THORNSWOOD_TURN_URL is not set, so no relay is offered'));
 }
-const TURN_USER = String(process.env.THORNSWOOD_TURN_USER || '').trim();
-const TURN_PASS = String(process.env.THORNSWOOD_TURN_PASS || '').trim();
 const TURN_TTL = Number(process.env.THORNSWOOD_TURN_TTL || 3600) || 3600;
+const TURN_MODE = TURN_URL ? (TURN_SECRET ? 'ephemeral' : 'MISCONFIGURED') : 'none';
+if (TURN_MODE === 'MISCONFIGURED') {
+  console.log('[voice] THORNSWOOD_TURN_URL is set but no credentials can be issued without a relay key, so it is being ignored');
+}
 
 // The public STUN that has always been here. Kept as the floor so that a box
 // with nothing configured behaves exactly as it does today.
@@ -2752,23 +2752,14 @@ const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 function iceServers() {
   const list = STUN.slice();
-  if (!TURN_URL) return list;
+  if (TURN_MODE !== 'ephemeral') return list;
   const urls = TURN_URL.split(',').map((s) => s.trim()).filter(Boolean);
-  if (TURN_SECRET) {
-    // coturn's use-auth-secret scheme: username is <expiry unix seconds>, and
-    // the password is base64 of HMAC-SHA1 over that username.
-    const until = Math.floor(Date.now() / 1000) + TURN_TTL;
-    const user = String(until);
-    const pass = crypto.createHmac('sha1', TURN_SECRET).update(user).digest('base64');
-    list.push({ urls: urls, username: user, credential: pass });
-  } else if (TURN_USER && TURN_PASS) {
-    list.push({ urls: urls, username: TURN_USER, credential: TURN_PASS });
-  } else {
-    // A relay nobody can authenticate to is worse than none: the browser spends
-    // its gathering time on it and gives up. Say so rather than serving it.
-    console.log('[voice] THORNSWOOD_TURN_URL is set but no credentials are, so it is being ignored');
-    return list;
-  }
+  // coturn's use-auth-secret scheme: username is <expiry unix seconds>, and
+  // the password is base64 of HMAC-SHA1 over that username.
+  const until = Math.floor(Date.now() / 1000) + TURN_TTL;
+  const user = String(until);
+  const pass = crypto.createHmac('sha1', TURN_SECRET).update(user).digest('base64');
+  list.push({ urls: urls, username: user, credential: pass });
   return list;
 }
 
@@ -3105,7 +3096,7 @@ const server = http.createServer((req, res) => {
                             uptimeSeconds: Math.round(process.uptime()),
                             startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
                             bind: BIND,
-                            turn: TURN_URL ? (TURN_SECRET ? 'ephemeral' : (TURN_USER ? 'static' : 'MISCONFIGURED')) : 'none',
+                            turn: TURN_MODE,
                             chatRange: CHAT_RANGE,
                             peers: peers.size, tracked: positions.size,
                             most: MOST, people: voiced.size, refusedFull: refusedFull,
@@ -3500,14 +3491,6 @@ server.on('upgrade', (req, socket, head) => {
       if (exactJournal && rawCommand.length > JOURNAL_COMMAND_CHARS) {
         ws.send({t:'chat',from:0,profileId:0,name:'Thornswood',at:Date.now(),
           text:'That page request is too long. It was not sent to the game server; keep your unsaved draft.'});
-        return;
-      }
-      // A malformed private opcode is refused before either speech or logging.
-      // Oversized new requests are never cut into a possibly different letter.
-      if (/^\s+\/letter-post-v1(?:\s|$)/i.test(rawCommand) ||
-          (/^\/letter-post-v1(?:\s|$)/i.test(rawCommand) && rawCommand.length > COMMAND_CHARS)) {
-        ws.send({t:'chat',from:0,profileId:0,name:'Thornswood',at:Date.now(),
-          text:'That letter request is invalid or too long. It was not sent; keep your draft.'});
         return;
       }
       const long = exactJournal ? rawCommand : rawCommand.slice(0, COMMAND_CHARS);

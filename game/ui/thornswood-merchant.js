@@ -147,6 +147,8 @@
       body += tradeLine(row, 'sell', row.maxSell);
     }
     if (!saleCount) body += '<p class="note" role="status">' + esc(data.sellReason || 'This trader cannot buy anything from your pack right now.') + '</p>';
+    // Pieces of these goods that are not the plain piece stay in the pack (#4721).
+    if (data.keptNote) body += '<p class="note">' + esc(data.keptNote) + '</p>';
     body += '<h3>Buy from their shelf</h3>';
     var shelfCount = 0;
     for (var j = 0; j < rows.length; j++) {

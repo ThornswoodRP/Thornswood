@@ -230,6 +230,8 @@ namespace Thornswood.Tests
                 Check("as it opens, every brush drawn in it is one of the contrast theme's colours", () => OnlyThese(w, allowed));
                 Check("with every box ticked, the pointer on Install and a button pressed, still only the theme's colours", () =>
                 {
+                    // Supply a discovery result so the enabled button can be inspected.
+                    winType.GetField("skyrimPath", Any).SetValue(w, "skyrim-fixture");
                     ((CheckBox)Field(w, "chkAge")).IsChecked = true;
                     foreach (CheckBox c in (CheckBox[])Field(w, "agree")) c.IsChecked = true;
                     Settle(w);

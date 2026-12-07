@@ -142,7 +142,9 @@ try {
     if (-not $OnWindows -and $left) { try { $st = [IO.File]::ReadAllText('/proc/' + $left + '/stat'); $state = ($st.Substring($st.LastIndexOf(')') + 2) -split ' ')[0] } catch { $state = '' } }
     $still = $left -and (Get-Process -Id $left -ErrorAction SilentlyContinue) -and $state -ne 'Z'
     Yes ("  and it is ended once the run ends (process $left" + $(if ($state) { ', state ' + $state } else { '' }) + ')') ($left -gt 0 -and -not $still)
-    if ($still) { Stop-Process -Id $left -Force -ErrorAction SilentlyContinue }
+    # Nothing is stopped here by that number: once the run has ended it, the
+    # number may be another harness's process (#7922). What this harness
+    # leaves running the gate ends at its end, by its own job or mark.
     Yes '  the summary names both that failed, the one that timed out as such' ($r.Said -match '(?m)^2 harness\(es\) failed: test-2-fail\.ps1, test-3-hang\.js \(timed out\)\s*$')
     # Which ran longest is the machine's to say: on a busy runner the
     # PowerShell one can take longer than the 3 s clock the hang is

@@ -217,8 +217,8 @@ async def office_change(interaction, office, town, member, add):
         log('office change failed:\n' + traceback.format_exc())
         await _say(interaction, 'That did not go through. Try again, or ask staff.')
         return
-    log('office: %s (%s), Jarl of %s, %s %s (%s) the %s role'
-        % (by, who.id, town, 'gave' if add else 'took from', shown, member.id, name))
+    log('office: Discord id %s, Jarl of %s, %s Discord id %s the %s role'
+        % (who.id, town, 'gave' if add else 'took from', member.id, name))
     await _say(interaction, ('%s holds the %s role now. In the game they choose which '
                              'character holds it, on the Office page of K.' if add
                              else '%s no longer holds the %s role.') % (shown, name))
