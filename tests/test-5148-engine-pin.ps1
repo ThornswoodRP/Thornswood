@@ -394,22 +394,40 @@ $script:closed = @()
 
 # The fork's own check (Check-ForkPrBody.ps1 over Read-EnginePinBody).
 $fb = Read-EnginePinBody 'A fix (Thornswood #10)' "Refs Thornswood #11.`n`nNo test task for Thornswood #11: nobody would notice this fix."
-Yes 'the fork check names an issue the title names with nothing said of it' (@($fb.Problems).Count -eq 1 -and $fb.Problems[0] -match '^Thornswood #10 is named')
+Yes 'the fork check names an issue the title names with nothing said of it' (@($fb.Problems).Count -eq 1 -and $fb.Problems[0].Issue -eq 10 -and $fb.Problems[0].Kind -eq 'unsaid' -and $fb.Problems[0].Text -match '^Thornswood #10 is named')
 $fb = Read-EnginePinBody '' "Refs Thornswood #12.`n`nNo test task for Thornswood #12: nobody would notice.`nMore to come on Thornswood #12: more."
-Yes '  and an issue with two of the three said, asking for one' (@($fb.Problems).Count -eq 1 -and $fb.Problems[0] -match '^Thornswood #12: the body says a "No test task.*and a "More to come.*; say one\.$')
+Yes '  and an issue with two of the three said, asking for one' (@($fb.Problems).Count -eq 1 -and $fb.Problems[0].Kind -eq 'two' -and $fb.Problems[0].Text -match '^Thornswood #12: the body says a "No test task.*and a "More to come.*; say one\.$')
 $fb = Read-EnginePinBody '' "Refs Thornswood #13.`n`nTest task for Thornswood #13: The door opens`nServer: Main`n1. Open it.`nWhat should happen: It opens."
 Yes '  and passes a test task block alone' (@($fb.Problems).Count -eq 0)
 $fb = Read-EnginePinBody '' "Refs Thornswood #N`n`n<!-- Test task for Thornswood #N: <title>`nNo test task for Thornswood #15: an example in a note -->`nRelease note: none"
 Yes '  and the fork''s blank template names no issue (its #N is no number, its notes are not read)' (@($fb.Issues).Count -eq 0 -and @($fb.Problems).Count -eq 0)
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("fork-body-" + [guid]::NewGuid().ToString('N') + '.md')
+$fakeGh = Join-Path ([IO.Path]::GetTempPath()) ("fake-gh-" + [guid]::NewGuid().ToString('N') + '.ps1')
+$check = Join-Path $root 'scripts/release/Check-ForkPrBody.ps1'
 try {
+    # A stand-in for gh: issue 16 is closed, 17 is open, 18 is a pull request, 19 cannot be read.
+    [IO.File]::WriteAllText($fakeGh, @'
+param([string]$verb, [string]$path)
+switch -regex ($path) {
+    '/issues/16$' { '{"number":16,"state":"closed"}'; exit 0 }
+    '/issues/17$' { '{"number":17,"state":"open"}'; exit 0 }
+    '/issues/18$' { '{"number":18,"state":"open","pull_request":{}}'; exit 0 }
+    default { 'HTTP 502'; exit 1 }
+}
+'@)
     [IO.File]::WriteAllText($tmp, "Refs Thornswood #14.`n`nRelease note: none")
-    $o = @(& pwsh -NoProfile -File (Join-Path $root 'scripts/release/Check-ForkPrBody.ps1') -BodyFile $tmp -Title 'x' 2>&1 | ForEach-Object { [string]$_ }); $red = $LASTEXITCODE
+    $o = @(& pwsh -NoProfile -File $check -BodyFile $tmp -Title 'x' -Offline 2>&1 | ForEach-Object { [string]$_ }); $red = $LASTEXITCODE
     [IO.File]::WriteAllText($tmp, "Refs Thornswood #14.`n`nNo test task for Thornswood #14: nobody would notice this fix.`n`nRelease note: none")
-    $o2 = @(& pwsh -NoProfile -File (Join-Path $root 'scripts/release/Check-ForkPrBody.ps1') -BodyFile $tmp -Title 'x' 2>&1 | ForEach-Object { [string]$_ }); $green = $LASTEXITCODE
-} finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    $o2 = @(& pwsh -NoProfile -File $check -BodyFile $tmp -Title 'x' -Offline 2>&1 | ForEach-Object { [string]$_ }); $green = $LASTEXITCODE
+    [IO.File]::WriteAllText($tmp, "Refs Thornswood #16, Thornswood #17 and Thornswood #18.")
+    $o3 = @(& pwsh -NoProfile -File $check -BodyFile $tmp -Title 'x' -Gh $fakeGh 2>&1 | ForEach-Object { [string]$_ }); $read3 = $LASTEXITCODE
+    [IO.File]::WriteAllText($tmp, "Refs Thornswood #19.")
+    $o4 = @(& pwsh -NoProfile -File $check -BodyFile $tmp -Title 'x' -Gh $fakeGh 2>&1 | ForEach-Object { [string]$_ }); $read4 = $LASTEXITCODE
+} finally { Remove-Item -LiteralPath $tmp, $fakeGh -Force -ErrorAction SilentlyContinue }
 Yes 'Check-ForkPrBody.ps1 is red for an issue with nothing said, naming it' ($red -eq 1 -and ($o -join "`n") -match 'FAIL  Thornswood #14')
 Yes '  and green once the body says it' ($green -eq 0 -and ($o2 -join "`n") -match 'PASS  Thornswood #14')
+Yes '  it asks only of an open issue: a closed issue and a pull request pass, an open one is named' ($read3 -eq 1 -and ($o3 -join "`n") -match 'PASS  Thornswood #16, which is no open issue' -and ($o3 -join "`n") -match 'FAIL  Thornswood #17' -and ($o3 -join "`n") -match 'PASS  Thornswood #18, which is no open issue')
+Yes '  and a read that fails stops it red, so nothing passes unread' ($read4 -eq 1 -and ($o4 -join "`n") -match 'FAIL  Thornswood #19 could not be read from GitHub')
 
 # Explicit fork-authored known issues travel beside test tasks. A reference
 # alone must never invent an unchanged declaration for the author.

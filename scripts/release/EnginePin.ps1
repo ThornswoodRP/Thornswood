@@ -394,7 +394,7 @@ $EnginePinBlockName = '(?:[\w.-]+/)?Thornswood\s*#(\d+)'
 #     More to come on Thornswood #N: <what is left>
 #
 # and the fork's own check refuses one that names an issue with none of them
-# (Test-EnginePinForkBody, run by the fork's thornswood-pr-body.yml through
+# (Read-EnginePinBody, run by the fork's thornswood-pr-body.yml through
 # scripts/release/Check-ForkPrBody.ps1). The lines are read as bot/pr_tasks.py
 # reads them here: outside HTML comments and fenced blocks.
 $EnginePinNoTask = ('(?i)^\s*No test task for {0}\s*:\s*(.*?)\s*$' -f $EnginePinBlockName)
@@ -416,8 +416,10 @@ function Get-EnginePinPlainLines([string]$Body) {
 # One fork pull request's body read for the pin: the issues it names, its
 # test task and known-issue blocks in the shape done-on-merge.yml reads, and
 # what it says of each issue (#8339). Problems is what the fork's own check
-# refuses: a named issue with none of the three, two of them for one issue,
-# or a "No test task"/"More to come" line beside its own test task.
+# (scripts/release/Check-ForkPrBody.ps1) refuses, each with its Issue, Kind
+# and Text: 'unsaid', a named issue with none of the three, which the check
+# asks only of an issue still open, as bot/pr_tasks.py asks here; and 'two',
+# two of them for one issue, such as a "No test task" line beside a test task.
 function Read-EnginePinBody([string]$Title, [string]$Body) {
     $plain = Get-EnginePinPlainLines $Body
     $text = ([string]$Title) + "`n" + ($plain -join "`n")
@@ -453,26 +455,19 @@ function Read-EnginePinBody([string]$Title, [string]$Body) {
         if ($m.Success) { $n = [int]$m.Groups[1].Value; if (-not $more.ContainsKey($n)) { $more[$n] = $m.Groups[2].Value } }
     }
     $tasked = @($tasks | ForEach-Object { $_.Issue })
-    $problems = New-Object System.Collections.Generic.List[string]
+    $problems = New-Object System.Collections.Generic.List[object]
     foreach ($n in $issues) {
         $said = @()
         if ($tasked -contains $n) { $said += 'a test task' }
         if ($none.ContainsKey($n)) { $said += ('a "No test task for Thornswood #{0}" line' -f $n) }
         if ($more.ContainsKey($n)) { $said += ('a "More to come on Thornswood #{0}" line' -f $n) }
         if ($said.Count -gt 1) {
-            $problems.Add(('Thornswood #{0}: the body says {1}; say one.' -f $n, ($said -join ' and ')))
+            $problems.Add([pscustomobject]@{ Issue = $n; Kind = 'two'; Text = ('Thornswood #{0}: the body says {1}; say one.' -f $n, ($said -join ' and ')) })
         } elseif ($said.Count -eq 0) {
-            $problems.Add(('Thornswood #{0} is named, and the body does not say whether this finishes it, so the engine pin carries only "Refs #{0}" and no main release closes the issue. Say which it is: a "Test task for Thornswood #{0}: <title>" block when people would notice the fix; "No test task for Thornswood #{0}: nobody would notice this fix." when they would not; or "More to come on Thornswood #{0}: <what is left>" when the issue needs more work after this.' -f $n))
+            $problems.Add([pscustomobject]@{ Issue = $n; Kind = 'unsaid'; Text = ('Thornswood #{0} is named, and the body does not say whether this finishes it, so the engine pin carries only "Refs #{0}" and no main release closes the issue. Say which it is: a "Test task for Thornswood #{0}: <title>" block when people would notice the fix; "No test task for Thornswood #{0}: nobody would notice this fix." when they would not; or "More to come on Thornswood #{0}: <what is left>" when the issue needs more work after this.' -f $n) })
         }
     }
     return [pscustomobject]@{ Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); NoTask = $none; More = $more; Problems = $problems.ToArray() }
-}
-
-# What the fork's own check runs on a fork pull request's title and body
-# (scripts/release/Check-ForkPrBody.ps1): the problems Read-EnginePinBody
-# finds, one line each, none when the body says what it does of every issue.
-function Test-EnginePinForkBody([string]$Title, [string]$Body) {
-    return @((Read-EnginePinBody $Title $Body).Problems)
 }
 
 # The fork pull requests between the commit main pins ($Old) and the new pin
