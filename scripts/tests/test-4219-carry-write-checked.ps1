@@ -37,18 +37,19 @@ function Yes([string]$what, [bool]$cond) {
     else { $script:fail++; Write-Host "FAIL  $what" -ForegroundColor Red }
 }
 $utf8 = New-Object Text.UTF8Encoding($false)
+. (Join-Path (Join-Path $repo 'tests') 'Windows.ps1')   # $OnWindows, Get-BoxPowerShell (#2957)
 
 . (Join-Path $repo 'scripts\deploy\ServerSettings.ps1')
 . (Join-Path $repo 'scripts\deploy\ServerOrder.ps1')
 
 # Read-only, the way Windows and Linux each say it.
 function Lock-File([string]$p) {
-    if ($IsWindows) { [IO.File]::SetAttributes($p, [IO.FileAttributes]::ReadOnly) }
+    if ($OnWindows) { [IO.File]::SetAttributes($p, [IO.FileAttributes]::ReadOnly) }
     else { [IO.File]::SetUnixFileMode($p, [IO.UnixFileMode]'UserRead, GroupRead, OtherRead') }
 }
 function Unlock-Tree([string]$dir) {
     foreach ($f in @(Get-ChildItem -LiteralPath $dir -Recurse -File -Force -ErrorAction SilentlyContinue)) {
-        if ($IsWindows) { [IO.File]::SetAttributes($f.FullName, [IO.FileAttributes]::Normal) }
+        if ($OnWindows) { [IO.File]::SetAttributes($f.FullName, [IO.FileAttributes]::Normal) }
         else { [IO.File]::SetUnixFileMode($f.FullName, [IO.UnixFileMode]'UserRead, UserWrite, GroupRead, OtherRead') }
     }
 }
@@ -78,7 +79,7 @@ function New-Root([string]$name) {
 # ServerSettings.ps1's text, the lines Deploy-Server puts after it, then the
 # block (Deploy-Server.ps1's $carryScript). So does this, in a PowerShell of
 # its own.
-$pwsh = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+$pwsh = Get-BoxPowerShell
 $settingsText = [IO.File]::ReadAllText((Join-Path $repo 'scripts\deploy\ServerSettings.ps1'))
 $orderFns = 'function Get-ThornswoodFullIndex {' + "`n" + (Get-Command Get-ThornswoodFullIndex).Definition + "`n}`r`n" +
             'function Test-ThornswoodPluginLight {' + "`n" + (Get-Command Test-ThornswoodPluginLight).Definition + "`n}`r`n"
