@@ -71,9 +71,10 @@ function creditWork(actorId, key, n) {
     hot reload mid-tick, is the check below: the work is still counted and
     there is nothing to charge it to. Everything worked() reaches either
     catches its own engine call or is arithmetic, and notify and say catch
-    their own, so a throw from here is a bug in our own code, and it goes
-    up to the event's guard and the log rather than the work being counted
-    with its rest unpaid.
+    their own, so a throw from here is a bug in our own code or a needs
+    record the engine refused to save (#5999, said in the needs block's
+    write()), and it goes up to the event's guard and the log rather than
+    the work being counted with its rest unpaid.
   */
   const needs = globalThis.__thornswoodNeeds;
   if (needs && needs.worked) {
