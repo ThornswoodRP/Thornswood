@@ -632,9 +632,11 @@ namespace Thornswood
             // Thornswood's own folder, made or chosen: every new file is
             // copied into Profile\Payload-next before anything the install
             // has is touched, and moved into place once all of them are
-            // there (PublishStaged, #5598).
+            // there (PublishStaged, #5598). staged is set from owned alone, so
+            // the two never disagree: owned is null exactly when the files go
+            // through Profile\Payload-next, and every branch below asks owned.
             string staged = owned == null ? StagingDir : null;
-            if (staged != null)
+            if (owned == null)
             {
                 // Only a run stopped part way leaves this; it holds nothing
                 // the install uses (InstallPlace.Leftover).
@@ -652,7 +654,7 @@ namespace Thornswood
                     string dest = Path.Combine(to, rel);
                     try
                     {
-                        if (staged != null)
+                        if (owned == null)
                         {
                             string into = Path.Combine(staged, rel);
                             Directory.CreateDirectory(Path.GetDirectoryName(into));
@@ -695,9 +697,9 @@ namespace Thornswood
                 if (prepared.Count != 0) PublishPrepared(manifest, to, owned, prepared);
                 // A copy that failed leaves the install as it was found, and
                 // only the new copies made so far go.
-                if (staged != null && !whole && Directory.Exists(staged)) RemoveTree(staged);
+                if (owned == null && !whole && Directory.Exists(staged)) RemoveTree(staged);
             }
-            if (staged != null) PublishStaged(staged, files, to);
+            if (owned == null) PublishStaged(staged, files, to);
             else DropOldPayload();
             Say(string.Format(CultureInfo.InvariantCulture, "  installing the mods, {0:mm\\:ss}", clock.Elapsed));
         }

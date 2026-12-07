@@ -240,7 +240,7 @@ check('a file that will not copy stops the install, naming both',
       and re.search(r'Die\("Could not copy " \+ from \+ " to " \+ dest', steps) is not None)
 check('a hard-linked name in a made folder is replaced only once every new copy is whole (#1233, #5598)',
       'RemoveSharedNames' not in steps
-      and re.search(r'if \(staged != null\) PublishStaged\(staged, files, to\);\s*else DropOldPayload\(\);', steps) is not None
+      and re.search(r'if \(owned == null\) PublishStaged\(staged, files, to\);\s*else DropOldPayload\(\);', steps) is not None
       and re.search(r'File\.Move\(from, dest, true\)', steps) is not None
       and steps.find('DropOldPayload();') > steps.find('CopyPayload(payload, files, gameDir)'))
 

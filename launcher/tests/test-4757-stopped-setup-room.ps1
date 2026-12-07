@@ -76,7 +76,7 @@ $copyAt = $steps.IndexOf('CopyPayload(payload, files, gameDir);')
 $c = $steps.IndexOf('        void CopyPayload(')
 $copyBody = if ($c -ge 0) { $steps.Substring($c) } else { '' }
 $clearAt = $copyBody.IndexOf('if (Directory.Exists(staged)) RemoveTree(staged);')
-$loopAt = $copyBody.IndexOf('foreach (string rel in files)')
+$loopAt = $copyBody.IndexOf('var prepared = new List<string>();')
 Yes '1. InstallSteps'' space step counts what Profile\Payload-next holds (InstallPlace.Leftover(Root))' ($roomsAt -ge 0)
 Yes '1. the room is checked before the copy, which clears Profile\Payload-next first' ($roomsAt -ge 0 -and $shortAt -gt $roomsAt -and $copyAt -gt $shortAt -and $clearAt -ge 0 -and $loopAt -gt $clearAt)
 Yes '1. and nothing in Run takes Profile\Payload away before the copy (#5598)' ($steps.Substring(0, [Math]::Max(0, $copyAt)).IndexOf('DropOldPayload();') -lt 0)
