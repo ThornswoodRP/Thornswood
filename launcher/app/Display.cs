@@ -27,8 +27,9 @@ namespace Thornswood
             {
                 if (!Available) return null;
                 var rx = new Regex("^\\s*" + Regex.Escape(key) + "\\s*=\\s*(.*?)\\s*$", RegexOptions.IgnoreCase);
-                foreach (string line in File.ReadAllLines(IniPath))
+                foreach (IniLine l in IniFile.Read(IniPath).Lines)
                 {
+                    string line = l.Text;
                     string t = line.TrimStart();
                     if (t.StartsWith("#") || t.StartsWith(";")) continue;   // commented out means "game default"
                     Match m = rx.Match(line);
@@ -59,32 +60,33 @@ namespace Thornswood
             try
             {
                 if (!Available) return false;
-                var lines = new List<string>(File.ReadAllLines(IniPath));
+                IniFile file = IniFile.Read(IniPath);
+                List<IniLine> lines = file.Lines;
                 var live = new Regex("^(\\s*)" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
                 var dead = new Regex("^(\\s*)[#;]\\s*" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
 
                 for (int i = 0; i < lines.Count; i++)
                 {
-                    if (live.IsMatch(lines[i])) { lines[i] = key + "=" + value; WriteBack(lines); return true; }
+                    if (live.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return true; }
                 }
                 for (int i = 0; i < lines.Count; i++)
                 {
-                    if (dead.IsMatch(lines[i])) { lines[i] = key + "=" + value; WriteBack(lines); return true; }
+                    if (dead.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return true; }
                 }
 
                 // Not mentioned at all, so add it under [Render].
-                int render = lines.FindIndex(l => l.Trim().Equals("[Render]", StringComparison.OrdinalIgnoreCase));
-                if (render >= 0) lines.Insert(render + 1, key + "=" + value);
-                else lines.Add(key + "=" + value);
-                WriteBack(lines);
+                int render = lines.FindIndex(l => l.Text.Trim().Equals("[Render]", StringComparison.OrdinalIgnoreCase));
+                file.Insert(render >= 0 ? render + 1 : lines.Count, key + "=" + value);
+                file.Write(IniPath);
                 return true;
             }
-            catch { return false; }
-        }
-
-        static void WriteBack(List<string> lines)
-        {
-            File.WriteAllLines(IniPath, lines.ToArray());
+            catch (Exception ex)
+            {
+                // Locked, read-only, gone: the line is not written, and why
+                // goes in launcher.log rather than reading as "not set".
+                Swallow.Note("Display.Set " + key + ", writing " + IniPath, ex);
+                return false;
+            }
         }
 
         // ---- the three display modes, expressed as the two flags the mod uses
@@ -174,7 +176,8 @@ namespace Thornswood
             {
                 string file = PrefsPath;
                 if (!File.Exists(file)) return false;
-                var lines = new List<string>(File.ReadAllLines(file));
+                IniFile ini = IniFile.Read(file);
+                List<IniLine> lines = ini.Lines;
                 bool changed = false;
                 var want = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 want["iSize W"] = w.ToString();
@@ -182,21 +185,26 @@ namespace Thornswood
 
                 for (int i = 0; i < lines.Count; i++)
                 {
-                    string t = lines[i].TrimStart();
+                    string line = lines[i].Text;
+                    string t = line.TrimStart();
                     if (t.StartsWith(";") || t.StartsWith("#")) continue;
-                    int eq = lines[i].IndexOf('=');
+                    int eq = line.IndexOf('=');
                     if (eq <= 0) continue;
-                    string key = lines[i].Substring(0, eq).Trim();
+                    string key = line.Substring(0, eq).Trim();
                     string val;
                     if (!want.TryGetValue(key, out val)) continue;
-                    if (lines[i].Substring(eq + 1).Trim() == val) continue;
-                    lines[i] = key + "=" + val;
+                    if (line.Substring(eq + 1).Trim() == val) continue;
+                    lines[i].Text = key + "=" + val;
                     changed = true;
                 }
-                if (changed) File.WriteAllLines(file, lines.ToArray());
+                if (changed) ini.Write(file);
                 return changed;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                Swallow.Note("Display.SetPrefsSize, writing " + PrefsPath, ex);
+                return false;
+            }
         }
 
         // ---- what the screen is actually set to -------------------------------
@@ -261,7 +269,13 @@ namespace Thornswood
                     Hz = dm.dmDisplayFrequency
                 };
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                // No user32 (not Windows) or a driver that will not answer:
+                // the resolution is left as it is.
+                Swallow.Note("Display.Detect, asking the display driver", ex);
+                return null;
+            }
         }
     }
 }

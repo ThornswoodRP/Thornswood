@@ -171,44 +171,50 @@ namespace Thornswood
 
             try
             {
-                var lines = new List<string>(File.ReadAllLines(ini));
+                // Read and written back byte for byte, but for the lines below
+                // (IniFile, #5693): the rest of this file is the person's keys
+                // from Settings in the game, and ReadAllLines with
+                // WriteAllLines re-ended every line, dropped a byte order mark
+                // and turned a byte that was not UTF-8 into U+FFFD at every Play.
+                IniFile file = IniFile.Read(ini);
+                List<IniLine> lines = file.Lines;
                 bool vurlDone = false;
                 bool vsocketDone = false;
                 for (int i = lines.Count - 1; i >= 0; i--)
                 {
-                    string t = lines[i].TrimStart();
-                    int eq = t.IndexOf('=');
-                    if (eq < 0) continue;
-                    string key = t.Substring(0, eq).Trim();
+                    // The whole key, never its start: VoicePortal or
+                    // VoiceUrlBackup are somebody else's lines.
+                    string key = IniFile.KeyOf(lines[i]);
+                    if (key == null) continue;
                     if (key.Equals("MicrophoneName", StringComparison.OrdinalIgnoreCase))
                     {
                         lines.RemoveAt(i);
                     }
-                    else if (port.Length > 0 && t.StartsWith("VoicePort", StringComparison.OrdinalIgnoreCase))
+                    else if (port.Length > 0 && key.Equals("VoicePort", StringComparison.OrdinalIgnoreCase))
                     {
-                        lines[i] = "VoicePort = " + port;
+                        lines[i].Text = "VoicePort = " + port;
                     }
-                    else if (t.StartsWith("VoiceUrl", StringComparison.OrdinalIgnoreCase))
+                    else if (key.Equals("VoiceUrl", StringComparison.OrdinalIgnoreCase))
                     {
                         // Written even when empty, so clearing it here clears
                         // it in the game too rather than leaving a stale one.
-                        lines[i] = "VoiceUrl = " + vurl;
+                        lines[i].Text = "VoiceUrl = " + vurl;
                         vurlDone = true;
                     }
                     else if (key.Equals("VoiceSocketUrl", StringComparison.OrdinalIgnoreCase))
                     {
                         // Rewrite on every Play, including a switch back to Main.
-                        lines[i] = "VoiceSocketUrl = " + vsocket;
+                        lines[i].Text = "VoiceSocketUrl = " + vsocket;
                         vsocketDone = true;
                     }
                 }
                 // The shipped template has never carried VoiceUrl, so on every
                 // machine there is no line to rewrite and it has to be added or the
                 // game would never learn about Caddy at all.
-                if (!vurlDone && vurl.Length > 0) { lines.Add("VoiceUrl = " + vurl); }
-                if (!vsocketDone && vsocket.Length > 0) { lines.Add("VoiceSocketUrl = " + vsocket); }
+                if (!vurlDone && vurl.Length > 0) file.Insert(lines.Count, "VoiceUrl = " + vurl);
+                if (!vsocketDone && vsocket.Length > 0) file.Insert(lines.Count, "VoiceSocketUrl = " + vsocket);
 
-                File.WriteAllLines(ini, lines.ToArray(), new UTF8Encoding(false));
+                file.Write(ini);
             }
             catch (Exception ex) { Swallow.Note("Mics.Apply, Thornswood.ini", ex); }
             return want;
