@@ -188,6 +188,11 @@ folder here is named below, under the heading it belongs to.
   checks it, and `tests\test-3287-frida-sources.ps1` holds it to the notice
   and `THIRD-PARTY.md`. No script writes this one: it is changed by hand in
   a pull request.
+- `access-expiry.json`: when each token the automation holds stops working,
+  by name and place, never by value, and how it is replaced (#4175). The outside
+  watcher reads it once a day and tells #staff-updates two weeks before a
+  written date, or when a token has none; `tests\test-4175-access-expiry.ps1`
+  holds every secret a workflow here names to an entry.
 - `asset-provenance.json`: the asset provenance register (issue #2177). Every
   picture, video, sound, font, mesh, texture, interface file and plugin
   Thornswood hands to people or shows them: where it came from, who made it,

@@ -1,20 +1,22 @@
 <#
-  test-4175-token-expiry.ps1
+  test-4175-access-expiry.ps1
 
-      pwsh -NoProfile -File .\tests\test-4175-token-expiry.ps1
+      pwsh -NoProfile -File .\tests\test-4175-access-expiry.ps1
 
   Issue #4175. The automation's tokens had no end date written anywhere, and
   the outside watcher learned its own token was gone only after it stopped
-  working. records\token-expiry.json now holds every token by name and place,
+  working. records\access-expiry.json now holds every token by name and place,
   with when it runs out and how it is replaced, and Watch-Outside.ps1's
   tokens check reads it once a day and tells staff when a written date is 14
-  days off or less, or when one is not written.
+  days off or less, or when one is not written. (The files say access, not
+  token: Check-Secrets.ps1 takes a file named for a token for a credential.)
 
     R  the record: every secret a workflow here names (secrets.NAME) and every
        secret records\github-settings.json lists has an entry, and so does
        THORNSWOOD_PIN_WAKE, the fork's token engine-pin.yml names; every
        entry says where it is and how it is replaced, and its end is a
        date, 'never' or 'each run' with why, or not written with who reads it;
+       no token Patrick deleted on 6 Dec 2026 (#6073) is in it;
     W  the watcher, its real functions dot-sourced with the clock stood in:
        the record is read from the repository, a date 30 days off is fine,
        14 days off is wrong and named, a date gone by is wrong, a date not
@@ -38,10 +40,10 @@ function Yes([string]$what, [bool]$cond) {
 function P([string]$rel) { return (Join-Path $Root ($rel.Replace('/', [IO.Path]::DirectorySeparatorChar))) }
 
 # ---- R: the record -------------------------------------------------------------
-$recPath = P 'records/token-expiry.json'
+$recPath = P 'records/access-expiry.json'
 $rec = $null
 if (Test-Path -LiteralPath $recPath) { try { $rec = Get-Content -LiteralPath $recPath -Raw | ConvertFrom-Json } catch { $rec = $null } }
-Yes 'R1 records\token-expiry.json is there and parses' ($null -ne $rec -and @($rec.tokens).Count -gt 0)
+Yes 'R1 records\access-expiry.json is there and parses' ($null -ne $rec -and @($rec.tokens).Count -gt 0)
 $names = @(if ($rec) { @($rec.tokens) | ForEach-Object { '' + $_.name } })
 
 $want = @{}
@@ -67,13 +69,19 @@ foreach ($t in @(if ($rec) { $rec.tokens })) {
 }
 Yes ('R3 every entry has where and replace, and a date, never or each run with why, or not written with who reads it (' + ($bad -join ', ') + ')') ($rec -and $bad.Count -eq 0)
 
+# Deleted by Patrick on 6 Dec 2026 (#6073): nothing may still be written as held.
+$gone = @('Thornswood launcher read', 'Thornswood bot known issues', 'Edit Cloudflare Workers', 'RUNNER_TOKEN')
+$recText = $(if (Test-Path -LiteralPath $recPath) { Get-Content -LiteralPath $recPath -Raw } else { '' })
+$still = @($gone | Where-Object { $names -contains $_ -or $recText.Contains($_) })
+Yes ('R4 no token deleted on 6 Dec is in the record (' + ($still -join ', ') + ')') ($rec -and $still.Count -eq 0)
+
 # ---- W: the watcher's tokens check ---------------------------------------------
 $env:WATCH_WEBHOOK = ''
 $env:WATCH_RUNNER_TOKEN = ''
 . (P 'scripts/vps/Watch-Outside.ps1')
 $ErrorActionPreference = 'Stop'
 
-$S = Read-Settings $Root ''
+$S = Read-Settings $Root
 Yes 'W1 the watcher reads the record from the repository' ($S.ContainsKey('Tokens') -and @($S.Tokens).Count -eq @($names).Count -and $S.TokenDays -eq 14)
 $checks = @(Get-Checks $S)
 $tc = @($checks | Where-Object { $_.Name -eq 'tokens' })
@@ -94,16 +102,16 @@ function Run($list) {
 }
 
 $r = Run @((Tok 'A' '2026-12-13'), (Tok 'B' 'never'), (Tok 'C' 'each run'))
-Yes ('W4 a date 30 days off, never and each run are fine (' + $r.Why + ')') ($r.Ok -and -not $r.Bad -and -not $r.Unknown)
+Yes ('W4 a date 30 days off, never and each run are fine (' + $r.Line + ')') (-not $r.Bad -and -not $r.Unknown -and -not $r.Threw)
 $r = Run @((Tok 'A' '2026-11-27'), (Tok 'B' 'never'))
 Yes ('W5 a date 14 days off is wrong and names it (' + $r.Why + ')') ($r.Bad -and $r.Why -match '\bA\b' -and $r.Why -match '27 November 2026' -and $r.Why -notmatch '\bB\b')
 $r = Run @((Tok 'A' '2026-11-01'))
 Yes ('W6 a date gone by is wrong and says so (' + $r.Why + ')') ($r.Bad -and $r.Why -match 'ran out')
 $r = Run @((Tok 'A' $null 'Patrick, at a page'))
 Yes ('W7 a date not written is wrong and says who reads it (' + $r.Why + ')') ($r.Bad -and $r.Why -match 'no end date written' -and $r.Why -match 'Patrick, at a page')
-$s3 = @{} + $S; $s3.Tokens = @(); $s3.TokenError = 'records/token-expiry.json will not parse'
+$s3 = @{} + $S; $s3.Tokens = @(); $s3.TokenError = 'records/access-expiry.json will not parse'
 $r = $null; try { $r = Check-Tokens $s3 } catch { $r = @{} }
-Yes ('W8 a record that will not parse could not be checked, never fine (' + $r.Why + ')') ($r.Unknown -and -not $r.Ok)
+Yes ('W8 a record that will not parse could not be checked, never fine (' + $r.Why + ')') ($r.Unknown -and -not $r.Bad)
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)
