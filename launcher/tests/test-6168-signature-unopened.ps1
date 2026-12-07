@@ -34,7 +34,8 @@ function Text([string]$rel) { [IO.File]::ReadAllText((Join-Path $root $rel)).Rep
 $sig = Text 'launcher/app/Signature.cs'
 Yes 'Signature.cs puts no exception''s Message in a sentence it returns' ($sig -notmatch '\b\w+\.Message\b')
 Yes 'Signature.Refusal hands back the exception that stopped the open' (
-    $sig.Contains('catch (Exception ex) { unopened = ex; return "could not be opened to check its signature."; }'))
+    $sig.Contains('const string Unopened = "could not be opened to check its signature.";') -and
+    ([regex]::Matches($sig, 'catch \([\w.]+ ex\) \{ unopened = ex; return Unopened; \}')).Count -eq 5)
 $direct = @(Get-ChildItem -LiteralPath $app -Filter '*.cs' -File | Where-Object {
     $_.Name -ne 'SignatureSaid.cs' -and (([IO.File]::ReadAllText($_.FullName) -replace '(?m)//.*$', '') -match '\bSignature\.Refusal\s*\(') } | ForEach-Object { $_.Name })
 Yes ('every check in launcher/app asks through SignatureSaid (' + ($(if ($direct.Count) { $direct -join ', ' } else { 'none ask Signature.Refusal itself' })) + ')') ($direct.Count -eq 0)

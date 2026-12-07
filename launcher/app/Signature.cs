@@ -103,6 +103,8 @@ namespace Thornswood
         /// the deploy agent itself as their logs always did. This file is
         /// compiled outside the launcher too, so it cannot reach Failure.
         /// </summary>
+        const string Unopened = "could not be opened to check its signature.";
+
         public static string Refusal(string path, string expectedSigner, out string said, out Exception unopened)
         {
             return Refusal(path, expectedSigner, Identities, out said, out unopened);
@@ -117,7 +119,15 @@ namespace Thornswood
 
             FileStream fs;
             try { fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
-            catch (Exception ex) { unopened = ex; return "could not be opened to check its signature."; }
+            // What opening a path for reading throws, each by name; anything
+            // else is not a file that would not open, and goes to the caller.
+            // Separate clauses, not a filter: Windows PowerShell 5.1's
+            // Add-Type (Install-DeployAgent.ps1) compiles this as C# 5.
+            catch (IOException ex) { unopened = ex; return Unopened; }
+            catch (UnauthorizedAccessException ex) { unopened = ex; return Unopened; }
+            catch (ArgumentException ex) { unopened = ex; return Unopened; }
+            catch (NotSupportedException ex) { unopened = ex; return Unopened; }
+            catch (System.Security.SecurityException ex) { unopened = ex; return Unopened; }
 
             // Held open, sharing only reads, from the first check to the last,
             // so the file checked is the file the chain was read from.
