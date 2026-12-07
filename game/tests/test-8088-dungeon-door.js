@@ -129,7 +129,10 @@ function world() {
     },
     TIER_PLACES: [MINE_PLACE],
     GOLD_SPAN: { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] },
-    RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
+    RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 },
+    runsLine: function (a) { return a === ME ? 'You have 2 of your 3 tier 1 runs left.' : ''; },
+    begun: [],
+    beginRun: function (a, c) { loot.begun.push(a + ' ' + c); return true; }
   };
   const social = {
     partyOf: function (pid) { return pid === 100 || pid === 101 ? { members: [100, 101] } : null; }
@@ -143,6 +146,7 @@ function world() {
   };
   box.globalThis = box;
   box.__thornswoodDungeonLoot = loot;
+  W.loot = loot;
   box.__thornswoodSocial = social;
   box.__thornswoodProperty = { wayOut: function (d) { return d === DOOR_OUT; } };
   vm.createContext(box);
@@ -275,11 +279,16 @@ if (block) {
       moved.length === 1 && to.cellOrWorldDesc === MINE2 && to.pos.join() === '1521.5,-340.5,217.75' && W.calls.length === 0);
   yes('F6 with the door\'s turn in degrees, as the server takes it', Math.abs(to.rot[2] + 90) < 1e-9 && to.rot[0] === 0);
   yes('F7 the panel closes and nothing is said', said.length === 0 && W.views(ME)[W.views(ME).length - 1].v.open === false);
+  yes('F13 tier 1 says how many of the character\'s tier 1 runs are left, and no other tier does (#8103)',
+      ch[0].runs === 'You have 2 of your 3 tier 1 runs left.' && ch[1].runs === '' && ch[2].runs === '' && v.runs === ch[0].runs);
+  yes('F14 going into a higher tier starts no tier 1 run', W.loot.begun.length === 0);
   W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0];
   api.pressed(ME, 0xd6, DOOR_MINE);
   api.command(['/dungeon', 'enter', '1'], ME, 100, function () { });
   yes('F8 Enter tier 1 presses the door itself, the place as Skyrim has it',
       W.calls.length === 1 && W.calls[0].self.desc === DOOR_MINE && W.calls[0].letThrough === true);
+  yes('F15 and starts a new tier 1 run in the room it opens into (#8103)',
+      W.loot.begun.length === 1 && W.loot.begun[0] === ME + ' ' + MINE.toLowerCase());
   W.calls.length = 0;
   W.actors[ME].cell = WORLD; W.actors[ME].pos = [-2970, 0, 0];
   api.pressed(ME, 0xd6, DOOR_MINE);
@@ -399,7 +408,8 @@ if (block) {
       p.sent.filter(function (l) { return l === '/dungeon back'; }).length === 2);
   yes('D13 the page\'s words are clean', clean(page) && clean(all));
   const picks = Object.assign({}, view, { at: 5, tier: 1, choices: [1, 2, 3].map(function (t) {
-    return { tier: t, tierWord: 'Tier ' + t, enemies: 'Enemies ' + t + '.', chests: 'Chests ' + t + '.', inside: 'Inside ' + t + '.' };
+    return { tier: t, tierWord: 'Tier ' + t, enemies: 'Enemies ' + t + '.', chests: 'Chests ' + t + '.', inside: 'Inside ' + t + '.',
+      runs: t === 1 ? 'Runs left 1.' : '' };
   }) });
   api.setData(picks);
   const more = root.innerHTML;
@@ -407,6 +417,7 @@ if (block) {
   yes('D14 a pick of tiers shows each tier with its own words and its own Enter',
       enters.length === 3 && /Enemies 3\./.test(more) && /Inside 2\./.test(more) && /Enter Tier 3/.test(more) &&
       (more.match(/class="pip on"/g) || []).length === 6);
+  yes('D16 tier 1 shows its runs line, and only tier 1 (#8103)', (more.match(/Runs left/g) || []).length === 1);
   enters[2].click();
   yes('D15 Enter on tier 3 sends /dungeon enter 3, once', p.sent[p.sent.length - 1] === '/dungeon enter 3' &&
       p.doc.querySelectorAll('[data-do="enter"]')[0].disabled);

@@ -35433,6 +35433,16 @@ module.exports = {
           !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
+      // Each character's tier 1 runs (#8103), keyed by the character's actor id in hex.
+      if(ledger.runs!==undefined) {
+        if(!ledger.runs || typeof ledger.runs!=='object' || Array.isArray(ledger.runs)) throw new Error('Invalid tier 1 runs');
+        for(var who of Object.keys(ledger.runs)) {
+          var r=ledger.runs[who];
+          if(!/^[0-9a-f]{1,8}$/.test(who) || !r || !Number.isInteger(r.count) || r.count<0) throw new Error('Invalid tier 1 runs');
+          if(r.visit!==null && (!r.visit || typeof r.visit.room!=='string' || !Number.isSafeInteger(r.visit.at) ||
+            r.visit.at<=0 || typeof r.visit.counted!=='boolean')) throw new Error('Invalid tier 1 run');
+        }
+      }
     }
   } catch(error) { active=false;console.log('[dungeon] rewards unavailable: '+error); }
   var LOOT_WORD = new RegExp('chest|urn|coffin|sarcophag|strongbox|coffer|safe|knapsack', 'i');
@@ -36137,6 +36147,89 @@ module.exports = {
   }
 
   /*
+    TIER 1 IS FOR GETTING STARTED: A FEW RUNS, THEN MOVE ON (#8103).
+    Patrick, 6 Dec 2026: "3 to 5 runs period", then a character moves on to
+    the harder tiers. The designer's answer, which he took, counts it per
+    character, because a second character needs the same start the first
+    one did; so it is keyed by the character's actor, and every tier 1 place
+    counts toward the one number. RUN_LIMIT is 3, the low end of his range
+    and the number his own example pointed at (five runs gave steel armour,
+    six weapons and too many ingredients); the number is his call on the
+    report page.
+
+    A run is going into a tier 1 place and opening a chest there. Going in
+    by the door (the panel's Enter, dungeon-entry.ts) starts a new visit; the
+    first chest opened in that place counts it. Somebody already inside who
+    never came through the door (a login inside, a door chain) starts one
+    with their first chest. Every room joined to the place by doors is the
+    same run (the door block's placeOf). Inside one run a chest pays a
+    character once, so waiting inside for its rest is not a second run.
+    After the last run tier 1 chests pay that character nothing, the door
+    says so, and tier 2 and up are unchanged.
+  */
+  var RUN_LIMIT = 3;
+  var RUNS_USED = 'You have used your ' + RUN_LIMIT + ' tier 1 runs, so tier 1 chests pay you nothing more. Tier 2 and up still pay.';
+  var PAID_THIS_RUN = 'This chest already paid you on this run.';
+  function runKey(actorId) { return (Number(actorId) >>> 0).toString(16); }
+  function runOf(actorId) {
+    var runs = (ledger && ledger.runs) || {};
+    return Object.prototype.hasOwnProperty.call(runs, runKey(actorId)) ? runs[runKey(actorId)] : { count: 0, visit: null };
+  }
+  function placeCells(cell) {
+    cell = String(cell || '').toLowerCase();
+    var door = g.__thornswoodDungeonEntry;
+    var place = null;
+    try { place = door && door.placeOf ? door.placeOf(cell) : null; } catch (e) { place = null; }
+    if (place && Object.prototype.hasOwnProperty.call(place, cell)) return place;
+    var one = {};
+    one[cell] = true;
+    return one;
+  }
+  function inVisit(visit, cell) {
+    return !!visit && Object.prototype.hasOwnProperty.call(placeCells(visit.room), String(cell || '').toLowerCase());
+  }
+  /*
+    What a tier 1 chest does about the runs: { refuse: line } or the
+    character's run record as it is once this chest pays.
+  */
+  function runCheck(actorId, cell, prior, now) {
+    var run = runOf(actorId);
+    var visit = run.visit;
+    var here = inVisit(visit, cell);
+    if (here && visit.counted) {
+      if (prior && prior.actor === actorId && prior.at >= visit.at) return { refuse: PAID_THIS_RUN };
+      return { run: run };
+    }
+    if (run.count >= RUN_LIMIT) return { refuse: RUNS_USED };
+    return {
+      fresh: true,
+      run: { count: run.count + 1, visit: { room: here ? visit.room : String(cell).toLowerCase(), at: here ? visit.at : now, counted: true } }
+    };
+  }
+  /* The door's Enter into a tier 1 place: a new visit, counted at its first chest. */
+  function beginRun(actorId, cell) {
+    if (!active || !storage || !ledger || !actorId || tierOf(cell) !== 1) return false;
+    var next = JSON.parse(JSON.stringify(ledger));
+    next.runs = next.runs || {};
+    var run = runOf(actorId);
+    next.runs[runKey(actorId)] = { count: run.count, visit: { room: String(cell).toLowerCase(), at: Date.now(), counted: false } };
+    try { storage.save(next); } catch (error) {
+      console.log('[dungeon] the start of a tier 1 run was not saved: ' + error);
+      return false;
+    }
+    ledger = next;
+    return true;
+  }
+  /* What the door says about this character's tier 1 runs. '' where rewards are not kept. */
+  function runsLine(actorId) {
+    if (!active || !ledger) return '';
+    var left = RUN_LIMIT - runOf(actorId).count;
+    if (left < 0) left = 0;
+    if (!left) return 'You have used your ' + RUN_LIMIT + ' tier 1 runs, so its chests pay you nothing more.';
+    return 'You have ' + left + ' of your ' + RUN_LIMIT + ' tier 1 runs left. One is used when you open a chest inside.';
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). The pile goes into the pack of the person
     who opened it, not into the container, because it pays once and to
@@ -36169,6 +36262,14 @@ module.exports = {
     var prior=ledger.entries[reference],last=prior ? prior.at : 0;
     var wait = RETURN_MIN[tier] * 60000;
     if (last && (now - last) < wait) return null;
+    var counted = null;
+    if (tier === 1) {
+      counted = runCheck(actorId, cell, prior, now);
+      if (counted.refuse) {
+        try { say(actorId, counted.refuse); } catch (e4) { /* the chest pays nothing either way */ }
+        return null;
+      }
+    }
     var boss = BOSS_WORD.test(baseName);
     // From tier 2 up the end chest waits for its room's boss (#8105).
     if (boss && tier >= 2 && bossStanding(cell)) {
@@ -36179,6 +36280,7 @@ module.exports = {
       boss ? { secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
+    if (counted) { next.runs = next.runs || {}; next.runs[runKey(actorId)] = counted.run; }
     // Reserve durably before touching inventory. The ledger is the only
     // record of when a chest paid, so an uncertain inventory write cannot be
     // replayed by reopening or reload.
@@ -36186,6 +36288,7 @@ module.exports = {
     ledger=next;
     if (!give(actorId, rolled)) return null;
     var line = heldLine(rolled);
+    if (counted && counted.fresh) line = (line ? line + ' ' : '') + 'This is your tier 1 run ' + counted.run.count + ' of ' + RUN_LIMIT + '.';
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }
@@ -36450,7 +36553,11 @@ module.exports = {
       var e = next.entries[key];
       if (e && e.kind !== 'body' && e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
-    if (!c.chests) { return { counts: c, saved: true }; }
+    // A deleted character's tier 1 runs go with it (#8103).
+    Object.keys(next.runs || {}).forEach(function (key) {
+      if (who.actor(parseInt(key, 16))) { delete next.runs[key]; c.runs = (c.runs || 0) + 1; }
+    });
+    if (!c.chests && !c.runs) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] release failed: ' + error);
       return { counts: c, saved: false };
@@ -36467,6 +36574,9 @@ module.exports = {
     rollBody: rollBody,
     onChest: onChest,
     bossesIn: bossesIn,
+    beginRun: beginRun,
+    runsLine: runsLine,
+    RUN_LIMIT: RUN_LIMIT,
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
@@ -36537,6 +36647,10 @@ module.exports = {
 // doors. The way out of a copy is the original's door out, so leaving comes
 // out where the place's door stands. Every other tiered place offers its one
 // tier, as before.
+//
+// TIER 1 RUNS (#8103). Tier 1 shows how many of the character's tier 1 runs
+// are left, and its Enter starts a new run, which the first chest opened
+// inside counts (the dungeon loot block keeps the number).
 //
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
@@ -36755,10 +36869,15 @@ module.exports = {
     } else {
       choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId)));
     }
+    // Tier 1 says how many of this character's runs are left (#8103).
+    var l = loot();
+    for (var k = 0; k < choices.length; k++) {
+      choices[k].runs = choices[k].tier === 1 && l && l.runsLine ? l.runsLine(actorId) : '';
+    }
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
-      enemies: first.enemies, chests: first.chests, inside: first.inside,
+      enemies: first.enemies, chests: first.chests, runs: first.runs, inside: first.inside,
       people: first.people, party: first.party, choices: choices, note: note || ''
     };
   }
@@ -36889,6 +37008,9 @@ module.exports = {
     } finally {
       entering = null;
     }
+    // Going in at tier 1 starts a new run, counted at its first chest (#8103).
+    var l = loot();
+    if (tier === 1 && l && l.beginRun) l.beginRun(actorId, lower(ask.building));
     dlog(Number(actorId).toString(16), 'went into', placeName(ask.building));
     return { line: '', close: true };
   }

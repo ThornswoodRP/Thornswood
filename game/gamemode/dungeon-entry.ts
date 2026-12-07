@@ -47,6 +47,10 @@
 // out where the place's door stands. Every other tiered place offers its one
 // tier, as before.
 //
+// TIER 1 RUNS (#8103). Tier 1 shows how many of the character's tier 1 runs
+// are left, and its Enter starts a new run, which the first chest opened
+// inside counts (the dungeon loot block keeps the number).
+//
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send /dungeon enter <tier> and /dungeon back.
@@ -264,10 +268,15 @@
     } else {
       choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId)));
     }
+    // Tier 1 says how many of this character's runs are left (#8103).
+    var l = loot();
+    for (var k = 0; k < choices.length; k++) {
+      choices[k].runs = choices[k].tier === 1 && l && l.runsLine ? l.runsLine(actorId) : '';
+    }
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
-      enemies: first.enemies, chests: first.chests, inside: first.inside,
+      enemies: first.enemies, chests: first.chests, runs: first.runs, inside: first.inside,
       people: first.people, party: first.party, choices: choices, note: note || ''
     };
   }
@@ -398,6 +407,9 @@
     } finally {
       entering = null;
     }
+    // Going in at tier 1 starts a new run, counted at its first chest (#8103).
+    var l = loot();
+    if (tier === 1 && l && l.beginRun) l.beginRun(actorId, lower(ask.building));
     dlog(Number(actorId).toString(16), 'went into', placeName(ask.building));
     return { line: '', close: true };
   }

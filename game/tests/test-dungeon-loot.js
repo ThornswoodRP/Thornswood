@@ -243,6 +243,8 @@ if (block) {
   api.advance(29 * 60 * 1000);
   yes('twenty nine minutes is still the same rest', api.onChest(actor, chest) === null);
   api.advance(2 * 60 * 1000);
+  // Out and back in by the door: a new tier 1 run (#8103).
+  api.beginRun(actor, '371de:Skyrim.esm');
   const again = api.onChest(actor, chest);
   yes('thirty minutes later the chest pays again', again && again.gold >= 5);
 
@@ -296,6 +298,7 @@ if (block) {
     return g.desc === 'f:Skyrim.esm' && g.count === bossRig.GOLD_SPAN[2][0];
   }));
   bossRig.advance(31 * 60 * 1000);
+  bossRig.beginRun(1, '371de:Skyrim.esm');
   const boss1Again = bossRig.onChest(1, 0x2000);
   yes('the boss chest keeps the rest of the place, thirty minutes at tier 1, not forty five',
     !!boss1Again && boss1Again.tier === 2);
@@ -354,6 +357,61 @@ if (block) {
     other.putChest(0x2603, 'TreasDraugrChestBoss');
     other.setAi(other.idOf(overlord), { isHuman: false, isDead: false, isDisabled: false });
     yes('#8105 the tier 3 copy\'s chest does not wait for the tier 2 copy\'s boss', !!other.onChest(1, 0x2603));
+  }
+
+  // #8103: tier 1 is a few runs for each character, then nothing more.
+  // Bleak Falls Temple (371de) is tier 1. Every check here fails on the
+  // gamemode before the change, where a tier 1 chest paid after every rest.
+  {
+    const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
+    const red = TIERS.places.find(function (p) { return p.name === 'Redbelly Mine'; });
+    const temple = '371de:Skyrim.esm';
+    const r = rig(function () { return 0; });
+    const MIN = 60 * 1000;
+    r.putActor(7, temple);
+    r.putChest(0x3000, 'TreasureChestLarge');
+    r.putChest(0x3001, 'TreasureChestLarge');
+    const runs = function (who) { return ((r.ledger().runs || {})[who.toString(16)] || { count: 0 }).count; };
+    yes('#8103 the limit is three runs', r.RUN_LIMIT === 3);
+    yes('#8103 the door tells a new character all three runs are left', /3 of your 3 tier 1 runs left/.test(r.runsLine(7)));
+    yes('#8103 the first chest of a run pays and counts it', !!r.onChest(7, 0x3000) && runs(7) === 1);
+    yes('#8103 and says which run it was', r.said.some(function (l) { return /The chest held .*This is your tier 1 run 1 of 3\./.test(l); }));
+    yes('#8103 a second chest of the same run pays and is not another run', !!r.onChest(7, 0x3001) && runs(7) === 1);
+    r.advance(31 * MIN);
+    const given = r.given.length;
+    yes('#8103 waiting inside for the rest is not a new run: the chest does not pay again', r.onChest(7, 0x3000) === null &&
+      r.given.length === given && r.said[r.said.length - 1] === 'This chest already paid you on this run.');
+    yes('#8103 going in by the door starts a run, and only a chest counts it', r.beginRun(7, temple) && runs(7) === 1);
+    yes('#8103 the door says two are left', /2 of your 3 tier 1 runs left/.test(r.runsLine(7)));
+    r.beginRun(7, temple);
+    yes('#8103 going in twice without a chest uses nothing', runs(7) === 1);
+    yes('#8103 the next run\'s chest pays and counts it', !!r.onChest(7, 0x3000) && runs(7) === 2);
+    r.advance(31 * MIN);
+    r.beginRun(7, temple);
+    yes('#8103 the third run pays', !!r.onChest(7, 0x3000) && runs(7) === 3);
+    yes('#8103 the last run goes on to its end: a second chest in it still pays', !!r.onChest(7, 0x3001) && runs(7) === 3);
+    yes('#8103 after the last run the door says so', /used your 3 tier 1 runs/.test(r.runsLine(7)));
+    r.advance(31 * MIN);
+    r.beginRun(7, temple);
+    const spent = r.given.length;
+    yes('#8103 after the last run a tier 1 chest pays nothing', r.onChest(7, 0x3000) === null && r.given.length === spent);
+    yes('#8103 and says why', /used your 3 tier 1 runs.*nothing more/.test(r.said[r.said.length - 1]));
+    r.putActor(7, red.cells[0]);
+    r.putChest(0x3002, 'TreasureChestLarge');
+    yes('#8103 every tier 1 place counts toward the one number', r.onChest(7, 0x3002) === null && runs(7) === 3);
+    r.putActor(7, bf.copies['2'].cells['371de:Skyrim.esm']);
+    r.putChest(0x3003, 'TreasureChestLarge');
+    yes('#8103 tier 2 still pays and is no tier 1 run', !!r.onChest(7, 0x3003) && runs(7) === 3);
+    r.putActor(8, temple);
+    yes('#8103 another character has runs of their own', !!r.onChest(8, 0x3001) && runs(8) === 1 && runs(7) === 3);
+    const kept = rig(function () { return 0; }, r.ledger());
+    yes('#8103 the count is kept through a restart', /used your 3 tier 1 runs/.test(kept.runsLine(7)));
+    const bad = rig(function () { return 0; }, { version: 1, entries: {}, runs: { '7': { count: -1, visit: null } } });
+    bad.putActor(7, temple);
+    bad.putChest(0x3000, 'TreasureChestLarge');
+    yes('#8103 a run record that is not whole stops the rewards rather than pay on a guess', bad.onChest(7, 0x3000) === null && bad.runsLine(7) === '');
+    const out = r.release({ actor: function (n) { return n === 7; } });
+    yes('#8103 a deleted character\'s runs go with it', out.saved && out.counts.runs === 1 && !(r.ledger().runs || {})['7'] && !!r.ledger().runs['8']);
   }
 
   bossRig.putActor(3, '142f0:Dragonborn.esm');

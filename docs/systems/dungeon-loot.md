@@ -108,6 +108,19 @@ does not hold, such as one a quest would have switched on, does not
 guard its chest. Tier 1 is for scavenging, so its end chest opens for
 whoever reaches it. Decided by Patrick on 6 December 2026 (#8105).
 
+Tier 1 is for getting started, and each character has three tier 1
+runs, counted across every tier 1 place together. A run is going in at
+tier 1 and opening a chest there: going in by the door starts one, and
+the first chest opened inside counts it. Somebody who never came in by
+the door, such as one who logged in inside, starts one with their first
+chest. Every room joined to the place by doors is the same run, and in
+one run a chest pays a character once, so waiting inside for a chest to
+refill is not another run. The door's tier 1 says how many runs are
+left. After the last run, tier 1 chests pay that character nothing and
+say why; tier 2 and up are unchanged. A deleted character's runs go
+with it. Decided by Patrick on 6 December 2026, per character on the
+designer's answer, with the number of runs his call (#8103).
+
 Gold is always in the chest pile, inside those spans. Two draws are
 made for ordinary goods. The pile is food, drink, ore, gems,
 ingredients, soul gems, and ordinary weapons and armour. Lower tiers
