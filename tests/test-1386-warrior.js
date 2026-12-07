@@ -65,6 +65,7 @@ const kills = ['function warriorRaceBand(', 'function warriorPieces(', 'function
 const hunts = slice(gm, 'var HUNTS_BY_BASE = {', ';\n');
 const racesLine = require('./gamemode-tables.js').lineOf(gm, 'RACES');
 const onDeath = slice(gm, "mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
+const staffSpawn = cut('function isStaffSpawn(actorId) {');
 const credit = cut('function creditWork(actorId, key, n) {');
 const withManeuvers = slice(gm, '  function withManeuvers(actorId, base) {', '\n  }\n');
 yes('the progression block, the maneuvers block and the kill band are in the gamemode',
@@ -261,7 +262,7 @@ function engine(base, raceAnswer) {
 const NPC = 0xff002001, HUMAN = 0xff000101, OTHER = 0xff000102, BANDIT = 0xff002002;
 function deathBox(opts) {
   const states = new Map([
-    [NPC, { profileId: -1, baseDesc: opts.base || 'dragonbase:Skyrim.esm' }],
+    [NPC, { profileId: -1, baseDesc: opts.base || 'dragonbase:Skyrim.esm', thornswoodNpcCommanded: opts.marker }],
     [BANDIT, { profileId: -1, baseDesc: 'bandit:Skyrim.esm' }],
     [HUMAN, { profileId: 17, baseDesc: 'person:Skyrim.esm' }],
     [OTHER, { profileId: 18, baseDesc: 'person:Skyrim.esm' }]
@@ -287,7 +288,7 @@ function deathBox(opts) {
     __thornswoodManeuvers: opts.blow ? { killerOf: function () { return opts.blow; } } : undefined
   };
   vm.createContext(box);
-  vm.runInContext('const RACES = ' + racesLine[1] + ';\n' + hunts + '\n' + killTable + '\n' + kills.join('\n') + '\n' + onDeath, box);
+  vm.runInContext('const RACES = ' + racesLine[1] + ';\n' + hunts + '\n' + killTable + '\n' + kills.join('\n') + '\n' + staffSpawn + '\n' + onDeath, box);
   return { box: box, credits: credits };
 }
 {
@@ -317,6 +318,26 @@ function deathBox(opts) {
   const z = deathBox({});
   z.box.mp.onDeath(NPC, 0);
   yes('a death with no killer and no maneuver blow is credited nothing', z.credits.length === 0);
+  // #4776: what staff made with /spawn pays nothing, kept or not; what the
+  // world placed pays each time it is back.
+  const tmp = deathBox({ marker: { run: 'r1', keep: false } });
+  tmp.box.mp.onDeath(NPC, HUMAN);
+  yes('a creature staff spawned and did not keep is credited nothing', tmp.credits.length === 0);
+  const kept = deathBox({ marker: { run: 'r1', keep: true } });
+  kept.box.mp.onDeath(NPC, HUMAN);
+  kept.box.mp.onDeath(NPC, HUMAN);
+  yes('a kept spawn is credited nothing, the first time or when it is back', kept.credits.length === 0);
+  const blown = deathBox({ marker: { run: 'r1', keep: true }, blow: HUMAN });
+  blown.box.mp.onDeath(NPC, 0);
+  yes('a spawn the maneuver blow killed is credited nothing either', blown.credits.length === 0);
+  const world = deathBox({});
+  world.box.mp.onDeath(NPC, HUMAN);
+  world.box.mp.onDeath(NPC, HUMAN);
+  yes('a body the world placed is credited again each time it is back',
+    world.credits.length === 2 && world.credits.every(function (c) { return c.n === 16; }));
+  const odd = deathBox({ marker: { keep: true } });
+  odd.box.mp.onDeath(NPC, HUMAN);
+  yes('a marker with no run, which no spawn writes, is not a spawn', odd.credits.length === 1);
 }
 
 // ---------------------------------------------------------- creditWork n --
