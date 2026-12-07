@@ -138,6 +138,20 @@ namespace Thornswood
         /// launcher/tests/test-4582-await-not-pump.ps1 holds Shell.Run to
         /// being its only caller.
         /// </summary>
+        /// <summary>
+        /// The account's launcher choices, fetched before the window is drawn.
+        /// Straight after an install (#7152) the install window is still up,
+        /// so it says it is fetching them from the site, and the fetch runs
+        /// off this thread so that window keeps drawing while it waits. Only
+        /// a linked copy asks the site anything (YourSettings.TakeLauncher).
+        /// </summary>
+        static string TakeSettings(InstallWindow setup, Func<string> fetch, bool linked)
+        {
+            if (setup == null || !linked) return fetch();
+            setup.Fetching();
+            return Pump(Task.Run(fetch));
+        }
+
         static T Pump<T>(Task<T> task)
         {
             if (!task.IsCompleted)
