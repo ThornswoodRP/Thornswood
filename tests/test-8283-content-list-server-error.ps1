@@ -40,7 +40,7 @@ function Yes([string]$what, [bool]$cond) {
 $script = Join-Path $Repo 'scripts/release/Get-ContentBuild.ps1'
 $text = [IO.File]::ReadAllText($script)
 Yes 'the retry names its reason and the issue beside it' ($text.Contains('the one failure here outside our control') -and $text.Contains('#8283'))
-Yes 'it is bounded: three asks in all' ($text -match '(?m)^\$ListTries = 3$')
+Yes 'it is bounded: three asks in all' ($text -match '(?m)^\$ListTries = 3\r?$')
 Yes 'only a 5xx is asked again' ($text.Contains("-notmatch '\(HTTP 5\d\d\)'"))
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-8283-' + [guid]::NewGuid().ToString('N'))
@@ -65,9 +65,14 @@ if ($n -le [int]$mode) { [Console]::Error.WriteLine('gh: Server Error (HTTP 502)
 exit 0
 '@
     [IO.File]::WriteAllText((Join-Path $bin 'fake-gh.ps1'), $fake)
-    [IO.File]::WriteAllText((Join-Path $bin 'gh'), "#!/bin/sh`nexec pwsh -NoProfile -File `"`$(dirname `"`$0`")/fake-gh.ps1`" `"`$@`"`n")
-    [IO.File]::WriteAllText((Join-Path $bin 'gh.cmd'), "@pwsh -NoProfile -File `"%~dp0fake-gh.ps1`" %*`r`n")
-    if (-not $OnWindows) { & chmod +x (Join-Path $bin 'gh') }
+    # One stand-in each OS runs as gh: a batch file on Windows, a shell file
+    # elsewhere. Both are only the door to fake-gh.ps1.
+    if ($OnWindows) {
+        [IO.File]::WriteAllText((Join-Path $bin 'gh.cmd'), "@pwsh -NoProfile -File `"%~dp0fake-gh.ps1`" %*`r`n@exit /b %ERRORLEVEL%`r`n")
+    } else {
+        [IO.File]::WriteAllText((Join-Path $bin 'gh'), "#!/bin/sh`nexec pwsh -NoProfile -File `"`$(dirname `"`$0`")/fake-gh.ps1`" `"`$@`"`n")
+        & chmod +x (Join-Path $bin 'gh')
+    }
 
     function Run([string]$mode) {
         [IO.File]::WriteAllText((Join-Path $tmp 'mode.txt'), $mode)
@@ -85,19 +90,26 @@ exit 0
         return @{ Out = $out; Code = $code; Asks = $asks }
     }
 
+    # What the script said, when a check of it fails, so a failure on one
+    # OS reads from the log alone.
+    function Said($r) { Write-Host ('    exit ' + $r.Code + ', ' + $r.Asks + ' ask(s); it said:'); ($r.Out -split "`r?`n") | ForEach-Object { Write-Host ('    | ' + $_) } }
+
     $one = Run '1'
     Yes 'one 502 then the list: it exits 0' ($one.Code -eq 0)
     Yes '  names the newest main build' ($one.Out.Contains('NEWEST artifact 12 of run 902'))
     Yes '  asked twice, and said the server error and that it asked again' ($one.Asks -eq 2 -and $one.Out.Contains('(gh: Server Error (HTTP 502)), try 1 of 3; asking again'))
+    if ($script:fail) { Said $one }
 
     $all = Run '99'
     Yes 'a 502 every time: it stops with exit 1' ($all.Code -eq 1)
     Yes '  after three asks in all' ($all.Asks -eq 3)
     Yes '  with the stop and GitHub''s words' ($all.Out.Contains('STOP. GitHub did not list the artifacts named content-dev (gh: Server Error (HTTP 502))'))
+    if ($script:fail) { Said $all }
 
     $nf = Run '404'
     Yes 'a 404: it stops with exit 1 after one ask' ($nf.Code -eq 1 -and $nf.Asks -eq 1)
     Yes '  with GitHub''s words and no second ask said' ($nf.Out.Contains('(gh: Not Found (HTTP 404))') -and -not $nf.Out.Contains('asking again'))
+    if ($script:fail) { Said $nf }
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
