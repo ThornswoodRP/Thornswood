@@ -466,6 +466,15 @@ function needsRig() {
   const none = node('div');
   draw({ body: Object.assign({}, view, { worn: [] }) }, node, none, function () { }).draw();
   yes('D6 a body the server holds no clothes for says so', /no record of anything on you/.test(textOf(none)));
+  // Wet, moving, a warm drink and a town's walls (#6479).
+  const real = node('div');
+  draw({ body: Object.assign({}, view, { wet: 50, moving: 3, movingBand: 'run', drinkWarm: 4, sheltered: true }) },
+       node, real, function () { }).draw();
+  const rt = textOf(real);
+  yes('D7 it says how wet you are, what moving and a warm drink are worth, and the walls',
+      /worth 25 while you are wet \(50 per cent\)/.test(rt) && /Running is worth 3\./.test(rt) &&
+      /A warm drink is worth 4\./.test(rt) && /town's walls breaking the wind/.test(rt));
+  yes('D7 and none of it while there is nothing to say', !/wet \(|Running|warm drink|walls/.test(t));
   const creating = node('div');
   draw({ creating: true }, node, creating, function () { }).draw();
   yes('D6 and no body, nothing drawn', creating.kids.length === 0);

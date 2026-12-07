@@ -21,6 +21,11 @@ yes('the whole gamemode loads', w.boot());
 if (w.loaded()) {
   actors.forEach(w.arrive); w.run(30000);
   const box = w.box(), N = box.__thornswoodNeeds;
+  // Every move here puts somebody somewhere in no time, which the server
+  // would read as running (NEEDS.activity). What moving is worth is
+  // test-temp.js's; these checks are about the fire.
+  N.NEEDS.activity.runSpeed = Infinity;
+  N.NEEDS.activity.still = 0;
   let now = w.now();
   // Stop the thermal clock between explicit advances while the real command
   // relay runs. This also models an event-loop stall without replaying timers.

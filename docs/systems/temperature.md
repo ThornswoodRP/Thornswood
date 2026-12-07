@@ -10,6 +10,7 @@ It moves both ways, toward whatever the place is worth.
 - [How fast it moves](#how-fast-it-moves)
 - [The place](#the-place)
 - [Weather, wind, night, height](#weather-wind-night-height)
+- [Moving and standing still](#moving-and-standing-still)
 - [Storms on the road](#storms-on-the-road)
 - [The season and the sky](#the-season-and-the-sky)
 - [On the map](#on-the-map)
@@ -109,7 +110,7 @@ Only with no roof. Degrees on or off the place.
 
 | Factor | Worth |
 | --- | --- |
-| Wind, up to a full gale | as much as 14 colder, scaled by that weather's own wind |
+| Wind, up to a full gale | as much as 14 colder, scaled by that weather's own wind, and half of that inside a town |
 | Snow falling | 6 colder, on top of the place |
 | Rain falling | 4 colder |
 | Overcast | 1 colder |
@@ -132,6 +133,23 @@ goes. Swimming in it is 0 as well.
 Rain and swimming leave you wet for 3 minutes after you are under a
 roof or out of the water. The exposure from rain or from the water
 place fades across those 3 minutes. It does not snap off at the door.
+
+Wet clothes keep half their warmth: in the rain or the water what you
+wear is worth half, and it comes back across the 3 minutes as you dry.
+A fire dries you 4 times as fast at its feet, falling to no faster at
+its reach of 300, so a minute at a hearth is a dry coat (#6479).
+
+Inside a town the walls and the houses break the wind: it takes half
+of what it takes in the open. The town is the game's own answer, the
+same one a bedroll on the road reads. A roof keeps all of it off.
+
+## Moving and standing still
+
+Running warms you 3, and so does working: a swing, a craft or a
+gather counts for 2 minutes. Standing still for a minute out of doors
+cools you 2; under a roof it costs nothing. The server reads it every
+second from where it has you, so nothing the client says can change it
+(#6479).
 
 There is no temperature by hold. The Pale is cold when it is high, it
 is night, and it is snowing.
@@ -432,6 +450,9 @@ Of the four festival feasts, only the Saturalia Spice Cake warms: 8
 degrees warmer for 10 minutes, or 15 minutes for a fine one. The First
 Planting Loaf, the Midyear Jazbay Tart and the Harvest's End Roast give
 stamina or the guard, not warmth. See [Food](food.md).
+
+A cup of tea warms you 3 for 10 minutes. An ale or a mead warms you 4
+as it goes down, and that is gone in 3 minutes (#6479).
 
 ## Where this is
 

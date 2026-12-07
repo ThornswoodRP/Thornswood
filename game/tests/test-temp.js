@@ -75,6 +75,10 @@ yes('the everyday clothes are in the installed table, a body and a pair of boots
 */
 function rig() {
   const store = {};
+  // The server's globals, for a block another one answers (the furniture
+  // block's inTown, #6479), and the fires, under 'cell:X.esm'.
+  const G = {};
+  const FIRES = { reach: 300, inside: 90, items: {} };
   const worn = {};
   const equipped = {};
   const cells = {};
@@ -125,10 +129,10 @@ function rig() {
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    'idOf', 'WARMTH', 'WEATHER', 'WATERS',
+    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS',
     block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
-    {}, Fake, { now: function () { return clock.now; } },
+    G, Fake, { now: function () { return clock.now; } },
     { log: function () { } },
     // The burn timer is caught rather than run, so a test can beat it by hand.
     // By its name: the fire's own one second measure (#6479) is fast too.
@@ -137,8 +141,13 @@ function rig() {
     function (n, f) { return f; },
     function () { }, function () { },
     Math, Number, String, Object, isFinite,
-    idOf, WARMTH, WEATHER, WATERS);
+    idOf, WARMTH, WEATHER, WATERS, FIRES);
   api.clock = clock;
+  api.G = G;
+  /** A lit fire at xyz in the rig's one cell. */
+  api.fireAt = function (xyz) { (FIRES.items['cell:X.esm'] = FIRES.items['cell:X.esm'] || []).push([xyz[0], xyz[1], xyz[2], 1, 0]); };
+  /** The needs record, changed and put back as the server would hold it. */
+  api.change = function (id, f) { const n = Fake.get(id, 'thornswoodNeeds'); f(n); Fake.set(id, 'thornswoodNeeds', n); };
   api.idOf = idOf;
   api.cellOf = function (id, desc) { cells[id] = desc; };
   api.putAt = function (id, xyz) { pos[id] = xyz; if (!store[id]) { store[id] = {}; } };
@@ -1108,6 +1117,119 @@ if (block) {
     const reach = /const FIRE_REACH = (\d+)/.exec(FRONT);
     yes('being near a fire is not the same as being in one',
         !!inside && !!reach && Number(inside[1]) < Number(reach[1]));
+  }
+}
+
+/*
+  THE SIX THAT MAKE IT REAL (#6479). Patrick, 7 December, "ues add all 6":
+  wet clothes keep less heat and dry by a fire, nights are colder, it is
+  colder up a mountain, walls break the wind, moving warms and standing still
+  out of doors cools, and a hot drink warms while ale and mead warm briefly.
+*/
+if (block) {
+  const NEEDS = rig().NEEDS;
+  let windiest = '';
+  for (const key in WEATHER.items) {
+    if (WEATHER.items[key].w === WEATHER.most) { windiest = key; break; }
+  }
+  const sky = (api, key) => (key ? api.idOf(key).toString(16) : '-');
+  // 1. Wet clothes.
+  {
+    const api = rig();
+    api.view(9); api.dress(9, EVERYDAY);
+    api.place(9, 'rain', '-', '0', '0', '0');
+    const inRain = api.view(9);
+    yes('in the rain everyday clothes keep half their warmth (' + inRain.clothes + ' of ' + inRain.everyday + ')',
+        inRain.wet === 100 && inRain.clothes === Math.round(inRain.everyday * (1 - NEEDS.wetWear.clothes)));
+    api.place(9, 'outdoors', '-', '0', '0', '0');
+    api.minutes(NEEDS.wetMinutes / 2);
+    const half = api.view(9);
+    yes('out of it they dry across the wet minutes (' + half.wet + '% wet, ' + half.clothes + ')',
+        half.wet === 50 && half.clothes === Math.round((NEEDS.wear.perPart.body + NEEDS.wear.perPart.feet) *
+          NEEDS.wear.material.cloth * NEEDS.wear.degrees * (1 - NEEDS.wetWear.clothes / 2)));
+    api.minutes(NEEDS.wetMinutes);
+    const dry = api.view(9);
+    yes('and dry, they are worth all of it again', dry.wet === 0 && dry.clothes === dry.everyday);
+
+    const atFire = rig();
+    atFire.fireAt([0, 0, 0]);
+    atFire.putAt(9, [0, 0, 0]);
+    atFire.view(9); atFire.dress(9, EVERYDAY);
+    atFire.place(9, 'rain', '-', '0', '0', '0');
+    atFire.place(9, 'outdoors', '-', '0', '0', '0');
+    atFire.fireTick();
+    atFire.minutes(NEEDS.wetMinutes / 8);
+    const fireWet = atFire.view(9).wet;
+    yes('at a fire\'s feet they dry ' + NEEDS.wetWear.fireDries + ' times as fast (' + fireWet + '% wet after an eighth of the wet minutes)',
+        fireWet === 50);
+  }
+  // 2 and 3. Nights and height, which were already in.
+  {
+    const day = rig(), night = rig(), high = rig();
+    [day, night, high].forEach(a => a.view(9));
+    day.place(9, 'outdoors', '-', '0', '0', '0');
+    night.place(9, 'outdoors', '-', '1', '0', '0');
+    high.place(9, 'outdoors', '-', '0', '0', '12000');
+    yes('nights are colder than days (' + night.view(9).tempTarget + ' against ' + day.view(9).tempTarget + ')',
+        day.view(9).tempTarget - night.view(9).tempTarget === NEEDS.weather.night);
+    yes('and it is colder up a mountain (' + high.view(9).tempTarget + ')',
+        high.view(9).tempTarget < day.view(9).tempTarget);
+  }
+  // 4. Walls break the wind.
+  if (windiest) {
+    const open = rig(), town = rig();
+    town.G.__thornswoodFurniture = { inTown: function () { return true; } };
+    [open, town].forEach(a => { a.view(9); a.place(9, 'outdoors', sky(a, windiest), '0', '0', '0'); });
+    const o = open.view(9), t = town.view(9);
+    yes('inside a town the wind takes ' + NEEDS.weather.townWind + ' of what it takes in the open (' + o.exposure + ', ' + t.exposure + ')',
+        t.sheltered && !o.sheltered && Math.abs((t.exposure - o.exposure) - NEEDS.weather.wind * (1 - NEEDS.weather.townWind)) <= 1);
+    const roofed = rig();
+    roofed.G.__thornswoodFurniture = town.G.__thornswoodFurniture;
+    roofed.view(9); roofed.place(9, 'indoors', sky(roofed, windiest), '0', '1', '0');
+    yes('and a roof still keeps all of it off', roofed.view(9).exposure === 0);
+  } else { yes('the weather table has a windiest weather', false); }
+  // 5. Moving warms, standing still out of doors cools.
+  {
+    const api = rig();
+    api.view(9);
+    api.place(9, 'outdoors', '-', '0', '0', '0');
+    api.putAt(9, [0, 0, 0]);
+    api.fireTick();
+    const walking = api.view(9).tempTarget;
+    api.clock.now += 1000; api.putAt(9, [400, 0, 0]); api.fireTick();
+    const run = api.view(9);
+    yes('running warms you by ' + NEEDS.activity.run + ' (' + run.tempTarget + ' against ' + walking + ')',
+        run.movingBand === 'run' && run.tempTarget - walking === NEEDS.activity.run);
+    api.clock.now += 1000; api.putAt(9, [500, 0, 0]); api.fireTick();
+    yes('a walk is neither', api.view(9).moving === 0);
+    api.clock.now += NEEDS.activity.stillAfter + 1000; api.fireTick();
+    const still = api.view(9);
+    yes('a minute standing still out of doors cools you by ' + (-NEEDS.activity.still) + ' (' + still.tempTarget + ')',
+        still.movingBand === 'still' && still.tempTarget - walking === NEEDS.activity.still);
+    api.place(9, 'indoors', '-', '0', '1', '0');
+    yes('and under a roof standing still costs nothing', api.view(9).moving === 0);
+    api.place(9, 'outdoors', '-', '0', '0', '0');
+    api.worked(9, 'woodcutter');
+    const working = api.view(9);
+    yes('working warms you by ' + NEEDS.activity.work + ', standing at it or not',
+        working.movingBand === 'work' && working.moving === NEEDS.activity.work);
+  }
+  // 6. A hot drink, and ale or mead for a short while.
+  {
+    const api = rig();
+    api.view(9);
+    api.place(9, 'outdoors', '-', '0', '0', '0');
+    const before = api.view(9).tempTarget;
+    api.change(9, n => { n.teaUntil = api.clock.now + NEEDS.tea.holdMinutes * 60000; });
+    yes('a cup of tea warms you by ' + NEEDS.drinkWarm.tea, api.view(9).tempTarget - before === NEEDS.drinkWarm.tea);
+    api.minutes(NEEDS.drinkWarm.teaMinutes + 1);
+    yes('and not after ' + NEEDS.drinkWarm.teaMinutes + ' minutes', api.view(9).drinkWarm === 0);
+    api.change(9, n => { n.aleAt = api.clock.now; });
+    yes('an ale or a mead warms you by ' + NEEDS.drinkWarm.ale + ' as it goes down', api.view(9).drinkWarm === NEEDS.drinkWarm.ale);
+    api.minutes(NEEDS.drinkWarm.aleMinutes / 2);
+    yes('half of that half way through its ' + NEEDS.drinkWarm.aleMinutes + ' minutes', api.view(9).drinkWarm === NEEDS.drinkWarm.ale / 2);
+    api.minutes(NEEDS.drinkWarm.aleMinutes);
+    yes('and then nothing', api.view(9).drinkWarm === 0);
   }
 }
 
