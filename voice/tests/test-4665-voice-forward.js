@@ -25,6 +25,11 @@
        before the join go nowhere and close nothing.
     6. /health counts where they went.
 
+  A case that goes to the wrong people also prints how old the positions
+  were when its packet went, on both sides (#7906): the service drops a
+  position older than 3 s, and once one run on a Windows share sent two
+  packets to nobody with no way to tell which side the time went on.
+
   VOICE_SERVER points it at another copy of voice-server.js, which is how it
   was shown to fail on the code before #4665. Writes only to a temp folder,
   on a loopback port the system hands out.
@@ -168,7 +173,13 @@ async function join(svc, profileId, name, voice) {
       if (m.t === 'peers') { c.roster = m; }
       if (m.t === 'pos' || m.t === 'moved') {
         const ownRow = m.who && m.who[c.profileId];
-        if (ownRow && ownRow.angleZ !== undefined) c.positionMark = ownRow.angleZ;
+        if (ownRow && ownRow.angleZ !== undefined) {
+          c.positionMark = ownRow.angleZ;
+          // The service's clock when it made the tick, and this one's when it
+          // came: the same machine, so the same clock (#7906).
+          c.markTickAt = Number(m.at) || 0;
+          c.markGotAt = Date.now();
+        }
       }
     };
     ws.onclose = () => { c.closed = true; };
@@ -204,6 +215,19 @@ function place(svc, angleZ = 0) {
   return post(svc, '/positions', { who: NAMES.map((n) => Object.assign({ name: n, angleZ }, ALL[n])) });
 }
 
+/* When the last placing and speaking happened, on this machine's clock, so a
+   case that goes to the wrong people says how old the positions were when
+   the packet went (#7906). The service treats a position older than 3 s as
+   gone (STALE_MS), so a packet sent 3 s or more after the positions were
+   posted reaches nobody; these say which side the time went on. */
+const timing = { postedAt: 0, tickAt: 0, gotAt: 0, sentAt: 0 };
+function timingLine() {
+  const ms = (t) => (t ? (t - timing.postedAt) + ' ms' : 'never');
+  return 'positions posted at 0 ms; the service made the tick that carried them at ' + ms(timing.tickAt) +
+         ', this harness had it at ' + ms(timing.gotAt) + ', sent the packet at ' + ms(timing.sentAt) +
+         ' and read who heard it at ' + ms(Date.now());
+}
+
 let positionMark = 0;
 async function placeBeforeSpeaking(svc, speaker) {
   // The /positions response only confirms receipt. The next position tick
@@ -212,10 +236,17 @@ async function placeBeforeSpeaking(svc, speaker) {
   const mark = ++positionMark;
   const deadline = Date.now() + 5000;
   do {
+    const postedAt = Date.now();
     if (await place(svc, mark) !== 204) throw new Error('Voice service refused the test positions');
     const refreshAt = Date.now() + 400;
     while (speaker.positionMark !== mark && Date.now() < refreshAt) await sleep(20);
-    if (speaker.positionMark === mark) return;
+    if (speaker.positionMark === mark) {
+      timing.postedAt = postedAt;
+      timing.tickAt = speaker.markTickAt;
+      timing.gotAt = speaker.markGotAt;
+      timing.sentAt = 0;
+      return;
+    }
   } while (Date.now() < deadline);
   throw new Error('No position tick before audio from ' + speaker.name);
 }
@@ -235,6 +266,7 @@ const OPUS = Buffer.from([0x78, 0x0b, 0xe4, 0x51, 0x9a, 0x00, 0xff, 0x3c, 0x81, 
 async function speak(svc, c, frames, expect) {
   await placeBeforeSpeaking(svc, c);
   for (const s of svc.socks) { s.got.length = 0; }
+  timing.sentAt = Date.now();
   for (const f of frames) { c.ws.send(f); }
   const want = svc.socks.filter((s) => (expect || []).indexOf(s.name) >= 0);
   const until = Date.now() + 3000;
@@ -244,7 +276,10 @@ async function speak(svc, c, frames, expect) {
 }
 function heardBy(got, want) {
   const ok = same(got, want);
-  if (!ok) { console.log('      heard by ' + (got.join(', ') || 'nobody') + ', not ' + (want.join(', ') || 'nobody')); }
+  if (!ok) {
+    console.log('      heard by ' + (got.join(', ') || 'nobody') + ', not ' + (want.join(', ') || 'nobody'));
+    console.log('      ' + timingLine());
+  }
   return ok;
 }
 
