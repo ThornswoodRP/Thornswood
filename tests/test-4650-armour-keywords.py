@@ -193,9 +193,11 @@ yes('K4 a field it does not know (DEST) stops the build',
                                                             lambda s, k: {}, ('master.esm', 0x101), 'test')))
 
 # ---- K5: the policy as committed.
-real = json.load(open(POLICY, encoding='utf-8')).get('armourMaterials', {})
+with open(POLICY, encoding='utf-8') as fh:
+    real = json.load(fh).get('armourMaterials', {})
 pieces = real.get('pieces', [])
-cfg = json.load(open(CONFIG, encoding='utf-8'))
+with open(CONFIG, encoding='utf-8') as fh:
+    cfg = json.load(fh)
 grouped = {k for c in cfg['categories'].values() if c.get('section') == '$TW_ARMOUR' for k in c['keywords']}
 yes('K5 the policy names the 55 pieces measured on 7 Dec 2026 (%d)' % len(pieces), len(pieces) == 55)
 yes('K5 each piece is named once', len({r['armour'].lower() for r in pieces}) == len(pieces))
