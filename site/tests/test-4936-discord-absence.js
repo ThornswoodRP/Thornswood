@@ -122,6 +122,15 @@ const invalid = [
         page.status === 200 && page.text.includes('That account is not in the Thornswood Discord.')
         && !page.text.includes('Thornswood could not ask Discord about that account'));
     }
+    {
+      // A staff gallery door asked with a hub cookie while Discord cannot be
+      // asked says that, not 'staff only', which would tell staff they are not
+      // staff (#1164, #4878).
+      const f = setup({ callerError: error(10004) });
+      const result = await request('/api/gallery/pending', f);
+      yes('a staff gallery door asked by a cookie while Discord is unavailable answers 503, not staff only',
+        result.status === 503 && result.json.why === 'could not ask Discord');
+    }
     const protectedCases = [
       ...invalid.map(([label, answer]) => ['member ' + label, { ownerError: answer, banError: error(10026) }]),
       ...invalid.map(([label, answer]) => ['ban ' + label, { ownerError: error(10007), banError: answer }]),
