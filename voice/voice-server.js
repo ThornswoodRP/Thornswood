@@ -1370,10 +1370,24 @@ class FrameInput {
   }
 }
 
+/*
+  THE MOST ONE MESSAGE MAY HOLD, in bytes, whether it comes as one frame or
+  as several (#5518). RFC 6455 section 5.4 lets a message be split into a
+  first frame and continuation frames, and the limit is on what the pieces
+  add up to, so splitting a message is no way past it. A message over it is
+  refused with 1009, "message too big" (section 7.4.1), as soon as a frame's
+  length says it would be, before its bytes are waited for or held.
+*/
+const MESSAGE_LIMIT = 1000000;
+
 class Sock {
   constructor(socket) {
     this.socket = socket;
     this.buf = new FrameInput();
+    // The pieces of a message that came split across frames, until its last
+    // piece (the one with FIN set) comes: { op, parts, size }, or null when
+    // no message is part way in. See the note in feed.
+    this.pending = null;
     this.onmessage = null;
     // One Opus packet a speaker sent, as a binary frame (#4665, AUDIO
     // THROUGH THE SERVICE). Set only while forwarding is on.
@@ -1547,6 +1561,14 @@ class Sock {
       sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode }));
   }
 
+  /* A close frame carrying code, then the socket closed. For a frame this
+     service will not read: 1002 a protocol error, 1009 a message too big
+     (RFC 6455 section 7.4.1). */
+  refuse(code, reason) {
+    this.socket.write(Buffer.from([0x88, 2, code >> 8, code & 0xff]));
+    this.close(reason);
+  }
+
   close(reason = 'closed') {
     live.delete(this);
     if (this.closed) return;
@@ -1579,7 +1601,7 @@ class Sock {
       if (this.buf.length < 2) return;
       const head = this.buf.peek(2);
       const b0 = head[0], b1 = head[1];
-      const op = b0 & 0x0f;
+      let op = b0 & 0x0f;
       const masked = (b1 & 0x80) !== 0;
       /*
         A frame from the client that is not masked ends the connection
@@ -1590,19 +1612,32 @@ class Sock {
         their own (voice/tests/test-backpressure.js, voice/tests/test-keepalive.js), so
         nothing that talks to this service sends one.
       */
-      if (!masked) {
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xea]));   // FIN+close, len 2, 1002
-        this.close('protocol');
-        return;
-      }
+      if (!masked) { this.refuse(1002, 'protocol'); return; }
+      /*
+        A frame this service cannot read ends the connection with 1002
+        (#5518), the way an unmasked one does. RFC 6455 section 5.2: the RSV
+        bits "MUST be 0 unless an extension is negotiated", and none is, and
+        "if an unknown opcode is received, the receiving endpoint MUST _Fail
+        the WebSocket Connection_". Both used to be read past, so the frame
+        went without a word and the connection stayed open.
+
+        A control frame (close, ping, pong) is one whole frame of at most 125
+        bytes (section 5.5). A ping of any other shape used to be refused
+        here already, before it could be echoed as a pong; a close or a pong
+        of that shape is the same error.
+
+        A message split across frames (section 5.4) is a first frame, text or
+        binary, with FIN clear, then continuation frames (opcode 0), the last
+        with FIN set; control frames may come between them, but no other
+        message may start until it ends. So a continuation with no message
+        part way in, or a new text or binary frame while one is, is the same
+        error.
+      */
+      if ((b0 & 0x70) !== 0 || (op > 0x2 && op < 0x8) || op > 0xa) { this.refuse(1002, 'protocol'); return; }
+      const fin = (b0 & 0x80) !== 0;
       let len = b1 & 0x7f;
-      // A control PING is one whole frame with at most125bytes (RFC6455§5.5).
-      // Reject invalid shapes before echoing them as a control PONG.
-      if (op === 0x9 && (!(b0 & 0x80) || len > 125)) {
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xea])); // protocol error1002
-        this.close('protocol');
-        return;
-      }
+      if (op >= 0x8 && (!fin || len > 125)) { this.refuse(1002, 'protocol'); return; }
+      if (op === 0x0 ? !this.pending : op <= 0x2 && this.pending) { this.refuse(1002, 'protocol'); return; }
 
       let off = 2;
 
@@ -1612,9 +1647,13 @@ class Sock {
       } else if (len === 127) {
         if (this.buf.length < 10) return;
         const big = this.buf.peek(10).readBigUInt64BE(2);
-        if (big > 1000000n) { this.close('frame_limit'); return; }
+        // Read as a BigInt first: a length past 2^53 is not a whole Number.
+        if (big > BigInt(MESSAGE_LIMIT)) { this.refuse(1009, 'frame_limit'); return; }
         len = Number(big); off = 10;
       }
+      // What this frame and the pieces before it of the same message come
+      // to (#5518). See the note over MESSAGE_LIMIT.
+      if ((op === 0x0 ? this.pending.size : 0) + len > MESSAGE_LIMIT) { this.refuse(1009, 'frame_limit'); return; }
 
       // Every frame here is masked: one that is not has closed it above.
       if (this.buf.length < off + 4 + len) return;
@@ -1675,6 +1714,30 @@ class Sock {
       // A pong is the answer to OUR ping. Nothing to do with it: it has
       // already done its job by crossing the proxy in both directions.
       if (op === 0xa) { this.pongRx++; continue; }
+
+      /*
+        A text or binary message, whole: one frame with FIN set, or the
+        pieces of one put back together once its last piece is in (#5518).
+        Before, FIN was never read: the first piece of a split text message
+        was parsed as JSON on its own and dropped when that failed, and every
+        continuation frame was read past as not text, so the message was
+        lost without a word. The pieces are this socket's own bytes (see the
+        note over FrameInput), so they are held as they are and copied once,
+        into the whole message, when the last one comes.
+      */
+      let message = body;
+      if (op === 0x0) {
+        const held = this.pending;
+        held.parts.push(body); held.size += body.length;
+        if (!fin) continue;
+        this.pending = null;
+        op = held.op;
+        message = Buffer.concat(held.parts, held.size);
+      } else if (!fin) {
+        this.pending = { op, parts: [body], size: body.length };
+        continue;
+      }
+
       /*
         A binary frame is one Opus packet a speaker sent (#4665). It is
         handed on here, in this same turn, and forwardAudio copies what it
@@ -1685,7 +1748,7 @@ class Sock {
       if (op === 0x2) {
         if (this.onaudio) {
           try {
-            this.onaudio(body);
+            this.onaudio(message);
           } catch (e) {
             console.log('[voice] closed a connection whose audio could not be handled: ' + (e && e.stack || e));
             this.close('handler');
@@ -1697,7 +1760,7 @@ class Sock {
       if (op !== 0x1) continue;                         // only text is used
 
       let msg = null;
-      try { msg = JSON.parse(body.toString('utf8')); } catch (e) { continue; }
+      try { msg = JSON.parse(message.toString('utf8')); } catch (e) { continue; }
       if (!msg || !this.onmessage) continue;
       if (msg.t === 'ping') this.appPingRx++;
       /*
