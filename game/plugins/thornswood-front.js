@@ -439,40 +439,34 @@
   }
 
   /*
-    READ OFF THE GAME'S THREAD (#4765).
+    READ OFF THE GAME'S THREAD (#4765, #8344).
 
-    Every sp.on('update') handler runs on the game's thread between frames.
-    readText waits there for the disk, and a busy disk (antivirus, a download,
-    the launcher writing beside it) holds the frame with it. That is fine for
-    a read made once at load, and wrong for one made every few seconds for
-    the whole session, which is what the join pass sender and the join token
-    watch did.
+    Every sp.on('update') and sp.on('tick') handler runs on the game's thread
+    between frames. readText waits there for the disk, and a busy disk
+    (antivirus, a download, the launcher writing beside it) holds the frame
+    with it. That is fine for a read made once, and wrong for one made every
+    second or every few seconds, which is what the join pass sender, the join
+    token watch and the line at the menu did.
 
     So a handler that reads again and again asks one of these instead.
-    read() starts fs.readFile on each path in turn. Node does the reading on
-    its own thread pool and answers through the libuv loop, which the fork's
-    SkyrimPlatform runs once per update before any handler (JsTick calls
-    JsEngine::Tick, which calls uv_run with UV_RUN_NOWAIT in
-    NodeInstance::Tick), so the texts land a few frames later and take()
-    hands them over once, trimmed, '' for a file that is not there. One read
-    is out at a time: read() while one is out does nothing, and the handler
+    read() hands each path in turn to sp.readFileInBackground, which the
+    fork's SkyrimPlatform reads on a worker thread and answers on a later
+    tick (FileReadApi, BackgroundFileReads.h). Tick fires at the main menu as
+    well as in the world, so the same reader serves both. take() hands the
+    texts over once, trimmed, '' for a file that is not there. One read is
+    out at a time: read() while one is out does nothing, and the handler
     asks again on its next turn, as it always did.
 
-    The voice plugin reads the launcher's status and port files the same way
-    (readChannelAsync in thornswood-voice.js).
-
-    Only update runs the loop. At the main menu SkyrimPlatform fires tick and
-    not update, and nothing there runs uv_run, so a read started from a tick
-    handler would not land until the world was up. The menu's reads stay
-    readText for that reason, until the fork runs the loop on tick (#8344).
+    Not fs.readFile: that answers through Node's loop, which SkyrimPlatform
+    runs only at the start of an update, so at the menu it never answers.
   */
   function backgroundReader(paths) {
     let out = false;
     let landed = null;
     function readFrom(i, texts) {
       if (i >= paths.length) { out = false; landed = texts; return; }
-      require('fs').readFile(paths[i], 'utf8', function (err, raw) {
-        texts.push(err ? '' : String(raw).trim());
+      sp.readFileInBackground(paths[i], function (text) {
+        texts.push(typeof text === 'string' ? text.trim() : '');
         readFrom(i + 1, texts);
       });
     }
@@ -480,8 +474,9 @@
       read: function () {
         if (out) { return; }
         out = true;
-        // A throw here is the call itself refused (no fs, a bad path), which
-        // the handler's guard logs; it leaves nothing out.
+        // A throw here is the call itself refused (a bad path, an engine
+        // without the reader), which the handler's guard logs; it leaves
+        // nothing out.
         try { readFrom(0, []); } catch (e) { out = false; throw e; }
       },
       take: function () {
@@ -845,8 +840,7 @@
     for (const t of texts) { if (t) { return t; } }
     return '';
   }
-  // On the game's thread, so only where it is once (an ask, a page load) or
-  // at the menu, where a background read would not land (backgroundReader).
+  // On the game's thread, so only where it is once: an ask, a page load.
   function joinToken() {
     for (const p of TOKEN_FILES) {
       const raw = readText(p).trim();
@@ -872,9 +866,17 @@
   function askToken(id) {
     id = Number(id) || 0;
     if (id <= 0) { return; }
+    askTokenOver(id, tokenWant !== id ? joinToken() : tokenBeforeAsk);
+  }
+  /*
+    The ask itself, with what the token file holds now (onDisk), for a caller
+    that has just read it in the background (the line at the menu, #8344).
+  */
+  function askTokenOver(id, onDisk) {
+    if (id <= 0) { return; }
     // Keep this baseline across retries of the same pending ask: a fetch
     // may have completed just before the next retry writes its request.
-    if (tokenWant !== id) { tokenBeforeAsk = joinToken(); }
+    if (tokenWant !== id) { tokenBeforeAsk = onDisk; }
     tokenWant = id;
     let wrote = false;
     for (const d of ['Data/Platform/', '../Profile/']) {
@@ -1576,6 +1578,7 @@
   let lineId = 0;          // the profile waiting in line, 0 for nobody
   let lineSince = 0;
   let lineTickAt = 0;
+  const lineRead = backgroundReader(TOKEN_FILES.concat([LINE_PASS_FILE]));
   let lineSaidAt = 0;
   let linePassAt = 0;
   let linePassSent = '';
@@ -1670,14 +1673,21 @@
       lineGo(id, 'the server took more than ' + (LINE_ASK_MS / 1000) + 's to say whether there is a seat, ' +
                  'so the pick goes and the server judges it');
     }
-    if (!lineId || now - lineTickAt < 1000) { return; }
-    lineTickAt = now;
+    if (!lineId) { return; }
+    // The token and the pass, read in the background once a second
+    // (backgroundReader, #8344); the rest goes the tick they land.
+    if (now - lineTickAt >= 1000) {
+      lineTickAt = now;
+      lineRead.read();
+    }
+    const texts = lineRead.take();
+    if (!texts) { return; }
 
     // The relay needs this character's own voice join token, which the
     // launcher mints when asked (#1322).
-    const tok = joinToken();
+    const tok = firstToken(texts.slice(0, TOKEN_FILES.length));
     if (!tok || tokenProfile(tok) !== lineId) {
-      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askToken(lineId); }
+      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askTokenOver(lineId, tok); }
       if (!lineToldLauncher && now - lineSince > 5000) {
         lineToldLauncher = true;
         T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' +
@@ -1713,7 +1723,7 @@
 
     // The pass when it is new and every minute, as the world does (#937), so
     // a staff role can be seated ahead of the line and a required pass is on hand.
-    const pass = readText(LINE_PASS_FILE).trim();
+    const pass = texts[TOKEN_FILES.length];
     const passOk = /^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(pass) && passProfile(pass) === lineId;
     if (passOk && (early || pass !== linePassSent || now - linePassAt >= LINE_PASS_EVERY_MS)) {
       linePassSent = pass;
