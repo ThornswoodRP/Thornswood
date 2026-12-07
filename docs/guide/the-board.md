@@ -327,7 +327,9 @@ and then the merge writes the `Fixed by` line on the issue that the main
 Ship closes it with; or `More to come on #N: <what is left>` when the issue
 needs more work after this, and it stays open. A finished fix nobody would
 notice can still say `Closes #N` instead. Lines inside an HTML comment or a
-fenced block say nothing, and the engine pin's pull request is not asked.
+fenced block say nothing, and the engine pin's pull request is not asked:
+the fork's own check asks each fork pull request instead, with the same
+three lines written `Thornswood #N` (#8339), and the pin copies them over.
 When it is red, edit the body; the edit runs it again.
 To run it on a body before you push:
 `python bot\pr_tasks.py --file <the body, saved as a file>`.
