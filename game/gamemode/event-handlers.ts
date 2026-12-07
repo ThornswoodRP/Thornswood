@@ -393,7 +393,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       try { deadIsPerson = Number(mp.get(actorId, 'profileId')) > 0; } catch (e) { deadIsPerson = false; }
       var killerIsPerson = 0;
       try { killerIsPerson = Number(mp.get(kid, 'profileId')) > 0; } catch (e) { killerIsPerson = false; }
-      if (!deadIsPerson && killerIsPerson) {
+      // A pet or a stray waiting in its den is nobody's kill (#8109): one
+      // that comes back would otherwise be credit on a loop.
+      var deadIsPet = false;
+      try { deadIsPet = !!(globalThis.__thornswoodPets && globalThis.__thornswoodPets.isPet(actorId)); } catch (e) { deadIsPet = false; }
+      if (!deadIsPerson && killerIsPerson && !deadIsPet) {
         var ch = globalThis.__thornswoodCharacter;
         var st = (ch && ch.stateOf) ? ch.stateOf(kid) : null;
         if (st && st.prof === 'warrior' && st.half) {

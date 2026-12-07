@@ -59,6 +59,7 @@ const SHIPPED = {
   'guild-sites.json': 'the ten guild sites, from the repository',
   'merchant-traders.json': 'the merchant table, from the repository',
   'furniture.json': 'the furniture catalog and its staff numbers, from the repository (#2679)',
+  'dungeon-tiers.json': 'the dungeons with a pick of tiers, their rooms and copies, from the repository (#8101), naming nobody',
 };
 
 function scan(text) {
