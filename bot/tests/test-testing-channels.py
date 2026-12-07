@@ -51,6 +51,10 @@ This holds:
  10. A post in #test-tasks or #dev-test-tasks whose issue GitHub deleted
      comes down (#5197): the deleted issue is in no list, so #test-tasks reads
      each post's issue it did not list, and #dev-test-tasks asks once an hour.
+ 11. A refused Main test task is read again when what refused it changes,
+     and a post gone from Discord while its record stays is made again
+     while its test task stands (#8128): heard deleted while the bot is up,
+     or missing from the forum's list on the first pass after a start.
 
 The real bot module is imported. Discord and GitHub are stand-ins that
 count what is asked of them. Never connects to anything.
@@ -2064,27 +2068,25 @@ try:
 
     real_open = bot.urllib.request.urlopen
     bot.urllib.request.urlopen = lambda req, timeout=None: (wrote.append(req.full_url), _Answer())[1]
-    token = os.environ.get('GITHUB_TOKEN')
-    os.environ['GITHUB_TOKEN'] = 'stand-in'
+    real_token = bot.github_token
+    bot.github_token = lambda *a, **k: 'stand-in'
     try:
         bot.github_say(2216, 'x')
         bot.github_file('t', 'b', [])
     finally:
         bot.urllib.request.urlopen = real_open
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        bot.github_token = real_token
     yes('  and its comments and new issues go to the name it has now',
         wrote == [bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues/2216/comments',
                   bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues'])
     # The App's token from the box admin service (#5184, Patrick's A of 1 Nov).
     tf = os.path.join(TMP, 'github-token.json')
     t0 = 1793502400  # 2026-11-01T03:06:40Z
+    # The old fine-grained GITHUB_TOKEN expired and is never read (#6073).
     os.environ['GITHUB_TOKEN'] = 'github_pat_old'
     try:
-        yes('no token file: the bot uses GITHUB_TOKEN',
-            bot.github_token(tf, t0) == 'github_pat_old' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
+        yes('no token file: no token, and the old GITHUB_TOKEN is not read',
+            bot.github_token(tf, t0) == '' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
         with open(tf, 'w', encoding='utf-8') as f:
             json.dump({'token': 'ghs_app', 'expires_at': '2026-11-01T04:06:40Z'}, f)
         del said[:]
@@ -2094,19 +2096,16 @@ try:
             [x for x in said if 'github:' in x] == ["github: the App's token from " + tf] and not any('ghs_app' in x for x in said))
         bot.github_token(tf, t0)
         yes('  (said once while it stays the same)', len([x for x in said if 'github:' in x]) == 1)
-        yes('  one with under two minutes left is not used',
-            bot.github_token(tf, t0 + 3600 - 60) == 'github_pat_old' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+        yes('  one with under two minutes left is not used, and nothing stands in for it',
+            bot.github_token(tf, t0 + 3600 - 60) == '' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+        yes('  and the log says why there is none',
+            any(x.startswith('github: ') and x.endswith(', so no token') for x in said))
         with open(tf, 'w', encoding='utf-8') as f:
             f.write('{half')
         yes('  a file that will not read is not used, and why names no token',
-            bot.github_token(tf, t0) == 'github_pat_old' and 'will not read' in bot._token_from_file(tf, t0)[1])
-        os.environ['GITHUB_TOKEN'] = ''
-        yes('  with neither there is no token', bot.github_token(tf, t0) == '')
+            bot.github_token(tf, t0) == '' and 'will not read' in bot._token_from_file(tf, t0)[1])
     finally:
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        os.environ.pop('GITHUB_TOKEN', None)
         bot._TOKEN_SAID['line'] = ''
     yes('  and the bot can say which kind of token it has, never the token',
         [bot.github_token_kind(t) for t in
@@ -2758,6 +2757,232 @@ for archive in (300, 1000):
     tp = run(bot.test_tasks_once(forums['test-tasks'], st, gh_paged, me_id=me.id))[0]
     yes('  a pass that makes no new post lists no archive at all',
         tp == [] and again['lists'] == 0)
+
+# #8128: a post refused for a rule that rests on something outside the issue
+# is read again when that changes, though the issue does not. On 6 Dec, 44
+# Main test tasks were still refused as "not in the latest main release" long
+# after a main Release carried their fixes (#6711 among them): the read mark
+# was the issue's update time, which a Release does not move.
+RELEASES = [{'tag_name': 'main-build-1', 'draft': False}]
+IN_MAIN = {}                      # (tag, sha) -> compare status
+
+
+def gh8128(url):
+    path = url.split('?')[0]
+    if path.endswith('/releases'):
+        ASKED.append(url)
+        return RELEASES
+    if '/pulls/' in path:
+        ASKED.append(url)
+        return {'merge_commit_sha': 'sha-%s' % path.rsplit('/', 1)[1]}
+    if '/compare/' in path:
+        ASKED.append(url)
+        tag, sha = path.split('/compare/')[1].split('...')
+        return {'status': IN_MAIN.get((tag, sha), 'diverged')}
+    return gh(url)
+
+
+def merged_pr(num, pr):
+    TIMELINE[num] = [{'event': 'cross-referenced', 'source': {'issue': {
+        'number': pr, 'state': 'closed', 'title': 'The fix', 'html_url': '',
+        'pull_request': {'merged_at': '2026-11-29T00:00:00Z'}}}}]
+
+
+said8128 = []
+st8128 = {'since': '2026-01-01T00:00:00Z'}
+
+
+def pass8128():
+    bot.POST_RULES = True
+    try:
+        return run(bot.test_tasks_once(tf, st8128, gh8128, me_id=me.id,
+                                       say=lambda n, t: said8128.append((n, t))))
+    finally:
+        bot.POST_RULES = False
+
+
+COMMENTS[6711] = [task('A blank mold stamps at your door', 'Main',
+                       '1. Stamp a blank key mold at your door.',
+                       'What should happen: you get the key.')]
+COMMENTS[6711][0]['created_at'] = tick()
+merged_pr(6711, 7101)
+issue(6711, 'Mold at a door', ['Main Findings'], state='closed', reason='completed',
+      closed_at=tick())
+posted = pass8128()[0]
+yes('8128: a Main test task whose fix no main Release carries is refused and '
+    'the issue told so',
+    6711 not in posted and [n for n, _t in said8128].count(6711) == 1
+    and 'not in the latest main release' in dict(said8128)[6711]
+    and st8128['refused_main'].get('6711') == 'main-build-1')
+before = comments_read()
+posted = pass8128()[0]
+yes('  a pass with no new main Release does not read the issue again',
+    6711 not in posted and comments_read() == before)
+RELEASES.insert(0, {'tag_name': 'main-build-2', 'draft': False})
+IN_MAIN[('main-build-2', 'sha-7101')] = 'behind'
+posted = pass8128()[0]
+yes('  once a newer main Release carries the fix, the next pass posts it, the '
+    'issue untouched, and says nothing more on the issue',
+    posted == [6711] and '6711' in st8128['tasks']
+    and 'A blank mold stamps at your door' in [th.name for th in tf.threads]
+    and [n for n, _t in said8128].count(6711) == 1
+    and '6711' not in st8128['refused_main']
+    and 'main:6711' not in st8128['refused'])
+
+RELEASES.insert(0, {'tag_name': 'main-build-3', 'draft': False})
+COMMENTS[6712] = [task('Sleep in a rented bed', 'Main', '1. Rent a bed.',
+                       'What should happen: you sleep.')]
+COMMENTS[6712][0]['created_at'] = tick()
+merged_pr(6712, 7102)
+issue(6712, 'Beds', ['Main Findings'], state='closed', reason='completed',
+      closed_at=tick())
+pass8128()
+RELEASES.insert(0, {'tag_name': 'main-build-4', 'draft': False})
+posted = pass8128()[0]
+yes('  a newer main Release still without the fix is read again once, '
+    'refused again without a second comment, and remembered against it',
+    6712 not in posted and [n for n, _t in said8128].count(6712) == 1
+    and st8128['refused_main'].get('6712') == 'main-build-4')
+
+# The same for a title another issue's post holds: when that post goes, the
+# refused one goes up, though its own issue did not change.
+for n, title in ((6720, 'Ring the shared bell'), (6721, 'Ring the shared bell')):
+    COMMENTS[n] = [task(title, 'Main', '1. Ring it.', 'What should happen: it rings.')]
+    COMMENTS[n][0]['created_at'] = tick()
+    merged_pr(n, n + 1000)
+    IN_MAIN[('main-build-4', 'sha-%d' % (n + 1000))] = 'behind'
+    issue(n, 'Bell %d' % n, ['Main Findings'], state='closed', reason='completed',
+          closed_at=tick())
+posted = pass8128()[0]
+yes('8128: of two issues with one title, the second is refused as a duplicate',
+    posted == [6720] and [n for n, _t in said8128].count(6721) == 1
+    and 'Duplicates:' in dict(said8128)[6721])
+COMMENTS[6720][0]['body'] = 'Taken back: the bell is not for testers.'
+bump(6720)
+posted = pass8128()[0] + pass8128()[0]
+yes('  when the first one\'s post is taken back, the second goes up with its '
+    'issue untouched, once',
+    posted == [6721] and '6721' in st8128['tasks'] and '6720' not in st8128['tasks'])
+
+# #8223: the merge an issue's comments name as its fix counts, as
+# Close-ShippedIssues.ps1 reads it: a staff member's "Fixed by" line (#4890's,
+# and #7689's, whose engine fix reached main through a pin pull request) and
+# done-on-merge.yml's comment. Before, with no pull request or commit
+# mentioning the issue, the fix was "not in the latest main release" for good.
+TAG8223 = RELEASES[0]['tag_name']
+
+
+def fixed_by(sha, pr, who='MEMBER'):
+    return {'body': 'Fixed by %s (pull request #%d).\n\nChecked by hand.' % (sha, pr),
+            'author_association': who, 'user': {'login': 'someone'}, 'created_at': tick()}
+
+
+for n, title, said in (
+        (8301, 'Accept with a full list', fixed_by('d7ef4f4d80f0', 5433)),
+        (8302, 'Move an item after a change', fixed_by('E69C3330649A6B5B68B8FCEF18C308C757F00312', 8069)),
+        (8303, 'Brew a draught', {
+            'body': 'Pull request #8100 merged (432ee1bb822b), so this is in Merged.\n\n'
+                    '_Done on merge, .github/workflows/done-on-merge.yml_',
+            'author_association': 'CONTRIBUTOR', 'user': {'login': 'github-actions[bot]'},
+            'created_at': tick()}),
+        (8304, 'Ring a strangers bell', fixed_by('aaaabbbbcccc', 8101, who='NONE'))):
+    COMMENTS[n] = [said, task(title, 'Main', '1. Do it.', 'What should happen: it works.')]
+    issue(n, 'Fix %d' % n, ['Main Findings'], state='closed', reason='completed',
+          closed_at=tick())
+for sha in ('d7ef4f4d80f0', 'e69c3330649a6b5b68b8fcef18c308c757f00312', '432ee1bb822b', 'aaaabbbbcccc'):
+    IN_MAIN[(TAG8223, sha)] = 'behind'
+posted = pass8128()[0]
+yes('8223: a fix named only by a staff Fixed by line, short or long, upper or '
+    'lower case, and one named only by done-on-merge\'s comment, both in the '
+    'newest main Release, are posted',
+    8301 in posted and 8302 in posted and 8303 in posted
+    and not [n for n, _t in said8128 if n in (8301, 8302, 8303)])
+yes('  a Fixed by line from outside the team names no fix, so its task is '
+    'refused as not in main',
+    8304 not in posted and [n for n, _t in said8128].count(8304) == 1
+    and 'not in the latest main release' in dict(said8128)[8304])
+
+# #8128: a post that is gone from Discord while its record stays is noticed,
+# and made again while its test task stands. On 21 Nov at 8:00 PM, 54 Main
+# test task posts were deleted under the bot's token, not by its pass, and
+# the records the pass kept said they were up until 6 Dec.
+def by_hand(forum, title):
+    th = [t for t in forum.threads if t.name == title][0]
+    forum.threads.remove(th)
+    del forum.guild.threads[th.id]
+    return th
+
+
+LOGGED = []
+for tag in ('main-build-3', 'main-build-4'):
+    IN_MAIN[(tag, 'sha-7101')] = 'behind'     # a later Release still carries it
+real_log = bot.bot_forums.log
+bot.bot_forums.log = lambda *a: (LOGGED.append(' '.join(map(str, a))), real_log(*a))
+gone = by_hand(tf, 'A blank mold stamps at your door')
+posted = pass8128()[0]
+yes('8128: a post deleted by hand while the bot was up is not seen by a pass '
+    'that heard nothing of it',
+    posted == [] and st8128['tasks']['6711']['thread_id'] == gone.id)
+bot.bot_forums._LISTED.clear()          # the bot starts again
+before = comments_read()
+posted = pass8128()[0]
+again = [t for t in tf.threads if t.name == 'A blank mold stamps at your door']
+yes('  the first pass after a start finds it gone from the forum\'s list, '
+    'reads its issue again and makes the post again, once',
+    posted == [6711] and len(again) == 1 and again[0].id != gone.id
+    and st8128['tasks']['6711']['thread_id'] == again[0].id
+    and comments_read() == before + 1
+    and any('the post for #6711 is gone from Discord' in line for line in LOGGED))
+listed = counted(tf)
+posted = pass8128()[0]
+yes('  a later pass of the same start does not list the forum again',
+    posted == [] and listed['lists'] == 0)
+
+gone = by_hand(tf, 'A blank mold stamps at your door')
+bot.thread_deleted(tf.id, gone.id)      # what on_raw_thread_delete hands over
+posted = pass8128()[0]
+yes('  a deletion the bot hears while it is up is made good on the next pass',
+    posted == [6711]
+    and len([t for t in tf.threads if t.name == 'A blank mold stamps at your door']) == 1)
+
+COMMENTS[6721].append({'body': 'Checked: passed', 'created_at': tick()})
+gone = by_hand(tf, 'Ring the shared bell')
+bot.thread_deleted(tf.id, gone.id)
+posted = pass8128()[0]
+yes('  a gone post whose test task was checked and passed is forgotten, not '
+    'made again',
+    posted == [] and '6721' not in st8128['tasks']
+    and 'Ring the shared bell' not in [t.name for t in tf.threads])
+
+mold = [t for t in tf.threads if t.name == 'A blank mold stamps at your door'][0]
+COMMENTS[6711][0]['body'] = 'Taken back: the mold is not for testers.'
+bump(6711)
+removed = pass8128()[2]
+bot.thread_deleted(tf.id, mold.id)      # the bot's own delete, heard after it
+posted = pass8128()[0]
+yes('  a post the pass took down itself is not made again when its deletion '
+    'is heard',
+    removed == [6711] and posted == [] and '6711' not in st8128['tasks']
+    and 'A blank mold stamps at your door' not in [t.name for t in tf.threads])
+bot.bot_forums.log = real_log
+
+# The same in #dev-test-tasks, which reads only the issues GitHub says
+# changed: a gone post's issue is read there by itself.
+dfx = bot._channel_named(g, 'dev-test-tasks', ('forum',))
+dsx = {'dev_since': tick()}          # only what follows is read
+COMMENTS[6730] = [task('Stamp a mold with dev commands', 'Dev', '1. Use /mold.',
+                       'What should happen: a mold.')]
+issue(6730, 'Mold dev check', ['Dev Findings'])
+posted = run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))[0]
+issue(6731, 'Another change', ['bug'])     # the changed list moves past #6730
+run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))
+gone = by_hand(dfx, 'Stamp a mold with dev commands')
+bot.thread_deleted(dfx.id, gone.id)
+posted2 = run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))[0]
+yes('8128: a #dev-test-tasks post deleted by hand is made again on the next '
+    'pass, though its issue did not change',
+    posted == [6730] and posted2 == [6730] and dsx['dev_seen'] > ISSUES[6730]['updated_at']
+    and len([t for t in dfx.threads if t.name == 'Stamp a mold with dev commands']) == 1)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print('')

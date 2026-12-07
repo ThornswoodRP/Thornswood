@@ -292,7 +292,8 @@ proc.run(20000);
 
 // The trade window is sent at each arrival as the server holds it (#5464).
 const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thornswoodPartyAt',
-               'thornswoodSocialView', 'thornswoodSky', 'thornswoodRecipeCounts', 'thornswoodTrade'];
+               'thornswoodSocialView', 'thornswoodSocialJournals', 'thornswoodSky', 'thornswoodRecipeCounts',
+               'thornswoodTrade'];
 // Records whose at is a stamp that a login moves on purpose: the alchemy
 // lesson goes out under a new stamp so the game is taught it again at each
 // arrival (#3480), and the pack's spoil clock looks at the pack at a login
@@ -371,8 +372,8 @@ function check(way, before, claims, back, away) {
     if (!same(before[k], after[k])) { moved.push(k); }
   });
   const ch = Object.assign({}, after.thornswoodCharacter), cb = Object.assign({}, before.thornswoodCharacter);
-  // The panel, and asked, the stamp a redraw of it carries (#1730), are the view.
-  delete ch.panel; delete cb.panel; delete ch.asked; delete cb.asked;
+  // The panel, and sent, the mark each write of it carries (#1730, #4785), are the view.
+  delete ch.panel; delete cb.panel; delete ch.sent; delete cb.sent;
   if (!same(ch, cb)) { moved.push('thornswoodCharacter (outside its panel)'); }
   yes(way + ' X nothing else of theirs moved' + (moved.length ? ': ' + moved.join(', ') : ''), !moved.length);
 }

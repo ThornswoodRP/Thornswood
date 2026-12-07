@@ -45,6 +45,8 @@ namespace Thornswood {
         bool ownFirst, madeOwn;
         string ProfileDir => Paths.ProfileDir;
         static void Say(string text) { Console.WriteLine(text); }
+        // InstallSteps.Links counts a file's names; these fixtures make no hard links.
+        static int Links(string path) => 1;
         static Exception Die(string text) => new InvalidOperationException(text);
         static int WritesUntilFailure;
         static void BeforeOwnershipWrite() {

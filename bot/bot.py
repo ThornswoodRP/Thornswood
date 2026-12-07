@@ -28,7 +28,9 @@ What it does:
            python bot.py --post-task). #dev-test-tasks, a staff only forum
            in Staff, holds the test tasks whose comment says "Server: Dev":
            a measurement someone on dev has to take, open issue or closed,
-           and any posted by hand tagged Dev. The same read writes the
+           and any posted by hand tagged Dev. A playtester's or staff
+           member's check mark or cross on a post is written on its issue
+           as Checked: passed or Checked: failed (#8126). The same read writes the
            site's Known Issues page (the #known-issues list) and its
            roadmap (the "roadmap:" labels) for the site to show (#3140).
            The channels get there once, by hand, with
@@ -111,12 +113,11 @@ Everything it needs is in env:
                    every half hour (#5184), default
                    C:\Thornswood-Admin\for-bot\github-token.json. Read at
                    each call; while it holds a token that has not ended, that
-                   is the token
-  GITHUB_TOKEN     the token used when that file has none: for the
-                   repository's issues, read and write: the rule comments and
-                   Report a problem (#3155) write. A secret, set only in
-                   bot.env.json. With neither, no #known-issues posts and no
-                   problems filed
+                   is the token, for the repository's issues, read and
+                   write: the rule comments and Report a problem (#3155)
+                   write. With none, no #known-issues posts and no problems
+                   filed. GITHUB_TOKEN in bot.env.json is no longer read
+                   (#6073)
   PROBLEM_LABELS   labels a filed problem gets, default Tester report,area: triage
   PROBLEM_CHANNEL  channel the Report a problem panel lives in, default
                    TEST_FINDINGS_CHANNEL
@@ -205,6 +206,7 @@ import bot_restarts  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
+import bot_marks  # noqa: E402,F401
 import bot_posts  # noqa: E402,F401
 import bot_moderation  # noqa: E402,F401
 import bot_heartbeat  # noqa: E402,F401

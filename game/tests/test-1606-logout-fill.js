@@ -77,8 +77,8 @@ const MIN = 60000;
       !/arrived: arrived/.test(code));
   yes('W2 the tick takes whoever has left out of here, so they arrive again',
       /for \(var h in here\) \{[\s\S]{0,200}online\.indexOf\(Number\(h\)\) === -1[\s\S]{0,40}delete here\[h\];/.test(code));
-  yes('W3 nothing new runs on a timer: the block still sets only the burn and the needs tick, and no timeout',
-      (code.match(/setInterval\(/g) || []).length === 2 && !/setTimeout\(/.test(code));
+  yes('W3 nothing new runs on a timer: the block sets only the burn, the needs tick and the fire measure (#6479), and no timeout',
+      (code.match(/setInterval\(/g) || []).length === 3 && !/setTimeout\(/.test(code));
   // The whole gamemode: nobody calls the old shape any more.
   const all = gm.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
   yes('W4 nothing outside the needs block calls arrived()',
