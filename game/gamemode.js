@@ -3745,7 +3745,7 @@ function mineOre(actorId, refrId, baseDesc) {
     // already says it in for the same fault.
     if (!addItem(actorId, seam.ore, yielded)) {
       const broken = 'The seam gives up ' + seam.name + ' and there is nothing in ' +
-                     'this load order to put in your hands. Say so in the dev channel.';
+                     'this load order to put in your hands. Tell staff with /helpme.';
       notify(actorId, broken);
       say(actorId, broken);
       return;
@@ -8062,7 +8062,7 @@ function collectFishTrap(actorId, refrId) {
     set.splice(i, 0, trap);
     try { mp.set(actorId, TRAP_PROPERTY, set); }
     catch (e4) { log('fish traps: a trap could not be put back for', actorId.toString(16) + ':', String(e4)); }
-    return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Say so in the dev channel.' };
+    return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Tell staff with /helpme.' };
   }
   if (got > 0) { economyGathered(actorId, caught.produce, got); }
   let raised = null;
@@ -8236,7 +8236,7 @@ function fish(actorId, refrId, baseDesc) {
   }
   if (!result.ok) {
     return 'There is ' + caught.name + ' here and nothing in this load order to ' +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   // A pearl bed's or a longfin water's catch is quest work, the quest's count.
   if (!selected) { economyGathered(actorId, caught.produce, got); }
@@ -8355,7 +8355,7 @@ function game(actorId, refrId, baseDesc) {
   const taken=stock.take(refrId,span,()=>!!produce && addItemsAtomic(actorId,[{item:produce,count:got}]));
   if (!taken.ok) {
     return 'There is ' + (hung.name || 'something') + ' here and nothing in this load order to ' +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   economyGathered(actorId, produce, got);
   const rank = creditWork(actorId, who.verb);
@@ -8457,7 +8457,7 @@ function churn(actorId, refrId, baseDesc) {
   // being in the load order, and it says so the way the seams and racks do.
   if (!addItem(actorId, ITEMS.butter, 1)) {
     return 'There is Butter here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.butter, 1);
@@ -8515,7 +8515,7 @@ function collectEgg(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.chickenEgg, 1)) {
     return "There is a Chicken's Egg here and nothing in this load order to " +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.chickenEgg, 1);
@@ -8554,7 +8554,7 @@ function hive(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.honeycomb, 1)) {
     return 'There is Honeycomb here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.honeycomb, 1);
@@ -8631,7 +8631,7 @@ function milk(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.milk, 1)) {
     return 'There is Milk here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.milk, 1);
@@ -8913,7 +8913,7 @@ function loot(actorId, refrId, baseDesc) {
   if (took.length === 0) {
     if (unloadable) {
       return 'This ' + body.name + ' should give something and there is nothing in ' +
-             'this load order to put in your hands. Say so in the dev channel.';
+             'this load order to put in your hands. Tell staff with /helpme.';
     }
     // A row whose gives list is empty. The pass leaves a body out of the table
     // altogether when its death item holds nothing certain, so this is a row
@@ -8922,13 +8922,13 @@ function loot(actorId, refrId, baseDesc) {
     return 'There is nothing on this ' + body.name + ' you know how to take yet.';
   }
 
-  if(unloadable) return 'This carcass has supplies missing from the load order. Say so in the dev channel.';
+  if(unloadable) return 'This carcass has supplies missing from the load order. Tell staff with /helpme.';
   const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
   if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
   for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
   const rank = creditWork(actorId, 'loot');
   const short = unloadable
-    ? ' The rest of it is not in this load order. Say so in the dev channel.' : '';
+    ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';
   return 'You take ' + saidInOrder(took) + ' off the ' + body.name + '.' + short +
          (rank ? ' ' + rank : '');
 }
@@ -9271,7 +9271,7 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       storageNo = prop.storageOpened(casterRefrId, refrId);
     } catch (e) {
       log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
-      storageNo = 'The server could not tell whose this is, so it stays shut. Say so in the dev channel.';
+      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
     }
     if (storageNo) {
       notify(casterRefrId, storageNo);
@@ -21863,7 +21863,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     if (grant ? !awardQuestCrop(actorId,refrId,baseDesc,crop,1,original,null,grant) : !clearPlot(refrId,original)) {
       return 'The ' + crop.name + ' will not come out of the ground. Try it again in a moment.';
@@ -22092,7 +22092,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     */
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     /*
       The sower's yield, then the season's share of it (#3144): a quarter more
@@ -25174,7 +25174,7 @@ module.exports = {
     toProfile(profileId, 'You claim ' + nameOf(building) + '. ' +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
-                      : 'The deed could not be handed over, so say so in the dev channel. ') +
+                      : 'The deed could not be handed over, so tell staff with /helpme. ') +
               (master ? masterHandedLine(building) + ' ' : '') +
               'Go in at least once every ' + lapseDays() + ' days or it goes back.');
     return true;
@@ -25270,12 +25270,12 @@ module.exports = {
          '(profile ' + pid + ')', handed ? 'with the deed' : 'and no deed could be handed over',
          master ? 'and master key no. ' + master : '');
     toProfile(profileId, 'You grant ' + nameOf(building) + ' to ' + whoName + '.' +
-              (handed ? ' The deed is in their pack.' : ' The deed could not be handed over, so say so in the dev channel.') +
+              (handed ? ' The deed is in their pack.' : ' The deed could not be handed over, so tell staff with /helpme.') +
               (how.as === 'staff' ? ' It is in the staff log.' : ''));
     toProfile(pid, by + ' grants you ' + nameOf(building) + '. ' +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
-                      : 'The deed could not be handed over, so say so in the dev channel. ') +
+                      : 'The deed could not be handed over, so tell staff with /helpme. ') +
               (master ? masterHandedLine(building) + ' ' : '') +
               'Go in at least once every ' + lapseDays() + ' days or it goes back.');
     redrawPanel(actorId);
@@ -26191,7 +26191,7 @@ module.exports = {
     } else if (giveNamed(owner.actorId, MOLD, moldLabel(building, moldCut + 1))) {
       pressedMold(building, moldCut + 1);
     } else {
-      toProfile(profileId, 'The mold could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The mold could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('a mold for', nameOf(building), 'was cut for', held.name);
@@ -26455,7 +26455,7 @@ module.exports = {
     }
     if (!giveNamed(actorId, KEY, keyLabel(building))) {
       addItem(actorId, KEY_INGOT, 1);
-      toProfile(profileId, 'The key could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The key could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('a key to', nameOf(building), 'was cut');
@@ -26661,7 +26661,7 @@ module.exports = {
     var no = issueMaster(owner.actorId, building, held);
     if (!no) {
       addItem(actorId, KEY_INGOT, MASTER_INGOTS);
-      toProfile(profileId, 'The master key could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The master key could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('master key no.', no, 'to', nameOf(building), 'was cut at a forge for', held.name);
@@ -31634,7 +31634,7 @@ module.exports = {
     var p = c.n.parcel;
     if (!p || typeof p !== 'object' || !p.entry || !(Number(p.count) > 0)) {
       plog('a parcel in', c.hold, (c.at + 1), 'holds nothing to hand over');
-      return 'That parcel holds nothing the server can hand over. Say so in the dev channel.';
+      return 'That parcel holds nothing the server can hand over. Tell staff with /helpme.';
     }
     var give = recoverPropertyItem(Object.assign({}, p.entry, { count: Number(p.count) }));
     if (!give) { return 'The parcel holds something unavailable. You still have it.'; }
@@ -31970,7 +31970,7 @@ module.exports = {
     // The haul fee and the cut are the company's terms (#512, #2695), apart from the board's job fee.
     var co = g.__thornswoodCompany;
     if (!co || typeof co.haulFee !== 'function' || typeof co.stampHaul !== 'function') {
-      toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Say so in the dev channel.');
+      toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Tell staff with /helpme.');
       return true;
     }
     var fee = co.haulFee();
@@ -32074,7 +32074,7 @@ module.exports = {
     var pay = Math.floor(Number(n.pay)) || 0;
     var tenth = haulTenth(pay, n);
     if (tenth === null) {
-      toProfile(profileId, 'The company\'s terms are not loaded on this server, so nothing was paid. Say so in the dev channel.');
+      toProfile(profileId, 'The company\'s terms are not loaded on this server, so nothing was paid. Tell staff with /helpme.');
       return true;
     }
     var got = pay - tenth;
@@ -33392,7 +33392,7 @@ module.exports = {
   function endFarm(profileId, byStaff) {
     var F = g.__thornswoodFarming;
     if (!F || typeof F.giveUp !== 'function') {
-      return { ended: false, line: 'Farming is not running on this server right now. Say so in the dev channel.' };
+      return { ended: false, line: 'Farming is not running on this server right now. Tell staff with /helpme.' };
     }
     var r = F.giveUp(profileId);
     if (!r.had) { return { ended: false, line: 'You hold no farm, so there is nothing to give up.' }; }
@@ -35020,7 +35020,7 @@ module.exports = {
     var prop = g.__thornswoodProperty;
     if (!prop || typeof prop.payFare !== 'function') {
       plog('a ride was asked for and the hold ledger is not loaded');
-      return answer('The hold\'s ledger is not running on this server, so nobody rides. Say so in the dev channel.', from);
+      return answer('The hold\'s ledger is not running on this server, so nobody rides. Tell staff with /helpme.', from);
     }
     var rider = riderCheck(actorId, profileId);
     if (rider.line) { return answer(rider.line, from); }
@@ -35044,7 +35044,7 @@ module.exports = {
       moveTo(actorId, to);
     } catch (e) {
       plog('profile', profileId, 'could not be moved from', from.key, 'to', to.key + ':', e);
-      return answer('The ride did not go, and nothing was taken. Say so in the dev channel.', from);
+      return answer('The ride did not go, and nothing was taken. Tell staff with /helpme.', from);
     }
     var what = RIDE_LINES[from.line].what;
     var paid = prop.payFare(actorId, from.hold, price, from.name + ' to ' + to.name + ' by ' + what +
@@ -36687,7 +36687,7 @@ module.exports = {
         { type: 'form', desc: ask.desc }, [{ type: 'form', desc: mp.getDescFromId(actorId) }, false]);
     } catch (e) {
       dlog('Enter at', ask.desc, 'for', Number(actorId).toString(16), 'did not go:', String(e));
-      return { line: 'The door did not open. Say so in the dev channel.', close: true };
+      return { line: 'The door did not open. Tell staff with /helpme.', close: true };
     } finally {
       entering = null;
     }
@@ -38656,7 +38656,7 @@ return module.exports;
         // the manifest. Said, with what staff need to settle it by hand.
         slog('handed', JSON.stringify(out.entry), 'from', w.hold, 'to', String(actorId.toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
-        throw new Error('It is in your pack, but the ship\'s book could not be written. Say so in the dev channel.');
+        throw new Error('It is in your pack, but the ship\'s book could not be written. Tell staff with /helpme.');
       }
       return how === 'delivered' ? 'Collected.' : (how === 'taken' ? 'Taken.' : 'Taken back.');
     }
@@ -40717,7 +40717,7 @@ return module.exports;
       try { act('finish')(cart, out.out, receipt('credit')); } catch (eFinish) {
         clog('handed', JSON.stringify(out.entry), 'from', cart, 'to', String((Number(actorId) >>> 0).toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
-        throw new Error('It is in your pack, but the carts\' book could not be written. Say so in the dev channel.');
+        throw new Error('It is in your pack, but the carts\' book could not be written. Tell staff with /helpme.');
       }
       return out.entry;
     }
@@ -42584,7 +42584,7 @@ return module.exports;
     }
     var soc = g.__thornswoodSocial;
     if (!soc || !soc.findPerson || !soc.offer) {
-      return 'Asking somebody is not running on this server right now. Say so in the dev channel.';
+      return 'Asking somebody is not running on this server right now. Tell staff with /helpme.';
     }
     var found = soc.findPerson(words.join(' '));
     if (!found.actorId) { return found.why; }
@@ -42905,19 +42905,19 @@ return module.exports;
           if (prop.command(word, parts, actorId, profileId, toProfile, cmd)) { return true; }
         } catch (eProp) {
           clog('the property word', word, 'threw:', eProp);
-          toProfile(profileId, 'That did not work. Say which door you were at in the dev channel.');
+          toProfile(profileId, 'That did not work. Tell staff with /helpme and say which door you were at.');
           return true;
         }
       }
       if (word !== '/plant' && word !== '/claim' && word !== '/plot') {
         // Every other word here is the property block's alone, so there is no
         // farming answer to fall through to.
-        toProfile(profileId, 'Property is not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Property is not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       var farm = g.__thornswoodFarming;
       if (!farm || !farm.command) {
-        toProfile(profileId, 'Farming is not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Farming is not running on this server right now. Tell staff with /helpme.');
         clog('a farming word arrived and the farming block is not loaded:', word);
         return true;
       }
@@ -42925,7 +42925,7 @@ return module.exports;
         farm.command(word, parts, actorId, profileId, toProfile);
       } catch (eFarm) {
         clog('the farming word', word, 'threw:', eFarm);
-        toProfile(profileId, 'That did not work. Say what you were standing next to in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme and say what you were standing next to.');
       }
       return true;
     }
@@ -45277,7 +45277,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   function use(actorId, word) {
     var key = String(word || '').trim().toLowerCase();
     var ch = g.__thornswoodCharacter;
-    if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Say so in the dev channel.'; }
+    if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Tell staff with /helpme.'; }
     var s = ch.stateOf(actorId);
     var mine = held(s, takenOn(s, actorId));
     if (!key || key === 'list') { return listLine(actorId, mine); }
@@ -45300,7 +45300,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     }
     var paid = spend(actorId, m.stamina);
     if (paid === null) {
-      return 'Your stamina could not be read just now, so ' + m.name + ' did not start. Say so in the dev channel.';
+      return 'Your stamina could not be read just now, so ' + m.name + ' did not start. Tell staff with /helpme.';
     }
     if (!paid) {
       return m.name + ' takes ' + m.stamina + ' stamina, and you do not have it. Nothing happens.';
@@ -50679,7 +50679,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -50694,7 +50694,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
         log('/dungeon threw:', eDungeon);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -50709,7 +50709,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!accord) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { accord.command(word, parts, actorId, profileId, toProfile, cmd); } catch (eAccord) {
         log(word + ' threw:', eAccord);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -51186,7 +51186,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (word === '/maneuver') {
       var mvs = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodManeuvers;
       if (!mvs || !mvs.use) {
-        toProfile(profileId, 'Maneuvers are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Maneuvers are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       if (!needCharacter()) { return true; }
@@ -51228,7 +51228,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         it. See "beds" in the property block.
       */
       if (!beds || !beds.rest) {
-        toProfile(profileId, 'Beds are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Beds are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       var restSaid = beds.rest(actorId, Number(profileId) || 0);
@@ -62300,7 +62300,7 @@ module.exports = {
     if (!next) { return 'You no longer carry everything ' + dye.name + ' takes, so nothing steeped.'; }
     try { setPack(actorId, next); } catch (e) {
       hlog('could not write the pack of', Number(actorId).toString(16), 'for', dye.name + ':', e);
-      return 'The dye would not steep. Say so in the dev channel.';
+      return 'The dye would not steep. Tell staff with /helpme.';
     }
     hlog(auditPerson(actorId), 'steeped', dye.name);
     redraw(actorId);
@@ -62330,7 +62330,7 @@ module.exports = {
     var rgb = HAIR_DYE.mixColour(old, dye, made, Math.random);
     var next = rgb === null ? null : HAIR_DYE.withHairColour(stored, rgb);
     var guarded = next ? bodyShapeGuard(next) : null;
-    if (!guarded) { return { ok: false, why: 'That hair cannot be dyed. Say so in the dev channel.' }; }
+    if (!guarded) { return { ok: false, why: 'That hair cannot be dyed. Tell staff with /helpme.' }; }
     var pack = packOf(by);
     var used = HAIR_DYE.afterUse(pack, dye, LIST, dyeItemId());
     if (!used) { return { ok: false, why: 'You are not carrying ' + dye.name + '.' }; }
@@ -62339,7 +62339,7 @@ module.exports = {
     if (first && made !== null) {
       try { mp.set(target, MADE_PROPERTY, { c: made, at: Date.now() }); } catch (e4) {
         hlog('could not keep the made hair colour of', Number(target).toString(16) + ':', e4);
-        return { ok: false, why: 'The dye would not take. Say so in the dev channel.' };
+        return { ok: false, why: 'The dye would not take. Tell staff with /helpme.' };
       }
     }
     try { setPack(by, used); } catch (e) { return { ok: false, why: 'The dye would not come out of the pack.' }; }
@@ -62350,7 +62350,7 @@ module.exports = {
       try { setPack(by, pack); } catch (e3) {
         hlog('and could not put the dye back in the pack of', Number(by).toString(16) + ':', e3);
       }
-      return { ok: false, why: 'The dye would not take. Say so in the dev channel.' };
+      return { ok: false, why: 'The dye would not take. Tell staff with /helpme.' };
     }
     log('hair dye:', auditPerson(by), by === target ? 'dyed their own hair' : 'dyed the hair of ' + auditPerson(target),
         'with', dye.name + ',', 'from', hex6(old), 'to', hex6(rgb) +
@@ -62377,7 +62377,7 @@ module.exports = {
                                  Dye hair beside them: an offer they answer.
   */
   function command(parts, actorId) {
-    if (!LIST) { return 'Hair dye is not running on this server. Say so in the dev channel.'; }
+    if (!LIST) { return 'Hair dye is not running on this server. Tell staff with /helpme.'; }
     var verb = String(parts[1] || '').toLowerCase();
     if (verb === 'self') {
       var mine = byId(String(parts[2] || ''));
