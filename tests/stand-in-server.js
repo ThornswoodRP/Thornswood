@@ -112,6 +112,8 @@ const ENGINE_METHODS = [
   'setNamesKnownOnly', 'setKnownNames',
   // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
   'sheatheNpcWeapon',
+  // ThornswoodRP/skymp#258 (Thornswood #5814): two packs set together or neither.
+  'setInventoriesTogether',
   'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics'
@@ -869,6 +871,35 @@ function world(opts) {
     compareAndSetInventoryAndProperty: function (id, expected, receipt, next, sequence, profile, property) {
       if (!property || typeof property !== 'object') { throw new Error('property must be an object'); }
       return compareAndSet(id, expected, receipt, next, sequence, profile, property);
+    },
+    /*
+      ScampServer.cpp SetInventoriesTogether, MpObjectReference::
+      SetInventoriesTogether (#5814): two forms' whole inventories, as set
+      writes each, or neither. Every entry needs a base id and a whole count
+      from 1 to 4294967295 (CheckInventoryNumbers), else it throws with
+      neither set; one form given twice throws too.
+    */
+    setInventoriesTogether: function (a, packA, b, packB) {
+      a = inventoryActorId(a); b = inventoryActorId(b);
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      [a, b].forEach(function (id) {
+        if (!store.get(id)) { throw new Error('setInventoriesTogether - form ' + id + ' is not an object reference'); }
+      });
+      [packA, packB].forEach(function (pack) {
+        const json = JSON.parse(JSON.stringify(pack === undefined ? null : pack));
+        if (!json || typeof json !== 'object' || !Array.isArray(json.entries)) { throw new Error('Invalid inventory snapshot'); }
+        json.entries.forEach(function (e) {
+          if (!e || typeof e !== 'object') { throw new Error('Inventory entries must be objects'); }
+          ['baseId', 'count'].forEach(function (f) {
+            if (!Number.isInteger(e[f]) || e[f] < 1 || e[f] > 4294967295) {
+              throw new Error('setInventoriesTogether - an entry with no base id or no count, or a number outside its native range');
+            }
+          });
+        });
+      });
+      impl.set(a, 'inventory', packA);
+      impl.set(b, 'inventory', packB);
+      return true;
     },
     /* ScampServer.cpp CompareAndSetActorProperty, MpActor::CompareAndSetActorProperty: one hidden property, no inventory. */
     compareAndSetActorProperty: function (id, profile, property) {

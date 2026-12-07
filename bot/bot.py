@@ -34,6 +34,11 @@ What it does:
            The channels get there once, by hand, with
            python bot.py --setup-channels [--apply] (the testing channels
            section below)
+  Posts    files each new post in #suggestions (Suggestion) and
+           #test-findings (Tester report) on the board, with the area its
+           forum tag names, and answers on the post with the issue and,
+           later, what became of it: done, planned, closed without the
+           change (#8125)
   Heartbeat writes heartbeat.json in its data folder every minute, so the
            watchdog can tell a bot that is running from one that is on
            Discord (issue #449)
@@ -115,6 +120,8 @@ Everything it needs is in env:
   PROBLEM_LABELS   labels a filed problem gets, default Tester report,area: triage
   PROBLEM_CHANNEL  channel the Report a problem panel lives in, default
                    TEST_FINDINGS_CHANNEL
+  SUGGESTIONS_CHANNEL  the forum of suggestions filed on the board, default
+                   suggestions
   TESTER_ROLES     comma separated role IDs (preferred) or names that may use
                    that panel besides staff, default Playtester
   GITHUB_API       GitHub API base URL, default https://api.github.com when
@@ -198,6 +205,7 @@ import bot_restarts  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
+import bot_posts  # noqa: E402,F401
 import bot_moderation  # noqa: E402,F401
 import bot_heartbeat  # noqa: E402,F401
 import bot_uptime  # noqa: E402,F401
