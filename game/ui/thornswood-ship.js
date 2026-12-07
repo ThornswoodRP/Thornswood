@@ -174,6 +174,13 @@
     if (a === 'move') {
       var mto = val(ID + '-mv-' + h);
       if (mto) { net(w + 'move ' + h + ' ' + mto); }
+      return;
+    }
+    // A piece left being handed out, settled once staff have looked in the
+    // person's pack (#4885): have, or back aboard.
+    if (a === 'settle') {
+      var how = el.getAttribute('data-how');
+      if (how === 'have' || how === 'back') { net(w + 'settle ' + h + ' ' + el.getAttribute('data-out') + ' ' + how); }
     }
   }
 
@@ -268,6 +275,20 @@
               options(others, function (p) { return p.key; }, function (p) { return p.name; }) + '</select>' +
               btn(s.to ? 'Send it there' : 'Move it there', 'data-act="move" data-hold="' + esc(s.id) + '"')
             : ''), 'ship:' + s.id);
+      });
+    }
+    // What a stop or a failed write left being handed out (#4885). The ship
+    // cannot sail until each is settled; staff look in the person's pack
+    // first, then press the one that is true.
+    var waiting = isCart() ? [] : (data.waiting || []);
+    if (waiting.length) {
+      b += '<h3>Being handed out</h3>';
+      waiting.forEach(function (p) {
+        var at = 'data-hold="' + esc(p.hold) + '" data-out="' + esc(p.out) + '"';
+        b += line('<span class="nm">' + esc(p.count) + ' ' + esc(p.item) + ' from ' + esc(p.hold) + ' to ' + esc(p.to) +
+          (p.at ? ', ' + esc(new Date(p.at).toLocaleString()) : '') + '</span>' +
+          btn('They have it', 'data-act="settle" data-how="have" ' + at) +
+          btn('Put it back aboard', 'data-act="settle" data-how="back" ' + at), 'out:' + p.hold + ':' + p.out);
       });
     }
     var taken = data.taken || [];
