@@ -79,21 +79,34 @@ function rig(opts) {
   const dataLine = src.split('\n').find(function (l) { return l.indexOf('const DATA = ') === 0; });
   const DATA = JSON.parse(dataLine.slice('const DATA = '.length).replace(/;\s*$/, ''));
 
+  const descs = [];
   const fn = new Function(
     'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'DATA',
     'g', 'idOf', 'mp', 'log', 'Object', 'String',
     block + '\nreturn { places: places, findPlace: findPlace, namedPlace: namedPlace,' +
             ' index: buildNamedDoors };');
 
-  return fn(
+  const made = fn(
     { 'x:Y.esp': { key: 'whiterun', town: 'Whiterun',
                    start: { desc: '3c:Skyrim.esm', pos: [19189.1, -12006.5, -4558.4], rot: [0, 0, 309.9] },
                    arrival: { desc: '1605e:Skyrim.esm', pos: [1, 2, 3], rot: [0, 0, 0] } } },
     { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] },
-    BYDOOR, NAME, DATA, opts.globals || {},
-    function (desc) { return opts.noDoors ? 0 : 1; },
+    opts.byDoor || BYDOOR, opts.names || NAME, DATA, opts.globals || {},
+    function (desc) {
+      if (opts.noDoors) { return 0; }
+      if (!opts.cellOf) { return 1; }
+      descs.push(desc);
+      return descs.length;
+    },
     {
       get: function (id, key) {
+        // With cellOf, each door answers its own cell, and its position
+        // carries which door it is, so a check can say which one was used.
+        if (opts.cellOf) {
+          if (key === 'pos') { return [id, 0, 0]; }
+          if (key === 'worldOrCellDesc') { return opts.cellOf(descs[id - 1]); }
+          return undefined;
+        }
         if (key === 'pos') { return [10, 20, 30]; }
         // The door's own cell: the building itself for an inside door, a
         // street cell for an outside one.
@@ -102,6 +115,8 @@ function rig(opts) {
       }
     },
     function () { }, Object, String);
+  made.descs = descs;
+  return made;
 }
 
 // The cell the fake mp hands back for the door currently being asked about.
@@ -289,6 +304,98 @@ if (api && NAME && BYDOOR) {
     yes('S10 Mixwater Mill is a stop of the carriages block', false);
   }
   delete globalThis.__thornswoodCarriages;
+}
+
+// S11 (#8100, #8101): the dungeons with a pick of tiers, by their own names,
+// outside their doors, and never into a tier copy. Over the real tier table,
+// the real door table and the cells doors.json says each door stands in.
+// Each copied room is added the way the content build adds it: a cell of
+// Thornswood-Content.esp with its original room's name and a door of its own.
+if (NAME && BYDOOR) {
+  let tiers = null, doorsJson = null;
+  try { tiers = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'dungeon-tiers.json'), 'utf8')); } catch (e) { tiers = null; }
+  try { doorsJson = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'doors.json'), 'utf8')); } catch (e) { doorsJson = null; }
+  yes('S11 the tier table and doors.json are read', !!tiers && !!doorsJson);
+  if (tiers && doorsJson) {
+    const places = tiers.places;
+    const names = Object.assign({}, NAME);
+    const byDoor = Object.assign({}, BYDOOR);
+    const copyRooms = {};
+    let n = 0x300000;
+    places.forEach(function (p) {
+      Object.keys(p.copies || {}).forEach(function (t) {
+        const cells = p.copies[t].cells;
+        Object.keys(cells).forEach(function (orig) {
+          names[cells[orig]] = NAME[orig];
+          byDoor[(n++).toString(16) + ':Thornswood-Content.esp'] = cells[orig];
+          copyRooms[cells[orig].toLowerCase()] = true;
+        });
+      });
+    });
+    const interior = {};
+    Object.keys(doorsJson.cells).forEach(function (c) { interior[c.toLowerCase()] = !!doorsJson.cells[c].interior; });
+    function cellOf(desc) {
+      const d = doorsJson.doors[desc];
+      if (d) { return d.cell; }
+      // A copy's door stands in its copy.
+      return byDoor[desc];
+    }
+    const loot = { TIER_PLACES: places };
+    const api3 = rig({ byDoor: byDoor, names: names, cellOf: cellOf, globals: { __thornswoodDungeonLoot: loot } });
+    const index = api3.index();
+    const byCopy = Object.keys(index).filter(function (k) {
+      return (index[k].doors || []).some(function (d) { return copyRooms[String(byDoor[d]).toLowerCase()]; });
+    });
+    yes('S11 no /tp name leads into a tier copy' + (byCopy.length ? ': ' + byCopy.join(', ') : ''), byCopy.length === 0);
+
+    // Which door a found spot is: the rig's positions carry the door's number.
+    function doorAt(where) {
+      return where && where.pos ? api3.descs[where.pos[0] - 1] : '';
+    }
+    places.forEach(function (p) {
+      const ways = Object.keys(p.waysIn || {});
+      const rooms = [];
+      ways.forEach(function (w) { if (rooms.indexOf(p.waysIn[w].room) === -1) rooms.push(p.waysIn[w].room); });
+      const asks = [];
+      const r = api3.findPlace(p.name.toLowerCase());
+      if (rooms.length > 1 && !r.where) {
+        const said = r.why || '';
+        yes('S11 /tp ' + p.name + ' asks which room, naming each room its ways in open into',
+          rooms.every(function (room) { return said.indexOf(NAME[room]) !== -1; }));
+        rooms.forEach(function (room) { asks.push(NAME[room]); });
+      } else {
+        asks.push(p.name);
+      }
+      asks.forEach(function (ask) {
+        const got = api3.findPlace(ask.toLowerCase());
+        const door = doorAt(got.where);
+        yes('S11 /tp ' + ask + ' lands outside, at ' + (door || got.why),
+          !!got.where && !interior[String(got.where.desc).toLowerCase()]);
+        if (ways.length) {
+          yes('S11 and that door is a way into ' + p.name + ' that the tier table names', ways.indexOf(door) !== -1);
+        } else {
+          yes('S11 and that door opens into ' + p.name,
+            !!doorsJson.doors[door] && p.cells.indexOf(BYDOOR[door]) !== -1);
+        }
+      });
+    });
+    // A room of another place with a place's name keeps a name of its own:
+    // Skyrim.esm's E3demoBleakFallsBarrow is called Bleak Falls Barrow.
+    places.forEach(function (p) {
+      Object.keys(NAME).forEach(function (b) {
+        if (String(NAME[b]).toLowerCase() !== p.name.toLowerCase() || p.cells.indexOf(b) !== -1) { return; }
+        if (copyRooms[b.toLowerCase()] || !Object.keys(BYDOOR).some(function (d) { return BYDOOR[d] === b; })) { return; }
+        const k = Object.keys(index).find(function (x) { return index[x].b === b; });
+        yes('S11 ' + b + ', another room called ' + p.name + ', is still found, as ' + (k ? index[k].name : 'nothing'),
+          !!k && k !== p.name.toLowerCase() && !!api3.findPlace(k).where);
+      });
+    });
+    yes('S11 the copies are still in the door table, so their doors work', Object.keys(byDoor).length > Object.keys(BYDOOR).length);
+    yes('S11 /tp redbelly mine is one place, not a list of its copies',
+      !!api3.findPlace('redbelly mine').where);
+    yes('S11 with no dungeon loot block a room is still found by its name',
+      !!rig({ cellOf: cellOf }).findPlace('redbelly mine').where);
+  }
 }
 
 console.log('');

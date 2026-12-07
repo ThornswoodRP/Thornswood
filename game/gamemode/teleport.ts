@@ -464,16 +464,45 @@
     capitals table, and both spellings are offered: "hall of the dead" now
     lists the seven, and "hall of the dead (whiterun)" goes straight there.
   */
+  /*
+    A DUNGEON'S TIER COPIES ARE NOT PLACES OF THEIR OWN (#8100, #8101). Each
+    room of a tier copy is a cell of Thornswood-Content.esp with its original
+    room's name and doors of its own, so the door table holds it as a
+    building. Indexed here, every copied room shared its name with the
+    original, which turned "/tp redbelly mine" into a list of four Redbelly
+    Mines, three of them a copy whose only door out stands inside it. A copy
+    is reached through its place's door, at the tier picked there, and the
+    place's name is the original's.
+  */
+  function tierCopyRooms() {
+    var out = {};
+    var l = g.__thornswoodDungeonLoot;
+    var list = (l && l.TIER_PLACES) || [];
+    for (var i = 0; i < list.length; i++) {
+      var copies = list[i].copies || {};
+      for (var t in copies) {
+        if (!Object.prototype.hasOwnProperty.call(copies, t)) { continue; }
+        var cells = (copies[t] && copies[t].cells) || {};
+        for (var c in cells) {
+          if (Object.prototype.hasOwnProperty.call(cells, c)) { out[String(cells[c]).toLowerCase()] = true; }
+        }
+      }
+    }
+    return out;
+  }
+
   function buildNamedDoors() {
     if (namedDoors) { return namedDoors; }
     namedDoors = {};
     try {
+      var copyRoom = tierCopyRooms();
       // One entry per BUILDING first, so two buildings with one name stay two.
       var byBuilding = {};
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
         if (!BUILDING_NAME[building]) { continue; }
+        if (copyRoom[String(building).toLowerCase()]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
       }
@@ -515,12 +544,65 @@
           }
         }
         if (namedDoors[key]) { continue; }
-        namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+        namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b], b: b };
+        keyOfBuilding[String(b).toLowerCase()] = key;
       }
+      placeNames();
     } catch (e) {
       log('could not index the named places for /tp:', e);
     }
     return namedDoors;
+  }
+  var keyOfBuilding = {};
+
+  /*
+    A DUNGEON BY ITS OWN NAME (#8101). A place with a pick of tiers is named
+    by its location, and two of the twelve have no room of that name: the
+    rooms of Bleak Falls Barrow are Bleak Falls Temple and Bleak Falls
+    Sanctum, and Serpent's Bluff Redoubt's is Serpent's Bluff Ruins. So
+    "/tp bleak falls barrow" found nothing. The place's name now goes to the
+    room its ways in open into, outside its door like every building; when
+    its ways in open into more than one room it asks which, by room, the way
+    a shared name asks. A name one of its own rooms has is that room's.
+
+    A name some other room has is the place's, and that room keeps its hold
+    or a number, the way a shared name does: Skyrim.esm keeps
+    E3demoBleakFallsBarrow, a room named Bleak Falls Barrow from a showing of
+    the game, whose doors stand in Tamriel, so "/tp bleak falls barrow" took
+    whoever asked to that door and not to the barrow.
+  */
+  function placeNames() {
+    var l = g.__thornswoodDungeonLoot;
+    var list = (l && l.TIER_PLACES) || [];
+    for (var i = 0; i < list.length; i++) {
+      var name = String(list[i].name || '');
+      var key = name.toLowerCase();
+      if (!key) { continue; }
+      var own = {};
+      var cellsOwn = list[i].cells || [];
+      for (var co = 0; co < cellsOwn.length; co++) { own[keyOfBuilding[String(cellsOwn[co]).toLowerCase()]] = true; }
+      if (namedDoors[key] && own[key]) { continue; }
+      if (namedDoors[key]) { moveAside(key); }
+      var ways = list[i].waysIn || {};
+      var rooms = [];
+      for (var d in ways) {
+        if (!Object.prototype.hasOwnProperty.call(ways, d) || !ways[d]) { continue; }
+        var rk = keyOfBuilding[String(ways[d].room || '').toLowerCase()];
+        if (rk && rooms.indexOf(rk) === -1) { rooms.push(rk); }
+      }
+      if (!rooms.length) {
+        var cells = list[i].cells || [];
+        for (var c = 0; c < cells.length; c++) {
+          var ck = keyOfBuilding[String(cells[c]).toLowerCase()];
+          if (ck && rooms.indexOf(ck) === -1) { rooms.push(ck); }
+        }
+      }
+      if (rooms.length === 1) {
+        namedDoors[key] = { name: name, plain: key, doors: namedDoors[rooms[0]].doors };
+      } else if (rooms.length > 1) {
+        namedDoors[key] = { name: name, plain: key, rooms: rooms };
+      }
+    }
   }
 
   /*
@@ -767,7 +849,7 @@
   */
   function namedPlace(key) {
     var entry = buildNamedDoors()[key];
-    if (!entry) { return null; }
+    if (!entry || !entry.doors) { return null; }
     var inside = null;
     for (var i = 0; i < entry.doors.length; i++) {
       var id = 0;
@@ -802,6 +884,9 @@
       return { where: table[want] };
     }
     var named = buildNamedDoors();
+    if (Object.prototype.hasOwnProperty.call(named, want) && named[want].rooms) {
+      return { why: whichRoom(named, want) };
+    }
     if (Object.prototype.hasOwnProperty.call(named, want)) {
       var exact = namedPlace(want);
       return exact ? { where: exact }
@@ -825,6 +910,7 @@
     }
     if (hits.length === 1) {
       if (hits[0].stop) { return { where: table[hits[0].stop] }; }
+      if (named[hits[0].key].rooms) { return { why: whichRoom(named, hits[0].key) }; }
       var one = namedPlace(hits[0].key);
       return one ? { where: one }
                  : { why: hits[0].name + ' has no door the server can find.' };
@@ -833,6 +919,27 @@
     for (var h = 0; h < hits.length && h < 10; h++) { names.push(hits[h].name); }
     return { why: 'Which one: ' + names.join(', ') +
                   (hits.length > 10 ? ', and more' : '') + '.' };
+  }
+
+  /* A room whose name a place with a pick of tiers takes, to its hold or a number. */
+  function moveAside(key) {
+    var entry = namedDoors[key];
+    delete namedDoors[key];
+    var town = entry.b ? holdTownOf(entry.b) : '';
+    var to = town ? key + ' (' + town.toLowerCase() + ')' : '';
+    var shown = town ? entry.name + ' (' + town + ')' : '';
+    var k = 1;
+    while (!to || namedDoors[to]) { to = key + ' ' + k; shown = entry.name + ' ' + k; k++; }
+    entry.name = shown;
+    namedDoors[to] = entry;
+    if (entry.b) { keyOfBuilding[String(entry.b).toLowerCase()] = to; }
+  }
+
+  /* Which room of a place whose ways in open into several, by the rooms' names. */
+  function whichRoom(named, key) {
+    var names = [];
+    for (var i = 0; i < named[key].rooms.length; i++) { names.push(named[named[key].rooms[i]].name); }
+    return named[key].name + ' has ways in to more than one room. Which one: ' + names.join(', ') + '.';
   }
 
   function round1(v) { return Math.round(Number(v) * 10) / 10; }
