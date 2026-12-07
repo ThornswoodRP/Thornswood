@@ -195,7 +195,7 @@ public sealed partial class AgentTests
         StepsRelease(gh, "build-2", "// new gamemode\n", StepFiles(("5186-gates.json", Good)));
         Assert.Equal("success", (await a.DeployTag("dev", "build-2", default)).State);
         Assert.Empty(StepLines(gate));
-        Assert.Contains(said, l => l.Contains("they run only with a Deployment, never with a deploy by tag or a rollback"));
+        Assert.Contains(said, l => l.Contains("they run only with a merge release's Deployment, never with a deploy by tag or a rollback"));
     }
 
     [Fact]

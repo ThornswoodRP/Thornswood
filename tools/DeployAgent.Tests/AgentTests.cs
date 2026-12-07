@@ -31,6 +31,12 @@ sealed class FakeGitHub : HttpMessageHandler
     /// <summary>The answer to a run or approvals read, when not 200 (an App without Actions: read).</summary>
     public HttpStatusCode? RunsAnswer { get; set; }
     public Func<HttpRequestMessage, HttpResponseMessage>? Other { get; set; }
+    /// <summary>Each Deployment the agent asked GitHub to make (#8475), as
+    /// asked, and what making one answers when not 201.</summary>
+    public readonly List<JsonObject> Made = new();
+    public HttpStatusCode MakeAnswer { get; set; } = HttpStatusCode.Created;
+    /// <summary>The commit a ref given to a made Deployment names.</summary>
+    public const string TagCommit = "fedcba9876543210fedcba9876543210fedcba98";
     /// <summary>Awaited before a list of an environment's Deployments is
     /// answered, with that environment: a test holds one environment's pass
     /// here to stand for an apply that takes a long time.</summary>
@@ -156,6 +162,20 @@ sealed class FakeGitHub : HttpMessageHandler
                 return Runs.TryGetValue(rid, out var run) ? Json(HttpStatusCode.OK, run.ToJsonString()) : Json(HttpStatusCode.NotFound, "{\"message\":\"Not Found\"}");
             }
             const string dp = "/repos/O/R/deployments/";
+            if (r.Method == HttpMethod.Post && p == "/repos/O/R/deployments")
+            {
+                if (MakeAnswer != HttpStatusCode.Created) return Json(MakeAnswer, "{\"message\":\"Resource not accessible by integration\"}");
+                var asked = JsonNode.Parse(body)!.AsObject();
+                Made.Add(asked);
+                var mid = nextId++;
+                var made = new JsonObject
+                {
+                    ["id"] = mid, ["sha"] = TagCommit, ["task"] = asked["task"]!.DeepClone(), ["environment"] = asked["environment"]!.DeepClone(),
+                    ["payload"] = asked["payload"]!.DeepClone(), ["creator"] = new JsonObject { ["login"] = "box-admin[bot]" },
+                };
+                Deps.Insert(0, made);
+                return Json(HttpStatusCode.Created, made.ToJsonString());
+            }
             if (r.Method == HttpMethod.Get && p == "/repos/O/R/deployments")
             {
                 var env = q["environment"];
@@ -665,6 +685,7 @@ public sealed partial class AgentTests : IDisposable
         var outc = await a.DeployTag("main", "build-1", default);
         Assert.Equal("failure", outc.State);
         Assert.Contains("only a Deployment Patrick approved", outc.Summary);
+        Assert.Empty(gh.Made);
         var (b, gh2, s2, _) = MakeMain(port: 7787);
         GamemodeRelease(gh2, "build-1", "// new gamemode\n");
         var id = Promoted(gh2, "build-1", 56);
@@ -1359,6 +1380,96 @@ public sealed partial class AgentTests : IDisposable
         Assert.Empty(Directory.GetDirectories(s.Root, ".agent-stage-*"));
     }
 
+    // ---- a deploy by tag says itself on GitHub (#8475) --------------------------
+
+    [Fact]
+    public async Task ADeployByTagMakesItsDeploymentAndSaysHowItWent()
+    {
+        var (a, gh, s, _, _) = Make();
+        GamemodeRelease(gh, "build-30", "// rolled back\n");
+        Assert.Equal("success", (await a.DeployTag("dev", "build-30", default)).State);
+        Assert.Equal("// rolled back\n", s.Read("gamemode.js"));
+        var asked = Assert.Single(gh.Made);
+        Assert.Equal(("build-30", "deploy", "Dev", false, false, false, 0),
+            ((string)asked["ref"]!, (string)asked["task"]!, (string)asked["environment"]!, (bool)asked["auto_merge"]!,
+             (bool)asked["production_environment"]!, (bool)asked["transient_environment"]!, asked["required_contexts"]!.AsArray().Count));
+        Assert.Equal("{\"by\":\"tag\",\"release\":\"build-30\"}", asked["payload"]!.ToJsonString());
+        var id = (long)gh.Deps[0]["id"]!;
+        Assert.Equal(new[] { "in_progress", "success" }, gh.States(id));
+        var last = gh.Last(id)!;
+        Assert.True((bool)last["auto_inactive"]!);
+        Assert.EndsWith(".log", (string)last["log_url"]!);
+        Assert.Equal("build-30", Agent.PayloadRelease(JsonDocument.Parse(gh.Deps[0]["payload"]!.ToJsonString()).RootElement));
+    }
+
+    [Fact]
+    public async Task ADeployByTagThatFailsSaysSoOnItsDeployment()
+    {
+        var (a, gh, s, _, _) = Make();
+        GamemodeRelease(gh, "build-31", "BROKEN gamemode\n");
+        Assert.Equal("failure", (await a.DeployTag("dev", "build-31", default)).State);
+        Assert.Equal(new[] { "in_progress", "failure" }, gh.States((long)gh.Deps[0]["id"]!));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+    }
+
+    [Fact]
+    public async Task NothingGoesInByTagWhenGitHubMakesNoDeployment()
+    {
+        var (a, gh, s, _, _) = Make();
+        GamemodeRelease(gh, "build-32", "// never in\n");
+        gh.MakeAnswer = HttpStatusCode.Forbidden;
+        var outc = await a.DeployTag("dev", "build-32", default);
+        Assert.Equal("error", outc.State);
+        Assert.Contains("GitHub made no Deployment of build-32 to Dev", outc.Summary);
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        Assert.DoesNotContain(gh.Downloaded, n => n == "gamemode.js");
+    }
+
+    [Theory]
+    [InlineData("nowhere", "build-33", "does not look after nowhere")]
+    [InlineData("dev", "v1.0", "is not a build-<...> Release tag")]
+    public async Task ADeployByTagItWouldRefuseMakesNoDeployment(string env, string tag, string want)
+    {
+        var (a, gh, _, _, _) = Make();
+        var outc = await a.DeployTag(env, tag, default);
+        Assert.Equal("failure", outc.State);
+        Assert.Contains(want, outc.Summary);
+        Assert.Empty(gh.Made);
+    }
+
+    [Fact]
+    public async Task TheServiceLeavesADeploymentByTagToTheVerbAnsweringIt()
+    {
+        var (a, gh, s, _, _) = Make();
+        GamemodeRelease(gh, "build-34", "// merged\n");
+        GamemodeRelease(gh, "build-35", "// by tag\n");
+        var older = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-34\"}");
+        // The gate's verb has made its Deployment and not yet said in_progress.
+        var byTag = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-35\",\"by\":\"tag\"}");
+        await a.Pass("dev", default);
+        Assert.Empty(gh.States(byTag));
+        Assert.Empty(gh.States(older));
+        Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        // A merge's Deployment after it is applied, and the two before it it stands for are marked so.
+        GamemodeRelease(gh, "build-36", "// merged after\n");
+        var newer = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-36\"}");
+        await a.Pass("dev", default);
+        Assert.Equal("success", (string)gh.Last(newer)!["state"]!);
+        Assert.Equal(new[] { "inactive" }, gh.States(byTag));
+        Assert.Equal(new[] { "inactive" }, gh.States(older));
+        Assert.Equal("// merged after\n", s.Read("gamemode.js"));
+    }
+
+    [Theory]
+    [InlineData("{\"release\":\"build-1\",\"by\":\"tag\"}", true)]
+    [InlineData("\"{\\\"release\\\":\\\"build-1\\\",\\\"by\\\":\\\"tag\\\"}\"", true)]
+    [InlineData("{\"release\":\"build-1\"}", false)]
+    [InlineData("{\"release\":\"build-1\",\"by\":\"merge\"}", false)]
+    [InlineData("\"not json\"", false)]
+    [InlineData("null", false)]
+    public void ADeploymentByTagIsToldByItsPayload(string payload, bool want) =>
+        Assert.Equal(want, Agent.PayloadByTag(JsonDocument.Parse(payload).RootElement));
+
     [Fact]
     public async Task AReleaseFromBeforeTheTablesLeavesTheFolderAlone()
     {
@@ -1989,8 +2100,8 @@ public sealed partial class AgentTests : IDisposable
 
     [Theory]
     [InlineData(false, "{\"repositories\":[\"R\"],\"permissions\":{\"contents\":\"read\",\"deployments\":\"write\"}}")]
-    [InlineData(true, "{\"repositories\":[\"R\"],\"permissions\":{\"contents\":\"read\"}}")]
-    public async Task AppTokensAskForOnlyWhatTheAgentNeeds(bool releasesOnly, string want)
+    [InlineData(true, "{\"repositories\":[\"R\"],\"permissions\":{\"actions\":\"read\",\"contents\":\"read\",\"deployments\":\"write\"}}")]
+    public async Task AppTokensAskForOnlyWhatTheAgentNeeds(bool approvals, string want)
     {
         using var key = RSA.Create(2048);
         var state = Temp();
@@ -2017,7 +2128,7 @@ public sealed partial class AgentTests : IDisposable
             }
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
-        var src = new AppTokens(FakeGitHub.Api, "O/R", state, new HttpClient(handler), permissions: releasesOnly ? AppTokens.ReleasesOnly : null);
+        var src = new AppTokens(FakeGitHub.Api, "O/R", state, new HttpClient(handler), permissions: approvals ? AppTokens.WithApprovals : null);
         Assert.Equal("tok", await src.TokenAsync(default));
         Assert.Equal("tok", await src.TokenAsync(default));
         Assert.Empty(problems);
