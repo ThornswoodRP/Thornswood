@@ -29,7 +29,7 @@
   The pages that come from public\index.html and public\home.html are files
   that carry their own <html lang="en"> and viewport; this is the pages built
   in code. Nothing leaves the machine. The scratch folder is removed at the
-  end.
+  end, and a folder that cannot be removed fails the run.
 */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -117,7 +117,11 @@ try {
 } catch (e) {
   yes('the harness ran to the end: ' + (e && e.stack || e), false);
 } finally {
-  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { console.log('      the scratch folder was not removed: ' + e.message); }
+  // A scratch folder left behind is a failure of this run, not a line to
+  // read past: it holds the site's config with its keys.
+  let gone = null;
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { gone = e; }
+  yes('the scratch folder was removed', !gone && !fs.existsSync(dir), gone && gone.message);
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
