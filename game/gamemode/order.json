@@ -39,6 +39,7 @@
     "dungeon-puzzles.ts",
     "pressure-plates.ts",
     "start-poses.ts",
+    "legends.ts",
     "dungeon-rumours.ts",
     "trade-ships.ts",
     "trade-cargo-bundle.ts",
