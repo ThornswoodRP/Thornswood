@@ -336,7 +336,7 @@ game\gamemode\character.ts 9
 game\gamemode\college.ts 4
 game\gamemode\company-terms.ts 5
 game\gamemode\contracts.ts 2
-game\gamemode\cuffs.ts 2
+game\gamemode\cuffs.ts 1
 game\gamemode\custom-quests.ts 3
 game\gamemode\door.ts 7
 game\gamemode\durability.ts 4
