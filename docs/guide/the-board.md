@@ -149,7 +149,9 @@ How to use it:
   Dev test task never keeps the issue open. Whoever finishes an issue
   by hand (a fix spread over several pull requests, a pin, a change on the
   box) writes on it a comment whose first line is `Fixed by <merge commit,
-  12 characters> (pull request #N).`, naming the last merge the fix needs,
+  12 characters> (pull request #N).`, naming the last merge the fix needs
+  (a pull request that says `No test task for #N:` has done-on-merge write
+  it, with the no-task line under it, #8144),
   as main has it: `git log origin/main --grep "(#N)"` finds it. A pull
   request merged before main's history was rewritten (#3684) still names
   its old merge on GitHub, which no release carries, and the Ship stops on
@@ -315,7 +317,18 @@ issue, and a test task in another shape (a `## Test task` heading or a
 `Main test task` line with no `Test task for #N:` line), which done-on-merge
 never copies, so its issue would never close. Main's ruleset requires it
 beside `Build check result`. A body with no test task passes, and so does
-one that says none (`No test task: nobody would notice this fix.`). When it is red, edit the body; the edit runs it again.
+one that says none (`No test task: nobody would notice this fix.`), unless
+it names an open issue with Refs and says nothing more of it (#8144): Refs
+alone never moved an issue, so it stayed open for good. Each open issue the
+body names with Refs, and does not close, says one of three things: a
+`Test task for #N:` block when people would notice the fix;
+`No test task for #N: nobody would notice this fix.` when they would not,
+and then the merge writes the `Fixed by` line on the issue that the main
+Ship closes it with; or `More to come on #N: <what is left>` when the issue
+needs more work after this, and it stays open. A finished fix nobody would
+notice can still say `Closes #N` instead. Lines inside an HTML comment or a
+fenced block say nothing, and the engine pin's pull request is not asked.
+When it is red, edit the body; the edit runs it again.
 To run it on a body before you push:
 `python bot\pr_tasks.py --file <the body, saved as a file>`.
 
