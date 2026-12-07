@@ -44,6 +44,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
+const botPython = require('./bot-python');
 
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const SITE = path.join(REPO_DIR, 'site', 'server.js');
@@ -92,7 +93,12 @@ const WORLD = {
   0xff000014: { profileId: 14, name: 'Lydia Stormblade', cell: 'Whiterun', pos: [0, 0, 0] }
 };
 const STAFF = { 12: true, 13: true };
+const prayerViews = new Map();
+let shrineInReach = true;
+const properties = {};
 const fakeMp = {
+  makeProperty(name, options) { properties[name] = options; },
+  set(id, property, value) { if (property === 'thornswoodShrinePrayer') prayerViews.set(id, value); },
   get(id, prop) {
     if (id === 0 && prop === 'onlinePlayers') return Object.keys(WORLD).map(Number);
     const a = WORLD[id];
@@ -109,9 +115,10 @@ const fakeMp = {
 const g = {};
 function loadBlock() {
   if (!block) return null;
-  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-    block + '\nreturn globalThis.__thornswoodAskStaff;');
-  return run(fakeMp, require, g, { log() { } }, URL, Buffer);
+  const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
+  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach',
+    characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;');
+  return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach);
 }
 const ask = loadBlock();
 yes('the block hands handle() its ask', !!(ask && typeof ask.ask === 'function'));
@@ -255,14 +262,14 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
           r.toProfile.to(12).length === 0 && r.toProfile.to(13).length === 1);
 
       // Same person again inside the hour.
-      r = handleLine('/report Brynjolf took my shield too', 11, 0xff000011);
-      yes('the same report about the same person inside an hour is refused',
+      r = handleLine('/report #12 took my shield too', 11, 0xff000011);
+      yes('a name and the same character number share the report cooldown',
           r.toProfile.said.length === 1 && /You reported them/.test(r.toProfile.said[0].text));
 
       // Asked wrong, and about yourself.
       r = handleLine('/report', 11, 0xff000011);
       yes('/report on its own says how to use it',
-          r.toProfile.said.length === 1 && /\/report Lydia shoved me/.test(r.toProfile.said[0].text));
+          r.toProfile.said.length === 1 && /\/report #123456789 shoved me/.test(r.toProfile.said[0].text));
       r = handleLine('/report Lydia Stormblade', 11, 0xff000011);
       yes('/report with a name and no reason asks for the reason',
           r.toProfile.said.length === 1 && /Say what Lydia Stormblade did/.test(r.toProfile.said[0].text));
@@ -309,6 +316,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       // Every reply the block can give, in plain words.
       yes('every line said in this run follows the words rules (' + EVERY.length + ' lines)',
           EVERY.length > 20 && EVERY.every(fair));
+
+      r = handleLine('/report #123456789 pushed me by the bridge', 11, 0xff000011);
+      await settle(r.toProfile, 3);
+      yes('an offline number reaches staff by its displayed number',
+          r.toProfile.to(13).some(line => line.includes('reported #123456789: pushed me by the bridge')));
     }
 
     // ------------------------------------------------------- 2. the site --
@@ -324,6 +336,9 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     const rep = rows.find((x) => x.kind === 'report' && x.about === 'Lydia Stormblade');
     yes('the report landed in the inbox, naming who it is about',
         rep && rep.title === 'shoved me off the bridge' && rep.aboutProfileId === 14);
+    const numberReport = rows.find(x => x.kind === 'report' && x.about === '#123456789');
+    yes('the site preserves both the displayed number and the exact offline target',
+        numberReport?.aboutProfileId === 123456789 && numberReport.title === 'pushed me by the bridge');
 
     let r2 = await request(port, 'POST', '/api/report/game', {}, { kind: 'help', profileId: 5 });
     yes('the game route refuses a post with no key', r2.status === 401);
@@ -364,7 +379,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     // --------------------------------------------------------- 3. the bot --
     // The Python the bot itself runs on, not whichever is first on PATH
     // (#2437): on One that is 3.9, which bot\_pyguard.py refuses.
-    const py = require('./bot-python').find();
+    const py = botPython.find();
     if (!py.cmd) {
       console.log('SKIP  no Python here loads the bot, so the staff channel line is not checked here ' +
                   '(bot\\tests\\test-reports.py covers it): ' + py.why);
@@ -382,7 +397,8 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       ].join('\n'));
       const said = spawnSync(py.cmd, py.args.concat([probe]), { encoding: 'utf8',
         env: Object.assign({}, process.env, { BOT_DIR: BOT, INBOX: path.join(dir, 'data', 'for-bot', 'inbox.json'),
-                                              PYTHONDONTWRITEBYTECODE: '1' }) });
+                                              THORNSWOOD_BOT_DATA: botPython.dataFolder(), PYTHONDONTWRITEBYTECODE: '1' }) });
+      if (said.status !== 0) throw new Error(String(said.stderr || said.error || 'the bot probe failed').trim());
       let lines = [];
       try { lines = JSON.parse(String(said.stdout).trim().split('\n').pop()); } catch (e) { lines = []; }
       yes('the bot reads every one of those rows into a staff channel line', lines.length === inbox().length);
@@ -394,6 +410,51 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
           lines.some((l) => /Tester reported Brynjolf on the site/.test(l) && l.indexOf('<@' + ADMIN_ID + '>') >= 0));
       yes('and every staff line follows the words rules', lines.every(fair));
     }
+    const actor = 0xff000014;
+    const toProfile = collector();
+    const prayerFile = path.join(dir, 'data', 'for-bot', 'prayers.json');
+    ask.offerPrayer(actor, 22, 'Kyne');
+    let draft = prayerViews.get(actor);
+    yes('a shrine offers a prayer only to the character who touched it', !!draft && prayerViews.size === 1);
+    {
+      // The client's script runs every frame; each write is drawn once (#4785).
+      const own = properties.thornswoodShrinePrayer;
+      const script = own ? new Function('ctx', own.updateOwner) : null;
+      const st = {};
+      let drawn = 0;
+      const frame = function () {
+        script({ value: prayerViews.get(actor), state: st, sp: { browser: { executeJavaScript: function () { drawn++; } } } });
+      };
+      if (script) { for (let i = 0; i < 120; i++) { frame(); } }
+      yes('the shrine\'s panel is drawn once for its write, not once a frame (' + drawn + ' in 120 frames)', drawn === 1);
+      ask.offerPrayer(actor, 22, 'Kyne');
+      if (script) { for (let i = 0; i < 120; i++) { frame(); } }
+      yes('and the next write is drawn once more', drawn === 2);
+      draft = prayerViews.get(actor);
+    }
+    ask.submitPrayer(actor, 14, 'different', 'Guide my steps.', toProfile);
+    yes('a mismatched draft does not write a prayer', !fs.existsSync(prayerFile) &&
+      toProfile.to(14).some((line) => line.includes('Come back to the shrine')));
+    shrineInReach = false;
+    ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
+    yes('walking away from a shrine prevents a submission', !fs.existsSync(prayerFile));
+    shrineInReach = true;
+    ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
+    for (let i = 0; i < 50 && prayerViews.get(actor).result !== 'sent'; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const prayers = JSON.parse(fs.readFileSync(prayerFile, 'utf8'));
+    yes('a valid prayer is saved in the private Dev outbox',
+      prayers.length === 1 && prayers[0].deity === 'Kyne' && prayers[0].said === 'Guide my steps.' &&
+      prayers[0].dev === true && prayerViews.get(actor).result === 'sent');
+    yes('the regular staff report inbox never contains the prayer',
+      !inbox().some((row) => row.id === draft.id || row.title === 'Guide my steps.'));
+    const retry = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': KEY },
+      { id: draft.id, deity: 'Kyne', profileId: 14, name: 'Lydia Stormblade', said: 'Guide my steps.' });
+    yes('repeating a saved request is safe and keeps one record',
+      retry.status === 200 && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+    const denied = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': 'wrong' }, {});
+    yes('the prayer endpoint requires the game server key', denied.status === 401);
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);
   } finally {

@@ -372,6 +372,36 @@ def log(*a):
     print('[thornswood-bot]', *a, flush=True)
 
 
+# The parts of the bot that act on a reaction: the rules gate gives Member
+# (bot_rules_gate.py) and a tester's mark on a test task post is written on
+# its issue (bot_marks.py, #8126). discord.py keeps one on_raw_reaction_add
+# per client, and a second @client.event of that name replaces the first, so
+# these two are the only ones, and each part adds its own handler to the
+# list. Every handler hears every reaction, in the order the parts load, and
+# one that fails is logged without stopping the ones after it.
+REACTION_ADDS = []
+REACTION_REMOVES = []
+
+
+async def _each_reaction(handlers, payload, what):
+    for handle in list(handlers):
+        try:
+            await handle(payload)
+        except Exception:
+            log('%s: %s failed:\n%s' % (what, getattr(handle, '__qualname__', handle),
+                                        traceback.format_exc()))
+
+
+@client.event
+async def on_raw_reaction_add(payload):
+    await _each_reaction(REACTION_ADDS, payload, 'a reaction')
+
+
+@client.event
+async def on_raw_reaction_remove(payload):
+    await _each_reaction(REACTION_REMOVES, payload, 'a reaction taken off')
+
+
 def as_typed(v, n=1000):
     """
     Words somebody else typed, as Discord will show them and no more.

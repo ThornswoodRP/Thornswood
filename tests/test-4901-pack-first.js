@@ -97,6 +97,7 @@ const DAGGER = 0x1397e;
 const STOOL = 0x16000;
 const HOUSE = '165a7:Skyrim.esm';
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };
+const LYDIA_PID = '304';  // Alice's friend, whom her letter is for (#4834)
 const HOLD = 'whiterun';
 
 /*
@@ -218,6 +219,9 @@ function boot(dir, e) {
     idOf: function () { return 0; }, notify: function () { }, say: function () { },
     guard: function (n, f) { return f; }, setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
+    // Alice's one friend, whom a letter can be for (#4834).
+    __thornswoodSocial: { read: function () { return { friends: { [LYDIA_PID]: { name: 'Lydia', since: 0 } } }; },
+                          actorForProfile: function () { return 0; } },
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } },
     __thornswoodOffices: function () { return { jarl: [], court: [], steward: [], guard: [] }; },
     __thornswoodCompany: { haulFee: function () { return 10; }, stampHaul: function (n) { return n; },
@@ -250,7 +254,13 @@ const MOVES = [
     held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
   { name: 'a job with a 40 reward', line: '/job 40 Firewood :: two cords to the Mare', base: GOLD, n: 70,
     held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
-  { name: 'a letter', line: '/letter "Lydia" Meet me at the Mare at dusk.', base: GOLD, n: 35,
+  // A letter is written on the board for a friend picked by profile (#4834): the private submission.
+  { name: 'a letter', run: function (W) {
+      const said = [];
+      W.submitBoard(['letter', '0'.repeat(31) + '1', HOLD, [ALICE.pid, (ALICE.a >>> 0).toString(16), '123'], LYDIA_PID,
+                     'Meet me at the Mare at dusk.'], ALICE.a, ALICE.pid, function (pid, m) { said.push(m); });
+      return said.join(' ');
+    }, base: GOLD, n: 35,
     held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },
   { name: 'a haul to Riften with 50 pay', line: '/haul 50 riften a crate of mead', base: GOLD, n: 60,
     held: function (r) { return Number((r.funds || {})[HOLD]) || 0; } },

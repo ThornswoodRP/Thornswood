@@ -20,8 +20,11 @@
       (Where.ps1 ServerSettings), which Deploy-DevGamemode.ps1 sends, by
       their full plugins: the table counts no light plugin (#2577).
   A requested source that is missing, unreadable or disagrees with the table
-  is a FAIL. -VpsPath, -SettingsPath and -ServerRecordPath select fixtures;
-  without -Offline both manifests must read. Built settings are optional only
+  is a FAIL. This page is archived once the collection moves past revision 2,
+  so current live manifests and local settings are no longer default sources.
+  -Live explicitly compares the current manifests and local build, if present.
+  -VpsPath, -SettingsPath and -ServerRecordPath select fixtures;
+  when requested and without -Offline both manifests must read. Built settings are optional only
   when Where.ps1 names no file on this machine and none was requested.
 
   It also checks the page against itself (every rule it adds ties a plugin to
@@ -38,6 +41,7 @@ param(
     [string]$SettingsPath,
     [string]$ServerRecordPath,
     [switch]$Offline,
+    [switch]$Live,
     [switch]$SourcesOnly,
     # Where the fixtures are built. Default: the system temp folder.
     [string]$Scratch
@@ -262,9 +266,13 @@ function Compare-Order([string]$label, [string[]]$truth) {
     Yes ("the page's order is $label's order, {0} plugins{1}" -f $truth.Count, $why) ($at -lt 0 -and $p.Waiting.Count -eq 0)
 }
 
+$currentCollection = Get-Content -LiteralPath (Join-Path $Repo 'records\collection.json') -Raw | ConvertFrom-Json
+$revisionTwo = $currentCollection.revision -eq 2
 $sources = 0
 if ($Offline) {
     Skip 'the servers: -Offline'
+} elseif (!$revisionTwo -and !$Live -and !$VpsPath) {
+    Skip "revision 2 is archived; the collection record is revision $($currentCollection.revision)"
 } else {
     $vpsPath = if ($VpsPath) { $VpsPath } else { Join-Path $Repo 'scripts\vps\vps.json' }
     $cfg = Get-Content -LiteralPath $vpsPath -Raw | ConvertFrom-Json
@@ -305,7 +313,9 @@ function Get-FullPlugins([string[]]$loadOrder, [string]$record) {
                         Where-Object { $_ -and -not (($null -ne $isLight) -and (& $isLight $_)) })
 }
 
-$settings = if ($SettingsPath) { $SettingsPath } else { & (Join-Path $Repo 'scripts\release\Where.ps1') ServerSettings }
+$settings = if ($SettingsPath) { $SettingsPath } elseif ($revisionTwo -or $Live) {
+    & (Join-Path $Repo 'scripts\release\Where.ps1') ServerSettings
+}
 if ($settings -and (Test-Path -LiteralPath $settings)) {
     try {
         $lo = [string[]]@(((Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json -ErrorAction Stop).loadOrder) | Where-Object { $_ })

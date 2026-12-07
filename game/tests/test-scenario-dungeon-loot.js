@@ -154,9 +154,9 @@ yes('D2 the tier 2 boss chest pays the tier above\'s gold: 70, past tier 2\'s 35
 yes('D2 and holds a tome or an exclusive for certain, though neither roll came up', /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d2.line));
 stand(BOB, T4, [40, 0, 0]);
 const d3 = open(B4, BOB);
-yes('D3 the tier 4 boss chest pays tier 4, with no row above (' + d3.line + ')', d3.gold === 120 && /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d3.line));
-yes('D3 and the log says it was a boss chest that paid the tier above, for tier 2 only',
-    w.logged(/\[dungeon\] tier 2 boss chest paid tier 3,/).length === 1 && w.logged(/\[dungeon\] tier 4 boss chest/).length === 0);
+yes('D3 the tier 4 boss chest pays the tier above since tier 5 exists (#8102): 249, past tier 4\'s 120 (' + d3.line + ')', d3.gold === 249 && /Spell Tome: |Ancient Nord|Black Soul Gem/.test(d3.line));
+yes('D3 and the log says each was a boss chest that paid the tier above',
+    w.logged(/\[dungeon\] tier 2 boss chest paid tier 3,/).length === 1 && w.logged(/\[dungeon\] tier 4 boss chest paid tier 5,/).length === 1);
 w.dice(null);
 
 // --------------------------------------------------------------- E. bodies --

@@ -639,10 +639,13 @@ $CONDITION_FUNCTIONS_THE_SERVER_HAS = @{
 $CONDITION_VANILLA_PERK = 448
 $PERKS_OFF_IN_LAST_PLUGIN = $true
 $LAST_POLICY_FILE = Join-Path $PSScriptRoot '..\..\game\data\last-plugin-policy.json'
+$lastPolicy = [IO.File]::ReadAllText($LAST_POLICY_FILE) | ConvertFrom-Json
 $PERKS_KEPT_IN = @{}
-foreach ($row in @(([IO.File]::ReadAllText($LAST_POLICY_FILE) | ConvertFrom-Json).notCopiedFrom)) {
+foreach ($row in @($lastPolicy.notCopiedFrom)) {
     if ($row -and $row.plugin -and $row.perkRecipesCopied -ne $true) { $PERKS_KEPT_IN[([string]$row.plugin).ToLowerInvariant()] = $true }
 }
+$HIDDEN_RECIPES = @{}
+foreach ($row in $lastPolicy.recipesHidden.recipes) { $HIDDEN_RECIPES[[string]$row.recipe] = [string]$row.edid }
 
 # HOW A CONDITION IS READ OUT LOUD. The operator is the top three bits of the
 # CTDA's first byte, and these six are the enum in
@@ -3693,6 +3696,19 @@ foreach ($desc in $recipes.Keys) {
     $outTypeCount[$o.Type] = $outTypeCount[$o.Type] + 1
     $names = KeywordNames $o
 
+    # This catalogue is built before Thornswood-Last.esp. Refuse the same
+    # recipes that plugin hides so a hidden recipe cannot supply merchant stock.
+    if ($HIDDEN_RECIPES.ContainsKey($desc)) {
+        if ($r.Edid -cne $HIDDEN_RECIPES[$desc]) {
+            throw ("Hidden recipe {0} is {1}, expected {2}." -f $desc, $r.Edid, $HIDDEN_RECIPES[$desc])
+        }
+        $refusedRows[$desc] = [pscustomobject]@{
+            Edid = $r.Edid; OutDesc = $o.Desc; OutName = $o.Name; OutType = $o.Type; BenchDesc = $r.BenchDesc; BenchName = $benchName
+            Why = 'Thornswood-Last.esp hides this recipe under the shared recipe policy.'
+        }
+        continue
+    }
+
     # 1a. A duplicate dwarven scrap smelt (#613). Thornswood-Content.esp takes
     #     the bench keyword off five of them so the smelter menu hides them,
     #     which put them on the bench NONE rule just below, unowned, before the
@@ -5945,12 +5961,20 @@ foreach ($desc in $owned.Keys) {
     $spellTxt = ''
     $rowSpell = StaffSpellOf $r
     if ($rowSpell) { $spellTxt = ', "spell": ' + (JsonStr $rowSpell) }
+    # Fixed potions know their ingredients from the recipe, not the craft request.
+    $tasteTxt = ''
+    if ($r.Owner -eq 'Alchemist' -and $r.OutType -eq 'ALCH') {
+        $tastes = @($r.InputList | Where-Object {
+            $items.ContainsKey($_.Desc) -and $items[$_.Desc].Type -eq 'INGR'
+        } | ForEach-Object { JsonStr $_.Desc })
+        $tasteTxt = ', "tasteFirst": [' + ($tastes -join ', ') + ']'
+    }
     $blockRows.Add('    ' + (JsonStr $desc) + ': { "out": ' + (JsonStr $r.OutDesc) + ', "name": ' + (JsonStr $r.OutName) +
                    ', "type": ' + (JsonStr $r.OutType) + ', "makes": ' + $r.Count +
                    ', "owner": ' + (JsonStr $r.Owner) + ', "half": ' + (JsonStr $r.Half) +
                    ', "race": ' + (JsonStr $r.Race) +
                    ', "rank": ' + (JsonStr $r.Rank) + ', "family": ' + (JsonStr $r.Family) +
-                   ', "open": ' + $dayOneTxt + $spellTxt +
+                   ', "open": ' + $dayOneTxt + $spellTxt + $tasteTxt +
                    $(if ($r.PSObject.Properties['Roll']) { ', "roll": ' + (JsonStr $r.Roll) } else { '' }) + ' },')
 }
 
