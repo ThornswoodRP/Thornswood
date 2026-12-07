@@ -66,7 +66,7 @@ try {
         $libs = @($rec.licences)
         $bad = @($libs | Where-Object { $p = Join-Path $Repo ('records/truehud-licences/' + $_.name); -not (Test-Path -LiteralPath $p) -or (Sha ([IO.File]::ReadAllBytes($p))) -ne $_.sha256 })
         Yes "1  every one of its $($libs.Count) notices is in records/truehud-licences as recorded" ($libs.Count -gt 2 -and $bad.Count -eq 0)
-        Yes '1  among them TrueHUD''s exceptions and CommonLibSSE-NG''s licence' (@($libs.name) -contains 'TrueHUD-EXCEPTIONS.txt' -and @($libs.name) -contains 'CommonLibSSE-NG.txt')
+        Yes '1  among them TrueHUD''s and CommonLibSSE-NG''s exceptions and the MIT notice CommonLibSSE-NG keeps' (@($libs.name) -contains 'TrueHUD-EXCEPTIONS.txt' -and @($libs.name) -contains 'CommonLibSSE-NG-EXCEPTIONS.txt' -and @($libs.name) -contains 'CommonLibSSE-NG-MIT.txt')
         $extra = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'records/truehud-licences') -File | Where-Object { @($libs.name) -notcontains $_.Name })
         Yes '1  and the folder holds nothing the record does not name' ($extra.Count -eq 0)
     }
