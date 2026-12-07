@@ -273,7 +273,20 @@ function blockDelete(name) {
         !!r.json && r.json.fileKept === true && typeof r.json.code === 'string' && r.json.code.length > 0 &&
         /could not be deleted/.test(String(r.json.error || '')));
     yes('  the entry is still off the queue', !pending().some((x) => x.name === d));
-    const line = out.slice(logFrom).split('\n').find((l) => l.indexOf('gallery-retention') >= 0) || '';
+    /* The site writes this line to stderr before it answers, but stderr and
+       the answer's socket reach here by different ways in either order, so
+       on 7 Dec 2026 a Linux gate run read the log at the answer before the
+       line had come in (#8308), as the ready line did (#8150). So this waits
+       for the line; a site that never says it is stopped by the harness
+       clock. */
+    const failedLine = () => {
+      const said = out.slice(logFrom);
+      return said.slice(0, said.lastIndexOf('\n') + 1).split('\n').find((l) => l.indexOf('gallery-retention') >= 0) || '';
+    };
+    if (!failedLine()) {
+      try { await siteFiles.saying(srv, () => !!failedLine(), 'saying the delete that failed'); } catch (e) { /* it stopped, and the check says so */ }
+    }
+    const line = failedLine();
     let doc = null;
     try { doc = JSON.parse(line.slice(line.indexOf('{'))); } catch (e) { }
     yes('  the site\'s log says which file and the code, and nothing it holds (' + line.trim() + ')',
