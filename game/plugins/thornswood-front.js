@@ -5686,13 +5686,14 @@
       Patrick / Discord close-out #841: day and night for warmth must match
       what people see. SkyMP's TimeService drives the sky from the GameHour
       global (form 0x38), set from UTC (plus optional hoursOffset) every two
-      seconds. Utility.getCurrentGameTime reads GameDaysPassed instead, and
-      TimeService never writes that global, so the fractional day can say
-      afternoon while the sky is night (or the other way). Warmth then cooled
-      people in daylight or skipped the night bite when it was dark.
+      seconds. Utility.getCurrentGameTime reads GameDaysPassed instead.
+      Measured in SkyrimSE.exe on 7 Dec 2026 (#4661): the game's Calendar
+      writes GameDaysPassed every frame as its whole days plus GameHour / 24,
+      and until #4661 those whole days were each game's own count, which
+      TimeService never set.
 
       So night is GameHour itself: under 6 or at/after 20, the same cut the
-      old clock used, but against the value that paints the sky.
+      old clock used, read straight from the value that paints the sky.
 
       HEIGHT is the one environment factor that needs nothing but a number
       already in hand. The tundra sits near zero, High Hrothgar is above
@@ -11293,16 +11294,21 @@
     Patrick, 22 Oct 2026, on his page: C, on the map menu. A strip at the top
     of the screen while MapMenu is up, gone the moment it closes:
 
-      26th of Frostfall, 4E 205
+      Morndas, 26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
 
     THE DATE is the game's own calendar, the globals the game's map line
     reads (GameDay 0x37, GameMonth 0x36, GameYear 0x35), which the engine's
     TimeService writes from today's date in UTC. It is read here rather than
-    worked out again, so this line and the game's never disagree. There is
-    no day of the week: the game counts that from GameDaysPassed, which
-    TimeService never writes (#841), so it is not the same for two people.
+    worked out again, so this line and the game's never disagree.
+
+    THE DAY OF THE WEEK leads the date (#8450), as the Wait menu's line does:
+    the game takes it from the whole days of GameDaysPassed (0x39), seven to
+    a week from Sundas (GetDayOfWeek and GetTimeDateString in SkyrimSE.exe,
+    measured 7 Dec 2026, #4661). The engine's TimeService sets those whole
+    days from the same date in UTC, counted from Sundas 28 December 2025, so
+    the day is the real day of the week and the same for everybody.
 
     THE SEASON AND THE SERVER CLOCK are the server's, handed over by the
     calendar property (gamemode.js, THE DATE, THE SEASON AND THE SERVER CLOCK
@@ -11323,6 +11329,9 @@
   const GAME_DAY = 0x37;
   const GAME_MONTH = 0x36;
   const GAME_YEAR = 0x35;
+  const GAME_DAYS_PASSED = 0x39;
+  // GameDaysPassed's whole days, seven to a week, count from Sundas.
+  const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
   let mapUp = false;
   let mapCalAt = 0;
@@ -11351,23 +11360,25 @@
   }
 
   function mapDateLine() {
-    let day = NaN, month = NaN, year = NaN;
+    let day = NaN, month = NaN, year = NaN, days = NaN;
     try {
       day = gameGlobal(GAME_DAY);
       month = gameGlobal(GAME_MONTH);
       year = gameGlobal(GAME_YEAR);
+      days = gameGlobal(GAME_DAYS_PASSED);
     } catch (e) {
       if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game\'s calendar could not be read: ' + e); }
       return '';
     }
-    if (!(day >= 1 && day <= 31) || !(month >= 0 && month <= 11) || !(year >= 1)) {
+    if (!(day >= 1 && day <= 31) || !(month >= 0 && month <= 11) || !(year >= 1) || !(days >= 0)) {
       if (!mapCalUnread) {
         mapCalUnread = true;
-        log('map calendar: the game\'s calendar reads day ' + day + ', month ' + month + ', year ' + year + ', so no date');
+        log('map calendar: the game\'s calendar reads day ' + day + ', month ' + month + ', year ' + year +
+            ', days passed ' + days + ', so no date');
       }
       return '';
     }
-    return ordinal(day) + ' of ' + MONTHS[month] + ', 4E ' + year;
+    return WEEKDAYS[days % 7] + ', ' + ordinal(day) + ' of ' + MONTHS[month] + ', 4E ' + year;
   }
 
   function untilWords(ms) {

@@ -12,8 +12,8 @@
 //   once, and only once the front's hook is there.
 //
 //   thornswood-front.js, THE MAP'S CALENDAR: over a stand-in game, the strip
-//   is drawn when MapMenu opens, says the game's date, the season and the
-//   server clock, is written again only when a line changes, and is taken off
+//   is drawn when MapMenu opens, says the game's day of the week and date
+//   (#8450), the season and the server clock, is written again only when a line changes, and is taken off
 //   when the map closes. The page script it writes is run in a stand-in page.
 //
 // Read only, apart from its own temp folder.
@@ -169,7 +169,9 @@ const frontSrc = between(front, "  // ------------------------------------------
   "  // ------------------------------------------------ end the map's calendar --");
 yes("the map's calendar is in the front plugin", !!frontSrc);
 
-const game = { 0x35: 205, 0x36: 9, 0x37: 26 };
+// 26 October 2026, a Monday: 302 whole days after Sundas 28 December 2025,
+// the day the engine's TimeService counts GameDaysPassed from (#4661).
+const game = { 0x35: 205, 0x36: 9, 0x37: 26, 0x39: 302.65 };
 const handlers = { menuOpen: [], menuClose: [], update: [] };
 const written = [];
 const logs = [];
@@ -199,6 +201,26 @@ yes('how long until the season turns reads in days, then hours, then within the 
   !!F && F.untilWords(3 * 24 * H) === 'in 3 days' && F.untilWords(36 * H) === 'in 2 days' &&
   F.untilWords(5 * H) === 'in 5 hours' && F.untilWords(40 * 60000) === 'within the hour');
 
+// The day of the week is GameDaysPassed's whole days, seven to a week from
+// Sundas, as the game's own GetDayOfWeek takes it. Counted from Sundas 28
+// December 2025, each day is the real day of the week.
+{
+  const names = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
+  let every = !!F;
+  for (let i = 0; F && i < 14; i++) {
+    const at = Date.UTC(2026, 9, 26 + i);
+    game[0x39] = Math.round((at - Date.UTC(2025, 11, 28)) / (24 * H)) + 0.99;
+    const line = F.lines(at)[0] || '';
+    if (line.indexOf(names[new Date(at).getUTCDay()] + ', ') !== 0) { every = false; console.log('  ' + i + ': ' + line); }
+  }
+  yes('the date opens with the day of the week, the real one for two weeks of days, late in the day too', every);
+  game[0x39] = 302;
+  yes('midnight is already the new day', !!F && F.lines(0)[0] === 'Morndas, 26th of Frostfall, 4E 205');
+  game[0x39] = 302.65;
+  yes('nothing has been said to the log about the calendar yet',
+    logs.filter(function (l) { return l.indexOf('map calendar') >= 0; }).length === 0);
+}
+
 function fire(ev, arg) { (handlers[ev] || []).forEach(function (fn) { fn(arg); }); }
 
 // A stand-in page to run what the strip writes.
@@ -227,7 +249,7 @@ try {
   fire('menuOpen', { name: 'MapMenu' });
   fire('update');
   yes('the map opening draws the strip with the date alone before the server has said anything',
-    written.length === 1 && written[0].indexOf('26th of Frostfall, 4E 205') >= 0 &&
+    written.length === 1 && written[0].indexOf('Morndas, 26th of Frostfall, 4E 205') >= 0 &&
     written[0].indexOf('Server clock') < 0);
   written.forEach(p.run);
 
@@ -238,7 +260,7 @@ try {
   const lines = F ? F.lines(clockAt) : [];
   const mine = -new Date(clockAt).getTimezoneOffset();
   yes('the strip says the date, the season and the server clock in Mountain time',
-    written.length === 2 && lines[0] === '26th of Frostfall, 4E 205' &&
+    written.length === 2 && lines[0] === 'Morndas, 26th of Frostfall, 4E 205' &&
     lines[1] === 'Autumn, winter in 3 days' &&
     lines[2].indexOf('Server clock 9:46 AM MDT') === 0);
   yes('your own clock shows only when your zone is not the server\'s',
