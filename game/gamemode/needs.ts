@@ -4756,7 +4756,14 @@
       var wasBurning = burningUntil(actorId, false, identity) > Date.now();
       // A new fire cannot warm the time before the report. A heartbeat also
       // banks the old interval before extending its deadline.
-      settle(actorId);
+      try { settle(actorId); }
+      catch (eBank) {
+        // A refused bank (#5999) is said by write() and changes nothing
+        // here: burnStarts, set below, is what keeps the fire off the time
+        // before it, and the next settle that saves charges that time at
+        // the old place. Anything else is not a refusal and goes up.
+        if (!(eBank && eBank.notSaved)) { throw eBank; }
+      }
       if (!wasBurning) {
         burnStarts[actorId] = Date.now();
         // Caught from somebody, the report after the catch: that fire's
