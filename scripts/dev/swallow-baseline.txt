@@ -200,7 +200,7 @@ Sync.cs 3
 ThornIni.cs 2
 Uninstall.cs 14
 Verify.cs 4
-Voice.cs 7
+Voice.cs 5
 VoiceIce.cs 1
 #
 # THE SCRIPTS, since #2711 (18 Oct). Check-Swallow.ps1 counts the PowerShell

@@ -417,7 +417,6 @@ namespace Thornswood
         /// </summary>
         static readonly string[] WrittenInGame = {
             "Data\\Platform\\Plugins\\skymp5-client-settings.txt",
-            "Data\\Platform\\voice-port.txt",
             "Data\\Platform\\voice-status.txt",
             "Data\\Platform\\voice-ptt.txt",
             "Data\\Platform\\voice-muted.txt",

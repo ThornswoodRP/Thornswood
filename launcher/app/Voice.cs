@@ -132,7 +132,6 @@ namespace Thornswood
             {
                 session = new VoiceSession(OnSessionEvent, config);
                 Say("Voice: up, in the launcher (no browser)");
-                StartPttListener(log);
                 StartFileChannel(log);
                 Configure(log);
             }
@@ -610,23 +609,16 @@ namespace Thornswood
 
 
         // ------------------------------------------------------------------
-        // The file channel.
+        // The file channel, the one way the game and this launcher talk.
         //
-        // The loopback listener above was the only way the game could see any
-        // of this, and it has one failure mode that costs nothing to hit and
-        // gives nothing back. The game's voice page is loaded from file://,
-        // which is an opaque origin; a fetch from there to 127.0.0.1 is a
-        // cross-origin request into the local address space, and Chromium is
-        // within its rights to refuse it outright. When it does, the page's
-        // fetch rejects, and a rejected fetch is silent. No line in any log on
-        // either side, no error anywhere, and a microphone indicator that sits
-        // on LISTENING ONLY for the rest of the session while voice itself
-        // works perfectly, because the audio does not run in that page any
-        // more and never needed the page's permission.
-        //
-        // That is not a thing to diagnose twice. Two small files in the
-        // profile folder do the same job with no origin, no port to discover
-        // and no silent branch:
+        // The game's voice page is loaded from file://, an opaque origin, so
+        // a fetch from it to a port on this machine is a private network
+        // request that Chromium may refuse with nothing in any log. Until
+        // #4667 the launcher also listened on a loopback port for that page
+        // (voice-port.txt, /ptt, /mode, /status), as a second route beside
+        // these files. Since #7002 the game holds no voice client and asks no
+        // port, so the port went. These three carry the rest, beside the
+        // join token files (PassTokenAsk):
         //
         //   voice-status.txt   written here, read by the game
         //                      "<mic> <peers> <talking> <mode> <silent>"
@@ -634,13 +626,6 @@ namespace Thornswood
         //                      "<on> <mode>"
         //   voice-muted.txt    written by the game, read here
         //                      "<profileId> <profileId> ...", who is muted
-        //
-        // The game plugin already reads voice-port.txt out of this same folder
-        // every three seconds and has never once failed to, which is the whole
-        // argument for using it. The listener stays where it is: push to talk
-        // works through it today and there is no reason to take a working path
-        // away. Whichever arrives first wins, and they both say the same
-        // thing, so there is nothing for them to disagree about.
         // ------------------------------------------------------------------
 
         /// <summary>
@@ -651,11 +636,10 @@ namespace Thornswood
         /// it as "../Profile" from the game folder. That is right when the
         /// game is Root\Game and nowhere else. On a collection install the
         /// game is the Steam copy, "../Profile" from there does not exist, and
-        /// the plugin never found voice-port.txt or voice-status.txt: the page
-        /// in the game ran its own voice, asked NirnLab's browser for a
-        /// microphone it has no way to grant, and sat on LISTENING ONLY while
-        /// this launcher was connected with the microphone open. Push to talk
-        /// went the same way, into a file nothing read.
+        /// the plugin never found voice-status.txt: the game's indicator sat on
+        /// LISTENING ONLY while this launcher was connected with the
+        /// microphone open. Push to talk went the same way, into a file
+        /// nothing read.
         ///
         /// Data\Platform is the one place both ends find without knowing
         /// anything about the other: the plugin runs with the game folder as
@@ -858,100 +842,6 @@ namespace Thornswood
                         }
                     }
                     catch (Exception ex) { Swallow.Note("Voice.StartFileChannel", ex); }
-                }
-            });
-        }
-
-        /// <summary>
-        /// Push to talk arrives from the game, which cannot reach this process
-        /// any other way. A loopback listener on a port nobody else wants, and
-        /// the port written where the game plugin can find it.
-        /// </summary>
-        static void StartPttListener(Action<string> log)
-        {
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                HttpListener http = null;
-                int port = 0;
-                for (int p = 47780; p < 47800; p++)
-                {
-                    try
-                    {
-                        http = new HttpListener();
-                        http.Prefixes.Add("http://127.0.0.1:" + p + "/");
-                        http.Start();
-                        port = p;
-                        break;
-                    }
-                    catch { http = null; }
-                }
-                if (http == null) { Say("Voice: no free loopback port for push to talk"); return; }
-
-                try
-                {
-                    WriteChannel("voice-port.txt", port.ToString(CultureInfo.InvariantCulture));
-                }
-                catch (Exception ex) { Swallow.Note("Voice.StartPttListener, write port", ex); }
-                Say("Voice: listening for push to talk on 127.0.0.1:" + port);
-
-                while (true)
-                {
-                    HttpListenerContext c;
-                    try { c = http.GetContext(); } catch { return; }
-                    try
-                    {
-                        string q = c.Request.Url.Query;
-                        VoiceSession s = session;
-                        if (c.Request.Url.AbsolutePath == "/ptt")
-                        {
-                            bool on = q.IndexOf("on=1", StringComparison.Ordinal) >= 0;
-                            if (s != null) s.Ptt(on);
-                        }
-                        else if (c.Request.Url.AbsolutePath == "/mode")
-                        {
-                            Match m = Regex.Match(q, "mode=([a-z]+)");
-                            if (m.Success)
-                            {
-                                voiceMode = m.Groups[1].Value;
-                                if (s != null) s.Mode(m.Groups[1].Value);
-                            }
-                        }
-                        // Every reply carries the state, so the game's
-                        // indicator has something true to draw. It owns no
-                        // microphone and no connections now, and asking it
-                        // about either only ever returned no.
-                        string body = "{\"mic\":" + (micOk ? "true" : "false") +
-                                      ",\"silent\":" + (micSilent ? "true" : "false") +
-                                      ",\"peers\":" + peerCount +
-                                      ",\"talking\":" + (talking ? "true" : "false") + "}";
-
-                        // The game's page is a file:// origin, so it needs this.
-                        //
-                        // And more than this. A file:// page has an opaque
-                        // origin, which Chromium files under the public
-                        // address space, and a request from there to
-                        // 127.0.0.1 is a private network request: it is
-                        // preflighted, and the preflight is refused unless the
-                        // reply says in as many words that a public page may
-                        // reach this machine. Without these three headers the
-                        // request never arrives, there is nothing in any log
-                        // to say so, and the only symptom is an indicator that
-                        // never lights and a push to talk key that does
-                        // nothing. They are cheap, so they are here, but
-                        // nothing depends on them any more: the status the
-                        // game draws and the mode it sets travel by file now,
-                        // through StartFileChannel below.
-                        c.Response.AddHeader("Access-Control-Allow-Origin", "*");
-                        c.Response.AddHeader("Access-Control-Allow-Private-Network", "true");
-                        c.Response.AddHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
-                        c.Response.AddHeader("Access-Control-Allow-Headers", "*");
-                        c.Response.ContentType = "application/json";
-                        byte[] ok = Encoding.UTF8.GetBytes(body);
-                        c.Response.ContentLength64 = ok.Length;
-                        c.Response.OutputStream.Write(ok, 0, ok.Length);
-                        c.Response.OutputStream.Close();
-                    }
-                    catch (Exception ex) { Swallow.Note("Voice.StartPttListener, request", ex); }
                 }
             });
         }

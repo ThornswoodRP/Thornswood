@@ -874,11 +874,11 @@ namespace Thornswood
                 {
                     int peer = (int)Num(p, "peer");
                     if (peer == myPeer) continue;
-                    // A game chat socket whose launcher holds the audio says it
-                    // carries no voice. Its overlay answers nothing, so a
-                    // connection to it waited on its offer for good and counted
-                    // in the peers reported. None is built, and one that was is
-                    // dropped below as if they had left (#1925).
+                    // A game's chat socket says it carries no voice on every
+                    // join (#7002): it answers nothing, so a connection to it
+                    // would wait on its offer for good and count in the peers
+                    // reported. None is built, and one that was is dropped
+                    // below as if they had left (#1925).
                     JsonElement voice;
                     if (p.TryGetProperty("voice", out voice) && voice.ValueKind == JsonValueKind.False) continue;
                     seen.Add(peer);
@@ -1097,22 +1097,12 @@ namespace Thornswood
             {
                 if (type == "offer")
                 {
-                    if (rec.Initiator)
-                    {
-                        // Perfect negotiation, as the overlay holds it too:
-                        // the side that offers first is impolite. While its
-                        // own offer waits for an answer, an offer from the
-                        // other side crossed it, and is ignored; the polite
-                        // side rolls its back and answers this one. Once the
-                        // answer is in, the connection is stable, and an
-                        // offer is the next negotiation (an overlay whose
-                        // microphone opened after it answered), which is
-                        // answered as Chromium answers it (#5375).
-                        if (rec.Pc.RemoteUfrag.Length == 0) return;
-                        rec.Pc.Renegotiate(sdp);
-                        SendSdp(from, "answer", rec.Pc.Answer());
-                        return;
-                    }
+                    // Only the lower peer id offers (OnPeers), and every
+                    // other end is a launcher that keeps that rule, so the
+                    // side that offered is never sent one. The game's own
+                    // client, whose offers came the other way (#5375), went
+                    // with #7002.
+                    if (rec.Initiator) return;
                     string ufrag = UfragOf(sdp);
                     if (rec.Pc.RemoteUfrag.Length > 0 && rec.Pc.RemoteUfrag != ufrag) Build(from, rec);
                     if (rec.Pc.RemoteUfrag != ufrag) rec.Pc.SetRemote(sdp);

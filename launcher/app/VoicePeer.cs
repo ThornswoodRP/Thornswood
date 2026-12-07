@@ -70,10 +70,10 @@ namespace Thornswood
     ///
     /// The description each side sends is ordinary SDP with only what the
     /// other side reads: the ICE username and password, the certificate's
-    /// fingerprint, the DTLS role, and Opus at 48 kHz. The other end is a
-    /// launcher or a game's overlay (Chromium): the side that offers first is
-    /// the DTLS server and ICE's controlling side, the side that answers is
-    /// the DTLS client, and a later offer from the overlay keeps both (Answer).
+    /// fingerprint, the DTLS role, and Opus at 48 kHz. The other end is
+    /// another launcher, the one voice client since the game's own went
+    /// (#7002): the side that offers first is the DTLS server and ICE's
+    /// controlling side, and the side that answers is the DTLS client.
     /// </summary>
     sealed class VoicePeer : IDisposable
     {
@@ -152,16 +152,6 @@ namespace Thornswood
         /// <summary>This side's offer, or its first answer, as SDP.</summary>
         public string Description() { return Description(Offerer ? "actpass" : "active"); }
 
-        /// <summary>
-        /// This side's answer to an offer on a connection that is already up:
-        /// the same ICE username, password and certificate, and the DTLS role
-        /// it already holds (RFC 5763 section 5: an answer never says actpass,
-        /// and a new offer does not swap who is the server). It is what
-        /// Chromium answers such an offer with, and Chromium refuses an answer
-        /// that says actpass.
-        /// </summary>
-        public string Answer() { return Description(DtlsServerRole() ? "passive" : "active"); }
-
         string Description(string setup)
         {
             var b = new StringBuilder();
@@ -213,38 +203,6 @@ namespace Thornswood
         }
 
         public void AddCandidate(string line, string ufrag) { ice.AddRemote(line, ufrag); }
-
-        /// <summary>
-        /// The other side's offer on this connection once it is up: a
-        /// microphone that opened after it answered, or anything else that
-        /// changes its media. Same ICE session, same certificate, so ICE and
-        /// DTLS carry on as they are and only its candidates are taken.
-        /// Throws, with the reason, for an offer that changes either: Chromium
-        /// refuses a new certificate without a new ICE session, and a new ICE
-        /// session (an ICE restart) is not one this connection can take in
-        /// place (#7897).
-        /// </summary>
-        public void Renegotiate(string sdp)
-        {
-            string ufrag = "", pwd = "", fp = "";
-            var cands = new List<string>();
-            foreach (string raw in (sdp ?? "").Split('\n'))
-            {
-                string l = raw.TrimEnd('\r');
-                if (l.StartsWith("a=ice-ufrag:", StringComparison.Ordinal)) ufrag = l.Substring(12).Trim();
-                else if (l.StartsWith("a=ice-pwd:", StringComparison.Ordinal)) pwd = l.Substring(10).Trim();
-                else if (l.StartsWith("a=fingerprint:", StringComparison.Ordinal))
-                {
-                    string[] f = l.Substring(14).Trim().Split(' ');
-                    if (f.Length == 2 && f[0].Equals("sha-256", StringComparison.OrdinalIgnoreCase)) fp = f[1].ToUpperInvariant();
-                }
-                else if (l.StartsWith("a=candidate:", StringComparison.Ordinal)) cands.Add(l.Substring(2));
-            }
-            if (ufrag.Length == 0 || pwd.Length == 0) throw new InvalidDataException("no ICE username or password in it");
-            if (ufrag != ice.RemoteUfrag) throw new InvalidDataException("it restarts ICE, which this connection cannot take in place");
-            if (fp != remoteFingerprint) throw new InvalidDataException("its certificate changed with the same ICE session");
-            foreach (string c in cands) ice.AddRemote(c, ufrag);
-        }
 
         // ------------------------------------------------------------- DTLS
 

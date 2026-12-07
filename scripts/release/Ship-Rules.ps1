@@ -95,7 +95,9 @@ $ShipMachineFiles = @(
     # browser backend the machine that built the pack happened to have.
     # No pack has carried it yet, and that was luck rather than a rule.
     'Data\SKSE\Plugins\SkyrimPlatform.ini',
-    # The launcher and the voice plugin talk through these three.
+    # The launcher and the voice plugin talk through the last two. The first
+    # was the launcher's loopback port until #4667; a machine that played
+    # before then still holds one, and it stays out of every pack.
     'Data\Platform\voice-port.txt',
     'Data\Platform\voice-status.txt',
     'Data\Platform\voice-ptt.txt',
