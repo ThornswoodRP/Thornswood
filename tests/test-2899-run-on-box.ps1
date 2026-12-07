@@ -742,6 +742,7 @@ sys.exit(4)
             $saidF = Join-Path $run 'said.txt'
             $said = if (Test-Path -LiteralPath $saidF) { @(Get-Content -LiteralPath $saidF | Select-Object -Last 2) -join ' | ' } else { 'no said.txt' }
             $ls = @(Get-CimInstance Win32_Process -Filter "Name='pwsh.exe' or Name='python.exe' or Name='py.exe'" | Where-Object { try { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq 'LOCAL SERVICE' } catch { $false } } | ForEach-Object { $_.Name + ':' + $_.ProcessId })
+            Get-Content -LiteralPath 'C:\Windows\Temp\diag8058.txt' -Tail 3 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ('DIAG far ' + $_) }
             Write-Host ('DIAG +' + $el + 's task ' + $ti + '; far.out: ' + $tail + '; said: ' + $said + '; LOCAL SERVICE: ' + ($ls -join ','))
             if ($el -ge 110) {
                 Write-Host 'DIAG giving up; task scheduler events:'

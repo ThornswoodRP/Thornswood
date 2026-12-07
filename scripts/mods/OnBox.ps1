@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   The six script texts that run on the box (issue #2899), for Run-OnBox.ps1 and the others below: the run (Get-ThornswoodOnBoxScript) and its two limited parts, and the keeper that makes the run's folder and removes it, in three parts (its hold, keep and end scripts).
 
@@ -338,9 +338,13 @@ try {
     $deadline = $started.AddMinutes(__MINUTES__ + 2)
     do {
       Start-Sleep -Seconds 2
+      $dg = 'C:\Windows\Temp\diag8058.txt'
+      [IO.File]::AppendAllText($dg, ((Get-Date).ToString('HH:mm:ss.fff') + ' before Get-ScheduledTask' + "`r`n"))
       $t = Get-ScheduledTask -TaskName $limitedTask
+      [IO.File]::AppendAllText($dg, ((Get-Date).ToString('HH:mm:ss.fff') + ' got state=' + [string]$t.State + ' count=' + @($t).Count + "`r`n"))
       $i = Get-ScheduledTaskInfo -InputObject $t
       $ran = $i.LastRunTime -ge $started.AddSeconds(-5)
+      [IO.File]::AppendAllText($dg, ((Get-Date).ToString('HH:mm:ss.fff') + ' info last=' + $i.LastRunTime.ToString('o') + ' started=' + $started.ToString('o') + ' ran=' + $ran + ' result=' + $i.LastTaskResult + "`r`n"))
     } while (((-not $ran) -or [string]$t.State -eq 'Running' -or [string]$t.State -eq 'Queued') -and (Get-Date) -lt $deadline)
     $limitedEnded = $ran -and [string]$t.State -ne 'Running' -and [string]$t.State -ne 'Queued'
     $limitedResult = '0x{0:x}' -f [int64]$i.LastTaskResult
