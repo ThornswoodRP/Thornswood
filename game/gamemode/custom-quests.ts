@@ -118,7 +118,31 @@
     {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
       gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
-      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'},
+    /*
+      DUNGEON WORK FROM TIER 3 UP (#8108). Patrick's dungeon design, 6 Dec
+      2026: tier 3 is the first tier with quest lines, short ones like
+      fetching something, and tier 4 has bigger storied ones, some needing a
+      key, a clue or an earlier quest to get in; the quests come from the
+      Merchant's Guild traders, and no new kind of NPC is added. Each is a
+      lesson in how it is held (once per account, a set gold, turned in to the
+      trader who gave it), and its progress is the dungeon's: delve names the
+      place, the tier and the room whose end chest the character must open
+      while holding the work (dungeon-quests.ts). The end chest from tier 2 up
+      waits for the room's boss (#8105), so opening it is beating the place.
+      after names the work that must be finished first: its tier's door
+      refuses until it is, and the work is not offered before it.
+    */
+    {id:'q-bleak-falls-carving', kind:'lesson', name:'The carving in the sanctum',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 3', gold:60,
+      check:'Belethor has heard of a carving above the end chest in the sanctum of Bleak Falls Barrow. Go in at tier 3, beat what guards the sanctum and open its end chest to copy the carving. Return to Belethor in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', tier:3, room:'371dd:Skyrim.esm'}},
+    {id:'q-bleak-falls-deep', kind:'lesson', name:'The deep barrow',
+      gate:{open:true}, who:'Open to anyone who has finished The carving in the sanctum',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 4', gold:150,
+      check:'The carving shows the way into the deep barrow, where the dead are stronger. Go into Bleak Falls Barrow at tier 4 with your party, beat the Draugr Overlord and open the end chest in the sanctum. Return to Belethor in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', tier:4, room:'371dd:Skyrim.esm', after:'q-bleak-falls-carving'}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -325,6 +349,25 @@
       return out;
     }
 
+    // Whether the work a dungeon lesson follows (#8108) is finished on this account.
+    function delveOpen(row,held,others) {
+      var after=row.delve && row.delve.after;
+      if(!after)return true;
+      return !!(held && held.lessons && held.lessons[after] || others && others.lessons && others.lessons[after]);
+    }
+    /*
+      For the dungeon (#8108, dungeon-quests.ts): whether this character holds
+      the work open now, and whether the account has finished it.
+    */
+    function holdsOpen(actor,id) {
+      var b=questsOf(actor);
+      return !!(b && own(b.open,id));
+    }
+    function lessonComplete(actor,id) {
+      var b=questsOf(actor),others=b && othersOf(actor);
+      if(!b || !others)return false;
+      return !!(b.lessons && b.lessons[id] || others.lessons[id]);
+    }
     function lessonAvailable(actor,id,held,accepting) {
       const others=othersOf(actor);
       return !!(held.before.lessons && others && others.account && !held.before.lessons[id] &&
@@ -444,6 +487,8 @@
       if(row.kind==='lesson') {
         if(!others.account || !b.lessons)return {ok:false,why:'unavailable'};
         if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
+        // Dungeon work that follows other work (#8108) waits for it.
+        if(!delveOpen(row,b,others))return {ok:false,why:'delve-before'};
       }
       var left=waitOf(b,others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
@@ -789,7 +834,7 @@
         if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
         const gate=qualify(actor,row,b);
         if(!gate.ok)return gate;
-        if(!deps.lessonDone(actor,row))return {ok:false,why:'lesson-progress'};
+        if(!deps.lessonDone(actor,row))return {ok:false,why:row.delve?'delve-progress':'lesson-progress'};
         const eligible=function(){
           return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && deps.lessonDone(actor,row) && qualify(actor,row,b,true).ok;
         };
@@ -956,8 +1001,8 @@
         const account=others.account && held.lessons;
         const complete=account && (held.lessons[id] || others.lessons[id]);
         const state=complete?'complete':open?'open':!account || own(others.open,id)?'unavailable':
-          gate.ok?'available':'locked';
-        offers.push({id,name:row.name,kind:row.kind,who:row.who,check:row.check,gold:row.gold,locations:row.place,
+          gate.ok && delveOpen(row,held,others)?'available':'locked';
+        offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,check:row.check,gold:row.gold,locations:row.place,
           state, canTake:ready && state==='available',canAbandon:ready && state==='open',
           canReturn:ready && account && state==='open' && gate.ok && deps.lessonDone(actor,row)});
       }
@@ -1026,7 +1071,9 @@
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, speak: speak, describe: describe, act: act, capture: questsOf,
+      holdsOpen: holdsOpen, lessonComplete: lessonComplete,
+      delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }
@@ -1145,12 +1192,15 @@
         bakeryPortions:bakeryPortions,
         countGoods:function(actor,item){return packCount(actor,item);},
         lessonReady:function(row){
+          // Dungeon work (#8108) is bound while the dungeon's own record is.
+          if(row.delve){const dq=globalThis.__thornswoodDungeonQuests;return !!dq && typeof dq.done==='function' && dq.bound(row.id);}
           const alchemy=globalThis.__thornswoodAlchemy, staff=globalThis.__thornswoodStaffSpells;
           return row.ingredients ? !!alchemy && typeof alchemy.tasteRefusal==='function' :
             !!staff && typeof staff.rankOf==='function' && typeof questRulesSource.staffKnown==='function';
         },
         lessonDone:function(actor,row){
           try {
+            if(row.delve)return globalThis.__thornswoodDungeonQuests.done(actor,row.id);
             if(row.ingredients)return globalThis.__thornswoodAlchemy.tasteRefusal(actor,row.ingredients)==='';
             const state=mp.get(actor,questCharacterSource.PROPERTY), staff=globalThis.__thornswoodStaffSpells;
             return questRulesSource.staffKnown(state).some(spell=>staff.rankOf(spell)==='novice');

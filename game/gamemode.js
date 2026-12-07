@@ -36255,6 +36255,17 @@ module.exports = {
     if (!baseId) return null;
     var baseName = edidOf(baseId);
     if (!isLootContainer(baseName)) return null;
+    /*
+      Dungeon work from the guild (#8108, dungeon-quests.ts): an end chest
+      whose boss is down is what that work asks for, whether or not the chest
+      pays this press (its rest is the chest's, not the work's).
+    */
+    if (BOSS_WORD.test(baseName) && !(tier >= 2 && bossStanding(cell))) {
+      try {
+        var questsHere = g.__thornswoodDungeonQuests;
+        if (questsHere && questsHere.endChest) questsHere.endChest(actorId, cell);
+      } catch (eQuest) { console.log('[dungeon] the work at this end chest could not be marked: ' + eQuest); }
+    }
     var now = Date.now();
     var reference='';
     try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
@@ -37045,6 +37056,14 @@ module.exports = {
     var tier = wanted === undefined || wanted === '' ? tiers[0] : Number(wanted);
     if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    // A tier whose way in is earlier guild work (#8108, dungeon-quests.ts).
+    var found = wayInOf(ask.desc);
+    var quests = g.__thornswoodDungeonQuests;
+    var shut = found && quests && quests.doorRefusal ? quests.doorRefusal(actorId, found.place.name, tier) : '';
+    if (shut) {
+      dlog(Number(actorId).toString(16), 'refused tier', tier, 'at', ask.desc + ': the work before it is not finished');
+      return { line: shut, close: true };
+    }
     var need = GROUP_MIN[tier] || 0;
     if (need) {
       var here = partyAtDoor(actorId, ask.door);
@@ -78684,6 +78703,8 @@ function createMerchantTrading(deps) {
         'goods-short':'Bring two practice portions to turn in this order.',
         'lesson-progress':'Finish the lesson, then return to your instructor.',
         'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
+        'delve-progress':'Open the end chest this work names, then return.',
+        'delve-before':'Finish the work this one follows first.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
         unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
@@ -79802,7 +79823,31 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     {id:'q-novice-bladebinder-first-spell', kind:'lesson', name:'First spell for a staff',
       gate:{profession:'enchanter',half:'bladebinder',rank:'novice'}, who:'Novice Bladebinder',
       role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Belethor’s General Goods in Whiterun', gold:15,
-      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'}
+      check:'Open Staff spells on K and use a point to unlock any Novice staff spell. Return to Belethor to show your choice.'},
+    /*
+      DUNGEON WORK FROM TIER 3 UP (#8108). Patrick's dungeon design, 6 Dec
+      2026: tier 3 is the first tier with quest lines, short ones like
+      fetching something, and tier 4 has bigger storied ones, some needing a
+      key, a clue or an earlier quest to get in; the quests come from the
+      Merchant's Guild traders, and no new kind of NPC is added. Each is a
+      lesson in how it is held (once per account, a set gold, turned in to the
+      trader who gave it), and its progress is the dungeon's: delve names the
+      place, the tier and the room whose end chest the character must open
+      while holding the work (dungeon-quests.ts). The end chest from tier 2 up
+      waits for the room's boss (#8105), so opening it is beating the place.
+      after names the work that must be finished first: its tier's door
+      refuses until it is, and the work is not offered before it.
+    */
+    {id:'q-bleak-falls-carving', kind:'lesson', name:'The carving in the sanctum',
+      gate:{open:true}, who:'Open to anyone',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 3', gold:60,
+      check:'Belethor has heard of a carving above the end chest in the sanctum of Bleak Falls Barrow. Go in at tier 3, beat what guards the sanctum and open its end chest to copy the carving. Return to Belethor in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', tier:3, room:'371dd:Skyrim.esm'}},
+    {id:'q-bleak-falls-deep', kind:'lesson', name:'The deep barrow',
+      gate:{open:true}, who:'Open to anyone who has finished The carving in the sanctum',
+      role:'Enchanter', merchantRef:'1a672:Skyrim.esm', place:'Bleak Falls Barrow, tier 4', gold:150,
+      check:'The carving shows the way into the deep barrow, where the dead are stronger. Go into Bleak Falls Barrow at tier 4 with your party, beat the Draugr Overlord and open the end chest in the sanctum. Return to Belethor in Whiterun.',
+      delve:{place:'Bleak Falls Barrow', tier:4, room:'371dd:Skyrim.esm', after:'q-bleak-falls-carving'}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -80009,6 +80054,25 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return out;
     }
 
+    // Whether the work a dungeon lesson follows (#8108) is finished on this account.
+    function delveOpen(row,held,others) {
+      var after=row.delve && row.delve.after;
+      if(!after)return true;
+      return !!(held && held.lessons && held.lessons[after] || others && others.lessons && others.lessons[after]);
+    }
+    /*
+      For the dungeon (#8108, dungeon-quests.ts): whether this character holds
+      the work open now, and whether the account has finished it.
+    */
+    function holdsOpen(actor,id) {
+      var b=questsOf(actor);
+      return !!(b && own(b.open,id));
+    }
+    function lessonComplete(actor,id) {
+      var b=questsOf(actor),others=b && othersOf(actor);
+      if(!b || !others)return false;
+      return !!(b.lessons && b.lessons[id] || others.lessons[id]);
+    }
     function lessonAvailable(actor,id,held,accepting) {
       const others=othersOf(actor);
       return !!(held.before.lessons && others && others.account && !held.before.lessons[id] &&
@@ -80128,6 +80192,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if(row.kind==='lesson') {
         if(!others.account || !b.lessons)return {ok:false,why:'unavailable'};
         if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
+        // Dungeon work that follows other work (#8108) waits for it.
+        if(!delveOpen(row,b,others))return {ok:false,why:'delve-before'};
       }
       var left=waitOf(b,others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
@@ -80473,7 +80539,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         if(b.lessons[id] || others.lessons[id])return {ok:false,why:'lesson-complete'};
         const gate=qualify(actor,row,b);
         if(!gate.ok)return gate;
-        if(!deps.lessonDone(actor,row))return {ok:false,why:'lesson-progress'};
+        if(!deps.lessonDone(actor,row))return {ok:false,why:row.delve?'delve-progress':'lesson-progress'};
         const eligible=function(){
           return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && deps.lessonDone(actor,row) && qualify(actor,row,b,true).ok;
         };
@@ -80640,8 +80706,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         const account=others.account && held.lessons;
         const complete=account && (held.lessons[id] || others.lessons[id]);
         const state=complete?'complete':open?'open':!account || own(others.open,id)?'unavailable':
-          gate.ok?'available':'locked';
-        offers.push({id,name:row.name,kind:row.kind,who:row.who,check:row.check,gold:row.gold,locations:row.place,
+          gate.ok && delveOpen(row,held,others)?'available':'locked';
+        offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,check:row.check,gold:row.gold,locations:row.place,
           state, canTake:ready && state==='available',canAbandon:ready && state==='open',
           canReturn:ready && account && state==='open' && gate.ok && deps.lessonDone(actor,row)});
       }
@@ -80710,7 +80776,9 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, speak: speak, describe: describe, act: act, capture: questsOf,
+      holdsOpen: holdsOpen, lessonComplete: lessonComplete,
+      delves: function () { return JSON.parse(JSON.stringify(lessons.filter(function (row) { return !!row.delve; }))); }, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }
@@ -80829,12 +80897,15 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         bakeryPortions:bakeryPortions,
         countGoods:function(actor,item){return packCount(actor,item);},
         lessonReady:function(row){
+          // Dungeon work (#8108) is bound while the dungeon's own record is.
+          if(row.delve){const dq=globalThis.__thornswoodDungeonQuests;return !!dq && typeof dq.done==='function' && dq.bound(row.id);}
           const alchemy=globalThis.__thornswoodAlchemy, staff=globalThis.__thornswoodStaffSpells;
           return row.ingredients ? !!alchemy && typeof alchemy.tasteRefusal==='function' :
             !!staff && typeof staff.rankOf==='function' && typeof questRulesSource.staffKnown==='function';
         },
         lessonDone:function(actor,row){
           try {
+            if(row.delve)return globalThis.__thornswoodDungeonQuests.done(actor,row.id);
             if(row.ingredients)return globalThis.__thornswoodAlchemy.tasteRefusal(actor,row.ingredients)==='';
             const state=mp.get(actor,questCharacterSource.PROPERTY), staff=globalThis.__thornswoodStaffSpells;
             return questRulesSource.staffKnown(state).some(spell=>staff.rankOf(spell)==='novice');
@@ -80960,6 +81031,173 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
 })();
 // ==== end thornswood custom quests ====
 
+// ==== thornswood dungeon quests ====
+/*
+  DUNGEON WORK FROM THE GUILD, FROM TIER 3 UP (#8108).
+
+  Patrick's dungeon design, 6 Dec 2026: tier 3 is the first tier with quest
+  lines, short ones like fetching something; tier 4 has bigger storied ones,
+  and some tier 4 places need a key, a clue or an earlier quest to get in. The
+  quests come from the Merchant's Guild traders, as today
+  (docs/systems/quests.md), and no new kind of NPC is added.
+
+  THE WORK is the guild's own: rows of the custom quests block (custom-
+  quests.ts, the lessons with a delve), taken and turned in at the trader who
+  gives them, once per account, for a set gold. What this block keeps is the
+  dungeon half of each:
+
+  - PROGRESS. Each delve names a place, a tier and a room of that place. The
+    work is done when the character opens the end chest in that tier's room
+    while holding it. From tier 2 up the end chest stays shut until the room's
+    boss is beaten (#8105), so opening it is beating the place. The dungeon
+    loot block asks endChest at each end chest press it lets through.
+  - THE DOOR. A delve with after (work that must be finished first) shuts its
+    tier at the place's door until the account has finished that work
+    (doorRefusal, asked by the dungeon entry block's Enter), and says who to
+    ask. The earlier quest is the way in.
+
+  Progress is kept on the character (DELVE_PROPERTY), like the quests
+  themselves, so it goes with a deleted character and needs nothing else to
+  forget it.
+*/
+(function () {
+  'use strict';
+  var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+  var DELVE_PROPERTY = 'thornswoodDelves';
+
+  function qlog() {
+    var a = ['[thornswood dungeon quests]'];
+    for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
+    try { console.log(a.join(' ')); } catch (e) { }
+  }
+  function lower(s) { return String(s || '').toLowerCase(); }
+
+  /*
+    Each delve row with the room it is done in: the tier's copy of the named
+    room, or the room itself where the tier is the place's own (lowest) one.
+    A row whose place, tier or room the tier table does not have is not bound,
+    and the guild does not offer it.
+  */
+  var ROWS = {};
+  var BY_ROOM = {};
+  (function () {
+    var quests = g.__thornswoodQuests;
+    var loot = g.__thornswoodDungeonLoot;
+    var rows = (quests && typeof quests.delves === 'function') ? quests.delves() : [];
+    var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i], d = row.delve, place = null;
+      for (var j = 0; j < places.length; j++) { if (places[j] && places[j].name === d.place) { place = places[j]; break; } }
+      var room = '';
+      if (place && Array.isArray(place.tiers) && place.tiers.indexOf(d.tier) >= 0) {
+        if (Number(place.tiers[0]) === d.tier) {
+          room = (place.cells || []).some(function (c) { return lower(c) === lower(d.room); }) ? lower(d.room) : '';
+        } else {
+          var copy = place.copies && place.copies[d.tier];
+          var cells = (copy && copy.cells) || {};
+          for (var c in cells) {
+            if (Object.prototype.hasOwnProperty.call(cells, c) && lower(c) === lower(d.room)) { room = lower(cells[c]); }
+          }
+        }
+      }
+      if (!room) { qlog('no tier', d.tier, 'room', d.room, 'at', d.place, 'for', row.id + '; it is not offered'); continue; }
+      ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: d.tier, room: room, after: d.after || '' };
+      (BY_ROOM[room] = BY_ROOM[room] || []).push(row.id);
+    }
+  })();
+
+  function nameOf(id) {
+    var rows = [];
+    try { rows = g.__thornswoodQuests.delves(); } catch (e) { rows = []; }
+    for (var i = 0; i < rows.length; i++) { if (rows[i].id === id) { return rows[i].name; } }
+    return id;
+  }
+
+  function readDone(actorId) {
+    var v = null;
+    try { v = mp.get(actorId, DELVE_PROPERTY); } catch (e) { v = null; }
+    var out = {};
+    if (!v || typeof v !== 'object' || !v.done || typeof v.done !== 'object' || Array.isArray(v.done)) { return out; }
+    for (var id in v.done) {
+      if (Object.prototype.hasOwnProperty.call(v.done, id) && Number.isSafeInteger(v.done[id]) && v.done[id] > 0) { out[id] = v.done[id]; }
+    }
+    return out;
+  }
+
+  /* Whether this character has done the dungeon half of the work. */
+  function done(actorId, id) {
+    return Object.prototype.hasOwnProperty.call(readDone(actorId), id);
+  }
+
+  function bound(id) { return Object.prototype.hasOwnProperty.call(ROWS, id); }
+
+  /*
+    An end chest the dungeon loot block let through (its boss is down) was
+    opened by this character in this room. Each work held open for that room
+    is done. Answers the ids it marked.
+  */
+  function endChest(actorId, cell) {
+    var ids = BY_ROOM[lower(cell)] || [];
+    var quests = g.__thornswoodQuests;
+    if (!ids.length || !quests || typeof quests.holdsOpen !== 'function') { return []; }
+    var had = readDone(actorId), marked = [];
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      if (had[id] || !quests.holdsOpen(actorId, id)) { continue; }
+      had[id] = Date.now();
+      marked.push(id);
+    }
+    if (!marked.length) { return []; }
+    try { mp.set(actorId, DELVE_PROPERTY, { done: had }); }
+    catch (e) { qlog('could not keep', marked.join(' '), 'for', Number(actorId).toString(16) + ':', e); return []; }
+    for (var k = 0; k < marked.length; k++) {
+      try {
+        if (typeof say === 'function') {
+          say(actorId, 'You have done what ' + nameOf(marked[k]) + ' asks. Return to the trader who gave you the work.');
+        }
+      } catch (e2) { /* the work is already done */ }
+    }
+    qlog(Number(actorId).toString(16), 'did', marked.join(' '), 'in', cell);
+    return marked;
+  }
+
+  /*
+    The dungeon entry block's Enter asks this for a place and tier: '' when
+    the door lets this character in, or the line that says why not.
+  */
+  function doorRefusal(actorId, placeName, tier) {
+    var quests = g.__thornswoodQuests;
+    for (var id in ROWS) {
+      if (!Object.prototype.hasOwnProperty.call(ROWS, id)) { continue; }
+      var row = ROWS[id];
+      if (!row.after || row.place !== placeName || row.tier !== Number(tier)) { continue; }
+      var finished = false;
+      try { finished = !!(quests && quests.lessonComplete && quests.lessonComplete(actorId, row.after)); } catch (e) { finished = false; }
+      if (!finished) {
+        return 'The way into ' + placeName + ' at tier ' + row.tier + ' is not known to you. ' +
+          'Finish ' + nameOf(row.after) + ' for the guild first; its trader knows where it starts.';
+      }
+    }
+    return '';
+  }
+
+  try {
+    mp.makeProperty(DELVE_PROPERTY, {
+      // The server's own record: nobody's client reads it.
+      isVisibleByOwner: false, isVisibleByNeighbors: false,
+      updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) {
+    // Already made by a previous load.
+  }
+
+  g.__thornswoodDungeonQuests = {
+    done: done, bound: bound, endChest: endChest, doorRefusal: doorRefusal,
+    rows: function () { return JSON.parse(JSON.stringify(ROWS)); },
+    DELVE_PROPERTY: DELVE_PROPERTY
+  };
+})();
+// ==== end thornswood dungeon quests ====
 // ==== thornswood thalmor patrols ====
 /*
   THE THALMOR PATROLS ARE STOOD UP HERE (#1390). docs/systems/thalmor.md,

@@ -444,6 +444,14 @@
     var tier = wanted === undefined || wanted === '' ? tiers[0] : Number(wanted);
     if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    // A tier whose way in is earlier guild work (#8108, dungeon-quests.ts).
+    var found = wayInOf(ask.desc);
+    var quests = g.__thornswoodDungeonQuests;
+    var shut = found && quests && quests.doorRefusal ? quests.doorRefusal(actorId, found.place.name, tier) : '';
+    if (shut) {
+      dlog(Number(actorId).toString(16), 'refused tier', tier, 'at', ask.desc + ': the work before it is not finished');
+      return { line: shut, close: true };
+    }
     var need = GROUP_MIN[tier] || 0;
     if (need) {
       var here = partyAtDoor(actorId, ask.door);
