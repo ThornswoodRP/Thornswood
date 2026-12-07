@@ -244,11 +244,15 @@
     },
     {
       "live": "C:\\Thornswood-Voice\\voice-server.js",
-      "repo": "voice/voice-server.js"
+      "repo": "voice/voice-server.js",
+      "at": "deployed",
+      "why": "live voice goes in only with main's Deployment, from the Release main runs (#5610), so it is held to the commit its thornswood-deploy.json names, not to this checkout of main, which is ahead of it whenever voice changed since (#6581)"
     },
     {
       "live": "C:\\Thornswood-Voice-Dev\\voice-server.js",
-      "repo": "voice/voice-server.js"
+      "repo": "voice/voice-server.js",
+      "at": "deployed",
+      "why": "dev voice goes in with dev's Deployment, from that Release (#5187), so it is held to the commit its thornswood-deploy.json names, as live voice is (#6581)"
     }
   ],
   "envMustBeAbsent": [

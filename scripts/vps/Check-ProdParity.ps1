@@ -139,12 +139,30 @@ foreach ($e in $r.services) {
 }
 
 # ---- live files against the repository -------------------------------------
-function Get-RepoHashes([string]$rel) {
-    $bytes = [IO.File]::ReadAllBytes((Join-Path $Repo $rel))
+function Get-TextHashes([byte[]]$bytes) {
     $text = [Text.Encoding]::UTF8.GetString($bytes)
     $lf = $text -replace "`r`n", "`n"; $crlf = $lf -replace "`n", "`r`n"
     $sha = [Security.Cryptography.SHA256]::Create()
     @($lf, $crlf) | ForEach-Object { -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($_)) | ForEach-Object { $_.ToString('x2') }) }
+}
+function Get-RepoHashes([string]$rel) { Get-TextHashes ([IO.File]::ReadAllBytes((Join-Path $Repo $rel))) }
+# The file as it was at a commit, read from this checkout's history (#6581):
+# its bytes, or $null when the checkout does not have that commit or the file
+# in it. git's output is read as bytes, so nothing in between changes them.
+function Get-CommitBytes([string]$commit, [string]$rel) {
+    $psi = New-Object Diagnostics.ProcessStartInfo
+    $psi.FileName = 'git'
+    # Arguments as one line, which Windows PowerShell's ProcessStartInfo takes
+    # too: the commit is 40 hex digits and the path a plain repository path.
+    $psi.Arguments = '-C "' + $Repo + '" cat-file blob ' + $commit + ':' + $rel
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.UseShellExecute = $false
+    try { $p = [Diagnostics.Process]::Start($psi) } catch { return $null }
+    $err = $p.StandardError.ReadToEndAsync()
+    $ms = New-Object IO.MemoryStream
+    $p.StandardOutput.BaseStream.CopyTo($ms)
+    $p.WaitForExit(); [void]$err.Result
+    if ($p.ExitCode -ne 0) { return $null }
+    return ,$ms.ToArray()
 }
 . (Join-Path $PSScriptRoot 'Get-ProdFacts.ps1') -Define
 foreach ($e in $r.files) {
@@ -177,6 +195,21 @@ foreach ($e in $r.files) {
     }
     $live = [string]$f.files.($e.live)
     if (-not $live) { Row 'file' $e.live "same as $($e.repo)" 'missing on the box' $false; continue }
+    # "at": "deployed" holds the file to the commit the deploy record beside
+    # it names, not to this checkout: the gate runs this from main, which is
+    # ahead of what a folder runs until its next Deployment (#6581).
+    if ($e.at -eq 'deployed') {
+        $root = $e.live.Substring(0, $e.live.LastIndexOf('\'))
+        $from = if ($f.PSObject.Properties.Name -contains 'deployed') { $f.deployed.$root } else { $null }
+        $commit = [string]$(if ($from) { $from.commit })
+        if ($commit -notmatch '^[0-9a-f]{40}$') { Row 'file' $e.live "same as $($e.repo) at the commit it was deployed from" "no deploy record in $root names a commit" $false; continue }
+        $short = $commit.Substring(0, 12)
+        $bytes = Get-CommitBytes $commit $e.repo
+        if ($null -eq $bytes) { Row 'file' $e.live "same as $($e.repo) at $short, the commit it was deployed from" "this checkout does not have $($e.repo) at $short" $false; continue }
+        $ok = (Get-TextHashes $bytes) -contains $live
+        Row 'file' $e.live "same as $($e.repo) at $short, the commit it was deployed from" $(if ($ok) { 'same' } else { 'differs from what was deployed' }) $ok
+        continue
+    }
     $ok = (Get-RepoHashes $e.repo) -contains $live
     Row 'file' $e.live "same as $($e.repo) at this checkout" $(if ($ok) { 'same' } else { 'differs (or deployed from another commit)' }) $ok
 }
