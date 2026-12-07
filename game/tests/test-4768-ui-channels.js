@@ -184,7 +184,7 @@ function heard(file, src) {
     const param = /^\(\s*['"]browserMessage['"]\s*,\s*(?:\w+\(\s*['"][^'"]*['"]\s*,\s*)?(?:function\s*)?\(?\s*(\w+)/.exec(body);
     if (param) names.push(param[1] + '.arguments');
     for (const name of names) {
-      const v = name.replace(/\./g, '\\.');
+      const v = name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
       const CMP = new RegExp('\\b' + v + '\\[0\\]\\s*[!=]==?\\s*([\'"])([^\'"]+)\\1|([\'"])([^\'"]+)\\3\\s*[!=]==?\\s*' + v + '\\[0\\]', 'g');
       let c;
       while ((c = CMP.exec(body))) out.add(c[2] || c[4]);
