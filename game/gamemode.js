@@ -81661,7 +81661,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     var rec = { kind: kind.key, from: d.place, at: Date.now() };
     if (!writeRecord(actorId, rec)) { return { line: 'That did not work. Tell staff with /helpme.', close: true }; }
     var ref = ask.ref;
-    try { mp.set(ref, 'thornswoodNpcPet', { run: serverRunId(), owner: actorId >>> 0 }); } catch (e) { }
+    try { mp.set(ref, 'thornswoodNpcPet', { run: serverRunId(), owner: actorId >>> 0 }); } catch (e) {
+      // It follows by the runtime's policy now; only a reload would read it as a stray again.
+      plog('could not mark', hex(ref), 'as the pet of', hex(actorId) + ':', String(e && e.message || e));
+    }
     var rt = runtime();
     if (rt && rt.follow) { rt.follow(ref, actorId >>> 0); }
     den.ref = 0;
