@@ -54,15 +54,15 @@ Bladebinder takes you on.
 You cannot put an enchantment on a person. Soul Trap on a person is
 [Conjuration](../mage/conjuration.md) and [Death](../../death.md).
 
-Your item list is the five soul gems above. If a mod later adds
+Your item list is the soul gems above. If a mod later adds
 armour-enchant recipes, they belong on this page and in a list beside
 the staves.
 
 ## Where this is
 
 The bench gate and the soul gem recipes' gate are in the server. The
-soul gem bench and its five recipes are in Thornswood-Content.esp. Twin Souls is the second slot in the
-menu. Which enchantment went on a piece is still the menu's: the
+soul gem bench and its recipes are in Thornswood-Content.esp. Twin
+Souls is the second slot in the menu. Which enchantment went on a piece is still the menu's: the
 engine does not tell the server, so the list, its ranks and the
 count of the work wait on that (see
 [Enchantments](../../enchantments.md)). The server does not see the
