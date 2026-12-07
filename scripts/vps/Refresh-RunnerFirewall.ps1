@@ -158,11 +158,14 @@ foreach ($svc in $services) {
 }
 if (-not $runners.Count) { Note 'no runner here has outbound rules to renew'; exit 0 }
 
-# 2. The lists and the feeds, before any rule is touched.
+# 2. The lists and the feeds, before any rule is touched. The fetch runs as a
+# process of its own, as Install-Runner.ps1's hand run runs it. It is handed
+# to pwsh as a script block, so PowerShell encodes it and brings its errors
+# back as records, rather than a command line built here (#7674).
 $pwsh = (Get-Process -Id $PID).Path
-$ask = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($rfListLib + "`nGet-RunnerLists " + "'" + $rfMetaUri.Replace("'", "''") + "'`n"))
+$ask = [scriptblock]::Create($rfListLib + "`nGet-RunnerLists " + "'" + $rfMetaUri.Replace("'", "''") + "'`n")
 $ErrorActionPreference = 'Continue'
-$said = @(& $pwsh -NoProfile -NonInteractive -EncodedCommand $ask 2>&1 | ForEach-Object { [string]$_ })
+$said = @(& $pwsh -NoProfile -NonInteractive -Command $ask 2>&1 | ForEach-Object { [string]$_ })
 $code = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 $kept = 'Every runner keeps the rules it had.'
