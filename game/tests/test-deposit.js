@@ -253,7 +253,7 @@ if (block !== null) {
                  code.indexOf('\n}\n', code.indexOf('function chopWood')))
           .indexOf('swing(') === -1);
   yes('the skills panel is not pushed to the browser every frame',
-      /st\.thornswoodPanel === body/.test(code));
+      /st\.thornswoodPanelSent === v\.sent\) \{ return; \}/.test(code));
   yes('the clock is read by the whole name, so quicksilver is never silver',
       /'quicksilver ore': 30/.test(code) && /'silver ore': 10/.test(code) &&
       /hasOwnProperty\.call\(DEPOSIT_BACK_MIN, n\)/.test(code));

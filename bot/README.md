@@ -267,6 +267,13 @@ once in the log.
   confirm creation, the bot keeps checking for that receipt before recording
   the post. It does not send another copy while the outcome is uncertain.
   Staff close a test task in Discord once it is confirmed.
+  A tester's mark on a post's first message is written on its issue
+  (#8126, `bot_marks.py`): a white check mark from a playtester or staff
+  member writes `Checked: passed`, which takes the post down, and a red
+  cross files the finding and writes `Checked: failed` naming it, both with
+  who, when and the post's replies. The same holds in `#dev-test-tasks`.
+  Each mark is written once (`test-marks.json` in the data folder), and
+  each time the bot connects it writes the marks made while it was away.
 - `#dev-test-tasks`, in Staff and seen only by staff (Patrick, 12 Oct): one
   post per issue from its last `Test task:` comment that has `Server: Dev`
   straight under its first line, tagged Dev. That is a check only a dev can do: it

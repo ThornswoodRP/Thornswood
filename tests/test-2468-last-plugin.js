@@ -20,7 +20,8 @@
     P  the plugin: light, exactly the declared new records, the manifest's bytes
     A  every actor the catalogue cuts is switched off here or listed with
        why it is not; every one switched off is off, with nothing that could
-       switch it on again
+       switch it on again; every kept spot drawn from a leveled list places
+       the creature the catalogue picked for it (#7482)
     Q  every vanilla quest the manifest stops cannot start; the kept ones
        are exactly the policy's and are not in the plugin
     G  the gate, door and arrival talk the manifest lists is all stopped or
@@ -78,7 +79,7 @@ function subs(d) {
 
 const made = lastPlugin.made();
 const esp = made.buf;
-if (!esp) { console.log('SKIP  P, A3, A4, Q1, Q2, Q4b: ' + made.why); }
+if (!esp) { console.log('SKIP  P, A3, A4, A7, Q1, Q2, Q4b: ' + made.why); }
 // A check that reads the plugin's records, only where it was made.
 function yesR(w, c) { if (esp) { yes(w, c()); } }
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
@@ -192,8 +193,26 @@ for (const d of lists.disabled) {
 yesR('A3 all ' + lists.disabled.length + ' switched off: initially disabled, keeping only their base and place, ' +
     'with no enable parent, script or link that could switch one on' + (bad.length ? ' (not: ' + bad.slice(0, 5).join(', ') + ')' : ''),
     () => off === lists.disabled.length && lists.disabled.length > 0);
+// #7482: a kept spot drawn from a leveled list places the creature the
+// catalogue picked for it, as the winning record with only its base changed.
+const picked = (manifest.leveledSpots || {}).picked || [];
+const wanted = catalogue.npcs.filter((r) => r.keep && r.listBase && r.base !== r.listBase);
+const pickedBy = {};
+for (const p of picked) { pickedBy[p.ref] = p; }
+yes('A6 the leveled spots the manifest lists (' + picked.length + ') are the ones the catalogue picked a creature for',
+    picked.length === wanted.length &&
+    wanted.every((r) => pickedBy[r.ref] && pickedBy[r.ref].draws === r.base && pickedBy[r.ref].list === r.listBase));
+let pbad = [];
+for (const p of picked) {
+  const r = recs['ACHR:' + fidOf(p.ref)];
+  const name = r ? r.subs.find((s) => s.t === 'NAME') : null;
+  if (!r || (r.flags & (DISABLED | DELETED)) || !name || name.b.readUInt32LE(0) !== fidOf(p.draws)) { pbad.push(p.ref); }
+}
+yesR('A7 each leveled spot stands in the plugin, on, with its picked creature as its base' +
+    (pbad.length ? ' (not: ' + pbad.slice(0, 5).join(', ') + ')' : ''), () => pbad.length === 0);
 const achr = Object.keys(recs).filter((k) => k.startsWith('ACHR:')).length;
-yesR('A4 the plugin switches off nothing else: ' + achr + ' placed actors', () => achr === lists.disabled.length);
+yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors',
+    () => achr === lists.disabled.length + picked.length);
 const guard = catalogue.npcs.find((r) => r.name === 'Whiterun Guard' && !r.keep && listed[r.ref] === 'disabled');
 yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : ''), !!guard);
 
