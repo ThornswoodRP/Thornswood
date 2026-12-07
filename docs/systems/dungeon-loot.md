@@ -13,6 +13,19 @@ of a dungeon or anywhere else. What this pays is created by the
 server, the same way a scene quest creates its reward, and goes into
 the pack of the person who opened the chest. See [Gold](gold.md).
 
+## Contents
+
+- [The door asks first](#the-door-asks-first)
+- [A pick of tiers](#a-pick-of-tiers)
+- [How a place is found](#how-a-place-is-found)
+- [What opens](#what-opens)
+- [Spell tomes](#spell-tomes)
+- [Dungeon exclusive](#dungeon-exclusive)
+- [One of a kind](#one-of-a-kind)
+- [Mines](#mines)
+- [Bodies](#bodies)
+- [Where this is](#where-this-is)
+
 ## The door asks first
 
 E on a door into a dungeon, a cave, or a sewer that has a tier does not
