@@ -10,6 +10,8 @@
     services   sshd, ThornswoodBot and the runners: account, start mode, state
     files      sha256 of the live copies Check-ProdParity names (Caddyfile,
                site server.js, voice-server.js)
+    deployed   for each voice folder, the Release name and commit its
+               thornswood-deploy.json says it was deployed from (#6581)
     certStore  the folder Caddy keeps its certificates in, from the live
                Caddyfile's storage line
     certs      subject, CA folder, NotBefore and NotAfter of each certificate
@@ -60,6 +62,17 @@ function Get-ConfigBodyHash([string]$Text) {
     return -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($keep -join "`n"))) | ForEach-Object { $_.ToString('x2') })
 }
 
+# What a deploy record beside a folder says it put there: the Release's name
+# and the full commit, nothing else of the record (#6581). Empty when there is
+# no record, it does not parse, or its commit is not a full commit.
+function Get-DeployedFrom([string]$Path) {
+    $out = [ordered]@{ name = ''; commit = '' }
+    if (-not (Test-Path -LiteralPath $Path)) { return $out }
+    try { $r = [IO.File]::ReadAllText($Path).TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { return $out }
+    if ($r -and [string]$r.commit -match '^[0-9a-f]{40}$') { $out.commit = [string]$r.commit; $out.name = [string]$r.name }
+    return $out
+}
+
 # Key names and value types only. A value never leaves this function.
 function ConvertTo-SettingShape($Json) {
     $out = [ordered]@{}
@@ -102,6 +115,14 @@ function Get-ProdFacts {
     $fileBodies = [ordered]@{}
     foreach ($f in 'C:\Thornswood-Caddy\Caddyfile') {
         $fileBodies[$f] = if (Test-Path -LiteralPath $f) { Get-ConfigBodyHash (Get-Content -LiteralPath $f -Raw) } else { '' }
+    }
+    # The commit each voice folder was deployed from, off the record every
+    # deploy leaves beside it (Artifact.ps1, the deploy agent's Record.cs), so
+    # a file is held to the source it came from (#6581). Only the Release's
+    # name and the commit leave the box.
+    $deployed = [ordered]@{}
+    foreach ($d in 'C:\Thornswood-Voice', 'C:\Thornswood-Voice-Dev') {
+        $deployed[$d] = Get-DeployedFrom (Join-Path $d 'thornswood-deploy.json')
     }
     # The certificates Caddy serves, from the folder the live Caddyfile's
     # storage line names (#7710). Until 7 Dec 2026 this read the SYSTEM
@@ -153,7 +174,7 @@ function Get-ProdFacts {
     $envNames = @([Environment]::GetEnvironmentVariables('Machine').Keys | Where-Object { $_ -like 'THORNSWOOD_*' } | Sort-Object)
     [ordered]@{
         takenUtc = (Get-Date).ToUniversalTime().ToString('o'); host = $env:COMPUTERNAME
-        listeners = $listen; tasks = $tasks; services = $svcs; files = $files; fileBodies = $fileBodies
+        listeners = $listen; tasks = $tasks; services = $svcs; files = $files; fileBodies = $fileBodies; deployed = $deployed
         certStore = $certStore; certs = $certs; versions = $versions; settings = $settings; machineEnvNames = $envNames; inboundRules = $inbound
         firewallProfiles = $fwProfiles; edgeVersion = $edge; edgeInstallBlocked = $edgeBlocked
     }

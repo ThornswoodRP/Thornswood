@@ -17,10 +17,17 @@
   the moment it began, and stop what is left at their end through a job
   object every process they start is in.
 
+  #8140. test-bot-service.ps1 did the same at its end with the numbers its
+  stand-in bots wrote in bot.pid and child.pid, and on 6 Dec 2026 ended
+  test-deploy-gamemode-swaps.ps1 with exit -1 beside it on the gate. It
+  enters a run job too, ends with Stop-RunJob, and reads a bot's number as
+  running only while the process holding it is in that job.
+
   HOW.
     1. Read, not run: neither harness stops a process by a number it wrote
        down, both stand-in schedulers stop and look up a task's process by
-       its mark, and both end with Stop-RunJob.
+       its mark, and both end with Stop-RunJob; test-bot-service.ps1 stops
+       no bot by its number, ends with Stop-RunJob, and asks the job.
     2. Run, wherever PowerShell runs: a process's mark finds it; a mark with
        its number and another start (the number given to someone else) does
        not, and stopping that mark leaves the process running, where
@@ -70,6 +77,19 @@ $swaps = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'test-deploy-swaps.ps1'
 Yes 'test-deploy-swaps.ps1 says a service is running only while its marked process is' (
     $swaps.Contains('if ($t.Mark) { $up = [bool](Find-MarkedProcess $t.Mark) }'))
 Yes '  and its bot stop stops what it found by its mark' ($swaps.Contains('Stop-MarkedProcess (Get-ProcessMark $p)'))
+
+# #8140: test-bot-service.ps1 stopped the numbers in its stand-in bots'
+# bot.pid and child.pid at its end, after the bots had ended, and on 6 Dec
+# 2026 that ended test-deploy-gamemode-swaps.ps1 with exit -1 on the gate.
+$bs = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'test-bot-service.ps1'))
+Yes 'test-bot-service.ps1 stops no process by a number its bots wrote down' (
+    $bs -notmatch 'Stop-Process -Id \(\[int\]\(Get-Content')
+Yes '  it enters a run job before it starts a bot, and ends with Stop-RunJob' (
+    $bs.Contains(". (Join-Path `$PSScriptRoot 'OwnProcesses.ps1')") -and $bs.Contains('if ($OnWindows) { $script:runJob = Enter-RunJob }') -and
+    $bs.Contains('    Stop-RunJob $script:runJob') -and
+    $bs.IndexOf('$script:runJob = Enter-RunJob') -lt $bs.IndexOf('$h = StartHost'))
+Yes '  and a bot''s number reads as running only while the process holding it is in that job' (
+    $bs.Contains('[ThornswoodRunJob]::Holds($script:runJob, $q.Handle)'))
 
 # ---- 2. marks -----------------------------------------------------------------
 . (Join-Path $PSScriptRoot 'OwnProcesses.ps1')

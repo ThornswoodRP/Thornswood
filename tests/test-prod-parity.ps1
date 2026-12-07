@@ -50,6 +50,7 @@ T ($shape -match '"botKey":"string"' -and $shape -match '"port":"number"' -and $
 $sha = [Security.Cryptography.SHA256]::Create()
 function RepoSha([string]$rel) { $t = ([IO.File]::ReadAllText((Join-Path $repo $rel))) -replace "`r`n", "`n"; -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($t)) | ForEach-Object { $_.ToString('x2') }) }
 $now = [datetime]'2026-10-11T12:00:00Z'
+$head = (& git -C $repo rev-parse HEAD 2>$null | Out-String).Trim()
 function Facts { $x = [ordered]@{
     takenUtc = '2026-10-11T12:00:00Z'; host = 'STANDIN'
     listeners = @(
@@ -92,15 +93,17 @@ function Facts { $x = [ordered]@{
 }
 # The site's modules (#5357), as the collector lists them.
 foreach ($m in @(Get-ChildItem -LiteralPath (Join-Path $repo 'site/lib') -Filter *.js -File)) { $x.files[('C:\Thornswood-Docs\lib\' + $m.Name)] = (RepoSha ('site/lib/' + $m.Name)) }
+# Each voice folder deployed from this checkout's commit (#6581).
+$x.deployed = [ordered]@{ 'C:\Thornswood-Voice' = @{ name = 'build-1'; commit = $head }; 'C:\Thornswood-Voice-Dev' = @{ name = 'build-1'; commit = $head } }
 $x }
 
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('prod-parity-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
-function Run($facts, [string]$record) {
+function Run($facts, [string]$record, [string]$script = $check) {
     $fp = Join-Path $scratch 'facts.json'; $rp = Join-Path $scratch 'report.md'
     Remove-Item $rp -EA SilentlyContinue
     $facts | ConvertTo-Json -Depth 6 | Set-Content $fp -Encoding utf8
-    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $check, '-Facts', $fp, '-Report', $rp, '-Now', '2026-10-11T12:00:00Z', '-Strict')
+    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-Facts', $fp, '-Report', $rp, '-Now', '2026-10-11T12:00:00Z', '-Strict')
     if ($record) { $a += @('-Record', $record) }
     $o = & $boxPs @a 2>&1 | Out-String
     @{ Code = $LASTEXITCODE; Out = $o; Report = $(if (Test-Path $rp) { Get-Content $rp -Raw } else { '' }) }
@@ -303,6 +306,88 @@ try {
 
     $rec2 = Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw
     T ($rec2 -notmatch '(?i)password\s*[=:]|BEGIN ') 'records\prod-parity.json holds no secret'
+
+    # ---- #6581 a voice folder is held to the commit it was deployed from ----
+    # The gate runs the check from a checkout of main, and live voice goes in
+    # only with main's Deployment, so main is ahead of it whenever voice
+    # changed since: build-1.3.107 reached dev at 1:54 AM UTC on 19 Nov with
+    # voice-server.js changed on main 31 minutes before (6a1a686f), and the
+    # check said live voice differs though it ran what was deployed. A copy
+    # of the check in a repository of its own, with two commits: the one
+    # deployed, and one after it that changes voice-server.js.
+    $dr = Join-Path $scratch 'deployed-repo'
+    foreach ($rel in 'scripts/vps/Check-ProdParity.ps1', 'scripts/vps/Get-ProdFacts.ps1', 'records/prod-parity.json', 'scripts/deploy/Caddyfile', 'site/server.js', 'voice/voice-server.js') {
+        $to = Join-Path $dr $rel; New-Item -ItemType Directory -Path (Split-Path -Parent $to) -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $repo $rel) -Destination $to
+    }
+    Copy-Item -LiteralPath (Join-Path $repo 'site/lib') -Destination (Join-Path $dr 'site/lib') -Recurse
+    function G { & git -C $dr -c user.name=test -c user.email=test@invalid -c core.autocrlf=false @args 2>&1 | Out-String }
+    $null = G init -q; $null = G add -A; $null = G commit -q -m deployed
+    $deployedAt = (G rev-parse HEAD).Trim()
+    $vPath = Join-Path $dr 'voice/voice-server.js'
+    $deployedBytes = [IO.File]::ReadAllBytes($vPath)
+    $deployedSha = -join ($sha.ComputeHash($deployedBytes) | ForEach-Object { $_.ToString('x2') })
+    # The change on main ends one line in CR LF and the next in LF alone, so
+    # the file at main's commit has mixed endings on every machine, as it had
+    # on the Windows runners, whose checkout is CR LF (core.autocrlf): a
+    # folder running exactly those bytes is still the same file.
+    [IO.File]::AppendAllText($vPath, "// changed on main after the deploy`r`n// and a line that ends in LF alone`n")
+    $null = G commit -q -am 'voice changed on main'
+    $mainAt = (G rev-parse HEAD).Trim()
+    T ($deployedAt -match '^[0-9a-f]{40}$' -and $mainAt -match '^[0-9a-f]{40}$' -and $deployedAt -ne $mainAt) 'the stand-in repository has the deployed commit and a later one'
+    $dcheck = Join-Path $dr 'scripts\vps\Check-ProdParity.ps1'
+    function DFacts($commit) {
+        $v = Facts
+        $v.files.'C:\Thornswood-Voice\voice-server.js' = $deployedSha
+        $v.deployed.'C:\Thornswood-Voice' = @{ name = 'build-1.3.107'; commit = $commit }
+        $v.deployed.'C:\Thornswood-Voice-Dev' = @{ name = 'build-1.3.107'; commit = $mainAt }
+        $v.files.'C:\Thornswood-Voice-Dev\voice-server.js' = -join ($sha.ComputeHash([IO.File]::ReadAllBytes($vPath)) | ForEach-Object { $_.ToString('x2') })
+        $v
+    }
+    $x = Run (DFacts $deployedAt) '' $dcheck
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js' -and
+       $x.Report -match ('\| file \| C:\\Thornswood-Voice\\voice-server\.js \| same as voice/voice-server\.js at ' + $deployedAt.Substring(0, 12) + ', the commit it was deployed from \| same \| ok \|')) 'live voice that runs what was deployed is ok while main has moved on (#6581)'
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice-Dev\\voice-server\.js') 'and dev voice deployed from main''s commit, its line endings mixed, is ok too'
+    $x = Run (DFacts $mainAt) '' $dcheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected same as voice/voice-server\.js at [0-9a-f]{12}, the commit it was deployed from, found differs from what was deployed') 'a voice file that is not what its deploy record says is still caught'
+    $nr = DFacts $deployedAt; $nr.deployed.Remove('C:\Thornswood-Voice')
+    $x = Run $nr '' $dcheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found no deploy record in C:\\Thornswood-Voice names a commit') 'a voice folder with no deploy record is caught, not taken as the checkout'
+    $x = Run (DFacts ('a' * 40)) '' $dcheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found could not fetch aaaaaaaa from origin') 'a deployed commit that cannot be had is said so, with git''s reason'
+
+    # The gate's checkout is a depth 1 clone of main's tip
+    # (GateBroker.ps1, Update-Checkout), so the deployed commit is not in it
+    # once main has moved on. The check fetches that one commit from origin
+    # by its id; before it did, this row read "this checkout does not have
+    # voice/voice-server.js at ..." and stayed on the review list.
+    $shallow = Join-Path $scratch 'gate-checkout'
+    $null = & git -c core.autocrlf=false clone -q --depth 1 --no-tags ('file:///' + ($dr -replace '\\', '/').TrimStart('/')) $shallow 2>&1
+    $isShallow = (& git -C $shallow rev-parse --is-shallow-repository 2>$null | Out-String).Trim()
+    $null = & git -C $shallow cat-file -e ($deployedAt + '^{commit}') 2>&1; $hasDeployed = ($LASTEXITCODE -eq 0)
+    T ($isShallow -eq 'true' -and -not $hasDeployed) 'the stand-in gate checkout is depth 1 and lacks the deployed commit, as the gate''s does'
+    $scheck = Join-Path $shallow 'scripts\vps\Check-ProdParity.ps1'
+    $x = Run (DFacts $deployedAt) '' $scheck
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js' -and
+       $x.Report -match ('\| file \| C:\\Thornswood-Voice\\voice-server\.js \| same as voice/voice-server\.js at ' + $deployedAt.Substring(0, 12) + ', the commit it was deployed from \| same \| ok \|')) 'from a depth 1 checkout, live voice that runs what was deployed is ok while main has moved on'
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice-Dev\\voice-server\.js') 'and dev voice deployed from main''s tip is ok there too'
+    $x = Run (DFacts $mainAt) '' $scheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found differs from what was deployed') 'from a depth 1 checkout, a voice file that is not what was deployed is still caught'
+    $x = Run (DFacts ('b' * 40)) '' $scheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found could not fetch bbbbbbbb from origin') 'from a depth 1 checkout, a commit origin does not have is said so'
+    $old = Facts; $old.Remove('deployed'); $old.files.'C:\Thornswood-Voice\voice-server.js' = $deployedSha
+    $x = Run $old '' $dcheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found no deploy record') 'facts from before the collector sent deploy records are not taken for a match'
+
+    # The collector sends only the Release name and a full commit from a record.
+    $rf = Join-Path $scratch 'thornswood-deploy.json'
+    [IO.File]::WriteAllText($rf, ('{ "name": "build-1.3.107", "commit": "' + $deployedAt + '", "from": "someone@box", "root": "C:/Thornswood-Voice" }'))
+    $df = Get-DeployedFrom $rf | ConvertTo-Json -Compress
+    T ($df -eq ('{"name":"build-1.3.107","commit":"' + $deployedAt + '"}')) ('the collector reads the Release and commit off a deploy record, and nothing else (' + $df + ')')
+    [IO.File]::WriteAllText($rf, '{ "name": "x", "commit": "not-a-commit" }')
+    T ((Get-DeployedFrom $rf).commit -eq '' -and (Get-DeployedFrom (Join-Path $scratch 'none.json')).commit -eq '') 'a record with no full commit, or none at all, gives no commit'
+    $rj6581 = Get-Content (Join-Path $repo 'records\prod-parity.json') -Raw | ConvertFrom-Json
+    T (@($rj6581.files | Where-Object { $_.live -like 'C:\Thornswood-Voice*\voice-server.js' -and $_.at -eq 'deployed' -and $_.why }).Count -eq 2) 'records\prod-parity.json holds both voice folders to the commit they were deployed from, with the reason'
 } finally { Remove-Item -LiteralPath $scratch -Recurse -Force -EA SilentlyContinue }
 
 Write-Host "$pass passed, $fail failed"
