@@ -117,15 +117,15 @@
         "ArmorMaterialMS02Forsworn"
       ]
     },
-    "$TW_Armour_Leather": {
+    "$TW_ArmourBase_Leather": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialLeather", "IAKMaterialLeather" ]
     },
-    "$TW_Armour_Iron": {
+    "$TW_ArmourBase_Iron": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialIron", "ArmorMaterialIronBanded", "IAKMaterialIron" ]
     },
-    "$TW_Armour_Steel": {
+    "$TW_ArmourBase_Steel": {
       "section": "$TW_ARMOUR",
       "keywords": [
         "ArmorMaterialSteel",
@@ -204,15 +204,15 @@
       "section": "$TW_ARMOUR",
       "keywords": [ "DLC2ArmorMaterialNordicHeavy", "DLC2ArmorMaterialNordicLight" ]
     },
-    "$TW_Armour_Dwarven": {
+    "$TW_ArmourBase_Dwarven": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialDwarven", "IAKMaterialDwarven" ]
     },
-    "$TW_Armour_Elven": {
+    "$TW_ArmourBase_Elven": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialElven", "ArmorMaterialElvenGilded", "IAKMaterialElven" ]
     },
-    "$TW_Armour_Orcish": {
+    "$TW_ArmourBase_Orcish": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialOrcish", "IAKMaterialOrcish" ]
     },
@@ -225,11 +225,11 @@
         "DLC1ArmorMaterialFalmerHardened"
       ]
     },
-    "$TW_Armour_Glass": {
+    "$TW_ArmourBase_Glass": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialGlass", "IAKMaterialGlass" ]
     },
-    "$TW_Armour_Ebony": {
+    "$TW_ArmourBase_Ebony": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialEbony", "IAKMaterialEbony" ]
     },
@@ -246,7 +246,7 @@
         "IAKMaterialDragonScale"
       ]
     },
-    "$TW_Armour_Daedric": {
+    "$TW_ArmourBase_Daedric": {
       "section": "$TW_ARMOUR",
       "keywords": [ "ArmorMaterialDaedric", "IAKMaterialDaedric" ]
     },

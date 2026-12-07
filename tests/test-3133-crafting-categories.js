@@ -51,7 +51,11 @@
 //   5. both files ship: Ship-Rules.ps1 $ShipOursFiles and Go.ps1
 //      $oursMenuFiles name them;
 //   6. the checks catch a shared keyword, a group outside our headers and a
-//      label with no line, on planted copies.
+//      label with no line, on planted copies;
+//   7. (#8446) the plain metal and leather armour groups sort before the
+//      others, so a piece one of them and another group both claim goes in
+//      the other, the group of what it is: the 40 pieces measured on 7 Dec
+//      2026, each kind filed as the menu files it (4b).
 //
 // Read only.
 const fs = require('fs');
@@ -181,6 +185,57 @@ for (const k of Object.keys(ARMOUR_GROUP_OF)) {
   yes(k + ' files its pieces under ' + g, !!cfg.categories[g] && cfg.categories[g].keywords.indexOf(k) >= 0);
 }
 
+// ---- 4b. a piece two groups claim goes in the group of what it is (#8446) ----
+// The mod parses a config with jsoncpp, whose objects keep their members
+// sorted by key, adds a header's groups in that order, and files a piece in
+// the LAST group any of its keywords names (src/Data/ConfigLoader.cpp and
+// CategoryManager.cpp of Exit-9B/CraftingCategories, read 7 Dec 2026; the
+// DLL in the game folder carries jsoncpp's CharReaderBuilder and
+// getMemberNames). So of two groups that claim a piece, the one whose label
+// key sorts last wins. A piece also carries the plain metal or leather
+// keyword the smithing perk that improves it reads (Dawnguard's vampire
+// armour ArmorMaterialLeather, a hold guard's shield ArmorMaterialIron,
+// Immersive Armors' IAKMaterial keywords), so the plain metal and leather
+// groups are $TW_ArmourBase_*, which sorts before every $TW_Armour_* group,
+// and give way to the group of what the piece is.
+function menuGroup(config, section, keywords) {
+  const have = new Set(keywords.map((k) => k.toLowerCase()));
+  const labels = Object.keys(config.categories).filter((c) => config.categories[c].section === section)
+    .sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  for (let i = labels.length - 1; i >= 0; i--) {
+    if (config.categories[labels[i]].keywords.some((k) => have.has(k.toLowerCase()))) return labels[i];
+  }
+  return null;
+}
+const armourGroups = Object.keys(cfg.categories).filter((c) => cfg.categories[c].section === '$TW_ARMOUR');
+const base = armourGroups.filter((c) => /^\$TW_ArmourBase_/.test(c));
+const kinds = armourGroups.filter((c) => !/^\$TW_ArmourBase_/.test(c));
+yes('the plain metal and leather groups (' + base.length + ') sort before every other armour group (' + kinds.length + ')',
+  base.length >= 6 && kinds.length >= 10 &&
+  base.every((b) => kinds.every((k) => Buffer.compare(Buffer.from(b), Buffer.from(k)) < 0)));
+// The 40 pieces two or three groups claimed on 7 Dec 2026 (List-ArmourMaterials.py
+// over the 105 plugins of the load order, read only on One), by kind, with
+// the keywords each carries that a group names and what its recipe takes.
+const CLAIMED = [
+  { what: 'the nine hold guard shields (4 Iron Ingot)', n: 9, group: '$TW_Armour_Guard',
+    keywords: ['ArmorMaterialIron', 'VendorItemArmor', 'ArmorShield', 'ArmorMaterialStormcloak'] },
+  { what: 'Dawnguard\'s vampire armour, six pieces, and More Craftable Equipment\'s Vampire Royal Armor (Leather)', n: 7,
+    group: '$TW_Armour_Vampire', keywords: ['ArmorLight', 'ArmorMaterialLeather', 'ArmorCuirass', 'DLC1ArmorMaterialVampire'] },
+  { what: 'Immersive Armors\' six padded fur hoods and mantles and the light Silver Hand mantle (Fur Plate or Werewolf Pelt)', n: 7,
+    group: '$TW_Armour_Hide', keywords: ['ArmorLight', 'ArmorHelmet', 'IAKMaterialSteelChain', 'IAKMaterialLeather', 'IAKMaterialAdvancedScale'] },
+  { what: 'its six armored fur hoods and mantles and the heavy Silver Hand mantle (3 Steel Ingot, or 2 and 1 Iron)', n: 7,
+    group: '$TW_ArmourBase_Steel', keywords: ['ArmorHeavy', 'ArmorHelmet', 'IAKMaterialSteel', 'IAKMaterialIron', 'IAKMaterialAdvancedPlate', 'IAKMaterialOrcish'] },
+  { what: 'its five heavy boiled chitin pieces (Boiled Chitin Plate)', n: 5, group: '$TW_Armour_Chitin',
+    keywords: ['ArmorHeavy', 'IAKMaterialDwarven', 'WAF_MaterialChitin'] },
+  { what: 'its five light boiled chitin pieces (Boiled Chitin Plate)', n: 5, group: '$TW_Armour_Chitin',
+    keywords: ['ArmorLight', 'IAKMaterialElven', 'WAF_MaterialChitin'] }
+];
+yes('the cases are the 40 pieces measured', CLAIMED.reduce((a, c) => a + c.n, 0) === 40);
+for (const c of CLAIMED) {
+  const got = menuGroup(cfg, '$TW_ARMOUR', c.keywords);
+  yes('the menu files ' + c.what + ' under ' + c.group + ' (' + got + ')', got === c.group);
+}
+
 // ---- 5. both files ship -------------------------------------------------------
 function list(text, re) {
   const m = re.exec(text || '');
@@ -207,9 +262,9 @@ shared.sections.$TW_ARMOUR.keywords = shared.sections.$TW_ARMOUR.keywords.filter
 r = audit(shared, labels);
 yes('a keyword left under the shared header is caught', r.some((b) => /ArmorShield is left under the shared/.test(b)));
 const outside = JSON.parse(JSON.stringify(cfg));
-outside.categories.$TW_Armour_Iron.section = '$WEAPONS & ARMOR';
+outside.categories.$TW_ArmourBase_Iron.section = '$WEAPONS & ARMOR';
 r = audit(outside, labels);
-yes('a group outside our headers is caught', r.some((b) => /\$TW_Armour_Iron is inside \$WEAPONS & ARMOR/.test(b)));
+yes('a group outside our headers is caught', r.some((b) => /\$TW_ArmourBase_Iron is inside \$WEAPONS & ARMOR/.test(b)));
 const unnamed = new Map(labels);
 unnamed.delete('$TW_Weapons_Iron');
 unnamed.set('$TW_Left_Over', 'Left over');
