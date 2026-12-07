@@ -62,6 +62,15 @@ two rooms of one place never asks, and neither does the way out. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
 
+Each tier says how many it is meant for. Tier 3 is best with 2 to 4
+people. Tier 4 needs 3 or more people from your party standing at the
+door, a few steps from it in the same place, and the panel says how many
+of you are there. Enter on tier 4 with fewer is refused and says how many
+are there; somebody at the door who is not in your party does not count.
+This holds at every door into a tier 4 place. Decided by Patrick on 6
+December 2026; which tier 3 places have a hard minimum of 2 is his call
+(#8107).
+
 ## What opens
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a

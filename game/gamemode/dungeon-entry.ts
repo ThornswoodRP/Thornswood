@@ -47,6 +47,15 @@
 // out where the place's door stands. Every other tiered place offers its one
 // tier, as before.
 //
+// HOW MANY GO IN (#8107). Patrick's design, 6 Dec 2026: tier 3 is 2 to 4
+// people recommended, and tier 4 needs an organised group of 3 or more. The
+// panel says each tier's group size. Enter on a tier with a minimum counts
+// the person's party standing at this door (the person and every party
+// member online within GROUP_REACH of it, in the same cell) and refuses with
+// the count when it falls short. Every door into a tier 4 place asks this,
+// one with a pick of tiers or not. Which tier 3 places have a hard minimum
+// of 2 is Patrick's call on the report page; until then tier 3 recommends.
+//
 // TIER 1 RUNS (#8103). Tier 1 shows how many of the character's tier 1 runs
 // are left, and its Enter starts a new run, which the first chest opened
 // inside counts (the dungeon loot block keeps the number).
@@ -74,6 +83,14 @@
     5: 'Its enemies have two and a half times the health and hit half again as hard.'
   };
   var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
+  // The fewest people from a party at the door who may go in, by tier (#8107).
+  var GROUP_MIN = { 4: 3 };
+  var GROUP_WORDS = {
+    3: 'It is best with 2 to 4 people.',
+    4: 'It needs 3 or more people from your party at this door.'
+  };
+  // A few steps from the door: where a party gathers before going in.
+  var GROUP_REACH = 800;
   var TOP_TIER = 5;
   // How far from the door Enter still goes in: the reach of a press.
   var REACH = 400;
@@ -270,13 +287,17 @@
     }
     // Tier 1 says how many of this character's runs are left (#8103).
     var l = loot();
+    // Each tier says its group size, and a tier with a minimum how many are at the door (#8107).
+    var ask = state.asked[actorId];
+    var here = ask ? partyAtDoor(actorId, ask.door) : 1;
     for (var k = 0; k < choices.length; k++) {
       choices[k].runs = choices[k].tier === 1 && l && l.runsLine ? l.runsLine(actorId) : '';
+      choices[k].group = groupLine(choices[k].tier, here);
     }
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
-      enemies: first.enemies, chests: first.chests, runs: first.runs, inside: first.inside,
+      enemies: first.enemies, chests: first.chests, runs: first.runs, group: first.group, inside: first.inside,
       people: first.people, party: first.party, choices: choices, note: note || ''
     };
   }
@@ -343,14 +364,41 @@
     return 'asked';
   }
 
-  function near(actorId, refrId) {
+  function near(actorId, refrId, reach) {
+    var r = reach || REACH;
     try {
       if (lower(mp.get(actorId, 'worldOrCellDesc')) !== lower(mp.get(refrId, 'worldOrCellDesc'))) return false;
       var a = mp.get(actorId, 'pos'), b = mp.get(refrId, 'pos');
       if (!a || !b) return false;
       var dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
-      return dx * dx + dy * dy + dz * dz <= REACH * REACH;
+      return dx * dx + dy * dy + dz * dz <= r * r;
     } catch (e) { return false; }
+  }
+
+  /* The person and every member of their party online and standing at this door (#8107). */
+  function partyAtDoor(actorId, doorId) {
+    var count = 1;
+    var soc = g.__thornswoodSocial;
+    var pid = profileOf(actorId);
+    var party = soc && soc.partyOf && pid ? soc.partyOf(pid) : null;
+    var members = (party && party.members) || [];
+    if (!members.length) return count;
+    var mine = {};
+    for (var m = 0; m < members.length; m++) mine[members[m]] = true;
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      if (online[i] === actorId) continue;
+      var other = profileOf(online[i]);
+      if (other && other !== pid && mine[other] && near(online[i], doorId, GROUP_REACH)) count++;
+    }
+    return count;
+  }
+
+  function groupLine(tier, here) {
+    var words = GROUP_WORDS[tier] || '';
+    if (!GROUP_MIN[tier] || !words) return words;
+    return words + ' ' + (here === 1 ? 'You are on your own here now.' : here + ' of you are here now.');
   }
 
   /*
@@ -396,6 +444,18 @@
     var tier = wanted === undefined || wanted === '' ? tiers[0] : Number(wanted);
     if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    var need = GROUP_MIN[tier] || 0;
+    if (need) {
+      var here = partyAtDoor(actorId, ask.door);
+      if (here < need) {
+        dlog(Number(actorId).toString(16), 'refused tier', tier, 'at', ask.desc + ':', here, 'of', need, 'at the door');
+        return {
+          line: TIER_WORD[tier] + ' needs ' + need + ' or more people from your party at this door, and ' +
+            (here === 1 ? 'you are on your own' : 'only ' + here + ' of you are here') + '. Gather your party at the door and press it again.',
+          close: true
+        };
+      }
+    }
     if (tier !== tiers[0]) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
@@ -438,7 +498,8 @@
 
   g.__thornswoodDungeonEntry = {
     pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf,
-    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH
+    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
+    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyAtDoor: partyAtDoor
   };
 })();
 // ==== end thornswood dungeon entry ====

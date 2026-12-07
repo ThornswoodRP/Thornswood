@@ -69,26 +69,31 @@ const MINE_PLACE = {
   waysIn: { [DOOR_MINE]: { room: MINE, pos: [1521.5, -340.5, 217.75], rot: [0, 0, -Math.PI / 2] } },
   copies: { 2: { first: '200000', cells: { [MINE]: MINE2 } }, 3: { first: '204000', cells: { [MINE]: MINE3 } } }
 };
+// #8107: a crypt whose one tier is 4, which needs 3 or more of a party at its door.
+const CRYPT = 'F1:Skyrim.esm';
+const DOOR_CRYPT = 'd7:Skyrim.esm';   // on the road, into the crypt
 const REFS = {
   [DOOR_IN]: { id: 0xd1, cell: WORLD, pos: [100, 0, 0] },
   [DOOR_OUT]: { id: 0xd2, cell: TEMPLE, pos: [0, 0, 0] },
   [DOOR_DEEPER]: { id: 0xd3, cell: TEMPLE, pos: [900, 0, 0] },
   [DOOR_BACK]: { id: 0xd4, cell: BARROW, pos: [0, 0, 0] },
   [DOOR_HOUSE]: { id: 0xd5, cell: WORLD, pos: [3000, 0, 0] },
-  [DOOR_MINE]: { id: 0xd6, cell: WORLD, pos: [-3000, 0, 0] }
+  [DOOR_MINE]: { id: 0xd6, cell: WORLD, pos: [-3000, 0, 0] },
+  [DOOR_CRYPT]: { id: 0xd7, cell: WORLD, pos: [6000, 0, 0] }
 };
-const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17;
+const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17, PAL = 0x18;
 function world() {
   const actors = {
     [ME]: { profileId: 100, cell: WORLD, pos: [130, 0, 0] },
     [FRIEND]: { profileId: 101, cell: BARROW, pos: [10, 0, 0] },
     [STRANGER]: { profileId: 102, cell: TEMPLE, pos: [10, 0, 0] },
-    [OTHER]: { profileId: 103, cell: WORLD, pos: [5000, 0, 0] }
+    [OTHER]: { profileId: 103, cell: WORLD, pos: [5000, 0, 0] },
+    [PAL]: { profileId: 104, cell: WORLD, pos: [9000, 0, 0] }
   };
   const byId = {};
   for (const d of Object.keys(REFS)) { byId[REFS[d].id] = d; }
   const sets = [], calls = [], logs = [], props = {};
-  const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0 };
+  const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0, party: [100, 101] };
   const mp = {
     makeProperty: function (name, o) { props[name] = o; },
     set: function (id, name, v) {
@@ -125,7 +130,7 @@ function world() {
   const loot = {
     tierOf: function (desc) {
       return { 'a1:skyrim.esm': 2, 'b1:skyrim.esm': 2, 'e1:skyrim.esm': 1, '200000:thornswood-content.esp': 2,
-        '204000:thornswood-content.esp': 3 }[desc] || 0;
+        '204000:thornswood-content.esp': 3, 'f1:skyrim.esm': 4 }[desc] || 0;
     },
     TIER_PLACES: [MINE_PLACE],
     GOLD_SPAN: { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] },
@@ -135,13 +140,13 @@ function world() {
     beginRun: function (a, c) { loot.begun.push(a + ' ' + c); return true; }
   };
   const social = {
-    partyOf: function (pid) { return pid === 100 || pid === 101 ? { members: [100, 101] } : null; }
+    partyOf: function (pid) { return W.party.indexOf(pid) >= 0 ? { members: W.party.slice() } : null; }
   };
   const box = {
     mp: mp, console: console, JSON: JSON, Object: Object, Number: Number, String: String, Math: Math, Date: Date,
     log: function () { logs.push(Array.prototype.slice.call(arguments).join(' ')); },
     BUILDING_BY_DOOR: { [DOOR_IN]: TEMPLE, [DOOR_OUT]: TEMPLE, [DOOR_DEEPER]: BARROW, [DOOR_BACK]: TEMPLE, [DOOR_HOUSE]: HOUSE,
-      [DOOR_MINE]: MINE },
+      [DOOR_MINE]: MINE, [DOOR_CRYPT]: CRYPT },
     BUILDING_NAME: { [TEMPLE]: 'Bleak Falls Temple', [BARROW]: 'Bleak Falls Barrow', [HOUSE]: 'Riverwood Trader' }
   };
   box.globalThis = box;
@@ -314,6 +319,48 @@ if (block) {
         const t = W.views(ME)[W.views(ME).length - 1].v; return t.choices.length === 1 && t.choices[0].tier === 2; })());
 }
 
+// ===================================================================== G. how many go in (#8107)
+if (block) {
+  const W = world();
+  const api = W.api;
+  const last = function () { return W.views(ME)[W.views(ME).length - 1].v; };
+  W.actors[ME].pos = [-2970, 0, 0];
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  const mine = last().choices;
+  yes('G1 tier 3 says it is best with 2 to 4 people, and tiers 1 and 2 say no group size',
+      mine[2].group === 'It is best with 2 to 4 people.' && mine[0].group === '' && mine[1].group === '');
+  W.sets.length = 0;
+  api.command(['/dungeon', 'enter', '3'], ME, 100, function () { });
+  yes('G2 tier 3 has no minimum: one person goes in', W.sets.some(function (x) { return x.name === 'locationalData' && x.v.cellOrWorldDesc === MINE3; }));
+  W.actors[ME].cell = WORLD; W.actors[ME].pos = [6030, 0, 0];
+  W.actors[STRANGER].cell = WORLD; W.actors[STRANGER].pos = [6050, 0, 0];
+  api.pressed(ME, 0xd7, DOOR_CRYPT);
+  const alone = last().choices;
+  yes('G3 a tier 4 door says it needs 3 or more of the party, and that the person is on their own',
+      alone.length === 1 && alone[0].tier === 4 && /needs 3 or more people from your party at this door\. You are on your own here now\./.test(alone[0].group));
+  const said = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); });
+  yes('G4 Enter alone at tier 4 is refused, says why, and the door stays shut',
+      W.calls.length === 0 && said.length === 1 && /Tier 4 needs 3 or more people from your party at this door, and you are on your own\./.test(said[0]));
+  yes('G5 somebody at the door who is not in the party is not counted', api.partyAtDoor(ME, 0xd7) === 1);
+  W.actors[FRIEND].cell = WORLD; W.actors[FRIEND].pos = [6100, 0, 0];
+  W.party = [100, 101, 104];
+  api.pressed(ME, 0xd7, DOOR_CRYPT);
+  yes('G6 the panel counts the party at the door', /2 of you are here now\./.test(last().choices[0].group));
+  const two = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { two.push(line); });
+  yes('G7 two of a party of three is still refused, with the count',
+      W.calls.length === 0 && /only 2 of you are here/.test(two[0] || ''));
+  yes('G8 a party member far from the door is not counted', api.partyAtDoor(ME, 0xd7) === 2);
+  W.actors[PAL].pos = [5900, 0, 0];
+  api.pressed(ME, 0xd7, DOOR_CRYPT);
+  api.command(['/dungeon', 'enter'], ME, 100, function () { });
+  yes('G9 three of the party at the door go in by the door itself',
+      W.calls.length === 1 && W.calls[0].self.desc === DOOR_CRYPT && W.calls[0].letThrough === true);
+  W.actors[PAL].cell = TEMPLE;
+  yes('G10 a party member in another cell is not at the door', api.partyAtDoor(ME, 0xd7) === 2);
+}
+
 // ===================================================================== B. where onActivate asks
 {
   const on = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});');
@@ -409,7 +456,7 @@ if (block) {
   yes('D13 the page\'s words are clean', clean(page) && clean(all));
   const picks = Object.assign({}, view, { at: 5, tier: 1, choices: [1, 2, 3].map(function (t) {
     return { tier: t, tierWord: 'Tier ' + t, enemies: 'Enemies ' + t + '.', chests: 'Chests ' + t + '.', inside: 'Inside ' + t + '.',
-      runs: t === 1 ? 'Runs left 1.' : '' };
+      runs: t === 1 ? 'Runs left 1.' : '', group: t === 3 ? 'Group 3.' : '' };
   }) });
   api.setData(picks);
   const more = root.innerHTML;
@@ -418,6 +465,7 @@ if (block) {
       enters.length === 3 && /Enemies 3\./.test(more) && /Inside 2\./.test(more) && /Enter Tier 3/.test(more) &&
       (more.match(/class="pip on"/g) || []).length === 6);
   yes('D16 tier 1 shows its runs line, and only tier 1 (#8103)', (more.match(/Runs left/g) || []).length === 1);
+  yes('D17 a tier shows its group size (#8107)', (more.match(/Group 3\./g) || []).length === 1);
   enters[2].click();
   yes('D15 Enter on tier 3 sends /dungeon enter 3, once', p.sent[p.sent.length - 1] === '/dungeon enter 3' &&
       p.doc.querySelectorAll('[data-do="enter"]')[0].disabled);
