@@ -467,11 +467,65 @@ jobs:
           ./scripts/dev/Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Platform Linux -Throttle 6 -BudgetSeconds 1200
           exit $LASTEXITCODE
 
+  # THE STARTING SAVE (#8366). Every starting save is built from the
+  # engine's template save, and a change form there for a record this build's
+  # plugins change undoes the plugin (#7515, #8365: cut actors turned back on,
+  # stopped quests running). The fork cut the template against one content
+  # build; this holds the template at the pin to the build this release
+  # takes, read from its own recipe and content plugin. The fork is fetched
+  # shallow at the pin, as the nightly's fork steps do, and
+  # THORNSWOOD_FORK_REQUIRED makes a fork that did not arrive a failure.
+  # When it fails, tests/test-8366-starting-save.js says how the fork's
+  # list and template are made again.
+  starting-save:
+    name: Starting save against the content build
+    needs: content
+    if: ${{ needs.content.outputs.found == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.content.outputs.commit }}
+          persist-credentials: false
+      - name: Fetch the content build taken
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-taken
+          path: ${{ runner.temp }}/content-taken
+      - name: Lay the build
+        shell: pwsh
+        env:
+          CONTENT_KEY: ${{ needs.content.outputs.key }}
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
+          exit $LASTEXITCODE
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Hold the engine's starting save to this content build
+        shell: pwsh
+        run: |
+          git -c core.longpaths=true submodule update --init --depth 1 engine/skymp
+          $fetched = ($LASTEXITCODE -eq 0)
+          if (-not $fetched) { Write-Host '::error file=.gitmodules::engine/skymp could not be fetched at its pin, so the starting save was not checked' }
+          $env:THORNSWOOD_FORK_REQUIRED = '1'
+          node tests/test-8366-starting-save.js
+          $code = $LASTEXITCODE
+          if ($code -ne 0) { Write-Host '::error file=tests/test-8366-starting-save.js::the engine''s starting save at the pin carries state over a record this content build changes; the lines above name them' }
+          if ($code -eq 0 -and -not $fetched) { $code = 1 }
+          exit $code
+
   release:
     name: Build, sign and release the merge
-    needs: [content, checks-pick, checks, checks-linux]
-    # The content checks passed, or had nothing to run on a platform.
-    if: ${{ !cancelled() && needs.content.outputs.found == 'yes' && needs.checks-pick.result == 'success' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') && (needs.checks-linux.result == 'success' || needs.checks-linux.result == 'skipped') }}
+    needs: [content, checks-pick, checks, checks-linux, starting-save]
+    # The content checks passed, or had nothing to run on a platform, and the
+    # engine's starting save holds to the content build (#8366).
+    if: ${{ !cancelled() && needs.content.outputs.found == 'yes' && needs.checks-pick.result == 'success' && (needs.checks.result == 'success' || needs.checks.result == 'skipped') && (needs.checks-linux.result == 'success' || needs.checks-linux.result == 'skipped') && needs.starting-save.result == 'success' }}
     runs-on: windows-latest
     # ONE AT A TIME, NEVER CANCELLED (#6008). A run that has started runs to
     # its end; a newer merge waits, and GitHub keeps only the newest one waiting,

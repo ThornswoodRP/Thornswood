@@ -39,6 +39,7 @@ scripts/tests/test-2932-ssh-proxy-speed.ps1  a measurement for #2932, not a chec
 scripts/tests/test-note-rules.ps1  own step in build.yml, "Check the writing rules"
 test-2483-kept-npcs.js  needs the engine\skymp checkout, which a pull request build never has, so on the gate it only said SKIP; the nightly runs it in a step of its own (#3114)
 test-3683-launcher-advisories.js  needs the network to ask GitHub's advisory database or osv.dev, so it runs in the nightly checks only (#3683, #4092)
+test-8366-starting-save.js  needs the engine\skymp checkout and a laid content build, and a pull request build never has the fork, so on the gate it only says SKIP; the merge release runs it over each content build it takes, with the fork at the pin (#8366)
 test-check-words.ps1  own step in build.yml, "Check the writing rules"
 test-dev-news-refresh.ps1  fails on main: the publishing fixture leaves unexpected DEV marks (#6509)
 test-engine-at-fork-head.js  judges the fork's branch against the pin, which moves outside any pull request, so no pull request can make it pass; the nightly runs it (#7114)
