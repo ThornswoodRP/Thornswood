@@ -33674,6 +33674,10 @@ module.exports = {
     var craftApi = g['__thornswoodStaffCraft'];
     try { view.craft = (staff && craftApi && craftApi.staffView) ? craftApi.staffView(pid) : null; }
     catch (eCraft) { view.craft = null; }
+    // Who is down, for staff only (#6409): the staff down block's card.
+    var downApi = g['__thornswoodStaffDown'];
+    try { view.down = (staff && downApi && downApi.staffView) ? downApi.staffView(pid) : null; }
+    catch (eDown) { view.down = null; }
 
     var building = here(actorId);
     if (building) {
@@ -49331,6 +49335,11 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // back. Sent by the page, never typed. See the staff crafting
                // block, after the staff block.
                '/craftstaff',
+               // Who is down, on the Office page of K, for staff (#6409):
+               // stand them up, let the wake happen, hold or run the clock,
+               // and the downed minutes. Sent by the page, never typed. See
+               // the staff down block, after the staff crafting block.
+               '/downstaff',
                /*
                  NOT A COMMAND ANYBODY TYPES. The client reports each fall of
                  the axe with it, because the server sees a press and Skyrim's
@@ -63239,8 +63248,11 @@ module.exports = {
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
-  #7705). Staff seeing who is down, confirming the outcome and changing the
-  minutes is #6409; a potion brewed at a lab standing somebody up is #6407.
+  #7705). Staff see who is down on the Office page of K and settle it there
+  (#6409, the staff down block): stand them up, let the wake happen now, or
+  hold the clock while the question is asked (holdDown, runDown), and set
+  DOWN.minutes, which the server keeps in down-minutes.json (setDownMinutes).
+  A potion brewed at a lab standing somebody up is #6407.
   ============================================================================
 */
 (function () {
@@ -63408,7 +63420,78 @@ module.exports = {
     least a health bar still shows.
   */
   var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
-  function downFor() { return DOWN.minutes + (DOWN.minutes === 1 ? ' minute' : ' minutes'); }
+  function downFor() { return minutesWord(DOWN.minutes); }
+  function minutesWord(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
+
+  /*
+    THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
+    server keeps, changed from the panel without a release". 1 above is what
+    a server with no setting uses. Staff set it on the Office page of K
+    (setDownMinutes, from the staff down block), it is written whole to
+    down-minutes.json in the server's private folder, beside the staff log,
+    and read back here at every load, so a restart and a hot reload keep it.
+    It sets the clock of the next person to go down: a clock already running
+    keeps the minutes it started with. DOWN_LEAST and DOWN_MOST are the whole
+    minutes the panel takes; a file holding anything else is refused at load,
+    said on the console, and the 1 minute stands.
+  */
+  var DOWN_LEAST = 1, DOWN_MOST = 30;
+  var DOWN_FILE = 'down-minutes.json';
+  function downFile() {
+    var priv = 'private';
+    try {
+      var st = mp.getServerSettings();
+      if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
+    } catch (e) { }
+    return priv.replace(/[\\/]+$/, '') + '/' + DOWN_FILE;
+  }
+  function fsOf() {
+    try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
+  }
+  function downMinutesOk(m) { return typeof m === 'number' && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function loadDownMinutes() {
+    var fs = fsOf();
+    if (!fs) { return; }
+    var file = downFile();
+    var text = null;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { hlog('could not read', file + ':', (e && e.message) || e, '; the down clock stays', downFor()); }
+      return;
+    }
+    var v = null;
+    try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { v = null; }
+    var m = v && typeof v === 'object' ? v.minutes : null;
+    if (!downMinutesOk(m)) {
+      hlog(file, 'is refused: minutes must be a whole number from', DOWN_LEAST, 'to', DOWN_MOST + '; the down clock stays', downFor());
+      return;
+    }
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'from', file);
+  }
+  /* Staff set the downed minutes. Answers { ok, was } or { ok: false, why }; nothing changes on a refusal. */
+  function setDownMinutes(m, by) {
+    m = Number(m);
+    if (!downMinutesOk(m)) {
+      return { ok: false, why: 'The downed clock is a whole number of minutes from ' + DOWN_LEAST + ' to ' + DOWN_MOST + '.' };
+    }
+    var fs = fsOf();
+    var file = downFile();
+    try {
+      if (fs) {
+        var dir = file.slice(0, file.lastIndexOf('/'));
+        if (dir) { fs.mkdirSync(dir, { recursive: true }); }
+      }
+      mp.writeFileWhole(file, JSON.stringify({ minutes: m, at: Date.now(), by: String(by || '').slice(0, 60) }));
+    } catch (e) {
+      hlog('could not write', file + ':', (e && e.message) || e, '; the down clock stays', downFor());
+      return { ok: false, why: 'The server could not keep the setting, so nothing changed. The server log says why.' };
+    }
+    var was = DOWN.minutes;
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'for the next person to go down, set by', String(by || 'staff'));
+    return { ok: true, was: was };
+  }
+  loadDownMinutes();
   // The down person's own machine reads this (downScript, below), and so does
   // anybody near them, for the look prompt.
   var DOWN_PROPERTY = 'thornswoodDown';
@@ -63498,7 +63581,15 @@ module.exports = {
     }
     var dn = (v.down && typeof v.down === 'object') ? v.down : null;
     if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
-      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)) };
+      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)),
+                   byName: String(dn.byName || '').replace(/[<>&"]/g, '').slice(0, 60) };
+      // Staff holding the clock while the question is asked (#6409): left is
+      // what the clock had when they held it, and it runs on from there.
+      if (dn.held === true) {
+        out.down.held = true;
+        out.down.left = Math.max(0, num(dn.left, 0));
+        out.down.heldBy = String(dn.heldBy || '').replace(/[<>&"]/g, '').slice(0, 60);
+      }
     }
     out.wake = v.wake === true;
     return out;
@@ -63526,8 +63617,22 @@ module.exports = {
     // the look prompt's row are offered only then (#1383).
     rec.care = (needsCare(rec) || hungOver(actorId)) ? 1 : 0;
     rec.limbs = limbsOf(rec);
-    try { mp.set(actorId, HURT_PROPERTY, rec); return true; }
+    var was = null;
+    try { was = mp.get(actorId, HURT_PROPERTY); } catch (e0) { was = null; }
+    try { mp.set(actorId, HURT_PROPERTY, rec); }
     catch (e) { hlog('could not write', actorId.toString(16) + ':', e); return false; }
+    // This is the one writer of the record, so every way a down starts,
+    // ends or is held passes here: staff's list of who is down is drawn
+    // again from it (#6409).
+    if (downKey(was) !== downKey(rec)) {
+      var sd = g.__thornswoodStaffDown;
+      try { if (sd && sd.changed) { sd.changed(actorId); } } catch (e2) { hlog('the staff down list threw:', e2); }
+    }
+    return true;
+  }
+  function downKey(v) {
+    var d = v && typeof v === 'object' && v.down && typeof v.down === 'object' ? v.down : null;
+    return d ? (num(d.until, 0) + '|' + (d.held === true ? 'held ' + num(d.left, 0) : '')) : '';
   }
 
   // ------------------------------------------------------------ the clocks --
@@ -63912,7 +64017,8 @@ module.exports = {
       try {
         var rec = read(who);
         // Down past the clock, and nobody came (#4607).
-        if (rec.down && now >= rec.down.until) { wake(who); continue; }
+        // A clock staff hold (#6409) does not run out.
+        if (rec.down && !rec.down.held && now >= rec.down.until) { wake(who); continue; }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
         var shown = lines(rec, now).join('|');
@@ -64567,7 +64673,7 @@ module.exports = {
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by };
+    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
     showDown(actorId, true);
     redraw(actorId);
@@ -64577,7 +64683,44 @@ module.exports = {
                   ', you wake at the temple. Give up, on your wounds, takes you there now.');
     // Their own panel, with Give up and the time left (#7705).
     showTreat(actorId, viewFor(actorId, actorId, ''));
+    // A person put them down: this minute is when the question is asked
+    // (death.md), so staff in the world are told now (#6409).
+    var sd = g.__thornswoodStaffDown;
+    if (by && sd && sd.putDown) {
+      try { sd.putDown(actorId, killerId); } catch (e) { hlog('telling staff of a down threw:', e); }
+    }
     return DOWN.keep;
+  }
+
+  /*
+    STAFF HOLD THE CLOCK while the question is asked (#6409, death.md: "If
+    another person did it, that minute is when the question is asked"). The
+    time left is kept on the down and the tick passes a held clock by; runDown
+    starts it again from what it had. Their own panel says the clock is held,
+    and who holds it. Answers { ok, left } or { why }.
+  */
+  function holdDown(actorId, by) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (rec.down.held) { return { why: 'Their clock is held already' + (rec.down.heldBy ? ', by ' + rec.down.heldBy : '') + '.' }; }
+    rec.down.held = true;
+    rec.down.left = Math.max(0, rec.down.until - Date.now());
+    rec.down.heldBy = String(by || 'staff').replace(/[<>&"]/g, '').slice(0, 60);
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock is held by', rec.down.heldBy, 'with', Math.round(rec.down.left / 1000), 's left');
+    return { ok: true, left: rec.down.left };
+  }
+  function runDown(actorId) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (!rec.down.held) { return { why: 'Their clock is running already.' }; }
+    var left = rec.down.left;
+    rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock runs again with', Math.round(left / 1000), 's left');
+    return { ok: true, left: left };
   }
 
   /*
@@ -65067,7 +65210,11 @@ module.exports = {
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
     // How long until the wake, for the page to count down (#7705).
-    var down = (rec.down && !dead) ? { left: Math.max(0, rec.down.until - now) } : null;
+    // A clock staff hold says so, and does not count (#6409).
+    var down = (rec.down && !dead)
+      ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
+                       : { left: Math.max(0, rec.down.until - now) })
+      : null;
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
              lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
   }
@@ -65500,6 +65647,8 @@ module.exports = {
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
+    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, holdDown: holdDown, runDown: runDown,
+    minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
@@ -70342,7 +70491,7 @@ module.exports = {
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
-                     '/hurt', '/despawn', '/craftstaff', '/unclaim'];
+                     '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -71566,6 +71715,15 @@ module.exports = {
         return true;
       }
       return craft.command(words, pid, actorId, me, look);
+    }
+    // Who is down, on the Office page of K (#6409): the staff down block answers it.
+    if (word === '/downstaff') {
+      var downs = g.__thornswoodStaffDown;
+      if (!downs || !downs.command) {
+        tell(pid, 'The staff down tools are not running on this server. Say so in the dev channel.');
+        return true;
+      }
+      return downs.command(words, pid, actorId, me);
     }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
@@ -72832,6 +72990,247 @@ module.exports = {
 })();
 // ==== end thornswood staff crafting ====
 
+// ==== thornswood staff down ====
+/*
+  WHO IS DOWN, FOR STAFF, ON THE OFFICE PAGE OF K (#6409). Going down is the
+  injury block's (#4607, #7705): health that would reach nothing leaves a
+  person down for the downed minutes, and then the wake at the temple.
+  death.md: "If another person did it, that minute is when the question is
+  asked." Staff could not see who was down, and nothing waited for them. So:
+
+    The list     everybody down in the world now: their name, where they
+                 are, the time left on their clock (or that it is held, and
+                 by whom), and whether the world or a person put them down,
+                 by name.
+    Stand up     up at a quarter of their health, the same way up a hand up
+                 or a potion gives (the injury block's standUp).
+    Wake now     the death goes through now, the same wake the clock and
+                 Give up give (wake): the temple, with the breaks and
+                 diseases they had. The page asks twice.
+    Hold the     the clock stops where it is while the question is asked
+    clock        (holdDown), and Let the clock run starts it again from
+                 there (runDown). Their own panel says the clock is held.
+    The downed   the minutes the next person to go down gets, a setting the
+    minutes      server keeps (setDownMinutes, down-minutes.json), changed
+                 here with no release. A clock already running keeps its own.
+
+  Who settles it is whoever on staff presses, nobody named in code (decided
+  17 Oct). When a person puts somebody down, the staff in the world are told
+  at once with where to look (putDown, from goDown). The list is drawn again
+  for staff in the world whenever a down starts, ends or is held (changed,
+  from the injury block's one writer of the record).
+
+  WHO MAY. /downstaff is in the staff block's WORDS_STAFF, so somebody who
+  is not staff is told "That one is not yours to run.", and staff need the
+  proven chat and the join pass. Nobody settles their own down: another
+  staff member does, so the staff log names two people. Every press is in
+  the staff log.
+
+  /downstaff is a line the page sends, never one anybody is told to type:
+    up <profile>        stand them up
+    wake <profile>      let the wake happen now
+    hold <profile>      hold their clock
+    run <profile>       let their clock run again
+    minutes <n>         the downed minutes for the next person to go down
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  function dlog() {
+    log.apply(null, ['staff down:'].concat(Array.prototype.slice.call(arguments)));
+  }
+  function tell(pid, text) {
+    var t = g.__thornswoodToProfile;
+    if (t && pid) { t(pid, text); }
+  }
+  function online() {
+    try { return mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+  }
+  function profileOf(actorId) {
+    try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+  function nameOfActor(actorId) {
+    try {
+      var ap = mp.get(actorId, 'appearance');
+      if (ap && ap.name) { return String(ap.name); }
+    } catch (e) { }
+    return 'somebody';
+  }
+  function actorOf(pid) {
+    var all = online();
+    for (var i = 0; i < all.length; i++) { if (profileOf(all[i]) === pid) { return all[i]; } }
+    return 0;
+  }
+  function isStaff(pid) {
+    var f = g.__thornswoodIsStaff;
+    try { return typeof f === 'function' && !!f(pid); } catch (e) { return false; }
+  }
+  function whereOf(actorId) {
+    var f = g.__thornswoodPlaceName;
+    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc')) || '')) || 'somewhere unknown'; }
+    catch (e) { return 'somewhere unknown'; }
+  }
+  function hurt() {
+    var H = g.__thornswoodHurt;
+    return (H && H.read && H.standUp && H.wake && H.holdDown && H.runDown && H.setDownMinutes) ? H : null;
+  }
+  function clock(ms) {
+    var secs = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(secs / 60), r = secs % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function byWords(down) {
+    if (!down.by) { return 'the world'; }
+    var them = actorOf(down.by);
+    return them ? nameOfActor(them) : (down.byName || ('profile ' + down.by));
+  }
+
+  /* Everybody down in the world now, for the card. */
+  function downNow(H) {
+    var out = [];
+    var all = online();
+    var now = Date.now();
+    for (var i = 0; i < all.length; i++) {
+      var a = all[i];
+      var rec = null;
+      try { rec = H.read(a); } catch (e) { rec = null; }
+      if (!rec || !rec.down) { continue; }
+      var pid = profileOf(a);
+      if (!pid) { continue; }
+      out.push({ pid: pid, name: nameOfActor(a), where: whereOf(a),
+                 left: rec.down.held ? rec.down.left : Math.max(0, rec.down.until - now),
+                 held: !!rec.down.held, heldBy: rec.down.held ? rec.down.heldBy : '',
+                 person: !!rec.down.by, by: byWords(rec.down) });
+    }
+    out.sort(function (a, b) { return a.left - b.left || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)); });
+    return out;
+  }
+
+  /* The card on the Office page, for staff: officeView asks this only for staff. */
+  function staffView(pid) {
+    var H = hurt();
+    if (!H) { return null; }
+    var people = downNow(H).map(function (p) { p.self = p.pid === pid; return p; });
+    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, people: people };
+  }
+
+  /* The K panel of every staff member in the world again, so the list says what is true now. */
+  function redrawStaff() {
+    var C = g.__thornswoodCharacter;
+    if (!C || !C.writeState || !C.stateOf) { return; }
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      var pid = profileOf(all[i]);
+      if (!pid || !isStaff(pid)) { continue; }
+      try { C.writeState(all[i], C.stateOf(all[i]), true); } catch (e) { dlog('the Office page of', pid, 'could not be drawn again:', e); }
+    }
+  }
+
+  /* From the injury block's writer: a down started, ended or was held. */
+  function changed() { redrawStaff(); }
+
+  /* From goDown: a person put somebody down, so the question is asked now (death.md). */
+  function putDown(actorId, killerId) {
+    var H = hurt();
+    var name = nameOfActor(actorId);
+    var by = nameOfActor(killerId);
+    var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
+    var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
+               'Who is down, on the Office page of K, holds the clock, stands them up or lets the wake happen. ' +
+               'Silence is the temple in ' + mins + '.';
+    var downed = profileOf(actorId), killer = profileOf(killerId);
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      var pid = profileOf(all[i]);
+      if (!pid || pid === downed || pid === killer || !isStaff(pid)) { continue; }
+      tell(pid, line);
+    }
+    dlog(name, '(profile ' + downed + ') was put down by', by, '(profile ' + killer + ')');
+  }
+
+  /*
+    From the staff block's command, once it has said this is staff with the
+    proven chat and the join pass. words is the line after /downstaff, me is
+    the staff member's name.
+  */
+  function command(words, pid, actorId, me) {
+    var st = g.__thornswoodStaff;
+    var H = hurt();
+    var verb = String(words[0] || '').toLowerCase();
+    if (!H || !st || !st.record) {
+      tell(pid, 'The staff down tools are not running on this server. Say so in the dev channel.');
+      return true;
+    }
+
+    if (verb === 'minutes') {
+      var n = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : NaN;
+      var set = H.setDownMinutes(n, me);
+      if (!set.ok) { tell(pid, set.why + ' Nothing changed.'); return true; }
+      tell(pid, 'The downed clock is ' + H.minutesWord(H.DOWN.minutes) + ' for the next person to go down. Anybody down ' +
+                'now keeps the clock they have. It is in the staff log.');
+      st.record('downminutes', pid, me, 0, '', 'the downed clock from ' + H.minutesWord(set.was) + ' to ' +
+                H.minutesWord(H.DOWN.minutes), 0, { from: set.was, to: H.DOWN.minutes });
+      redrawStaff();
+      return true;
+    }
+
+    var whoPid = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : 0;
+    var them = whoPid ? actorOf(whoPid) : 0;
+    if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
+    var name = nameOfActor(them);
+    if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
+      tell(pid, 'Who is down, on the Office page of K, stands somebody up, lets the wake happen, and holds or runs their ' +
+                'clock. Nothing changed.');
+      return true;
+    }
+    if (whoPid === pid) {
+      tell(pid, 'Not on yourself: another staff member settles your down, so the staff log names two people. Nothing changed.');
+      return true;
+    }
+    var rec = H.read(them);
+    if (!rec.down) { tell(pid, name + ' is not down, so nothing changed.'); redrawStaff(); return true; }
+    var where = whereOf(them);
+
+    if (verb === 'up') {
+      var said = H.standUp(them, 'staff stood them up');
+      if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
+      tell(whoPid, 'Staff stood you up. ' + said);
+      tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
+      st.record('downup', pid, me, whoPid, name, 'stood up at ' + where, 0);
+      return true;
+    }
+    if (verb === 'wake') {
+      if (!H.wake(them, 'staff let the wake happen')) {
+        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. They are still down.');
+        return true;
+      }
+      tell(whoPid, 'Staff let the wake happen: you wake at the temple.');
+      tell(pid, name + ' wakes at the temple. It is in the staff log.');
+      st.record('downwake', pid, me, whoPid, name, 'the wake at the temple, from ' + where, 0);
+      return true;
+    }
+    if (verb === 'hold') {
+      var held = H.holdDown(them, me);
+      if (!held.ok) { tell(pid, name + ': ' + held.why); redrawStaff(); return true; }
+      tell(whoPid, 'Staff are holding your clock at ' + clock(held.left) + ' while they ask what happens. Stay where you are.');
+      tell(pid, name + '\'s clock is held at ' + clock(held.left) + '. Stand them up, let the wake happen, or let the clock run ' +
+                'once the question is answered. It is in the staff log.');
+      st.record('downhold', pid, me, whoPid, name, 'held the clock at ' + clock(held.left) + ', at ' + where, 0);
+      return true;
+    }
+    var ran = H.runDown(them);
+    if (!ran.ok) { tell(pid, name + ': ' + ran.why); redrawStaff(); return true; }
+    tell(whoPid, 'Staff let your clock run again: ' + clock(ran.left) + ' until you wake at the temple.');
+    tell(pid, name + '\'s clock runs again from ' + clock(ran.left) + '. It is in the staff log.');
+    st.record('downrun', pid, me, whoPid, name, 'let the clock run from ' + clock(ran.left) + ', at ' + where, 0);
+    return true;
+  }
+
+  g.__thornswoodStaffDown = { staffView: staffView, command: command, changed: changed, putDown: putDown };
+  dlog('ready');
+})();
+// ==== end thornswood staff down ====
 // ==== thornswood needs testing tools ====
 (function () {
   'use strict';

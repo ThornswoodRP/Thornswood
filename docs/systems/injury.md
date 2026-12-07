@@ -21,7 +21,9 @@ everything short of that, and the step just before it.
 ## Down
 
 The clock is 1 real minute. It was 3 until Patrick said on 30 November
-that the wait was far too long (#7705).
+that the wait was far too long (#7705). It is a staff setting now, from 1
+to 30 minutes, set on the Office page of K with no release; a change is
+for the next person to go down (#6409).
 
 If the world did it (a draugr, a fall, a fire with no killer), and
 nobody stabilizes you, you wake in the temple with the breaks and
@@ -30,7 +32,9 @@ diseases you had.
 If another person did it, that minute is when the question gets asked,
 out of character. Death and a loss that rewrites you need a yes.
 That rule is [Death](death.md). Silence is the temple, with the breaks
-and diseases you already had, and no new loss.
+and diseases you already had, and no new loss. The staff in the world
+are told at once, and can hold your clock while they ask; your panel
+says so (#6409).
 
 Anybody near you can help you up with nothing in hand. A bandage, a
 healing spell or a healing potion gets you up too. Health returns to 25%
@@ -190,11 +194,19 @@ Staff /heal stands somebody down back up, and clears every cut, bite,
 burn and break, a crooked heal, every disease and a hangover, along with
 the health, magicka and stamina bars (#7705). An agreed loss stays.
 
-Not in yet:
-
-- Staff seeing who is down, confirming the outcome, and changing the
-  downed minutes from the staff panel (#6409). Until then the clock is
-  1 minute for everybody, and silence is the temple.
+Staff see who is down on the Office page of K, under Who is down
+(#6409): each person down in the world, where they are, the time left
+or who holds their clock, and whether the world or a person put them
+down, by name. Stand up stands them up as a hand up does, Wake now lets
+the death through now (asked twice), and Hold the clock stops it while
+the question is asked, until Let the clock run starts it again from
+what it had. Nobody settles their own down, and every press is in the
+staff log. When a person puts somebody down, the staff in the world are
+told at once. The card also sets the downed minutes, from 1 to 30,
+which the server keeps in `down-minutes.json` in its private folder and
+reads at every load: a change is for the next person to go down, and a
+clock already running keeps its own. Who decides is whoever on staff
+presses; nobody is named in code (decided 17 October).
 
 A broken arm makes a block cost twice the stamina and a broken leg
 refuses sprint, for as long as the break lasts, splinted or not.

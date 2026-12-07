@@ -50,8 +50,11 @@
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
-  #7705). Staff seeing who is down, confirming the outcome and changing the
-  minutes is #6409; a potion brewed at a lab standing somebody up is #6407.
+  #7705). Staff see who is down on the Office page of K and settle it there
+  (#6409, the staff down block): stand them up, let the wake happen now, or
+  hold the clock while the question is asked (holdDown, runDown), and set
+  DOWN.minutes, which the server keeps in down-minutes.json (setDownMinutes).
+  A potion brewed at a lab standing somebody up is #6407.
   ============================================================================
 */
 (function () {
@@ -219,7 +222,78 @@
     least a health bar still shows.
   */
   var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
-  function downFor() { return DOWN.minutes + (DOWN.minutes === 1 ? ' minute' : ' minutes'); }
+  function downFor() { return minutesWord(DOWN.minutes); }
+  function minutesWord(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
+
+  /*
+    THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
+    server keeps, changed from the panel without a release". 1 above is what
+    a server with no setting uses. Staff set it on the Office page of K
+    (setDownMinutes, from the staff down block), it is written whole to
+    down-minutes.json in the server's private folder, beside the staff log,
+    and read back here at every load, so a restart and a hot reload keep it.
+    It sets the clock of the next person to go down: a clock already running
+    keeps the minutes it started with. DOWN_LEAST and DOWN_MOST are the whole
+    minutes the panel takes; a file holding anything else is refused at load,
+    said on the console, and the 1 minute stands.
+  */
+  var DOWN_LEAST = 1, DOWN_MOST = 30;
+  var DOWN_FILE = 'down-minutes.json';
+  function downFile() {
+    var priv = 'private';
+    try {
+      var st = mp.getServerSettings();
+      if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
+    } catch (e) { }
+    return priv.replace(/[\\/]+$/, '') + '/' + DOWN_FILE;
+  }
+  function fsOf() {
+    try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
+  }
+  function downMinutesOk(m) { return typeof m === 'number' && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function loadDownMinutes() {
+    var fs = fsOf();
+    if (!fs) { return; }
+    var file = downFile();
+    var text = null;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { hlog('could not read', file + ':', (e && e.message) || e, '; the down clock stays', downFor()); }
+      return;
+    }
+    var v = null;
+    try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { v = null; }
+    var m = v && typeof v === 'object' ? v.minutes : null;
+    if (!downMinutesOk(m)) {
+      hlog(file, 'is refused: minutes must be a whole number from', DOWN_LEAST, 'to', DOWN_MOST + '; the down clock stays', downFor());
+      return;
+    }
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'from', file);
+  }
+  /* Staff set the downed minutes. Answers { ok, was } or { ok: false, why }; nothing changes on a refusal. */
+  function setDownMinutes(m, by) {
+    m = Number(m);
+    if (!downMinutesOk(m)) {
+      return { ok: false, why: 'The downed clock is a whole number of minutes from ' + DOWN_LEAST + ' to ' + DOWN_MOST + '.' };
+    }
+    var fs = fsOf();
+    var file = downFile();
+    try {
+      if (fs) {
+        var dir = file.slice(0, file.lastIndexOf('/'));
+        if (dir) { fs.mkdirSync(dir, { recursive: true }); }
+      }
+      mp.writeFileWhole(file, JSON.stringify({ minutes: m, at: Date.now(), by: String(by || '').slice(0, 60) }));
+    } catch (e) {
+      hlog('could not write', file + ':', (e && e.message) || e, '; the down clock stays', downFor());
+      return { ok: false, why: 'The server could not keep the setting, so nothing changed. The server log says why.' };
+    }
+    var was = DOWN.minutes;
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'for the next person to go down, set by', String(by || 'staff'));
+    return { ok: true, was: was };
+  }
+  loadDownMinutes();
   // The down person's own machine reads this (downScript, below), and so does
   // anybody near them, for the look prompt.
   var DOWN_PROPERTY = 'thornswoodDown';
@@ -309,7 +383,15 @@
     }
     var dn = (v.down && typeof v.down === 'object') ? v.down : null;
     if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
-      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)) };
+      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)),
+                   byName: String(dn.byName || '').replace(/[<>&"]/g, '').slice(0, 60) };
+      // Staff holding the clock while the question is asked (#6409): left is
+      // what the clock had when they held it, and it runs on from there.
+      if (dn.held === true) {
+        out.down.held = true;
+        out.down.left = Math.max(0, num(dn.left, 0));
+        out.down.heldBy = String(dn.heldBy || '').replace(/[<>&"]/g, '').slice(0, 60);
+      }
     }
     out.wake = v.wake === true;
     return out;
@@ -337,8 +419,22 @@
     // the look prompt's row are offered only then (#1383).
     rec.care = (needsCare(rec) || hungOver(actorId)) ? 1 : 0;
     rec.limbs = limbsOf(rec);
-    try { mp.set(actorId, HURT_PROPERTY, rec); return true; }
+    var was = null;
+    try { was = mp.get(actorId, HURT_PROPERTY); } catch (e0) { was = null; }
+    try { mp.set(actorId, HURT_PROPERTY, rec); }
     catch (e) { hlog('could not write', actorId.toString(16) + ':', e); return false; }
+    // This is the one writer of the record, so every way a down starts,
+    // ends or is held passes here: staff's list of who is down is drawn
+    // again from it (#6409).
+    if (downKey(was) !== downKey(rec)) {
+      var sd = g.__thornswoodStaffDown;
+      try { if (sd && sd.changed) { sd.changed(actorId); } } catch (e2) { hlog('the staff down list threw:', e2); }
+    }
+    return true;
+  }
+  function downKey(v) {
+    var d = v && typeof v === 'object' && v.down && typeof v.down === 'object' ? v.down : null;
+    return d ? (num(d.until, 0) + '|' + (d.held === true ? 'held ' + num(d.left, 0) : '')) : '';
   }
 
   // ------------------------------------------------------------ the clocks --
@@ -723,7 +819,8 @@
       try {
         var rec = read(who);
         // Down past the clock, and nobody came (#4607).
-        if (rec.down && now >= rec.down.until) { wake(who); continue; }
+        // A clock staff hold (#6409) does not run out.
+        if (rec.down && !rec.down.held && now >= rec.down.until) { wake(who); continue; }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
         var shown = lines(rec, now).join('|');
@@ -1378,7 +1475,7 @@
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by };
+    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
     showDown(actorId, true);
     redraw(actorId);
@@ -1388,7 +1485,44 @@
                   ', you wake at the temple. Give up, on your wounds, takes you there now.');
     // Their own panel, with Give up and the time left (#7705).
     showTreat(actorId, viewFor(actorId, actorId, ''));
+    // A person put them down: this minute is when the question is asked
+    // (death.md), so staff in the world are told now (#6409).
+    var sd = g.__thornswoodStaffDown;
+    if (by && sd && sd.putDown) {
+      try { sd.putDown(actorId, killerId); } catch (e) { hlog('telling staff of a down threw:', e); }
+    }
     return DOWN.keep;
+  }
+
+  /*
+    STAFF HOLD THE CLOCK while the question is asked (#6409, death.md: "If
+    another person did it, that minute is when the question is asked"). The
+    time left is kept on the down and the tick passes a held clock by; runDown
+    starts it again from what it had. Their own panel says the clock is held,
+    and who holds it. Answers { ok, left } or { why }.
+  */
+  function holdDown(actorId, by) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (rec.down.held) { return { why: 'Their clock is held already' + (rec.down.heldBy ? ', by ' + rec.down.heldBy : '') + '.' }; }
+    rec.down.held = true;
+    rec.down.left = Math.max(0, rec.down.until - Date.now());
+    rec.down.heldBy = String(by || 'staff').replace(/[<>&"]/g, '').slice(0, 60);
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock is held by', rec.down.heldBy, 'with', Math.round(rec.down.left / 1000), 's left');
+    return { ok: true, left: rec.down.left };
+  }
+  function runDown(actorId) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (!rec.down.held) { return { why: 'Their clock is running already.' }; }
+    var left = rec.down.left;
+    rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock runs again with', Math.round(left / 1000), 's left');
+    return { ok: true, left: left };
   }
 
   /*
@@ -1878,7 +2012,11 @@
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
     // How long until the wake, for the page to count down (#7705).
-    var down = (rec.down && !dead) ? { left: Math.max(0, rec.down.until - now) } : null;
+    // A clock staff hold says so, and does not count (#6409).
+    var down = (rec.down && !dead)
+      ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
+                       : { left: Math.max(0, rec.down.until - now) })
+      : null;
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
              lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
   }
@@ -2311,6 +2449,8 @@
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
+    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, holdDown: holdDown, runDown: runDown,
+    minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,

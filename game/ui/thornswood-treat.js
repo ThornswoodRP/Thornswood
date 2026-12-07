@@ -18,7 +18,8 @@
   with Give up on it and down.left, the time until the wake, which this
   page counts down. Help them up is on somebody else's panel while they are
   down. A view with close set shuts the panel: the down it was opened for is
-  over.
+  over. While staff hold the clock to ask what happens (#6409), down.held is
+  set, with heldBy, and the line says so instead of counting.
 
   The server owns the wounds, the pack and every rule (docs/systems/injury.md,
   plan() in the injury and disease block of game/gamemode.js). This page only
@@ -36,6 +37,8 @@
   // When the wake comes, by this page's clock, while the panel shows somebody down.
   var downUntil = 0;
   var downTimer = 0;
+  // Staff hold the clock (#6409): who holds it, and the line does not count.
+  var downHeld = null;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'treat:' + what); }
@@ -131,6 +134,12 @@
     var el = root.querySelector('.down');
     if (!el) { return; }
     var who = data && data.who ? String(data.who) : '';
+    if (downHeld) {
+      var by = downHeld.by ? ' (' + downHeld.by + ')' : '';
+      el.textContent = (who ? who + ' is down. ' : 'You are down. ') + 'Staff' + by + ' are holding the clock at ' +
+        clockOf(downHeld.left) + ' while they ask what happens.';
+      return;
+    }
     var left = clockOf(downUntil - Date.now());
     el.textContent = who ? (who + ' is down. ' + left + ' until they wake at the temple.')
                          : ('You are down. ' + left + ' until you wake at the temple.');
@@ -138,8 +147,9 @@
 
   function countDown(down) {
     if (downTimer) { clearInterval(downTimer); downTimer = 0; }
+    downHeld = (down && down.held) ? { left: Number(down.left) || 0, by: String(down.heldBy || '') } : null;
     downUntil = (down && Number(down.left) >= 0) ? Date.now() + Number(down.left) : 0;
-    if (downUntil) { downTimer = setInterval(drawDown, 1000); }
+    if (downUntil && !downHeld) { downTimer = setInterval(drawDown, 1000); }
   }
 
   function draw() {

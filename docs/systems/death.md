@@ -41,15 +41,18 @@ on Solstheim wakes in Raven Rock, which is not one of them.
 
 ## While you are down
 
-The downed clock is 1 real minute, on the injury page. Anybody near
-can help you up in it.
+The downed clock is 1 real minute, on the injury page, unless staff
+set it otherwise on the Office page of K (#6409). Anybody near can help
+you up in it.
 
 If the world did it, and nobody stabilizes you, the wake is the
 temple.
 
 If another person did it, that minute is when the question is asked.
-Silence is the temple, with the breaks and diseases you already had,
-and no new loss.
+The staff in the world are told at once, and can hold the clock while
+they ask, then stand you up or let the wake happen (#6409). Silence is
+the temple, with the breaks and diseases you already had, and no new
+loss.
 
 Give up, on your own panel while you are down, is the temple now, the
 same wake the clock gives (#7705).

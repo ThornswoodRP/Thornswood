@@ -178,6 +178,14 @@ Staff.
 | --- | --- |
 | `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office page of K (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
 
+## Somebody down
+
+Staff.
+
+| Command | What it does |
+| --- | --- |
+| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office page of K (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
+
 ## Keeping order
 
 Staff.
