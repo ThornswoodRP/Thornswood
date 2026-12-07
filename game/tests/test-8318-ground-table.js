@@ -4,7 +4,7 @@
 // measures, out of the load order's records. scripts/dev/Build-GroundTable.js
 // writes the gamemode's GROUND table, and this runs it over a small Data
 // folder made here: the five masters, written by this file, with material
-// types, landscape textures, a water activator, four worldspaces, exterior
+// types, landscape textures, a water activator, five worldspaces, exterior
 // cells with land and water, two rooms and placed references.
 //
 // Checks:
@@ -17,7 +17,8 @@
 //   3. An exterior cell's water plane is its XCLW, else its worldspace's
 //      default (a parent's, when it uses its parent's water), and none
 //      without the Has Water flag; a room has its XCLW only with the flag;
-//      a worldspace whose default is over all its land has none.
+//      a worldspace whose default is over all its land and everything
+//      placed in it has none.
 //   4. A placed water is every reference of an activator with a WNAM, with
 //      its turn, scale and footprint; the last plugin decides it.
 //   5. The snow names the client takes are the builder's, and ground.json
@@ -225,16 +226,23 @@ function made(data, opts) {
     group('WRLD', 0, [wrld(0x01000000 | CITY, 500, WORLD, true), wrld(0x01000000 | 0x51, 700, WORLD, false)])
   ]));
   /*
-    HearthFires' two caves: one whose default plane, 9999999, is over all its
-    land at 2000 (Moss Mother Cavern's), and one whose plane at 2500 is under
-    the top of its land, 2000 to 2800.
+    HearthFires' three worlds: a cave whose default plane, 9999999, is over
+    all its land at 2000 and the rock placed on it (Moss Mother Cavern's), a
+    cave whose plane at 2500 is under the top of its land, 2000 to 2800, and
+    a sea at 750 over all its land at -2000 with a walkway placed over the
+    sea at 900 (Apocrypha's).
   */
   fs.writeFileSync(path.join(data, 'HearthFires.esm'), plugin(['Skyrim.esm'], [
     exterior(0x01000800, wrld(0x01000800, 9999999), [
-      { id: 0x01000810, record: cell(0x01000810, 0x2, [0, 0]), children: [land(0x01000820, all(T_DIRT), [2000, 0])] }
+      { id: 0x01000810, record: cell(0x01000810, 0x2, [0, 0]), children: [land(0x01000820, all(T_DIRT), [2000, 0]),
+        refr(0x01000830, 0, ROCK, [100, 100, 2100])] }
     ]),
     exterior(0x01000801, wrld(0x01000801, 2500), [
       { id: 0x01000811, record: cell(0x01000811, 0x2, [0, 0]), children: [land(0x01000821, all(T_DIRT), [2000, 800])] }
+    ]),
+    exterior(0x01000802, wrld(0x01000802, 750), [
+      { id: 0x01000812, record: cell(0x01000812, 0x2, [0, 0]), children: [land(0x01000822, all(T_DIRT), [-2000, 0]),
+        refr(0x01000832, 0, ROCK, [100, 100, 900])] }
     ])
   ]));
   fs.writeFileSync(path.join(data, 'Dragonborn.esm'), plugin(['Skyrim.esm'], []));
@@ -315,6 +323,8 @@ try {
     water.worlds['800:HearthFires.esm'] === null && !water.cells['800:HearthFires.esm']);
   yes('3h one whose plane is under the top of its land keeps it (' + water.worlds['801:HearthFires.esm'] + ')',
     water.worlds['801:HearthFires.esm'] === 2500);
+  yes('3i and so does one with something placed over its plane, though its land is all under it (' +
+      water.worlds['802:HearthFires.esm'] + ')', water.worlds['802:HearthFires.esm'] === 750);
 
   // 4
   yes('4a a pool in a room is placed there, scaled, with its footprint',
@@ -331,7 +341,7 @@ try {
     listOf(builder) !== '' && listOf(builder) === listOf(front));
   const doc = fs.existsSync(b.out) ? JSON.parse(fs.readFileSync(b.out, 'utf8')) : {};
   yes('5b ground.json counts the lands, the snowy cells and the placed waters',
-    doc.lands === 7 && same(doc.drowned, ['800:HearthFires.esm']) && doc.snowCells === 3 && doc.allSnowCells === 1 && doc.placed === 2 && doc.rooms === 1);
+    doc.lands === 8 && same(doc.drowned, ['800:HearthFires.esm']) && doc.snowCells === 3 && doc.allSnowCells === 1 && doc.placed === 2 && doc.rooms === 1);
   yes('5c it wrote only ground.json and the one table', fs.existsSync(b.out) && same(fs.readdirSync(b.tables), ['GROUND.json']));
   yes('5d the table holds the snow, the water and the placed waters and nothing else', same(Object.keys(t), ['snow', 'water', 'placed']));
 
