@@ -84,7 +84,7 @@ function publicPageBody(route) {
     if (rm.at) body += '<p><em>Read from the issue board ' + escAttr(rm.at) + '.</em></p>';
   } else if (route === '/gallery') {
     const shots = publicJson(GALLERY, []);
-    const approved = (Array.isArray(shots) ? shots : []).slice(0, 24);
+    const approved = (Array.isArray(shots) ? shots : []).slice(0, 2400);
     body += '<p>Only pictures approved by staff appear here. <a href="/privacy">How submissions are used</a>.</p><div class="gallery">';
     for (const g of approved) {
       if (!/^\/shot\/[^?#]+$/.test(g.url || '')) continue;
