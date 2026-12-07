@@ -57,10 +57,13 @@ try {
         Yes '1  TrueHUD.dll by size and sha256' ($f -and [long]$f.bytes -gt 0 -and [string]$f.sha256 -match '^[0-9a-f]{64}$')
         $up = Get-Content -LiteralPath (Join-Path $Repo 'game/truehud/upstream.json') -Raw | ConvertFrom-Json
         Yes '1  built from the commits game/truehud/upstream.json names' ($rec.upstream.commit -eq $up.commit -and $rec.commonlib.commit -eq $up.commonlib.commit -and $rec.vcpkg.commit -eq $up.vcpkg.commit)
+        # The patches as git stores them, LF: the build checks them out with
+        # autocrlf off, and a Windows checkout of this one may have made CRLF.
+        function GitBytes([string]$p) { [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($p)).Replace("`r`n", "`n")) }
         $patches = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game/truehud') -Filter *.patch | Sort-Object Name)
         $same = (@($rec.patches).Count -eq $patches.Count)
         for ($i = 0; $same -and $i -lt $patches.Count; $i++) {
-            $same = ($rec.patches[$i].name -eq $patches[$i].Name -and $rec.patches[$i].sha256 -eq (Sha ([IO.File]::ReadAllBytes($patches[$i].FullName))))
+            $same = ($rec.patches[$i].name -eq $patches[$i].Name -and $rec.patches[$i].sha256 -eq (Sha (GitBytes $patches[$i].FullName)))
         }
         Yes '1  with the patches game/truehud holds now, byte for byte' $same
         $libs = @($rec.licences)
