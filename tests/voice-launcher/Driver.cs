@@ -390,12 +390,12 @@ namespace Thornswood
         public int WordsJobs;
 
         /// <summary>Until the words thread has handed over this many jobs in all, or ms pass.</summary>
-        public bool WaitWords(int jobs, int ms)
+        public bool WaitWords(int wanted, int ms)
         {
             var spent = System.Diagnostics.Stopwatch.StartNew();
             lock (words)
             {
-                while (WordsJobs < jobs)
+                while (WordsJobs < wanted)
                 {
                     int left = ms - (int)spent.ElapsedMilliseconds;
                     if (left <= 0) return false;
