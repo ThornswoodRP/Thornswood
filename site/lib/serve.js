@@ -194,7 +194,6 @@ async function handle(req, res) {
   res.cspNonce = crypto.randomBytes(16).toString('base64');
   res.setHeader('Content-Security-Policy', cspFor(res));
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Permissions-Policy', PERMISSIONS_POLICY);
   /* Set once, here, rather than inside send(): the streamed answers below
@@ -1232,8 +1231,7 @@ async function handle(req, res) {
       'content-type': KIND[path.extname(file).toLowerCase()] || 'application/octet-stream',
       // Staff can remove approval for the original and every width at once.
       // A later request must reach this approval check, not a cached picture.
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff'
+      'cache-control': 'no-store'
     };
     // Byte range when asked: a recording will not play in Safari/iOS without it,
     // the same reason public/ and /file already call rangeReply.
