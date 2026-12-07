@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 30 November 2026.
+Last changed: 7 December 2026.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -221,6 +221,16 @@ Honesty about the things a page does by existing:
   The file is the same either way: the launcher checks each one against the
   sha256 the site's update list names before using it. When GitHub does not
   hold a file, the site sends it itself.
+- **Hugging Face**, only once you turn on your own voice as words. The
+  launcher turns what you say into words on your own PC, and to do that it
+  fetches whisper.cpp's English speech model once, from Hugging Face, where
+  whisper.cpp publishes it, and keeps it in the install's Profile folder.
+  Hugging Face then sees your address and that the model was fetched, and
+  keeps its own records under
+  [Hugging Face's privacy policy](https://huggingface.co/privacy). The
+  launcher keeps the file only when its sha256 is the one it was built
+  for. Your voice is never sent there or anywhere else to be made into
+  words.
 - **Cloudflare** carries every connection to this site, and to voice, on
   its way to our server, which answers nobody else. Like any network
   between you and us it sees your address and what you ask for, and it
