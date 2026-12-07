@@ -30,7 +30,8 @@
     /banaccount <person> <how long> <why> the whole Discord account: every character
                                           on it, and any new one
     /unbanaccount <person>                lifts the ban on the account
-    /pk <person> <why>                    the character dies for good (#1010)
+    /pk <person> <why>                    the character dies for good (#1010) and is
+                                          played on only in the Soul Cairn (#7475)
     /unpk <person or character> <why>     an admin undoes a PK made by mistake
     /note <person> <text>                 kept against them, for staff to read
     /hurt <person> [what]                 a wound, a disease or an agreed loss on
@@ -39,10 +40,13 @@
                                           the injury and disease block says what)
 
   One character or the whole account, and PK, are Patrick's of 28 September
-  (#1010). A PK is not a ban: the character can never be played or picked
-  again, it is kept rather than deleted so staff can use it in events, the
-  account can make a new character, and it is quiet: only the staff member
-  and the person whose character it was are told, nobody else.
+  (#1010). A PK is not a ban: the character is kept rather than deleted, the
+  account can make a new character in the slot it freed, and it is quiet:
+  only the staff member and the person whose character it was are told,
+  nobody else. Since 30 Nov 2026 (#7475, Patrick: "We will use Soul Cairn as
+  the place for PKs") the dead one is no longer shut out: its owner plays it
+  in the Soul Cairn and nowhere else, which the Soul Cairn block (soul-cairn.ts)
+  keeps, so this block no longer ends a dead character's session.
 
   /unpk is Patrick's of 29 September: the admin role only, never the other
   staff roles, with a reason. The dead character is not in the world, so the
@@ -348,6 +352,19 @@
     return 0;
   }
 
+  function findCharacterNumber(pid) {
+    if (!pid) { return { actorId: 0, pid: 0, why: 'Use a character number like #123456789.' }; }
+    var actors = Array.from(new Set(online().filter(function (actor) { return profileOf(actor) === pid; })));
+    if (actors.length === 1) { return { actorId: actors[0], pid: pid, name: nameOf(actors[0]), why: '' }; }
+    if (actors.length > 1) { return { actorId: 0, pid: 0, why: 'The server cannot identify one character for #' + pid + '.' }; }
+    var known = false;
+    try { known = typeof g.__thornswoodAccountOf === 'function' && !!g.__thornswoodAccountOf(pid); }
+    catch (e) { log('staff: offline character lookup failed: ' + e); }
+    return known
+      ? { actorId: 0, pid: pid, name: 'character #' + pid, why: 'Character #' + pid + ' is not in the world.' }
+      : { actorId: 0, pid: 0, why: 'No character found for #' + pid + '.' };
+  }
+
   /*
     Somebody, by what the moderator typed. A profile number first, because it
     is exact and works for somebody who has left (for /unsilence); then the
@@ -357,6 +374,8 @@
   function find(want) {
     want = String(want || '').trim();
     if (!want) { return { actorId: 0, pid: 0, why: 'Who?' }; }
+    var number = characterNumberFromToken(want);
+    if (number !== null) { return findCharacterNumber(number); }
     if (/^\d{3,}$/.test(want)) {
       var n = Number(want);
       var a = actorFor(n);
@@ -377,6 +396,12 @@
   /* The longest run of words from the front that names exactly one person,
      so "Bjorn Iron-Hand spamming" finds Bjorn Iron-Hand and leaves "spamming". */
   function takePerson(words) {
+    var number = characterNumberFromToken(words[0]);
+    if (number !== null) {
+      var exact = findCharacterNumber(number);
+      exact.rest = words.slice(1);
+      return exact;
+    }
     var first = null;
     for (var n = words.length; n >= 1; n--) {
       var r = find(words.slice(0, n).join(' '));
@@ -499,6 +524,10 @@
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { tell(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
+    // The dead for good stay in the Soul Cairn (#7475); the living may be brought in.
+    var cairn = g.__thornswoodSoulCairn;
+    var dead = cairn && cairn.refuseMove ? cairn.refuseMove(movedPid, dest.desc) : '';
+    if (dead) { tell(caller, dead + ' No movement was requested.'); return false; }
     if (!restraintReady()) { tell(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
@@ -648,7 +677,13 @@
   function aimed(word, words) {
     if (word === '/give' || word === '/spawnat') {
       var p = takePerson(words);
-      if (!p.actorId || !p.rest.length) { return word === '/spawnat' ? { kind: 'spawn', them: p, want: '' } : null; }
+      if (!p.actorId || !p.rest.length) {
+        if (word === '/spawnat') { return { kind: 'spawn', them: p, want: '' }; }
+        if (characterNumberFromToken(words[0]) !== null) {
+          return { kind: 'give', them: p, why: p.why || 'Give what? /give #123456789 iron ore.' };
+        }
+        return null;
+      }
       var k = word === '/spawnat' ? keepOff(p.rest) : { words: p.rest, keep: false };
       var c = countOff(k.words);
       return { kind: word === '/give' ? 'give' : 'spawn', them: p, want: lower(c.words), count: c.count, keep: k.keep };
@@ -660,21 +695,39 @@
       words = kEnd.words;
       var at = -1;
       for (var i = words.length - 2; i >= 1; i--) {
-        if (String(words[i]).toLowerCase() === 'on') { at = i; break; }
+        if (String(words[i]).toLowerCase() !== 'on') { continue; }
+        if (at < 0) { at = i; }
+        if (characterNumberFromToken(words[i + 1]) !== null) { at = i; break; }
       }
       if (at < 0) { return null; }
       var who = takePerson(words.slice(at + 1));
-      if (!who.actorId) { return null; }
+      var explicit = characterNumberFromToken(words[at + 1]) !== null;
+      if (!who.actorId) { return explicit ? { kind: 'spawn', them: who } : null; }
       var kLeft = keepOff(words.slice(0, at));
       var left = countOff(kLeft.words);
       var n = left.count;
       if (who.rest.length === 1 && /^\d+$/.test(who.rest[0])) { n = Number(who.rest[0]); }
-      else if (who.rest.length) { return null; }
+      else if (who.rest.length) {
+        return explicit ? { kind: 'spawn', them: who, why: 'Use /spawn troll 3 on #123456789.' } : null;
+      }
       return { kind: 'spawn', them: who, want: lower(left.words), count: n, keep: kEnd.keep || kLeft.keep };
     }
     if (word === '/tp') {
+      var numberAt = words.findIndex(function (token) { return characterNumberFromToken(token) !== null; });
+      if (numberAt > 0) {
+        var source = takePerson(words.slice(0, numberAt));
+        if (!source.actorId || source.rest.length) {
+          return { kind: 'tp', them: source, why: source.why || 'Give the character to move, followed by the destination.' };
+        }
+        return { kind: 'tp', them: source, to: words.slice(numberAt) };
+      }
       var t = takePerson(words);
-      if (!t.actorId || !t.rest.length) { return null; }
+      if (!t.actorId || !t.rest.length) {
+        if (numberAt === 0) {
+          return { kind: 'tp', them: t, why: t.why || 'Use /tp #123456789 <place or character>, or /goto #123456789.' };
+        }
+        return null;
+      }
       return { kind: 'tp', them: t, to: t.rest };
     }
     return null;
@@ -690,6 +743,7 @@
 
   function doAimed(a, pid, actorId, me, look) {
     var them = a.them;
+    if (a.why) { tell(pid, a.why); return true; }
     if (!them.actorId) { tell(pid, them.why); return true; }
     if (a.kind === 'tp' && them.pid === pid && state.frozen[pid]) {
       tell(pid, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
@@ -743,6 +797,9 @@
     if (dp.actorId && !dp.rest.length) {
       dest = placeOf(dp.actorId);
       destName = dp.name;
+    } else if (characterNumberFromToken(a.to[0]) !== null) {
+      tell(pid, dp.why || 'Use a single character number for the destination.');
+      return true;
     } else {
       var fp = look.findPlace(lower(a.to));
       if (!fp.where) { tell(pid, fp.why); return true; }
@@ -961,16 +1018,6 @@
 
   /* A character killed for good (#1010): only the one playing it is told,
      and the session ends. Nothing is said to anybody else. */
-  function endPk(pid, actorId, now) {
-    if (state.ending[pid] && now - state.ending[pid] < 60000) { return; }
-    state.ending[pid] = now;
-    var told = 'This character has died for good and cannot be played again. Your session is ' +
-               'being ended. Press Play in the launcher to pick another character or make a new one.';
-    tell(pid, told);
-    log('staff: ending the session of profile ' + pid + ', whose character is dead for good');
-    endLater(pid, actorId, told);
-  }
-
   /* Another character of somebody frozen (#4640): the freeze holds the
      person where staff froze them, so only that character can be played. */
   function endFrozenKin(pid, actorId, now) {
@@ -984,17 +1031,16 @@
     endLater(pid, actorId, told);
   }
 
-  /* Anybody banned, dead for good, or on another character of somebody frozen
-     who is online, whoever did it and wherever. */
+  /* Anybody banned, or on another character of somebody frozen, who is
+     online, whoever did it and wherever. A character dead for good is not
+     ended: the Soul Cairn block puts it in the Soul Cairn (#7475). */
   function banSweep() {
     var now = Date.now();
     var bans = bansNow(now);
-    var dead = pkNow(now);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var pid = profileOf(all[i]);
-      if (pid && dead[pid]) { endPk(pid, all[i], now); }
-      else if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
+      if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
       else if (pid && !state.frozen[pid] && coveringOf(state.frozen, pid).length) { endFrozenKin(pid, all[i], now); }
     }
   }
@@ -1066,8 +1112,8 @@
       if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
       var whyPk = rest.join(' ').trim();
       if (!whyPk) {
-        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good ' +
-                  'and can never be played again; it is kept for staff, and nobody else is told.');
+        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good: ' +
+                  'its owner can play it only in the Soul Cairn, and nobody else is told.');
         return true;
       }
       siteCall('pk', { profileId: them.pid, name: them.name, byProfileId: pid, byName: me, why: whyPk },
@@ -1075,11 +1121,10 @@
           if (!ok) { tell(pid, 'The site did not take the PK, so nothing changed: ' + v + '.'); return; }
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
-          tell(pid, them.name + ' is dead for good. The character is kept for staff and can never be played ' +
-                    'again; their account can make a new one. Nobody else was told.');
+          tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
+                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
-          var a = them.actorId || actorFor(them.pid);
-          if (a) { endPk(them.pid, a, Date.now()); }
+          // The Soul Cairn block's next tick takes them there (#7475).
         });
       return true;
     }
@@ -1114,7 +1159,12 @@
     }
     var row = { byProfileId: pid, byName: me };
     var why = '';
-    if (/^\d{3,}$/.test(words[0])) {
+    var exact = characterNumberFromToken(words[0]);
+    if (exact !== null) {
+      if (!exact) { tell(pid, 'Use a character number like #123456789.'); return true; }
+      row.characterProfileId = exact;
+      why = words.slice(1).join(' ').trim();
+    } else if (/^\d{3,}$/.test(words[0])) {
       row.profileId = Number(words[0]);
       why = words.slice(1).join(' ').trim();
     } else {
@@ -1144,8 +1194,8 @@
       delete state.pk[p];
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
-      tell(pid, name + ' is no longer dead for good and can be played again from a free slot. ' +
-                'The PK stays on the record with your reason beside it.');
+      tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
+                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -1176,7 +1226,16 @@
 
     // /give, /spawn and /tp at a person are staff's; anything else is left.
     if (isAimed) {
-      if (!staff || !look) { return false; }
+      if (!staff || !look) {
+        var explicit = words.some(function (token, i) {
+          return characterNumberFromToken(token) !== null &&
+            (word === '/tp' || (word === '/give' && i === 0) ||
+             (word === '/spawn' && i > 1 && String(words[i - 1]).toLowerCase() === 'on'));
+        });
+        if (!explicit) { return false; }
+        tell(pid, staff ? 'The server cannot run this targeted command right now.' : REFUSED);
+        return true;
+      }
       var am = aimed(word, words);
       if (!am) { return false; }
       var whyA = unproven(cmd, pid);
@@ -1190,10 +1249,15 @@
     }
 
     // /goto a place is the playtester teleport in handle(); only a person is ours.
+    var gotoPerson;
     if (word === '/goto') {
-      if (!staff || !words.length) { return false; }
-      var gp = takePerson(words);
-      if (!gp.actorId || gp.rest.length) { return false; }
+      if (characterNumberFromToken(words[0]) !== null) {
+        if (staff) { gotoPerson = takePerson(words); }
+      } else {
+        if (!staff || !words.length) { return false; }
+        gotoPerson = takePerson(words);
+        if (!gotoPerson.actorId || gotoPerson.rest.length) { return false; }
+      }
     }
 
     if (!staff) {
@@ -1259,7 +1323,7 @@
       return craft.command(words, pid, actorId, me, look);
     }
     if (!words.length) {
-      tell(pid, word + ' who? ' + word + ' <name, or the start of it, or a profile number>.');
+      tell(pid, word + ' who? ' + word + ' <name or #character number>.');
       return true;
     }
     if (word === '/spawnat') {
@@ -1310,7 +1374,11 @@
         word === '/banaccount' || word === '/unbanaccount' || word === '/pk') {
       return banOrNote(word, words, pid, me, takePerson(words));
     }
-    var them = takePerson(words);
+    var them = gotoPerson || takePerson(words);
+    if (gotoPerson && gotoPerson.actorId && gotoPerson.rest.length) {
+      tell(pid, 'Use a single character number for the destination.');
+      return true;
+    }
     var reason = (them.rest || []).join(' ').trim();
 
     // Never lifted by the person it is on (#4932): a silenced person's slash

@@ -28,11 +28,8 @@ The rules, which `site\tests\test-3147-lines.js` checks:
 - a hint is true on main, in the words people use; the
   [help page](/help) has the long form;
 - a lore line is a quote, word for word, with its source on the line under
-  it, indented two spaces. The source is "Fifty Years of a Free Skyrim" (the
-  account at the top of the [world page](/world)), "The White Harbour Accord,
-  Article the" and its number (that article on the world page), or "The
-  Factions of Skyrim" (`lore\factions.md`). The test finds each quote in its
-  source, so a line cannot drift from the lore it quotes.
+  it, indented two spaces. The source is "Skyrim in 4E 205" on the
+  [world page](/world) or "The Factions of Skyrim" (`lore\factions.md`).
 
 ## Hints
 
@@ -66,35 +63,23 @@ The rules, which `site\tests\test-3147-lines.js` checks:
 
 ## Lore lines
 
-- The terms were short. Skyrim would govern Skyrim. Imperial soldiers would leave by the first thaw.
-  Fifty Years of a Free Skyrim
-- The Empire kept its claim on paper and nothing else.
-  Fifty Years of a Free Skyrim
-- The Thalmor have been illegal in Skyrim for forty-three years, and some of them are still here.
-  Fifty Years of a Free Skyrim
-- The Empire could not come back with soldiers, so it came back with trade.
-  Fifty Years of a Free Skyrim
-- The Empire wanted the province. It got a warehouse. Skyrim wanted the Empire gone for good. It got grain.
-  Fifty Years of a Free Skyrim
-- The signs over the old doors still say East Empire in places, and the Company has not painted them over.
-  Fifty Years of a Free Skyrim
-- The crown sits above the holds and below nothing. There is no Emperor over it.
-  Fifty Years of a Free Skyrim
-- The roads are safer than they were, and still not safe. The mines are running.
-  Fifty Years of a Free Skyrim
-- There is an embassy in Solitude flying a flag that used to fly over all of this.
-  Fifty Years of a Free Skyrim
-- Plenty of people alive today remember the war.
-  Fifty Years of a Free Skyrim
-- The embassy is not a country. Its walls are a courtesy, not a border.
-  The White Harbour Accord, Article the Fourth
-- If the Empire wants a man, it asks the Jarl. If Skyrim wants a man out of the embassy, it asks the Ambassador.
-  The White Harbour Accord, Article the Fourth
-- Knowledge of Dominion agents shall be shared freely and without price.
-  The White Harbour Accord, Article the Fifth
-- Neither party shall arm, pay, or shelter bandits against the other. Both parties have broken this one.
-  The White Harbour Accord, Article the Seventh
-- The Greybeards take nobody.
+- The Skyrim Civil War and the Dragon Crisis have ended.
+  Skyrim in 4E 205
+- On 17 Last Seed, 4E 201, Alduin returned at Helgen.
+  Skyrim in 4E 205
+- The Greybeards have since disappeared.
+  Skyrim in 4E 205
+- Ulfric Stormcloak died in the conflict.
+  Skyrim in 4E 205
+- The Imperial Legion withdrew from the contested territories on 7 Sun's Dawn.
+  Skyrim in 4E 205
+- Eirik died after six months on the throne.
+  Skyrim in 4E 205
+- The Jarls have spent six months seeking a successor.
+  Skyrim in 4E 205
+- The crown is vacant.
+  Skyrim in 4E 205
+- The Greybeards disappeared after the Dragon Crisis.
   The Factions of Skyrim
-- A veteran of either side is a person with a past, not a member of a faction.
+- The Dragonborn defeated the Silver Hand in Eastmarch in 4E 201.
   The Factions of Skyrim

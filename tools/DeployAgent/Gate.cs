@@ -23,9 +23,10 @@ public interface IGate
 /// sends it; the answer is the verb's lines, then @END and its exit code.
 /// The broker holds the line to main's verbs.json and runs main's script,
 /// so the agent can ask for nothing a person at Box-Run could not.
-/// The broker runs one verb at a time and takes the next caller when it is
-/// done, so a busy gate is waited for, up to wait, by the connect itself:
-/// that is the order of the two runs, not a retry.</summary>
+/// The broker takes every caller as it comes and runs one verb at a time,
+/// in the order they came (#6242), so a busy gate is waited for on the read,
+/// after "waits its turn", and the connect's wait passes only when the
+/// broker takes no callers at all.</summary>
 public sealed class GatePipe(string pipeName = "thornswood-gate") : IGate
 {
     static readonly Regex End = new(@"^@END (-?[0-9]+)$");
@@ -35,7 +36,7 @@ public sealed class GatePipe(string pipeName = "thornswood-gate") : IGate
         var lines = new List<string>();
         using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         try { await pipe.ConnectAsync(wait, ct); }
-        catch (TimeoutException) { return new GateRun(65, [$"the gate did not take the request within {wait.TotalMinutes:0} minutes (it was running another verb all that time, or the task Thornswood Gate is not running)"], Taken: false); }
+        catch (TimeoutException) { return new GateRun(65, [$"the gate did not take the request within {wait.TotalMinutes:0} minutes (the task Thornswood Gate is not running, or is starting the broker again)"], Taken: false); }
         catch (UnauthorizedAccessException e) { return new GateRun(65, ["the gate's pipe refused this account (" + e.Message + "); the broker admits SYSTEM and thornswood-deploy only"], Taken: false); }
         var enc = new UTF8Encoding(false);
         var gone = "";

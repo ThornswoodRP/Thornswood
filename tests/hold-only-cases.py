@@ -278,6 +278,78 @@ real = bl.one_place_seams()
 yes('5 the committed gamemode gives every rare seam its place (%d)' % len(real),
     set(real) == {'Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'})
 
+
+# 6: new seams (#7477, step 10c). Each new seam gets an ordinary ore with a
+# vein of its shape, shared out over its hold as the hold's standing seams
+# have them; a row is held to the load order as it was measured.
+shapes = bl.shape_bases({'1:Skyrim.esm': {'name': 'Iron Ore'}, '2:Skyrim.esm': {'name': 'Gold Ore'},
+                         '3:Skyrim.esm': {'name': 'Quicksilver Ore'}, '4:Skyrim.esm': {'name': 'Iron Ore'}},
+                        {'1:Skyrim.esm': {'editorId': 'MineOreIron01_W'}, '2:Skyrim.esm': {'editorId': 'MineOreGold01_W'},
+                         '3:Skyrim.esm': {'editorId': 'MineOreQuicksilver01_W'},
+                         '4:Skyrim.esm': {'editorId': 'MineOreBlackreach03_L'}})
+yes('6 a shape is what follows MineOre<ore> in a vein\'s editor id, and a vein named otherwise has none',
+    shapes == {'01_W': {'Iron Ore': ('skyrim.esm', 1), 'Gold Ore': ('skyrim.esm', 2),
+                        'Quicksilver Ore': ('skyrim.esm', 3)}})
+nranks = {'Iron Ore': 'novice', 'Gold Ore': 'expert', 'Quicksilver Ore': 'advanced', 'Ebony Ore': 'master'}
+rows6 = [{'id': 0x800 + i, 'shape': '01_W', 'hold': 'Rift' if i < 4 else 'Pale'} for i in range(6)]
+standing = {('Rift', 'Iron Ore'): 5, ('Rift', 'Gold Ore'): 1, ('Rift', 'Quicksilver Ore'): 9,
+            ('Pale', 'Gold Ore'): 2}
+got = bl.new_seam_ores(rows6, lambda r: r['hold'], standing, shapes, nranks, {'Quicksilver Ore'})
+yes('6 a hold\'s new seams follow its standing seams (Rift 5 iron to 1 gold: 3 and 1 of 4), never a closed ore',
+    [n for n, _ in got[:4]] .count('Iron Ore') == 3 and [n for n, _ in got[:4]].count('Gold Ore') == 1)
+yes('6 the Pale, with gold only, gets gold', [n for n, _ in got[4:]] == ['Gold Ore', 'Gold Ore'])
+yes('6 the base given is that ore\'s vein of the shape', got[0][1] == ('skyrim.esm', 1) or got[0][1] == ('skyrim.esm', 2))
+nowhere = bl.new_seam_ores([{'id': 0x900, 'shape': '01_W'}], lambda r: 'Reach', standing, shapes, nranks,
+                           {'Quicksilver Ore'})
+yes('6 a hold with no ordinary seam standing shares them as the whole load order has them (iron first)',
+    nowhere[0][0] == 'Iron Ore')
+yes('6 a shape no ordinary ore has stops the build',
+    stops(bl.new_seam_ores, [{'id': 0x901, 'shape': '09_X'}], lambda r: 'Rift', standing, shapes, nranks, set()))
+
+# A cave cell with a host piece, and a seam the row was measured from.
+nrecords = {0x500: [], 0x501: [(b'NAME', fid4(0x600)), (b'XSCL', struct.pack('<f', 1.5)),
+                               (b'DATA', struct.pack('<6f', 10, 20, 30, 0, 0, 1.25))],
+            0x502: [(b'NAME', fid4(0x1)), (b'DATA', struct.pack('<6f', 0, 0, 0, 0, 0, 0))]}
+nsky = FakePlugin('Skyrim.esm', 0, nrecords)
+nwin = {(b'CELL', ('skyrim.esm', 0x500)): bl.Entry(b'CELL', 0, 0x500, 0, 0, (None, 0, 0, False), 0),
+        (b'REFR', ('skyrim.esm', 0x501)): bl.Entry(b'REFR', 0, 0x501, 0, 0, (None, 0x500, 9, 0, 0), 0),
+        (b'REFR', ('skyrim.esm', 0x502)): bl.Entry(b'REFR', 0, 0x502, 0, 0, (None, 0x500, 9, 0, 0), 0)}
+f32 = lambda v: struct.unpack('<f', struct.pack('<f', v))[0]
+row = {'id': 0x800, 'cell': '500:Skyrim.esm', 'host': '501:Skyrim.esm', 'hostBase': '600:Skyrim.esm',
+       'hostAt': [10, 20, 30, 0, 0, round(f32(1.25), 5), 1.5], 'from': '502:Skyrim.esm', 'shape': '01_W',
+       'pos': [1, 2, 3], 'rot': [0, 0, 0], 'scale': 1}
+canon6 = {'skyrim.esm': 'Skyrim.esm'}
+ok6 = bl.new_seam_places({'seams': [row]}, [nsky], nwin, canon6, set())
+yes('6 a row whose host stands where it was measured is placed', len(ok6) == 1 and ok6[0][1] == ('skyrim.esm', 0x500))
+yes('6 a host that moved stops the build',
+    stops(bl.new_seam_places, {'seams': [dict(row, hostAt=[11, 20, 30, 0, 0, 1.25, 1.5])]}, [nsky], nwin, canon6, set()))
+yes('6 a host that is another piece now stops the build',
+    stops(bl.new_seam_places, {'seams': [dict(row, hostBase='601:Skyrim.esm')]}, [nsky], nwin, canon6, set()))
+yes('6 an id outside a light plugin\'s own, or one used twice, stops the build',
+    stops(bl.new_seam_places, {'seams': [dict(row, id=0x7FF)]}, [nsky], nwin, canon6, set()) and
+    stops(bl.new_seam_places, {'seams': [row, dict(row)]}, [nsky], nwin, canon6, set()))
+yes('6 a cell a never-copied plugin wins stops the build',
+    stops(bl.new_seam_places, {'seams': [row]}, [nsky], nwin, canon6, {'skyrim.esm'}))
+# A host at exactly a half (408.125, which a float32 holds exactly) is written
+# by Measure-NewSeams.js's toFixed with the half away from zero, 408.13, and
+# must be read the same way here, not as Python's round() gives it, 408.12
+# (#7477: new seam 2523 stopped every content build on 30 Nov 2026).
+nrecords_half = dict(nrecords)
+nrecords_half[0x501] = [(b'NAME', fid4(0x600)), (b'XSCL', struct.pack('<f', 1.5)),
+                        (b'DATA', struct.pack('<6f', 10, 408.125, -0.625, 0, 0, 1.25))]
+half_row = dict(row, hostAt=[10, 408.13, -0.63, 0, 0, row['hostAt'][5], 1.5])
+yes('6 a host at a half stands where Measure-NewSeams.js wrote it (408.125 is 408.13, -0.625 is -0.63)',
+    not stops(bl.new_seam_places, {'seams': [half_row]}, [FakePlugin('Skyrim.esm', 0, nrecords_half)], nwin,
+              canon6, set()))
+yes('6 and the same host read as Python rounds it (408.12) still stops the build as moved',
+    stops(bl.new_seam_places, {'seams': [dict(half_row, hostAt=[10, 408.12, -0.62, 0, 0, row['hostAt'][5], 1.5])]},
+          [FakePlugin('Skyrim.esm', 0, nrecords_half)], nwin, canon6, set()))
+yes('6 the rounding is toFixed\'s, a half away from zero and an inexact one by its exact value',
+    [bl.js_fixed(v, 2) for v in (408.125, -0.625, -7659.875, 2.675, 0.125)] == [408.13, -0.63, -7659.88, 2.67, 0.13])
+rn6 = bl.Renumber()
+yes('6 a record of this plugin\'s own takes the index after its masters',
+    rn6.own(0x800) == 0x800 and (setattr(rn6, 'masters', ['skyrim.esm', 'update.esm']) or rn6.own(0x800) == 0x02000800))
+
 print('')
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)

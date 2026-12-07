@@ -24,7 +24,9 @@
        issue (its card follows by itself through board.yml, #5185) in a fenced
        block, and leaves alone a Refs with no test task, a closed issue and a
        pull request number, and writes a "Known issue for #N" block on its
-       issue as it is, once, and nothing for "unchanged" (#7080); area-label puts on the one area a title names,
+       issue as it is, once, and nothing for "unchanged" (#7080), and copies
+       only the test task's own lines, never the Release note, Whose work or
+       draft lines under it (#8127); area-label puts on the one area a title names,
        "area: triage" for none or two, and makes that label when it is missing.
 
   It never reaches GitHub. Files under its own temp folder only.
@@ -282,6 +284,15 @@ try {
         $c = @($r.Writes | Where-Object { $_ -like 'POST /issues/616/comments *' })
         Yes '  a Dev test task''s comment says the dev release that carries it writes it, and that main closes the issue (#5199, #5530)' ($c.Count -eq 1 -and $c[0] -match 'The dev release that carries it writes it on this issue with its Build: line naming that release, once dev runs it' -and $c[0] -match 'dev-test-tasks' -and $c[0] -match 'Close-ShippedIssues\.ps1 -Dev' -and $c[0] -match 'The main release that carries it closes this issue once the live server runs it, and writes this on it if nobody has' -and $c[0] -match 'Server: Dev\\nBuild: dev release')
 
+        # Only the test task's own lines (#8127): the template's Release note
+        # block, the Whose work line and a draft note under the test task were
+        # copied with it and posted for testers.
+        $D = 'd' * 40
+        $dirty = "Refs #620.`n`nTest task for #620: The stall opens`nServer: Main`n`n1. Open your stall.`n`nWhat should happen: it opens.`n`nRelease note: Stalls open`n- Your stall opens.`n`nWhose work: mine`n`nDraft pending independent review and exact-head CI.`n`n## Before you send it"
+        $r = Run-Flow $f @{ 'GET /commits/ddd' = @{ sha = $D; commit = @{ message = 'Stalls open (#3304)' } }; 'GET /pulls/3304' = @{ number = 3304; merged_at = (Ago 0); base = @{ ref = 'main' }; merge_commit_sha = $D; body = $dirty }; 'GET /issues/620' = @{ number = 620; state = 'open' } } @{ BOARD_TOKEN = ''; COMMITS = '["ddd"]' }
+        $c = @($r.Writes | Where-Object { $_ -like 'POST /issues/620/comments *' })
+        Yes ("only the test task's own lines are written, with the Release note, Whose work and draft lines under it left in the pull request (exit {0}, #8127)" -f $r.Code) ($r.Code -eq 0 -and $c.Count -eq 1 -and $c[0] -match 'Test task: The stall opens\\nServer: Main\\n\\n1\. Open your stall\.\\n\\nWhat should happen: it opens\.\\n```' -and $c[0] -notmatch 'Release note' -and $c[0] -notmatch 'Whose work' -and $c[0] -notmatch 'Draft pending')
+
         # A known issue in the pull request (#7080).
         $K = '7' * 40
         $kbody = "Refs #617, #618.`n`nKnown issue for #617: Stall lists do not open`nServer: Main`nWhat happens: the list does not open.`nWhat is being done: the fix goes out with the next engine update.`n`nKnown issue for #618: unchanged`n`nTest task for #619: Forge makes one`n1. x`n`n## Checked"
@@ -318,8 +329,9 @@ try {
     $f = Read-Flow 'area-label.yml'
     Shape 'area-label.yml' $f 'issues: write'
     if ($f) {
-        Yes '  it runs when an issue is opened and by hand, and on nothing else' ($f.On -match 'types:\s*\[\s*opened\s*\]' -and $f.On -match '(?m)^\s+workflow_dispatch:' -and @([regex]::Matches($f.On, '(?m)^  [a-z_]+:')).Count -eq 2)
+        Yes '  it runs when an issue is opened or a label comes off, and by hand, and on nothing else' ($f.On -match 'types:\s*\[\s*opened,\s*unlabeled\s*\]' -and $f.On -match '(?m)^\s+workflow_dispatch:' -and @([regex]::Matches($f.On, '(?m)^  [a-z_]+:')).Count -eq 2)
         Yes '  only for an issue with no area label' ($f.Text -match [regex]::Escape("!contains(join(github.event.issue.labels.*.name, '|'), 'area:')"))
+        Yes '  and a label coming off counts only on an open issue, and only for an area label (#5607)' ($f.Text -match [regex]::Escape("(github.event.action != 'unlabeled' || (github.event.issue.state == 'open' && startsWith(github.event.label.name, 'area:')))"))
         Yes '  the title comes in through the environment' ($f.Text -match [regex]::Escape('TITLE: ${{ github.event.issue.title }}'))
         $cases = @(
             @{ t = 'Launcher says Steam is running when it is not'; want = 'area: Launcher' },
@@ -331,6 +343,21 @@ try {
             $r = Run-Flow $f @{ 'GET /labels/area%3A%20triage' = @{ name = 'area: triage' } } @{ EVENT = 'issues'; ISSUE = '900'; TITLE = $k.t }
             Yes ("'{0}' gets {1}" -f $k.t, $k.want) ($r.Code -eq 0 -and @($r.Writes | Where-Object { $_ -like 'POST /issues/900/labels *' -and $_ -match [regex]::Escape('"' + $k.want + '"') }).Count -eq 1 -and @($r.Writes).Count -eq 1)
         }
+        # #5607: the last area label taken off. The run reads the issue as it
+        # is now, so the event's own title and labels are not what it goes by.
+        $tri = @{ 'GET /labels/area%3A%20triage' = @{ name = 'area: triage' } }
+        $now = $tri + @{ 'GET /issues/910' = @{ number = 910; state = 'open'; title = 'Unplaceable work'; body = ''; labels = @(@{ name = 'claimed: Claude' }) } }
+        $r = Run-Flow $f $now @{ EVENT = 'issues'; ACTION = 'unlabeled'; ISSUE = '910'; TITLE = 'An old title about the launcher' }
+        Yes ("an open issue whose last area label came off gets area: triage back, from its title as it is now (exit {0})" -f $r.Code) ($r.Code -eq 0 -and @($r.Writes).Count -eq 1 -and $r.Writes[0] -like 'POST /issues/910/labels *' -and $r.Writes[0] -match '"area: triage"')
+        $now = $tri + @{ 'GET /issues/911' = @{ number = 911; state = 'open'; title = 'The bot cannot post the join card'; body = ''; labels = @() } }
+        $r = Run-Flow $f $now @{ EVENT = 'issues'; ACTION = 'unlabeled'; ISSUE = '911'; TITLE = 'The bot cannot post the join card' }
+        Yes '  and one whose title names an area gets that area' ($r.Code -eq 0 -and @($r.Writes).Count -eq 1 -and $r.Writes[0] -match '"area: Discord"')
+        $now = $tri + @{ 'GET /issues/912' = @{ number = 912; state = 'open'; title = 'Unplaceable work'; body = ''; labels = @(@{ name = 'area: Website' }) } }
+        $r = Run-Flow $f $now @{ EVENT = 'issues'; ACTION = 'unlabeled'; ISSUE = '912'; TITLE = 'Unplaceable work' }
+        Yes '  a person who swapped one area for another by the time it runs is left with theirs' ($r.Code -eq 0 -and @($r.Writes).Count -eq 0 -and $r.Out -match '#912 has an area label again \(area: Website\)')
+        $now = $tri + @{ 'GET /issues/913' = @{ number = 913; state = 'closed'; title = 'Unplaceable work'; body = ''; labels = @() } }
+        $r = Run-Flow $f $now @{ EVENT = 'issues'; ACTION = 'unlabeled'; ISSUE = '913'; TITLE = 'Unplaceable work' }
+        Yes '  and an issue closed by then is left alone' ($r.Code -eq 0 -and @($r.Writes).Count -eq 0 -and $r.Out -match '#913 is closed now')
         $r = Run-Flow $f @{ '404' = @('GET /labels/area%3A%20triage') } @{ EVENT = 'issues'; ISSUE = '901'; TITLE = 'Something nobody can place' }
         Yes 'area: triage is made when it is missing, then put on' ($r.Code -eq 0 -and $r.Writes.Count -eq 2 -and $r.Writes[0] -like 'POST /labels *' -and $r.Writes[0] -match 'area: triage' -and $r.Writes[1] -like 'POST /issues/901/labels *')
         $table = @{ 'GET /issues?state=open&per_page=100&page=1' = @(

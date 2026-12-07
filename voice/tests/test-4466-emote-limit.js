@@ -31,7 +31,6 @@ const fs = require('fs');
 const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
-const net = require('net');
 const { spawn } = require('child_process');
 
 const REPO_DIR = path.join(__dirname, '..', '..');
@@ -62,27 +61,22 @@ function tokenFor(pid) {
   return body + '.' + crypto.createHmac('sha256', KEY).update(body).digest('base64')
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-// A port of this run's own (#1703), asked of nothing until the service says
-// it is listening there.
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
-    const said = (d) => { out += d; const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && Number(m[1]) === port) { end(null); } };
+    const said = (d) => { out += d; const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); } };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port + ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said); srv.stderr.removeListener('data', more); srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said); srv.stderr.on('data', more); srv.on('exit', gone);
   });
@@ -125,11 +119,10 @@ function logged() {
 
 (async function main() {
   try {
-    PORT = await freePort('0.0.0.0');
     srv = spawn(process.execPath, ['voice-server.js'], {
       cwd: dir,
       env: Object.assign({}, process.env, {
-        THORNSWOOD_VOICE_PORT: String(PORT), THORNSWOOD_SITE: '', THORNSWOOD_CHAT_DIR: CHAT_DIR,
+        THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_SITE: '', THORNSWOOD_CHAT_DIR: CHAT_DIR,
         // Five at once and nothing earned back while this runs, so what is
         // counted below is the limit and not the clock.
         THORNSWOOD_CHAT_BURST: '5', THORNSWOOD_CHAT_REFILL_MS: '600000'
@@ -137,7 +130,7 @@ function logged() {
     });
     srv.stdout.on('data', (d) => { srvLog += d; });
     srv.stderr.on('data', (d) => { srvLog += d; });
-    await listening(srv, PORT);
+    PORT = await listening(srv, 0);
 
     // ------------------------------------------------------------------ A --
     console.log('A. a burst of emotes is slowed by the chat limit:');

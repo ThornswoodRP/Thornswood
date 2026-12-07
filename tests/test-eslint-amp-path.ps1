@@ -19,12 +19,13 @@
   and its -Tools folder both under a '&' folder, then again under a plain
   folder. Each run must report the finding and must not crash. Offline: the
   -Tools folder gets the eslint 9.39.5 already installed in -EslintCache
-  (default herald-lint in the temp folder, %TEMP% on Windows), the folder
-  Lint.ps1 would have fetched it into. Without that cache it says SKIP and
-  exits 2.
+  (default THORNSWOOD_ESLINT_CACHE, which scripts\dev\Install-HarnessTools.ps1
+  sets on a CI runner, else herald-lint in the temp folder, %TEMP% on
+  Windows), the folder Lint.ps1 would have fetched it into. Without that
+  cache it says SKIP and exits 2.
 #>
 [CmdletBinding()]
-param([string]$EslintCache = (Join-Path ([IO.Path]::GetTempPath()) 'herald-lint'))
+param([string]$EslintCache = $(if ($env:THORNSWOOD_ESLINT_CACHE) { $env:THORNSWOOD_ESLINT_CACHE } else { Join-Path ([IO.Path]::GetTempPath()) 'herald-lint' }))
 
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot

@@ -1,6 +1,10 @@
 <#
   test-install-server.ps1
 
+  NIGHTLY CLOCK: 600 seconds. This stages and starts several local server
+  copies in sequence. A hosted Windows content run reached 300 seconds
+  while the publish and restore checks were still running.
+
   Install-ThornswoodServer.ps1, and Publish-Server.ps1 that sends it, never
   stop or remove the running server before the new one has checked out, and
   put the old one back when the new one does not answer.
@@ -167,6 +171,7 @@ Yes 'the stop waits for each of the server''s processes to exit, not for its por
 # ---- run, against a scratch folder ------------------------------------------
 $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs need Get-NetUDPEndpoint, Windows ACLs and cmd.exe, which only Windows has, and this is not Windows'
     Done
@@ -236,10 +241,11 @@ function NoRealTask {
     if ($readable -and -not (Test-Path -Path (Join-Path $folder ($TaskPrefix + ' *')))) { return $true }
     $mine = 0
     foreach ($n in $script:ownTasks) {
-        if ($null -eq (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue)) { continue }
+        # By name through the Task Scheduler, not the cmdlets, which walk
+        # every task and miss beside another harness's removal (#7414).
+        if (-not (Test-ScratchTask $n)) { continue }
         $mine++
-        Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue
+        Remove-ScratchTask $n
     }
     return ($mine -eq 0)
 }
@@ -254,17 +260,16 @@ try {
     $null = Register-ScheduledTask -TaskName $mine  -Action $act -ErrorAction Stop
     $clean = NoRealTask
     Yes 'a real task under one of this run''s names counts against this run' (-not $clean)
-    Yes 'a task this run did not make is left where it was' ($null -ne (Get-ScheduledTask -TaskName $decoy -ErrorAction SilentlyContinue))
-    Yes 'while a task this run made is removed' ($null -eq (Get-ScheduledTask -TaskName $mine -ErrorAction SilentlyContinue))
+    Yes 'a task this run did not make is left where it was' (Test-ScratchTask $decoy)
+    Yes 'while a task this run made is removed' (-not (Test-ScratchTask $mine))
     Yes 'and with only another run''s task there, this run counts as clean, so runs side by side do not fail each other (#2323)' (NoRealTask)
 } catch {
     Yes ('the decoy scene could register its tasks: ' + $_.Exception.Message) $false
 } finally {
-    foreach ($n in $decoy, $mine) { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue }
+    Remove-ScratchTask $decoy, $mine
 }
 Yes 'and the scene left no task of its own behind' (
-    $null -eq (Get-ScheduledTask -TaskName $decoy -ErrorAction SilentlyContinue) -and
-    $null -eq (Get-ScheduledTask -TaskName $mine -ErrorAction SilentlyContinue))
+    -not (Test-ScratchTask $decoy) -and -not (Test-ScratchTask $mine))
 function Sha([string]$path) { return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 # Every file and folder under a root and its hash, logs left out: a server
 # that ran appends to them, and they are carried across on purpose.
@@ -382,22 +387,20 @@ function Pair([int[]]$avoid) {
     }
     return 0
 }
-# The case measured: a TCP block Windows reserved, with nothing in it for
-# "free" to see. A pair whose resources port is the block's first is not
-# handed out. A machine with no such block has nothing to show it on.
-$blocks = @()
-try {
-    foreach ($l in @(& netsh int ipv4 show excludedportrange protocol=tcp 2>$null)) {
-        $m = [regex]::Match([string]$l, '^\s*(\d+)\s+(\d+)')
-        if ($m.Success) { $blocks += [int]$m.Groups[1].Value }
+# The machine's socket listings can miss a port that refuses a bind (#2323).
+# Keep the port occupied with an exclusive listener and simulate that listing.
+& {
+    function Free([int]$p) { return $true }
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.ExclusiveAddressUse = $true
+    try {
+        $listener.Start()
+        $port = $listener.LocalEndpoint.Port
+        Yes 'a pair is refused when its resources port will not bind, even if the listing says free (#2323)' (
+            -not (Bindable ($port - 1)))
+    } finally {
+        $listener.Stop()
     }
-} catch { }
-$blockAt = @($blocks | Where-Object { $_ -gt 1025 -and $_ -lt 65535 -and (Free ($_ - 1)) -and (Free $_) } | Select-Object -First 1)
-if ($blockAt.Count) {
-    Yes ("a pair whose resources port is in a block Windows keeps for TCP ({0}) is not handed out, though nothing holds it (#2323)" -f $blockAt[0]) (
-        -not (Bindable ($blockAt[0] - 1)))
-} else {
-    Write-Host 'SKIP  no TCP block is kept on this machine, so the refusal of one is not shown here'
 }
 $probe = Pair @()
 Yes ('a pair is handed out below the range outgoing connections take ports from, which starts at ' + $script:dynamicStart) (
@@ -1059,7 +1062,12 @@ try {
         $siteBuild = Join-Path $box 'Thornswood-Docs\data\deployed-build.json'
         # The gamemode artifact this checkout makes, which Publish-Server
         # builds and holds the payload to (#459).
-        $art = & { . (Join-Path $Here 'scripts\deploy\Artifact.ps1'); New-ThornswoodArtifact -Component gamemode -RepoDir $Here -Paths 'game/gamemode.js', 'game/gamemode-tables' }
+        $art = & {
+            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
+            . (Join-Path $Here 'scripts/deploy/Artifact.ps1')
+            $null = Use-ThornswoodContentBuild -Repo $Here -Server dev
+            New-ThornswoodArtifact -Component gamemode -RepoDir $Here -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
+        }
         $artGm = Join-Path $art.Folder 'game\gamemode.js'
         $script:PayloadGamemodeFrom = $artGm
         $script:PayloadStampFor = 'dev'

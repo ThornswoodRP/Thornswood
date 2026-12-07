@@ -321,12 +321,12 @@ function drawLinked() {
   out += '<p class="lede mt-20">Every staff role can do these, from here or in ' +
     'the game. <b>Ban account</b> (/banaccount) keeps every character on that account out of both ' +
     'worlds, and stops it making new ones, until it ends. <b>Ban character</b> (/ban) keeps that ' +
-    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: it can ' +
-    'never be played or picked again, it is kept here for staff, the account can make a new ' +
-    'character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
+    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: its owner can ' +
+    'play it only in the Soul Cairn, where it is taken at once if it is in the world, it holds no ' +
+    'slot, so the account can make a new character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
     'mistake and only an admin can use it: the character comes back into a free slot on its ' +
     'account, or stays dead while every slot is taken, and the PK stays on its record with the ' +
-    'undo beside it. Anybody banned or dead for good who is in the ' +
+    'undo beside it. Anybody banned who is in the ' +
     'world has their session ended. The <b>Banned</b> role in Discord still works too, for good. ' +
     'Notes are for staff and nobody else sees them.</p>';
   el('page').innerHTML = out;
@@ -537,7 +537,7 @@ function wireLinked() {
         bodyOf.why = (pick('banwhy', key) || {}).value || '';
         if (!bodyOf.why.trim()) { alert('Say why the character dies.'); return; }
         if (!confirm('PK ' + (this.getAttribute('data-name') || 'this character') + '? It dies for good and ' +
-                     'can never be played again. It is kept for staff, and only an admin can undo it.')) return;
+                     'can be played only in the Soul Cairn. Only an admin can undo it.')) return;
       }
       if (act === 'unpk') {
         bodyOf.why = (pick('unpkwhy', key) || {}).value || '';
@@ -2003,7 +2003,7 @@ function ledgerWhat(gold, things) {
   (things || []).forEach(function (t) { bits.push(t.c + ' ' + (t.n || t.desc || 'something')); });
   return bits.length ? esc(bits.join(', ')) : '<span class="faint">nothing</span>';
 }
-var LEDGER_KIND = { trade: 'Trade', halftrade: 'Trade, half through', sale: 'Sale to the company',
+var LEDGER_KIND = { trade: 'Trade', sale: 'Sale to the company',
                     take: 'Took gold', drop: 'Dropped gold', put: 'Put gold away',
                     takeback: 'Taken back by staff' };
 
@@ -2057,7 +2057,7 @@ function drawLedger() {
   out += '<div class="tablewrap"><table class="board ledger"><thead><tr><th>When</th><th>What</th>' +
     '<th>From</th><th>Gave</th><th>To</th><th>Gave back</th><th>Where</th></tr></thead><tbody>' +
     LEDG.rows.map(function (r) {
-      var back = (r.kind === 'trade' || r.kind === 'halftrade' || r.kind === 'sale');
+      var back = (r.kind === 'trade' || r.kind === 'sale');
       return '<tr' + (r.flagged ? ' class="flagged"' : '') + '>' +
         '<td data-label="When"><div class="cell">' + esc(new Date(r.at).toLocaleString()) + '</div></td>' +
         '<td data-label="What"><div class="cell">' + esc(LEDGER_KIND[r.kind] || r.kind) +

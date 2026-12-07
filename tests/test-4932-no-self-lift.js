@@ -145,7 +145,7 @@ function load(w) {
   };
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
-                  '\n' + STAFF, box, { filename: 'gamemode.js (commands and staff)' });
+'\n' + require('./fixtures/character-number-source')(src) + '\n' + STAFF, box, { filename: 'gamemode.js (commands and staff)' });
   w.box = box;
   w.tick = w.timers.filter(function (t) { return t.ms === 1500; })[0];
   [AELA, SERA].forEach(function (p) { box.__thornswoodPassSeen.passes[p] = { at: Date.now(), x: Date.now() + 600000, v: '1.1.102' }; });

@@ -442,7 +442,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     pos: mp.get(actorId, 'pos'),
     cameIn: cameInOf(actorId),
   };
-  const arrival = resolveArrival(site);
+  // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
+  const cairn = globalThis.__thornswoodSoulCairn;
+  const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;

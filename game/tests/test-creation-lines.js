@@ -12,7 +12,6 @@
 //   nothing -> appearance   beginAppearance: the hall, and the move into it
 //   appearance -> choosing  beginChoosing: the clothes, and what the pick does
 //   choosing -> done        arriveAt: the town's start spot (#2622)
-//   nothing -> done         the returning stamp in chargenTick: welcome back
 //
 // AND ONCE. Patrick, 28 September, on these lines: "Yes I want it, the
 // problem was it kept spamming the same message every like 5 seconds". The
@@ -68,6 +67,8 @@ const FNS = {
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
   giveShift: fnOf('function giveShift(actorId) {'),
+  addItemsAtomic: fnOf('function addItemsAtomic(actorId,goods) {'),
+  mintedEntry: fnOf('function mintedEntry(entry) {'),
   beginChoosing: fnOf('function beginChoosing(actorId, state, why) {'),
   openCreation: fnOf('function openCreation(actorId) {'),
   arriveAt: fnOf('function arriveAt(actorId, townKey) {'),
@@ -291,23 +292,15 @@ function clean(line) {
 
 // ------------------------------------------- the teleport into the hall
 {
+  // No creation record and standing somewhere else is a new character too
+  // (#7487): beginAppearance moves them into the hall.
   const ME = 0xff00005a;
   const S = server();
-  S.join(ME, HALL.desc, 12, []);
-  // In the hall for the new-or-returning decision, somewhere else by the time
-  // beginAppearance looks, which is the only way it moves anybody.
-  const realGet = S.mp.get;
-  let reads = 0;
-  S.mp.get = function (id, key) {
-    if (id === ME && key === 'worldOrCellDesc' && S.mod.chargenOf(ME) === null && ++reads === 2) {
-      return WHITERUN;
-    }
-    return realGet(id, key);
-  };
+  S.join(ME, WHITERUN, 12, []);
   S.run(SETTLE_TICKS + 200);
   const st = S.mod.chargenOf(ME) || {};
   yes('somebody not in the hall when the stage opens is moved there',
-      st.moved === true && (realGet(ME, 'locationalData') || {}).cellOrWorldDesc === HALL.desc);
+      st.moved === true && (S.mp.get(ME, 'locationalData') || {}).cellOrWorldDesc === HALL.desc);
   yes('and told where they are going, exactly once in 200 ticks',
       S.to(ME).length === 1 && /going to the creation hall/.test(S.to(ME)[0].text));
   yes('that line is plain too', clean(S.to(ME)[0]));
@@ -372,26 +365,29 @@ function clean(line) {
       S.logs.filter(function (l) { return /staying unpublished/.test(l); }).length >= 1);
 }
 
-// ------------------------------------------- somebody who has played before
+// ------------------------------------------- no record, carrying things, out of the hall
 {
+  // Every character since the wipe of 29 November 2026 was made through
+  // creation, so a pack and a place are no longer read to guess at an older
+  // one (#7487). No record is a new character, whatever they hold.
   const ME = 0xff00005d;
   const S = server();
   S.join(ME, WHITERUN, 15, [{ baseId: 0x12345, count: 1 }]);
   S.run(SETTLE_TICKS + 200);
   const st = S.mod.chargenOf(ME) || {};
-  yes('a returning character is stamped done and not put through creation',
-      st.stage === 'done' && st.legacy === true);
-  yes('returning: 200 ticks and welcomed back exactly once', S.to(ME, BACK_LINE).length === 1 &&
-      S.to(ME).length === 1);
+  yes('no record is put through creation, not stamped done',
+      st.stage === 'appearance' && st.legacy === undefined && st.moved === true);
+  yes('told where they are going once, and never welcomed back',
+      S.to(ME).length === 1 && S.to(ME, BACK_LINE).length === 0);
   for (let i = 0; i < 3; i++) { S.reconnect(ME); S.run(SETTLE_TICKS + 50); }
   S.load();
   S.run(SETTLE_TICKS + 200);
   yes('three reconnects and a hot reload later, still once', S.to(ME).length === 1);
-  yes('the log still says why creation was skipped',
-      S.logs.filter(function (l) { return /creation is skipped for them/.test(l); }).length === 1);
+  yes('the log never says creation was skipped',
+      S.logs.filter(function (l) { return /creation is skipped for them/.test(l); }).length === 0);
   yes('that line is plain too', clean(S.to(ME)[0]));
 
-  // Gold on its own is no proof of having played, and the hall means new.
+  // The starting purse in the pack changes nothing either.
   const NEW = 0xff00005e;
   S.join(NEW, HALL.desc, 16, [{ baseId: 0x0000000F, count: 40 }]);
   S.run(SETTLE_TICKS + 100);
@@ -442,7 +438,7 @@ function clean(line) {
   S.chargenWrite = 'drop';
   S.join(BACK, WHITERUN, 19, [{ baseId: 0x12345, count: 1 }]);
   S.run(SETTLE_TICKS + 200);
-  yes('the same for a returning character: a lost stamp says nothing', S.to(BACK).length === 0);
+  yes('the same for a new character out of the hall: a lost stamp says nothing', S.to(BACK).length === 0);
   S.chargenWrite = 'ok';
 }
 

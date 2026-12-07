@@ -418,7 +418,7 @@ tester confused by a list that no longer matches.
 | 18 | `I have read and accept the Terms and Conditions` | `launcher\app\InstallAgreements.cs` |
 | 18 | `I have read and accept the Privacy Policy` | `launcher\app\InstallAgreements.cs` |
 | 18 | `I have read and agree to the Rules` | `launcher\app\InstallAgreements.cs` |
-| 19 | `Installing. What it is doing shows below, and Thornswood opens by itself when it is done.` | `launcher\app\InstallWindow.cs` |
+| 19 | `Installing. You can follow the progress below.` | `launcher\app\InstallWindow.cs` |
 | 20 | `Thornswood installs into this copy.` | `launcher\app\InstallSteps.cs` |
 | 20 | `This Skyrim is not build 1.6.1170, which is the one the server runs.` | `launcher\app\InstallSteps.cs` |
 | 20 | `Thornswood installs anyway. Open the launcher and press Downgrade:` | `launcher\app\InstallSteps.cs` |

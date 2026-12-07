@@ -214,6 +214,10 @@ link, and the old line goes.
 - **A ship's hold pays a freight fee per load that leaves the world**, as a
   coin sink that helps balance the economy. 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
+- **Patrick chose to set the outbound freight fee as one debit per completed
+  load with no credit to a hold, but did not specify the amount, qualifying
+  action or payer.** (dec_VsfTGzIxgSvqBLwG27gcdg) 2 Dec 2026,
+  [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7394348722).
 
 ## Buttons, not commands
 
@@ -226,6 +230,10 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **Voice uses only time-limited relay logins and offers STUN alone when
+  no relay signing key is configured.** (dec_cPhz5GDRUWRFdhAhfpJCBA)
+  2 Dec 2026,
+  [#7950](https://github.com/ThornswoodRP/Thornswood/issues/7950#issuecomment-7394430182).
 - **Voice leaves the browser:** a native voice engine in the launcher sends
   one stream to the box, and the box forwards each voice only to the people
   in range. Every launcher no longer connects to every other. 26 Oct 2026,
@@ -463,6 +471,10 @@ link, and the old line goes.
   de5d8a7 put it.** (dec_XuhmDTtASmgVepVFfF_6ow, dec_tHNyH0-Ed1tGiDcdeADQBg)
   11 Nov 2026,
   [#4405](https://github.com/ThornswoodRP/Thornswood/issues/4405#issuecomment-6810088357).
+- **The site makes the 800 and 1600 pixel copies of a gallery picture
+  itself, with an image library added for it, in place of the sender
+  making them.** (dec_T4uQfzcFpRYf_7AZnvcxpw) 30 Nov 2026,
+  [#7898](https://github.com/ThornswoodRP/Thornswood/issues/7898#issuecomment-7292237637).
 
 ## How work moves
 
@@ -728,6 +740,10 @@ issue where the card did.
   when the laid content build lacked one, a band-aid, and it changed no file
   at 9b4d3fe.** (dec_4IrQiPq54nspktCAR8Vfbw) 27 Nov 2026,
   [#7260](https://github.com/ThornswoodRP/Thornswood/issues/7260#issuecomment-7212084178).
+- **#7919 carries both of main's harness fixes, #7916's and #7917's, and
+  #7918 closes as replaced once #7919 merges.** (dec_1MElovJUmGM1sJ8vDhCrnw)
+  30 Nov 2026,
+  [#7927](https://github.com/ThornswoodRP/Thornswood/issues/7927#issuecomment-7295689739).
 
 ### Languages and code
 
@@ -1048,6 +1064,9 @@ issue where the card did.
   nightly checks every pin is the commit its tag names; #5843 merges at
   04b9084.** (dec_ZkY5kVW6bjbs6_1M2AqY1g) 12 Nov 2026,
   [#4165](https://github.com/ThornswoodRP/Thornswood/issues/4165#issuecomment-6830718714).
+- **The copilot environment, which nothing here uses and no record names, is
+  deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
+  [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
 
 ### Turned down
 
@@ -1108,6 +1127,11 @@ issue where the card did.
   is deleted in the next release; no permanent compatibility reader is kept.**
   (q-wipe-keep-characters) 29 Nov 2026,
   [#7487](https://github.com/ThornswoodRP/Thornswood/issues/7487#issuecomment-7258830190).
+- **A character staff kill for good (PK) is played on in the Soul Cairn and
+  nowhere else: it holds no slot, the menu offers it, dying, /stuck and
+  logging back in keep it there, and /unpk brings it back.**
+  (q-7475-soul-cairn-pk) 29 Nov 2026,
+  [#7475](https://github.com/ThornswoodRP/Thornswood/issues/7475#issuecomment-7269799250).
 
 ## Kept, after being asked
 

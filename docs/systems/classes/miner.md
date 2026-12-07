@@ -160,6 +160,14 @@ vein gold or moonstone. So Steamscorch Mine, whose seams are all
 malachite, is a mine of another ore, not an empty one (#7477). Every
 other hold's own are plants: see [Gatherer](gatherer.md).
 
+## Caves that had too few seams
+
+A cave or mine with fewer seams than its size holds has new ones. Each
+new seam stands where Bethesda set a seam on the same piece of rock in
+another cave, so it sits on a wall that is really there, and a person
+can stand at it. Its ore is an ordinary one, in the mix the hold's other
+seams have. A cave of any size has at least 3 where its rock has room for them.
+
 ## Where this is
 
 The server has every vein on the list and a deposit of 20. A swing takes 1, and
@@ -172,7 +180,9 @@ malachite and quicksilver vein outside the Pale, is turned to the same
 vein of an ordinary ore in Thornswood-Last.esp
 (`scripts/mods/Build-LastPlugin.py`, step 10 and 10b), which reads the
 places from the gamemode's own RARE_PLACES; one it cannot turn is
-shut. A scarce quest is the only way in, and its cooldown starts at
+shut. The new seams of the caves that had too few are measured by
+`scripts/dev/Measure-NewSeams.js` into `game/data/new-seams.json` and
+placed by the same plugin (step 10c). A scarce quest is the only way in, and its cooldown starts at
 the turn-in. A swing at a scarce place gives 1, without the chance of
 one more. The open quest, what it has drawn, and the cooldown are
 kept on the character, so a restart of the server keeps them. The
