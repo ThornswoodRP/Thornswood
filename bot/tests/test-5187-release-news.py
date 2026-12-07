@@ -626,7 +626,8 @@ try:
 finally:
     bot.client.get_channel = before_channel
 
-src = open(os.path.join(HERE, 'bot_news.py'), encoding='utf-8').read()
+with open(os.path.join(HERE, 'bot_news.py'), encoding='utf-8') as f:
+    src = f.read()
 loop = src[src.index('async def watch_release_news'):]
 yes('the news loop checks the notes every NEWS_EDIT_EVERY seconds, through release_notes and news_edits',
     'time.time() - edits_at >= NEWS_EDIT_EVERY' in loop and 'release_notes' in loop and 'news_edits(' in loop
