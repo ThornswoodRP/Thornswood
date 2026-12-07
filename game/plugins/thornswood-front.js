@@ -144,13 +144,12 @@
     game, so a note this missed shows as a gap in n.
   */
   let lastCleanerNote = '';
+  // No catch: it runs inside the pulse's guard(), which logs what throws.
   function logCleanerRemoval() {
-    try {
-      const note = sp.storage && sp.storage.worldCleanerRemoved;
-      if (typeof note !== 'string' || note === lastCleanerNote) { return; }
-      lastCleanerNote = note;
-      log('world cleaner removed:', note);
-    } catch (e) { }
+    const note = sp.storage && sp.storage.worldCleanerRemoved;
+    if (typeof note !== 'string' || note === lastCleanerNote) { return; }
+    lastCleanerNote = note;
+    log('world cleaner removed:', note);
   }
 
   let lastOwnerOutfitNote = '';
