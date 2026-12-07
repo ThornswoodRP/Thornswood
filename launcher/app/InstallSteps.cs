@@ -367,9 +367,7 @@ namespace Thornswood
 
             // ------------------------------------------------- the files
             Head("Installing the mods");
-            DropOldPayload();
             List<string> files = PayloadFiles(payload);
-            if (madeOwn) RemoveSharedNames(payload, files, gameDir);
             CopyPayload(payload, files, gameDir);
             Say("  Done");
 
@@ -414,8 +412,11 @@ namespace Thornswood
         // install can find an older Payload here. Copying over it kept every
         // file the newer build no longer has, for Make to take into the game,
         // and with the folder not chosen this time the launcher still ran from
-        // the old Payload (#4180). So it goes before anything is copied,
-        // whatever this run's shape, and only this build's files go back in.
+        // the old Payload (#4180). So it goes once this build's files are
+        // all in place, whatever this run's shape, and only this build's
+        // files are left. Not before: a copy that failed part way then left
+        // the install without its older files and without the new ones
+        // (#5598).
         //
         // A link inside it is removed as a link and nothing it points at is
         // touched (RemoveTree). Directory.Delete(dir, true) is not used: on
@@ -443,7 +444,7 @@ namespace Thornswood
         /// Removes a folder and everything in it. A link (a junction or a
         /// symbolic link, to a file or a folder) loses only its own name; what
         /// it points at is never opened. A read-only file or folder loses that
-        /// attribute first, as RemoveSharedNames does before a delete.
+        /// attribute first, as PublishStaged does before it replaces a name.
         /// </summary>
         static void RemoveTree(string dir)
         {
@@ -576,25 +577,17 @@ namespace Thornswood
 
         // A hard link is one file under two names. A copy writes into the file
         // it finds, so copying over a linked name in the made folder would
-        // change the Steam copy or Vortex's staging as well. Every name the
-        // files are about to replace comes off first. A hard link would take
-        // the write through to its other name; the other name keeps its bytes,
-        // and the copy that follows belongs here alone. The launcher does the
-        // same before it writes (OwnGame.Detach).
-        void RemoveSharedNames(string payload, List<string> files, string to)
-        {
-            int n = 0;
-            foreach (string rel in files)
-            {
-                string dest = Path.Combine(to, rel);
-                if (!File.Exists(dest)) continue;
-                bool linked = Links(dest) > 1;
-                File.SetAttributes(dest, FileAttributes.Normal);
-                File.Delete(dest);
-                if (linked) n++;
-            }
-            if (n > 0) Say("  " + n + " linked file(s) separated, so the copy does not write through them");
-        }
+        // change the Steam copy or Vortex's staging as well. So the new files
+        // are copied whole into Profile\Payload-next first, and only then is
+        // each moved over the name it replaces. A move replaces the name and
+        // never writes into the file the name pointed at: the other name keeps
+        // its bytes, and the file now at this name belongs here alone. The
+        // launcher does the same before it writes (OwnGame.Detach).
+        //
+        // Taking every name off first, before the copy, did the same for the
+        // links, but a copy that failed part way then left the install
+        // without those files at all (#5598). Nothing the install has is
+        // touched until every new file is copied (CopyPayload, PublishStaged).
 
         /// <summary>
         /// Copies the files into the game folder with the window's bar on the
@@ -636,8 +629,21 @@ namespace Thornswood
             Say(string.Format(CultureInfo.InvariantCulture, "  {0:n0} files, {1:n1} MB", files.Count, total / 1048576.0));
             long done = 0;
             var clock = Stopwatch.StartNew();
-            Directory.CreateDirectory(to);
+            // Thornswood's own folder, made or chosen: every new file is
+            // copied into Profile\Payload-next before anything the install
+            // has is touched, and moved into place once all of them are
+            // there (PublishStaged, #5598).
+            string staged = owned == null ? StagingDir : null;
+            if (staged != null)
+            {
+                // Only a run stopped part way leaves this; it holds nothing
+                // the install uses (InstallPlace.Leftover).
+                if (Directory.Exists(staged)) RemoveTree(staged);
+                Directory.CreateDirectory(staged);
+            }
+            else Directory.CreateDirectory(to);
             var prepared = new List<string>();
+            bool whole = false;
             try
             {
                 foreach (string rel in files)
@@ -646,8 +652,17 @@ namespace Thornswood
                     string dest = Path.Combine(to, rel);
                     try
                     {
-                        Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                        if (owned == null || owned.Contains(rel)) File.Copy(from, dest, true);
+                        if (staged != null)
+                        {
+                            string into = Path.Combine(staged, rel);
+                            Directory.CreateDirectory(Path.GetDirectoryName(into));
+                            File.Copy(from, into, false);
+                        }
+                        else if (owned.Contains(rel))
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                            File.Copy(from, dest, true);
+                        }
                         else
                         {
                             string id = Guid.NewGuid().ToString("N");
@@ -672,13 +687,83 @@ namespace Thornswood
                     // is nearly all of the bar: 5 to 90 percent, by bytes.
                     progress(0.05 + 0.85 * (total > 0 ? (double)done / total : 1));
                 }
+                whole = true;
             }
             finally
             {
                 // A later staging failure does not lose the earlier completed copies.
                 if (prepared.Count != 0) PublishPrepared(manifest, to, owned, prepared);
+                // A copy that failed leaves the install as it was found, and
+                // only the new copies made so far go.
+                if (staged != null && !whole && Directory.Exists(staged)) RemoveTree(staged);
             }
+            if (staged != null) PublishStaged(staged, files, to);
+            else DropOldPayload();
             Say(string.Format(CultureInfo.InvariantCulture, "  installing the mods, {0:mm\\:ss}", clock.Elapsed));
+        }
+
+        string StagingDir { get { return Path.Combine(ProfileDir, "Payload-next"); } }
+
+        /// <summary>
+        /// Moves the copies CopyPayload made whole in <paramref name="staged"/>
+        /// into <paramref name="to"/>, then takes away what an older build
+        /// left. Profile\Payload as a whole changes places with the new one;
+        /// a made folder has each file moved over the name it replaces, so a
+        /// hard-linked name is replaced and its other name keeps its bytes.
+        /// </summary>
+        void PublishStaged(string staged, List<string> files, string to)
+        {
+            string payloadDir = Path.Combine(ProfileDir, "Payload");
+            if (string.Equals(Path.GetFullPath(to).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(payloadDir).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+            {
+                string aside = payloadDir + "-old";
+                if (Directory.Exists(aside)) RemoveTree(aside);
+                bool had = Directory.Exists(payloadDir);
+                try
+                {
+                    if (had) Directory.Move(payloadDir, aside);
+                    Directory.Move(staged, payloadDir);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    // The two moves are one change: the older folder goes
+                    // back under its name when the new one could not take it.
+                    if (had && !Directory.Exists(payloadDir) && Directory.Exists(aside)) Directory.Move(aside, payloadDir);
+                    throw CopyFailed(staged, payloadDir, e);
+                }
+                if (had)
+                {
+                    RemoveTree(aside);
+                    Say("  An older " + payloadDir + " was here from an earlier install and was replaced,");
+                    Say("  so no file an older build had is left in it.");
+                }
+                return;
+            }
+
+            int n = 0;
+            foreach (string rel in files)
+            {
+                string from = Path.Combine(staged, rel);
+                string dest = Path.Combine(to, rel);
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                    if (File.Exists(dest))
+                    {
+                        if (Links(dest) > 1) n++;
+                        FileAttributes at = File.GetAttributes(dest);
+                        if ((at & FileAttributes.ReadOnly) != 0) File.SetAttributes(dest, at & ~FileAttributes.ReadOnly);
+                    }
+                    File.Move(from, dest, true);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    throw CopyFailed(from, dest, e);
+                }
+            }
+            RemoveTree(staged);
+            if (n > 0) Say("  " + n + " linked file(s) replaced by copies of their own, so nothing was written through them");
+            DropOldPayload();
         }
 
         // ---------------------------------------------------------------- settings

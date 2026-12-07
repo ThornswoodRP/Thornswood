@@ -11,18 +11,23 @@
   the whole of InstallPlace.Needed free again. So a drive with the room for
   what is still to be written was refused, and the person was sent to another
   drive. The room the install folder's drive needs is now Needed less what is
-  left in Profile\Payload (InstallPlace.Leftover), in the window and in
-  InstallSteps alike.
+  left in Profile\Payload-next (InstallPlace.Leftover), in the window and in
+  InstallSteps alike. Since #5598 setup copies into Profile\Payload-next and
+  leaves an earlier install's Profile\Payload until every copy is whole, so a
+  stopped run leaves its bytes there, and only there.
 
   What it holds:
     1. Read from the code: InstallSteps' space step gives InstallPlace.Rooms
-       InstallPlace.Leftover(Root); it runs before DropOldPayload, which runs
-       before anything is copied; and the window reads the leftover when the
+       InstallPlace.Leftover(Root); it runs before the copy, which clears
+       Profile\Payload-next before it copies anything, and nothing takes
+       Profile\Payload away first; and the window reads the leftover when the
        folder is set, before its room line, and gives Rooms the same.
     2. The rule (InstallPlace.cs, built with a driver by the .NET SDK the
        launcher builds with, tests\Launcher-Csc.ps1), on scratch folders:
-       a. no Profile\Payload is no leftover;
-       b. a part-filled one is the bytes of every file in it, in folders too;
+       a. no Profile\Payload-next is no leftover, nor is an earlier
+          install's Profile\Payload;
+       b. a part-filled Payload-next is the bytes of every file in it, in
+          folders too;
        c. the install folder's drive needs Needed less the leftover, Steam's
           drive what it needed before;
        d. a drive short of Needed but with the room once the leftover goes is
@@ -67,11 +72,14 @@ $window = [IO.File]::ReadAllText((Join-Path $App 'InstallWindow.cs')).Replace("`
 # ---- 1. read from the code ----------------------------------------------------
 $roomsAt = $steps.IndexOf('InstallPlace.Rooms(InstallPlace.DriveOf(Root), InstallPlace.DriveOf(steamGame), !ownFirst && !madeOwn, InstallPlace.Leftover(Root));')
 $shortAt = $steps.IndexOf('InstallPlace.Short(rooms, freeOn, out shortOn)')
-$dropAt = $steps.IndexOf('DropOldPayload();')
 $copyAt = $steps.IndexOf('CopyPayload(payload, files, gameDir);')
-Yes '1. InstallSteps'' space step counts what Profile\Payload holds (InstallPlace.Leftover(Root))' ($roomsAt -ge 0)
-Yes '1. the room is checked before DropOldPayload takes Profile\Payload away' ($roomsAt -ge 0 -and $shortAt -gt $roomsAt -and $dropAt -gt $shortAt)
-Yes '1. and DropOldPayload runs before anything is copied' ($dropAt -ge 0 -and $copyAt -gt $dropAt)
+$c = $steps.IndexOf('        void CopyPayload(')
+$copyBody = if ($c -ge 0) { $steps.Substring($c) } else { '' }
+$clearAt = $copyBody.IndexOf('if (Directory.Exists(staged)) RemoveTree(staged);')
+$loopAt = $copyBody.IndexOf('foreach (string rel in files)')
+Yes '1. InstallSteps'' space step counts what Profile\Payload-next holds (InstallPlace.Leftover(Root))' ($roomsAt -ge 0)
+Yes '1. the room is checked before the copy, which clears Profile\Payload-next first' ($roomsAt -ge 0 -and $shortAt -gt $roomsAt -and $copyAt -gt $shortAt -and $clearAt -ge 0 -and $loopAt -gt $clearAt)
+Yes '1. and nothing in Run takes Profile\Payload away before the copy (#5598)' ($steps.Substring(0, [Math]::Max(0, $copyAt)).IndexOf('DropOldPayload();') -lt 0)
 $s = $window.IndexOf('void SetRoot(string path)')
 $setRoot = if ($s -ge 0) { $window.Substring($s, [Math]::Min(2400, $window.Length - $s)) } else { '' }
 $leftAt = $setRoot.IndexOf('leftover = Leftover(installRoot);')
@@ -125,12 +133,17 @@ static class StoppedSetupDriver
             InstallPlace.Leftover(a[0] + "\0planted") == 0 && InstallPlace.Leftover("Thornswood") == 0, null);
 
         string payload = Path.Combine(root, "Profile", "Payload");
-        Write(Path.Combine(payload, "Data", "Thornswood-Content.bsa"), 3000);
-        Write(Path.Combine(payload, "Data", "Scripts", "a.pex"), 2000);
-        Write(Path.Combine(payload, "skse64_loader.exe"), 1000);
+        Write(Path.Combine(payload, "Data", "Thornswood-Content.bsa"), 7000);
+        got = InstallPlace.Leftover(root);
+        Yes("2a. an earlier install's Profile\\Payload is no leftover: it stays until the new copy is whole (#5598)", got == 0, got.ToString());
+
+        string next = Path.Combine(root, "Profile", "Payload-next");
+        Write(Path.Combine(next, "Data", "Thornswood-Content.bsa"), 3000);
+        Write(Path.Combine(next, "Data", "Scripts", "a.pex"), 2000);
+        Write(Path.Combine(next, "skse64_loader.exe"), 1000);
         Write(Path.Combine(root, "Profile", "launcher.log"), 500);
         got = InstallPlace.Leftover(root);
-        Yes("2b. a part-filled Profile\\Payload is the bytes of every file in it, in folders too, and nothing else in Profile", got == 6000, got.ToString());
+        Yes("2b. a part-filled Profile\\Payload-next is the bytes of every file in it, in folders too, and nothing else in Profile", got == 6000, got.ToString());
 
         long left = 5 * G;
         List<InstallPlace.Room> rooms = InstallPlace.Rooms(C, D, true, left);

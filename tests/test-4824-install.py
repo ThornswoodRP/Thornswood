@@ -238,9 +238,11 @@ check('no anti-debug call', not re.search(r'IsDebuggerPresent|CheckRemoteDebugge
 check('a file that will not copy stops the install, naming both',
       re.search(r'throw CopyFailed\(from, dest, e\)', steps) is not None
       and re.search(r'Die\("Could not copy " \+ from \+ " to " \+ dest', steps) is not None)
-check('a hard-linked name in a made folder comes off before the copy (#1233)',
-      steps.find('RemoveSharedNames(payload, files, gameDir)') != -1
-      and steps.find('RemoveSharedNames(payload, files, gameDir)') < steps.find('CopyPayload(payload, files, gameDir)'))
+check('a hard-linked name in a made folder is replaced only once every new copy is whole (#1233, #5598)',
+      'RemoveSharedNames' not in steps
+      and re.search(r'if \(staged != null\) PublishStaged\(staged, files, to\);\s*else DropOldPayload\(\);', steps) is not None
+      and re.search(r'File\.Move\(from, dest, true\)', steps) is not None
+      and steps.find('DropOldPayload();') > steps.find('CopyPayload(payload, files, gameDir)'))
 
 # ---------------------------------------------------------------- the runner
 DRIVER = r'''
@@ -562,30 +564,33 @@ else:
             write(root / 'Profile' / 'Payload' / 'old.fixture', 'previous payload')
             return root, pkg, steam, game, vortex, steam_file, vortex_file, own_data
 
-        root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-fails')
-        before = tree(root)
-        external = (tree(steam), tree(vortex))
-        later = pkg / 'Game' / 'Data' / 'B.fixture'
-        r = run('install', root, pkg, steam, game, '0', '', later)
-        check('failed later copy stops without reporting success', not later.exists() and r['stop'] is not None
-              and 'B.fixture' in r['stop'] and 'Installed.' not in r['lines'])
-        check('failed later copy leaves the whole install and both links intact', tree(root) == before
-              and os.path.samefile(steam_file, own_data / 'A.fixture')
-              and os.path.samefile(vortex_file, own_data / 'B.fixture'))
-        check('failed later copy never writes through to Steam or Vortex', (tree(steam), tree(vortex)) == external)
+        # Its own names, so the checks after it keep the folders they set up.
+        def linked_cases():
+            root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-fails')
+            before = tree(root)
+            external = (tree(steam), tree(vortex))
+            later = pkg / 'Game' / 'Data' / 'B.fixture'
+            r = run('install', root, pkg, steam, game, '0', '', later)
+            check('failed later copy stops without reporting success', not later.exists() and r['stop'] is not None
+                  and 'B.fixture' in r['stop'] and 'Installed.' not in r['lines'])
+            check('failed later copy leaves the whole install and both links intact', tree(root) == before
+                  and os.path.samefile(steam_file, own_data / 'A.fixture')
+                  and os.path.samefile(vortex_file, own_data / 'B.fixture'))
+            check('failed later copy never writes through to Steam or Vortex', (tree(steam), tree(vortex)) == external)
 
-        root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-succeeds')
-        external = (tree(steam), tree(vortex))
-        r = run('install', root, pkg, steam, game, '0', '')
-        installed = tree(own_data)
-        check('successful replacement puts both new files in the made folder', r['stop'] is None
-              and installed.get('A.fixture') == b'new first file'
-              and installed.get('B.fixture') == b'new second file'
-              and not (root / 'Profile' / 'Payload').exists())
-        check('successful replacement leaves both sources unchanged and breaks only the destination links',
-              (tree(steam), tree(vortex)) == external
-              and (own_data / 'A.fixture').is_file() and not os.path.samefile(steam_file, own_data / 'A.fixture')
-              and (own_data / 'B.fixture').is_file() and not os.path.samefile(vortex_file, own_data / 'B.fixture'))
+            root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-succeeds')
+            external = (tree(steam), tree(vortex))
+            r = run('install', root, pkg, steam, game, '0', '')
+            installed = tree(own_data)
+            check('successful replacement puts both new files in the made folder', r['stop'] is None
+                  and installed.get('A.fixture') == b'new first file'
+                  and installed.get('B.fixture') == b'new second file'
+                  and not (root / 'Profile' / 'Payload').exists())
+            check('successful replacement leaves both sources unchanged and breaks only the destination links',
+                  (tree(steam), tree(vortex)) == external
+                  and (own_data / 'A.fixture').is_file() and not os.path.samefile(steam_file, own_data / 'A.fixture')
+                  and (own_data / 'B.fixture').is_file() and not os.path.samefile(vortex_file, own_data / 'B.fixture'))
+        linked_cases()
 
         # -- an old Game folder with no record: parked, nothing deleted
         root, pkg, steam, game = fixture('leftover', leftover=True)
