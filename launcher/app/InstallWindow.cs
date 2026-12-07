@@ -107,8 +107,9 @@ namespace Thornswood
         // them moved. Nothing in them waits for ever: their one question,
         // Skyrim still running, comes to this window, so they end by
         // themselves.
-        volatile bool installing;
+        bool installing;
         bool finished;
+        string installedRoot;
         StreamWriter logFile;
         readonly object logLock = new object();
 
@@ -189,7 +190,11 @@ namespace Thornswood
                 btnPick.Focus(NavigationMethod.Tab);
             };
             Closing += OnClosing;
-            Closed += delegate { done.TrySetResult(null); };
+            Closed += delegate
+            {
+                Ask.Owner = IntPtr.Zero;
+                done.TrySetResult(installedRoot);
+            };
             // What takes focus is scrolled into sight (#4409).
             GotFocus += (s, e) => { if (e.Source is Control c) ShowFocused(c); };
             // Enter and Esc, before the control with focus sees them (#4459).
@@ -961,7 +966,7 @@ namespace Thornswood
             middle.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
             bar.IsVisible = true;
             bar.IsIndeterminate = true;
-            txtBody.Text = "Installing. What it is doing shows below, and Thornswood opens by itself when it is done.";
+            txtBody.Text = "Installing. You can follow the progress below.";
             // Install, which had focus, is off now: focus goes to what the
             // install says, so it is never left on nothing (#4459), and the
             // window scrolls it into sight when it is too short for it all.
@@ -973,6 +978,9 @@ namespace Thornswood
             string profile = Path.Combine(choice.Root, "Profile");
             string log = Path.Combine(profile, "setup-log.txt");
             string why = null;
+            // True once this run's own log is open: only then may a stop name
+            // it (InstallLog.Where, #4746).
+            bool written = false;
             try
             {
                 Directory.CreateDirectory(profile);
@@ -983,7 +991,10 @@ namespace Thornswood
                 // behind it was in no log at all (#4711). Its own file, from
                 // the moment Profile is there.
                 Paths.LogFile = Paths.LogFileFor(choice.Root);
-                lock (logLock) logFile = new StreamWriter(log, false, new UTF8Encoding(false)) { AutoFlush = true };
+                // The last run's log is kept beside this one, so a run after a
+                // stop never writes over what staff were asked for (#4746).
+                lock (logLock) logFile = InstallLog.Open(profile);
+                written = true;
                 Log("Thornswood Setup, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
                 Log("Install to " + choice.Root + (choice.MakeOwnGame ? ", Thornswood's own Skyrim folder on" : "") +
                     (choice.VortexGame.Length > 0 ? ", Vortex's folder " + choice.VortexGame : "") + ", from " + choice.Package);
@@ -1022,7 +1033,6 @@ namespace Thornswood
             }
             finally
             {
-                installing = false;
                 lock (logLock)
                 {
                     logFile?.Dispose();
@@ -1032,28 +1042,38 @@ namespace Thornswood
 
             if (why == null)
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    finished = true;
-                    bar.IsIndeterminate = false;
-                    bar.Value = 1000;
-                    done.TrySetResult(choice.Root);
-                });
+                Dispatcher.UIThread.Post(() => ShowInstalled(choice.Root));
                 return;
             }
             Dispatcher.UIThread.Post(() =>
             {
+                installing = false;
                 finished = true;
                 bar.IsVisible = false;
-                txtBody.Text = why + "\n\nEverything it said is below, and saved in " + log +
-                               ", and what Windows said behind it is in " + Paths.LogFileFor(choice.Root) +
-                               ". Send staff a screenshot of this window, or those files, in the Discord.";
+                txtBody.Text = why + "\n\n" + InstallLog.Where(log, written, Paths.LogFileFor(choice.Root));
                 txtStat.Text = "";
                 btnClose.IsEnabled = true;
                 btnClose.Content = "Close";
                 // Straight to Close, right under why it stopped (#4459).
                 btnClose.Focus(NavigationMethod.Tab);
             });
+        }
+
+        // The final log lines are the next steps, not just progress (#5273).
+        // Only closing the window gives the successful folder to startup.
+        void ShowInstalled(string root)
+        {
+            installedRoot = root;
+            installing = false;
+            finished = true;
+            bar.IsIndeterminate = false;
+            bar.Value = 1000;
+            txtLog.IsVisible = true;
+            txtBody.Text = "Installed. Read the next steps below, then press Close to open Thornswood.";
+            txtStat.Text = "";
+            btnClose.IsEnabled = true;
+            btnClose.Content = "Close";
+            btnClose.Focus(NavigationMethod.Tab);
         }
 
         void Log(string s)

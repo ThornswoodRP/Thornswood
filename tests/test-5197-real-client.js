@@ -1133,12 +1133,43 @@ foreach ($scan in @(1,23,36)) {
   const badRefs = run([{ do: 'refs', refs: ['north gate'] }, { do: 'end' }], {});
   yes('refs fails a reference not named as <id>:<plugin>, naming it', !!badRefs.st[0] && badRefs.st[0].ok === false && /"north gate"/.test(badRefs.st[0].note));
 
+  // The gate model's nodes (#7480): read with the game's NetImmerse, only
+  // for a reference whose 3D is loaded.
+  {
+    const calls = [];
+    const NI = {
+      hasNode: function (r, n) { calls.push(n); return n !== 'Nope'; },
+      getNodeScale: function (r, n) { return n === 'DoorLeft' ? 0 : 1; },
+      getNodeWorldPositionX: function () { return 1000.4; }, getNodeWorldPositionY: function () { return 2000; }, getNodeWorldPositionZ: function () { return 100; },
+      getNodeLocalPositionX: function (r, n) { return n === 'DoorLeft' ? -120 : 0; }, getNodeLocalPositionY: function () { return 0; },
+      getNodeLocalPositionZ: function (r, n) { if (n === 'DoorRight') { throw new Error('no'); } return 0; }
+    };
+    const g = game({ steps: [{ do: 'refs', refs: ['a9d96:Skyrim.esm', 'aa79f:Skyrim.esm'], nodes: ['DoorLeft', 'DoorRight', 'Nope'], label: 'nodes' }, { do: 'end' }] });
+    const refs = { 'a9d96:Skyrim.esm': north, 'aa79f:Skyrim.esm': gate(0xaa79f, 3000, 0, { loaded: false }) };
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return refs[id.toString(16) + ':' + file] || null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    g.box.skyrimPlatform.NetImmerse = NI;
+    g.world.cell = cell;
+    g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; } };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    const nl = g.lines().filter(function (l) { return l.t === 'refs'; })[0];
+    const nodes = nl && nl.rows[0].nodes;
+    yes('refs with nodes reads each node of a loaded reference: there or not, scale, world and local spot',
+        !!nodes && nodes.length === 3 && nodes[0].node === 'DoorLeft' && nodes[0].has === true && nodes[0].scale === 0 &&
+        nodes[0].world.join() === '1000,2000,100' && nodes[0].local.join() === '-120,0,0' && nodes[2].has === false);
+    yes('  a node read that throws is that value\'s answer', !!nodes && /^threw: /.test(String(nodes[1].local[2])));
+    yes('  and a reference with no 3D gets no node reads', !!nl && nl.rows[1].nodes === undefined && calls.length === 3);
+  }
+
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
-  const faces = list.filter(function (x) { return x.do === 'face' && x.what === 'ref'; });
-  yes('helgen-gate.json stands on both sides of both gates and reads after each',
-      faces.length === 4 && ['a9d96:Skyrim.esm', 'aa79f:Skyrim.esm'].every(function (r) { return faces.filter(function (f) { return f.ref === r; }).length === 2; }) &&
-      faces.every(function (f) { const i = list.indexOf(f); return list.slice(i, i + 4).some(function (x) { return x.do === 'refs'; }); }));
+  const reads = list.filter(function (x) { return x.do === 'refs'; });
+  yes('helgen-gate.json reads both gates and the leaves of both gate models, twice, and never moves or walks the character',
+      reads.length === 2 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
+        ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
+      !list.some(function (x) { return x.do === 'face' || (x.do === 'key' && Number(x.code) === 17); }));
 }
 {
   let list = [];
@@ -1576,9 +1607,17 @@ foreach ($scan in @(1,23,36)) {
   const ts = throne.steps;
   const at = ts.findIndex(function (x) { return x.do === 'face' && x.what === 'seat' && x.ref === '94124:Skyrim.esm'; });
   const traced = ts.filter(function (x) { return x.cameraTrace === true; });
-  yes('throne-camera.json sits on the Windhelm throne, traces the camera, presses the view key and stands, then the same on a chair',
+  const turnBefore = { 'throne-seated': 'throne-after-turn', 'throne-stood': 'stood-after-turn', 'chair-seated': 'chair-after-turn' };
+  const turns = ts.filter(function (x) { return x.do === 'turn'; });
+  yes('the throne, standing and ordinary chair each have the same mouse turn between two local screenshots',
+      turns.length === Object.keys(turnBefore).length && Object.keys(turnBefore).every(function (name) {
+        const shot = ts.findIndex(function (x) { return x.do === 'shot' && x.name === name; });
+        return shot >= 0 && ts[shot + 1].do === 'turn' && ts[shot + 1].delta === 96 && ts[shot + 1].cameraTrace === true &&
+          ts[shot + 2].do === 'shot' && ts[shot + 2].name === turnBefore[name];
+      }));
+  yes('the throne test also checks the separate POV key on both seats',
       at > 0 && ts[at + 2].do === 'key' && ts[at + 2].code === 18 && ts[at + 3].for === 'furniture' && ts[at + 3].enter === true &&
-      traced.length === 4 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+      traced.length === 7 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
       ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
       ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
 }

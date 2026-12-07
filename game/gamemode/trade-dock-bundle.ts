@@ -438,7 +438,10 @@ return module.exports;
     try { t = fs.readFileSync(FILE, 'utf8'); }
     catch (e) { if (!e || e.code !== 'ENOENT') { unreadable = String((e && e.code) || e); } }
     if (unreadable) { return; }
-    try { reg = TRADE_CARGO.openRegister(t); }
+    try {
+      reg = TRADE_CARGO.openRegister(packText(mp, t, 'in', FILE));
+      migratePackText(mp, t, FILE, writeRegister);
+    }
     catch (e2) { unreadable = String((e2 && e2.message) || e2); reg = null; }
   })();
   if (settingsWhy) {
@@ -447,15 +450,20 @@ return module.exports;
     slog(FILE, 'could not be read (' + unreadable + '), so the ships hold nothing at this start and nothing is written over it until it is put right');
   }
 
+  function writeRegister(text) {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    fs.writeFileSync(FILE + '.tmp', text);
+    fs.renameSync(FILE + '.tmp', FILE);
+  }
+
   function commit(next) {
     if (unreadable || !reg) { return false; }
     try {
       // A line closed more than 30 days ago goes as the register writes (#4576).
       next.ships.forget(next.state, Date.now());
-      var text = TRADE_CARGO.saveRegister(next);
-      fs.mkdirSync(path.dirname(FILE), { recursive: true });
-      fs.writeFileSync(FILE + '.tmp', text);
-      fs.renameSync(FILE + '.tmp', FILE);
+      // Its pieces kept by plugin (#6245, packText).
+      var text = packText(mp, TRADE_CARGO.saveRegister(next), 'out', FILE);
+      writeRegister(text);
     } catch (e) {
       slog('could not write', FILE + ':', (e && e.message) || e);
       return false;
@@ -730,6 +738,8 @@ return module.exports;
     try {
       var o = JSON.parse(String(t).replace(/^\uFEFF/, ''));
       if (!o || o.v !== 1 || !Array.isArray(o.debits)) { throw new Error('it is not a book of loads'); }
+      // Upgrade legacy item IDs while the order that wrote them is still active.
+      migratePackText(mp, t, LOAD_FILE, writeLoads);
       loads.rows = o.debits;
     } catch (e2) { loads.bad = String((e2 && e2.message) || e2); }
   })();
@@ -738,11 +748,15 @@ return module.exports;
   } else if (loads.rows.length) {
     slog(loads.rows.length, 'load(s) out of a pack wait on its save');
   }
+  function writeLoads(text) {
+    fs.mkdirSync(path.dirname(LOAD_FILE), { recursive: true });
+    mp.writeFileWhole(LOAD_FILE, text);
+  }
   function keepLoads() {
     if (loads.bad) { return false; }
     try {
-      fs.mkdirSync(path.dirname(LOAD_FILE), { recursive: true });
-      mp.writeFileWhole(LOAD_FILE, JSON.stringify({ v: 1, debits: loads.rows }, null, 1));
+      var kept = packIds(mp, { v: 1, debits: loads.rows }, 'out', LOAD_FILE);
+      writeLoads(JSON.stringify(kept, null, 1));
       return true;
     } catch (e) {
       slog('could not write', LOAD_FILE + ':', (e && e.message) || e);
@@ -808,19 +822,38 @@ return module.exports;
   function loadsWaiting(kind, hold) {
     return loads.rows.filter(function (r) { return r && r.kind === kind && r.data && r.data.hold === hold; }).length;
   }
+  // A missing plugin cannot return while this server is running. Keep its
+  // paid debit for recovery and report it once per start.
+  var unavailableLoads = new Set();
   /* What a lander does with a load that landed: put it aboard under its marker's receipt, once. */
   function landAboard(row, landed, receipts, load) {
-    var piece = row.taken && row.taken[0];
-    var name = piece ? itemName(piece) : 'goods';
-    if (!landed) { return 'Your pack was not saved without the ' + name + ', so it is still in your pack and did not go aboard.'; }
+    if (!landed) {
+      return 'Your pack was not saved without the goods, so they are still in your pack and did not go aboard.';
+    }
     var r = 'pack:' + row.marker;
     if (receipts() && receipts()[r] === true) { return ''; }
+    if (unavailableLoads.has(row.marker)) { return null; }
+    var piece;
+    try {
+      piece = packIds(mp, row.taken, 'in', LOAD_FILE)[0];
+      // The inventory decoder can keep a base item while dropping its
+      // poison or enchantment. A paid debit must keep the whole stack.
+      if (!piece || PACK_ID_KEYS.some(function (k) {
+        return row.taken[0][k] !== undefined && piece[k] === undefined;
+      })) {
+        throw new Error('the complete item in the debit is unavailable in this load order');
+      }
+    } catch (e) {
+      unavailableLoads.add(row.marker);
+      slog('a paid cargo load stays in the debit book for', row.data.hold + ':', (e && e.message) || e);
+      return null;
+    }
     try { load(row.data.hold, { by: row.data.by, for: row.data.for, receipt: r, entry: piece }); }
     catch (e) {
       slog('a load out of a pack is saved and could not go aboard', row.data.hold + ':', (e && e.message) || e);
       return null;
     }
-    return 'Loaded: ' + (piece ? piece.count + ' ' : '') + name + ' is aboard.';
+    return 'Loaded: ' + piece.count + ' ' + itemName(piece) + ' is aboard.';
   }
 
   g.__thornswoodCargoHands = {

@@ -20,7 +20,7 @@ const doc=load('merchant-ranked-quests'),source={legacy:load('merchant-quests').
  assert.ok(Object.hasOwn(cut.published,row.id),'the job checked is a published one');
  assert.throws(()=>validateRankedQuests(doc,cut),/source evidence/,'a published job with a cut recipe is refused');
 }
-assert.equal(validateRankedQuests(doc,source).length,231);
+assert.equal(validateRankedQuests(doc,source).length,232);
 for(const defect of ['source','quantity','price','merchant','tier','duplicate','half-source','missing-part','difficulty','held','gate','school','class-half','public-proof','other-logistics','lower-producer','lower-recipe','copied-logistics','non-tailor-batches']) {
  const broken=copy(doc),sources={...copy(source),gates};
  if(defect==='source')broken.quests[0].goods[0].mining.rank='novice';
@@ -111,4 +111,4 @@ for(const merchant of source.roster.filter(row=>row.bookHold==='whiterun'))for(c
  assert.ok(all.some(row=>row.merchant.reference===merchant.reference&&row.tier===tier),merchant.role+'/'+tier);
 for(const kind of ['classes','professions'])for(const key of Object.keys(progression.__thornswoodProgression.TABLE[kind]))
  assert.ok(all.filter(row=>row.gate[kind==='classes'?'classKey':'profession']===key).length>=2,'Two offers for '+kind+'/'+key);
-console.log('PASS231 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and profession');
+console.log('PASS 232 ranked parcels, exact public evidence/role permissions and at least two jobs for every class and profession');

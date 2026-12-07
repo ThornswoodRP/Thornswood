@@ -132,7 +132,8 @@ yes('Summary() writes no line of its own outside Add and Section' + (stray.lengt
 yes('the report does not write the machine\'s name', !/MachineName/.test(diag));
 yes('the report does not write the user name on a line of its own', !/Environment\.UserName/.test(diag));
 yes('the report does not write the server\'s address, only main or dev and the port (no page shows it)',
-    !/ServerAddress/.test(diag) && /Add\("server", \(cfg\.IsDev \? "dev" : "main"\) \+ ", port " \+ cfg\.ServerPort\);/.test(summary));
+    diag.split('ServerAddress').length === 2 && /LeaveOut\(Path\.Combine\(work, "launcher\.log"\), cfg\.ServerAddress\);/.test(diag) &&
+    !/ServerAddress/.test(summary) && /Add\("server", \(cfg\.IsDev \? "dev" : "main"\) \+ ", port " \+ cfg\.ServerPort\);/.test(summary));
 // The Server page, the one place that could show it, went with #3146.
 yes('no launcher page shows the address, the rule the report now follows',
     !/ServerAddress|txtSrvAddress/.test(pages) && !/TxtSrvAddress/.test(xaml));

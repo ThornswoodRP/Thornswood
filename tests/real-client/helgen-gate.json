@@ -1,5 +1,5 @@
 {
-  "about": "#7480, Patrick's one run (his page answer, 30 Nov 2:07 AM MT): the Helgen gates, which he sees invisible and solid up close. Joins the world as throne-camera.json does, goes to Helgen with /tp, then stands 250 units from each gate on both sides, reads what the game holds for the two gate doors, the closed-gate statics under them, their marker, the rubble marker and two gateway collision blocks, takes a shot, walks at the gate and reads again. The console is switched off on Thornswood, so the refs step reads what the console would have.",
+  "about": "#7480: the Helgen gates, which Patrick sees invisible and solid up close. Joins the world as throne-camera.json does, goes to Helgen with /tp, and reads what the game holds for the two gate doors, the closed-gate statics under them, their marker, the rubble marker and two gateway collision blocks, with the gate model's own nodes: the frame (HelgenGate01) and the two leaves (DoorLeft, DoorRight), where each is and its scale. The 6 Dec run showed the doors enabled, closed and loaded, and from behind only the gate's frame drawn, with no leaves in it; the files are whole, so this reads where the leaves are in the running game. It reads from where /tp puts the character, since the gates' 3D is loaded there and a move of the character is not needed (on 6 Dec the face move to the gate did not land, and a walk opened the keep's door).",
   "steps": [
     {
       "do": "page",
@@ -173,25 +173,25 @@
         "f3e6a:Skyrim.esm",
         "d74c0:Skyrim.esm"
       ],
-      "label": "at the keep"
+      "label": "at the keep",
+      "nodes": [
+        "HelgenGate01",
+        "DoorLeft",
+        "DoorRight",
+        "HelgenGate02",
+        "DoorLeft01",
+        "DoorRight01"
+      ]
     },
     {
       "do": "shot",
       "name": "helgen-keep"
     },
     {
-      "do": "face",
-      "what": "ref",
-      "ref": "a9d96:Skyrim.esm",
-      "out": 250,
-      "side": 1,
-      "why": "250 units from the north gate on its front side, turned to it"
-    },
-    {
       "do": "wait",
       "for": "time",
-      "ms": 6000,
-      "why": "the gate's cell loads and its 3D is drawn"
+      "ms": 10000,
+      "why": "ten seconds on, to see whether the leaves move while the gate stands closed"
     },
     {
       "do": "refs",
@@ -206,230 +206,15 @@
         "f3e6a:Skyrim.esm",
         "d74c0:Skyrim.esm"
       ],
-      "label": "north gate, front"
-    },
-    {
-      "do": "shot",
-      "name": "north-gate-front"
-    },
-    {
-      "do": "key",
-      "code": 17,
-      "hold": 1500,
-      "why": "W for a second and a half, straight at the gate: through it, or stopped by something solid"
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 500
-    },
-    {
-      "do": "refs",
-      "refs": [
-        "a9d96:Skyrim.esm",
-        "aa79f:Skyrim.esm",
-        "1041af:Skyrim.esm",
-        "1041ae:Skyrim.esm",
-        "1041b0:Skyrim.esm",
-        "d9613:Skyrim.esm",
-        "f3e69:Skyrim.esm",
-        "f3e6a:Skyrim.esm",
-        "d74c0:Skyrim.esm"
+      "nodes": [
+        "HelgenGate01",
+        "DoorLeft",
+        "DoorRight",
+        "HelgenGate02",
+        "DoorLeft01",
+        "DoorRight01"
       ],
-      "label": "north gate, front, after walking at it"
-    },
-    {
-      "do": "shot",
-      "name": "north-gate-front-walked"
-    },
-    {
-      "do": "face",
-      "what": "ref",
-      "ref": "a9d96:Skyrim.esm",
-      "out": 250,
-      "side": -1,
-      "why": "250 units from the north gate on its back side, turned to it"
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 6000,
-      "why": "the gate's cell loads and its 3D is drawn"
-    },
-    {
-      "do": "refs",
-      "refs": [
-        "a9d96:Skyrim.esm",
-        "aa79f:Skyrim.esm",
-        "1041af:Skyrim.esm",
-        "1041ae:Skyrim.esm",
-        "1041b0:Skyrim.esm",
-        "d9613:Skyrim.esm",
-        "f3e69:Skyrim.esm",
-        "f3e6a:Skyrim.esm",
-        "d74c0:Skyrim.esm"
-      ],
-      "label": "north gate, back"
-    },
-    {
-      "do": "shot",
-      "name": "north-gate-back"
-    },
-    {
-      "do": "key",
-      "code": 17,
-      "hold": 1500,
-      "why": "W for a second and a half, straight at the gate: through it, or stopped by something solid"
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 500
-    },
-    {
-      "do": "refs",
-      "refs": [
-        "a9d96:Skyrim.esm",
-        "aa79f:Skyrim.esm",
-        "1041af:Skyrim.esm",
-        "1041ae:Skyrim.esm",
-        "1041b0:Skyrim.esm",
-        "d9613:Skyrim.esm",
-        "f3e69:Skyrim.esm",
-        "f3e6a:Skyrim.esm",
-        "d74c0:Skyrim.esm"
-      ],
-      "label": "north gate, back, after walking at it"
-    },
-    {
-      "do": "shot",
-      "name": "north-gate-back-walked"
-    },
-    {
-      "do": "face",
-      "what": "ref",
-      "ref": "aa79f:Skyrim.esm",
-      "out": 250,
-      "side": 1,
-      "why": "250 units from the east gate on its front side, turned to it"
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 6000,
-      "why": "the gate's cell loads and its 3D is drawn"
-    },
-    {
-      "do": "refs",
-      "refs": [
-        "a9d96:Skyrim.esm",
-        "aa79f:Skyrim.esm",
-        "1041af:Skyrim.esm",
-        "1041ae:Skyrim.esm",
-        "1041b0:Skyrim.esm",
-        "d9613:Skyrim.esm",
-        "f3e69:Skyrim.esm",
-        "f3e6a:Skyrim.esm",
-        "d74c0:Skyrim.esm"
-      ],
-      "label": "east gate, front"
-    },
-    {
-      "do": "shot",
-      "name": "east-gate-front"
-    },
-    {
-      "do": "key",
-      "code": 17,
-      "hold": 1500,
-      "why": "W for a second and a half, straight at the gate: through it, or stopped by something solid"
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 500
-    },
-    {
-      "do": "refs",
-      "refs": [
-        "a9d96:Skyrim.esm",
-        "aa79f:Skyrim.esm",
-        "1041af:Skyrim.esm",
-        "1041ae:Skyrim.esm",
-        "1041b0:Skyrim.esm",
-        "d9613:Skyrim.esm",
-        "f3e69:Skyrim.esm",
-        "f3e6a:Skyrim.esm",
-        "d74c0:Skyrim.esm"
-      ],
-      "label": "east gate, front, after walking at it"
-    },
-    {
-      "do": "shot",
-      "name": "east-gate-front-walked"
-    },
-    {
-      "do": "face",
-      "what": "ref",
-      "ref": "aa79f:Skyrim.esm",
-      "out": 250,
-      "side": -1,
-      "why": "250 units from the east gate on its back side, turned to it"
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 6000,
-      "why": "the gate's cell loads and its 3D is drawn"
-    },
-    {
-      "do": "refs",
-      "refs": [
-        "a9d96:Skyrim.esm",
-        "aa79f:Skyrim.esm",
-        "1041af:Skyrim.esm",
-        "1041ae:Skyrim.esm",
-        "1041b0:Skyrim.esm",
-        "d9613:Skyrim.esm",
-        "f3e69:Skyrim.esm",
-        "f3e6a:Skyrim.esm",
-        "d74c0:Skyrim.esm"
-      ],
-      "label": "east gate, back"
-    },
-    {
-      "do": "shot",
-      "name": "east-gate-back"
-    },
-    {
-      "do": "key",
-      "code": 17,
-      "hold": 1500,
-      "why": "W for a second and a half, straight at the gate: through it, or stopped by something solid"
-    },
-    {
-      "do": "wait",
-      "for": "time",
-      "ms": 500
-    },
-    {
-      "do": "refs",
-      "refs": [
-        "a9d96:Skyrim.esm",
-        "aa79f:Skyrim.esm",
-        "1041af:Skyrim.esm",
-        "1041ae:Skyrim.esm",
-        "1041b0:Skyrim.esm",
-        "d9613:Skyrim.esm",
-        "f3e69:Skyrim.esm",
-        "f3e6a:Skyrim.esm",
-        "d74c0:Skyrim.esm"
-      ],
-      "label": "east gate, back, after walking at it"
-    },
-    {
-      "do": "shot",
-      "name": "east-gate-back-walked"
+      "label": "at the keep, ten seconds on"
     },
     {
       "do": "end"

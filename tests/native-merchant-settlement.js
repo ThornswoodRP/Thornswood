@@ -76,17 +76,20 @@ vm.runInContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),sour
   const opened=panel.activate(human,merchantId);
   assert.equal(opened.view?.open,true,opened.text);
   assert.equal(opened.view.transfer,true,'actual native actor identity/reach opens usable trade panel');
-  panel.command({actorId:human,profileId:7,parts:['/merchant','buy','1','Iron','Ingot']});
-  for(let i=0;i<600 && purses.read(merchantId).pending;i++) {mp.tick();panel.recover();await new Promise(resolve=>setTimeout(resolve,10));}
+  // The shelf's one piece carries a name, a temper and a charge: it is not
+  // the plain piece the book prices, so the trader does not hand it out
+  // (#4721), and the person's own named pieces are not taken either.
+  assert.match(panel.command({actorId:human,profileId:7,parts:['/merchant','buy','1','Iron','Ingot']}).text,/shelf is empty/i);
+  assert.match(panel.command({actorId:human,profileId:7,parts:['/merchant','sell','1','Iron','Ingot']}).text,/only plain pieces/);
   assert.equal(purses.read(merchantId).pending,null);
-  assert.equal(purses.read(merchantId).purse,252);
-  assert.equal(purses.read(merchantId).stock.length,0);
-  assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===15).count,38);
-  assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===iron).count,3);
+  assert.equal(purses.read(merchantId).purse,247);
+  assert.equal(purses.read(merchantId).stock.length,1);
+  assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===15).count,43);
+  assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===iron).count,2);
   assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===iron).name,'Kept name');
   // Real native identities and separate saved receipts for two supply owners.
   const current=mp.get(human,'inventory');
-  current.entries.find(x=>x.baseId===iron).count=8;
+  current.entries=current.entries.filter(x=>x.baseId!==iron).concat([{baseId:iron,count:8}]);
   mp.set(human,'inventory',current);
   const secondHuman=mp.createActor(0,mp.get(merchantId,'pos'),0,mp.getIdFromDesc(mp.get(merchantId,'worldOrCellDesc')),8);
   mp.set(secondHuman,'inventory',{entries:[{baseId:15,count:40},{baseId:iron,count:8}]});
@@ -94,15 +97,15 @@ vm.runInContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),sour
   assert.equal(panel.command({actorId:human,profileId:7,parts:['/merchant','supply','Iron','Ingot']}).view.open,true);
   for(let i=0;i<600 && purses.read(merchantId).pending;i++){mp.tick();panel.recover();await new Promise(resolve=>setTimeout(resolve,10));}
   assert.equal(purses.read(merchantId).pending,null);
-  assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===15).count,53);
+  assert.equal(mp.get(human,'inventory').entries.find(x=>x.baseId===15).count,58);
   const secondOffer=panel.command({actorId:secondHuman,profileId:8,parts:['/merchant',merchantId.toString(16)]});
   assert.equal(secondOffer.view.supply.find(x=>x.name==='Iron Ingot').ready,true);
   panel.command({actorId:secondHuman,profileId:8,parts:['/merchant','supply','Iron','Ingot']});
   for(let i=0;i<600 && purses.read(merchantId).pending;i++){mp.tick();panel.recover();await new Promise(resolve=>setTimeout(resolve,10));}
   assert.equal(purses.read(merchantId).pending,null);
   assert.equal(mp.get(secondHuman,'inventory').entries.find(x=>x.baseId===15).count,55);
-  assert.equal(purses.read(merchantId).purse,222);
-  assert.equal(purses.read(merchantId).stock.reduce((sum,x)=>sum+x.count,0),10);
+  assert.equal(purses.read(merchantId).purse,217);
+  assert.equal(purses.read(merchantId).stock.reduce((sum,x)=>sum+x.count,0),11);
   assert.equal(Object.keys(purses.read(merchantId).supply).length,2);
   assert.equal(mp.getSavedInventoryReceipt(secondHuman),mp.getInventoryReceipt(secondHuman));
   const largeHuman=mp.createActor(0,mp.get(merchantId,'pos'),0,mp.getIdFromDesc(mp.get(merchantId,'worldOrCellDesc')),9);
@@ -115,7 +118,7 @@ vm.runInContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),sour
   for(let i=0;i<600 && purses.read(merchantId).pending;i++){mp.tick();panel.recover();await new Promise(resolve=>setTimeout(resolve,10));}
   assert.equal(purses.read(merchantId).pending,null,'native-valid large inventory must fit its complete recovery record');
   assert.equal(mp.get(largeHuman,'inventory').entries.filter(x=>x.baseId===15).reduce((sum,x)=>sum+x.count,0),55);
-  assert.equal(purses.read(merchantId).purse,207);
+  assert.equal(purses.read(merchantId).purse,202);
   assert.equal(mp.getSavedInventoryReceipt(largeHuman),mp.getInventoryReceipt(largeHuman));
   // Run the production quest caller through the merchant controller's actual
   // admission lease and the native save worker, rather than a fake CAS.
