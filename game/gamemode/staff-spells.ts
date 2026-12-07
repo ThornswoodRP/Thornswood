@@ -658,7 +658,44 @@ function thornswoodBooks(env) {
     return Number(book.owner) === Number(pid);
   }
 
+  /*
+    A FROZEN BUSINESS (#4305). Patrick, 6 Dec 2026
+    (dec_lSLk_WE82TPJfLmaZjbetg, A): while the owner's account no longer
+    holds Business Owner (or the Dev role a Dev founded it with), the book,
+    its members and its chat stay, nobody sets or submits its prices, and
+    the lists it left in the holds' boxes stop counting in traders' prices
+    but stay stored. When the role is back, all of it works again. Nothing
+    is stored for it: each read asks the door's role list, so the freeze
+    follows the role and has no flag of its own to fall out of step. A list
+    that is not there (null) freezes nothing. Staff can still hand the book
+    to a member whose account holds the role.
+  */
+  function frozen(book) {
+    if (!book || book.kind !== 'business') { return false; }
+    var f = typeof env.businessHeld === 'function' ? env.businessHeld :
+      (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBusinessHeld;
+    if (typeof f !== 'function') { return false; }
+    return f(book.owner) === false;
+  }
+
+  function frozenWhy(book) {
+    return book.name + ' is frozen: its owner\'s Discord account no longer holds Business Owner. ' +
+           'Its prices come back when the role does.';
+  }
+
   function hasPerm(book, pid, perm) {
+    if (perm === 'Prices' && frozen(book)) { return false; }
+    return permOf(book, pid, perm);
+  }
+
+  // The permission a role gives, frozen or not: the price commands find a
+  // frozen book by it, so they can say it is frozen rather than that the
+  // person is in no book.
+  function frozenFor(book, pid) {
+    return frozen(book) && permOf(book, pid, 'Prices');
+  }
+
+  function permOf(book, pid, perm) {
     if (isOwner(book, pid)) { return true; }
     var m = memberOf(book, pid);
     if (!m) { return false; }
@@ -1199,13 +1236,19 @@ function thornswoodBooks(env) {
       Number(row.buy) <= Number(row.sell);
   }
 
+  // A copy in a hold's box counts unless its book is a frozen business
+  // (#4305). The copy stays stored, and counts again when the role is back.
+  function counts(id) {
+    return !frozen(byId(id));
+  }
+
   function holdPair(hold, key) {
     var bag = ledgers[hold];
     if (!bag) { return null; }
     var buys = [];
     var sells = [];
     for (var id in bag) {
-      if (!Object.prototype.hasOwnProperty.call(bag, id)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(bag, id) || !counts(id)) { continue; }
       var rows = (bag[id] && bag[id].prices) || [];
       for (var i = 0; i < rows.length; i++) {
         if (!pricesBoth(rows[i]) || itemKey(rows[i].name) !== key) { continue; }
@@ -1256,14 +1299,14 @@ function thornswoodBooks(env) {
     var bag = ledgers[name];
     if (bag) {
       for (var id in bag) {
-        if (Object.prototype.hasOwnProperty.call(bag, id)) { take((bag[id] && bag[id].prices) || []); }
+        if (Object.prototype.hasOwnProperty.call(bag, id) && counts(id)) { take((bag[id] && bag[id].prices) || []); }
       }
     }
     for (var other in ledgers) {
       if (!Object.prototype.hasOwnProperty.call(ledgers, other) || other === name) { continue; }
       var otherBag = ledgers[other];
       for (var id2 in otherBag) {
-        if (Object.prototype.hasOwnProperty.call(otherBag, id2)) { take((otherBag[id2] && otherBag[id2].prices) || []); }
+        if (Object.prototype.hasOwnProperty.call(otherBag, id2) && counts(id2)) { take((otherBag[id2] && otherBag[id2].prices) || []); }
       }
     }
     var out = [];
@@ -1282,8 +1325,9 @@ function thornswoodBooks(env) {
   }
 
   function submit(actorId, pid, words) {
-    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Prices'); });
+    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Prices') || frozenFor(b, p); });
     if (!taken.book) { return taken.why; }
+    if (frozenFor(taken.book, pid)) { return frozenWhy(taken.book); }
     if (!hasPerm(taken.book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
     if (taken.rest) { return 'Name the book to submit at the hold box.'; }
     var hold = standingHold(actorId).toLowerCase();
@@ -1336,7 +1380,7 @@ function thornswoodBooks(env) {
     if (sub === 'rename' || sub === 'disband' || sub === 'price' || sub === 'role' ||
         sub === 'member' || sub === 'give') {
       var pred = null;
-      if (sub === 'price') { pred = function (b, p) { return hasPerm(b, p, 'Prices'); }; }
+      if (sub === 'price') { pred = function (b, p) { return hasPerm(b, p, 'Prices') || frozenFor(b, p); }; }
       if (sub === 'role' || sub === 'member') { pred = function (b, p) { return hasPerm(b, p, 'Roles') || hasPerm(b, p, 'Invite'); }; }
       if (sub === 'give' || sub === 'rename' || sub === 'disband') {
         pred = function (b, p) { return isOwner(b, p); };
@@ -1351,6 +1395,7 @@ function thornswoodBooks(env) {
         return editRoles(taken.book, taken.rest);
       }
       if (sub === 'member') { return editMember(taken.book, pid, taken.rest); }
+      if (frozenFor(taken.book, pid)) { return frozenWhy(taken.book); }
       if (!hasPerm(taken.book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
       var bits = pipes(taken.rest);
       if (String(bits[0] || '').toLowerCase() === 'drop' && bits.length < 3) {
@@ -1430,6 +1475,7 @@ function thornswoodBooks(env) {
         read: read,
         speak: hasPerm(b, pid, 'Speak'),
         canPrices: hasPerm(b, pid, 'Prices'),
+        frozen: frozen(b),
         invite: hasPerm(b, pid, 'Invite'),
         canRoles: hasPerm(b, pid, 'Roles'),
         owner: isOwner(b, pid),
