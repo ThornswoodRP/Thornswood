@@ -2450,7 +2450,7 @@ async def changelog_lines(thread, me_id):
     out = []
     async for m in thread.history(limit=500, oldest_first=True):
         if (getattr(getattr(m, 'author', None), 'id', None) == me_id and
-                getattr(m, 'type', None) in (discord.MessageType.default, discord.MessageType.reply)):
+                True):
             out.append(m)
     return out
 
