@@ -18,6 +18,11 @@
       asks that Python first, so the harnesses that run bot.py
       (tests\test-staff-commands.js and the others that use bot-python.js)
       find the bot's libraries.
+    - typescript 7.0.2 in gamemode-tsc under RUNNER_TEMP, its bin\tsc named
+      in THORNSWOOD_TSC, for scripts\dev\Check-GamemodeTypes.js and
+      tests\test-5346-gamemode-types.js, which type check the gamemode's
+      parts (#5346). The check refuses any other version, so this pin and
+      its own move together.
 
   WHY. Putting every harness on the gate (#7100) showed both failing on every
   runner: nothing installed eslint for the gate, only harnesses.yml and the
@@ -41,6 +46,17 @@ if (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path (Join-Path $ca
 }
 if ($env:GITHUB_ENV) { "THORNSWOOD_ESLINT_CACHE=$cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
 Write-Host ('eslint 9.39.5 is in ' + $cache + ' (THORNSWOOD_ESLINT_CACHE)')
+
+# The pinned TypeScript compiler for the gamemode's type check (#5346).
+$tsc = Join-Path $env:RUNNER_TEMP 'gamemode-tsc'
+& npm install --prefix $tsc --no-save --no-audit --no-fund --silent typescript@7.0.2
+$tscBin = Join-Path (Join-Path (Join-Path (Join-Path $tsc 'node_modules') 'typescript') 'bin') 'tsc'
+if (-not (Test-Path -LiteralPath $tscBin)) {
+    Write-Host '::error::could not install typescript 7.0.2 into gamemode-tsc, so the gamemode type check has no compiler'
+    exit 1
+}
+if ($env:GITHUB_ENV) { "THORNSWOOD_TSC=$tscBin" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+Write-Host ('typescript 7.0.2 is in ' + $tsc + ' (THORNSWOOD_TSC)')
 
 $venv = Join-Path $env:RUNNER_TEMP 'harness-bot-venv'
 & python -m venv $venv

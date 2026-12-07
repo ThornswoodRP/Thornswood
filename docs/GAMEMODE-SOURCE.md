@@ -272,9 +272,21 @@ the tables left the file for `game\gamemode-tables` (#5191):
   a part, writes only the parts that changed and builds the file. A builder
   given a plain file edits that file as before.
 - **The record.** `tests\test-2181-gamemode-source.js` holds all of this.
+- **The type check (#5346, 7 Dec 2026).** `scripts\dev\Check-GamemodeTypes.js`
+  runs TypeScript 7.0.2, pinned, with `tsc --noEmit` over every part in
+  `order.json` order as one program of global scripts. On the gate,
+  `tests\test-5346-gamemode-types.js` runs it, and
+  `scripts\dev\Install-HarnessTools.ps1` installs that compiler on the
+  runner. It fails on any error that exists because of a type written in a
+  part: it runs tsc over the parts and again over them stripped as the build
+  strips them, and an error both runs report needs no written type. No
+  tsconfig could be looser: on 7 Dec no part carried a type, and tsc with
+  every strictness off still reported 3,576 errors over them, all of them
+  rules for TypeScript applied to the plain JavaScript the parts are written
+  in (a function that reads `arguments`, a property set on `{}`, the
+  server's own names such as `mp`). Types may be written in a part now.
 
-Left, each its own issue: type checking the parts with `tsc` (#5346; no
-types are written until it runs), the tables built and not committed
+Left, each its own issue: the tables built and not committed
 (#5191), stages 4 and 5 (#5348: tests on the build, the artifact builds the
 file and git stops holding it), and regrouping parts by system once nothing
 outside a part uses its names.
