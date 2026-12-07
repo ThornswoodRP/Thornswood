@@ -32,11 +32,21 @@ namespace Thornswood
         --jitter x            the random part of each retry's wait, fixed.
         --tone hz             the pitch of this microphone.
         --log file            where Swallow writes.
+        --words none|fake|fail
+                              the engine that turns this voice into words
+                              (#7844): none, as a launcher built without
+                              one; fake, a stand-in (WordsStandIn) that says
+                              how long each phrase was and how loud two
+                              pitches are in it; fail, one that cannot open.
 
       Commands: configure, token, ptt, mode, muted (the five calls Voice.cs
       makes), advance, tokens (answer the session's token asks on the manual
       clock, as Voice.cs does after its fetch), dials (fail every dial),
-      admit, refuse, say, close (one fake socket), hear, quit.
+      admit, refuse, say, close (one fake socket), hear, quit; mic (frames
+      of a tone or silence to the session, as the microphone's thread hands
+      them, with --clock manual) and words-done (with --clock manual: waits
+      until the words thread has handed the loop that many jobs, then runs
+      them).
     */
     static class Driver
     {
@@ -47,6 +57,7 @@ namespace Thornswood
         static VoiceSession session;
         static readonly ConcurrentDictionary<int, FakeSocket> sockets = new ConcurrentDictionary<int, FakeSocket>();
         static int dialled;
+        static long micAt;
 
         // The launcher's side of a token ask, when the harness hands it here.
         static bool tokensOn, tokensGive;
@@ -72,7 +83,7 @@ namespace Thornswood
         {
             if (args.Length > 0 && args[0] == "--audio-shutdown") return ShutdownCases.Run();
             if (args.Length > 0 && args[0] == "--hrtf") return HrtfTool.Run(args);
-            string clockArg = "real", wireArg = "ws";
+            string clockArg = "real", wireArg = "ws", wordsArg = "none";
             double jitter = -1;
             for (int i = 0; i + 1 < args.Length; i += 2)
             {
@@ -84,6 +95,7 @@ namespace Thornswood
                     case "--jitter": jitter = double.Parse(v, CultureInfo.InvariantCulture); break;
                     case "--tone": VoiceAudio.Tone = double.Parse(v, CultureInfo.InvariantCulture); break;
                     case "--log": Paths.LogFile = v; break;
+                    case "--words": wordsArg = v; break;
                     default: Console.Error.WriteLine("unknown argument " + args[i]); return 2;
                 }
             }
@@ -98,6 +110,9 @@ namespace Thornswood
                 VoiceAudio.Running = false;
             }
             if (jitter >= 0) world.Jitter = delegate { return jitter; };
+            if (wordsArg == "fake") world.Words = WordsStandIn.Open;
+            else if (wordsArg == "fail") world.Words = WordsStandIn.Refuse;
+            else if (wordsArg != "none") { Console.Error.WriteLine("no --words " + wordsArg); return 2; }
             if (wireArg == "fake") world.Dial = FakeDial;
             else world.Dial = LoopbackDial;
 
@@ -159,6 +174,26 @@ namespace Thornswood
                 case "say": Sock(c).Say(c.GetProperty("msg").GetRawText()); break;
                 case "close": Sock(c).CloseFromService(); break;
                 case "send-outcome": Sock(c).SendOutcome = Str(c, "answer"); break;
+                case "mic":
+                {
+                    Need(manual, what);
+                    int count = c.GetProperty("frames").GetInt32();
+                    double hz = c.TryGetProperty("hz", out JsonElement hv) ? hv.GetDouble() : 300;
+                    double level = c.TryGetProperty("level", out JsonElement lv) ? lv.GetDouble() : 0.3;
+                    for (int f = 0; f < count; f++)
+                    {
+                        var frame = new float[VoiceMix.Frame];
+                        for (int i = 0; i < frame.Length; i++, micAt++)
+                            frame[i] = (float)(level * Math.Sin(2 * Math.PI * hz * micAt / VoiceMix.Rate));
+                        VoiceAudio.Last.OnFrame(frame);
+                    }
+                    break;
+                }
+                case "words-done":
+                    Need(manual, what);
+                    if (!loop.WaitWords(c.GetProperty("jobs").GetInt32(), 20000))
+                        throw new TimeoutException("the words thread handed the loop " + loop.WordsJobs + " jobs, not " + c.GetProperty("jobs").GetInt32());
+                    break;
                 case "mix-status":
                     using (var status = JsonDocument.Parse(VoiceAudio.Last?.MixStatus() ?? "{}"))
                         Emit(w => { w.WriteString("ev", "mix-status"); w.WritePropertyName("value"); status.RootElement.WriteTo(w); });
@@ -339,7 +374,35 @@ namespace Thornswood
         readonly ConcurrentQueue<Action> jobs = new ConcurrentQueue<Action>();
         bool ended;
 
-        public override void Add(Action job) { if (!ended) jobs.Enqueue(job); }
+        public override void Add(Action job)
+        {
+            if (ended) return;
+            jobs.Enqueue(job);
+            // A job from the voice words thread (VoiceWords.cs): a phrase's
+            // words or a line about the engine. Counted, so a harness can
+            // wait for them without a clock.
+            if (Thread.CurrentThread.Name == "voice words")
+                lock (words) { WordsJobs++; Monitor.PulseAll(words); }
+        }
+
+        readonly object words = new object();
+        public int WordsJobs;
+
+        /// <summary>Until the words thread has handed over this many jobs in all, or ms pass.</summary>
+        public bool WaitWords(int jobs, int ms)
+        {
+            var spent = System.Diagnostics.Stopwatch.StartNew();
+            lock (words)
+            {
+                while (WordsJobs < jobs)
+                {
+                    int left = ms - (int)spent.ElapsedMilliseconds;
+                    if (left <= 0) return false;
+                    Monitor.Wait(words, left);
+                }
+            }
+            return true;
+        }
 
         public override void Finish(Action last)
         {

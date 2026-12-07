@@ -57,6 +57,13 @@ namespace Thornswood
             public TimeProvider Time = TimeProvider.System;
             public Func<double> Jitter = Random.Shared.NextDouble;
             public Func<Uri, IReadOnlyList<string>, CancellationToken, Task<WebSocket>> Dial = DialSocket;
+            /// <summary>
+            /// Opens the engine that turns this person's voice into words
+            /// (VoiceWords.cs), saying through its argument what it did, or
+            /// null when there is none. Voice.cs hands in the real one
+            /// (VoiceWordsEngine.Open); a harness hands in a stand-in.
+            /// </summary>
+            public Func<Action<string>, IWordsEngine> Words;
         }
 
         /// <summary>The real socket: a ClientWebSocket offering the protocols, connected.</summary>
@@ -83,6 +90,7 @@ namespace Thornswood
         readonly World world;
         readonly VoiceLoop loop;
         readonly VoiceMix mix = new VoiceMix();
+        readonly VoiceWords words;
         readonly IOpusEncoder encoder;
         readonly byte[] packet = new byte[1275];
         VoiceAudio audio;
@@ -106,6 +114,11 @@ namespace Thornswood
             encoder.UseInbandFEC = true;
             encoder.PacketLossPercent = 5;
             loop = world.Loop();
+            // The words of a phrase come from the engine's thread and go out
+            // from the loop, in order with everything else the socket says.
+            words = new VoiceWords(world.Words,
+                                   delegate (string text) { Post(delegate { Caption(text); }); },
+                                   delegate (string line) { Post(delegate { Say(line); }); });
             audioSince = Now();
             pinger = world.Time.CreateTimer(delegate { Post(Ping); }, null,
                                             TimeSpan.FromMilliseconds(PING_EVERY), TimeSpan.FromMilliseconds(PING_EVERY));
@@ -310,9 +323,13 @@ namespace Thornswood
         void Frame(float[] pcm)
         {
             if (Closing) return;
-            mix.Meter.Capture(pcm, micLive);
+            bool on = micLive;
+            mix.Meter.Capture(pcm, on);
             long n = Interlocked.Increment(ref frames);
-            if (!micLive) return;
+            // Before anything else that can return: a phrase ends when the
+            // key comes up, so the words see that frame too.
+            words.Frame(pcm, on);
+            if (!on) return;
             // Before the peers: somebody alone is told their microphone is
             // silent too, before anybody is near enough to not hear them.
             int silence = micSilence.Held(pcm);
@@ -779,9 +796,18 @@ namespace Thornswood
                     if (ws != null) ws.Peer = myPeer;
                     myProfile = cfg.ProfileId;
                     tries = 0;
+                    // A new connection knows nothing of the last one's
+                    // choices: the service says them again straight after
+                    // this (#7843), and nothing is turned into words until
+                    // it has.
+                    Words(false);
                     Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "talk"); w.WriteBoolean("on", talking); });
                     return;
                 }
+                // Whether this person's voice is shown as words (#7843, #7844):
+                // only when they turned it on in P and the service shows
+                // captions at all. See is the game's to act on, not this.
+                if (t == "captions") { Words(Truthy(m, "share") && Truthy(m, "on")); return; }
                 if (t == "peers")
                 {
                     JsonElement ice, peers;
@@ -1251,6 +1277,34 @@ namespace Thornswood
             });
         }
 
+        /*
+          Sharing on or off, said once in launcher.log each time it changes.
+          The line says nothing of what was said.
+        */
+        void Words(bool on)
+        {
+            if (on == words.Wanted) return;
+            words.Want(on);
+            if (world.Words == null && on)
+            {
+                Say("the voice service asked for this voice as words, and this launcher has no words engine, so nothing is sent");
+                return;
+            }
+            Say(on ? "voice as words: on, so each phrase said while the talk key is held goes to the voice service as words"
+                   : "voice as words: off");
+        }
+
+        /// <summary>
+        /// The words of one phrase to the voice service (#7844), and nowhere
+        /// else: not to launcher.log, not to a file. The service decides who
+        /// sees them (voice-server.js, relayCaption).
+        /// </summary>
+        void Caption(string text)
+        {
+            if (!words.Wanted || string.IsNullOrEmpty(text)) return;
+            Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "caption"); w.WriteString("text", text); });
+        }
+
         public void Ptt(bool on)
         {
             Post(delegate
@@ -1301,6 +1355,7 @@ namespace Thornswood
             loop.Finish(delegate
             {
                 audio?.Dispose();
+                words.Dispose();
                 try
                 {
                     if (retry != null) { retry.Dispose(); retry = null; }

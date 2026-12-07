@@ -197,4 +197,66 @@ namespace Thornswood
             if (thread != null) thread.Join(1000);
         }
     }
+
+    /// <summary>
+    /// The words engine (#7844), as the session's VoiceWords sees it: Open on
+    /// the words thread, Make for each phrase at 16 kHz, Dispose. It says,
+    /// as an event and as its words, how long each phrase was and how loud
+    /// 300 Hz and 7 kHz are in it (Goertzel over the whole phrase), so a
+    /// harness can tell where phrases were cut and that 48 kHz became 16 kHz
+    /// with nothing above 8 kHz folded back down (9 kHz in comes out at
+    /// 7 kHz when nothing takes it out first).
+    /// </summary>
+    sealed class WordsStandIn : IWordsEngine
+    {
+        static int made;
+
+        public static IWordsEngine Open(Action<string> say)
+        {
+            Driver.Emit(w => { w.WriteString("ev", "words"); w.WriteString("what", "open"); });
+            return new WordsStandIn();
+        }
+
+        public static IWordsEngine Refuse(Action<string> say)
+        {
+            Driver.Emit(w => { w.WriteString("ev", "words"); w.WriteString("what", "refused"); });
+            say("voice as words cannot start: the stand-in engine refuses");
+            return null;
+        }
+
+        public string Make(float[] pcm, int count)
+        {
+            int k = Interlocked.Increment(ref made);
+            double seconds = count / (double)VoiceWords.Rate;
+            double low = Level(pcm, count, 300), high = Level(pcm, count, 7000);
+            Driver.Emit(w =>
+            {
+                w.WriteString("ev", "words");
+                w.WriteString("what", "make");
+                w.WriteNumber("phrase", k);
+                w.WriteNumber("samples", count);
+                w.WriteNumber("seconds", seconds);
+                w.WriteNumber("at300", low);
+                w.WriteNumber("at7000", high);
+            });
+            return "phrase " + k + " of " + seconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " s";
+        }
+
+        static double Level(float[] pcm, int count, double hz)
+        {
+            double wv = 2 * Math.PI * hz / VoiceWords.Rate, c = 2 * Math.Cos(wv), s1 = 0, s2 = 0;
+            for (int i = 0; i < count; i++)
+            {
+                double s0 = pcm[i] + c * s1 - s2;
+                s2 = s1; s1 = s0;
+            }
+            double power = s1 * s1 + s2 * s2 - c * s1 * s2;
+            return count == 0 ? 0 : 2 * Math.Sqrt(Math.Max(0, power)) / count;
+        }
+
+        public void Dispose()
+        {
+            Driver.Emit(w => { w.WriteString("ev", "words"); w.WriteString("what", "close"); });
+        }
+    }
 }

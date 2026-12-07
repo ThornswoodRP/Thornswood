@@ -130,7 +130,10 @@ namespace Thornswood
 
             try
             {
-                session = new VoiceSession(OnSessionEvent, config);
+                // With the engine that turns this person's own voice into
+                // words, for the captions over their head (#7844): opened
+                // only once the voice service says they turned it on in P.
+                session = new VoiceSession(OnSessionEvent, config, new VoiceSession.World { Words = VoiceWordsEngine.Open });
                 Say("Voice: up, in the launcher (no browser)");
                 StartPttListener(log);
                 StartFileChannel(log);

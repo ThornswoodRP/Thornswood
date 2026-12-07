@@ -676,7 +676,8 @@ location, `gameData.profileId`, and `gameData.chooseAtMenu`. Roster asks the
 site for this account's character names and keeps them in memory.
 
 **Voice** (Voice.cs, VoiceSession.cs, VoiceAudio.cs, VoiceCom.cs,
-VoiceIce.cs, VoiceStun.cs, VoicePeer.cs, VoiceMix.cs, VoiceHrtf.cs). Proximity voice runs
+VoiceIce.cs, VoiceStun.cs, VoicePeer.cs, VoiceMix.cs, VoiceHrtf.cs, VoiceWords.cs,
+VoiceWordsEngine.cs). Proximity voice runs
 in the launcher, not in the game, and since #4823 in the launcher's own code,
 with no browser: until then it was `voice-host.html` in a hidden WebView2.
 `Voice.cs:134 Start()` makes the session at startup (row 23). VoiceSession.cs
@@ -699,6 +700,16 @@ and hears push to talk from the game plugin on a loopback port. The fifth
 word of `voice-status.txt` says the microphone is silent: held for five
 seconds with nothing over -100 dBFS in it (`MicSilence` in VoiceMeter.cs,
 #6470), and the game's indicator then reads MIC SILENT.
+Voice as words (#7844, for the captions of #4605): once the voice service
+says this person turned "Show my voice as words" on in P and captions are on
+for the server, VoiceWords.cs cuts what the microphone takes while the talk
+key is held into phrases and hands each, at 16 kHz, to the words engine on a
+thread of its own, and the session sends only the words, as
+`{ t: 'caption', text }`. The engine is whisper.cpp on the CPU
+(VoiceWordsEngine.cs, built by launcher\words), downloaded from its own
+GitHub Release the first time it is wanted into `Profile\Words` and held to
+the sha256s in the embedded `records\words-build.json`. No audio and no
+word is written anywhere.
 `Voice.cs:525 Reconfigure()` tells it which character is being played. A join
 token opens one connection and is good for two minutes (#1322), so nothing
 keeps one: the session asks for a token before every try (`PageToken()`), and

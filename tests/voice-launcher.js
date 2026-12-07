@@ -109,6 +109,7 @@ function start(opts) {
   const args = [b.dll, '--clock', opts.clock || 'real', '--wire', opts.wire || 'ws', '--log', log];
   if (opts.jitter !== undefined) { args.push('--jitter', String(opts.jitter)); }
   if (opts.tone !== undefined) { args.push('--tone', String(opts.tone)); }
+  if (opts.words !== undefined) { args.push('--words', String(opts.words)); }
   const child = cp.spawn(b.dotnet, args, { stdio: ['pipe', 'pipe', 'pipe'] });
   let err = '';
   child.stderr.on('data', (d) => { err += d; });
