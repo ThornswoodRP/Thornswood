@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Runs, before a push, the gate harnesses this branch's change can reach,
-  from main's nightly map, in a cloud container or on a PC (#5183).
+  from main's newest gate map, in a cloud container or on a PC (#5183).
 
 .DESCRIPTION
       pwsh scripts/dev/Check-Change.ps1
@@ -13,7 +13,8 @@
   learned from the shares, a round trip of six minutes and six Windows jobs
   each time. The same harnesses the shares would run can run here first.
 
-  WHAT IT RUNS. Main's newest nightly map (.github\workflows\gate-map.yml,
+  WHAT IT RUNS. Main's newest gate map (the merge queue's newest build or
+  .github\workflows\gate-map.yml's nightly trace, whichever is newer,
   fetched by scripts\dev\Gate-Map.ps1 -Fetch), the same pick the pull
   request's shares make (scripts\dev\Affected-Harnesses.js pick, from the
   traced tree to this checkout's HEAD), and those harnesses through
