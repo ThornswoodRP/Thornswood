@@ -66,7 +66,10 @@ Anybody within about 10 metres of that spot sees it under Carts left on the
 road on P, with Raid cart, and can take from it the same way until the driver
 comes back. The driver is not told while away. When they are back in the
 world they are told what was taken, without who took it, and drive on with
-the rest as before.
+the rest as before. If staff bring the cart in while they are away, they are
+told the same when they are back, and where the cart now stands
+([#8173](https://github.com/ThornswoodRP/Thornswood/issues/8173)); a driver
+in the world is told when staff bring it in.
 
 ## Staff
 
@@ -105,5 +108,7 @@ they drive, and every piece stays where it was (the part `carts` of the
 release of deleted characters). `Wipe-Saves.ps1` sets the register aside
 with the other registers that name characters.
 
-`tests/test-3158-trade-carts.js` holds all of this, and
-`game/tests/test-4677-left-cart.js` the cart a driver leaves on the road.
+`tests/test-3158-trade-carts.js` holds all of this,
+`game/tests/test-4677-left-cart.js` the cart a driver leaves on the road, and
+`game/tests/test-8173-cart-brought-in.js` what its driver is told when the
+cart is brought in before they were.

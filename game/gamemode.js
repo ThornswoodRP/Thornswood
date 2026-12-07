@@ -36866,6 +36866,17 @@ const module = { exports: {} };
   is away is told when they are back. sailing.told is the seq of the last
   take the driver has been told of, the manifest's seq when the cart left,
   so untold() is every take since, and told() moves it on.
+
+  WHEN THE JOURNEY ENDS BEFORE THEY ARE TOLD (#8173). Staff can bring in a
+  cart whose driver is away, and a driver back at the far stop can pull in
+  before the pass that tells them has run. Either way the journey ends, and
+  sailing.told with it, so what they were not told of is kept on the cart as
+  owed: [{ driver, at, staff, takes: [{ count, entry }] }], one for each
+  journey that ended with takes untold, at the stop key it came in at and
+  staff true when staff brought it in. owedTo() lists a driver's, toldOwed()
+  takes them off once said, and release() drops those of a driver who is
+  gone, since there is nobody left to tell, counting them as owed. A hold with nothing owed has no
+  owed, and a ship never has one.
 */
 
 var GOLD_BASE = 15;
@@ -36977,6 +36988,14 @@ function createTradeCargo(opts) {
       used[r] = true;
     }
     function named(p) { return p === null || party(p); }
+    function owedOk(n) {
+      return isObj(n) && Object.keys(n).length === 4 && party(n.driver) && typeof n.at === 'string' && ID_RE.test(n.at) &&
+        typeof n.staff === 'boolean' && Array.isArray(n.takes) && n.takes.length > 0 &&
+        n.takes.every(function (t) {
+          if (!isObj(t) || Object.keys(t).length !== 2 || !count(t.count) || !isObj(t.entry) || t.entry.count !== t.count) { return false; }
+          try { entryOf(t.entry); return true; } catch (e) { return false; }
+        });
+    }
     Object.keys(state.holds).forEach(function (id) {
       var h = state.holds[id];
       if (!ID_RE.test(id) || !isObj(h) || !ports[h.port] || !isObj(h.lines) || !Array.isArray(h.outs)) {
@@ -36996,6 +37015,10 @@ function createTradeCargo(opts) {
       // voyage); a cart never does.
       if (driven ? has(h, 'landed') : !has(h, 'landed') || (h.landed !== null && (!time(h.landed) || h.sailing !== null))) {
         throw new Error('Hold ' + id + '\'s landing cannot be verified.');
+      }
+      // What a driver of an ended journey is still to be told (#8173).
+      if (has(h, 'owed') && (!driven || !Array.isArray(h.owed) || !h.owed.length || !h.owed.every(owedOk))) {
+        throw new Error('What hold ' + id + ' owes its drivers cannot be verified.');
       }
       var left = {};
       var lines = Object.keys(h.lines);
@@ -37173,6 +37196,15 @@ function createTradeCargo(opts) {
         if (!same(me, h.sailing.driver)) { throw new Error('Only its driver brings a cart in.'); }
         if (now < h.sailing.arriveAt) { throw new Error('The road is not done yet.'); }
       }
+      // The journey and its told go; what its driver was not told of stays
+      // owed to them (#8173). A driver released has nobody to tell.
+      var untold = untoldOf(h);
+      if (h.sailing.driver !== null && untold.length) {
+        h.owed = (h.owed || []).concat([{
+          driver: copy(h.sailing.driver), at: h.sailing.to, staff: who === null,
+          takes: untold.map(function (u) { return { count: u.count, entry: u.entry }; })
+        }]);
+      }
       h.port = h.sailing.to;
       h.sailing = null;
       return h.port;
@@ -37307,7 +37339,7 @@ function createTradeCargo(opts) {
     function gone(p) { return !!p && (who.actor(p.actor) === true || (p.profile > 0 && who.profile(p.profile) === true)); }
     return change(state, function (s) {
       var c = { loaders: 0, recipients: 0, receivers: 0 };
-      if (driven) { c.drivers = 0; }
+      if (driven) { c.drivers = 0; c.owed = 0; }
       Object.keys(s.holds).forEach(function (id) {
         var h = s.holds[id];
         Object.keys(h.lines).forEach(function (k) {
@@ -37317,6 +37349,11 @@ function createTradeCargo(opts) {
         });
         h.outs.forEach(function (o) { if (gone(o.who)) { o.who = null; c.receivers++; } });
         if (driven && h.sailing && gone(h.sailing.driver)) { h.sailing.driver = null; c.drivers++; }
+        if (driven && h.owed) {
+          var kept = h.owed.filter(function (n) { return !gone(n.driver); });
+          c.owed += h.owed.length - kept.length;
+          if (kept.length) { h.owed = kept; } else { delete h.owed; }
+        }
       });
       return c;
     });
@@ -37376,7 +37413,9 @@ function createTradeCargo(opts) {
     taken yet. A hold not on the road, or a ship, has none.
   */
   function untold(state, id) {
-    var h = holdOf(state, id);
+    return untoldOf(holdOf(state, id));
+  }
+  function untoldOf(h) {
     if (!driven || !h.sailing) { return []; }
     return h.outs.filter(function (o) { return o.how === 'taken' && o.receipt !== null && o.seq > h.sailing.told; })
       .sort(function (a, b) { return a.seq - b.seq; })
@@ -37384,6 +37423,38 @@ function createTradeCargo(opts) {
         var e = copy(h.lines[String(o.line)].entry); e.count = o.count;
         return { seq: o.seq, count: o.count, entry: e };
       });
+  }
+
+  /*
+    What carts owe this character from journeys that ended before they were
+    told (#8173), cart by cart in name order and oldest first on each:
+    [{ cart, at, staff, takes: [{ count, entry }] }].
+  */
+  function owedTo(state, who) {
+    var me = partyOf(who, 'Who is told');
+    var out = [];
+    Object.keys(state.holds).sort().forEach(function (id) {
+      (state.holds[id].owed || []).forEach(function (n) {
+        if (same(n.driver, me)) { out.push({ cart: id, at: n.at, staff: n.staff, takes: copy(n.takes) }); }
+      });
+    });
+    return out;
+  }
+
+  /* This character has been told all a cart owes them (#8173). Answers how many were. */
+  function toldOwed(state, who) {
+    var me = partyOf(who, 'Who is told');
+    return change(state, function (s) {
+      var n = 0;
+      Object.keys(s.holds).forEach(function (id) {
+        var h = s.holds[id];
+        if (!h.owed) { return; }
+        var kept = h.owed.filter(function (o) { return !same(o.driver, me); });
+        n += h.owed.length - kept.length;
+        if (kept.length) { h.owed = kept; } else { delete h.owed; }
+      });
+      return n;
+    });
   }
 
   /* Its driver has been told of every take up to seq (#4677). Never back. */
@@ -37429,7 +37500,7 @@ function createTradeCargo(opts) {
   return {
     empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, move: move, arrive: arrive, pullIn: pullIn,
     begin: begin, finish: finish, undo: undo, release: release, aboard: aboard, save: save, parse: load_,
-    forget: forget, untold: untold, told: told,
+    forget: forget, untold: untold, told: told, owedTo: owedTo, toldOwed: toldOwed,
     uncollected: uncollected, nextUncollected: nextUncollected,
     used: function (state, id) { return inUse(holdOf(state, id)); },
     PORTS: Object.keys(ports), MAX_LINES: maxLines, DRIVEN: driven
@@ -40395,7 +40466,9 @@ const module = { exports: {} };
   cart is where its driver's character is: anyone close to that spot finds it
   under Carts left on the road on P, with Raid cart. The driver is told of a
   take as it happens while in the world; one who was away is told on coming
-  back what was taken, and drives on from there.
+  back what was taken, and drives on from there. If the journey ended while
+  they were away, staff having brought the cart in, they are told on coming
+  back what was taken and where the cart is (#8173).
 
   WHAT IT NEVER DECIDES. Prices, pay and contracts: a haul on the notice
   board (#1393) pays whoever carries goods, and a cart is how a lot of them
@@ -40634,19 +40707,35 @@ function journeys(reg) {
 */
 function awayLine(reg, cart, untold, itemName) {
   if (!untold || !untold.length) { return ''; }
-  var name = itemName || function () { return 'Goods'; };
   var s = reg.state.holds[cart] && reg.state.holds[cart].sailing;
-  var parts = untold.map(function (u) { return u.count + ' ' + name(u.entry); });
-  var list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
-  return 'While you were away, somebody took ' + list + ' from your cart. ' +
+  return 'While you were away, somebody took ' + takenList(untold, itemName) + ' from your cart. ' +
     (s ? 'The rest is still aboard, and you can drive on to ' + nameOfStop(reg.routes, s.to) + '.' : '');
+}
+
+/*
+  What a driver is told of a journey that ended before they were told what
+  was taken on it (#8173): one owed entry of the manifest's owedTo(), staff
+  true when staff brought the cart in while they were away.
+*/
+function owedLine(reg, owed, itemName) {
+  if (!owed || !owed.takes || !owed.takes.length) { return ''; }
+  var where = nameOfStop(reg.routes, owed.at);
+  return 'While you were away, somebody took ' + takenList(owed.takes, itemName) + ' from your cart. ' +
+    (owed.staff ? 'Staff brought the cart in at ' + where + ', with the rest still aboard.'
+                : 'The rest came in with you at ' + where + '.');
+}
+
+function takenList(takes, itemName) {
+  var name = itemName || function () { return 'Goods'; };
+  var parts = takes.map(function (u) { return u.count + ' ' + name(u.entry); });
+  return parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
 }
 
 module.exports = {
   GOLD_BASE: GOLD_BASE, WORD: WORD, WORDS: copy(WORDS),
   isCoin: isCoin, road: road, cartOfDriver: cartOfDriver, hasLoaded: hasLoaded,
   parse: parse, stopView: stopView, raidView: raidView, onRoad: onRoad,
-  journeys: journeys, awayLine: awayLine
+  journeys: journeys, awayLine: awayLine, owedLine: owedLine
 };
 return module.exports;
 })();
@@ -40718,11 +40807,11 @@ return module.exports;
   }
 
   function release(who) {
-    var none = { loaders: 0, recipients: 0, receivers: 0, drivers: 0 };
+    var none = { loaders: 0, recipients: 0, receivers: 0, drivers: 0, owed: 0 };
     if (unreadable || !reg) { return { counts: none, saved: false }; }
     var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
     var c = reg.ships.release(next.state, who);
-    if (!c.loaders && !c.recipients && !c.receivers && !c.drivers) { return { counts: c, saved: true }; }
+    if (!c.loaders && !c.recipients && !c.receivers && !c.drivers && !c.owed) { return { counts: c, saved: true }; }
     return { counts: c, saved: commit(next) };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('carts', release); }
@@ -40888,6 +40977,8 @@ return module.exports;
         }
         act('pullIn')(w.cart, Date.now(), me);
         clog('a cart came in at', stop);
+        // Takes they were away for and not yet told of go with the journey into owed (#8173).
+        tellOwed(actorId, me);
         return 'The cart is in.';
       }
       if (h.sailing || h.port !== stop) { throw new Error('That cart is not at this stop.'); }
@@ -40954,6 +41045,24 @@ return module.exports;
       return lines.join(' ');
     }
 
+    /*
+      Tell a driver in the world what was taken on journeys that ended
+      before they were told (#8173): staff brought the cart in while they
+      were away, or they pulled in before the pass that tells them. Marks it
+      told, then says it. Answers what was said, or ''.
+    */
+    function tellOwed(driverId, me) {
+      var owed = reg.ships.owedTo(reg.state, me);
+      if (!owed.length) { return ''; }
+      try { act('toldOwed')(me); } catch (eOwed) {
+        clog('could not mark what a driver was told of a cart brought in:', (eOwed && eOwed.message) || eOwed);
+        return '';
+      }
+      var lines = owed.map(function (o) { return TRADE_CARTS.owedLine(reg, o, H.itemName); });
+      lines.forEach(function (l) { tell(driverId, l); });
+      return lines.join(' ');
+    }
+
     function raidWord(w, actorId) {
       var s = sessions[actorId];
       var cart = raidable(actorId, s.driver);
@@ -40993,8 +41102,11 @@ return module.exports;
       if (w.verb === 'bring') {
         var h = reg.state.holds[w.cart];
         if (!h || !h.sailing) { throw new Error('That cart is not on the road.'); }
+        var driver = h.sailing.driver;
         act('pullIn')(w.cart, Date.now(), null);
         clog('staff brought a cart in at', h.sailing.to);
+        // A driver in the world hears now what was taken; one away, when back (#8173, back below).
+        if (driver && online(driver.actor)) { tellOwed(driver.actor, driver); }
         return 'The cart is in at its stop.';
       }
       return '';
@@ -41093,11 +41205,17 @@ return module.exports;
       /*
         A driver in the world is told of the takes from their cart they have
         not been told of: on the first pass that finds them back, what went
-        while they were away (#4677). Answers what was said, or ''.
+        while they were away (#4677), and from a cart staff brought in while
+        they were away, what went and where it is (#8173). Answers what was
+        said, or ''.
       */
       back: function (actorId, profileId) {
-        var cart = TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
-        return cart ? tellDriver(actorId, cart, null) : '';
+        var me = { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 };
+        // A journey that ended while they were away first (#8173), then the one they are on.
+        var said = [tellOwed(actorId, me)];
+        var cart = TRADE_CARTS.cartOfDriver(reg.state, me);
+        if (cart) { said.push(tellDriver(actorId, cart, null)); }
+        return said.filter(function (x) { return x; }).join(' ');
       },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),

@@ -39,7 +39,9 @@
   cart is where its driver's character is: anyone close to that spot finds it
   under Carts left on the road on P, with Raid cart. The driver is told of a
   take as it happens while in the world; one who was away is told on coming
-  back what was taken, and drives on from there.
+  back what was taken, and drives on from there. If the journey ended while
+  they were away, staff having brought the cart in, they are told on coming
+  back what was taken and where the cart is (#8173).
 
   WHAT IT NEVER DECIDES. Prices, pay and contracts: a haul on the notice
   board (#1393) pays whoever carries goods, and a cart is how a lot of them
@@ -278,17 +280,33 @@ function journeys(reg) {
 */
 function awayLine(reg, cart, untold, itemName) {
   if (!untold || !untold.length) { return ''; }
-  var name = itemName || function () { return 'Goods'; };
   var s = reg.state.holds[cart] && reg.state.holds[cart].sailing;
-  var parts = untold.map(function (u) { return u.count + ' ' + name(u.entry); });
-  var list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
-  return 'While you were away, somebody took ' + list + ' from your cart. ' +
+  return 'While you were away, somebody took ' + takenList(untold, itemName) + ' from your cart. ' +
     (s ? 'The rest is still aboard, and you can drive on to ' + nameOfStop(reg.routes, s.to) + '.' : '');
+}
+
+/*
+  What a driver is told of a journey that ended before they were told what
+  was taken on it (#8173): one owed entry of the manifest's owedTo(), staff
+  true when staff brought the cart in while they were away.
+*/
+function owedLine(reg, owed, itemName) {
+  if (!owed || !owed.takes || !owed.takes.length) { return ''; }
+  var where = nameOfStop(reg.routes, owed.at);
+  return 'While you were away, somebody took ' + takenList(owed.takes, itemName) + ' from your cart. ' +
+    (owed.staff ? 'Staff brought the cart in at ' + where + ', with the rest still aboard.'
+                : 'The rest came in with you at ' + where + '.');
+}
+
+function takenList(takes, itemName) {
+  var name = itemName || function () { return 'Goods'; };
+  var parts = takes.map(function (u) { return u.count + ' ' + name(u.entry); });
+  return parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
 }
 
 module.exports = {
   GOLD_BASE: GOLD_BASE, WORD: WORD, WORDS: copy(WORDS),
   isCoin: isCoin, road: road, cartOfDriver: cartOfDriver, hasLoaded: hasLoaded,
   parse: parse, stopView: stopView, raidView: raidView, onRoad: onRoad,
-  journeys: journeys, awayLine: awayLine
+  journeys: journeys, awayLine: awayLine, owedLine: owedLine
 };
