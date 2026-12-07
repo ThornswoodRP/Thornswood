@@ -73169,7 +73169,7 @@ module.exports = {
       if (!set.ok) { tell(pid, set.why + ' Nothing changed.'); return true; }
       tell(pid, 'The downed clock is ' + H.minutesWord(H.DOWN.minutes) + ' for the next person to go down. Anybody down ' +
                 'now keeps the clock they have. It is in the staff log.');
-      st.record('downminutes', pid, me, 0, '', 'the downed clock from ' + H.minutesWord(set.was) + ' to ' +
+      st.record('downminutes', pid, me, 0, '', 'from ' + H.minutesWord(set.was) + ' to ' +
                 H.minutesWord(H.DOWN.minutes), 0, { from: set.was, to: H.DOWN.minutes });
       redrawStaff();
       return true;
@@ -73197,7 +73197,7 @@ module.exports = {
       if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
       tell(whoPid, 'Staff stood you up. ' + said);
       tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
-      st.record('downup', pid, me, whoPid, name, 'stood up at ' + where, 0);
+      st.record('downup', pid, me, whoPid, name, 'at ' + where, 0);
       return true;
     }
     if (verb === 'wake') {
@@ -73207,7 +73207,7 @@ module.exports = {
       }
       tell(whoPid, 'Staff let the wake happen: you wake at the temple.');
       tell(pid, name + ' wakes at the temple. It is in the staff log.');
-      st.record('downwake', pid, me, whoPid, name, 'the wake at the temple, from ' + where, 0);
+      st.record('downwake', pid, me, whoPid, name, 'at the temple, from ' + where, 0);
       return true;
     }
     if (verb === 'hold') {
@@ -73216,14 +73216,14 @@ module.exports = {
       tell(whoPid, 'Staff are holding your clock at ' + clock(held.left) + ' while they ask what happens. Stay where you are.');
       tell(pid, name + '\'s clock is held at ' + clock(held.left) + '. Stand them up, let the wake happen, or let the clock run ' +
                 'once the question is answered. It is in the staff log.');
-      st.record('downhold', pid, me, whoPid, name, 'held the clock at ' + clock(held.left) + ', at ' + where, 0);
+      st.record('downhold', pid, me, whoPid, name, 'with ' + clock(held.left) + ' left, at ' + where, 0);
       return true;
     }
     var ran = H.runDown(them);
     if (!ran.ok) { tell(pid, name + ': ' + ran.why); redrawStaff(); return true; }
     tell(whoPid, 'Staff let your clock run again: ' + clock(ran.left) + ' until you wake at the temple.');
     tell(pid, name + '\'s clock runs again from ' + clock(ran.left) + '. It is in the staff log.');
-    st.record('downrun', pid, me, whoPid, name, 'let the clock run from ' + clock(ran.left) + ', at ' + where, 0);
+    st.record('downrun', pid, me, whoPid, name, 'from ' + clock(ran.left) + ', at ' + where, 0);
     return true;
   }
 
