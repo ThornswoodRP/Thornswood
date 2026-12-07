@@ -29,7 +29,7 @@
 // in the queue: Auto-Merge.js puts it on again after its next push, as it
 // does for any pull request the queue let go for a failed check.
 //
-// A CLAUDE BRANCH WITHOUT ITS CARD (#6392). A Claude session's pull request
+// A CLAUDE BRANCH WITHOUT ITS CARD (#6392). A Claude or Codex session's pull request
 // that changes what runs on the live box merges only on Patrick's Main card
 // for its head (scripts/ops/Auto-Merge.js, which leaves it off auto-merge).
 // Bramble turns auto-merge on once he authorizes a head, and GitHub keeps it
@@ -94,7 +94,7 @@ function cardHeld(pr, paths, scripts, comments) {
     typeof c.body === 'string' && c.body.indexOf(marker) >= 0 && CARD_SAYS.test(c.body));
   if (ok) return '';
   const named = box.slice(0, 3).join(', ') + (box.length > 3 ? ', ...' : '');
-  return '#' + pr.number + ' is a Claude session\'s branch that changes what runs on the live box (' + named +
+  return '#' + pr.number + ' is ' + AUTO_MERGE.sessionOf(pr.head.ref) + ' branch that changes what runs on the live box (' + named +
     '), and Patrick has not authorized its head, ' + head.slice(0, 7) + ', on its Main card';
 }
 

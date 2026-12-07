@@ -141,6 +141,13 @@ yes('5 a Claude session\'s, authored as Patrick, that changes a workflow, the ga
   !on5(claude(['.github/workflows/build-pr.yml'])) && !on5(claude(['scripts/vps/gate/verbs.json'])) && !on5(claude(['scripts/ops/Reset-Npcs.ps1'])) && !on5(claude(['scripts/vps/box-keys/x.json'])));
 yes('  and says it merges on Patrick\'s Main card, which Bramble opens', /a Claude session's branch that changes what runs on the live box \(\.github\/workflows\/build-pr\.yml\); it merges on Patrick's Main card, which Bramble opens/.test(judge5(claude(['.github/workflows/build-pr.yml']))[1]));
 yes('  a Claude session\'s that changes nothing the box runs goes on', on5(claude(['game/gamemode/a.ts', 'tests/test-auto-merge.js'])));
+// 7 Dec 2026 (Patrick's A on q-8078-codex-box-prs): Codex's #8078
+// (codex/7468-windhelm-throne-camera) changed Build-LastPlugin.py and was
+// taken as Patrick's own; ChatGPT's Codex lane opens with his sign-in too.
+const codex = (paths) => pr(40, { headRefName: 'codex/7468-windhelm-throne-camera', paths });
+yes('5 a Codex session\'s, authored as Patrick, that changes a verb\'s file stays off and says it is Codex\'s',
+  !on5(codex(['scripts/ops/Reset-Npcs.ps1'])) && /^a Codex session's branch that changes what runs on the live box \(scripts\/ops\/Reset-Npcs\.ps1\); it merges on Patrick's Main card, which Bramble opens$/.test(judge5(codex(['scripts/ops/Reset-Npcs.ps1']))[1]));
+yes('  a Codex session\'s that changes nothing the box runs goes on', on5(codex(['game/gamemode/a.ts'])));
 yes('  a branch whose name only starts like claude counts as Patrick\'s', on5(pr(39, { headRefName: 'claudette/x', paths: ['.github/workflows/build-pr.yml'] })));
 yes('5 one changing only what the box does not run goes on, whoever\'s it is', on5(pr(33, Object.assign({}, worker, { paths: ['scripts/ops/Auto-Merge.js', 'tests/test-auto-merge.js'] }))));
 const bot = (more) => pr(34, Object.assign({ author: { login: 'thornswood-workers' }, headRefName: 'magpie/5327-dependabot-rebase', headRefOid: 'h34' }, more || {}));
