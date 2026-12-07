@@ -193,7 +193,7 @@ Presence.cs 2
 Roster.cs 3
 Shell.cs 6
 ShellChars.cs 2
-SkyMp.cs 3
+SkyMp.cs 2
 Steam.cs 1
 SteamUpdates.cs 4
 Swap.cs 1
