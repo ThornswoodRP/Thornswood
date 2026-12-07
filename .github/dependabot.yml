@@ -46,7 +46,8 @@
 # The launcher is C# in launcher/app/Thornswood.csproj, an SDK project whose
 # libraries are PackageReference lines from nuget.org (#4823): Avalonia,
 # Avalonia.Desktop and Avalonia.Themes.Fluent for its window, with
-# Avalonia.BuildServices held out of the build (ExcludeAssets all); NLayer,
+# Avalonia.Controls.WebView for Gallery playback and Avalonia.BuildServices
+# held out of the build (ExcludeAssets all); NLayer,
 # the menu theme's MP3 decoder; System.Security.Cryptography.ProtectedData
 # for the keys the launcher keeps on the PC; Concentus, SharpSRTP and
 # BouncyCastle.Cryptography for voice; and Velopack, which installs and

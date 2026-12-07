@@ -156,6 +156,7 @@ on:
       - 'voice/voice-server.js'
       - 'voice/headlines.js'
       - 'scripts/vps/Server-Log.js'
+      - 'scripts/dev/Build-RecipeTable.ps1'
       - 'scripts/release/App-Part.ps1'
       - 'scripts/release/Build-GameFiles.ps1'
       - 'scripts/release/Build-Front.ps1'
@@ -205,8 +206,7 @@ jobs:
     outputs:
       found: ${{ steps.find.outputs.found }}
       key: ${{ steps.find.outputs.key }}
-      # The merge every job below checks out and the release names: the
-      # run's own commit, or the one a finished box build was made from.
+      # The merge every job below checks out and the release names.
       commit: ${{ steps.built.outputs.commit }}
     steps:
       - name: Check out the code
@@ -218,9 +218,8 @@ jobs:
       # box built once a merge landed during the build. Until 27 Nov that
       # run looked for main's newest key, found none and asked the box
       # again, so in a burst every finished build was thrown away and Dev
-      # waited 20 to 45 minutes. It releases the merge the box built
-      # instead (MergeRelease.ps1, Resolve-ContentBuiltCommit), and the
-      # merges after it come in the next release.
+      # waited 20 to 45 minutes. With changed inputs, release the merge the
+      # box built. With matching inputs, use the newer source and its tests.
       - name: Which merge the box built
         id: built
         shell: pwsh
@@ -236,8 +235,15 @@ jobs:
             return ([string]$status -in @('ahead', 'identical'))
           }
           try {
-            $rels = if ($env:GITHUB_EVENT_NAME -eq 'deployment_status') { @(Get-MergeReleaseList) } else { @() }
-            $r = Resolve-ContentBuiltCommit -Event $event -Head $env:GITHUB_SHA -Releases $rels -After $after
+            $rels = @()
+            $headKey = ''
+            if ($env:GITHUB_EVENT_NAME -eq 'deployment_status') {
+              $rels = @(Get-MergeReleaseList)
+              . ./scripts/mods/ContentPaths.ps1
+              $paths = (Get-ThornswoodContentPaths -Repo $PWD.Path -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+              $headKey = (Get-ThornswoodContentKey -Repo $PWD.Path -Commit $env:GITHUB_SHA -Server dev -Paths $paths).Key
+            }
+            $r = Resolve-ContentBuiltCommit -Event $event -Head $env:GITHUB_SHA -Releases $rels -After $after -HeadContentKey $headKey
           }
           catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
           Write-Host "this run releases $($r.Commit): $($r.Why)"
@@ -318,7 +324,7 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Pick and split the content checks
@@ -364,13 +370,24 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      - name: Install the libraries used by the staff bot checks
+        shell: pwsh
+        run: |
+          python -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: -r bot/requirements.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install the pinned ESLint used by the lint check
+        shell: pwsh
+        run: |
+          $cache = Join-Path ([IO.Path]::GetTempPath()) 'herald-lint'
+          npm install --prefix $cache --no-save --no-audit --no-fund --silent eslint@9.39.5
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Put .NET and NuGet's packages on the work drive
         shell: pwsh
         run: |
@@ -429,7 +446,7 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
@@ -501,6 +518,11 @@ jobs:
     # this one.
     env:
       RELEASE_SHA: ${{ needs.content.outputs.commit }}
+    # The tag it released and its Deployment to Dev, for the board below
+    # (THE BOARD). The job succeeds only once the box ran every Deployment.
+    outputs:
+      tag: ${{ steps.names.outputs.tag }}
+      dev: ${{ steps.devdeploy.outputs.id }}
     steps:
       # The whole history: the launcher's number is the time its sources last
       # changed on main (LauncherVersion.ps1), which a shallow clone cannot say.
@@ -1252,3 +1274,57 @@ jobs:
           $ids = @($env:IDS -split '\s+' | Where-Object { $_ } | ForEach-Object { [long]$_ })
           & ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id $ids -Minutes 15
           exit $LASTEXITCODE
+
+  # THE BOARD (6 Dec 2026). Every merge starts a release by itself, and a red
+  # content check or a failed step stops it before Dev gets anything. Nothing
+  # said so: after build-1.3.178 reached Dev at 2:05 PM Mountain on 6 Dec,
+  # four runs stopped on red content checks while about a dozen fixes merged,
+  # and the only sign was each run's own red mark, which nobody reads, so a
+  # stopped release looked like one nobody started. A run that went for a
+  # release (its content job ran, on main) says on the board how it ended:
+  # one "The Dev release stopped" issue while releases stop, added to by each
+  # one that does, closed by the first whose Deployment the box ran on Dev
+  # (Release-Stopped.ps1).
+  # A run whose content is still being built on the box fails nothing and
+  # releases nothing, so it says nothing; the run the box's build starts does.
+  board:
+    name: Say on the board whether the release reached Dev
+    needs: [content, checks-pick, checks, checks-linux, release]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.content.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      # This run's jobs, to name the ones that failed.
+      actions: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Put a stopped release on the board
+        if: ${{ needs.content.result == 'failure' || needs.checks-pick.result == 'failure' || needs.checks.result == 'failure' || needs.checks-linux.result == 'failure' || needs.release.result == 'failure' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          $jobs = gh api "repos/$($env:REPO)/actions/runs/$($env:GITHUB_RUN_ID)/attempts/$($env:GITHUB_RUN_ATTEMPT)/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure") | .name'
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::GitHub did not list this run''s jobs'; exit 1 }
+          ./scripts/release/Release-Stopped.ps1 -Result failure -Jobs ($jobs -join "`n")
+
+      # Only a release Dev took: a run that released nothing new for Dev
+      # (the site alone, no part changed, or a merge handed on to main's
+      # newest) leaves the issue for the release that does.
+      - name: Close it when the release reached Dev
+        if: ${{ needs.release.result == 'success' && needs.release.outputs.dev != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TAG: ${{ needs.release.outputs.tag }}
+        run: ./scripts/release/Release-Stopped.ps1 -Result success

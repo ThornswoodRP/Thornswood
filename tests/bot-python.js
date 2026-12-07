@@ -64,4 +64,25 @@ const INSTALL = process.platform === 'win32'
   ? 'py -3.12 -m pip install -r bot\\requirements.txt'
   : 'python3.12 -m pip install --user --break-system-packages --require-hashes -r bot/requirements.txt';
 
-module.exports = { find, BOT, INSTALL };
+// A data folder of this harness's own for every bot it starts. On the box one
+// bot has its data folder (bot_base.py, THORNSWOOD_BOT_DATA), and the bot
+// writes roots.pem there at every start. A harness that named none had its
+// bot write the checkout's bot folder, and the gate runs harnesses side by
+// side: on 30 Nov 2026 two of them wrote bot\roots.pem through the same
+// roots.pem.tmp at once, and one stopped at import with "[WinError 5] Access
+// is denied" (test-3147-lines and test-staff-commands, merge queue runs
+// 46543254365 and 46542558280). Made on first ask, removed when the harness
+// exits.
+const fs = require('fs');
+const os = require('os');
+let dataDir = null;
+function dataFolder() {
+  if (!dataDir) {
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-bot-data-'));
+    const made = dataDir;
+    process.on('exit', () => { try { fs.rmSync(made, { recursive: true, force: true }); } catch (e) { /* the runner's TEMP is cleared after */ } });
+  }
+  return dataDir;
+}
+
+module.exports = { find, dataFolder, BOT, INSTALL };
