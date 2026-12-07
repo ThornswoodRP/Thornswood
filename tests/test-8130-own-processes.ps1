@@ -98,10 +98,10 @@ try {
     Yes '  and then its mark finds nothing' (-not (Find-MarkedProcess $mark))
 
     # What the stand-ins did until #8130: the book said a number, and the
-    # stop ended whatever held it. Here the book's number is b's.
+    # stop ended whatever held it. Here that number is b's, held by this
+    # harness, so it can be nobody else's (#7922).
     $b = Sleeper; $started.Add($b)
-    $book = [pscustomobject]@{ Pid = $b.Id }
-    Stop-Process -Id ([int]$book.Pid) -Force -ErrorAction SilentlyContinue
+    Stop-Process -Id $b.Id -Force -ErrorAction SilentlyContinue
     Yes 'by the number alone, as the stand-ins stopped, whatever holds it is ended' ($b.WaitForExit(10000))
 } finally {
     foreach ($p in $started) { try { if (-not $p.HasExited) { $p.Kill() } } catch { } }

@@ -28,6 +28,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $L = [System.Management.Automation.Language.Parser]
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 $pwshExe = (Get-Process -Id $PID).Path
 
 $script:pass = 0; $script:fail = 0
@@ -56,7 +57,9 @@ try {
     function Send([string]$m) { $script:Sent.Add($m) }
     function Invoke-Short([string]$File, [string[]]$Words) {
         $script:Ended.Add($Words[-1])
-        Stop-Process -Id ([int]$Words[-1]) -Force -ErrorAction SilentlyContinue
+        # taskkill's /PID, while Invoke-Child still holds the child, so the
+        # number is its; stopped through a handle, by its mark (#7922).
+        Stop-MarkedProcess (Get-ProcessMark ([int]$Words[-1]))
     }
 
     function Child([string]$name, [string]$body) {
