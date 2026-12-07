@@ -2920,8 +2920,10 @@ function alertScript() {
     '    try { sp.Debug.notification(String(v.text)); } catch (e) { }',
     /*
       And the banner. Built as one string here and handed to the overlay, so
-      the page is never asked to have a function for it. JSON.stringify does
-      the quoting, which is why nothing in the text has to be escaped by hand.
+      the page is never asked to have a function for it. JSON.stringify quotes
+      the text for that string, and the page sets it as the box's textContent,
+      never its HTML, so a "<" or "&" in it (a restart reason, #4846) shows as
+      typed instead of being read as markup.
     */
     '    var body = JSON.stringify(String(v.text));',
     '    var ms = Number(v.ms) || 9000;',
@@ -2945,10 +2947,12 @@ function alertScript() {
     '      "d.style.cssText=\'position:fixed;left:0;right:0;top:30%;z-index:2147483600;" +',
     '        "text-align:center;pointer-events:none;font-family:Georgia,serif\';" +',
     '      "document.body.appendChild(d);}" +',
-    '      "d.innerHTML=\'<div style=\\\\\'display:inline-block;padding:16px 30px;" +',
+    '      "d.textContent=\'\';var b=document.createElement(\'div\');" +',
+    '      "b.style.cssText=\'display:inline-block;padding:16px 30px;" +',
     '        "max-width:62%;background:rgba(20,16,12,.92);border:2px solid " + tone + ";border-radius:10px;" +',
     '        "color:#efe6d6;font-size:28px;line-height:1.35;letter-spacing:.03em;" +',
-    '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\\\\\'>\' + " + body + " + \'</div>\';" +',
+    '        "box-shadow:0 10px 44px rgba(0,0,0,.65)\';" +',
+    '      "b.textContent=" + body + ";d.appendChild(b);" +',
     '      "d.style.display=\'\';" +',
     '      "clearTimeout(window.__tsAlertT);" +',
     '      "window.__tsAlertT=setTimeout(function(){try{d.style.display=\'none\';}catch(e){}}," + ms + ");" +',
