@@ -1206,7 +1206,7 @@ async function handle(req, res) {
   // not, which is why this is a separate door with its own list.
   if (route === '/api/gallery' && req.method === 'GET') {
     const offset = Number(url.searchParams.get('offset') || 0), limit = Number(url.searchParams.get('limit') || 24);
-    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 60) {
+    if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(limit) || limit < 1 || limit > 60) {
       return sendJson(res, 400, {error:'Use a nonnegative offset and a limit from 1 to 60.'});
     }
     return sendJson(res, 200, galleryPage(offset, limit));
