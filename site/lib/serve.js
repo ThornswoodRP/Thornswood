@@ -273,8 +273,7 @@ async function handle(req, res) {
       'application/xml; charset=utf-8');
   }
   if (req.method === 'GET' && route === '/robots.txt') {
-    return send(res, 200, fs.readFileSync(path.join(PUBLIC, 'robots.txt')), 'text/plain; charset=utf-8',
-      {'Cache-Control':'public, max-age=3600'});
+    return send(res, 200, fs.readFileSync(path.join(PUBLIC, 'robots.txt')), 'text/plain; charset=utf-8');
   }
   if (req.method === 'GET' && route === '/llms.txt') {
     const pages = ['/world','/rules','/join','/classes','/known','/help','/news','/roadmap','/privacy','/terms','/cookies','/credits'];
