@@ -55,8 +55,14 @@ const HANDS_OFF = ['WiccanDjinn', 'Jhinswife'];
 // cleared or rolled back, its check never came back in time, a rule
 // changed, or GitHub could not reach it. Every other reason (a failed
 // check, a conflict, a bad merge, taken out by hand, unknown) is its
-// owner's to answer.
-const NOT_ITS_OWN = /queue.?cleared|roll.?back|time.?out|timed out|branch.?protection|unreachable/i;
+// owner's to answer. The sweep reads the reason from the timeline's
+// RemovedFromMergeQueueEvent, which spells it in lower case with
+// underscores (checks_timed_out, failed_checks), not as the webhook does
+// (CI_TIMEOUT); each pattern takes any separator, so both match. Written
+// "timed out" with a space only, the timeline's checks_timed_out read as a
+// failed check, and #8155 sat out of the queue with every check green
+// (#8202).
+const NOT_ITS_OWN = /queue.?cleared|roll.?back|timed?.?out|branch.?protection|unreachable/i;
 
 // What runs on the live box: every workflow, the deploy gate, the two verb
 // lists, each script a verb of theirs runs and each file or folder a verb
@@ -251,7 +257,7 @@ function github(token) {
   };
 }
 
-module.exports = { judge, sweep, verbScripts, remoteScripts, boxScripts, boxFiles, REMOTE_RECORD, CHANGES_NOTHING, HANDS_OFF, OUTSIDE_LABEL, NOT_ITS_OWN, BOX_DIRS, VERB_LISTS, BOT_BRANCH, QUERY, FILES, ENABLE };
+module.exports = { CLAUDE_BRANCH_RE: CLAUDE_BRANCH, PATRICK, judge, sweep, verbScripts, remoteScripts, boxScripts, boxFiles, REMOTE_RECORD, CHANGES_NOTHING, HANDS_OFF, OUTSIDE_LABEL, NOT_ITS_OWN, BOX_DIRS, VERB_LISTS, BOT_BRANCH, QUERY, FILES, ENABLE };
 
 if (require.main === module) {
   const code = cli();

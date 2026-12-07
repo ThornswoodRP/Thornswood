@@ -40,9 +40,11 @@ const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
 const C = require(path.join(ROOT, 'tests', 'chrome-audio.js'));
 
 let pass = 0, fail = 0, skip = 0;
-// One line a check: a reason from the page (an error's stack, say) is put on
-// the check's own line, so PASS and FAIL lines stay one each.
-const oneLine = (s) => String(s).replace(/[\r\n]+/g, ' ');
+// One line per check: what the page under test said (an error's stack, say)
+// cannot start a line of its own. A line break is taken out, not turned into
+// a space: a replace of "\n" with nothing is what CodeQL counts as making a
+// value safe to log (js/log-injection), and a stack's lines start with spaces.
+const oneLine = (s) => String(s).replace(/\r/g, '').replace(/\n/g, '');
 function yes(what, cond, why) {
   what = oneLine(what); why = why ? oneLine(why) : why;
   if (cond) { pass++; console.log('PASS  ' + what); }
@@ -110,13 +112,19 @@ const OPEN = {
   'thornswood-furniture.js': 'thornswoodFurniture.setData({ open: true, rows: [] })',
   'thornswood-ship.js': "thornswoodShip.setData({ open: true, mode: 'dock', port: { key: 'solitude', name: 'Solitude docks' }, holds: [], incoming: [], charter: { may: true, why: '' }, pack: [], people: [] })",
   'thornswood-stall.js': "thornswoodStall.setData({ open: true, id: 'whiterun-6b0b6', place: 'Whiterun', free: false, mine: true, keeperHere: true, officer: false, lines: [], max: 24, said: '', pack: [{ base: '13982', nth: 0, count: 2, what: 'Iron Sword' }], found: [{ base: '13983', name: 'Leek' }], lapseDays: 14 })",
+  // The door into a dungeon (#8088): the server's view, with open, opens it.
+  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })",
   'thornswood-afk.js': 'thornswoodAfk.ask(60)'
 };
-const sources = { bridge: read(path.join(UI, 'thornswood-bridge.js')), panels: {} };
-for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = read(path.join(UI, f)); }
+// Where each script is, for the page to read itself (tests/chrome-audio.js:
+// nothing read from disk goes over the DevTools socket, CodeQL alert 334).
+const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), panels: {} };
+for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = C.fileUrl(path.join(UI, f)); }
 
 function expression() {
-  return '(' + (async function (S, OPEN) {
+  return C.readText + ';\n(' + (async function (AT, OPEN) {
+    var S = { bridge: readText(AT.bridge), panels: {} };
+    Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame() {
       return new Promise(function (ok) {
         var f = document.createElement('iframe');

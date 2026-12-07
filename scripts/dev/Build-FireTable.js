@@ -37,10 +37,12 @@
 //      id and are stonework.
 //
 //   2. THE WORKING HEAT. A forge, a skyforge and a smelter are hot, which is
-//      Patrick's line above. Those are crafting furniture markers and have no
-//      flame model of their own, so they are matched by editor id, which is
-//      the only thing that identifies them. The list of needles is in
-//      CRAFT_HEAT and each one is checked to exist.
+//      Patrick's line above. Those are crafting furniture markers whose
+//      models are not fire effects, so they are matched by editor id, which
+//      is the only thing that identifies them. The list of needles is in
+//      CRAFT_HEAT and each one is checked to exist. A forge's model draws
+//      its fire away from where the smith stands, and that fire burns like
+//      rule 1 (STATION_FIRES, #7483).
 //
 //   3. NOT WHEN IT IS OUT. Campfire01LandOff, Campfire01Off,
 //      FireplaceWood01Off and FXfireWithEmbersOut are the unlit versions of
@@ -63,7 +65,8 @@
 // and worldspace of the order, and each one found is written into the
 // gamemode's FIRE_SPOTS table under the cell or worldspace it stands in, as
 // the server's worldOrCellDesc names it: its position, its scale and whether
-// it is a flame or a working heat. The last plugin to touch a reference
+// it is a flame or a working heat. A forge adds the fire its model draws, a
+// flame (STATION_FIRES). The last plugin to touch a reference
 // decides it, as in the game: an override moves it, and one that deletes it,
 // starts it disabled or puts another base on it takes it out.
 //
@@ -166,6 +169,73 @@ const CRAFT_HEAT = [
   'CraftingNKPBlackSmithForge',
   'ThornswoodCraftingCharcoalKilnMarker'
 ];
+
+/*
+  A FORGE'S FIRE IS DRAWN BY ITS OWN MODEL, AWAY FROM ITS MARKER (#7483).
+
+  A tester wrote "skyforge dont burn" beside the Skyforge on 29 Nov. A
+  forge's marker is furniture, and its origin is where the smith stands, so
+  a craft row warms there and never burns (#2259). But the forge itself, the
+  stonework and the fire in it, is drawn by the same model, and its fire is
+  nowhere near that spot. So stepping into a forge's flames was standing in
+  no fire at all.
+
+  So a station whose model is one of these has a second spot, the fire it
+  draws, placed and turned with the reference, which burns like any other
+  flame. The smith's spot stays warmth only. Each row is that fire's place
+  in the model, x, y and z, and how large it burns beside a campfire flame
+  of scale 1 (the catch is FIRE_INSIDE times that). Read out of Skyrim's own
+  meshes on the box on 30 Nov (List-GameData ModelNodes), each the way a
+  campfire's catch is placed: at the base of the fire, under the middle of
+  its flames.
+
+  - BlacksmithForgeMarker.nif and BlacksmithForgeMarkerWR.nif each hold a
+    whole BlacksmithForge01, its Fire node at (-12.1, 170.6, 7.7) from the
+    marker, and its Flames shape's bounding sphere centred at (-2.5, 177.2,
+    26.4), radius 48.9. So x and y are the flames' middle, z the Fire node.
+  - BlackSmithingSkyforgeMarker.nif holds the same BlacksmithForge01, its
+    Fire node at the same place; its Flames shape's bounding sphere is
+    (5.1, 59.4, 21.3), radius 163.8, which takes in the whole forge and the
+    smith's spot too and so places nothing. Its forge is the same one, so
+    its row is the same.
+  - BlacksmithForge01.nif, the forge on its own, has its Fire node at its
+    origin and its Flames shape's sphere centred at (0, -10.1, 28.6),
+    radius 36.3.
+  - The size: Campfire01LandBurning.nif's burning wood, the shape its
+    flames rise from, has a bounding sphere of radius 77.1, and a campfire
+    is the flame FIRE_INSIDE was set by. 48.9 / 77.1 is 0.63, 36.3 / 77.1
+    is 0.47.
+
+  The cooking spit stands over a campfire of its own (#6722), the smelter's
+  and the kiln's coals are not a flame, and DLC2BlacksmithForge01RR.nif is
+  not in the archives the box holds, so it is unmeasured and not listed.
+*/
+const STATION_FIRES = {
+  'furniture\\blacksmithforgemarker.nif': [-2.5, 177.2, 7.7, 0.63],
+  'furniture\\blacksmithforgemarkerwr.nif': [-2.5, 177.2, 7.7, 0.63],
+  'furniture\\blacksmithingskyforgemarker.nif': [-2.5, 177.2, 7.7, 0.63],
+  'clutter\\blacksmith\\blacksmithforge01\\blacksmithforge01.nif': [0, -10.1, 0, 0.47]
+};
+
+/*
+  Where a point of a model stands in the world, for a reference at pos
+  turned by rot (radians, as DATA holds them) and drawn at scale. The same
+  turn as placedWaterAt in thornswood-front.js: the pinned CommonLib's
+  NiMatrix3::SetEulerAnglesXYZ, whose rows take a world offset into the
+  model, so a model offset goes out along those rows; a positive turn about
+  z takes +x to -y.
+*/
+function modelPointAt(pos, rot, scale, at) {
+  const sx = Math.sin(rot[0]), cx = Math.cos(rot[0]);
+  const sy = Math.sin(rot[1]), cy = Math.cos(rot[1]);
+  const sz = Math.sin(rot[2]), cz = Math.cos(rot[2]);
+  const u = [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz];
+  const v = [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz];
+  const n = [-sy, sx * cy, cx * cy];
+  return [0, 1, 2].map(function (k) {
+    return pos[k] + scale * (at[0] * u[k] + at[1] * v[k] + at[2] * n[k]);
+  });
+}
 
 // Rule 3: not when it is out.
 /*
@@ -290,10 +360,13 @@ function walk(b, start, end) {
             const key = file.toLowerCase() + ':' + local;
             if (!seen[key]) {
               seen[key] = true;
-              rows.push({
+              const row = {
                 file: file, local: '0x' + local.toString(16),
                 type: type, kind: kind, edid: s.EDID, modl: s.MODL, why: why
-              });
+              };
+              const fire = kind === 'craft' ? STATION_FIRES[s.MODL.toLowerCase()] : null;
+              if (fire) { row.fire = fire; }
+              rows.push(row);
             }
           }
         }
@@ -340,7 +413,12 @@ rows.sort(function (a, b) { return a.edid.toLowerCase() < b.edid.toLowerCase() ?
   the server answers in.
 */
 const fireKind = {};   // 'file:local' of a fire base, lower case -> 'flame' or 'craft'
-rows.forEach(function (r) { fireKind[r.file.toLowerCase() + ':' + parseInt(r.local, 16).toString(16)] = r.kind; });
+const fireAt = {};     // the same key -> the fire a station draws, STATION_FIRES
+rows.forEach(function (r) {
+  const k = r.file.toLowerCase() + ':' + parseInt(r.local, 16).toString(16);
+  fireKind[k] = r.kind;
+  if (r.fire) { fireAt[k] = r.fire; }
+});
 
 function descOf(formId, masters, self) {
   const idx = (formId >>> 24) & 0xff;
@@ -352,7 +430,9 @@ function descOf(formId, masters, self) {
 const REF_DELETED = 0x20;
 const REF_DISABLED = 0x800;
 
-const spots = {};      // reference desc -> [place, x, y, z, scale, kind]
+// reference desc -> [place, x, y, z, scale, kind], and desc + ' fire' for
+// the fire a station draws (STATION_FIRES).
+const spots = {};
 let refsRead = 0;
 
 function refSubs(rec) {
@@ -366,7 +446,11 @@ function refSubs(rec) {
     if (sub === 'XXXX') { over = rec.readUInt32LE(k); k += sz; continue; }
     if (k + sz > rec.length) { break; }
     if (sub === 'NAME' && sz >= 4) { got.NAME = rec.readUInt32LE(k); }
-    else if (sub === 'DATA' && sz >= 12) { got.DATA = [rec.readFloatLE(k), rec.readFloatLE(k + 4), rec.readFloatLE(k + 8)]; }
+    else if (sub === 'DATA' && sz >= 12) {
+      got.DATA = [rec.readFloatLE(k), rec.readFloatLE(k + 4), rec.readFloatLE(k + 8)];
+      // The turn, in radians, which places the fire a station draws.
+      got.ROT = sz >= 24 ? [rec.readFloatLE(k + 12), rec.readFloatLE(k + 16), rec.readFloatLE(k + 20)] : [0, 0, 0];
+    }
     else if (sub === 'XSCL' && sz >= 4) { got.XSCL = rec.readFloatLE(k); }
     k += sz;
   }
@@ -407,13 +491,20 @@ function walkRefs(b, start, end, masters, self, world, cell) {
         const s = refSubs(rec);
         const base = s.NAME === null ? '' : descOf(s.NAME, masters, self);
         const colon = base.indexOf(':');
-        const kind = colon > 0 ? fireKind[base.slice(colon + 1).toLowerCase() + ':' + base.slice(0, colon)] : '';
+        const fk = colon > 0 ? base.slice(colon + 1).toLowerCase() + ':' + base.slice(0, colon) : '';
+        const kind = fk ? fireKind[fk] : '';
         const place = world || cell;
+        delete spots[key + ' fire'];
         if (!kind || !s.DATA || !place || (flags & (REF_DELETED | REF_DISABLED))) {
           delete spots[key];
         } else {
           const scale = (s.XSCL && isFinite(s.XSCL) && s.XSCL > 0) ? s.XSCL : 1;
           spots[key] = [place, s.DATA[0], s.DATA[1], s.DATA[2], scale, kind];
+          const fire = fireAt[fk];
+          if (fire && s.ROT.every(isFinite)) {
+            const at = modelPointAt(s.DATA, s.ROT, scale, fire);
+            spots[key + ' fire'] = [place, at[0], at[1], at[2], scale * fire[3], 'flame'];
+          }
         }
       }
     }
@@ -437,10 +528,12 @@ for (const pl of PLUGINS) {
 const r1 = function (v) { return Math.round(v * 10) / 10; };
 const byPlace = {};
 let spotCount = 0;
+let stationFires = 0;
 Object.keys(spots).forEach(function (k) {
   const s = spots[k];
   (byPlace[s[0]] = byPlace[s[0]] || []).push([r1(s[1]), r1(s[2]), r1(s[3]), Math.round(s[4] * 100) / 100, s[5] === 'craft' ? 1 : 0]);
   spotCount++;
+  if (/ fire$/.test(k)) { stationFires++; }
 });
 const placed = {};
 Object.keys(byPlace).sort().forEach(function (p) {
@@ -454,7 +547,8 @@ if (!spotCount) { fail('no placed reference of any fire base was found, so REFR 
 console.log(PLUGINS.length + ' plugins in the order');
 console.log(scanned + ' records read, ' + rows.length + ' are lit fires, ' +
             dropped.length + ' dropped for being out');
-console.log(refsRead + ' placed references read, ' + spotCount + ' of them lit fires in ' +
+console.log(refsRead + ' placed references read, ' + (spotCount - stationFires) + ' of them lit fires, and ' +
+            stationFires + ' fires the forges among them draw, in ' +
             Object.keys(placed).length + ' cells and worldspaces');
 {
   const byFile = {};
@@ -480,7 +574,8 @@ if (process.exitCode === 1) {
           'Anything whose editor id or model ends Off or Out is dropped.',
     fires: rows,
     droppedForBeingOut: dropped.length,
-    placed: spotCount
+    placed: spotCount,
+    stationFires: stationFires
   };
   fs.writeFileSync(OUT, JSON.stringify(doc, null, 2) + '\n');
   console.log('wrote ' + OUT);

@@ -180,9 +180,11 @@ bot/data/
 /game/data/ingredients.json
 /game/data/spells.json
 /game/data/fires.json
+/game/data/tents.json
 /game/data/warmth.json
 /game/data/waters.json
 /game/plugins/thornswood-table-placed-waters.js
+/game/plugins/thornswood-table-wet-rooms.js
 /game/data/weather.json
 /game/data/worldspaces.json
 /game/data/own-worlds.json
@@ -202,6 +204,7 @@ bot/data/
 /game/data/HANGING-GAME-SPOTS.csv
 /game/data/HUNTING-SPOTS.csv
 /game/data/building-holds.json
+/game/data/town-cells.json
 /game/data/woodworking-benches.json
 /game/data/market-stalls.json
 /game/plugins/thornswood-table-stall-spots.js

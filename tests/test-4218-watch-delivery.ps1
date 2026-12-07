@@ -61,7 +61,7 @@ function Invoke-Check($S, $c) { return (Ok 'fine') }
 function Wait-Until([datetime]$t) { }
 function Send-Webhook([string]$url, [string]$text) { Add-Content -LiteralPath $env:TS4218_CALLS -Value 'post'; return $env:TS4218_SEND }
 function Say($m, $c = 'Gray') { Write-Host $m }
-$S = Read-Settings $env:TS4218_REPO ''
+$S = Read-Settings $env:TS4218_REPO
 '@
 [IO.File]::WriteAllText($child, $stub + "`n" + $runBlock + "`nexit 99`n")
 
