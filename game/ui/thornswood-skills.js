@@ -277,7 +277,7 @@
         { key: 'warrior', name: 'Warrior', desc: 'Arms, and the people who carry them.',
           subs: [{ key: 'bulwark', name: 'Bulwark', desc: 'Shields, heavy armour, holding the line' },
                  { key: 'berserker', name: 'Berserker', desc: 'Two handed, dual wield, ending the fight' }],
-          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier manoeuvres.' },
+          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier maneuvers.' },
         { key: 'mage', name: 'Mage', desc: 'Two schools of magic, and spells learned by the point.', pick: 2,
           subs: [{ key: 'destruction', name: 'Destruction' }, { key: 'restoration', name: 'Restoration' },
                  { key: 'alteration', name: 'Alteration' }, { key: 'conjuration', name: 'Conjuration' },
