@@ -110,6 +110,18 @@ is disbanded. Staff who are told the group wants to keep it hand it to
 another member first. A faction's book stays, with no owner, until
 whoever holds its Leader role next opens it.
 
+When the owner's Discord account no longer holds Business Owner (or the
+Dev role, for a business a Dev founded), the business is frozen until the
+role is back (#4305). The book, its members and its chat stay. Nobody can
+set or submit its prices, and the lists it left in the holds' boxes stop
+counting in what the traders charge, though they stay in the boxes. The
+book in J says it is frozen. Once the account holds the role again, its
+lists count again and its prices can be set as before. The game reads this
+from the same role list the site sends the door, so it follows the role
+within about half a minute, and a list the site did not send freezes
+nothing. Staff can still hand a frozen business to a member whose account
+holds the role.
+
 ## The price list
 
 Each line is a name they type, a buy price, and a sell price. A blank
