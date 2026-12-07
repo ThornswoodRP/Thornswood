@@ -378,14 +378,14 @@ namespace Thornswood
 
         /// <summary>
         /// As the game closes: when it crashed (Crash Logger wrote a crash
-        /// log since sinceLocal), the line saying so. With snapshots on at
+        /// log since sinceUtc), the line saying so. With snapshots on at
         /// Play and a snapshot beside the log, it is moved to the chosen
         /// folder and snapshot is its path, for the launcher to show and ask
         /// about. Null when it did not crash. Can take minutes when the
         /// folder is on another drive (a 9 GB copy), so the launcher calls it
         /// off the window's thread.
         /// </summary>
-        public static string AfterSession(DateTime sinceLocal, bool want, string keptIn, out string snapshot)
+        public static string AfterSession(DateTime sinceUtc, bool want, string keptIn, out string snapshot)
         {
             snapshot = null;
             try
@@ -395,8 +395,10 @@ namespace Thornswood
                 foreach (string f in Directory.GetFiles(Folder, "crash-*.log"))
                 {
                     var fi = new FileInfo(f);
-                    if (fi.LastWriteTime < sinceLocal) continue;
-                    if (log == null || fi.LastWriteTime > log.LastWriteTime) log = fi;
+                    // UTC on both sides: a log written in the hour after the
+                    // clocks go back reads as older than the Play (#4954).
+                    if (fi.LastWriteTimeUtc < sinceUtc) continue;
+                    if (log == null || fi.LastWriteTimeUtc > log.LastWriteTimeUtc) log = fi;
                 }
                 if (log == null) return null;
 

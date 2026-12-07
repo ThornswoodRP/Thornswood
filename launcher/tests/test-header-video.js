@@ -104,6 +104,7 @@ function makeWorld(o) {
   o = o || {};
   const env = {
     gone: false,
+    videoPaused: !!o.paused,
     seenNow: makeSignal(),
     playing: !!o.playing,
     page: { IsVisible: o.visible !== false },
@@ -156,6 +157,18 @@ try {
   yes('a launcher opened on a running game shows its window with the video stopped', !runs(w));
   w.playing = false; w.decide();
   yes('and the video starts when that game closes', runs(w));
+
+  // Its Pause button (#4133, WCAG 2.2.2): paused, the strip stops on the frame
+  // it is at, whatever else is true, and Play carries on.
+  w = makeWorld();
+  w.decide();
+  w.videoPaused = true; w.decide();
+  yes('paused by its button with the Play page up: the video stops (#4133)', !runs(w));
+  w.page.IsVisible = false; w.decide();
+  w.page.IsVisible = true; w.decide();
+  yes('  and another page and back does not start it while it is paused', !runs(w));
+  w.videoPaused = false; w.decide();
+  yes('  Play on the same button: it plays again', runs(w));
 
   // What Djinn measured stays as it was.
   w = makeWorld();

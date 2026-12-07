@@ -24,7 +24,7 @@ const { creditsFacts, findPageVersion, PAGES, pageSha256, PUBLIC_ORIGIN,
   publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody,
   singlePageHeading } = require('./public');
 const { gameStatus, mostOnlineFallback, seatsFull, worldFull } = require('./game');
-const { docVersion, INBOX, jsonFile, noteRules, putJson, readDoc,
+const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
   readLists, RESULTS, RULES_OK, writeDoc } = require('./store');
 const { NEWS } = require('./news');
 const newsPictures = require('../public/news-pictures');
@@ -890,6 +890,45 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true, server: srv, waiting: turn.waiting });
   }
 
+  if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o;
+    try { o = await bodyObject(req, 8000); }
+    catch (error) { passBodyFailure(error); return sendJson(res, 400, { error: 'bad json' }); }
+    const { id, profileId } = o || {};
+    const dev = route.startsWith('/dev/');
+    const name = reportLine(o && o.name, 60) || 'Somebody';
+    const deity = reportLine(o && o.deity, 60);
+    const said = reportLine(o && o.said, 600);
+    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id) ||
+        !Number.isSafeInteger(profileId) || profileId <= 0 || !deity || !said) {
+      return sendJson(res, 400, { error: 'missing prayer details' });
+    }
+    const key = 'game:' + (dev ? 'dev:' : '') + profileId;
+    const rows = jsonFile(PRAYERS, null);
+    if ((!Array.isArray(rows) && (rows !== null || fs.existsSync(PRAYERS))) ||
+        (Array.isArray(rows) && rows.some((row) => !row || typeof row.id !== 'string'))) {
+      return sendJson(res, 503, { error: 'prayer inbox unavailable' });
+    }
+    const inbox = rows || [];
+    const prior = inbox.find((row) => row.id === id);
+    if (prior) {
+      return prior.profileId === profileId && prior.dev === dev && prior.said === said
+        ? sendJson(res, 200, { ok: true })
+        : sendJson(res, 409, { error: 'prayer id already used' });
+    }
+    const now = Date.now();
+    const no = reportRefusal(key, now, 'that profile');
+    if (no) return sendJson(res, 429, { error: no.error });
+    inbox.unshift({ id, profileId, name, deity, said, at: now, dev });
+    if (!putJson(PRAYERS, trimInbox(inbox, now))) return sendJson(res, 500, { error: 'could not save' });
+    reportTaken(key, now);
+    return sendJson(res, 200, { ok: true });
+  }
+
   if ((route === '/api/report/game' || route === '/dev/api/report/game') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
@@ -1555,6 +1594,17 @@ async function handle(req, res) {
       'Content-Disposition': (inline ? 'inline' : 'attachment') +
         '; filename="' + path.basename(file) + '"'
     };
+    if (inline && kind.startsWith('video/')) {
+      // Staff preview needs the same seeking support as approved video.
+      // Use the already authorized file and keep the response uncached.
+      const video = {
+        'content-type': kind,
+        'content-disposition': upKind['Content-Disposition'],
+        'cache-control': 'no-store'
+      };
+      if (rangeReply(req, res, file, st.size, video, head)) return;
+      upKind['Accept-Ranges'] = 'bytes';
+    }
     if (head) { res.writeHead(200, upKind); return res.end(); }
     return streamFile(res, file, 200, upKind);
   }
@@ -2353,6 +2403,20 @@ async function handle(req, res) {
 
     return sendJson(res, 200, {
       ok: true,
+      /*
+        A fresh sign-in, thirty days from now (#7957). makeTicket puts a
+        fixed end in every ticket, and until this nothing ever moved it: a
+        ticket made at Connect Discord ran out thirty days later however
+        often it was used, so somebody who played every day was signed out
+        on day thirty, part way through a session when the launcher was
+        open, and Play put up the link prompt. Every yes here has just asked
+        Discord (standing above: in the server, the play role, not banned),
+        which is the whole reason the ticket has an end, so the yes hands
+        back one that runs from now and the launcher keeps it in place of
+        the old (Discord.ApplyJoinReply). A ticket nobody plays with still
+        runs out on its day, as before.
+      */
+      ticket: makeTicket(t.d, st.name || t.n),
       id: st.id,
       name: st.name || t.n,
       avatar: st.avatar || '',
@@ -2667,8 +2731,16 @@ async function handle(req, res) {
       sent, since every push carries the server's whole book. A profile id
       that is a character on both servers (made before the lists were apart)
       is two characters with two names, and the menu of each server reads
-      its own: /api/play/roster answers from books[channel]. who stays the
+      its own: /api/play/roster answers from books[channel]. who is the
       merged view staff pages name a profile by.
+
+      who is built from the books on every push (#5506), so it holds a
+      character only while some server's book does. Until then it only took
+      rows in, and a character a wipe, a reset or a restore replaced kept its
+      name, race, trade, town and last place here for ever, though the game
+      server deletes what it set aside after 30 days (privacy page, "Your
+      character"). Where both books hold a number, the server pushing now
+      names it, as before.
     */
     if (!store.books || typeof store.books !== 'object' || Array.isArray(store.books)) store.books = {};
     const book = {};
@@ -2677,16 +2749,22 @@ async function handle(req, res) {
       if (!/^\d+$/.test(pid) || refused.has(pid)) continue;
       const row = who[pid];
       if (!row || typeof row !== 'object') continue;
-      store.who[pid] = {
+      book[pid] = {
         name: String(row.name || '').slice(0, 64), race: String(row.race || '').slice(0, 32),
         female: !!row.female, trade: String(row.trade || '').slice(0, 32),
         town: String(row.town || '').slice(0, 32), where: String(row.where || '').slice(0, 80),
         at: Number(row.at) || Date.now()
       };
-      book[pid] = store.who[pid];
       n++;
     }
     store.books[srv] = book;
+    const merged = {};
+    for (const s of Object.keys(store.books)) {
+      const b = store.books[s];
+      if (s === srv || !b || typeof b !== 'object' || Array.isArray(b)) continue;
+      for (const pid of Object.keys(b)) merged[pid] = b[pid];
+    }
+    store.who = Object.assign(merged, book);
     store.at = Date.now();
     // Said, not answered ok (#4379), the economy's way below.
     if (!putJson(ROSTER, store)) return sendJson(res, 500, { error: 'could not save' });

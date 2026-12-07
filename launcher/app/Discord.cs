@@ -83,8 +83,20 @@ namespace Thornswood
         public static string Folder
         {
             get { return folder; }
-            set { folder = value; ticket = null; name = null; avatar = null; RanOut = null; }
+            set
+            {
+                lock (AccountLock)
+                {
+                    folder = value;
+                    ticket = null;
+                    name = null;
+                    avatar = null;
+                    RanOut = null;
+                }
+            }
         }
+        // Keep account writes together. Never hold this while asking the site.
+        static readonly object AccountLock = new object();
         static string folder;
         const string TicketName = "discord.txt", NameName = "discord-name.txt",
                      AvatarName = "discord-avatar.txt", DevName = "dev-allowed.txt";
@@ -124,28 +136,26 @@ namespace Thornswood
         {
             get
             {
-                // No folder yet is no answer yet: nothing is read, so nothing
-                // read from the wrong place is kept (Folder says why).
-                if (folder == null) return null;
-                if (ticket == null)
-                {
-                    // Encrypted on the disk since 1.0.197. Unprotect hands an
-                    // older plain one straight back, and the next Save writes
-                    // it down encrypted.
-                    try { ticket = File.Exists(TicketFile) ? Secrets.Unprotect(File.ReadAllText(TicketFile).Trim()) : ""; }
-                    catch { ticket = ""; }
-                }
-                if (ticket.Length == 0) return null;
-                // A ticket past its own end is no sign-in. The site's makeTicket
-                // gives every one thirty days and the site refuses it after
-                // that, at the door and for a voice token alike; this said
-                // linked regardless, so a copy whose sign-in had run out was
-                // never offered Connect Discord again, and voice logged
-                // "does not own profile" every half minute (One, 8 Nov).
-                DateTime? end = RunsOut(ticket);
-                if (end.HasValue && end.Value <= DateTime.UtcNow) { RanOut = end; return null; }
-                return ticket;
+                lock (AccountLock) return CurrentTicket();
             }
+        }
+
+        static string CurrentTicket()
+        {
+            // Wait for the install's Profile folder before reading its link.
+            if (folder == null) return null;
+            if (ticket == null)
+            {
+                // Unprotect also reads tickets saved before encryption.
+                try { ticket = File.Exists(TicketFile) ? Secrets.Unprotect(File.ReadAllText(TicketFile).Trim()) : ""; }
+                catch { ticket = ""; }
+            }
+            if (ticket.Length == 0) return null;
+            // Match the site's expiry so the launcher can explain the link prompt.
+            DateTime? end = RunsOut(ticket);
+            RanOut = end.HasValue && end.Value <= DateTime.UtcNow ? end : null;
+            if (RanOut.HasValue) return null;
+            return ticket;
         }
 
         /// <summary>
@@ -203,10 +213,13 @@ namespace Thornswood
         /// </summary>
         public static string NotLinked()
         {
-            if (Ticket == null && RanOut.HasValue)
-                return "The Discord sign-in on this PC ran out on " + RanOut.Value.ToLocalTime().ToString("d MMMM", CultureInfo.InvariantCulture) +
-                       " (a sign-in lasts 30 days). Press Connect Discord to sign in again.";
-            return "This copy is not linked to a Discord account yet.";
+            lock (AccountLock)
+            {
+                if (CurrentTicket() == null && RanOut.HasValue)
+                    return "The Discord sign-in on this PC ran out on " + RanOut.Value.ToLocalTime().ToString("d MMMM", CultureInfo.InvariantCulture) +
+                           " (a sign-in runs out 30 days after the last Play). Press Connect Discord to sign in again.";
+                return "This copy is not linked to a Discord account yet.";
+            }
         }
         /// <summary>
         /// Discord avatar hash last saved for this ticket, or "" when unknown.
@@ -357,19 +370,18 @@ namespace Thornswood
 
         public static void Forget()
         {
-            foreach (string f in AccountFiles(Folder))
+            lock (AccountLock)
             {
-                try { if (File.Exists(f)) File.Delete(f); }
-                catch (Exception ex) { Swallow.Note("Discord.Forget, " + Path.GetFileName(f), ex); }
+                foreach (string f in AccountFiles(Folder))
+                {
+                    try { if (File.Exists(f)) File.Delete(f); }
+                    catch (Exception ex) { Swallow.Note("Discord.Forget, " + Path.GetFileName(f), ex); }
+                }
+                ticket = ""; name = ""; avatar = ""; RanOut = null;
             }
-            ticket = ""; name = ""; avatar = "";
         }
 
-        static void Save(string t, string who)
-        {
-            Save(t, who, Avatar);
-        }
-
+        // Both callers hold AccountLock until the account files are updated.
         static void Save(string t, string who, string pic)
         {
             // Only a real Discord hash is kept. Empty or junk must not leave a
@@ -550,7 +562,7 @@ namespace Thornswood
                 return;
             }
 
-            Save(gotTicket, gotName, gotAvatar);
+            lock (AccountLock) Save(gotTicket, gotName, gotAvatar);
             if (onDone != null) onDone(true, gotName ?? "");
         }
 
@@ -598,25 +610,43 @@ namespace Thornswood
         /// </summary>
         public static Standing Join(int profileId)
         {
-            var st = new Standing();
-            if (!Linked)
+            string askedTicket, askedFolder;
+            lock (AccountLock)
             {
-                st.Why = "link";
-                st.Message = NotLinked();
-                return st;
+                askedTicket = CurrentTicket();
+                if (askedTicket == null) return LinkNeeded();
+                askedFolder = Folder;
             }
             int pid = profileId;
             // The sessions of the crash snapshots kept on this PC, so the
             // answer can say which of those crashes staff have looked at
             // (#2319, CrashDump.Tidy).
             string held = CrashDump.HeldSessions();
-            string body = "{\"ticket\":\"" + Escape(Ticket) + "\"" +
+            string body = "{\"ticket\":\"" + Escape(askedTicket) + "\"" +
                           (pid > 0 ? ",\"profileId\":" + pid : "") +
                           (string.IsNullOrEmpty(Channel) ? "" : ",\"channel\":\"" + Escape(Channel) + "\"") +
                           (held.Length > 0 ? ",\"snapshots\":\"" + Escape(held) + "\"" : "") + "}";
             string reply;
             int code = PostJson(Site + "/api/play/join", body, out reply);
 
+            lock (AccountLock)
+            {
+                string current = CurrentTicket();
+                if (current == null) return LinkNeeded();
+                if (Folder != askedFolder || current != askedTicket)
+                    return new Standing { Why = "changed", Message = "Your Discord link changed while checking in. Try again." };
+                return ApplyJoinReply(code, reply, askedTicket);
+            }
+        }
+
+        static Standing LinkNeeded()
+        {
+            return new Standing { Why = "link", Message = NotLinked() };
+        }
+
+        static Standing ApplyJoinReply(int code, string reply, string askedTicket)
+        {
+            var st = new Standing();
             if (code == 0)
             {
                 // The site could not be reached. Say so honestly rather than
@@ -644,11 +674,36 @@ namespace Thornswood
             // have marked looked at, whose snapshots Tidy may now delete.
             if (st.Ok && reply.Contains("\"lookedAt\"")) CrashDump.NoteLookedAt(Field(reply, "lookedAt"));
 
-            if (st.Ok && st.Name.Length > 0 && st.Name != Name) Save(Ticket, st.Name);
+            // A yes carries a fresh ticket that runs thirty days from now
+            // (#7957). Without it the ticket made at Connect Discord ran out
+            // thirty days later however often it was used, and a launcher
+            // left open across that day went from linked to Connect Discord
+            // part way through a session. Kept only when it is the same
+            // account's and runs longer than the one asked with.
+            string keep = st.Ok ? Renewed(askedTicket, Field(reply, "ticket")) : askedTicket;
+            bool newName = st.Ok && st.Name.Length > 0 && st.Name != Name;
+            if (keep != askedTicket || newName) Save(keep, newName ? st.Name : Name, Avatar);
             string av = Field(reply, "avatar");
             if (st.Ok && av.Length > 0 && av != Avatar) NoteAvatar(av);
             if (!st.Ok && st.Message.Length == 0) st.Message = "Not allowed in.";
             return st;
+        }
+
+        /// <summary>
+        /// The ticket to keep after a yes: fresh when the site handed back
+        /// one for the same Discord account that runs out later than asked,
+        /// asked otherwise. A reply that names another account, no end, or
+        /// an earlier one changes nothing; the site checks the signature on
+        /// every call, so nothing here decides who is let in.
+        /// </summary>
+        internal static string Renewed(string asked, string fresh)
+        {
+            if (string.IsNullOrEmpty(fresh) || fresh == asked) return asked;
+            string id = AccountIdOf(asked);
+            if (id.Length == 0 || AccountIdOf(fresh) != id) return asked;
+            DateTime? was = RunsOut(asked), now = RunsOut(fresh);
+            if (!now.HasValue || (was.HasValue && now.Value <= was.Value)) return asked;
+            return fresh;
         }
 
         /// <summary>

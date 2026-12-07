@@ -202,6 +202,7 @@ bot/data/
 /game/data/HANGING-GAME-SPOTS.csv
 /game/data/HUNTING-SPOTS.csv
 /game/data/building-holds.json
+/game/data/town-cells.json
 /game/data/woodworking-benches.json
 /game/data/market-stalls.json
 /game/plugins/thornswood-table-stall-spots.js

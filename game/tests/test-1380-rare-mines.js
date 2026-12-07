@@ -129,7 +129,7 @@ function world(opts) {
     toolIdIn: function () { return 1; },
     miningGone: function () { return false; },
     MINE_MOST: 60,
-    stillAt: function () { return true; },
+    withinResourceReach: function () { return true; },
     notify: function (a, m) { said.push(m); },
     say: function () {},
     addItem: function (a, item, n) {

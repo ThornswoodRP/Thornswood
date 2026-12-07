@@ -4,11 +4,11 @@ const fs=require('fs'),path=require('path'),os=require('os'),Module=require('mod
 const file=path.join(__dirname,'test-4901-pack-first.js'),source=fs.readFileSync(file,'utf8'),end=source.indexOf('MOVES.forEach(function (m)');
 assert(end>0);const fixture=new Module(file,module);fixture.filename=file;fixture.paths=Module._nodeModulePaths(__dirname);
 const prefix=source.slice(0,end).replace("path.join(REPO_DIR, 'game', 'gamemode.js')","process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')");
-fixture._compile(prefix+'\nmodule.exports={folder,engine,boot,inDir,settle,register,ALICE,GOLD,HOLD,temps};',file);
+fixture._compile(prefix+'\nmodule.exports={folder,engine,boot,inDir,settle,register,ALICE,LYDIA_PID,GOLD,HOLD,temps};',file);
 const h=fixture.exports;let pass=0,fail=0;
 function yes(name,ok){console.log((ok?'PASS ':'FAIL ')+name);ok?pass++:fail++;}
 function receipt(W){return W.boardSubmissions?.(h.ALICE.a,h.ALICE.pid)?.results||[];}
-function submit(dir,W,kind,id){const o=W.boardSubmissions?.(h.ALICE.a,h.ALICE.pid)?.owner,owner=o&&[o.profileId,o.actorDesc,o.runtime];h.inDir(dir,()=>W.submitBoard?.(kind==='letter'?['letter',id,h.HOLD,owner,'Lydia','SEALED-RESTART']:['haul',id,h.HOLD,owner,'50','riften','a crate of mead'],h.ALICE.a,h.ALICE.pid,()=>{}));}
+function submit(dir,W,kind,id){const o=W.boardSubmissions?.(h.ALICE.a,h.ALICE.pid)?.owner,owner=o&&[o.profileId,o.actorDesc,o.runtime];h.inDir(dir,()=>W.submitBoard?.(kind==='letter'?['letter',id,h.HOLD,owner,h.LYDIA_PID,'SEALED-RESTART']:['haul',id,h.HOLD,owner,'50','riften','a crate of mead'],h.ALICE.a,h.ALICE.pid,()=>{}));}
 try{
  for(const kind of ['letter','haul'])for(const stage of ['before-pack-save','after-pack-save','after-register-save']){
   const dir=h.folder(),e=h.engine(),W=h.boot(dir,e),id=(kind==='letter'?'a':'b').repeat(32);
