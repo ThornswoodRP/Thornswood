@@ -657,6 +657,17 @@ return module.exports;
       driving: function (actorId, profileId) {
         return !!TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
       },
+      // Everybody driving a cart now, as "actor:profile" -> true, worked out
+      // once a pass for every Near you list instead of once a pair (#5283).
+      drivers: function () {
+        var out = {}, holds = (reg.state && reg.state.holds) || {};
+        for (var id in holds) {
+          if (!Object.prototype.hasOwnProperty.call(holds, id)) { continue; }
+          var d = holds[id] && holds[id].sailing && holds[id].sailing.driver;
+          if (d && d.actor && d.profile) { out[(Number(d.actor) >>> 0) + ':' + Number(d.profile)] = true; }
+        }
+        return out;
+      },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),
       activated: activated, command: command,

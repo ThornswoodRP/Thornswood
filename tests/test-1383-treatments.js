@@ -768,7 +768,7 @@ yes('the inventory line is up only while there is something to tend, and its key
 }
 yes('the server tells the look prompt t for somebody with a wound to tend',
     /if \(them\.care\) \{ w\[them\.id\.toString\(16\)\]\.t = 1; \}/.test(src) &&
-    /care = !!\(g\.__thornswoodHurt && g\.__thornswoodHurt\.careOf && g\.__thornswoodHurt\.careOf\(id\)\)/.test(src));
+    /g\.__thornswoodHurt\.lookOf\(id\)[\s\S]{0,80}care = !!look\.care;/.test(src));
 {
   const wordsLine = /^const WORDS = (\[[\s\S]*?\]);$/m.exec(src);
   const playerLine = /^const PLAYER_WORDS = (\[[\s\S]*?\]);$/m.exec(src);

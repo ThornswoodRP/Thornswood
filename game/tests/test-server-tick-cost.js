@@ -41,6 +41,10 @@
 // owner and the people it is shared with on the next pass, and nothing but the
 // social block's write() sets the record.
 //
+// Issue #5283: the fire tick and the social tick read where each person stands
+// once a pass, the social tick reads each injury record once, and who drives a
+// trade cart is worked out once a pass for every Near you list.
+//
 // Read only. Nothing leaves the machine: http is a fake that records bodies.
 // Files the gamemode writes (online.json and the like) land in a scratch
 // folder, TICK_TMP or the system temp folder.
@@ -393,6 +397,10 @@ console.log('');
 // feed read who everybody is five times a second. Fixed, and measured on the
 // clock above (timers that act once a second or a minute now count as often
 // as they do on the server): PEOPLE=5 224/s, 20 844/s, 50 2084/s.
+// Issue #5283, 7 Dec 2026: main had grown back to 282, 1065 and 2632. The fire
+// tick read where somebody stands four times a pass, and the social tick read
+// it three times (the Near you list, the party list, the board panel) and the
+// injury record twice. Each is read once a pass now: 235, 877 and 2162.
 const workSec = totalReads + totalSets, workBound = 45 * PEOPLE + 20;
 console.log('  (share of a core is wall time, shown only: ' + total.toFixed(2) + '%)');
 yes('the whole of the gamemode\'s timers make at most ' + workBound + ' engine reads and sets a second with ' +
@@ -458,6 +466,19 @@ function rowFor(n) {
   return live.filter(function (r) { return nameOf(r) === n; })[0];
 }
 
+// ------------------------------------------------------------- the fire tick
+// #5283: each of the fire tick's four measures (the fire, the HUD's square,
+// the band somebody moves in, the tent) read where they stand by itself:
+// four positions and four cells a person, every second.
+const fire = rowFor('fireTick');
+yes('the fire tick is found', !!fire);
+if (fire) {
+  passOf(fire);
+  const f = passOf(fire);
+  yes('the fire tick reads where each person stands once a pass (' + (f.pos || 0) + ' positions, ' +
+      (f.worldOrCellDesc || 0) + ' cells for ' + PEOPLE + ')', (f.pos || 0) <= PEOPLE && (f.worldOrCellDesc || 0) <= PEOPLE);
+}
+
 // ----------------------------------------------------------- the social tick
 // The costliest timer before #385: every person's panel asked the engine for
 // every other person's name, profile id and journals, each pass.
@@ -474,6 +495,26 @@ if (social) {
   yes('a pass where nobody\'s record changed reads nobody\'s social record, journals and all (' +
       (r.thornswoodSocial || 0) + ' for ' + PEOPLE + ' with ' + JOURNALS.join(',') + ')', (r.thornswoodSocial || 0) === 0);
   yes('and the online list once (' + (r.onlinePlayers || 0) + ')', (r.onlinePlayers || 0) <= 1);
+  // #5283: the Near you list, the party list and the notice board panel each
+  // read where everybody stands, and the look prompt read the injury record
+  // once for the scar and once for the care: three of each a person a pass.
+  yes('it reads where each person stands once a pass (' + (r.pos || 0) + ' positions, ' +
+      (r.worldOrCellDesc || 0) + ' cells for ' + PEOPLE + ')', (r.pos || 0) <= PEOPLE && (r.worldOrCellDesc || 0) <= PEOPLE);
+  yes('and each injury record once (' + (r.thornswoodHurt || 0) + ')', (r.thornswoodHurt || 0) <= PEOPLE);
+  // #5283: who drives a trade cart was worked out again for every pair on
+  // every Near you list; it is worked out once a pass.
+  const carts = sandbox.__thornswoodTradeCarts;
+  let driversAsked = 0, drivingAsked = 0, nearRows = 0;
+  if (carts) {
+    const drivers0 = carts.drivers, driving0 = carts.driving;
+    carts.drivers = function () { driversAsked++; return drivers0.apply(this, arguments); };
+    carts.driving = function () { drivingAsked++; return driving0.apply(this, arguments); };
+    try { passOf(social); } finally { carts.drivers = drivers0; carts.driving = driving0; }
+    ids.forEach(function (a) { const n = mpBase.get(a, 'thornswoodNear'); nearRows += Object.keys((n && n.w) || {}).length; });
+  }
+  yes('who drives a cart is worked out once a pass, not once for each of the ' + nearRows +
+      ' rows on the Near you lists (' + driversAsked + ' lists, ' + drivingAsked + ' single asks)',
+      !!carts && nearRows > 0 && driversAsked === 1 && drivingAsked === 0);
   const t = byName('socialTick');
   yes('its engine reads a second stay under ten a person (' + Math.round(t.readsSec) + ' for ' + PEOPLE + ')',
       t.readsSec < PEOPLE * 10);
