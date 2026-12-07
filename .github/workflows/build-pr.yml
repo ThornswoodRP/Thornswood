@@ -717,6 +717,15 @@ jobs:
           & python tests/test-6712-cell-flags.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the hunt drop reader
+        shell: pwsh
+        run: |
+          # Issue #4649: scripts/dev/List-HuntDrops.py, which says where an item
+          # comes from and what every animal's death item holds, chances and all,
+          # read against small plugins it builds.
+          & python tests/test-4649-hunt-drops.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check the model node reader
         shell: pwsh
         run: |
