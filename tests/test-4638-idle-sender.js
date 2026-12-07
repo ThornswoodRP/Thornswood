@@ -67,7 +67,9 @@ const settle = () => new Promise((r) => setImmediate(r));
 async function settled() { for (let i = 0; i < 10; i++) await settle(); }
 
 /* The page loaded fresh. mic.give() hands it the microphone it asked for. */
-function page() {
+function page(opts) {
+  opts = opts || {};
+  const said = [];
   const made = [];
   const track = { kind: 'audio', label: 'Fake microphone', enabled: true, stop: function () { } };
   const stream = { getAudioTracks: function () { return [track]; }, getTracks: function () { return [track]; } };
@@ -78,6 +80,7 @@ function page() {
     this.senders = [];
   }
   FakePc.prototype.addTrack = function (t) {
+    if (opts.addTrackThrows) throw new Error('addTrack refused');
     // An RTCRtpSender as far as the page leans on it: the track it carries,
     // and replaceTrack, which changes that and resolves.
     const s = { track: t, calls: [], replaceTrack: function (x) { this.calls.push(x); this.track = x; return Promise.resolve(); } };
@@ -104,7 +107,7 @@ function page() {
   const el = function () {
     return { style: {}, appendChild: function () { }, setAttribute: function () { } };
   };
-  const win = { thornswoodNet: net, skyrimPlatform: { sendMessage: function () { } }, AudioContext: FakeAudio };
+  const win = { thornswoodNet: net, skyrimPlatform: { sendMessage: function (k, line) { said.push(line); } }, AudioContext: FakeAudio };
   const sandbox = {
     window: win,
     document: { getElementById: function () { return null; }, createElement: el,
@@ -127,7 +130,7 @@ function page() {
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox);
   function serve(m) { listeners.slice().forEach(function (fn) { fn(m); }); }
-  return { V: win.thornswoodVoice, made: made, track: track, serve: serve,
+  return { V: win.thornswoodVoice, made: made, track: track, serve: serve, said: said,
            giveMic: async function () { if (give) give(); await settled(); } };
 }
 
@@ -202,6 +205,21 @@ const sender = (p) => (p.made[0] && p.made[0].senders[0]) || null;
     const s = sender(p);
     yes('6 with the microphone always open the sender carries it throughout', !!s && s.track === p.track && s.calls.length === 0,
         s && s.calls.length);
+  }
+
+  // ------------------- the microphone arrives, and a connection refuses it
+  {
+    // When addTrack throws there, that connection never gets a sender and
+    // sendMic has nothing to act on for the rest of the session. It used to
+    // be caught and dropped, so nothing said so.
+    const p = page({ addTrackThrows: true });
+    p.V.configure({ host: 'voice.test', port: 7789, profileId: 100, name: 'Me', pushToTalk: true, microphone: true });
+    p.serve(ROOM);
+    await settled();
+    await p.giveMic();
+    const line = p.said.find((l) => /could not give the microphone to/.test(l)) || '';
+    yes('7 a connection that refuses the late microphone is said, naming who will not hear you',
+        /^mic \| could not give the microphone to Sera, so they will not hear you: addTrack refused$/.test(line), p.said);
   }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');

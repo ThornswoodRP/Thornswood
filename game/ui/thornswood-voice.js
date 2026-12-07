@@ -645,8 +645,14 @@
       applyMic();
       connect();
       conns.forEach(function (rec) {
+        // A connection made before the microphone arrived gets its sender
+        // here. If addTrack throws, that connection never carries this voice
+        // and sendMic has nothing to act on later, so it is said, by name.
         try { mic.getAudioTracks().forEach(function (tr) { carryMic(rec, tr); }); }
-        catch (e) { }
+        catch (e) {
+          report('mic', 'could not give the microphone to ' + (rec.name || 'somebody') +
+                        ', so they will not hear you: ' + (e && e.message ? e.message : e));
+        }
       });
       draw();
     }
