@@ -410,7 +410,8 @@ namespace Thornswood
             Discord.Channel = cfg.Channel;
             // The person's launcher choices are kept with their Discord account
             // (#5939), so they come down before the window is drawn in them.
-            // Four seconds at most: the window waits on it.
+            // Four seconds at most: the window waits on it, and a window says
+            // so meanwhile (TakeSettings, #7152, #8483).
             string tookSettings = null;
             Config.Saved = YourSettings.Noted;
             try { tookSettings = Pump(TakeSettings(setup, () => YourSettings.TakeLauncher(cfg, 4000), Discord.Linked)); }
@@ -722,9 +723,9 @@ namespace Thornswood
                 });
             }
             win.Show();
-            // The install window stayed up until now, saying what the launcher
-            // was doing (#7152).
-            if (setup != null) setup.LetGo();
+            // The install window or the start window stayed up until now,
+            // saying what the launcher was doing (#7152, #8483).
+            OwnWindowUp();
             Dispatcher.UIThread.MainLoop(closed.Token);
 
             StopLauncherPoll(); Voice.Stop(); try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); } try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); }

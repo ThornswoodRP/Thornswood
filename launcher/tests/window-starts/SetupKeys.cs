@@ -243,6 +243,49 @@ namespace Thornswood.Tests
                     throw new InvalidOperationException("while the site was slow the window said \"" + (said ?? "nothing") + "\"");
                 if (!spinning) throw new InvalidOperationException("the bar did not show the wait");
             });
+            Check("an ordinary start shows the start window while it fetches the settings, and it goes once the launcher's window is up (#8483)", () =>
+            {
+                Type shell = typeof(App).Assembly.GetType("Thornswood.Shell", true);
+                MethodInfo take = shell.GetMethod("TakeSettings", BindingFlags.Static | BindingFlags.NonPublic);
+                MethodInfo pump = shell.GetMethod("Pump", BindingFlags.Static | BindingFlags.NonPublic).MakeGenericMethod(typeof(string));
+                MethodInfo up = shell.GetMethod("OwnWindowUp", BindingFlags.Static | BindingFlags.NonPublic);
+                FieldInfo standIn = shell.GetField("standIn", BindingFlags.Static | BindingFlags.NonPublic);
+                if (up == null || standIn == null) throw new InvalidOperationException("Shell has no OwnWindowUp or standIn");
+                // Not linked: no site, so no window.
+                var straight = (Task<string>)take.Invoke(null, new object[] { null, (Func<string>)(() => null), false });
+                if (!straight.IsCompleted || standIn.GetValue(null) != null) throw new InvalidOperationException("an unlinked start put a window up or did not fetch straight away");
+                // Linked: the stand-in site answers only after the start
+                // window has been read from the window's own thread.
+                string said = null, title = null;
+                bool shown = false, spinning = false, offThread = false;
+                Func<string> slowSite = () =>
+                {
+                    offThread = !Dispatcher.UIThread.CheckAccess();
+                    Dispatcher.UIThread.Invoke(() =>
+                    {
+                        var start = standIn.GetValue(null) as Window;
+                        if (start == null || start.GetType().Name != "StartWindow") return;
+                        shown = start.IsVisible;
+                        title = start.Title;
+                        said = start.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).FirstOrDefault(t => t != null && t.Length > 0);
+                        ProgressBar bar = start.GetVisualDescendants().OfType<ProgressBar>().FirstOrDefault();
+                        spinning = bar != null && bar.IsEffectivelyVisible && bar.IsIndeterminate;
+                    });
+                    return null;
+                };
+                pump.Invoke(null, new object[] { take.Invoke(null, new object[] { null, slowSite, true }) });
+                if (!offThread) throw new InvalidOperationException("the fetch ran on the window's thread, so the start window could not draw while it waited");
+                if (!shown) throw new InvalidOperationException("no start window was on screen while the site was slow");
+                if (title != "Thornswood") throw new InvalidOperationException("the start window is titled \"" + title + "\"");
+                if (said == null || !said.Contains("Fetching your launcher settings from thornswood.net"))
+                    throw new InvalidOperationException("while the site was slow the start window said \"" + (said ?? "nothing") + "\"");
+                if (!spinning) throw new InvalidOperationException("the start window's bar did not show the wait");
+                var left = (Window)standIn.GetValue(null);
+                up.Invoke(null, null);
+                Settle(left);
+                if (left.IsVisible) throw new InvalidOperationException("the start window stayed up after the launcher's window was");
+                if (standIn.GetValue(null) != null) throw new InvalidOperationException("OwnWindowUp kept the start window");
+            });
             Check("once the launcher's window is up, it lets the install window go", () =>
             {
                 if (w == null) throw new InvalidOperationException("the window is not up");

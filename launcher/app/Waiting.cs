@@ -127,25 +127,53 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The account's launcher choices, fetched before the window is drawn.
-        /// Straight after an install (#7152) the install window is still up,
-        /// so it says it is fetching them from the site, and the fetch runs
-        /// off this thread: Shell.Run pumps the task, so that window keeps
-        /// drawing while it waits. Otherwise the fetch runs here and the task
-        /// is done when this returns. Only a linked copy asks the site
-        /// anything (YourSettings.TakeLauncher).
+        /// The window on screen until the launcher's own is: the install
+        /// window straight after an install (#7152), or the start window
+        /// while an ordinary start fetches the settings (#8483).
+        /// </summary>
+        static Window standIn;
+
+        /// <summary>
+        /// The account's launcher choices, fetched before the window is drawn
+        /// in them (#5939), which can take up to four seconds. While a linked
+        /// copy waits on the site, a window says so: the install window,
+        /// still up straight after an install (#7152), or else the start
+        /// window (#8483). The fetch then runs off this thread and Shell.Run
+        /// pumps the task, so that window keeps drawing. Otherwise the fetch
+        /// runs here and the task is done when this returns. Only a linked
+        /// copy asks the site anything (YourSettings.TakeLauncher).
+        /// OwnWindowUp closes the window once the launcher's own is shown.
         /// </summary>
         static Task<string> TakeSettings(InstallWindow setup, Func<string> fetch, bool linked)
         {
-            if (setup == null || !linked) return Task.FromResult(fetch());
-            setup.Fetching();
+            standIn = setup;
+            if (!linked) return Task.FromResult(fetch());
+            if (setup != null) setup.Fetching();
+            else
+            {
+                var start = new StartWindow();
+                start.Show();
+                standIn = start;
+            }
             return Task.Run(fetch);
         }
 
         /// <summary>
+        /// The launcher's own window is on screen: the window that stood in
+        /// for it goes (TakeSettings).
+        /// </summary>
+        static void OwnWindowUp()
+        {
+            Window w = standIn;
+            standIn = null;
+            if (w is InstallWindow setup) setup.LetGo();
+            else if (w != null) w.Close();
+        }
+
+        /// <summary>
         /// The answer of the install window at the first start (Shell.Run),
-        /// and the site's answer for the launcher settings while the install
-        /// window says it is fetching them (TakeSettings, #7152), before the
+        /// and the site's answer for the launcher settings while a window says
+        /// it is fetching them (TakeSettings, #7152, #8483), before the
         /// launcher's own window and loop exist: this runs the
         /// application's message loop until the task is done, then Run carries
         /// on from the next line. Nothing else is running a loop then, so this

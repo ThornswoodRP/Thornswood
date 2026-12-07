@@ -516,7 +516,7 @@ namespace Thornswood
         }
 
         /// <summary>The emblem, compiled into the launcher as a resource.</summary>
-        static Bitmap Emblem()
+        internal static Bitmap Emblem()
         {
             using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("logo.png"))
                 return s == null ? null : new Bitmap(s);
