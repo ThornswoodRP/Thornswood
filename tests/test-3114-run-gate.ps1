@@ -170,6 +170,13 @@ exit 0
     Yes '  which no harness gets' ($r.Asked -and -not $r.Asked.Token)
     $r = Invoke-Gate 'pull_request' 'github-hosted'
     Yes 'and so does one on GitHub''s hosted runner' ($r.Asked -and $r.Asked.Only -eq 'test-a.js test-c.js' -and -not $r.Whole)
+    # #5961 (7 Dec 2026): the merge queue's run picks the same way. Its whole
+    # gate for every entry filled the org's 60 hosted runners, and its builds
+    # passed the ruleset's 30 minute limit and were built again.
+    $r = Invoke-Gate 'merge_group' 'github-hosted'
+    Yes 'the merge queue''s run runs what its change reaches too, and does not say whole (#5961)' ($r.Code -eq 0 -and $r.Asked -and $r.Asked.Only -eq 'test-a.js test-c.js' -and -not $r.Whole)
+    $r = Invoke-Gate 'merge_group' 'github-hosted' -extra @('-Pick', '2')
+    Yes '  and its pick plans only that, a share of what the change reaches' ($r.Code -eq 0 -and $r.Plan -and -not $r.Whole -and $r.Outputs -match '(?m)^left=change\s*$' -and $r.Text -match '2 of the gate''s 3 harnesses run, what this change can reach')
 
     $null = GitOk -C $sr reset -q --hard $base
     Set-Content -LiteralPath (Join-Path $sr 'd.txt') -Value 'd, changed'
