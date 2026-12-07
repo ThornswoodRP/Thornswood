@@ -36,7 +36,7 @@ function publicJson(file, fallback) {
 function galleryPage(offset, limit) {
   const raw = publicJson(GALLERY, []), shots = Array.isArray(raw) ? raw : [];
   return {gallery:shots.slice(offset, offset + limit), total:shots.length,
-    next:offset + limit < shots.length ? offset + limit : null};
+    next:offset + limit <= shots.length ? offset + limit : null};
 }
 
 // In-memory, salted connection keys expire after a minute and are never logged.
