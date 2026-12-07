@@ -269,12 +269,12 @@ Settings or from its entry in Windows' Installed apps.
 
 | What | Where | Which step writes it | What removes it |
 |---|---|---|---|
-| The launcher, Velopack's `Update.exe` and the package it came from | `%LocalAppData%\Thornswood` (`current\`, `packages\`) | Velopack's Setup.exe, and Velopack again at each update | Velopack's own uninstall. The launcher's Uninstall leaves this Velopack folder (#5820) |
-| Which folder is the install folder | `%LocalAppData%\Thornswood\install-root.txt` | `InstallPlace.Record`, once Install has finished, or at the first start after an older launcher handed over (`InstallPlace.TakeHandover`) | Velopack's own uninstall, with its folder. Not the launcher's Uninstall (#5820) |
+| The launcher, Velopack's `Update.exe` and the package it came from | `%LocalAppData%\Thornswood` (`current\`, `packages\`) | Velopack's Setup.exe, and Velopack again at each update | Velopack's own uninstall, which the launcher's Uninstall runs last, once it has exited (`Uninstall.AppUninstaller`) |
+| Which folder is the install folder | `%LocalAppData%\Thornswood\install-root.txt` | `InstallPlace.Record`, once Install has finished, or at the first start after an older launcher handed over (`InstallPlace.TakeHandover`) | The launcher's Uninstall, just before it runs Velopack's (`Uninstall.Script`), so Velopack's finds no install left to remove; Velopack's own uninstall, with its folder |
 | An older launcher's handover | `%LocalAppData%\Thornswood-moved-from.txt` | The last update of an older launcher, from before Velopack (`launcher\move`) | The first start, but only after it records the old install folder (`InstallPlace.TakeHandover`) |
 | Desktop and Start menu shortcuts | `Thornswood.lnk` on the Desktop and in `Start Menu\Programs` | Velopack's Setup.exe makes its own. At every start `Icons.Ensure` points every shortcut that runs the launcher at the current icon, renames one with an old name (`Icons.Rename`) and makes one where the Desktop or the Start menu has none (`Icons.Make`) | The launcher's Uninstall (`Icons.Drop`): every shortcut on the Desktop, the shared Desktop, the Start menu, the pinned taskbar and in the install folder whose target is the running launcher. Velopack's own uninstall takes the ones it made |
 | The shortcuts' icon | `icon-<hash>.ico` in the install folder's `Launcher` folder, only when there is one (an install from before Velopack), and `Profile\icons.stamp` | `Icons.IconFile` and `Icons.Remember`, at every start | The launcher's Uninstall, with `Launcher` and with Profile |
-| Thornswood in Windows' Installed apps | `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Thornswood-<hash of the install folder>` | `Register.Ensure`, at every start | The launcher's Uninstall (`Register.Forget`). Not Velopack's own uninstall (#5820) |
+| Thornswood in Windows' Installed apps | `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Uninstall\Thornswood-<hash of the install folder>` | `Register.Ensure`, at every start | The launcher's Uninstall (`Register.Forget`), which Velopack's own uninstall runs too (`Uninstall.FromVelopack`) |
 | The install folder and its `Profile` folder | The install folder | `InstallWindow.Work`, before anything is installed, and `InstallSteps.Run` | The launcher's Uninstall, last, and only once it is empty: anything still in it keeps it, and the farewell names each thing and why |
 | The setup's log | `Profile\setup-log.txt` | `InstallLog.Open`, from `InstallWindow.Work` | The launcher's Uninstall, with Profile |
 | The last setup run's log | `Profile\setup-log-previous.txt` | `InstallLog.Open`, moving the last run's `setup-log.txt` aside so a run after a stop keeps it (#4746) | The next setup run, which keeps only the one before it; the launcher's Uninstall, with Profile |
@@ -298,11 +298,19 @@ Vortex keeps there. What the launcher writes once it is in use, when it
 plays, updates and fixes, is in `launcher\app\ARCHITECTURE.md`, its startup
 and Play tables.
 
-The launcher's uninstall leaves Velopack's files. Velopack's uninstall
-leaves the files that the launcher manages (#5820).
+Each uninstall runs the other, so either one takes away everything on the
+list but what it was told to keep (#5820). The launcher's Uninstall runs
+Velopack's own uninstall last, from the handover script once the launcher has
+exited (`Uninstall.AppUninstaller`), and that takes Velopack's folder, its
+shortcuts and its entry. Velopack's own uninstall, run some other way, runs
+the launcher's first with nobody to ask (`Uninstall.FromVelopack`, through
+`Velo.Start`'s hook, #5932): everything goes, the mods too.
 
 `tests\test-4431-install-leaves.js` reads every write in the setup and first
 start code (`InstallWindow.cs`, `InstallSteps.cs`, `InstallPlace.cs`,
 `InstallAgreements.cs`, `InstallShortcut.cs`, `InstallSkyrim.cs`,
 `Register.cs` and `Icons.cs`) and fails when this table does not name the
-method that writes or a name its path is built from.
+method that writes or a name its path is built from. It also fails when the
+two uninstalls stop running each other, when a row says one of them leaves
+something, or when a method a row names for an uninstall is no longer called
+from `Uninstall.cs`.

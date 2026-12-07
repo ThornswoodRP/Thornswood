@@ -407,8 +407,8 @@ namespace Thornswood
         // in Profile\Payload, and the launcher's Make takes every file in it
         // into the folder as Thornswood's own (OwnGame.WithPayload). Its being
         // there at all is what tells the launcher the folder was chosen
-        // (Paths.OwnFirst). A Root an earlier install used keeps its Profile
-        // when Velopack's own uninstall takes the launcher off (#5820), so an
+        // (Paths.OwnFirst). A Root an earlier install used keeps its Payload
+        // when that uninstall kept the game copy (Uninstall.Targets), so an
         // install can find an older Payload here. Copying over it kept every
         // file the newer build no longer has, for Make to take into the game,
         // and with the folder not chosen this time the launcher still ran from
