@@ -189,7 +189,7 @@ function publicDiscovery(html, route) {
       '<ol><li><a href="/">Thornswood</a></li><li aria-current="page">' + escAttr(blurb[0]) + '</li></ol></nav>');
   }
   // Escape the HTML script terminator even if metadata becomes editable later.
-  const ld = JSON.stringify({'@context':'https://schema.org', '@graph':graph}).replace(/</g, '\\u003c');
+  const ld = JSON.stringify({'@context':'https://schema.org', '@graph':graph});
   const head = '<link rel="canonical" href="' + canonical + '">\n' +
     '<meta property="og:url" content="' + canonical + '">\n' +
     '<meta property="og:image:alt" content="Thornswood emblem over a painted Skyrim landscape">\n' +
