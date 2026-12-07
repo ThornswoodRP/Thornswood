@@ -96,7 +96,7 @@ const topFns = ['function unfitToMake(actorId, workbenchId) {', 'function minted
   'function takeItem(', 'function takeItemById(', 'function bodyShapeGuard(appearance) {'].map((h) => lift(h, '\n}\n'));
 const atomic = lift('function addItemsAtomic(', '\n}\n');
 const bodyConsts = lift('const BODY_APPEARANCE_FIELDS', "'name'];") + '\nconst BODY_WEIGHT_MIN = 0;\nconst BODY_WEIGHT_MAX = 100;\nconst BODY_WEIGHT_DEFAULT = 50;\n';
-const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+) \}/.exec(gm);
+const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+)[,} ]/.exec(gm);
 yes('S0 the hair dye block and the needs and item helpers are found',
     !!blockSrc && needsFns.every(Boolean) && topFns.every(Boolean) && !!atomic && !!boilSecs && !!fireReach);
 if (fail) done();

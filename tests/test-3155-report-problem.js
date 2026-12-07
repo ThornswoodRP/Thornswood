@@ -418,8 +418,9 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       yes('5 the bot makes the issue from the row: its title is what was said', !!it);
       yes('5 its logs line links that game\'s session on the hub',
           !!it && it[1].indexOf('/sessions?find=dev-open-now') > 0 && /on the dev server/.test(it[1]));
-      yes('5 and says where and who, with no Discord id (#7820)', !!it && /Whiterun, The Bannered Mare, at 1\.3, 2, 3/.test(it[1]) &&
-          /Aela, profile 11 `/.test(it[1]) && it[1].indexOf('555000111') < 0);
+      yes('5 and says nothing of who or where, only the inbox row by its id (#7820, #5505)', !!it &&
+          !/Whiterun|Bannered Mare|1\.3, 2, 3|Aela|profile 11/.test(it[1]) && it[1].indexOf('555000111') < 0 &&
+          /report ` i[0-9a-z]+ ` on the Inbox on the hub/.test(it[1]));
     }
 
     // -------------------------------------------- 6. the hub and the words --
@@ -428,6 +429,8 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
         /var hay = \[\s*s\.session, /.test(hub));
     yes('6 and opens the one person it leaves', /\(mq \|\| \(SFIND\.q && people\.length === 1\) \? ' open' : ''\)/.test(hub));
     yes('6 the inbox calls it a problem', /n\.kind === 'ticket' \|\| n\.kind === 'problem'\) \? n\.kind : 'bug'/.test(hub));
+    yes('6 and shows the problem\'s id, which its issue names (#5505)',
+        /\(n\.kind === 'problem' \? '  &middot;  report ' \+ esc\(n\.id\) : ''\)/.test(hub));
     yes('6 "Buttons, not commands" carries the exception, with its date', /Report a problem/.test(rules) && /21 Oct/.test(rules) && /#3155/.test(rules));
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);

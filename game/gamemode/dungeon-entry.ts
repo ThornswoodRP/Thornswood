@@ -280,7 +280,7 @@
         { type: 'form', desc: ask.desc }, [{ type: 'form', desc: mp.getDescFromId(actorId) }, false]);
     } catch (e) {
       dlog('Enter at', ask.desc, 'for', Number(actorId).toString(16), 'did not go:', String(e));
-      return { line: 'The door did not open. Say so in the dev channel.', close: true };
+      return { line: 'The door did not open. Tell staff with /helpme.', close: true };
     } finally {
       entering = null;
     }

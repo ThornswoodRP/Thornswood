@@ -69,7 +69,7 @@ function Facts { $x = [ordered]@{
         @{ name = 'Thornswood Load'; user = 'SYSTEM'; triggers = @('Time') }, @{ name = 'Thornswood Disk History'; user = 'SYSTEM'; triggers = @('Daily') },
         @{ name = 'Thornswood Runner Logs'; user = 'SYSTEM'; triggers = @('Daily') }, @{ name = 'Thornswood Bridge'; user = 'LOCAL SERVICE'; triggers = @('Boot') },
         @{ name = 'Thornswood Gate'; user = 'SYSTEM'; triggers = @('Boot') }, @{ name = 'Thornswood Tunnel'; user = 'LOCAL SERVICE'; triggers = @('Event') },
-        @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() })
+        @{ name = 'Thornswood Bot Pass'; user = 'LOCAL SERVICE'; triggers = @() }, @{ name = 'Thornswood Admin'; user = 'LOCAL SERVICE'; triggers = @('Boot') })
     services = @(
         @{ name = 'sshd'; account = 'LocalSystem'; state = 'Running' }, @{ name = 'ThornswoodBot'; account = 'NT SERVICE\ThornswoodBot'; state = 'Running' },
         @{ name = 'actions.runner.X.thornswood-vps'; account = '.\thornswood-runner'; state = 'Running' })
@@ -242,6 +242,15 @@ try {
     # Maint Update and Dev Crash Capture were made by hand and are off the box (#3288, Remove-HandMadeTasks.ps1).
     T (-not @($rj.tasks | Where-Object { $_.name -in 'Thornswood Maint Update', 'Thornswood Dev Crash Capture' })) 'the two hand made tasks are not recorded as wanted'
     T (-not @($rj.intentional)) 'expected state is recorded as expected, not as an ignore list'
+    # ---- #4979 the admin service's task, as Install-AdminService.ps1 makes it
+    $adm = @($rj.tasks | Where-Object { $_.name -eq 'Thornswood Admin' })
+    $ai = Get-Content (Join-Path $repo 'scripts\deploy\Install-AdminService.ps1') -Raw
+    T ($adm.Count -eq 1 -and $adm[0].user -eq 'LOCAL SERVICE' -and "$($adm[0].triggers)" -eq 'Boot' -and $adm[0].why) 'records\prod-parity.json lists the Thornswood Admin task as LOCAL SERVICE from boot, with a reason'
+    T ($ai -match "\[string\]\`$TaskName = 'Thornswood Admin'" -and $ai -match 'New-ScheduledTaskTrigger -AtStartup' -and $ai -match 'WHAT IT RUNS AS\. LOCAL SERVICE') '  which is the task Install-AdminService.ps1 registers: that name, at startup, as LOCAL SERVICE'
+    $g = Facts; ($g.tasks | Where-Object { $_.name -eq 'Thornswood Admin' }).user = 'SYSTEM'
+    $x = Run $g ''
+    T ($x.Code -eq 1 -and $x.Out -match 'REVIEW  task Thornswood Admin: expected as LOCAL SERVICE, found as SYSTEM') '  and the admin task put back as SYSTEM (-AsSystem) is a row to review'
+    T (-not @($rj.tasks | Where-Object { $_.name -eq 'Thornswood Gate Trace' })) 'the gate trace task, taken off the box on 8 Nov (#5356), is not recorded as wanted'
     # ---- #3807 inbound firewall rules
     $g = Facts; $g.inboundRules += @{ name = '{7606AA2C-8B97-43D0-AB9E-BF57D54DF1A7}'; displayName = 'Allow WinRM HTTPS'; protocol = 'TCP'; ports = @('5986'); remote = @('Any') }
     $g.inboundRules += @{ name = 'OpenSSH-Server-In-TCP'; displayName = 'OpenSSH SSH Server (sshd)'; protocol = 'TCP'; ports = @('22'); remote = @('127.0.0.1') }
