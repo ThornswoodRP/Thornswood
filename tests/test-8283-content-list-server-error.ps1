@@ -11,9 +11,12 @@
   failing on the far side is the one retry docs/guide/rules.md allows: said,
   bounded, and it stops.
 
-  This runs the real script with a stand-in gh first on PATH (a pwsh script
-  behind a gh shell file and a gh.cmd), which answers the artifacts list
-  with HTTP 502 a set number of times, or with HTTP 404, before the list:
+  This runs the real script in a pwsh of its own, from a runner that makes
+  gh a function calling a stand-in (fake-gh.ps1, a pwsh process of its own,
+  so its errors reach the script as a native command's do). The stand-in
+  answers the artifacts list with HTTP 502 a set number of times, or with
+  HTTP 404, before the list. No batch file: cmd would read the & in the
+  list's address as a second command.
     1. one 502, then the list: -Find names the newest main build and exits
        0, and says the server error and that it asked again;
     2. a 502 on every ask: it asks three times in all and stops with exit 1,
@@ -29,7 +32,6 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
-. (Join-Path $PSScriptRoot 'Windows.ps1')
 $script:pass = 0
 $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
@@ -65,26 +67,20 @@ if ($n -le [int]$mode) { [Console]::Error.WriteLine('gh: Server Error (HTTP 502)
 exit 0
 '@
     [IO.File]::WriteAllText((Join-Path $bin 'fake-gh.ps1'), $fake)
-    # One stand-in each OS runs as gh: a batch file on Windows, a shell file
-    # elsewhere. Both are only the door to fake-gh.ps1.
-    if ($OnWindows) {
-        [IO.File]::WriteAllText((Join-Path $bin 'gh.cmd'), "@pwsh -NoProfile -File `"%~dp0fake-gh.ps1`" %*`r`n@exit /b %ERRORLEVEL%`r`n")
-    } else {
-        [IO.File]::WriteAllText((Join-Path $bin 'gh'), "#!/bin/sh`nexec pwsh -NoProfile -File `"`$(dirname `"`$0`")/fake-gh.ps1`" `"`$@`"`n")
-        & chmod +x (Join-Path $bin 'gh')
-    }
+    $runner = @'
+param([string]$Script)
+# gh is the stand-in here, called as a native command, as the real gh is.
+function gh { & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'bin/fake-gh.ps1') @args }
+& $Script -Newest -Find -Server dev -GitHubRepo 'ThornswoodRP/Thornswood' -Output ''
+exit $LASTEXITCODE
+'@
+    [IO.File]::WriteAllText((Join-Path $tmp 'runner.ps1'), $runner)
 
     function Run([string]$mode) {
         [IO.File]::WriteAllText((Join-Path $tmp 'mode.txt'), $mode)
         Remove-Item -LiteralPath (Join-Path $tmp 'asks.txt') -ErrorAction SilentlyContinue
-        $old = $env:PATH
-        $oldOut = $env:GITHUB_OUTPUT
-        try {
-            $env:PATH = $bin + [IO.Path]::PathSeparator + $old
-            $env:GITHUB_OUTPUT = ''
-            $out = (& pwsh -NoProfile -File $script -Newest -Find -Server dev -GitHubRepo 'ThornswoodRP/Thornswood' 2>&1 | Out-String)
-            $code = $LASTEXITCODE
-        } finally { $env:PATH = $old; $env:GITHUB_OUTPUT = $oldOut }
+        $out = (& pwsh -NoProfile -File (Join-Path $tmp 'runner.ps1') -Script $script 2>&1 | Out-String)
+        $code = $LASTEXITCODE
         $asks = 0
         if (Test-Path -LiteralPath (Join-Path $tmp 'asks.txt')) { $asks = @(Get-Content -LiteralPath (Join-Path $tmp 'asks.txt')).Count }
         return @{ Out = $out; Code = $code; Asks = $asks }
