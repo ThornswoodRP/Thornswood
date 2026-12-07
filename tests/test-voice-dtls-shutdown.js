@@ -4,7 +4,7 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const lc = require('./launcher-csc');
 const root = path.join(__dirname, '..');
-const names = ['VoiceSession', 'VoiceLoop', 'VoiceStun', 'VoiceMix', 'VoiceMeter', 'VoiceHrtf', 'Failure', 'Swallow'];
+const names = ['VoiceSession', 'VoiceWords', 'VoiceLoop', 'VoiceStun', 'VoiceMix', 'VoiceMeter', 'VoiceHrtf', 'Failure', 'Swallow'];
 const files = names.map(n => path.join(root, 'launcher', 'app', n + '.cs'));
 files.push(path.join(__dirname, 'voice-launcher', 'StandIns.cs'), path.join(__dirname, 'voice-dtls-shutdown', 'DtlsShutdownCases.cs'));
 let ice = fs.readFileSync(path.join(root, 'launcher', 'app', 'VoiceIce.cs'), 'utf8');
