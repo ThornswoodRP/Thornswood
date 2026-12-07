@@ -494,7 +494,7 @@ for (const at of Object.keys(WRITERS)) {
     /var list = owing\[keys\[k\]\];/.test(payOwed) && /packs\.begin\(to, giveCut\(rows\), 'owed'/.test(payOwed) &&
     /if \(!landed\) \{ return ''; \}/.test(landOwed) && /return !paid\[r\.id\];/.test(landOwed));
   const putOne = lift('  function putOne(entries, itemDesc) {', '\n  }\n') || '';
-  const pickFn = lift('    function pick(actorId, refHex) {', '\n    }\n') || '';
+  const pickFn = lift('    function pick(actorId, refHex, cmd) {', '\n    }\n') || '';
   yes('furniture\'s putOne adds one item and refuses gold, and pick hands it to packFirst after taking the piece off the register',
     /baseId === 0xF\) \{ return null; \}/.test(putOne) && (putOne.match(/\+ 1|\.push\(/g) || []).length === 2 &&
     /count: 1 \}\);/.test(putOne) && /taken: \[\]/.test(putOne) &&
@@ -564,7 +564,7 @@ for (const at of Object.keys(WRITERS)) {
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
       /addItemsAtomic\(actorId,goods\)/.test(reward) &&
-      /var GOLD_SPAN = \{ 1: \[5, 15\], 2: \[12, 35\], 3: \[25, 70\], 4: \[50, 120\] \};/.test(code));
+      /var GOLD_SPAN = \{ 1: \[5, 15\], 2: \[12, 35\], 3: \[25, 70\], 4: \[50, 120\], 5: \[100, 250\] \};/.test(code));
 }
 
 {
