@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Velopack;
 using Velopack.Locators;
@@ -308,6 +310,57 @@ namespace Thornswood
         // Each environment's last answer and when it was read.
         static readonly Dictionary<string, KeyValuePair<DateTime, string>> deployedRead = new Dictionary<string, KeyValuePair<DateTime, string>>(StringComparer.Ordinal);
 
+        static readonly Regex BuildTag = new Regex(@"^build-(\d{8})\.(\d{1,9})$");
+        static readonly Regex NumberTag = new Regex(@"^build-1\.3\.(\d{1,5})$");
+
+        /// <summary>
+        /// A build tag as a number that sorts the way the Releases were made:
+        /// build-1.3.&lt;n&gt; by n, after every build-&lt;yyyyMMdd&gt;.&lt;n&gt; from
+        /// before it (the date numbers of 1 to 8 Nov 2026, whose notes stay
+        /// on the tab), those by the day, then the day's count. -1 for
+        /// anything else.
+        /// </summary>
+        internal static long BuildKey(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return -1;
+            Match v = NumberTag.Match(tag);
+            if (v.Success) return 100000000000000000L + long.Parse(v.Groups[1].Value, CultureInfo.InvariantCulture);
+            Match m = BuildTag.Match(tag);
+            if (!m.Success) return -1;
+            return long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * 1000000000L
+                 + long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// What the update check and the News tab read of a Deployment: its id, and the build Release
+        /// its payload names ({"release": "build-..."}, merge-release.yml and
+        /// promote-main.yml). The payload is read as it comes, since GitHub
+        /// gives an object, an empty one or a string.
+        /// </summary>
+        internal sealed class GitHubDeployment
+        {
+            [JsonPropertyName("id")] public long Id { get; set; }
+            [JsonPropertyName("payload")] public JsonElement Payload { get; set; }
+
+            [JsonIgnore]
+            public string ReleaseTag
+            {
+                get
+                {
+                    JsonElement r;
+                    if (Payload.ValueKind != JsonValueKind.Object || !Payload.TryGetProperty("release", out r) || r.ValueKind != JsonValueKind.String)
+                        return null;
+                    return r.GetString();
+                }
+            }
+        }
+
+        /// <summary>A Deployment's status: success once the agent has the server on it.</summary>
+        internal sealed class GitHubStatus
+        {
+            [JsonPropertyName("state")] public string State { get; set; }
+        }
+
         /// <summary>
         /// The tag of the build Release the newest successful Deployment to
         /// environment names, or null when none of its Deployments names one
@@ -329,7 +382,7 @@ namespace Thornswood
             }
             List<GitHubDeployment> list = JsonSerializer.Deserialize(
                 GitHub.Json("/deployments?environment=" + Uri.EscapeDataString(environment) + "&per_page=20"),
-                ReleaseNewsJson.Default.ListGitHubDeployment);
+                DeploymentJson.Default.ListGitHubDeployment);
             string found = null;
             if (list != null)
             {
@@ -346,7 +399,7 @@ namespace Thornswood
                     asked++;
                     List<GitHubStatus> st = JsonSerializer.Deserialize(
                         GitHub.Json("/deployments/" + d.Id.ToString(CultureInfo.InvariantCulture) + "/statuses?per_page=1"),
-                        ReleaseNewsJson.Default.ListGitHubStatus);
+                        DeploymentJson.Default.ListGitHubStatus);
                     if (st != null && st.Count > 0 && st[0] != null && st[0].State == "success")
                     {
                         lock (deployLock) deploySucceeded.Add(d.Id);
@@ -533,5 +586,19 @@ namespace Thornswood
                 return GitHub.AssetUrl(a);
             }
         }
+    }
+
+    /// <summary>
+    /// GitHub's Deployments and their statuses, as DeployedRelease reads them
+    /// for the update check and the News tab (#6210), compiled when the
+    /// launcher builds (no reflection, so it works in the native build).
+    /// Strings read loosely (LooseString), like every document from outside.
+    /// It is beside the update check, which ShipRoot compiles too.
+    /// </summary>
+    [JsonSourceGenerationOptions(Converters = new[] { typeof(LooseString) })]
+    [JsonSerializable(typeof(List<Updater.GitHubDeployment>))]
+    [JsonSerializable(typeof(List<Updater.GitHubStatus>))]
+    internal partial class DeploymentJson : JsonSerializerContext
+    {
     }
 }

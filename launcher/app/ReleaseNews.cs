@@ -54,8 +54,6 @@ namespace Thornswood
         internal const string QuietNote = "Various bug fixes and improvements";
         static readonly Regex WasNothing = new Regex(@"^\s*nothing people would notice\b", RegexOptions.IgnoreCase);
 
-        static readonly Regex BuildTag = new Regex(@"^build-(\d{8})\.(\d{1,9})$");
-        static readonly Regex NumberTag = new Regex(@"^build-1\.3\.(\d{1,5})$");
 
         static readonly object newsLock = new object();
         static NewsItem[] newsHeld;
@@ -184,24 +182,6 @@ namespace Thornswood
             return n;
         }
 
-        /// <summary>
-        /// A build tag as a number that sorts the way the Releases were made:
-        /// build-1.3.&lt;n&gt; by n, after every build-&lt;yyyyMMdd&gt;.&lt;n&gt; from
-        /// before it (the date numbers of 1 to 8 Nov 2026, whose notes stay
-        /// on the tab), those by the day, then the day's count. -1 for
-        /// anything else.
-        /// </summary>
-        internal static long BuildKey(string tag)
-        {
-            if (string.IsNullOrEmpty(tag)) return -1;
-            Match v = NumberTag.Match(tag);
-            if (v.Success) return 100000000000000000L + long.Parse(v.Groups[1].Value, CultureInfo.InvariantCulture);
-            Match m = BuildTag.Match(tag);
-            if (!m.Success) return -1;
-            return long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * 1000000000L
-                 + long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
-        }
-
         /// <summary>What the tab reads of a Release in GitHub's list.</summary>
         internal sealed class GitHubRelease
         {
@@ -211,47 +191,5 @@ namespace Thornswood
             [JsonPropertyName("draft")] public bool Draft { get; set; }
             [JsonPropertyName("published_at")] public DateTimeOffset? PublishedAt { get; set; }
         }
-
-        /// <summary>
-        /// What the tab reads of a Deployment: its id, and the build Release
-        /// its payload names ({"release": "build-..."}, merge-release.yml and
-        /// promote-main.yml). The payload is read as it comes, since GitHub
-        /// gives an object, an empty one or a string.
-        /// </summary>
-        internal sealed class GitHubDeployment
-        {
-            [JsonPropertyName("id")] public long Id { get; set; }
-            [JsonPropertyName("payload")] public JsonElement Payload { get; set; }
-
-            [JsonIgnore]
-            public string ReleaseTag
-            {
-                get
-                {
-                    JsonElement r;
-                    if (Payload.ValueKind != JsonValueKind.Object || !Payload.TryGetProperty("release", out r) || r.ValueKind != JsonValueKind.String)
-                        return null;
-                    return r.GetString();
-                }
-            }
-        }
-
-        /// <summary>A Deployment's status: success once the agent has the server on it.</summary>
-        internal sealed class GitHubStatus
-        {
-            [JsonPropertyName("state")] public string State { get; set; }
-        }
-    }
-
-    /// <summary>
-    /// GitHub's answers the News tab reads, compiled when the launcher builds
-    /// (no reflection, so it works in the native build). Strings read
-    /// loosely (LooseString), like every document from outside.
-    /// </summary>
-    [JsonSourceGenerationOptions(Converters = new[] { typeof(LooseString) })]
-    [JsonSerializable(typeof(List<Updater.GitHubDeployment>))]
-    [JsonSerializable(typeof(List<Updater.GitHubStatus>))]
-    internal partial class ReleaseNewsJson : JsonSerializerContext
-    {
     }
 }
