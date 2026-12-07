@@ -44,7 +44,7 @@ jobs:
   harnesses:
     name: Named harnesses
     # It runs a branch's harnesses, so never on a machine of ours (#3550).
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 45
     permissions:
       contents: read
