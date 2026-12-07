@@ -366,17 +366,21 @@ if (PRINT) {
 /*
   WRITTEN FOR THE GAMEMODE AS WELL, AND THINNER THAN THE JSON.
 
-  warmth.json keeps the editor id and the weight because that is what makes a
-  row auditable: "why is this thing cloth" has to be answerable. The server
-  needs neither, and at 3,166 rows they are most of the file. So the table
-  the gamemode reads, game/gamemode-tables/WARMTH.json (#5191), carries the
-  material and what it covers and nothing else, and the json beside it stays
-  the record of where each row came from.
+  warmth.json keeps the editor id because that is what makes a row
+  auditable: "why is this thing cloth" has to be answerable. The server does
+  not need it, and at 4,168 rows it is most of the file. So the table the
+  gamemode reads, game/gamemode-tables/WARMTH.json (#5191), carries the
+  material, what it covers and the weight, and the json beside it stays the
+  record of where each row came from. The weight is the server's since
+  7 December (#6479): Patrick, "we have to take in account the weight of the
+  armor and clothes as well since you would be warmer in heavier stuff", so
+  a piece is worth its material and its weight for what it covers
+  (NEEDS.wear.weight in the needs block).
 */
 function install() {
   const thin = {};
   const keys = Object.keys(items).sort();
-  for (const d of keys) { thin[d] = { m: items[d].m, c: items[d].c }; }
+  for (const d of keys) { thin[d] = { m: items[d].m, c: items[d].c, w: items[d].w }; }
   const changed = TABLES.write('WARMTH', { items: thin });
   console.log((changed ? 'wrote ' : 'already current: ') + keys.length + ' rows in game\\gamemode-tables\\WARMTH.json');
 }

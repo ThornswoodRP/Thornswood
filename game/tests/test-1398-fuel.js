@@ -177,11 +177,12 @@ const pieces = {
         'function unfitToMake(actorId, workbenchId)',
         // The trade's tool (#3162): asked before anything is taken and worn after.
         'function aWord(name)', 'function toolFor(key)', 'function holdsTool(actorId, tool)',
-        'function toolGate(actorId, key)', 'function toolStamps(actorId)', 'function heldToolId(actorId, tool)',
+        'function toolGate(actorId, key)', 'function toolIds(tool)', 'function toolUsesLeft(entry, limit)',
+        'function toolNamed(entry, left)', 'function toolToWear(entries, tool, limit)', 'function foldedEntries(entries)',
         'function takeItemById(actorId, baseId, count)', 'function wearTool(actorId, key)',
         'function benchToolKey(row)'].map(cut),
   toolNumbers: [lineOf(/^const TOOL_USES = .*$/m), lineOf(/^const TOOL_WARN_AT = .*$/m),
-                lineOf(/^const POLE_USES = .*$/m), lineOf(/^const TOOL_PROPERTY = .*$/m)].join('\n'),
+                lineOf(/^const POLE_USES = .*$/m), lineOf(/^const TOOL_LEFT = .*$/m)].join('\n'),
   onCraft: slice(gm, "mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recipeId, workbenchId, effects) {", '\n});\n')
 };
 const TOOLS_TABLE = pieces.tools ? new Function(pieces.tools.replace(/^const TOOLS = /, 'return '))() : {};
@@ -226,7 +227,9 @@ function craftRig(state) {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, weaveOf: weaveOf },
     __thornswoodNeeds: { NEEDS: { wear: { woven: { degrees: 4, mark: 'Master-Woven ' } } } },
-    __thornswoodManeuvers: { WOVEN: WOVEN }
+    __thornswoodManeuvers: { WOVEN: WOVEN },
+    // The name a tool's count of uses left is written on (#4906).
+    __thornswoodDurability: { baseName: function () { return 'Tool'; }, renameWorn: function () { return 0; } }
   };
   const body = [pieces.tools, pieces.toolNumbers, pieces.key, pieces.quality]
     .concat(pieces.fns).join('\n') + '\n' + pieces.onCraft + '\nreturn mp.onCraft;';

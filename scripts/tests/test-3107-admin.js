@@ -43,7 +43,11 @@
 //      reads them back, and a second run changes nothing; when main's
 //      admin.js is not the one running (#4307), a run or check is 409 and
 //      changes and reads nothing else, and when main's cannot be read it is
-//      502; runner 3's
+//      502; a changing ask, run or check, that comes while another is
+//      being answered is 409 at once, naming the run that holds it, and asks
+//      GitHub nothing; settings and installation-repos go beside it, and the
+//      next changing ask is answered once that run ends, in a fault or not
+//      (#7736); runner 3's
 //      thornswood-sign, whose record is gone (#4033), comes off; the records come
 //      from this repository's main through the App, with a read-only token
 //      for this repository alone, never from the caller; installation-repos
@@ -460,7 +464,20 @@ gh.records['github-settings.json'] = { environments: { board: {}, notices: {}, '
 const appKey = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const appKeyPem = appKey.privateKey.export({ type: 'pkcs1', format: 'pem' });
 
+// gh.hold, when set, keeps the next list of the ops repository's runners
+// unanswered until its go() is called, so a run is still being answered when
+// the next ask comes (#7736).
 function standIn(req, res) {
+  if (gh.hold && req.url.startsWith('/repos/ThornswoodRP/Thornswood-Ops/actions/runners?')) {
+    const h = gh.hold;
+    gh.hold = null;
+    h.go = () => standInNow(req, res);
+    h.reached();
+    return;
+  }
+  standInNow(req, res);
+}
+function standInNow(req, res) {
   const chunks = [];
   req.on('data', c => chunks.push(c));
   req.on('end', () => {
@@ -613,6 +630,7 @@ function standIn(req, res) {
     if (P.startsWith('/repos/ThornswoodRP/Thornswood-Ops/rulesets')) return send(403, { message: 'Upgrade to GitHub Pro or make this repository public to enable this feature.' });
     if (P === '/repos/ThornswoodRP/Thornswood/topics' && req.method === 'GET') return send(200, { names: gh.topics });
     if (P === '/repos/ThornswoodRP/Thornswood/topics' && req.method === 'PUT') { gh.topics = body.names.slice(); return send(200, { names: gh.topics }); }
+    if (P === '/repos/ThornswoodRP/Thornswood-Ops/actions/runners' && gh.runnersDown) return send(500, { message: 'Server Error' });
     if (P === '/repos/ThornswoodRP/Thornswood-Ops/actions/runners') return send(200, { total_count: gh.runners.length, runners: gh.runners });
     // This repository's own runners, which the settings read lists.
     if (P === '/repos/ThornswoodRP/Thornswood/actions/runners') return send(200, { total_count: gh.runners.length, runners: gh.runners });
@@ -822,6 +840,52 @@ function start(stateDir, ghPort, more) {
     gh.calls = [];
     r = await ask4(bearer(sign(good())));
     yes('  (and back, 1 changed)', r.status === 200 && r.json.changed === 1 && !labels('thornswood-vps-4').includes('thornswood-build'));
+
+    // #7736: one changing ask at a time. github-admin.yml has no concurrency
+    // group, since GitHub cancels the waiting run in one when a third is
+    // queued, so two runs can ask at once; the second is refused at once,
+    // saying which run holds the service, and the reads go beside.
+    {
+      const hold = {};
+      const reached = new Promise(res => { hold.reached = res; });
+      gh.hold = hold;
+      gh.records['build-runners.json'] = { label: 'thornswood-build', runners: [1, 2, 4] };
+      gh.calls = [];
+      const first = ask4(bearer(sign(good({ run_id: '7001' }))));
+      await reached;
+      const refused = [];
+      for (const body of [{ what: 'runner-labels' }, { what: 'runner-labels', check: true }, { what: 'repo-about' }, { what: 'repo-settings', check: true }]) {
+        const before = gh.calls.length;
+        const a = await ask4(bearer(sign(good({ run_id: '7002' }))), body);
+        refused.push(a.status === 409 && a.json.ok === false && a.json.changed === 0 &&
+          a.json.lines.length === 1 && /^STOP run 7001 \(workflow_dispatch by EvilPatrick06\) is asking runner-labels now/.test(a.json.lines[0]) &&
+          gh.calls.slice(before).every(c => c.path === '/jwks'));
+      }
+      yes('#7736 a changing ask, run or check, while run 7001 changes the runners: 409, naming run 7001, and GitHub asked nothing but its keys',
+        refused.every(Boolean));
+      const reads = [await ask4(bearer(sign(good({ run_id: '7003' }))), { what: 'settings' }),
+                     await ask4(bearer(sign(good({ run_id: '7003' }))), { what: 'installation-repos' })];
+      yes('  settings and installation-repos only read, so they are answered beside it', reads.every(a => a.status === 200));
+      hold.go();
+      const done = await first;
+      yes('  run 7001 itself goes on to the end (1 changed)', done.status === 200 && done.json.changed === 1 && labels('thornswood-vps-4').includes('thornswood-build'));
+      gh.records['build-runners.json'] = { label: 'thornswood-build', runners: [1, 2] };
+      r = await ask4(bearer(sign(good({ run_id: '7002' }))));
+      yes('  and once it has ended the next is answered (1 changed back)', r.status === 200 && r.json.changed === 1 && !labels('thornswood-vps-4').includes('thornswood-build'));
+      const failing = {};
+      const reached2 = new Promise(res => { failing.reached = res; });
+      gh.hold = failing;
+      gh.mainAdmin = null;
+      const second = ask4(bearer(sign(good({ run_id: '7004' }))));
+      await reached2;
+      gh.runnersDown = true;
+      failing.go();
+      const broke = await second;
+      yes('  (a run whose runner list GitHub fails ends in a fault, 502)', broke.status === 502);
+      gh.runnersDown = false;
+      r = await ask4(bearer(sign(good({ run_id: '7005' }))), { what: 'runner-labels', check: true });
+      yes('  a run that ends in a fault lets the next one in too', r.status === 200);
+    }
     gh.calls = [];
     r = await ask4(bearer(sign(good())), { what: 'installation-repos', check: false });
     const repoTok = gh.calls.find(c => /access_tokens$/.test(c.path));

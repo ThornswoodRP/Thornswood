@@ -146,11 +146,14 @@ function Get-ThornswoodFileScript {
 # -OutputFormat Text has the far side write those lines as plain text, so
 # ssh's line, or the bridge's, comes back as what it said. The flag goes
 # after the encoded command, which pwsh takes as well, so the base64 stays
-# the word after -EncodedCommand for anything that reads it.
+# the word after -EncodedCommand for anything that reads it. Every script
+# here that starts pwsh on the box over ssh builds its line here (#7674);
+# -Exe is for a first login that has to name pwsh by its full path
+# (Setup-SshKey.ps1 -NewBox).
 function Get-ThornswoodFarCommand {
-    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Script, [switch]$Bypass)
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Script, [switch]$Bypass, [string]$Exe = 'pwsh')
     $policy = $(if ($Bypass) { ' -ExecutionPolicy Bypass' } else { '' })
-    return 'pwsh -NoProfile' + $policy + ' -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script)) + ' -OutputFormat Text'
+    return $Exe + ' -NoProfile' + $policy + ' -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script)) + ' -OutputFormat Text'
 }
 
 # Runs $Script on the VPS and hands back what the far side printed (2>&1, the

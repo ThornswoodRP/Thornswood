@@ -2,9 +2,10 @@
 //
 //     node voice\tests\test-1797-voice-proxied.js
 //
-// #1797. The voice service keeps six routes to the gamemode by asking whether
+// #1797. The voice service keeps its routes to the gamemode by asking whether
 // a request's socket came from loopback: POST /positions, GET /commands,
-// POST /commands/ack, POST /silenced, POST /textmute and POST /say. Caddy
+// POST /commands/ack, POST /silenced, POST /textmute, POST /voicemute (#4605)
+// and POST /say. Caddy
 // carries https://thornswood.net/voice/ and /voice-dev/ to the service from
 // 127.0.0.1, so everything it forwarded passed that test, and on 5 Oct a POST
 // from outside to /voice-dev/positions got "bad json" rather than "no".
@@ -12,7 +13,7 @@
 // This starts the real voice-server.js, puts a proxy in front of it on this
 // machine that forwards the way Caddy does (from 127.0.0.1, adding
 // X-Forwarded-For, X-Forwarded-Proto and X-Forwarded-Host), and checks:
-//   1. through the proxy, every one of the six answers 403 and changes nothing;
+//   1. through the proxy, every one of them answers 403 and changes nothing;
 //   2. straight from loopback, with none of those headers, each still does its
 //      job, which is how the gamemode calls them;
 //   3. one forwarding header on its own is enough to be refused, each of the
@@ -42,7 +43,8 @@ fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, '
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -54,10 +56,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -102,7 +101,7 @@ function ask(port, method, where, body, headers) {
   });
 }
 
-// The six, each with a body that would change something if it were taken.
+// Each, with a body that would change something if it were taken.
 const ROUTES = [
   { name: 'POST /positions', method: 'POST', where: '/positions',
     body: { who: [{ profileId: 42, pos: [0, 0, 0], angleZ: 0, cell: 'c', name: 'Somebody' }] }, ok: 204 },
@@ -110,6 +109,7 @@ const ROUTES = [
   { name: 'POST /commands/ack', method: 'POST', where: '/commands/ack', body: { ids: ['x'] }, ok: 200 },
   { name: 'POST /silenced', method: 'POST', where: '/silenced', body: { profiles: { 42: Date.now() + 600000 } }, ok: 200 },
   { name: 'POST /textmute', method: 'POST', where: '/textmute', body: { by: { 42: [43] } }, ok: 200 },
+  { name: 'POST /voicemute', method: 'POST', where: '/voicemute', body: { by: { 42: [43] } }, ok: 200 },
   { name: 'POST /say', method: 'POST', where: '/say', body: { profileId: 42, text: 'from the server' }, ok: 204 }
 ];
 

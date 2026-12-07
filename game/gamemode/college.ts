@@ -497,7 +497,7 @@
     }
     if (!rec || rec.until || t >= rec.start + STRAIN.window * 1000) {
       rec = strain[actorId] = { start: t, n: 0, until: 0 };
-      setTimeout(guardOf('strainWindow', function () {
+      setTimeout(guard('strainWindow', function () {
         if (strain[actorId] === rec && !rec.until) { delete strain[actorId]; push(actorId); }
       }), STRAIN.window * 1000 + 50);
     }
@@ -507,15 +507,13 @@
       clog(hex(actorId), 'restoration refused for', STRAIN.refused, 'seconds after', rec.n, 'casts');
       tell(actorId, 'Your restoration is strained: for ' + STRAIN.refused + ' seconds no restoration spell takes, ' +
            'and your stamina and health come back slower.');
-      setTimeout(guardOf('strainRefused', function () {
+      setTimeout(guard('strainRefused', function () {
         if (strain[actorId] === rec) { delete strain[actorId]; push(actorId); }
       }), STRAIN.refused * 1000 + 50);
     }
     push(actorId);
     return rec;
   }
-
-  function guardOf(name, fn) { return (typeof guard === 'function') ? guard(name, fn) : fn; }
 
   // ------------------------------------------------------------ withered --
   var WITHERED = {
@@ -579,7 +577,7 @@
     if (witherTimers[actorId] && witherTimers[actorId].until === until) { return; }
     var mine = { until: until };
     witherTimers[actorId] = mine;
-    setTimeout(guardOf('witheredEnds', function () {
+    setTimeout(guard('witheredEnds', function () {
       if (witherTimers[actorId] !== mine) { return; }
       delete witherTimers[actorId];
       if (witheredRead(actorId).until > now()) { return; }
@@ -721,6 +719,10 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
   // without onEquipItemAttempt. See the cuffs block.
   var cuffsEq = globalThis.__thornswoodCuffs;
   if (cuffsEq && cuffsEq.equipped) { cuffsEq.equipped(actorId, equipment); }
+  // Clothes on or off move the warmth from now, the time before banked in
+  // what was worn then (#6479). See dressed() in the needs block.
+  var needsEq = globalThis.__thornswoodNeeds;
+  if (needsEq && needsEq.dressed) { needsEq.dressed(actorId); }
 });
 // ==== end thornswood college ====
 

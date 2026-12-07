@@ -49,6 +49,47 @@ function chargenWanted() {
 const CHARGEN_ENABLED = chargenWanted();
 
 const CHARGEN_PROPERTY = 'thornswoodChargen';
+const HEIGHT_PROPERTY = 'thornswoodCharacterHeight';
+
+function creationHeight(word) {
+  if (typeof word !== 'string' || !/^[012](?:\.\d{1,2})?$/.test(word)) { return null; }
+  const scale = Number(word);
+  return scale >= 0.25 && scale <= 2 ? scale : null;
+}
+
+// Keep the scale on the actor using SkyMP's saved custom properties. RaceMenu
+// owns the NPC node transform and reapplies it when the skeleton loads.
+function drawCreationHeight(ctx, owner) {
+  const sp = ctx.sp, actor = ctx.refr, scale = ctx.value, state = ctx.state;
+  if (!actor || !state || typeof scale !== 'number' || !(scale >= 0.25 && scale <= 2)) { return; }
+  const face = ctx.get('appearance');
+  if (!face) { return; }
+  const applied = state.thornswoodHeightApplied;
+  if (applied && applied.face === face && applied.scale === scale) { return; }
+  // Owner scripts can see the new model before the synthetic save loads.
+  // The spawn fence covers that load and the return path that moves in place.
+  if (owner && (sp.storage.ownerInventorySettling === true || sp.Ui.isMenuOpen('RaceSex Menu'))) { return; }
+  if (!actor.is3DLoaded()) { return; }
+
+  // Use RaceMenu's key so the owner's preview and the saved value cannot
+  // multiply together. The first-person skeleton only exists for its owner.
+  const female = !!face.isFemale;
+  for (const firstPerson of owner ? [false, true] : [false]) {
+    if (scale === 1) {
+      sp.callNative('NiOverride', 'RemoveNodeTransformScale', undefined, actor, firstPerson, female, 'NPC', 'RSMPlugin');
+    } else {
+      sp.callNative('NiOverride', 'AddNodeTransformScale', undefined, actor, firstPerson, female, 'NPC', 'RSMPlugin', scale);
+    }
+    sp.callNative('NiOverride', 'UpdateNodeTransform', undefined, actor, firstPerson, female, 'NPC');
+  }
+  state.thornswoodHeightApplied = { face: face, scale: scale };
+}
+
+mp.makeProperty(HEIGHT_PROPERTY, {
+  isVisibleByOwner: true, isVisibleByNeighbors: true,
+  updateOwner: '(' + drawCreationHeight.toString() + ')(ctx, true);',
+  updateNeighbor: '(' + drawCreationHeight.toString() + ')(ctx, false);'
+});
 /*
  * Three seconds was costing far more than three seconds.
  *
@@ -280,7 +321,7 @@ const HALL = {
   front doors two units apart, which is the only reason Morthal's and
   Dawnstar's old points looked like one spot.
 */
-const CHARGEN = {"shift":[["1be1a:Skyrim.esm",1],["1be1b:Skyrim.esm",1]],"rieklingShift":[["bfd98:Playable Rieklings.esp",1],["bfdb1:Playable Rieklings.esp",1]],"towns":{"e80030:Thornswood-Content.esp":{"key":"whiterun","town":"Whiterun","hold":"Whiterun Hold","arrival":{"cell":"WhiterunBanneredMare","desc":"1605e:Skyrim.esm","pos":[-113.6,-810,69.3],"rot":[0,0,3.7]},"start":{"cell":"WhiterunExterior01","desc":"3c:Skyrim.esm","pos":[19189.1,-12006.5,-4558.4],"rot":[0,0,309.9]}},"e80031:Thornswood-Content.esp":{"key":"riften","town":"Riften","hold":"The Rift","arrival":{"cell":"RiftenBeeandBarb","desc":"16bdf:Skyrim.esm","pos":[-150.2,-598.2,64],"rot":[0,0,36.3]},"start":{"cell":"RiftenPlankside03","desc":"3c:Skyrim.esm","pos":[166478.2,-95072.9,10735.1],"rot":[0,0,89.2]}},"e80032:Thornswood-Content.esp":{"key":"solitude","town":"Solitude","hold":"Haafingar","arrival":{"cell":"SolitudeWinkingSkeever","desc":"16a0e:Skyrim.esm","pos":[504.9,-1075.4,0],"rot":[0,0,270.1]},"start":{"cell":"cell 92be, below Solitude","desc":"3c:Skyrim.esm","pos":[-73387.2,94964.1,-11739],"rot":[0,0,12.1]}},"e80033:Thornswood-Content.esp":{"key":"windhelm","town":"Windhelm","hold":"Eastmarch","arrival":{"cell":"WindhelmCandlehearthHall","desc":"16789:Skyrim.esm","pos":[554.3,-3766.2,64],"rot":[0,0,91.9]},"start":{"cell":"WindhelmAttackStart05","desc":"3c:Skyrim.esm","pos":[135744.9,24540.5,-12865.3],"rot":[0,0,355.3]}},"e80034:Thornswood-Content.esp":{"key":"markarth","town":"Markarth","hold":"The Reach","arrival":{"cell":"MarkarthSilverBloodInn","desc":"16dfe:Skyrim.esm","pos":[-5588.5,-1925.8,-16],"rot":[0,0,180]},"start":{"cell":"MarkarthUnderStoneKeep","desc":"16df2:Skyrim.esm","pos":[-5558.7,-1247.7,6688],"rot":[0,0,37.3]}},"e80035:Thornswood-Content.esp":{"key":"falkreath","town":"Falkreath","hold":"Falkreath Hold","arrival":{"cell":"FalkreathDeadMansDrink","desc":"3a184:Skyrim.esm","pos":[834.6,-100.6,0],"rot":[0,0,53.1]},"start":{"cell":"FalkreathExterior05","desc":"3c:Skyrim.esm","pos":[-35529,-89918.3,-2946.1],"rot":[0,0,107.3]}},"e80036:Thornswood-Content.esp":{"key":"morthal","town":"Morthal","hold":"Hjaalmarch","arrival":{"cell":"MorthalMoorsideInn","desc":"138ce:Skyrim.esm","pos":[1970.6,-160.2,0],"rot":[0,0,270.9]},"start":{"cell":"MorthalExterior06","desc":"3c:Skyrim.esm","pos":[-41159.1,63851.4,-13778.6],"rot":[0,0,45.5]}},"e80037:Thornswood-Content.esp":{"key":"dawnstar","town":"Dawnstar","hold":"The Pale","arrival":{"cell":"DawnstarWindpeakInn","desc":"13a7f:Skyrim.esm","pos":[2010.3,-155.7,0],"rot":[0,0,273.1]},"start":{"cell":"DawnstarWesternMineExterior","desc":"3c:Skyrim.esm","pos":[25623.4,100614.3,-13216.9],"rot":[0,0,56.1]}},"e80038:Thornswood-Content.esp":{"key":"winterhold","town":"Winterhold","hold":"Winterhold","arrival":{"cell":"WinterholdTheFrozenHearth","desc":"13814:Skyrim.esm","pos":[1791.6,7.3,0],"rot":[0,0,88]},"start":{"cell":"WinterholdExterior05","desc":"3c:Skyrim.esm","pos":[111939,99023.6,-8742.5],"rot":[0,0,302.4]}}}};
+const CHARGEN = {"shift":[["1be1a:Skyrim.esm",1],["1be1b:Skyrim.esm",1]],"rieklingShift":[["bfd98:Playable Rieklings.esp",1],["bfdb1:Playable Rieklings.esp",1]],"hallDoors":{"solitude":{"base":"a50:Thornswood-Last.esp","ref":"a60:Thornswood-Last.esp","pos":[3512,-368,-208],"yaw":270},"morthal":{"base":"a51:Thornswood-Last.esp","ref":"a61:Thornswood-Last.esp","pos":[3512,-528,-208],"yaw":270},"markarth":{"base":"a52:Thornswood-Last.esp","ref":"a62:Thornswood-Last.esp","pos":[3512,-688,-208],"yaw":270},"dawnstar":{"base":"a53:Thornswood-Last.esp","ref":"a63:Thornswood-Last.esp","pos":[4008,-368,-208],"yaw":90},"winterhold":{"base":"a54:Thornswood-Last.esp","ref":"a64:Thornswood-Last.esp","pos":[4008,-528,-208],"yaw":90},"windhelm":{"base":"a55:Thornswood-Last.esp","ref":"a65:Thornswood-Last.esp","pos":[4008,-688,-208],"yaw":90},"falkreath":{"base":"a56:Thornswood-Last.esp","ref":"a66:Thornswood-Last.esp","pos":[3600,-795,-208],"yaw":180},"whiterun":{"base":"a57:Thornswood-Last.esp","ref":"a67:Thornswood-Last.esp","pos":[3760,-795,-208],"yaw":180},"riften":{"base":"a58:Thornswood-Last.esp","ref":"a68:Thornswood-Last.esp","pos":[3920,-795,-208],"yaw":180}},"towns":{"e80030:Thornswood-Content.esp":{"key":"whiterun","town":"Whiterun","hold":"Whiterun Hold","arrival":{"cell":"WhiterunBanneredMare","desc":"1605e:Skyrim.esm","pos":[-113.6,-810,69.3],"rot":[0,0,3.7]},"start":{"cell":"WhiterunExterior01","desc":"3c:Skyrim.esm","pos":[19189.1,-12006.5,-4558.4],"rot":[0,0,309.9]}},"e80031:Thornswood-Content.esp":{"key":"riften","town":"Riften","hold":"The Rift","arrival":{"cell":"RiftenBeeandBarb","desc":"16bdf:Skyrim.esm","pos":[-150.2,-598.2,64],"rot":[0,0,36.3]},"start":{"cell":"cell bcf1, outside Riften's main gate","desc":"3c:Skyrim.esm","pos":[172220,-100514,11136],"rot":[0,0,180]}},"e80032:Thornswood-Content.esp":{"key":"solitude","town":"Solitude","hold":"Haafingar","arrival":{"cell":"SolitudeWinkingSkeever","desc":"16a0e:Skyrim.esm","pos":[504.9,-1075.4,0],"rot":[0,0,270.1]},"start":{"cell":"cell 92be, below Solitude","desc":"3c:Skyrim.esm","pos":[-73387.2,94964.1,-11739],"rot":[0,0,12.1]}},"e80033:Thornswood-Content.esp":{"key":"windhelm","town":"Windhelm","hold":"Eastmarch","arrival":{"cell":"WindhelmCandlehearthHall","desc":"16789:Skyrim.esm","pos":[554.3,-3766.2,64],"rot":[0,0,91.9]},"start":{"cell":"WindhelmAttackStart05","desc":"3c:Skyrim.esm","pos":[135744.9,24540.5,-12865.3],"rot":[0,0,355.3]}},"e80034:Thornswood-Content.esp":{"key":"markarth","town":"Markarth","hold":"The Reach","arrival":{"cell":"MarkarthSilverBloodInn","desc":"16dfe:Skyrim.esm","pos":[-5588.5,-1925.8,-16],"rot":[0,0,180]},"start":{"cell":"MarkarthUnderStoneKeep","desc":"16df2:Skyrim.esm","pos":[-5558.7,-1247.7,6688],"rot":[0,0,37.3]}},"e80035:Thornswood-Content.esp":{"key":"falkreath","town":"Falkreath","hold":"Falkreath Hold","arrival":{"cell":"FalkreathDeadMansDrink","desc":"3a184:Skyrim.esm","pos":[834.6,-100.6,0],"rot":[0,0,53.1]},"start":{"cell":"FalkreathExterior05","desc":"3c:Skyrim.esm","pos":[-35529,-89918.3,-2946.1],"rot":[0,0,107.3]}},"e80036:Thornswood-Content.esp":{"key":"morthal","town":"Morthal","hold":"Hjaalmarch","arrival":{"cell":"MorthalMoorsideInn","desc":"138ce:Skyrim.esm","pos":[1970.6,-160.2,0],"rot":[0,0,270.9]},"start":{"cell":"MorthalExterior06","desc":"3c:Skyrim.esm","pos":[-41159.1,63851.4,-13778.6],"rot":[0,0,45.5]}},"e80037:Thornswood-Content.esp":{"key":"dawnstar","town":"Dawnstar","hold":"The Pale","arrival":{"cell":"DawnstarWindpeakInn","desc":"13a7f:Skyrim.esm","pos":[2010.3,-155.7,0],"rot":[0,0,273.1]},"start":{"cell":"DawnstarWesternMineExterior","desc":"3c:Skyrim.esm","pos":[25623.4,100614.3,-13216.9],"rot":[0,0,56.1]}},"e80038:Thornswood-Content.esp":{"key":"winterhold","town":"Winterhold","hold":"Winterhold","arrival":{"cell":"WinterholdTheFrozenHearth","desc":"13814:Skyrim.esm","pos":[1791.6,7.3,0],"rot":[0,0,88]},"start":{"cell":"WinterholdExterior05","desc":"3c:Skyrim.esm","pos":[111939,99023.6,-8742.5],"rot":[0,0,302.4]}}}};
 
 /* The plain outfit is supplied before a fresh character opens the face menu.
  * Choosing reuses those same owned pieces after the body has settled. */
@@ -316,6 +357,80 @@ function townsForPanel() {
     if (t && t.start) { out.push({ key: t.key, name: t.town, hold: t.hold || '' }); }
   }
   return out;
+}
+
+// The hall uses nine authored references. Check the records at runtime so a
+// server running older content still offers every destination on the panel.
+let hallDoorRecords;
+function hallDoorForms() {
+  if (hallDoorRecords !== undefined) return hallDoorRecords;
+  const doors = new Map();
+  let complete = true;
+  for (const town of Object.keys(TOWN_BY_KEY)) {
+    const door = CHARGEN.hallDoors && CHARGEN.hallDoors[town];
+    if (!door) { complete = false; continue; }
+    const refId = idOf(door.ref);
+    const baseId = idOf(door.base);
+    if (!refId || doors.has(refId)) {
+      complete = false;
+      continue;
+    }
+    doors.set(refId, { town, base: door.base });
+    try {
+      const ref = mp.lookupEspmRecordById(refId);
+      const base = baseId && mp.lookupEspmRecordById(baseId);
+      if (ref?.record?.type !== 'REFR' || base?.record?.type !== 'ACTI') complete = false;
+    } catch (e) { complete = false; }
+  }
+  hallDoorRecords = { doors, complete };
+  return hallDoorRecords;
+}
+
+function hallDoorView(actorId) {
+  if (!hallDoorForms().complete) return null;
+  const state = chargenOf(actorId);
+  if (!state || state.stage !== 'choosing') return null;
+  try {
+    if (mp.get(actorId, 'worldOrCellDesc') !== HALL.desc) return null;
+    return {
+      walking: state.doorWalkSession != null && state.doorWalkSession === firstSeen.get(actorId),
+      town: state.doorTown || undefined,
+      choice: state.doorChoice || undefined
+    };
+  } catch (e) { return null; }
+}
+
+function setHallDoorWalk(actorId, walking) {
+  const view = hallDoorView(actorId);
+  const session = firstSeen.get(actorId);
+  if (!view || session == null) return false;
+  if (view.walking !== walking) {
+    const state = chargenOf(actorId);
+    if (walking) state.doorWalkSession = session;
+    else delete state.doorWalkSession;
+    setChargen(actorId, state);
+  }
+  return true;
+}
+
+function activateHallDoor(refrId, actorId, baseDesc) {
+  const door = hallDoorForms().doors.get(refrId);
+  if (!door) return false;
+
+  const view = baseDesc === door.base && hallDoorView(actorId);
+  if (view && view.walking && mp.get(refrId, 'worldOrCellDesc') === HALL.desc) {
+    const a = mp.get(actorId, 'pos');
+    const b = mp.get(refrId, 'pos');
+    if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
+      const state = chargenOf(actorId);
+      delete state.doorWalkSession;
+      state.doorTown = door.town;
+      state.doorChoice = (state.doorChoice || 0) + 1;
+      setChargen(actorId, state);
+      openCreation(actorId);
+    }
+  }
+  return true;
 }
 
 /**
@@ -516,6 +631,12 @@ function beginChoosing(actorId, state, why) {
         'not leaving the face step (' + why + '): no appearance is stored yet');
     return;
   }
+  if (state.faceScale != null) {
+    mp.set(actorId, HEIGHT_PROPERTY, state.faceScale);
+    delete state.faceScale;
+  } else if (!state.faceDone && !state.faceWentDown) {
+    state.faceHeightSession = state.seenAt;
+  }
   state.stage = 'choosing';
   state.at = Date.now();
   state.remindAt = Date.now() + CHOOSE_REMIND_MS;
@@ -591,6 +712,14 @@ function arriveAt(actorId, townKey) {
     Falkreath, Morthal, Dawnstar and Winterhold, and Understone Keep in
     Markarth. The outdoor ones are in Tamriel (3c), checked against
     Skyrim.esm. The inn spot (arrival) stays for staff, as /tp <town> inn.
+
+    Riften's mark was not at its stables (#6886, 6 Dec 2026): it stood on the
+    shore of Lake Honrich at the Plankside fishery, 6,000 units west of them,
+    facing the water. Both Riften starts in the session logs since 25 Nov were
+    swimming within 30 seconds, and in first person at night that read as
+    walking that follows the camera up and down. Riften's start is now the
+    spot the game puts anybody on who walks out of the main gate (the XTEL of
+    the gate's inside half, Skyrim.esm 42285), on the road by the stables.
   */
   const arrival = entry.start;
   mp.set(actorId, 'spawnPoint', {
@@ -600,6 +729,10 @@ function arriveAt(actorId, townKey) {
     cellOrWorldDesc: arrival.desc, pos: arrival.pos, rot: arrival.rot,
   });
   state.stage = 'done';
+  delete state.faceHeightSession;
+  delete state.doorWalkSession;
+  delete state.doorTown;
+  delete state.doorChoice;
   state.destination = entry.key;
   state.at = Date.now();
   setChargen(actorId, state);
@@ -772,6 +905,9 @@ globalThis.__thornswoodChargen = {
     }
   },
   towns: townsForPanel,
+  hallDoorView: hallDoorView,
+  setHallDoorWalk: setHallDoorWalk,
+  activateHallDoor: activateHallDoor,
   hasTown: function (key) { return !!TOWN_BY_KEY[String(key || '').toLowerCase()]; },
   isChoosing: function (actorId) {
     const st = chargenOf(actorId);
@@ -795,10 +931,21 @@ globalThis.__thornswoodChargen = {
     if (!CHARGEN_ENABLED) { return false; }
     try { return mp.get(actorId, 'worldOrCellDesc') === HALL.desc; } catch (e) { return false; }
   },
-  /** The plugin saw the race menu close. Only means something while the face is awaited. */
-  faceDone: function (actorId) {
+  /** RaceMenu close and its optional cosmetic scale. The face and chat use separate connections. */
+  faceDone: function (actorId, heightWord) {
     const st = chargenOf(actorId);
-    if (!st || st.stage !== 'appearance') { return false; }
+    if (!st || (st.stage !== 'appearance' && st.stage !== 'choosing')) { return false; }
+    const scale = creationHeight(heightWord);
+    const session = firstSeen.get(actorId);
+    if (st.stage === 'choosing') {
+      // The native appearance can put up the panel before chat delivers the
+      // first close. There is already a stored face at this stage.
+      if (session == null || st.faceHeightSession !== session) { return false; }
+      if (scale != null) { mp.set(actorId, HEIGHT_PROPERTY, scale); }
+      delete st.faceHeightSession;
+    } else if (!st.faceDone && !st.faceWentDown && st.seenAt === session && scale != null) {
+      st.faceScale = scale;
+    }
     st.faceDone = Date.now();
     setChargen(actorId, st);
     log('chargen', actorId.toString(16), 'the plugin says the race menu closed');
@@ -806,16 +953,19 @@ globalThis.__thornswoodChargen = {
   },
   /*
     The plugin saw the race menu go down with the game (F10 / quit), not
-    Escape, Cancel or Done. Only means something while the face is awaited.
+    Escape, Cancel or Done. Its appearance may already have opened the panel.
     Clears the open marks so a still-connected player can be asked again.
     Does not set faceDone: a half-made face is not a finished face.
   */
   faceDown: function (actorId) {
     const st = chargenOf(actorId);
-    if (!st || st.stage !== 'appearance') { return false; }
+    if (!st || (st.stage !== 'appearance' && st.faceHeightSession == null)) { return false; }
     delete st.faceOpenAt;
     delete st.faceSeenAt;
     delete st.faceHeld;
+    delete st.faceScale;
+    delete st.faceHeightSession;
+    st.faceWentDown = true;
     setChargen(actorId, st);
     log('chargen', actorId.toString(16),
         'the plugin says the race menu went down with the game, not a finished face');
@@ -831,6 +981,13 @@ globalThis.__thornswoodChargen = {
     const st = chargenOf(actorId);
     if (!st || st.stage !== 'appearance') { return false; }
     const now = Date.now();
+    if (st.faceDone) {
+      // A fresh opening supersedes a close that had no stored face.
+      delete st.faceOpenAt;
+      delete st.faceDone;
+      delete st.faceScale;
+    }
+    delete st.faceWentDown;
     if (!st.faceOpenAt) {
       st.faceOpenAt = now;
       log('chargen', actorId.toString(16), 'the plugin says the race menu is up');
@@ -1128,6 +1285,12 @@ function beginAppearance(actorId) {
   const persisted = chargenOf(actorId);
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
+  try {
+    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
+  } catch (err) {
+    log('chargen', actorId.toString(16), 'could not give starting provisions:', err);
+  }
   log('chargen', actorId.toString(16), '-> appearance',
       state.moved ? '(moving to the hall, menu to follow)' : '(already in the hall)');
   // Issue #416, once (tellOnce): the stone room, and the teleport into it. The
@@ -1215,6 +1378,10 @@ function chargenTick() {
               'minute. It is not your game.');
         }
       } catch (e) { }
+
+      // Each owner needs their own down state before the creation stages.
+      const hurt = globalThis.__thornswoodHurt;
+      if (hurt && hurt.cameIn) { hurt.cameIn(actorId); }
 
       /*
         Somebody who arrives already dead still gets a temple.
@@ -1378,8 +1545,11 @@ function chargenTick() {
       if (state.seenAt !== cameOnC) {
         state.seenAt = cameOnC;
         state.remindAt = now;
+        delete state.faceHeightSession;
+        delete state.doorWalkSession;
         setChargen(actorId, state);
       }
+      if (state.doorWalkSession === cameOnC && hallDoorView(actorId)?.walking) { continue; }
       if (now < (state.remindAt || 0)) { continue; }
       state.remindAt = now + CHOOSE_REMIND_MS;
       setChargen(actorId, state);
@@ -1484,6 +1654,8 @@ function chargenTick() {
         // every NUDGE_MS, and "closed but no appearance is stored" was logged
         // every tick until the face came (24 Nov 2026, main, about 40 s).
         delete state.faceDone;
+        delete state.faceScale;
+        delete state.faceWentDown;
         // Long enough for the arrival to settle before a baseline is taken,
         // the same grace a fresh arrival gets.
         state.askAt = now + 4000;

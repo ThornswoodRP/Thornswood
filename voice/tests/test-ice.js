@@ -11,7 +11,8 @@ function check(what, got, want) {
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -23,10 +24,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -87,15 +85,7 @@ function run(env, then) {
   const a = await run({ THORNSWOOD_TURN_URL: 'turn:x:3478', THORNSWOOD_TURN_SECRET: SECRET, THORNSWOOD_TURN_TTL: '60' });
   check('a credential is issued per request, not baked in at boot', typeof a.ice[1].credential, 'string');
 
-  console.log('\na plain username and password:');
-  r = await run({ THORNSWOOD_TURN_URL: 'turn:x:3478', THORNSWOOD_TURN_USER: 'bob', THORNSWOOD_TURN_PASS: 'pw' });
-  check('health says static', r.turn, 'static');
-  check('it is passed through', [r.ice[1].username, r.ice[1].credential], ['bob', 'pw']);
-  // Named here because this is the case worth thinking about before widening
-  // who may read the route. It is no more exposed than it was: CORS says what
-  // a PAGE may read, and anything that can make an HTTP request could always
-  // read this.
-  check('and it is readable by a page in that case too, which is the one to watch', r.cors, '*');
+  // Refusal of old fixed logins is checked in-process in test-5519-turn-expiry.js.
 
   console.log('\na relay with no credentials at all, which would waste gathering time:');
   r = await run({ THORNSWOOD_TURN_URL: 'turn:x:3478' });
