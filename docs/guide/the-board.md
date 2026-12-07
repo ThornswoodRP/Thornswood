@@ -290,7 +290,10 @@ command could do (a Dev test task is only for what a human dev must do in
 the game; the rest is a "Check (Claude):" comment with its result), and not
 ordinary playtester steps with no staff or dev command (that is Main). Main:
 the fix commit is in the newest main Release (`main-build-...`, or an older
-`release/main/` tag), and no staff or dev command. Known issues: open, no merged pull request names it, no test task.
+`release/main/` tag), and no staff or dev command. The fix commit is a merged
+pull request or commit that mentions the issue, or the merge that
+done-on-merge's comment or a team member's "Fixed by" line names, as
+Close-ShippedIssues reads them (#8223). Known issues: open, no merged pull request names it, no test task.
 One post per issue per forum. The bot's token needs issues write to comment.
 A Main test task refused because no main Release carries its fix yet, or
 because another issue's post holds its title, is read again by itself once
