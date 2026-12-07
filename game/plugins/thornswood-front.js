@@ -1029,10 +1029,10 @@
       Documents.
 
       Guarded to nothing: a client with no fs, or a folder that is not there
-      yet, says so instead of stopping the retry that is the point of this
+      yet, says so instead of stopping the watch that is the point of this
       function.
     */
-    let saves = 'unknown';
+    let saves;
     try {
       const fsm2 = require('fs');
       /*
