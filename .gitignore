@@ -183,6 +183,7 @@ bot/data/
 /game/data/warmth.json
 /game/data/waters.json
 /game/plugins/thornswood-table-placed-waters.js
+/game/plugins/thornswood-table-wet-rooms.js
 /game/data/weather.json
 /game/data/worldspaces.json
 /game/data/own-worlds.json
