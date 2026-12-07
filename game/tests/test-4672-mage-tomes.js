@@ -14,8 +14,8 @@
 //      record and fits its 512 bytes;
 //   2. records/recipe-owners.json names every tome row the Mage's, its half
 //      the spell's school and its rank the spell's rank in the College's book
-//      (SPELLS), or, for the four spells the book does not list, the school
-//      and rank their own record gives, and the recipe builder gives the Mage
+//      (SPELLS), which lists every tome's spell since #8430 (Detect Undead
+//      teaches Detect Dead), and the recipe builder gives the Mage
 //      its five schools as halves and the desk as its bench;
 //   3. the craft gate lets a Mage write a tome of their own school up to their
 //      rank, and refuses a higher one, another school's, anybody who is not a
@@ -145,15 +145,12 @@ function inBook(name) {
   }
   return null;
 }
-// The tomes whose spell is not the one the tome is named for, or is not in
-// the book: read off Skyrim.esm (BOOK DATA's spell, SPEL SPIT's half cost
-// perk), the way game/gamemode/spell-tomes.ts reads a tome.
+// The one tome whose spell is not the one the tome is named for: read off
+// Skyrim.esm (BOOK DATA's spell), the way game/gamemode/spell-tomes.ts reads
+// a tome. Turn Lesser Undead and the three runes were off the book until
+// #8430 put them in it.
 const OFF = {
-  'Spell Tome: Detect Undead': { school: 'alteration', rank: 'expert', spell: 'Detect Dead' },
-  'Spell Tome: Turn Lesser Undead': { school: 'restoration', rank: 'advanced' },
-  'Spell Tome: Fire Rune': { school: 'destruction', rank: 'advanced' },
-  'Spell Tome: Frost Rune': { school: 'destruction', rank: 'advanced' },
-  'Spell Tome: Lightning Rune': { school: 'destruction', rank: 'advanced' }
+  'Spell Tome: Detect Undead': { school: 'alteration', rank: 'expert', spell: 'Detect Dead' }
 };
 let ownOk = true, rankOk = true, bookOk = true;
 C.tomes.forEach(function (t) {
@@ -168,11 +165,14 @@ C.tomes.forEach(function (t) {
   if (!o || o.Owner !== 'Mage' || o.Half !== school) { ownOk = false; console.log('  owner of ' + t[1]); }
   if (!r || r.Rank !== want.rank || t[3] !== want.rank) { rankOk = false; console.log('  rank of ' + t[1]); }
 });
-yes('2 every tome is in the College\'s book or one of the four it does not list', bookOk);
+yes('2 every tome teaches a spell in the College\'s book', bookOk);
 yes('2 every tome row is the Mage\'s, its half the spell\'s school', ownOk);
 yes('2 every tome row\'s rank is the spell\'s rank, in the owners file and the builder alike', rankOk);
-yes('2 the four the book does not list are named as such', ['Turn Lesser Undead', 'Fire Rune', 'Frost Rune', 'Lightning Rune']
-  .every(function (n) { return !inBook(n); }));
+yes('2 the four spells #8430 put in the book are Advanced, as their records say',
+    ['Fire Rune', 'Frost Rune', 'Lightning Rune'].every(function (n) {
+      const b = inBook(n); return b && b.school === 'destruction' && b.rank === 'advanced';
+    }) && inBook('Turn Lesser Undead') && inBook('Turn Lesser Undead').school === 'restoration' &&
+    inBook('Turn Lesser Undead').rank === 'advanced');
 
 const rb = read('scripts/dev/Build-RecipeTable.ps1');
 yes('2 the recipe builder gives the Mage its five schools as halves',

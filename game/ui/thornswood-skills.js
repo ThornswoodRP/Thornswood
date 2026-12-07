@@ -351,11 +351,11 @@
               { key: 'expert', name: 'Expert' }, { key: 'master', name: 'Master' }],
       schools: {
         destruction: { novice: ['Flames', 'Frostbite', 'Sparks'],
-                       advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
+                       advanced: ['Firebolt', 'Ice Spike', 'Lightning Bolt', 'Fire Rune', 'Frost Rune', 'Lightning Rune', 'Fireball', 'Ice Storm', 'Chain Lightning', 'Flame Cloak', 'Frost Cloak', 'Lightning Cloak'],
                        expert: ['Incinerate', 'Icy Spear', 'Thunderbolt', 'Wall of Flames', 'Wall of Frost', 'Wall of Storms'],
                        master: ['Fire Storm', 'Blizzard', 'Lightning Storm'] },
         restoration: { novice: ['Healing', 'Lesser Ward'],
-                       advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
+                       advanced: ['Healing Hands', 'Fast Healing', 'Steadfast Ward', 'Turn Lesser Undead', 'Turn Undead', 'Close Wounds', 'Heal Other', 'Greater Ward', 'Repel Lesser Undead'],
                        expert: ['Grand Healing', 'Circle of Protection', 'Repel Undead', 'Turn Greater Undead'],
                        master: ['Guardian Circle', 'Bane of the Undead'] },
         alteration:  { novice: ['Candlelight', 'Oakflesh'],

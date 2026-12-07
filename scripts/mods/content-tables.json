@@ -109,6 +109,7 @@
     "writes": ["game/ui/thornswood-profession-guides.js"] },
   { "tool": "scripts/dev/Write-SystemLists.js", "data": null, "plugins": null,
     "reads": ["game/data/recipes.json", "game/data/harvests.json", "game/data/ores.json", "game/data/hunts.json", "game/data/races.json", "game/data/item-sources.json", "game/data/merchant-role-tables.json", "game/gamemode-tables/SPELL_IDS.json", "scripts/dev/Check-Makers.waiting.json"],
+    "uses": ["game/ui/thornswood-skills.js"],
     "writes": ["docs/systems/lists", "docs/systems/who-makes-it.md"] }
  ],
  "notInChain": {
