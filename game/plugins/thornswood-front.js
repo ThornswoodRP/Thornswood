@@ -438,6 +438,55 @@
     try { return require('fs').readFileSync(p, 'utf8'); } catch (e) { return ''; }
   }
 
+  /*
+    READ OFF THE GAME'S THREAD (#4765, #8344).
+
+    Every sp.on('update') and sp.on('tick') handler runs on the game's thread
+    between frames. readText waits there for the disk, and a busy disk
+    (antivirus, a download, the launcher writing beside it) holds the frame
+    with it. That is fine for a read made once, and wrong for one made every
+    second or every few seconds, which is what the join pass sender, the join
+    token watch and the line at the menu did.
+
+    So a handler that reads again and again asks one of these instead.
+    read() hands each path in turn to sp.readFileInBackground, which the
+    fork's SkyrimPlatform reads on a worker thread and answers on a later
+    tick (FileReadApi, BackgroundFileReads.h). Tick fires at the main menu as
+    well as in the world, so the same reader serves both. take() hands the
+    texts over once, trimmed, '' for a file that is not there. One read is
+    out at a time: read() while one is out does nothing, and the handler
+    asks again on its next turn, as it always did.
+
+    Not fs.readFile: that answers through Node's loop, which SkyrimPlatform
+    runs only at the start of an update, so at the menu it never answers.
+  */
+  function backgroundReader(paths) {
+    let out = false;
+    let landed = null;
+    function readFrom(i, texts) {
+      if (i >= paths.length) { out = false; landed = texts; return; }
+      sp.readFileInBackground(paths[i], function (text) {
+        texts.push(typeof text === 'string' ? text.trim() : '');
+        readFrom(i + 1, texts);
+      });
+    }
+    return {
+      read: function () {
+        if (out) { return; }
+        out = true;
+        // A throw here is the call itself refused (a bad path, an engine
+        // without the reader), which the handler's guard logs; it leaves
+        // nothing out.
+        try { readFrom(0, []); } catch (e) { out = false; throw e; }
+      },
+      take: function () {
+        const texts = landed;
+        landed = null;
+        return texts;
+      }
+    };
+  }
+
   function iniNumber(text, key, fallback) {
     const m = text.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
     return m ? (Number(m[1]) || fallback) : fallback;
@@ -785,9 +834,16 @@
     Empty is not an error to report here. The service refuses a handshake
     without one, and says so in its own log.
   */
+  const TOKEN_FILES = ['Data/Platform/voice-token.txt', '../Profile/voice-token.txt'];
+  // The first of the files' texts that is not empty: what the launcher left.
+  function firstToken(texts) {
+    for (const t of texts) { if (t) { return t; } }
+    return '';
+  }
+  // On the game's thread, so only where it is once: an ask, a page load.
   function joinToken() {
-    for (const d of ['Data/Platform/', '../Profile/']) {
-      const raw = readText(d + 'voice-token.txt').trim();
+    for (const p of TOKEN_FILES) {
+      const raw = readText(p).trim();
       if (raw) { return raw; }
     }
     return '';
@@ -810,9 +866,17 @@
   function askToken(id) {
     id = Number(id) || 0;
     if (id <= 0) { return; }
+    askTokenOver(id, tokenWant !== id ? joinToken() : tokenBeforeAsk);
+  }
+  /*
+    The ask itself, with what the token file holds now (onDisk), for a caller
+    that has just read it in the background (the line at the menu, #8344).
+  */
+  function askTokenOver(id, onDisk) {
+    if (id <= 0) { return; }
     // Keep this baseline across retries of the same pending ask: a fetch
     // may have completed just before the next retry writes its request.
-    if (tokenWant !== id) { tokenBeforeAsk = joinToken(); }
+    if (tokenWant !== id) { tokenBeforeAsk = onDisk; }
     tokenWant = id;
     let wrote = false;
     for (const d of ['Data/Platform/', '../Profile/']) {
@@ -1514,6 +1578,7 @@
   let lineId = 0;          // the profile waiting in line, 0 for nobody
   let lineSince = 0;
   let lineTickAt = 0;
+  const lineRead = backgroundReader(TOKEN_FILES.concat([LINE_PASS_FILE]));
   let lineSaidAt = 0;
   let linePassAt = 0;
   let linePassSent = '';
@@ -1608,14 +1673,21 @@
       lineGo(id, 'the server took more than ' + (LINE_ASK_MS / 1000) + 's to say whether there is a seat, ' +
                  'so the pick goes and the server judges it');
     }
-    if (!lineId || now - lineTickAt < 1000) { return; }
-    lineTickAt = now;
+    if (!lineId) { return; }
+    // The token and the pass, read in the background once a second
+    // (backgroundReader, #8344); the rest goes the tick they land.
+    if (now - lineTickAt >= 1000) {
+      lineTickAt = now;
+      lineRead.read();
+    }
+    const texts = lineRead.take();
+    if (!texts) { return; }
 
     // The relay needs this character's own voice join token, which the
     // launcher mints when asked (#1322).
-    const tok = joinToken();
+    const tok = firstToken(texts.slice(0, TOKEN_FILES.length));
     if (!tok || tokenProfile(tok) !== lineId) {
-      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askToken(lineId); }
+      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askTokenOver(lineId, tok); }
       if (!lineToldLauncher && now - lineSince > 5000) {
         lineToldLauncher = true;
         T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' +
@@ -1651,7 +1723,7 @@
 
     // The pass when it is new and every minute, as the world does (#937), so
     // a staff role can be seated ahead of the line and a required pass is on hand.
-    const pass = readText(LINE_PASS_FILE).trim();
+    const pass = texts[TOKEN_FILES.length];
     const passOk = /^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(pass) && passProfile(pass) === lineId;
     if (passOk && (early || pass !== linePassSent || now - linePassAt >= LINE_PASS_EVERY_MS)) {
       linePassSent = pass;
@@ -10103,6 +10175,7 @@
   // injected, and when the file was last read for an ask (see tokenWant).
   let lastToken = '';
   let tokenAt = 0;
+  const tokenRead = backgroundReader(TOKEN_FILES);
 
   /*
     BACK IN THE WORLD AFTER LEAVING IT (#4615, #7473).
@@ -10508,7 +10581,8 @@
       when it is about to connect and has none, askToken writes the ask, the
       launcher writes its answer to voice-token.txt, and this hands it over:
       the file is read once a second while an ask is out, and not at all
-      otherwise. setToken sends a try that is waiting on it at once.
+      otherwise, in the background (#4765), and what it says is looked at the
+      update it lands. setToken sends a try that is waiting on it at once.
 
       It used to read the file every five minutes and pass on whatever the
       launcher had renewed there, the same hour long token the launcher's own
@@ -10517,7 +10591,11 @@
     */
     if (tokenWant && now - tokenAt > 1000) {
       tokenAt = now;
-      const tok = joinToken();
+      tokenRead.read();
+    }
+    const tokenTexts = tokenRead.take();
+    if (tokenWant && tokenTexts) {
+      const tok = firstToken(tokenTexts);
       if (tok && tok !== lastToken && tok !== tokenBeforeAsk && tokenProfile(tok) === tokenWant) {
         lastToken = tok;
         tokenWant = 0;
@@ -12848,15 +12926,25 @@
   let passSent = '';
   let passSentAt = 0;
   let passReadAt = 0;
+  /*
+    Both files every five seconds for the whole session, so read in the
+    background (#4765, backgroundReader): the read starts on one update and
+    what it found is sent on the update it lands, a few frames later.
+  */
+  const passRead = backgroundReader([PASS_FILE, PASS_KEY_FILE]);
   sp.on('update', guard('joinpass', () => {
     const now = Date.now();
-    if (now - passReadAt < PASS_READ_MS) { return; }
-    passReadAt = now;
-    const raw = readText(PASS_FILE).trim();
+    if (now - passReadAt >= PASS_READ_MS) {
+      passReadAt = now;
+      passRead.read();
+    }
+    const texts = passRead.take();
+    if (!texts) { return; }
+    const raw = texts[0];
     if (!/^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(raw)) { return; }
     // The one before's, until the launcher has this character's (#3128).
     if (passProfile(raw) !== PROFILE) { return; }
-    const keyLine = readText(PASS_KEY_FILE).trim().split(' ');
+    const keyLine = texts[1].split(' ');
     if (keyLine.length === 2 && keyLine[0] === raw.split('.')[2] && /^[A-Za-z0-9_-]{16,128}$/.test(keyLine[1])) {
       sp.storage.thornswoodJoinPass = { pass: raw, key: keyLine[1] };
     }
