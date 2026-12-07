@@ -46,8 +46,13 @@ async def watch_send(text):
         # The text is the watchdog's own sentence, which can carry a name
         # or a line from somewhere else. Mentions stay off, so @everyone
         # in it is text and not a ping. Discord honors allowed_mentions
-        # even when the text still says @everyone.
-        msg = await ch.send(text, allowed_mentions=discord.AllowedMentions.none())
+        # even when the text still says @everyone. Link previews are
+        # suppressed, as in trouble_say, so a link in it does not unfold
+        # into a preview; the watchdog's webhook sends the same flag
+        # (#6589). The text Discord keeps is unchanged, so taking a notice
+        # back by its text (watch_unsay) still finds it.
+        msg = await ch.send(text, suppress_embeds=True,
+                            allowed_mentions=discord.AllowedMentions.none())
         return True, msg
     except Exception:
         log('watch: could not post in #%s:\n' % getattr(ch, 'name', WATCH_ID)

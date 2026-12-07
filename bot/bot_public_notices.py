@@ -498,7 +498,7 @@ async def _pin(channel, message_id):
 async def watch_public_notices():
     await client.wait_until_ready()
     if not github_token():
-        log('public notices: no GitHub token (GITHUB_TOKEN_FILE or GITHUB_TOKEN), so '
+        log('public notices: no GitHub token (GITHUB_TOKEN_FILE), so '
             'issues labelled "notice: updates" or "notice: announcements" are not said')
         return
     state = _state_read(PUBLIC_NOTICES)

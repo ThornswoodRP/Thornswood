@@ -286,6 +286,30 @@
     return [{ text: who + ': ', color: nc }, { text: said, color: C_TEXT }];
   }
 
+  /*
+    A line the server wrote (#4240): a notice, an answer to a command, a
+    roll. The voice service sends these from 0 with profile 0, and every
+    person's line carries the peer the service gave their socket, which
+    starts at 1, so the sender is the one thing a person cannot copy.
+
+    These were drawn by partsFor, as "Thornswood: " and the words, the same
+    runs as a person's line. A character's name is whatever was typed in
+    the game's name box, so a character called Thornswood typing "Ada rolls
+    20: 20" drew the same line a real roll does. Now the server's name is
+    a run carrying SERVER_MARK, which thornswood-bridge.js draws framed and
+    shaded. partsFor never puts a class on a run, and no text can draw a
+    frame, so whatever name or words a person picks, their line cannot look
+    like this one.
+  */
+  var SERVER_MARK = 'ts-server';
+  function fromServer(msg) {
+    return !Number(msg.from) && !Number(msg.profileId);
+  }
+  function serverParts(msg) {
+    return [{ text: 'Thornswood', color: C_NAME, type: [SERVER_MARK] },
+            { text: ' ' + String(msg.text || ''), color: C_TEXT }];
+  }
+
   /* The one line above a head. Your own uses the local character, because
      the form id the server has may not be the one this machine is playing. */
   function showHead(msg) {
@@ -458,7 +482,7 @@
         showHead(msg);
         var c = chat();
         if (!c) return;
-        c.add(partsFor(msg), 'plain');
+        c.add(fromServer(msg) ? serverParts(msg) : partsFor(msg), 'plain');
         return;
       }
 

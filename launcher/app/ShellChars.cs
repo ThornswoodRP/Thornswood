@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -302,8 +303,8 @@ namespace Thornswood
             // Change character (#3128): the one played until now gets its
             // own time, and the count starts again for this one.
             int before = chosenId;
-            TimeSpan beforeRan = DateTime.Now - PlayCountedFrom();
-            if (chosenId > 0) choseAt = DateTime.Now;
+            TimeSpan beforeRan = Stopwatch.GetElapsedTime(PlayCountedFrom());
+            if (chosenId > 0) choseAt = Stopwatch.GetTimestamp();
             chosenId = id;
             JoinPass.For(id, PresenceLog);
             // Every character this session plays, for its end (#4643).
@@ -335,10 +336,12 @@ namespace Thornswood
         }
 
         // When the character played now was picked, for its play time; the
-        // game's start for the first pick of a Play (#3128).
-        static DateTime choseAt = DateTime.MinValue;
+        // game's start for the first pick of a Play (#3128). Stopwatch
+        // timestamps, as playStartedAt is, so a pick an hour before the
+        // clocks go back is not counted an hour short (#4954).
+        static long choseAt;
 
-        static DateTime PlayCountedFrom()
+        static long PlayCountedFrom()
         {
             return choseAt > playStartedAt ? choseAt : playStartedAt;
         }

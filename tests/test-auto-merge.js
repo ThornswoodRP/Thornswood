@@ -61,7 +61,11 @@ yes('1 one GitHub has not worked out yet goes on (the queue holds it to main any
 yes('1 one aimed at another branch stays off', !on(pr(12, { baseRefName: 'claude/stack' })));
 
 // ---- 2. a drop
-for (const r of ['CI_FAILURE', 'MERGE_CONFLICT', 'INVALID_MERGE_COMMIT', 'GIT_TREE_INVALID', 'MANUAL', 'UNKNOWN_REMOVAL_REASON', '']) {
+// The webhook's "dequeued" reasons are upper case (CI_TIMEOUT); the
+// timeline's RemovedFromMergeQueueEvent, which the sweep reads, spells them
+// in lower case with underscores (failed_checks, checks_timed_out: the
+// sweep's own log on 6 Dec 2026, #8202). Both spellings are held.
+for (const r of ['CI_FAILURE', 'MERGE_CONFLICT', 'INVALID_MERGE_COMMIT', 'GIT_TREE_INVALID', 'MANUAL', 'UNKNOWN_REMOVAL_REASON', '', 'failed_checks', 'merge_conflict']) {
   yes('2 let go at this commit for ' + (r || 'no reason given') + ': its owner\'s, it stays off', !on(dropped(20, r)));
 }
 yes('  and says a push with the fix puts it back', /a push with the fix puts it back/.test(A.judge(dropped(20, 'CI_FAILURE'), 'main')[1]));
@@ -69,7 +73,7 @@ yes('2 let go for a failed check, then pushed again: back on', on(pushedAfter(21
 yes('2 the query asks for the newest of its drops, commits and force pushes, not the drop\'s own commit (#5470)',
   /timelineItems\(last: 1, itemTypes: \[REMOVED_FROM_MERGE_QUEUE_EVENT, PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT\]\)/.test(A.QUERY) &&
   /__typename/.test(A.QUERY) && !/beforeCommit/.test(A.QUERY));
-for (const r of ['QUEUE_CLEARED', 'ROLL_BACK', 'CI_TIMEOUT', 'BRANCH_PROTECTIONS', 'UNREACHABLE']) {
+for (const r of ['QUEUE_CLEARED', 'ROLL_BACK', 'CI_TIMEOUT', 'BRANCH_PROTECTIONS', 'UNREACHABLE', 'checks_timed_out', 'queue_cleared']) {
   yes('2 let go for ' + r + ', not its own doing: back on now', on(dropped(22, r)));
 }
 

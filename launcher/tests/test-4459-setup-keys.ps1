@@ -22,6 +22,8 @@
     4. A planted stop (an install folder holding a NUL, so the install's own
        thread stops at its first step and writes nothing): focus moves to
        Close, and Esc then closes the window.
+    5. A planted success (#5273): the next steps stay visible, Close takes
+       focus, and Enter closes setup and returns the installed folder.
 
   No screen is needed, so it runs on Linux and Windows alike.
 

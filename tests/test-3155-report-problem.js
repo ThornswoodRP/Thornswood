@@ -123,6 +123,7 @@ function load(src, initial) {
     skyrimPlatform: { sendMessage(to, what) { pg.told.push(to + ' ' + what); } },
     thornswoodNet: { say(line) { pg.sent.push(line); return true; } },
     innerWidth: 1920, innerHeight: 1080,
+    setTimeout() { },
     addEventListener() { }
   };
   Object.assign(win, initial || {});
@@ -169,6 +170,26 @@ function key(pg, k) { pg.keys.keydown({ key: k, preventDefault() { } }); }
   h.doc.activeElement = null;
   yes('1 the page sends the server nothing itself', h.sent.length === 0);
   yes('1 its words are fair', fair(root.querySelector('#ts-help-body').html));
+
+  const prayer = { id: 'abcd'.repeat(8), deity: 'Kyne', until: Date.now() + 10000, result: '' };
+  help.prayer(prayer);
+  const prayerBox = () => root.querySelector('#ts-help-prayer');
+  const pray = () => root.querySelector('#ts-help-pray');
+  yes('the shrine opens an optional prayer form without submitting a prayer',
+    !!prayerBox() && !!pray() && !h.told.some((line) => line.includes('help:prayer')));
+  prayerBox().value = 'Guide my steps.';
+  prayerBox().oninput();
+  pray().onclick();
+  yes('Send forwards the exact prayer and draft id once',
+    pray().disabled && h.told.includes('thornswood-front help:prayer ' + prayer.id + ' Guide my steps.'));
+  help.prayer({ ...prayer, result: 'Try again.' });
+  yes('a failed response leaves the same draft available for retry',
+    prayerBox().value === 'Guide my steps.' && !pray().disabled);
+  help.prayer({ ...prayer, result: 'sent' });
+  yes('a saved response disables resubmission', pray().disabled);
+  key(h, 'Escape');
+  yes('the prayer closes with Escape and the normal help page opens again',
+    !help.isOpen() && (help.open('help'), !!box() && !prayerBox()));
 }
 
 // ------------------------------------------------------------ 2. the plugin
@@ -209,8 +230,9 @@ const fakeMp = {
   }
 };
 const g = {};
+const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
 const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-  block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer) : null;
+  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer) : null;
 const EVERY = [];
 function collector() {
   const s = [];
@@ -366,7 +388,8 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     yes('4 and the route still takes nothing without the key', r2.status === 401);
 
     // --------------------------------------------------------- 5. the bot --
-    const py = require('./bot-python').find();
+    const botPython = require('./bot-python');
+    const py = botPython.find();
     if (!py.cmd) {
       console.log('SKIP  no Python here loads the bot, so the issue is not made here ' +
                   '(bot\\tests\\test-3155-problems.py covers it): ' + py.why);
@@ -384,15 +407,20 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       ].join('\n'));
       const out = spawnSync(py.cmd, py.args.concat([probe]), { encoding: 'utf8',
         env: Object.assign({}, process.env, { BOT_DIR: BOT, INBOX: path.join(dir, 'data', 'for-bot', 'inbox.json'),
+                                              THORNSWOOD_BOT_DATA: botPython.dataFolder(),
                                               PYTHONDONTWRITEBYTECODE: '1' }) });
+      if (out.error || out.status !== 0) {
+        console.error('The isolated bot probe failed:', out.error || String(out.stderr).trim());
+      }
       let issues = [];
       try { issues = JSON.parse(String(out.stdout).trim().split('\n').pop()); } catch (e) { issues = []; }
       const it = issues.find((x) => x[0] === 'The door to the inn will not open');
       yes('5 the bot makes the issue from the row: its title is what was said', !!it);
       yes('5 its logs line links that game\'s session on the hub',
           !!it && it[1].indexOf('/sessions?find=dev-open-now') > 0 && /on the dev server/.test(it[1]));
-      yes('5 and says where and who', !!it && /Whiterun, The Bannered Mare, at 1\.3, 2, 3/.test(it[1]) &&
-          /Aela, profile 11, Discord account 555000111/.test(it[1]));
+      yes('5 and says nothing of who or where, only the inbox row by its id (#7820, #5505)', !!it &&
+          !/Whiterun|Bannered Mare|1\.3, 2, 3|Aela|profile 11/.test(it[1]) && it[1].indexOf('555000111') < 0 &&
+          /report ` i[0-9a-z]+ ` on the Inbox on the hub/.test(it[1]));
     }
 
     // -------------------------------------------- 6. the hub and the words --
@@ -401,6 +429,8 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
         /var hay = \[\s*s\.session, /.test(hub));
     yes('6 and opens the one person it leaves', /\(mq \|\| \(SFIND\.q && people\.length === 1\) \? ' open' : ''\)/.test(hub));
     yes('6 the inbox calls it a problem', /n\.kind === 'ticket' \|\| n\.kind === 'problem'\) \? n\.kind : 'bug'/.test(hub));
+    yes('6 and shows the problem\'s id, which its issue names (#5505)',
+        /\(n\.kind === 'problem' \? '  &middot;  report ' \+ esc\(n\.id\) : ''\)/.test(hub));
     yes('6 "Buttons, not commands" carries the exception, with its date', /Report a problem/.test(rules) && /21 Oct/.test(rules) && /#3155/.test(rules));
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);

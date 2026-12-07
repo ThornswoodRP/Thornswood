@@ -14,7 +14,7 @@
     window.thornswoodShip = { open, close, isOpen, setData }
     page -> plugin  'ship:ready' | 'ship:opened' | 'ship:closed'
     page -> server  '/ship load|sail|collect|return|take|close ...' at a dock and
-                    '/ship draft|confirm|add|staff ...' for staff, through
+                    '/ship draft|confirm|add|move|staff ...' for staff, through
                     window.thornswoodNet.say; nobody is told to type them
                     (Patrick, 4 Oct: no chat commands for what people do).
                     A cart's view says kind 'cart' and word '/cart', and every
@@ -169,6 +169,11 @@
     if (a === 'days') {
       var dd = count(ID + '-days');
       if (dd) { net(w + 'draft days ' + dd); }
+      return;
+    }
+    if (a === 'move') {
+      var mto = val(ID + '-mv-' + h);
+      if (mto) { net(w + 'move ' + h + ' ' + mto); }
     }
   }
 
@@ -246,6 +251,24 @@
     });
     if (!isCart() && inForce.days) {
       b += line('<span class="nm">Cargo nobody collects goes to the hold\'s drop box after ' + esc(inForce.days) + ' days at the dock</span>');
+    }
+    // Every ship, and where staff can send it, so a port with a ship at it
+    // can come off the list (#4686). A cart is brought in instead, below.
+    var fleet = isCart() ? [] : (data.ships || []);
+    if (fleet.length) {
+      b += '<h3>Ships</h3>';
+      fleet.forEach(function (s) {
+        var here = s.bound || s.port;
+        // A ship at sea is never sent back where it left (trade-cargo's amend).
+        var others = inForce.ports.filter(function (p) { return p.key !== here && p.key !== s.left; });
+        var mid = ID + '-mv-' + s.id;
+        b += line('<span class="nm">' + esc(s.id) + (s.to ? ', at sea from ' + esc(s.from) + ' to ' + esc(s.to) : ', at ' + esc(s.at)) + '</span>' +
+          (others.length
+            ? '<select id="' + esc(mid) + '" aria-label="' + (s.to ? 'Send it to' : 'Move it to') + '">' +
+              options(others, function (p) { return p.key; }, function (p) { return p.name; }) + '</select>' +
+              btn(s.to ? 'Send it there' : 'Move it there', 'data-act="move" data-hold="' + esc(s.id) + '"')
+            : ''), 'ship:' + s.id);
+      });
     }
     var taken = data.taken || [];
     if (taken.length) {

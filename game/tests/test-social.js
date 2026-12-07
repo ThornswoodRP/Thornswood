@@ -77,6 +77,13 @@ function world() {
       if (key === 'inventory') { store[id].inventory = (v && v.entries) || []; return; }
       store[id][key] = v;
     },
+    // The fork's two-pack write (#5814): both packs, as set writes each.
+    setInventoriesTogether: function (a, packA, b, packB) {
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      mp.set(a, 'inventory', packA);
+      mp.set(b, 'inventory', packB);
+      return true;
+    },
     lookupEspmRecordById: function (baseId) {
       const n = kinds[baseId];
       return n ? { record: { type: 'MISC', editorId: n, fields: [{ type: 'FULL', data: n }] } } : null;

@@ -301,7 +301,14 @@ namespace Thornswood
             public DuplicateProfileException() : base("More than one Vortex profile has this name") { }
         }
 
-        public static string Find(string stateDir, string profilesRoot, string name)
+        /// <summary>
+        /// The folder of the Skyrim Special Edition profile with this name,
+        /// whether or not Vortex has written its plugins.txt yet, or null when
+        /// there is none. Two with the name throw DuplicateProfileException.
+        /// The launcher's bake says each of those in its own words (#4613);
+        /// Find is this and the plugins.txt in it.
+        /// </summary>
+        public static string Named(string stateDir, string profilesRoot, string name)
         {
             var values = CurrentValues(stateDir, delegate(string key) {
                 return key.StartsWith("persistent###profiles###", StringComparison.Ordinal) &&
@@ -321,7 +328,62 @@ namespace Thornswood
                 if (found != null) throw new DuplicateProfileException();
                 found = dir;
             }
+            return found;
+        }
+
+        public static string Find(string stateDir, string profilesRoot, string name)
+        {
+            string found = Named(stateDir, profilesRoot, name);
             return found != null && File.Exists(Path.Combine(found, "plugins.txt")) ? found : null;
+        }
+
+        /// <summary>
+        /// The launcher's answer for a profile name, from either shape of
+        /// Vortex's state: Named when state.v2 has its CURRENT file, and
+        /// otherwise the older state, read as text for profileId and
+        /// profileName pairs. The older state refuses two profiles with the
+        /// name as Named does (#4613); it used to take whichever it met first.
+        /// The folder comes back whether or not it has a plugins.txt yet.
+        /// </summary>
+        public static string Profile(string stateDir, string profilesRoot, string name)
+        {
+            if (File.Exists(Path.Combine(stateDir, "CURRENT")))
+                return Named(stateDir, profilesRoot, name);
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            if (Directory.Exists(stateDir))
+            {
+                var pairRe = new System.Text.RegularExpressions.Regex(
+                    "\"profileId\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"profileName\"\\s*:\\s*\"" +
+                    System.Text.RegularExpressions.Regex.Escape(name) + "\"");
+                var pairRe2 = new System.Text.RegularExpressions.Regex(
+                    "\"profileName\"\\s*:\\s*\"" + System.Text.RegularExpressions.Regex.Escape(name) +
+                    "\"\\s*,\\s*\"profileId\"\\s*:\\s*\"([^\"]+)\"");
+                foreach (string f in Directory.GetFiles(stateDir))
+                {
+                    string txt = Latin1(f);
+                    foreach (System.Text.RegularExpressions.Match m in pairRe.Matches(txt)) ids.Add(m.Groups[1].Value);
+                    foreach (System.Text.RegularExpressions.Match m in pairRe2.Matches(txt)) ids.Add(m.Groups[1].Value);
+                }
+            }
+            if (ids.Count > 1) throw new DuplicateProfileException();
+            foreach (string id in ids)
+            {
+                string p = Path.Combine(profilesRoot, id);
+                if (Directory.Exists(p)) return p;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// A state file as text, one character per byte. Same as
+        /// Get-VortexStateText in scripts\mods\LoadOrder.ps1.
+        /// </summary>
+        static string Latin1(string path)
+        {
+            byte[] raw = File.ReadAllBytes(path);
+            var sb = new StringBuilder(raw.Length);
+            foreach (byte b in raw) sb.Append((char)b);
+            return sb.ToString();
         }
         const string Mods = "persistent###mods###skyrimse###";
         const string Revisions = "persistent###collections###revisions###";

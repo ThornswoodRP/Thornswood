@@ -1,0 +1,129 @@
+From ba5ac43467b8ef83a80b1de2685a6e6474362f65 Mon Sep 17 00:00:00 2001
+From: EvilPatrick06 <187923600+EvilPatrick06@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 22:36:33 +0000
+Subject: [PATCH] Anchor recent loot on the visible screen and size each band
+ to its name
+
+RecentLoot::UpdatePosition read the visible frame rectangle and never used it,
+so under kShowAll the anchors measured the centred 16:9 stage: X 1 landed short
+of the right edge on any wider screen. PlayerWidget's combined widget had the
+same code. Each recent loot entry's band also kept the 250 wide shape drawn in
+the symbol whatever the name, so it is now sized to the name.
+---
+ src/Widgets/PlayerWidget.cpp | 13 +++------
+ src/Widgets/RecentLoot.cpp   | 53 ++++++++++++++++++++++++++++++------
+ src/Widgets/RecentLoot.h     |  1 +
+ 3 files changed, 49 insertions(+), 18 deletions(-)
+
+diff --git a/src/Widgets/PlayerWidget.cpp b/src/Widgets/PlayerWidget.cpp
+index 7b47b40..25d996b 100644
+--- a/src/Widgets/PlayerWidget.cpp
++++ b/src/Widgets/PlayerWidget.cpp
+@@ -147,16 +147,11 @@ namespace Scaleform
+ 		if (Settings::bPlayerWidgetCombined) {
+ 			RE::GRectF rect = _view->GetVisibleFrameRect();
+ 
++			// Anchor to the visible screen, not the movie's 16:9 stage: under kShowAll the
++			// stage is centred, so a 1.0 anchor landed short of the right edge on wider screens.
+ 			RE::NiPoint2 screenPos;
+-
+-			auto def = _view->GetMovieDef();
+-			if (def) {
+-				screenPos.x = def->GetWidth();
+-				screenPos.y = def->GetHeight();
+-			}
+-
+-			screenPos.x *= Settings::fPlayerWidgetX;
+-			screenPos.y *= Settings::fPlayerWidgetY;
++			screenPos.x = rect.left + (rect.right - rect.left) * Settings::fPlayerWidgetX;
++			screenPos.y = rect.top + (rect.bottom - rect.top) * Settings::fPlayerWidgetY;
+ 
+ 			displayInfo.SetPosition(screenPos.x, screenPos.y);
+ 		} else {
+diff --git a/src/Widgets/RecentLoot.cpp b/src/Widgets/RecentLoot.cpp
+index d36c317..5b164c6 100644
+--- a/src/Widgets/RecentLoot.cpp
++++ b/src/Widgets/RecentLoot.cpp
+@@ -71,6 +71,46 @@ namespace Scaleform
+ 		args[2].SetString(iconLabel);
+ 		args[3].SetNumber(iconColor);
+ 		_object.Invoke("addMessage", nullptr, args, 4);
++
++		FitNewestEntry();
++	}
++
++	void RecentLoot::FitNewestEntry()
++	{
++		// The entry's background is a 250-wide band drawn in the symbol, the same for every name,
++		// and the name field shrinks a long name instead of the band following it. Size the band
++		// to the newest entry's name (addMessage puts it, or the entry it counted up, first).
++		RE::GFxValue entries;
++		if (!_object.GetMember("currentMessageArray", &entries) || !entries.IsArray() || entries.GetArraySize() == 0) {
++			return;
++		}
++		RE::GFxValue entry;
++		if (!entries.GetElement(0, &entry) || !entry.IsDisplayObject()) {
++			return;
++		}
++		RE::GFxValue text;
++		RE::GFxValue textWidth;
++		if (!entry.GetMember("ItemText", &text) || !text.GetMember("textWidth", &textWidth) || !textWidth.IsNumber()) {
++			return;
++		}
++
++		// The background is the one unnamed instance, on the entry's lowest timeline layer, so it
++		// sits at the first timeline depth.
++		static constexpr double kFirstTimelineDepth = -16383.0;
++		RE::GFxValue depth(kFirstTimelineDepth);
++		RE::GFxValue background;
++		if (!entry.Invoke("getInstanceAtDepth", &background, &depth, 1) || !background.IsDisplayObject()) {
++			return;
++		}
++
++		// The symbol's own numbers: the band runs from x -250 to 0, the name's right edge is at
++		// x -42 (the icon sits between), and the band fades in from its left end, so it keeps a
++		// margin past the name's left end for the fade.
++		static constexpr double kDrawnWidth = 250.0;
++		static constexpr double kRightOfName = 42.0;
++		static constexpr double kFadeMargin = 48.0;
++		const double width = std::min(kDrawnWidth, kRightOfName + textWidth.GetNumber() + kFadeMargin);
++		background.SetMember("_xscale", RE::GFxValue(width / kDrawnWidth * 100.0));
+ 	}
+ 
+ 	void RecentLoot::UpdatePosition()
+@@ -80,16 +120,11 @@ namespace Scaleform
+ 		displayInfo.SetScale(scale, scale);
+ 
+ 		RE::GRectF rect = _view->GetVisibleFrameRect();
++		// Anchor to the visible screen, not the movie's 16:9 stage: under kShowAll the
++		// stage is centred, so a 1.0 anchor landed short of the right edge on wider screens.
+ 		RE::NiPoint2 screenPos;
+-
+-		auto def = _view->GetMovieDef();
+-		if (def) {
+-			screenPos.x = def->GetWidth();
+-			screenPos.y = def->GetHeight();
+-		}
+-
+-		screenPos.x *= Settings::fRecentLootX;
+-		screenPos.y *= Settings::fRecentLootY;
++		screenPos.x = rect.left + (rect.right - rect.left) * Settings::fRecentLootX;
++		screenPos.y = rect.top + (rect.bottom - rect.top) * Settings::fRecentLootY;
+ 
+ 		displayInfo.SetPosition(screenPos.x, screenPos.y);
+ 
+diff --git a/src/Widgets/RecentLoot.h b/src/Widgets/RecentLoot.h
+index 289a53a..20b5000 100644
+--- a/src/Widgets/RecentLoot.h
++++ b/src/Widgets/RecentLoot.h
+@@ -19,6 +19,7 @@ namespace Scaleform
+ 	protected:
+ 		virtual void UpdatePosition();
+ 		virtual void LoadConfig();
++		void FitNewestEntry();
+ 
+ 		// The process icon code was adapted, mostly without changes, from SkyUI's actionscript functions.
+ 		void ProcessArmorIcon(RE::TESBoundObject* a_object, std::string& a_outIconLabel, uint32_t& a_outIconColor);
+-- 
+2.43.0
+

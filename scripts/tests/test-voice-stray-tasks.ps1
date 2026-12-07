@@ -79,6 +79,7 @@ if ($fn.Count -ne 1) { Done }
 
 # ---- run, through Task Scheduler ----------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')   # $OnWindows (#2957)
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')   # Remove-ScratchTask, Test-ScratchTask (#7414)
 if (-not $onWindows) { Write-Host 'SKIP  the task part needs Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -165,7 +166,7 @@ try {
     $taskStage = 'read-results'
     foreach ($k in $names.Keys) {
         $taskAlias = $k
-        $left[$k] = [bool](Get-ScheduledTask -TaskName $names[$k] -ErrorAction SilentlyContinue)
+        $left[$k] = Test-ScratchTask $names[$k]
     }
     Yes 'the stray task in the root is taken off' (-not $left.stray)
     Yes '  and so is one that names the root''s voice-server.js from another folder' (-not $left.byPath)
@@ -193,7 +194,7 @@ catch {
     Yes ('the harness ran to the end without an error: ' + $_.Exception.Message) $false
 }
 finally {
-    foreach ($n in $names.Values) { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue }
+    Remove-ScratchTask @($names.Values)
     Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
 }
 Done
