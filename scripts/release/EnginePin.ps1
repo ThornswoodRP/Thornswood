@@ -369,14 +369,29 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get) {
 # The fork pull requests between the commit main pins ($Old) and the new pin
 # ($New), the Thornswood issues they name ("Thornswood #N"), and the Test
 # task and known-issue blocks in their bodies ("Test task for Thornswood #N:"
-# and "Known issue for Thornswood #N:", ending at the next block of either
-# kind or where done-on-merge.yml ends one), turned into the
-# shape done-on-merge.yml reads in a pull request here. And the release note
-# the pin carries (plan part 8): each fork pull request has its own
-# "Release note:" line, held to the rules by the fork's own check, and
-# the pin's is those joined (PrNote.Join), so Collect-ReleaseNotes.ps1
-# reads an engine fix in a release the way it reads any other change.
-# ReleaseNote is that joined note, '' when every one says none; NoNote names
+# and "Known issue for Thornswood #N:"), turned into the shape
+# done-on-merge.yml reads in a pull request here.
+#
+# A BLOCK ENDS WHERE done-on-merge.yml ENDS IT (#8338). The next block of
+# either kind, a heading, a "---" rule, an emoji line, a "Release note:" or
+# "Whose work:" line, and in a test task, after a blank line, any line that is
+# not one of its own (a numbered step, "What should happen:", "What it
+# checks:", "Server:" or "Build:"). That last rule is #8127's, and bot/
+# pr_tasks.py reads with it too. Until #8338 this ended a block only at the
+# first four, so whatever a fork pull request said under its test task came
+# over with it: #8158 at bcd68cd carried the #6712 task with a session link
+# after its last line, which no public test task may hold.
+#
+# THE RELEASE NOTE (plan part 8, #8338). Each fork pull request has its own
+# "Release note:" line, held to the rules by the fork's own check. The pin
+# is one pull request, so it carries one note in the shape every pull
+# request's note has (PrNote.Read, NoteRules.ShapeProblems): one title, then
+# "- " lines. The title is the first note's headline, and the lines are every
+# note's own "- " lines, in merge order. Until #8338 the notes were joined
+# with PrNote.Join, which is a release's join: it writes every later
+# headline as a "- " line, so the pin's one note carried other notes' titles
+# as if they were changes, and a release joined them a second time.
+# ReleaseNote is that note, '' when every one says none; NoNote names
 # the fork pull requests with no line, which the pin's body says so a person
 # writes the line there, rather than any being taken as none.
 function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
@@ -417,14 +432,29 @@ function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
                 if ($k.Success) { $destination = $known; $kind = 'Known issue'; $header = $k }
                 else { $destination = $tasks; $kind = 'Test task'; $header = $t }
                 $cur.Add(('{0} for #{1}: {2}' -f $kind, $header.Groups[1].Value, $header.Groups[2].Value))
+                $gap = $false
                 [void]$issues.Add([int]$header.Groups[1].Value)
                 continue
             }
-            if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]')) { $destination.Add(($cur -join "`n").TrimEnd()); $cur = $null; continue }
-            if ($cur) { $cur.Add($l) }
+            if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]' -or
+                           $l -match '(?i)^\s*(?:Release note|Whose work)\s*:' -or
+                           ($kind -eq 'Test task' -and $gap -and $l.Trim() -and $l -notmatch '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'))) {
+                $destination.Add(($cur -join "`n").TrimEnd()); $cur = $null; continue
+            }
+            if ($cur) { $cur.Add($l); $gap = -not $l.Trim() }
         }
         if ($cur) { $destination.Add(($cur -join "`n").TrimEnd()) }
     }
+    # One note (header, THE RELEASE NOTE): the first headline, then every
+    # note's own lines, each once.
+    $note = New-Object System.Collections.Generic.List[string]
+    $said = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($b in $noted) {
+        $r = [Thornswood.ReleaseNotes.PrNote]::Read($b)
+        if ($r.None -or -not $r.Headline) { continue }
+        if (-not $note.Count) { $note.Add($r.Headline); [void]$said.Add($r.Headline.Trim().ToLowerInvariant()) }
+        foreach ($d in $r.Details) { if ($said.Add(($d -replace '^\s*-\s*', '').Trim().ToLowerInvariant())) { $note.Add($d) } }
+    }
     return [pscustomobject]@{ PullRequests = $lines.ToArray(); Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); Count = $prs.Count
-                              ReleaseNote = [Thornswood.ReleaseNotes.PrNote]::Join($noted.ToArray()); NoNote = $noNote.ToArray() }
+                              ReleaseNote = ($note -join "`n"); NoNote = $noNote.ToArray() }
 }

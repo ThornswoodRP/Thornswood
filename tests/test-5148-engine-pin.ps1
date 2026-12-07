@@ -327,7 +327,34 @@ $n = Get-EnginePinNotes $P $H $fake
 Yes '  a fork pull request that says none adds nothing and is not named' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up." -and @($n.NoNote).Count -eq 0)
 $script:body81 = "Refs Thornswood #1649.`n`nRelease note: An equipped form stays on`n- A worn piece is never drunk by mistake."
 $n = Get-EnginePinNotes $P $H $fake
-Yes '  two notes join into one, the second headline as a line under the first' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- An equipped form stays on`n- A worn piece is never drunk by mistake.")
+# #8338: the pin is one pull request with one note, in the shape every note
+# has: one title and "- " lines. A second note's headline is a title, never
+# one of the lines (#8158 at bcd68cd had two titles as "- " lines).
+Yes '  #8338: two notes make one, the first headline over every note''s own lines, no second title' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
+Yes '  #8338: and the pin''s note passes the rules every pull request''s note is held to' (@([Thornswood.ReleaseNotes.PrNote]::Problems("Release note: " + $n.ReleaseNote)).Count -eq 0 -and [Thornswood.ReleaseNotes.PrNote]::Read("Release note: " + $n.ReleaseNote).Text -eq $n.ReleaseNote)
+$script:body81 = "Release note: The screen stays dark`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake."
+$n = Get-EnginePinNotes $P $H $fake
+Yes '  #8338: a line two notes share is written once' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- A worn piece is never drunk by mistake.")
+
+# #8338: a test task ends where done-on-merge.yml and bot/pr_tasks.py end it
+# (#8127): at the pull request's own lines, and after a blank line at any line
+# that is not one of the task's own. #8158 carried a session link that way.
+$script:body81 = "Test task for Thornswood #6712: Lie down in inn beds`nServer: Main`n1. Press a bed.`nWhat should happen: you lie down.`n`nhttps://claude.ai/code/session_x"
+$t = Get-EnginePinNotes $P $H $fake
+Yes '#8338: a line after a blank that is not the task''s own ends it (the session link stays out)' ($t.TestTasks.Count -eq 2 -and $t.TestTasks[1] -ceq "Test task for #6712: Lie down in inn beds`nServer: Main`n1. Press a bed.`nWhat should happen: you lie down.")
+$script:body81 = "Test task for Thornswood #6712: Lie down in inn beds`nServer: Main`n`n1. Press a bed.`n`nWhat should happen: you lie down.`nRelease note: Beds work again`n- Pressing a bed lies you down."
+$t = Get-EnginePinNotes $P $H $fake
+Yes '#8338: its own lines go on after a blank, and a Release note line ends it' ($t.TestTasks.Count -eq 2 -and $t.TestTasks[1] -ceq "Test task for #6712: Lie down in inn beds`nServer: Main`n`n1. Press a bed.`n`nWhat should happen: you lie down.")
+$script:body81 = "Known issue for Thornswood #5053: A drop remains out of reach`nServer: Main`nWhat happens: it stays.`n`nWhere: Beside a container.`nWhose work: mine"
+$t = Get-EnginePinNotes $P $H $fake
+Yes '#8338: a known issue goes on past a blank line, as done-on-merge.yml reads it, and ends at Whose work' (@($t.KnownIssues).Count -eq 1 -and $t.KnownIssues[0] -ceq "Known issue for #5053: A drop remains out of reach`nServer: Main`nWhat happens: it stays.`n`nWhere: Beside a container.")
+# And with done-on-merge.yml's own text, so the three readers stay one grammar.
+$dom = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/done-on-merge.yml'))
+$enginePinText = [IO.File]::ReadAllText((Join-Path $root 'scripts/release/EnginePin.ps1'))
+foreach ($ps in @("'^\s*#{1,6}\s'", "'^\s*---\s*$'", "'^\s*[\uD800-\uDBFF]'", "'(?i)^\s*(?:Release note|Whose work)\s*:'",
+                  "'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'")) {
+    Yes ("#8338: EnginePin.ps1 ends a block with done-on-merge.yml's own " + $ps) ($dom.Contains($ps) -and $enginePinText.Contains($ps))
+}
 $pin = [IO.File]::ReadAllText((Join-Path $root 'scripts/release/Update-EnginePin.ps1'))
 
 # Explicit fork-authored known issues travel beside test tasks. A reference
