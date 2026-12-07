@@ -213,7 +213,8 @@ dungeon is completed by a group, the location is cleared", and its
 rewards "make adventurers into legends with champion's titles,
 reputation"). It is cleared when nothing that fights is left standing in
 its tier 5 rooms: every enemy and every animal kept there, its boss among
-them. Everybody standing in those rooms at that moment, on their feet or
+them. The death of the last of those is the clear; a death of anything
+else there is not. Everybody standing in those rooms at that moment, on their feet or
 down, becomes its champion:
 
 - the title Champion of the place, for example Champion of Labyrinthian;
