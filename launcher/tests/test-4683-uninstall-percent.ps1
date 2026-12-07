@@ -27,7 +27,9 @@
        folder it runs in, and del /q emptied the repository root of its
        files while other harnesses read them (#6382)
 
-  Off Windows, part 3 says SKIP: a SKIP is not a pass. Read only apart from
+  Off Windows, part 3 says SKIP, and so does part 1's read of the target:
+  Script keeps a target only under the install folder and a backslash, and a
+  path off Windows has none (#8392). A SKIP is not a pass. Read only apart from
   its own scratch folder, which it removes.
 #>
 [CmdletBinding()]
@@ -120,6 +122,14 @@ try {
     Yes ('every % in a path in the script is doubled' + $(if ($bad.Count) { ' (not: ' + ($bad -join ', ') + ')' } else { '' })) ($bad.Count -eq 0)
     $back = @($quoted | ForEach-Object { $_.Replace('%%', '%') })
     foreach ($want in @($game, (Join-Path $r '_quarantine'), $r, ($r + $sep + 'root%.txt'), ($r + $sep + 'Up%date.exe'), ($r + $sep + 'note%1.ps1'))) {
+        # Script keeps a target only when it is under the install folder and a
+        # backslash, Windows' separator: the launcher runs only on Windows.
+        # Off Windows a target's path has / in it, so Script drops it, and its
+        # doubling can only be read on Windows (#8392).
+        if ($want -eq $game -and -not $OnWindows) {
+            Write-Host "SKIP  $want reads back as itself: Script keeps a target only under the install folder and a backslash, and this is not Windows"
+            continue
+        }
         Yes "  and $want reads back as itself" ($back -contains $want)
     }
 
