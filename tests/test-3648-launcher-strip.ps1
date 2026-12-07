@@ -89,7 +89,7 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
 # ------------------------------------------------- 2. Submit uses it
 $gallery = [IO.File]::ReadAllText((Join-Path $app 'Gallery.cs'))
 $at = $gallery.IndexOf('public static string Submit(')
-$submit = if ($at -ge 0) { $gallery.Substring($at, $gallery.IndexOf('static readonly string[] AllowExt', $at) - $at) } else { '' }
+$submit = if ($at -ge 0) { $gallery.Substring($at, $gallery.IndexOf('static string ContentTypeFor', $at) - $at) } else { '' }
 $read = $submit.IndexOf('File.ReadAllBytes(path)')
 $clean = $submit.IndexOf('MediaStrip.Clean(data, ext, out unwalked)')
 $post = $submit.IndexOf('Discord.PostBytes(url, data,')

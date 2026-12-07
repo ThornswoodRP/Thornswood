@@ -107,8 +107,9 @@ namespace Thornswood
         // them moved. Nothing in them waits for ever: their one question,
         // Skyrim still running, comes to this window, so they end by
         // themselves.
-        volatile bool installing;
+        bool installing;
         bool finished;
+        string installedRoot;
         StreamWriter logFile;
         readonly object logLock = new object();
 
@@ -189,7 +190,11 @@ namespace Thornswood
                 btnPick.Focus(NavigationMethod.Tab);
             };
             Closing += OnClosing;
-            Closed += delegate { done.TrySetResult(null); };
+            Closed += delegate
+            {
+                Ask.Owner = IntPtr.Zero;
+                done.TrySetResult(installedRoot);
+            };
             // What takes focus is scrolled into sight (#4409).
             GotFocus += (s, e) => { if (e.Source is Control c) ShowFocused(c); };
             // Enter and Esc, before the control with focus sees them (#4459).
@@ -961,7 +966,7 @@ namespace Thornswood
             middle.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
             bar.IsVisible = true;
             bar.IsIndeterminate = true;
-            txtBody.Text = "Installing. What it is doing shows below, and Thornswood opens by itself when it is done.";
+            txtBody.Text = "Installing. You can follow the progress below.";
             // Install, which had focus, is off now: focus goes to what the
             // install says, so it is never left on nothing (#4459), and the
             // window scrolls it into sight when it is too short for it all.
@@ -1028,7 +1033,6 @@ namespace Thornswood
             }
             finally
             {
-                installing = false;
                 lock (logLock)
                 {
                     logFile?.Dispose();
@@ -1038,17 +1042,12 @@ namespace Thornswood
 
             if (why == null)
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    finished = true;
-                    bar.IsIndeterminate = false;
-                    bar.Value = 1000;
-                    done.TrySetResult(choice.Root);
-                });
+                Dispatcher.UIThread.Post(() => ShowInstalled(choice.Root));
                 return;
             }
             Dispatcher.UIThread.Post(() =>
             {
+                installing = false;
                 finished = true;
                 bar.IsVisible = false;
                 txtBody.Text = why + "\n\n" + InstallLog.Where(log, written, Paths.LogFileFor(choice.Root));
@@ -1058,6 +1057,23 @@ namespace Thornswood
                 // Straight to Close, right under why it stopped (#4459).
                 btnClose.Focus(NavigationMethod.Tab);
             });
+        }
+
+        // The final log lines are the next steps, not just progress (#5273).
+        // Only closing the window gives the successful folder to startup.
+        void ShowInstalled(string root)
+        {
+            installedRoot = root;
+            installing = false;
+            finished = true;
+            bar.IsIndeterminate = false;
+            bar.Value = 1000;
+            txtLog.IsVisible = true;
+            txtBody.Text = "Installed. Read the next steps below, then press Close to open Thornswood.";
+            txtStat.Text = "";
+            btnClose.IsEnabled = true;
+            btnClose.Content = "Close";
+            btnClose.Focus(NavigationMethod.Tab);
         }
 
         void Log(string s)

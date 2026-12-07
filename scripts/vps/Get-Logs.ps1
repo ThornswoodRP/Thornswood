@@ -34,6 +34,9 @@
       health.json   what the voice service says about itself right now
       deploy-<id>.log  the box deploy agent's log of each of the last ten
                     Deployments to this server (#6149)
+      deploy-<id>.server.log  what the game server's log said during each of
+                    them, which the agent keeps in the server's private
+                    folder and out of the log it serves (#5268)
 
   For every log that rolls (server, thornswood, voice, site, bot), its
   rolled generations come down too, under the same names: the box is asked
@@ -197,6 +200,21 @@ $deployDir = "$srvRoot\data"
 $deployLeaf = '^deploy-[A-Za-z0-9._-]+\.log$'
 
 <#
+  WHAT THE SERVER SAID DURING A DEPLOYMENT (#5268).
+
+  A Deployment's log is served to anybody on the resources port, so the
+  agent keeps the game server's own lines out of it: what server.log said
+  while a gamemode loaded, or before a start failed, carries Discord ids,
+  character and game data, and addresses. It keeps them in the server's
+  private folder, beside door.log, as deploy-<Deployment id>.server.log, the
+  newest ten kept (tools/DeployAgent/Record.cs, PublishQuotes), and the
+  Deployment's log says how many lines and that they are there. They come
+  down with the Deployment's log, under their own names.
+#>
+$quoteDir = "$srvRoot\private"
+$quoteLeaf = '^deploy-[A-Za-z0-9._-]+\.server\.log$'
+
+<#
   WHAT THE BOX HAS, asked once (#1605).
 
   This used to make up the names: every log that rolls got .1 through .5
@@ -233,7 +251,11 @@ $listing += "`n" + @'
 if (Test-Path -LiteralPath 'DEPLOYDIR' -PathType Container) {
     Get-ChildItem -LiteralPath 'DEPLOYDIR' -File | Where-Object { $_.Name -match 'DEPLOYLEAF' } | ForEach-Object { $_.FullName }
 }
+if (Test-Path -LiteralPath 'QUOTEDIR' -PathType Container) {
+    Get-ChildItem -LiteralPath 'QUOTEDIR' -File | Where-Object { $_.Name -match 'QUOTELEAF' } | ForEach-Object { $_.FullName }
+}
 '@.Replace('DEPLOYDIR', $deployDir.Replace("'", "''")).Replace('DEPLOYLEAF', $deployLeaf)
+$listing = $listing.Replace('QUOTEDIR', $quoteDir.Replace("'", "''")).Replace('QUOTELEAF', $quoteLeaf)
 
 <#
   One question to the box. Any failure there stops that question with exit 1
@@ -277,11 +299,15 @@ if ($box.Code -ne 0) {
     $deployLogs = @($onBox | Where-Object {
         (Split-Path -Parent $_) -ieq $deployDir -and (Split-Path -Leaf $_) -match $deployLeaf
     } | Sort-Object -Descending)
+    $deployQuotes = @($onBox | Where-Object {
+        (Split-Path -Parent $_) -ieq $quoteDir -and (Split-Path -Leaf $_) -match $quoteLeaf
+    } | Sort-Object -Descending)
     $sets = @($logs) + @(@{ Deploy = $deployLogs })
     foreach ($base in $sets) {
         $files = New-Object System.Collections.Generic.List[object]
         if ($base.ContainsKey('Deploy')) {
             foreach ($p in $base.Deploy) { [void]$files.Add(@{ Name = (Split-Path -Leaf $p); Path = $p; What = 'the deploy agent, one Deployment' }) }
+            foreach ($p in $deployQuotes) { [void]$files.Add(@{ Name = (Split-Path -Leaf $p); Path = $p; What = 'what the game server said during one Deployment' }) }
         } else {
             # The current file, then its rolled generations oldest last, the way
             # they sit on the box.
@@ -379,7 +405,7 @@ if ($box.Code -ne 0) {
 #>
 $ours = @(foreach ($base in $logs) {
     '^' + [regex]::Escape($base.Name) + $(if ($base.ContainsKey('Rolls') -and $base.Rolls) { '(\.\d{1,18})?$' } else { '$' })
-}) + @($deployLeaf)
+}) + @($deployLeaf, $quoteLeaf)
 $stale = @(Get-ChildItem -LiteralPath $Out -File -Force | Where-Object {
     $n = $_.Name
     -not $wrote.Contains($n) -and @($ours | Where-Object { $n -match $_ }).Count

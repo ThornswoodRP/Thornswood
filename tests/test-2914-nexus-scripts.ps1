@@ -1,4 +1,7 @@
 <#
+  NIGHTLY CLOCK: 600 seconds. The hosted release runner twice hit the
+  300 second limit while running all subprocess-based Nexus checks.
+
   test-2914-nexus-scripts.ps1
 
       pwsh -NoProfile -File .\tests\test-2914-nexus-scripts.ps1

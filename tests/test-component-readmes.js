@@ -296,10 +296,14 @@ SIX.forEach(function (d) {
       asksInstall && t.indexOf('`Where.ps1 Install`') >= 0 &&
       t.indexOf('`Game' + BS + 'Data' + BS + 'Platform' + BS + 'Plugins`') >= 0);
   const serverPart = go.indexOf('if (-not $SkipServer)');
-  yes('plugins: Go.ps1 still copies the voice service to the VPS unless it is given -SkipServer, ' +
-      'which is why the README says to pass it',
-      serverPart >= 0 && go.indexOf("'.." + BS + ".." + BS + "voice" + BS + "voice-server.js'", serverPart) > serverPart &&
-      t.indexOf('Go.ps1 -SkipServer') >= 0 && (readme['ts-ui'] || '').indexOf('Go.ps1 -SkipServer') >= 0);
+  // Go.ps1 only reads the server since #4621: voice reaches the box through
+  // Install-Voice.ps1 alone, so the READMEs no longer warn that it copies it.
+  yes('plugins: Go.ps1 still has its server read behind -SkipServer, and copies no voice service, ' +
+      'as the READMEs say',
+      serverPart >= 0 && go.indexOf('voice-server.js\'', serverPart) < 0 &&
+      t.indexOf('Go.ps1 -SkipServer') >= 0 && (readme['ts-ui'] || '').indexOf('Go.ps1 -SkipServer') >= 0 &&
+      t.replace(/\s+/g, ' ').indexOf('changes nothing there') >= 0 &&
+      (readme['ts-ui'] || '').replace(/\s+/g, ' ').indexOf('changes nothing there') >= 0);
   yes('plugins: Keep and Ship-Rules still tell ours by the thornswood- name the README gives',
       keep.indexOf('StartsWith("thornswood-"') >= 0 && rules.indexOf("'thornswood-*.js'") >= 0 &&
       t.indexOf('`thornswood-*.js`') >= 0);
