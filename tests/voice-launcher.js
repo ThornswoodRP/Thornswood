@@ -101,7 +101,8 @@ function build() {
 }
 
 /* One launcher's voice. opts: clock ('real' | 'manual'), wire ('ws' | 'fake'),
-   jitter (0 to 1), tone (Hz), name (for messages). */
+   jitter (0 to 1), tone (Hz), name (for messages), ear ('fake': your own
+   voice as words heard by the driver's ear, #7844). */
 function start(opts) {
   opts = opts || {};
   const b = build();
@@ -109,6 +110,7 @@ function start(opts) {
   const args = [b.dll, '--clock', opts.clock || 'real', '--wire', opts.wire || 'ws', '--log', log];
   if (opts.jitter !== undefined) { args.push('--jitter', String(opts.jitter)); }
   if (opts.tone !== undefined) { args.push('--tone', String(opts.tone)); }
+  if (opts.ear !== undefined) { args.push('--ear', String(opts.ear)); }
   const child = cp.spawn(b.dotnet, args, { stdio: ['pipe', 'pipe', 'pipe'] });
   let err = '';
   child.stderr.on('data', (d) => { err += d; });

@@ -130,7 +130,7 @@ namespace Thornswood
 
             try
             {
-                session = new VoiceSession(OnSessionEvent, config);
+                session = new VoiceSession(OnSessionEvent, config, new VoiceSession.World { Ear = WhisperEar.Make });
                 Say("Voice: up, in the launcher (no browser)");
                 StartPttListener(log);
                 StartFileChannel(log);

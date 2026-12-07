@@ -710,6 +710,22 @@ address that is not https there is no token. `Voice.Stop` closes every
 connection and lets the microphone and speakers go when the window closes
 (row 27).
 
+Your voice as words (#7844, VoiceWords.cs, VoiceWhisper.cs and
+VoiceWhisperNative.cs) is made here too, on your own PC, for the captions
+over your head. It is off until the voice service says, on the session's
+connection, that you share it and captions are on (`{ t: 'captions', share,
+see, on }`). Then the session makes a VoiceWords: the microphone thread hands
+it what you say while the talk key is held, cut into phrases at 16 kHz, and
+a thread of its own hears each phrase through whisper.cpp, whose four
+libraries go beside the exe with the Visual C++ runtime they need
+(Build-Launcher.ps1). The words go to the voice service as one `{ t:
+'caption', text }` while the key is down or for two seconds after it comes
+up, and nowhere else: no audio and no words are written to any file or to
+launcher.log. The only file it writes is the speech model,
+`Profile\Voice\ggml-base.en-q5_1.bin`, fetched the first time it is turned
+on and kept only when its sha256 is the one the launcher was built for
+(`WhisperEar.Fetch`); it goes with Profile.
+
 **OwnGame** (OwnGame.cs, OwnGameShare.cs, OwnGameKinds.cs, OwnGameClean.cs and OwnGameLost.cs, with
 ShellOwnGame.cs for its card and offer). `<Root>\Game` itself. `OwnGame.cs:1568 Make()` builds it in
 `<Root>\Game.new` and moves it into place; `OwnGame.cs:1755 Refresh()` brings it

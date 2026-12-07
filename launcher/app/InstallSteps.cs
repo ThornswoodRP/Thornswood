@@ -855,6 +855,7 @@ namespace Thornswood
             "SkiaSharp-LICENSE.txt", "SkiaSharp-THIRD-PARTY-NOTICES.txt", "ANGLE-LICENSE.txt",
             "Velopack-LICENSE.txt", "Velopack-Rust-crates.txt", "NLayer-LICENSE.txt",
             "Chromium-HRTF-LICENSE.txt", "IRCAM-Listen-HRTF.txt",
+            "whisper.cpp-LICENSE.txt", "Whisper.net-LICENSE.txt",
         };
 
         static void CopyIfThere(string from, string to)

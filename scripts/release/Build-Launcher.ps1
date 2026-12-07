@@ -211,6 +211,39 @@ foreach ($f in @(Get-ChildItem -LiteralPath $pubDir -File)) {
     Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $outDir $f.Name) -Force
 }
 Remove-Item -LiteralPath $pubDir -Recurse -Force
+
+# THE VISUAL C++ RUNTIME GOES BESIDE THE EXE (#7844). whisper.cpp's four
+# libraries, which make a person's own voice into words on their PC
+# (Thornswood.csproj), are built against the Visual C++ runtime:
+# msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll, and vcomp140.dll for
+# their threads. Windows does not carry it, and nothing else Thornswood
+# installs needs it (the engine links its own in), so a PC may not have it,
+# and then whisper.dll does not load. Microsoft lets a program carry those
+# files in its own folder ("local deployment"), so they come from the
+# Visual Studio this build already needs for Native AOT, its newest Redist
+# folder, and are signed below with everything else.
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (-not (Test-Path -LiteralPath $vswhere)) { Die "There is no vswhere.exe at $vswhere, so the Visual C++ runtime whisper.cpp needs cannot be found. Nothing more was put in $outDir." }
+$vs = @(& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath) | Select-Object -First 1
+if (-not $vs) { Die "vswhere found no Visual Studio with the C++ build tools, so the Visual C++ runtime whisper.cpp needs cannot be found. Nothing more was put in $outDir." }
+$redistRoot = Join-Path $vs 'VC\Redist\MSVC'
+$redist = @(Get-ChildItem -LiteralPath $redistRoot -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Name } -Descending) | Select-Object -First 1
+if (-not $redist) { Die "$redistRoot holds no version folder, so the Visual C++ runtime whisper.cpp needs cannot be found. Nothing more was put in $outDir." }
+$runtimeFiles = @(
+    @{ Folder = 'Microsoft.VC*.CRT';    Name = 'msvcp140.dll' },
+    @{ Folder = 'Microsoft.VC*.CRT';    Name = 'vcruntime140.dll' },
+    @{ Folder = 'Microsoft.VC*.CRT';    Name = 'vcruntime140_1.dll' },
+    @{ Folder = 'Microsoft.VC*.OpenMP'; Name = 'vcomp140.dll' }
+)
+foreach ($rf in $runtimeFiles) {
+    $from = @(Get-ChildItem -Path (Join-Path (Join-Path $redist.FullName 'x64') $rf.Folder) -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object { Join-Path $_.FullName $rf.Name } | Where-Object { Test-Path -LiteralPath $_ }) | Select-Object -First 1
+    if (-not $from) { Die ("{0} is not in {1}\x64\{2}, so whisper.cpp could not load beside the exe. Nothing more was put in $outDir." -f $rf.Name, $redist.FullName, $rf.Folder) }
+    Copy-Item -LiteralPath $from -Destination (Join-Path $outDir $rf.Name) -Force
+}
+Say ("  the Visual C++ runtime {0}, beside the exe for whisper.cpp" -f $redist.Name) 'DarkGray'
+
 # The icons the project embeds, named by their LogicalName, read off the
 # project itself so the file beside the exe is the one compiled into it
 # (header). A project that embeds either under another name, or not at all,

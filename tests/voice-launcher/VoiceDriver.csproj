@@ -3,7 +3,7 @@
     The launcher's voice, run by the voice harnesses (tests\voice-launcher.js
     builds and starts it). It compiles the launcher's own VoiceSession.cs,
     VoiceLoop.cs, VoicePeer.cs, VoiceIce.cs, VoiceStun.cs, VoiceMix.cs,
-    VoiceHrtf.cs (with the HRTF responses) and Swallow.cs as they are, with a stand-in for the parts that need Windows
+    VoiceHrtf.cs (with the HRTF responses), VoiceWords.cs, VoiceWhisperNative.cs and Swallow.cs as they are, with a stand-in for the parts that need Windows
     (the microphone and speakers, VoiceAudio.cs) and for Config and Paths,
     which the session only carries. Since #4823 voice is C# and not a page,
     so the harnesses that ran voice-host.html's script in node's vm run this
@@ -34,12 +34,23 @@
     <ConcentusVersion>$([System.Text.RegularExpressions.Regex]::Replace($(LauncherProject), '(?s)^.*?Include="Concentus" Version="([^"]+)".*$', '$1'))</ConcentusVersion>
     <SharpSrtpVersion>$([System.Text.RegularExpressions.Regex]::Replace($(LauncherProject), '(?s)^.*?Include="SharpSRTP" Version="([^"]+)".*$', '$1'))</SharpSrtpVersion>
     <BouncyCastleVersion>$([System.Text.RegularExpressions.Regex]::Replace($(LauncherProject), '(?s)^.*?Include="BouncyCastle.Cryptography" Version="([^"]+)".*$', '$1'))</BouncyCastleVersion>
+    <!-- whisper.cpp's libraries, at the launcher's version (#7844), for
+         the check of the parameters' layout (WhisperDefaults.cs). -->
+    <WhisperRuntimeVersion>$([System.Text.RegularExpressions.Regex]::Replace($(LauncherProject), '(?s)^.*?Include="Whisper.net.Runtime" Version="\[([^\]]+)\]".*$', '$1'))</WhisperRuntimeVersion>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Concentus" Version="$(ConcentusVersion)" />
     <PackageReference Include="SharpSRTP" Version="$(SharpSrtpVersion)" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="$(BouncyCastleVersion)" />
+    <PackageDownload Include="Whisper.net.Runtime" Version="[$(WhisperRuntimeVersion)]" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Where that package's libraries are, for WhisperDefaults.cs. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>WhisperRuntime</_Parameter1>
+      <_Parameter2>$(NuGetPackageRoot)whisper.net.runtime/$(WhisperRuntimeVersion)/build</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>
@@ -52,6 +63,11 @@
     <Compile Include="../../launcher/app/VoiceMeter.cs" Link="launcher/VoiceMeter.cs" />
     <Compile Include="../../launcher/app/VoiceHrtf.cs" Link="launcher/VoiceHrtf.cs" />
     <Compile Include="../../launcher/app/Swallow.cs" Link="launcher/Swallow.cs" />
+    <!-- Your own voice as words (#7844): the phrases and the words thread
+         as they are, with an ear of the driver's own (Ear.cs), and the
+         whisper calls, whose layout WhisperDefaults.cs reads back. -->
+    <Compile Include="../../launcher/app/VoiceWords.cs" Link="launcher/VoiceWords.cs" />
+    <Compile Include="../../launcher/app/VoiceWhisperNative.cs" Link="launcher/VoiceWhisperNative.cs" />
     <!-- How a caught exception becomes words (#4633), which the voice
          files' catches call. -->
     <Compile Include="../../launcher/app/Failure.cs" Link="launcher/Failure.cs" />

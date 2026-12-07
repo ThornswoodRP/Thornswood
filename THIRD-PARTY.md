@@ -35,6 +35,7 @@ or the build check goes red.
 - [How it reaches people](#how-it-reaches-people)
 - [.NET, Avalonia, SkiaSharp and Velopack, inside the launcher](#net-avalonia-skiasharp-and-velopack-inside-the-launcher)
 - [Concentus, SharpSRTP and BouncyCastle, inside the launcher](#concentus-sharpsrtp-and-bouncycastle-inside-the-launcher)
+- [whisper.cpp and its speech model, beside the launcher](#whispercpp-and-its-speech-model-beside-the-launcher)
 - [NLayer, inside the launcher](#nlayer-inside-the-launcher)
 - [The voice's HRTF panner and its impulse responses, inside the launcher](#the-voices-hrtf-panner-and-its-impulse-responses-inside-the-launcher)
 - [zlib 1.3, translated into C# inside the launcher](#zlib-13-translated-into-c-inside-the-launcher)
@@ -58,7 +59,7 @@ or the build check goes red.
 - [The Discord bot, on the VPS](#the-discord-bot-on-the-vps)
 - [Where the source is](#where-the-source-is)
 - [What is still missing](#what-is-still-missing)
-- Licence texts: [Concentus](#concentus-licence), [SharpSRTP](#sharpsrtp-licence), [SharpDTLS](#sharpdtls-licence), [BouncyCastle](#bouncycastle-licence), [NLayer](#nlayer-licence), [Chromium HRTF](#chromium-hrtf-licence), [IRCAM Listen HRTF](#ircam-listen-hrtf-terms), [.NET](#net-licence), [Avalonia](#avalonia-licence), [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp-licence), [Skia](#skia-licence), [HarfBuzz](#harfbuzz-licence), [ANGLE](#angle-licence), [Velopack](#velopack-licence), [MicroCom](#microcom-licence)
+- Licence texts: [Concentus](#concentus-licence), [SharpSRTP](#sharpsrtp-licence), [SharpDTLS](#sharpdtls-licence), [BouncyCastle](#bouncycastle-licence), [NLayer](#nlayer-licence), [Chromium HRTF](#chromium-hrtf-licence), [IRCAM Listen HRTF](#ircam-listen-hrtf-terms), [.NET](#net-licence), [Avalonia](#avalonia-licence), [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp-licence), [Skia](#skia-licence), [HarfBuzz](#harfbuzz-licence), [ANGLE](#angle-licence), [Velopack](#velopack-licence), [MicroCom](#microcom-licence), [whisper.cpp](#whispercpp-licence), [Whisper.net](#whispernet-licence)
 
 - [Pion native Windows relay, operator-only](#pion-native-windows-relay-operator-only)
 
@@ -68,7 +69,8 @@ or the build check goes red.
   installs and every launcher update brings (#4825). Build-Launcher.ps1
   publishes it with Native AOT, so the .NET runtime and every library it uses
   are compiled into the one file, and three native libraries go beside it
-  with Velopack's own `Update.exe`.
+  with Velopack's own `Update.exe`, with whisper.cpp's four and the Visual
+  C++ runtime's four for making a person's own voice into words (#7844).
 - **The client runtime**, the six files in `records\client-build.json`. They go
   out as `client-runtime-<commit>.zip` on the feed (Publish-Update.ps1), and
   in game packs and the installer. The zip carries a `README.txt` saying where
@@ -305,6 +307,65 @@ SharpSRTP, SharpDTLS and BouncyCastle are MIT. Their notices and the
 Concentus licence are reproduced in full at the end of this file and on the public
 credits page, and the installer puts each beside `SOURCE CODE.txt`.
 
+## whisper.cpp and its speech model, beside the launcher
+
+A person who turns on Voice as words for their own voice has what they say
+while the talk key is held made into words on their own PC, for the captions
+over their head (#7844, #4605; the audio never leaves the PC, decided 18 Oct).
+The launcher does it with whisper.cpp, Georgi Gerganov's and the ggml
+authors' C and C++ port of OpenAI's Whisper, version 1.8.5, as the four
+win-x64 libraries of the NuGet package `Whisper.net.Runtime` 1.9.1, by Sandro
+Hanea, who builds whisper.cpp for Whisper.net. The launcher calls them
+itself (`VoiceWhisperNative.cs`); none of Whisper.net's managed code is in
+it. `launcher\app\Thornswood.csproj` downloads the package
+(`PackageDownload`, so none of its build files or dependencies come with it)
+and puts the four libraries beside `Thornswood.exe`.
+
+| Package | Version | Licence | sha256 of the .nupkg |
+|---|---|---|---|
+| Whisper.net.Runtime | 1.9.1 | MIT (the package's nuspec), Whisper.net's `LICENSE`; whisper.cpp's and ggml's MIT `LICENSE` | `b5224f0dad44d5eb8233e5d83f4333a8a3fccadc77095f50f361f06d65e0736b` |
+
+| File | Where it sits in the package | sha256 |
+|---|---|---|
+| `whisper.dll` | `build\win-x64` | `07ec2fac4946005ba7380f2c2e9ccfa3ad23007592d074aa698ed5df6bfb4938` |
+| `ggml-whisper.dll` | `build\win-x64` | `2e0ac238c2bc178a5c1f09b3bde2421904b191bce1cc1c13dc64309ca3b9cb36` |
+| `ggml-base-whisper.dll` | `build\win-x64` | `e6c362421b6d5a5c1b52341f88d3d72764de29f05141748cc3faad2f6348063f` |
+| `ggml-cpu-whisper.dll` | `build\win-x64` | `480a23afc6deea301c5cda66cf462fa2f2eb7ff9bca63b8f4f933a0e8dc5d4dd` |
+
+The libraries say they are whisper.cpp 1.8.5 (`whisper_version`). Its source
+is https://github.com/ggml-org/whisper.cpp at the `v1.8.5` tag, and the
+package's build of it is https://github.com/sandrohanea/whisper.net at commit
+`98278acc` (in full, `98278acc38ae23590cdfa9859f78f089abae52a7`), the commit
+the package's nuspec names.
+
+**The Visual C++ runtime.** Those libraries were built with Microsoft's
+Visual C++ and need its runtime: `msvcp140.dll`, `vcruntime140.dll`,
+`vcruntime140_1.dll` and `vcomp140.dll`. Windows does not carry it, so
+Build-Launcher.ps1 puts the four beside the exe from the Visual Studio that
+builds the launcher (its `VC\Redist\MSVC` folder, the newest version there).
+They are Microsoft's Distributable Code under the Visual Studio licence
+terms, which allow a program to carry them in its own folder. They are not
+pinned by sha256 here, because each is whichever version that Visual Studio
+has; the build names the version it took.
+
+**The speech model is not in the launcher.** It is
+`ggml-base.en-q5_1.bin`, OpenAI's Whisper base English model converted and
+quantised by whisper.cpp's authors, 59,721,011 bytes, sha256
+`4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f`. The
+launcher downloads it from
+https://huggingface.co/ggerganov/whisper.cpp at commit `5359861c` (in full,
+`5359861c739e955e79d9a303bcbc70fb988958b1`) the first time somebody turns
+the sharing on, into `Profile\Voice`, and keeps it only when its sha256 is
+that one (`VoiceWhisper.cs`). Thornswood does not hand the file to anybody.
+OpenAI's Whisper, code and model weights, is under the MIT licence
+(https://github.com/openai/whisper, `LICENSE`, "Copyright (c) 2022 OpenAI").
+
+Licences: whisper.cpp and ggml are MIT ("Copyright (c) 2023-2026 The ggml
+authors"), and so is Whisper.net ("Copyright (c) 2024 sandrohanea"). Both
+texts are reproduced in full at the end of this file and on the public
+credits page, and go with the install as `whisper.cpp-LICENSE.txt` and
+`Whisper.net-LICENSE.txt`.
+
 ## NLayer, inside the launcher
 
 NLayer, the MP3 decoder the launcher plays its menu theme with (MenuMusic.cs,
@@ -424,6 +485,9 @@ file carries outside code and the file does not carry that project's notice.
 | `FromGameMath.cs` | numpy, OpenBLAS, LAPACK's `dgesv` | no | It does the arithmetic Build-NoticeBoard.py does with numpy in the same order and rounding, so the meshes come out the same bytes, and says what that order is. The order was measured from the results (19 Oct), not copied from their code: the inverse is a 3 by 3 LU solve written out by hand, and nothing in it is OpenBLAS's or LAPACK's source. |
 | `FromGameArchive.cs` | LZ4 | no | It decodes the LZ4 frame and block format the game's archives use, written from that published format and the BSA layout. Build-NoticeBoard.py calls the lz4 package for this; the launcher has its own short decoder instead, and no code of the lz4 library is in it. |
 | `ModlistFetch.cs` | 7-Zip | no | It downloads 7-Zip 25.01's own `7zr.exe` and installer from 7-Zip's GitHub release, each held to a sha256 it pins, takes `7z.exe` and `7z.dll` out of the installer with `7zr.exe`, and runs `7z.exe` to unpack the modlist's archives (#6244). It runs 7-Zip as a program; no code of 7-Zip is in it. |
+| `VoiceWords.cs` | whisper.cpp | no | It cuts what you say while the talk key is held into phrases at 16 kHz and hands each to the ear the session was given; whisper.cpp is named as that ear in the launcher. No code of whisper.cpp is in it. |
+| `VoiceWhisper.cs` | whisper.cpp, Whisper.net | no | It downloads whisper.cpp's base English model at one commit, keeps it only by its sha256, and hears each phrase through `VoiceWhisperNative.cs`. No code of whisper.cpp or Whisper.net is in it. |
+| `VoiceWhisperNative.cs` | whisper.cpp, ggml, Whisper.net | no | It calls whisper.cpp's C functions in the four libraries beside the exe, and lays out the parameters struct whisper_full takes by value at the offsets whisper.h gives it, which `tests\test-7844-voice-words-native.js` reads back out of the library. It declares the calls; no code of whisper.cpp, ggml or Whisper.net is in it. |
 | `ModlistSetup.cs` | 7-Zip | no | It runs the modlist install in order: 7-Zip and Mod Organizer 2 through `ModlistFetch.cs`, the Nexus files, then the install itself (#6244). It names 7-Zip as one of those steps; no code of 7-Zip is in it. |
 
 ## The SkyMP client runtime, built from the fork
@@ -2216,6 +2280,66 @@ The text of `LICENSE` in https://github.com/kekekeks/MicroCom at commit `cd2fa3c
 MIT License
 
 Copyright (c) 2021 Nikita Tsukanov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## whisper.cpp licence
+
+The text of `LICENSE` in https://github.com/ggml-org/whisper.cpp at the
+`v1.8.5` tag, which covers whisper.cpp and the ggml it carries.
+
+```
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Whisper.net licence
+
+The text of `LICENSE` in the Whisper.net 1.9.1 package from nuget.org (the
+same file as in https://github.com/sandrohanea/whisper.net at commit
+`98278acc`), whose author builds the whisper.cpp libraries the launcher
+carries.
+
+```
+MIT License
+
+Copyright (c) 2024 sandrohanea
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

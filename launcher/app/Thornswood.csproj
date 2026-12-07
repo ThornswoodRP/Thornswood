@@ -84,6 +84,23 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
+  <!-- Your own voice as words, made on this PC (#7844, VoiceWhisper*.cs):
+       whisper.cpp, as the four win-x64 libraries of Whisper.net.Runtime
+       (MIT), put beside Thornswood.exe. Downloaded, not referenced: the
+       package's build file would copy every platform's libraries into a
+       runtimes folder the launcher's build does not carry, and its
+       dependency is Apple's. Build-Launcher.ps1 puts the Visual C++ runtime
+       they need beside them. THIRD-PARTY.md has their notices and sha256. -->
+  <ItemGroup>
+    <PackageDownload Include="Whisper.net.Runtime" Version="[1.9.1]" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(NuGetPackageRoot)whisper.net.runtime/1.9.1/build/win-x64/whisper.dll" Link="whisper.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(NuGetPackageRoot)whisper.net.runtime/1.9.1/build/win-x64/ggml-whisper.dll" Link="ggml-whisper.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(NuGetPackageRoot)whisper.net.runtime/1.9.1/build/win-x64/ggml-base-whisper.dll" Link="ggml-base-whisper.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(NuGetPackageRoot)whisper.net.runtime/1.9.1/build/win-x64/ggml-cpu-whisper.dll" Link="ggml-cpu-whisper.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
   <!-- Every resource under the name the code asks for. -->
   <ItemGroup>
     <EmbeddedResource Include="..\logo.png"><LogicalName>logo.png</LogicalName></EmbeddedResource>

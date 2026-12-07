@@ -57,6 +57,10 @@ namespace Thornswood
             public TimeProvider Time = TimeProvider.System;
             public Func<double> Jitter = Random.Shared.NextDouble;
             public Func<Uri, IReadOnlyList<string>, CancellationToken, Task<WebSocket>> Dial = DialSocket;
+            // What makes the speaker's own voice into words (#7844): whisper
+            // in the launcher (Voice.cs hands in WhisperEar.Make), and none
+            // where nothing was handed in.
+            public Func<IHearWords> Ear;
         }
 
         /// <summary>The real socket: a ClientWebSocket offering the protocols, connected.</summary>
@@ -202,6 +206,76 @@ namespace Thornswood
         // The microphone's thread only (#6470).
         readonly MicSilence micSilence = new MicSilence();
 
+        /*
+          YOUR OWN VOICE AS WORDS (#7844), for the captions over your head
+          (#4605). The decisions of 18 Oct: the audio never leaves this PC,
+          and your voice as words is off until you turn it on (P, Voice as
+          words, in the game). The service says which it is on this
+          connection, { t: 'captions', share, see, on } (#7843), at each join
+          and whenever it changes; on is whether captions are on on that
+          server at all. Only share and on together make words here: then
+          `words` exists, and the microphone's thread hands it each frame
+          with whether the talk key is held for it (VoiceWords.cs). With
+          either off it does not exist, so no sample is ever looked at for
+          words, and a new connection starts with it off until the service
+          says otherwise.
+
+          Each phrase's words go out as one { t: 'caption', text } while the
+          talk key is down or within two seconds of it coming up, as the
+          service takes them (voice-server.js, CAPTION_TAIL_MS), and are
+          dropped otherwise. They go to that message and nowhere else: not
+          to the log, not to a file.
+        */
+        const long CAPTION_TAIL_MS = 2000;
+        volatile VoiceWords words;
+        volatile bool sharing;
+        volatile bool keyDown;
+        volatile bool selfHushed;   // staff silence on this person, as ApplyMicTrack last saw it
+        long keyUpAt = long.MinValue / 2;   // Interlocked: read on the words thread
+        bool noEarSaid;
+
+        // Whether words made now could still go out: asked by the words
+        // thread before it hears a phrase, and by the loop before it sends.
+        bool WordsWanted()
+        {
+            return sharing && !selfHushed &&
+                   (keyDown || Now() - Interlocked.Read(ref keyUpAt) <= CAPTION_TAIL_MS);
+        }
+
+        void Captions(bool share)
+        {
+            if (share == (words != null)) { sharing = share; return; }
+            if (!share)
+            {
+                VoiceWords was = words;
+                words = null;
+                sharing = false;
+                was.Dispose();
+                Say("your voice as words is off");
+                return;
+            }
+            if (world.Ear == null)
+            {
+                if (!noEarSaid) Say("your voice as words is on, but this launcher has nothing to make words with");
+                noEarSaid = true;
+                return;
+            }
+            VoiceWords made = null;
+            made = new VoiceWords(world.Ear(),
+                delegate (string text) { Post(delegate { Heard(made, text); }); },
+                WordsWanted,
+                delegate (string line) { Post(delegate { Say(line); }); });
+            words = made;
+            sharing = true;
+            Say("your voice as words is on: it is made into words on this PC, and only the words go to the voice server");
+        }
+
+        void Heard(VoiceWords from, string text)
+        {
+            if (from != words || !WordsWanted()) return;
+            Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "caption"); w.WriteString("text", text); });
+        }
+
         void NoteHush(long pid, bool on)
         {
             if (pid == 0) return;
@@ -213,6 +287,7 @@ namespace Thornswood
         void ApplyMicTrack()
         {
             bool now = MicLive();
+            selfHushed = hushed.Contains(myProfile);
             if (now && !micLive) foreach (VoicePeer p in live) p.NewSpurt();
             micLive = now;
             Host("talking", now ? "1" : "0");
@@ -312,6 +387,11 @@ namespace Thornswood
             if (Closing) return;
             mix.Meter.Capture(pcm, micLive);
             long n = Interlocked.Increment(ref frames);
+            // Your voice as words, only while you share it (#7844): held
+            // frames make phrases, and the first one after the key comes up
+            // ends the last.
+            VoiceWords vw = words;
+            if (vw != null) vw.Frame(pcm, micLive && sharing);
             if (!micLive) return;
             // Before the peers: somebody alone is told their microphone is
             // silent too, before anybody is near enough to not hear them.
@@ -714,6 +794,9 @@ namespace Thornswood
         void Opened(Sock s)
         {
             s.Open = true;
+            // A new connection is told its caption choices at its join
+            // (#7843); until then, no words go out on it.
+            sharing = false;
             heard = Now();
             // profileId and name are our word; the service takes who this is
             // from the token and only writes down a profileId that disagrees.
@@ -803,6 +886,7 @@ namespace Thornswood
                     ApplyMicTrack();
                     return;
                 }
+                if (t == "captions") { Captions(Truthy(m, "share") && Truthy(m, "on")); return; }
                 if (t == "hush") { NoteHush((long)Num(m, "profileId"), Truthy(m, "on")); Placed(); ApplyMicTrack(); return; }
                 if (t == "sdp") { OnSdp(m); return; }
                 if (t == "voice-restart") { OnRestart(m); return; }
@@ -1255,6 +1339,8 @@ namespace Thornswood
         {
             Post(delegate
             {
+                if (talking && !on) Interlocked.Exchange(ref keyUpAt, Now());
+                keyDown = on;
                 talking = on;
                 ApplyMicTrack();
                 Send(delegate (Utf8JsonWriter w) { w.WriteString("t", "talk"); w.WriteBoolean("on", talking); });
@@ -1301,6 +1387,7 @@ namespace Thornswood
             loop.Finish(delegate
             {
                 audio?.Dispose();
+                if (words != null) { words.Dispose(); words = null; }
                 try
                 {
                     if (retry != null) { retry.Dispose(); retry = null; }

@@ -132,6 +132,18 @@ sits in the launcher.
     Ambisonic Toolkit's licensing notes quote them, IRCAM's own page being
     unreachable on 1 November 2026 (#963).
 
+  whisper.cpp-LICENSE.txt
+    Byte for byte LICENSE in https://github.com/ggml-org/whisper.cpp at the
+    v1.8.5 tag (MIT, the ggml authors), quoted in THIRD-PARTY.md under
+    "whisper.cpp licence". Covers whisper.cpp and ggml, the four libraries
+    beside the launcher that make a person's own voice into words (#7844).
+
+  Whisper.net-LICENSE.txt
+    Byte for byte LICENSE in the Whisper.net 1.9.1 package from nuget.org
+    (MIT, Sandro Hanea), quoted in THIRD-PARTY.md under "Whisper.net
+    licence". Whisper.net.Runtime 1.9.1, by the same author, is the build of
+    whisper.cpp those four libraries come from (#7844).
+
 When a library's version moves in launcher/app/Thornswood.csproj (or vpk's
 VPK_VERSION in .github/workflows/merge-release.yml), refresh its text here
 from the new package or commit in the same pull request.

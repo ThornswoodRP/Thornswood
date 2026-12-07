@@ -167,6 +167,17 @@ by IRCAM (Institut de Recherche et Coordination Acoustique/Musique), which
 is public and available for any use. The notices and terms are at the bottom
 of this page.
 
+If you turn on Voice as words for your own voice, the launcher makes what you
+say into words on your own PC with [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
+1.8.5, by Georgi Gerganov and the ggml authors, a port of OpenAI's Whisper,
+under the MIT licence, built for Windows by Sandro Hanea's
+[Whisper.net](https://github.com/sandrohanea/whisper.net) (Whisper.net.Runtime
+1.9.1, at commit `98278acc`), under the MIT licence, with Microsoft's Visual
+C++ runtime beside it. The first time, it downloads OpenAI's Whisper base
+English model, under the MIT licence, as whisper.cpp's authors converted it,
+from [their model page](https://huggingface.co/ggerganov/whisper.cpp). Both
+licences are at the bottom of this page.
+
 **The launcher is built on** .NET 10 by Microsoft and the .NET Foundation,
 compiled into it so you need nothing installed, under the MIT licence;
 Avalonia 12.2.0, by the AvaloniaUI project, its window and controls, under
@@ -753,6 +764,58 @@ DEALINGS IN THE SOFTWARE.
 MIT License
 
 Copyright (c) 2021 Nikita Tsukanov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## whisper.cpp licence
+
+```
+MIT License
+
+Copyright (c) 2023-2026 The ggml authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Whisper.net licence
+
+```
+MIT License
+
+Copyright (c) 2024 sandrohanea
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -148,7 +148,7 @@ const licNames = (fs.existsSync(LIC_DIR) ? fs.readdirSync(LIC_DIR) : [])
 yes('records\\client-licences has licence texts to name (' + licNames.length + ')', licNames.length > 0);
 const OUTSIDE = licNames.concat(['deflate.c', 'trees.c', 'inflate.c', 'miniz', 'LZ4', 'LZMA', '7-Zip',
   'OpenBLAS', 'LAPACK', 'BLAS', 'numpy', 'Eigen', 'Newtonsoft', 'Json.NET', 'SharpZipLib', 'DotNetZip',
-  'BouncyCastle', 'Mono', 'corefx', 'referencesource']);
+  'BouncyCastle', 'Mono', 'corefx', 'referencesource', 'whisper.cpp', 'ggml', 'Whisper.net']);
 // Names that are also ordinary words are matched as the project's name only,
 // capitalised: voice's WASAPI code says "mono" for one audio channel, which is
 // not the Mono runtime.
@@ -257,6 +257,48 @@ pkgRefs.forEach(function (r) {
   const family = /^System\./.test(r.name) ? '.NET' : r.name.split('.')[0];
   yes('  and the credits page names ' + family, flat(C).indexOf(family) >= 0);
 });
+
+// Packages the project downloads rather than references (#7844): nothing of
+// theirs is compiled in, but the native libraries it names out of them go
+// beside the exe, whisper.cpp's four from Whisper.net.Runtime. Each package
+// is named at its version, each library by its name and, where the package
+// is in this machine's package folder, by its sha256 and the package's.
+const downloads = [];
+(proj.match(/<PackageDownload\b[^>]*>/g) || []).forEach(function (el) {
+  const i = /\bInclude="([^"]+)"/.exec(el), v = /\bVersion="\[([^\]]+)\]"/.exec(el);
+  if (i && v) { downloads.push({ name: i[1], version: v[1] }); }
+});
+const besides = [];
+(proj.match(/<None Include="\$\(NuGetPackageRoot\)[^"]+"[^>]*>/g) || []).forEach(function (el) {
+  const m = /Include="\$\(NuGetPackageRoot\)([^/]+)\/([^/]+)\/([^"]+)"/.exec(el);
+  if (m) { besides.push({ pkg: m[1], version: m[2], rel: m[3] }); }
+});
+yes('every library the project puts beside the exe out of a package comes from a package it downloads at that version',
+    besides.every(function (b) { return downloads.some(function (d) { return d.name.toLowerCase() === b.pkg && d.version === b.version; }); }));
+const nugetRoots = [process.env.NUGET_PACKAGES, path.join(require('os').homedir(), '.nuget', 'packages')].filter(Boolean);
+function inNuget(pkg, version, rel) {
+  for (let i = 0; i < nugetRoots.length; i++) {
+    const p = path.join(nugetRoots[i], pkg.toLowerCase(), version.toLowerCase(), rel);
+    if (fs.existsSync(p)) { return p; }
+  }
+  return null;
+}
+downloads.forEach(function (d) {
+  yes(d.name + ' ' + d.version + ', whose libraries go beside the exe, is named in THIRD-PARTY.md at that version', namedAt(N, d.name, d.version));
+  yes('  and the credits page names ' + d.name.split('.')[0] + ' ' + d.version, flat(C).indexOf(d.version) >= 0 && flat(C).indexOf(d.name.split('.')[0]) >= 0);
+  const nupkg = inNuget(d.name, d.version, d.name.toLowerCase() + '.' + d.version.toLowerCase() + '.nupkg');
+  if (nupkg) { yes('  by the sha256 of its .nupkg', N.indexOf(sha256(nupkg)) >= 0); }
+  else { skip('  ' + d.name + ' ' + d.version + ' is not in this machine\'s package folder, so its .nupkg was not hashed'); }
+});
+besides.forEach(function (b) {
+  const file = path.basename(b.rel);
+  yes('  ' + file + ', which goes beside the exe, is named in THIRD-PARTY.md', N.indexOf('`' + file + '`') >= 0);
+  const p = inNuget(b.pkg, b.version, b.rel);
+  if (p) { yes('  ' + file + ' is in THIRD-PARTY.md by its sha256', N.indexOf(sha256(p)) >= 0); }
+  else { skip('  ' + file + ' is not in this machine\'s package folder, so it was not hashed'); }
+});
+yes('whisper.cpp\'s four libraries go beside the exe, as THIRD-PARTY.md says', besides.length === 4 &&
+    /three native libraries go beside it\s+with Velopack's own `Update\.exe`, with whisper\.cpp's four/.test(N));
 
 // What the restore says the project takes code from, with the packages the
 // references bring, where a restore has run here (dotnet build or publish

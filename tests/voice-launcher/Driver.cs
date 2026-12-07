@@ -32,9 +32,15 @@ namespace Thornswood
         --jitter x            the random part of each retry's wait, fixed.
         --tone hz             the pitch of this microphone.
         --log file            where Swallow writes.
+        --ear fake            your own voice as words (#7844) heard by the
+                              driver's ear (Ear.cs), which says what the
+                              harness set with {"do":"ear"}.
+        --whisper-defaults    whisper.cpp's default parameters through the
+                              launcher's layout, one line, and exit
+                              (WhisperDefaults.cs).
 
       Commands: configure, token, ptt, mode, muted (the five calls Voice.cs
-      makes), advance, tokens (answer the session's token asks on the manual
+      makes), ear, advance, tokens (answer the session's token asks on the manual
       clock, as Voice.cs does after its fetch), dials (fail every dial),
       admit, refuse, say, close (one fake socket), hear, quit.
     */
@@ -72,8 +78,10 @@ namespace Thornswood
         {
             if (args.Length > 0 && args[0] == "--audio-shutdown") return ShutdownCases.Run();
             if (args.Length > 0 && args[0] == "--hrtf") return HrtfTool.Run(args);
+            if (args.Length > 0 && args[0] == "--whisper-defaults") return WhisperDefaults.Run();
             string clockArg = "real", wireArg = "ws";
             double jitter = -1;
+            bool fakeEar = false;
             for (int i = 0; i + 1 < args.Length; i += 2)
             {
                 string v = args[i + 1];
@@ -84,6 +92,7 @@ namespace Thornswood
                     case "--jitter": jitter = double.Parse(v, CultureInfo.InvariantCulture); break;
                     case "--tone": VoiceAudio.Tone = double.Parse(v, CultureInfo.InvariantCulture); break;
                     case "--log": Paths.LogFile = v; break;
+                    case "--ear": fakeEar = v == "fake"; break;
                     default: Console.Error.WriteLine("unknown argument " + args[i]); return 2;
                 }
             }
@@ -98,6 +107,7 @@ namespace Thornswood
                 VoiceAudio.Running = false;
             }
             if (jitter >= 0) world.Jitter = delegate { return jitter; };
+            if (fakeEar) world.Ear = delegate { return new FakeEar(); };
             if (wireArg == "fake") world.Dial = FakeDial;
             else world.Dial = LoopbackDial;
 
@@ -145,6 +155,11 @@ namespace Thornswood
                 case "ptt": session.Ptt(c.GetProperty("on").GetBoolean()); break;
                 case "mode": session.Mode(Str(c, "mode")); break;
                 case "muted": session.Muted(Str(c, "list")); break;
+                case "ear":
+                    FakeEar.Text = Str(c, "text");
+                    FakeEar.DelayMs = c.TryGetProperty("delay", out JsonElement ed) ? ed.GetInt32() : 0;
+                    FakeEar.Fail = Str(c, "fail");
+                    break;
                 case "advance": Need(manual, what); clock.Advance(c.GetProperty("ms").GetInt64(), Settle); break;
                 case "tokens":
                     tokensOn = true;
