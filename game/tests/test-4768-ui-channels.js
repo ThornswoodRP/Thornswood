@@ -275,4 +275,4 @@ yes('   a sendMessage written in a comment is not read as a send',
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
