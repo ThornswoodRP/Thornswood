@@ -61,7 +61,7 @@ function Put([string]$file, [string]$text) {
 # A character's change form, compact, in the engine's key order.
 function Record([int]$slot, [long[]]$headparts, [string]$name, [string]$inv = '') {
     $hp = ($headparts | ForEach-Object { [string]$_ }) -join ','
-    return '{"recType":1,"formDesc":"ff00000' + $slot + '","baseDesc":"7:Skyrim.esm","position":[3755.699951171875,-495.70001220703125,-207.6999969482422],' +
+    return '{"recType":1,"formDesc":"' + ('{0:x}' -f $slot) + '","baseDesc":"7:Skyrim.esm","position":[3755.699951171875,-495.70001220703125,-207.6999969482422],' +
            '"angle":[0.0,0.0,180.0],"worldOrCellDesc":"19bad4:Skyrim Unbound.esp","inv":{"entries":[' + $inv + ']},"isHarvested":false,"isOpen":false,' +
            '"baseContainerAdded":false,"nextRelootDatetime":0,"isDisabled":false,"profileId":' + (1000 + $slot) + ',"isDeleted":false,"count":1,' +
            '"isRaceMenuOpen":false,"dynamicFields":{},"appearanceDump":{"isFemale":false,"raceId":79686,"weight":0.5,"skinColor":-1,"hairColor":-8355712,' +

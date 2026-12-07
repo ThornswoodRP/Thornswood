@@ -594,7 +594,7 @@ unread({v:1,open:{},cool:null}, 'a null cooldown map');
   ranks['36:miner']='master';w=restart();w.svc.offer(36,'ebony');
   let finish,runtime='100';
   w.ctx.__runtimeIdentityApi={getActorRuntimeIdentity:()=>runtime,
-    getDescFromId:()=> 'ff000024:Skyrim.esm',getNpcAIState:()=>({isHuman:true,profileId:36,lifeGeneration:0})};
+    getDescFromId:()=> '24',getNpcAIState:()=>({isHuman:true,profileId:36,lifeGeneration:0})};
   w.ctx.swing=function(a,anim,done){finish=done;};
   w.svc.mineRare(36,here[0],EBONY);
   runtime='101';finish();
@@ -823,11 +823,11 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const {createQuestTransactions}=require('../../game/quest-transactions');
   const {createKillContracts}=require('../../game/kill-contracts');
   let record=null,inventory={entries:[{baseId:15,count:40}]};
-  let receipt=JSON.stringify({actor:'ff000060:Skyrim.esm',profile:42,sequence:1}),saved='null',goods=0;
+  let receipt=JSON.stringify({actor:'60',profile:42,sequence:1}),saved='null',goods=0;
   const clone=x=>JSON.parse(JSON.stringify(x));
   const mp={getActorRuntimeIdentity:()=> '100',getNpcAIState:id=>id===96?
     {isHuman:true,profileId:42,lifeGeneration:0}:npcStates[id],
-    getDescFromId:id=>id===96?'ff000060:Skyrim.esm':npcStates[id].ref,
+    getDescFromId:id=>id===96?'60':npcStates[id].ref,
     getIdFromDesc:desc=>desc==='f:Skyrim.esm'?15:npcIds[desc],
     get:(id,key)=>id===96?clone(key==='inventory'?inventory:record):w.ctx.mp.get(id,key),
     getInventoryReceipt:()=>receipt,getSavedInventoryReceipt:()=>saved,
@@ -838,10 +838,10 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
     compareAndSetInventoryAndProperty(id,before,old,next,sequence,profile,change){
       if(old!==receipt || JSON.stringify(change.expected)!==JSON.stringify(record))return false;
       goods++;inventory=clone(next);record=clone(change.replacement);
-      receipt=JSON.stringify({actor:'ff000060:Skyrim.esm',profile,sequence});return true;
+      receipt=JSON.stringify({actor:'60',profile,sequence});return true;
     }};
   const tx=createQuestTransactions({mp,withInventoryMutation:(id,fn)=>receipt===saved?
-    fn({desc:'ff000060:Skyrim.esm',profileId:42},()=>true):{ok:false,why:'waiting'}});
+    fn({desc:'60',profileId:42},()=>true):{ok:false,why:'waiting'}});
   const kills=createKillContracts({mp,population:compactPopulation,raceOf:id=>npcStates[id].race,identity:tx.identity});
   const svc=w.ctx.__thornswoodCustomQuestsCreate({now:()=>clock.now,goldDesc:'f:Skyrim.esm',
     eligibility:w.ctx.MERCHANT_TRADING.createQuestEligibility({table:w.ctx.__thornswoodProgression.TABLE,
@@ -863,7 +863,7 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
 {
   ranks['94:miner']='master';w=restart();w.svc.offer(94,'ebony');let armed=false,stopped=0;
   w.ctx.__runtimeIdentityApi={getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
-    getDescFromId:()=> 'ff000094:Skyrim.esm',getActorRuntimeIdentity:()=>{
+    getDescFromId:()=> '94',getActorRuntimeIdentity:()=>{
       if(armed){armed=false;w.svc.shutdown();}return '100';}};
   w.ctx.mining=()=>{armed=true;return true;};w.ctx.stopMining=()=>stopped++;
   w.svc.mineRare(94,here[0],EBONY);
@@ -983,7 +983,7 @@ for(const boundary of ['rank','session','shutdown','metadata']) {
 {
   w=boot(undefined,gatedScene);let inCommit=false,snapshotRead=false,standing='master',lateIdentityReads=0;
   w.ctx.__runtimeIdentityApi={getNpcAIState:()=>({isHuman:true,profileId:7,lifeGeneration:0}),
-    getDescFromId:()=> 'ff00013a:Skyrim.esm',getActorRuntimeIdentity:()=>{
+    getDescFromId:()=> '13a',getActorRuntimeIdentity:()=>{
       if(inCommit && snapshotRead){lateIdentityReads++;standing='advanced';}return '100';
     }};
   w.ctx.__beforeQuestCommit=()=>{inCommit=true;};

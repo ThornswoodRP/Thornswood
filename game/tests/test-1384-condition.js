@@ -54,8 +54,10 @@ if (block) {
   vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, box);
   // The form ids by plugin block reads mp by name when a view is written,
   // after the block has looked for it.
-  box.mp = { getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
-             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } };
+  // In the engine's shapes (FormDesc.cpp): a form made on the server is its
+  // local id in hex alone, 0xff000059 is '59' (#4341); any other carries its plugin.
+  box.mp = { getDescFromId: function (id) { id = id >>> 0; return id >= 0xff000000 ? (id - 0xff000000).toString(16) : id.toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { var s = String(d).split(':'), n = parseInt(s[0], 16); return s.length > 1 ? n : 0xff000000 + n; } };
 }
 const create = box.__thornswoodDurabilityCreate;
 const KITS = box.__thornswoodDurabilityKits;
@@ -198,7 +200,9 @@ function world(opts) {
     },
     recordOf: function (id) { return RECORDS[id] || null; },
     nameOf: function (id) { return NAMES[id] || ''; },
-    idOf: function (desc) { return KIT_DESC[desc] || (/^ff/.test(desc) ? parseInt(desc, 16) : 0) || Number(desc) || 0; },
+    // As mp.getIdFromDesc reads it: a desc with no plugin is a form made on
+    // the server, its local id in hex, so '59' is 0xff000059 (#4341).
+    idOf: function (desc) { return KIT_DESC[desc] || (/^[0-9a-f]{1,6}$/i.test(desc) ? 0xff000000 + parseInt(desc, 16) : 0); },
     stateOf: function (id) { return w.states[id] || null; },
     isPerson: function (id) { return id >= 0xff000000; },
     isTool: function (id) { return id === PICKAXE; },
@@ -710,7 +714,7 @@ function w0BreakChance() { return D.BREAK_CHANCE; }
 {
   const w = world({ rolls: [0.01] });
   w.packs[OTHER] = [{ baseId: IRON_SWORD, count: 1, name: 'Iron Sword (0%)', worn: true }];
-  w.api.onHit(PERSON, { type: 'form', desc: 'ff000059' }, { type: 'espm', desc: 'iron-sword' });
+  w.api.onHit(PERSON, { type: 'form', desc: '59' }, { type: 'espm', desc: 'iron-sword' });
   yes('a hit as the engine sends it, the aggressor and weapon as descriptors, is read the same way',
       w.count(OTHER, IRON_SWORD) === 0);
 }
@@ -818,7 +822,7 @@ yes('the page and the block agree: worn gear loses 1% a hit',
   const w = world();
   w.packs[OTHER] = [{ baseId: IRON_SWORD, count: 1, worn: true }];
   w.packs[PERSON] = [{ baseId: IRON_SWORD, count: 1, worn: true }];
-  w.api.onHit(PERSON, { type: 'form', desc: 'ff000059' }, { type: 'espm', desc: 'iron-sword' }, true);
+  w.api.onHit(PERSON, { type: 'form', desc: '59' }, { type: 'espm', desc: 'iron-sword' }, true);
   yes('the engine\'s blocked flag is read off the hit as it arrives',
       w.count(OTHER, IRON_SWORD, 'Iron Sword (99%)') === 1 && w.count(PERSON, IRON_SWORD, 'Iron Sword (99%)') === 1);
 }

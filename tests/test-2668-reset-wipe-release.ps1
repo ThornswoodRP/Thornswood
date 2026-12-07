@@ -301,7 +301,7 @@ try {
         @(Get-ChildItem -LiteralPath (Join-Path $b8b 'world\changeForms') -Filter '*.json' -File).Count -eq 4)
 
     $r6 = Server 'reset-badform' '{}'
-    Put (Join-Path $r6 'world\changeForms\3.json') '{"formDesc":"ff000a0'
+    Put (Join-Path $r6 'world\changeForms\3.json') '{"formDesc":"a0'
     $x = RunBox $resetBody @('-Root', $r6, '-Character', 'a01')
     $l = ListOf (Join-Path $r6 'private\deleted-characters.json')
     Yes ('R12 a change form that will not parse is named and left where it is, and the others are still listed (' + ($x.out -join ' / ') + ')') (
