@@ -50,7 +50,7 @@ from bot_forums import _bot_threads
 # report in the staff channel carries the link to that account's sessions by
 # their Discord id, where only staff read it.
 #
-# GITHUB_TOKEN needs issues write for this, as for github_say. A refusal is
+# The App's token (github_token) has issues write for this, as for github_say. A refusal is
 # said once in the staff channel and the report stays in the inbox, where the
 # next look files it once GitHub takes it.
 PROBLEM_LABELS = [l.strip() for l in
