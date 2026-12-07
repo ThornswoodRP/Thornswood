@@ -15,7 +15,11 @@ full = keys + ['COBJ RecipeWeaponIronBow', 'COBJ BYOHRecipeNails', 'COBJ RecipeI
 def describe(ks):
     text, unnamed = acr.description_of(ks)
     return {'text': text.decode('ascii'), 'unnamed': unnamed, 'bytes': len(text) + 1}
-print(json.dumps({'instruments': instruments, 'full': describe(full),
+import re
+group = next(g for p, _, g in acr.CONTENTS if re.match(p, 'COBJ ThornswoodRecipeInstrumentLute'))
+mates = [k for k in full if next((g for p, _, g in acr.CONTENTS if re.match(p, k)), None) == group]
+print(json.dumps({'instruments': instruments, 'full': describe(full), 'group': group,
+    'alone': describe([k for k in full if k not in mates]),
     'single': [describe(['KYWD ThornswoodCraftingWoodworking', k]) for k in instruments],
     'without': describe([k for k in full if k not in instruments]),
     'unknown': describe(keys + ['COBJ ThornswoodRecipeInstrumentUnknown']),
@@ -42,7 +46,11 @@ for (let i = 0; i < out.single.length; i++) {
 check('all constructed record families and the existing master overrides are described', out.full.unnamed.length === 0);
 check('the full description names instruments only once', (out.full.text.match(/instruments/g) || []).length === 1);
 check('the complete header remains within the existing 512-byte limit', out.limit === 512 && out.full.bytes <= out.limit);
-check('removing all instrument recipes removes their description', !out.without.text.includes('instruments'));
+// Since #8455 a row names a group, so the instruments' group stays while
+// another record of it is there, and leaves with the last of them.
+check('removing all instrument recipes keeps their group while its other records are there',
+  out.without.unnamed.length === 0 && out.without.text.includes(out.group));
+check('removing every record of their group removes it from the description', !out.alone.text.includes(out.group));
 check('an unknown instrument recipe is still refused',
   out.unknown.unnamed.length === 1 && out.unknown.unnamed[0] === 'COBJ ThornswoodRecipeInstrumentUnknown');
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
