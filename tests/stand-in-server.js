@@ -1,11 +1,12 @@
 'use strict';
 
 /* #7738 measurement only: where the stand-in clock spends its time. */
-const __M = { runCalls: 0, simMs: 0, loops: 0, runNs: 0n, sites: new Map(), t0: process.hrtime.bigint() };
+const __M = { npc: [], runCalls: 0, simMs: 0, loops: 0, runNs: 0n, sites: new Map(), t0: process.hrtime.bigint() };
 function __siteOf(stack) {
   const lines = String(stack).split('\n').slice(2);
-  for (const l of lines) { const m = /skymp5-server[^:]*\.js:(\d+):\d+/.exec(l); if (m) { return 'gamemode.js:' + m[1]; } }
-  return 'stand-in';
+  const at = [];
+  for (const l of lines) { const m = /skymp5-server[^:]*\.js:(\d+):\d+/.exec(l); if (m) { at.push(m[1]); if (at.length === 3) { break; } } }
+  return at.length ? 'gamemode.js:' + at.join('<') : 'stand-in';
 }
 function __cost(site, ns) {
   let e = __M.sites.get(site); if (!e) { e = { n: 0, ns: 0n }; __M.sites.set(site, e); }
@@ -17,6 +18,7 @@ function __dump() {
   const all = process.hrtime.bigint() - __M.t0;
   let timed = 0n; for (const e of __M.sites.values()) { timed += e.ns; }
   console.log('MEASURE7738 total ' + ms(all) + ' ms, in w.run ' + ms(__M.runNs) + ' ms over ' + __M.runCalls + ' calls and ' + Math.round(__M.simMs / 1000) + ' simulated s, ' + __M.loops + ' clock steps, timers ' + ms(timed) + ' ms, the rest of w.run ' + ms(__M.runNs - timed) + ' ms');
+  for (const t of __M.npc) { console.log('MEASURE7738 log ' + t); }
   const rows = Array.from(__M.sites.entries()).sort((a, b) => (b[1].ns > a[1].ns ? 1 : -1)).slice(0, 30);
   for (const [site, e] of rows) { console.log('MEASURE7738 ' + ms(e.ns) + ' ms ' + e.n + ' runs ' + site); }
 }
@@ -1193,7 +1195,7 @@ function world(opts) {
       return t;
     }
     function clear(t) { timers.delete(t); }
-    function line() { w.log.push([].slice.call(arguments).map(String).join(' ')); }
+    function line() { const t = [].slice.call(arguments).map(String).join(' '); w.log.push(t); if (/Shared NPC activity|NPC population|npc /.test(t)) { __M.npc.push(t.slice(0, 400)); if (__M.npc.length > 12) { __M.npc.shift(); } } }
     const box = {
       mp: makeMp(), require: fakeRequire, process: process, Buffer: Buffer,
       console: { log: line, error: line, warn: line, info: line },
