@@ -256,6 +256,12 @@
     "THORNSWOOD_VOICE_AUTH"
   ],
   "certMinDays": 14,
+  "certAbout": "The certificates Caddy serves, from the folder the live Caddyfile's storage line names (#7710). certNames: each name Caddy gets a certificate for, which the site needs while cloudflared checks the certificate (records/cloudflare-tunnel.json). certMinDays: the days each must have left. certRenewBy: the part of its life left below which a certificate is one Caddy failed to renew, since Caddy renews once a third is left; 0.25 says so about 8 days after the renewal was due, with about 22 days still to fix it.",
+  "certNames": [
+    "thornswood.net",
+    "www.thornswood.net"
+  ],
+  "certRenewBy": 0.25,
   "inboundRulesAbout": "Every enabled inbound Allow firewall rule the box keeps, by its Name or DisplayName (#3807). scripts/vps/Set-InboundRules.ps1 turns off every other one, and Check-ProdParity.ps1 marks one outside this list for review. required: the rule must be there and on, or Set-InboundRules refuses to turn anything off. Not on the list, so off: WinRM, the old SkyMP copies of the game rules, Teredo, IP-HTTPS and IPv6-in-IPv4 tunnels, Delivery Optimization, DIAL, Cast to Device, AllJoyn, mDNS, Media Foundation and the Store apps' rules.",
   "inboundRules": [
     {

@@ -10,7 +10,10 @@
     services   sshd, ThornswoodBot and the runners: account, start mode, state
     files      sha256 of the live copies Check-ProdParity names (Caddyfile,
                site server.js, voice-server.js)
-    certs      subject and NotAfter of each certificate Caddy keeps
+    certStore  the folder Caddy keeps its certificates in, from the live
+               Caddyfile's storage line
+    certs      subject, CA folder, NotBefore and NotAfter of each certificate
+               Caddy keeps there
     versions   file versions of node, caddy, python and sshd
     inboundRules  every enabled inbound Allow firewall rule: Name,
                DisplayName, protocol, local ports and remote addresses
@@ -69,6 +72,15 @@ function ConvertTo-SettingShape($Json) {
     return $out
 }
 
+# The folder Caddy keeps its certificates and ACME account in: the path of
+# the Caddyfile's storage line, "storage file_system <path>" or the block form
+# with a root line (#7710). '' when it names none.
+function Get-CaddyStore([string]$Caddyfile) {
+    $m = [regex]::Match($Caddyfile, '(?m)^\s*storage\s+file_system\s+(?:\{\s*root\s+)?"?([^"\s{}]+)"?')
+    if ($m.Success) { return ($m.Groups[1].Value -replace '/', '\') }
+    return ''
+}
+
 function Get-ProdFacts {
     $ErrorActionPreference = 'SilentlyContinue'
     $procs = @{}; Get-Process | ForEach-Object { $procs[[int]$_.Id] = $_.ProcessName }
@@ -91,11 +103,22 @@ function Get-ProdFacts {
     foreach ($f in 'C:\Thornswood-Caddy\Caddyfile') {
         $fileBodies[$f] = if (Test-Path -LiteralPath $f) { Get-ConfigBodyHash (Get-Content -LiteralPath $f -Raw) } else { '' }
     }
+    # The certificates Caddy serves, from the folder the live Caddyfile's
+    # storage line names (#7710). Until 7 Dec 2026 this read the SYSTEM
+    # profile's Caddy folder, which Caddy left when the storage line moved it
+    # into data (#2578), and data\caddy\certificates, where Caddy never
+    # writes. So it read the copy left behind there, which still ends on
+    # 14 Dec, while the public certificate logs show both names renewed by
+    # Let's Encrypt on 13 and 14 Nov, when Caddy's renewal of them was due.
+    $certStore = ''
+    if (Test-Path -LiteralPath 'C:\Thornswood-Caddy\Caddyfile') { $certStore = Get-CaddyStore (Get-Content -LiteralPath 'C:\Thornswood-Caddy\Caddyfile' -Raw) }
     $certs = @()
-    foreach ($root in "$env:SystemRoot\System32\config\systemprofile\AppData\Roaming\Caddy\certificates", 'C:\Thornswood-Caddy\data\caddy\certificates') {
-        Get-ChildItem -LiteralPath $root -Recurse -Filter *.crt | ForEach-Object {
+    if ($certStore) {
+        # file_system storage lays them out as certificates\<CA>\<name>\<name>.crt.
+        Get-ChildItem -LiteralPath (Join-Path $certStore 'certificates') -Recurse -Filter *.crt | ForEach-Object {
             try { $c = New-Object Security.Cryptography.X509Certificates.X509Certificate2 $_.FullName
-                  $certs += [ordered]@{ subject = $c.Subject; notAfterUtc = $c.NotAfter.ToUniversalTime().ToString('o') } } catch { }
+                  $certs += [ordered]@{ subject = $c.Subject; ca = [string]$_.Directory.Parent.Name
+                                        notBeforeUtc = $c.NotBefore.ToUniversalTime().ToString('o'); notAfterUtc = $c.NotAfter.ToUniversalTime().ToString('o') } } catch { }
         }
     }
     $versions = [ordered]@{}
@@ -131,7 +154,7 @@ function Get-ProdFacts {
     [ordered]@{
         takenUtc = (Get-Date).ToUniversalTime().ToString('o'); host = $env:COMPUTERNAME
         listeners = $listen; tasks = $tasks; services = $svcs; files = $files; fileBodies = $fileBodies
-        certs = $certs; versions = $versions; settings = $settings; machineEnvNames = $envNames; inboundRules = $inbound
+        certStore = $certStore; certs = $certs; versions = $versions; settings = $settings; machineEnvNames = $envNames; inboundRules = $inbound
         firewallProfiles = $fwProfiles; edgeVersion = $edge; edgeInstallBlocked = $edgeBlocked
     }
 }
