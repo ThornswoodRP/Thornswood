@@ -1,6 +1,6 @@
 # Critical JSON state and configuration
 
-The JSON files Thornswood's release, deploy, game, site, bot and voice trust, who writes each one, who reads it, and how it is checked today. This is the inventory #2180 asks for. `scripts\release\RecordShape.ps1` holds eleven committed records to a shape and version, fail closed, and those rows are marked **held**; it also holds the feed's three files and each server's `server-settings.json`. The rest are listed so the next change can take them in order of risk. Nothing here changes a file's format: there is no migration.
+The JSON files Thornswood's release, deploy, game, site, bot and voice trust, who writes each one, who reads it, and how it is checked today. This is the inventory #2180 asks for. `scripts\release\RecordShape.ps1` holds twelve committed records to a shape and version, fail closed, and those rows are marked **held**; it also holds the feed's three files and each server's `server-settings.json`. The rest are listed so the next change can take them in order of risk. Nothing here changes a file's format: there is no migration.
 
 `tests\test-4434-json-inventory.js` holds this page to the code (#4434): every JSON store the site and the bot keep is on it, with the site or the bot named as its writer exactly when that code writes it, and the count of held records is the checker's.
 
@@ -85,7 +85,7 @@ How each kind of JSON state takes a format change today, and how it is put back.
 
 ### What a version change does today
 
-- **Held records** (the eleven committed records in `scripts\release\RecordShape.ps1`): each kind lists the versions this checkout understands, and every one is `@(1)` today. `collection-plugins.json` and `shipped-not-ours.json` must say their version (`MustSay`); the other nine predate a version field and are read as version 1 when it is missing. A record that says a version the checkout does not list is refused with "update the checkout, or the record came from somewhere else". So a version 2 is a two-step change: first a checkout that lists both 1 and 2 goes out, then a writer starts writing 2. Going back is the same steps in reverse.
+- **Held records** (the twelve committed records in `scripts\release\RecordShape.ps1`): each kind lists the versions this checkout understands, and every one is `@(1)` today. `collection-plugins.json` and `shipped-not-ours.json` must say their version (`MustSay`); the other ten predate a version field and are read as version 1 when it is missing. A record that says a version the checkout does not list is refused with "update the checkout, or the record came from somewhere else". So a version 2 is a two-step change: first a checkout that lists both 1 and 2 goes out, then a writer starts writing 2. Going back is the same steps in reverse.
 - **Committed records with no check** (`steam-build.json`, `update-creation-club.json`, `upstream-not-taken.json`): no version field and no check. A format change is whatever the writer and reader agree on in the same commit.
 - **Built and deployed state, site, bot and voice state**: no version field anywhere. Readers take what is there; a file that will not parse is named on a bad read where the table above says so, and on the site falls back to its empty default (`jsonFile` in `site/server.js` logs it), except the five held site files above, which are never taken as empty.
 
