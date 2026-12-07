@@ -504,7 +504,7 @@ namespace Thornswood
                     l.Add(d);
                 }
             }
-            catch (Exception ex) { Swallow.Note("Uninstall.Parked", ex); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Swallow.Note("Uninstall.Parked", ex); }
             l.Sort(StringComparer.OrdinalIgnoreCase);
             return l.ToArray();
         }
