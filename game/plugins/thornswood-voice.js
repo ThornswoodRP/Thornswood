@@ -44,6 +44,34 @@ const LOG_FILE  = 'Data/Platform/thornswood-voice.log';
 let VOICE_PORT = 7778;
 
 /*
+  A whole number out of Thornswood.ini, read the one way every reader of the
+  file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+  thornswood-emotes.js and thornswood-mark.js carry this function word for
+  word, IniNumber in launcher\app\Keys.cs is the same rule, and
+  tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+  The line is the first one outside a ; or # comment whose name is key, A to
+  Z in any case, which is the line the Settings panel rewrites (iniWith in
+  the front). Its value is a whole number, a minus sign and up to nine
+  digits, with or without a ; or # comment after it. A line that does not
+  read that way, or no line, gives the fallback. 0 and -1 are kept as
+  written: no key has either code, so a key set to one is not bound.
+*/
+function iniNumber(text, key, fallback) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+  const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+  const name = low(String(key));
+  for (let n = 0; n < lines.length; n++) {
+    const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+    if (t[0] === ';' || t[0] === '#') { continue; }
+    const at = t.indexOf('=');
+    if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+    const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+    return m ? Number(m[1]) : fallback;
+  }
+  return fallback;
+}
+
+/*
   Where the launcher writes the loopback port it is listening on for push to
   talk. Relative to the game folder, which is where this process runs, and the
   Profile folder is that folder's sibling.
@@ -270,10 +298,7 @@ let MIC_ON = true;
 
 try {
   const ini = fsm ? fsm.readFileSync(INI, 'utf8') : '';
-  const grab = function (key, fallback) {
-    const m = ini.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
-    return m ? Number(m[1]) : fallback;
-  };
+  const grab = function (key, fallback) { return iniNumber(ini, key, fallback); };
   PTT_KEY = grab('PushToTalk', PTT_KEY);
   VOICE_PORT = grab('VoicePort', VOICE_PORT);
   MODE_KEY = grab('VoiceModeKey', MODE_KEY);
@@ -298,10 +323,7 @@ try {
 (function () {
   const T = (globalThis.Thornswood = globalThis.Thornswood || {});
   (T.settingsListeners = T.settingsListeners || []).push(function (text) {
-    const grab = function (key, fallback) {
-      const m = String(text || '').match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
-      return m ? Number(m[1]) : fallback;
-    };
+    const grab = function (key, fallback) { return iniNumber(text, key, fallback); };
     PTT_KEY = grab('PushToTalk', 47);
     MODE_KEY = grab('VoiceModeKey', 48);
     LOCK_KEY = grab('VoiceLockKey', 24);
