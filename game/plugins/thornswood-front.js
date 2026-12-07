@@ -173,6 +173,9 @@
   */
   const spent = {};
   let frames = 0;
+  // The native isMenuOpen asks the update handlers make every frame (the
+  // race and console handlers), said on the frame line as asks a frame (#4478).
+  let menuAsks = 0;
   let spentAt = 0;
   const SPENT_EVERY = 30000;
 
@@ -223,11 +226,54 @@
     }
   }
 
+  /*
+    A HANDLER THAT KEEPS FAILING SAYS SO ONCE, WITH ITS STACK (#4476).
+
+    guard used to write every failure with its whole stack, and log() writes
+    each line to disk on the game's own thread. A handler that failed every
+    frame wrote about sixty stack traces a second from inside the frame it was
+    already slowing. Now a handler's first failure is written with its stack,
+    the same failure again is only counted, and the count is one line once its
+    thirty seconds are up. A different failure is written with its stack at
+    once. After a quiet thirty seconds the next failure is new again, stack
+    and all, so a log read later still shows what it was.
+  */
+  const FAILED_EVERY_MS = 30000;
+  const failing = {};
+  let failingRows = 0;
+  function failedSay(now) {
+    for (const k in failing) {
+      if (!Object.prototype.hasOwnProperty.call(failing, k)) { continue; }
+      const row = failing[k];
+      if (now - row.at < FAILED_EVERY_MS) { continue; }
+      if (row.again) {
+        log(k, 'threw the same ' + row.again + ' more time(s) in ' +
+            Math.round((now - row.at) / 1000) + 's:', row.said);
+      }
+      delete failing[k];
+      failingRows--;
+    }
+  }
+  function failed(name, e) {
+    const now = Date.now();
+    if (failingRows) { failedSay(now); }
+    const said = String(e && e.message !== undefined ? e.message : e);
+    const row = failing[name];
+    if (row && row.said === said) { row.again++; return; }
+    if (row) {
+      if (row.again) { log(name, 'threw the same ' + row.again + ' more time(s):', row.said); }
+    } else {
+      failingRows++;
+    }
+    failing[name] = { said: said, again: 0, at: now };
+    log(name, 'threw:', e && e.stack ? e.stack : e);
+  }
+
   function guard(name, fn) {
     return function () {
       const began = Date.now();
       try { return fn.apply(null, arguments); }
-      catch (e) { log(name, 'threw:', e && e.stack ? e.stack : e); return undefined; }
+      catch (e) { failed(name, e); return undefined; }
       finally {
         const took = Date.now() - began;
         const row = spent[name] || (spent[name] = { ms: 0, runs: 0, worst: 0 });
@@ -247,6 +293,8 @@
   function frameWent() {
     frames++;
     const now = Date.now();
+    // A handler that stopped failing still has its count said (#4476).
+    if (failingRows) { failedSay(now); }
     if (frameAt) {
       const gap = now - frameAt;
       if (gap >= PAUSE_MS) { pauses++; }
@@ -277,7 +325,8 @@
           return r.name + ' ' + r.ms + 'ms/' + r.runs + ' runs, worst ' + r.worst + 'ms';
         }).join('; ') +
         '; longest frame ' + longestFrame + 'ms, ' + hitches + ' over ' + HITCH_MS + 'ms, ' +
-        pauses + ' pause(s) of a second or more; the client draws ' + drawnByClient());
+        pauses + ' pause(s) of a second or more; ' +
+        (menuAsks / Math.max(1, frames)).toFixed(2) + ' menu asks a frame; the client draws ' + drawnByClient());
 
     for (const k in spent) {
       if (Object.prototype.hasOwnProperty.call(spent, k)) {
@@ -285,6 +334,7 @@
       }
     }
     frames = 0;
+    menuAsks = 0;
     longestFrame = 0;
     hitches = 0;
     pauses = 0;
@@ -1911,8 +1961,8 @@
       }
       return;
     }
-    let creating = false;
-    try { creating = raceMenuOpen(); } catch (e) { creating = false; }
+    // The race handler's answer, not an ask of its own (#4478).
+    const creating = raceWasOpen;
     if (afkInput() || creating) {
       afkLastInput = now;
       afkSince = true;
@@ -2994,8 +3044,8 @@
   /*
     Beds are sleepable for everybody (#839).
 
-    Vanilla marks most beds Owned by an NPC or a faction, and Sleep/Wait then
-    refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
+    Vanilla marks most beds Owned by an NPC or a faction, and the game's
+    sleep check then refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
     just a bed nobody can rest in. Clear the owner when the bed comes into the
     world here (its 3D loads, or its cell finishes loading), and when somebody actually lies down tell the
     server /rest bed so the exhaustion meter recovers the way Blade's pitch
@@ -3600,8 +3650,13 @@
   /*
     ------------------------------------------------- lying down in a bed (#839)
 
-    The owner cleared when a bed loads makes Sleep/Wait open. This half tells the
-    exhaustion meter: furnitureEnter on a bed is /rest bed, on any other
+    In a live world a bed press lies the character down like any furniture
+    (#6712): the engine fork sends it down the game's own furniture branch
+    instead of the Sleep/Wait picker, whose OK cannot skip hours here
+    (engine/skymp, GameplayMenuPatches.h kBedWindow), and the client no
+    longer turns waiting off, which made the game answer every bed with
+    "You cannot sleep in this location". This half tells the exhaustion
+    meter: furnitureEnter on a bed is /rest bed, on any other
     furniture /rest sit, and furnitureExit is /rest up. Nobody types them
     (#1603). The server answers by the furniture it saw pressed, so a chair
     is a seat, a chair by a fire is a campfire, and a forge or a chopping
@@ -4110,6 +4165,8 @@
     that is no longer true.
   */
   let raceWasOpen = false;
+  let raceAskedAt = 0;
+  const RACE_ASK_MS = 250;
   let raceToldAt = 0;
   const RACE_BEAT_MS = 60000;
   sp.on('update', guard('race', () => {
@@ -4129,6 +4186,15 @@
         }
       } catch (e) { log('could not clear the previous RaceMenu height:', e); }
     }
+    // The one place an update handler asks about the race menu, four times a
+    // second like the controls tick (#4478). It used to ask every frame, and
+    // the idle check and the close key line asked again; they read
+    // raceWasOpen now. A menu that opened or closed a quarter second ago
+    // changes nothing anybody can see, and the beat below is once a minute.
+    const askedAt = Date.now();
+    if (askedAt - raceAskedAt < RACE_ASK_MS) { return; }
+    raceAskedAt = askedAt;
+    menuAsks++;
     const open = raceMenuOpen();
     if (open && T.ready && Date.now() - raceToldAt >= RACE_BEAT_MS) {
       if (!raceToldAt) { log('the race menu is up, telling the server once a minute while it is'); }
@@ -4388,7 +4454,8 @@
     if (now - closeLineAt < CLOSE_LINE_EVERY) { return; }
     closeLineAt = now;
     if (closeArmedAt && now - closeArmedAt >= CLOSE_ARM_MS) { closeArmedAt = 0; }
-    if (raceMenuOpen()) { closeLineShow(); } else { closeLineHide(); }
+    // The race handler's answer, not an ask of its own (#4478).
+    if (raceWasOpen) { closeLineShow(); } else { closeLineHide(); }
   }));
 
   sp.on('buttonEvent', guard('close key', (e) => {
@@ -4410,7 +4477,10 @@
 
   sp.on('update', guard('console', () => {
     let open = '';
+    // Every frame, since this is the console's gate: each of its two menus
+    // once (#4478 counts them on the frame line).
     for (const name of CONSOLE_MENUS) {
+      menuAsks++;
       try { if (sp.Ui.isMenuOpen(name)) { open = name; break; } } catch (e) { }
     }
     if (!open) { consoleSince = 0; return; }
@@ -7305,6 +7375,12 @@
     file only draws the lines and sends what a key means; the furniture
     block in game/gamemode.js checks everything again.
 
+    OUT OF DOORS (#8129) a bedroll may be laid outside the towns. The server
+    says the inventory line's words in a (Arrange furniture in a building,
+    Lay a bedroll down out of doors, nothing where neither may be done), and
+    p is then the bedrolls laid there that you may touch: your own, or any
+    for staff.
+
     THREE LINES, never two at once:
       in the inventory     the lock key, Arrange furniture: shuts the
                            inventory and asks for the furniture panel
@@ -7358,7 +7434,9 @@
       return;
     }
     const v = furnitureLine();
-    const html = lockRow(LOCK_NAME, 'Arrange furniture' + (v && v.n ? ' in ' + v.n : ''));
+    // The server's own words for the line (#8129): Arrange furniture in a
+    // building, Lay a bedroll down out of doors.
+    const html = lockRow(LOCK_NAME, (v && v.a) || 'Arrange furniture');
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-furniture-line");' +
              'if(!d){d=document.createElement("div");d.id="ts-furniture-line";' +
@@ -7379,7 +7457,7 @@
     if (!e || e.name !== INVENTORY_MENU) { return; }
     askFurniture(true);
     const v = furnitureLine();
-    drawArrangeLine(!!T.ready && !!(v && v.may));
+    drawArrangeLine(!!T.ready && !!(v && v.a));
   }));
   sp.on('menuClose', guard('furniture line down', (e) => {
     if (!e || e.name !== INVENTORY_MENU) { return; }
@@ -7391,12 +7469,12 @@
     if (!T.ready || claims.chat) { return false; }
     if (!inventoryOpen()) { return false; }
     const v = furnitureLine();
-    if (!v || !v.may) { drawArrangeLine(false); return false; }
+    if (!v || !v.a) { drawArrangeLine(false); return false; }
     drawArrangeLine(false);
     try { sp.TESModPlatform.closeMenu(INVENTORY_MENU); }
     catch (err) { say('furniture: closeMenu threw on the inventory: ' + err); }
     tellServer('/furniture');
-    say('pressed ' + LOCK_NAME + ' in the inventory in ' + (v.n || 'a building') + ', asked for the furniture panel');
+    say('pressed ' + LOCK_NAME + ' in the inventory for ' + v.a + ', asked for the furniture panel');
     return true;
   }
 
@@ -7478,7 +7556,7 @@
     if (cell !== -1 && cell !== furnitureCell) { furnitureCell = cell; askFurniture(true); }
     if (inventoryOpen()) {
       const v = furnitureLine();
-      drawArrangeLine(!!(v && v.may));
+      drawArrangeLine(!!(v && v.a));
       drawPiece(null);
       return;
     }
@@ -7713,8 +7791,17 @@
       if (had && had.id === textId && had.colour === colour) { continue; }
       // A brand new tag that should be plain already is: the client made it white.
       if (colour !== 'plain' || (had && had.id === textId)) {
+        // A refused write is kept like a written one (#4476). setTextColor
+        // throws only for a text id the client does not have, and the same id
+        // is refused again every time, so it used to be tried and logged
+        // every frame for every such tag. It is said once here, and a new id
+        // or a new colour for the tag is tried afresh.
         try { sp.setTextColor(textId, TAG_COLOURS[colour]); wrote++; }
-        catch (e) { say('name tag: setTextColor threw for ' + hex + ': ' + e); continue; }
+        catch (e) {
+          say('name tag: setTextColor threw for ' + hex + ': ' + e);
+          tagWrote[hex] = { id: textId, colour: colour, refused: true };
+          continue;
+        }
       }
       tagWrote[hex] = { id: textId, colour: colour };
     }

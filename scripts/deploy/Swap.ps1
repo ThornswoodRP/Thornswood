@@ -153,7 +153,9 @@ if ($sums.ContainsKey('gamemode.js') -and (Test-Path -LiteralPath $gm)) {
   else {
     $said = @(& $nd.Source --check $gm 2>&1)
     if ($LASTEXITCODE -ne 0) {
-      $bad += ('gamemode.js does not parse: ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
+      # Its exit code and which node said it, too: a node that ends without a
+      # word left only "does not parse:" and nothing to go on (#8095).
+      $bad += ('gamemode.js does not parse: ' + $nd.Source + ' --check ended ' + $LASTEXITCODE + ' (0x' + ('{0:X8}' -f $LASTEXITCODE) + '): ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
     }
   }
 }
@@ -654,7 +656,7 @@ foreach ($rel in @($Parse)) {
   if ($isJs) { $said = @(& $tool.Source --check $p 2>&1) }
   else { $said = @(& $tool.Source -c "import ast,sys; ast.parse(open(sys.argv[1],'rb').read(), sys.argv[1])" $p 2>&1) }
   if ($LASTEXITCODE -ne 0) {
-    $bad += ($rel + ' does not parse: ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
+    $bad += ($rel + ' does not parse: ' + $tool.Source + ' ended ' + $LASTEXITCODE + ' (0x' + ('{0:X8}' -f $LASTEXITCODE) + '): ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
   }
 }
 if (${function:ExtraCheck}) { $bad += @(ExtraCheck | Where-Object { $_ }) }
