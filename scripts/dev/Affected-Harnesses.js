@@ -7,7 +7,9 @@
 // .github/workflows/gate-map.yml traces main's whole gate every night on
 // GitHub's hosted Windows runner (scripts/dev/Trace-Gate-Here.ps1,
 // traces.jsonl.gz, one line a harness) and builds the map with "build"
-// below; scripts/dev/Run-Gate.ps1 picks a pull request's harnesses from it
+// below; since #5961 the merge queue's build keeps a map of each tree it
+// lands too, its own traces joined to its base map's ("compose" below);
+// scripts/dev/Run-Gate.ps1 picks a pull request's harnesses from the newest
 // with "pick"; and scripts/dev/Trace-HarnessReads.js traces on Linux (one
 // file a harness).
 //
@@ -37,6 +39,10 @@
 //           build and select in one, measuring the change from the traced
 //           tree's listing to HEAD's tree; writes the harnesses to run to
 //           <out.txt> and prints why each one runs
+//   compose: node scripts/dev/Affected-Harnesses.js compose <base dir|-> <traces.jsonl.gz> <commit> <gate.txt> <out dir> <key>
+//           the merge queue's map of HEAD (#5961): its own traces, and its
+//           base map's entries for the harnesses the change cannot reach;
+//           writes the folder Gate-Map.ps1 -Fetch reads
 //
 // The change is every difference between the tree the map was traced on
 // (its commit) and <head>; on a pull request <head> is GitHub's merge
@@ -462,6 +468,12 @@ function showAt(rev, file) {
   try { return cp.execFileSync('git', ['-C', REPO, 'show', rev + ':' + file], { maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8'); } catch (e) { return null; }
 }
 function shapeAt(rev) { return gateShape(WORKFLOWS.map(f => showAt(rev, f))); }
+// The tree command's file for <rev>: the gate's shape first, then the listing.
+function treeBytes(rev) {
+  const shape = shapeAt(rev);
+  const head = shape ? Buffer.from('#gate-shape ' + shape + '\0') : Buffer.alloc(0);
+  return { shape: shape, gz: require('zlib').gzipSync(Buffer.concat([head, git(['ls-tree', '-r', '-z', '--full-tree', rev])])) };
+}
 function readGate(file) {
   const text = file ? fs.readFileSync(file, 'utf8') : cp.execFileSync('pwsh', ['-NoProfile', '-File', path.join(REPO, 'scripts', 'dev', 'Gate-Harnesses.ps1')]).toString();
   return text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -644,6 +656,93 @@ function loadMap(tracesFile, commit) {
   return map;
 }
 
+// ---- compose: a merge queue build's map, from its base's and its own trace (#5961)
+
+/*
+  THE QUEUE'S MAP (#5961). Until 7 Dec 2026 main's map came only from
+  gate-map.yml, at night and after a merge that forces the whole gate, while
+  main took about four merges an hour. A pull request measures its change
+  from the traced tree, so every merge since the map counted as its own, and
+  its pick ran 1,533 of 1,785 harnesses for two site files (run
+  47763933919). So the merge queue's build, which runs the whole gate on the
+  tree that lands, keeps a map of that tree too.
+
+  It traces only what it has to. Its pick measures the group's change from
+  the newest map (base), as a pull request's does, and every harness that
+  change reaches, every one that always runs and every one the base does not
+  name runs on a Windows share under the trace (Run-Gate.ps1 -Pick). The rest
+  read nothing the change touched, so by the argument at the top of this
+  file each makes the same calls on this tree as on the base's and reads the
+  same paths: its base entry is its entry here, unchanged. Those may run on
+  Linux, untraced. compose puts the two together: a traced harness's new
+  entry, else its base entry when the change cannot reach it. A harness
+  neither traced nor carried (a content check the run left out, since the
+  content build is not of this tree, Run-Gate.ps1 -Content) always runs,
+  saying why. When every gate harness was traced no base is needed.
+
+  base: a Windows map that saw the enumerations, and readTreeFile of its
+  tree; traced: build of this run's traces; headTree, headShape: this tree.
+*/
+function compose(opts) {
+  const traced = opts.traced, gate = opts.gate, base = opts.base;
+  const enumerated = m => !!m && m.format === 1 && m.platform === 'windows' && m.listings === 'enumerated';
+  if (!enumerated(traced)) { throw new Error('this run\'s traces are not a Windows trace that saw the enumerations'); }
+  const untraced = gate.filter(n => !traced.harnesses[n]);
+  let r = null;
+  if (untraced.length) {
+    if (!enumerated(base)) { throw new Error(untraced.length + ' gate harnesses were not traced, and there is no Windows base map that saw the enumerations to carry their reads from'); }
+    r = select({ map: base, gate: gate, base: base.commit, changes: changesBetween(opts.baseTree.tree, opts.headTree), baseFiles: [...opts.baseTree.tree.keys()], headFiles: [...opts.headTree.keys()], shape: { base: opts.baseTree.shape, head: opts.headShape } });
+    if (r.full) { throw new Error(untraced.length + ' gate harnesses were not traced, and the change from the base map\'s tree reaches the whole gate (' + r.reasons.join('; ') + '), so no reads carry'); }
+  }
+  const skipped = new Set(r ? r.skipped : []);
+  const harnesses = {};
+  const counts = { traced: 0, carried: 0, always: 0 };
+  for (const n of gate) {
+    if (traced.harnesses[n]) { harnesses[n] = traced.harnesses[n]; counts.traced++; continue; }
+    const was = base.harnesses[n];
+    if (skipped.has(n)) { harnesses[n] = was; counts.carried++; continue; }
+    harnesses[n] = { always: 'not traced on ' + opts.commit.slice(0, 8) + ', and the change from the map of ' + base.commit.slice(0, 8) + ' reaches it (' + r.why[n] + ')', seconds: was ? was.seconds : undefined };
+    counts.always++;
+  }
+  const map = { format: 1, commit: opts.commit, tracer: traced.tracer, platform: 'windows', listings: 'enumerated', harnesses: harnesses };
+  if (r) { map.from = base.commit; }
+  return { map: map, counts: counts };
+}
+
+// The folder Gate-Map.ps1 -Fetch writes, as gate-map.yml keeps it, for this
+// run's commit: <key>.map.json from compose, <key>.tree.gz, the base's
+// platforms file carried (which harnesses Linux runs as fully as Windows is
+// measured at night, beside gate-map.yml's trace, and a pull request has
+// read the night's since #5293), and latest.json. baseDir '-' when every
+// gate harness was traced.
+function composeFolder(baseDir, tracesFile, commit, gate, outDir, key) {
+  if (!/^[0-9a-f]{40}$/.test(commit || '')) { throw new Error('no full commit to name the map by (' + commit + ')'); }
+  if (!/^\d+-\d+$/.test(key || '')) { throw new Error('no run key to name the map by (' + key + ')'); }
+  const head = git(['rev-parse', 'HEAD']).toString().trim();
+  if (head !== commit) { throw new Error('the checkout is ' + head + ', not ' + commit); }
+  let base = null, baseTree = null, plat = null;
+  if (baseDir !== '-') {
+    const latest = JSON.parse(fs.readFileSync(path.join(baseDir, 'latest.json'), 'utf8'));
+    base = JSON.parse(fs.readFileSync(path.join(baseDir, latest.key + '.map.json'), 'utf8'));
+    if (base.commit !== latest.commit) { throw new Error('the base map is of ' + base.commit + ', and its latest.json names ' + latest.commit); }
+    baseTree = readTreeFile(require('zlib').gunzipSync(fs.readFileSync(path.join(baseDir, latest.key + '.tree.gz'))));
+    const pf = path.join(baseDir, latest.key + '.platforms.json');
+    if (fs.existsSync(pf)) {
+      const p = JSON.parse(fs.readFileSync(pf, 'utf8'));
+      if (p.commit === base.commit) { plat = p; }
+    }
+  }
+  const r = compose({ base: base, baseTree: baseTree, traced: build(tracesFile, REPO, commit), gate: gate, commit: commit,
+    headTree: parseTree(git(['ls-tree', '-r', '-z', '--full-tree', 'HEAD'])), headShape: shapeAt('HEAD') });
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(path.join(outDir, key + '.map.json'), JSON.stringify(r.map, null, 1) + '\n');
+  fs.writeFileSync(path.join(outDir, key + '.tree.gz'), treeBytes('HEAD').gz);
+  if (plat) { fs.writeFileSync(path.join(outDir, key + '.platforms.json'), JSON.stringify(Object.assign({}, plat, { commit: commit, measured: plat.measured || plat.commit }), null, 1) + '\n'); }
+  const read = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+  fs.writeFileSync(path.join(outDir, 'latest.json'), JSON.stringify({ commit: commit, key: key, read: read }) + '\n');
+  return { counts: r.counts, from: base ? base.commit : '', platforms: !!plat };
+}
+
 // ---- platforms: which harnesses Linux runs as fully as Windows (#5293) -----
 
 /*
@@ -725,10 +824,9 @@ function cli() {
     console.error(`${r.run.length} of ${gate.length} gate harnesses to run`);
     for (const n of r.run) { console.log(n); }
   } else if (cmd === 'tree' && a && b) {
-    const shape = shapeAt(a);
-    const head = shape ? Buffer.from('#gate-shape ' + shape + '\0') : Buffer.alloc(0);
-    fs.writeFileSync(b, require('zlib').gzipSync(Buffer.concat([head, git(['ls-tree', '-r', '-z', '--full-tree', a])])));
-    console.log('the gate\'s shape in ' + a + '\'s build workflows: ' + (shape || 'none, so a pull request that changes them runs the whole gate'));
+    const t = treeBytes(a);
+    fs.writeFileSync(b, t.gz);
+    console.log('the gate\'s shape in ' + a + '\'s build workflows: ' + (t.shape || 'none, so a pull request that changes them runs the whole gate'));
   } else if (cmd === 'pick' && a && b && c && d && e) {
     const gate = readGate(d);
     const r = pick(a, b, c, gate);
@@ -738,6 +836,11 @@ function cli() {
       console.log(`${r.run.length} of ${gate.length} gate harnesses can be affected by this change, measured from the gate traced on ${c.slice(0, 8)}; ${r.skipped.length} cannot and do not run.`);
       for (const n of r.run) { console.log('  runs ' + n + ': ' + r.why[n]); }
     }
+  } else if (cmd === 'compose' && a && b && c && d && e && process.argv[8]) {
+    // compose <base dir|-> <traces.jsonl.gz> <commit> <gate.txt> <out dir> <key>
+    let r;
+    try { r = composeFolder(a, b, c, readGate(d), e, process.argv[8]); } catch (err) { console.error('no map of ' + c.slice(0, 8) + ': ' + err.message); return 1; }
+    console.log(`wrote the map of ${c.slice(0, 8)} into ${e}: ${r.counts.traced} harnesses traced here, ${r.counts.carried} carried from the map of ${r.from ? r.from.slice(0, 8) : 'nothing'} (the change cannot reach them), ${r.counts.always} always run (reached and not traced here)` + (r.platforms ? '; its platforms file carried' : '; no platforms file, so a pull request runs every harness on Windows'));
   } else if ((cmd === 'checks' || cmd === 'stale') && a && b && c && d && e && process.argv[8] && (cmd === 'checks' || process.argv[9])) {
     // checks <map> - <commit> <gate.txt> <writes.txt> <out.txt>
     // stale  <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>
@@ -757,8 +860,8 @@ function cli() {
     fs.writeFileSync(cmd === 'checks' ? process.argv[8] : process.argv[9], r.run.map(n => n + '\n').join(''));
     for (const n of r.run) { console.log('  ' + n + ': ' + r.why[n]); }
   } else {
-    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | join <out.jsonl.gz> <traces.jsonl.gz>... | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
+    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | join <out.jsonl.gz> <traces.jsonl.gz>... | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | compose <base dir|-> <traces.jsonl.gz> <commit> <gate.txt> <out dir> <key> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
     return 2;
   }
 }
-module.exports = { contentChecks: contentChecks, staleChecks: staleChecks, platforms: platforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };
+module.exports = { compose: compose, composeFolder: composeFolder, contentChecks: contentChecks, staleChecks: staleChecks, platforms: platforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };

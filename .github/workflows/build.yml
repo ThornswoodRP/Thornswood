@@ -121,7 +121,9 @@ jobs:
   # newest main (the merge_group event) and runs the whole gate there,
   # because the pick narrows only a pull_request run. That merge is what
   # lands on main, so this job finds that run by HEAD's commit and tree and
-  # main builds nothing again.
+  # main builds nothing again. Since #5961 that run also keeps a gate map of
+  # its tree (the job "map" says how), so a pull request measures its change
+  # from a map of a main minutes old, not of the night's.
   tested:
     name: Already tested in its pull request
     if: ${{ github.event_name == 'push' }}
@@ -195,10 +197,12 @@ jobs:
   #
   # THE PICK (#5183). One job first, on Linux, picks what the shares run and
   # splits it (scripts\dev\Run-Gate.ps1 -Pick): on a pull request the
-  # harnesses its change can reach, from main's newest nightly map
-  # (gate-map.yml traces the whole gate on GitHub's Windows runner and keeps
-  # it as an artifact; Gate-Map.ps1 -Fetch reads it with this job's token,
-  # actions: read), each with why in its log; on main the whole gate. The
+  # harnesses its change can reach, from main's newest gate map (the merge
+  # queue's, below, or gate-map.yml's nightly one; Gate-Map.ps1 -Fetch reads
+  # it with this job's token, actions: read), each with why in its log; on
+  # main and in the queue the whole gate. In the queue, and in a run by
+  # hand, it also says which harnesses run under the trace (trace and base,
+  # the job "map" says why). The
   # split is by the seconds each harness took when traced, so the shares end
   # together. Every share runs its part of that one plan; a share fetching
   # the map for itself could read a different one, or none, and a harness
@@ -226,6 +230,8 @@ jobs:
       linux_shares: ${{ steps.pick.outputs.linux_shares }}
       whole: ${{ steps.pick.outputs.whole }}
       left: ${{ steps.pick.outputs.left }}
+      trace: ${{ steps.pick.outputs.trace }}
+      base: ${{ steps.pick.outputs.base }}
       launcher: ${{ steps.reach.outputs.launcher }}
     steps:
       - name: Check out the code
@@ -278,6 +284,17 @@ jobs:
         run: |
           ./scripts/dev/Run-Gate.ps1 -Pick ([int]$env:SHARES) -LinuxShares ([int]$env:LINUX_SHARES)
           exit $LASTEXITCODE
+      # The map the pick measured from, for the job "map" (#5961): the
+      # harnesses the change cannot reach keep their entries from it.
+      - name: Hand the map it measured from to the job "map"
+        if: ${{ steps.pick.outputs.trace == 'true' && steps.pick.outputs.base != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-map-base
+          path: ${{ steps.pick.outputs.base }}
+          if-no-files-found: error
+          # Read by this run's job "map", minutes later, and by nothing after it.
+          retention-days: 1
       # THE PATH RULE (#5292): whether the job "Launcher builds" has anything
       # to check, from the files the pull request changes against its base.
       # The job above its own says why.
@@ -335,11 +352,14 @@ jobs:
   # ones, and the merge release runs them over the merge's own build, so a
   # merge queue run like that is main's build early (#7101 thread, 29 Nov
   # 2026: 21 of 24 main builds built all 15 jobs again for that alone).
+  # windows-2022, not windows-latest (#5961): the queue's shares run under
+  # the trace, and on Windows Server 2025 the trace misses node's stats
+  # (#5183, gate-map.yml says how it was found).
   gate:
     name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: [tested, pick]
     if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.shares != '[]' }}
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 30
     strategy:
       # Every share runs to its end, so one red share does not hide what
@@ -420,6 +440,25 @@ jobs:
           ./scripts/dev/Install-HarnessTools.ps1
           exit $LASTEXITCODE
 
+      # THE QUEUE'S MAP (#5961). In the merge queue, and in a run by hand,
+      # the pick says trace=true and this share runs under the trace, as
+      # gate-map.yml's shares do, for the job "map". The trace takes 0.95 of
+      # a share's time untraced (gate-map.yml, job "trace"). Every trace step
+      # continues on error: a trace that fails costs this commit its map,
+      # never the share its verdict, which is its harnesses' alone.
+      - name: Start the trace for this commit's map
+        id: trace
+        if: ${{ needs.pick.outputs.trace == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # A probe whose file work is known runs under a trace of its own;
+          # every open must come back, or no map from this runner is kept.
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode selftest
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the trace''s self-test failed on this runner, so this commit keeps no gate map'; exit 1 }
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode start
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the trace did not start, so this commit keeps no gate map'; exit 1 }
+
       - name: Run the gate harnesses
         id: gate
         shell: pwsh
@@ -427,6 +466,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           OF: ${{ strategy.job-total }}
           GATE_PLAN: ${{ needs.pick.outputs.plan }}
+          TRACE: ${{ steps.trace.outcome }}
         run: |
           # Issue #3009. The gate is every tests\test-*.js and tests\test-*.ps1
           # that tests\gate-excluded.txt does not name, read from the files by
@@ -476,8 +516,52 @@ jobs:
           # ONE REPORT (#5295): each share writes a test case for every check
           # its harnesses printed, and the job "Gate report" merges the
           # shares' into one and names the failing checks on the run's page.
-          .\scripts\dev\Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report\share.xml')
+          # Under the trace (#5961) it also says which process is which
+          # harness's, for the trace's reading.
+          $traced = @{}
+          if ($env:TRACE -eq 'success') {
+            $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+            $null = New-Item -ItemType Directory -Force -Path $keep
+            $traced.StartLog = Join-Path $keep 'starts.jsonl'
+          }
+          .\scripts\dev\Run-Gate.ps1 -Shard $env:SHARD -Of $env:OF -Throttle 6 -BudgetSeconds 1200 -Report (Join-Path $env:RUNNER_TEMP 'gate-report\share.xml') @traced
           exit $LASTEXITCODE
+
+      - name: Stop the trace
+        id: stop
+        if: ${{ !cancelled() && steps.trace.outcome == 'success' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          # A trace that lost an event is refused here, and this share keeps
+          # no traces, so the job "map" keeps no map.
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode stop
+          if ($LASTEXITCODE -ne 0) { .\scripts\dev\Trace-Gate-Here.ps1 -Mode clean; Write-Host '::warning::the trace lost events, so this commit keeps no gate map'; exit 1 }
+
+      # Only a share that passed: a map is of a gate that passed, as the
+      # queue's tree is only tested when it did.
+      - name: Read the trace
+        id: read
+        if: ${{ !cancelled() && steps.gate.outcome == 'success' && steps.stop.outcome == 'success' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode read -Starts (Join-Path $keep 'starts.jsonl') -Workspace (Get-Location).Path -OutFile (Join-Path $keep 'traces.jsonl.gz')
+          exit $LASTEXITCODE
+
+      # Paths inside the checkout and which harness opened them, no file
+      # contents.
+      - name: Keep this share's traces for the job "map"
+        if: ${{ !cancelled() && steps.read.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-trace-${{ matrix.shard }}
+          path: ${{ runner.temp }}/gate-trace/traces.jsonl.gz
+          if-no-files-found: error
+          # Read by this run's job "map", minutes later, and by nothing after it.
+          retention-days: 1
 
       - name: Keep this share's report for the gate report
         if: ${{ !cancelled() }}
@@ -582,6 +666,107 @@ jobs:
           # nothing after it.
           retention-days: 1
 
+
+  # THE QUEUE'S MAP (#5961, Patrick's pick of 7 Dec 2026). A pull request's
+  # pick measures its change from the commit its map was traced on, and with
+  # only gate-map.yml's nightly map that was hours of other people's merges:
+  # PR 8292 changed two site files and ran 1,533 of 1,785 harnesses (Ops
+  # issues/5961.md). The merge queue's run already runs the whole gate on
+  # the tree that lands, so it keeps a map of that tree: the harnesses its
+  # change from the map it read can reach, and those that always run, ran
+  # on a Windows share under the trace (the pick put them there), and every
+  # other harness read nothing that changed, so it makes the same calls and
+  # keeps its entry from that map (scripts\dev\Affected-Harnesses.js,
+  # compose). Gate-Map.ps1 -Fetch reads the newest map of either. A change
+  # that reaches the whole gate, or a queue run with no map to measure from,
+  # keeps none here: tracing all of it in the queue would hold the queue
+  # past its timeout, and gate-map.yml traces again on such a change. A run
+  # by hand traces the whole gate and keeps a map of it.
+  # It never fails the run: main's "tested" job takes only a queue run that
+  # passed, so a map lost here would cost main a whole build. It warns
+  # instead, and the next queue run or the nightly keeps one. The job
+  # "result" waits for it so the run has ended when main's build looks for it.
+  map:
+    name: Keep this commit's gate map
+    needs: [pick, gate]
+    if: ${{ !cancelled() && needs.pick.outputs.trace == 'true' && needs.gate.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      # The traced tree, which the map is named by and measured from.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Fetch the map the pick measured from
+        if: ${{ needs.pick.outputs.base != '' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: gate-map-base
+          path: ${{ runner.temp }}/gate-map-base
+      - name: Fetch every share's traces
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gate-trace-*
+          path: ${{ runner.temp }}/shares
+      - name: Join the traces and the map they were measured from
+        id: compose
+        shell: pwsh
+        env:
+          SHARES: ${{ needs.pick.outputs.shares }}
+          BASE: ${{ needs.pick.outputs.base }}
+          RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          $shares = Join-Path $env:RUNNER_TEMP 'shares'
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          $out = Join-Path $env:RUNNER_TEMP 'gate-map'
+          $null = New-Item -ItemType Directory -Force -Path $keep, $out
+          $commit = (git rev-parse HEAD).Trim()
+          $of = @(ConvertFrom-Json $env:SHARES)
+          $traces = @()
+          foreach ($n in $of) {
+            $t = Join-Path (Join-Path $shares ('gate-trace-' + $n)) 'traces.jsonl.gz'
+            if (-not (Test-Path -LiteralPath $t)) {
+              Write-Host ('::warning::share ' + $n + ' of ' + $of.Count + ' kept no traces, so this commit keeps no gate map; pull requests read the newest one kept')
+              exit 0
+            }
+            $traces += $t
+          }
+          $base = '-'
+          if ($env:BASE) {
+            $base = Join-Path $env:RUNNER_TEMP 'gate-map-base'
+            if (-not (Test-Path -LiteralPath (Join-Path $base 'latest.json'))) {
+              Write-Host '::warning::the map the pick measured from was not handed on, so this commit keeps no gate map; pull requests read the newest one kept'
+              exit 0
+            }
+          }
+          $gate = Join-Path $keep 'gate.txt'
+          [IO.File]::WriteAllLines($gate, [string[]]@(& ./scripts/dev/Gate-Harnesses.ps1))
+          $joined = Join-Path $keep 'traces.jsonl.gz'
+          node scripts/dev/Affected-Harnesses.js join $joined @traces
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::the shares'' traces could not be joined, so this commit keeps no gate map'; exit 0 }
+          node scripts/dev/Affected-Harnesses.js compose $base $joined $commit $gate $out $env:RUN_KEY
+          if ($LASTEXITCODE -ne 0) { Write-Host '::warning::no gate map was kept of this commit (the line above says why)'; exit 0 }
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value 'kept=true'
+      - name: Keep the map
+        if: ${{ steps.compose.outputs.kept == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-map
+          path: ${{ runner.temp }}/gate-map
+          if-no-files-found: error
+          # A newer one is kept with every merge, and the nightly's for 14
+          # days, so a few days is plenty.
+          retention-days: 3
 
   # The gate's checks in one report (#5295). Each share above keeps a JUnit
   # file with a test case for every PASS, FAIL and SKIP line its harnesses
