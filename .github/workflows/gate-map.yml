@@ -83,7 +83,7 @@ on:
     paths:
       - .github/workflows/build.yml
       - .github/workflows/build-pr.yml
-      - '.github/actions/harness-tools/**'
+      - .github/actions/harness-tools/action.yml
       - scripts/dev/Run-Gate.ps1
       - scripts/dev/Gate-Map.ps1
       - scripts/dev/Nightly-Harnesses.ps1
@@ -118,7 +118,7 @@ on:
       - scripts/dev/Trace-Gate-Box.ps1
       - scripts/dev/Affected-Harnesses.js
       - scripts/dev/Nightly-Harnesses.ps1
-      - '.github/actions/harness-tools/**'
+      - .github/actions/harness-tools/action.yml
 permissions:
   contents: read
 concurrency:
