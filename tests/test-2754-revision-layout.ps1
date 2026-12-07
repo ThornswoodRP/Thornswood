@@ -43,7 +43,8 @@
        file with no rule between them stop the run with -Game untouched, and
        so does a files.txt line that is not four columns (#4861). A patch for
        a file the mod lacks, for another CRC-32, cut short or not bzip2, a
-       script extender the collection does not call dinput, and a plugin
+       FOMOD the collection gives no choices for, a script extender the
+       collection does not call dinput, and a plugin
        list that breaks the collection's own plugin rules each stop the run
        before anything is made (#4861);
     7. -Revision through the API: GraphQL's downloadLink, the v2
@@ -650,6 +651,9 @@ $cases6b = @(
     @('a patch shorter than its header says', (EpsCol 'col-p-short' ([ordered]@{ 'Eps.esp' = $crcOld }) ([byte[]]([Text.Encoding]::ASCII.GetBytes('BSDIFF40') + (OffT 1000) + (OffT 0) + (OffT 4) + @(1, 2, 3, 4))) 'Eps.esp.diff'), 'Eps\.esp\.diff is not a whole BSDIFF40 patch'),
     @('a patch whose blocks are not bzip2', (EpsCol 'col-p-bz' ([ordered]@{ 'Eps.esp' = $crcOld }) ([byte[]]([Text.Encoding]::ASCII.GetBytes('BSDIFF40') + (OffT 4) + (OffT 0) + (OffT 4) + [Text.Encoding]::ASCII.GetBytes('junk'))) 'Eps.esp.diff'), '7-Zip could not unpack block 0 of .*Eps\.esp\.diff')
 )
+$colAsk = P $T 'col-ask'
+Write-Col $colAsk (Collection @($alphaE, (Entry 'gamma' 'Gamma' @{})) @($rule))
+$cases6b += , @('a FOMOD the collection gives no choices for', $colAsk, 'Gamma \(mod 103, file 900003\): its archive has a FOMOD script and the collection gives no choices for it, so Vortex would show its dialog')
 $colType = P $T 'col-type'
 Write-Col $colType (Collection @($alphaE, (Entry 'delta' 'Delta' @{})) @())
 $cases6b += , @('a script extender the collection does not call dinput', $colType, 'Delta \(mod 104, file 900004\): its installer makes it mod type dinput and the collection says ""')
