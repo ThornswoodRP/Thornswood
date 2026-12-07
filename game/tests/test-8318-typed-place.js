@@ -126,7 +126,7 @@ if (w.loaded()) {
   const front = fs.readFileSync(path.join(REPO, 'game', 'plugins', 'thornswood-front.js'), 'utf8');
   const wade = /const WADE_DEEP = (\d+);/.exec(front);
   yes('6b the wading depth is the front plugin\'s WADE_DEEP (' + (wade && wade[1]) + ')',
-    !!wade && Number(wade[1]) === N.NEEDS.wading.deep);
+    !!wade && !!N.NEEDS.wading && Number(wade[1]) === N.NEEDS.wading.deep);
   yes('6c the night is the front plugin\'s cut of the hour (under 6 or from 20)',
     /night = \(hour < 6 \|\| hour >= 20\) \? 1 : 0;/.test(front) &&
     N.NEEDS.weather.nightUntil === 6 && N.NEEDS.weather.nightFrom === 20);

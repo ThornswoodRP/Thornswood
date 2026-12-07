@@ -240,7 +240,10 @@ function walkRecords(b, start, end, world) {
         } else if (type === 'WRLD') {
           const d = firstOf(rec, subs, 'DNAM'), p = firstOf(rec, subs, 'WNAM'), f = firstOf(rec, subs, 'PNAM');
           const h = d && d.length >= 8 ? d.readFloatLE(4) : null;
+          const wt = firstOf(rec, subs, 'NAM2'), ed = firstOf(rec, subs, 'EDID');
           worlds[desc] = {
+            name: ed ? zstring(ed) : '',
+            type: wt && wt.length >= 4 && wt.readUInt32LE(0) ? descOf(wt.readUInt32LE(0), here.masters, here.file) : '',
             water: h !== null && isFinite(h) && h < NO_HEIGHT ? h : null,
             parent: p && p.length >= 4 && p.readUInt32LE(0) ? descOf(p.readUInt32LE(0), here.masters, here.file) : '',
             flags: f && f.length >= 1 ? f[0] | (f.length >= 2 ? f[1] << 8 : 0) : 0
@@ -258,7 +261,8 @@ function walkRecords(b, start, end, world) {
               x: c && c.length >= 8 ? c.readInt32LE(0) : (was ? was.x : null),
               y: c && c.length >= 8 ? c.readInt32LE(4) : (was ? was.y : null),
               wet: !!(cf & CELL_HAS_WATER),
-              height: cellHeight(rec, subs)
+              height: cellHeight(rec, subs),
+              typed: !!firstOf(rec, subs, 'XCWT')
             };
             delete rooms[desc];
           }
@@ -537,8 +541,20 @@ Object.keys(snow).sort().forEach(function (w) {
 console.log('water: ' + Object.keys(water.worlds).length + ' worldspaces, ' + cellsOwnPlane +
             ' exterior cells with a plane of their own, ' + cellsDry + ' with none, ' +
             Object.keys(water.rooms).length + ' rooms with water (' + wetRoomsNoHeight + ' more with no XCLW, left out)');
+// Each worldspace's plane, with its name, its water form (NAM2) and how many
+// of its cells have water and give a water form of their own (XCWT).
+const wetCells = {};
+Object.keys(cells).forEach(function (d) {
+  const c = cells[d];
+  if (!c.world) { return; }
+  const t = wetCells[c.world] = wetCells[c.world] || [0, 0, 0];
+  t[0]++; if (c.wet) { t[1]++; } if (c.typed) { t[2]++; }
+});
 Object.keys(water.worlds).sort().forEach(function (w) {
-  console.log('  ' + String(water.worlds[w]).padStart(10) + '  ' + w);
+  const r = worlds[w] || {}, t = wetCells[w] || [0, 0, 0];
+  console.log('  ' + String(water.worlds[w]).padStart(10) + '  ' + w + '  ' + (r.name || '?') +
+              ', water form ' + (r.type || 'none') + (r.flags & WORLD_PARENT_WATER ? ', the parent\'s water (' + r.parent + ')' : '') +
+              ', cells ' + t[0] + ', with water ' + t[1] + ', own water form ' + t[2]);
 });
 console.log('placed water: ' + Object.keys(waterBases).length + ' water activators, ' + refsRead +
             ' references read, ' + placedCount + ' placed, in ' + Object.keys(placedSorted).length + ' cells and worldspaces');
