@@ -209,7 +209,7 @@ namespace Thornswood
     /// </summary>
     sealed class WordsStandIn : IWordsEngine
     {
-        static int made;
+        int made;   // phrases this engine was handed; one engine per session
 
         public static IWordsEngine Open(Action<string> say)
         {

@@ -180,12 +180,13 @@ namespace Thornswood
                     int count = c.GetProperty("frames").GetInt32();
                     double hz = c.TryGetProperty("hz", out JsonElement hv) ? hv.GetDouble() : 300;
                     double level = c.TryGetProperty("level", out JsonElement lv) ? lv.GetDouble() : 0.3;
+                    VoiceAudio audio = VoiceAudio.Last ?? throw new InvalidOperationException("mic: no audio is open to hand the microphone's frames to");
                     for (int f = 0; f < count; f++)
                     {
                         var frame = new float[VoiceMix.Frame];
                         for (int i = 0; i < frame.Length; i++, micAt++)
                             frame[i] = (float)(level * Math.Sin(2 * Math.PI * hz * micAt / VoiceMix.Rate));
-                        VoiceAudio.Last.OnFrame(frame);
+                        audio.OnFrame(frame);
                     }
                     break;
                 }

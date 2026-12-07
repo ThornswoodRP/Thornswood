@@ -277,7 +277,7 @@ namespace Thornswood
             int m = Taps - 1;
             for (int k = 0; k < Taps; k++)
             {
-                double x = k - m / 2.0;
+                int x = k - m / 2;   // Taps is odd, so the middle tap is a whole number
                 double sinc = x == 0 ? 2 * fc : Math.Sin(2 * Math.PI * fc * x) / (Math.PI * x);
                 double w = 0.42 - 0.5 * Math.Cos(2 * Math.PI * k / m) + 0.08 * Math.Cos(4 * Math.PI * k / m);
                 h[k] = (float)(sinc * w);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -253,9 +254,9 @@ namespace Thornswood
         // An engine this launcher no longer pins is 60 MB nobody will use again.
         static void Tidy(string home, string keep)
         {
-            foreach (string d in Directory.GetDirectories(home))
+            foreach (string d in Directory.GetDirectories(home)
+                         .Where(d => !Path.GetFileName(d).Equals(keep, StringComparison.OrdinalIgnoreCase)))
             {
-                if (Path.GetFileName(d).Equals(keep, StringComparison.OrdinalIgnoreCase)) continue;
                 try { Directory.Delete(d, true); }
                 catch (Exception ex) { Swallow.Note("VoiceWordsEngine.Tidy, " + d, ex); }
             }
