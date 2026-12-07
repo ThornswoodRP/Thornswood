@@ -14,7 +14,8 @@
       second tail go nowhere;
     3 a second of silence becomes no words at all;
     4 words longer than the room given are cut, ended, and never split a letter.
-  It prints how long each took, never anything else of the words but checks.
+  It prints how long each took and what it made, which is whisper.cpp's own
+  sample and silence, never anybody's voice, so a FAIL shows what came out.
 */
 #include <ctype.h>
 #include <stdio.h>
@@ -128,16 +129,22 @@ int main(int argc, char **argv)
     t0 = now_ms();
     int r = tw_words_make(h, pcm, n, 4, out, (int)sizeof out);
     double took = now_ms() - t0;
-    printf("speech: %.1f s of audio in %.0f ms\n", n / 16000.0, took);
+    printf("speech: %.1f s of audio in %.0f ms: %s\n", n / 16000.0, took, out);
     fold(out, got, sizeof got);
     fold(argv[4], want, sizeof want);
     yes("2 the speech becomes words holding the expected ones", r > 0 && strstr(got, want) != NULL);
     yes("2 in under three seconds", took < 3000);
 
+    /* A phrase the launcher sends: at most six seconds (VoiceWords.cs). */
+    int six = n < 6 * 16000 ? n : 6 * 16000;
+    t0 = now_ms();
+    r = tw_words_make(h, pcm, six, 4, out, (int)sizeof out);
+    printf("phrase: %.1f s of audio in %.0f ms: %s\n", six / 16000.0, now_ms() - t0, out);
+
     float *quiet = (float *)calloc(16000, sizeof(float));
     t0 = now_ms();
     r = tw_words_make(h, quiet, 16000, 4, out, (int)sizeof out);
-    printf("silence: %.0f ms\n", now_ms() - t0);
+    printf("silence: %.0f ms, %d bytes: %s\n", now_ms() - t0, r, out);
     yes("3 a second of silence is no words", r == 0 && out[0] == 0);
 
     char room[12];

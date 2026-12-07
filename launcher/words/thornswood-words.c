@@ -80,6 +80,16 @@ TW_API int tw_words_make(void *handle, const float *pcm, int n, int threads, cha
     p.suppress_nst = true;       /* no [music], (laughs) and the like */
     p.temperature_inc = 0.0f;    /* one pass: a phrase is short, and late words go nowhere */
     p.no_speech_thold = TW_NO_SPEECH;
+    /* The encoder as long as the phrase, not 30 s. Whisper pads every input
+       to 30 s and encodes all of it, so one second of audio cost as much as
+       eleven (2.0 s and 2.2 s on four threads, measured on words.yml's
+       runner, 7 Dec 2026), and the service drops words that come more than
+       two seconds after the talk key is up. 50 encoder positions are a
+       second; a little room past the end keeps the last word whole. */
+    {
+        int positions = (int)(((long long)n * 50 + 15999) / 16000) + 32;
+        if (positions < 1500) p.audio_ctx = positions;
+    }
     if (whisper_full(ctx, p, pcm, n) != 0) return -1;
     int used = 0;
     int segs = whisper_full_n_segments(ctx);
