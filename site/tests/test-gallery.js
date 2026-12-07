@@ -166,7 +166,7 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
-    const upQ = (name, by, note) => '/api/gallery/submit?name=' + encodeURIComponent(name) +
+    const upQ = (name, by, note) => '/api/gallery/submit?name=' + encodeURIComponent(name) + '&alt=A%20test%20picture' +
       (by ? '&by=' + encodeURIComponent(by) : '') + (note ? '&note=' + encodeURIComponent(note) : '');
 
     // ---- no way in -----------------------------------------------------------
