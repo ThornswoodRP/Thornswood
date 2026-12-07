@@ -87,7 +87,21 @@ Yes '  it keeps the settings from before and refuses a second change' ($soText -
 Yes '  it starts node again taking only the new process''s endpoint, then checks again' ($reText.IndexOf('Set-RehearsalOrder') -lt $reText.IndexOf('Start-Rehearsal -Own') -and $reText.IndexOf('Start-Rehearsal -Own') -lt $reText.IndexOf('Invoke-Check $json2') -and $src -match 'OwningProcess -eq \$script:Server\.Id')
 Yes '  and passes only when a plugin the character''s ids name moved' ($reText -match 'if \(-not \$changed\.Count\) \{ Fail' -and $reText -match 'LOAD ORDER CHECK PASSED')
 Yes 'the gate''s Rehearse-Restore verb takes -Reorder' ((Get-Content -LiteralPath (Join-Path $Root 'scripts\vps\gate\verbs.json') -Raw | ConvertFrom-Json).verbs.'Rehearse-Restore'.params.Reorder -eq 'switch')
-Yes 'the restore is a rehearsal held to the profile id' ($src -match "Restore-Server\.ps1'\) -Backup \`$Backup -Root \`$Root -Which \`$Which -KeyFile \`$KeyFile -Expect \`$ProfileId -Work \`$Work -Rehearse")
+Yes 'the restore is a rehearsal held to the profile id when one is named' ($src -match "Restore-Server\.ps1'\) -Backup \`$Backup -Root \`$Root -Which \`$Which -KeyFile \`$KeyFile @expect -Work \`$Work -Rehearse" -and $src -match "\`$expect = if \(\`$ProfileId\) \{ @\('-Expect', \`$ProfileId\) \} else \{ @\(\) \}")
+
+# The monthly run (#5953) names no character: the run picks the one the
+# restored world holds most of, from rehearsal.json, after the restore and
+# before the bot, and stops when there is none.
+Yes '-ProfileId is optional, and still only digits' ($src -match "\[ValidatePattern\('\^\(\[0-9\]\{1,10\}\)\?\$'\)\]\[string\]\`$ProfileId = ''")
+$pickAt = At 'Select-RehearsalCharacter @($rh.characters)'
+Yes '  the pick is made from rehearsal.json after the restore and before the bot' ($pickAt -gt $restore -and $pickAt -lt $bot -and $src -match "if \(-not \`$ProfileId\) \{ Fail 'rehearsal\.json names no character")
+foreach ($f in $fns) { if ($f.Name -eq 'Select-RehearsalCharacter') { . ([scriptblock]::Create($f.Extent.Text)) } }
+$chars = @([pscustomobject]@{ id = '1206501389'; bytes = 4100 }, [pscustomobject]@{ id = '858917097'; bytes = 9300 }, [pscustomobject]@{ id = '42'; bytes = 900 })
+Yes '  it picks the character with the largest saved form' ((Select-RehearsalCharacter $chars) -eq '858917097')
+$tie = @([pscustomobject]@{ id = '900'; bytes = 500 }, [pscustomobject]@{ id = '77'; bytes = 500 })
+Yes '  and of equal ones the lowest id, so the same world gives the same pick' ((Select-RehearsalCharacter $tie) -eq '77')
+Yes '  and nothing from none' ((Select-RehearsalCharacter @()) -eq '')
+Yes '  Restore-Server.ps1 writes each restored character''s id and size into rehearsal.json' ([IO.File]::ReadAllText((Join-Path $Root 'scripts\vps\Restore-Server.ps1')) -match 'characters = @\(\$now \| ForEach-Object \{ \[ordered\]@\{ id = \[string\]\$_\.Id; bytes = \[long\]\$_\.File\.Length \} \}\)')
 Yes 'it needs RESTORE OK and REHEARSAL READY before it goes on' ($src -match "notmatch 'RESTORE OK'" -and $src -match "notmatch 'REHEARSAL READY'")
 Yes 'it stops when door.json is still there' ($src -match "private\\door\.json'\)\) \{ Fail")
 Yes 'every firewall profile must be on and block inbound' ($src -match "DefaultInboundAction -ne 'Block'" -and $src -match "Enabled -ne 'True'")

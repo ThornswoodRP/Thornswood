@@ -142,7 +142,8 @@ Yes 'Start-Backup takes nothing: it starts the nightly''s own task' ((Words 'Sta
 Yes 'Rehearse-Restore takes -Which and a profile id in digits, never another backup, key, folder or port' ((Words 'Rehearse-Restore -Which dev -ProfileId 1909688825') -eq '-NoPause|-Which|dev|-ProfileId|1909688825' -and
     (Words 'Rehearse-Restore -ProfileId 12a') -eq 'REFUSED' -and (Words 'Rehearse-Restore -Which test -ProfileId 1') -eq 'REFUSED' -and
     (Words 'Rehearse-Restore -ProfileId 1 -Backup x') -eq 'REFUSED' -and (Words 'Rehearse-Restore -ProfileId 1 -KeyFile x') -eq 'REFUSED' -and
-    (Words 'Rehearse-Restore -ProfileId 1 -Root x') -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Rehearse-Restore -ProfileId 1' -Verbs $verbs).Out -eq '-Out')
+    (Words 'Rehearse-Restore -ProfileId 1 -Root x') -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Rehearse-Restore -ProfileId 1' -Verbs $verbs).Out -eq '-Out' -and
+    (Words 'Rehearse-Restore -Which dev') -eq '-NoPause|-Which|dev')
 Yes 'Set-InboundRules takes -Check and -Own, never another box, user, record or known_hosts' ((Words 'Set-InboundRules -Own -Check') -eq '-NoPause|-Own|-Check' -and
     (Words 'Set-InboundRules -Vps x') -eq 'REFUSED' -and (Words 'Set-InboundRules -Record x') -eq 'REFUSED' -and (Words 'Set-InboundRules -KnownHosts x') -eq 'REFUSED')
 # A plain run applies the plan's changes since the record, posts included
