@@ -99,7 +99,7 @@
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js',
-                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-menu.js'];
+                    'thornswood-dungeons.js', 'thornswood-carcass.js', 'thornswood-pet.js', 'thornswood-menu.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
@@ -2940,7 +2940,7 @@
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
     furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon', menu: 'thornswoodMenu', dungeons: 'thornswoodDungeons',
-    carcass: 'thornswoodCarcass'
+    carcass: 'thornswoodCarcass', pet: 'thornswoodPet'
   };
 
   T.claimFocus = function (who, on) {
@@ -12022,6 +12022,12 @@
     if (what === 'carcass:opened') { T.claimFocus('carcass', true); return; }
     if (what === 'carcass:closed') { T.claimFocus('carcass', false); return; }
     if (what === 'carcass:ready') { log('the carcass panel is in'); return; }
+    // A stray in its den, or your own pet (#8109): the server's view, sent
+    // when E on it reached the server as /merchant e, opens it; its buttons
+    // go to the server as /pet.
+    if (what === 'pet:opened') { T.claimFocus('pet', true); return; }
+    if (what === 'pet:closed') { T.claimFocus('pet', false); return; }
+    if (what === 'pet:ready') { log('the pet panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }

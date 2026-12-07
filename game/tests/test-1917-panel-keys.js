@@ -132,6 +132,8 @@ const OPEN = {
   // The builders' dungeons panel (#9179): staff, one dungeon listed.
   'thornswood-dungeons.js': { name: 'thornswoodDungeons', open(p) { p.win.thornswoodDungeons.setData({ open: true, staff: true, rows: [{ id: 'bleak-falls', name: 'Bleak Falls Barrow', kind: 'barrow', enabled: true, revision: 1 }], total: 1, kinds: ['barrow'], themes: [], settings: [], search: '' }); } },
   'thornswood-menu.js': { name: 'thornswoodMenu', open(p) { p.win.thornswoodMenu.setOffice({ staff: true, door: null }); p.win.thornswoodMenu.open(); } },
+  // A stray in its den or your own pet (#8109): the server's view, with open, opens it.
+  'thornswood-pet.js': { name: 'thornswoodPet', open(p) { p.win.thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here.'], meets: [{ ok: true, text: 'You have no pet yet.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true }] }); } },
   'thornswood-afk.js': { name: 'thornswoodAfk', open(p) { p.win.thornswoodAfk.ask(60); } },
   'thornswood-journal.js': { name: 'thornswoodJournal', open(p) { p.win.thornswoodJournal.open(); } },
   'thornswood-trade.js': { name: 'thornswoodTrade', open(p) { p.win.thornswoodTrade.open(); } },
