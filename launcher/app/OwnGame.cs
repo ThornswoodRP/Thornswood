@@ -2379,6 +2379,73 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Which of <paramref name="plugins"/> Vortex (or the Steam copy on a
+        /// non-own-folder install) actually has a copy of that
+        /// RestoreMissingPlugins can put back into Data. Resolves Vortex's
+        /// deployment record once for the whole list, so Scan can tell a
+        /// missing plugin Fix can restore from one Vortex has not deployed.
+        /// </summary>
+        public static HashSet<string> RestorablePlugins(Config cfg, ICollection<string> plugins)
+        {
+            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Paths.OwnFirst || plugins == null || plugins.Count == 0) return found;
+            try
+            {
+                string src = DeploysInto(cfg);
+                if (string.IsNullOrEmpty(src)) return found;
+                string game = GameFor(src);
+                bool apart = game.Length > 0 && !SameFolder(game, src);
+                bool made = Active;
+                Record rec = null;
+                if (apart || made)
+                {
+                    try { rec = Staged(src); }
+                    catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins, reading Vortex's staging records", ex); }
+                }
+                HashSet<string> deployed = null;
+                try { deployed = Deployed(src); }
+                catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins, reading what Vortex deployed", ex); }
+
+                foreach (string p in plugins)
+                {
+                    if (string.IsNullOrEmpty(p)) continue;
+                    string rel = "Data\\" + p;
+                    if (rec != null)
+                    {
+                        string staged;
+                        if (rec.From.TryGetValue(rel, out staged) && !string.IsNullOrEmpty(staged) && File.Exists(staged))
+                        {
+                            found.Add(p);
+                            continue;
+                        }
+                    }
+                    string direct = Path.Combine(src, "Data", p);
+                    try
+                    {
+                        if (File.Exists(direct) && (!made || (deployed != null && deployed.Contains(rel))))
+                        {
+                            found.Add(p);
+                            continue;
+                        }
+                    }
+                    catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins, looking for " + p + " under Vortex's deploy folder", ex); }
+                    if (game.Length > 0 && apart && !made)
+                    {
+                        string steamCopy = Path.Combine(game, "Data", p);
+                        try
+                        {
+                            if (File.Exists(steamCopy) && (deployed == null || !deployed.Contains(rel)))
+                                found.Add(p);
+                        }
+                        catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins, looking for " + p + " under the Steam copy", ex); }
+                    }
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins", ex); }
+            return found;
+        }
+
+        /// <summary>
         /// Puts collection plugins the golden list expects but Game\Data does not
         /// have back into Data, from what Vortex has deployed (or its staging).
         /// Does not remove anything from plugins.txt: Patrick's Diagnostics case
@@ -2424,8 +2491,10 @@ namespace Thornswood
             if (missing.Count == 0) return 0;
 
             // Own folder: Refresh brings every missing plugin from Vortex and
-            // keeps files.txt honest. Targeted Place alone would leave the
-            // record short and the next NeedsRefresh confused.
+            // keeps files.txt honest. If Refresh is a no-op (same deployment
+            // stamp) or scoped past a missing file, fall through to the
+            // one-by-one restore below so a file Vortex still has is put back.
+            int got = 0;
             if (Active)
             {
                 string srcOwn = "";
@@ -2447,16 +2516,12 @@ namespace Thornswood
                     try
                     {
                         say(Refresh(cfg, say));
-                        int got = 0;
                         foreach (string p in missing)
                         {
                             try { if (File.Exists(Path.Combine(data, p))) got++; }
                             catch (Exception ex) { Swallow.Note("OwnGame.RestoreMissingPlugins, checking " + p + " after refresh", ex); }
                         }
-                        if (got < missing.Count)
-                            say((missing.Count - got) + " plugin" + (missing.Count - got == 1 ? "" : "s") +
-                                " still missing from Data after refresh. In Vortex, enable the Thornswood profile and press Deploy.");
-                        return got;
+                        if (got == missing.Count) return got;
                     }
                     catch (Exception ex)
                     {
@@ -2475,7 +2540,7 @@ namespace Thornswood
             if (string.IsNullOrEmpty(src))
             {
                 say("Fix could not find Vortex's deploy folder, so the missing plugins were not put back. In Vortex, Mods, Open, Open Game Folder shows which folder it uses.");
-                return 0;
+                return got;
             }
 
             string game = GameFor(src);
@@ -2502,6 +2567,7 @@ namespace Thornswood
                 deployed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             }
 
+            Dictionary<string, Rec> old = made ? ReadFiles() : null;
             int n = 0;
             foreach (string p in missing)
             {
@@ -2545,6 +2611,11 @@ namespace Thornswood
                     bool linked;
                     if (File.Exists(dest)) DropName(dest);
                     Place(from, dest, copy, out linked);
+                    if (old != null)
+                    {
+                        var fi = new FileInfo(from);
+                        old[rel] = new Rec { Kind = linked ? 'L' : 'C', Origin = 'V', Size = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks };
+                    }
                     say(p + " was put back into Data from Vortex" + (linked ? " (linked)." : "."));
                     n++;
                 }
@@ -2553,7 +2624,8 @@ namespace Thornswood
                     say(p + " could not be put back (" + Failure.Why("OwnGame.RestoreMissingPlugins, placing " + p, ex, p) + "). Close Skyrim and Vortex and press Fix again.");
                 }
             }
-            return n;
+            if (n > 0 && old != null) WriteUpdatedFiles(old);
+            return got + n;
         }
 
         /// <summary>
