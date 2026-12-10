@@ -131,6 +131,8 @@ if (block) {
       !!row && !!canonical[name] && row.desc === canonical[name][1]);
   });
   yes('Bleak Falls Temple is tier 1', api.tierOf('371de:Skyrim.esm') === 1);
+  yes('Haemar’s Cavern and Haemar’s Shame share Tier 1',
+      api.tierOf('15268:Skyrim.esm') === 1 && api.tierOf('216bb:Skyrim.esm') === 1);
   yes('the lookup ignores case', api.tierOf('371DE:Skyrim.esm') === 1);
   yes('Temple of Miraak is tier 4', api.tierOf('142f0:Dragonborn.esm') === 4);
   yes('a town temple is not a dungeon', api.tierOf('165a7:Skyrim.esm') === 0);
