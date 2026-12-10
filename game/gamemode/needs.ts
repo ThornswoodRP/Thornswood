@@ -2925,7 +2925,11 @@
   */
   function effects(actorId, n) {
     var out = {};
-    if (ignoresNeeds(actorId)) { return out; }
+    if (ignoresNeeds(actorId)) {
+      var tools = g.__thornswoodStaffTools;
+      var speed = tools && tools.speedBonus ? tools.speedBonus(actorId) : 0;
+      return speed ? { speedMult: speed } : out;
+    }
     if (!n) { return out; }
     function add(cost) {
       for (var av in cost) {
@@ -5094,7 +5098,7 @@
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
-    ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged,
+    ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords
   };

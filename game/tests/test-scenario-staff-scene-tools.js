@@ -26,6 +26,13 @@ yes('killall stays out of playtest help and is named to admins',
 yes('a queued playtester command enables native server god mode',
   /is on/.test(ask(TESTER,'/godmode on'))&&w.mp().get(TESTER,'isGodMode')===true);
 yes('god mode includes effective flight',w.row(TESTER).thornswoodStaffTools.fly===true);
+function speed() { return (w.row(TESTER).thornswoodCharacter.panel.effects || {}).speedMult || 0; }
+const regularGodModeSpeed = speed();
+yes('the separate god mode speed command adds 50 in the real character effect map',
+  /speed boost is on/i.test(ask(TESTER,'/godmode speed on')) && speed() === regularGodModeSpeed + 50);
+yes('ending the speed boost restores the previous effect while god mode remains on',
+  /speed boost is off/i.test(ask(TESTER,'/godmode speed off')) && speed() === regularGodModeSpeed &&
+  w.mp().get(TESTER,'isGodMode') === true);
 yes('a queued off command restores ordinary server damage behavior',
   /is off/.test(ask(TESTER,'/godmode off'))&&w.mp().get(TESTER,'isGodMode')===false);
 yes('staff without Admin cannot use destructive cleanup',/not yours/.test(ask(STAFF,'/killall')));
@@ -39,8 +46,10 @@ yes('a queued phase confirms the native move and drops the old stuck trail',
   !trail.trail.some(p=>p.pos[0]===9999)&&trail.last!==oldPoint);
 yes('flight can be enabled through the real queued route',/is on/.test(ask(TESTER,'/fly on'))&&w.row(TESTER).thornswoodStaffTools.fly===true);
 yes('a native god-mode grant is active before reload',/is on/.test(ask(TESTER,'/godmode on'))&&w.mp().get(TESTER,'isGodMode')===true);
+ask(TESTER,'/godmode speed on');
 yes('hot reload remains loaded while withdrawing old runtime modes',w.reload());
 yes('the prior module withdrew flight and server protection during reload',w.row(TESTER).thornswoodStaffTools.fly===false&&w.mp().get(TESTER,'isGodMode')===false);
+yes('the withdrawn mode also removed the boost',speed() < regularGodModeSpeed + 50);
 yes('a new explicit mode request works after reload',/is on/.test(ask(TESTER,'/godmode on'))&&w.mp().get(TESTER,'isGodMode')===true);
 let bad=0;
 for(const value of ['true',1,null]){try{w.mp().set(TESTER,'isGodMode',value);}catch(e){bad++;}}
