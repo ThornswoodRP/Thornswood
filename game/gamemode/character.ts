@@ -683,6 +683,22 @@
     return withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId))))));
   }
 
+  function publishRestorationCost(actorId, effects) {
+    var native;
+    try {
+      native = mp.get(actorId, 'valueAdds');
+    } catch (e) {
+      if (String(e && e.message) === "Property 'valueAdds' doesn't exist") { return; }
+      throw e;
+    }
+    if (!native || typeof native !== 'object') { return; }
+    var cost = Number(effects && effects.RestorationMod) || 0;
+    if ((Number(native.RestorationMod) || 0) === cost) { return; }
+    if (cost) { native.RestorationMod = cost; }
+    else { delete native.RestorationMod; }
+    mp.set(actorId, 'valueAdds', native);
+  }
+
   /*
     A warrior's maneuvers, for the panel the maneuver key opens (#1386). The
     maneuvers block owns the rows and loads after this one, so it is asked at
@@ -1112,6 +1128,9 @@
     */
     writeResults[actorId] = written;
     if (written) {
+      // The server's Healing reconciliation needs the same price as the game.
+      try { publishRestorationCost(actorId, view && view.effects); }
+      catch (eCost) { clog('restoration cost could not be published for', actorId.toString(16), eCost); }
       // Twin Souls is a second enchantment slot in the menu (#1389). It lives
       // beside the craft gate, outside this block, the way spellOn does.
       try { if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); } }
