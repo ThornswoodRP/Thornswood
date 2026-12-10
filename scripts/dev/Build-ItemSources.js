@@ -151,6 +151,7 @@ function main() {
   const dungeonGoods = literalAfter('var GOODS = ', DUNGEON);
   const dungeonTomes = literalAfter('var TOMES = ', DUNGEON);
   const dungeonExclusive = literalAfter('var EXCLUSIVE = ', DUNGEON);
+  const dungeonUniques = literalAfter('var UNIQUES = ', DUNGEON);
   const tools = literalAfter('const TOOLS = ');
   const rareSeams = literalAfter('var RARE = ', QUESTS);
   // Who works each scarce draw: its gate, as the trader offers it.
@@ -417,6 +418,11 @@ function main() {
   dungeonExclusive.forEach(function (x) {
     low(x.desc, x.name);
     add(x.desc, { kind: 'found', table: 'dungeon exclusive', tier: x.tier });
+  });
+  // One of a kind (#8114): made once, by its place's end chest at its tier.
+  dungeonUniques.forEach(function (x) {
+    low(x.desc, x.name);
+    add(x.desc, { kind: 'found', table: 'dungeon one of a kind', tier: x.tier });
   });
 
   // A new character: the first clothes (chargen.json), a starting class's tool

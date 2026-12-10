@@ -31,6 +31,7 @@ Scripts that build, verify and manage Thornswood's plugins, recipes and mod asse
 | [Generated.ps1](Generated.ps1) | Shared helpers for building and checking Thornswood's animation and body files. |
 | [character_colors.py](character_colors.py) | Defines the character creation palettes and verifies compatible race and eye records in the collection (#8008). |
 | [cistern_passage.py](cistern_passage.py) | Verifies the retired Cistern passage roles and dependencies before enabling its ordinary pair and disabling only the old Riften cover and hidden leaves. |
+| [dungeon_copies.py](dungeon_copies.py) | Writes each dungeon tier's copy of a place's rooms, with everything that stands in them, into Thornswood-Content.esp for Add-ContentRecords.py, and checks the masters' rooms and ways in against game/data/dungeon-tiers.json (#8100). |
 | [last_recipe.py](last_recipe.py) | Recipe generator for Thornswood-Last.esp from installed plugins (#2791). |
 | [List-GameDataOnBox.ps1](List-GameDataOnBox.ps1) | The deploy gate's List-GameData verb: runs a read-only lister of the game's records against a server's plugins on the box (#5736). |
 | [List-SalvagedRecords.py](List-SalvagedRecords.py) | Writes content-salvaged.json tracking records remade from the salvaged plugin (#2553). |

@@ -44,6 +44,7 @@
     '  color:#f6e9c8;border-bottom:1px solid rgba(198,170,109,.22)}',
     '#' + ID + ' .body{overflow:auto;padding:14px 18px;font-size:16px}',
     '#' + ID + ' .note{color:rgba(217,207,180,.75);font-style:italic;margin:0 0 12px}',
+    '#' + ID + ' .rumour{color:rgba(217,207,180,.9);margin:0 0 12px}',
     '#' + ID + ' .line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;',
     '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
     '#' + ID + ' .nm{flex:1;min-width:140px}',
@@ -91,6 +92,8 @@
       (data.reservedPurse?' ('+data.reservedPurse+' promised for work)':'');
     var body = '';
     if (data.note) body += '<p class="note" role="status">' + esc(data.note) + '</p>';
+    // What talk in the shop is of today: a place to find (#8113).
+    if (data.rumour) body += '<p class="rumour">' + esc(data.rumour) + '</p>';
     // Offer only work the server says can be taken. Accepted work keeps its
     // return/leave controls even when its original requirements no longer hold.
     var quests = (data.quests || []).filter(function (quest) { return quest.state === 'open' || quest.canTake === true; });
