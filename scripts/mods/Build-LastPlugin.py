@@ -400,6 +400,9 @@ FURNITURE_FORCE_3RD_PERSON = ('skyrim.esm', 0x0A56D8)
 HALL_DOOR_SCALE = 0.53
 PLAYABLE_RIEKLING_RACES = (('playable rieklings.esp', 0x19F47), ('playable rieklings.esp', 0xA6746))
 PASSIVE_SPELL = 4  # SPEL SPIT spell type
+RIEKLING_ABILITY = ('playable rieklings.esp', 0x65A7)
+RIEKLING_SPEED_EFFECT = ('playable rieklings.esp', 0x2C670)
+RIEKLING_PASSIVE_SPEED = 5.0
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
 RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
@@ -433,7 +436,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'FURN', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'SPEL', b'RACE', b'ACTI', b'FURN', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -900,6 +903,14 @@ FIELDS = {
         'dlstrings': {b'CNAM'},
         'drop': set(),
     },
+    b'SPEL': {
+        'fid': {b'ETYP', b'EFID'},
+        'array': set(),
+        'plain': {b'EDID', b'OBND', b'EFIT'},
+        'strings': {b'FULL'},
+        'dlstrings': {b'DESC'},
+        'drop': set(),
+    },
     # A recipe (#613). Its inputs (CNTO) are moved by copy_record itself; an
     # extra data entry on an input (COED) names an owner and stops the build.
     b'COBJ': {
@@ -1091,6 +1102,10 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
                 raise SystemExit('STOP. %s carries an unknown patrol topic type. Nothing was written.' % what)
         elif t == b'CTDA':
             b = rn.ctda(src, b, what)
+        elif t == b'SPIT' and entry.tag == b'SPEL':
+            if len(b) != 36:
+                raise SystemExit('STOP. %s has unexpected spell data.' % what)
+            b = b[:32] + struct.pack('<I', rn.one(src, struct.unpack_from('<I', b, 32)[0], what))
         elif t == b'CNTO':
             b = struct.pack('<I', rn.one(src, struct.unpack_from('<I', b, 0)[0], what)) + b[4:]
         elif t == b'VMAD':
@@ -1885,6 +1900,24 @@ def drop_starting_spells(pairs, source, removed):
     return [(tag, struct.pack('<I', count) if tag == b'SPCT' else value) for tag, value in kept]
 
 
+def riekling_ability_override(plugins, wins, rn, strings):
+    entry = wins.get((b'SPEL', RIEKLING_ABILITY))
+    if entry is None or entry.flags & DELETED:
+        raise SystemExit('STOP. Playable Rieklings has no passive ability to update.')
+    src = plugins[entry.pi]
+    raw = list(subrecords(src.data(entry)))
+    if dict(raw).get(b'EDID') != b'1abRiekling\x00':
+        raise SystemExit('STOP. The Riekling passive ability has changed identity.')
+    speed = [i + 1 for i, (tag, value) in enumerate(raw[:-1]) if tag == b'EFID' and
+             src.gid(struct.unpack('<I', value)[0]) == RIEKLING_SPEED_EFFECT]
+    if len(speed) != 1 or raw[speed[0]][0] != b'EFIT' or len(raw[speed[0]][1]) != 12:
+        raise SystemExit('STOP. The Riekling passive ability no longer names exactly one speed effect.')
+    index = speed[0]
+    raw[index] = (b'EFIT', struct.pack('<f', RIEKLING_PASSIVE_SPEED) + raw[index][1][4:])
+    pairs = copy_record(src, entry, rn, strings, 'Riekling Abilities', raw)
+    return rn.one(src, entry.fid, 'Riekling Abilities'), entry.flags & ~COMPRESSED, pack_subrecords(pairs), entry
+
+
 def color_overrides(variants, race_spells, rieklings, plugins, rn, strings):
     races, eyes = variants
     hair = [rn.gid((character_colors.CONTENT, fid)) for fid, *_ in character_colors.HAIR_COLORS]
@@ -2654,6 +2687,7 @@ def build(data_dir, tables_dir=None):
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
                'alch': [], 'race': [], 'hdpt': [], 'acti': [],
+               'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
                'furn': [windhelm_throne_override(plugins, throne, rn, strings)]}
         for row in hall_doors:
             base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
@@ -3046,6 +3080,7 @@ def make_recipe(plugin, made, plugins):
     index = {}
     for tag, rows in ((b'RACE', made.get('race', [])), (b'HDPT', made.get('hdpt', [])),
                       (b'ACTI', made.get('acti', [])), (b'FURN', made.get('furn', [])),
+                      (b'SPEL', made.get('spel', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
@@ -3588,7 +3623,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'RACE', b'ACTI', b'FURN'):
+    for tag in (b'HDPT', b'SPEL', b'RACE', b'ACTI', b'FURN'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -3638,10 +3673,16 @@ def verify(data_dir, plugin_bytes, manifest):
     blocked = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
     perks_off = perk_recipes_copied(policy)
     fails = []
+    rn = Renumber(); rn.masters = [name.lower() for name in last.masters]
     source_races = winners(source_plugins, {b'RACE', b'SPEL'})
     final_races = {(last.gid(race.fid)): race for race in last.walk({b'RACE'})}
     playable = [('skyrim.esm', fid) for fid in character_colors.PLAYABLE_RACES] + list(PLAYABLE_RIEKLING_RACES)
     race_spells = racial_starting_spells([source_races[(b'RACE', race)] for race in playable], source_races, source_plugins)
+    ability_id, ability_flags, ability_data, _ = riekling_ability_override(
+        source_plugins, source_races, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+    actual_ability = next((entry for entry in last.walk({b'SPEL'}) if entry.fid == ability_id), None)
+    if not actual_ability or actual_ability.flags != ability_flags or last.data(actual_ability) != ability_data:
+        fails.append('Playable Rieklings do not retain the rebalanced passive ability')
     for race in playable:
         before = source_races[(b'RACE', race)]
         source = source_plugins[before.pi]
@@ -3698,7 +3739,6 @@ def verify(data_dir, plugin_bytes, manifest):
     expected_ids = {row['recipe'] for row in expected_seasoned}
     if {row['recipe'] for row in manifest.get('seasonedRecipes', [])} != expected_ids:
         fails.append('seasoned recipe manifest does not cover the complete source plan')
-    rn = Renumber(); rn.masters = [name.lower() for name in last.masters]
     throne = windhelm_throne_source(source_plugins, source_win)
     fid, flags, data, _ = windhelm_throne_override(
         source_plugins, throne, rn, lambda src, kind: string_table(data_dir, src.name, kind))

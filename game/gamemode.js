@@ -5701,6 +5701,10 @@ function chargenTick() {
 
   // Anyone who has gone offline should not keep a slot in the settle table.
   const here = new Set(online);
+  const character = globalThis.__thornswoodCharacter;
+  if (character && character.skirmishTick) {
+    try { character.skirmishTick(here, now); } catch (e) { log('Riekling sprint check:', e); }
+  }
   for (const id of Array.from(firstSeen.keys())) {
     if (!here.has(id)) {
       firstSeen.delete(id);
@@ -41841,6 +41845,17 @@ return module.exports;
   if (!P) { console.log('[thornswood character] the rules block is missing, nothing registered'); return; }
 
   var CHAR_PROPERTY = 'thornswoodCharacter';
+  var SKIRMISH_PROPERTY = 'thornswoodRieklingSkirmish';
+  var SKIRMISH_SPEED = 15;
+  var SKIRMISH_DURATION = 8000;
+  var SKIRMISH_COOLDOWN = 90000;
+  var skirmishing = g.__thornswoodSkirmishing || (g.__thornswoodSkirmishing = new Set());
+
+  try {
+    mp.makeProperty(SKIRMISH_PROPERTY, {
+      isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) { /* registered by an earlier load */ }
 
   function clog() {
     var a = Array.prototype.slice.call(arguments);
@@ -42476,8 +42491,45 @@ return module.exports;
     Endurance and the needs' penalties are on it. A change to the fold in
     forPanel is a change here too.
   */
+  function withSkirmish(actorId, effects) {
+    if (!skirmishing.has(actorId)) { return effects; }
+    return Object.assign({}, effects, { speedMult: (effects.speedMult || 0) + SKIRMISH_SPEED });
+  }
+
   function effectsOf(actorId) {
-    return withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId))))));
+    return withSkirmish(actorId,
+      withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId)))))));
+  }
+
+  function skirmishTick(online, now) {
+    var chargen = g.__thornswoodChargen;
+    for (var previous of skirmishing) {
+      if (!online.has(previous)) { skirmishing.delete(previous); }
+    }
+    for (var actorId of online) {
+      var race = raceOf(actorId);
+      var eligible = (race === '1rieklingbluerace' || race === '1rieklingpurplerace') &&
+        !(chargen && chargen.isChoosing && chargen.isChoosing(actorId));
+      var down = eligible && mp.get(actorId, 'thornswoodDown');
+      var sprinting = eligible && !mp.get(actorId, 'isDead') && !(down && down.down) &&
+        mp.callPapyrusFunction('method', 'ObjectReference', 'GetAnimationVariableBool',
+          { type: 'form', desc: mp.getDescFromId(actorId) }, ['IsSprinting']);
+      var active = false;
+      if (sprinting) {
+        var times = mp.get(actorId, SKIRMISH_PROPERTY);
+        if (!times || now >= times.readyAt) {
+          times = { until: now + SKIRMISH_DURATION, readyAt: now + SKIRMISH_COOLDOWN };
+          mp.set(actorId, SKIRMISH_PROPERTY, times);
+        }
+        active = now < times.until;
+      }
+      if (active === skirmishing.has(actorId)) { continue; }
+      if (active) { skirmishing.add(actorId); } else { skirmishing.delete(actorId); }
+      writeState(actorId, stateOf(actorId), true);
+      if (!g.__thornswoodCharacter.writeSucceeded(actorId)) {
+        if (active) { skirmishing.delete(actorId); } else { skirmishing.add(actorId); }
+      }
+    }
   }
 
   function publishRestorationCost(actorId, effects) {
@@ -42623,7 +42675,7 @@ return module.exports;
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
     // And restoration strain while it lasts (#1387): see withCollege.
-    view.effects = withCollege(actorId, view.effects);
+    view.effects = withSkirmish(actorId, withCollege(actorId, view.effects));
     /*
       The recipe book, and only in the world. Creation is about choosing who
       you are, and a page counting what a half you have not picked yet could
@@ -44334,7 +44386,7 @@ return module.exports;
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
