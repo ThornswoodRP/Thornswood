@@ -81,6 +81,24 @@ class KilkreathPopulationTests(unittest.TestCase):
         self.assertLessEqual({desc(cell) for cell in (temple, ruins, catacombs)}, {row["cell"] for row in kept})
 
 
+class RedbellyPopulationTests(unittest.TestCase):
+    def test_three_ordinary_spiders_remain_at_tier_one(self):
+        population = load_module("redbelly_test_population", "Build-NpcPopulation.py")
+        mine = desc(0x1382e)
+        refs = range(0xd53ff, 0xd5405)
+        rows = [
+            {"ref": desc(ref), "cell": mine, "location": mine, "keep": True,
+             "habitat": "dungeon", "role": "animal", "species": "spider", "tier": 1}
+            for ref in refs
+        ]
+        unrelated = dict(rows[0], cell=desc(0x123), location=desc(0x123))
+        population.assign_caps([*rows, unrelated])
+        kept = [row for row in rows if row["keep"]]
+        self.assertEqual({row["ref"] for row in kept}, {desc(n) for n in (0xd5401, 0xd5403, 0xd5404)})
+        self.assertEqual({row["tier"] for row in kept}, {1})
+        self.assertTrue(unrelated["keep"])
+
+
 class Catalogue:
     def __init__(self):
         self.tables = {tag: {} for tag in CAST.WANTED}
