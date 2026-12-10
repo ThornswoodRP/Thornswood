@@ -614,6 +614,22 @@ finally:
         else:
             os.environ[key] = value
 
+from bot_test_filters import bound_filters, matches_filters
+
+requirements = 'Test filters: area=In-Game | race=Argonian, Khajiit | profession=Any | half=Any | class=Any | hold=The Rift'
+task = 'Test task for #1: Check the new look\nServer: Main\n'
+steps = '\n1. Check the character.\nWhat should happen: The new look appears.'
+results, _ = pr_tasks.problems(task + steps, require_filters=True)
+yes('a new task without complete requirements is rejected', any('Add Test filters:' in rule for rule in results[0][1]))
+results, _ = pr_tasks.problems(task + requirements + steps, require_filters=True)
+yes('the authoring gate accepts all six requirements', not results[0][1])
+values = bound_filters(requirements)
+yes('a specific character matches unrestricted fields and exact alternatives',
+    matches_filters(values, ('in-game', 'khajiit', 'woodworker', '', '', 'the rift')))
+yes('Any and a specific hold distinguish restricted tasks',
+    not matches_filters(values, ('', 'any', '', '', '', ''))
+    and not matches_filters(values, ('', '', '', '', '', 'haafingar')))
+
 print()
 if FAIL:
     print('%d check(s) failed' % len(FAIL))
