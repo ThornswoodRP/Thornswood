@@ -400,6 +400,7 @@ because each reads the one before.
 | `STAFF_SPELLS` (staff spells block) | `Build-RecipeTable.ps1`, with each spell's school and rank | none | `Build-RecipeTable.ps1:Write-GamemodeTable 'STAFF_SPELLS'` |
 | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT` | `Build-DoorTable.py` | `doors.json` | `Build-DoorTable.py:changed = gamemode_tables.write(name` |
 | `TOWN_CELLS` | `Build-TownCells.py`: by worldspace, whether its ground is a town's and the squares that say otherwise, from the LocTypeCity and LocTypeTown keywords on each exterior cell's location (#8129) | `town-cells.json` | `Build-TownCells.py:gamemode_tables.write('TOWN_CELLS'` |
+| `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
 | `BENCH_BY_BASE`, `BENCH_ACCESS` | `Build-BenchTable.py`, from `recipes.json` | none | `Build-BenchTable.py:gamemode_tables.write('BENCH_BY_BASE'` |
 | `SPELL_IDS` | `Build-SpellTable.ps1` | `spells.json` | `Build-SpellTable.ps1:Write-GamemodeTable 'SPELL_IDS'` |
 | `DATA` | `Build-WakeTable.js`, `data.json` as written with `worldspaces.json` and `own-worlds.json` after it (`DataTable.js`) | `data.json`, `worldspaces.json`, `own-worlds.json` | `Build-WakeTable.js:TABLES.write('DATA'` |
