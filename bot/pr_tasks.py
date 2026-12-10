@@ -669,7 +669,10 @@ def main(argv):
         closing = closing_report(body, repo, token, '', _event_title(number))
     else:
         closing = closing_report(body, repo, token, pr_number, title)
-    code = _report(body, github_reader(repo, token) if token and repo else None, verified_head)
+    minimum = os.environ.get('TEST_FILTERS_FIRST_PR', '').strip()
+    require_filters = minimum.isdecimal() and number.isdecimal() and int(number) >= int(minimum)
+    code = _report(body, github_reader(repo, token) if token and repo else None,
+                   verified_head, require_filters=require_filters)
     return 1 if (closing or code) else 0
 
 
@@ -751,11 +754,9 @@ def closing_report(body, repo, token, number, title=None):
     return len(found)
 
 
-def _report(body, reader, verified_head):
+def _report(body, reader, verified_head, require_filters=False):
     """The test task, known issue and Refs rules; the exit code they give."""
     try:
-        minimum = os.environ.get('TEST_FILTERS_FIRST_PR', '').strip()
-        require_filters = minimum.isdecimal() and number.isdecimal() and int(number) >= int(minimum)
         results, skipped = problems(body, reader, require_filters=require_filters)
         known, kskipped = known_problems(body, reader, head_ref=verified_head)
         named_refs, rskipped = refs_problems(body, reader, head_ref=verified_head)
