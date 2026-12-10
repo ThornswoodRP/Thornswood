@@ -2489,6 +2489,12 @@
   function arrival(actorId) {
     var chargen = g.__thornswoodChargen;
     if (chargen && chargen.isChoosing && chargen.isChoosing(actorId)) { return null; }
+    var durability = g.__thornswoodDurability;
+    if (durability && durability.normalizeStarterBow) {
+      try { durability.normalizeStarterBow(actorId); } catch (e) {
+        clog('could not correct the starter bow name for', actorId.toString(16) + ':', e);
+      }
+    }
     var college = g.__thornswoodCollege;
     if (college && college.witheredAtLogin) {
       try { college.witheredAtLogin(actorId); } catch (e) { clog('withered at arrival threw for', actorId.toString(16) + ':', e); }
