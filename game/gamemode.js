@@ -50063,7 +50063,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                '/give', '/spawn',
                // Staff's, gated on the staff roles and left out of
                // PLAYER_WORDS for the same reason. See the staff block.
-               '/kick', '/freeze', '/unfreeze', '/bring', '/silence',
+               '/kick', '/freeze', '/unfreeze', '/bring', '/to', '/silence',
                '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/note',
                // One character or the whole account, and a character killed
                // for good (#1010).
@@ -50422,7 +50422,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   var UNPROVEN_SAY_MS = 600000;
   // The words handle() refuses to anybody on no list (isPlaytester covers dev,
   // staff and admin too), before it ever asks for a character.
-  var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/where', '/kick', '/freeze',
+  var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/to', '/where', '/kick', '/freeze',
     '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk'];
 
   /* With thornswoodRequirePass on, no pass shown yet for this profile (#410). */
@@ -52676,6 +52676,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     */
     if (word === '/help' || word === '/commands') {
       toProfile(profileId, helpLine(profileId));
+      if (commandTools && actorId && isPlaytester(profileId)) {
+        var helpWord = isAdmin(profileId) ? '/adminhelp' : isStaff(profileId) ? '/staffhelp' : '/testhelp';
+        commandTools.command(cmd, helpWord, [helpWord], profileId, actorId);
+      }
       return;
     }
 
@@ -66799,7 +66803,7 @@ module.exports = {
     var hit = exact.length ? exact : part;
     if (hit.length === 1) { return { actorId: hit[0], why: '' }; }
     if (hit.length > 1) {
-      return { actorId: 0, why: 'More than one person here answers to that. Look at them and press the key instead.' };
+      return { actorId: 0, ambiguous: true, why: 'More than one person here answers to that. Look at them and press the key instead.' };
     }
     return { actorId: 0, why: 'Nobody here by that name.' };
   }
@@ -71215,7 +71219,8 @@ module.exports = {
     { role: 'playtester', syntax: '/where', text: 'Read your current location and facing.' },
     { role: 'staff', syntax: '/silence <person> [length] [why], /unsilence <person>', text: 'Silence or restore speech.' },
     { role: 'staff', syntax: '/freeze <person> [why], /unfreeze <person>', text: 'Hold someone in place or release them.' },
-    { role: 'staff', syntax: '/goto <person>, /bring <person>, /tp <person> <place>', text: 'Move yourself to someone, or move them.' },
+    { role: 'staff', syntax: '/to <place or person>, /to <person> <place, person or here>', text: 'Move yourself or someone else. Use their name or #number, for example /to #123456789 Whiterun.' },
+    { role: 'staff', syntax: '/goto <person>, /bring <person>, /tp <person> <place or person>', text: 'Move yourself to someone, bring them to you, or send them somewhere.' },
     { role: 'staff', syntax: '/give <person> <item> [count], /spawnat <person> <creature> [count]', text: 'Give items or spawn nearby.' },
     { role: 'staff', syntax: '/warn <person> <why>, /kick <person> [why]', text: 'Warn someone or end their session.' },
     { role: 'staff', syntax: '/ban <person> <length> <why>, /banaccount <person> <length> <why>', text: 'Ban one character or their account.' },
@@ -71431,7 +71436,7 @@ module.exports = {
   var fs = null, path = null, http = null;
   try { fs = require('fs'); path = require('path'); http = require('http'); } catch (e) { }
 
-  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto',
+  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
                      '/hurt', '/despawn', '/craftstaff', '/unclaim'];
@@ -71727,7 +71732,8 @@ module.exports = {
     if (/^\d{3,}$/.test(want)) {
       return { actorId: 0, pid: Number(want), name: 'profile ' + want, why: 'Profile ' + want + ' is not in the world.' };
     }
-    return { actorId: 0, pid: 0, why: (hit && hit.why) || 'Nobody here by that name.' };
+    return { actorId: 0, pid: 0, ambiguous: !!(hit && hit.ambiguous),
+             why: (hit && hit.why) || 'Nobody here by that name.' };
   }
 
   /* The longest run of words from the front that names exactly one person,
@@ -72143,12 +72149,76 @@ module.exports = {
       dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
       destName = fp.where.town;
     }
+    return sendStaffPerson(them, dest, destName, pid, me, 'tp');
+  }
+
+  function sendStaffPerson(them, dest, destName, pid, me, word) {
     if (!dest || !dest.desc) { tell(pid, 'The server cannot tell where that is right now. Try again.'); return true; }
     if (!moveStaffPerson(them.actorId, them.pid, dest, pid)) { return true; }
-    tell(pid, 'Sent ' + them.name + ' to ' + destName + '.');
+    tell(pid, (word === 'to' && them.pid === pid ? 'Sent' : 'Sent ' + them.name) + ' to ' + destName + '.');
     if (them.pid !== pid) { tell(them.pid, 'Staff sent you to ' + destName + '.'); }
-    record('tp', pid, me, them.pid, them.name, 'to ' + destName, 0);
+    record(word, pid, me, them.pid, them.name, 'to ' + destName, 0);
     return true;
+  }
+
+  function toDestination(words, look, actorId, allowHere) {
+    var label = words.join(' ');
+    if (allowHere && label.toLowerCase() === 'here') {
+      return { place: placeOf(actorId), name: nameOf(actorId) };
+    }
+    var who = find(label);
+    if (who.ambiguous) { return { ambiguous: true }; }
+    if (who.actorId) { return { place: placeOf(who.actorId), name: who.name }; }
+    if (characterNumberFromToken(words[0]) !== null) { return { why: who.why }; }
+    var place = look.findPlace(label.toLowerCase());
+    return place.where ? { place: place.where, name: place.where.town } : { why: place.why };
+  }
+
+  function toCommand(cmd, words, pid, actorId, look) {
+    var refused = authorizeTool(cmd, pid, actorId, 'staff');
+    if (refused) { tell(pid, refused); return true; }
+    if (!look || !look.findPlace) { tell(pid, 'The server cannot look up places right now.'); return true; }
+    if (!words.length) { tell(pid, 'Use /to <place or person> or /to <person> <place, person or here>.'); return true; }
+
+    var me = { actorId: actorId, pid: pid, name: nameOf(actorId) };
+    var target = toDestination(words, look, actorId, false);
+    var matches = target.name ? [{ who: me, dest: target }] : [];
+    var why = target.why, ambiguous = target.ambiguous;
+    for (var i = 1; i < words.length; i++) {
+      var who = find(words.slice(0, i).join(' '));
+      if (!who.actorId && !who.ambiguous) {
+        if (i === 1 && characterNumberFromToken(words[0]) !== null) { why = who.why; }
+        continue;
+      }
+      var dest = toDestination(words.slice(i), look, actorId, true);
+      if (dest.ambiguous || (who.ambiguous && dest.name)) { ambiguous = true; }
+      if (who.actorId && dest.name) { matches.push({ who: who, dest: dest }); }
+      else if (who.actorId && dest.why) { why = dest.why; }
+    }
+    if (matches.length > 1 || ambiguous) {
+      tell(pid, 'More than one target matches. Use an exact place name or a character number like #123456789.');
+      return true;
+    }
+    if (!matches.length) { tell(pid, why || 'No destination found.'); return true; }
+    var chosen = matches[0];
+    if (chosen.who.pid === pid) {
+      if (state.frozen[pid]) {
+        tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
+        return true;
+      }
+      var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
+      if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
+        tell(pid, 'Movement safeguards are unavailable.');
+        return true;
+      }
+      if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
+        tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
+        return true;
+      }
+    }
+    var destination = chosen.dest.place;
+    if (destination && !destination.rot) { destination = { desc: destination.desc, pos: destination.pos, rot: [0, 0, 0] }; }
+    return sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
   }
 
   // ------------------------------------------------------ bans and notes --
@@ -72547,6 +72617,7 @@ module.exports = {
   */
   function command(cmd, word, parts, pid, actorId, isStaff, look) {
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
+    if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
     if (SILENCED_WORDS.indexOf(word) !== -1) {
       var left = silencedFor(pid);
       if (!left) { return false; }
