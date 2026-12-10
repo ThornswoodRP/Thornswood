@@ -9759,14 +9759,19 @@
     return c;
   }
 
-  /* The storage this person holds, by its form by plugin. */
+  function isPublicDungeonStorage(cell) {
+    var loot = g.__thornswoodDungeonLoot;
+    return !!(loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0);
+  }
+
+  /* The storage this person can use as private storage, by its form by plugin. */
   function storageHeldBy(profileId) {
     var out = [];
     if (!profileId) { return out; }
     for (var d in storage) {
       if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
       var c = storageHolder(d);
-      if (c && c.by === profileId) { out.push(d); }
+      if (c && c.by === profileId && !isPublicDungeonStorage(c.cell)) { out.push(d); }
     }
     return out;
   }
@@ -9818,10 +9823,7 @@
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
     }
-    var loot = g.__thornswoodDungeonLoot;
-    var tier = 0;
-    try { tier = (loot && typeof loot.tierOf === 'function') ? (Number(loot.tierOf(cell)) || 0) : 0; } catch (e) { tier = 0; }
-    if (tier > 0) {
+    if (isPublicDungeonStorage(cell)) {
       out.why = 'A chest in a dungeon fills again for whoever comes next, so it is nobody\'s storage.';
       return out;
     }
@@ -9967,7 +9969,13 @@
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
-    var c = desc ? storageHolder(desc) : null;
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return ''; }
+    var cell = '';
+    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { }
+    // The current cell rules govern access even when a previous build let
+    // somebody claim this dungeon chest. Leave the saved claim alone.
+    if (isPublicDungeonStorage(cell || storage[desc].cell)) { return ''; }
+    var c = storageHolder(desc);
     if (!c) { return ''; }
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
