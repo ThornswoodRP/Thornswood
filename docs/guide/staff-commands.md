@@ -2,7 +2,7 @@
 
 Part of the [Developer Guide](../../Developer-Guide.md), the index of every page and section.
 
-Staff, testers and admins type these in the game's chat box: Enter opens it. They stay commands, unlike what people do in the world ([Buttons, not chat commands](rules.md#buttons-not-chat-commands)), and the help panel never lists them; the reply to `/help` and to a word the server does not know names `/tp`, `/give`, `/spawn` and `/where` to a tester and nobody else (#1633). [docs/systems/commands.md](../systems/commands.md) has every command there is with the line the server reads it at. The code is `game\gamemode\staff.ts` and the `/tp`, `/give`, `/spawn` and `/where` branches of `handle` in `game\gamemode\chat-commands.ts`. A pull request that adds or changes a staff command changes its row here and on that page too.
+Press Enter to open the game's chat box. Type `/help` or `/commands` to see the tools available to your role. [In-game commands](../systems/commands.md) lists all commands and their server handlers. The staff commands use `game/gamemode/staff.ts` and the queued router in `game/gamemode/teleport.ts`.
 
 ## Who may run them
 
@@ -24,6 +24,7 @@ Each staff command answers you in your chat, tells the person it was done to, wr
 
 | Command | Who | What it shows |
 | --- | --- | --- |
+| `/help`, `/commands` | Everyone | Ordinary help, followed by the appropriate command list for a verified Playtester, Staff or Admin in the world |
 | `/testhelp` | Playtesters, staff and admins | Self-only test tools, with syntax and examples, on both Dev and Main |
 | `/staffhelp` | Staff and admins | Existing staff moderation tools and the self-only test tools |
 | `/adminhelp` | Admins | Admin tools and the lower tiers |
@@ -80,11 +81,13 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | --- | --- |
 | `/give <person> <item> [count]` | Puts it in their pack |
 | `/spawn <creature> [count] on <person> [keep]`, `/spawnat <person> <creature> [count] [keep]` | Puts it beside them, temporary unless the line ends in `keep`, as above |
+| `/to <place or person>` | Moves you to a named place or an online character |
+| `/to <person> <place, person or here>` | Sends an online character to a named place, another online character, or your current location |
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
 | `/goto <person>` | Moves you to them |
 
-For example, `/give #123456789 iron ore 5` adds iron ore to that character's pack, and `/tp #123456789 #234567890` moves the first character to the second. Use `/goto #234567890` to move yourself to the second character.
+For example, `/to #123456789 Whiterun` sends that character to Whiterun, `/to #123456789 #234567890` moves the first character to the second, and `/to #234567890` moves you to the second character. Use the displayed number when a name matches more than one character. `/tp`, `/goto` and `/bring` still work as shown above.
 
 Somebody frozen stays frozen where another staff member sends them. Their own teleport commands are refused until they are released.
 
