@@ -49,7 +49,7 @@ WHAT IT PUTS IN THE PLUGIN
      links, no enable parent, so nothing can switch it back on.
      Left alone: actors a later plugin already deleted, actors that are
      already disabled with no enable parent (they never show), and the
-     authored corpses while the policy file says they stay (decision on #2468).
+     authored corpses with scripts or other records depending on them (#8646).
 
   1b. Every kept placed actor that takes its traits from a leveled list
      places the one creature the catalogue picked for it (#7482, Patrick's B
@@ -1955,6 +1955,42 @@ def windhelm_throne_override(plugins, entry, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, edited)), entry)
 
 
+def protected_authored_corpses(plugins, win, catalogue, policy, stopped_quests):
+    """Keep bodies which still have a gameplay dependency."""
+    corpses = {ref_key(row['ref']) for row in catalogue['npcs']
+               if row['reason'] == 'Authored corpse, not a living encounter'}
+    action = policy['corpses']['action']
+    if action == 'keep':
+        return corpses
+    if action != 'remove-scenery':
+        raise ValueError('Unknown policy for authored corpses: ' + action)
+
+    protected = set()
+    for (tag, key), entry in win.items():
+        if entry.flags & DELETED or tag not in (b'ACHR', b'REFR', b'QUST', b'ACTI', b'DOOR', b'FURN'):
+            continue
+        if tag == b'QUST' and key in stopped_quests:
+            continue
+        source = plugins[entry.pi]
+        for field, body in subrecords(source.data(entry)):
+            if field == b'VMAD':
+                scripts = vmad_parse(body, tag == b'QUST')
+                if key in corpses and scripts['scripts']:
+                    protected.add(key)
+                referenced = {source.gid(obj['fid']) for obj in vmad_objects(scripts) if obj['fid']}
+                protected.update(referenced & corpses)
+            elif field == b'XESP' and tag in (b'ACHR', b'REFR') and len(body) >= 4:
+                protected.update({source.gid(struct.unpack_from('<I', body)[0])} & corpses)
+            elif field in (b'ALFR', b'ALRT', b'ALCO', b'ALUA') and tag == b'QUST' and len(body) == 4:
+                protected.update({source.gid(struct.unpack('<I', body)[0])} & corpses)
+            elif field == b'XLKR' and tag in (b'ACHR', b'REFR'):
+                for offset in range(4, len(body) - 3, 8):
+                    ref = source.gid(struct.unpack_from('<I', body, offset)[0])
+                    if ref in corpses:
+                        protected.add(ref)
+    return protected
+
+
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -1975,30 +2011,6 @@ def build(data_dir, tables_dir=None):
     if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
     throne = windhelm_throne_source(plugins, win)
-
-    # 1. The cut actors.
-    keep_corpses = policy['corpses']['action'] == 'keep'
-    refs = {'disabled': [], 'deleted': [], 'alreadyOff': [], 'corpseKept': [], 'heldByServer': []}
-    actors, actor_ref = [], {}
-    for row in catalogue['npcs']:
-        if row['keep'] or row['ref'] == '14:Skyrim.esm':
-            continue
-        e = win.get((b'ACHR', ref_key(row['ref'])))
-        if e is None:
-            raise SystemExit('STOP. the catalogue cuts %s and no plugin places it. Nothing was written.'
-                             % row['ref'])
-        src = plugins[e.pi]
-        tags = [t for t, _ in subrecords(src.data(e))]
-        if e.flags & DELETED:
-            refs['deleted'].append(row['ref'])
-        elif e.flags & DISABLED and b'XESP' not in tags:
-            refs['alreadyOff'].append(row['ref'])
-        elif keep_corpses and row['reason'] == 'Authored corpse, not a living encounter':
-            refs['corpseKept'].append(row['ref'])
-        else:
-            refs['disabled'].append(row['ref'])
-            actors.append(e)
-            actor_ref[(e.pi, e.fid)] = row['ref']
 
     # 2. The quests.
     kept_ids = {ref_key(q['quest']): q for q in policy['questsKept']}
@@ -2039,8 +2051,34 @@ def build(data_dir, tables_dir=None):
                              % (q['quest'], q['edid'], edid))
         mod_stopped.append({'quest': desc_of(gid, canon), 'edid': edid})
         qentries.append(e)
-    # 7. The script properties set on mod quests (#3101).
+    # Determine which quests survive before deciding which bodies can be removed.
     stopped_here = {plugins[e.pi].gid(e.fid) for e in qentries}
+
+    # 1. The cut actors. Unstopped quests can still refer to an authored body.
+    kept_corpses = protected_authored_corpses(plugins, win, catalogue, policy, stopped_here)
+    refs = {'disabled': [], 'deleted': [], 'alreadyOff': [], 'corpseKept': [], 'heldByServer': []}
+    actors, actor_ref = [], {}
+    for row in catalogue['npcs']:
+        if row['keep'] or row['ref'] == '14:Skyrim.esm':
+            continue
+        key = ref_key(row['ref'])
+        e = win.get((b'ACHR', key))
+        if e is None:
+            raise SystemExit('STOP. the catalogue cuts %s and no plugin places it. Nothing was written.'
+                             % row['ref'])
+        tags = [t for t, _ in subrecords(plugins[e.pi].data(e))]
+        if e.flags & DELETED:
+            refs['deleted'].append(row['ref'])
+        elif e.flags & DISABLED and b'XESP' not in tags:
+            refs['alreadyOff'].append(row['ref'])
+        elif key in kept_corpses:
+            refs['corpseKept'].append(row['ref'])
+        else:
+            refs['disabled'].append(row['ref'])
+            actors.append(e)
+            actor_ref[(e.pi, e.fid)] = row['ref']
+
+    # 7. The script properties set on mod quests (#3101).
     qprops, qprop_rows = [], []
     for row in (policy.get('questScriptProperties') or {}).get('quests', []):
         gid = ref_key(row['quest'])
@@ -3702,6 +3740,12 @@ def verify(data_dir, plugin_bytes, manifest):
     off = set(manifest['refs']['disabled']) | set(manifest['refs']['deleted']) | \
         set(manifest['refs']['alreadyOff']) | set(manifest['refs']['corpseKept']) | \
         set(manifest['refs'].get('heldByServer', []))
+    retired_quests = {ref_key(q['quest']) for kind in ('stopped', 'modStopped')
+                      for q in manifest['quests'][kind]}
+    protected = protected_authored_corpses(source_plugins, source_win, catalogue, policy, retired_quests)
+    already_off = {ref_key(desc) for name in ('alreadyOff', 'deleted') for desc in manifest['refs'][name]}
+    if {ref_key(desc) for desc in manifest['refs']['corpseKept']} != protected - already_off:
+        fails.append('authored corpses left visible do not match their surviving dependencies')
     for row in catalogue['npcs']:
         if not row['keep'] and row['ref'] != '14:Skyrim.esm' and row['ref'] not in off:
             fails.append('cut actor %s is in no list' % row['ref'])
