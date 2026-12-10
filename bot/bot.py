@@ -193,12 +193,12 @@ import bot_rules_gate  # noqa: E402,F401
 import bot_pings  # noqa: E402,F401
 import bot_offices  # noqa: E402,F401
 import bot_factions  # noqa: E402,F401
+import bot_test_filters  # noqa: E402,F401
 import bot_testing  # noqa: E402,F401
 import bot_github  # noqa: E402,F401
 import bot_task_text  # noqa: E402,F401
 import bot_post_rules  # noqa: E402,F401
 import bot_forums  # noqa: E402,F401
-import bot_test_filters  # noqa: E402,F401
 import bot_roadmap  # noqa: E402,F401
 import bot_notices  # noqa: E402,F401
 import bot_main_news  # noqa: E402,F401
