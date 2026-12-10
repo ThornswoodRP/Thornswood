@@ -584,20 +584,20 @@ function liftFn(name) {
   const HOLDER = 7, STRANGER = 9, KEYED = 11;
   const PID = { 0x107: HOLDER, 0x109: STRANGER, 0x111: KEYED };
 
-  const parts = ['wayOut', 'mayPass', 'shutFor', 'doorsOf'].map(liftFn);
+  const parts = ['wayOut', 'mayPass', 'shutFor', 'doorsOf', 'isPublicDungeon'].map(liftFn);
   yes('wayOut is in the gamemode', !!parts[0]);
-  yes('and mayPass, shutFor and doorsOf are where they were', !!parts[1] && !!parts[2] && !!parts[3]);
+  yes('and the lock and access policy functions are in the gamemode', parts.slice(1).every(Boolean));
 
-  function town(locked, jailLock) {
+  function town(locked, jailLock, dungeon = false) {
     const claims = {};
     claims[HOUSE] = { by: HOLDER, name: 'Holder', locked: locked };
     // No jail in this town: the cells (#502) are tests/test-502-jail-cells.js.
-    return new Function('BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'holdsKey',
+    return new Function('g', 'BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'holdsKey',
       'holdsDeed', 'idOf', 'jailHoldOf', 'cellLists', 'holdsMasterKey',
       'var doorIndex = null;\n' + parts.filter(Boolean).join('\n') +
       '\nreturn { shutFor: shutFor, mayPass: mayPass,' +
       ' wayOut: typeof wayOut === "function" ? wayOut : null };')(
-      BY, OUT, claims,
+      { __thornswoodDungeonLoot: { tierOf: b => dungeon && b === HOUSE ? 1 : 0 } }, BY, OUT, claims,
       function (b) { return claims[b] || null; },
       function (actorId, b) { return actorId === 0x111 && b === HOUSE; },
       function () { return false; },
@@ -620,6 +620,9 @@ function liftFn(name) {
     }
     const T = town(true);
     const s = T.shutFor(0x109, STRANGER);
+    const dungeonLock = town(true, false, true).shutFor(0x109, STRANGER);
+    yes('an old claim at a public dungeon creates no door locks',
+        dungeonLock.shut.length === 0 && dungeonLock.claimShut.length === 0);
     yes('a stranger finds both doors in from outside locked, and only those',
         same(s.shut, ['f0:Test.esp', 'b0:Test.esp']));
     const withJail = town(true, true).shutFor(0x109, STRANGER);
