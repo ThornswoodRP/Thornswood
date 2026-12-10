@@ -317,8 +317,16 @@ if (getNames === null) {
     if (lit) { literal.push(lit[1]); } else { runtime.push(g); }
   });
   literal.sort();
-  yes('the fifteen fixed names are exactly the ones the fork raises (' + literal.join(', ') + ')',
-      JSON.stringify(literal) === JSON.stringify(EVENTS.slice().sort()));
+  const expected = EVENTS.slice();
+  // The pickup receipt was added by the fork after the original event list.
+  // Older checkouts still have the original list of names.
+  const hasPickupEvent = ['PickUpItemEvent.cpp', 'PickUpItemEvent.h']
+    .some((file) => fs.existsSync(path.join(eventsDir, file)));
+  if (hasPickupEvent) { expected.push('onPickUpItem'); }
+  yes('the fixed names are exactly the ones the fork raises (' + literal.join(', ') + ')',
+      JSON.stringify(literal) === JSON.stringify(expected.sort()) &&
+      (!hasPickupEvent || getNames.some((g) =>
+        g.file === 'PickUpItemEvent.cpp' && g.expr === '"onPickUpItem"')));
 
   // The two families whose name is built when they fire, each checked by what
   // its own source says the name is.
