@@ -174,10 +174,10 @@ if (handlersSrc !== null) {
   yes('the cuffs\' refusal is in the drop watcher at most once',
       dropSrc.split(CUFFS_DROP).length <= 2);
   yes('the drop watcher only refuses bound or unverifiable quest-item identities, and the cuffs on a prisoner',
-      (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 && /if\(questItemBlocked\(baseId\)\)return false;/.test(dropSrc));
+      (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 && /if\(questItemBlocked\(baseId\)\)return refuseMove\(actorId, QUEST_ITEM_STAYS\);/.test(dropSrc));
   yes('the take watcher refuses quest items and the original take limit',
       (takeSrc.match(/\breturn\b/g) || []).length === 2 &&
-      /if\(questItemBlocked\(baseId\)\)return false;/.test(takeSrc) &&
+      /if\(questItemBlocked\(baseId\)\)return refuseMove\(actorId, QUEST_ITEM_STAYS\);/.test(takeSrc) &&
       /if \(no\) \{[\s\S]*?return false;\s*\}/.test(takeSrc) &&
       takeSrc.indexOf('__thornswoodTakeLimit') !== -1);
 }
@@ -496,15 +496,18 @@ function world(opts) {
     error: function (m) { errors.push(String(m)); }
   };
   const g = {};
+  const said = [];
   if (opts.prop) { g.__thornswoodProperty = opts.prop; }
   if (opts.takeLimit) { g.__thornswoodTakeLimit = opts.takeLimit; }
-  const make = new Function('mp', 'log', 'console', 'globalThis',
+  // A refused move says why (refuseMove, #4916).
+  const fakeSay = function (id, text) { said.push({ id: id, text: text }); };
+  const make = new Function('mp', 'log', 'console', 'globalThis', 'say',
                             require('./fixtures/ordinary-quest-items') + guardSrc + '\n' + auditSrc + '\nreturn mp;');
-  make(mp, fakeLog, fakeConsole, g);
+  make(mp, fakeLog, fakeConsole, g, fakeSay);
   return {
     take: function () { return mp.onTakeItem.apply(null, arguments); },
     drop: function () { return mp.onDropItem.apply(null, arguments); },
-    lines: lines, errors: errors, writes: writes
+    lines: lines, errors: errors, writes: writes, said: said
   };
 }
 

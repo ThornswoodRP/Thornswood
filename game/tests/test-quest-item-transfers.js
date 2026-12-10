@@ -10,17 +10,25 @@ const policy=createQuestItemPolicy(mp);
 const ctx={mp,Buffer,questItemBlocked:id=>policy.blocked(id),guard:(name,fn)=>fn,
  log:()=>{throw Error('diagnostic is unavailable');},auditPerson:()=>'',auditItem:()=>'',auditSource:()=>'',auditCell:()=>'',
  unconfirm:()=>{},push:()=>{},globalThis:{},copy:v=>JSON.parse(JSON.stringify(v)),TRADE_DOCK:{isCoin:id=>id===15},itemName:()=>'',
- pieceOf:e=>String(e.baseId),pieceName:()=>'',categoryOf:()=>'',g:{}};
+ pieceOf:e=>String(e.baseId),pieceName:()=>'',categoryOf:()=>'',g:{},say:(id,text)=>said.push({id,text})};
+const said=[];
 vm.createContext(ctx);
+// A refused move says why and sends the pack back as the server has it (#4916).
+const shared=source.match(/^function packAsServerHasIt\([\s\S]*?^var QUEST_ITEM_STAYS[^\n]*$/m);
+assert(shared,'the shared refusal of a move');vm.runInContext(shared[0],ctx);
 const hooks=['onPutItem','onTakeItem','onDropItem'];
 for(const name of hooks) {
  const match=source.match(new RegExp('^mp\\.'+name+" = guard\\('"+name+"',[\\s\\S]*?^\\}\\);",'m'));
  assert(match,name);vm.runInContext(match[0],ctx);
  for(const id of ids) {
   const args=name==='onDropItem'?[1,id,1]:[2,1,id,1];
+  const before={reads,writes,said:said.length};
   assert.equal(ctx.mp[name](...args),false,name+' refuses before logging');
+  assert.deepEqual([reads-before.reads,writes-before.writes,said.length-before.said],[1,1,1],name+' says why once and sends the pack back once');
+  assert.equal(said[said.length-1].text,'Quest items stay with their assigned work.');
  }
 }
+reads=0;writes=0;
 function lift(name) {
  const match=source.match(new RegExp('^(  |    )function '+name+'\\([^\\n]*\\)[\\s\\S]*?^\\1\\}','m'));
  assert(match,name);return match[0];
