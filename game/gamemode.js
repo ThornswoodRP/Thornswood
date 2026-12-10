@@ -9207,8 +9207,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     catch(error){try {log('Mammoth dressing refused:',String(error));}catch(logError){}}
     return false;
   }
-  if(globalThis.__thornswoodQuestRetrievalRefs && globalThis.__thornswoodQuestRetrievalRefs[refrId]) {
-    if(!casterRefrId)return false;
+  const retrievalBase = globalThis.__thornswoodQuestRetrievalRefs && globalThis.__thornswoodQuestRetrievalRefs[refrId];
+  if (retrievalBase && !casterRefrId) return false;
+  if (retrievalBase === true) {
+    // The quest ledger is an activator with no ordinary storage to open.
     try {
       const quests=globalThis.__thornswoodQuests;
       const text=quests && typeof quests.onActivate==='function' ? quests.onActivate(casterRefrId,refrId) : null;
@@ -9248,8 +9250,9 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   try {
     baseDesc = mp.get(refrId, 'baseDesc');
   } catch (e) {
-    return;
+    return retrievalBase ? false : undefined;
   }
+  if (retrievalBase && (baseDesc !== retrievalBase || !kindIsContainer(baseDesc))) return false;
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
 
@@ -9557,18 +9560,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
 
-  const quests = globalThis.__thornswoodQuests;
-  if (quests && quests.onActivate) {
-    try {
-      const questLine = quests.onActivate(casterRefrId, refrId, baseDesc);
+  try {
+    const quests = globalThis.__thornswoodQuests;
+    if (quests && quests.onActivate) {
+      const questLine = quests.onActivate(casterRefrId, refrId, baseDesc, !!retrievalBase);
       if (questLine) {
         notify(casterRefrId, questLine);
         say(casterRefrId, questLine);
-        return false;
+        if (!retrievalBase) return false;
       }
-    } catch (e) {
-      log('the quest press threw, so the press goes on:', e);
     }
+  } catch (e) {
+    log('the quest press threw, so the press goes on:', e);
   }
 
   /*
@@ -9602,6 +9605,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     // passed over inside touchedBench for anything that is not a bench.
     try { prop.touchedBench(casterRefrId, baseDesc, refrId); } catch (e) { }
   }
+
+  // This is a measured container, with access, loot, and storage clocks
+  // accounted for above. Leave the vanilla container activation to the engine.
+  if (retrievalBase) return;
 
   /*
     WHICH BED THEY JUST PRESSED, for /rest bed (#1392). The bed is the one the
@@ -81665,15 +81672,15 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if(!credited.ok)return credited;
       return keep(killer,b,[]) ? {ok:true} : {ok:false,why:'unwritten'};
     }
-    function noteContainer(actor, ref, cell, held) {
+    function noteContainer(actor, ref, cell, held, allowStorage) {
       var selected=retrievalRows.find(function(source){return source.reference===descOf(ref);});
       if(selected) {
         if(!active || !deps.retrievalSources)return 'This retrieval source is unavailable for now.';
         held=held || questsOf(actor);
         if(!held)return UNREAD;
         var row=byId[selected.quest],open=held.open[selected.quest];
-        if(!open)return 'Take this retrieval work from its appointed specialist first.';
-        if(open.drawn)return 'You already have this quest item.';
+        if(!open)return allowStorage ? null : 'Take this retrieval work from its appointed specialist first.';
+        if(open.drawn)return allowStorage ? null : 'You already have this quest item.';
         var eligible=function(atCommit){return deps.retrievalSources.verify(actor,ref) && qualify(actor,row,held,atCommit).ok;};
         if(!eligible(false))return 'This retrieval needs a closer approach to its original source.';
         open.drawn=1;open.itemDesc=selected.item;
@@ -81830,8 +81837,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function onActivate(actor, refrId) {
-      if(deps.retrievalData)return noteContainer(actor,refrId);
+    function onActivate(actor, refrId, baseDesc, allowStorage) {
+      if(deps.retrievalData)return noteContainer(actor,refrId,undefined,undefined,allowStorage);
       var held = questsOf(actor);
       if (!held) return null;
       var retrieval = false;
@@ -81882,7 +81889,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
           var ref=mp.getIdFromDesc(source.reference);
           if(!Number.isInteger(ref)||ref<=0||ref>=0xff000000||mp.getDescFromId(ref)!==source.reference||retrievalRefs[ref])
             throw new Error('The retrieval reference register cannot be resolved.');
-          retrievalRefs[ref]=source.reference;
+          retrievalRefs[ref]=source.baseType === 'CONT' ? source.base : true;
         });
         Object.freeze(retrievalRefs);
         try {retrievalSources=MERCHANT_TRADING.createQuestRetrievalSources(mp,retrievalData.sources);}
