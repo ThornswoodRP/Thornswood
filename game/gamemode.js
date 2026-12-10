@@ -69799,12 +69799,19 @@ module.exports = {
       }
       if (!visits.size) prayers.delete(actorId);
     }
+    if (!prayers.size) {
+      clearInterval(g.__thornswoodShrineVisitTimer);
+      g.__thornswoodShrineVisitTimer = null;
+    }
   }
   if (g.__thornswoodShrineVisitTimer) clearInterval(g.__thornswoodShrineVisitTimer);
-  g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
+  g.__thornswoodShrineVisitTimer = null;
 
   function offerPrayer(actorId, shrine, deity, baseDesc) {
     if (!withinResourceReach(actorId, shrine)) return;
+    if (!g.__thornswoodShrineVisitTimer) {
+      g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
+    }
     let visits = prayers.get(actorId);
     if (!visits) {
       visits = new Map();
