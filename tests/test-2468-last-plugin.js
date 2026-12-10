@@ -165,6 +165,25 @@ if (foodEffects) {
   }
 }
 
+// #4650. Every armour piece armourMaterials names wins here carrying the
+// material keyword its crafting menu group and its warmth are read from.
+const armourPieces = (policy.armourMaterials || {}).pieces || [];
+for (const row of armourPieces) {
+  yesR(row.name + ' (' + row.armour + ') carries ' + row.keyword, () => {
+    const m = (manifest.armourMaterials || []).find((r) => r.armour === row.armour && r.keyword === row.keyword);
+    const piece = recs['ARMO:' + fidOf(row.armour)];
+    if (!m || !piece || piece.flags & DELETED) { return false; }
+    const kw = fidOf(m.keywordId);
+    const ids = piece.subs.filter((s) => s.t === 'KWDA').map((s) => {
+      const out = [];
+      for (let i = 0; i + 4 <= s.b.length; i += 4) { out.push(s.b.readUInt32LE(i)); }
+      return out;
+    }).flat();
+    const size = piece.subs.find((s) => s.t === 'KSIZ');
+    return kw !== null && ids.indexOf(kw) >= 0 && size && size.b.readUInt32LE(0) === ids.length;
+  });
+}
+
 // ---------------------------------------------------------------- A
 const cut = catalogue.npcs.filter((r) => !r.keep && r.ref !== '14:Skyrim.esm');
 const lists = manifest.refs;
