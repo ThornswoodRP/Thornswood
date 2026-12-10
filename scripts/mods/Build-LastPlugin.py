@@ -388,6 +388,11 @@ POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
 CHARGEN = os.path.join(ROOT, 'game', 'data', 'chargen.json')
 HALL = ('skyrim unbound.esp', 0x19BAD4)
 HALL_DOOR_MODEL = ('dawnguard.esm', 0x13B83)
+HARMUGSTAHL = ('skyrim.esm', 0x05F536)
+HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
+HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
+HARMUGSTAHL_CHEST_LIGHT = ('skyrim.esm', 0x0668F2)  # DefaultCandleLight01_Desat
+HARMUGSTAHL_CHEST_LIGHT_ID = 0xFF0
 WINDHELM_THRONE = ('skyrim.esm', 0x10F636)
 WINDHELM_THRONE_REF = ('skyrim.esm', 0x094124)
 PALACE_OF_THE_KINGS = ('skyrim.esm', 0x01677C)
@@ -1991,11 +1996,32 @@ def protected_authored_corpses(plugins, win, catalogue, policy, stopped_quests):
     return protected
 
 
+def harmugstahl_chest_light(win, plugins):
+    chest = win.get((b'REFR', HARMUGSTAHL_CHEST))
+    cell = win.get((b'CELL', HARMUGSTAHL))
+    if not chest or not cell or not win.get((b'LIGH', HARMUGSTAHL_CHEST_LIGHT)):
+        raise SystemExit('STOP. Harmugstahl needs its final chest and candlelight. Nothing was written.')
+    source = plugins[chest.pi]
+    fields = dict(subrecords(source.data(chest)))
+    base = source.gid(struct.unpack('<I', fields[b'NAME'])[0])
+    if (not chest.ctx[1] or source.gid(chest.ctx[1]) != HARMUGSTAHL or
+            base != HARMUGSTAHL_CHEST_BASE or chest.flags & (DISABLED | DELETED)):
+        raise SystemExit('STOP. The final chest at Harmugstahl has changed. Nothing was written.')
+    x, y, z = struct.unpack('<6f', fields[b'DATA'])[:3]
+    return cell, (x, y, z + 96)
+
+
+def harmugstahl_light_ref(base, pos):
+    return pack_subrecords([(b'NAME', struct.pack('<I', base)),
+                            (b'DATA', struct.pack('<6f', *pos, 0, 0, 0))])
+
+
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
-    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN'} | set(FLOOR_TYPES))
+    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN', b'LIGH'} | set(FLOOR_TYPES))
+    chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     tables = {}
 
     def strings(src, kind):
@@ -2514,6 +2540,7 @@ def build(data_dir, tables_dir=None):
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
     cells[HALL] = hall_cell
+    cells[HARMUGSTAHL] = chest_light_cell
     floor_cells -= set(hold_cells)
     pick_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
@@ -2600,6 +2627,8 @@ def build(data_dir, tables_dir=None):
             base = rn.own(base_key[1])
             out['acti'].append((base, 0, hall_door_base(row, plugins[hall_model.pi], hall_model), hall_model))
             out['new'].append((rn.own(ref_key_[1]), 0, hall_door_ref(row, base), hall_cell, HALL))
+        candlelight = harmugstahl_light_ref(rn.gid(HARMUGSTAHL_CHEST_LIGHT), chest_light_pos)
+        out['new'].append((rn.own(HARMUGSTAHL_CHEST_LIGHT_ID), 0, candlelight, chest_light_cell, HARMUGSTAHL))
         for tag, row in color_overrides(colors, plugins, rn, strings):
             out[tag.decode('ascii').lower()].append(row)
         for e, pairs, what in foods:
@@ -2945,6 +2974,11 @@ def build(data_dir, tables_dir=None):
     }
     manifest['counts']['newSeams'] = len(new_seams)
     manifest['hallDoors'] = hall_doors
+    manifest['harmugstahlChestLight'] = {
+        'ref': '%x:%s' % (HARMUGSTAHL_CHEST_LIGHT_ID, PLUGIN),
+        'chest': desc_of(HARMUGSTAHL_CHEST, canon),
+        'pos': list(chest_light_pos),
+    }
     # The recipe each machine builds the plugin from (#2791): its bytes, how
     # many plugins and string tables it reads, and how much of the plugin
     # it writes as Thornswood's own (headers, renumbered form ids, the
@@ -3560,7 +3594,7 @@ def verify(data_dir, plugin_bytes, manifest):
     if not last.hflags & LIGHT:
         return ['the plugin is not flagged light']
     source_plugins = plugins
-    source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL', b'FURN'})
+    source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL', b'FURN', b'LIGH'})
     plugins = plugins + [last]
     win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -3570,6 +3604,16 @@ def verify(data_dir, plugin_bytes, manifest):
     hall_doors = hall_door_plan()
     if manifest.get('hallDoors') != hall_doors:
         fails.append('the Creation Hall door manifest differs from the town plan')
+    _, chest_light_pos = harmugstahl_chest_light(source_win, source_plugins)
+    light = win.get((b'REFR', (PLUGIN.lower(), HARMUGSTAHL_CHEST_LIGHT_ID)))
+    if (not light or light.pi != last.index or light.flags or not light.ctx[1] or
+            last.gid(light.ctx[1]) != HARMUGSTAHL or light.ctx[2] != 9):
+        fails.append('the Harmugstahl chest candlelight is not in the final room')
+    else:
+        fields = dict(subrecords(last.data(light)))
+        base = struct.unpack('<I', fields[b'NAME'])[0]
+        if last.gid(base) != HARMUGSTAHL_CHEST_LIGHT or last.data(light) != harmugstahl_light_ref(base, chest_light_pos):
+            fails.append('the Harmugstahl candlelight has the wrong base or position')
     model = source_win.get((b'DOOR', HALL_DOOR_MODEL))
     for row in hall_doors:
         base = win.get((b'ACTI', ref_key(row['base'])))
