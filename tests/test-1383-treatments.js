@@ -620,15 +620,15 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     r.give(me, 'bandage', 3);
     let line = r.H.panel(me, []);
     let v = r.view(me);
-    yes('nothing after /treat opens your own panel: open, for you, with six rows in the page\'s order',
+    yes('a bleeding cut opens the self panel with only its applicable treatment rows',
         line === '' && v && v.open && v.target === 'me' && v.who === '' &&
-        v.rows.map(function (x) { return x.id; }).join() === 'cloth,bandage,splint,poultice,remedy,set' &&
+        v.rows.map(function (x) { return x.id; }).join() === 'cloth,bandage,poultice,remedy' &&
         v.lines.indexOf('Bleeding') !== -1);
     const byId = {};
     v.rows.forEach(function (x) { byId[x.id] = x; });
     yes('each row says whether it can be done and why not, and how many you carry',
-        byId.cloth.can && byId.bandage.can && byId.bandage.count === 3 && !byId.splint.can &&
-        /no broken bone/.test(byId.splint.why) && byId.cloth.count === -1 && !byId.set.can);
+        byId.cloth.can && byId.bandage.can && byId.bandage.count === 3 && !byId.poultice.can &&
+        /no poultice/.test(byId.poultice.why) && byId.cloth.count === -1);
     const at = v.at;
     line = r.H.panel(me, ['me', 'bandage']);
     v = r.view(me);
@@ -646,6 +646,17 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     line = r.H.panel(me, [you.toString(16)]);
     yes('somebody walked away is not opened', /Stand closer/.test(line) && r.view(me).at === before);
     yes('a name nobody answers to is refused', /Nobody here/.test(r.H.panel(me, ['zz'])));
+  }
+  {
+    const r = rig();
+    const me = r.person(0x20, 'Ysolda');
+    const you = r.person(0x21, 'Hulda');
+    r.H.panel(me, [you.toString(16)]);
+    yes('a healthy character has no wound actions for another character', r.view(me).rows.length === 0 && !r.H.careOf(you));
+    r.H.wound(you, 'break', 'arm', r.clock.now);
+    r.H.panel(me, [you.toString(16)]);
+    yes('a broken arm shows only splint and set for somebody else',
+        r.view(me).rows.map((row) => row.id).join() === 'splint,set' && r.H.careOf(you));
   }
   {
     const r = rig();
