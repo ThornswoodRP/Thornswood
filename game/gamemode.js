@@ -54561,7 +54561,11 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
 });
 
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused drop into an allowed one.
+    try { say(actorId, 'This item cannot be dropped. It stays in your pack.'); } catch (e) { }
+    return false;
+  }
   // The pair locked on a prisoner's wrists is not dropped (#2573).
   var cuffsDrop = globalThis.__thornswoodCuffs;
   if (cuffsDrop && !cuffsDrop.mayLetGo(actorId, baseId, count)) { return false; }
