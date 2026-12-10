@@ -8,6 +8,7 @@ using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -444,15 +445,6 @@ namespace Thornswood
             // same config this launcher is using, without reaching in here.
             try { Discord.UseConfig(cfg); } catch (Exception ex) { Swallow.Note("Shell.Run", ex); }
 
-            // Logs from a session that ended without sending them, sent now.
-            // On a pool thread so nothing waits on the site, and BEFORE Play
-            // can be pressed, because the game truncates its own logs under
-            // Data\Platform at every game start and after that there is
-            // nothing left to send. A crash that took the launcher down with
-            // it is exactly the session somebody wants to read afterwards,
-            // and it was the one that was always lost.
-            try { ThreadPool.QueueUserWorkItem(delegate { try { Discord.SendPendingLogs(); } catch (Exception ex) { Swallow.Note("Shell.Run", ex); } }); } catch (Exception ex) { Swallow.Note("Shell.Run", ex); }
-
             // The client settings file, made here if this install has none.
             // Nothing ships it, the client does not create it, and without it
             // a character cannot be chosen. From startup, so the log says so
@@ -466,9 +458,10 @@ namespace Thornswood
             // SkyrimPlatform while it is loading them. So the session is picked
             // up where it was, and the two second tick does all of it properly
             // once the game has actually closed.
-            playing = Checks.GameRunning();
+            playing = Checks.GameStillRunning();
             if (playing)
             {
+                Discord.ResumePendingSession();
                 // Only the part of the session this launcher can see is
                 // counted. Stats.StartedPlaying already ran in the instance
                 // that started the game, so it is not run again here.
@@ -482,6 +475,10 @@ namespace Thornswood
             }
             else
             {
+                // Recover logs from an ended game before a new game can
+                // truncate them. A running game sends its final logs at close.
+                sessionLogCapture = Task.Run(() => Discord.CapturePendingLogs());
+                Begin(SendCapturedSessionLogs(sessionLogCapture));
                 if (Swap.Restore()) Log("Cleaned up a redirect left behind by a crash.");
                 Keep.TakeNote();
             }
@@ -2680,130 +2677,141 @@ namespace Thornswood
                     PollChoice();
                     return;
                 }
-                playing = false;
-                Voice.GameEnded();
-                MusicDecide();
-                headerVideoDecide();
-                GalleryDecide();
-                // The log upload can use an exception exit even if Crash Logger did not write a report.
-                string exceptionExit = Checks.TakeSkyrimExceptionExit();
-                if (exceptionExit.Length > 0) LogOnly(exceptionExit);
-                try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
-                try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
-                Keep.TakeNote();
-                Swap.Restore();
-                {
-                    int parked = Keep.Unpark();
-                    if (parked > 0) Log("Put back " + parked + " parked " + (parked == 1 ? "plugin" : "plugins") + " from another server or build now that " + cfg.BuildName + " has closed.");
-                }
-                Stats.StoppedPlaying(Stopwatch.GetElapsedTime(playStartedAt));
-                // The other end of the session for the site's log: how long it
-                // ran, who was played, and why it stopped (a quit: the launcher
-                // closes no game for an update since #5608). Off this thread and wrapped: the game has already closed and
-                // nothing here is worth a wait on a network.
-                double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
-                int playedAs = chosenId;
-                // Against the character, not just the install. Skyrim keeps its
-                // own play time inside the save, and under SkyMP the character
-                // is a change form on the server with no save here at all, so
-                // the launcher is the only thing in a position to count, and
-                // the site keeps the count with the account (#5938). The
-                // character is whoever the menu's choice file named this
-                // session; 0 when it never did, and then nothing is counted.
-                // Since its pick, when Change character came first (#3128).
-                TimeSpan counted = Stopwatch.GetElapsedTime(PlayCountedFrom());
+                FinishGameSession();
+            };
+            timer.Start();
+        }
+
+        // Called on the window thread by the timer or when Play clears the prior game.
+        static void FinishGameSession()
+        {
+            if (!playing) return;
+            playing = false;
+            Voice.GameEnded();
+            MusicDecide();
+            headerVideoDecide();
+            GalleryDecide();
+            // The log upload can use an exception exit even if Crash Logger did not write a report.
+            string exceptionExit = Checks.TakeSkyrimExceptionExit();
+            if (exceptionExit.Length > 0) LogOnly(exceptionExit);
+            try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
+            try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
+            Keep.TakeNote();
+            Swap.Restore();
+            {
+                int parked = Keep.Unpark();
+                if (parked > 0) Log("Put back " + parked + " parked " + (parked == 1 ? "plugin" : "plugins") + " from another server or build now that " + cfg.BuildName + " has closed.");
+            }
+            Stats.StoppedPlaying(Stopwatch.GetElapsedTime(playStartedAt));
+            // The other end of the session for the site's log: how long it
+            // ran, who was played, and why it stopped (a quit: the launcher
+            // closes no game for an update since #5608). Off this thread and wrapped: the game has already closed and
+            // nothing here is worth a wait on a network.
+            double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
+            int playedAs = chosenId;
+            string endBody = Discord.SessionEndBody(playedAs, ranFor, "quit");
+            string endedSession = Discord.SessionId;
+            Task<Action> capture = Task.Run(() => Discord.CaptureSessionLogs(endedSession));
+            sessionLogCapture = capture;
+            // Against the character, not just the install. Skyrim keeps its
+            // own play time inside the save, and under SkyMP the character
+            // is a change form on the server with no save here at all, so
+            // the launcher is the only thing in a position to count, and
+            // the site keeps the count with the account (#5938). The
+            // character is whoever the menu's choice file named this
+            // session; 0 when it never did, and then nothing is counted.
+            // Since its pick, when Change character came first (#3128).
+            TimeSpan counted = Stopwatch.GetElapsedTime(PlayCountedFrom());
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { Chars.AddPlaytime(playedAs, counted); }
+                catch (Exception ex) { PresenceLog("Could not add the play time of character " + playedAs + ": " + Failure.Say("Shell, play time of " + playedAs, ex, "thornswood.net")); }
+                // The settings as the game left them, to the Discord
+                // account that keeps them (#5939).
+                try { YourSettings.SendBack(); }
+                catch (Exception ex) { PresenceLog("Your settings were not sent to your Discord account: " + Failure.Say("Shell, sending settings", ex, "thornswood.net")); }
+                try { Discord.SessionEnd(endBody); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
+                // Then the logs, on the same thread so they go after the
+                // row they attach to exists. This is the only moment they
+                // can be collected: the game truncates its own logs under
+                // Data\Platform at every game start, so anything not taken
+                // now is gone. Until 22 September every report began by
+                // asking the person to go and find four files themselves.
+                Begin(SendCapturedSessionLogs(capture));
+            });
+            BuildStatRow();
+            btnPlay.Content = "PLAY";
+            btnQuitGame.IsVisible = false;
+            gameClosedAt = Stopwatch.GetTimestamp();
+            Log("Game closed after " + (int)Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes + " minutes. Your Windows Skyrim folders are back to normal.");
+            {
+                // Where the crash log is, and the snapshot when the
+                // person turned snapshots on (#2626). A snapshot is shown
+                // with its size and they are asked whether to keep it,
+                // since it can be 9 GB or more.
+                // What Crash Logger was told at Play, not the box as it is
+                // now, and off the window's thread: moving a 9 GB
+                // snapshot to a folder on another drive is a copy that
+                // takes minutes.
+                bool keptAtPlay = CrashDump.AppliedAtPlay;
+                string keptIn = CrashDump.KeptIn(cfg);
+                DateTime crashSince = playStartedUtc;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { Chars.AddPlaytime(playedAs, counted); }
-                    catch (Exception ex) { PresenceLog("Could not add the play time of character " + playedAs + ": " + Failure.Say("Shell, play time of " + playedAs, ex, "thornswood.net")); }
-                    // The settings as the game left them, to the Discord
-                    // account that keeps them (#5939).
-                    try { YourSettings.SendBack(); }
-                    catch (Exception ex) { PresenceLog("Your settings were not sent to your Discord account: " + Failure.Say("Shell, sending settings", ex, "thornswood.net")); }
-                    try { Discord.SessionEnd(playedAs, ranFor, "quit"); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
-                    // Then the logs, on the same thread so they go after the
-                    // row they attach to exists. This is the only moment they
-                    // can be collected: the game truncates its own logs under
-                    // Data\Platform at every game start, so anything not taken
-                    // now is gone. Until 22 September every report began by
-                    // asking the person to go and find four files themselves.
-                    try { Discord.SessionLogs(); } catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
-                });
-                BuildStatRow();
-                btnPlay.Content = "PLAY";
-                btnQuitGame.IsVisible = false;
-                gameClosedAt = Stopwatch.GetTimestamp();
-                Log("Game closed after " + (int)Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes + " minutes. Your Windows Skyrim folders are back to normal.");
-                {
-                    // Where the crash log is, and the snapshot when the
-                    // person turned snapshots on (#2626). A snapshot is shown
-                    // with its size and they are asked whether to keep it,
-                    // since it can be 9 GB or more.
-                    // What Crash Logger was told at Play, not the box as it is
-                    // now, and off the window's thread: moving a 9 GB
-                    // snapshot to a folder on another drive is a copy that
-                    // takes minutes.
-                    bool keptAtPlay = CrashDump.AppliedAtPlay;
-                    string keptIn = CrashDump.KeptIn(cfg);
-                    DateTime crashSince = playStartedUtc;
-                    ThreadPool.QueueUserWorkItem(delegate
-                    {
-                        string snapshot = null, crashed = null;
-                        try { crashed = CrashDump.AfterSession(crashSince, keptAtPlay, keptIn, out snapshot); }
-                        catch (Exception ex) { Swallow.Note("Shell.Wire, crash snapshot", ex); }
-                        try
-                        {
-                            Dispatcher.UIThread.Post(new Action(delegate
-                            {
-                                if (crashed != null) Log(crashed);
-                                if (snapshot != null) AskKeepSnapshot(snapshot, keptIn);
-                            }));
-                        }
-                        catch (Exception ex) { Swallow.Note("Shell.Wire, crash snapshot", ex); }
-                    });
-                }
-
-                // The one failure that looks like everything else: a session
-                // that ran the wrong Skyrim. Nothing else in here can be trusted
-                // if this is wrong, so it is checked first and said plainly.
-                string ranFrom = Checks.LastRunFrom();
-                if (ranFrom.Length > 0 && !Checks.RanFromBuild())
-                    Log("That session ran Skyrim from " + ranFrom + ", not this build, so none of the mod list was in play.");
-
-                // Skyrim rewrites the plugin list every time it runs, and it has
-                // been known to drop entries. Better to say so the moment it
-                // happens than to let it turn up as a refused connect later.
-                // Off the window's thread, because Run now asks the server for
-                // its manifest and the server is often mid restart at exactly
-                // this moment, after an update.
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    int broke = 0;
-                    try { foreach (Issue i in Verify.Run(cfg)) if (i.Blocking) broke++; } catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
-                    if (broke == 0) return;
+                    string snapshot = null, crashed = null;
+                    try { crashed = CrashDump.AfterSession(crashSince, keptAtPlay, keptIn, out snapshot); }
+                    catch (Exception ex) { Swallow.Note("Shell.Wire, crash snapshot", ex); }
                     try
                     {
                         Dispatcher.UIThread.Post(new Action(delegate
                         {
-                            Log("Skyrim changed your plugin list on the way out, " + broke +
-                                (broke == 1 ? " problem" : " problems") + ". Mods, then Fix.");
+                            if (crashed != null) Log(crashed);
+                            if (snapshot != null) AskKeepSnapshot(snapshot, keptIn);
                         }));
                     }
-                    catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
+                    catch (Exception ex) { Swallow.Note("Shell.Wire, crash snapshot", ex); }
                 });
+            }
 
-                DrawStatus();
-                win.WindowState = WindowState.Normal;
-                win.Activate();
+            // The one failure that looks like everything else: a session
+            // that ran the wrong Skyrim. Nothing else in here can be trusted
+            // if this is wrong, so it is checked first and said plainly.
+            string ranFrom = Checks.LastRunFrom();
+            if (ranFrom.Length > 0 && !Checks.RanFromBuild())
+                Log("That session ran Skyrim from " + ranFrom + ", not this build, so none of the mod list was in play.");
 
-                // A launcher update found while the game ran waited for it
-                // (the half hourly check skips a session). The check's answer
-                // takes it now when automatic updates are on (UpdateBySelf,
-                // #3202), as it takes any update it finds; LauncherCheckDue
-                // keeps it from asking GitHub again so soon after the last.
-                ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(false); });
-            };
-            timer.Start();
+            // Skyrim rewrites the plugin list every time it runs, and it has
+            // been known to drop entries. Better to say so the moment it
+            // happens than to let it turn up as a refused connect later.
+            // Off the window's thread, because Run now asks the server for
+            // its manifest and the server is often mid restart at exactly
+            // this moment, after an update.
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                int broke = 0;
+                try { foreach (Issue i in Verify.Run(cfg)) if (i.Blocking) broke++; } catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
+                if (broke == 0) return;
+                try
+                {
+                    Dispatcher.UIThread.Post(new Action(delegate
+                    {
+                        Log("Skyrim changed your plugin list on the way out, " + broke +
+                            (broke == 1 ? " problem" : " problems") + ". Mods, then Fix.");
+                    }));
+                }
+                catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
+            });
+
+            DrawStatus();
+            win.WindowState = WindowState.Normal;
+            win.Activate();
+
+            // A launcher update found while the game ran waited for it
+            // (the half hourly check skips a session). The check's answer
+            // takes it now when automatic updates are on (UpdateBySelf,
+            // #3202), as it takes any update it finds; LauncherCheckDue
+            // keeps it from asking GitHub again so soon after the last.
+            ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(false); });
         }
 
         /// <summary>
