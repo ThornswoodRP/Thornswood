@@ -398,6 +398,8 @@ WINDHELM_THRONE_REF = ('skyrim.esm', 0x094124)
 PALACE_OF_THE_KINGS = ('skyrim.esm', 0x01677C)
 FURNITURE_FORCE_3RD_PERSON = ('skyrim.esm', 0x0A56D8)
 HALL_DOOR_SCALE = 0.53
+PLAYABLE_RIEKLING_RACES = (('playable rieklings.esp', 0x19F47), ('playable rieklings.esp', 0xA6746))
+PASSIVE_SPELL = 4  # SPEL SPIT spell type
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
 RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
@@ -1857,19 +1859,47 @@ def ref_holds(plugins, win, planned=None, rooms=None):
     return place
 
 
-def color_overrides(variants, plugins, rn, strings):
+def racial_starting_spells(races, wins, plugins):
+    removed = {}
+    for race in races:
+        source = plugins[race.pi]
+        dropped = set()
+        for tag, value in subrecords(source.data(race)):
+            if tag != b'SPLO':
+                continue
+            spell = source.gid(struct.unpack('<I', value)[0])
+            record = wins.get((b'SPEL', spell))
+            spell_data = dict(subrecords(plugins[record.pi].data(record))).get(b'SPIT') if record else None
+            if not spell_data or len(spell_data) < 12:
+                raise SystemExit(f'STOP. Playable race {race.fid:x} has an unreadable starting spell {spell}.')
+            if struct.unpack_from('<I', spell_data, 8)[0] != PASSIVE_SPELL:
+                dropped.add(spell)
+        removed[source.gid(race.fid)] = dropped
+    return removed
+
+
+def drop_starting_spells(pairs, source, removed):
+    kept = [(tag, value) for tag, value in pairs if tag != b'SPLO' or
+            source.gid(struct.unpack('<I', value)[0]) not in removed]
+    count = sum(tag == b'SPLO' for tag, _ in kept)
+    return [(tag, struct.pack('<I', count) if tag == b'SPCT' else value) for tag, value in kept]
+
+
+def color_overrides(variants, race_spells, rieklings, plugins, rn, strings):
     races, eyes = variants
     hair = [rn.gid((character_colors.CONTENT, fid)) for fid, *_ in character_colors.HAIR_COLORS]
     scales = [(rn.gid((character_colors.CONTENT, fid)), character_colors.SCALE_PRESET_START + i,
                character_colors.SCALE_STRENGTH) for i, (fid, *_) in enumerate(character_colors.SCALE_COLORS)]
-    for entry, argonian in races:
+    for entry, argonian in races + [(race, False) for race in rieklings]:
         src = plugins[entry.pi]
         what = '%s RACE 0x%08X' % (src.name, entry.fid)
-        pairs = copy_record(src, entry, rn, strings, what)
-        try:
-            pairs = character_colors.add_palette(pairs, hair, scales if argonian else [])
-        except ValueError as error:
-            raise SystemExit(f'STOP. {what}: {error}. Nothing was written.') from error
+        raw = drop_starting_spells(subrecords(src.data(entry)), src, race_spells[src.gid(entry.fid)])
+        pairs = copy_record(src, entry, rn, strings, what, raw)
+        if entry not in rieklings:
+            try:
+                pairs = character_colors.add_palette(pairs, hair, scales if argonian else [])
+            except ValueError as error:
+                raise SystemExit(f'STOP. {what}: {error}. Nothing was written.') from error
         yield entry.tag, (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(pairs), entry)
     for entry in eyes:
         src = plugins[entry.pi]
@@ -2031,6 +2061,11 @@ def build(data_dir, tables_dir=None):
         return tables[key]
 
     colors = color_variants(plugins, policy)
+    race_records = winners(plugins, {b'RACE', b'SPEL'})
+    rieklings = [race_records.get((b'RACE', identity)) for identity in PLAYABLE_RIEKLING_RACES]
+    if any(race is None or race.flags & DELETED for race in rieklings):
+        raise SystemExit('STOP. Both playable Riekling races are needed. Nothing was written.')
+    starting_spells = racial_starting_spells([race for race, _ in colors[0]] + rieklings, race_records, plugins)
     hall_doors = hall_door_plan()
     hall_cell = win.get((b'CELL', HALL))
     hall_model = win.get((b'DOOR', HALL_DOOR_MODEL))
@@ -2629,7 +2664,7 @@ def build(data_dir, tables_dir=None):
             out['new'].append((rn.own(ref_key_[1]), 0, hall_door_ref(row, base), hall_cell, HALL))
         candlelight = harmugstahl_light_ref(rn.gid(HARMUGSTAHL_CHEST_LIGHT), chest_light_pos)
         out['new'].append((rn.own(HARMUGSTAHL_CHEST_LIGHT_ID), 0, candlelight, chest_light_cell, HARMUGSTAHL))
-        for tag, row in color_overrides(colors, plugins, rn, strings):
+        for tag, row in color_overrides(colors, starting_spells, rieklings, plugins, rn, strings):
             out[tag.decode('ascii').lower()].append(row)
         for e, pairs, what in foods:
             src = plugins[e.pi]
@@ -2979,6 +3014,8 @@ def build(data_dir, tables_dir=None):
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
         'pos': list(chest_light_pos),
     }
+    manifest['removedRaceSpells'] = {desc_of(race, canon): sorted(desc_of(spell, canon) for spell in dropped)
+                                     for race, dropped in starting_spells.items()}
     # The recipe each machine builds the plugin from (#2791): its bytes, how
     # many plugins and string tables it reads, and how much of the plugin
     # it writes as Thornswood's own (headers, renumbered form ids, the
@@ -3601,6 +3638,20 @@ def verify(data_dir, plugin_bytes, manifest):
     blocked = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
     perks_off = perk_recipes_copied(policy)
     fails = []
+    source_races = winners(source_plugins, {b'RACE', b'SPEL'})
+    final_races = {(last.gid(race.fid)): race for race in last.walk({b'RACE'})}
+    playable = [('skyrim.esm', fid) for fid in character_colors.PLAYABLE_RACES] + list(PLAYABLE_RIEKLING_RACES)
+    race_spells = racial_starting_spells([source_races[(b'RACE', race)] for race in playable], source_races, source_plugins)
+    for race in playable:
+        before = source_races[(b'RACE', race)]
+        source = source_plugins[before.pi]
+        kept = drop_starting_spells(subrecords(source.data(before)), source, race_spells[race])
+        allowed = [source.gid(struct.unpack('<I', value)[0]) for tag, value in kept if tag == b'SPLO']
+        after = final_races.get(race)
+        actual = [last.gid(struct.unpack('<I', value)[0]) for tag, value in subrecords(last.data(after))
+                  if tag == b'SPLO'] if after else None
+        if actual != allowed:
+            fails.append(f'Playable race {race} does not retain exactly its passive traits')
     hall_doors = hall_door_plan()
     if manifest.get('hallDoors') != hall_doors:
         fails.append('the Creation Hall door manifest differs from the town plan')
@@ -3674,8 +3725,10 @@ def verify(data_dir, plugin_bytes, manifest):
                                            subrecords, vmad_parse, rn))
     colors = color_variants(source_plugins, policy)
     final_colors = {(e.tag, e.fid): e for e in last.walk({b'RACE', b'HDPT'})}
+    rieklings = [source_races[(b'RACE', race)] for race in PLAYABLE_RIEKLING_RACES]
     for tag, (fid, flags, data, _) in color_overrides(
-            colors, source_plugins, rn, lambda src, kind: string_table(data_dir, src.name, kind)):
+            colors, race_spells, rieklings, source_plugins, rn,
+            lambda src, kind: string_table(data_dir, src.name, kind)):
         entry = final_colors.get((tag, fid))
         if entry is None or entry.flags != flags or last.data(entry) != data:
             fails.append('%s 0x%08X has no correct character color override' % (tag.decode(), fid))
