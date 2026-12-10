@@ -93,6 +93,15 @@ function rig(opts) {
     BYDOOR, NAME, DATA, opts.globals || {},
     function (desc) { return opts.noDoors ? 0 : 1; },
     {
+      // Every door is id 1, paired with id 2, whose teleport carries the spot
+      // in front of door 1 (#8306).
+      lookupEspmRecordById: function (id) {
+        const v = new DataView(new ArrayBuffer(32));
+        v.setUint32(0, id === 1 ? 2 : 1, true);
+        if (id === 2) { v.setFloat32(4, 10, true); v.setFloat32(8, 120, true); v.setFloat32(12, 30, true); }
+        return { record: { type: 'REFR', fields: [{ type: 'XTEL', data: new Uint8Array(v.buffer) }] },
+                 toGlobalRecordId: function (x) { return x; } };
+      },
       get: function (id, key) {
         if (key === 'pos') { return [10, 20, 30]; }
         // The door's own cell: the building itself for an inside door, a
