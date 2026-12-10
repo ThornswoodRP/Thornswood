@@ -4171,6 +4171,8 @@
   }));
 
   const CONSOLE_MENUS = ['Console Native UI Menu', 'Console'];
+  const consoleBlockedNatively = typeof sp.blockConsoleMenus === 'function' &&
+    sp.blockConsoleMenus();
   let consoleSince = 0;
   /*
     SAY IT ON THE SCREEN, NOT ONLY IN A LOG ON THE VPS.
@@ -4607,6 +4609,8 @@
   }));
 
   sp.on('update', guard('console', () => {
+    // Older native builds still need the menu-close fallback.
+    if (consoleBlockedNatively) { return; }
     let open = '';
     // Every frame, since this is the console's gate: each of its two menus
     // once (#4478 counts them on the frame line).
