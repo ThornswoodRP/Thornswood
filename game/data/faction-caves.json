@@ -1,0 +1,4 @@
+{
+  "note": "Only caves expressly designated for faction use belong here. Key each designated interior cell by its lowercase plugin descriptor and give the decision reference as the value. Specific designations are tracked in #8614.",
+  "cells": {}
+}

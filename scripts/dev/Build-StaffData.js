@@ -40,7 +40,7 @@ const GAMEMODE = path.join(ROOT, 'game', 'gamemode');
 // carries it. merchant-traders.json is (#5137): that bundle carries the traders
 // only inside MERCHANT_TRADING, for its own install, and first steps reads them
 // at load to find the start town's Cook, so on a server it found nothing.
-const FILES = ['furniture.json', 'merchant-traders.json', 'property-word.json', 'thalmor-patrols.json'];
+const FILES = ['faction-caves.json', 'furniture.json', 'merchant-traders.json', 'property-word.json', 'thalmor-patrols.json'];
 const LINE = /^const STAFF_DATA = .*;$/m;
 
 function read(name) {

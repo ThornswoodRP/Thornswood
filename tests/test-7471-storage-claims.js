@@ -27,7 +27,7 @@ const path = require('path');
 const vm = require('vm');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
-const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
+const gm = read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'));
 const skills = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-skills.js'));
 const front = read(path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'));
 let pass = 0, fail = 0;
@@ -69,6 +69,15 @@ const INN = '133c7:Skyrim.esm';        // the Sleeping Giant, held by nobody
 const DOOR = 'a1b2:Skyrim.esm';
 const STREET = '3c:Skyrim.esm';
 const CAVE = '1382e:skyrim.esm';       // a dungeon by the dungeon loot table's own row
+// Actual interior cells from the dungeon tiers and the NPC location records.
+const TEMPLE = '371de:Skyrim.esm';
+const FOLGUNTHUR = '15280:Skyrim.esm';
+const KILKREATH = '4624f:Skyrim.esm';
+const CATACOMBS = '15255:Skyrim.esm'; // authored dungeon habitat, no loot tier
+const FACTION_CAVE = '1a000:Skyrim.esm'; // fixture only, not a live designation
+const entrances = { 'a101:Skyrim.esm': TEMPLE, 'a102:Skyrim.esm': FOLGUNTHUR,
+                    'a103:Skyrim.esm': KILKREATH, 'a104:Skyrim.esm': FACTION_CAVE,
+                    'a105:Skyrim.esm': INN };
 const CHEST_BASE = 'c0de:Skyrim.esm';
 const BARREL_BASE = 'c0df:Skyrim.esm';
 const ROCK_BASE = 'c0e0:Skyrim.esm';
@@ -119,6 +128,13 @@ refs[INN_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: INN, pos: [100, 0, 0]
 refs[INN_BARREL] = { baseDesc: BARREL_BASE, worldOrCellDesc: INN, pos: [0, 100, 0] };
 refs[HOUSE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: HOUSE, pos: [100, 0, 0] };
 refs[CAVE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: CAVE, pos: [100, 0, 0] };
+const PICKED_CHEST = 0x00101006;
+refs[PICKED_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: CATACOMBS, pos: [100, 0, 0], isLocked: true };
+let doorX = 0;
+for (const door of Object.keys(entrances)) {
+  refs[idOf(door)] = { worldOrCellDesc: STREET, pos: [doorX, 0, 0] };
+  doorX += 5000;
+}
 refs[SET_DOWN] = { baseDesc: CHEST_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
 refs[ROCK] = { baseDesc: ROCK_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
 const told = [];
@@ -146,7 +162,17 @@ function makeBlock() {
   box = {
     console: { log: function () { } },
     require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
-    BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
+    BUILDING_BY_DOOR: { [DOOR]: HOUSE, ...entrances },
+    BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant',
+      [TEMPLE]: 'Bleak Falls Temple', [FOLGUNTHUR]: 'Folgunthur', [KILKREATH]: 'Kilkreath Ruins',
+      [CATACOMBS]: 'Kilkreath Catacombs', [FACTION_CAVE]: 'Faction Cave' },
+    NPC_POPULATION_DATA: { keep: [[null, null, CATACOMBS, null, null, null, 'enemy', 'dungeon']] },
+    STAFF_DATA: { 'faction-caves.json': { cells: { [FACTION_CAVE.toLowerCase()]: 'Fixture designation' } } },
+    table: function (name) {
+      if (name === 'BUILDING_HOLD') return { [HOUSE]: 'whiterun', [INN]: 'whiterun' };
+      if (/^(JAIL_(DOOR|NAME|SHUT|BUILDING|KEY)|WOODWORKING_BENCH(_BASE|ES)|STATIONS_THE_SERVER_STANDS)$/.test(name)) return {};
+      throw new Error('Unexpected property table: ' + name);
+    },
     WAY_OUT: {}, BENCH_BY_BASE: {},
     ITEM_NAMES: {}, idOf: idOf,
     kindIsContainer: function (base) { return base === CHEST_BASE || base === BARREL_BASE; },
@@ -160,7 +186,11 @@ function makeBlock() {
     __thornswoodIsStaff: function (pid) { return pid === STAFF.pid; },
     __thornswoodToProfile: function (pid, line) { told.push({ pid: pid, line: line }); },
     __thornswoodCharacter: { stateOf: function () { return {}; }, writeState: function () { } },
-    __thornswoodDungeonLoot: { tierOf: function (cell) { return String(cell).toLowerCase() === CAVE ? 1 : 0; } },
+    __thornswoodDungeonLoot: { tierOf: function (cell) {
+      return [CAVE, TEMPLE, FOLGUNTHUR, KILKREATH, FACTION_CAVE].some(function (d) {
+        return d.toLowerCase() === String(cell).toLowerCase();
+      }) ? 1 : 0;
+    } },
     __thornswoodPlaceName: function (cell) { return cell === STREET ? 'Riverwood, Whiterun Hold' : ''; },
     __thornswoodFarming: {
       farmOf: function (pid) { return farm.held[pid] ? { days: 14, reach: 1500 } : null; },
@@ -234,6 +264,30 @@ yes('A10 and Alice is told it is hers already (' + heard(say(ALICE, '/storage cl
     /which you hold/.test(lines[lines.length - 1]));
 refs[BOB.a].worldOrCellDesc = INN;
 refs[ALICE.a].worldOrCellDesc = INN;
+
+// #8547: look and press the lock key at each entrance, including a direct ask.
+let index = 0;
+for (const [door, cell] of Object.entries(entrances)) {
+  const who = cell === INN ? STAFF : BOB;
+  const raw = idOf(door).toString(16);
+  refs[who.a].worldOrCellDesc = STREET;
+  refs[who.a].pos = [5000 * index++, 0, 0];
+  say(who, '/doorlook ' + raw);
+  const eligible = cell === FACTION_CAVE || cell === INN;
+  yes(cell + ' offers Claim only if eligible', (refs[who.a].thornswoodDoorLine || {}).x === (eligible ? 'claim' : ''));
+  say(who, '/claim ' + raw);
+  yes(cell + ' writes a claim only if eligible', !!W.holderOf(cell) === eligible);
+  if (W.holderOf(cell)) say(who, '/giveup property ' + cell);
+}
+refs[BOB.a].worldOrCellDesc = CATACOMBS;
+refs[BOB.a].pos = [0, 0, 0];
+refs[PICKED_CHEST].isLocked = false; // The server sees the chest after Skyrim unlocks it.
+yes('An unlocked chest in an untiered dungeon room offers no claim', !lineFor(BOB, PICKED_CHEST).x);
+yes('The lock key refuses that chest and writes no storage claim',
+    /dungeon/.test(say(BOB, '/storage claim ' + PICKED_CHEST.toString(16))) && Object.keys(W.storage()).length === 0);
+yes('Property does not block another person from opening the picked chest', opened(ALICE, PICKED_CHEST) === '');
+if (Object.keys(W.storage()).length) say(BOB, '/giveup storage ' + PICKED_CHEST.toString(16) + ':Skyrim.esm');
+refs[BOB.a].worldOrCellDesc = INN;
 
 // ------------------------------------------------- B. Bob claims the inn's chest
 let said = heard(say(BOB, '/storage claim ' + INN_CHEST.toString(16)));

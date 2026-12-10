@@ -1213,6 +1213,34 @@
       ? BUILDING_NAME[building] : building;
   }
 
+  /* #8547: a door destination is not by itself permission to claim it.
+     Use the dungeon roster and authored interior habitats, not a name match
+     or the chosen difficulty. Faction caves require an explicit cell entry. */
+  var dungeonHabitats = null;
+  function publicDungeon(cell) {
+    if (!cell) return false;
+    var key = String(cell).toLowerCase();
+    var policy = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['faction-caves.json'];
+    if (policy && policy.cells && Object.prototype.hasOwnProperty.call(policy.cells, key)) return false;
+    var loot = g.__thornswoodDungeonLoot;
+    if (loot && typeof loot.tierOf === 'function' && loot.tierOf(key) > 0) return true;
+    if (!dungeonHabitats) {
+      dungeonHabitats = Object.create(null);
+      var interiors = new Set(Object.keys(BUILDING_NAME).map(function (desc) { return desc.toLowerCase(); }));
+      var data = typeof NPC_POPULATION_DATA !== 'undefined' ? NPC_POPULATION_DATA : null;
+      var rows = (data && data.keep) || [];
+      for (var i = 0; i < rows.length; i++) {
+        // keep[2] can also be a worldspace. Only add known interior cells.
+        var place = String(rows[i][2] || '').toLowerCase();
+        var habitat = rows[i][7];
+        if (interiors.has(place) && (habitat === 'dungeon' || habitat === 'cave' || habitat === 'sewer')) {
+          dungeonHabitats[place] = true;
+        }
+      }
+    }
+    return dungeonHabitats[key] === true;
+  }
+
   /** The building a door belongs to, or null when it is not a door we know. */
   function buildingOf(doorDesc) {
     return Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, doorDesc)
@@ -1636,7 +1664,7 @@
       if (!held) {
         var mayClaim = isCityEntrance(building)
           ? canClaimCityEntrance(profileId, building) : !ownClaimOf(profileId);
-        if (mayClaim) line.x = 'claim';
+        if (mayClaim && !publicDungeon(building)) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
         line.x = held.locked ? 'unlock' : 'lock';
@@ -1745,6 +1773,10 @@
 
   function claim(actorId, profileId, toProfile) {
     var building = here(actorId);
+    if (publicDungeon(building)) {
+      toProfile(profileId, 'This dungeon cannot be claimed.');
+      return true;
+    }
     if (!building) {
       toProfile(profileId, 'Open the door of the building you mean first. That is how ' +
                            'the server knows which one it is.');
@@ -1862,6 +1894,10 @@
   */
   function grant(parts, actorId, profileId, toProfile, cmd) {
     var building = here(actorId);
+    if (publicDungeon(building)) {
+      toProfile(profileId, 'This dungeon cannot be claimed.');
+      return true;
+    }
     if (!building) {
       toProfile(profileId, OFFICE_AT_DOOR);
       return true;
@@ -9801,11 +9837,8 @@
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
     }
-    var loot = g.__thornswoodDungeonLoot;
-    var tier = 0;
-    try { tier = (loot && typeof loot.tierOf === 'function') ? (Number(loot.tierOf(cell)) || 0) : 0; } catch (e) { tier = 0; }
-    if (tier > 0) {
-      out.why = 'A chest in a dungeon fills again for whoever comes next, so it is nobody\'s storage.';
+    if (publicDungeon(cell)) {
+      out.why = 'A chest in a public dungeon cannot be claimed as storage.';
       return out;
     }
     var crates = [g.__thornswoodTradeShips, g.__thornswoodTradeCarts];
@@ -10330,7 +10363,7 @@
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isCityEntrance(building) && (ours || staff)) {
+      if (!held && !publicDungeon(building) && !isCityEntrance(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
