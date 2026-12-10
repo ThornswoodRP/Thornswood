@@ -46,6 +46,7 @@ yes('S0 CHOPPING_BLOCKS, chopWood and mineOre are in the gamemode', !!blocksLine
 const BLOCKS = blocksLine ? new Function(blocksLine[0].replace(/^const CHOPPING_BLOCKS = /, 'return ').replace(/;$/, ''))() : [];
 // Three veins, one of them in a plugin this load order does not have.
 const ORES = { '1001:Skyrim.esm': { name: 'Iron Ore' }, '1002:Skyrim.esm': { name: 'Gold Ore' }, '9:Missing.esp': { name: 'Moon Ore' } };
+const CHARGEN = { hallDoors: { whiterun: { base: 'a57:Thornswood-Last.esp' } } };
 function idOf(desc) {
   const m = /^([0-9a-f]+):(.+)$/i.exec(desc);
   if (!m) { return 0; }
@@ -67,12 +68,12 @@ if (firstBlock && blocksLine) {
     sendCustomPacket: function (u, text) { sent.push({ u: u, packet: JSON.parse(text) }); }
   };
   const G = {};
-  const run = new Function('mp', 'idOf', 'CHOPPING_BLOCKS', 'ORES_BY_BASE', 'guard', 'log', 'globalThis', 'setInterval', 'clearInterval',
+  const run = new Function('mp', 'idOf', 'CHOPPING_BLOCKS', 'ORES_BY_BASE', 'CHARGEN', 'guard', 'log', 'globalThis', 'setInterval', 'clearInterval',
     firstBlock + '\nreturn globalThis.__thornswoodServerFirst;');
-  const api = run(mp, idOf, BLOCKS, ORES, function (n, f) { return f; }, function () { }, G,
+  const api = run(mp, idOf, BLOCKS, ORES, CHARGEN, function (n, f) { return f; }, function () { }, G,
     function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { });
-  const want = BLOCKS.map(idOf).filter(Boolean).concat([0x1001, 0x1002]);
-  yes('S1 the list is every chopping block and every vein that is loaded (' + (api && api.bases.length) + ')',
+  const want = BLOCKS.map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xa57]);
+  yes('S1 the list is every loaded chopping block, vein and hold door (' + (api && api.bases.length) + ')',
       !!api && api.bases.length === want.length && want.every(function (id) { return api.bases.indexOf(id) >= 0; }));
   yes('S1 and nothing from a plugin that is not loaded', !!api && api.bases.indexOf(0) < 0 && api.bases.indexOf(9) < 0);
   yes('S2 it is told on a timer, and nothing is sent at load', timers.length === 1 && sent.length === 0);
@@ -94,6 +95,10 @@ if (firstBlock && blocksLine) {
   timers[0].f();
   yes('S7 back after leaving is a connection of its own, and is sent it', sent.length === 4 && sent[3].u === 7);
 }
+
+const publishedBases = cut('(function publishServerBases() {', '\n})();\n');
+yes('The front plugin also learns to skip its extra activation for a hold door',
+    !!publishedBases && /CHARGEN\.hallDoors/.test(publishedBases));
 
 // ------------------------------------------------------------------ C
 if (chopWoodSrc) {
