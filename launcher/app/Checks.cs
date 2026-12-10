@@ -1263,11 +1263,70 @@ namespace Thornswood
         }
 
         static bool stillAskRefused;
+        static Process watchedSkyrim;
+        static string skyrimExceptionExit = "";
 
-        static readonly Watched<Process> inPlay = WatchProcesses(GameProcesses);
+        static readonly Watched<Process> inPlay = WatchProcesses(WatchGameProcesses, RememberSkyrimExit);
         static readonly Watched<Process> skyrimForVoice = WatchProcesses(() => GameProcesses(true));
 
-        static Watched<Process> WatchProcesses(Func<List<Process>> find)
+        public static string TakeSkyrimExceptionExit()
+        {
+            string result = skyrimExceptionExit;
+            skyrimExceptionExit = "";
+            return result;
+        }
+
+        static List<Process> WatchGameProcesses()
+        {
+            var processes = GameProcesses();
+            foreach (var process in processes)
+            {
+                try
+                {
+                    // A process with an unreadable path can keep files in use,
+                    // but it cannot establish a crash of this installation.
+                    if (string.Equals(process.ProcessName, "SkyrimSE", StringComparison.OrdinalIgnoreCase) && Where(process) == true)
+                    {
+                        watchedSkyrim = process;
+                        break;
+                    }
+                }
+                catch (Exception ex) { Swallow.Note("Checks.WatchGameProcesses, identify Skyrim", ex); }
+            }
+            return processes;
+        }
+
+        static string SkyrimExceptionExit(int status)
+        {
+            uint code = unchecked((uint)status);
+            switch (code)
+            {
+                case 0xC0000005: // STATUS_ACCESS_VIOLATION
+                case 0xC000001D: // STATUS_ILLEGAL_INSTRUCTION
+                case 0xC0000094: // STATUS_INTEGER_DIVIDE_BY_ZERO
+                case 0xC00000FD: // STATUS_STACK_OVERFLOW
+                case 0xC0000374: // STATUS_HEAP_CORRUPTION
+                case 0xC0000409: // STATUS_STACK_BUFFER_OVERRUN (also used for fast fail)
+                    return "Skyrim ended with Windows exception 0x" + code.ToString("X8") + ".";
+                default:
+                    return "";
+            }
+        }
+
+        static void RememberSkyrimExit(Process process)
+        {
+            if (!ReferenceEquals(process, watchedSkyrim)) return;
+            watchedSkyrim = null;
+            try
+            {
+                if (!process.HasExited) return;
+                string status = SkyrimExceptionExit(process.ExitCode);
+                if (status.Length > 0) skyrimExceptionExit = status;
+            }
+            catch (Exception ex) { Swallow.Note("Checks.GameStillRunning, exit status", ex); }
+        }
+
+        static Watched<Process> WatchProcesses(Func<List<Process>> find, Action<Process> rememberExit = null)
         {
             return new Watched<Process>(
             find,
@@ -1286,6 +1345,7 @@ namespace Thornswood
             },
             delegate (Process p)
             {
+                if (rememberExit != null) rememberExit(p);
                 try { p.Dispose(); } catch (Exception ex) { Swallow.Note("Checks.GameStillRunning, dispose", ex); }
             });
         }
