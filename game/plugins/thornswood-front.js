@@ -2776,10 +2776,32 @@
   let heldSince = 0;    // when the keyboard was handed over, for the hard cap
   let boxReady = false; // the page has said, once, that it has a chat box
 
+  // Connected play keeps these menus open without pausing the game.
+  // Suppress chat independently of CEF visibility so inventory kit hints still render.
+  const CHAT_GAME_MENUS = ['InventoryMenu', 'ContainerMenu', 'Lockpicking Menu'];
+  let chatGameMenuOpen = false;
+
+  function syncChatGameMenu(force) {
+    const open = CHAT_GAME_MENUS.some(function (name) {
+      try { return sp.Ui.isMenuOpen(name); } catch (e) { return false; }
+    });
+    if (!force && open === chatGameMenuOpen) { return; }
+    chatGameMenuOpen = open;
+    if (open) { wantTyping(false); }
+    T.js('if(window.thornswoodChat){window.thornswoodChat.setGameMenuOpen(' + open + ');}');
+  }
+
+  function chatGameMenuChanged(e) {
+    if (T.ready && e && CHAT_GAME_MENUS.includes(e.name)) { syncChatGameMenu(false); }
+  }
+
+  sp.on('menuOpen', guard('chat game menu open', chatGameMenuChanged));
+  sp.on('menuClose', guard('chat game menu close', chatGameMenuChanged));
+
   // prefill is typed into an empty box as it opens: '/' from the command key.
   function wantTyping(on, prefill) {
     if (on) {
-      if (claims.chat) return;
+      if (claims.chat || chatGameMenuOpen) return;
       const fill = JSON.stringify(String(prefill || ''));
 
       // Once the page has reported a box, the keyboard goes over immediately
@@ -7827,8 +7849,8 @@
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
   const characterNumberTags = {};
   const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
-  const CHARACTER_NUMBER_SIZE = 0.32;
-  const CHARACTER_NUMBER_OFFSET = 14;
+  const CHARACTER_NUMBER_SIZE_RATIO = 0.64;
+  const CHARACTER_NUMBER_GAP_PER_SIZE = 28;
   let tagParty = {};          // form id hex -> true: in your party (the server's party list)
   let tagHide = {};           // form id hex -> true: you hid their name (near list or party row h)
 
@@ -7877,16 +7899,24 @@
     // Use the parent's actual position so the number follows the name through
     // camera motion and uses the same line-of-sight and distance checks.
     const [x, nameY] = sp.getTextPos(textId);
-    if (!Number.isFinite(x) || !Number.isFinite(nameY)) {
+    const nameSize = sp.getTextSize(textId);
+    if (!Number.isFinite(x) || !Number.isFinite(nameY) || !(nameSize > 0)) {
       removeCharacterNumberTag(hex);
       return;
     }
-    const y = nameY + CHARACTER_NUMBER_OFFSET;
+    const size = nameSize * CHARACTER_NUMBER_SIZE_RATIO;
+    const y = nameY + Math.round(nameSize * CHARACTER_NUMBER_GAP_PER_SIZE);
     if (!tag) {
       const id = sp.createText(x, y, '#' + profileId, CHARACTER_NUMBER_COLOUR);
-      characterNumberTags[hex] = { id, parent: textId, profileId, x, y };
-      sp.setTextSize(id, CHARACTER_NUMBER_SIZE);
-    } else if (tag.x !== x || tag.y !== y) {
+      characterNumberTags[hex] = { id, parent: textId, profileId, x, y, size };
+      sp.setTextSize(id, size);
+      return;
+    }
+    if (tag.size !== size) {
+      sp.setTextSize(tag.id, size);
+      tag.size = size;
+    }
+    if (tag.x !== x || tag.y !== y) {
       sp.setTextPos(tag.id, x, y);
       tag.x = x;
       tag.y = y;
@@ -11287,6 +11317,7 @@
     }
 
     if (what === 'typing-on') {
+      if (chatGameMenuOpen) { return; }
       asked = 0;
       beat = Date.now();
       T.claimFocus('chat', true);
@@ -11309,6 +11340,7 @@
 
     if (what === 'chat is up') {
       boxReady = true;
+      syncChatGameMenu(true);
       log('chat box is ready, enter is immediate from here');
       return;
     }

@@ -29,7 +29,7 @@ const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
 const { NEWS } = require('./news');
 const newsPictures = require('../public/news-pictures');
 const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
-  loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal,
+  loginWait, publicApiWait, publicJson, reportFrom, reportLine, reportRefusal, devProblemStatus,
   reportTaken, requestAddr, trimInbox, turnstileOn, turnstilePasses } = require('./limits');
 const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
   listFiles } = require('./downloads');
@@ -942,7 +942,9 @@ async function handle(req, res) {
     const pid = Number(o.profileId) || 0;
     if (!kind || !(pid > 0)) return sendJson(res, 400, { error: 'no kind or no profile' });
     const key = 'game:' + (dev ? 'dev:' : '') + pid;
-    const no = reportRefusal(key, Date.now(), 'that profile');
+    const devProblem = dev && kind === 'problem';
+    const now = Date.now();
+    const no = devProblem ? null : reportRefusal(key, now, 'that profile');
     if (no) return send(res, 429, JSON.stringify({ error: no.error }), null, { 'Retry-After': String(no.wait) });
     // The same one line as the public form's (reportLine, #4953).
     const name = reportLine(o.name, 60) || 'Somebody';
@@ -950,6 +952,13 @@ async function handle(req, res) {
     if (kind === 'report' && !about) return sendJson(res, 400, { error: 'a report names somebody' });
     const said = String(o.said || '').trim().slice(0, kind === 'problem' ? 1000 : 300);
     if (kind === 'problem' && !said) return sendJson(res, 400, { error: 'a problem says what went wrong' });
+    const list = jsonFile(INBOX, []);
+    if (devProblem) {
+      const status = devProblemStatus(list, pid, said, now);
+      if (status.saved) return sendJson(res, 200, { ok: true });
+      if (status.wait) return send(res, 429, JSON.stringify({ error: status.error }), null,
+        { 'Retry-After': String(status.wait) });
+    }
     const cell = String(o.cell || '').slice(0, 120);
     const pos = (Array.isArray(o.pos) ? o.pos : []).slice(0, 3).map((n) => Math.round((Number(n) || 0) * 10) / 10);
     const aboutPid = Number(o.aboutProfileId) || 0;
@@ -962,9 +971,8 @@ async function handle(req, res) {
       const open = acct ? openSessionOf(sessionRows(), acct, dev ? 'dev' : 'main') : null;
       problem = { discordId: acct, session: open ? String(open.session) : '', server: dev ? 'dev' : 'main' };
     }
-    const list = jsonFile(INBOX, []);
     list.unshift(Object.assign({
-      id: 'i' + Date.now().toString(36) + crypto.randomBytes(2).toString('hex'),
+      id: 'i' + now.toString(36) + crypto.randomBytes(2).toString('hex'),
       kind,
       title: kind === 'help' ? (said || 'Asked for help and said nothing more') : said,
       about: kind === 'report' ? about : '',
@@ -979,14 +987,14 @@ async function handle(req, res) {
       profileId: pid,
       cell,
       pos,
-      at: Date.now(),
+      at: now,
       state: 'new',
       from: dev ? 'in game on the dev server' : 'in game'
     }, problem || {}));
     if (!putJson(INBOX, trimInbox(list))) {
       return sendJson(res, 500, { error: 'could not save' });
     }
-    reportTaken(key, Date.now());
+    if (!devProblem) reportTaken(key, Date.now());
     return sendJson(res, 200, { ok: true });
   }
 

@@ -368,6 +368,17 @@ function Get-ThornswoodBridgeTokenPath {
     return (Join-Path (Join-Path $HOME '.ssh') 'thornswood-box-token')
 }
 
+# Whether connect.js has a token to send from here, read the way it reads one:
+# THORNSWOOD_BOX_TOKEN, else the file THORNSWOOD_BOX_TOKEN_FILE names, else
+# .ssh\thornswood-box-token. Without one the bridge answers 401 to every ssh
+# from this machine (#5149).
+function Test-ThornswoodBridgeTokenHere {
+    if ([string]$env:THORNSWOOD_BOX_TOKEN) { return $true }
+    $file = [string]$env:THORNSWOOD_BOX_TOKEN_FILE
+    if (-not $file) { $file = Get-ThornswoodBridgeTokenPath }
+    return [bool](Test-Path -LiteralPath $file -PathType Leaf)
+}
+
 # What a token looks like: 32 random bytes as base64url, 43 characters.
 function Test-ThornswoodBridgeToken([string]$Token) {
     return ($Token -match '^[A-Za-z0-9_-]{40,}$')

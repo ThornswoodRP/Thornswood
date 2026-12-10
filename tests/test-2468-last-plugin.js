@@ -140,6 +140,20 @@ for (const row of (manifest.hallDoors || [])) {
 yesR('P8 the plugin owns exactly the measured seams and declared hall doors', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
 
+// #7468. The Palace of the Kings throne keeps its model and sitting markers.
+yesR('the Windhelm throne keeps its seat and drops only the camera keyword', () => {
+  const throne = recs['FURN:' + fidOf('10f636:Skyrim.esm')];
+  if (!throne || recs['REFR:' + fidOf('94124:Skyrim.esm')]) { return false; }
+  const fields = Object.fromEntries(throne.subs.map(({ t, b }) => [t, b]));
+  return fields.KSIZ?.readUInt32LE(0) === 2 && fields.KWDA?.length === 8 &&
+    fields.KWDA.readUInt32LE(0) === fidOf('6e9c7:Skyrim.esm') &&
+    fields.KWDA.readUInt32LE(4) === fidOf('10651b:Skyrim.esm') &&
+    fields.MODL?.toString('latin1') === 'Furniture\\Windhelm\\WindhelmThrone.nif\0' &&
+    fields.KNAM?.readUInt32LE(0) === fidOf('13794:Skyrim.esm') &&
+    fields.MNAM?.readUInt32LE(0) === 0x40000001 &&
+    fields.FNPR?.readUInt32LE(0) === 0x00010001;
+});
+
 // #4612. Only the frost effect should remain in each winning food override.
 const foodEffects = policy.foodEffects;
 if (foodEffects) {

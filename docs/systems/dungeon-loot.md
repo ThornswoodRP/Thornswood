@@ -185,6 +185,31 @@ carries one common supply. Anything good on it is rare:
 A person is not searched. A hunter carcass stays on the hunter path
 and is not paid again here.
 
+## Puzzles
+
+The claw doors and the pillar puzzles are run by the server (#8106), in
+the rooms Skyrim made and in every tier copy of them. Skyrim runs them
+with game scripts, which this server does not run, so before this each
+ring or pillar turned on the presser's own screen only, and no gate or
+claw door ever opened for anybody.
+
+- A ring of a claw door, or a puzzle pillar, turns one place each
+  press, for everybody in the room, and for anybody who comes in later.
+- The pillar puzzle's lever opens its gate when every pillar stands the
+  way the room's carvings show. Pulled while any is wrong, it opens
+  nothing. Skyrim fires darts at a wrong pull; the darts are not run.
+- A claw door's keyhole needs the claw that fits it in the presser's
+  pack, and opens the door when the three rings show the claw's
+  carving.
+- An open gate or door stays open, and its rings and pillars stop
+  turning. After a server restart every puzzle is shut again, as Skyrim
+  set it.
+
+Where each piece starts, where it is right, which rings a keyhole asks
+and which claw it wants are read from the game's own records, so every
+claw door (17) and pillar puzzle (4) in the base game and its add-ons
+runs the same way.
+
 ## Where this is
 
 The roll, the rest, and the pay into the pack are in the server. The

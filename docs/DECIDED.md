@@ -245,7 +245,8 @@ link, and the old line goes.
   engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
   and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),
   not [#8504](https://github.com/ThornswoodRP/Thornswood/pull/8504).
-  10 Dec 2026, [answer on #7844](https://github.com/ThornswoodRP/Thornswood/issues/7844#issuecomment-7582517291),
+  (dec_8xwEELkp4qYl4RVsubhq0w) 10 Dec 2026,
+  [answer on #7844](https://github.com/ThornswoodRP/Thornswood/issues/7844#issuecomment-7582517291),
   recorded on [#8553](https://github.com/ThornswoodRP/Thornswood/issues/8553#issuecomment-7589128460).
   The choice does not itself authorize a merge or release.
 - **Voice uses only time-limited relay logins and offers STUN alone when
