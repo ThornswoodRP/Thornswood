@@ -82,7 +82,7 @@ function makeEl(tag) {
   };
   Object.defineProperty(e, 'innerHTML', {
     get() { return this.html; },
-    set(h) { this.html = h; this.kids = parse(h); }
+    set(h) { this.html = h; this.kids = parse(h); this.children = []; }
   });
   return e;
 }
@@ -171,12 +171,22 @@ function key(pg, k) { pg.keys.keydown({ key: k, preventDefault() { } }); }
   yes('1 the page sends the server nothing itself', h.sent.length === 0);
   yes('1 its words are fair', fair(root.querySelector('#ts-help-body').html));
 
-  const prayer = { id: 'abcd'.repeat(8), deity: 'Kyne', until: Date.now() + 10000, result: '' };
+  let prayer = { id: 'abcd'.repeat(8), deity: 'Kyne', until: Date.now() + 10000, result: '' };
   help.prayer(prayer);
   const prayerBox = () => root.querySelector('#ts-help-prayer');
   const pray = () => root.querySelector('#ts-help-pray');
-  yes('the shrine opens an optional prayer form without submitting a prayer',
-    !!prayerBox() && !!pray() && !h.told.some((line) => line.includes('help:prayer')));
+  const blessing = () => root.querySelector('#ts-help-blessing');
+  const write = () => root.querySelector('#ts-help-write-prayer');
+  yes('the shrine offers a blessing and a private prayer without sending either',
+    !!blessing() && !!write() && !prayerBox() && !h.told.some((line) => /help:(?:prayer|blessing) /.test(line)));
+  blessing().onclick();
+  yes('choosing the blessing disables both choices until the server answers',
+    blessing().disabled && write().disabled && h.told.includes('thornswood-front help:blessing ' + prayer.id));
+  help.prayer({ ...prayer, choice: 'blessing', result: 'You take the blessing of Kyne.' });
+  yes('taking the blessing removes action buttons for the visit', !blessing() && !write() && !pray());
+  prayer = { ...prayer, id: 'dcba'.repeat(8) };
+  help.prayer(prayer);
+  write().onclick();
   prayerBox().value = 'Guide my steps.';
   prayerBox().oninput();
   pray().onclick();
@@ -186,7 +196,7 @@ function key(pg, k) { pg.keys.keydown({ key: k, preventDefault() { } }); }
   yes('a failed response leaves the same draft available for retry',
     prayerBox().value === 'Guide my steps.' && !pray().disabled);
   help.prayer({ ...prayer, result: 'sent' });
-  yes('a saved response disables resubmission', pray().disabled);
+  yes('a saved response disables resubmission', !pray() && !blessing());
   key(h, 'Escape');
   yes('the prayer closes with Escape and the normal help page opens again',
     !help.isOpen() && (help.open('help'), !!box() && !prayerBox()));
@@ -231,8 +241,8 @@ const fakeMp = {
 };
 const g = {};
 const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
-const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer) : null;
+const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'setInterval',
+  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer, () => {}) : null;
 const EVERY = [];
 function collector() {
   const s = [];

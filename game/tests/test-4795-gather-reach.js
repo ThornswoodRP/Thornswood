@@ -52,8 +52,9 @@ for (const name of HANDLERS) {
   const body = topFn(name);
   yes(name + '() asks withinResourceReach', !!body && ASKS.test(body));
 }
-yes('the shrine branch hands bless() the shrine it pressed',
-    /message = bless\(casterRefrId, refrId, baseDesc\);/.test(src));
+yes('the shrine choice retains the pressed shrine for the selected blessing',
+    /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc\)/.test(src) &&
+    /bless\(actorId, draft\.shrine, draft\.baseDesc\)/.test(src));
 yes('a spell of mining asks the same check on every swing, and no reach of its own',
     /if \(!withinResourceReach\(actorId, refrId\)\) \{\s*stopMining\(actorId\);/.test(topFn('mineOre') || '') &&
     !/\nfunction stillAt\(/.test(src) && !/\nconst MINE_AWAY\b/.test(src));
