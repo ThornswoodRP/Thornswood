@@ -54,7 +54,9 @@ function actor(overrides = {}) {
   return Object.assign({ pos:[10,10,0], rot:[0,0,0], cellOrWorld:60,
     isDead:false, isDisabled:false, aggression:0, confidence:3,
     factions:[], combatTarget:0, canSwim:false, canFly:false, immobile:false,
-    aggroRadius:[0,0,0],meleeReach:128,meleeAllowance:32 }, overrides);
+    aggroRadius:[0,0,0],meleeReach:128,meleeAllowance:32,
+    // getNpcAIState's walk and run (#7312): NPC_Default_MT, every playable race's.
+    walkSpeed:80.1,runSpeed:370 }, overrides);
 }
 
 function fixture(options = {}) {
@@ -74,7 +76,7 @@ function fixture(options = {}) {
   humanIds.forEach(id => states.set(id, actor(options.human && options.human[id])));
   let online = humanIds.slice();
   const originalIds = [...states.keys()], moved = new Set(), controlled = new Set();
-  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], teleports = [];
+  const moves = [], setDowns = [], attacks = [], attackAttempts = [], logs = [], controlEvents = [], snapshots = [], teleports = [], sheathes = [];
   const meshes = options.meshes || new Map([[60, square()]]);
   const navLookedUp = new Set();
   const budgetViolations = [];
@@ -179,7 +181,8 @@ function fixture(options = {}) {
       assert.ok(!state.isDead && !state.isDisabled && !state.immobile, 'Inactive NPCs pause');
       assert.ok(pos.length === 3 && pos.every(Number.isFinite));
       assert.ok(rot.length === 3 && rot.every(Number.isFinite));
-      assert.ok(Number.isFinite(speed) && speed >= 0 && speed <= 300);
+      // MpActor::UpdateServerMovement: no faster than its run (#7312).
+      assert.ok(Number.isFinite(speed) && speed >= 0 && speed <= state.runSpeed);
       const nearby = online.some(h => states.get(h).cellOrWorld === state.cellOrWorld &&
         Math.hypot(...states.get(h).pos.map((v,i) => v-state.pos[i])) <= 4096);
       spend(nearby ? 'near' : 'background');
@@ -200,7 +203,7 @@ function fixture(options = {}) {
       if (Math.hypot(...pos.map((v,i) => v-state.pos[i])) > 0.001) moved.add(id);
       moves.push({id, pos:pos.slice(), from:state.pos.slice(), at:time, speed});
       snapshots.push({id,pos:pos.slice(),at:time,speed,
-        runMode:speed > 0 ? 'Walking' : 'Standing',reliable:false});
+        runMode:speed > state.walkSpeed ? 'Running' : speed > 0 ? 'Walking' : 'Standing',reliable:false});
       state.pos = pos.slice(); state.rot = rot.slice();
     },
     stopNpcMovement(id) {
@@ -208,12 +211,21 @@ function fixture(options = {}) {
       const state = states.get(id);
       snapshots.push({id,pos:state.pos.slice(),at:time,speed:0,runMode:'Standing',reliable:true});
     },
+    // MpActor::SheatheServerWeapon (#7312); serverNpcAttack draws.
+    sheatheNpcWeapon(id) {
+      assert.ok(controlled.has(id),'Sheathing requires server authority');
+      const state = states.get(id);
+      assert.ok(!state.isDead && !state.isDisabled,'Only a living NPC sheathes');
+      sheathes.push({id,at:time,drawn:!!state.isWeapDrawn});
+      state.isWeapDrawn = false;
+    },
     serverNpcAttack(id, target) {
       assert.ok(controlled.has(id));
       const attacker = states.get(id),victim = states.get(target);
       const attack = {id,target,at:time,distance:Math.hypot(...attacker.pos.map((v,i) =>
         v-victim.pos[i]))};
       attackAttempts.push(attack);
+      attacker.isWeapDrawn = true;
       if(!Number.isFinite(attacker.meleeReach) || attacker.meleeReach <= 0 ||
           attack.distance > Math.min(300,attacker.meleeReach+victim.meleeAllowance)) return false;
       attacks.push(attack);
@@ -259,7 +271,7 @@ function fixture(options = {}) {
   }
   function taskName(name) { task = name; }
   function stop() { runtime.stop(); assert.equal(pending.size, 0, 'Stop cancels every timer'); }
-  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,
+  return {api, states, ids, moved, controlled, moves, setDowns, attacks,attackAttempts,logs,controlEvents,mappingCalls,snapshots,teleports,writes,sheathes,
     timers, policyEvents, loadedLookups:() => loadedLookups,
     addNpc(id, overrides = {}) {
       assert.ok(!states.has(id)); ids.push(id); states.set(id,actor(overrides));
@@ -281,6 +293,22 @@ test('All eligible loaded identities move unattended, with no cast changes', () 
   f.advance(30000);
   assert.deepEqual([...f.moved].sort((a,b) => a-b), f.ids);
   assert.equal(f.controlled.size, f.ids.length);
+  f.stop();
+});
+// #6620: a coach driver's game sits him on his carriage's seat, so the server
+// holds him where the seat puts him and never walks him off it.
+test('A seated NPC is put on its seat once and never walked', () => {
+  const seat = {pos:[200,200,132.35], rot:[0,0,188.1]};
+  const f = fixture({ids:[1,2], free:new Set([1]), population:id =>
+    Object.assign({home:[10,10,0], cell:60, leash:512, swims:false, ambush:false}, id === 1 ? {seat} : {})});
+  f.advance(61000);
+  const seated = f.moves.filter(m => m.id === 1);
+  assert.equal(seated.length, 1, 'one move, onto the seat');
+  assert.deepEqual(seated[0].pos, seat.pos);
+  assert.equal(seated[0].speed, 0);
+  assert.deepEqual(plain(f.states.get(1).rot), seat.rot);
+  assert.ok(f.moved.has(2), 'the one without a seat still walks');
+  assert.ok(f.logs.some(line => /Shared NPC activity: .* 1 seated,/.test(line)), 'the minute line counts it');
   f.stop();
 });
 test('A single isolated triangle supports safe background activity', () => {
@@ -1137,6 +1165,60 @@ test('A fight nobody can see keeps its pace: the less frequent steps are for wan
   for (let i = 0; i < 6; i++) f.advance(10000);
   const hits = f.attacks.filter(a => a.id === 1);
   assert.ok(hits.length > 15, 'Unseen, 1 still attacks 2 at its usual pace: ' + hits.length + ' attacks in a minute');
+  f.stop();
+});
+
+// #7312: a Damphall Mine miner walked up to a tester and killed them. Every
+// server NPC moved at 60 in every mode, every game played a walk, and after
+// its first fight it wandered with its weapon out.
+test('A wandering NPC walks at its race\'s walk, and is sent a walk', () => {
+  const f = fixture({count:1, npc:{1:{walkSpeed:77,runSpeed:339}}, humans:[100], human:{100:{pos:[300,300,0]}}});
+  f.advance(30000);
+  const walking = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  assert.ok(walking.length > 0, 'it wanders');
+  assert.ok(walking.every(m => m.speed === 77), 'at its walk: ' + [...new Set(walking.map(m => m.speed))]);
+  assert.ok(f.snapshots.filter(s => s.id === 1 && s.speed > 0).every(s => s.runMode === 'Walking'));
+  f.stop();
+});
+test('A chase runs at the race\'s run, and is sent a run', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
+    human:{100:{pos:[500,500,0]}}});
+  f.advance(30000);
+  assert.ok(f.attacks.length > 0, 'it reaches the target and attacks');
+  const chase = f.moves.filter(m => m.id === 1 && m.speed > 0 && m.at < f.attacks[0].at);
+  assert.ok(chase.length > 0 && chase.every(m => m.speed === 370), 'the chase is at 370: ' + [...new Set(chase.map(m => m.speed))]);
+  assert.ok(f.snapshots.filter(s => s.id === 1 && s.speed > 0 && s.at < f.attacks[0].at).every(s => s.runMode === 'Running'));
+  // It covers the 693 units to its target in under three seconds, not the
+  // eleven and a half a walk at 60 took.
+  assert.ok(f.attacks[0].at < 3000, 'first attack at ' + f.attacks[0].at + ' ms');
+  f.stop();
+});
+test('A flight runs at the race\'s run', () => {
+  const f = fixture({count:1, humans:[100],
+    npc:{1:{confidence:0,combatTarget:100,meleeReach:0}},human:{100:{pos:[20,20,0]}}});
+  f.advance(3000);
+  const flight = f.moves.filter(m => m.id === 1 && m.speed > 0);
+  assert.ok(flight.length > 0 && flight.every(m => m.speed === 370), 'flees at 370: ' + [...new Set(flight.map(m => m.speed))]);
+  f.stop();
+});
+test('A fight that ends puts the weapon away, and wandering does not draw it again', () => {
+  const f = fixture({count:1,humans:[100],npc:{1:{combatTarget:100}},
+    human:{100:{pos:[60,60,0]}}});
+  f.advance(3000);
+  assert.ok(f.attacks.length > 0, 'it fights');
+  assert.ok(f.states.get(1).isWeapDrawn, 'the swing drew its weapon');
+  assert.equal(f.sheathes.length, 0, 'nothing is put away mid fight');
+  // The fight is over: the target falls and nobody else is hostile.
+  f.states.get(1).combatTarget = 0;
+  f.states.get(100).isDead = true;
+  f.advance(1000);
+  assert.equal(f.sheathes.length, 1, 'one sheathe when it ends: ' + JSON.stringify(f.sheathes));
+  assert.equal(f.sheathes[0].drawn, true);
+  assert.equal(f.states.get(1).isWeapDrawn, false);
+  f.advance(30000);
+  assert.equal(f.sheathes.length, 1, 'wandering asks for nothing more');
+  const after = f.moves.filter(m => m.id === 1 && m.speed > 0 && m.at > f.sheathes[0].at);
+  assert.ok(after.length > 0 && after.every(m => m.speed === 80.1), 'and it walks again');
   f.stop();
 });
 

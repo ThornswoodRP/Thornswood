@@ -173,7 +173,6 @@ Checks.cs 18
 ClientRuntime.cs 1
 CrashDump.cs 1
 Discord.cs 13
-Display.cs 3
 Door.cs 1
 Downgrade.cs 7
 Gallery.cs 2
@@ -356,7 +355,7 @@ game\gamemode\market-stalls-bundle.ts 6
 game\gamemode\merchant-trading-bundle.ts 7
 game\gamemode\mod-settings.ts 6
 game\gamemode\needs.ts 21
-game\gamemode\npc-server-runtime.ts 2
+game\gamemode\npc-server-runtime.ts 1
 game\gamemode\property.ts 40
 game\gamemode\scripted-activators.ts 8
 game\gamemode\season.ts 5
@@ -382,7 +381,7 @@ game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
 game\plugins\thornswood-emotes.js 6
-game\plugins\thornswood-front.js 183
+game\plugins\thornswood-front.js 181
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
 game\plugins\thornswood-voice.js 6
@@ -390,7 +389,7 @@ game\quest-transactions.js 1
 game\ui\thornswood-afk.js 1
 game\ui\thornswood-board.js 2
 game\ui\thornswood-box.js 1
-game\ui\thornswood-bridge.js 19
+game\ui\thornswood-bridge.js 17
 game\ui\thornswood-chat.js 17
 game\ui\thornswood-emotes.js 3
 game\ui\thornswood-furniture.js 2

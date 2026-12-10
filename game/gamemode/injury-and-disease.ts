@@ -45,13 +45,14 @@
   thornswoodDown property's script), crawling in the bleedout pose and
   never standing, and able to talk (#7705). Somebody near helping them up with nothing in
   hand, a bandage from somebody else, a healing spell landing on them, or a
-  healing potion stands them up at a quarter of their health (standUp).
+  healing potion, bought or brewed at a lab (#6407), stands them up at a
+  quarter of their health (standUp).
   Their own panel opens when they go down, with Give up on it, which lets
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
   #7705). Staff seeing who is down, confirming the outcome and changing the
-  minutes is #6409; a potion brewed at a lab standing somebody up is #6407.
+  minutes is #6409.
   ============================================================================
 */
 (function () {
@@ -77,7 +78,7 @@
     the 10 minutes and 60% if it is not. A break heals in 3 real days looked
     after and crooked in 3 days ignored. A burn is bad at 30 health dealt,
     halves the warmth of what is worn and heals in a day. A missing eye is
-    -20% damage with a bow or a spell.
+    -20% damage with a bow or a Destruction spell.
 
     disease.md: caught is 10 minutes with no penalty, bad is another 20
     untreated, and the three durations.
@@ -183,10 +184,14 @@
     THE POTION OF CURE DISEASE. The one ALCH record in this load order whose
     effect is Cure Disease, CureDisease in Skyrim.esm (game\data\food.json).
     A potion somebody brews has no record (it is made above 0xff000000), so
-    it cures by the brew instead: the alchemy gate tells brewed() which
-    runtime id a brew carrying CURE_DISEASE_EFFECT (the magic effect
-    AlchCureDisease) made, and swallowed() cures for that id too. The engine
-    raises onEatItem for a brewed bottle from fork #78 on (#1383).
+    neither cureSwallowed() nor healsHealth() can read what it does from a
+    record. The alchemy gate tells brewed() which runtime id a brew made and
+    the magic effects it carries, and the record remembers that bottle as
+    one that cures (CURE_DISEASE_EFFECT, the magic effect AlchCureDisease,
+    #1383) and as one that heals (an AlchRestoreHealth effect, the same
+    family healsHealth reads off a potion record, #6407). swallowed() reads
+    the bottle back from there. The engine raises onEatItem for a brewed
+    bottle from fork #78 on.
   */
   var CURE_DISEASE = ['ae723:Skyrim.esm'];
   var CURE_DISEASE_EFFECT = 'ae722:Skyrim.esm';
@@ -246,6 +251,11 @@
 
   function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function num(v, d) { v = Number(v); return isFinite(v) ? v : d; }
+  // The brewed bottle the record remembers by this runtime id, or null.
+  function brewOf(rec, id) {
+    for (var i = 0; i < rec.brews.length; i++) { if (rec.brews[i].id === id) { return rec.brews[i]; } }
+    return null;
+  }
 
   // ------------------------------------------------------------ the record --
 
@@ -299,8 +309,10 @@
     out.show = Array.isArray(v.show) ? v.show.map(String) : [];
     var bs = Array.isArray(v.brews) ? v.brews : [];
     for (var b = 0; b < bs.length; b++) {
-      var bid = num(bs[b], 0);
-      if (bid >= RUNTIME && out.brews.indexOf(bid) === -1) { out.brews.push(bid); }
+      var bw = (bs[b] && typeof bs[b] === 'object') ? bs[b] : null;
+      var bid = bw ? num(bw.id, 0) : 0;
+      if (bid < RUNTIME || brewOf(out, bid) || !(bw.cure === true || bw.heal === true)) { continue; }
+      out.brews.push({ id: bid, cure: bw.cure === true, heal: bw.heal === true });
     }
     while (out.brews.length > BREWS_MOST) { out.brews.shift(); }
     var gd = (v.guard && typeof v.guard === 'object') ? v.guard : null;
@@ -456,7 +468,7 @@
     for warmth until it heals. The server is not told where the fire touched
     and the client puts the flames on the whole body, so it is everything
     worn (Patrick's answer on #1383, 4 October). The needs block's
-    insulation() asks.
+    wearing() asks.
   */
   function burntWear(actorId) {
     var rec = read(actorId);
@@ -562,9 +574,12 @@
     try { return N.read(actorId); } catch (e) { return null; }
   }
 
-  // The rest kinds that are lying in a bed or a bedroll (NEEDS.recover), and
-  // bedroll for a record stored before the ladder.
-  var IN_BED = { rough: true, camp: true, inn: true, bed: true, bedroll: true };
+  // The rest kinds that are lying in a bed or a bedroll (NEEDS.recover): the
+  // beds, an inn or temple bed nobody holds (#2246), and each bed's bedroll
+  // (#8129).
+  var IN_BED = { rough: true, camp: true, inn: true, bed: true, common: true, commonfire: true,
+                 rollrough: true, rollcamp: true, rollinn: true, rollbed: true,
+                 rollcommon: true, rollcommonfire: true };
 
   var ILL_WORDS = {
     chill: 'A chill has settled in. A fire, a bed or getting warm again will shake it.',
@@ -679,7 +694,7 @@
         var tb = N.tempBand ? N.tempBand(n.temp) : { name: 'fine', cold: false };
         var reach = (N.NEEDS && N.NEEDS.fire) ? N.NEEDS.fire.reach : 300;
         var fire = typeof n.fire === 'number' && n.fire >= 0 && n.fire < reach;
-        // Any bed or bedroll, whoever's: the ladder's rough, camp, inn and bed (#1603).
+        // Any bed or bedroll, whoever's: every lying kind of the ladder (#1603, #8129).
         var bed = has(IN_BED, n.resting);
         var warm = tb.name === 'fine' && ill.cold;
         if (fire || bed || warm) {
@@ -1121,12 +1136,16 @@
 
   /*
     SOMETHING DRUNK FROM THE PACK (mp.onEatItem, below). A healing potion
-    stands somebody down back up (#4607). A potion of cure disease clears one
-    ordinary disease. Either is still the thirst sip, which the needs block
-    gives from the same event (eaten). Answers a line, or ''.
+    stands somebody down back up (#4607), and so does one they brewed at a
+    lab (#6407). A potion of cure disease clears one ordinary disease.
+    Either is still the thirst sip, which the needs block gives from the
+    same event (eaten). Answers a line, or ''.
   */
   function swallowed(actorId, baseId) {
-    var up = healsHealth(baseId) ? standUp(actorId, 'a healing potion') : '';
+    baseId = Number(baseId) || 0;
+    var brew = baseId >= RUNTIME ? brewOf(read(actorId), baseId) : null;
+    var heals = brew ? brew.heal : healsHealth(baseId);
+    var up = heals ? standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion') : '';
     var cured = cureSwallowed(actorId, baseId);
     return [up, cured].filter(function (s) { return !!s; }).join(' ');
   }
@@ -1140,7 +1159,8 @@
     }
     var rec = read(actorId);
     // A bottle of cure disease somebody brewed (brewed, below).
-    var brew = !cure && baseId >= RUNTIME && rec.brews.indexOf(baseId) !== -1;
+    var bottle = (!cure && baseId >= RUNTIME) ? brewOf(rec, baseId) : null;
+    var brew = !!bottle && bottle.cure;
     if (!cure && !brew) { return ''; }
     var gone = cureOne(rec, Date.now());
     if (!gone) { return ''; }
@@ -1153,26 +1173,29 @@
   /*
     A BREW AT A LAB, from the alchemy gate (recipelessCraft), with the magic
     effects the engine worked out from the ingredients. Remembers baseId as
-    a bottle of cure disease when the brew carries CURE_DISEASE_EFFECT, and
-    forgets it when it does not, because a runtime id is the brewing client's
-    and the same number can be handed out again for another brew after a
-    relog. Answers whether this brew cures.
+    a bottle that cures when the brew carries CURE_DISEASE_EFFECT and as one
+    that heals when it carries a restore health effect (restoresHealth), and
+    forgets it when it carries neither, because a runtime id is the brewing
+    client's and the same number can be handed out again for another brew
+    after a relog. Answers whether this brew cures.
   */
   function brewed(actorId, baseId, effects) {
     baseId = Number(baseId) || 0;
     if (baseId < RUNTIME || !Array.isArray(effects)) { return false; }
     var cureEffect = 0;
     try { cureEffect = idOf(CURE_DISEASE_EFFECT); } catch (e) { cureEffect = 0; }
-    var cures = false;
+    var cures = false, heals = false;
     for (var i = 0; i < effects.length; i++) {
-      if (cureEffect && (Number(effects[i]) || 0) === cureEffect) { cures = true; }
+      var effect = Number(effects[i]) || 0;
+      if (cureEffect && effect === cureEffect) { cures = true; }
+      if (restoresHealth(effect)) { heals = true; }
     }
     var rec = read(actorId);
-    var at = rec.brews.indexOf(baseId);
-    if (at === -1 && !cures) { return false; }
-    if (at !== -1) { rec.brews.splice(at, 1); }
-    if (cures) {
-      rec.brews.push(baseId);
+    var old = brewOf(rec, baseId);
+    if (!old && !cures && !heals) { return false; }
+    if (old) { rec.brews.splice(rec.brews.indexOf(old), 1); }
+    if (cures || heals) {
+      rec.brews.push({ id: baseId, cure: cures, heal: heals });
       while (rec.brews.length > BREWS_MOST) { rec.brews.shift(); }
     }
     write(actorId, rec);
@@ -1336,8 +1359,13 @@
     they are down. at moves on every change, so the script acts once a change.
   */
   function showDown(actorId, down) {
-    try { mp.set(actorId, DOWN_PROPERTY, { down: !!down, at: Date.now() }); return true; }
+    try { mp.set(actorId, DOWN_PROPERTY, { down: !!down, at: Date.now(), actorId: actorId }); return true; }
     catch (e) { hlog('could not send down to', actorId.toString(16) + ':', e); return false; }
+  }
+
+  // An owner with no value would leave the previous character's controls held.
+  function cameIn(actorId) {
+    showDown(actorId, !!read(actorId).down);
   }
 
   /*
@@ -1488,14 +1516,15 @@
 
   /*
     WHETHER A DRINK HEALS: a potion record (ALCH without the food flag, ENIT's
-    second word, bit 2) with a restore health effect, the AlchRestoreHealth
-    family named by editor id the way Build-IngredientTable.js names them.
-    Asked once per record. A potion brewed at a lab has no record: #6407.
+    second word, bit 2) with a restore health effect (restoresHealth). Asked
+    once per record. A potion brewed at a lab has no record: the record
+    remembers what it does instead (brewed, above), and swallowed() asks
+    that for a runtime id.
   */
   var healsSeen = {};
   function healsHealth(baseId) {
     baseId = Number(baseId) || 0;
-    if (!baseId) { return false; }
+    if (!baseId || baseId >= RUNTIME) { return false; }
     if (has(healsSeen, baseId)) { return healsSeen[baseId]; }
     var heals = false;
     var res = recordOf(baseId);
@@ -1512,11 +1541,26 @@
         try {
           if (typeof res.toGlobalRecordId === 'function') { global = Number(res.toGlobalRecordId(local)) || local; }
         } catch (e) { global = local; }
-        if (editorIdOf(recordOf(global)).indexOf('AlchRestoreHealth') === 0) { heals = true; }
+        if (restoresHealth(global)) { heals = true; }
       }
     }
     healsSeen[baseId] = heals;
     return heals;
+  }
+
+  /*
+    WHETHER A MAGIC EFFECT RESTORES HEALTH: the AlchRestoreHealth family,
+    named by editor id the way Build-IngredientTable.js names them. Both a
+    potion record's effects (healsHealth) and a brew's (brewed) are asked.
+  */
+  var restoresSeen = {};
+  function restoresHealth(effectId) {
+    effectId = Number(effectId) || 0;
+    if (!effectId) { return false; }
+    if (!has(restoresSeen, effectId)) {
+      restoresSeen[effectId] = editorIdOf(recordOf(effectId)).indexOf('AlchRestoreHealth') === 0;
+    }
+    return restoresSeen[effectId];
   }
 
   /*
@@ -1992,7 +2036,7 @@
       redraw(actorId);
       var told = {
         hand: 'Your character has lost a hand, as you agreed. Work that takes two hands is closed to you.',
-        eye: 'Your character has lost an eye, as you agreed. A bow or a spell does a fifth less damage.',
+        eye: 'Your character has lost an eye, as you agreed. A bow or a Destruction spell does a fifth less damage.',
         scar: 'Your character carries a scar, as you agreed. People who look at you are told: ' + text
       };
       return { staff: 'Written down.', them: told[part] };
@@ -2142,9 +2186,11 @@
       '    where = ws ? ("w" + ws.getFormID()) : ("c" + cell.getFormID());',
       '  }',
       '  var at = v ? v.at : 0;',
-      '  if (st.thornswoodDownAt !== at) {',
+      '  var actorId = v ? v.actorId : 0;',
+      '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
       '    st.thornswoodDownAt = at;',
+      '    st.thornswoodDownActorId = actorId;',
       '    st.thornswoodDown = down;',
       '    st.thornswoodDownWhere = where;',
       '    sp.storage.thornswoodDown = down;',
@@ -2301,7 +2347,7 @@
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
-    healsHealth: healsHealth, downScript: downScript,
+    healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
     needsCare: needsCare, careOf: careOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel

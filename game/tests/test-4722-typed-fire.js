@@ -32,7 +32,9 @@
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
 
-const CELL = '3c:Skyrim.esm';
+// A room (the Bannered Mare): the people here say indoors, which the server
+// takes only from a room's cell since #7805.
+const CELL = '1605e:Skyrim.esm';
 const FLAME = [10000, 10000, 0], HALF = [20000, 10000, 0], FORGE = [30000, 10000, 0];
 const w = standIn.world({
   name: '4722-typed-fire', settings: { thornswoodServer: 'main' },
@@ -40,6 +42,8 @@ const w = standIn.world({
     FLAME.concat([1, 0]), HALF.concat([0.5, 0]), FORGE.concat([1, 1])
   ] } } }
 });
+// A room is 58, less bare skin's 10: nobody here wears anything (#6479).
+const ROOM = 48;
 const ids = { mara: 0xff004722, ben: 0xff004723, cora: 0xff004724, dan: 0xff004725, eda: 0xff004726, fen: 0xff004727 };
 const at = {
   mara: [0, 0, 0], ben: [100, 0, 0],                 // nowhere near a fire
@@ -64,7 +68,7 @@ if (w.loaded()) {
   // 1
   w.say(ids.mara, '/place indoors - 0 1 0 0'); w.run(2100);
   yes('1a a typed fire distance of 0 far from any fire leaves the record with no fire', raw('mara').fire === -1);
-  yes('1b and the target is the room\'s, with no fire\'s warmth', view('mara').tempTarget === 58);
+  yes('1b and the target is the room\'s, with no fire\'s warmth', view('mara').tempTarget === ROOM);
   yes('1c and no fire is near for a boil or a dye', N.fireNear(ids.mara) === false);
 
   // 2
@@ -73,7 +77,7 @@ if (w.loaded()) {
   w.say(ids.mara, '/burn 1'); w.run(3000);
   yes('2a a typed /burn 1 far from any fire sets nobody beside them alight', !caught('ben'));
   yes('2b the sender is not burning on the server, and gains no warmth from it',
-    view('mara').burning === false && view('mara').tempTarget === 58);
+    view('mara').burning === false && view('mara').tempTarget === ROOM);
   // Ten seconds of a real fire is 70 health, a bad burn (HURT.burn.bad 30).
   w.say(ids.mara, '/burn 0'); w.run(2100);
   const hurt = w.box().__thornswoodHurt;
@@ -95,14 +99,14 @@ if (w.loaded()) {
   // 4
   w.say(ids.eda, '/place indoors - 0 1 0 -'); w.run(2100);
   yes('4a a /place with no fire field 150 units from a flame gives that distance',
-    Math.abs(raw('eda').fire - 150) < 0.001 && view('eda').tempTarget > 58);
+    Math.abs(raw('eda').fire - 150) < 0.001 && view('eda').tempTarget > ROOM);
   w.moveTo(ids.eda, CELL, [FLAME[0], FLAME[1] + 2000, 0]);
   w.run(21000);
   yes('4b walking away is measured on the needs tick, with no /place said', raw('eda').fire === -1);
 
   // 5
   w.say(ids.fen, '/place indoors - 0 1 0 -'); w.run(2100);
-  yes('5a a forge warms', raw('fen').fire === 0 && view('fen').tempTarget > 58);
+  yes('5a a forge warms', raw('fen').fire === 0 && view('fen').tempTarget > ROOM);
   w.say(ids.fen, '/burn 1'); w.run(2100);
   yes('5b and never catches: a /burn 1 at a forge is not taken', view('fen').burning === false);
   w.moveTo(ids.fen, CELL, [HALF[0] + 60, HALF[1], 0]);

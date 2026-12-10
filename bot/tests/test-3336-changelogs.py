@@ -39,7 +39,11 @@ and each channel and thread a stand-in that records what was asked of it:
      the bot keeps there goes under the words: the "started a thread" line
      goes once the post links the thread, a panel of buttons above the words
      is sent again under them, and the Member reaction message is left for
-     the bot's start to move and said; the audit says each of those.
+     the bot's start to move and said; the audit says each of those;
+  9. a line Discord adds to the thread under the bot's name (a pin notice)
+     is not a change line: keep_changelog neither takes it down nor counts
+     it, and the audit says nothing of it; a thread holding a line twice, or
+     its lines out of order, is said by the audit (#4876).
 
 Never connects to anything.
 """
@@ -384,6 +388,32 @@ d = run(B.kept_drift(ch, BOT))
 yes('the audit says a thread line and buttons above the words, each with what -Posts does',
     len(d) == 2 and any('"started a thread" line' in x and '-Posts takes it away' in x for x in d)
     and any('buttons sit above its words; -Posts puts them under' in x for x in d))
+
+# ---- 9. a line Discord adds is not a change line; a line twice is said (#4876)
+key = 'LORE'
+lines = B.change_lines(key)
+ch = Channel('lore')
+B.failed = []
+t = run(B.keep_changelog(ch, key))
+run(B.post(ch, B.doc_with_footer(key, t), {}))
+notice = Msg(t, BOT, '', T.pins_add)
+t.msgs.insert(1, notice)
+ch.log[:] = []
+run(B.keep_changelog(ch, key))
+yes('a pin notice Discord adds under the bot\'s name is left where it is, and nothing is asked of the thread',
+    ch.log == [] and notice in t.msgs and [m.content for m in t.msgs if m is not notice] == lines)
+yes('  and the audit says nothing of it', run(B.changelog_drift(ch, key, BOT)) == [])
+t.msgs.remove(notice)
+twice = Msg(t, BOT, lines[0])
+t.msgs.append(twice)
+yes('a thread holding a line twice: the audit says so',
+    run(B.changelog_drift(ch, key, BOT)) == ['its Changelog thread has its lines out of order or twice; -Posts puts them right'])
+t.msgs.remove(twice)
+t.msgs[0], t.msgs[1] = t.msgs[1], t.msgs[0]
+yes('a thread with its lines out of order: the audit says so',
+    run(B.changelog_drift(ch, key, BOT)) == ['its Changelog thread has its lines out of order or twice; -Posts puts them right'])
+run(B.keep_changelog(ch, key))
+yes('  and keep_changelog puts them back in order', [m.content for m in t.msgs] == lines)
 
 print('')
 print('%d passed, %d failed' % (passed, failed))

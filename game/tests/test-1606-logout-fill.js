@@ -77,8 +77,8 @@ const MIN = 60000;
       !/arrived: arrived/.test(code));
   yes('W2 the tick takes whoever has left out of here, so they arrive again',
       /for \(var h in here\) \{[\s\S]{0,200}online\.indexOf\(Number\(h\)\) === -1[\s\S]{0,40}delete here\[h\];/.test(code));
-  yes('W3 nothing new runs on a timer: the block still sets only the burn and the needs tick, and no timeout',
-      (code.match(/setInterval\(/g) || []).length === 2 && !/setTimeout\(/.test(code));
+  yes('W3 nothing new runs on a timer: the block sets only the burn, the needs tick and the fire measure (#6479), and no timeout',
+      (code.match(/setInterval\(/g) || []).length === 3 && !/setTimeout\(/.test(code));
   // The whole gamemode: nobody calls the old shape any more.
   const all = gm.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
   yes('W4 nothing outside the needs block calls arrived()',
@@ -117,11 +117,12 @@ function rig(startAt, g) {
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
   };
   const FakeDate = { now: function () { return clock.now; } };
+  // The load order's worldspaces (#7805): the rig's one cell is out of doors.
   const api = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { named[n] = f; return f; },
-    function () { }, function (id, line) { said.push({ id: id, line: line }); });
+    function () { }, function (id, line) { said.push({ id: id, line: line }); }, new Set(['cell:X.esm']));
   return {
     N: api, g: g, mp: mp, store: store, clock: clock, said: said, redrawn: redrawn, off: off,
     tick: function () { named.needsTick(); },
@@ -377,7 +378,7 @@ const needsG = {};
 const needsStore = {};
 const needsNamed = {};
 const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-  'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+  'guard', 'notify', 'say', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
   needsG, {
     makeProperty: function () { },
     get: function (id, key) {
@@ -388,7 +389,9 @@ const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval',
     set: function (id, key, v) { needsStore[id] = JSON.parse(JSON.stringify(v)); }
   }, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
   function (n, f) { needsNamed[n] = f; return f; }, function () { },
-  function (id, text) { told.push({ id: id, text: text }); });
+  function (id, text) { told.push({ id: id, text: text }); },
+  // The load order's worldspaces (#7805): Tamriel, where the tundra is.
+  new Set([TUNDRA]));
 
 function boot() {
   const mp = {

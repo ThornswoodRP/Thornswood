@@ -83,6 +83,11 @@
     nexus     the Nexus collection still exists, once an hour. Nexus refuses
               a plain page request (403), but its public GraphQL answers a
               stranger: collection "Thornswood", revision 1, that day.
+    tokens    every token the automation holds has a written end date more
+              than 14 days off, or 'never' or 'each run' with why, once a
+              day (#4175). It reads records\access-expiry.json in this
+              repository and asks no token or issuer anything; a token
+              with no date written is wrong and names who reads it.
 
   What it no longer asks, since it left One: the copy of the backups off the
   VPS is judged by the watchdog on the box now, from what Fetch-Backups.ps1
@@ -214,6 +219,16 @@ function Read-Settings([string]$repo) {
   $sc = Join-Path $repo 'bot/staff-channel.txt'
   if (Test-Path -LiteralPath $sc) { $s.StaffChannel = ("$(Get-Content -LiteralPath $sc -Raw)").Trim() }
   if ($s.StaffChannel -notmatch '^\d{17,20}$') { $s.StaffChannel = '' }
+  # When each token the automation holds runs out (#4175), as written in
+  # records/access-expiry.json. A record that is missing or will not parse is
+  # the tokens check's could not check, never fine.
+  $s.Tokens = @(); $s.TokenError = ''; $s.TokenDays = 14
+  $tf = Join-Path $repo 'records/access-expiry.json'
+  if (-not (Test-Path -LiteralPath $tf)) { $s.TokenError = 'records/access-expiry.json is not in the repository' }
+  else {
+    try { $s.Tokens = @((Get-Content -LiteralPath $tf -Raw | ConvertFrom-Json).tokens) }
+    catch { $s.TokenError = 'records/access-expiry.json will not parse' }
+  }
   return $s
 }
 
@@ -587,6 +602,50 @@ function Check-Nexus($S) {
   return (Ok ('"' + $c.name + '", revision ' + $c.latestPublishedRevision.revisionNumber))
 }
 
+# The tokens the automation holds, by the dates written for them in
+# records/access-expiry.json (#4175). Until then nothing said a token was
+# about to run out: the watcher's own RUNNER_TOKEN and the bot's fallback
+# token both stopped working before anybody was told. It reads the written
+# dates only and asks no token anything, so it can never use or show one. A
+# date $S.TokenDays days off or less, or gone by, is wrong; so is a token
+# with no end date written, which names who reads it. 'never' and 'each
+# run' are fine. read_at goes in brackets after the name as it is written,
+# never into a sentence of its own (#8333: 'Patrick, on Nexus's page ... #6073
+# did not read it reads it' was what a read_at of two clauses made).
+function Check-Tokens($S) {
+  if ($S.TokenError) { return (Unknown $S.TokenError) }
+  if (-not @($S.Tokens).Count) { return (Unknown 'records/access-expiry.json lists no tokens') }
+  $now = (Get-Now).ToUniversalTime()
+  $inv = [Globalization.CultureInfo]::InvariantCulture
+  $wrong = @(); $next = $null
+  foreach ($t in @($S.Tokens)) {
+    $name = '' + $t.name
+    $x = $t.expires
+    if ($null -eq $x -or ('' + $x) -eq '') {
+      $wrong += ($name + ' has no end date written in records/access-expiry.json (to be read by ' + ('' + $t.read_at).Trim().TrimEnd('.') + ')')
+      continue
+    }
+    if (('' + $x) -in @('never', 'each run')) { continue }
+    $end = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact(('' + $x), 'yyyy-MM-dd', $inv, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$end)) {
+      $wrong += ($name + '''s end date in records/access-expiry.json, ' + $x + ', is not a date')
+      continue
+    }
+    $when = $end.ToString('d MMMM yyyy', $inv)
+    $left = ($end - $now).TotalDays
+    if ($left -le 0) { $wrong += ($name + ' ran out on ' + $when + ' (' + $t.where + '). ' + $t.replace); continue }
+    if ($left -le $S.TokenDays) {
+      $d = [math]::Floor($left)
+      $wrong += ($name + ' runs out on ' + $when + ', in ' + $d + ' day' + $(if ($d -eq 1) { '' } else { 's' }) + ' (' + $t.where + '). ' + $t.replace)
+      continue
+    }
+    if (-not $next -or $end -lt $next.End) { $next = @{ Name = $name; End = $end } }
+  }
+  if ($wrong.Count) { return (Wrong ($wrong -join '; ')) }
+  if ($next) { return (Ok ('the next written end is ' + $next.Name + ', ' + $next.End.ToString('d MMMM yyyy', $inv))) }
+  return (Ok 'none of them has an end date')
+}
+
 # Everything it watches. Misses is how many runs in a row before it counts,
 # Back how many good runs before it is said to be fixed, Every how often it
 # is asked, in minutes (0 is every run). Say, Fails and Recovers make the
@@ -620,7 +679,9 @@ function Get-Checks($S) {
        Fix = 'The box deploy agent marks every Deployment it applies within about a minute. Silence means agent.json does not name that environment or the agent is not running: pwsh scripts/vps/Box-Run.ps1 -Line ''Install-DeployAgent -Status'' says what the box sees, and -Main puts main back in agent.json (#5181).'
        Blind = 'It reads the Deployments with the run''s own token (deployments: read on this repository).' },
     @{ Name = 'nexus'; Say = 'The Nexus collection'; What = 'the Nexus collection'; Fails = 'cannot be reached'; Recovers = 'is reachable again'; Misses = 2; Back = 2; Every = 60
-       Fix = 'A new install gets its mods through this collection.' }
+       Fix = 'A new install gets its mods through this collection.' },
+    @{ Name = 'tokens'; Say = 'A token the automation holds'; What = 'when the automation''s tokens run out'; Fails = 'runs out soon or has no end date written'; Recovers = 'has a written end date more than two weeks off again'; Misses = 1; Back = 1; Every = 1440
+       Fix = 'Each one''s place and how it is replaced are in records/access-expiry.json. Replacing a token, or reading its end date from its issuer, is Patrick''s; then change its expires there in a pull request.' }
   )
   return $list
 }
@@ -636,6 +697,7 @@ function Invoke-Check($S, $c) {
     'runner'  { return (Check-Runner $S) }
     'deploys' { return (Check-Deploys $S) }
     'nexus'   { return (Check-Nexus $S) }
+    'tokens'  { return (Check-Tokens $S) }
     default   { return (Check-Feed $S $c.Feed) }
   }
 }

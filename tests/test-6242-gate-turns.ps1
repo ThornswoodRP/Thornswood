@@ -38,6 +38,7 @@ function Yes([string]$what, [bool]$cond) {
 }
 
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 if (-not $OnWindows) { Write-Host 'NOT RUN  a verb''s turns through the gate broker happen only on Windows: its pipes carry an access list of Windows accounts'; exit 0 }
 
 $pwsh = (Get-Process -Id $PID).Path
@@ -70,7 +71,8 @@ function Read-Text([string]$path) {
 
 # One caller through Gate.ps1, as sshd's forced command starts it, in the
 # background: each line it prints goes to <name>.out as it comes, its
-# process id to <name>.pid and its exit code to <name>.code.
+# mark (its number and when it began, tests\OwnProcesses.ps1) to <name>.mark
+# and its exit code to <name>.code.
 $callerBlock = {
     param($pwsh, $gate, $line, $out)
     $si = New-Object Diagnostics.ProcessStartInfo($pwsh)
@@ -80,7 +82,7 @@ $callerBlock = {
     $si.RedirectStandardOutput = $true
     $si.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($si)
-    [IO.File]::WriteAllText($out + '.pid', [string]$p.Id)
+    [IO.File]::WriteAllText($out + '.mark', ('{0}@{1}' -f $p.Id, $p.StartTime.ToUniversalTime().Ticks))
     $err = $p.StandardError.ReadToEndAsync()
     while ($null -ne ($l = $p.StandardOutput.ReadLine())) { [IO.File]::AppendAllText($out, $l + "`n") }
     $p.WaitForExit()
@@ -177,8 +179,7 @@ try {
     [void](Start-Caller 'd' 'Note -Name d')
     $dWaits = Wait-Until { (Out-Of 'd') -match 'and 2 more wait before this one' } 40
     Must 'a third waits behind two' $dWaits
-    $dPid = [int](Read-Text (Join-Path $scratch 'd.pid'))
-    Stop-Process -Id $dPid -Force
+    Stop-MarkedProcess (Read-Text (Join-Path $scratch 'd.mark'))
     [void](Wait-Until { $null -ne (Code-Of 'd') } 30)
 
     # ---- the hold ends: the line runs in turn --------------------------------
@@ -200,7 +201,10 @@ finally {
     Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
     if ($script:fail) { foreach ($r in Get-ChildItem -LiteralPath (Join-Path $root 'runs') -Directory -ErrorAction SilentlyContinue) { Write-Host ('--- run ' + $r.Name); Get-Content -LiteralPath (Join-Path $r.FullName 'output.txt') -ErrorAction SilentlyContinue | Write-Host } }
     if ($script:fail -and (Test-Path -LiteralPath (Join-Path $root 'log\gate.log'))) { Write-Host '--- gate.log'; Get-Content -LiteralPath (Join-Path $root 'log\gate.log') | Write-Host }
-    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd') { Write-Host "--- $n"; Write-Host (Out-Of $n) } }
+    # Each caller's exit code with what it printed. One that printed no @END
+    # and ended -1 was ended from outside, by Stop-Process or a kill (#7922):
+    # Gate.ps1 always says how it ended unless its process is ended.
+    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd') { $c = Code-Of $n; Write-Host ("--- $n, " + $(if ($null -ne $c) { 'exit ' + $c } else { 'not ended' })); Write-Host (Out-Of $n) } }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 

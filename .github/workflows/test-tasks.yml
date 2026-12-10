@@ -125,7 +125,7 @@ jobs:
           PR_EVENT_BODY: ${{ github.event.pull_request.body }}
           HEAD_REF: ${{ github.ref_name }}
           QUEUE_REF: ${{ github.event.merge_group.head_ref }}
-          TEST_FILTERS_FIRST_PR: '8082'
+          TEST_FILTERS_FIRST_PR: '8551'
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           # In the merge queue the pull request is the one its branch names.

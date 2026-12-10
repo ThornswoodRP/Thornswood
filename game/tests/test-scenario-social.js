@@ -84,6 +84,8 @@ function hex(a) { return a.toString(16); }
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 function say(a, text) { w.say(a, text); w.run(300); return last(a); }
 function view(a) { return w.prop(a, 'thornswoodSocialView') || {}; }
+// The journals and what is shared with them go apart from the panel (#4485).
+function journals(a) { return w.prop(a, 'thornswoodSocialJournals') || {}; }
 function stored(a) { return w.prop(a, 'thornswoodSocial') || {}; }
 function friendPids(a) { return Object.keys(stored(a).friends || {}).map(Number).sort(); }
 function friendRow(a, pid) { return (view(a).friends || []).find(function (f) { return f.p === pid; }) || {}; }
@@ -152,21 +154,46 @@ yes('B4 a page of 4000, what the panel lets through, is kept; spaces and a tab a
   pages.length === 3 && pages[1].text === 'x'.repeat(4000) && pages[2].text === 'Two  spaces,\ta tab.');
 answer = say(BRENNA, '/journal share ' + J + ' ' + page.id + ' 1004');
 yes('B5 a page is not shared with Dagny, who is not a friend (' + answer + ')',
-  /friend/.test(answer) && !(view(DAGNY).shared || []).length);
+  /friend/.test(answer) && !(journals(DAGNY).shared || []).length);
 answer = say(BRENNA, '/journal share ' + J + ' ' + page.id + ' 1002');
 refresh(CORVIN);
-const seen = (view(CORVIN).shared || [])[0] || {};
+const seen = (journals(CORVIN).shared || [])[0] || {};
 yes('B6 it is shared with Corvin, who is told and sees that page (' + answer + ', ' + last(CORVIN) + ')',
   answer === 'Shared with Corvin.' && last(CORVIN) === 'Brenna shared a page with you. Press J.' &&
   seen.from === 'Brenna' && seen.whole === false && (seen.pages || []).length === 1 && seen.pages[0].text === page.text);
 w.leave(BRENNA);
 w.run(3000);
 refresh(CORVIN);
-yes('B7 while Brenna is away it does not show for him', (view(CORVIN).shared || []).length === 0);
+yes('B7 while Brenna is away it does not show for him', (journals(CORVIN).shared || []).length === 0);
 w.arrive(BRENNA);
 w.run(3000);
 refresh(CORVIN);
-yes('B8 and it is back when she is', (view(CORVIN).shared || []).length === 1);
+yes('B8 and it is back when she is', (journals(CORVIN).shared || []).length === 1);
+yes('B8 the P and J panel itself carries no journal and no shared page, which the tick turns into text every 1.5 seconds',
+  view(CORVIN).journals === undefined && view(CORVIN).shared === undefined &&
+  view(BRENNA).journals === undefined && (journals(BRENNA).journals || []).length >= 1);
+{
+  // The tick runs every 1.5 seconds; a quiet stretch writes no journal, and
+  // a page written goes to its writer and to the friend it is shared with.
+  const set = w.mp().set, wrote = [];
+  w.mp().set = function (id, key, value) {
+    if (key === 'thornswoodSocialJournals') { wrote.push(id); }
+    return set.call(this, id, key, value);
+  };
+  try {
+    w.run(15000);
+    yes('B8 fifteen quiet seconds write no journal to anybody (' + wrote.length + ' writes)', wrote.length === 0);
+    say(BRENNA, '/journal page ' + J + ' ' + page.id + ' Spaced :: Changed for Corvin.');
+    w.run(3000);
+    yes('B8 a page written is sent once to its writer and once to the friend it is shared with (' + wrote.join(', ') + ')',
+      wrote.filter(function (id) { return id === BRENNA; }).length === 1 &&
+      wrote.filter(function (id) { return id === CORVIN; }).length === 1 &&
+      ((journals(CORVIN).shared || [])[0] || { pages: [{}] }).pages[0].text === 'Changed for Corvin.');
+  } finally { w.mp().set = set; }
+  // The page as it was, for what follows.
+  w.box().__thornswoodSocial.writePage(BRENNA, J, page.id, page.title, page.text);
+  w.run(300);
+}
 say(BRENNA, '/journal page ' + J + ' - Second :: For later.');
 const second = (stored(BRENNA).journals[0].pages || [])[3] || {};
 w.leave(CORVIN);

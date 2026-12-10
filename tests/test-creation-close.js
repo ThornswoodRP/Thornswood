@@ -308,12 +308,17 @@ function frontRig(opts) {
     };
   };
   const body =
+    // The frame line's count of menu asks, which the race handler adds to (#4478).
+    'let menuAsks = 0;\n' +
     F.iniNumber + '\n' + (F.keyName || 'function keyName(c) { return "#" + c; }\n') + '\n' +
     F.raceMenuOpen + '\n' +
-    // The code before the change has none of these; the race watcher there
-    // does not read closingGame, so it is only declared when the block is.
+    // The race watcher first, as the plugin registers it: the close key line
+    // reads the answer it keeps (#4478). The code before the change has none
+    // of the close key block; the race watcher there does not read
+    // closingGame, so it is only declared when the block is.
+    F.race + '\n' +
     (F.closeKey || '') + '\n' + (F.closeGame || '') + '\n' + (F.creatingFrom || '') + '\n' +
-    F.race + '\n' + F.messages + '\n';
+    F.messages + '\n';
   new Function('sp', 'T', 'Date', 'ini', 'log', 'say', 'guard', 'tellServer', 'treeFromView', 'treeFromMap',
                'maneuversFromView', 'perksFromView', 'overheadMessage', body)(
     sp, T, clock.Date, opts.ini === undefined ? '' : opts.ini,

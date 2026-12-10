@@ -195,7 +195,7 @@ yes('every colour it names is one of the sixteen in Themes.cs (' + used.size + '
   used.size >= 10 && unknown.length === 0);
 yes('the old tan for a close fit and a missing Skyrim is Warn now',
   /colour = "Warn";\s*return Gb\(free\) \+ " free, and this needs about "/.test(place) &&
-  /colour = "Warn";\s*return "Steam's copy of Skyrim Special Edition was not found/.test(place));
+  /colour = "Warn";\s*return "Thornswood needs Skyrim Special Edition from Steam/.test(place));
 // The setup window also writes text in the accent ("Skyrim is here" and the
 // three Read them links), which the launcher's rule leaves to each theme.
 if (forge) {

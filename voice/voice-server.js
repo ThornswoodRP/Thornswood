@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -450,34 +450,19 @@ function sweepSilenced(now) {
  */
 const CHAT_DIR = process.env.THORNSWOOD_CHAT_DIR || path.join(HERE, 'chat');
 
-/* HOW MANY DAYS CHAT IS KEPT, AND NEVER FEWER THAN 365 (#4410).
+/* HOW MANY DAYS CHAT IS KEPT: THE PRIVACY PAGE'S 365, AND NO SETTING (#5845).
 
-   This was Number(process.env.THORNSWOOD_CHAT_DAYS || 365), used as it came.
-   Number() turns a word into NaN and a blank into 0, and the prune below
-   deletes every day older than now less this many days, so a value that was
-   not a number, blank, 0 or negative put the cutoff at or past now and the
-   prune at start deleted every day of chat, today's included, with nothing
-   to say why. The privacy page promises 365 days, and staff copy a kept
-   session's chat out of these days inside that time, so a value below 365
-   lost chat early too.
-
-   Now only a whole number of 365 or more is taken, written as digits and
-   nothing else. Anything else keeps 365 and says so in the log once, the
-   value and the days in use, and /health carries the days in use
-   (chatRetention.days). Unset is 365 with nothing said. */
-const CHAT_DAYS_MIN = 365;
-function chatDaysOf(v) {
-  if (v === undefined || v === '') return { days: CHAT_DAYS_MIN, said: '' };
-  const s = String(v).trim();
-  const n = /^\d+$/.test(s) ? Number(s) : NaN;
-  if (Number.isSafeInteger(n) && n >= CHAT_DAYS_MIN) return { days: n, said: '' };
-  return { days: CHAT_DAYS_MIN,
-           said: '[voice] THORNSWOOD_CHAT_DAYS is ' + JSON.stringify(String(v)) + ', which is not a whole number of ' +
-                 CHAT_DAYS_MIN + ' or more, so chat is kept ' + CHAT_DAYS_MIN + ' days' };
-}
-const CHAT_DAYS_READ = chatDaysOf(process.env.THORNSWOOD_CHAT_DAYS);
-const CHAT_DAYS = CHAT_DAYS_READ.days;
-if (CHAT_DAYS_READ.said) console.log(CHAT_DAYS_READ.said);
+   The privacy page says chat is kept for 365 days, then dropped, and that
+   the number comes from the code. It used to come from THORNSWOOD_CHAT_DAYS
+   as well (#4410 took any whole number of 365 or more), so a box with 500
+   in it would have kept chat 135 days past what the page promises, with
+   nothing on the page or in the log to say so. A keeping time the page
+   states is not a box setting: it is this one number, and changing it
+   means changing the page in the same pull request.
+   voice/tests/test-4410-chat-days.js reads the page and holds this to it,
+   and holds that no environment value moves it. /health carries it
+   (chatRetention.days). */
+const CHAT_DAYS = 365;
 
 /* Local time, because every other stamp on this box is local and an evening's
    argument that straddles midnight UTC should not straddle two files. */
@@ -602,7 +587,6 @@ function commandLogText(me, text, press) {
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
   if (/^\/party-action-v1(?:\s|$)/i.test(text)) return '/party-action-v1 [private party action]';
   if (/^\/journal-write-v1(?:\s|$)/i.test(text)) return '/journal-write-v1 [private page]';
-  if (/^\/letter-post-v1(?:\s|$)/i.test(text)) return '/letter-post-v1 [sealed letter]';
   if (press === true && pluginReport(text)) return '';
   if (/^\/joinpass\b/i.test(text)) return '/joinpass [pass]';
   if (/^\/line\s*$/i.test(text) && me && me.inLine) return '';
@@ -687,7 +671,8 @@ chatPrune();
  * in the box and above the head, regardless of the plain chat setting:
  * 1000 units for whispers, 12000 for shouts, and 4000 for the others.
  * Plain lines above the head use 4000 units too. Other slashes, including
- * /roll, are still queued for the game server.
+ * /roll, are still queued for the game server; a /roll asks the chat limit
+ * on its way (#8203).
  */
 function chatRangeOf(v) {
   const s = String(v == null ? '' : v).trim().toLowerCase();
@@ -1081,10 +1066,12 @@ function relayCaption(me, raw, now) {
  * with it.
  *
  * SAID LINES AND EMOTES, NOT COMMANDS. What reaches other people asks: a
- * typed line, a /me, /do, /w, /s or /ooc, and an emote from the wheel, all
- * from the one bucket (#4466: an emote asked nothing and was a free-text
- * line over the head as often as a socket liked). A command is asked after
- * the slash branch, never before.
+ * typed line, a /me, /do, /w, /s or /ooc, an emote from the wheel, and a
+ * /roll or /r, all from the one bucket (#4466: an emote asked nothing and was
+ * a free-text line over the head as often as a socket liked; #8203: a roll
+ * asked nothing, though the gamemode tells it to everybody near). Any other
+ * command is never asked, and a roll is asked inside the slash branch, by
+ * its first word alone (headlines.roomCommand), never ahead of the branch.
  * The plugins report gameplay down this same socket as slash lines: /chopped
  * on every fall of the axe, /place as somebody walks about, /burn, the
  * journal, the party and the trade window. A limit ahead of that branch
@@ -1383,10 +1370,24 @@ class FrameInput {
   }
 }
 
+/*
+  THE MOST ONE MESSAGE MAY HOLD, in bytes, whether it comes as one frame or
+  as several (#5518). RFC 6455 section 5.4 lets a message be split into a
+  first frame and continuation frames, and the limit is on what the pieces
+  add up to, so splitting a message is no way past it. A message over it is
+  refused with 1009, "message too big" (section 7.4.1), as soon as a frame's
+  length says it would be, before its bytes are waited for or held.
+*/
+const MESSAGE_LIMIT = 1000000;
+
 class Sock {
   constructor(socket) {
     this.socket = socket;
     this.buf = new FrameInput();
+    // The pieces of a message that came split across frames, until its last
+    // piece (the one with FIN set) comes: { op, parts, size }, or null when
+    // no message is part way in. See the note in feed.
+    this.pending = null;
     this.onmessage = null;
     // One Opus packet a speaker sent, as a binary frame (#4665, AUDIO
     // THROUGH THE SERVICE). Set only while forwarding is on.
@@ -1560,6 +1561,14 @@ class Sock {
       sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode }));
   }
 
+  /* A close frame carrying code, then the socket closed. For a frame this
+     service will not read: 1002 a protocol error, 1009 a message too big
+     (RFC 6455 section 7.4.1). */
+  refuse(code, reason) {
+    this.socket.write(Buffer.from([0x88, 2, code >> 8, code & 0xff]));
+    this.close(reason);
+  }
+
   close(reason = 'closed') {
     live.delete(this);
     if (this.closed) return;
@@ -1592,7 +1601,7 @@ class Sock {
       if (this.buf.length < 2) return;
       const head = this.buf.peek(2);
       const b0 = head[0], b1 = head[1];
-      const op = b0 & 0x0f;
+      let op = b0 & 0x0f;
       const masked = (b1 & 0x80) !== 0;
       /*
         A frame from the client that is not masked ends the connection
@@ -1603,19 +1612,32 @@ class Sock {
         their own (voice/tests/test-backpressure.js, voice/tests/test-keepalive.js), so
         nothing that talks to this service sends one.
       */
-      if (!masked) {
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xea]));   // FIN+close, len 2, 1002
-        this.close('protocol');
-        return;
-      }
+      if (!masked) { this.refuse(1002, 'protocol'); return; }
+      /*
+        A frame this service cannot read ends the connection with 1002
+        (#5518), the way an unmasked one does. RFC 6455 section 5.2: the RSV
+        bits "MUST be 0 unless an extension is negotiated", and none is, and
+        "if an unknown opcode is received, the receiving endpoint MUST _Fail
+        the WebSocket Connection_". Both used to be read past, so the frame
+        went without a word and the connection stayed open.
+
+        A control frame (close, ping, pong) is one whole frame of at most 125
+        bytes (section 5.5). A ping of any other shape used to be refused
+        here already, before it could be echoed as a pong; a close or a pong
+        of that shape is the same error.
+
+        A message split across frames (section 5.4) is a first frame, text or
+        binary, with FIN clear, then continuation frames (opcode 0), the last
+        with FIN set; control frames may come between them, but no other
+        message may start until it ends. So a continuation with no message
+        part way in, or a new text or binary frame while one is, is the same
+        error.
+      */
+      if ((b0 & 0x70) !== 0 || (op > 0x2 && op < 0x8) || op > 0xa) { this.refuse(1002, 'protocol'); return; }
+      const fin = (b0 & 0x80) !== 0;
       let len = b1 & 0x7f;
-      // A control PING is one whole frame with at most125bytes (RFC6455§5.5).
-      // Reject invalid shapes before echoing them as a control PONG.
-      if (op === 0x9 && (!(b0 & 0x80) || len > 125)) {
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xea])); // protocol error1002
-        this.close('protocol');
-        return;
-      }
+      if (op >= 0x8 && (!fin || len > 125)) { this.refuse(1002, 'protocol'); return; }
+      if (op === 0x0 ? !this.pending : op <= 0x2 && this.pending) { this.refuse(1002, 'protocol'); return; }
 
       let off = 2;
 
@@ -1625,9 +1647,13 @@ class Sock {
       } else if (len === 127) {
         if (this.buf.length < 10) return;
         const big = this.buf.peek(10).readBigUInt64BE(2);
-        if (big > 1000000n) { this.close('frame_limit'); return; }
+        // Read as a BigInt first: a length past 2^53 is not a whole Number.
+        if (big > BigInt(MESSAGE_LIMIT)) { this.refuse(1009, 'frame_limit'); return; }
         len = Number(big); off = 10;
       }
+      // What this frame and the pieces before it of the same message come
+      // to (#5518). See the note over MESSAGE_LIMIT.
+      if ((op === 0x0 ? this.pending.size : 0) + len > MESSAGE_LIMIT) { this.refuse(1009, 'frame_limit'); return; }
 
       // Every frame here is masked: one that is not has closed it above.
       if (this.buf.length < off + 4 + len) return;
@@ -1688,6 +1714,30 @@ class Sock {
       // A pong is the answer to OUR ping. Nothing to do with it: it has
       // already done its job by crossing the proxy in both directions.
       if (op === 0xa) { this.pongRx++; continue; }
+
+      /*
+        A text or binary message, whole: one frame with FIN set, or the
+        pieces of one put back together once its last piece is in (#5518).
+        Before, FIN was never read: the first piece of a split text message
+        was parsed as JSON on its own and dropped when that failed, and every
+        continuation frame was read past as not text, so the message was
+        lost without a word. The pieces are this socket's own bytes (see the
+        note over FrameInput), so they are held as they are and copied once,
+        into the whole message, when the last one comes.
+      */
+      let message = body;
+      if (op === 0x0) {
+        const held = this.pending;
+        held.parts.push(body); held.size += body.length;
+        if (!fin) continue;
+        this.pending = null;
+        op = held.op;
+        message = Buffer.concat(held.parts, held.size);
+      } else if (!fin) {
+        this.pending = { op, parts: [body], size: body.length };
+        continue;
+      }
+
       /*
         A binary frame is one Opus packet a speaker sent (#4665). It is
         handed on here, in this same turn, and forwardAudio copies what it
@@ -1698,7 +1748,7 @@ class Sock {
       if (op === 0x2) {
         if (this.onaudio) {
           try {
-            this.onaudio(body);
+            this.onaudio(message);
           } catch (e) {
             console.log('[voice] closed a connection whose audio could not be handled: ' + (e && e.stack || e));
             this.close('handler');
@@ -1710,7 +1760,7 @@ class Sock {
       if (op !== 0x1) continue;                         // only text is used
 
       let msg = null;
-      try { msg = JSON.parse(body.toString('utf8')); } catch (e) { continue; }
+      try { msg = JSON.parse(message.toString('utf8')); } catch (e) { continue; }
       if (!msg || !this.onmessage) continue;
       if (msg.t === 'ping') this.appPingRx++;
       /*
@@ -2684,8 +2734,8 @@ function spendToken(raw, now) {
   timestamp and the password is an HMAC of it. Nobody gets a standing password
   to a relay, which matters because that relay would carry their bandwidth bill.
 
-  A plain username and password are supported too, for a service that does not
-  do the REST scheme, but the ephemeral one is better and is what to prefer.
+  A shared key is required to offer TURN. Fixed logins do not expire, so
+  the service never includes them in its ICE list (#5519).
 */
 const TURN_URL = String(process.env.THORNSWOOD_TURN_URL || '').trim();
 /*
@@ -2702,11 +2752,10 @@ const TURN_URL = String(process.env.THORNSWOOD_TURN_URL || '').trim();
   folder on the VPS, put there by hand, and is read once at start. The
   variable still wins when it is set.
 
-  No file, which is every box today, changes nothing: nothing is logged, /ice
-  answers the same bytes, and /health the same fields, with only the build name
-  moved so an install can tell this copy is the one running.
-  voice/tests/test-turn-key.js holds it to that. The key itself is never logged,
-  only where it was read from.
+  An absent file does not log a file error. Without a key from either source,
+  a configured relay URL is ignored and warned about at startup. Without a URL,
+  the service offers STUN only. The key itself is never logged, only where it
+  was read from. voice/tests/test-turn-key.js checks the file handling.
 
   Written by hand on Windows, so it may arrive as UTF-16 with a byte order
   mark, which is what Windows PowerShell's > and Out-File write, or as UTF-8
@@ -2742,9 +2791,11 @@ if (TURN_SECRET && !TURN_SECRET_SET) {
   console.log('[voice] relay key read from ' + TURN_KEY_FILE +
               (TURN_URL ? '' : ', but THORNSWOOD_TURN_URL is not set, so no relay is offered'));
 }
-const TURN_USER = String(process.env.THORNSWOOD_TURN_USER || '').trim();
-const TURN_PASS = String(process.env.THORNSWOOD_TURN_PASS || '').trim();
 const TURN_TTL = Number(process.env.THORNSWOOD_TURN_TTL || 3600) || 3600;
+const TURN_MODE = TURN_URL ? (TURN_SECRET ? 'ephemeral' : 'MISCONFIGURED') : 'none';
+if (TURN_MODE === 'MISCONFIGURED') {
+  console.log('[voice] THORNSWOOD_TURN_URL is set but no credentials can be issued without a relay key, so it is being ignored');
+}
 
 // The public STUN that has always been here. Kept as the floor so that a box
 // with nothing configured behaves exactly as it does today.
@@ -2752,23 +2803,14 @@ const STUN = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 function iceServers() {
   const list = STUN.slice();
-  if (!TURN_URL) return list;
+  if (TURN_MODE !== 'ephemeral') return list;
   const urls = TURN_URL.split(',').map((s) => s.trim()).filter(Boolean);
-  if (TURN_SECRET) {
-    // coturn's use-auth-secret scheme: username is <expiry unix seconds>, and
-    // the password is base64 of HMAC-SHA1 over that username.
-    const until = Math.floor(Date.now() / 1000) + TURN_TTL;
-    const user = String(until);
-    const pass = crypto.createHmac('sha1', TURN_SECRET).update(user).digest('base64');
-    list.push({ urls: urls, username: user, credential: pass });
-  } else if (TURN_USER && TURN_PASS) {
-    list.push({ urls: urls, username: TURN_USER, credential: TURN_PASS });
-  } else {
-    // A relay nobody can authenticate to is worse than none: the browser spends
-    // its gathering time on it and gives up. Say so rather than serving it.
-    console.log('[voice] THORNSWOOD_TURN_URL is set but no credentials are, so it is being ignored');
-    return list;
-  }
+  // coturn's use-auth-secret scheme: username is <expiry unix seconds>, and
+  // the password is base64 of HMAC-SHA1 over that username.
+  const until = Math.floor(Date.now() / 1000) + TURN_TTL;
+  const user = String(until);
+  const pass = crypto.createHmac('sha1', TURN_SECRET).update(user).digest('base64');
+  list.push({ urls: urls, username: user, credential: pass });
   return list;
 }
 
@@ -3105,7 +3147,7 @@ const server = http.createServer((req, res) => {
                             uptimeSeconds: Math.round(process.uptime()),
                             startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(),
                             bind: BIND,
-                            turn: TURN_URL ? (TURN_SECRET ? 'ephemeral' : (TURN_USER ? 'static' : 'MISCONFIGURED')) : 'none',
+                            turn: TURN_MODE,
                             chatRange: CHAT_RANGE,
                             peers: peers.size, tracked: positions.size,
                             most: MOST, people: voiced.size, refusedFull: refusedFull,
@@ -3502,14 +3544,6 @@ server.on('upgrade', (req, socket, head) => {
           text:'That page request is too long. It was not sent to the game server; keep your unsaved draft.'});
         return;
       }
-      // A malformed private opcode is refused before either speech or logging.
-      // Oversized new requests are never cut into a possibly different letter.
-      if (/^\s+\/letter-post-v1(?:\s|$)/i.test(rawCommand) ||
-          (/^\/letter-post-v1(?:\s|$)/i.test(rawCommand) && rawCommand.length > COMMAND_CHARS)) {
-        ws.send({t:'chat',from:0,profileId:0,name:'Thornswood',at:Date.now(),
-          text:'That letter request is invalid or too long. It was not sent; keep your draft.'});
-        return;
-      }
       const long = exactJournal ? rawCommand : rawCommand.slice(0, COMMAND_CHARS);
       const text = (long.charAt(0) === '/' && !headlines.floatLine(long)) ? long : long.slice(0, SAID_CHARS);
       if (!text) return;
@@ -3596,6 +3630,12 @@ server.on('upgrade', (req, socket, head) => {
           }
           return;
         }
+        // A /roll or /r reaches everybody near once the gamemode rolls it, so
+        // it draws from the chat limit as an /ooc does (#8203). Asked after the
+        // full queue, so a roll the queue refused spends nothing. Every other
+        // command is the game server's alone and is never asked; see the chat
+        // limit note above the websocket code.
+        if (headlines.roomCommand(text) && !chatAllow(me, myId, Date.now())) return;
         // What the chat log keeps of it: the pass masked, and a waiting
         // menu's repeated "/line" and the front plugin's own reports not at
         // all (commandLogText). Asked before lineMark below, which is what

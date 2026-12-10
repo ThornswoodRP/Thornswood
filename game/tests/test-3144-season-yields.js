@@ -128,7 +128,7 @@ const outdoorCooling = (underSrc && coolSrc)
   ? new Function('g', underSrc + '\n' + coolSrc + '\nreturn outdoorCooling;')(global) : null;
 const needsClock = 1800000000000;
 const needsAPI = new Function('globalThis','mp','Date','setInterval','clearInterval','guard','notify','say',
-  needsSrc + '\nreturn globalThis.__thornswoodNeeds;')({}, {makeProperty() {}}, {now: () => needsClock},
+  'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsSrc + '\nreturn globalThis.__thornswoodNeeds;')({}, {makeProperty() {}}, {now: () => needsClock},
   () => 0, () => {}, (_, fn) => fn, () => {}, () => {});
 function projectedTemperature(temp, target, cooling) {
   const n = needsAPI.fresh(); n.temp = temp; n.at = needsClock - 60000;
@@ -166,6 +166,7 @@ const plantCtx = {
   // The hold economy's count (#3164) is what the season let the pick give.
   economyGathered: (id, desc, n) => { counted.push(n); },
   harvestCrimson: () => 'crimson',
+  withinResourceReach: () => true,
   // No seasonal herb here (#3152): every plant is in season, so only the
   // quarter decides what a pick gives.
   FOOD_GROUPS: { inSeason: {} }

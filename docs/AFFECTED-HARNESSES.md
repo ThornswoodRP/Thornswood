@@ -6,6 +6,11 @@ and every pull request ran the whole gate. Now `.github/workflows/gate-map.yml`
 traces the whole gate every night on GitHub's hosted Windows runner (its job
 runs as an administrator, so the same ETW session starts there, through
 `scripts/dev/Trace-Gate-Here.ps1`) and keeps the map as a workflow artifact.
+Since #8060 (7 Dec 2026) it traces the gate in four shares, a runner and a
+trace each, and builds the one map from all their traces
+(`Affected-Harnesses.js join`): on one runner the whole gate, by then about
+1,760 harnesses, no longer fit the job's 2,700 seconds, and every run left
+103 to 585 of them out of the map.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs

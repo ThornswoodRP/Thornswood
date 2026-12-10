@@ -1,0 +1,75 @@
+{
+  "why": "When each token the automation holds stops working, by name and place, never by value (#4175). expires is a date (YYYY-MM-DD, the issuer's own), 'never' or 'each run', each with why; or null when nobody has read it yet, with read_at saying who reads it and where, in one clause, which the alert puts in brackets after the name (#8333). scripts/vps/Watch-Outside.ps1's tokens check reads this file once a day and tells #staff-updates when a date is 14 days off or less, gone by, or not written. A token is added here in the pull request that starts using it, and taken out in the one that stops; tests/test-4175-access-expiry.ps1 fails while a secret a workflow here names has no entry. The issuer dates and what is in use were read by Patrick on 6 Dec 2026 (#6073). Named access, not token, because scripts/dev/Check-Secrets.ps1 takes a file named for a token for a credential.",
+  "tokens": [
+    {
+      "name": "THORNSWOOD_PIN_WAKE",
+      "where": "a secret of the engine fork ThornswoodRP/skymp, a fine-grained token that wakes engine-pin.yml here (engine/README.md)",
+      "expires": "2027-11-01",
+      "why": "GitHub's fine-grained token list, read by Patrick on 6 Dec 2026 (#6073)",
+      "replace": "Patrick, at github.com/settings/personal-access-tokens: regenerate it with the same single repository and permissions, then gh secret set THORNSWOOD_PIN_WAKE --repo ThornswoodRP/skymp"
+    },
+    {
+      "name": "PIN_APP_KEY",
+      "where": "the engine-pin environment of Thornswood, main only: the private key of the thornswood-pin-robot App (records/github-apps.json)",
+      "expires": "never",
+      "why": "a GitHub App's private key does not expire; it works until it is deleted (GitHub's docs, Managing private keys for GitHub Apps). Each run mints a token from it that lasts an hour",
+      "replace": "Patrick, in the App's settings (General, Private keys): generate a new key, gh secret set PIN_APP_KEY --env engine-pin, then delete the old key there"
+    },
+    {
+      "name": "WATCH_APP_KEY",
+      "where": "the watch environment of Thornswood, main only: the private key of the thornswood-watch App, which reads only Thornswood-Ops's runners",
+      "expires": "never",
+      "why": "a GitHub App's private key does not expire; it works until it is deleted (GitHub's docs, Managing private keys for GitHub Apps). Each run mints a token from it that lasts an hour",
+      "replace": "Patrick, in the App's settings (General, Private keys): generate a new key, gh secret set WATCH_APP_KEY --env watch, then delete the old key there"
+    },
+    {
+      "name": "BOARD_APP_KEY",
+      "where": "the board environment of Thornswood, main only: the private key of the thornswood-board App, read by board.yml and board-read.yml",
+      "expires": "never",
+      "why": "a GitHub App's private key does not expire; it works until it is deleted (GitHub's docs, Managing private keys for GitHub Apps). Each run mints a token from it that lasts an hour",
+      "replace": "Patrick, in the App's settings (General, Private keys): generate a new key, gh secret set BOARD_APP_KEY --env board, then delete the old key there"
+    },
+    {
+      "name": "box admin App key",
+      "where": "the box, C:\\Thornswood-Admin\\state\\key.pem: the private key of the thornswood-box-admin App, which the admin service, the gate's Ship and box key asks and the Discord bot's GitHub token are minted from",
+      "expires": "never",
+      "why": "a GitHub App's private key does not expire; it works until it is deleted (GitHub's docs, Managing private keys for GitHub Apps). The bot's token minted from it lasts an hour and is minted again every half hour",
+      "replace": "Install-AdminService.ps1 -Forget, then -Setup and the address it prints; delete the old App at github.com/settings/apps"
+    },
+    {
+      "name": "STAFF_WEBHOOK",
+      "where": "the watch environment of Thornswood, main only, and C:\\Thornswood-Watch\\alerts-webhook.txt on the box: the #staff-updates webhook",
+      "expires": "never",
+      "why": "a Discord webhook has no end date; it works until it is deleted in the channel's Integrations",
+      "replace": "docs/guide/secrets.md, Watchdog alerts webhook: a new webhook in #staff-updates, Watch-Services.ps1 -SetWebhook on the box and the same address in the watch environment"
+    },
+    {
+      "name": "NEXUS_API_KEY",
+      "where": "the desk environment of Thornswood, main only: Patrick's personal Nexus Mods API key. One's copy, %LOCALAPPDATA%\\Thornswood\\Nexus\\api-key.txt, was not there on 7 Dec 2026 (#8334)",
+      "expires": "never",
+      "why": "a Nexus personal API key has no end date; it works until it is refreshed or revoked on the API keys page. Nexus's API documentation (api.nexusmods.com, published on SwaggerHub) names no end for it and says it is refreshed by hand on that page, and its validate answer (/v1/users/validate.json, IValidateKeyResponse in Nexus's own node-nexus-api) carries the account and no end date (#8333)",
+      "replace": "Patrick, at https://www.nexusmods.com/settings/api-keys, then Set-NexusKey.ps1 on One and Set-NexusKey.ps1 -ToEnvironment desk"
+    },
+    {
+      "name": "GITHUB_TOKEN",
+      "where": "every workflow here: the run's own token",
+      "expires": "each run",
+      "why": "GitHub makes it for each job and it ends with the job",
+      "replace": "nothing to replace"
+    },
+    {
+      "name": "CLOUDFLARE_TUNNEL_API_TOKEN",
+      "where": "a repository secret of ThornswoodRP/Thornswood-Ops, read by its tunnel.yml: the Cloudflare API token named Thornswood site tunnel (Cloudflare Tunnel Edit and DNS Edit for thornswood.net)",
+      "expires": "never",
+      "why": "Cloudflare's API Tokens list shows no expiry for it, read by Patrick on 6 Dec 2026 (#6073)",
+      "replace": "Patrick, in Cloudflare (My Profile, API Tokens): roll it or make a new one with the same two permissions, and paste it over the secret in Thornswood-Ops"
+    },
+    {
+      "name": "CLOUDFLARE_TURNSTILE_TOKEN",
+      "where": "a repository secret of ThornswoodRP/Thornswood-Ops, read only by its turnstile-keys.yml when the Turnstile keys change: one of the two Cloudflare tokens CLOUDFLARE_TURNSTILE_TOKEN and Thornswood Turnstile read, which one GitHub cannot show",
+      "expires": "never",
+      "why": "Cloudflare's API Tokens list shows no expiry for either Turnstile token, read by Patrick on 6 Dec 2026 (#6073)",
+      "replace": "Patrick, in Cloudflare (My Profile, API Tokens): make one with Account, Turnstile, Read alone and paste it over the secret in Thornswood-Ops"
+    }
+  ]
+}

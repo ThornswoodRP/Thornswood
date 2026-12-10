@@ -54,7 +54,8 @@ import traceback
 import discord
 
 from bot_base import DATA_DIR
-from bot_core import (STAFF_IDS, STAFF_NAMES, _guild_roles, _role_tokens,
+from bot_core import (REACTION_ADDS, REACTION_REMOVES, STAFF_IDS, STAFF_NAMES,
+                      _guild_roles, _role_tokens,
                       _state_read, _state_write, _who_hits, by_name, client,
                       log, push_async)
 from bot_tickets import SEAT_RULE_STAFF
@@ -227,7 +228,6 @@ async def unreacted(payload):
     await record(who, 'unreacted')
 
 
-@client.event
 async def on_raw_reaction_add(payload):
     try:
         await reacted(payload)
@@ -235,12 +235,17 @@ async def on_raw_reaction_add(payload):
         log('rules reaction failed:\n' + traceback.format_exc())
 
 
-@client.event
 async def on_raw_reaction_remove(payload):
     try:
         await unreacted(payload)
     except Exception:
         log('rules reaction removal failed:\n' + traceback.format_exc())
+
+
+# The client's one pair of reaction events hands each reaction to these
+# (bot_core.py, REACTION_ADDS), and to the other parts that act on one.
+REACTION_ADDS.append(on_raw_reaction_add)
+REACTION_REMOVES.append(on_raw_reaction_remove)
 
 
 async def _find(ch):

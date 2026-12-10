@@ -94,7 +94,7 @@ yes('and every row is a property the gamemode has' + (stray.length ? ' (not foun
 yes('the names handed in by their callers are rows too (' + Object.keys(handedIn).length + ')',
     ['thornswoodFurnitureDebit', 'thornswoodFurniturePlacement', 'thornswoodPropertyDebit',
      'thornswoodSpoilPack', 'thornswoodSpoilChest', 'thornswoodMerchantView', 'thornswoodMerchant',
-     'thornswoodNpcRoutine', 'thornswoodNpcActivity', 'thornswoodResourceStock'].every((n) => rows.has(n)));
+     'thornswoodNpcActivity', 'thornswoodResourceStock'].every((n) => rows.has(n)));
 
 // ------------------------------------- 2. no script hands on a raw id
 /*

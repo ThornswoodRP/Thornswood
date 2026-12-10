@@ -1,215 +1,4 @@
 // NPC SERVER RUNTIME BEGIN
-// NVNM geometry follows xEdit's TES5 definitions: 12-byte vertices and
-// 16-byte triangles. Stay inside two adjacent walkable triangles and pass
-// through their shared edge midpoint; do not cross doors or external links.
-function npcLocalRoute(data, pos, preferredRoute) {
-  const b = Buffer.from(data);
-  if (b.length < 24 || b.readUInt32LE(0) !== 12 ||
-      !Array.isArray(pos) || pos.length !== 3 || !pos.every(Number.isFinite)) return null;
-  const nv = b.readUInt32LE(16);
-  const offset = 20 + nv * 12;
-  if (nv > 500000 || offset + 4 > b.length) return null;
-  const nt = b.readUInt32LE(offset);
-  if (nt > 500000 || offset + 4 + nt * 16 > b.length) return null;
-  const vertices = [];
-  for (let i = 0; i < nv; i++) {
-    const v = [0, 4, 8].map(j => b.readFloatLE(20 + i * 12 + j));
-    if (!v.every(Number.isFinite)) return null;
-    vertices.push(v);
-  }
-  const triangles = [];
-  for (let i = 0; i < nt; i++) {
-    const at = offset + 4 + i * 16;
-    const ids = [0, 2, 4].map(j => b.readUInt16LE(at + j));
-    if (ids.some(id => id >= nv)) return null;
-    const flags = b.readUInt16LE(at + 12);
-    if (flags & (7 | 8 | 32 | 512 | 1024)) continue;
-    const points = ids.map(id => vertices[id]);
-    const center = [0, 1, 2].map(j => points.reduce((sum, v) => sum + v[j], 0) / 3);
-    const neighbors = [6, 8, 10].map(j => b.readInt16LE(at + j));
-    triangles.push({ids, points, center, neighbors, index: i});
-  }
-  function height(t, p) {
-    const [a, b, c] = t.points;
-    const area = (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-    if (Math.abs(area) <= 1) return null;
-    const u = ((p[0]-a[0])*(c[1]-a[1])-(p[1]-a[1])*(c[0]-a[0]))/area;
-    const v = ((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/area;
-    return a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
-  }
-  function contains(t, p, lift) {
-    const [a, b, c] = t.points;
-    const cross = (u,v) => (v[0]-u[0])*(p[1]-u[1])-(v[1]-u[1])*(p[0]-u[0]);
-    const signs = [cross(a,b),cross(b,c),cross(c,a)];
-    const z = height(t, p);
-    return z !== null && (signs.every(v=>v >= -0.01) || signs.every(v=>v <= 0.01)) &&
-      Math.abs(z+(lift || 0)-p[2]) < (lift === undefined ? 96 : 2);
-  }
-  function pairRoute(a, t, lift) {
-    const shared = a.ids.filter(id => t.ids.includes(id));
-    const distance = Math.hypot(...t.center.map((v,i)=>v-a.center[i]));
-    if (shared.length !== 2 || distance < 24 || distance > 240 ||
-        Math.abs(t.center[2]-a.center[2]) > 96) return null;
-    const edge = triangle => triangle.ids.findIndex((id,j)=>shared.includes(id) && shared.includes(triangle.ids[(j+1)%3]));
-    if (a.neighbors[edge(a)] !== t.index || t.neighbors[edge(t)] !== a.index) return null;
-    const middle = [0,1,2].map(j=>(vertices[shared[0]][j]+vertices[shared[1]][j])/2);
-    return [a.center,middle,t.center,middle].map(v=>[v[0],v[1],v[2]+lift]);
-  }
-  if (Array.isArray(preferredRoute) && preferredRoute.length === 4 &&
-      preferredRoute.every(p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite))) {
-    const centerMatches = (t,p)=>Math.hypot(t.center[0]-p[0],t.center[1]-p[1]) < 0.1;
-    const a = triangles.find(t=>centerMatches(t,preferredRoute[0]));
-    const t = triangles.find(t=>centerMatches(t,preferredRoute[2]));
-    if (a && t) {
-      const lift = preferredRoute[0][2]-a.center[2];
-      const candidate = pairRoute(a,t,lift);
-      if (Math.abs(lift)<96 && candidate && candidate.every((p,i)=>
-          Math.hypot(...p.map((v,j)=>v-preferredRoute[i][j])) < 0.1) &&
-          (contains(a,pos,lift) || contains(t,pos,lift))) return candidate;
-    }
-  }
-  const a = triangles.filter(t=>contains(t,pos)).sort((a,b)=>
-    Math.abs(height(a,pos)-pos[2])-Math.abs(height(b,pos)-pos[2]))[0];
-  if (!a) return null;
-  for (const t of triangles) {
-    const candidate = pairRoute(a,t,pos[2]-height(a,pos));
-    if (candidate) return candidate;
-  }
-  return null;
-}
-function startNpcServerRuntime(api, timers, now, report) {
-  const property = 'thornswoodNpcRoutine';
-  api.makeProperty(property, {isVisibleByOwner: false, isVisibleByNeighbors: false,
-    updateOwner: '', updateNeighbor: ''});
-  let stopped = false, handle = null, cursor = 0, loaded = 0, total = 0;
-  let actor = 0, route = null, mesh = 0, meshData = null, expectedPos = null, target = 0, dwellUntil = 0;
-  let lastTick = now(), lastReport = now(), moved = 0, cycles = 0;
-  function schedule(fn, delay) {
-    if (!stopped) handle = timers.setTimeout(fn, delay);
-  }
-  function stop() {
-    stopped = true;
-    if (handle !== null) timers.clearTimeout(handle);
-  }
-  function fault(error) {
-    stop();
-    if (actor) {
-      try { api.setNpcServerControlled(actor, false); } catch (e) { }
-    }
-    report('NPC server routine stopped: ' + error);
-  }
-  function save() {
-    // The mesh by its plugin, never the raw id (#6245).
-    api.set(actor, property, {version: 1, mesh: api.getDescFromId(mesh), route, target, dwellUntil});
-  }
-  function onSegment(pos, a, b) {
-    const delta = b.map((v,i)=>v-a[i]);
-    const squared = delta.reduce((sum,v)=>sum+v*v,0);
-    const fraction = squared ? Math.max(0,Math.min(1,pos.reduce((sum,v,i)=>sum+(v-a[i])*delta[i],0)/squared)) : 0;
-    return Math.hypot(...pos.map((v,i)=>v-a[i]-fraction*delta[i])) < 2;
-  }
-  function prepare() {
-    actor = api.getIdFromDesc('1a66e:Skyrim.esm');
-    const loc = api.get(actor, 'locationalData');
-    if (loc.cellOrWorldDesc !== '1605e:Skyrim.esm') {
-      throw new Error('Hulda is outside the declared inn routine');
-    }
-    const meshes = api.getNavmeshRecords(api.getIdFromDesc(loc.cellOrWorldDesc));
-    const saved = api.get(actor, property);
-    for (const id of meshes) {
-      const record = api.lookupEspmRecordById(id).record;
-      const field = record.fields.find(f => f.type === 'NVNM');
-      const savedHere = !!saved && typeof saved.mesh === 'string' && saved.mesh === api.getDescFromId(id);
-      const candidate = field && npcLocalRoute(field.data, loc.pos,
-        savedHere ? saved.route : null);
-      if (!candidate) continue;
-      mesh = id;
-      meshData = field.data;
-      route = candidate;
-      let recovered = false;
-      if (savedHere && saved.version === 1 &&
-          Array.isArray(saved.route) && saved.route.length === 4 &&
-          saved.route.every(p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite)) &&
-          Number.isInteger(saved.target) && saved.target >= 0 && saved.target < 4 &&
-          Number.isFinite(saved.dwellUntil)) {
-        // Only recover the old route if its segments are the same walkable
-        // geometry. A changed winning mesh requires rebuilding the route.
-        const same = saved.route.every((p,i)=>Math.hypot(...p.map((v,j)=>v-candidate[i][j])) < 0.1);
-        if (same && onSegment(loc.pos,route[(saved.target+3)%4],route[saved.target])) {
-          target = saved.target; dwellUntil = saved.dwellUntil;
-          recovered = true;
-        }
-      }
-      if (!recovered) {
-        route = npcLocalRoute(field.data,loc.pos);
-        if (!route) continue;
-        target = 0; dwellUntil = 0;
-      }
-      api.setNpcServerControlled(actor, true);
-      expectedPos = loc.pos.slice();
-      save();
-      lastTick = now();
-      report('NPC server routine ready for Hulda on mesh ' + mesh.toString(16));
-      schedule(tick, 200);
-      return;
-    }
-    throw new Error('No adjacent walkable inn triangles for Hulda');
-  }
-  function preload() {
-    try {
-      const batch = api.loadNpcBatch(cursor, 8);
-      if (!Number.isInteger(batch.nextCursor) || !Number.isInteger(batch.total) ||
-          batch.nextCursor <= cursor || batch.nextCursor > batch.total) {
-        if (batch.nextCursor === cursor && cursor === batch.total) {
-          total = batch.total;
-        } else throw new Error('NPC loading cursor did not advance');
-      }
-      cursor = batch.nextCursor; total = batch.total; loaded += batch.actorIds.length;
-      if (cursor < total) { schedule(preload, 10); return; }
-      report('NPC server loading complete: ' + loaded + ' loaded from ' + total + ' candidates');
-      prepare();
-    } catch (e) { fault(e); }
-  }
-  function tick() {
-    try {
-      const at = now(), elapsed = Math.max(0, Math.min(200, at-lastTick));
-      lastTick = at;
-      if (!api.get(actor, 'isDead') && !api.get(actor, 'isDisabled')) {
-        const loc = api.get(actor, 'locationalData');
-        if (loc.cellOrWorldDesc !== '1605e:Skyrim.esm') throw new Error('Routine cell changed');
-        if (Math.hypot(...loc.pos.map((v,i)=>v-expectedPos[i])) >= 2) {
-          const replacement = npcLocalRoute(meshData,loc.pos);
-          if (!replacement) throw new Error('NPC moved outside walkable local navigation');
-          route = replacement; target = 0; dwellUntil = 0; save();
-        }
-        const delta = route[target].map((v,i)=>v-loc.pos[i]);
-        const distance = Math.hypot(...delta);
-        if (distance > 4096) throw new Error('NPC moved outside the local route');
-        const step = Math.min(distance, 60*elapsed/1000);
-        const walking = at >= dwellUntil && distance > 0.5;
-        const pos = walking ? loc.pos.map((v,i)=>v+delta[i]*step/distance) : loc.pos;
-        const rot = walking ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : loc.rot;
-        api.updateNpcMovement(actor, pos, rot, walking ? 60 : 0);
-        expectedPos = pos.slice();
-        if (walking) moved++;
-        if (at >= dwellUntil && (distance <= 0.5 || step >= distance)) {
-          if (target % 2 === 0) dwellUntil = at + 10000;
-          target = (target+1)%route.length;
-          if (target === 0) cycles++;
-          save();
-        }
-      }
-      if (at-lastReport >= 60000) {
-        report('NPC server routine: moved ' + moved + ' steps, ' + cycles + ' cycles; ' +
-          'activity continues with zero connections');
-        moved = 0; cycles = 0; lastReport = at;
-      }
-      schedule(tick, 200);
-    } catch (e) { fault(e); }
-  }
-  schedule(preload, 0);
-  return {stop};
-}
 // Shared navigation keeps a spatial index and verifies each reciprocal edge.
 // External links are resolved through the winning record's master mapping.
 // Each NAVM is kept as its NVNM vertex and triangle bytes. A triangle becomes
@@ -588,14 +377,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   const carry = options && options.carry || null;
   const kept = carry || {actors:new Map(), preparing:[], owned:new Set(), unavailable:new Set(),
     reactions:new Map(), knownFactions:new Set(), npcTiles:new Map(), enrolled:new Set(), excluded:new Set(),
-    policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0};
+    policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0, seated:new Set()};
   const handles = new Set(), {actors, preparing, owned, unavailable, reactions, knownFactions} = kept;
   const navigation = createNpcNavigation({
     getNavmeshRecords:(...args)=>nativeCall('getNavmeshRecords',...args),
     lookupEspmRecordById:(...args)=>nativeCall('lookupEspmRecordById',...args)
   }, now, report, bank => {preparing.push(...bank.waiting);bank.waiting=[];}, carry && carry.navigation);
   const {banks, ensureBank, locate, search} = navigation;
-  const {npcTiles, enrolled, excluded, policies} = kept;
+  // seated: held on a seat and never walked (#6620).
+  const {npcTiles, enrolled, excluded, policies, seated} = kept;
   // Placed off walkable ground, waiting to be set down on it (#2067): out of
   // everybody's sight, or for an ambush once somebody comes near.
   const {held} = kept, AMBUSH_RANGE = 1024, AMBUSH_STEP = 256;
@@ -877,6 +667,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           if(population && population.afterOwnership) population.afterOwnership(id,()=>!stopped);
           owned.add(id);
         }
+        // A seated NPC (#6620, a coach driver on his carriage) is held
+        // where his seat puts him and never walks: each game's AI package
+        // sits him there, and a walker's place would carry him off it in
+        // his seat's pose.
+        const seat=policies.get(id) && policies.get(id).seat;
+        if(seat) {
+          nativeCall('updateNpcMovement',id,seat.pos.slice(),seat.rot.slice(),0);
+          seated.add(id);
+          continue;
+        }
         const saved=nativeCall('get',id,property);
         swimming(state,policies.get(id));
         const bank=ensureBank(state.cellOrWorld,state.pos);
@@ -1047,6 +847,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
+    // How fast it wanders, and how fast it chases or flees: its race's walk
+    // and run, from the engine (#7312). Until 30 Nov 2026 every NPC moved at
+    // 60 in every mode and every game played a walk, so a chase was a walk.
+    if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
+      throw new Error('Invalid NPC movement speeds');
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
@@ -1059,10 +864,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // An ambush stepping out of its alcove onto the floor beside it, in a
       // straight line at walking pace (#2067). It joins the cast on arrival.
       if(s.cellOrWorld!==a.cell) throw new Error('Ambush moved to another cell before reaching the floor');
-      const from=s.pos.slice(),d=distance(from,a.approach),step=Math.min(d,60*elapsed/1000);
+      const from=s.pos.slice(),d=distance(from,a.approach),step=Math.min(d,s.walkSpeed*elapsed/1000);
       const pos=d>0.001 ? from.map((v,j)=>v+(a.approach[j]-v)*step/d) : a.approach.slice();
       const delta=pos.map((v,j)=>v-from[j]);
-      nativeCall('updateNpcMovement',a.id,pos,step>0 ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot,step>0 ? 60 : 0);
+      nativeCall('updateNpcMovement',a.id,pos,step>0 ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot,step>0 ? s.walkSpeed : 0);
       if(step>0) moved++;
       a.pos=pos;
       if(step>=d) a.approach=null;
@@ -1162,14 +967,19 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     if(!targetState) {
       if(a.target) {a.path=[];a.dwell=0;}
+      // The fight or the flight is over: the weapon goes away in every game
+      // (#7312). Nothing else puts it away, and every move carries it, so
+      // until 30 Nov 2026 an NPC wandered with it out after its first fight.
+      if(a.mode!=='ambient') nativeCall('sheatheNpcWeapon',a.id);
       a.mode='ambient';a.target=0;
       if(!a.path.length && at>=a.dwell) ambient(a);
     }
     let pos=a.pos.slice(),speed=0;
+    const pace=a.mode==='ambient' ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
-      const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,60*elapsed/1000);
-      if(d>0.001 && step>0) {pos=pos.map((v,j)=>v+(point[j]-v)*step/d);speed=60;}
+      const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
+      if(d>0.001 && step>0) {pos=pos.map((v,j)=>v+(point[j]-v)*step/d);speed=pace;}
       if(d<=0.001 || step>=d) {a.path.shift();if(!a.path.length && a.mode==='ambient') a.dwell=at+2000+(a.id%5)*1000;}
     }
     // Overlapping floors can contain the same point. Retain the current
@@ -1246,7 +1056,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(actors.get(id)===a) queue(a,now()+(a.mode==='ambient' ? UNSEEN_EVERY : BUSY_EVERY));
     }
     if(now()-lastReport>=60000) {
-      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+(held.size+searching.length)+' waiting off walkable ground; '+
+      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
         moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+navigation.pending()+' mesh jobs pending; '+
         'background work continues without connections');
       const merchantStatus=population && population.merchantStats && population.merchantStats();
@@ -1314,7 +1124,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   */
   function forget(id) {
     idle(id);
-    policies.delete(id);owned.delete(id);unavailable.delete(id);enrolled.delete(id);excluded.delete(id);
+    policies.delete(id);owned.delete(id);unavailable.delete(id);enrolled.delete(id);excluded.delete(id);seated.delete(id);
     failed=unavailable.size;
   }
   // Takes an actor out of everything that would step it, set it down or
@@ -1344,7 +1154,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(stopped) return null;
     stop();
     return {key:options && options.key,actors,preparing,owned,unavailable,reactions,knownFactions,npcTiles,
-      enrolled,excluded,policies,held,due,cursor,total,loaded,
+      enrolled,excluded,policies,held,due,cursor,total,loaded,seated,
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
