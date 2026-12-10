@@ -9996,6 +9996,12 @@
     keysSeen++;
     if (!e.isDown || e.isUp) return;
 
+    // Skyrim's browser sends only left, right and middle mouse clicks.
+    if ((e.code === 259 || e.code === 260) && T.hasFocus('settings')) {
+      T.js('try{window.thornswoodSettings.captureThumbButton(' + e.code + ');}catch(e){}');
+      return;
+    }
+
     rememberKey(e.code);
     // Any key going down ends J's claim on the next Journal Menu, Escape
     // above all. See JOURNAL_MENU above.
