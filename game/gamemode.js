@@ -9055,6 +9055,25 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
 
+  /*
+    A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
+    See the dungeon puzzles block: the server turns the piece for everybody
+    and opens what the puzzle guards, so the press is its alone. Anything
+    else answers false there and goes on down the chain.
+  */
+  const puzzles = globalThis.__thornswoodPuzzles;
+  if (puzzles && puzzles.pressed) {
+    let piece = false;
+    try {
+      piece = puzzles.pressed(casterRefrId, refrId);
+    } catch (e) {
+      log('the puzzle piece at', Number(refrId).toString(16), 'threw, so it did not move:', e);
+      piece = true;
+      say(casterRefrId, 'It does not move. Tell staff with /helpme.');
+    }
+    if (piece) return false;
+  }
+
 
   /*
     A STUDY DESK IN THE COLLEGE HALLS (#1387): a semester at the College,
@@ -9664,6 +9683,29 @@ function showsPick(refrId) {
 })();
 
 /*
+  THE BASES THE DUNGEON PUZZLES BLOCK TURNS (#8106): every base a ring, a
+  pillar or a keyhole of a claw door stands on in the five masters, measured
+  7 Dec 2026 (the reader is in issues/8106.md in Ops), the ones whose own
+  record carries the game's script and the ones only the placed things on
+  them carry it on. Here and not in that block because the list below is
+  published when this block loads, before that one has.
+*/
+const PUZZLE_BASES = [
+  // keyholes
+  '4e2b2:Skyrim.esm', '4dac6:Skyrim.esm', '4dac7:Skyrim.esm', '4dac8:Skyrim.esm', '4dac9:Skyrim.esm',
+  '4daca:Skyrim.esm', '4dacb:Skyrim.esm', '4dacc:Skyrim.esm', '8cdcc:Skyrim.esm', '95576:Skyrim.esm',
+  '38d44:Dragonborn.esm',
+  // rings
+  '4e2ae:Skyrim.esm', '4e2b0:Skyrim.esm', '4e2b1:Skyrim.esm',
+  '50553:Skyrim.esm', '50554:Skyrim.esm', '50555:Skyrim.esm',
+  '5b35b:Skyrim.esm', '5b35c:Skyrim.esm', '5b35d:Skyrim.esm',
+  '66b21:Skyrim.esm', '66b22:Skyrim.esm', '66b23:Skyrim.esm',
+  '7122f:Skyrim.esm', '71231:Skyrim.esm', '71233:Skyrim.esm', '977e6:Skyrim.esm',
+  // pillars
+  'aa8ce:Skyrim.esm'
+];
+
+/*
   The bases this server answers for, published where the client can read them.
 
   thornswood-front.js re-activates every ACTI it sees, because a handful of
@@ -9714,6 +9756,9 @@ function showsPick(refrId) {
     // what keeps them on the list once it has: the server answers for them
     // either way, so the client must not activate them a second time.
     for (var fishBase in FISH_BY_BASE) { add(fishBase); }
+    // The rings, pillars and keyholes the dungeon puzzles block turns (#8106).
+    // Its block comes after this one, so the list is read where it is kept.
+    for (var pb = 0; pb < PUZZLE_BASES.length; pb++) { add(PUZZLE_BASES[pb]); }
     /*
       A BODY IS NOT ON THIS LIST, AND THAT IS THE ANSWER RATHER THAN AN
       OVERSIGHT.
@@ -36865,6 +36910,422 @@ module.exports = {
   };
 })();
 // ==== end thornswood dungeon entry ====
+// ==== thornswood dungeon puzzles ====
+/*
+  THE PUZZLES THE SERVER RUNS (#8106).
+
+  Skyrim's claw doors and pillar puzzles are game scripts on placed things,
+  and this server runs no game scripts (docs/systems/quests.md). What a press
+  on one did before this block, measured on the records and the client on
+  7 Dec 2026: a ring of a claw door or a puzzle pillar is an activator, so
+  the client's own front plugin pressed it again on that one machine, the
+  game's script there turned it for the presser alone, and nobody else saw it
+  move; the pillar puzzle's lever in Bleak Falls Barrow is furniture, which
+  the front plugin never presses again, so pulling it did nothing at all; and
+  nothing anywhere opened the gate or the claw door for everybody. So every
+  puzzle was a private one, and the door it guarded stayed shut.
+
+  The server holds each puzzle now, and shows it to everybody.
+
+  WHICH THINGS ARE PIECES. Read off the records, not out of a list: a placed
+  thing is a piece when the scripts the game would have run on it (its own and
+  its base's, the placed thing's values over the base's, as the game reads
+  them) include one of the four below. The values those scripts were given in
+  the Creation Kit (where each ring and pillar starts and where it is right,
+  which rings a keyhole asks, which claw it wants, what a lever opens) are
+  read from the same records. So a tier copy of a room (#8100), whose placed
+  things carry their scripts with every form id moved to the copy's own, is
+  run by the same code as the room Skyrim made, and so is every other claw
+  door and pillar puzzle in the five masters: 17 claw doors and 4 pillar
+  puzzles, measured over the masters on 7 Dec 2026 (issues/8106.md in Ops).
+
+    defaultPuzzlePillarScript   a pillar: positions 1, 2 and 3 (eagle, snake,
+                                whale), initialState and solveState; it
+                                names its lever by its linked reference.
+    defaultPillarPuzzleLever    the lever: pillarCount, refActOnSuccess01
+                                (the gate it opens).
+    HallofStoriesDiskScript     a ring of a claw door: positions 1, 2 and 3
+                                counted from the top the other way from a
+                                clock, initialState and solveState.
+    HallofStoriesKeyholeScript  the keyhole: largeRing, mediumRing and
+                                smallRing, doorBase (the door), doorFX (the
+                                dust as it opens), myMiscObject (the claw),
+                                activationAlwaysSucceeds.
+
+  A press does what the game's script did, by the same rules:
+    - a pillar or a ring turns one place on, 3 back round to 1. The game
+      plays "Trigger0" + the position it leaves, which ends in the next one
+      (RotatePillarToState and RotateRingToState take the new position and
+      that number apart);
+    - the lever opens its gate when every pillar linked to it stands right,
+      and otherwise opens nothing. The game fired the room's dart traps at a
+      wrong pull; traps are game scripts too and are not run here (#8493);
+    - the keyhole needs the claw it names in the presser's pack (the game's
+      GetItemCount), and opens its door when every ring stands right. A
+      keyhole with activationAlwaysSucceeds needs neither.
+  An opened gate or door stays open and its pieces stop turning, as the
+  game's scripts go to their done state.
+
+  HOW EVERYBODY SEES IT. Each move is ObjectReference.PlayAnimation called on
+  the server (the fork's PapyrusObjectReference): it plays the animation on
+  every client that has the thing loaded, and keeps it as the thing's last
+  animation, which a client that loads the room later plays on it when it
+  arrives (remoteServer.ts, lastAnimation). The last turn of a piece always
+  ends in the position the server holds, and "open" and "Open" end open. The
+  names are the game's own, read out of the scripts: "Trigger01" to
+  "Trigger03" for a turn, "open" for a gate (default2StateActivator),
+  "Open" for a claw door, "FXDoorOpen" for its dust.
+
+  NO PRESS IS ANSWERED TWICE. The front plugin presses an activator again so
+  its own script runs, unless the server answers for its base
+  (server-bases.json, published by the scripted activators block). PUZZLE_BASES
+  (kept in that block, which publishes them before this one loads) are every
+  base a ring, a pillar or a keyhole stands on in the masters, so the game's own script no longer turns a
+  ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
+  levers are furniture, which the front plugin never presses again, and the
+  pull chain and pull bar two other puzzles use stand all over Skyrim on
+  chains that are no puzzle's. So on those two (Kolbjorn Barrow and one out
+  on the tundra) the game's own script still runs on the presser's machine
+  as well as here: #8491.
+
+  WHAT IS KEPT. The positions and what is open are held here, for the life of
+  the server, the way the engine keeps a last animation (MpObjectReference
+  SetLastAnimation, never saved). After a restart every puzzle stands as the
+  Creation Kit set it, shut, on the server and in every game that loads it.
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  function plog() {
+    console.log('[thornswood puzzles] ' + Array.prototype.slice.call(arguments).join(' '));
+  }
+  function hex(id) { return (Number(id) >>> 0).toString(16); }
+
+  var KINDS = {
+    defaultpuzzlepillarscript: 'pillar',
+    defaultpillarpuzzlelever: 'lever',
+    hallofstoriesdiskscript: 'ring',
+    hallofstorieskeyholescript: 'keyhole'
+  };
+  // Scripts that may stand beside a piece's own and change nothing it does:
+  // the lever's trap trigger, and the game's no-favour flag.
+  var BESIDE = { traplever: true, defaultnofavoronload: true, defaultblockfolloweractivation: true,
+                 norpullbar01script: true, norlever01script: true };
+
+
+  // ---------------------------------------------------------------- records
+  function u16(b, p) { return b[p] | (b[p + 1] << 8); }
+  function u32(b, p) { return (b[p] | (b[p + 1] << 8) | (b[p + 2] << 16)) + b[p + 3] * 0x1000000; }
+  function i32(b, p) { return b[p] | (b[p + 1] << 8) | (b[p + 2] << 16) | (b[p + 3] << 24); }
+  function f32(b, p) { return new DataView(b.buffer, b.byteOffset + p, 4).getFloat32(0, true); }
+
+  function lookup(id) {
+    var res = mp.lookupEspmRecordById(Number(id) >>> 0);
+    return (res && res.record) ? res : null;
+  }
+  function globalOf(res, local) {
+    if (!local) { return 0; }
+    return Number(res.toGlobalRecordId(local)) >>> 0;
+  }
+
+  /*
+    VMAD, as the game writes it on a placed thing or a base (version 5, object
+    format 2; neither carries fragments). The scripts by lower-case name,
+    each property by lower-case name; an object is its runtime form id, 0 for
+    none. A property type this does not know stops the read with a throw,
+    because a guess at its length would misread every value after it.
+  */
+  function readVmad(res, b) {
+    var p = 0;
+    var version = u16(b, p); p += 2;
+    var format = u16(b, p); p += 2;
+    var count = u16(b, p); p += 2;
+    function str() { var n = u16(b, p); p += 2; var s = ''; for (var k = 0; k < n; k++) { s += String.fromCharCode(b[p + k]); } p += n; return s; }
+    function one(type) {
+      var v;
+      if (type === 1) {
+        if (format === 2) { p += 4; v = globalOf(res, u32(b, p)); p += 4; }
+        else { v = globalOf(res, u32(b, p)); p += 8; }
+        return v;
+      }
+      if (type === 2) { return str(); }
+      if (type === 3) { v = i32(b, p); p += 4; return v; }
+      if (type === 4) { v = f32(b, p); p += 4; return v; }
+      if (type === 5) { v = b[p] !== 0; p += 1; return v; }
+      throw new Error('a script property of type ' + type);
+    }
+    var out = {};
+    for (var i = 0; i < count; i++) {
+      var name = str().toLowerCase();
+      if (version >= 4) { p += 1; }
+      var props = {};
+      var n = u16(b, p); p += 2;
+      for (var j = 0; j < n; j++) {
+        var pn = str().toLowerCase();
+        var type = b[p]; p += 1;
+        if (version >= 4) { p += 1; }
+        if (type >= 11 && type <= 15) {
+          var c = u32(b, p); p += 4;
+          var arr = [];
+          for (var k = 0; k < c; k++) { arr.push(one(type - 10)); }
+          props[pn] = arr;
+        } else {
+          props[pn] = one(type);
+        }
+      }
+      out[name] = props;
+    }
+    return out;
+  }
+
+  function fieldsOf(res, type) {
+    var out = [];
+    var fields = res.record.fields || [];
+    for (var i = 0; i < fields.length; i++) {
+      if (fields[i] && String(fields[i].type) === type) { out.push(fields[i].data); }
+    }
+    return out;
+  }
+
+  /*
+    What a placed thing is, read once: null when it is no piece. A piece is
+    { kind, props, link, base }, link being its linked reference with no
+    keyword (the game's GetLinkedRef()), which is how a pillar names its
+    lever and a ring its keyhole.
+  */
+  var pieces = {};
+  function pieceOf(refrId) {
+    refrId = Number(refrId) >>> 0;
+    if (!refrId || refrId >= 0xff000000) { return null; }
+    if (Object.prototype.hasOwnProperty.call(pieces, refrId)) { return pieces[refrId]; }
+    var piece = null;
+    try {
+      piece = readPiece(refrId);
+    } catch (e) {
+      // A record this cannot read is no piece it can run: the press goes on
+      // down the chain as it did before this block, and the log says why.
+      plog('could not read', hex(refrId) + ':', e);
+      piece = null;
+    }
+    pieces[refrId] = piece;
+    return piece;
+  }
+  function readPiece(refrId) {
+    var res = lookup(refrId);
+    if (!res) { return null; }
+    var type = String(res.record.type);
+    if (type !== 'REFR') { return null; }
+    var names = fieldsOf(res, 'NAME');
+    var base = names.length && names[0].length >= 4 ? globalOf(res, u32(names[0], 0)) : 0;
+    var own = {};
+    var ownV = fieldsOf(res, 'VMAD');
+    if (ownV.length) { own = readVmad(res, ownV[0]); }
+    var onBase = {};
+    var bres = base ? lookup(base) : null;
+    if (bres) {
+      var baseV = fieldsOf(bres, 'VMAD');
+      if (baseV.length) { onBase = readVmad(bres, baseV[0]); }
+    }
+    var kind = '', script = '', stranger = '';
+    var all = {};
+    var k;
+    for (k in onBase) { if (Object.prototype.hasOwnProperty.call(onBase, k)) { all[k] = true; } }
+    for (k in own) { if (Object.prototype.hasOwnProperty.call(own, k)) { all[k] = true; } }
+    for (k in all) {
+      if (!Object.prototype.hasOwnProperty.call(all, k)) { continue; }
+      if (Object.prototype.hasOwnProperty.call(KINDS, k)) { kind = KINDS[k]; script = k; }
+      else if (!Object.prototype.hasOwnProperty.call(BESIDE, k)) { stranger = k; }
+    }
+    if (!kind) { return null; }
+    if (stranger) {
+      // Kolbjorn Barrow's second puzzle: a pillar or a lever that another
+      // script of its own decides for (two right answers). It is not this
+      // puzzle, so it is left as it was.
+      plog(hex(refrId), 'is a', kind, 'that', stranger, 'also decides for, so the server leaves it');
+      return null;
+    }
+    var props = {};
+    var from = [onBase[script] || {}, own[script] || {}];
+    for (var f = 0; f < from.length; f++) {
+      for (k in from[f]) { if (Object.prototype.hasOwnProperty.call(from[f], k)) { props[k] = from[f][k]; } }
+    }
+    var link = 0;
+    var links = fieldsOf(res, 'XLKR');
+    for (var l = 0; l < links.length; l++) {
+      if (links[l].length >= 8 && u32(links[l], 0) === 0) { link = globalOf(res, u32(links[l], 4)); }
+    }
+    return { kind: kind, props: props, link: link, base: base };
+  }
+
+  // ------------------------------------------------------------------ state
+  var at = {};      // refrId -> the position the server holds
+  var opened = {};  // lever or keyhole refrId -> true once its door is open
+
+  function startOf(piece) {
+    var n = Number(piece.props.initialstate);
+    return (n >= 1 && n <= 3) ? n : 1;
+  }
+  function positionOf(refrId, piece) {
+    return Object.prototype.hasOwnProperty.call(at, refrId) ? at[refrId] : startOf(piece);
+  }
+  function right(refrId, piece) {
+    return positionOf(refrId, piece) === Number(piece.props.solvestate);
+  }
+
+  function play(refrId, animation) {
+    mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
+      { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
+  }
+
+  /*
+    What a lever opens. A gate is an activator the game's default2StateActivator
+    script opens with its "open" animation (Bleak Falls Barrow's portcullis,
+    Yngol Barrow's, Kolbjorn Barrow's). One puzzle out on the tundra opens a
+    trap door, which is a door, and a door the engine opens itself for
+    everybody (isOpen).
+  */
+  function openGate(gate) {
+    var res = lookup(gate);
+    var names = res ? fieldsOf(res, 'NAME') : [];
+    var base = names.length && names[0].length >= 4 ? globalOf(res, u32(names[0], 0)) : 0;
+    var bres = base ? lookup(base) : null;
+    if (bres && String(bres.record.type) === 'DOOR') {
+      mp.set(gate, 'isOpen', true);
+      return;
+    }
+    play(gate, 'open');
+  }
+
+  function hasItem(actorId, itemId) {
+    var inv = mp.get(actorId, 'inventory');
+    var entries = (inv && inv.entries) || [];
+    for (var i = 0; i < entries.length; i++) {
+      if ((Number(entries[i].baseId) >>> 0) === itemId && Number(entries[i].count) > 0) { return true; }
+    }
+    return false;
+  }
+
+  /*
+    The pillars of a lever: every piece near it whose linked reference is
+    the lever. The pillars of every puzzle in the masters stand within one
+    grid square (4096 units) of their lever, and getNeighborsByPosition
+    hands back the nine squares around it, reading them in from the records
+    if nobody has been there yet. Read once per lever.
+  */
+  var pillarsOf = {};
+  function pillars(leverId) {
+    if (Object.prototype.hasOwnProperty.call(pillarsOf, leverId)) { return pillarsOf[leverId]; }
+    var cell = mp.get(leverId, 'worldOrCellDesc');
+    var pos = mp.get(leverId, 'pos');
+    var near = mp.getNeighborsByPosition(cell, pos) || [];
+    var out = [];
+    for (var i = 0; i < near.length; i++) {
+      var id = Number(near[i]) >>> 0;
+      if (id === leverId) { continue; }
+      var p = pieceOf(id);
+      if (p && p.kind === 'pillar' && p.link === leverId) { out.push(id); }
+    }
+    out.sort(function (a, b) { return a - b; });
+    pillarsOf[leverId] = out;
+    plog('lever', hex(leverId), 'has', out.length, 'pillars:', out.map(hex).join(' '));
+    return out;
+  }
+
+  // ------------------------------------------------------------------ moves
+  function turn(refrId, piece, owner) {
+    if (owner && opened[owner]) {
+      return piece.kind === 'ring' ? 'The door is open; the rings no longer turn.'
+        : 'The gate is open; the pillar no longer turns.';
+    }
+    var from = positionOf(refrId, piece);
+    at[refrId] = from === 3 ? 1 : from + 1;
+    play(refrId, 'Trigger0' + from);
+    return '';
+  }
+
+  function pull(leverId, piece) {
+    if (opened[leverId]) { return 'The gate is already open.'; }
+    var list = pillars(leverId);
+    var need = Number(piece.props.pillarcount) || list.length;
+    var set = 0;
+    for (var i = 0; i < list.length; i++) { if (right(list[i], pieceOf(list[i]))) { set++; } }
+    if (list.length < need || set < need) {
+      if (list.length < need) { plog('lever', hex(leverId), 'wants', need, 'pillars and has', list.length); }
+      return 'The lever moves, but the pillars do not stand right, and the gate stays shut.';
+    }
+    var gate = Number(piece.props.refactonsuccess01) >>> 0;
+    if (!gate) {
+      plog('lever', hex(leverId), 'names no gate to open');
+      return 'The lever moves, but nothing answers it.';
+    }
+    opened[leverId] = true;
+    openGate(gate);
+    plog('lever', hex(leverId), 'opened', hex(gate));
+    return 'The pillars stand right. The gate grinds open.';
+  }
+
+  function unlock(actorId, keyholeId, piece) {
+    if (opened[keyholeId]) { return 'The door is already open.'; }
+    var always = piece.props.activationalwayssucceeds === true;
+    var claw = Number(piece.props.mymiscobject) >>> 0;
+    if (!always) {
+      if (!claw) { return 'The keyhole takes a claw, and none is shaped for this one.'; }
+      if (!hasItem(actorId, claw)) { return 'The keyhole is shaped for a dragon claw you do not carry.'; }
+    }
+    var rings = ['largering', 'mediumring', 'smallring'];
+    if (!always) {
+      for (var i = 0; i < rings.length; i++) {
+        var ringId = Number(piece.props[rings[i]]) >>> 0;
+        var ring = ringId ? pieceOf(ringId) : null;
+        if (!ring || ring.kind !== 'ring') {
+          plog('keyhole', hex(keyholeId), 'names', rings[i], hex(ringId), 'which is no ring');
+          return 'The claw fits, but the door does not answer it.';
+        }
+        if (!right(ringId, ring)) {
+          return 'The claw fits, but the rings do not show its carving, and the door stays shut.';
+        }
+      }
+    }
+    var door = (Number(piece.props.doorbase) >>> 0) || piece.link;
+    if (!door) {
+      plog('keyhole', hex(keyholeId), 'names no door to open');
+      return 'The claw fits, but the door does not answer it.';
+    }
+    opened[keyholeId] = true;
+    play(keyholeId, 'Trigger01');
+    play(door, 'Open');
+    var dust = Number(piece.props.doorfx) >>> 0;
+    if (dust) { play(dust, 'FXDoorOpen'); }
+    plog('keyhole', hex(keyholeId), 'opened', hex(door), 'for', hex(actorId));
+    return 'The claw turns in the lock, and the door sinks into the floor.';
+  }
+
+  /*
+    A press, from the scripted activators block's onActivate before anything
+    else there. Answers whether this was a piece (the press is then the
+    server's alone and the engine does nothing more with it) and says the
+    line to the presser.
+  */
+  function pressed(actorId, refrId) {
+    refrId = Number(refrId) >>> 0;
+    var piece = pieceOf(refrId);
+    if (!piece) { return false; }
+    var line = '';
+    if (piece.kind === 'pillar') { line = turn(refrId, piece, piece.link); }
+    else if (piece.kind === 'ring') { line = turn(refrId, piece, piece.link); }
+    else if (piece.kind === 'lever') { line = pull(refrId, piece); }
+    else if (piece.kind === 'keyhole') { line = unlock(actorId, refrId, piece); }
+    if (line) { say(actorId, line); }
+    return true;
+  }
+
+  g.__thornswoodPuzzles = {
+    pressed: pressed, pieceOf: pieceOf, pillars: pillars, positionOf: positionOf, at: at, opened: opened
+  };
+  plog('ready');
+})();
+// ==== end thornswood dungeon puzzles ====
 // ==== thornswood trade ships ====
 /*
   TRADE SHIPS ON THE SERVER (#511), SWITCHED OFF BY DEFAULT.
