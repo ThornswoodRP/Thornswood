@@ -9998,7 +9998,7 @@
 
     // Skyrim's browser sends only left, right and middle mouse clicks.
     if ((e.code === 259 || e.code === 260) && T.hasFocus('settings')) {
-      T.js('try{window.thornswoodSettings.captureThumbButton(' + e.code + ');}catch(e){}');
+      T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ');');
       return;
     }
 
