@@ -60390,7 +60390,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         }
       }
     }
-    return groupIndex[baseId] || '';
+    return groupIndex[quality().ordinaryDishOf[baseId] || baseId] || '';
   }
 
   // One key of FOOD_GROUPS, or null.
@@ -60461,7 +60461,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (id) { seasonIndex[id] = help; }
       }
     }
-    if (baseId && seasonIndex[baseId]) { return seasonIndex[baseId]; }
+    var dish = quality().ordinaryDishOf[baseId] || baseId;
+    if (dish && seasonIndex[dish]) { return seasonIndex[dish]; }
     if (group === 'feast') { return feastHelpOf(baseId); }
     var plain = (s && s.plain && typeof s.plain === 'object') ? s.plain : {};
     var byGroup = Object.prototype.hasOwnProperty.call(plain, group) ? plain[group] : '';
@@ -60485,7 +60486,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (id) { feastIndex[id] = f[d]; }
       }
     }
-    var plainId = quality().plainOf[baseId] || baseId;
+    var plainId = plainDishOf(baseId) || baseId;
     return feastIndex[plainId] || '';
   }
 
@@ -60495,17 +60496,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
-    THE QUALITY RECORDS (#2906), out of FOOD_GROUPS.quality: the burnt meal,
-    and each dish's fine record by the plain dish it is a fine one of. A fine
-    record is in its plain dish's group in FOOD_GROUPS.items, so it is worth
-    what the dish is and its own magic goes the same way; only its help lasts
-    longer. Built once, by id.
+    Quality records pair every ordinary and fine Cook output with its base
+    dish. Both retain the dish's food group and may restore health and
+    stamina. A fine dish's meal help lasts longer. Built once, by id.
   */
   var qualityIndex = null;
 
   function quality() {
     if (!qualityIndex) {
-      qualityIndex = { burnt: 0, fineOf: {}, plainOf: {} };
+      qualityIndex = { burnt: 0, fineOf: {}, fineDishOf: {}, cookedOf: {}, ordinaryDishOf: {} };
       var q = foodGroupsKey('quality');
       if (q) {
         try { qualityIndex.burnt = q.burnt ? (idOf(q.burnt) || 0) : 0; } catch (e) { qualityIndex.burnt = 0; }
@@ -60514,7 +60513,17 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           if (!Object.prototype.hasOwnProperty.call(fine, d)) { continue; }
           var plain = 0, made = 0;
           try { plain = idOf(d); made = idOf(fine[d]); } catch (e) { plain = 0; made = 0; }
-          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.plainOf[made] = plain; }
+          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.fineDishOf[made] = plain; }
+        }
+        var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+        for (var dish in cooked) {
+          if (!Object.prototype.hasOwnProperty.call(cooked, dish)) { continue; }
+          var original = 0, cookedId = 0;
+          try { original = idOf(dish); cookedId = idOf(cooked[dish].toString(16) + ':Thornswood-Content.esp'); } catch (e) { original = 0; cookedId = 0; }
+          if (original && cookedId && original !== cookedId) {
+            qualityIndex.cookedOf[original] = cookedId;
+            qualityIndex.ordinaryDishOf[cookedId] = original;
+          }
         }
       }
     }
@@ -60540,7 +60549,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /** The fine record of a plain dish, or 0 when the dish has none. */
   function fineOf(baseId) { return quality().fineOf[baseId] || 0; }
   /** True for a fine dish. */
-  function isFine(baseId) { return !!quality().plainOf[baseId]; }
+  function isFine(baseId) { return !!quality().fineDishOf[baseId]; }
+
+  function plainDishOf(baseId) {
+    var q = quality();
+    return q.ordinaryDishOf[baseId] || q.fineDishOf[baseId] || 0;
+  }
 
   /*
     WHAT A COOK OF THIS DISH COMES OUT AS (#2906): the id the craft gives, by
@@ -60555,7 +60569,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var odds = NEEDS.cookQuality.odds[rank] || NEEDS.cookQuality.odds.novice;
     if (roll < odds.burnt) { return { baseId: burnt, quality: 'burnt' }; }
     if (roll < odds.burnt + odds.fine) { return { baseId: fine, quality: 'fine' }; }
-    return { baseId: plainId, quality: 'plain' };
+    return { baseId: quality().cookedOf[plainId] || plainId, quality: 'plain' };
   }
 
   /*
@@ -60758,7 +60772,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // inside the 8 seconds, and not on a full stomach, where it sits badly.
       if (ate1.taken && !ate1.full) {
         // And a properly cooked meal's restore (#8082), on the same terms.
-        if (row.restore) { mealRestored(actorId, row.restore); }
+        if (row.restore && plainDishOf(baseId)) { mealRestored(actorId, row.restore); }
         if (group === 'cooked' || group === 'soup' || group === 'feast') {
           var college = g.__thornswoodCollege;
           if (college && college.cookedMeal) { college.cookedMeal(actorId); }
@@ -63366,7 +63380,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // magic is taken away (#2682), else the potion window's scale.
     effectScale: effectScale, stripped: stripped, mealHelpOf: mealHelpOf,
     // How a cook comes out, and the records it can come out as (#2906).
-    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, burntMeal: burntMeal,
+    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, plainDishOf: plainDishOf, burntMeal: burntMeal,
     settle: settle, view: view, effects: effects,
     // Stage a needs snapshot; saving and delivery remain the caller's job.
     project: projectNeeds,
