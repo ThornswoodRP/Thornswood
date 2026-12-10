@@ -112,6 +112,7 @@
     place takes to fill again, not what the chest holds.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
+  var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
   function payTierFor(tier, name) {
     tier = clampTier(tier);
     if (!BOSS_WORD.test(String(name || ''))) return tier;
@@ -163,6 +164,7 @@
     '1523f:skyrim.esm': 2,
     '15253:skyrim.esm': 1,
     '15254:skyrim.esm': 1,
+    '15255:skyrim.esm': 3,
     '15257:skyrim.esm': 2,
     '15258:skyrim.esm': 1,
     '1525f:skyrim.esm': 1,
@@ -214,6 +216,7 @@
     '22f53:skyrim.esm': 3,
     '25e24:skyrim.esm': 1,
     '26e93:dragonborn.esm': 1,
+    '27d1c:skyrim.esm': 3,
     '27f1a:skyrim.esm': 1,
     '285a:dawnguard.esm': 2,
     '285b:dawnguard.esm': 2,
@@ -737,6 +740,7 @@
     if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     var baseName = edidOf(baseId);
+    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
     if (cabinReward) {
       if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
       var banditId = idOf(PINEWATCH_BANDIT);
