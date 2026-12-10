@@ -366,7 +366,7 @@ finally {
 # The repair settles the dead pack ids in this machine's applied.txt as well,
 # or the launcher here keeps the update card up until the repaired feed comes
 # back down. It finds the install the way Publish-Update.ps1 does, by asking
-# Where.ps1 Install (InstallDev on the dev channel), the one copy of the rule
+# Where.ps1 Install on either channel, the one copy of the rule
 # since #3003. tests\test-3003-one-install-rule.ps1 holds the rule itself, on
 # made up drives, and holds every script to asking Where.ps1 for it.
 Write-Host ''
@@ -374,8 +374,8 @@ Write-Host 'where applied.txt is looked for'
 
 $pubUpd = Join-Path $here 'scripts\release\Publish-Update.ps1'
 $rsrc = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $repair).Path)
-Yes 'the default applied.txt is under the install Where.ps1 names, InstallDev on the dev channel' (
-    $rsrc.Contains("`$root = [string](& (Join-Path `$Here 'Where.ps1') `$(if (`$Channel -eq 'dev') { 'InstallDev' } else { 'Install' }))") -and
+Yes 'the default applied.txt is under the one install Where.ps1 names' (
+    $rsrc.Contains("`$root = [string](& (Join-Path `$Here 'Where.ps1') Install)") -and
     ($rsrc -match "Join-Path \`$root 'Profile.applied\.txt'"))
 
 # A Dev Ship reads main's feed as the site serves it before it writes

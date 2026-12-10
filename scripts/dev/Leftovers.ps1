@@ -19,20 +19,14 @@
   counts, both at once.
 
     <install>\Launcher\Thornswood.exe.old
-    <install>-DevBuild\Launcher\Thornswood.exe.old
-        The launcher from before Velopack keeps its old exe under this name
-        when its swap script puts an update in place, and launcher\move
-        clears it when it starts. One is left when that never ran. The
-        install is Where.ps1 Install, and -DevBuild beside it (Where.ps1
-        InstallDev) is where the main launcher's Settings page installs the
-        dev build.
+        The launcher from before Velopack kept its old exe under this name.
+        The only install this script looks in is what Where.ps1 Install names.
 
   Defines a function and nothing else.
 #>
 
 function Get-ThornswoodCleanTargets {
     $where = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Where.ps1'
-    foreach ($install in @((& $where Install), (& $where InstallDev))) {
-        [IO.Path]::GetFullPath((Join-Path (Join-Path $install 'Launcher') 'Thornswood.exe.old'))
-    }
+    $install = & $where Install
+    [IO.Path]::GetFullPath((Join-Path (Join-Path $install 'Launcher') 'Thornswood.exe.old'))
 }
