@@ -60825,6 +60825,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return foodKind(baseId) === 'potion';
   }
 
+  function consumeAnimation(baseId) {
+    var kind = foodKind(baseId);
+    if (kind === 'poison') { return ''; }
+    if (isPotion(baseId)) { return 'IdleDrinkPotion'; }
+    if (isWaterItem(baseId) || kind === 'drink' || kind === 'ale' ||
+        foodGroup(baseId) === 'tea') { return 'idleDrinkingStandingStart'; }
+    return kind === 'food' ? 'idleEatingStandingStart' : '';
+  }
+
   function potionScale(actorId, baseId) {
     if (!isPotion(baseId)) { return 1; }
     var now = Date.now();
@@ -63541,6 +63550,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   g.__thornswoodNeeds = {
     NEEDS: NEEDS, COST: COST, TEMP_COST: TEMP_COST, CRAFT_REST: CRAFT_REST,
     bandOf: bandOf, tempBand: tempBand, consumed: consumed, kindOf: foodKind, groupOf: foodGroup,
+    consumeAnimation: consumeAnimation,
     // A swallow the engine saw, from mp.onEatItem (#3136).
     eaten: eaten,
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
@@ -66539,6 +66549,37 @@ module.exports = {
     // Already made by a previous load. The script cannot change until a restart, which a deploy is.
   }
 
+  var CONSUME_PROPERTY = 'thornswoodConsumedAnimation';
+  var consumeStamp = 0;
+
+  // The owner animates in a game update. The existing animation hook sends
+  // successful events to nearby characters. A server timer clears old requests.
+  try {
+    mp.makeProperty(CONSUME_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false, updateNeighbor: '',
+      updateOwner: [
+        'var v = ctx.value, st = ctx.state, sp = ctx.sp;',
+        'if (!v || !st || st.thornswoodConsumedStamp === v.stamp) { return; }',
+        'if (!ctx.refr || sp.Utility.isInMenuMode()) { return; }',
+        'st.thornswoodConsumedStamp = v.stamp;',
+        'sp.storage.thornswoodConsumeAnimation = { anim: v.anim, expires: Date.now() + 8000 };'
+      ].join('\n')
+    });
+  } catch (e) { hlog('could not register consumption animation:', e); }
+
+  function showConsumed(actorId, anim) {
+    if (!anim) { return; }
+    var previous = mp.get(actorId, CONSUME_PROPERTY);
+    var previousStamp = Number(previous && previous.stamp) || 0;
+    var stamp = Math.max(Date.now(), consumeStamp + 1, previousStamp + 1);
+    consumeStamp = stamp;
+    mp.set(actorId, CONSUME_PROPERTY, { anim: anim, stamp: stamp });
+    setTimeout(guard('clearConsumptionAnimation', function () {
+      var current = mp.get(actorId, CONSUME_PROPERTY);
+      if (current && current.stamp === stamp) { mp.set(actorId, CONSUME_PROPERTY, null); }
+    }), 8000);
+  }
+
   /*
     A POTION DRUNK FROM THE PACK, heard for the potion of cure disease, and
     anything eaten or drunk, heard for the needs block. This is the engine's
@@ -66580,6 +66621,10 @@ module.exports = {
         var mealLine = needsApi.eaten(actorId, Number(baseId) || 0);
         if (mealLine) { say(actorId, mealLine); }
       } catch (e) { hlog('the meal threw:', e); }
+    }
+    if (needsApi && needsApi.consumeAnimation) {
+      try { showConsumed(actorId, needsApi.consumeAnimation(Number(baseId) || 0)); }
+      catch (e) { hlog('the consumption animation threw:', e); }
     }
     // Withered (#1387), in the college block, on its own: five potions in an hour.
     var college = g.__thornswoodCollege;
