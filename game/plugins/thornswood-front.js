@@ -5678,6 +5678,35 @@
   // The cell underfoot finished loading after its walk: walk it again (#2590).
   sp.on('cellFullyLoaded', guard('fire cell loaded', fireCellLoaded));
 
+  // Bleak Falls Sanctum's original bat groups. Their Papyrus trigger can be
+  // missed during the multiplayer cell handoff, so cue the local ambience as
+  // the character reaches each group. No actor or projectile is spawned.
+  const SANCTUM_BAT_CELL = 0x371dd;
+  const SANCTUM_BAT_REFS = [0x37b0d, 0x37b0e];
+  const SANCTUM_BAT_RANGE = 750;
+  const sanctumBatsPlayed = new Set();
+  let sanctumBatCheckAt = 0;
+
+  function sanctumBatsTick(now) {
+    if (now < sanctumBatCheckAt) return;
+    sanctumBatCheckAt = now + 300;
+    const player = globalThis.__thornswoodInWorld && sp.Game.getPlayer();
+    const cell = player && player.getParentCell();
+    if (!cell || cell.getFormID() !== SANCTUM_BAT_CELL) {
+      sanctumBatsPlayed.clear();
+      return;
+    }
+    for (const id of SANCTUM_BAT_REFS) {
+      if (sanctumBatsPlayed.has(id)) continue;
+      const bats = sp.ObjectReference.from(sp.Game.getFormEx(id));
+      if (!bats || !bats.is3DLoaded() || player.getDistance(bats) > SANCTUM_BAT_RANGE) continue;
+      if (bats.playAnimation('MothTakeoff')) sanctumBatsPlayed.add(id);
+    }
+  }
+
+  sp.on('update', guard('Bleak Falls bats', () => sanctumBatsTick(Date.now())));
+  sp.on('preLoadGame', guard('Bleak Falls bats before load', () => sanctumBatsPlayed.clear()));
+
   sp.on('update', guard('place', () => {
     if (!globalThis.__thornswoodInWorld) { return; }
     const now = Date.now();
