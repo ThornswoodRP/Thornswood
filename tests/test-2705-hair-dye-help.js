@@ -99,13 +99,21 @@ if (listText) {
 // ------------------------------------------------ the panels' own words
 const skills = read('game/ui/thornswood-skills.js') || '';
 const party = read('game/ui/thornswood-party.js') || '';
+const makePage = require('./fixtures/panel-page');
 if (/hairDye/.test(skills) && /dye/.test(party)) {
   yes('K has a page called Hair dye', /title: 'Hair dye'/.test(skills));
   yes('K\'s button is Dye my hair', /Dye my hair/.test(skills));
   yes('K\'s offer button is Offer to dye', /Offer to dye/.test(skills));
   yes('P\'s button under Near you is Dye hair', /'Dye hair'/.test(party));
   yes('P names the dye when there is more than one', /'Dye: '/.test(party));
-  yes('the offer prompt\'s buttons are Accept and Refuse', />Accept<\/button>/.test(party) && />Refuse<\/button>/.test(party));
+  const panel = makePage();
+  panel.run('party', party);
+  panel.api = panel.win.thornswoodParty;
+  panel.api.setData({ me: 1000, offer: { kind: 'dye', from: 1001, name: 'Brenna', about: 'Ash' } });
+  const prompt = panel.doc.getElementById('ts-ask');
+  yes('the offer prompt\'s buttons are Accept and Refuse',
+      prompt.querySelector('[data-do="yes"]').textContent === 'Accept' &&
+      prompt.querySelector('[data-do="no"]').textContent === 'Refuse');
 } else {
   yes('hair dye panels are present in checkout', false);
 }

@@ -11269,9 +11269,9 @@
       // The P panel closes on P itself while it holds the keyboard, so it
       // is told which key P is (#1919).
       if (what === 'party:ready') {
-        requestKeysToPage();
         T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
              JSON.stringify(PARTY_NAME) + ');}catch(e){}');
+        requestKeysToPage();
       }
       // And the J panel on J, wherever the Settings panel has put it (#3126).
       if (what === 'journal:ready') {
