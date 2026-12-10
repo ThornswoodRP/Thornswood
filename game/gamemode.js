@@ -9830,6 +9830,8 @@ function showsPick(refrId) {
 // The first Folgunthur room's lever placements share NorLever01 with other puzzles.
 const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
   .map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
+  .map(form => idOf(form + ':Skyrim.esm'));
 
 (function serverFirstBases() {
   const ids = [];
@@ -9844,7 +9846,8 @@ const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
-  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids, references: FOLGUNTHUR_CATA_LEVERS });
+  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
+    references: FOLGUNTHUR_CATA_LEVERS.concat(YSGRAMOR_EXIT_CHAINS.filter(Boolean)) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -37471,6 +37474,39 @@ module.exports = {
     }
   }
 
+  // Either chain can operate the same portcullis in Ysgramor's Tomb.
+  // The gate names both chains as activation parents in the placed record.
+  var ysgramorExit = 0;
+  var ysgramorExitOpen = false;
+  var ysgramorExitMoving = false;
+
+  function pullYsgramorExit(actorId, chainId) {
+    if (ysgramorExitMoving || !withinResourceReach(actorId, chainId)) { return; }
+    if (!ysgramorExit) {
+      var gate = idOf('dbdbc:Skyrim.esm');
+      var record = lookup(gate);
+      var parents = record ? fieldsOf(record, 'XAPR')
+        .filter(field => field.length >= 4).map(field => globalOf(record, u32(field, 0))) : [];
+      if (parents.length !== 2 || !YSGRAMOR_EXIT_CHAINS.every(id => id > 0 && parents.includes(id))) {
+        throw new Error('Ysgramor exit gate does not match its two activation parents');
+      }
+      ysgramorExit = gate;
+    }
+    var animation = ysgramorExitOpen ? 'close' : 'open';
+    play(chainId, 'Pull');
+    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+      { type: 'form', desc: mp.getDescFromId(ysgramorExit) },
+      [animation, ysgramorExitOpen ? 'closed' : 'opened']);
+    ysgramorExitOpen = !ysgramorExitOpen;
+    if (completion && typeof completion.then === 'function') {
+      ysgramorExitMoving = true;
+      completion.then(() => { ysgramorExitMoving = false; }, error => {
+        ysgramorExitMoving = false;
+        plog('Ysgramor exit gate animation failed:', error);
+      });
+    }
+  }
+
   /*
     What a lever opens. A gate is an activator the game's default2StateActivator
     script opens with its "open" animation (Bleak Falls Barrow's portcullis,
@@ -37610,6 +37646,10 @@ module.exports = {
     var cataLever = FOLGUNTHUR_CATA_LEVERS.indexOf(refrId);
     if (cataLever >= 0) {
       pullCataLever(actorId, refrId, cataLever);
+      return true;
+    }
+    if (refrId && YSGRAMOR_EXIT_CHAINS.includes(refrId)) {
+      pullYsgramorExit(actorId, refrId);
       return true;
     }
     var piece = pieceOf(refrId);

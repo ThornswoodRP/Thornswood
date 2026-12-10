@@ -200,9 +200,9 @@ function box(reachable = true, waitForLever) {
     }
   };
   const g = {};
-  new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS', 'idOf', BLOCK)(
+  new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS', 'YSGRAMOR_EXIT_CHAINS', 'idOf', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
-    [0xadba3, 0x85659, 0x85658, 0x85657], desc => parseInt(desc, 16));
+    [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd], desc => parseInt(desc, 16));
   return { g, calls, said, logs, sets, packs, P: g.__thornswoodPuzzles };
 }
 const A = 0xff000001, B = 0xff000002;
@@ -348,6 +348,33 @@ function anims(calls, id) {
   busy.P.pressed(B, levers[1]);
   yes('the next lever works after the first completes', anims(busy.calls, levers[1]).join() === 'FullPush');
   yes('an ordinary lever of the same base is left alone', !w.P.pressed(A, PLAIN));
+}
+
+{
+  const frontChain = 0x10f995, backChain = 0xdbdbd, exit = 0xdbdbc;
+  const animatedBase = 0x23a32, chainBase = 0x98665;
+  ref(frontChain, chainBase);
+  ref(backChain, chainBase);
+  ref(exit, animatedBase);
+  records[exit].fields.push(field('XAPR', u32(frontChain).concat(u32(0))),
+    field('XAPR', u32(backChain).concat(u32(0))));
+
+  const w = box();
+  yes('either Ysgramor chain can raise its shared exit gate',
+    w.P.pressed(A, frontChain) && anims(w.calls, exit).join() === 'open' && anims(w.calls, frontChain).join() === 'Pull');
+  yes('a chain on the other side toggles the same exit gate',
+    w.P.pressed(B, backChain) && anims(w.calls, exit).join() === 'open,close' && anims(w.calls, backChain).join() === 'Pull');
+  const distant = box(false);
+  yes('an out-of-reach exit chain cannot be used', distant.P.pressed(A, frontChain) && distant.calls.length === 0);
+  const wrong = records[exit].fields.pop();
+  const bad = box();
+  try {
+    bad.P.pressed(A, frontChain);
+    yes('both published activation parent links are required', bad.calls.length === 0);
+  } catch (error) {
+    yes('both published activation parent links are required', bad.calls.length === 0 && /activation parents/.test(error.message));
+  }
+  records[exit].fields.push(wrong);
 }
 
 // ===================================================================== B
