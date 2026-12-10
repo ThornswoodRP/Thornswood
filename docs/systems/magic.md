@@ -149,6 +149,9 @@ disease, a power, an ability, the instruments, and a staff spell the
 staff rules unlocked stay. A shrine applies its timed blessing directly.
 The blessing appears under Active Effects and leaves both hands free.
 
+Your race provides its passive traits. Learn castable spells through the
+College, your class, or another source that grants them during play.
+
 A tome whose spell has no school at all is refused the same way, with
 the same line, and the tome is kept: the Oghma Infinium, which a mod
 makes teach Dragon Knowledge, and the fishing mod's four cheat books.
