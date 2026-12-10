@@ -1431,21 +1431,31 @@
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no') {
+        word === '/yes' || word === '/no' || word === '/request-answer-v1') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
       var mine = soc.profileOf(actorId);
       var rest = parts.slice(1).join(' ').trim();
 
-      /* Say yes to whatever is standing. One word for all three offers,
-         because somebody being asked does not care which system asked. */
-      if (word === '/yes' || word === '/no') {
-        var o = soc.standingOffer(mine);
-        if (!o) { toProfile(profileId, 'Nobody has asked you anything.'); return true; }
-        delete soc.offers[mine];
+      // An unqualified answer takes the newest offer. A prompt supplies its
+      // own ID and an expired or repeated answer cannot take another offer.
+      if (word === '/yes' || word === '/no' || word === '/request-answer-v1') {
+        var exact = word === '/request-answer-v1';
+        var answer = exact ? /^(yes|no) ([a-f0-9]{32})$/.exec(rest) : null;
+        if ((exact && !answer) || (!exact && rest)) {
+          toProfile(profileId, 'That request is invalid.');
+          return true;
+        }
+        var o = soc.takeOffer(mine, answer ? answer[2] : '');
+        if (!o) {
+          toProfile(profileId, exact ? 'That request has gone.' : 'Nobody has asked you anything.');
+          if (exact) { soc.push(actorId); }
+          return true;
+        }
+        soc.push(actorId);
         var themActor = soc.actorForProfile(o.from);
-        if (word === '/no') {
+        if (word === '/no' || (answer && answer[1] === 'no')) {
           if (o.kind === 'book') {
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }

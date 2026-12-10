@@ -572,6 +572,8 @@
   let JOURNAL_KEY = iniNumber(ini, 'JournalKey', 36);    // J
   let FRIEND_KEY  = iniNumber(ini, 'FriendKey', 21);     // Y, not G: G is the emote wheel (#529)
   let TRADE_KEY   = iniNumber(ini, 'TradeWithKey', 35);  // H
+  let ACCEPT_REQUEST_KEY = iniNumber(ini, 'AcceptRequestKey', 201); // Page up
+  let REFUSE_REQUEST_KEY = iniNumber(ini, 'RefuseRequestKey', 209); // Page down
   /*
     MuteThemKey, NOT MuteKey. MuteKey is already in this same file and is the
     microphone's, once a row on the Controls page with nothing reading it
@@ -749,6 +751,8 @@
     JOURNAL_KEY = iniNumber(ini, 'JournalKey', SETTINGS_KEYS.JournalKey);
     FRIEND_KEY = iniNumber(ini, 'FriendKey', SETTINGS_KEYS.FriendKey);
     TRADE_KEY = iniNumber(ini, 'TradeWithKey', SETTINGS_KEYS.TradeWithKey);
+    ACCEPT_REQUEST_KEY = iniNumber(ini, 'AcceptRequestKey', SETTINGS_KEYS.AcceptRequestKey);
+    REFUSE_REQUEST_KEY = iniNumber(ini, 'RefuseRequestKey', SETTINGS_KEYS.RefuseRequestKey);
     MUTE_KEY = iniNumber(ini, 'MuteThemKey', SETTINGS_KEYS.MuteThemKey);
     MOLD_KEY = iniNumber(ini, 'MoldKey', SETTINGS_KEYS.MoldKey);
     LOCK_KEY = iniNumber(ini, 'LockKey', SETTINGS_KEYS.LockKey);
@@ -10029,6 +10033,30 @@
     }
   }));
 
+  let shownPartyRequest = '';
+
+  function requestKeysToPage() {
+    const labels = [
+      keyRefusal('AcceptRequestKey', ACCEPT_REQUEST_KEY) ? '' : keyName(ACCEPT_REQUEST_KEY),
+      keyRefusal('RefuseRequestKey', REFUSE_REQUEST_KEY) ? '' : keyName(REFUSE_REQUEST_KEY)
+    ];
+    T.js('if(window.thornswoodParty&&window.thornswoodParty.setRequestKeys)' +
+         'window.thornswoodParty.setRequestKeys.apply(null,' + JSON.stringify(labels) + ');');
+  }
+
+  sp.on('buttonEvent', guard('request answer keys', (e) => {
+    const id = shownPartyRequest;
+    if (!id || !T.ready || (e.device !== 0 && e.device !== 1) ||
+        !e.isDown || e.isUp || e.isHeld || e.isRepeating) return;
+    const name = e.code === ACCEPT_REQUEST_KEY ? 'AcceptRequestKey' :
+                 e.code === REFUSE_REQUEST_KEY ? 'RefuseRequestKey' : '';
+    if (!name || anyClaim() || manualFocusSince || busyMenuOpenNow() ||
+        sp.browser.isFocused() || !sp.browser.isVisible() || keyRefusal(name, e.code)) return;
+    const verb = name === 'AcceptRequestKey' ? 'yes' : 'no';
+    T.js('if(window.thornswoodParty&&window.thornswoodParty.answerPrompt)' +
+         'window.thornswoodParty.answerPrompt(' + JSON.stringify(verb) + ',' + JSON.stringify(id) + ');');
+  }));
+
   sp.on('buttonEvent', guard('keys', (e) => {
     keysSeen++;
     if (!e.isDown || e.isUp) return;
@@ -11160,6 +11188,11 @@
     if (what === 'party:opened' || what === 'journal:opened' || what === 'board:opened') {
       tellServer('/party refresh');
     }
+    if (what.indexOf('party:request ') === 0) {
+      const id = what.slice('party:request '.length);
+      shownPartyRequest = /^[a-f0-9]{32}$/.test(id) ? id : '';
+      return;
+    }
     if (what === 'party:opened') { T.claimFocus('party', true); return; }
     if (what === 'party:closed') { T.claimFocus('party', false); return; }
     if (what === 'journal:opened') { T.claimFocus('journal', true); return; }
@@ -11267,6 +11300,7 @@
       if (what === 'party:ready') {
         T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
              JSON.stringify(PARTY_NAME) + ');}catch(e){}');
+        requestKeysToPage();
       }
       // And the J panel on J, wherever the Settings panel has put it (#3126).
       if (what === 'journal:ready') {
@@ -11416,6 +11450,7 @@
         at = Date.now();
         boxReady = false;
         T.ready = false;
+        shownPartyRequest = '';
         keepCommandKey(false);
         try { T.claimFocus('chat', false); } catch (e) { }
       }
@@ -12303,7 +12338,8 @@
      The same list as KEYS in thornswood-settings.js (the harness checks). */
   const SETTINGS_KEYS = {
     ChatKey: 28, CommandKey: 53, HelpKey: 65, SkillsKey: 37, PartyKey: 25, JournalKey: 36,
-    ManeuverKey: 10, FriendKey: 21, TradeWithKey: 35, MuteThemKey: 38, MoldKey: 22, LockKey: 45,
+    ManeuverKey: 10, FriendKey: 21, TradeWithKey: 35, AcceptRequestKey: 201, RefuseRequestKey: 209,
+    MuteThemKey: 38, MoldKey: 22, LockKey: 45,
     WheelKey: 34, PageKey: 15, CloseKey: 1, StopKey: 49,
     PushToTalk: 47, VoiceModeKey: 48, VoiceLockKey: 24, CloseGameKey: 68
   };
@@ -12311,7 +12347,8 @@
     ChatKey: 'Talk in chat', CommandKey: 'Type a command', HelpKey: 'Help',
     SkillsKey: 'the character panel', PartyKey: 'Friends and party', JournalKey: 'Journals',
     ManeuverKey: 'a warrior\'s maneuvers', FriendKey: 'Add or remove a friend',
-    TradeWithKey: 'Offer a trade', MuteThemKey: 'Mute somebody', MoldKey: 'Press a key mold into a lock',
+    TradeWithKey: 'Offer a trade', AcceptRequestKey: 'Accept a request', RefuseRequestKey: 'Refuse a request',
+    MuteThemKey: 'Mute somebody', MoldKey: 'Press a key mold into a lock',
     LockKey: 'Claim, lock or unlock a door', WheelKey: 'the emote wheel', PageKey: 'Search the wheel',
     CloseKey: 'Close the wheel', StopKey: 'Stand up', PushToTalk: 'Hold to talk',
     VoiceModeKey: 'Whisper, talk or yell', VoiceLockKey: 'Keep talking',
@@ -12565,6 +12602,7 @@
     chatSettingsToPage();
     helpToPage();
     maneuversToPage();
+    requestKeysToPage();
     T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
          JSON.stringify(PARTY_NAME) + ');' +
          'window.thornswoodJournal&&window.thornswoodJournal.setKey&&window.thornswoodJournal.setKey(' +

@@ -1726,7 +1726,7 @@
     var refused = soc.offer('apprentice', actorId, them);
     if (refused) { return refused; }
     var pid = soc.profileOf ? soc.profileOf(them) : 0;
-    var o = (soc.offers && pid) ? soc.offers[pid] : null;
+    var o = pid ? soc.standingOffer(pid) : null;
     if (o) { o.master = actorId; o.half = half; }
     var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
