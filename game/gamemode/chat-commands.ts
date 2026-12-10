@@ -222,6 +222,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
                '/friend', '/party', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               // P's Voice as words switches (#7845). Sent by the P panel,
+               // never typed, so not in PLAYER_WORDS.
+               '/captions',
                // Contracts between people (#4561): K's Contracts section
                // sends them. Never typed, so not in PLAYER_WORDS.
                '/contract',

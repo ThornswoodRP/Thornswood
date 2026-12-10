@@ -336,6 +336,36 @@
     } catch (e) { }
   }
 
+  /*
+    P'S TWO VOICE AS WORDS SWITCHES, SAID TO THE VOICE SERVICE (#7845).
+    Kept on the character by the gamemode and handed here with the P view
+    (setCaptions below, from the social block's panel script). The service
+    keeps them for the profile only while one of its connections is open
+    and forgets them when the last closes, so they are said on every
+    welcome and again whenever either changes. Until the view has come
+    there is nothing to say: the service starts every profile at the same
+    two starting states, sharing off and seeing on.
+  */
+  var captionChoice = null;   // { share, see } from the view, or null
+  var captionSaid = '';       // what this connection was last told
+  function sayCaptions() {
+    if (!captionChoice || !ws || !joined || ws.readyState !== 1) return;
+    var sig = JSON.stringify(captionChoice);
+    if (sig === captionSaid) return;
+    try {
+      sendFrame(ws, { t: 'captions', share: captionChoice.share, see: captionChoice.see });
+      captionSaid = sig;
+    } catch (e) {
+      // Not said: captionSaid keeps the old value, so the next welcome or
+      // change says it.
+    }
+  }
+  function setCaptions(c) {
+    c = c || {};
+    captionChoice = { share: c.share === true, see: c.see !== false };
+    sayCaptions();
+  }
+
   function note(text, color) {
     var c = chat();
     if (c) c.add([{ text: text, color: color || C_SYS }], 'plain');
@@ -422,6 +452,9 @@
         socket.heartbeat.peer = peerId;
         forget();
         fanout(msg);
+        // A new connection is a profile the service knows nothing of.
+        captionSaid = '';
+        sayCaptions();
         if (!renaming) note('Chat is on. Press enter to talk.', C_SYS);
         renaming = false;
         // Anything typed while the socket was down goes now rather than being
@@ -444,6 +477,17 @@
       // Staff silence uses headclear so a line already up does not sit
       // out its six seconds.
       if (msg.t === 'head') {
+        showHead({ head: msg.text, profileId: msg.profileId, actor: msg.actor });
+        return;
+      }
+      /*
+        What somebody said on voice, as words (#7845, the service's half is
+        #2475). Drawn over the speaker's head as a typed line is, and gone
+        when that line would go. Never in the chat box: captions are kept
+        nowhere. The service sends one only to who could hear it, and not
+        to anybody who switched seeing words off or muted that speaker.
+      */
+      if (msg.t === 'caption') {
         showHead({ head: msg.text, profileId: msg.profileId, actor: msg.actor });
         return;
       }
@@ -770,6 +814,9 @@
                ready: ws ? ws.readyState : -1, queued: queue.length };
     },
 
+    /* P's Voice as words switches, from the P view (#7845). */
+    setCaptions: setCaptions,
+
     /** Whoever else wants the socket, as the line at the character choice
         does. Voice gets on with board, below. */
     on: function (fn) {
@@ -888,6 +935,10 @@
       id = Number(id) || 0;
       if (!id || id === ME) { take(t); return false; }
       ME = id;
+      // The Voice as words switches are the character's (#7845): nothing is
+      // said for the new one until its own P view comes.
+      captionChoice = null;
+      captionSaid = '';
       // What waits was said by the character this was. The service takes who
       // sent a line from the socket, so after the switch it would go out as
       // the new one: a line typed as one character said by another, a panel
@@ -914,6 +965,11 @@
       return true;
     }
   };
+
+  // A P view can come before this file loads, as it can for the P panel.
+  if (window.thornswoodSocialView && window.thornswoodSocialView.captions) {
+    setCaptions(window.thornswoodSocialView.captions);
+  }
 
   connect();
 

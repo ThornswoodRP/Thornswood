@@ -452,6 +452,16 @@ if (social && trade && commands) {
     yes('P4 Accept and Refuse on the panel send the answer lines',
         press('Accept') === '/yes' && press('Refuse') === '/no');
 
+    // P's Voice as words switches (#7845): a view with none says the
+    // starting states, share off and see on, and each button sends the
+    // state it names.
+    const voiceWords = html.slice(html.indexOf('<h3>Voice as words</h3>'));
+    yes('P6 Voice as words shows your own voice off and other people\'s on',
+        html.indexOf('<h3>Voice as words</h3>') !== -1 &&
+        /Show my voice as words: off/.test(voiceWords) && /See other people's words: on/.test(voiceWords));
+    yes('P6 Turn on beside your own sends /captions share on', press('Turn on', 'on') === '/captions share on');
+    yes('P6 Turn off beside other people\'s sends /captions see off', press('Turn off', 'off') === '/captions see off');
+
     const words = html.replace(/<[^>]*>/g, ' ');
     yes('P5 the panel tells nobody to type the six', namesAny(words).length === 0);
     yes('P5 and never says player', !/\bplayers?\b/i.test(words + ' ' + panelSrc.replace(/\/\*[\s\S]*?\*\//g, '')));
