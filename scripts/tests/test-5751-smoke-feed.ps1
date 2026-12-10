@@ -49,10 +49,12 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
         $httpPath = Join-Path $app 'Http.cs'
         $ordinaryAsm = Add-LauncherType -Source $stub -File $httpPath
         $ordinaryHttp = $ordinaryAsm.GetType('Thornswood.Http', $true)
-        Check 'the ordinary transport has no fixture method even with the variable set' ($null -eq $ordinaryHttp.GetMethod('SmokeAnswer', 'NonPublic, Static')) $true
+        # A string here binds to GetMethod(string, Type[]) in PowerShell.
+        $flags = [Reflection.BindingFlags]::NonPublic -bor [Reflection.BindingFlags]::Static
+        Check 'the ordinary transport has no fixture method even with the variable set' ($null -eq $ordinaryHttp.GetMethod('SmokeAnswer', $flags)) $true
         $source = "#define THORNSWOOD_SMOKE`n" + [IO.File]::ReadAllText($httpPath)
         $asm = Add-LauncherType -Source @($stub, $source)
-        $answer = $asm.GetType('Thornswood.Http', $true).GetMethod('SmokeAnswer', 'NonPublic, Static')
+        $answer = $asm.GetType('Thornswood.Http', $true).GetMethod('SmokeAnswer', $flags)
         foreach ($row in @(
             @{ Url = 'https://api.github.com/repos/example/project/deployments'; Status = 200 },
             @{ Url = 'https://thornswood.net/feed/version.json'; Status = 503 },
