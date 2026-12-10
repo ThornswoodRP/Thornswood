@@ -941,7 +941,11 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
   if (questItemBlocked(baseId)) {
     // Chat failure must not turn a refused drop into an allowed one.
-    try { say(actorId, 'This item cannot be dropped. It stays in your pack.'); } catch (e) { }
+    try {
+      say(actorId, 'This item cannot be dropped. It stays in your pack.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item drop notice:', error);
+    }
     return false;
   }
   // The pair locked on a prisoner's wrists is not dropped (#2573).
