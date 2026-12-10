@@ -8,6 +8,8 @@ const storage={load:()=>JSON.parse(JSON.stringify(ledger)),save:next=>{
   if(brokenSave)throw new Error('disk unavailable');ledger=JSON.parse(JSON.stringify(next));}};
 let cell='371de:Skyrim.esm',distance=20,dead=false,human=true;
 const ctx={require,Map,Set,Math,Date:{now:()=>clock},console:{log(){}},
+  // What the built gamemode carries for the block (Build-StaffData.js, #8101).
+  STAFF_DATA:{'dungeon-tiers.json':JSON.parse(fs.readFileSync(path.join(__dirname,'../data/dungeon-tiers.json'),'utf8'))},
   createPrivateEconomyLedger:()=>storage,idOf:()=>100,
   addItem(){payments++;return true;},addItemsAtomic(){if(brokenPay)throw new Error('inventory unavailable');payments++;return true;},
   withinResourceReach:()=>distance<=400,
@@ -30,7 +32,8 @@ human=false;assert.equal(service.onChest(1,2),null);human=true;
 assert.equal(payments,1,'Out-of-reach, dead and NPC activators cannot receive rewards');
 brokenPay=true;assert.equal(service.onChest(1,2),null);brokenPay=false;
 assert.equal(service.onChest(1,2),null);assert.equal(payments,1,'An uncertain inventory write is not replayed');
-clock+=31*60000;assert.ok(service.onChest(1,2));assert.equal(payments,2,'The next legitimate return may pay');
+// A tier 1 chest pays a character once a run (#8103): the next return is a new run, in by the door.
+clock+=31*60000;assert.ok(service.beginRun(1,cell));assert.ok(service.onChest(1,2));assert.equal(payments,2,'The next legitimate return may pay');
 ledger.entries['4:Skyrim.esm']={at:clock,legacy:true};
 service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2,'A ledger entry that is not a reservation refuses awards');
 delete ledger.entries['4:Skyrim.esm'];service=reload();

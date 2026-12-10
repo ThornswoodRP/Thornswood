@@ -17,7 +17,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 
 E on a door into a dungeon, a cave, or a sewer that has a tier does not
 open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
-names the place and says it is active. It shows the tier, out of four,
+names the place and says it is active. It shows the tier, out of five,
 and what that tier means: how much tougher its enemies are, and how much
 gold its chests hold and how soon they fill again. It says how many other
 people are inside now, and how many of them are in your party. Nobody is
@@ -33,11 +33,43 @@ the same thing. The enemies there have that tier too:
 | 2 | a quarter more | a tenth more |
 | 3 | half again | a fifth more |
 | 4 | twice | about a third more |
+| 5 | two and a half times | half again |
+
+## A pick of tiers
+
+Some places offer more than one tier (#8100, #8101). Patrick settled on
+6 December 2026 that the tier is picked at the door, with one copy of each
+tier per dungeon that is live on the server only while somebody is in it.
+The places, the tiers each offers and its doors in are in
+`game/data/dungeon-tiers.json`. The first ten Patrick approved offer
+tiers 1 and 2; Geirmund's Hall, Kilkreath Ruins and Bleak Falls Barrow
+also offer tier 3, and Bleak Falls Barrow tier 4. Labyrinthian and
+Ysgramor's Tomb are tier 5 only.
+
+At one of their doors the panel shows every tier the place offers, the
+lowest first. Each tier has its own enemies and chests line, says who is
+inside that tier, and has its own Enter. The lowest tier is the place as
+Skyrim has it, and its Enter goes in through the door. A higher tier is a
+copy of all the place's rooms in Thornswood-Content.esp, with everything
+that stands in them, its enemies at that tier. Its Enter puts you in that
+tier's copy of the room the door opens into, at the spot the door puts
+people in the original. The way out of a copy leads to the place's own door
+outside. The chests in a copy pay at the copy's tier, and the copy rests on
+its own.
 
 A place is every room with a tier joined to it by doors. A door between
 two rooms of one place never asks, and neither does the way out. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
+
+Each tier says how many it is meant for. Tier 3 is best with 2 to 4
+people. Tier 4 needs 3 or more people from your party standing at the
+door, a few steps from it in the same place, and the panel says how many
+of you are there. Enter on tier 4 with fewer is refused and says how many
+are there; somebody at the door who is not in your party does not count.
+This holds at every door into a tier 4 place. Decided by Patrick on 6
+December 2026; which tier 3 places have a hard minimum of 2 is his call
+(#8107).
 
 ## What opens
 
@@ -74,6 +106,30 @@ the boss's: 33 containers in the load order, such as the draugr,
 bandit, Falmer and Riekling boss chests. Decided by Patrick on 12
 October 2026.
 
+From tier 2 up, the boss chest is the end chest, and it stays shut
+until the boss of its room is beaten. Whoever opens it is told so, and
+it pays nothing and starts no rest until the boss is down. How the boss
+is beaten is up to them: by a fight, by stealth or by a trap. The boss
+comes back on its own return time, and once the chest has refilled it
+waits for the boss again. The boss is the actor Skyrim marks as the
+place's boss, and the population cap never cuts it. A boss the world
+does not hold, such as one a quest would have switched on, does not
+guard its chest. Tier 1 is for scavenging, so its end chest opens for
+whoever reaches it. Decided by Patrick on 6 December 2026 (#8105).
+
+Tier 1 is for getting started, and each character has three tier 1
+runs, counted across every tier 1 place together. A run is going in at
+tier 1 and opening a chest there: going in by the door starts one, and
+the first chest opened inside counts it. Somebody who never came in by
+the door, such as one who logged in inside, starts one with their first
+chest. Every room joined to the place by doors is the same run, and in
+one run a chest pays a character once, so waiting inside for a chest to
+refill is not another run. The door's tier 1 says how many runs are
+left. After the last run, tier 1 chests pay that character nothing and
+say why; tier 2 and up are unchanged. A deleted character's runs go
+with it. Decided by Patrick on 6 December 2026, per character on the
+designer's answer, with the number of runs his call (#8103).
+
 Gold is always in the chest pile, inside those spans. Two draws are
 made for ordinary goods. The pile is food, drink, ore, gems,
 ingredients, soul gems, and ordinary weapons and armour. Lower tiers
@@ -81,6 +137,31 @@ are mostly the common supplies and iron or hide. Higher tiers keep
 those and add steel, silver, better gems, more of the healing
 ingredients, and, at the top, ebony, glass, and a grand soul gem. The
 richer goods are the rarer ones.
+
+The pile is themed by the place. Every chest keeps the common supplies,
+the soul gems, and the food and ingredients, so tier 1 still pays plenty
+of both. What else it holds is the place's own:
+
+- A draugr crypt or a dragon priest's lair: silver and gold rings and
+  necklaces, gems, burial salts, and Nordic weapons and carved armour
+  higher up. No ore and no ordinary weapons or armour.
+- A Falmer hive: Falmer weapons and armour, chaurus chitin, dwarven metal.
+- A dwarven ruin: dwarven weapons, armour and metal, ore, gems.
+- A vampire's lair: rings, necklaces, black and vampire robes.
+- A warlock's lair: novice up to master robes, salts, gems.
+- A Forsworn camp or a hagraven's nest: Forsworn weapons and armour, hide,
+  bows.
+- An animal den, a werewolf's lair or a spriggan grove: hide and fur armour,
+  bows and arrows.
+- A bandit camp or a fort: ordinary weapons and armour, ore, ingots, gems.
+- A mine: ore, ingots, gems and iron.
+- A sewer: daggers and leather.
+- Anywhere else: the mixed pile, everything ordinary.
+
+The type is Skyrim's own word for the place, read from its location when
+the population catalogue is built; a room with none takes the type of the
+enemies kept in it, and a tier copy takes its original's. Bodies draw
+from the mixed pile. Decided by Patrick on 6 December 2026 (#8104).
 
 No potion is in the pile. A bottle the alchemy lab brews is a new form,
 never one of Skyrim's potion records, so a potion found here was one
