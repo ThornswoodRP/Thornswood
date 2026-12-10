@@ -177,6 +177,9 @@ namespace Thornswood
             {
                 skyrimPath = InstallPlace.SkyrimForInstall(Steam.SkyrimPath(), OwnGame.VortexFolderAtInstall(), Steam.IsSkyrimCopy, out skyrimDrive);
                 installRoot = InstallPlace.StartRoot(skyrimDrive);
+                // Start on the earlier install when there is one (#4751).
+                earlier = Earlier();
+                if (earlier != null) installRoot = earlier;
             }
             else
             {
@@ -184,10 +187,6 @@ namespace Thornswood
                 skyrimDrive = InstallPlace.DriveOf(skyrimPath);
                 installRoot = fixture.Root;
             }
-            // An install already on this PC (#4751): the window starts on its
-            // folder and says so, rather than on a new one beside it.
-            earlier = fixture == null ? Earlier() : null;
-            if (earlier != null) installRoot = earlier;
 
             Content = Build();
             Background = B("Bg");
