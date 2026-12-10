@@ -69245,10 +69245,6 @@ module.exports = {
 
     var whatA = describe(t.offerA, t.goldA);
     var whatB = describe(t.offerB, t.goldB);
-    try {
-      say(t.a, 'Traded. You gave ' + whatA + ' and got ' + whatB + '.');
-      say(t.b, 'Traded. You gave ' + whatB + ' and got ' + whatA + '.');
-    } catch (e) { }
     tlog(nameOf(t.a), 'and', nameOf(t.b), 'traded:', whatA, 'for', whatB);
     ledger('trade', t.a, t.b, { gold: t.goldA, items: t.offerA }, { gold: t.goldB, items: t.offerB });
     close(t, '');
