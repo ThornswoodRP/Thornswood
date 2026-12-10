@@ -3024,7 +3024,9 @@ const PUZZLE_BASES = [
   '66b21:Skyrim.esm', '66b22:Skyrim.esm', '66b23:Skyrim.esm',
   '7122f:Skyrim.esm', '71231:Skyrim.esm', '71233:Skyrim.esm', '977e6:Skyrim.esm',
   // pillars
-  'aa8ce:Skyrim.esm'
+  'aa8ce:Skyrim.esm', 'f13ae:Skyrim.esm',
+  // Geirmund's activator lever owns this base, unlike the general levers.
+  'f13ac:Skyrim.esm'
 ];
 
 /*

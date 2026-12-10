@@ -141,6 +141,21 @@ ref(TP[0], 0xaa8ce, { link: BAR });                                   // the bas
 ref(TP[1], 0xaa8ce, { vmad: vmad(pillarScript(1, 3)), link: BAR });
 ref(TP[2], 0xaa8ce, { vmad: vmad(pillarScript(3, 2)), link: BAR });
 ref(TRAPDOOR, 0x68930);
+// Geirmund's Hall uses the activator variants of the lever and pillars.
+const GEIRMUND_LEVER = 0xf13af, GEIRMUND_GATE = 0xa5bfb;
+const GEIRMUND_PILLARS = [[0xa5ce2, 2, 1], [0xa5ce5, 1, 3], [0xa5ce7, 3, 3], [0xa5ce9, 1, 2]];
+base(0xf13ac, 'ACTI', [{ name: 'defaultPillarPuzzleLeverNoFurn', props: [] }]);
+base(0xf13ae, 'ACTI', [{ name: 'defaultPuzzlePillarNoFurn', props: [] }]);
+base(0x23a32, 'ACTI');
+ref(GEIRMUND_LEVER, 0xf13ac, { vmad: vmad([{ name: 'defaultPillarPuzzleLeverNoFurn', props: [
+  ['pillarCount', 3, 3], ['refActOnSuccess01', 1, GEIRMUND_GATE], ['puzzleDoorActivator', 1, GEIRMUND_GATE],
+] }, { name: 'defaultBlockFollowerActivation', props: [] }]) });
+ref(GEIRMUND_GATE, 0x23a32, { vmad: vmad([{ name: 'default2StateActivator', props: [] }]) });
+for (const [refId, start, solution] of GEIRMUND_PILLARS) {
+  ref(refId, 0xf13ae, { vmad: vmad([{ name: 'defaultPuzzlePillarNoFurn', props: [
+    ['initialState', 3, start], ['solveState', 3, solution],
+  ] }]), link: GEIRMUND_LEVER });
+}
 // Kolbjorn Barrow's second puzzle: a pillar another script decides for.
 const KOLB = 0x03020b75;
 ref(KOLB, 0xaa8ce, { vmad: vmad([{ name: 'DLC2dunKolbjornPuzzlePillarScript', props: [['initialState', 3, 1]] },
@@ -166,13 +181,18 @@ function box() {
     callPapyrusFunction(kind, cls, fn, self, args) { calls.push({ kind, cls, fn, self: self.desc, args }); },
     get(id, key) {
       if (key === 'inventory') { return { entries: packs[id] || [] }; }
-      if (key === 'worldOrCellDesc') { return id === BAR ? 'd74:Skyrim.esm' : '22c001:Thornswood-Content.esp'; }
+      if (key === 'worldOrCellDesc') {
+        if (id === BAR) { return 'd74:Skyrim.esm'; }
+        if (id === GEIRMUND_LEVER) { return 'a5a71:Skyrim.esm'; }
+        return '22c001:Thornswood-Content.esp';
+      }
       if (key === 'pos') { return [5002, -902, -753]; }
       return undefined;
     },
     set(id, key, v) { sets.push({ id, key, v }); },
     getNeighborsByPosition(cell, pos) {
       if (cell === 'd74:Skyrim.esm') { return [BAR, TRAPDOOR].concat(TP); }
+      if (cell === 'a5a71:Skyrim.esm') { return [GEIRMUND_LEVER, GEIRMUND_GATE, ...GEIRMUND_PILLARS.map(([refId]) => refId)]; }
       return [LEVER, P1, P2, P3, GATE, DART, BAD, PLAIN, 0xff000123];
     }
   };
@@ -264,6 +284,24 @@ function anims(calls, id) {
 }
 {
   const w = box();
+  const P = w.P;
+  yes('A: Geirmund\'s activator lever discovers all four authored pillars',
+    P.pillars(GEIRMUND_LEVER).join() === GEIRMUND_PILLARS.map(([refId]) => refId).join());
+  yes('A: the first pull leaves Geirmund\'s gate shut and animates its lever',
+    P.pressed(A, GEIRMUND_LEVER) && anims(w.calls, GEIRMUND_GATE).length === 0 &&
+    anims(w.calls, GEIRMUND_LEVER).join() === 'FullPull');
+  P.pressed(A, GEIRMUND_PILLARS[0][0]);
+  P.pressed(A, GEIRMUND_PILLARS[0][0]);
+  P.pressed(A, GEIRMUND_PILLARS[3][0]);
+  yes('A: three right pillars open Geirmund\'s gate, with the fourth left unchanged',
+    P.pressed(B, GEIRMUND_LEVER) && anims(w.calls, GEIRMUND_GATE).join() === 'open' &&
+    anims(w.calls, GEIRMUND_LEVER).join() === 'FullPull,FullPush' &&
+    P.positionOf(GEIRMUND_PILLARS[1][0], P.pieceOf(GEIRMUND_PILLARS[1][0])) === 1);
+  P.pressed(A, GEIRMUND_LEVER);
+  yes('A: Geirmund\'s solved gate only opens once', anims(w.calls, GEIRMUND_GATE).length === 1);
+}
+{
+  const w = box();
   yes('A: a pillar another script decides for is left to it', w.P.pressed(A, KOLB) === false && w.logs.some(l => /dlc2dunkolbjornpuzzlepillarscript also decides/.test(l)));
   yes('A: a placed thing whose script data cannot be read is no piece, and the log says so',
     w.P.pressed(A, BAD) === false && w.logs.some(l => /could not read/.test(l)));
@@ -295,7 +333,7 @@ function anims(calls, id) {
   // masters on 7 Dec 2026 (issues/8106.md in Ops).
   const MEASURED = ['4e2b2', '4dac6', '4dac7', '4dac8', '4dac9', '4daca', '4dacb', '4dacc', '8cdcc', '95576',
     '4e2ae', '4e2b0', '4e2b1', '50553', '50554', '50555', '5b35b', '5b35c', '5b35d', '66b21', '66b22', '66b23',
-    '7122f', '71231', '71233', '977e6', 'aa8ce'].map(x => x + ':Skyrim.esm').concat(['38d44:Dragonborn.esm']);
+    '7122f', '71231', '71233', '977e6', 'aa8ce', 'f13ae', 'f13ac'].map(x => x + ':Skyrim.esm').concat(['38d44:Dragonborn.esm']);
   yes('C: every measured base is on the list', MEASURED.every(d => list.includes(d)));
   yes('C: and nothing else', list.length === MEASURED.length && new Set(list).size === list.length);
   yes('C: no pull chain, pull bar or lever base, which stand on chains that are no puzzle\'s',

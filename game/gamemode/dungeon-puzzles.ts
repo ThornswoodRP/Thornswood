@@ -18,8 +18,8 @@
   WHICH THINGS ARE PIECES. Read off the records, not out of a list: a placed
   thing is a piece when the scripts the game would have run on it (its own and
   its base's, the placed thing's values over the base's, as the game reads
-  them) include one of the four below. The values those scripts were given in
-  the Creation Kit (where each ring and pillar starts and where it is right,
+  them) include one of the puzzle scripts below. Their Creation Kit values
+  (where each ring and pillar starts and where it is right,
   which rings a keyhole asks, which claw it wants, what a lever opens) are
   read from the same records. So a tier copy of a room (#8100), whose placed
   things carry their scripts with every form id moved to the copy's own, is
@@ -32,6 +32,9 @@
                                 names its lever by its linked reference.
     defaultPillarPuzzleLever    the lever: pillarCount, refActOnSuccess01
                                 (the gate it opens).
+    defaultPuzzlePillarNoFurn and defaultPillarPuzzleLeverNoFurn
+                                Geirmund's Hall's activator variants. The
+                                lever also moves between pull and push poses.
     HallofStoriesDiskScript     a ring of a claw door: positions 1, 2 and 3
                                 counted from the top the other way from a
                                 clock, initialState and solveState.
@@ -92,7 +95,9 @@
 
   var KINDS = {
     defaultpuzzlepillarscript: 'pillar',
+    defaultpuzzlepillarnofurn: 'pillar',
     defaultpillarpuzzlelever: 'lever',
+    defaultpillarpuzzlelevernofurn: 'lever',
     hallofstoriesdiskscript: 'ring',
     hallofstorieskeyholescript: 'keyhole'
   };
@@ -243,12 +248,13 @@
     for (var l = 0; l < links.length; l++) {
       if (links[l].length >= 8 && u32(links[l], 0) === 0) { link = globalOf(res, u32(links[l], 4)); }
     }
-    return { kind: kind, props: props, link: link, base: base };
+    return { kind: kind, script: script, props: props, link: link, base: base };
   }
 
   // ------------------------------------------------------------------ state
   var at = {};      // refrId -> the position the server holds
   var opened = {};  // lever or keyhole refrId -> true once its door is open
+  var leverPulled = {}; // activator lever refrId -> true in its pulled pose
 
   function startOf(piece) {
     var n = Number(piece.props.initialstate);
@@ -334,6 +340,11 @@
 
   function pull(leverId, piece) {
     if (opened[leverId]) { return 'The gate is already open.'; }
+    if (piece.script === 'defaultpillarpuzzlelevernofurn') {
+      var wasPulled = !!leverPulled[leverId];
+      play(leverId, wasPulled ? 'FullPush' : 'FullPull');
+      leverPulled[leverId] = !wasPulled;
+    }
     var list = pillars(leverId);
     var need = Number(piece.props.pillarcount) || list.length;
     var set = 0;
