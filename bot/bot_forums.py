@@ -28,6 +28,18 @@ from bot_task_text import (_all_marked, _marked, checked_since, dev_chunks, dev_
 from bot_post_rules import (DUPLICATE_RULE, NOT_IN_MAIN, fix_in_main,
     latest_main_release, post_problems, refuse_off_loop, task_server_line)
 
+TEST_FILTERS_FROM = '2026-12-10T09:00:00Z'
+
+
+def _new_handwritten_task(task, comments):
+    # Workflow comments carry the PR template's metadata or its grandfathered
+    # task body. Direct comments use their own creation time instead.
+    if task[3] < TEST_FILTERS_FROM or not task[4]:
+        return False
+    return any(comment.get('html_url') == task[4]
+               and (comment.get('user') or {}).get('login') != DONE_ON_MERGE_BY
+               for comment in comments)
+
 
 # How often #dev-test-tasks asks whether each post's issue is still there.
 DEV_SWEEP_HOURS = 1
@@ -964,7 +976,8 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         return await refuse_off_loop(state, 'main', num, post_problems(
             'main', post[0], post[1],
             server=task_server_line(issue, comments, task[4]),
-            fix_in_main=inmain, taken_titles=taken_titles(str(num))), say)
+            fix_in_main=inmain, taken_titles=taken_titles(str(num)),
+            require_filters=_new_handwritten_task(task, comments)), say)
 
     closed = await loop.run_in_executor(None, github_closed_since, since, get)
     # Each closed issue read at its update time and left with no post (or
@@ -1320,7 +1333,7 @@ async def dev_tasks_once(forum, state, get=None, save=None, me_id=None, now=None
             taken = [v.get('sig', '').split('\n')[0] for k, v in rec.items() if k != key]
             held, settled = await refuse_off_loop(state, 'dev', num, post_problems(
                     'dev', task[0], task[1], server=task[2],
-                    taken_titles=taken), say)
+                    taken_titles=taken, require_filters=_new_handwritten_task(task, comments)), say)
             if held:
                 if settled:
                     read[key] = upd     # the post already up, if any, keeps its text

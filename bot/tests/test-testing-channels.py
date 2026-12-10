@@ -649,7 +649,16 @@ yes('  and a Dev one says #dev-test-tasks is not made yet, nothing posted',
     no is None and 'dev-test-tasks is not made yet' in said)
 import inspect as _insp  # noqa: E402
 import hashlib as _hashlib
-from bot_forums import _forum_edit, backfill_test_filters
+from bot_forums import _forum_edit, _new_handwritten_task, backfill_test_filters
+
+task_address = 'https://github.com/example/project/issues/12#issuecomment-34'
+task_pick = ('Check the ferry', '1. Walk to the boat.', 'Dev', '2026-12-10T09:00:00Z', task_address)
+hand_task = {'html_url': task_address, 'user': {'login': 'author'}}
+workflow_task = {'html_url': task_address, 'user': {'login': 'github-actions[bot]'}}
+yes('new hand-written issue tasks require filters and legacy release tasks keep their rules',
+    _new_handwritten_task(task_pick, [hand_task])
+    and not _new_handwritten_task(task_pick, [workflow_task])
+    and not _new_handwritten_task(task_pick[:3] + ('2026-12-09T09:00:00Z', task_address), [hand_task]))
 
 legacy = Thread('Old ferry check', [forum.available_tags[0]], 'Legacy instructions.', forum)
 legacy.applied_tags = [bot.task_tag_of(forum, 'Main')]
