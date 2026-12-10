@@ -70,6 +70,7 @@ if (firstBlock && blocksLine) {
   const G = {};
   const run = new Function('mp', 'idOf', 'CHOPPING_BLOCKS', 'ORES_BY_BASE', 'CHARGEN', 'guard', 'log', 'globalThis', 'setInterval', 'clearInterval',
     cut('const FOLGUNTHUR_CATA_LEVERS =', ';') + '\n' +
+    cut('const YSGRAMOR_EXIT_CHAINS =', ';') + '\n' +
     firstBlock + '\nreturn globalThis.__thornswoodServerFirst;');
   const api = run(mp, idOf, BLOCKS, ORES, CHARGEN, function (n, f) { return f; }, function () { }, G,
     function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { });
@@ -82,9 +83,9 @@ if (firstBlock && blocksLine) {
   yes('S3 a connection is sent the packet the client reads (skymp#166)', sent.length === 1 && sent[0].u === 7 &&
       sent[0].packet.customPacketType === 'serverFirstBases' && Array.isArray(sent[0].packet.bases) &&
       sent[0].packet.bases.length === want.length);
-  yes('S3 the four Folgunthur levers join by placed ID without their shared base',
-      sent[0].packet.references.join() === [0xadba3, 0x85659, 0x85658, 0x85657].join() &&
-      !sent[0].packet.bases.includes(0x21513));
+  yes('S3 the four Folgunthur levers and two Ysgramor chains use placed IDs only',
+      sent[0].packet.references.join() === [0xadba3, 0x85659, 0x85658, 0x85657, 0x10f995, 0xdbdbd].join() &&
+      !sent[0].packet.bases.includes(0x21513) && !sent[0].packet.bases.includes(0x98665));
   timers[0].f(); timers[0].f();
   yes('S4 once: the same connection is not sent it again', sent.length === 1);
   online = [0xff000a01, 0xff000a02];

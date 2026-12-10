@@ -310,6 +310,39 @@
     }
   }
 
+  // Either chain can operate the same portcullis in Ysgramor's Tomb.
+  // The gate names both chains as activation parents in the placed record.
+  var ysgramorExit = 0;
+  var ysgramorExitOpen = false;
+  var ysgramorExitMoving = false;
+
+  function pullYsgramorExit(actorId, chainId) {
+    if (ysgramorExitMoving || !withinResourceReach(actorId, chainId)) { return; }
+    if (!ysgramorExit) {
+      var gate = idOf('dbdbc:Skyrim.esm');
+      var record = lookup(gate);
+      var parents = record ? fieldsOf(record, 'XAPR')
+        .filter(field => field.length >= 4).map(field => globalOf(record, u32(field, 0))) : [];
+      if (parents.length !== 2 || !YSGRAMOR_EXIT_CHAINS.every(id => id > 0 && parents.includes(id))) {
+        throw new Error('Ysgramor exit gate does not match its two activation parents');
+      }
+      ysgramorExit = gate;
+    }
+    var animation = ysgramorExitOpen ? 'close' : 'open';
+    play(chainId, 'Pull');
+    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+      { type: 'form', desc: mp.getDescFromId(ysgramorExit) },
+      [animation, ysgramorExitOpen ? 'closed' : 'opened']);
+    ysgramorExitOpen = !ysgramorExitOpen;
+    if (completion && typeof completion.then === 'function') {
+      ysgramorExitMoving = true;
+      completion.then(() => { ysgramorExitMoving = false; }, error => {
+        ysgramorExitMoving = false;
+        plog('Ysgramor exit gate animation failed:', error);
+      });
+    }
+  }
+
   /*
     What a lever opens. A gate is an activator the game's default2StateActivator
     script opens with its "open" animation (Bleak Falls Barrow's portcullis,
@@ -444,6 +477,10 @@
     var cataLever = FOLGUNTHUR_CATA_LEVERS.indexOf(refrId);
     if (cataLever >= 0) {
       pullCataLever(actorId, refrId, cataLever);
+      return true;
+    }
+    if (refrId && YSGRAMOR_EXIT_CHAINS.includes(refrId)) {
+      pullYsgramorExit(actorId, refrId);
       return true;
     }
     var piece = pieceOf(refrId);
