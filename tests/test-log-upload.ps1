@@ -77,6 +77,7 @@ $want = [ordered]@{
   Scrub         = 'static string Scrub('
   ScrubFor      = 'static string ScrubFor('
   ReadLogTail   = 'static string ReadLogTail('
+  ReadLogEnds   = 'static string ReadLogEnds('
   CrashLogText  = 'static string CrashLogText('
   CrashLogHead  = 'static string CrashLogHead('
 }
@@ -218,6 +219,17 @@ console.log((o && o.ticket === 'tk1.x.y' ? 'TICKET ' : 'NOTICKET ') +
       $sent2 -match '^Sent by the launcher: this session crashed\.' -and $sent2 -match ('crash-2026-10-06-18-03-32\.log, ' + $crashText.Length + ' bytes') -and
       $sent2.EndsWith($crashText) -and $sent2 -match 'There is no crash snapshot beside it')
     Yes 'no crash log is nothing to send' ($T::CrashLogText('') -ceq '')
+    $longCrash = Join-Path $skse 'crash-2026-10-06-18-05-32.log'
+    $firstFrames = "Skyrim SSE v1.6.1170`nUnhandled exception EXCEPTION_ACCESS_VIOLATION`nPROBABLE CALL STACK:`n  [0] SkyrimSE.exe+02E87CE`n"
+    $footer = "LAST MODULE AT EXIT`n"
+    [IO.File]::WriteAllText($longCrash, $firstFrames + ("  Repeated diagnostic payload`n" * 12000) + $footer)
+    $sentLong = $T::CrashLogText($longCrash)
+    Yes 'a long crash report keeps the exception and first stack frames' (
+      $sentLong.Contains('Unhandled exception EXCEPTION_ACCESS_VIOLATION') -and
+      $sentLong.Contains('[0] SkyrimSE.exe+02E87CE'))
+    Yes 'the same report keeps its tail and stays inside the existing upload budget' (
+      $sentLong.EndsWith($footer) -and
+      [Text.Encoding]::UTF8.GetByteCount($sentLong) -lt (193 * 1024))
 
     # And the site, reading what the launcher sends for the empty one, marks
     # the session: server.js's own crashOf and readTrouble, lifted by text.

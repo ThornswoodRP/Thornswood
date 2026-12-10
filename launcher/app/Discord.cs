@@ -1140,6 +1140,11 @@ namespace Thornswood
         const int LogTailBytes = 192 * 1024;
         static string ReadLogTail(string path)
         {
+            return ReadLogEnds(path, 0);
+        }
+
+        static string ReadLogEnds(string path, int keepHeadBytes)
+        {
             try
             {
                 if (!File.Exists(path)) return "";
@@ -1148,7 +1153,17 @@ namespace Thornswood
                 {
                     long len = fs.Length;
                     if (len == 0) return "";
-                    int take = (int)Math.Min(len, LogTailBytes);
+                    bool split = len > LogTailBytes && keepHeadBytes > 0;
+                    string head = "";
+                    if (split)
+                    {
+                        var start = new byte[keepHeadBytes];
+                        int read = fs.Read(start, 0, start.Length);
+                        head = Encoding.UTF8.GetString(start, 0, read);
+                        int nl = head.LastIndexOf('\n');
+                        if (nl >= 0) head = head.Substring(0, nl + 1);
+                    }
+                    int take = (int)Math.Min(len, split ? LogTailBytes - keepHeadBytes : LogTailBytes);
                     fs.Seek(len - take, SeekOrigin.Begin);
                     var buf = new byte[take];
                     int got = fs.Read(buf, 0, take);
@@ -1160,7 +1175,7 @@ namespace Thornswood
                         int nl = s.IndexOf('\n');
                         if (nl >= 0 && nl + 1 < s.Length) s = s.Substring(nl + 1);
                     }
-                    return s;
+                    return split ? head + "\n... middle of crash log omitted ...\n" + s : s;
                 }
             }
             catch { return ""; }
@@ -1227,7 +1242,9 @@ namespace Thornswood
         /// <summary>
         /// This session's crash log as it is sent: a first line from the
         /// launcher naming the log, its size and the full crash snapshot
-        /// beside it, then the log's tail. "" when there is no crash log.
+        /// beside it, then the log. Oversized reports keep the exception and
+        /// first stack frames at the beginning as well as the tail.
+        /// "" when there is no crash log.
         ///
         /// WHY THE FIRST LINE (#2319). A crash that hangs inside the crash
         /// handler leaves Crash Logger's log empty: the game's own logs stop
@@ -1254,8 +1271,7 @@ namespace Thornswood
             }
             catch (Exception ex) { Swallow.Note("Discord.CrashLogText", ex); }
             string head = CrashLogHead(Path.GetFileName(path), bytes, dump == null ? "" : Path.GetFileName(dump), dumpBytes);
-            string tail = bytes > 0 ? ReadLogTail(path) : "";
-            return head + "\n" + tail;
+            return head + "\n" + (bytes > 0 ? ReadLogEnds(path, 32 * 1024) : "");
         }
 
         /// <summary>
