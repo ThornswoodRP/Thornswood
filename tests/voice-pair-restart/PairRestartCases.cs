@@ -251,6 +251,19 @@ namespace Thornswood
             a.Clock.Advance(31000, () => room.Pump()); b.Clock.Advance(31000, () => room.Pump());
             Check("completed restart cancels its old wait without failure notice", !b.Events.Exists(x => x.Contains("could not reach")));
 
+            // Drop one direction again after the recovered pair has been
+            // secured and healthy long enough to be a separate interruption.
+            a.Clock.Advance(90000, room.Pump);
+            b.Clock.Advance(90000, room.Pump);
+            var stableA = a.Pc(2); var stableB = b.Pc(1);
+            var recoveredRelay = room.Pair(1, 2);
+            recoveredRelay.DropAToB = true;
+            Check("a later one-way loss sends a fresh targeted request", room.Wait(() => Count(b, "voice-restart") == 2, 42000));
+            Check("second recovery replaces only the failed pair and secures it", room.Wait(() => a.Pc(2) != stableA && b.Pc(1) != stableB &&
+                Secure(a.Pc(2)) && Secure(b.Pc(1)), 10000) && a.Pc(3) == ac && b.Pc(3) == bc && c.Pc(1) == ca && c.Pc(2) == cb);
+            Check("second recovery leaves the same signaling connection and peer IDs in place",
+                (int)Get(a.Session, "myPeer") == 1 && (int)Get(b.Session, "myPeer") == 2 && (int)Get(c.Session, "myPeer") == 3);
+
             // An older peer or older service safely ignores this optional kind.
             // Model that wire behavior; do not pretend it can recover the pair.
             using var old = new Side(4) { Legacy = true }; using var modern = new Side(5);

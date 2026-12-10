@@ -144,6 +144,8 @@ namespace Thornswood
             public string Socket = "";
         }
 
+        const int StablePairMilliseconds = 30000;
+
         sealed class Rec
         {
             public VoicePeer Pc;
@@ -152,6 +154,8 @@ namespace Thornswood
             public string Mode = "local";
             public bool Initiator;
             public int Restarts;
+            public bool IceConnected;
+            public long? HealthySince;
             public ITimer RestartWait;
         }
 
@@ -927,6 +931,8 @@ namespace Thornswood
         void Build(int id, Rec rec)
         {
             CancelRestartWait(rec);
+            rec.IceConnected = false;
+            rec.HealthySince = null;
             if (rec.Pc != null) rec.Pc.Dispose();
             var pc = new VoicePeer(id, rec.Initiator, mix);
             rec.Pc = pc;
@@ -950,6 +956,7 @@ namespace Thornswood
                 });
             };
             pc.OnState = delegate (string st) { Post(delegate { IceState(id, rec, pc, st); }); };
+            pc.OnSecured = delegate { Post(delegate { MarkPairHealthy(rec, pc); }); };
             pc.OnAudio = delegate { Post(delegate { if (rec.Pc == pc) Say("receiving from " + Who(rec)); }); };
             Live();
             pc.Gather(ICE);
@@ -982,11 +989,35 @@ namespace Thornswood
             live = l.ToArray();
         }
 
+        void MarkPairHealthy(Rec rec, VoicePeer pc)
+        {
+            if (rec.Pc == pc && rec.IceConnected && pc.HasSessionKeys && !rec.HealthySince.HasValue)
+                rec.HealthySince = Now();
+        }
+
+        void RenewPairRetry(Rec rec)
+        {
+            // A later interruption can have one recovery of its own once
+            // the previous pair was secured and stable. Repeated failures
+            // during a single outage still spend only one retry.
+            if (rec.HealthySince.HasValue && Now() - rec.HealthySince.Value >= StablePairMilliseconds)
+                rec.Restarts = 0;
+        }
+
         void IceState(int id, Rec rec, VoicePeer pc, string st)
         {
             Rec current;
             if (!conns.TryGetValue(id, out current) || current != rec || rec.Pc != pc) return;
             Quiet("peer " + id + " (" + (rec.Name.Length > 0 ? rec.Name : "no name yet") + ") is " + st);
+            if (st == "connected")
+            {
+                rec.IceConnected = true;
+                MarkPairHealthy(rec, pc);
+                return;
+            }
+            RenewPairRetry(rec);
+            rec.IceConnected = false;
+            rec.HealthySince = null;
             if (st != "failed") return;
             if (rec.Restarts >= 1)
             {
@@ -1059,7 +1090,9 @@ namespace Thornswood
                 !m.TryGetProperty("ufrag", out fragment) || fragment.ValueKind != JsonValueKind.String) return;
             string ufrag = fragment.GetString();
             Rec rec;
-            if (!ValidUfrag(ufrag) || !conns.TryGetValue(id, out rec) || !rec.Initiator || rec.Pc == null || rec.Pc.LocalUfrag != ufrag || rec.Restarts >= 1) return;
+            if (!ValidUfrag(ufrag) || !conns.TryGetValue(id, out rec) || !rec.Initiator || rec.Pc == null || rec.Pc.LocalUfrag != ufrag) return;
+            RenewPairRetry(rec);
+            if (rec.Restarts >= 1) return;
             // The voice loop serializes this with local failure callbacks.
             // A simultaneous local retry changes Pc and ufrag, so neither a
             // stale request nor a duplicate can create a second generation.
