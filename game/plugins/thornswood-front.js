@@ -3752,9 +3752,10 @@
     overlay's socket to the voice service, which queues any line starting with
     a slash for the gamemode to collect. It arrives a second or two late.
 
-    A destroyed item is the one with no destination. The shipped bundle reads
-    it the same way in its own drop handler, which is where the shape comes
-    from.
+    A broken pick leaves the local pack during the lockpicking menu with no
+    destination. Inventory reconciliation can also remove one locally with no
+    destination. Count a removal only within the menu's open and close events
+    (#8598), which arrive in the same native queue as the container event.
   */
   const LOCKPICK = 0xa;
   const toServer = [];
@@ -4193,7 +4194,7 @@
     due.forEach((a) => afterLine(a[0]));
   }));
   sp.on('containerChanged', guard('picks', (e) => {
-    if (!e) { return; }
+    if (!lockpicking || !e) { return; }
 
     let base = 0;
     try { base = e.baseObj ? e.baseObj.getFormID() : 0; } catch (err) { return; }
