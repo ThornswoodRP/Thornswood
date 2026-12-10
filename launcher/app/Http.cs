@@ -30,6 +30,7 @@ namespace Thornswood
         /// <summary>HttpWebRequest's ReadWriteTimeout when nothing set it.</summary>
         public const int DefaultReadMs = 300000;
 
+#if !THORNSWOOD_SMOKE
         // No MaxConnectionsPerServer, on purpose (#4518). The .NET Framework
         // kept two connections to a host, a request waited for a free one
         // inside its own timeout, and in October a character's check-in ran
@@ -43,11 +44,13 @@ namespace Thornswood
             Timeout = Timeout.InfiniteTimeSpan
         };
 
-        // Only the published start check sets this process's fixture folder.
+#endif
+
+#if THORNSWOOD_SMOKE
+        // Compiled only into the scratch executable built by the start check.
         // Answer at the transport boundary so normal endpoint selection still
         // runs, but the test cannot fall through to the real feed.
         static readonly string SmokeFeedDir = Environment.GetEnvironmentVariable("THORNSWOOD_SMOKE_FEED_DIR");
-        internal static bool SmokeFeed { get { return !string.IsNullOrEmpty(SmokeFeedDir); } }
         static readonly object smokeFeedLog = new object();
 
         static HttpResponseMessage SmokeAnswer(HttpRequestMessage request)
@@ -79,6 +82,8 @@ namespace Thornswood
             lock (smokeFeedLog) File.AppendAllText(Path.Combine(SmokeFeedDir, "requests.log"), line + Environment.NewLine);
         }
 
+#endif
+
         /// <summary>
         /// Sends the request and hands back the answer once its status line
         /// and headers are in, whatever the status. Throws TimeoutException
@@ -87,7 +92,9 @@ namespace Thornswood
         /// </summary>
         public static HttpResponseMessage Send(HttpRequestMessage request, int waitMs)
         {
-            if (SmokeFeed) return SmokeAnswer(request);
+#if THORNSWOOD_SMOKE
+            return SmokeAnswer(request);
+#else
             using (var wait = new CancellationTokenSource(waitMs))
             {
                 try { return Client.Send(request, HttpCompletionOption.ResponseHeadersRead, wait.Token); }
@@ -96,6 +103,7 @@ namespace Thornswood
                     throw new TimeoutException("The server did not answer within " + waitMs + " ms.", ex);
                 }
             }
+#endif
         }
 
         /// <summary>

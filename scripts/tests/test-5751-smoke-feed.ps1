@@ -7,9 +7,20 @@ if ($errors.Count) { throw ($errors -join "`n") }
 $check = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-SmokeFeedProblem' }, $true)
 if (-not $check) { Write-Host 'FAIL  the smoke check never checks its startup and poll request log'; exit 1 }
 . ([scriptblock]::Create($check.Extent.Text))
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$app = Join-Path $repo 'launcher/app'
+$guarded = '(?ms)^#if THORNSWOOD_SMOKE\r?\n.*?(?:^#else\r?\n(.*?))?^#endif[^\r\n]*'
+$fail = 0
+foreach ($name in 'Http.cs', 'ReleaseNews.cs', 'ShellUpdate.cs') {
+    $source = Get-Content -LiteralPath (Join-Path $app $name) -Raw
+    $ordinary = $source -replace $guarded, '$1'
+    if ($ordinary -match 'THORNSWOOD_SMOKE_FEED_DIR|SmokeAnswer|SmokeFeed') {
+        Write-Host "FAIL  $name still has fixture code in an ordinary build"
+        $fail++
+    } else { Write-Host "PASS  $name leaves fixture code out of an ordinary build" }
+}
 $start = 'fixture startup deployments'
 $poll = 'fixture poll deployments'
-$fail = 0
 function Check($name, $got, $want) {
     if ($got -eq $want) { Write-Host "PASS  $name" }
     else { Write-Host "FAIL  $name | got [$got], wanted [$want]"; $script:fail++ }
@@ -35,7 +46,12 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
         [void][IO.Directory]::CreateDirectory($work)
         [IO.File]::WriteAllText((Join-Path $work 'deployments.json'), '[]')
         $env:THORNSWOOD_SMOKE_FEED_DIR = $work
-        $asm = Add-LauncherType -Source $stub -File (Join-Path $app 'Http.cs')
+        $httpPath = Join-Path $app 'Http.cs'
+        $ordinaryAsm = Add-LauncherType -Source $stub -File $httpPath
+        $ordinaryHttp = $ordinaryAsm.GetType('Thornswood.Http', $true)
+        Check 'the ordinary transport has no fixture method even with the variable set' ($null -eq $ordinaryHttp.GetMethod('SmokeAnswer', 'NonPublic, Static')) $true
+        $source = "#define THORNSWOOD_SMOKE`n" + [IO.File]::ReadAllText($httpPath)
+        $asm = Add-LauncherType -Source @($stub, $source)
         $answer = $asm.GetType('Thornswood.Http', $true).GetMethod('SmokeAnswer', 'NonPublic, Static')
         foreach ($row in @(
             @{ Url = 'https://api.github.com/repos/example/project/deployments'; Status = 200 },
