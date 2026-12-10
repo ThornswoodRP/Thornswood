@@ -17,6 +17,7 @@
       ui-gone             records\ui-gone.json           the files every pack deletes (Ship and the launcher)
       generated           records\generated.json         what the launcher builds on each computer (#3715)
       shipped-not-ours    records\shipped-not-ours.json  other authors' files our old packs shipped, deleted by sha256 (#1178)
+      words-build         records\words-build.json      the words engine the launcher downloads and loads (#7844)
 
       $doc = Read-ThornswoodRecord -Path <file> -Kind server-build
       $problems = Get-ThornswoodRecordProblems -Doc $doc -Kind server-build
@@ -56,6 +57,9 @@ $script:ThornswoodRecordKinds = [ordered]@{
     'generated'          = @{ File = 'records\generated.json';          Versions = @(1); MustSay = $false }
     # #1178: what every release record deletes where the bytes still match.
     'shipped-not-ours'   = @{ File = 'records\shipped-not-ours.json';   Versions = @(1); MustSay = $true }
+    # #7844: the words engine's Release, as words.yml lists it; the launcher
+    # embeds it and loads nothing that is not the bytes it names.
+    'words-build'        = @{ File = 'records\words-build.json';        Versions = @(1); MustSay = $false }
     # Slice 5 (#2180): the feed store's files. No committed file: each channel's
     # store holds its own (Check-Records -Feed <folder> reads them).
     'feed-version'       = @{ File = $null; Feed = 'version.json';      Versions = @(1); MustSay = $false }
@@ -354,6 +358,36 @@ function Get-ThornswoodRecordProblems {
             # to find the last release (Release-Baseline.ps1 Get-FeedBaselinePointer).
             $bl = Get-ThornswoodRecordProp $Doc 'baseline'
             if ($null -ne $bl -and (-not (Test-ThornswoodHex (Get-ThornswoodRecordProp $bl 'sha256') 64 64) -or -not ((Get-ThornswoodRecordProp $bl 'url') -is [string]))) { $out += 'baseline is there without a sha256 and a url' }
+        }
+        'words-build' {
+            # What VoiceWordsEngine.cs reads (Parse): the commit names the
+            # Release words-<12>, and every file has a plain name, its bytes
+            # and its sha256, the DLLs it loads by name among them.
+            if (-not (Test-ThornswoodHex (Get-ThornswoodRecordProp $Doc 'commit') 40 40)) { $out += 'commit is missing or not a full commit SHA' }
+            $plain = '^[A-Za-z0-9._-]{1,200}$'
+            foreach ($part in 'engine', 'model', 'licences') {
+                $o = Get-ThornswoodRecordProp $Doc $part
+                if ($null -eq $o -or $o -isnot [psobject] -or $o -is [array] -or $o -is [string]) { $out += "$part is missing or not an object"; continue }
+                $n = Get-ThornswoodRecordProp $o 'name'
+                if (-not ($n -is [string] -and $n -match $plain -and $n -notmatch '^\.\.?$')) { $out += "$part.name is missing or not a plain file name" }
+                if (-not (Test-ThornswoodHex (Get-ThornswoodRecordProp $o 'sha256') 64 64)) { $out += "$part has no sha256" }
+                if ($part -ne 'licences' -and -not (Test-ThornswoodWhole (Get-ThornswoodRecordProp $o 'bytes') 1)) { $out += "$part has no whole bytes" }
+            }
+            $files = Get-ThornswoodRecordProp (Get-ThornswoodRecordProp $Doc 'engine') 'files'
+            if ($null -eq $files -or @($files).Count -eq 0) { $out += 'engine.files is missing or empty' }
+            else {
+                $names = @()
+                foreach ($f in @($files)) {
+                    $n = Get-ThornswoodRecordProp $f 'name'
+                    if (-not ($n -is [string] -and $n -match $plain -and $n -notmatch '^\.\.?$')) { $out += 'an engine.files entry has no plain file name'; continue }
+                    $names += $n
+                    if (-not (Test-ThornswoodHex (Get-ThornswoodRecordProp $f 'sha256') 64 64)) { $out += "engine.files.$n has no sha256" }
+                    if (-not (Test-ThornswoodWhole (Get-ThornswoodRecordProp $f 'bytes') 1)) { $out += "engine.files.$n has no whole bytes" }
+                }
+                foreach ($need in 'ggml-base.dll', 'ggml.dll', 'whisper.dll', 'thornswood-words.dll') {
+                    if ($names -notcontains $need) { $out += "engine.files lists no $need, which the launcher loads by name" }
+                }
+            }
         }
         'server-settings' {
             # What the box-side scripts read before they stop or start

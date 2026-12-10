@@ -3,7 +3,7 @@
     The launcher's voice, run by the voice harnesses (tests\voice-launcher.js
     builds and starts it). It compiles the launcher's own VoiceSession.cs,
     VoiceLoop.cs, VoicePeer.cs, VoiceIce.cs, VoiceStun.cs, VoiceMix.cs,
-    VoiceHrtf.cs (with the HRTF responses) and Swallow.cs as they are, with a stand-in for the parts that need Windows
+    VoiceHrtf.cs (with the HRTF responses), VoiceWords.cs and Swallow.cs as they are, with a stand-in for the parts that need Windows
     (the microphone and speakers, VoiceAudio.cs) and for Config and Paths,
     which the session only carries. Since #4823 voice is C# and not a page,
     so the harnesses that ran voice-host.html's script in node's vm run this
@@ -51,6 +51,7 @@
     <Compile Include="../../launcher/app/VoiceMix.cs" Link="launcher/VoiceMix.cs" />
     <Compile Include="../../launcher/app/VoiceMeter.cs" Link="launcher/VoiceMeter.cs" />
     <Compile Include="../../launcher/app/VoiceHrtf.cs" Link="launcher/VoiceHrtf.cs" />
+    <Compile Include="../../launcher/app/VoiceWords.cs" Link="launcher/VoiceWords.cs" />
     <Compile Include="../../launcher/app/Swallow.cs" Link="launcher/Swallow.cs" />
     <!-- How a caught exception becomes words (#4633), which the voice
          files' catches call. -->

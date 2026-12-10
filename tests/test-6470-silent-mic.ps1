@@ -92,7 +92,11 @@ Yes 'S exact zeros, as Windows gives for a buffer it marks silent, are silent' (
 $session = Get-Content -Raw -LiteralPath (Join-Path $app 'VoiceSession.cs')
 $frame = [regex]::Match($session, '(?s)void Frame\(float\[\] pcm\)\s*\{(.*?)\n        \}')
 $f = $frame.Groups[1].Value
-$gate = $f.IndexOf('if (!micLive) return;')
+# The key is read once per frame (#7844: the words see the frame the key
+# came up on), and that one reading gates what follows.
+$read = $f.IndexOf('bool on = micLive;')
+$gate = $f.IndexOf('if (!on) return;')
+if ($read -lt 0 -or $read -gt $gate) { $gate = -1 }
 $feed = $f.IndexOf('micSilence.Held(pcm)')
 $peers = $f.IndexOf('if (to.Length == 0) return;')
 Yes 'W only frames taken while push to talk is held are fed to it' ($frame.Success -and $gate -ge 0 -and $feed -gt $gate)
