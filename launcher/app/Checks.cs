@@ -1255,10 +1255,22 @@ namespace Thornswood
             return inPlay.Any();
         }
 
+        // Browser helpers can outlive Skyrim itself. Reuse the same build
+        // detection, but only the game can keep the voice room open.
+        public static bool SkyrimStillRunning()
+        {
+            return skyrimForVoice.Any();
+        }
+
         static bool stillAskRefused;
 
-        static readonly Watched<Process> inPlay = new Watched<Process>(
-            GameProcesses,
+        static readonly Watched<Process> inPlay = WatchProcesses(GameProcesses);
+        static readonly Watched<Process> skyrimForVoice = WatchProcesses(() => GameProcesses(true));
+
+        static Watched<Process> WatchProcesses(Func<List<Process>> find)
+        {
+            return new Watched<Process>(
+            find,
             delegate (Process p)
             {
                 // A process that cannot be asked (access refused) is not
@@ -1276,6 +1288,7 @@ namespace Thornswood
             {
                 try { p.Dispose(); } catch (Exception ex) { Swallow.Note("Checks.GameStillRunning, dispose", ex); }
             });
+        }
 
         /// <summary>
         /// The in game browser's helpers. Each one is started by Skyrim and
@@ -1301,11 +1314,20 @@ namespace Thornswood
         /// </summary>
         public static List<Process> GameProcesses()
         {
+            return GameProcesses(false);
+        }
+
+        static List<Process> GameProcesses(bool skyrimOnly)
+        {
             var l = new List<Process>();
             int mine = Process.GetCurrentProcess().Id;
 
-            var names = new List<string> { "SkyrimSE", "skse64_loader" };
-            names.AddRange(Helpers);
+            var names = new List<string> { "SkyrimSE" };
+            if (!skyrimOnly)
+            {
+                names.Add("skse64_loader");
+                names.AddRange(Helpers);
+            }
 
             // One list of the machine's processes, not one per name. Each
             // GetProcessesByName lists them all and keeps the matches, so
