@@ -798,21 +798,6 @@ namespace Thornswood
                 Say("  Load order comes from Vortex, nothing to install here.");
             }
 
-            // Every pack this build already contains, so the launcher does not
-            // offer the whole history of the project as a pending update the
-            // moment it opens. Only written when there is not one already: a
-            // reinstall over an existing profile has a real record and this
-            // one is a snapshot from build time.
-            string appliedSrc = Path.Combine(choice.Package, "applied.txt");
-            string appliedDst = Path.Combine(ProfileDir, "applied.txt");
-            if (File.Exists(appliedSrc) && !File.Exists(appliedDst))
-            {
-                File.Copy(appliedSrc, appliedDst, true);
-                int na = 0;
-                foreach (string l in File.ReadAllLines(appliedDst)) if (l.Trim().Length > 0) na++;
-                Say("  " + na + " updates marked as already in this build");
-            }
-
             // Where the source of the SkyMP files is. The package carries it
             // from the build records. It goes into the install folder because
             // entry 170 on the To Do List asked for it "from inside the
@@ -942,7 +927,7 @@ namespace Thornswood
             {
                 foreach (KeyValuePair<string, JsonNode> kv in neu)
                 {
-                    if (kv.Key is not ("ServerAddress" or "ServerPort" or "UpdateFeedUrl" or "VoicePort" or
+                    if (kv.Key is not ("ServerAddress" or "ServerPort" or "VoicePort" or
                         "VoiceUrl" or "DiscordAppId" or "SiteUrl" or "PresenceImage" or "CollectionUrl" or "Channel")) continue;
                     string packageChannel = kv.Key == "Channel" && kv.Value is JsonValue channel &&
                         channel.TryGetValue<string>(out string name) ? name : null;

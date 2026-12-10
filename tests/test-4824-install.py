@@ -33,8 +33,9 @@ What this holds:
       * config.json: what was on the disk stays, a blank field in the package
         never wipes a filled one, the package's new fields come in, UTF-8
         with no byte order mark;
-      * the profile folders, applied.txt only when there is none, SOURCE
-        CODE.txt, the licence texts, and licences/ replaced whole (#421, #3099);
+      * the profile folders, SOURCE CODE.txt, the licence texts, and
+        licences/ replaced whole (#421, #3099), and no applied.txt, which
+        nothing reads since #5796 (#7234);
       * the checks at the end: the script extender and the address library
         are [next], a wrong build is [next] for the Downgrade button, a
         missing multiplayer client is a [MISS] that fails the install;
@@ -421,7 +422,6 @@ else:
                 write(pkg / 'Game' / 'Data' / 'SKSE' / 'Plugins' / 'MpClientPlugin.dll', 'client')
             write(pkg / 'Game' / 'Data' / 'Thornswood.esp', 'this build')
             write(pkg / 'Game' / 'Data' / 'Platform' / 'UI' / 'build.js', 'front')
-            write(pkg / 'applied.txt', 'pack-1\npack-2\n\n')
             write(pkg / 'SOURCE CODE.txt', 'where the source is')
             write(pkg / 'GPL-3.0.txt', 'gpl')
             write(pkg / 'licences' / 'lib-a.txt', 'a')
@@ -471,7 +471,7 @@ else:
               cfg.get('Theme') == 'Forge' and cfg.get('ServerAddress') == 'thornswood.net' and cfg.get('Channel') == 'dev')
         check('config.json: UTF-8 with no byte order mark', not cfg_raw.startswith(b'\xef\xbb\xbf'))
         check('the profile folders are made', all((root / 'Profile' / d).is_dir() for d in ['MyGames', 'LocalAppData', 'Default', 'MyGames/Saves']))
-        check('applied.txt is laid down and counted', (root / 'Profile' / 'applied.txt').exists() and '  2 updates marked as already in this build' in r['lines'])
+        check('no applied.txt is laid down (#7234)', not (root / 'Profile' / 'applied.txt').exists() and not any('updates marked' in l for l in r['lines']))
         check('SOURCE CODE.txt and the licence texts go into the install folder',
               (root / 'SOURCE CODE.txt').exists() and (root / 'GPL-3.0.txt').exists() and (root / 'licences' / 'lib-a.txt').exists())
         check('licences/ is replaced whole', not (root / 'licences' / 'old-lib.txt').exists())
@@ -501,10 +501,9 @@ else:
         check('each step is headed as the script headed it',
               all(h in r['lines'] for h in ['Finding Skyrim', 'The base game', 'Installing the mods', 'Settings', 'Checking']))
 
-        # -- a second run keeps applied.txt as it is
-        (root / 'Profile' / 'applied.txt').write_text('real record\n')
+        # -- a second run over the same install goes through
         r2 = run('install', root, pkg, steam, game, '0', '')
-        check('a second run leaves the real applied.txt as it is', (root / 'Profile' / 'applied.txt').read_text() == 'real record\n' and r2['stop'] is None)
+        check('a second run over the same install goes through', r2['stop'] is None)
 
         # -- own folder chosen: Profile/Payload, nothing into the Steam copy
         root, pkg, steam, game = fixture('own')

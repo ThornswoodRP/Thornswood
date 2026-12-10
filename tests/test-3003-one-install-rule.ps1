@@ -210,7 +210,7 @@ Yes 'not found: a script that asks Where.ps1 and names the box''s own folders' (
 Write-Host ''
 Write-Host 'the scripts that had a copy ask Where.ps1'
 $asks = [regex]"Where\.ps1'\) (Install\b|\`$\(if \(.+\) \{ 'InstallDev' \} else \{ 'Install' \}\))"
-foreach ($rel in 'scripts\release\Publish-Update.ps1', 'scripts\release\Repair-Manifest.ps1', 'scripts\release\Sync-Client.ps1',
+foreach ($rel in 'scripts\release\Publish-Update.ps1', 'scripts\release\Sync-Client.ps1',
                  'scripts\release\Go.ps1', 'scripts\deploy\Deploy-Gamemode.ps1', 'scripts\mods\Check-CollectionRules.ps1',
                  'scripts\mods\Check-Editions.ps1', 'scripts\mods\Check-Plugins.ps1') {
     $path = Join-Path $Repo $rel

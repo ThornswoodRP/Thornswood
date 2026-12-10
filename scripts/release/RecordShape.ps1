@@ -303,7 +303,7 @@ function Get-ThornswoodRecordProblems {
             $lu = Get-ThornswoodRecordProp $Doc 'launcherUrl'
             if ($lu -is [string] -and $lu -and -not (Test-ThornswoodHex (Get-ThornswoodRecordProp $Doc 'launcherSha256') 64 64)) { $out += 'launcherUrl is set and launcherSha256 is not 64 hex digits' }
             $text = 'launcherVersion', 'launcherUrl', 'launcherSha256', 'serverAddress', 'collectionUrl', 'serverPort', 'expectedExeBytes', 'newerExeBytes',
-                    'updateRepo', 'updateFeedUrl', 'voicePort', 'voiceUrl', 'discordAppId', 'siteUrl', 'presenceImage', 'message', 'maintenance', 'minLauncher', 'mainVersion'
+                    'updateRepo', 'voicePort', 'voiceUrl', 'discordAppId', 'siteUrl', 'presenceImage', 'message', 'maintenance', 'minLauncher', 'mainVersion'
             foreach ($n in $text) {
                 $p = $Doc.PSObject.Properties[$n]
                 if ($p -and $null -ne $p.Value -and -not ($p.Value -is [string] -or (Test-ThornswoodWhole $p.Value ([int64]::MinValue)))) { $out += "$n is not text, so the launcher would not read the feed" }
