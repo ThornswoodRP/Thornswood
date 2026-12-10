@@ -4006,6 +4006,52 @@
     handsLine(name);
   }));
 
+  // Lockpicking combat guard (#8548).
+  // The lockpicking screen can keep the world running. Guard only the local
+  // actor's combat animations, leaving the lockpick controls and world live.
+  const LOCKPICK_MENU = 'Lockpicking Menu';
+  const LOCKPICK_COMBAT = /^(?:weaponDraw|attack(?:Power)?Start|attackRelease|bow(?:Draw|AttackStart)|crossbowAttackStart|bashStart|blockStart|castStart|shoutStart)/i;
+  let lockpicking = false;
+  let lockCombatEvent = '';
+  let lockCombatReported = false;
+
+  sp.on('menuOpen', guard('lockpicking opens', (e) => {
+    if (!e || e.name !== LOCKPICK_MENU) { return; }
+    lockpicking = true;
+    lockCombatReported = false;
+  }));
+  sp.on('menuClose', guard('lockpicking closes', (e) => {
+    if (e && e.name === LOCKPICK_MENU) { lockpicking = false; }
+  }));
+  sp.on('loadGame', guard('lockpicking resets', () => {
+    lockpicking = false;
+    lockCombatEvent = '';
+  }));
+  sp.on('update', guard('lockpicking combat receipt', () => {
+    if (!lockCombatEvent) { return; }
+    say('lockpicking: blocked local combat animation ' + lockCombatEvent);
+    lockCombatEvent = '';
+  }));
+
+  try {
+    sp.hooks.sendAnimationEvent.add({
+      enter(ctx) {
+        if (!lockpicking) { return; }
+        const name = String(ctx.animEventName || '');
+        if (!LOCKPICK_COMBAT.test(name)) { return; }
+        ctx.animEventName = '';
+        if (!lockCombatReported) {
+          lockCombatReported = true;
+          lockCombatEvent = name;
+        }
+      },
+      leave() { }
+    }, 0x14, 0x14);
+  } catch (e) {
+    say('could not hold combat during lockpicking: ' + e);
+  }
+  // End lockpicking combat guard.
+
   /*
     WHAT THE CHARACTER IS LEFT IN AFTER A MINING SPELL (#2244).
 
