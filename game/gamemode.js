@@ -1733,7 +1733,11 @@ function addItemsAtomic(actorId,goods) {
   if(!inventory || !Array.isArray(inventory.entries)) throw new Error('Inventory unavailable');
   const entries=inventory.entries.map(entry=>({...entry}));
   for(const good of resolved) {
-    const existing=entries.find(entry=>entry.baseId===good.baseId && !mintedEntry(entry));
+    // A reward has no item extras. Match the plain stack rather than
+    // copying the condition, enchantment or worn state from a held piece.
+    const existing = entries.find(entry => entry.baseId === good.baseId && !mintedEntry(entry) &&
+      Object.keys(entry).every(key => key === 'baseId' || key === 'count' ||
+        ((key === 'worn' || key === 'wornLeft' || key === 'npcEquipment') && entry[key] === false)));
     if(existing) {
       if(!Number.isSafeInteger(existing.count+good.count) || existing.count+good.count>0xffffffff)
         throw new Error('Inventory count overflow');

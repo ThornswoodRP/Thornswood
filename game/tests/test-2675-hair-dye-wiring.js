@@ -460,7 +460,10 @@ const BOWL = idFor(DATA.item);
   yes('M3 takeItem never takes a dye for a bowl', W.ctx.takeItem(A, DATA.item, 2) === false && count(W.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 2);
   yes('M4 takeItemById neither', W.ctx.takeItemById(A, BOWL, 2) === false && W.ctx.takeItemById(A, BOWL, 1) === true &&
       count(W.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 2);
-  yes('M5 addItemsAtomic leaves the dye alone', /entry\.baseId===good\.baseId && !mintedEntry\(entry\)/.test(atomic));
+  W.mp.set(A, 'inventory', { entries: [{ baseId: BOWL, count: 2, name: 'Brown Hair Dye' }] });
+  const paid = W.ctx.addItemsAtomic(A, [{ item: DATA.item, count: 3 }]);
+  e = W.mp.get(A, 'inventory').entries;
+  yes('M5 addItemsAtomic leaves the dye alone', paid && count(e, BOWL, 'Brown Hair Dye') === 2 && count(e, BOWL) === 3);
   yes('M6 a named entry nobody registered is still the plain item (condition in a name, #1719)',
       W.ctx.mintedEntry({ baseId: BOWL, count: 1, name: 'Bowl (worn)' }) === false && W.ctx.mintedEntry({ baseId: BOWL, count: 1, name: 'Brown Hair Dye' }) === true);
   yes('M7 the registry is keyed, so a reload replaces the hair dye\'s test', Object.keys(W.g.__thornswoodMinted).join() === 'hair dye');
