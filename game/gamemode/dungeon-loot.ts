@@ -293,6 +293,36 @@
   };
 
   /*
+    THE PLACES WITH A PICK OF TIERS (#8100, #8101). Patrick, 6 Dec 2026: a
+    dungeon offers a pick of tiers at its door, one copy of each tier per
+    dungeon. game/data/dungeon-tiers.json names those places, their rooms and
+    the copy of every room for each tier past the lowest
+    (scripts/mods/dungeon_copies.py writes the copies into
+    Thornswood-Content.esp). Their rooms pay by that table, not by CELLS: the
+    place as Skyrim has it is its lowest tier, and each copy is its own tier.
+    The population catalogue gives their enemies the same tiers
+    (Build-NpcPopulation.py, dungeon_tier_rooms), and the door panel reads the
+    places from here (dungeon-entry.ts), so the three cannot say different
+    things. On a server the file is not beside the gamemode; STAFF_DATA
+    carries it (#2873).
+  */
+  var TIER_PLACES = (function () {
+    var fs = require('fs'), path = require('path');
+    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
+    return doc.places || [];
+  })();
+  var TIER_ROOMS = {};
+  TIER_PLACES.forEach(function (place) {
+    place.cells.forEach(function (c) { TIER_ROOMS[String(c).toLowerCase()] = Number(place.tiers[0]); });
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var cells = place.copies[t].cells;
+      Object.keys(cells).forEach(function (c) { TIER_ROOMS[String(cells[c]).toLowerCase()] = Number(t); });
+    });
+  });
+
+  /*
     NO POTION IN THE PILE (#3470). Patrick, 26 Oct 2026, A on the report
     page: a bottle the alchemy lab brews is a new form, never one of
     Skyrim's potion records, so a potion here was one nobody could make.
@@ -513,6 +543,7 @@
 
   function tierOf(desc) {
     var key = String(desc || '').toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(TIER_ROOMS, key)) return TIER_ROOMS[key];
     return CELLS[key] || 0;
   }
 
@@ -706,6 +737,49 @@
   }
 
   /*
+    THE END CHEST WAITS FOR THE BOSS (#8105). Patrick, 6 Dec 2026, tier 2:
+    "chest will not open without defeating the medium-level boss", so nobody
+    runs past everything for the loot; how they beat the place is theirs.
+    The end chest is the boss chest (BOSS_WORD), and its boss is any actor
+    the catalogue marks as the boss of the chest's own room (flag 4 of a
+    keep row, from Skyrim's Boss location ref type): in every place with a
+    pick of tiers the boss and its chest share a room (measured over the
+    masters on 7 Dec), and a tier copy carries its original's marks. A boss
+    the world does not hold now (switched off) is no guard. One the server
+    cannot read is taken as standing, so a fault keeps the chest shut rather
+    than open. The boss comes back on its own return, and its chest refills
+    on its own rest, so each run beats it again.
+  */
+  var END_CHEST_SHUT = 'This is the end chest, and it stays shut until the boss of this room is beaten.';
+  var bossRooms = null;
+  function bossesIn(cell) {
+    if (!bossRooms) {
+      bossRooms = {};
+      var keep = populationKeep();
+      for (var i = 0; i < keep.length; i++) {
+        var row = keep[i];
+        if (!row || !row[0] || !((Number(row[11]) || 0) & 4)) continue;
+        var room = String(row[2] || '').toLowerCase();
+        (bossRooms[room] = bossRooms[room] || []).push(String(row[0]));
+      }
+    }
+    return bossRooms[String(cell || '').toLowerCase()] || [];
+  }
+  function bossStanding(cell) {
+    var bosses = bossesIn(cell);
+    for (var i = 0; i < bosses.length; i++) {
+      var id = 0, state = null;
+      try { id = idOf(bosses[i]); } catch (e) { id = 0; }
+      if (!id) continue;
+      try { state = mp.getNpcAIState(id); } catch (e2) { state = null; }
+      if (!state) return true;
+      if (state.isDisabled) continue;
+      if (!state.isDead) return true;
+    }
+    return false;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). The pile goes into the pack of the person
     who opened it, not into the container, because it pays once and to
@@ -739,6 +813,11 @@
     var wait = RETURN_MIN[tier] * 60000;
     if (last && (now - last) < wait) return null;
     var boss = BOSS_WORD.test(baseName);
+    // From tier 2 up the end chest waits for its room's boss (#8105).
+    if (boss && tier >= 2 && bossStanding(cell)) {
+      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
+      return null;
+    }
     var rolled = roll(payTierFor(tier, baseName), Math.random,
       boss ? { secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
@@ -1030,10 +1109,12 @@
     roll: roll,
     rollBody: rollBody,
     onChest: onChest,
+    bossesIn: bossesIn,
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
     tierOf: tierOf,
+    TIER_PLACES: TIER_PLACES,
     payTierFor: payTierFor,
     ranksFor: ranksFor,
     goodsFor: goodsFor,
