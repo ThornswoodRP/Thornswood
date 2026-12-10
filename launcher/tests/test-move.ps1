@@ -115,7 +115,7 @@ Yes 'the handover file is the one the new launcher reads' ($place.Contains('"Tho
 
 # ---- the new launcher's half
 Yes 'the new launcher takes the handover only on a Velopack first start with nothing recorded or given' ($shell.Contains('if (recorded == null && root == null && Velo.Installed && !askedToUninstall) recorded = InstallPlace.TakeHandover();'))
-Yes 'it takes the handover before the install window would ask' (Before $shell 'recorded = InstallPlace.TakeHandover();' 'installing = new InstallWindow();')
+Yes 'it takes the handover before the install window would ask' (Before $shell 'recorded = InstallPlace.TakeHandover();' 'RunSetup(new InstallWindow(), RunLauncher);')
 Yes 'the handover is removed only after the install folder is saved' (Before $place 'Record(root);' 'File.Delete(f);')
 Yes 'only a full folder path with config.json is adopted' ($place.Contains('if (!File.Exists(Path.Combine(root, "config.json"))) return null;') -and $place.Contains('Path.IsPathFullyQualified(root)'))
 

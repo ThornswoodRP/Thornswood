@@ -35,6 +35,7 @@ namespace Thornswood
         /// rest of what the old payload carried (InstallSteps.PackageGame).
         /// </summary>
         public string Package = "";
+        internal Func<string, long> AvailableSpace;
     }
 
     /// <summary>
@@ -348,7 +349,7 @@ namespace Thornswood
             // what the window let through (#4681). An unreadable drive stops
             // here with its reason, since this is about to write to it.
             List<InstallPlace.Room> rooms = InstallPlace.Rooms(InstallPlace.DriveOf(Root), InstallPlace.DriveOf(steamGame), !ownFirst && !madeOwn, InstallPlace.Leftover(Root));
-            Func<string, long> freeOn = d => new DriveInfo(d).AvailableFreeSpace;
+            Func<string, long> freeOn = choice.AvailableSpace ?? (d => new DriveInfo(d).AvailableFreeSpace);
             Say("  Installing to " + Root);
             foreach (InstallPlace.Room r in rooms)
                 Say("  " + InstallPlace.Gb(freeOn(r.Drive)) + " free on " + InstallPlace.Letter(r.Drive) + (r.Steam ? ", where Steam keeps Skyrim" : ""));
