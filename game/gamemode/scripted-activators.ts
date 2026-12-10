@@ -2961,6 +2961,7 @@ const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
 const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
   .map(form => idOf(form + ':Skyrim.esm'));
 const FOLGUNTHUR_SHAFT_CONTROLS = ['85f8c', '85dd7', '85dd8', '85dd9'].map(form => idOf(form + ':Skyrim.esm'));
+const FOLGUNTHUR_BRIDGE_KEYHOLE = idOf('e6cd3:Skyrim.esm');
 
 (function serverFirstBases() {
   const ids = [];
@@ -2977,7 +2978,7 @@ const FOLGUNTHUR_SHAFT_CONTROLS = ['85f8c', '85dd7', '85dd8', '85dd9'].map(form 
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS.filter(Boolean), FOLGUNTHUR_SHAFT_CONTROLS.filter(Boolean)) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 

@@ -280,6 +280,89 @@
       { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
   }
 
+  // The placed bridge at Daynas has a raised start pose. Its original
+  // OnLoad initializes that pose in Skyrim, but the multiplayer client
+  // blocks the vanilla script. Load the saved latch before putting it back.
+  var bridgeLatch = 'private.thornswoodFolgunthurBridge';
+  var bridgeRuntime = g.__thornswoodFolgunthurBridge || { initialized: false, moving: false };
+  g.__thornswoodFolgunthurBridge = bridgeRuntime;
+
+  function linkedWith(ref, keyword) {
+    var matches = fieldsOf(ref, 'XLKR').filter(data => data.length >= 8 && globalOf(ref, u32(data, 0)) === keyword);
+    return matches.length === 1 ? globalOf(ref, u32(matches[0], 4)) : 0;
+  }
+
+  function placementBase(ref) {
+    var name = ref && fieldsOf(ref, 'NAME')[0];
+    return name && name.length >= 4 ? globalOf(ref, u32(name, 0)) : 0;
+  }
+
+  function initializeFolgunthurBridge() {
+    if (bridgeRuntime.initialized) { return true; }
+    var pedestal = lookup(FOLGUNTHUR_BRIDGE_KEYHOLE);
+    var bridge = idOf('ab5a4:Skyrim.esm');
+    var initialLink = idOf('e6cd6:Skyrim.esm');
+    var claw = idOf('ab7bb:Skyrim.esm');
+    var vmad = pedestal && fieldsOf(pedestal, 'VMAD')[0];
+    var props = vmad && readVmad(pedestal, vmad).dunfolgunthurdragonkeyholeactivator;
+    if (!props || !claw || props.myclawobject !== claw ||
+        placementBase(pedestal) !== idOf('abaa5:Skyrim.esm') ||
+        !bridge || linkedWith(pedestal, props.mainactivationlink) !== bridge ||
+        placementBase(lookup(bridge)) !== idOf('42ec6:Skyrim.esm') ||
+        !initialLink || linkedWith(pedestal, props.initialactivationlink) !== initialLink ||
+        placementBase(lookup(initialLink)) !== idOf('79986:Skyrim.esm')) {
+      return false;
+    }
+    var savedLatch = mp.get(bridge, bridgeLatch);
+    if (savedLatch != null && typeof savedLatch !== 'boolean') {
+      throw new Error('The saved Folgunthur bridge latch is invalid');
+    }
+    var lowered = savedLatch === true;
+    // SkyMP reapplies the reference's latest named animation on stream-in.
+    // A late client is already lowered by default, so Lower is safe there too.
+    play(bridge, lowered ? 'Lower' : 'StartRaised');
+    Object.assign(bridgeRuntime, { initialized: true, bridge: bridge, initialLink: initialLink,
+      claw: claw, lowered: lowered });
+    return true;
+  }
+
+  function operateFolgunthurBridge(actorId, pedestalId) {
+    if (!withinResourceReach(actorId, pedestalId)) { return; }
+    if (!initializeFolgunthurBridge()) { return; }
+    if (bridgeRuntime.moving || bridgeRuntime.lowered) { return; }
+    if (!hasItem(actorId, bridgeRuntime.claw)) {
+      say(actorId, 'The pedestal takes the Ivory Dragon Claw.');
+      return;
+    }
+    bridgeRuntime.moving = true;
+    try {
+      var form = id => ({ type: 'form', desc: mp.getDescFromId(id) });
+      mp.callPapyrusFunction('method', 'ObjectReference', 'Activate', form(bridgeRuntime.initialLink),
+        [form(actorId), false]);
+      play(pedestalId, 'Trigger01');
+      setTimeout(() => {
+        try {
+          mp.set(bridgeRuntime.bridge, bridgeLatch, true);
+          bridgeRuntime.lowered = true;
+          play(bridgeRuntime.bridge, 'Lower');
+        } catch (error) {
+          // If animation failed after persisting the latch, reapply the
+          // saved state at the next interaction or gamemode load.
+          bridgeRuntime.initialized = false;
+          plog('Folgunthur bridge could not lower:', error);
+        } finally {
+          bridgeRuntime.moving = false;
+        }
+      }, 3000);
+    } catch (error) {
+      bridgeRuntime.moving = false;
+      throw error;
+    }
+  }
+
+  try { initializeFolgunthurBridge(); }
+  catch (error) { plog('Could not restore the Folgunthur bridge:', error); }
+
   // The Catacombs controller in Folgunthur toggles a different set of
   // portcullises with each press. It has no server Papyrus script.
   var cataGateRoutes = [[0, 2, 3], [1, 2], [2], [0, 3]];
@@ -576,6 +659,10 @@
     }
     if (refrId && FOLGUNTHUR_SHAFT_CONTROLS.includes(refrId)) {
       operateShaftControl(actorId, refrId);
+      return true;
+    }
+    if (refrId && refrId === FOLGUNTHUR_BRIDGE_KEYHOLE) {
+      operateFolgunthurBridge(actorId, refrId);
       return true;
     }
     var piece = pieceOf(refrId);

@@ -165,9 +165,10 @@ const PLAIN = 0x6a9e2, BAD = C(0x200401);
 ref(PLAIN, 0x21513);
 ref(BAD, 0xaa8ce, { vmad: vmad([{ name: 'defaultPuzzlePillarScript', props: [['initialState', 99, 1]] }]), link: LEVER });
 
-function box(reachable = true, waitForLever) {
+function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
   const calls = [], said = [], logs = [], sets = [];
   const packs = {};
+  const timers = [];
   const mp = {
     lookupEspmRecordById(id) {
       const r = records[id >>> 0];
@@ -190,22 +191,27 @@ function box(reachable = true, waitForLever) {
         return '22c001:Thornswood-Content.esp';
       }
       if (key === 'pos') { return [5002, -902, -753]; }
+      if (key === 'private.thornswoodFolgunthurBridge') { return saved[id]; }
       return undefined;
     },
-    set(id, key, v) { sets.push({ id, key, v }); },
+    set(id, key, v) {
+      sets.push({ id, key, v });
+      if (key === 'private.thornswoodFolgunthurBridge') saved[id] = v;
+    },
     getNeighborsByPosition(cell, pos) {
       if (cell === 'd74:Skyrim.esm') { return [BAR, TRAPDOOR].concat(TP); }
       if (cell === 'a5a71:Skyrim.esm') { return [GEIRMUND_LEVER, GEIRMUND_GATE, ...GEIRMUND_PILLARS.map(([refId]) => refId)]; }
       return [LEVER, P1, P2, P3, GATE, DART, BAD, PLAIN, 0xff000123];
     }
   };
-  const g = {};
+  const g = existingGlobal;
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
-    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'idOf', BLOCK)(
+    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'idOf', 'setTimeout', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
     [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
-    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], desc => parseInt(desc, 16));
-  return { g, calls, said, logs, sets, packs, P: g.__thornswoodPuzzles };
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3,
+    desc => parseInt(desc, 16), (f, ms) => timers.push({f, ms}));
+  return { g, calls, said, logs, sets, packs, timers, P: g.__thornswoodPuzzles };
 }
 const A = 0xff000001, B = 0xff000002;
 function anims(calls, id) {
@@ -418,6 +424,61 @@ function anims(calls, id) {
   finish();
   yes('another player can turn a shaft pillar when it finishes',
     moving.P.pressed(B, pieces[1]) && moving.calls.length === 2);
+}
+
+{
+  const keyhole = 0xe6cd3, link = 0xe6cd6, bridge = 0xab5a4, claw = 0xab7bb;
+  base(0xabaa5, 'ACTI');
+  base(0x79986, 'ACTI');
+  base(0x42ec6, 'ACTI', [{ name: 'default2StateActivator', props: [
+    ['openAnim', 2, 'raise'], ['startOpenAnim', 2, 'startRaised'], ['closeAnim', 2, 'lower']
+  ] }]);
+  ref(keyhole, 0xabaa5, { vmad: vmad([{ name: 'dunFolgunthurDragonKeyholeActivator', props: [
+    ['myClawObject', 1, claw], ['MainActivationLink', 1, 0x5d5e7], ['InitialActivationLink', 1, 0x5d5e6]
+  ] }]) });
+  records[keyhole].fields.push(field('XLKR', u32(0x5d5e7).concat(u32(bridge))),
+    field('XLKR', u32(0x5d5e6).concat(u32(link))));
+  ref(0xad647, 0xabaa5);
+  ref(link, 0x79986);
+  ref(bridge, 0x42ec6, { vmad: vmad([{ name: 'default2StateActivator', props: [['isOpen', 5, true]] }]) });
+
+  const saved = {};
+  const w = box(true, undefined, saved);
+  yes('the bridge starts raised before any character touches the keyhole', anims(w.calls, bridge).join() === 'StartRaised');
+  yes('the original claw is required at the bridge keyhole', w.P.pressed(A, keyhole) && w.timers.length === 0 &&
+    w.said.some(({line}) => /Ivory Dragon Claw/.test(line)));
+  yes('other exact placements of the same keyhole base are left alone', !w.P.pressed(A, 0xad647));
+  const far = box(false);
+  far.packs[A] = [{baseId: claw, count: 1}];
+  yes('a distant character cannot use the pedestal even with the claw', far.P.pressed(A, keyhole) && far.timers.length === 0);
+  w.packs[A] = [{baseId: claw, count: 1}];
+  w.packs[B] = [{baseId: claw, count: 1}];
+  yes('the claw first activates its authored linker and animates the pedestal', w.P.pressed(A, keyhole) &&
+    w.calls.some(call => call.fn === 'Activate' && call.self === 'e6cd6:Skyrim.esm') &&
+    anims(w.calls, keyhole).join() === 'Trigger01' && w.timers.length === 1 && w.timers[0]?.ms === 3000 &&
+    anims(w.calls, bridge).join() === 'StartRaised');
+  const reloadMoving = box(true, undefined, saved, w.g);
+  reloadMoving.packs[B] = w.packs[B];
+  yes('a reload preserves the pending pedestal transition against another press', reloadMoving.P.pressed(B, keyhole) &&
+    reloadMoving.timers.length === 0 && anims(reloadMoving.calls, bridge).length === 0);
+  if (w.timers[0]) w.timers[0].f();
+  yes('the server latches the bridge down for everyone, without spending the claw',
+    anims(w.calls, bridge).join() === 'StartRaised,Lower' && saved[bridge] === true && w.packs[A][0].count === 1);
+  const reloadLowered = box(true, undefined, saved, w.g);
+  yes('a hot reload never raises an already lowered bridge', anims(reloadLowered.calls, bridge).length === 0);
+  const restart = box(true, undefined, JSON.parse(JSON.stringify(saved)));
+  yes('a cold restart restores a previously lowered bridge without raising it', anims(restart.calls, bridge).join() === 'Lower');
+  restart.packs[B] = w.packs[B];
+  yes('another character cannot reset or retrigger the lowered bridge', restart.P.pressed(B, keyhole) && restart.timers.length === 0);
+  const unreadable = box(true, undefined, { [bridge]: 'broken' });
+  yes('an invalid saved latch is never interpreted as a raised bridge',
+    anims(unreadable.calls, bridge).length === 0 && unreadable.logs.some(line => /saved.*latch/.test(line)));
+  const authoredLink = records[keyhole].fields.pop();
+  const malformed = box();
+  malformed.packs[A] = w.packs[A];
+  yes('changed authored links fail closed without touching another reference', malformed.P.pressed(A, keyhole) &&
+    malformed.calls.length === 0 && malformed.timers.length === 0);
+  records[keyhole].fields.push(authoredLink);
 }
 
 // ===================================================================== B
