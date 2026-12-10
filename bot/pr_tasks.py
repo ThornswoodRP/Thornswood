@@ -672,7 +672,8 @@ def main(argv):
         closing = closing_report(body, repo, token, '', _event_title(number))
     else:
         closing = closing_report(body, repo, token, pr_number, title)
-    require_filters = number.isdecimal() and int(number) >= TEST_FILTERS_FIRST_PR
+    task_pr_number = number or pr_number
+    require_filters = task_pr_number.isdecimal() and int(task_pr_number) >= TEST_FILTERS_FIRST_PR
     code = _report(body, github_reader(repo, token) if token and repo else None,
                    verified_head, require_filters=require_filters)
     return 1 if (closing or code) else 0

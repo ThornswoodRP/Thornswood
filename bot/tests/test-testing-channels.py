@@ -192,10 +192,12 @@ class Thread(object):
 
         class Starter(object):
             content = th.content
+            embeds = th.embeds
 
             async def edit(self, content=None, **k):
                 assert 0 < len(content) <= 2000, len(content)
                 th.content = content
+                th.embeds = k.get('embeds', th.embeds)
         return Starter()
 
     async def delete(self):
@@ -647,7 +649,7 @@ yes('  and a Dev one says #dev-test-tasks is not made yet, nothing posted',
     no is None and 'dev-test-tasks is not made yet' in said)
 import inspect as _insp  # noqa: E402
 import hashlib as _hashlib
-from bot_forums import backfill_test_filters
+from bot_forums import _forum_edit, backfill_test_filters
 
 legacy = Thread('Old ferry check', [forum.available_tags[0]], 'Legacy instructions.', forum)
 legacy.applied_tags = [bot.task_tag_of(forum, 'Main')]
@@ -666,6 +668,24 @@ yes('historical apply updates the existing starter and keeps its replies and sta
     and legacy.archived and legacy.locked and len(legacy.more) == 1
     and legacy.content.endswith('\n\nLegacy instructions.')
     and [tag.name for tag in legacy.applied_tags] == ['Main', 'In-Game'])
+
+receipt = discord.Embed().set_footer(text='existing revision receipt')
+legacy.embeds.append(receipt)
+legacy_long = 'Updated ferry instructions. ' + 'a' * 1950
+bot.TEST_REQUIREMENTS_CACHE[legacy.id] = (1000, ('In-Game',))
+run(_forum_edit(forum, legacy.id, legacy.name, legacy_long, ['Main']))
+yes('a longer legacy edit keeps requirements in a dedicated embed and clears cached results',
+    legacy.content == legacy_long and legacy.embeds[0] is receipt
+    and len(legacy.embeds) == 2 and 'hold=Eastmarch' in legacy.embeds[1].description
+    and legacy.id not in bot.TEST_REQUIREMENTS_CACHE and legacy.archived and legacy.locked
+    and len(legacy.more) == 1 and [tag.name for tag in legacy.applied_tags] == ['Main', 'In-Game'])
+run(_forum_edit(forum, legacy.id, legacy.name, 'Short revised steps.', ['Main']))
+yes('already embedded requirements survive a legacy edit once',
+    legacy.content == 'Short revised steps.' and len(legacy.embeds) == 2
+    and 'hold=Eastmarch' in legacy.embeds[1].description)
+run(_forum_edit(forum, legacy.id, legacy.name, FILTERS + 'New steps.', ['Main', 'In-Game']))
+yes('new inline requirements replace the old metadata embed and leave the receipt',
+    legacy.content == FILTERS + 'New steps.' and legacy.embeds == [receipt])
 
 _sig_cmd = _insp.signature(bot.test_task_cmd.callback)
 yes('/test-task has a tag option, Main or Dev, Main when left out (%s)'
@@ -2509,6 +2529,20 @@ result = run(bot.test_tasks_once(forum, state, read, me_id=g.me.id))
 yes('5515: a pending withdrawal archives original history before posting revised instructions',
     result == ([5515], [], []) and thread.archived and len(thread.more) == 1
     and len([t for t in forum.threads if not t.archived]) == 1)
+
+forum, state, thread, _, _, read, g = reclosed_task('not_planned')
+thread.content = FILTERS + thread.content
+old_body = thread.content
+COMMENTS[5515][0]['body'] = 'Test task: Revised filtered check\nServer: Main\n1. Try the new fix.\nIt works.'
+issue(5515, 'Completed revised fix', [], state='closed', reason='completed',
+      closed_at='2026-10-18T00:00:00Z')
+result = run(bot.test_tasks_once(forum, state, read, me_id=g.me.id))
+active = [t for t in forum.threads if not t.archived]
+yes('replacing a revised legacy task copies its filters to its new receipt',
+    result == ([5515], [], []) and thread.content == old_body and len(active) == 1
+    and set(t.name for t in active[0].applied_tags) == {'Main', 'In-Game'}
+    and active[0].embeds[0].description == FILTERS.strip()
+    and active[0].embeds[0].footer.text.startswith('Main test task #5515'))
 
 forum, state, thread, _, _, read, g = reclosed_task('not_planned')
 COMMENTS[5515][0]['body'] = 'Test task: Try unvalidated revised instructions\nServer: Main\n1. As staff, use /ban on somebody.\nIt works.'

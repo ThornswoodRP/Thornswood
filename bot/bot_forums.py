@@ -14,7 +14,7 @@ import uuid
 import discord
 
 from bot_core import _state_read, _state_write, log
-from bot_testing import (DEV_TASKS_NAME, KNOWN_STATE, TASKS_NAME, TASK_BODY_ROOM,
+from bot_testing import (DEV_TASKS_NAME, KNOWN_STATE, TASKS_NAME, TASK_BODY_ROOM, TEST_REQUIREMENTS_CACHE,
     _utc_stamp, ensure_test_area_tags, task_tag_of)
 from bot_test_filters import TEST_AREAS, FIELDS, HEAD, filter_line, filter_values, message_filters
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
@@ -332,20 +332,57 @@ async def _main_task_archive_state(forum, thread, archived):
 
 
 def _matches_main_revision(forum, thread, attempt, me_id, assigned):
+    tags = attempt['post'][2] + [attempt['filters'][0]] if attempt.get('filters') else attempt['post'][2]
     return (thread.id not in assigned and thread.parent_id == forum.id
             and thread.owner_id == me_id and thread.name == attempt['post'][0]
-            and sorted(t.name for t in thread.applied_tags) == sorted(attempt['post'][2]))
+            and sorted(t.name for t in thread.applied_tags) == sorted(tags))
 
 
 def _matches_main_revision_message(message, thread, key, attempt, me_id):
     return (message.id == thread.id and message.author.id == me_id
             and message.content == attempt['post'][1]
             and any(embed.footer.text == _main_revision_marker(key, attempt)
+                    and (not attempt.get('filters')
+                         or embed.description == filter_line(attempt['filters']))
                     for embed in message.embeds))
 
 
 def _main_revision_marker(key, attempt):
     return 'Main test task #%s · %s' % (key, attempt['token'])
+
+
+class _TaskRequirementsError(ValueError):
+    pass
+
+
+def _task_edit_text(body, msg, requirements):
+    embeds = list(msg.embeds)
+    kept = []
+    for embed in embeds:
+        if not (embed.description or '').startswith(HEAD):
+            kept.append(embed)
+        elif embed.footer.text:
+            receipt = embed.copy()
+            receipt.description = None
+            kept.append(receipt)
+    embedded = any((embed.description or '').startswith(HEAD) for embed in embeds)
+    values = task_filters(body)
+    if not values and not requirements:
+        try:
+            previous = message_filters(msg)
+        except ValueError:
+            previous = None
+        if not previous:
+            return body, {}
+        line = filter_line(previous)
+        if not embedded and len(line) + 2 + len(body) <= TASK_BODY_ROOM:
+            return line + '\n\n' + body, {}
+        requirements = line
+    if requirements and not values:
+        if len(kept) >= 10:
+            raise _TaskRequirementsError('There is no space for a requirements embed.')
+        return body, {'embeds': kept + [discord.Embed(description=requirements)]}
+    return body, {'embeds': kept} if embedded else {}
 
 
 async def _find_main_revision(forum, key, attempt, me_id, assigned):
@@ -397,33 +434,26 @@ async def _forum_edit(forum, tid, title, body, tags, then=None, requirements=Non
         if was_archived:
             await th.edit(archived=False)
             opened = True
-        step = 'edit'
-        await th.edit(name=title, applied_tags=applied)
         msg = getattr(th, 'starter_message', None)
         if msg is None:
             try:
                 msg = await th.fetch_message(th.id)
             except discord.NotFound:
                 msg = None
+        edits = {}
+        if msg is not None and task_forum:
+            body, edits = _task_edit_text(body, msg, requirements)
+        step = 'edit'
+        await th.edit(name=title, applied_tags=applied)
         if msg is not None:
-            # Older GitHub task comments keep the requirements backfilled on
-            # their existing Discord starter.
-            if task_forum and not task_filters(body):
-                previous = task_filters(getattr(msg, 'content', ''))
-                if previous:
-                    body = filter_line(previous) + '\n\n' + body
-                    if len(body) > TASK_BODY_ROOM:
-                        raise ValueError('The existing task and its requirements exceed one post.')
-            edits = {}
-            if requirements:
-                edits['embeds'] = list(msg.embeds) + [discord.Embed(description=requirements)]
-            elif task_filters(body) and any((embed.description or '').startswith(HEAD)
-                                            for embed in getattr(msg, 'embeds', ())):
-                edits['embeds'] = [embed for embed in msg.embeds
-                                   if not (embed.description or '').startswith(HEAD)]
             await msg.edit(content=body, allowed_mentions=discord.AllowedMentions.none(), **edits)
+            if task_forum:
+                TEST_REQUIREMENTS_CACHE.pop(th.id, None)
         if then is not None:
             await then(th)
+    except _TaskRequirementsError as e:
+        log('test tasks: refused to edit post %s: %s' % (tid, e))
+        raise
     except discord.HTTPException as e:
         log(_refusal(step, forum, th, e))
         raise
@@ -1002,17 +1032,23 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         if th is not None:
             record_revision(key, th, attempt)
 
-    async def post_revision(key, issue, post):
+    async def post_revision(key, issue, post, filters):
         if task_tag_of(forum, TASK_TAG) is None:
             return
         have = rec[key]
         previous = have.copy()
         attempt = {'token': uuid.uuid4().hex, 'post': post, 'updated': issue.get('updated_at')}
+        if filters:
+            attempt['filters'] = list(filters)
         have['revision'] = attempt
         save_transition(have, previous)
-        embed = discord.Embed().set_footer(text=_main_revision_marker(key, attempt))
+        embed = discord.Embed(description=filter_line(filters) if filters else None)
+        embed.set_footer(text=_main_revision_marker(key, attempt))
+        title, body, tags = post
+        if filters:
+            tags = tags + [filters[0]]
         try:
-            made = await _create_forum_post(forum, *post, embed=embed)
+            made = await _create_forum_post(forum, title, body, tags, embed=embed)
         except (discord.HTTPException, OSError, asyncio.TimeoutError):
             log('test tasks: revised post for #%s awaits Discord confirmation' % key)
             return
@@ -1065,9 +1101,17 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         if _sig(*post) != have['sig']:
             # Revised instructions need a new active post. Keep every earlier
             # archived discussion intact, including versions with this title.
+            filters = None
+            if not task_filters(post[1]):
+                try:
+                    filters = message_filters(await thread.fetch_message(thread.id))
+                except ValueError:
+                    pass
+                except discord.HTTPException:
+                    return
             if not thread.archived and not await _main_task_archive_state(forum, thread, True):
                 return
-            await post_revision(key, issue, post)
+            await post_revision(key, issue, post, filters)
             return
         was_archived = thread.archived
         if was_archived and not await _main_task_archive_state(forum, thread, False):
@@ -1139,7 +1183,7 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
                         rec.pop(key, None)     # deleted by hand: confirmed
                         state['_dirty'] = True
                         continue
-                except discord.HTTPException:
+                except (discord.HTTPException, _TaskRequirementsError):
                     continue
             have.update(sig=sig, updated=issue.get('updated_at'), form=TASK_FORM)
             state['_dirty'] = True
@@ -1203,7 +1247,7 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
                 try:
                     if await _forum_edit(forum, have['thread_id'], *post):
                         edited.append(int(key))
-                except discord.HTTPException:
+                except (discord.HTTPException, _TaskRequirementsError):
                     continue
             have['sig'] = sig
             have['updated'] = issue.get('updated_at')
@@ -1321,7 +1365,7 @@ async def dev_tasks_once(forum, state, get=None, save=None, me_id=None, now=None
                     if save:
                         save(state)    # straight away, so a crash cannot double it
                     posted.append(num)
-        except discord.HTTPException:
+        except (discord.HTTPException, _TaskRequirementsError):
             refused.append(upd)
             continue
         read[key] = upd
