@@ -454,49 +454,85 @@
 
   function showPrayer(actorId, draft, result) {
     prayerAt = Math.max(Date.now(), prayerAt + 1);
-    mp.set(actorId, prayerProperty, { id: draft.id, deity: draft.deity, until: draft.until, result: result || '', at: prayerAt });
+    mp.set(actorId, prayerProperty, {
+      id: draft.id, deity: draft.deity, until: draft.until,
+      choice: draft.choice || '', result: result || '', at: prayerAt
+    });
   }
 
-  function offerPrayer(actorId, shrine, deity) {
-    if (!withinResourceReach(actorId, shrine)) { return; }
-    const now = Date.now();
-    for (const [id, draft] of prayers) {
-      if (draft.until <= now && !draft.pending) { prayers.delete(id); }
+  function leaveShrineVisits() {
+    for (const [actorId, visits] of prayers) {
+      for (const shrine of visits.keys()) {
+        if (!withinResourceReach(actorId, shrine)) visits.delete(shrine);
+      }
+      if (!visits.size) prayers.delete(actorId);
     }
-    const current = prayers.get(actorId);
-    if (current && current.pending) { return; }
-    const draft = { id: crypto.randomBytes(16).toString('hex'), shrine, deity, until: now + prayerLifetime };
-    prayers.set(actorId, draft);
-    showPrayer(actorId, draft);
+  }
+  if (g.__thornswoodShrineVisitTimer) clearInterval(g.__thornswoodShrineVisitTimer);
+  g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
+
+  function offerPrayer(actorId, shrine, deity, baseDesc) {
+    if (!withinResourceReach(actorId, shrine)) return;
+    let visits = prayers.get(actorId);
+    if (!visits) {
+      visits = new Map();
+      prayers.set(actorId, visits);
+    }
+    const now = Date.now();
+    let draft = visits.get(shrine);
+    if (!draft || (!draft.choice && !draft.pending && draft.until <= now)) {
+      draft = { id: crypto.randomBytes(16).toString('hex'), shrine, deity, baseDesc, until: now + prayerLifetime };
+      visits.set(shrine, draft);
+    } else {
+      draft.until = now + prayerLifetime;
+    }
+    visits.open = draft;
+    if (!draft.pending) showPrayer(actorId, draft, draft.result);
+  }
+
+  function openShrineVisit(actorId, profileId, id, toProfile) {
+    const visits = prayers.get(actorId);
+    const draft = visits && visits.open;
+    if (!draft || visits.get(draft.shrine) !== draft || draft.id !== id ||
+        draft.until <= Date.now() || !withinResourceReach(actorId, draft.shrine)) {
+      toProfile(profileId, 'Come back to the shrine to make your choice.');
+      return null;
+    }
+    return draft;
+  }
+
+  function takeShrineBlessing(actorId, profileId, id, toProfile) {
+    const draft = openShrineVisit(actorId, profileId, id, toProfile);
+    if (!draft || draft.pending || draft.choice) return;
+    draft.choice = 'blessing';
+    draft.result = bless(actorId, draft.shrine, draft.baseDesc);
+    if (draft.result) toProfile(profileId, draft.result);
+    showPrayer(actorId, draft, draft.result);
   }
 
   function submitPrayer(actorId, profileId, id, text, toProfile) {
-    const draft = prayers.get(actorId);
-    const away = 'Come back to the shrine to send your prayer.';
-    if (!draft || draft.id !== id || draft.until <= Date.now()) {
-      toProfile(profileId, away);
-      return;
-    }
-    if (draft.pending || draft.sent) { return; }
-    if (!withinResourceReach(actorId, draft.shrine)) { showPrayer(actorId, draft, away); return; }
+    const draft = openShrineVisit(actorId, profileId, id, toProfile);
+    if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
     const said = String(text || '').trim().slice(0, 600);
     if (!said) { showPrayer(actorId, draft, 'Write your prayer first.'); return; }
     const no = refusal('prayer', profileId, '', Date.now());
     if (no) { showPrayer(actorId, draft, no); return; }
+    draft.choice = 'prayer';
     draft.pending = true;
     toSite({ id: draft.id, profileId, name: nameOf(actorId), deity: draft.deity, said }, function (ok) {
       draft.pending = false;
-      if (ok) {
-        draft.sent = true;
-        taken('prayer', profileId, '', Date.now());
+      if (ok) taken('prayer', profileId, '', Date.now());
+      draft.result = ok ? 'sent' : 'Your prayer could not be saved. Try again.';
+      const visits = prayers.get(actorId);
+      if (visits && visits.open === draft && visits.get(draft.shrine) === draft) {
+        showPrayer(actorId, draft, draft.result);
       }
-      showPrayer(actorId, draft, ok ? 'sent' : 'Your prayer could not be saved. Try again.');
     }, '/api/prayer/game');
   }
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();

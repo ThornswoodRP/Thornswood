@@ -2691,11 +2691,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // ProcessActivateNormal sits the person down on it.
   else if (isChoppingBlock(baseDesc)) message = chopWood(casterRefrId, refrId);
   else if (SHRINES[baseDesc]) {
-    message = bless(casterRefrId, refrId, baseDesc);
-    const prayers = globalThis.__thornswoodAskStaff;
-    if (prayers && prayers.offerPrayer) {
-      try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who); }
-      catch (error) { log('could not offer shrine prayer:', error); }
+    if (!withinResourceReach(casterRefrId, refrId)) {
+      message = 'Come closer to this shrine.';
+    } else {
+      const prayers = globalThis.__thornswoodAskStaff;
+      if (prayers && prayers.offerPrayer) {
+        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc); }
+        catch (error) { log('could not offer shrine prayer:', error); }
+      }
     }
   }
   // A crop always falls through to the return false at the bottom, whatever

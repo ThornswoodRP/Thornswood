@@ -111,6 +111,8 @@ const SITES = {
   "'/problem ' + text": { n: 1, kind: 'kept', lines: ['/problem The door to the inn will not open'] },
   "'/shrine-prayer ' + what.slice('help:prayer '.length)": { n: 1, kind: 'private',
     lines: ['/shrine-prayer bbbbccccdddd1111bbbbccccdddd1111 Help me find my way'] },
+  "'/shrine-blessing ' + what.slice('help:blessing '.length)": { n: 1, kind: 'kept',
+    lines: ['/shrine-blessing bbbbccccdddd1111bbbbccccdddd1111'] },
   // thornswoodNet.say written into the page (a press, quiet or not, since #2732)
   "' + JSON.stringify('/line hand ' + id) + '": { n: 1, kind: 'line', lines: ['/line hand 777'] },
   "' + JSON.stringify('/joinpass ' + pass) + '": { n: 1, kind: 'report', lines: ['/joinpass jp1.eyJwIjo3MDF9.YmFyYmF6'] },
