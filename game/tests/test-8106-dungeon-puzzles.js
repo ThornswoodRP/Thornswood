@@ -150,7 +150,7 @@ const PLAIN = 0x6a9e2, BAD = C(0x200401);
 ref(PLAIN, 0x21513);
 ref(BAD, 0xaa8ce, { vmad: vmad([{ name: 'defaultPuzzlePillarScript', props: [['initialState', 99, 1]] }]), link: LEVER });
 
-function box() {
+function box(reachable = true, waitForLever) {
   const calls = [], said = [], logs = [], sets = [];
   const packs = {};
   const mp = {
@@ -163,7 +163,10 @@ function box() {
       };
     },
     getDescFromId(id) { return (id >>> 0).toString(16) + ((id >>> 24) === 5 ? ':Thornswood-Content.esp' : ':Skyrim.esm'); },
-    callPapyrusFunction(kind, cls, fn, self, args) { calls.push({ kind, cls, fn, self: self.desc, args }); },
+    callPapyrusFunction(kind, cls, fn, self, args) {
+      calls.push({ kind, cls, fn, self: self.desc, args });
+      if (fn === 'PlayAnimationAndWait') return waitForLever;
+    },
     get(id, key) {
       if (key === 'inventory') { return { entries: packs[id] || [] }; }
       if (key === 'worldOrCellDesc') { return id === BAR ? 'd74:Skyrim.esm' : '22c001:Thornswood-Content.esp'; }
@@ -177,13 +180,15 @@ function box() {
     }
   };
   const g = {};
-  new Function('globalThis', 'mp', 'say', 'console', BLOCK)(g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) });
+  new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS', 'idOf', BLOCK)(
+    g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
+    [0xadba3, 0x85659, 0x85658, 0x85657], desc => parseInt(desc, 16));
   return { g, calls, said, logs, sets, packs, P: g.__thornswoodPuzzles };
 }
 const A = 0xff000001, B = 0xff000002;
 function anims(calls, id) {
   const desc = (id >>> 0).toString(16);
-  return calls.filter(c => c.fn === 'PlayAnimation' && c.self.startsWith(desc + ':')).map(c => c.args[0]);
+  return calls.filter(c => c.fn.startsWith('PlayAnimation') && c.self.startsWith(desc + ':')).map(c => c.args[0]);
 }
 
 // ===================================================================== A
@@ -268,6 +273,43 @@ function anims(calls, id) {
   yes('A: a placed thing whose script data cannot be read is no piece, and the log says so',
     w.P.pressed(A, BAD) === false && w.logs.some(l => /could not read/.test(l)));
   yes('A: it is read once', w.P.pressed(A, BAD) === false && w.logs.filter(l => /could not read/.test(l)).length === 1);
+}
+
+// Exact Skyrim records from Folgunthur's first gate room.
+{
+  const controller = 0xae74e;
+  const levers = [0xadba3, 0x85659, 0x85658, 0x85657];
+  const gates = [0xadaab, 0xadaac, 0xadaad, 0xadaae];
+  const routes = [[0, 2, 3], [1, 2], [2], [0, 3]];
+  const props = levers.map((id, i) => ['Lever' + (i + 1), 1, id])
+    .concat(gates.map((id, i) => ['Gate' + (i + 1), 1, id]));
+  ref(controller, 0x79986, { vmad: vmad([{ name: 'dunFolgunthurCataLeverPuzzle', props }]) });
+  for (const id of levers) ref(id, 0x21513);
+  for (const id of gates) ref(id, 0x23a32);
+  base(0x23a32, 'ACTI', [{ name: 'default2StateActivator', props: [] }]);
+
+  for (const [index, lever] of levers.entries()) {
+    const w = box();
+    yes('Folgunthur lever ' + (index + 1) + ' opens the gates linked to it',
+      w.P.pressed(A, lever) && gates.every((gate, k) => anims(w.calls, gate).join() === (routes[index].includes(k) ? 'open' : '')));
+    yes('Folgunthur lever ' + (index + 1) + ' closes the same gates for another character',
+      w.P.pressed(B, lever) && gates.every((gate, k) => anims(w.calls, gate).join() === (routes[index].includes(k) ? 'open,close' : '')) &&
+      anims(w.calls, lever).join() === 'FullPush,FullPull');
+  }
+  const w = box();
+  for (const lever of [levers[0], levers[1], levers[2]]) w.P.pressed(A, lever);
+  yes('the first room can be solved with all four gates raised', gates.every(gate => anims(w.calls, gate).at(-1) === 'open'));
+  const distant = box(false);
+  yes('a faraway press cannot operate a Folgunthur lever', distant.P.pressed(A, levers[0]) && distant.calls.length === 0);
+  let finish;
+  const busy = box(true, { then: done => { finish = done; } });
+  busy.P.pressed(A, levers[0]);
+  yes('another character cannot change the room while the first lever moves',
+    busy.P.pressed(B, levers[1]) && anims(busy.calls, levers[1]).length === 0);
+  finish();
+  busy.P.pressed(B, levers[1]);
+  yes('the next lever works after the first completes', anims(busy.calls, levers[1]).join() === 'FullPush');
+  yes('an ordinary lever of the same base is left alone', !w.P.pressed(A, PLAIN));
 }
 
 // ===================================================================== B

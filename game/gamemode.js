@@ -9827,6 +9827,10 @@ function showsPick(refrId) {
   Benches, ordinary doors, plants and trees already wait by their type.
   The hall's hold doors use activators, so they wait by their base.
 */
+// The first Folgunthur room's lever placements share NorLever01 with other puzzles.
+const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
+  .map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+
 (function serverFirstBases() {
   const ids = [];
   const seen = {};
@@ -9840,7 +9844,7 @@ function showsPick(refrId) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
-  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids });
+  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids, references: FOLGUNTHUR_CATA_LEVERS });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -37415,6 +37419,50 @@ module.exports = {
       { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
   }
 
+  // The Catacombs controller in Folgunthur toggles a different set of
+  // portcullises with each press. It has no server Papyrus script.
+  var cataGateRoutes = [[0, 2, 3], [1, 2], [2], [0, 3]];
+  var cataGates = null;
+  var cataRaised = new Set();
+  var cataLeverUp = new Set();
+  var cataLeverMoving = false;
+
+  function pullCataLever(actorId, leverId, index) {
+    if (cataLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
+    if (!cataGates) {
+      var controller = lookup(idOf('ae74e:Skyrim.esm'));
+      var vmad = controller && fieldsOf(controller, 'VMAD')[0];
+      var props = vmad && readVmad(controller, vmad).dunfolgunthurcataleverpuzzle;
+      if (!props || !FOLGUNTHUR_CATA_LEVERS.every((id, i) => props['lever' + (i + 1)] === id)) {
+        throw new Error('Folgunthur gate controller does not match its levers');
+      }
+      var gates = [props.gate1, props.gate2, props.gate3, props.gate4];
+      if (new Set(gates).size !== gates.length || !gates.every(id => id > 0 && lookup(id))) {
+        throw new Error('Folgunthur gate controller does not name four known gates');
+      }
+      cataGates = gates;
+    }
+    for (var offset of cataGateRoutes[index]) {
+      var gate = cataGates[offset];
+      var raised = cataRaised.has(gate);
+      play(gate, raised ? 'close' : 'open');
+      if (raised) { cataRaised.delete(gate); } else { cataRaised.add(gate); }
+    }
+    var up = cataLeverUp.has(leverId);
+    if (up) { cataLeverUp.delete(leverId); } else { cataLeverUp.add(leverId); }
+    // The lever room rejects another press while its current lever moves.
+    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+      { type: 'form', desc: mp.getDescFromId(leverId) },
+      up ? ['FullPull', 'FullPulledDown'] : ['FullPush', 'FullPushedUp']);
+    if (completion && typeof completion.then === 'function') {
+      cataLeverMoving = true;
+      completion.then(() => { cataLeverMoving = false; }, error => {
+        cataLeverMoving = false;
+        plog('Folgunthur lever animation failed:', error);
+      });
+    }
+  }
+
   /*
     What a lever opens. A gate is an activator the game's default2StateActivator
     script opens with its "open" animation (Bleak Falls Barrow's portcullis,
@@ -37546,6 +37594,11 @@ module.exports = {
   */
   function pressed(actorId, refrId) {
     refrId = Number(refrId) >>> 0;
+    var cataLever = FOLGUNTHUR_CATA_LEVERS.indexOf(refrId);
+    if (cataLever >= 0) {
+      pullCataLever(actorId, refrId, cataLever);
+      return true;
+    }
     var piece = pieceOf(refrId);
     if (!piece) { return false; }
     var line = '';

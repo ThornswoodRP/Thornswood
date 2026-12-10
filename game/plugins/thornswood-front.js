@@ -3507,6 +3507,7 @@
 
     // The server already answers for this one, and the client forwards the
     // re-activation too, so asking again is what made every press count twice.
+    if (sp.storage?.thornswoodServerFirstReferences?.has(target)) { return; }
     if (base && serverBases[base]) { return; }
 
     if (lastForced[target] && now - lastForced[target] < 2000) { return; }
