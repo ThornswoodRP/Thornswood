@@ -152,7 +152,7 @@ unless it says a pool thread.
 | 20 | `Shell.cs:550 RunScan` | `Verify.Run` against the server's manifest and Upkeep's quick checks (#2627), then the Scan and Fix card. Then DrawStatus fills the checklist (on Diagnostics since #607), the Play summary and the button (see "The gate" below). |
 | 21 | `Shell.cs:557 HealClientBackground` | Pool thread, only when the six client runtime files are not the recorded build: `ClientRuntime.cs:223 Heal()` fetches them. Then `Shell.cs:558 AutoDisplayOnce` marks `config.json` so it never runs again and, on an install that has never played, matches the game's resolution to the screen; `Shell.cs:559 StartPing` asks whether the server is up, and `Shell.cs:560 StartGallery` fills Play's spotlight. |
 | 22 | `Shell.cs:563 CheckUpdatesBackground` | Pool thread: the launcher check, which asks GitHub for this channel's newest Release (see Updater in section 2). Always: config.json cannot switch it off, and Play shows CHECKING until GitHub's first answer (#937); a check GitHub does not answer frees Play, since only a found update holds it (#5608). Then `Shell.cs:564 StartLauncherPoll` asks again every half hour while the game is not running. |
-| 23 | `Shell.cs:569 Voice.Start` | Voice comes up with the launcher, in its own code on threads of its own, with no window and nothing to prepare (see Voice in section 2). Then `Shell.cs:574 StartMenuMusic` is queued until the window is idle on screen. |
+| 23 | `Shell.cs Voice.Start` | The voice and chat bridge starts with the launcher. Native voice waits for a character to be chosen in running Skyrim. Then `StartMenuMusic` is queued until the window is idle on screen. |
 | 24 | `Shell.cs:582 win.ContentRendered` | Once the window has drawn its first frame (MainWindow.axaml.cs), `Shell.cs:584 LogStartTime` writes one line to `Profile\launcher.log`, `Launcher start: the window was on screen <s> s after the launcher started, <s> s of it the mod check, on launcher <version>.`, timed from the process's own start and the Stopwatch around RunScan (#3534); the weekly review totals them with `scripts\vps\Read-LauncherStarts.ps1`. When `Shell.cs:585 Velo.Restarted` says Velopack started this launcher straight after putting an update to it in, a pool thread brings the shortcut icons up to date (`Shell.cs:589 Icons.Ensure`) and then, in Thornswood's own folder, Fix runs as it does after any update (`Shell.cs:595 RunFix`, #3201), so the update that restarted the launcher ends the way Install now does. Every other start skips that. Last, `Shell.cs:599 Ask.Owner` gives message boxes the window. |
 | 25 | `Shell.cs:603 WindowFit.Keep` | The window inside the screen's work area at any display scale (#463), then `Shell.cs:604 CentreOnMainScreen`. |
 | 26 | `Shell.cs:623 win.Closed` | Ends the message loop when this window closes, whatever else is open. `Shell.cs:630 Dispatcher.UIThread.UnhandledException` logs a fault, with each frame's offset into the native exe, and keeps the launcher up. `Shell.cs:663 StartStallWatch` logs when the window stops answering. When the terms were already on record, `Shell.cs:677 Acceptance.Recheck` asks again from a pool thread about any page that changed (below the table). |
@@ -701,16 +701,17 @@ and hears push to talk from the game plugin on a loopback port. The fifth
 word of `voice-status.txt` says the microphone is silent: held for five
 seconds with nothing over -100 dBFS in it (`MicSilence` in VoiceMeter.cs,
 #6470), and the game's indicator then reads MIC SILENT.
-`Voice.cs:525 Reconfigure()` tells it which character is being played. A join
+`Voice.PlayCharacter()` opens the native voice session for the character the
+game chooses, including when the launcher reconnects to running Skyrim. A join
 token opens one connection and is good for two minutes (#1322), so nothing
 keeps one: the session asks for a token before every try (`PageToken()`), and
 the game's chat asks by writing `voice-token-ask.txt`, which `PassTokenAsk()`
 answers by writing a token for that character to `voice-token.txt`. Both
 files are emptied when the file channel starts. The join token is only asked
 for over https, because the request carries the Discord ticket; with a voice
-address that is not https there is no token. `Voice.Stop` closes every
-connection and lets the microphone and speakers go when the window closes
-(row 27).
+address that is not https there is no token. Voice closes every connection
+and releases the microphone and speakers when Skyrim exits or the launcher
+closes.
 
 **OwnGame** (OwnGame.cs, OwnGameShare.cs, OwnGameKinds.cs, OwnGameClean.cs and OwnGameLost.cs, with
 ShellOwnGame.cs for its card and offer). `<Root>\Game` itself. `OwnGame.cs:1568 Make()` builds it in
@@ -1058,7 +1059,6 @@ box.
 | `Chars.cs:610 Ask` | Before the saves folder: the account's characters from the site (`/api/play/characters`), which mints the spare, buries the dead, brings back a PK undone and tidies the slots. Throws, and Play stops, when the site cannot hand them over. | |
 | `Chars.cs:690 AutoJoin.SetChooseAtMenu` | `AutoJoin.cs:262 SetChooseAtMenu()`: the id played last and `chooseAtMenu` inside `gameData`, read back, and a throw if the file does not say what was written. | `skymp5-client-settings.txt` |
 | `Chars.cs:692 WriteBrowserBackend` | Which in-game browser SkyrimPlatform uses (its log level and text window are Enforce's, step 15). Edited, never rewritten, and only when a value changes. | `Game\Data\SKSE\Plugins\SkyrimPlatform.ini` |
-| `Chars.cs:699 Voice.Reconfigure` | Voice fetches a token for that id for its session, when the voice address is https. The game's chat asks for its own (`voice-token-ask.txt`). | |
 | `Chars.cs:703 WriteCharacters` | Names from the site's roster, then the list the menu draws. Throws when it cannot be written. | `Game\Data\Platform\thornswood-characters.json`, `Game\Data\Platform\UI\thornswood-characters.js` |
 | `Chars.cs:707 ChoiceFile` | Last session's choice and forget files deleted, so neither is read as this session's. | |
 

@@ -588,6 +588,7 @@ namespace Thornswood
                 try { Presence.Stop(); } catch (Exception stopEx) { Swallow.Note("Shell.Play, Presence.Stop", stopEx); }
                 Keep.TakeNote();
                 playing = false;
+                Voice.GameEnded();
                 headerVideoDecide();
                 GalleryDecide();
                 btnPlay.Content = "PLAY";

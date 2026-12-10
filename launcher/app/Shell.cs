@@ -590,9 +590,8 @@ namespace Thornswood
             ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(false); });
             StartLauncherPoll();
 
-            // Voice comes up with the launcher, not with the game. It needs no
-            // window, and its lines come to the status line on the window's
-            // thread whichever thread says them (Voice.Say).
+            // Chat and queue tokens use the bridge as soon as Skyrim launches.
+            // Native audio waits for the game to choose a character.
             Voice.Start(delegate (string m) { Log(m); }, cfg);
 
             // The theme starts once the window is on screen: ApplicationIdle
@@ -2675,12 +2674,14 @@ namespace Thornswood
                 // (#978). Same answer as GameRunning, on the same tick.
                 if (Checks.GameStillRunning())
                 {
+                    if (Voice.Playing && !Checks.SkyrimStillRunning()) Voice.GameEnded();
                     // Who was picked at the game's menu, every tick. One file
                     // read, and nothing when the file says what it said last.
                     PollChoice();
                     return;
                 }
                 playing = false;
+                Voice.GameEnded();
                 MusicDecide();
                 headerVideoDecide();
                 GalleryDecide();
