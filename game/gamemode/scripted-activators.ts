@@ -2948,6 +2948,10 @@ function showsPick(refrId) {
   Benches, ordinary doors, plants and trees already wait by their type.
   The hall's hold doors use activators, so they wait by their base.
 */
+// The first Folgunthur room's lever placements share NorLever01 with other puzzles.
+const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
+  .map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+
 (function serverFirstBases() {
   const ids = [];
   const seen = {};
@@ -2961,7 +2965,7 @@ function showsPick(refrId) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
-  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids });
+  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids, references: FOLGUNTHUR_CATA_LEVERS });
   // actorId to the connection it was last sent on.
   const told = {};
 
