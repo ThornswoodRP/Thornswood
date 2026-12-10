@@ -67,7 +67,14 @@ HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('cave', 'LocTypeCave'), ('dungeon', 'LocTypeDungeon'),
             ('city', 'LocTypeCity'), ('city', 'LocTypeTown')]
 TIERS = {1: {'cap': 8, 'returnMinutes': 30}, 2: {'cap': 12, 'returnMinutes': 45},
-         3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90}}
+         3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90},
+         5: {'cap': 24, 'returnMinutes': 120}}
+# The dungeon tiers (#8100, Patrick's design of 6 Dec 2026): a place the table
+# names is the tier it is offered at, not the tier its inhabitants' levels
+# make it. Its own rooms are its lowest tier and each copy's rooms the copy's,
+# and each copy has an encounter cap of its own: the copies keep the place's
+# location, so without that every tier of a place shared the original's.
+DUNGEON_TIERS = HERE.parent.parent / 'game' / 'data' / 'dungeon-tiers.json'
 # A name is not evidence of the Unique flag. Named quest bosses and pets often
 # omit it. Keep species and encounter titles, never personal names or aliases.
 GENERIC_NAMES = set('''Albino Spider|Ash Hopper|Ash Spawn|Bandit|Bandit Chief|Bandit Outlaw|
@@ -307,6 +314,39 @@ def classify(context, ref, actor):
     return result
 
 
+def dungeon_tier_rooms(path=DUNGEON_TIERS):
+    """({cell, lower case: tier}, [(original room, its copy)]) for every room of
+    every place the dungeon tier table names: the place's own rooms at its
+    lowest tier and each copy's rooms at the copy's (#8100)."""
+    with open(path, encoding='utf-8') as fh:
+        table = json.load(fh)
+    rooms, copies = {}, []
+    for place in table['places']:
+        for cell in place['cells']:
+            rooms[cell.lower()] = place['tiers'][0]
+        for tier, copy_ in (place.get('copies') or {}).items():
+            for original, cell in copy_['cells'].items():
+                rooms[cell.lower()] = int(tier)
+                copies.append((original.lower(), cell.lower()))
+    return rooms, copies
+
+
+def copy_habitat_annotations(context, copies):
+    """An authored habitat on an original room holds for the same room of each
+    copy (#8100), whose group is the copy's room where it was the room's own:
+    a copy is its original's rooms, and without it a mine whose room is its
+    own place would read as a plain interior in its copies and lose its
+    enemies."""
+    annotations = context.habitat_annotations
+    cells = {cell.lower(): cell for cell in context.cells}
+    for original, copy_ in copies:
+        row = annotations.get(cells.get(original))
+        there = cells.get(copy_)
+        if row and there:
+            annotations[there] = dict(row, form=there,
+                                      location=there if row['location'] == row['form'] else row['location'])
+
+
 def list_draws(context, base, depth=0):
     """Every creature a placed actor of base can come out as, when it takes
     its traits from a leveled list (#7482), or None when it takes them from
@@ -395,14 +435,28 @@ def pick_draw(context, ref, actor):
     return policy, dict(actor, base=creature)
 
 
+# THE BOSS OF A PLACE (#8105). Skyrim marks the actor a place's end chest
+# belongs to with the location ref type Boss (LCRT 130F7, edid "Boss") on the
+# placed actor (XLRT), and that chest with BossContainer. From tier 2 up the
+# end chest stays shut until the boss of its room is down, so the boss has to
+# stand: before this the habitat cap cut by form id order and took the Bandit
+# Chief at Pinewatch, the Master Vampire at Haemar's Shame and the Draugr
+# Overlord in Bleak Falls Sanctum (measured over the masters on 7 Dec). A
+# boss is counted first, so the cap cuts others in its place.
+BOSS_TYPES = {'130f7:Skyrim.esm'}
+
+
 def assign_caps(rows):
     counts = collections.Counter()
     # Source identity order makes selection reproducible across connections/reloads.
-    for row in sorted(rows, key=lambda r: r['ref']):
+    # A boss first (#8105), then the rest by identity.
+    for row in sorted(rows, key=lambda r: (not r.get('boss'), r['ref'])):
         if not row['keep']:
             continue
         habitat, role, species = row['habitat'], row['role'], row.get('species')
         place = row.get('location') or row.get('cell')
+        if row.get('dungeonTier'):
+            place = (place, 'tier', row['dungeonTier'])
         cap = None
         if role == 'animal' and habitat == 'city':
             key, cap = (place, 'city-animals'), 6
@@ -461,6 +515,8 @@ def read_details(plugin, tables):
                     row = tables.setdefault(tag, {}).setdefault(identity, {})
                 if tag == b'ACHR':
                     row['startsDead'] = bool(flags & 0x200)
+                    # Set again from each winning record, as the teleport is.
+                    row['boss'] = False
                 if tag == b'REFR':
                     # teleport: the door at the far end of a load door (XTEL),
                     # set again from each winning record, so an override that
@@ -474,6 +530,9 @@ def read_details(plugin, tables):
                     elif tag in {b'ACHR', b'REFR'} and st == b'DATA' and len(body) >= 24:
                         row['pos'] = list(struct.unpack_from('<fff', body))
                         row['rot'] = [v * 180 / math.pi for v in struct.unpack_from('<fff', body, 12)]
+                    elif tag == b'ACHR' and st == b'XLRT' and len(body) >= 4:
+                        row['boss'] = any(plugin.desc(v) in BOSS_TYPES
+                                          for v in struct.unpack_from('<%dI' % (len(body) // 4), body))
                     elif tag == b'REFR' and st == b'NAME' and len(body) >= 4:
                         row['base'] = plugin.desc(C.u32(body))
                     elif tag == b'REFR' and st == b'XTEL' and len(body) >= 4:
@@ -552,7 +611,7 @@ def place_rules(policy):
         return json.load(fh).get('placeHolds') or {}
 
 
-def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY):
+def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLICY, dungeon_tiers=DUNGEON_TIERS):
     order = [os.path.basename(p) for p in paths]
     if len({p.lower() for p in order}) != len(order):
         raise ValueError('Duplicate plugins in the load order')
@@ -592,6 +651,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         raise SystemExit('STOP. ' + stop + '. Nothing was written.')
     context = C.Cast(tables)
     context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
+    rooms, copies = dungeon_tier_rooms(dungeon_tiers)
+    copy_habitat_annotations(context, copies)
     rows = []
     for ref, actor in sorted(tables[b'ACHR'].items()):
         policy, actor = pick_draw(context, ref, actor)
@@ -606,7 +667,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                    cell=actor.get('cell'), world=actor.get('world'), pos=actor.get('pos'), rot=actor.get('rot'),
                    hold=context.hold_name(hold) if hold else 'no hold', holdFrom=via,
                    locationName=context.loc.get(policy['location'], {}).get('name') or context.cell_label(actor),
-                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None)
+                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None,
+                   boss=bool(actor.get('boss')))
         if row['pos'] is None or len(row['pos']) != 3 or not all(math.isfinite(v) for v in row['pos']):
             row.update(keep=False, reason='Invalid authored position')
         rows.append(row)
@@ -619,6 +681,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     for r in rows:
         if r['tier']:
             r['tier'] = location_tiers[r['location']]
+        if not r['world'] and (r['cell'] or '').lower() in rooms:
+            r['tier'] = r['dungeonTier'] = rooms[r['cell'].lower()]
         if r['role'] == 'trader':
             minutes = 360
         elif r['habitat'] == 'giant-camp' or r['species'] == 'mammoth':
@@ -733,8 +797,10 @@ def write_runtime(payload):
         'keep': [[r['ref'], r['base'], r['world'] or r['cell'], r['pos'], r['leash'],
                   r['returnMinutes'], r['role'], r['habitat'], r['tier'], r.get('cap'),
                   r.get('populationBucket'),
-                  # 1: swims and cannot walk; 2: an ambush placement (#2067).
-                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0), r['species']] +
+                  # 1: swims and cannot walk; 2: an ambush placement (#2067);
+                  # 4: the boss of its room (#8105).
+                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0) |
+                  (4 if r.get('boss') else 0), r['species']] +
                  ([r['displayName']] if 'displayName' in r else [])
                  for r in payload['npcs'] if r['keep']]}
     # The gamemode reads it as table('NPC_POPULATION_DATA') where it runs (#5191,

@@ -895,6 +895,15 @@ jobs:
           & python tests/test-npc-population.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the dungeon tier copies
+        shell: pwsh
+        run: |
+          # Issues #8100 and #8101. scripts/mods/dungeon_copies.py over
+          # stand-in masters, the tier table's ids and ways in, the content
+          # plugin's writer and description, and the NPC catalogue's tiers.
+          & python tests/test-8100-tier-copies.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check our plugins are clean
         shell: pwsh
         run: |
