@@ -8985,6 +8985,48 @@
     if (e && e.name) { delete pulseMenusUp[e.name]; }
   }));
 
+  // #8574: compare the local engine flag with the tester's compass and music.
+  // Only log changes. A load or an unavailable player leaves the duration unknown.
+  const COMBAT_CUE_SAMPLE_MS = 500;
+  let combatCueSampleAt = null;
+  let combatCueWasActive = null;
+  let combatCueActiveSince = null;
+  function resetCombatCueTrace() {
+    combatCueSampleAt = null;
+    combatCueWasActive = null;
+    combatCueActiveSince = null;
+  }
+  sp.on('loadGame', resetCombatCueTrace);
+  function traceCombatCue(now) {
+    if (!globalThis.__thornswoodInWorld) {
+      if (combatCueSampleAt !== null) { resetCombatCueTrace(); }
+      return;
+    }
+    if (combatCueSampleAt !== null && now < combatCueSampleAt) { resetCombatCueTrace(); }
+    if (combatCueSampleAt !== null && now - combatCueSampleAt < COMBAT_CUE_SAMPLE_MS) { return; }
+    combatCueSampleAt = now;
+
+    let active = null;
+    try {
+      const player = sp.mpClientPlugin.isConnected() && sp.Game.getPlayer();
+      if (player) { active = player.isInCombat(); }
+    } catch (e) { /* The player can be unavailable while the game changes worlds. */ }
+    if (active === combatCueWasActive) { return; }
+
+    if (active === true) {
+      combatCueActiveSince = now;
+      log(combatCueWasActive === null
+        ? 'combat cue: native player combat already active at first sample'
+        : 'combat cue: native player combat entered');
+    } else {
+      if (active === false && combatCueActiveSince !== null) {
+        log('combat cue: native player combat cleared after ' + (now - combatCueActiveSince) + ' ms');
+      }
+      combatCueActiveSince = null;
+    }
+    combatCueWasActive = active;
+  }
+
   sp.on('update', guard('pulse', () => {
     logOwnerOutfitTransition();
     logCleanerRemoval();
@@ -8992,6 +9034,7 @@
     frameWent();
 
     const now = Date.now();
+    traceCombatCue(now);
     if (!lastPulse) { lastPulse = now; return; }
     if (now - lastPulse < 5000) { return; }
     lastPulse = now;
