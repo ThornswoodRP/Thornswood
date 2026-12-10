@@ -9971,7 +9971,9 @@
     var desc = containerDesc(refrId);
     if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return ''; }
     var cell = '';
-    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) { }
+    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) {
+      plog('Could not read the current cell for storage ' + desc + ':', e);
+    }
     // The current cell rules govern access even when a previous build let
     // somebody claim this dungeon chest. Leave the saved claim alone.
     if (isPublicDungeonStorage(cell || storage[desc].cell)) { return ''; }
