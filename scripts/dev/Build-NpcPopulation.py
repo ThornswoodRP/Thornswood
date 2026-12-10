@@ -23,6 +23,7 @@ import struct
 from MerchantRoster import apply_roster, BOOK_HOLDS, ROLES
 import gamemode_tables
 import own_plugins
+from doc_sections import layout
 
 HERE = pathlib.Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('npc_cast', HERE / 'Build-CastTable.py')
@@ -830,7 +831,7 @@ def write_catalogues(payload):
         '| Tier | Cave/dungeon cap | Return minutes |', '|---|---:|---:|']
     lines += [f'| {tier} | {rule["cap"]} | {rule["returnMinutes"]} |' for tier, rule in TIERS.items()]
     lines += [''] + place_table(kept)
-    page = '\n'.join(lines) + '\n'
+    page = layout('\n'.join(lines) + '\n')
     (root / 'NPC-POPULATION.md').write_text(page, encoding='utf-8', newline='\n')
     write_merchants(payload)
 
@@ -846,6 +847,12 @@ def place_table(kept):
     make up the count, and the rows add up to the hold table above. kept is
     the retained rows, from the payload or read back from NPC-SPAWNS.csv, so
     tier may be a number, None or text.
+
+    The rows are under a ### heading for each hold, by place name, and the
+    hold's open ground (the cells no location covers) under one of its own,
+    so the table is not one stretch of two thousand lines (#6103); layout()
+    splits a group of more than its CHUNK rows into parts, each named by its
+    first and last place.
     """
     groups = collections.defaultdict(list)
     for r in kept:
@@ -853,13 +860,25 @@ def place_table(kept):
         groups[(str(r['location'] or ''), r['hold'], r['habitat'], tier)].append(r)
     lines = ['## Locations', '',
         'One row for each hold, habitat and tier among a place\'s NPCs, so a place that spans more',
-        'than one is on more than one row, and the rows add up to the hold table.', '',
-        '| Location | Hold | Habitat | Tier | NPC count | Who | Return minutes |', '|---|---|---|---:|---:|---|---|']
-    for (_, hold, habitat, tier), residents in sorted(groups.items()):
+        'than one is on more than one row, and the rows add up to the hold table.']
+    by_hold = collections.defaultdict(list)
+    for (location, hold, habitat, tier), residents in groups.items():
         name = str(residents[0]['locationName']).replace('|', '/')
-        who = ', '.join(f'{role} {n}' for role, n in sorted(collections.Counter(r['role'] for r in residents).items()))
-        minutes = ', '.join(map(str, sorted({int(r['returnMinutes']) for r in residents})))
-        lines.append(f'| {name} | {hold} | {habitat} | {tier} | {len(residents)} | {who} | {minutes} |')
+        by_hold[hold].append((name, habitat, tier, location, residents))
+    groups = []
+    for hold in sorted(by_hold):
+        rows = sorted(by_hold[hold], key=lambda row: row[:4])
+        groups.append((hold, hold, [row for row in rows if not row[0].startswith('open ground in ')]))
+        groups.append((f'{hold}, open ground', hold, [row for row in rows if row[0].startswith('open ground in ')]))
+    for title, hold, rows in groups:
+        if not rows:
+            continue
+        lines += ['', f'### {title}', '',
+            '| Location | Hold | Habitat | Tier | NPC count | Who | Return minutes |', '|---|---|---|---:|---:|---|---|']
+        for name, habitat, tier, _, residents in rows:
+            who = ', '.join(f'{role} {n}' for role, n in sorted(collections.Counter(r['role'] for r in residents).items()))
+            minutes = ', '.join(map(str, sorted({int(r['returnMinutes']) for r in residents})))
+            lines.append(f'| {name} | {hold} | {habitat} | {tier} | {len(residents)} | {who} | {minutes} |')
     return lines
 
 
@@ -889,7 +908,7 @@ def write_merchants(payload):
         f'The Home radius column is how far, in units, each one strays from its place: {said}.',
         'Exact coordinates and the shared population rules are in [NPC spawns](../../game/data/NPC-SPAWNS.csv).']
     with (root / 'docs/systems/merchant-traders.md').open('w', encoding='utf-8', newline='\n') as output:
-        output.write('\n'.join(lines) + '\n')
+        output.write(layout('\n'.join(lines) + '\n'))
 
 
 if __name__ == '__main__':

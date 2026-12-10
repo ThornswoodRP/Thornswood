@@ -10,6 +10,7 @@
 //   node scripts/dev/Write-SystemLists.js
 const fs = require('fs');
 const path = require('path');
+const { layout } = require('./DocSections.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const OUT = path.join(ROOT, 'docs', 'systems', 'lists');
@@ -43,7 +44,8 @@ function inputsOf(row) {
 }
 
 function write(file, body) {
-  fs.writeFileSync(path.join(OUT, file), body, 'utf8');
+  // Through layout(), so a long list has its ### parts and a ## Contents (#6103).
+  fs.writeFileSync(path.join(OUT, file), layout(body), 'utf8');
 }
 
 function head(title, from, what) {
