@@ -50794,6 +50794,11 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     out.labyrinthian = { desc: '3c:Skyrim.esm',
                          pos: [-23556.646484375, 40878.578125, -6417.04052734375],
                          rot: [0, 0, 5.2481], town: 'Labyrinthian', named: true };
+    // Redbelly Mine's interior exit (17525:Skyrim.esm) has an XTEL marker
+    // in Tamriel. The outside door mesh (60c5f) is about 600 units away.
+    out['redbelly mine'] = { desc: '3c:Skyrim.esm',
+                             pos: [160720.890625, -60713.30859375, 7526.70458984375],
+                             rot: [0, 0, 85.72582], town: 'Redbelly Mine', named: true };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -50884,8 +50889,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         // The unused demo interior and the real entrance are accounted for
         // by the measured porch in places(). Keep the Sanctum separate.
         if (building === '75669:Skyrim.esm' || building === '371de:Skyrim.esm') { continue; }
-        // The principal name uses the main gate's return marker in places().
-        if (building === '83559:Skyrim.esm') { continue; }
+        // These names use their exterior return markers in places().
+        if (building === '83559:Skyrim.esm' || building === '1382e:Skyrim.esm') { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
