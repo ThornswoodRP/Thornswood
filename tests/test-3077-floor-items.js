@@ -151,7 +151,8 @@ const gates = new Set(manifest.gatesUnlocked || []);
 // The hold-only plants and ores switched off outside their hold (#3150) are
 // game/tests/test-3150-hold-builder.js's and the builder's --verify.
 const holdOff = new Set((manifest.holdOnly && manifest.holdOnly.off) || []);
-const otherPlacements = new Set([...declaredReferenceEdits(manifest), ...holdOff]);
+const displaysOff = new Set(manifest.elysiumEstate?.displaysOff || []);
+const otherPlacements = new Set([...declaredReferenceEdits(manifest), ...holdOff, ...displaysOff]);
 if (manifest.ysgramorGateOff) { otherPlacements.add(manifest.ysgramorGateOff); }
 const refs = last.recs.filter((r) => r.tag === 'REFR' && !otherPlacements.has(r.desc));
 const bad = refs.filter((r) => {
@@ -166,6 +167,26 @@ yesR('P1 every placed reference outside the recorded edits and hold-only resourc
 yesR('P2 there are as many as the manifest says (' + refs.length + ')', () => !!fl && refs.length === fl.off);
 const hash = crypto.createHash('sha256').update(refs.map((r) => r.desc).sort().join('\n'), 'utf8').digest('hex');
 yesR('P3 and they are the ones it says: their ids hash to its refsSha256', () => !!fl && hash === fl.refsSha256);
+
+if (manifest.elysiumEstate) {
+  const disabled = last.recs.filter((r) => displaysOff.has(r.desc));
+  yesR('Elysium item displays are inert while ordinary weapon storage remains available', () =>
+    disabled.length === displaysOff.size && disabled.length > 0 &&
+    disabled.every((r) => r.tag === 'REFR' && (r.flags & DISABLED) !== 0 &&
+      r.subs.every((s) => ['EDID', 'NAME', 'DATA'].includes(s.t))) &&
+    !last.recs.some((r) => r.desc === '21f860:ElysiumEstate.esp'));
+  const menu = new Map([
+    ['3f535:ElysiumEstate.esp', ['Kids Room Enabled']],
+    ['3b5818:ElysiumEstate.esp', ['Pair of Chickens (100g)', 'Goat (150g)', 'Dairy Cow (200g)']],
+  ]);
+  yesR('Only the four unsupported Elysium menu options are hidden', () => [...menu].every(([desc, wanted]) => {
+    const row = last.recs.find((r) => r.tag === 'MESG' && r.desc === desc);
+    if (!row) { return false; }
+    const hidden = row.subs.flatMap((s, i) => s.t === 'ITXT' && row.subs[i + 1]?.t === 'CTDA'
+      ? [s.b.toString('latin1').replace(/\0+$/, '')] : []);
+    return JSON.stringify(hidden) === JSON.stringify(wanted);
+  }));
+}
 
 // ---------------------------------------------------------------- N
 // Nothing is copied out of a plugin Patrick rules is never handed on
