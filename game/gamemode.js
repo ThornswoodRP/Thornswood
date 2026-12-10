@@ -9262,6 +9262,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     and opens what the puzzle guards, so the press is its alone. Anything
     else answers false there and goes on down the chain.
   */
+  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
+    const quests = globalThis.__thornswoodQuests;
+    const inReach = () => withinResourceReach(casterRefrId, refrId);
+    if (inReach() && quests && typeof quests.searchDaynas === 'function') {
+      say(casterRefrId, quests.searchDaynas(casterRefrId, inReach));
+    }
+    return false;
+  }
   const puzzles = globalThis.__thornswoodPuzzles;
   if (puzzles && puzzles.pressed) {
     let piece = false;
@@ -9853,6 +9861,7 @@ const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
+  add('ff1:Thornswood-Last.esp'); // The named Daynas search marker.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(YSGRAMOR_EXIT_CHAINS.filter(Boolean)) });
   // actorId to the connection it was last sent on.
@@ -78738,7 +78747,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and nothing else. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered from
+  Daynas Valen. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a
@@ -78757,6 +78767,7 @@ function createQuestItemPolicy(mp) {
  if(!mp||typeof mp.getDescFromId!=='function')throw new Error('Quest item identity lookup is unavailable');
  const lookup=mp.getDescFromId;
  const tokens=new Set(Array.from({length:7},(_,i)=>(0x17000+i).toString(16)+':thornswood-content.esp'));
+ tokens.add('ab7bb:skyrim.esm');
  return Object.freeze({blocked(baseId) {
   if(!Number.isInteger(baseId)||baseId<=0||baseId>0xffffffff)return true;
   try {
@@ -81153,6 +81164,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
+      if (own(raw, 'folgunthurIvoryClaw')) {
+        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
+        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
+      }
       return out;
     }
     /*
@@ -81222,7 +81237,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons};
-        ['killHistory','killUncertain','sceneBudget'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw'].forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -81877,6 +81892,24 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
+    function searchDaynas(actor, stillInReach) {
+      var held = questsOf(actor);
+      var claw = 'ab7bb:Skyrim.esm';
+      if (!held) { return 'You cannot search Daynas right now. Try again in a moment.'; }
+      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
+        return 'You have already recovered the Ivory Dragon Claw.';
+      }
+      if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
+        return 'You are too far away to search Daynas.';
+      }
+      held.folgunthurIvoryClaw = true;
+      held.admission = stillInReach;
+      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
+        return 'You cannot take the claw right now. Try again in a moment.';
+      }
+      return 'You recover the Ivory Dragon Claw from Daynas Valen.';
+    }
+
     function onActivate(actor, refrId, baseDesc, allowStorage) {
       if(deps.retrievalData)return noteContainer(actor,refrId,undefined,undefined,allowStorage);
       var held = questsOf(actor);
@@ -81893,7 +81926,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, searchDaynas: searchDaynas, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }

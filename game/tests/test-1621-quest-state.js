@@ -195,6 +195,33 @@ function restart() {
 }
 
 
+function checkDaynasClaw() {
+  const claw = 'ab7bb:Skyrim.esm';
+  const actor = 85940;
+  const setup = boot();
+  setup.ctx.packCount = have;
+  const service = boot(setup.ctx).svc;
+  const nearby = () => true;
+  forms[actor] = { inv: {}, props: {[PROP]: {v: 1, open: {}, cool: {}, future: {data: 1}}} };
+  yes('a distant character cannot take Daynas’s claw',
+    /too far/.test(service.searchDaynas(actor, () => false)) && have(actor, claw) === 0);
+  fault.noAdd.push(claw);
+  yes('a failed pack write leaves the same claw claim available',
+    /Try again/.test(service.searchDaynas(actor, nearby)) && !forms[actor].props[PROP].folgunthurIvoryClaw);
+  fault.noAdd.pop();
+  yes('taking the claw commits the pack and its claim together, preserving unrelated state',
+    /recover the Ivory Dragon Claw/.test(service.searchDaynas(actor, nearby)) && have(actor, claw) === 1 &&
+    forms[actor].props[PROP].folgunthurIvoryClaw === true && forms[actor].props[PROP].future.data === 1);
+  const restarted = restart();
+  restarted.ctx.packCount = have;
+  const afterRestart = boot(restarted.ctx).svc;
+  forms[actor].inv[claw] = 0;
+  yes('reconnect cannot draw another claw even after the original leaves the pack',
+    /already recovered/.test(afterRestart.searchDaynas(actor, nearby)) && have(actor, claw) === 0);
+  yes('a different character can recover their own copy from the same body',
+    /recover the Ivory Dragon Claw/.test(afterRestart.searchDaynas(actor + 1, nearby)) && have(actor + 1, claw) === 1);
+}
+
 function checkBakeryOrder() {
   const quest='q-whiterun-novice-dumplings';
   const recipe=require('../data/recipes.json').recipes['117f9:HearthFires.esm'];
@@ -329,6 +356,7 @@ function checkApprenticeLessons() {
 
 let w = boot();
 if (block) {
+checkDaynasClaw();
 checkBakeryOrder();
 checkApprenticeLessons();
 yes('the server starts the quest service', !!w.svc && !!w.svc.mineRare &&

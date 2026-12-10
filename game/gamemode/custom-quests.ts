@@ -286,6 +286,10 @@
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
+      if (own(raw, 'folgunthurIvoryClaw')) {
+        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
+        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
+      }
       return out;
     }
     /*
@@ -355,7 +359,7 @@
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons};
-        ['killHistory','killUncertain','sceneBudget'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw'].forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -1010,6 +1014,24 @@
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
+    function searchDaynas(actor, stillInReach) {
+      var held = questsOf(actor);
+      var claw = 'ab7bb:Skyrim.esm';
+      if (!held) { return 'You cannot search Daynas right now. Try again in a moment.'; }
+      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
+        return 'You have already recovered the Ivory Dragon Claw.';
+      }
+      if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
+        return 'You are too far away to search Daynas.';
+      }
+      held.folgunthurIvoryClaw = true;
+      held.admission = stillInReach;
+      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
+        return 'You cannot take the claw right now. Try again in a moment.';
+      }
+      return 'You recover the Ivory Dragon Claw from Daynas Valen.';
+    }
+
     function onActivate(actor, refrId, baseDesc, allowStorage) {
       if(deps.retrievalData)return noteContainer(actor,refrId,undefined,undefined,allowStorage);
       var held = questsOf(actor);
@@ -1026,7 +1048,7 @@
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, searchDaynas: searchDaynas, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }

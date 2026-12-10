@@ -2383,6 +2383,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     and opens what the puzzle guards, so the press is its alone. Anything
     else answers false there and goes on down the chain.
   */
+  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
+    const quests = globalThis.__thornswoodQuests;
+    const inReach = () => withinResourceReach(casterRefrId, refrId);
+    if (inReach() && quests && typeof quests.searchDaynas === 'function') {
+      say(casterRefrId, quests.searchDaynas(casterRefrId, inReach));
+    }
+    return false;
+  }
   const puzzles = globalThis.__thornswoodPuzzles;
   if (puzzles && puzzles.pressed) {
     let piece = false;
@@ -2974,6 +2982,7 @@ const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
+  add('ff1:Thornswood-Last.esp'); // The named Daynas search marker.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(YSGRAMOR_EXIT_CHAINS.filter(Boolean)) });
   // actorId to the connection it was last sent on.
