@@ -50,6 +50,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
+| `thornswoodRieklingSkirmish` | character.ts | no form id (sprint window and cooldown timestamps) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |
 | `thornswoodLaidDown` | college.ts | no form id | order |
 | `thornswoodWithered` | college.ts | no form id | state |
