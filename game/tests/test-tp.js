@@ -318,6 +318,18 @@ if (api && NAME && BYDOOR) {
   rigCell = '3c:Skyrim.esm';
 }
 
+{
+  const marker = [160720.890625, -60713.30859375, 7526.70458984375];
+  const redbelly = api.findPlace('redbelly mine');
+  yes('Redbelly Mine uses the interior exit return marker in Tamriel',
+    redbelly.where?.desc === '3c:Skyrim.esm' && JSON.stringify(redbelly.where.pos) === JSON.stringify(marker) &&
+    Math.abs(redbelly.where.rot[2] - 85.725820386) < 0.00001);
+  yes('both the full and partial Redbelly names resolve to the same marker',
+    JSON.stringify(api.findPlace('redbelly').where) === JSON.stringify(redbelly.where));
+  yes('the exterior door mesh does not appear as a second Redbelly destination',
+    !api.index()['redbelly mine']);
+}
+
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
