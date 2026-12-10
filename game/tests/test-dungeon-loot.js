@@ -134,6 +134,18 @@ if (block) {
   yes('the lookup ignores case', api.tierOf('371DE:Skyrim.esm') === 1);
   yes('Temple of Miraak is tier 4', api.tierOf('142f0:Dragonborn.esm') === 4);
   yes('a town temple is not a dungeon', api.tierOf('165a7:Skyrim.esm') === 0);
+  const kilkreath = rig(() => 0);
+  for (const [cell, chest] of [['15255:Skyrim.esm', 0x462ce], ['4624f:Skyrim.esm', 0xc89bb], ['27d1c:Skyrim.esm', 0xc89bd]]) {
+    kilkreath.putActor(1, cell);
+    kilkreath.putChest(chest, 'TreasDraugrChest');
+    const first = kilkreath.onChest(1, chest);
+    yes(cell + ' grants standard Tier 3 rewards', first && first.tier === 3);
+    yes(cell + ' chest cannot pay again during its rest', kilkreath.onChest(1, chest) === null);
+    kilkreath.advance(60 * 60 * 1000);
+    yes(cell + ' chest pays again once the dungeon has rested', !!kilkreath.onChest(1, chest));
+  }
+  kilkreath.putChest(0x47087, 'TreasRuinsUrnLarge02EMPTY');
+  yes('authored empty urns in Kilkreath remain scenery', kilkreath.onChest(1, 0x47087) === null);
   yes('more than a hundred interiors are on the table', (function () {
     const n = (block.match(/': [1-4],/g) || []).length;
     return n > 100;
