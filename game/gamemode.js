@@ -35760,11 +35760,11 @@ module.exports = {
   var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
   var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] };
   var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70, 5: 0.65 };
-  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55, 5: 0.65 };
+  var TOME_CHANCE = { 1: 0, 2: 0, 3: 0.08, 4: 0.13, 5: 0.20 };
   var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
-    1: [['novice', 100]],
-    2: [['novice', 100]],
+    1: [],
+    2: [],
     3: [['novice', 92], ['master', 8]],
     4: [['novice', 70], ['master', 30]],
     5: [['novice', 50], ['master', 50]]
@@ -36306,18 +36306,16 @@ module.exports = {
   }
 
   /*
-    THE BOSS CHEST'S EXTRAS (#510). Patrick, 12 October 2026, on top of the
-    tier above: every boss chest holds a tome or a burial piece for certain,
-    and a boss chest in a tier 5 place, which has no tier above it, rolls the
-    burial piece a second time. The ordinary rolls run first, in the order
-    every other chest rolls them; when neither a tome nor a burial piece came
-    of them, one of the two is put in, the tome or the burial piece in
-    proportion to how likely each is at that tier.
+    Boss chests use the higher reward tier, but the place has to be at least
+    tier 3 for a tome. A boss still gives a burial piece when its rolls
+    produce neither type of special loot. A tier 5 boss rolls the burial
+    piece a second time.
   */
   function addTome(items, tier, rng) {
     var rank = pickWeighted(RANK_WEIGHT[tier].map(function (row) {
       return { weight: row[1], rank: row[0] };
     }), rng);
+    if (!rank) return false;
     var books = TOMES[rank.rank] || [];
     if (!books.length) return false;
     var book = books[Math.floor(rng() * books.length)];
@@ -36358,16 +36356,13 @@ module.exports = {
       }
     }
     var tome = false, burial = false;
-    if (rng() < TOME_CHANCE[tier]) tome = addTome(items, tier, rng);
+    var tomeChance = boss && boss.placeTier > 0 && boss.placeTier < 3 ? 0 : TOME_CHANCE[tier];
+    if (rng() < tomeChance) tome = addTome(items, tier, rng);
     if (rng() < EXCL_CHANCE[tier]) burial = addExclusive(items, tier, rng);
     if (boss && boss.secondExclusive && rng() < EXCL_CHANCE[tier]) {
       burial = addExclusive(items, tier, rng) || burial;
     }
-    if (boss && !tome && !burial) {
-      var tomeShare = TOME_CHANCE[tier] / (TOME_CHANCE[tier] + EXCL_CHANCE[tier]);
-      if (rng() < tomeShare) addTome(items, tier, rng);
-      else addExclusive(items, tier, rng);
-    }
+    if (boss && !tome && !burial) addExclusive(items, tier, rng);
     return { tier: tier, gold: gold, items: mergeItems(items) };
   }
 
@@ -36470,7 +36465,7 @@ module.exports = {
     var boss = BOSS_WORD.test(baseName);
     var rolled = cabinReward
       ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
-      : roll(payTierFor(tier, baseName), Math.random, boss ? { secondExclusive: tier === TOP_TIER } : null);
+      : roll(payTierFor(tier, baseName), Math.random, boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     // Reserve durably before touching inventory. The ledger is the only
@@ -36530,7 +36525,7 @@ module.exports = {
     for (var i = 0; i < keep.length; i++) {
       var row = keep[i];
       if (!row || !row[0]) continue;
-      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7] };
+      places[String(row[0]).toLowerCase()] = { role: row[6], habitat: row[7], tier: row[8] };
     }
     return places;
   }
@@ -36547,8 +36542,7 @@ module.exports = {
     return placeMap()[source.toLowerCase()] || null;
   }
 
-  function isCampEnemy(actorId) {
-    var row = placeOf(actorId);
+  function isCampEnemy(row) {
     return !!(row && row.role === 'enemy' &&
       (row.habitat === 'bandit-camp' || row.habitat === 'giant-camp'));
   }
@@ -36562,13 +36556,13 @@ module.exports = {
     return out;
   }
 
-  function gearOrNovice() {
+  function gearOrNovice(includeTomes) {
     var out = [];
     var i;
     for (i = 0; i < GOODS.length; i++) {
       if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2) out.push(GOODS[i]);
     }
-    var books = TOMES.novice || [];
+    var books = includeTomes ? TOMES.novice || [] : [];
     for (i = 0; i < books.length; i++) {
       out.push({
         desc: books[i].desc, name: books[i].name, plural: books[i].name,
@@ -36578,9 +36572,9 @@ module.exports = {
     return out;
   }
 
-  function rarePile() {
+  function rarePile(includeTomes) {
     var out = [];
-    var books = TOMES.master || [];
+    var books = includeTomes ? TOMES.master || [] : [];
     var i;
     for (i = 0; i < books.length; i++) {
       out.push({
@@ -36605,7 +36599,7 @@ module.exports = {
     });
   }
 
-  function rollBody(camp, rng) {
+  function rollBody(camp, rng, tier) {
     if (typeof rng !== 'function') rng = Math.random;
     var odds = camp ? BODY_CAMP : BODY_WILD;
     var gold = 0;
@@ -36614,8 +36608,9 @@ module.exports = {
     if (gold > 6) gold = 6;
     if (rng() < odds.minor) pushPick(items, pickWeighted(supplyExact(1), rng));
     if (rng() < odds.decent) pushPick(items, pickWeighted(supplyExact(2), rng));
-    if (rng() < odds.good) pushPick(items, pickWeighted(gearOrNovice(), rng));
-    if (rng() < odds.rare) pushPick(items, pickWeighted(rarePile(), rng));
+    var includeTomes = !tier || tier >= 3;
+    if (rng() < odds.good) pushPick(items, pickWeighted(gearOrNovice(includeTomes), rng));
+    if (rng() < odds.rare) pushPick(items, pickWeighted(rarePile(includeTomes), rng));
     if (!gold && !items.length) pushPick(items, pickWeighted(supplyExact(1), rng));
     return { gold: gold, items: mergeItems(items), camp: !!camp };
   }
@@ -36653,8 +36648,9 @@ module.exports = {
     } catch (e2) { return; }
     var reference = bodyKey(actorId);
     if (!reference || ledger.entries[reference]) return;
-    var camp = isCampEnemy(actorId);
-    var rolled = rollBody(camp, Math.random);
+    var placement = placeOf(actorId);
+    var camp = isCampEnemy(placement);
+    var rolled = rollBody(camp, Math.random, placement && placement.tier);
     var next = JSON.parse(JSON.stringify(ledger));
     next.entries[reference] = {
       kind: 'body', at: Date.now(), taken: false,
@@ -36706,13 +36702,19 @@ module.exports = {
     }
     if (!prior || prior.kind !== 'body' || prior.taken) return null;
     var next = JSON.parse(JSON.stringify(ledger));
-    next.entries[reference].taken = true;
+    var reward = next.entries[reference];
+    var placement = placeOf(refrId);
+    if (placement && placement.tier > 0 && placement.tier < 3 && reward.items.some(function (item) { return item.rank; })) {
+      reward.items = reward.items.filter(function (item) { return !item.rank; });
+      if (!reward.gold && !reward.items.length) pushPick(reward.items, supplyExact(1)[0]);
+    }
+    reward.taken = true;
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] body reservation failed: ' + error);
       return null;
     }
     ledger = next;
-    var rolled = { gold: prior.gold, items: prior.items };
+    var rolled = { gold: reward.gold, items: reward.items };
     var empty = !(rolled.gold > 0) && !(rolled.items && rolled.items.length);
     if (!empty && !give(actorId, rolled)) return null;
     // The line is answered, not said: the press handler says every line a

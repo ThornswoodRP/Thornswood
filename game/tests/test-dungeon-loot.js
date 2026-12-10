@@ -139,8 +139,8 @@ if (block) {
     return n > 100;
   })());
 
-  yes('tier 1 tomes are novice only', api.ranksFor(1).join(',') === 'novice');
-  yes('tier 2 tomes are novice only', api.ranksFor(2).join(',') === 'novice');
+  yes('tier 1 has no spell tomes', api.tomesFor(1).length === 0);
+  yes('tier 2 has no spell tomes', api.tomesFor(2).length === 0);
   yes('tier 3 is novice and master', api.ranksFor(3).join(',') === 'novice,master');
   yes('tier 4 reaches master', api.ranksFor(4).indexOf('master') >= 0);
   yes('Raven Rock Mine is tier 4', api.tierOf('142fc:Dragonborn.esm') === 4);
@@ -186,17 +186,8 @@ if (block) {
     && storm.items[0].name === 'Spell Tome: Fire Storm'
     && storm.items[0].rank === 'master');
 
-  let noviceOnly = true;
-  for (let n = 0; n < 80; n++) {
-    const rolled = api.roll(1, Math.random);
-    if (rolled.gold < 5 || rolled.gold > 15) noviceOnly = false;
-    for (let k = 0; k < rolled.items.length; k++) {
-      const it = rolled.items[k];
-      if (it.rank && it.rank !== 'novice') noviceOnly = false;
-      if (it.exclusive && it.name !== 'Ancient Nord Amulet') noviceOnly = false;
-    }
-  }
-  yes('eighty tier 1 rolls stay in the novice band', noviceOnly);
+  yes('no ordinary chest roll in tiers 1 and 2 awards a spell tome', [1, 2].every((tier) =>
+    [0, 0.05, 0.22, 0.4, 0.99].every((draw) => api.roll(tier, () => draw).items.every((item) => !item.rank))));
 
   const actor = 1;
   const chest = 0x1000;
@@ -327,13 +318,16 @@ if (block) {
     (rolled ? rolled.items : []).forEach(function (it) { if (it.exclusive) n += it.count; });
     return n;
   };
-  // rng order: gold, goods, goods, tome, exclusive, then the sure pick.
+  // RNG order: gold, goods, goods, tome, exclusive, then the sure burial piece.
   const quiet = bossRig.roll(1, seqRng([0, 0.99, 0.99, 0.99, 0.99, 0.99, 0]), {});
   yes('a boss roll that missed both still holds a burial piece or a tome',
     special(quiet) && quiet.items.length === 1);
-  const quietTome = bossRig.roll(1, seqRng([0, 0.99, 0.99, 0.99, 0.99, 0, 0, 0]), {});
-  yes('and the sure pick can be a novice tome',
+  const quietTome = bossRig.roll(3, seqRng([0, 0.99, 0.99, 0, 0, 0, 0.99]), {});
+  yes('a rare tome roll can succeed from tier 3',
     !!quietTome && quietTome.items.length === 1 && quietTome.items[0].rank === 'novice');
+  const luckyTier2Boss = bossRig.roll(3, seqRng([0, 0.99, 0.99, 0, 0.99, 0]), { placeTier: 2 });
+  yes('a boss in a tier 2 dungeon gives no tome even when its gold rolls at tier 3',
+    special(luckyTier2Boss) && luckyTier2Boss.items.every((item) => !item.rank));
   const plainQuiet = bossRig.roll(1, seqRng([0, 0.99, 0.99, 0.99, 0.99, 0.99, 0]));
   yes('an ordinary roll that missed both holds neither', !!plainQuiet && plainQuiet.items.length === 0);
 
@@ -390,6 +384,9 @@ if (block) {
   const rare = api.rollBody(false, seqRng([0.99, 0.99, 0.99, 0.99, 0, 0]));
   yes('a rare body find can be a master tome',
     rare.items.length === 1 && rare.items[0].name === 'Spell Tome: Fire Storm');
+  const lowBody = api.rollBody(false, seqRng([0.99, 0.99, 0.99, 0.99, 0, 0]), 2);
+  yes('a tier 2 dungeon body replaces its rare tome with a burial piece',
+    lowBody.items.length === 1 && lowBody.items[0].exclusive && !lowBody.items[0].rank);
   yes('body coin stays under the chest minimum',
     api.rollBody(true, seqRng([0, 0.99])).gold <= 6);
 
@@ -415,6 +412,18 @@ if (block) {
   yes('a wild body whose rolls all missed still hands over a common supply (#6715)',
     !!wildTaken && wildTaken.indexOf('You take ') === 0 && wildRig.given.length > 0);
   yes('a second search of it is silence', wildRig.onBody(1, 0x21) === null);
+
+  const oldBook = rare.items[0];
+  const oldBody = { kind: 'body', at: 1000000000000, taken: false, gold: 0, items: [oldBook] };
+  const oldRig = rig(() => 0.99, { version: 1, entries: { '21:Skyrim.esm': oldBody, '20:Skyrim.esm': oldBody } });
+  oldRig.putActor(1, '371de:Skyrim.esm');
+  oldRig.putBody(0x21, 'draugr:Skyrim.esm', dead);
+  oldRig.putBody(0x20, 'bandit:Skyrim.esm', dead);
+  yes('a saved tier 2 dungeon body replaces its sole tome with a common supply',
+    /lockpick/.test(oldRig.onBody(1, 0x21)) && oldRig.ledger().entries['21:Skyrim.esm'].taken &&
+    oldRig.ledger().entries['21:Skyrim.esm'].items.every(item => !item.rank));
+  yes('a saved camp body still pays the tome it rolled',
+    /Fire Storm/.test(oldRig.onBody(1, 0x20)) && oldRig.given.some(item => item.desc === oldBook.desc));
 
   const personRig = rig(function () { return 0; });
   personRig.putActor(1, '371de:Skyrim.esm');
