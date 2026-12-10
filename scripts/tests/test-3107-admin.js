@@ -510,6 +510,8 @@ function standInNow(req, res) {
       const repos = JSON.stringify((body && body.repositories) || []);
       if (repos === '["Thornswood-Ops"]') return perms === '{"administration":"write"}' ? send(201, { token: gh.instToken }) : send(422, { message: 'not a runner token' });
       if (repos === '["Thornswood"]' && perms === '{"issues":"write"}') return gh.botGranted ? send(201, { token: gh.botToken, expires_at: '2026-11-01T05:00:00Z' }) : send(422, { message: 'The permissions requested are not granted to this installation.' });
+      // The site's token (#8474): contents and deployments read.
+      if (repos === '["Thornswood"]' && perms === '{"contents":"read","deployments":"read"}') return send(201, { token: gh.readToken });
       if (repos === '["Thornswood"]') return perms === '{"contents":"read"}' ? send(201, { token: gh.readToken }) : perms === '{"administration":"write","contents":"read"}' ? send(201, { token: gh.aboutToken }) :
         /^\{"administration":"read","contents":"read"/.test(perms) && Object.values(body.permissions).every(v => v === 'read') ? send(201, { token: gh.settingsToken }) : send(422, { message: 'no such permissions' });
       // repo-settings' fork token (#3683): administration write on skymp alone,
@@ -1362,12 +1364,13 @@ function start(stateDir, ghPort, more) {
     }
 
     // #5608, Patrick's B of 9 Nov 2026: the site's GitHub token, Contents read
-    // on Thornswood alone, into the folder only the site's own task may read.
+    // on Thornswood alone, into the folder only the site's own task may read;
+    // and Deployments read (#8474), for which Release each server runs.
     console.log('the site\'s token');
     const forSite = path.join(botRoot, 'for-site');
     yes('with no for-site folder no contents token is asked for, and the log says why',
       /site token: no .*for-site, which Install-AdminService\.ps1 makes/.test(botSvc.log()) &&
-      !gh.calls.some(c => /access_tokens$/.test(c.path) && JSON.stringify(c.body.permissions) === '{"contents":"read"}'));
+      !gh.calls.some(c => /access_tokens$/.test(c.path) && JSON.stringify(c.body.permissions) === '{"contents":"read","deployments":"read"}'));
     fs.mkdirSync(forSite);
     gh.calls = [];
     const siteSvc = await start(botState, ghPort, { THORNSWOOD_ADMIN_BOT_EVERY: '1' });
@@ -1375,13 +1378,13 @@ function start(stateDir, ghPort, more) {
       const file = path.join(forSite, 'github-token.json');
       yes('the token is made and written into for-site', await waitFor(() => fs.existsSync(file), 5000));
       const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-      yes('  contents read on Thornswood alone', doc.token === gh.readToken && doc.repository === 'ThornswoodRP/Thornswood' &&
-        JSON.stringify(doc.permissions) === '{"contents":"read"}');
-      const asked = gh.calls.filter(c => /access_tokens$/.test(c.path) && JSON.stringify(c.body.permissions) === '{"contents":"read"}');
-      yes('  asked of GitHub with only that', asked.length > 0 && asked.every(c => JSON.stringify(c.body) === '{"repositories":["Thornswood"],"permissions":{"contents":"read"}}'));
+      yes('  contents read and deployments read on Thornswood alone', doc.token === gh.readToken && doc.repository === 'ThornswoodRP/Thornswood' &&
+        JSON.stringify(doc.permissions) === '{"contents":"read","deployments":"read"}');
+      const asked = gh.calls.filter(c => /access_tokens$/.test(c.path) && JSON.stringify(c.body.permissions) === '{"contents":"read","deployments":"read"}');
+      yes('  asked of GitHub with only that', asked.length > 0 && asked.every(c => JSON.stringify(c.body) === '{"repositories":["Thornswood"],"permissions":{"contents":"read","deployments":"read"}}'));
       yes('  beside the bot\'s, which is still made', await waitFor(() => /bot token: made for/.test(siteSvc.log()), 5000));
       yes('  and the log says it once and never holds the token',
-        (siteSvc.log().match(/site token: made for ThornswoodRP\/Thornswood contents/g) || []).length === 1 && !siteSvc.log().includes(gh.readToken));
+        (siteSvc.log().match(/site token: made for ThornswoodRP\/Thornswood contents and deployments/g) || []).length === 1 && !siteSvc.log().includes(gh.readToken));
     } finally {
       siteSvc.kill();
     }

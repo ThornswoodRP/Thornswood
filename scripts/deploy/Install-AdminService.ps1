@@ -94,7 +94,8 @@
   is added on its page and accepted on the installation.
 
   THE SITE'S TOKEN (#5608, Patrick's B of 9 Nov 2026). The same for the
-  site: Contents read on Thornswood alone, which the App already holds, every
+  site: Contents read and Deployments read on Thornswood alone (#8474), which
+  the App already holds, every
   half hour into -Root\for-site\github-token.json, locked the same way with
   the site's own task, NT TASK\<-SiteTask>, given Read. The site asks
   GitHub's API with it where each Release file is, instead of sending people
