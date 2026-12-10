@@ -24,7 +24,6 @@
 // Read only. Writes to temp folders and nowhere else.
 const fs = require('fs');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
@@ -45,38 +44,28 @@ function lift(src, from, to) {
   const b = src.indexOf(to, a);
   return (a >= 0 && b > a) ? src.slice(a, b) : '';
 }
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-function freePort() {
-  return new Promise((ok) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => { const n = s.address().port; s.close(() => ok(n)); });
-  });
-}
-/*
-  Waits for the voice service's own "listening on ...:port" line, so nothing
-  is asked of the port before this run's service holds it (#1703). If it
-  stops first, something took the port in between or it could not start,
-  and the error says which, with what it printed.
-*/
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -218,12 +207,9 @@ async function main() {
     srv.stdout.on('data', (d) => { out += d; });
     srv.stderr.on('data', (d) => { out += d; });
     try {
+      // Until it says its port or stops, with no clock of its own (#5882).
       let up = false;
-      for (let i = 0; i < 120 && !up; i++) {
-        if (siteFiles.saidPort(out)) { port = siteFiles.saidPort(out); up = true; break; }
-        if (srv.exitCode !== null) break;
-        await wait(50);
-      }
+      try { port = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
       yes('a scratch copy of the site came up', up);
       if (!up) throw new Error('the scratch site never came up:\n' + out);
 
@@ -274,13 +260,12 @@ async function main() {
     fs.copyFileSync(path.join(REPO, 'voice', 'voice-server.js'), path.join(d, 'voice-server.js'));
     fs.copyFileSync(path.join(REPO, 'voice', 'headlines.js'), path.join(d, 'headlines.js'));
     if (withRecord) fs.writeFileSync(path.join(d, 'thornswood-deploy.json'), JSON.stringify(Object.assign({}, record, { component: 'voice' })));
-    const port = await freePort();
     const srv = spawn(process.execPath, ['voice-server.js'], { cwd: d,
-      env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: String(port), THORNSWOOD_SITE: '', THORNSWOOD_VOICE_BIND: '127.0.0.1' }) });
+      env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_SITE: '', THORNSWOOD_VOICE_BIND: '127.0.0.1' }) });
     srv.stdout.on('data', () => {}); srv.stderr.on('data', () => {});
     let h = null;
     try {
-      await listening(srv, port);
+      const port = await listening(srv, 0);
       const r = await fetch('http://127.0.0.1:' + port + '/health');
       if (r.ok) h = await r.json();
     } catch (e) {
@@ -314,4 +299,4 @@ async function main() {
   */
   process.exitCode = fail ? 1 : 0;
 }
-main().catch((e) => { console.log('FAIL  ' + (e && e.stack || e)); process.exitCode = 1; });
+main().catch((e) => { console.log('FAIL  ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

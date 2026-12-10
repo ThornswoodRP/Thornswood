@@ -10,6 +10,7 @@ It moves both ways, toward whatever the place is worth.
 - [How fast it moves](#how-fast-it-moves)
 - [The place](#the-place)
 - [Weather, wind, night, height](#weather-wind-night-height)
+- [Moving and standing still](#moving-and-standing-still)
 - [Storms on the road](#storms-on-the-road)
 - [The season and the sky](#the-season-and-the-sky)
 - [On the map](#on-the-map)
@@ -33,7 +34,8 @@ It moves both ways, toward whatever the place is worth.
 
 The Body page on K says the reading, whether you are warming or
 cooling, the target, the roof, the night, the fire, what weather and
-height are worth, and every worn piece it can see.
+height are worth, what your clothes are worth against everyday clothes,
+and every worn piece it can see, with what each is worth.
 
 ## What it costs
 
@@ -59,6 +61,22 @@ season. A fire is obvious while you stand in it.
 Snow is not an emergency in the first few seconds. An unknown place is
 comfortable. A room nobody has classified is not a trap.
 
+The reading on screen moves while you stand there. Every record the
+server writes says where the reading is heading and how fast, and the
+bar runs that curve itself between records; each new record starts it
+again from the server's own reading (#6479). Before, the bar showed the
+last record, and the server writes one when something changes or every
+20 seconds, so at a fire the number jumped every 20 seconds.
+
+The fire is measured on screen every frame. Near a fire, the record also
+carries the fires around you and where the reading heads at every 25
+units from one, worked out by the server; the bar takes how far the
+nearest of them is from where the game draws you that frame and heads
+between those steps, so walking up to a fire or away from it moves the
+number as you walk. The water, the roof, the snow underfoot, the weather
+and the night are asked ten times a second, and the server hears the
+moment one of them changes.
+
 It does not move while you are logged out. You come back at the reading
 you left with, and it moves from there toward wherever you are standing.
 The place you logged out in is not where you spent the time away, so
@@ -66,7 +84,9 @@ logging out in the snow does not bring you back freezing (#3154).
 
 ## The place
 
-These are the targets before clothing, fire and weather.
+These are the targets for somebody in everyday clothes, something on the
+body and something on the feet, before fire and weather. Bare skin is
+colder than this (see [Clothing](#clothing)).
 
 | Place | Target |
 | --- | --- |
@@ -74,10 +94,15 @@ These are the targets before clothing, fire and weather.
 | Outdoors, nothing falling | 40 |
 | Rain | 34 |
 | Wading, about waist deep or less | 26 |
-| Snow | 16 |
+| Snow on the ground | 16 |
 | Swimming | 8 |
 
 A roof stops weather, night, wind and height. A campfire is not a roof.
+
+Snow is the ground under your feet, read in your game from the land's own
+material (the one footsteps are played from): deep snow on a clear day is
+the snow place, and a snowfall on a bare road is outdoors with the falling
+snow on top (#4653). Snow underfoot wins over rain falling.
 
 ## Weather, wind, night, height
 
@@ -85,8 +110,8 @@ Only with no roof. Degrees on or off the place.
 
 | Factor | Worth |
 | --- | --- |
-| Wind, up to a full gale | as much as 14 colder, scaled by that weather's own wind |
-| Snow falling | 6 colder, on top of the snow place |
+| Wind, up to a full gale | as much as 14 colder, scaled by that weather's own wind, and half of that inside a town |
+| Snow falling | 6 colder, on top of the place |
 | Rain falling | 4 colder |
 | Overcast | 1 colder |
 | A clear day, not at night | 4 warmer |
@@ -108,6 +133,33 @@ goes. Swimming in it is 0 as well.
 Rain and swimming leave you wet for 3 minutes after you are under a
 roof or out of the water. The exposure from rain or from the water
 place fades across those 3 minutes. It does not snap off at the door.
+
+Wet clothes keep half their warmth: in the rain or the water what you
+wear is worth half, and it comes back across the 3 minutes as you dry.
+A fire dries you 4 times as fast at its feet, falling to no faster at
+its reach of 300, so a minute at a hearth is a dry coat (#6479).
+
+Inside a town the walls and the houses break the wind: it takes half
+of what it takes in the open. The town is the game's own answer, the
+same one a bedroll on the road reads. A roof keeps all of it off.
+
+A tent keeps off the wind and what falls: inside one there is no wind,
+no snow, rain or cloud on you, and rain is the open air, so you dry
+off in there across the 3 minutes. Night, height and the season still
+reach you, because a tent is not a house or a fire. Every tent placed
+in the world counts: the Nordic and Imperial camp tents, the Falmer
+huts and the Riekling tents, each with the box its model fills, turned
+and scaled the way it stands. The server measures it every second from
+where it has you (#6479). A blizzard or a storm does not slow you in a
+tent either.
+
+## Moving and standing still
+
+Running warms you 3, and so does working: a swing, a craft or a
+gather counts for 2 minutes. Standing still for a minute out of doors
+cools you 2; under a roof or in a tent it costs nothing. The server reads it every
+second from where it has you, so nothing the client says can change it
+(#6479).
 
 There is no temperature by hold. The Pale is cold when it is high, it
 is night, and it is snowing.
@@ -184,11 +236,43 @@ A sky whose weather is still loading is not considered applied. Once
 that weather is available, the same shared sky is applied without a new
 roll. A sky already applied is left alone on unchanged frames.
 
+The sky stays the shared one through a door (#6487). Indoors keeps the
+sky of the climate you walked in from, and follows that climate's next
+roll while you are inside, so the door back out shows the sky the room
+had. A login loads with today's roll for where the character stands,
+not the sky they had when they logged out. The meter still reads no
+sky under a roof. A worldspace with its own sky (below) is the one
+place the shared sky is let go.
+
 The records are Cathedral Weathers, the mod already in the collection.
 Each record is already clear, cloudy, rain, or snow, which is what
 the meter reads. A season mod that follows the game's months, or that
 turns winter into snow and summer into sun, is not this roll. The 7
 days are real days, and a week of one sky is not the point.
+
+### Worldspaces with their own sky
+
+The season and the roll are the province's: Tamriel and Solstheim.
+Solstheim is one climate of its own and has the season like the rest.
+
+Some places are worldspaces with coordinates of their own, off the
+province's map: Blackreach, the Soul Cairn and the Boneyard, Sovngarde,
+Apocrypha, the Forgotten Vale, the arena's floors, and the caves the
+game lays out as worldspaces of their own. They are the same list a
+death there wakes by (#1909). In them:
+
+- The server forces no sky. The game's own weather for that place
+  stays.
+- That weather counts on the meter like any other.
+- The season does not shift the outdoor target, and winter does not
+  cool faster.
+- A chest there is not cold storage by its climate or its height.
+  Winter still keeps food in every chest, there too (see
+  [Spoilage](spoilage.md)).
+
+Until #4319 each of these got the roll of whichever hold capital its
+own numbers fell nearest on the mainland's map, Whiterun's for the
+Soul Cairn, and the season with it.
 
 Falling snow is still the snow line in the table above, 6 colder, on
 top of the season. A clear winter day does not take that 6. The snow
@@ -201,7 +285,7 @@ The map menu shows a strip at the top while it is open (#3156, Patrick's
 C of 22 Oct 2026):
 
 - The date, the game's own: the day and the month are today's in UTC,
-  and the year is 4E 252 in 2026, turning with the real year. No day of
+  and the year is 4E 205 in 2026, turning with the real year. No day of
   the week, because the game counts that on its own for each person.
 - The season, the next one, and how long until it turns.
 - The server clock: the box's own time, Mountain time, which is the
@@ -216,12 +300,22 @@ At your feet a fire adds 34. At 300 units it adds nothing. Forges,
 smelters, cooking spits and campfires count, including Embers XD.
 Unlit versions do not.
 
+The server measures how far the nearest fire is from where it has you,
+out of a table of every lit fire placed in the load order (#4940), every
+second, and changes your target once you are 25 units nearer or further
+or step into or out of reach (#6479). What the client says about a fire
+is not taken, so typing a fire changes nothing.
+
 A master woodworker's fire or kiln adds 48 at your feet and still
 nothing at 300. A blizzard still applies. The fire does not delete the
 weather.
 
 Standing in the coals deals about 7 health a second. That is the flame,
 not the meter. You can read Burning and also be on fire.
+
+A forge's own fire burns like any other flame (#7483). Its heat for the
+smith is where the smith stands, which only warms: using a forge, a
+smelter or a cooking spit never sets you alight.
 
 Being on fire supplies the same 34 warmth as a normal fire at your feet,
 even after you leave the coals or catch fire from someone else. It uses the
@@ -233,6 +327,10 @@ time that fire was active. Time logged out gains no warmth from it.
 The Body page names a fire on you separately from a nearby fire and its
 distance. Its current reading, target and worn pieces are the server's
 snapshot when K opens or you press Read again.
+
+The server takes "I am on fire" only from someone it measures in a flame's
+coals, or who caught fire from someone else (#4722). Anyone else saying it
+burns nobody and warms nobody.
 
 Fire spreads. Someone burning sets alight anyone in the same cell
 within about two paces (220 units). The caught burn lasts 5 seconds
@@ -269,6 +367,31 @@ of being in the water.
 
 ## Clothing
 
+Every piece you wear is worth degrees of its own, by what it covers, what
+it is made of and how heavy it is: the share of a person below, times the
+material and its weight, times 60. Each part of you counts once, by the
+warmest piece on it, and the parts add up, so two pieces are warmer than
+one (#6479).
+
+The place targets are for everyday clothes, cloth on the body and on the
+feet, which are worth 10. What you wear is measured against that.
+
+| What you wear | Worth |
+| --- | --- |
+| Nothing | 0, so 10 colder than everyday clothes |
+| Cloth boots alone | 2 |
+| A cloth shirt alone | 8 |
+| A shirt and boots | 10 |
+| A shirt, boots and a cloth hood | 14 |
+| Hide armour and cloth boots | 18 |
+| A steel cuirass and cloth boots | 15 |
+| A steel cuirass and steel boots | 17 |
+| Fur head to toe | 33 |
+
+So indoors is 58 in everyday clothes and 48 bare, a clear day is 44
+dressed and 34 bare, and the snow's 16 is 38 in fur head to toe, before
+the weather.
+
 Every worn piece counts on its own.
 
 | Slot | Share of a dressed person |
@@ -298,12 +421,25 @@ Every worn piece counts on its own.
 | Heavy armour | 0.45 |
 | None | 0 |
 
-An unknown material counts as cloth. The total is capped at 0.80, so a
-cuirass and a cloak on the same torso cannot add without limit.
+An unknown material counts as cloth. Everything together is capped at
+0.80 of a person, 48 degrees.
 
-Warm clothes pull a cold place back toward 50 by that fraction. In a
-hot place they push further away, at half that fraction (the heat
-factor is 0.5). Full kit at a forge is worse than a shirt.
+Weight adds to the material, because you are warmer in heavier things: a
+piece's weight over the share of a person it covers, counted from 15 (a
+shirt and shoes, which gain nothing) and in full at 150 (a steel cuirass
+is 135, most plate is past it), adds up to 0.45. So a steel cuirass keeps
+out 0.85, more than a shirt and less than fur, Daedric plate 0.90, and a
+piece of metal that weighs nothing is still the 0.45 of heavy armour. The
+weight is the armour record's own.
+
+Less than everyday clothes is colder anywhere, a roof and a fire
+included. More counts in full up to 50 and at a quarter past it, so fur
+keeps the snow off, makes a room warm rather than hot (63 in fur head to
+toe), and makes a forge hotter than a shirt does. Bare skin at a forge
+is cooler still. An unknown place is comfortable whatever you wear.
+
+Clothes count from the moment they go on or come off. The time before is
+counted in what you wore then.
 
 A master tailor's garment woven for warmth ignores 4 degrees of
 exposure on top of the table, and does not weigh more than clothing.
@@ -333,12 +469,18 @@ degrees warmer for 10 minutes, or 15 minutes for a fine one. The First
 Planting Loaf, the Midyear Jazbay Tart and the Harvest's End Roast give
 stamina or the guard, not warmth. See [Food](food.md).
 
+A cup of tea warms you 3 for 10 minutes. An ale or a mead warms you 4
+as it goes down, and that is gone in 3 minutes (#6479).
+
 ## Where this is
 
 The place targets, the weather numbers, the fire of 34 at 300 units,
-the water classes, the clothing table, the cap of 0.80, the heat factor
-of 0.5, the settle times, the on-fire damage, the spread, and the Body
-page on K are in the server.
+the water classes, the clothing table, the 60 degrees a whole person
+is worth, the cap of 0.80, the quarter past 50, everyday clothes' 10,
+the weight of what you wear, the settle times, the fire and the tents
+measured every second, the on-fire damage, the spread, and the Body page on K are in
+the server. The bar on screen runs the server's curve between records
+and measures the fire every frame from the fires the server sends.
 
 In it: the season shift on an outdoor target, the roll of the sky, the
 winter's quarter faster cooling under the sky (#3144), the

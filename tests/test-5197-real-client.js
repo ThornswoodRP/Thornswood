@@ -46,6 +46,7 @@ function read(p) {
 }
 const PLUGIN = read(process.env.PLUGIN || path.join('game', 'plugins', 'thornswood-test.js'));
 const RUNNER = read(path.join('scripts', 'dev', 'Run-RealClient.ps1'));
+const WATCH_TEXT = read(path.join('scripts', 'dev', 'Watch-RealClient.ps1')) || '';
 const SKILLS = read(path.join('game', 'ui', 'thornswood-skills.js')) || '';
 const OUR_ADDRESS = JSON.parse(read(path.join('scripts', 'vps', 'vps.json'))).address;
 
@@ -459,6 +460,26 @@ function game(opts) {
           picks.length > 0 && picks.every(function (s) { return !/thornswoodSelect\.play\(\)/.test(s.js) && /\.name'\)/.test(s.js) && /textContent==='[^']+'/.test(s.js); }));
       yes(n + ': the slot card, its name and its click are where the page draws them',
           /el\('div', 'slot'/.test(sel) && /el\('div', 'name'/.test(sel) && /card\.onclick = function/.test(sel));
+      // When its character is gone (forgotten at the menu, 26 Nov 5:59 PM),
+      // the run makes it again in an empty slot, after looking for it by
+      // name, and with none empty it fails naming the slots; it never falls
+      // back to a taken slot.
+      yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
+          picks.length > 0 && picks.every(function (s) {
+            const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
+            return byName >= 0 && byEmpty > byName && /none is empty.*: '\+names\.join/.test(s.js);
+          }));
+      // Patrick, 29 Nov 11:20 AM, on Dev: the run may play any existing
+      // character. It still takes only one made with the name box's default,
+      // Adventurer and a number, after the name and the empty slot, so it
+      // never joins as a character somebody named.
+      yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
+          picks.length > 0 && picks.every(function (s) {
+            const byEmpty = s.js.indexOf("classList.contains('empty')"), byDefault = s.js.indexOf('/^Adventurer\\d+$/');
+            return byEmpty >= 0 && byDefault > byEmpty;
+          }));
+      yes(n + ': an empty slot is drawn with the class empty',
+          /\(e\.c \? '' : ' empty'\)/.test(sel));
     }
     // After the face the K panel's view still says not creating until the
     // server's answer comes, so the run waits for creating before the step
@@ -815,6 +836,52 @@ foreach ($scan in @(1,23,36)) {
     yes('a PC on the lock screen stops the run inside its try, before the launcher starts',
         lock > tryAt && tryAt > 0 && start > lock && /\$_\.SessionId -eq \$mySession/.test(RUNNER) && /throw 'This PC is on the lock screen/.test(RUNNER));
   }
+  // Not from inside an app's container (27 Nov: started from the Claude
+  // app's Remote Control, the launcher's folder moves went to that app's
+  // store). Patrick's pick B: runs on One go only through the task.
+  {
+    const guard = RUNNER.indexOf('$container = Get-AppContainerStore');
+    const launch = RUNNER.indexOf('$launcher = Start-Process -FilePath $launcherExe');
+    const channel = RUNNER.indexOf('Set-RunChannel ([ordered]');
+    yes('the run looks for an app container before it changes or starts anything, and stops with where runs go instead',
+        guard > 0 && guard < channel && guard < launch &&
+        /\. \(Join-Path \$PSScriptRoot 'Get-AppContainerStore\.ps1'\)/.test(RUNNER) &&
+        /if \(\$container\) \{\s*throw \("This run is inside the app container of \$container/.test(RUNNER) &&
+        /Watch-RealClient\.ps1 -Now \[-Steps <file>\] asks it/.test(RUNNER));
+    const fnAt = WATCH_TEXT.indexOf('if ($Now) {\n    . (Join-Path $PSScriptRoot');
+    const hand = fnAt >= 0 ? WATCH_TEXT.slice(fnAt, WATCH_TEXT.indexOf('\n}\n', fnAt)) : '';
+    yes('-Now inside a container writes the request and starts the task, making no run itself',
+        /\$container = Get-AppContainerStore/.test(hand) && /WriteAllText\(\$nowFile/.test(hand) &&
+        /Start-ScheduledTask -TaskName \$taskName/.test(hand) && /return\s*\}/.test(hand) &&
+        hand.indexOf('WriteAllText($nowFile') < hand.indexOf('Start-ScheduledTask'));
+    yes('a task that is missing or turned off is said so, with the line that fixes it, and no request is left',
+        /if \(-not \$task\) \{ throw [^\n]*-Install makes it/.test(hand) &&
+        /if \(\$task\.State -eq 'Disabled'\) \{ throw [^\n]*Enable-ScheduledTask -TaskName/.test(hand) &&
+        hand.indexOf("State -eq 'Disabled'") < hand.indexOf('WriteAllText($nowFile'));
+    const lockAt = WATCH_TEXT.indexOf('[IO.File]::WriteAllText($lockFile, [string]$PID)');
+    const takeAt = WATCH_TEXT.indexOf('Remove-Item -LiteralPath $nowFile -Force');
+    yes('the task takes the request off only once its run starts, so one that finds the game open waits',
+        lockAt > 0 && takeAt > lockAt && /\} elseif \(Test-Path -LiteralPath \$nowFile\) \{/.test(WATCH_TEXT) &&
+        /\$verdict = Get-WatchVerdict [^\n]* \(\[bool\]\$asked\)/.test(WATCH_TEXT));
+    yes('the steps asked for are the Deployment worktree\'s own file',
+        /if \(\$Steps\) \{ \$runArgs \+= @\('-Steps', \(Join-Path \$tree \$Steps\)\) \}/.test(WATCH_TEXT) && /\[string\]\$Steps = ''/.test(WATCH_TEXT));
+    const helper = read(path.join('scripts', 'dev', 'Get-AppContainerStore.ps1')) || '';
+    yes('the container is told by where a new folder lands, which it takes away again',
+        /New-Item -ItemType Directory -Path \$made/.test(helper) && /LocalCache\\Local\\' \+ \$name/.test(helper) &&
+        /finally \{\s*Remove-Item -LiteralPath \$made -Force\s*\}/.test(helper));
+    const pv = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+    if (pv.status === 0) {
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), 'test-5197-container-'));
+      const local = path.join(home, '.local', 'share');
+      fs.mkdirSync(path.join(local, 'Packages', 'Some.App_x', 'LocalCache', 'Local'), { recursive: true });
+      const f = path.join(REPO_DIR, 'scripts', 'dev', 'Get-AppContainerStore.ps1').replace(/'/g, "''");
+      const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', ". '" + f + "'; 'STORE [' + (Get-AppContainerStore) + ']'"],
+        { encoding: 'utf8', timeout: 120000, env: Object.assign({}, process.env, { HOME: home, XDG_DATA_HOME: local }) });
+      const left = fs.readdirSync(local).filter(function (n) { return n.indexOf('thornswood-container-look-') === 0; });
+      yes('outside a container it says none and leaves nothing behind', /STORE \[\]/.test(r.stdout || '') && left.length === 0);
+      fs.rmSync(home, { recursive: true, force: true });
+    } else { console.log('SKIP  outside a container it says none (no pwsh)'); }
+  }
   // And the launcher says why. "Could not redirect" alone, with Junction's
   // reason dropped, is all One's log had to go on.
   const swap = read(path.join('launcher', 'app', 'Swap.cs'));
@@ -891,7 +958,7 @@ foreach ($scan in @(1,23,36)) {
   const faced = steps()[0];
   yes('face bed passes and names the nearest bed', !!faced && faced.ok && /before bed 103 "Bed" from its foot, 2 bed\(s\) in the cell, it was 300 units off/.test(faced.note));
   yes('  trying its sides nearest first, 45 units clear of its bounds', JSON.stringify(at.tried.slice(0, 2)) === JSON.stringify([[205, 0], [300, -145]]));
-  yes('  and says the side the crosshair did not find it from', /not from left \(nothing under the crosshair\)/.test(faced.note));
+  yes('  and says the side the crosshair did not find it from', /not from left \(nothing under the crosshair, stood at -?\d+,-?\d+,-?\d+ for -?\d+,-?\d+,-?\d+\)/.test(faced.note));
   yes('  turned to the bed (heading north from its foot), looking down at it, in first person', !!at.angle && Math.round(at.angle[2]) === 0 && at.angle[0] > 30 && at.angle[0] < 50 && firstPerson === 1);
   yes('  and the crosshair wait after it passes', steps().length >= 2 && steps()[1].ok && /bed 103/.test(steps()[1].note));
   const t0 = steps().length;
@@ -944,6 +1011,189 @@ foreach ($scan in @(1,23,36)) {
 {
   const FRONT_SRC = read(path.join('game', 'plugins', 'thornswood-front.js'));
   yes('front shares its bed rule as Thornswood.isBedRef, the one the face step uses', /T\.isBedRef = isBedRef;/.test(FRONT_SRC) && /T\.isBedRef\(ref\)/.test(PLUGIN));
+}
+
+// Facing a carriage driver (#4581): the step finds the driver by his placed
+// reference, stands 100 units out on the character's side, turned to him and
+// looking level; the crosshair wait sees him; one not front's driver fails.
+{
+  const WS = { getFormID: function () { return 0x3c; } };
+  const cell = { getFormID: function () { return 0x9999; } };
+  function person(id, x, y, driver) {
+    return {
+      driver: driver, getFormID: function () { return id; },
+      getBaseObject: function () { return { getName: function () { return 'Bjorlam'; } }; },
+      getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return x; }, getPositionY: function () { return y; }, getPositionZ: function () { return -4750; }
+    };
+  }
+  function run(driver, ref) {
+    const bjorlam = person(0x5bbf6d, 400, 0, driver);
+    const asked = [];
+    const g = game({ steps: [
+      { do: 'face', what: 'driver', ref: ref || 'bbf6d:CFTO.esp' },
+      { do: 'wait', for: 'crosshair', what: 'driver', timeout: 2000 },
+      { do: 'end' }
+    ] });
+    g.box.Thornswood.isRideDriverRef = function (r) { return !!(r && r.driver); };
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push(id.toString(16) + ':' + file); return id === 0xbbf6d ? bjorlam : null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    const at = { x: 0, y: 0, angle: null };
+    g.world.cell = cell;
+    g.world.pc = {
+      getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; },
+      setPosition: function (x, y) { at.x = x; at.y = y; },
+      setAngle: function (x, y, z) { at.angle = [x, y, z]; }
+    };
+    for (let i = 0; i < 5; i++) { g.frame(16); }
+    const steps = function () { return g.lines().filter(function (l) { return l.t === 'step'; }); };
+    return { g: g, at: at, asked: asked, steps: steps, bjorlam: bjorlam };
+  }
+  const r = run(true);
+  const faced = r.steps()[0];
+  yes('face driver asks for the reference the step names', r.asked[0] === 'bbf6d:CFTO.esp');
+  yes('  passes and names him', !!faced && faced.ok && /before driver 5bbf6d "Bjorlam", he was 400 units off/.test(faced.note));
+  yes('  and stands 100 units out on the side the character was on', Math.round(r.at.x) === 300 && Math.round(r.at.y) === 0);
+  yes('  turned to him, heading east (90), looking level', !!r.at.angle && Math.round(r.at.angle[2]) === 90 && r.at.angle[0] === 0);
+  yes('the crosshair wait holds while no driver is under it', r.steps().length === 1);
+  r.g.world.crosshair = r.bjorlam;
+  r.g.frame(16); r.g.frame(16);
+  yes('  and passes once he is', r.steps().length >= 2 && r.steps()[1].ok && /driver 5bbf6d/.test(r.steps()[1].note));
+  const notOne = run(false).steps()[0];
+  yes('a person front does not take for a driver fails the face, and says E is not taken', !!notOne && notOne.ok === false && /is not a driver to thornswood-front\.js/.test(notOne.note));
+  const badRef = run(true, 'Bjorlam').steps()[0];
+  yes('a driver step without <id>:<plugin> fails and says so', !!badRef && badRef.ok === false && /names his reference as <id>:<plugin>/.test(badRef.note));
+  const missing = run(true, '123:CFTO.esp').steps()[0];
+  yes('a reference not in the load order fails and says so', !!missing && missing.ok === false && /no reference 123:CFTO\.esp/.test(missing.note));
+}
+// Facing a named reference and reading what the game holds for references
+// (#7480): the Helgen gates, which the console would have read, but the
+// console is switched off on Thornswood.
+{
+  const WS = { getFormID: function () { return 0x3c; } };
+  const cell = { getFormID: function () { return 0x9999; }, getName: function () { return 'Helgen'; } };
+  function gate(id, x, y, opts) {
+    const o = opts || {};
+    return {
+      getFormID: function () { return id; },
+      getBaseObject: function () { return { getFormID: function () { return 0xe41da; }, getName: function () { return 'Gate'; } }; },
+      getParentCell: function () { return cell; }, getWorldSpace: function () { return o.ws === undefined ? WS : o.ws; },
+      getPositionX: function () { return x; }, getPositionY: function () { return y; }, getPositionZ: function () { return 100; },
+      getAngleX: function () { return 0; }, getAngleY: function () { return 0; }, getAngleZ: function () { return o.heading || 0; },
+      isDisabled: function () { return !!o.disabled; }, getOpenState: function () { return o.open || 3; },
+      is3DLoaded: function () { return o.loaded !== false; }, isDeleted: function () { return false; },
+      isLocked: function () { if (o.lockThrows) { throw new Error('no lock'); } return false; }, getScale: function () { return 1; }
+    };
+  }
+  function run(steps, refs) {
+    const asked = [];
+    const g = game({ steps: steps });
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push(id.toString(16) + ':' + file); return refs[id.toString(16) + ':' + file] || null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    const at = { x: 0, y: 0, z: 0, angle: null };
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; },
+      getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return at.z; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function (x, y, z) { at.x = x; at.y = y; at.z = z; },
+      setAngle: function (x, y, z) { at.angle = [x, y, z]; }
+    };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    const st = g.lines().filter(function (l) { return l.t === 'step'; });
+    return { g: g, at: at, asked: asked, st: st };
+  }
+  const north = gate(0xa9d96, 1000, 2000, { heading: 90 });
+  const front = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', out: 250, side: 1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
+  yes('face ref asks for the reference the step names', front.asked[0] === 'a9d96:Skyrim.esm');
+  yes('  passes and names it, with how far it was', !!front.st[0] && front.st[0].ok && /before a9d96 "Gate", 250 units in front, it was 2236 units off/.test(front.st[0].note));
+  yes('  stands 250 units out along its own facing, above its feet', Math.round(front.at.x) === 1250 && Math.round(front.at.y) === 2000 && front.at.z === 110);
+  yes('  turned to it, heading west (-90), looking level', !!front.at.angle && Math.round(front.at.angle[2]) === -90 && front.at.angle[0] === 0);
+  const back = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', side: -1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
+  yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
+  const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
+  yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space the character is in/.test(away.st[0].note));
+  const bad = run([{ do: 'face', what: 'ref', ref: 'gate' }, { do: 'end' }], {});
+  yes('a ref face without <id>:<plugin> fails and says so', !!bad.st[0] && bad.st[0].ok === false && /names its reference as <id>:<plugin>/.test(bad.st[0].note));
+
+  const got = run([{ do: 'refs', refs: ['a9d96:Skyrim.esm', 'aa79f:Skyrim.esm', '1041b0:Skyrim.esm'], label: 'north gate' }, { do: 'end' }],
+    { 'a9d96:Skyrim.esm': north, 'aa79f:Skyrim.esm': gate(0xaa79f, 3000, 0, { disabled: true, open: 1, loaded: false, lockThrows: true }) });
+  const line = got.g.lines().filter(function (l) { return l.t === 'refs'; })[0];
+  yes('refs writes one line with the label, the spot and every reference asked', !!line && line.label === 'north gate' && line.stood.length === 3 && line.rows.length === 3);
+  const n = line && line.rows[0], e = line && line.rows[1], m = line && line.rows[2];
+  yes('  a reference row holds its base, disabled, open state, 3D, spot, angle, cell and distance',
+      !!n && n.found && n.id === 'a9d96' && n.base === 'e41da' && n.disabled === false && n.open === 3 && n.loaded === true &&
+      n.pos.join() === '1000,2000,100' && n.angle[2] === 90 && n.cell === '9999' && n.dist === 2238);
+  yes('  a disabled, open, unloaded one says so, and a read that throws is the row\'s answer, not the step\'s failure',
+      !!e && e.disabled === true && e.open === 1 && e.loaded === false && /^threw: /.test(String(e.locked)));
+  yes('  a reference not in the load order is a row that says so', !!m && m.found === false && m.ref === '1041b0:Skyrim.esm');
+  yes('  and the step passes, a measurement', !!got.st[0] && got.st[0].do === 'refs' && got.st[0].ok && /north gate: a9d96 "Gate" disabled false, open 3/.test(got.st[0].note));
+  const badRefs = run([{ do: 'refs', refs: ['north gate'] }, { do: 'end' }], {});
+  yes('refs fails a reference not named as <id>:<plugin>, naming it', !!badRefs.st[0] && badRefs.st[0].ok === false && /"north gate"/.test(badRefs.st[0].note));
+
+  // The gate model's nodes (#7480): read with the game's NetImmerse, only
+  // for a reference whose 3D is loaded.
+  {
+    const calls = [];
+    const NI = {
+      hasNode: function (r, n) { calls.push(n); return n !== 'Nope'; },
+      getNodeScale: function (r, n) { return n === 'DoorLeft' ? 0 : 1; },
+      getNodeWorldPositionX: function () { return 1000.4; }, getNodeWorldPositionY: function () { return 2000; }, getNodeWorldPositionZ: function () { return 100; },
+      getNodeLocalPositionX: function (r, n) { return n === 'DoorLeft' ? -120 : 0; }, getNodeLocalPositionY: function () { return 0; },
+      getNodeLocalPositionZ: function (r, n) { if (n === 'DoorRight') { throw new Error('no'); } return 0; }
+    };
+    const g = game({ steps: [{ do: 'refs', refs: ['a9d96:Skyrim.esm', 'aa79f:Skyrim.esm'], nodes: ['DoorLeft', 'DoorRight', 'Nope'], label: 'nodes' }, { do: 'end' }] });
+    const refs = { 'a9d96:Skyrim.esm': north, 'aa79f:Skyrim.esm': gate(0xaa79f, 3000, 0, { loaded: false }) };
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return refs[id.toString(16) + ':' + file] || null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    g.box.skyrimPlatform.NetImmerse = NI;
+    g.world.cell = cell;
+    g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; } };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    const nl = g.lines().filter(function (l) { return l.t === 'refs'; })[0];
+    const nodes = nl && nl.rows[0].nodes;
+    yes('refs with nodes reads each node of a loaded reference: there or not, scale, world and local spot',
+        !!nodes && nodes.length === 3 && nodes[0].node === 'DoorLeft' && nodes[0].has === true && nodes[0].scale === 0 &&
+        nodes[0].world.join() === '1000,2000,100' && nodes[0].local.join() === '-120,0,0' && nodes[2].has === false);
+    yes('  a node read that throws is that value\'s answer', !!nodes && /^threw: /.test(String(nodes[1].local[2])));
+    yes('  and a reference with no 3D gets no node reads', !!nl && nl.rows[1].nodes === undefined && calls.length === 3);
+  }
+
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
+  const reads = list.filter(function (x) { return x.do === 'refs'; });
+  yes('helgen-gate.json reads both gates and the leaves of both gate models, twice, and never moves or walks the character',
+      reads.length === 2 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
+        ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
+      !list.some(function (x) { return x.do === 'face' || (x.do === 'key' && Number(x.code) === 17); }));
+}
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'dev-release.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const ride = list.filter(function (x) { return String(x.task) === '4581'; });
+  const at = list.findIndex(function (x) { return String(x.task) === '4581'; });
+  const tp = ride.filter(function (x) { return x.do === 'page' && /\/tp whiterun'/.test(x.js || ''); });
+  yes('the driver task goes to Whiterun with one /tp, sent once', tp.length === 1 && /if\(window\.__tsRideTp\)\{return 'sent';\}/.test(tp[0].js) && /window\.__tsRideTp=1/.test(tp[0].js));
+  const face = ride.findIndex(function (x) { return x.do === 'face'; });
+  yes('  faces Bjorlam, the Whiterun carriage driver the server knows, and waits for him under the crosshair',
+      face > 0 && ride[face].what === 'driver' && /ref: 'bbf6d:CFTO\.esp'/.test(read(path.join('game', 'gamemode', 'carriages.ts'))) &&
+      ride[face].ref === 'bbf6d:CFTO.esp' && ride[face + 1].for === 'crosshair' && ride[face + 1].what === 'driver');
+  const e = ride.findIndex(function (x) { return x.do === 'key' && x.code === 18; });
+  const wants = ride.findIndex(function (x) { return x.for === 'message' && x.match && x.match[1] === 'ride:wants'; });
+  const opened = ride.findIndex(function (x) { return x.for === 'message' && x.match && x.match[1] === 'ride:opened'; });
+  const closed = ride.findIndex(function (x) { return x.for === 'message' && x.match && x.match[1] === 'ride:closed'; });
+  yes('  presses E, waits for the server\'s answer and the panel, shoots it and closes it', e > face && wants > e && opened > wants &&
+      ride.slice(opened).some(function (x) { return x.do === 'shot'; }) && closed > opened);
+  yes('  every step of it carries the task, and it comes last, before the end', at > 0 && list.slice(at, list.length - 1).every(function (x) { return String(x.task) === '4581'; }) && list[list.length - 1].do === 'end');
+}
+{
+  const FRONT_SRC = read(path.join('game', 'plugins', 'thornswood-front.js'));
+  yes('front shares its driver rule as Thornswood.isRideDriverRef, the one E on a driver and the face step use',
+      /T\.isRideDriverRef = isRideDriverRef;/.test(FRONT_SRC) && /if \(!ref \|\| !isRideDriverRef\(ref\)\) \{ return false; \}/.test(FRONT_SRC) && /T\.isRideDriverRef\(ref\)/.test(PLUGIN));
 }
 
 // Test tasks (#5197): a failing step ends its task, not the run, after its
@@ -1091,6 +1341,302 @@ foreach ($scan in @(1,23,36)) {
   const sh = st.filter(function (l) { return l.do === 'sheathe'; })[0];
   yes('  and sheathe puts the weapon away', !!sh && sh.ok && pc.drawn === false);
 }
+// Unequip (#4549): the game's own unequip, so its unequip event comes, and
+// the step passes once the item is no longer equipped.
+{
+  const g = game({ steps: [{ do: 'unequip', form: '0E3C16', timeout: 5000, task: 4549 }, { do: 'end' }] });
+  const pick = { id: 0x0E3C16 };
+  const pc = { on: true, calls: [],
+    getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; }, isSprinting: function () { return false; },
+    isWeaponDrawn: function () { return false; }, isEquipped: function (f) { return f === pick && this.on; },
+    unequipItem: function (f, a, b) { this.calls.push([f === pick, a, b]); this.on = false; } };
+  g.world.cell = { getName: function () { return 'Iron-Breaker Mine'; } };
+  g.world.pc = pc;
+  g.box.skyrimPlatform.Game.getFormEx = function (id) { return id === 0x0E3C16 ? pick : null; };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('unequip calls the game\'s unequip once on the item, and passes once it is off',
+      pc.calls.length === 1 && pc.calls[0][0] === true && st.length >= 1 && st[0].do === 'unequip' && st[0].ok && /unequipped 0E3C16/.test(st[0].note));
+}
+// Stacks (#7169): each named form's container entries, with every extra
+// list's Count and display name, as a results line.
+{
+  const g = game({ steps: [{ do: 'stacks', forms: ['15493:Thornswood-Content.esp', '154e0:Thornswood-Content.esp', 'zz'], label: 'two deeds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const master = { getFormID: function () { return 0x0A0154E0; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f === deed ? 2 : f === master ? 2 : 0; } };
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) {
+    if (file !== 'Thornswood-Content.esp') { return null; }
+    return id === 0x15493 ? deed : id === 0x154e0 ? master : null;
+  };
+  let asked = -1;
+  g.box.skyrimPlatform.getExtraContainerChanges = function (id) {
+    asked = id;
+    return [
+      { baseId: 0x0A015493, count: 2, extendDataList: [[{ type: 'TextDisplayData', name: 'Deed: Breezehome' }], [{ type: 'TextDisplayData', name: 'Deed: Drunken Huntsman' }]] },
+      { baseId: 0x0A0154E0, count: 2, extendDataList: [[{ type: 'Count', count: 2 }, { type: 'TextDisplayData', name: 'Master key: Breezehome' }]] },
+      { baseId: 0x0F, count: 100, extendDataList: [] }
+    ];
+  };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('stacks fails a form not named as <id>:<plugin>, naming it', st.length >= 1 && st[0].ok === false && /"zz"/.test(st[0].note));
+}
+{
+  const g = game({ steps: [{ do: 'stacks', forms: ['15493:Thornswood-Content.esp', '154e0:Thornswood-Content.esp'], label: 'two deeds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const master = { getFormID: function () { return 0x0A0154E0; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f === deed ? 2 : f === master ? 2 : 0; } };
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) {
+    if (file !== 'Thornswood-Content.esp') { return null; }
+    return id === 0x15493 ? deed : id === 0x154e0 ? master : null;
+  };
+  let asked = -1;
+  g.box.skyrimPlatform.getExtraContainerChanges = function (id) {
+    asked = id;
+    return [
+      { baseId: 0x0A015493, count: 2, extendDataList: [[{ type: 'TextDisplayData', name: 'Deed: Breezehome' }], [{ type: 'TextDisplayData', name: 'Deed: Drunken Huntsman' }]] },
+      { baseId: 0x0A0154E0, count: 2, extendDataList: [[{ type: 'Count', count: 2 }, { type: 'TextDisplayData', name: 'Master key: Breezehome' }]] },
+      { baseId: 0x0F, count: 100, extendDataList: [] }
+    ];
+  };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  const line = g.lines().filter(function (l) { return l.t === 'stacks'; })[0];
+  const d = line && line.forms[0], m = line && line.forms[1];
+  yes('stacks reads the player\'s own container changes and passes', asked === 0x14 && st.length >= 1 && st[0].do === 'stacks' && st[0].ok);
+  yes('  two count-1 lists with their own names stay two, each with its name',
+      !!d && d.held === 2 && d.entries.length === 1 && d.entries[0].lists.length === 2 &&
+      d.entries[0].lists[0].name === 'Deed: Breezehome' && d.entries[0].lists[1].name === 'Deed: Drunken Huntsman' && d.entries[0].lists[0].count === null);
+  yes('  and one list of Count 2 shows its count and its one name',
+      !!m && m.entries[0].lists.length === 1 && m.entries[0].lists[0].count === 2 && m.entries[0].lists[0].name === 'Master key: Breezehome' && line.label === 'two deeds');
+}
+// Stacks with "add": the game is given the items first, with addItemEx as
+// the client gives them, and the pack is read two updates later.
+{
+  const g = game({ steps: [{ do: 'stacks', add: [{ form: '15493:Thornswood-Content.esp', count: 1, name: 'Deed to Test A' }, { form: '15493:Thornswood-Content.esp', count: 1, name: 'Deed to Test B' }],
+    forms: ['15493:Thornswood-Content.esp'], label: 'two named adds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const lists = [];
+  const pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }, getItemCount: function () { return lists.length; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = pc;
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return id === 0x15493 && file === 'Thornswood-Content.esp' ? deed : null; };
+  const calls = [];
+  let readAt = -1;
+  g.box.skyrimPlatform.TESModPlatform = { addItemEx: function () { const a = Array.prototype.slice.call(arguments); calls.push(a); lists.push([{ type: 'TextDisplayData', name: a[8] }]); } };
+  g.box.skyrimPlatform.getExtraContainerChanges = function () { readAt = calls.length; return [{ baseId: 0x0A015493, count: lists.length, extendDataList: lists.slice() }]; };
+  for (let i = 0; i < 8; i++) { g.frame(100); }
+  const line = g.lines().filter(function (l) { return l.t === 'stacks'; })[0];
+  yes('stacks with add gives each item through addItemEx with its count and name, on the player',
+      calls.length === 2 && calls[0][0] === pc && calls[0][1] === deed && calls[0][2] === 1 && calls[0][8] === 'Deed to Test A' && calls[1][8] === 'Deed to Test B');
+  yes('  and reads the pack after the adds, writing both names',
+      readAt === 2 && !!line && line.forms[0].entries[0].lists.length === 2 && line.forms[0].entries[0].lists[1].name === 'Deed to Test B' && line.added.length === 2);
+}
+// The world wait ends only once the Fader Menu has closed as well: the
+// shots between the loading screen closing and the fade ending were black.
+{
+  yes('the world is the world only once the Fader Menu has closed too',
+      /inWorld = !!cell && !openMenus\['Loading Menu'\] && !openMenus\['Main Menu'\] && !openMenus\['Fader Menu'\];/.test(PLUGIN));
+  yes('the world and cell waits take the world only from an update after the last loading, main or Fader menu event, with none of them open',
+      /if \(WORLD_MENUS\.indexOf\(name\) >= 0\) \{ worldMenuAt = menuOpenedAt\[name\]; \}/.test(PLUGIN) &&
+      /if \(WORLD_MENUS\.indexOf\(name\) >= 0\) \{ worldMenuAt = menuClosedAt\[name\]; \}/.test(PLUGIN) &&
+      /inWorldAt = lastUpdateAt;/.test(PLUGIN) &&
+      /return inWorld && inWorldAt > worldMenuAt && !WORLD_MENUS\.some/.test(PLUGIN) &&
+      /if \(worldNow\(\)\) \{ pass\(\); return; \}/.test(PLUGIN) && /if \(worldNow\(\) && here === want\)/.test(PLUGIN));
+  yes('a face step that fails says where the reference is, how far off, and where the character stood for each side',
+      /' units off, was under the crosshair from none of its sides: '/.test(PLUGIN) && /', stood at ' \+ Math\.round\(p\.getPositionX\(\)\)/.test(PLUGIN));
+}
+// A crop plot (#7472): the nearest reference of any base the step names,
+// within 4000 units, then a press on it watched: whether the game sent the
+// activation for that plot, whether it holds the plot picked, what is under
+// the crosshair and the pack's count of the produce.
+{
+  const steps = [
+    { do: 'face', what: 'crop', forms: ['bcf48:Skyrim.esm', '2493e:JKs Skyrim.esp'] },
+    { do: 'key', code: 18 },
+    { do: 'watch', what: 'activate', ms: 1000, form: '64b3f:Skyrim.esm', label: 'bring-in' },
+    { do: 'key', code: 18 },
+    { do: 'watch', what: 'activate', ms: 1000, form: '64b3f:Skyrim.esm', label: 'sow' },
+    { do: 'end' }];
+  const g = game({ steps: steps });
+  function crop(id, y, name) {
+    let picked = false;
+    return { getFormID: function () { return id; }, getBaseObject: function () { return { getName: function () { return name; } }; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return y; }, getPositionZ: function () { return 0; },
+      getAngleZ: function () { return 0; }, getWidth: function () { return 60; }, getLength: function () { return 60; }, getHeight: function () { return 40; },
+      isHarvested: function () { return picked; }, pick: function () { picked = true; } };
+  }
+  const near = crop(0xbcf48 + 0x100, 300, 'Cabbage'), far = crop(0x2493e + 0x100, 2000, 'Leek');
+  const asked = [];
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return id; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) {
+    asked.push(['near', base.getFormID(), r]);
+    return base.getFormID() === 0xbcf48 ? near : base.getFormID() === 0x2493e ? far : null;
+  };
+  g.box.skyrimPlatform.Game.getFormEx = function (id) { return id === near.getFormID() ? near : null; };
+  g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  const at = { x: 0, y: 0 };
+  let held = 0, lookAway = false;
+  g.world.cell = cell;
+  Object.defineProperty(g.world, 'crosshair', { get: function () { return !lookAway && Math.hypot(at.x, at.y - 300) < 200 ? near : null; } });
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return 0; },
+    setPosition: function (x, y) { at.x = x; at.y = y; }, setAngle: function () {}, isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f && f.getFormID() === 0x64b3f ? held : -1; } };
+  function steps_() { return g.lines().filter(function (l) { return l.t === 'step'; }); }
+  for (let i = 0; i < 40 && steps_().length < 1; i++) { g.frame(100); }
+  const st = steps_();
+  yes('face crop takes the nearest of the named bases within 4000 units and stands before it',
+      st.length === 1 && st[0].ok === true && /before crop .*Cabbage/.test(st[0].note) &&
+      asked.some(function (a) { return a[0] === 'near' && a[1] === 0x2493e && a[2] === 4000; }));
+  // The first E: the game sends the press, the server hands the cabbage over
+  // and the plot is shown picked.
+  for (let i = 0; i < 5 && steps_().length < 2; i++) { g.frame(50); g.ack({ ok: true }); }
+  g.fire('activate', { target: near, caster: { getFormID: function () { return 0x14; } } });
+  held = 1; near.pick();
+  for (let i = 0; i < 40 && steps_().length < 3; i++) { g.frame(100); }
+  // The second E: nothing is sent and nothing is under the crosshair.
+  lookAway = true;
+  for (let i = 0; i < 5 && steps_().length < 4; i++) { g.frame(50); g.ack({ ok: true }); }
+  for (let i = 0; i < 40 && steps_().length < 5; i++) { g.frame(100); }
+  const w = g.lines().filter(function (l) { return l.t === 'watch'; });
+  yes('a press watch on a crop says the game sent the press, the plot is now held picked, and the produce reached the pack',
+      w.length >= 1 && w[0].what === 'activate' && w[0].did === true && w[0].value === 1 && w[0].harvested === true &&
+      w[0].onCrop === true && w[0].count === 1 && w[0].label === 'bring-in' && w[0].crop === near.getFormID().toString(16));
+  yes('  and the second watch counts only its own press: none sent, nothing under the crosshair',
+      w.length >= 2 && w[1].did === false && w[1].value === 0 && w[1].crosshair === '' && w[1].onCrop === false && w[1].harvested === true);
+  yes('  both watches pass, so the run goes on to the next crop',
+      steps_().length >= 5 && steps_().every(function (s) { return s.ok === true; }));
+}
+{
+  const g = game({ steps: [{ do: 'watch', what: 'activate', ms: 100 }, { do: 'end' }] });
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  g.world.cell = cell;
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }, getItemCount: function () { return 0; } };
+  g.box.skyrimPlatform.ObjectReference = { from: function () { return null; } };
+  g.box.skyrimPlatform.Game.getFormEx = function () { return null; };
+  for (let i = 0; i < 10; i++) { g.frame(50); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  a press watch with no crop faced fails, saying so', st.length && st[0].ok === false && /no face step stood before a crop/.test(st[0].note));
+}
+// A notice board is the server's reference, looked for around the
+// character (it may stand in the cell beside), not among the cell's own.
+{
+  const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
+  const board = { getFormID: function () { return 0xff000123; }, getBaseObject: function () { return { getName: function () { return 'Notice Board'; } }; },
+    getPositionX: function () { return 0; }, getPositionY: function () { return 400; }, getPositionZ: function () { return 0; },
+    getAngleZ: function () { return 180; }, getWidth: function () { return 120; }, getLength: function () { return 20; }, getHeight: function () { return 150; } };
+  const asked = [];
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return 0x0600593b; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) { asked.push([base.getFormID(), r]); return board; };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  const at = { x: 0, y: 0 };
+  g.world.cell = cell;
+  Object.defineProperty(g.world, 'crosshair', { get: function () { return at.y > 400 ? board : null; } });
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return 0; },
+    setPosition: function (x, y) { at.x = x; at.y = y; }, setAngle: function () {} };
+  for (let i = 0; i < 40; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('face board looks for the content plugin\'s board within 4000 units of the character and stands before it',
+      asked.length === 2 && asked[0][0] === 0x593b && asked[0][1] === 'Thornswood-Content.esp' && asked[1][1] === 4000 &&
+      st.length && st[0].ok === true && /before board .*Notice Board/.test(st[0].note));
+}
+{
+  const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
+  g.box.skyrimPlatform.Game.getFormFromFile = function () { return { getFormID: function () { return 0x0600593b; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function () { return null; };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  g.world.cell = cell;
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; } };
+  for (let i = 0; i < 4; i++) { g.frame(16); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  and fails, saying so, with no board within 4000 units', st.length && st[0].ok === false && /no board .*within 4000 units/.test(st[0].note));
+}
+{
+  yes('face forge takes furniture named for a forge', /forge: \{ types: \[40\], is: function \(r\) \{ const b = r\.getBaseObject\(\); return !!b && \/forge\/i\.test/.test(PLUGIN));
+}
+// The wipe news pictures: the Scan picture before Play, then a door, a
+// forge's recipes and a notice board's panel.
+{
+  const RUNNER = read(path.join('scripts', 'dev', 'Run-RealClient.ps1'));
+  yes('a steps file with scanShot has the runner press Diagnostics and Scan before Play, and shoot after the launcher\'s "Scan finished." line',
+      /\$scanShot = \(\$stepsJson\.PSObject\.Properties\.Name -contains 'scanShot'\)/.test(RUNNER) &&
+      /Invoke-LauncherButton \$win 'NavDiag'/.test(RUNNER) && /Invoke-LauncherButton \$win 'BtnScan'/.test(RUNNER) &&
+      /Scan finished\\\./.test(RUNNER) && /'launcher-scan\.png'/.test(RUNNER) && /Invoke-LauncherButton \$win 'NavPlay'/.test(RUNNER) &&
+      /if \(\$why\) \{ Say "No Scan picture: \$why" \}/.test(RUNNER));
+  const news = JSON.parse(read(path.join('tests', 'real-client', 'news-pictures.json')));
+  const faced = news.steps.filter(function (x) { return x.do === 'face'; }).map(function (x) { return x.what; });
+  const shots = news.steps.filter(function (x) { return x.do === 'shot'; }).map(function (x) { return x.name; });
+  yes('news-pictures.json asks for the Scan picture and faces a door, a forge and a board, shooting each',
+      news.scanShot === true && faced.indexOf('forge') >= 0 && faced.indexOf('board') >= 0 &&
+      ['news-door-prompt', 'news-forge-menu', 'news-forge-recipe-1', 'news-board-panel'].every(function (n) { return shots.indexOf(n) >= 0; }));
+  // The way out of Warmaiden's is taken only when /tp put the character
+  // inside: a wait for being in the shop, whose running out passes the way
+  // out over. On 29 Nov an "in": false there took the character in from the
+  // street, where no forge stands.
+  const wm = news.steps.findIndex(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Warmaiden'; });
+  yes('the way out of Warmaiden\'s is taken only when the character is inside the shop',
+      wm > 0 && news.steps[wm].in !== false && news.steps[wm].skip === 4 &&
+      news.steps[wm + 1].do === 'face' && news.steps[wm + 1].what === 'door' && news.steps[wm + 5].do === 'face' && news.steps[wm + 5].what === 'forge');
+}
+// A door is stood before within reach of its own spot, not 45 units clear
+// of its bounds: a mine's door with its rock frame put all four spots in the
+// cliff (#4549, 29 Nov).
+{
+  yes('a door is faced from 90 units off its own spot, not off its bounds',
+      /door: \{[^\n]*reach: 45 \}/.test(PLUGIN) && /const halfW = kind\.reach \|\| /.test(PLUGIN) && /halfL = kind\.reach \|\| /.test(PLUGIN));
+  yes('  and where the character stands is tried too when it is within reach',
+      /\.concat\(kind\.reach && Math\.hypot\(bx - px, by - py\) <= 2 \* \(kind\.reach \+ 45\) \? \[\{ side: 'where it stood', x: px, y: py \}\] : \[\]\)\.sort\(/.test(PLUGIN));
+}
+// A seat named by its placed reference is that one, whatever its name: the
+// Windhelm throne is no chair, bench or stool (#7468).
+{
+  yes('a seat face step with a ref stands before that reference and looks at no other seat',
+      /if \(what === 'seat' && faceRef\) \{/.test(PLUGIN) && /'seat ' \+ faceRef \+ ' is not loaded in the character\\'s cell'/.test(PLUGIN) &&
+      /\(what === 'seat' && faceRef \? \[\] : kind\.types \|\| \[\]\)\.forEach/.test(PLUGIN));
+  const throne = JSON.parse(read(path.join('tests', 'real-client', 'throne-camera.json')));
+  const ts = throne.steps;
+  const at = ts.findIndex(function (x) { return x.do === 'face' && x.what === 'seat' && x.ref === '94124:Skyrim.esm'; });
+  const traced = ts.filter(function (x) { return x.cameraTrace === true; });
+  const turnBefore = { 'throne-seated': 'throne-after-turn', 'throne-stood': 'stood-after-turn', 'chair-seated': 'chair-after-turn' };
+  const turns = ts.filter(function (x) { return x.do === 'turn'; });
+  yes('the throne, standing and ordinary chair each have the same mouse turn between two local screenshots',
+      turns.length === Object.keys(turnBefore).length && Object.keys(turnBefore).every(function (name) {
+        const shot = ts.findIndex(function (x) { return x.do === 'shot' && x.name === name; });
+        return shot >= 0 && ts[shot + 1].do === 'turn' && ts[shot + 1].delta === 96 && ts[shot + 1].cameraTrace === true &&
+          ts[shot + 2].do === 'shot' && ts[shot + 2].name === turnBefore[name];
+      }));
+  yes('the throne test also checks the separate POV key on both seats',
+      at > 0 && ts[at + 2].do === 'key' && ts[at + 2].code === 18 && ts[at + 3].for === 'furniture' && ts[at + 3].enter === true &&
+      traced.length === 7 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+      ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
+      ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
+}
+// The second spell of mining needs a seam the first did not empty: a face
+// step with "other" passes over every reference a face step stood before.
+{
+  yes('face with other passes over the references earlier face steps stood before, and records each it stands before',
+      /if \(faceOther && facedIds\.indexOf\(ref\.getFormID\(\) >>> 0\) >= 0\) \{ continue; \}/.test(PLUGIN) &&
+      /facedIds\.push\(best\.getFormID\(\) >>> 0\);/.test(PLUGIN) && /faceOther = s\.other === true;/.test(PLUGIN));
+  const mining = JSON.parse(read(path.join('tests', 'real-client', 'mining.json'))).steps;
+  const faces = mining.filter(function (x) { return x.do === 'face' && x.what === 'vein'; });
+  const firstVein = mining.findIndex(function (x) { return x.do === 'face' && x.what === 'vein'; });
+  const presses = mining.map(function (x, i) { return i > firstVein && x.do === 'key' && x.code === 18 && x.task === 4549 ? i : -1; }).filter(function (i) { return i >= 0; });
+  yes('mining.json: two seams, the second asked for as another, each spell left 90 s to end by itself',
+      faces.length === 2 && !faces[0].other && faces[1].other === true && presses.length === 2 &&
+      presses.every(function (i) { const n = mining[i + 1]; return n && n.do === 'wait' && n.for === 'time' && n.ms >= 90000; }));
+  const ups = mining.filter(function (x) { return x.do === 'unequip' || (x.do === 'equip' && !x.draw && !x.give); });
+  yes('  and after each, unequip, equip, unequip', ups.map(function (x) { return x.do; }).join(',') === 'unequip,equip,unequip,equip,unequip,equip,unequip');
+}
 {
   const g = game({ steps: [{ do: 'equip', form: '0E3C16', draw: true, timeout: 500, task: 1 }, { do: 'end' }] });
   g.world.cell = {};
@@ -1228,7 +1774,12 @@ foreach ($scan in @(1,23,36)) {
       "'G ' + (V $d @() $false $false 30 $true)\n" +
       "'H ' + (V ([pscustomobject]@{ id = '8'; state = 'in_progress'; lines = @() }) @() $false $false 30 $false)\n" +
       "'I ' + (V $null @() $false $false 30 $false)\n" +
-      "'J ' + (V ([pscustomobject]@{ id = '9'; state = $null; lines = @() }) @() $false $false 30 $false)\n";
+      "'J ' + (V ([pscustomobject]@{ id = '9'; state = $null; lines = @() }) @() $false $false 30 $false)\n" +
+      "function W($dep, $started, $open, $locked, $idle, $going) { Get-WatchVerdict $dep $started $open $locked $idle 0 $going $true }\n" +
+      "'K ' + (W ([pscustomobject]@{ id = '7'; state = 'success'; lines = @('Real game run: failed. 22 of 38 steps passed.', 'Deployed') }) @('7') $false $false 0 $false)\n" +
+      "'L ' + (W $d @() $true $false 0 $false)\n" +
+      "'M ' + (W $d @() $false $true 0 $false)\n" +
+      "'N ' + (W $d @() $false $false 0 $true)\n";
     const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
     const out = (r.stdout || '') + (r.stderr || '');
     const said = function (k) { const m = new RegExp('^' + k + ' (.*)$', 'm').exec(out); return m ? m[1].trim() : ''; };
@@ -1242,8 +1793,143 @@ foreach ($scan in @(1,23,36)) {
     yes('not before the Deployment has succeeded', /in_progress, not success/.test(said('H')));
     yes('and not with no Deployment', said('I') === 'no Dev Deployment');
     yes('a Deployment with no status yet is said so, not with a blank', said('J') === 'the newest Dev Deployment has no status yet');
+    yes('a run somebody asked for is made on a Deployment that has had its run or was started for', said('K') === 'run');
+    yes('an asked-for run still waits for an open game, a locked PC and its own run going',
+        /launcher or the game is open/.test(said('L')) && /lock screen/.test(said('M')) && /still going/.test(said('N')));
     if (said('A') !== 'run') { console.log(out.split('\n').slice(0, 12).map(function (l) { return '      ' + l; }).join('\n')); }
   }
+}
+
+// A seat acceptance run observes the actual furniture event and native state.
+// It neither calls Activate directly nor repairs the animation or position.
+{
+  function seating(options) {
+    options = options || {};
+    const steps = [
+      { do: 'face', what: 'seat' },
+      { do: 'wait', for: 'crosshair', what: 'seat', timeout: 2000 },
+      { do: 'key', code: 18 },
+      { do: 'wait', for: 'furniture', enter: true, timeout: 3000 },
+      { do: 'wait', for: 'seated', ms: options.duration === undefined ? 60000 : options.duration },
+      { do: 'key', code: 17 },
+      { do: 'wait', for: 'furniture', enter: false, timeout: 3000 },
+      { do: 'end' }
+    ];
+    const g = game({ steps: steps });
+    let sit = 0, nativeRef = null;
+    const calledTypes = [];
+    function seat(id, x, name, workbench, occupied, bed) {
+      return { bed: !!bed, workbench: workbench || 0,
+        getFormID: () => id, getBaseObject: () => ({ getFormID: () => id + 0x1000,
+          getType: () => 40, getName: () => name }),
+        getPositionX: () => x, getPositionY: () => 0, getPositionZ: () => 0,
+        getAngleZ: () => 0, getWidth: () => 80, getLength: () => 80, getHeight: () => 70,
+        isFurnitureInUse: () => !!occupied };
+    }
+    const target = seat(0x303, 300, 'Bench', 0, options.occupied || options.allOccupied);
+    const farSeat = seat(0x304, 500, 'Chair', 0, options.allOccupied);
+    const refs = options.missing ? [] : [seat(0x301, 10, 'Bed', 0, false, true),
+      seat(0x302, 50, 'Crafting Bench', 1), target, farSeat];
+    const cell = { getNumRefs: type => { calledTypes.push(type); return refs.length; }, getNthRef: i => refs[i] };
+    g.world.cell = cell;
+    g.world.pc = { getFormID: () => 0x14, getParentCell: () => g.world.cell,
+      getPositionX: () => 0, getPositionY: () => 0, getPositionZ: () => 0,
+      setPosition: () => {}, setAngle: () => {}, getSitState: () => sit,
+      getFurnitureReference: () => nativeRef };
+    g.box.Thornswood.isBedRef = r => !!(r && r.bed);
+    g.box.skyrimPlatform.getWorkbenchType = id => {
+      const r = refs.find(x => x.getBaseObject().getFormID() === id); return r ? r.workbench : 0;
+    };
+    g.box.skyrimPlatform.Game.forceFirstPerson = () => {};
+    g.world.crosshair = options.occupied ? farSeat : target;
+    function advance(n, ms) { for (let i = 0; i < n; i++) { g.frame(ms || 100); g.ack(); } }
+    function enter(actor, ref) {
+      sit = 3; nativeRef = ref === undefined ? target : ref;
+      g.fire('furnitureEnter', { actor: { getFormID: () => actor || 0x14 }, target: nativeRef });
+    }
+    function exit() {
+      sit = 0; nativeRef = null;
+      g.fire('furnitureExit', { actor: { getFormID: () => 0x14 }, target: target });
+    }
+    return { g, target, advance, enter, exit, calledTypes,
+      state: value => { sit = value; }, nativeRef: value => { nativeRef = value; },
+      steps: () => g.lines().filter(l => l.t === 'step'),
+      presses: () => g.lines().filter(l => l.t === 'ask' && l.do === 'key') };
+  }
+  const normal = seating(); normal.advance(12);
+  yes('seat fixture faces the closest valid non-bed, noncraft chair or bench in this room',
+    normal.steps()[0]?.ok && /before seat 303/.test(normal.steps()[0].note) &&
+    normal.calledTypes.every(x => x === 40));
+  yes('one normal E press is requested, with no direct Activate call',
+    normal.presses().filter(x => x.arg === 18).length === 1);
+  normal.enter(); normal.advance(2);
+  yes('a fresh own enter and native seated state pass the entry wait', normal.steps()[3]?.ok === true);
+  normal.advance(59, 1000);
+  yes('the seat hold cannot pass before its full minute', !normal.steps()[4]);
+  normal.advance(2, 1000);
+  yes('the uninterrupted native seated minute passes', normal.steps()[4]?.ok === true);
+  const holdReceipt = normal.g.lines().filter(l => l.t === 'seated-observation');
+  yes('a successful hold emits one bounded native sampling receipt', holdReceipt.length === 1 &&
+    holdReceipt[0].ref === '303' && holdReceipt[0].ms >= 60000 && holdReceipt[0].samples >= 60 && holdReceipt[0].maxGap <= 1000);
+  normal.advance(3); normal.exit(); normal.advance(3);
+  yes('only the intentional movement follows the hold and its own Exit ends the wait',
+    normal.presses().filter(x => x.arg === 17).length === 1 && normal.steps()[6]?.ok === true);
+
+  const staleExit = seating(); staleExit.advance(12); staleExit.enter(); staleExit.advance(3); staleExit.advance(61, 1000); staleExit.advance(3);
+  staleExit.exit(); staleExit.nativeRef(staleExit.target); staleExit.advance(35);
+  yes('an Exit event with a stale native furniture ref cannot pass standing verification', staleExit.steps()[6]?.ok === false);
+  const missingEvent = seating(); missingEvent.advance(12); missingEvent.state(3); missingEvent.advance(35);
+  yes('native seated state without furnitureEnter cannot pass acceptance', missingEvent.steps()[3]?.ok === false);
+  const otherActor = seating(); otherActor.advance(12); otherActor.enter(0x99); otherActor.advance(35);
+  yes('another actor entering does not count as the runner entering', otherActor.steps()[3]?.ok === false);
+  const wrongTarget = seating(); wrongTarget.advance(12);
+  wrongTarget.enter(0x14, { getFormID: () => 0x304, getBaseObject: () => ({ getName: () => 'Bench' }) }); wrongTarget.advance(35);
+  yes('an enter for another same-named seat does not verify the target', wrongTarget.steps()[3]?.ok === false && /fresh own furnitureEnter/.test(wrongTarget.steps()[3].note));
+  const premature = seating(); premature.advance(12); premature.enter(); premature.advance(3); premature.exit(); premature.advance(3);
+  yes('a premature Exit fails the hold', premature.steps()[4]?.ok === false);
+  const silent = seating(); silent.advance(12); silent.enter(); silent.advance(3); silent.state(0); silent.advance(3);
+  yes('native unseating without Exit also fails the hold', silent.steps()[4]?.ok === false);
+  const reentry = seating(); reentry.advance(12); reentry.enter(); reentry.advance(3); reentry.exit(); reentry.enter(); reentry.advance(3);
+  yes('Exit followed by immediate reentry cannot conceal a broken hold', reentry.steps()[4]?.ok === false);
+  const lostWorld = seating(); lostWorld.advance(12); lostWorld.enter(); lostWorld.advance(3); lostWorld.g.world.cell = null; lostWorld.advance(2);
+  yes('a lost room fails instead of counting time outside the world', lostWorld.steps()[4]?.ok === false && /lost the world/.test(lostWorld.steps()[4].note));
+  const paused = seating(); paused.advance(12); paused.enter(); paused.advance(3); paused.g.tickOnly(1500);
+  yes('lost update/world progress fails with a verification error', paused.steps()[4]?.ok === false);
+  const blocked = seating(); blocked.advance(12); blocked.enter(); blocked.advance(3); blocked.g.frame(1500);
+  yes('a gap with neither ticks nor updates cannot be counted as continuous seating', blocked.steps()[4]?.ok === false);
+  const gap = seating(); gap.advance(12); gap.enter(); gap.advance(1); gap.exit(); gap.enter(); gap.advance(3);
+  yes('an Exit/reentry between entry confirmation and the first hold tick still fails', gap.steps()[4]?.ok === false);
+  const flicker = seating(); flicker.advance(12); flicker.enter(); flicker.advance(3); flicker.nativeRef(null); flicker.advance(61, 1000);
+  yes('a null native furniture reference cannot verify the exact occupied target', flicker.steps()[4]?.ok === false);
+  const switched = seating(); switched.advance(12); switched.enter(); switched.advance(3);
+  switched.nativeRef({ getFormID: () => 0x999 }); switched.advance(3);
+  yes('native furniture changing to another reference fails the hold', switched.steps()[4]?.ok === false);
+  const missingApi = seating(); missingApi.g.box.skyrimPlatform.getWorkbenchType = undefined; missingApi.advance(5);
+  yes('missing bench classification is an explicit verification error', missingApi.steps()[0]?.ok === false && /getWorkbenchType/.test(missingApi.steps()[0].note));
+  const occupied = seating({ occupied: true }); occupied.advance(12);
+  yes('an occupied nearest seat is skipped for the closest valid free seat', occupied.steps()[0]?.ok && /before seat 304/.test(occupied.steps()[0].note));
+  const allOccupied = seating({ allOccupied: true }); allOccupied.advance(5);
+  yes('an entirely occupied room reports that no valid seat is available', allOccupied.steps()[0]?.ok === false && /no seat/.test(allOccupied.steps()[0].note));
+  const badDuration = seating({ duration: 0 }); badDuration.advance(12); badDuration.enter(); badDuration.advance(3);
+  yes('a missing positive observation interval cannot pass a seat hold', badDuration.steps()[4]?.ok === false);
+  const absent = seating({ missing: true }); absent.advance(5);
+  yes('no ordinary seat in the local room is an actionable failure', absent.steps()[0]?.ok === false && /no seat/.test(absent.steps()[0].note));
+}
+
+{
+  const seatRun = JSON.parse(read('tests/real-client/bench-seat.json')).steps;
+  const defaultSteps = JSON.parse(read('tests/real-client/dev-release.json')).steps;
+  const prefix = defaultSteps.findIndex(s => s.do === 'shot' && s.name === 'in-world') + 1;
+  yes('the separate seat fixture preserves the exact canonical choice/world preamble', prefix > 0 &&
+    JSON.stringify(seatRun.slice(0, prefix)) === JSON.stringify(defaultSteps.slice(0, prefix)));
+  const face = seatRun.findIndex(s => s.do === 'face' && s.what === 'seat');
+  const hold = seatRun.findIndex(s => s.do === 'wait' && s.for === 'seated');
+  const exit = seatRun.findIndex(s => s.do === 'key' && s.code === 17);
+  yes('the separate seat recipe uses exactly one normal E interaction', seatRun.filter(s => s.do === 'key' && s.code === 18).length === 1);
+  yes('it waits for its own entry, holds a minute and exits intentionally in that order',
+    face >= 0 && seatRun.slice(face, hold).some(s => s.for === 'furniture' && s.enter === true) &&
+    seatRun[hold].ms === 60000 && exit > hold && seatRun.slice(exit).some(s => s.for === 'furniture' && s.enter === false));
+  yes('the seat fixture does not send a fabricated rest command', !JSON.stringify(seatRun).includes('/rest '));
 }
 
 console.log('');

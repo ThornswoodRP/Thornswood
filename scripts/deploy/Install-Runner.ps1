@@ -71,7 +71,12 @@
   carrying the VPS label (full -OffBox still refuses it). -NetworkOnly -Status
   counts the rules, -NetworkOnly -Remove takes only that group off (the
   rollback), and -DryRunTo writes the script instead, as everywhere else.
-  Fetch the lists again now and then the same way (run it again). An
+  On the box the lists are fetched again every week, by the task
+  scripts\vps\Refresh-RunnerFirewall.ps1 -Install puts there, which runs
+  this script's own $rangeLib, $listLib and $guardLib for every runner whose
+  rules are on (#4141); until then they were read only when somebody ran
+  this again, so a range GitHub or a package feed moved to stayed blocked
+  until the next hand run. An
   install on the box puts the same rules on in the same run, before the
   runner can take a job; until 27 Oct 2026 it put none on, and runner 4
   needed a -NetworkOnly run after its install (#3956).
@@ -128,14 +133,6 @@
   first, with the names it has always had. -Status and -Remove take -Number
   the same way; -Lock does every runner on the box.
 
-  HOW MANY BUILD AT ONCE (#2994). More runners than the box's six cores can
-  carry only slow every build down: with seven at once on 21 October each
-  harness step took 34 to 39 minutes and the 40-minute limit cancelled
-  builds that were passing. The heavy jobs ask for a second label,
-  thornswood-build, which only the runners records\build-runners.json lists
-  carry (1 and 2 since 22 Oct 2026, #3114). This install registers a listed runner with it;
-  Set-BuildRunners.ps1 puts GitHub right for runners already there.
-
   BUILD RUNNERS ON ONE (Patrick, 26 Oct 2026; history since #4983, when the
   public repository's builds left every runner of ours). The pull request
   build's fallback (build-pr.yml, launcher-vps) needed nothing of the box, so it asked
@@ -143,8 +140,7 @@
   traces the gate (#3114, #3874). An -OffBox runner whose name
   records\pr-build-runners.json's offBox lists (thornswood-pr-one,
   thornswood-pr-one-2, ... on One) is registered with thornswood-pr-build
-  too and takes them, on One's own cores. It never carries thornswood-build,
-  which only ever means one of the box's build slots (#4010), nor
+  too and takes them, on One's own cores. It never carries
   thornswood-vps, so staff notices, the admin service, the release jobs and
   every other job that needs the box never reach it. Pass -AllowHost pypi.org,files.pythonhosted.org, or the build's
   ruff install fails closed (WHAT A PULL REQUEST JOB MAY REACH, above).
@@ -425,15 +421,7 @@ if ($OffBox) {
   if ($rootDrive -ne 'C:' -and $rootDrive -ne $runnerDrive.ToUpper() -and -not $DryRunTo) { Write-Host ('STOP. ' + $Root + ' is on ' + $rootDrive + ', which is not the runner drive (New-RunnerDrive.ps1). A runner goes on C: or on that drive only: the read denies shut its account out of every other drive.') -ForegroundColor Red; exit 1 }
   if ($Label -match 'thornswood-vps' -and -not $NetworkOnly) { Write-Host 'STOP. -OffBox never takes the VPS label: every job that needs the box itself (staff notices, the admin service, the release jobs) asks for it.' -ForegroundColor Red; exit 1 }
 }
-# HOW MANY BUILD AT ONCE (#2994). A VPS runner that records\build-runners.json
-# lists is registered with its build label as well, so a reinstall keeps the
-# cap Set-BuildRunners.ps1 put on GitHub. An off-box runner never carries it:
-# One's take the pull request build's fallback by the label below (#4010).
 $registerLabels = $Label
-$buildRecord = Get-Content -LiteralPath (Join-Path $Here '..\..\records\build-runners.json') -Raw | ConvertFrom-Json
-if (-not $OffBox -and -not $PSBoundParameters.ContainsKey('Label')) {
-  if (@($buildRecord.runners | ForEach-Object { [int]$_ }) -contains $Number) { $registerLabels = $Label + ',' + $buildRecord.label }
-}
 # PULL REQUEST BUILDS (#4010). records\pr-build-runners.json's label is the
 # one the pull request build's fallback asks for: a VPS runner its runners
 # list names carries it (2, not 1, which is kept for main's builds), and so
@@ -791,18 +779,39 @@ function Stop-RunnerHere([string]$root, [string[]]$names) {
 # 'Thornswood Runner' except in tests\test-runner-priority.ps1, which runs
 # these on scratch tasks of its own.
 $watcherLib = @'
+# Through the Task Scheduler's own interface (Schedule.Service), not
+# Get-ScheduledTask and Unregister-ScheduledTask. Those find tasks by walking
+# every task there is, and when another task is removed during the walk it
+# fails with "The system cannot find the file specified": the list came back
+# empty with -EA SilentlyContinue, and a watcher that was there was said not
+# to be (#7414, #7849). Listing the root folder and deleting by name walk
+# nothing; measured 30 Nov 2026 beside 12 workers making and removing tasks,
+# neither missed once. Every install before #1969 put its watcher in the root
+# folder. A list that fails throws, so it is never read as no watcher.
 function Get-RunnerWatchers([string]$prefix = 'Thornswood Runner') {
   $like = '^' + [regex]::Escape($prefix) + '( \d+)? Priority$'
-  @(Get-ScheduledTask -EA SilentlyContinue | Where-Object { $_.TaskName -match $like })
+  $svc = New-Object -ComObject Schedule.Service
+  $svc.Connect()
+  # 1 is TASK_ENUM_HIDDEN, so a hidden task is listed too.
+  @($svc.GetFolder('\').GetTasks(1) | Where-Object { $_.Name -match $like } |
+    ForEach-Object { [pscustomobject]@{ TaskName = [string]$_.Name; TaskPath = '\' } })
 }
 function Remove-RunnerWatchers([string]$prefix = 'Thornswood Runner') {
-  $found = @(Get-RunnerWatchers $prefix)
+  try { $found = @(Get-RunnerWatchers $prefix) }
+  catch { 'COULD NOT LIST the scheduled tasks to look for a priority watcher: ' + $_.Exception.Message; return }
   if (-not $found.Count) { 'no priority watcher task on this box'; return }
+  $svc = New-Object -ComObject Schedule.Service
+  $svc.Connect()
+  $folder = $svc.GetFolder('\')
   foreach ($w in $found) {
     try {
-      Unregister-ScheduledTask -TaskName $w.TaskName -TaskPath $w.TaskPath -Confirm:$false -ErrorAction Stop
+      $folder.DeleteTask($w.TaskName, 0)
       'took off the priority watcher task ' + $w.TaskName + ' (#1969)'
-    } catch { 'COULD NOT TAKE OFF the priority watcher task ' + $w.TaskName + ': ' + $_.Exception.Message }
+    } catch {
+      # HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND): gone since it was listed.
+      if ($_.Exception.HResult -eq -2147024894) { 'the priority watcher task ' + $w.TaskName + ' was already gone' }
+      else { 'COULD NOT TAKE OFF the priority watcher task ' + $w.TaskName + ': ' + $_.Exception.Message }
+    }
   }
 }
 '@
@@ -851,24 +860,71 @@ function Get-RunnerBlockRanges([string[]]$allow) {
   }
   $out.ToArray()
 }
+# What Get-RunnerLists ($listLib) printed, a line each, as a hashtable of
+# name to prefixes: github-web, github-api, github-git and github-actions.
+# Its error line is thrown, naming $where.
+function Read-RunnerLists([object[]]$said, [string]$where) {
+  $out = @{}
+  foreach ($line in $said) {
+    $f = ([string]$line).Split("`t")
+    if ($f[0] -eq 'error' -and $f.Count -ge 2) { throw ('reading the published lists on ' + $where + ': ' + $f[1]) }
+    if ($f[0] -eq 'list' -and $f.Count -eq 3) { if (-not $out.ContainsKey($f[1])) { $out[$f[1]] = @() }; $out[$f[1]] += $f[2] }
+  }
+  $out
+}
+# The addresses an -AllowHost name resolves to now. One that does not
+# resolve, or resolves to nothing, stops the run before any rule changes.
+function Resolve-RunnerHost([string]$h) {
+  $ips = @()
+  try { $ips = @([Net.Dns]::GetHostAddresses($h) | ForEach-Object { $_.IPAddressToString }) } catch { throw ('-AllowHost ' + $h + ' does not resolve: ' + $_.Exception.Message) }
+  if (-not $ips.Count) { throw ('-AllowHost ' + $h + ' resolves to nothing') }
+  $ips
+}
+# What the account may reach: loopback, GitHub's web, api, git and actions
+# lists (Read-RunnerLists), and $addresses (what -AllowHost resolved to). A
+# list GitHub did not give stops it, so no rule is made from half the lists.
+function Get-RunnerAllow([hashtable]$lists, [string[]]$addresses) {
+  $allow = @('127.0.0.0/8', '::1/128')
+  foreach ($k in 'web', 'api', 'git', 'actions') {
+    $got = @($lists['github-' + $k] | Where-Object { $_ })
+    if (-not $got.Count) { throw ('api.github.com/meta has no ' + $k + ' list, so no firewall rule was made') }
+    $allow += $got
+  }
+  $allow + @($addresses | Where-Object { $_ })
+}
 '@
 # The rules go where the runner is: on the box into its own policy store, the
 # only one its firewall takes rules from, with Group Policy refreshed after
 # (scripts\vps\BoxFirewall.ps1, #3896); off the box (-OffBox) into that
 # machine's local store, as before, since its firewall is not run that way.
 $guardLib = (Get-ThornswoodFirewallScript) + @'
-# Outbound block rules for the account alone, replacing any it had.
+# Outbound block rules for the account alone, replacing any it had. The new
+# rules are written first, each under a name of its own, and the old ones
+# taken off only once every new one is in, so a write that fails part way
+# (a store or Group Policy error) leaves the old rules in force and takes
+# back the new ones it made (#8201). While both sets are in, the account is
+# blocked from what either blocks.
 function Set-RunnerFirewall([string]$acct, [string]$group, [string[]]$blocks, [int]$per = 500) {
   $sid = $(if ($acct.StartsWith('*')) { $acct.Substring(1) } else { (New-Object Security.Principal.NTAccount($acct)).Translate([Security.Principal.SecurityIdentifier]).Value })
   if (-not @($blocks).Count) { throw 'there is no address list to block, so the firewall was left as it was' }
-  @(Get-NetFirewallRule -PolicyStore $grdStore -Group $group -EA SilentlyContinue) | ForEach-Object { Remove-NetFirewallRule -PolicyStore $grdStore -Name $_.Name }
+  $old = @(Get-NetFirewallRule -PolicyStore $grdStore -Group $group -EA SilentlyContinue | ForEach-Object { $_.Name })
   $why = 'Install-Runner.ps1 (#1306, #2161): this account reaches GitHub, loopback and the -AllowHost names only. -NetworkOnly -Remove takes it off.'
+  $made = New-Object Collections.Generic.List[string]
   $n = 0
-  for ($i = 0; $i -lt $blocks.Count; $i += $per) {
-    $n++
-    $chunk = @($blocks[$i..([Math]::Min($i + $per, $blocks.Count) - 1)])
-    New-NetFirewallRule -PolicyStore $grdStore -DisplayName ($group + ' ' + $n) -Group $group -Direction Outbound -Action Block -Profile Any -LocalUser ('D:(A;;CC;;;' + $sid + ')') -RemoteAddress $chunk -Description $why -EA Stop | Out-Null
+  try {
+    for ($i = 0; $i -lt $blocks.Count; $i += $per) {
+      $n++
+      $chunk = @($blocks[$i..([Math]::Min($i + $per, $blocks.Count) - 1)])
+      $name = $group + ' ' + [guid]::NewGuid().ToString()
+      New-NetFirewallRule -PolicyStore $grdStore -Name $name -DisplayName ($group + ' ' + $n) -Group $group -Direction Outbound -Action Block -Profile Any -LocalUser ('D:(A;;CC;;;' + $sid + ')') -RemoteAddress $chunk -Description $why -EA Stop | Out-Null
+      $made.Add($name)
+    }
+  } catch {
+    $failed = $_.Exception.Message
+    $left = @(foreach ($m in $made) { try { Remove-NetFirewallRule -PolicyStore $grdStore -Name $m -EA Stop } catch { $m } })
+    throw ('firewall: rule ' + $n + ' of the new set for ' + $acct + ' could not be written (' + $failed + '), so its ' + $old.Count + ' old rule(s) in ' + $group + ' are left in force' + $(if ($left.Count) { ' beside ' + $left.Count + ' new one(s) that would not come off; the next run takes them off' } else { ' and the new ones made were taken off' }))
   }
+  foreach ($o in $old) { Remove-NetFirewallRule -PolicyStore $grdStore -Name $o -EA Stop }
   if ($grdStore -eq 'localhost') { Sync-ThornswoodFirewall }
   'firewall: ' + $acct + ' may reach GitHub, this machine and what it was given only, ' + $blocks.Count + ' blocked range(s) in ' + $n + ' outbound rule(s), group ' + $group
 }
@@ -977,9 +1033,9 @@ $listLib = @'
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-function Get-RunnerLists {
+function Get-RunnerLists([string]$Uri = 'https://api.github.com/meta') {
   try {
-    $meta = ([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -Uri 'https://api.github.com/meta' -UseBasicParsing -TimeoutSec 300).RawContentStream.ToArray())).TrimStart([char]0xFEFF) | ConvertFrom-Json
+    $meta = ([Text.Encoding]::UTF8.GetString((Invoke-WebRequest -Uri $Uri -UseBasicParsing -TimeoutSec 300).RawContentStream.ToArray())).TrimStart([char]0xFEFF) | ConvertFrom-Json
     foreach ($k in 'web', 'api', 'git', 'actions') { foreach ($p in @($meta.$k | Where-Object { $_ })) { "list`tgithub-$k`t$p" } }
   } catch { "error`t" + $_.Exception.Message; exit 1 }
 }
@@ -995,40 +1051,28 @@ function Get-PublishedLists {
   }
   $said = @(Remote ($listLib + "`nGet-RunnerLists`n"))
   $code = $LASTEXITCODE
-  foreach ($line in $said) {
-    $f = ([string]$line).Split("`t")
-    if ($f[0] -eq 'error' -and $f.Count -ge 2) { throw ('reading the published lists on ' + $where + ': ' + $f[1]) }
-    if ($f[0] -eq 'list' -and $f.Count -eq 3) { if (-not $out.ContainsKey($f[1])) { $out[$f[1]] = @() }; $out[$f[1]] += $f[2] }
-  }
+  $out = Read-RunnerLists $said $where
   if ($code -ne 0) { throw ('reading the published lists on ' + $where + ' stopped (exit ' + $code + '): ' + (@($said | Select-Object -Last 3) -join ' ')) }
   return $out
 }
 # GitHub's published lists, loopback and -AllowHost, as the ranges to block.
 function Get-GuardBlocks {
   $lists = Get-PublishedLists
-  $allow = @('127.0.0.0/8', '::1/128')
-  foreach ($k in 'web', 'api', 'git', 'actions') {
-    $got = @($lists['github-' + $k] | Where-Object { $_ })
-    if (-not $got.Count) { throw ('api.github.com/meta has no ' + $k + ' list, so no firewall rule was made') }
-    $allow += $got
-  }
+  $addresses = @()
   # Ordinary install dry runs still check host resolution. Migration dry runs
   # are wholly fixture-driven, including DNS, so they can be reviewed off-PC.
   # Both write the stand-in 203.0.113.7, not real addresses, to the plan.
   foreach ($h in @($AllowHost | Where-Object { $_ })) {
-    $ips = @()
-    if ($DryRunTo -and $Migrate) { $ips = @('203.0.113.7') }
-    else { try { $ips = @([Net.Dns]::GetHostAddresses($h) | ForEach-Object { $_.IPAddressToString }) } catch { throw ('-AllowHost ' + $h + ' does not resolve: ' + $_.Exception.Message) } }
-    if (-not $ips.Count) { throw ('-AllowHost ' + $h + ' resolves to nothing') }
+    $ips = $(if ($DryRunTo -and $Migrate) { @('203.0.113.7') } else { @(Resolve-RunnerHost $h) })
     if ($DryRunTo) {
-      $allow += '203.0.113.7/32'
+      $addresses += '203.0.113.7/32'
       Say ('  -AllowHost ' + $h + ': ' + ($ips -join ', ') + ' (dry run writes 203.0.113.7; migration uses fixture DNS)') 'Yellow'
       continue
     }
-    $allow += $ips
+    $addresses += $ips
     Say ('  -AllowHost ' + $h + ': ' + ($ips -join ', ') + ' (as of now)') 'Yellow'
   }
-  Get-RunnerBlockRanges $allow
+  Get-RunnerBlockRanges (Get-RunnerAllow $lists $addresses)
 }
 
 # Every runner service on the box, by what Windows says it is: its folder is
@@ -1135,7 +1179,8 @@ if (Test-Path '$Root') {
   `$wide = @(`$a.GetAccessRules(`$true, `$true, [Security.Principal.SecurityIdentifier]) | Where-Object { "`$(`$_.AccessControlType)" -eq 'Allow' -and @('S-1-5-32-545', 'S-1-1-0', 'S-1-5-11', 'S-1-3-0') -contains `$_.IdentityReference.Value })
   if (`$a.AreAccessRulesProtected -and -not `$wide.Count) { 'folder    locked: takes nothing from C:\' } else { 'folder    OPEN to every account on the box: -Lock locks it' }
 }
-`$old = @(Get-RunnerWatchers)
+`$old = @()
+try { `$old = @(Get-RunnerWatchers) } catch { 'priority  COULD NOT LIST the scheduled tasks to look for an old watcher: ' + `$_.Exception.Message }
 if (`$old.Count) { 'priority  OLD WATCHER TASK still here: ' + ((`$old | ForEach-Object { `$_.TaskName }) -join ', ') + '. -Lock takes it off' }
 else { 'priority  no watcher task; the service starts the runner at normal' }
 # The listener's own words on why GitHub has it online or not. Each
@@ -1491,16 +1536,16 @@ if ($Migrate) {
 
 # ----------------------------------------------------------------- install --
 # RENEW ONLY through the gate (THROUGH THE DEPLOY GATE): an install there is
-# for a runner records\build-runners.json or records\pr-build-runners.json
-# names, or one GitHub already has registered under this name, put back in
-# its place. A runner nobody wrote down is a pull request to a record first.
+# for a runner records\pr-build-runners.json names, or one GitHub already
+# has registered under this name, put back in its place. A runner nobody
+# wrote down is a pull request to a record first.
 if ($FromGate) {
-  $named = @(@($buildRecord.runners) + @($prRecord.runners) | ForEach-Object { [int]$_ }) -contains $Number
+  $named = @(@($prRecord.runners) | ForEach-Object { [int]$_ }) -contains $Number
   if (-not $named) {
     $known = @()
     try { $known = @(((Invoke-Gh api "repos/$Repo/actions/runners" --paginate --slurp | Out-String) | ConvertFrom-Json) | ForEach-Object { $_.runners } | ForEach-Object { [string]$_.name }) }
     catch { Write-Host ('STOP. GitHub did not list the runners of ' + $Repo + ': ' + $_.Exception.Message + ' Nothing was changed.') -ForegroundColor Red; exit 1 }
-    if ($known -notcontains $RunnerName) { Write-Host ('STOP. ' + $RunnerName + ' is in no runner record and not registered on ' + $Repo + ', and the gate only puts back a runner that is. A new runner goes into records\build-runners.json by pull request first. Nothing was changed.') -ForegroundColor Red; exit 1 }
+    if ($known -notcontains $RunnerName) { Write-Host ('STOP. ' + $RunnerName + ' is in no runner record and not registered on ' + $Repo + ', and the gate only puts back a runner that is. A new runner goes into a records\*-runners.json by pull request first. Nothing was changed.') -ForegroundColor Red; exit 1 }
   }
 }
 Head 'The runner release'

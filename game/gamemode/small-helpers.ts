@@ -381,9 +381,13 @@ try { (function () {
   let quiet = 0;
 
   function beat() {
-    let on = 0;
-    try { on = (mp.get(0, 'onlinePlayers') || []).length; } catch (e) { on = 0; }
-    if (!on && ++quiet < IDLE_EVERY) { return; }
+    let people = [];
+    try { people = mp.get(0, 'onlinePlayers') || []; } catch (e) { people = []; }
+    const on = people.length;
+    if (!on) {
+      netWas = {};
+      if (++quiet < IDLE_EVERY) { return; }
+    }
     quiet = 0;
     const now = Date.now();
     const secs = Math.max(1, (now - wasAt) / 1000);
@@ -423,6 +427,86 @@ try { (function () {
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
         }).join('; ') || 'nothing ran'));
+    netLines(people, secs);
+  }
+
+  /*
+    WHAT EACH CONNECTION DID, one "net:" line a person a minute (#5053).
+
+    "The dev server lags, worst at the Whiterun market" was measured on 26 Nov
+    2026 from every source the box holds, and none of them showed it: the
+    server was 5 to 7% of one core with its loop p99 at 8 ms, and testers'
+    games drew the market as fast as anywhere outdoors. Nothing on the server
+    or in the games said what a connection did, so lag between the server and
+    one person could be neither shown nor ruled out. The engine's transport
+    knows (mp.getConnectionStats, fork PR #202), and this says it beside where
+    the person stood:
+
+      ping       the transport's last, average and lowest round trip
+      sent       bytes a second to this person over the minute, on the wire,
+                 resends included; resent, the part sent again
+      received   bytes a second from them
+      waiting    messages queued to send right now, and sent but not yet
+                 acknowledged; a queue that grows is the server sending
+                 faster than the link takes it
+      loss       the packets lost since they connected
+      and "held back by congestion control" when the transport is slowing
+      itself down for this link.
+
+    READ IT AS the same person in the market and elsewhere: a ping, a queue
+    or a rate that rises only in the market is the server's traffic there,
+    and one that is high everywhere is the person's link. Reads only.
+  */
+  let netWas = {};
+  function netLines(people, secs) {
+    if (!people.length) { return; }
+    if (typeof mp.getConnectionStats !== 'function') {
+      netWas = {};
+      log('net: not measured; this engine has no getConnectionStats');
+      return;
+    }
+    const seen = {};
+    const kib = function (bytes) { return (bytes / secs / 1024).toFixed(1); };
+    for (let i = 0; i < people.length; i++) {
+      const actor = people[i];
+      let user = -1, s = null;
+      try { user = mp.getUserByActor(actor); } catch (e) { user = -1; }
+      if (typeof user !== 'number' || user < 0) { continue; }
+      try { s = mp.getConnectionStats(user); } catch (e) { s = null; }
+      if (!s || typeof s !== 'object') { continue; }
+      // The engine assigns a new runtime identity when a client takes this
+      // actor, even if the actor ID and transport user slot are both reused.
+      let runtime = '';
+      if (typeof mp.getActorRuntimeIdentity === 'function') {
+        try { runtime = mp.getActorRuntimeIdentity(actor) || ''; } catch (e) { runtime = ''; }
+      }
+      const key = user + ':' + actor;
+      const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
+      if (runtime) {
+        seen[key] = true;
+        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
+      }
+      let rates = runtime ? 'its first minute' : 'rate not measured';
+      if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
+        rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
+                kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
+                kib(s.bytesReceived - was.got) + ' KiB/s';
+      }
+      let cell, at = '?';
+      try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
+      try {
+        const pos = mp.get(actor, 'pos');
+        if (pos && pos.length >= 2) { at = Math.round(pos[0]) + ',' + Math.round(pos[1]); }
+      } catch (e) { at = '?'; }
+      log('net: ' + (actor >>> 0).toString(16) + ' in ' + cell + ' at ' + at + ': ping ' + s.lastPingMs +
+          'ms (average ' + s.averagePingMs + ', lowest ' + s.lowestPingMs + '), ' + rates + ', ' +
+          s.messagesWaiting + ' waiting to send, ' + s.messagesToResend + ' unacknowledged, loss ' +
+          (Number(s.packetLoss || 0) * 100).toFixed(1) + '%' +
+          (s.limitedByCongestion ? ', held back by congestion control' : ''));
+    }
+    for (const k in netWas) {
+      if (Object.prototype.hasOwnProperty.call(netWas, k) && !seen[k]) { delete netWas[k]; }
+    }
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
@@ -438,6 +522,235 @@ function idOf(descriptor) {
     return 0;
   }
 }
+
+/** An explicit character number, 0 for an invalid # target, null for a name. */
+function characterNumberFromToken(word) {
+  const token = String(word || '').trim();
+  if (!token.startsWith('#')) return null;
+  if (!/^#[0-9]+$/.test(token)) return 0;
+  const number = Number(token.slice(1));
+  return Number.isSafeInteger(number) && number > 0 ? number : 0;
+}
+
+// ==== thornswood form ids by plugin ====
+/*
+  A FORM ID THAT IS SAVED IS SAVED BY PLUGIN (#6245).
+
+  A runtime form id carries its plugin's place in the load order in its top
+  byte (0xFE and a 12 bit slot for a light plugin), so a number saved in a
+  property points at another record, or none, once a plugin is added in
+  front of its own or taken out. What a property keeps, and what an owner's
+  script is handed in one, is the descriptor ("3a4b:Skyrim.esm"), the way the
+  engine keeps the ids inside a saved form (#6237, StableIds in the fork). An
+  id the server made (0xFF000000 and up: a character, a dropped item, a
+  placed piece of furniture, a brewed bottle) has no plugin, and its
+  descriptor is its low hex alone, which idOf turns back into the same id.
+  docs/SAVED-FORM-IDS.md lists every property and what it keeps, and
+  tests/test-6245-saved-form-ids.js holds it to that.
+*/
+
+/** The descriptor a saved value keeps for a runtime form id, or '' for none. */
+function descOfForm(id) {
+  var n = Number(id) >>> 0;
+  if (!n) { return ''; }
+  try {
+    return String(mp.getDescFromId(n) || '');
+  } catch (e) {
+    return '';
+  }
+}
+
+/*
+  The same, as one word of a chat command a page sends back: a plugin name
+  can hold spaces ("Populated Cities Towns Villages Legendary.esp"), so the
+  descriptor goes through encodeURIComponent and comes back through
+  idOfWord.
+*/
+function descWord(id) {
+  var d = descOfForm(id);
+  return d ? encodeURIComponent(d) : '';
+}
+
+/*
+  A PANEL'S VIEW IS A PROPERTY TOO, so the rows of a pack it lists keep
+  their item as a descWord, put there as the view is written, and the word
+  a page sends back is this load order's hex again before the panel's own
+  parser reads it (hexOfWord). The panels themselves go on working in this
+  load order's ids, which are right for as long as the server runs.
+*/
+function rowsByWord(rows, field) {
+  field = field || 'base';
+  if (!Array.isArray(rows)) { return rows; }
+  return rows.map(function (r) {
+    if (!r || typeof r !== 'object') { return r; }
+    var o = {};
+    for (var k in r) { if (Object.prototype.hasOwnProperty.call(r, k)) { o[k] = r[k]; } }
+    var raw = r[field];
+    var n = typeof raw === 'number' ? raw : (/^[0-9a-f]{1,8}$/i.test(String(raw || '')) ? parseInt(raw, 16) : 0);
+    o[field] = n > 0 ? descWord(n) : '';
+    return o;
+  });
+}
+
+/** A descWord a page sent back, as the hex of this load order's id, or ''. */
+function hexOfWord(word) {
+  var id = idOfWord(word);
+  return id ? id.toString(16) : '';
+}
+
+/** The runtime form id a descWord names, or 0. */
+function idOfWord(word) {
+  var d = '';
+  try { d = decodeURIComponent(String(word || '')); } catch (e) { return 0; }
+  if (!/^[0-9a-f]{1,8}(:.+)?$/i.test(d)) { return 0; }
+  return Number(idOf(d)) >>> 0;
+}
+
+/*
+  The functions an owner's or a neighbour's script turns a descriptor into
+  this game's form id with, written into the script as their source. The id
+  is worked out from the plugin's place in this game's load order
+  (Game.getModByName, and Game.getLightModByName for a light plugin), the
+  way the game numbers its forms, so a reference in a cell nobody has loaded
+  gets its id all the same, as the raw id it replaces did. A form the server
+  made keeps the server's own id. 0 when this game has no such plugin.
+*/
+function clientIdOfDesc() {
+  return 'function (sp, d) {' +
+    ' d = String(d || "");' +
+    ' var c = d.indexOf(":");' +
+    ' var n = parseInt(c < 0 ? d : d.slice(0, c), 16);' +
+    ' if (!(n > 0) || n > 0xffffff) { return 0; }' +
+    ' if (c < 0) { return (0xff000000 + n) >>> 0; }' +
+    ' var file = d.slice(c + 1);' +
+    ' try {' +
+    '  var m = sp.Game.getModByName(file);' +
+    '  if (m >= 0 && m < 0xff) { return ((m << 24) | n) >>> 0; }' +
+    '  var l = sp.Game.getLightModByName(file);' +
+    '  if (l >= 0 && l < 0xfff && n <= 0xfff) { return (0xfe000000 | (l << 12) | n) >>> 0; }' +
+    ' } catch (e) { /* a game without the lookup names no plugin form, as below */ }' +
+    ' return 0;' +
+    ' }';
+}
+
+/* The form a descriptor names in the client's game, or null. */
+function clientFormOfDesc() {
+  return 'function (sp, d) {' +
+    ' var id = (' + clientIdOfDesc() + ')(sp, d);' +
+    ' if (!id) { return null; }' +
+    ' try { return sp.Game.getFormEx(id); } catch (e) { return null; }' +
+    ' }';
+}
+
+/*
+  The hex of that id, the hex the front plugin compares with the reference
+  under the crosshair, or '' when the client has no such plugin.
+*/
+function clientHexOfDesc() {
+  return 'function (sp, d) {' +
+    ' var id = (' + clientIdOfDesc() + ')(sp, d);' +
+    ' return id ? id.toString(16) : "";' +
+    ' }';
+}
+
+/*
+  WHOLE PACK ENTRIES ARE KEPT BY PLUGIN TOO (#6245, part two). A merchant's
+  stock and trades, a stall's goods, a cart's or a ship's load keep whole
+  inventory entries, and a brewed bottle's baseId is a hash over its
+  effects' raw ids that only the engine can work out again. So the engine
+  does it: mp.encodeInventory and mp.decodeInventory hand an inventory to
+  the same StableIds the save driver keeps forms with.
+
+  packIds(engine, value, way, where, bare) gives a copy of value with every
+  object in it that has a baseId (an entry, a stock row, an item) put
+  through the engine, way 'out' to what is kept and 'in' to this load
+  order's ids, and each key named in bare (a stall price's goods base) the
+  same as a lone baseId. Only the keys the engine keeps ids in are touched;
+  the rest of each object, and the order of its keys, stay as they were. A
+  plain number reads as itself, so a value kept before this reads the same.
+  Coming in, what came from a plugin in forgetPlugins is dropped, and so is
+  whatever holds it, up to the nearest list: a stock row goes from the
+  stock, a line from the stall. A plugin neither loaded nor forgotten throws,
+  naming where. The engine's notes go to the server log.
+*/
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment'];
+function packIds(engine, value, way, where, bare) {
+  var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
+  if (!call) { throw new Error('packIds goes out or in, not ' + way); }
+  if (!engine || typeof engine[call] !== 'function') {
+    throw new Error('the engine has no ' + call + ', so ' + where + ' cannot be kept by plugin');
+  }
+  var keys = bare || [];
+  var own = Object.prototype.hasOwnProperty;
+  var copyOf = value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  var found = [], rows = [];
+  (function walk(v) {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') { return; }
+    Object.keys(v).forEach(function (k) { walk(v[k]); });
+    // A row that names its entry's baseId beside the entry (a merchant's
+    // stock) follows the entry: a brewed bottle's id is worked out from
+    // what the entry carries, and the row carries none of it.
+    var e = v.entry;
+    if (e && typeof e === 'object' && own.call(v, 'baseId') && own.call(e, 'baseId') && v.baseId === e.baseId) {
+      rows.push(v);
+    } else if (own.call(v, 'baseId') && v.baseId !== null) { found.push({ at: v, key: '' }); }
+    keys.forEach(function (k) {
+      if (own.call(v, k) && (typeof v[k] === 'number' || typeof v[k] === 'string')) { found.push({ at: v, key: k }); }
+    });
+  })(copyOf);
+  if (!found.length) { return copyOf; }
+  function follow() { rows.forEach(function (r) { r.baseId = r.entry.baseId; }); }
+  var entries = found.map(function (f, i) {
+    var e = { thornswoodAt: i };
+    if (f.key) { e.baseId = f.at[f.key]; return e; }
+    PACK_ID_KEYS.forEach(function (k) { if (own.call(f.at, k)) { e[k] = f.at[k]; } });
+    return e;
+  });
+  var back = engine[call]({ entries: entries }, where);
+  var byAt = {};
+  ((back && back.entries) || []).forEach(function (e) { byAt[e.thornswoodAt] = e; });
+  var dropped = [];
+  found.forEach(function (f, i) {
+    var e = byAt[i];
+    if (!e) { dropped.push(f.at); return; }
+    if (f.key) { f.at[f.key] = e.baseId; return; }
+    PACK_ID_KEYS.forEach(function (k) {
+      if (own.call(e, k)) { f.at[k] = e[k]; } else { delete f.at[k]; }
+    });
+  });
+  follow();
+  function keep(v) {
+    if (Array.isArray(v)) {
+      for (var i = v.length - 1; i >= 0; i--) { if (!keep(v[i])) { v.splice(i, 1); } }
+      return true;
+    }
+    if (!v || typeof v !== 'object') { return true; }
+    var ok = dropped.indexOf(v) < 0;
+    Object.keys(v).forEach(function (k) { if (!keep(v[k])) { ok = false; } });
+    return ok;
+  }
+  if (!keep(copyOf)) {
+    throw new Error(where + ' holds a piece from a forgotten plugin in no list it can be dropped from');
+  }
+  return copyOf;
+}
+
+/* The same over a register's text, for the files in the private folder. */
+function packText(engine, text, way, where, bare) {
+  if (text === null || text === undefined || text === '') { return text; }
+  return JSON.stringify(packIds(engine, JSON.parse(String(text).replace(/^\uFEFF/, '')), way, where, bare));
+}
+/* Migrate an existing register after its decoded contents have been validated.
+   Encode its stored entries directly to retain any already-stable entries,
+   including those temporarily absent from the active load order. */
+function migratePackText(engine, text, where, write, bare) {
+  if (text === null || text === undefined || text === '') { return; }
+  var stored = JSON.parse(String(text).replace(/^\uFEFF/, ''));
+  var kept = JSON.stringify(packIds(engine, stored, 'out', where, bare));
+  if (kept !== JSON.stringify(stored)) { write(kept); }
+}
+// ==== end thornswood form ids by plugin ====
 
 /**
  * The log's copy of a line said to somebody. say() below is what puts it on

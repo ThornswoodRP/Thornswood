@@ -68,18 +68,26 @@ Effect perk, so the menu offers a second enchantment, and it is put
 back on every spawn.
 
 This list is in the server (`ENCHANTMENTS` in `game/gamemode.js`),
-keyed by the game's enchanting effects, with the rank of each. As
-soon as the engine says what went on a piece, the server refuses an
-enchantment that is off it, one above the rank, and a second one
-without Twin Souls, and counts the rest as one piece of work for the
-half that owns it. The engine does not say yet: the craft message
-from the client names the piece and not its enchantment, so the menu
-still applies whatever Skyrim would. [#1389](https://github.com/ThornswoodRP/Thornswood/issues/1389)
-says what the engine has to pass.
+keyed by the game's enchanting effects, with the rank of each. The
+engine hands the server the effects that went on a piece
+([#4579](https://github.com/ThornswoodRP/Thornswood/issues/4579)), and
+the server refuses an enchantment that is off the list, one above the
+rank, and a second one without Twin Souls, and counts the rest as one
+piece of work for the half that owns it.
+
+A worn, crude or masterwork piece can be enchanted. Its condition and
+its make are on its name (see [Durability](durability.md)), and the
+enchanted piece keeps that name, so nothing is repaired and nothing is
+lost ([#4608](https://github.com/ThornswoodRP/Thornswood/issues/4608)).
 
 The soul gem table above is checked ([#1648](https://github.com/ThornswoodRP/Thornswood/issues/1648)):
 the engine hands the gamemode the craft's inputs, and a gem above your
 rank in the half that owns the piece is refused with the gem and the
-piece left in your pack. The size of the gem is what is judged. The
-server does not keep a list of learned enchantments, because it is
-never told about a disenchant.
+piece left in your pack. The size of the gem is what is judged.
+
+A disenchant at an arcane enchanter is told to the server. The server
+takes the piece and keeps the effects it taught on the character, and
+the game marks them known again at every arrival, so a learned
+enchantment stays learned across a relog
+([#4579](https://github.com/ThornswoodRP/Thornswood/issues/4579)). The
+Dragonborn staff enchanter cannot disenchant.

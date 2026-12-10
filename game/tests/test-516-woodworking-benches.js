@@ -15,7 +15,9 @@
        angle, and what was measured there (the ground under it, the nearest
        solid thing); every town of the placement brief is either a site or
        skipped with its reason; no bench stands near a charcoal kiln
-    G  the gamemode's WOODWORKING_BENCHES table is the table, row for row
+    G  the gamemode's WOODWORKING_BENCHES table is the table, row for row, and
+       its STATIONS_THE_SERVER_STANDS the station table's rows the server
+       stands (#6893)
     P  the bench is furniture in the repository's content plugin, carrying
        the woodworking keyword
     B  the table was built against the collection's own bytes and the
@@ -122,6 +124,7 @@ const hs = esp.readUInt32LE(4);
 const masters = subs(esp.subarray(24, 24 + hs)).filter((s) => s.t === 'MAST').map((s) => s.b.toString('latin1').replace(/\0+$/, ''));
 const own = masters.length;
 const records = {};      // own form id -> { tag, subs }
+const arrowOverrides = {};
 const placed = [];       // { base (full id), pos, world (full id) }
 (function walk(p, end, world) {
   while (p + 24 <= end) {
@@ -138,6 +141,9 @@ const placed = [];       // { base (full id), pos, world (full id) }
     let body = esp.subarray(p + 24, p + 24 + size);
     if (flags & 0x40000) { body = zlib.inflateSync(body.subarray(4)); }
     const ss = subs(body);
+    if (tag === 'COBJ' && masters[fid >>> 24] === 'Dragonborn.esm' && [0x3cf53, 0x3cf54].includes(fid & 0xffffff)) {
+      arrowOverrides[fid & 0xffffff] = ss;
+    }
     if (tag === 'REFR') {
       const name = ss.find((s) => s.t === 'NAME');
       const data = ss.find((s) => s.t === 'DATA');
@@ -202,12 +208,35 @@ yes('G2 and it is the table, row for row', !!inBlock && base === BENCH &&
     JSON.stringify(Object.keys(inBlock).sort()) === JSON.stringify(names.slice().sort()) &&
     names.every((s) => inBlock[s].forge === sites[s].forge && inBlock[s].cell === sites[s].cell &&
       near(inBlock[s].pos, sites[s].pos) && inBlock[s].angle === sites[s].angle && inBlock[s].where === sites[s].where));
+// #6893: the stations the server stands, the station table's rows that say
+// standBy server, each beside the room's furniture its row names.
+const stationRows = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'station-sites.json'), 'utf8')).sites;
+const stoodNames = Object.keys(stationRows).filter((n) => stationRows[n].standBy === 'server').sort();
+let stood = null;
+try { stood = GT.inGamemode(gm, 'STATIONS_THE_SERVER_STANDS'); } catch (e) { stood = null; }
+yes('G3 the gamemode carries STATIONS_THE_SERVER_STANDS, the station table\'s rows the server stands (' + stoodNames.length + '), row for row',
+    !!stood && JSON.stringify(Object.keys(stood).sort()) === JSON.stringify(stoodNames) &&
+    stoodNames.every((n) => ['where', 'kind', 'base', 'beside', 'cell', 'angle'].every((f) => stood[n][f] === stationRows[n][f]) &&
+      near(stood[n].pos, stationRows[n].pos)));
 
 // ---------------------------------------------------------------- R
 const recipes = JSON.parse(fs.readFileSync(RECIPES, 'utf8').replace(/^\uFEFF/, ''));
 const atBench = Object.keys(recipes.recipes || {}).concat(Object.keys(recipes.unowned || {}), Object.keys(recipes.refused || {}))
   .map((k) => (recipes.recipes[k] || (recipes.unowned || {})[k] || (recipes.refused || {})[k]))
   .filter((r) => r && r.bench === KEYWORD);
+for (const [id, rank, materials] of [
+  [0x3cf53, 'advanced', ['5ace5:Skyrim.esm', '5ada0:Skyrim.esm', '6f993:Skyrim.esm']],
+  [0x3cf54, 'master', ['2b06b:Dragonborn.esm', '6f993:Skyrim.esm']]
+]) {
+  const recipe = recipes.recipes[id.toString(16) + ':Dragonborn.esm'];
+  const conditions = (arrowOverrides[id] || []).filter(s => s.t === 'CTDA');
+  yes('R0 the ' + rank + ' arrows have only the perk condition stripped by the last plugin',
+    conditions.length === 1 && conditions[0].b.readUInt16LE(8) === 448);
+  yes('R0 the ' + rank + ' arrows keep their original Woodwright rank, materials and batch size',
+    recipe && recipe.bench === KEYWORD && recipe.half === 'Woodwright' && recipe.rank === rank &&
+    recipe.makes === 24 && recipe.book !== 'cut' && recipe.inputItems.every(row => row.count === 1) &&
+    JSON.stringify(recipe.inputItems.map(row => row.item).sort()) === JSON.stringify(materials));
+}
 // And the furniture (#2679): one recipe for each row of game/data/furniture.json
 // whose type is on, written by Add-ContentRecords.py at the same bench.
 const furnitureDoc = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'furniture.json'), 'utf8').replace(/^\uFEFF/, ''));
@@ -218,10 +247,10 @@ const furnitureOuts = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.type
 // (#3162), a woodwright's, written by Add-ContentRecords.py at the same bench.
 // #3120 moves every Woodworker row its mod put at a smithing forge (the forge
 // or the Skyforge), and #5885 (#5037) the cut ones with the rest, so neither
-// keeps one: 9 people can make and the rest cut (#6194: revision 8's build
-// moved 54, 44 cut off the forge and the Skyforge's Nord Hero Bow, where the
-// table committed before that rule held 9). A temper at the sharpening wheel
-// is never seen by the server and is not moved (Build-RecipeTable.ps1).
+// keeps one. The three weapon conversions the Last plugin hides are refused
+// before assignment to a trade (#4509), leaving six active recipes moved
+// from a forge. A temper at the sharpening wheel is never seen by the
+// server and is not moved (Build-RecipeTable.ps1).
 const FORGES = ['CraftingSmithingForge', 'CraftingSmithingSkyforge'];
 const benchMoved = atBench.filter((r) => r.movedFrom).length;
 const madeMoved = atBench.filter((r) => r.movedFrom && r.book !== 'cut').length;
@@ -229,30 +258,33 @@ const leftAtForge = Object.keys(recipes.recipes || {}).concat(Object.keys(recipe
   .map((k) => (recipes.recipes[k] || (recipes.unowned || {})[k] || (recipes.refused || {})[k]))
   .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Woodworker');
 const ladles = atBench.filter((r) => r.editorId === 'ThornswoodRecipeToolLadle');
-// #5731 adds exactly three native MISC instruments; they are new recipes,
-// not another recipe moved from a master. Keep the moved-recipe count intact.
+// #5731 adds exactly three native MISC instruments and #7167 the war horn;
+// all four are authored at the woodworking bench. The horn's horker tusk is an advanced hunter's,
+// so by what its inputs cost the horn is advanced work.
 const INSTRUMENTS = [
   { recipe: '1b008:Thornswood-Content.esp', editorId: 'ThornswoodRecipeInstrumentFlute', out: 'daba7:Skyrim.esm',
     inputs: [['6f993:Skyrim.esm', 1]] },
   { recipe: '1b009:Thornswood-Content.esp', editorId: 'ThornswoodRecipeInstrumentLute', out: 'dabab:Skyrim.esm',
     inputs: [['6f993:Skyrim.esm', 2], ['800e4:Skyrim.esm', 2]] },
   { recipe: '1b00a:Thornswood-Content.esp', editorId: 'ThornswoodRecipeInstrumentDrum', out: 'daba9:Skyrim.esm',
-    inputs: [['6f993:Skyrim.esm', 2], ['db5d2:Skyrim.esm', 1], ['800e4:Skyrim.esm', 1]] }
+    inputs: [['6f993:Skyrim.esm', 2], ['db5d2:Skyrim.esm', 1], ['800e4:Skyrim.esm', 1]] },
+  { recipe: '1b00c:Thornswood-Content.esp', editorId: 'ThornswoodRecipeInstrumentHorn', out: '200b6:Skyrim.esm',
+    inputs: [['3ad68:Skyrim.esm', 1], ['800e4:Skyrim.esm', 1]], rank: 'advanced' }
 ];
 const instruments = atBench.filter(r => INSTRUMENTS.some(x => x.editorId === r.editorId));
 for (const expected of INSTRUMENTS) {
   const found = instruments.filter(r => r.editorId === expected.editorId);
   const row = found[0];
-  yes('R0 ' + expected.editorId + ' is one owned novice Woodwright recipe for Skyrim MISC, with its exact materials',
+  yes('R0 ' + expected.editorId + ' is one owned ' + (expected.rank || 'novice') + ' Woodwright recipe for Skyrim MISC, with its exact materials',
     found.length === 1 && row === recipes.recipes[expected.recipe] && row.plugin === 'Thornswood-Content.esp' &&
     row.out === expected.out && row.type === 'MISC' && row.makes === 1 && row.owner === 'Woodworker' &&
-    row.half === 'Woodwright' && row.rank === 'novice' && row.book !== 'cut' && !row.movedFrom &&
+    row.half === 'Woodwright' && row.rank === (expected.rank || 'novice') && row.book !== 'cut' && !row.movedFrom &&
     JSON.stringify(row.inputItems.map(x => [x.item, x.count]).sort()) === JSON.stringify(expected.inputs.slice().sort()));
 }
 const movedAt = atBench.length - furnitureOuts.length - benchMoved - ladles.length - instruments.length;
-yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (9 people can make, the rest cut), one for each piece of furniture, the ladle and three instruments (' +
+yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (6 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments (' +
     atBench.length + ', ' + benchMoved + ' moved off the forges, ' + madeMoved + ' not cut, ' + leftAtForge.length + ' Woodworker rows left at them, ' + furnitureOuts.length + ' of them furniture, ' + ladles.length + ' ladle)',
-    movedAt === 26 && madeMoved === 9 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === 3 &&
+    movedAt === 26 && madeMoved === 6 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
     atBench.filter((r) => r.movedFrom).every((r) => FORGES.indexOf(r.movedFromName) >= 0 && r.owner === 'Woodworker') &&
     furnitureOuts.every((o) => atBench.some((r) => r.out === o)) &&
     atBench.every((r) => r.benchName === 'ThornswoodCraftingWoodworking'));
@@ -297,6 +329,16 @@ names.forEach((s) => {
                 pos: [sites[s].forgeAt[0] + 3, sites[s].forgeAt[1] - 2, sites[s].forgeAt[2] + 1] };
 });
 const BENCH_ID = 0x0b0154e2;
+const NORTH_KEEP = stoodNames.find((name) => stood[name].kind === 'cook');
+const INN = stood[NORTH_KEEP];
+const POT_ID = 0x001010b3;
+const INN_FURNITURE = 0x0c072c1c;
+let potsPlaced = 0;
+if (INN) {
+  ids[INN.beside.toLowerCase()] = INN_FURNITURE;
+  world[INN_FURNITURE] = { baseDesc: 'furniture', worldOrCellDesc: INN.cell, angle: [0, 0, 0],
+    pos: [INN.pos[0] + 2, INN.pos[1] - 2, INN.pos[2]] };
+}
 const mp = {
   makeProperty: function () { },
   get: function (id, key) {
@@ -313,18 +355,20 @@ const mp = {
   getIdFromDesc: function (desc) {
     const d = String(desc).toLowerCase();
     if (d === BENCH.toLowerCase()) { return BENCH_ID; }
+    if (INN && d === INN.base.toLowerCase()) { return POT_ID; }
     if (d === '593b:thornswood-content.esp') { return 0x0b00593b; }
     if (d === '154d0:thornswood-content.esp') { return 0x0b0154d0; }
     return idOfDesc(d);
   },
-  lookupEspmRecordById: function (id) { return id === BENCH_ID ? { record: { type: 'FURN' } } : {}; },
+  lookupEspmRecordById: function (id) { return id === BENCH_ID || id === POT_ID ? { record: { type: 'FURN' } } : {}; },
   getNeighborsByPosition: function () { return []; },
   place: function (b) {
     const id = next++;
     ids[(id >>> 0).toString(16)] = id;
-    world[id] = { baseDesc: b === BENCH_ID ? BENCH : 'board', worldOrCellDesc: '3c:Skyrim.esm',
+    world[id] = { baseDesc: b === POT_ID ? INN.base : b === BENCH_ID ? BENCH : 'board', worldOrCellDesc: '3c:Skyrim.esm',
                   pos: [0, 0, 0], angle: [0, 0, 0], sent: null };
     if (b === BENCH_ID) { placedRefs.push(id); }
+    if (b === POT_ID) { potsPlaced++; }
     return id;
   },
   callPapyrusFunction: function (kind, cls, fn, self, args) {
@@ -374,6 +418,10 @@ yes('S2 at start every bench stands, with nobody online, in its forge\'s worldsp
 yes('  turned to its angle, and every game near it is sent that angle, because it was turned before the move',
     names.every((s) => near(world[refs[s]].angle, [0, 0, sites[s].angle]) && near(world[refs[s]].sent, [0, 0, sites[s].angle])));
 yes('  each one turned, then moved', calls.map((c) => c[0]).join(',') === names.map(() => 'SetAngle,MoveTo').join(','));
+const pot = world[refs[NORTH_KEEP]];
+yes('the North Keep cooking pot lands in the inn with the measured position and angle',
+    !!INN && potsPlaced === 1 && !!pot && pot.baseDesc === INN.base &&
+    pot.worldOrCellDesc === INN.cell && near(pot.pos, INN.pos) && near(pot.sent, [0, 0, INN.angle]));
 yes('  and the server log says where each stood', names.every((s) => logged.some((l) =>
   l.indexOf('benches: stood ' + s + '\'s woodworking bench') >= 0 && l.indexOf(sites[s].cell) >= 0)));
 
@@ -396,18 +444,23 @@ calls = [];
 const kept = JSON.stringify(W.benchRefs());
 W = makeBlock();
 yes('S6 after a restart the same references stand, none is placed and none moved',
-    JSON.stringify(W.benchRefs()) === kept && placedRefs.length === names.length + 1 && calls.length === 0);
+    JSON.stringify(W.benchRefs()) === kept && placedRefs.length === names.length + 1 && potsPlaced === 1 && calls.length === 0);
 
 // A forge the server does not have in the table's worldspace: nothing is placed in Tamriel's middle.
 const second = names[1] || names[0];
 fs.writeFileSync(path.join(dir, 'private', 'benches.json'), '{}');
 world[ids[sites[second].forge.toLowerCase()]].worldOrCellDesc = 'abcde:Skyrim.esm';
+if (INN) { world[INN_FURNITURE].worldOrCellDesc = 'abcde:Skyrim.esm'; }
 logged.length = 0;
 const before = placedRefs.length;
 W = makeBlock();
 yes('S7 a forge the server has elsewhere stands no bench there, and the log says why',
     !W.benchRefs()[second] && placedRefs.length === before + names.length - 1 &&
     logged.some((l) => l.indexOf('benches: nothing to stand ' + second + '\'s woodworking bench') >= 0));
+
+yes('the North Keep cooking pot is skipped when its anchor is in the wrong cell',
+    !!INN && !W.benchRefs()[NORTH_KEEP] && potsPlaced === 1 &&
+    logged.some((line) => line.includes('stations: nothing to stand ' + NORTH_KEEP)));
 
 const code = slice(gm, '  function standBench(site) {', '\n  }\n') || '';
 const stand = slice(gm, '  function standBenches() {', '\n  }\n') || '';

@@ -15,7 +15,8 @@
   three things the three kits mend. A ring, an amulet or a circlet is on no
   kit's list, so it carries none. The pickaxe, the woodcutter's axe and the
   shovel wear out by use in the tool block (wearTool) and carry none either,
-  because two clocks on one pickaxe is one too many. Ammunition is not a
+  because two clocks on one pickaxe is one too many: their count of uses
+  left goes on the end of the name the same way (#4906). Ammunition is not a
   piece. Armour or clothing is the record's own armour type in BOD2 (light
   and heavy are armour, clothing is clothing), read once per base and kept.
 
@@ -45,8 +46,9 @@
           keeps the condition and nothing here watches drops any more.
     a craft. CraftEvent::OnFireSuccess takes away plain entries and adds a
           plain one. A temper is refused (recipelessCraft), so it is not a
-          way round this. Enchanting a piece that is not at 100% fails in
-          the engine, because the plain piece it asks to take is not there.
+          way round this. An enchantment takes the piece by its name and
+          the bench names the enchanted piece the same (#4608,
+          enchantedPiece in the bench block), so its condition goes with it.
   A trade was a third, and it was this file's: moveById in the trade block
   wrote a base and a count and nothing else. It moves a piece with its name
   now, and leaves every other stack's alone (#1594).
@@ -691,7 +693,8 @@
         }
         // Where it is mended, and by whom, when it is not here (#4578).
         var where = whereToMend(state, here, p);
-        var row = { base: p.entry.baseId.toString(16), cond: p.cond, name: p.name, count: n, worn: worn,
+        // The item by its plugin, never the raw id, in what the view keeps (#6245).
+        var row = { base: descWord(p.entry.baseId), cond: p.cond, name: p.name, count: n, worn: worn,
                     kind: p.kind, kit: kits[p.kind].name, maker: kits[p.kind].maker, to: to,
                     can: !where && p.cond < to && held[p.kind] > 0 };
         if (where) { row.where = where; }
@@ -704,8 +707,9 @@
 
     /*
       WHAT THE PANEL AND THE INVENTORY KEY SEND, as the words after /repair.
-      Nothing, the key: draw the panel. 'mend <base in hex> <condition>
-      <name>' is retained for old panels. New buttons send mend-name-v1 with
+      Nothing, the key: draw the panel. 'mend <base> <condition>
+      <name>' is retained for old panels. The base is the view's word for
+      the item (descWord, #6245). New buttons send mend-name-v1 with
       one percent-encoded name, keeping every space before the same repair.
       Answers the line to say in the chat, or '' for none.
     */
@@ -715,20 +719,19 @@
       var action = String(words[0] || '').toLowerCase();
       if (action === 'mend-name-v1') {
         var name = null;
-        if (words.length === 4 && /^[0-9a-f]{1,8}$/i.test(String(words[1])) &&
-            parseInt(words[1], 16) > 0 && /^(0|[1-9][0-9]{0,2})$/.test(String(words[2])) &&
+        if (words.length === 4 && idOfWord(words[1]) > 0 && /^(0|[1-9][0-9]{0,2})$/.test(String(words[2])) &&
             Number(words[2]) <= CONDITION.highest && String(words[3]).length <= 8000) {
           try { name = decodeURIComponent(String(words[3])); } catch (e) { name = null; }
         }
         if (!name) { line = 'That repair request could not be read. Open the repair panel again.'; }
         else {
           line = repairWithKit(actorId, {
-            baseId: parseInt(words[1], 16), cond: Number(words[2]), name: name
+            baseId: idOfWord(words[1]), cond: Number(words[2]), name: name
           }).line;
         }
       } else if (action === 'mend') {
         line = repairWithKit(actorId, {
-          baseId: parseInt(String(words[1] || ''), 16) || 0,
+          baseId: idOfWord(words[1]),
           cond: Number(words[2]),
           name: words.slice(3).join(' ')
         }).line;
@@ -927,6 +930,29 @@
       answers for as many worn entries as it has units, and entries that
       already match claim theirs first.
     */
+    /*
+      ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
+      on a unit in the pack: a tool's count of uses left (#4906, wearTool in
+      the tool block). The record's worn entry of that base named from
+      (no name, or the base's own, is a plain one) takes the name to, the
+      way a hit renames a worn piece. Nothing worn by that name, nothing
+      renamed. Answers how many were.
+    */
+    function renameWorn(actorId, baseId, from, to) {
+      if (!api.record || !api.setRecord) { return 0; }
+      var rec = null;
+      try { rec = api.record(actorId); } catch (e) { rec = null; }
+      var list = rec && rec.inv && rec.inv.entries;
+      if (!list) { return 0; }
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (e && (e.worn || e.wornLeft) && e.baseId === baseId && sameNameOrPlain(e.name, from, baseId)) {
+          return renameInRecord(actorId, [{ worn: e, to: to }]);
+        }
+      }
+      return 0;
+    }
+
     function sameNameOrPlain(a, b, baseId) {
       a = String(a || '');
       b = String(b || '');
@@ -1051,7 +1077,8 @@
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
       prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading,
+      baseName: baseName, renameWorn: renameWorn
     };
   }
 
@@ -1258,6 +1285,14 @@
   g.__thornswoodSpawn.loading = function (actorId) {
     try { g.__thornswoodDurability.loading(actorId); } catch (e) {
       log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
+    }
+    // And the sky the owner's game loads with: today's roll for where the
+    // character stands, not the one stored when they logged out (#6487).
+    try {
+      var season = g.__thornswoodSeason;
+      if (season && typeof season.loading === 'function') { season.loading(actorId); }
+    } catch (e2) {
+      log('season: could not write the sky of', Number(actorId).toString(16), 'at login:', e2);
     }
   };
 })();

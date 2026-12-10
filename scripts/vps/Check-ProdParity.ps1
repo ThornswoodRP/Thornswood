@@ -8,11 +8,17 @@
   -Collect sends scripts\vps\Get-ProdFacts.ps1 to the VPS through
   Remote.ps1 and saves what it prints to -Facts. Get-ProdFacts only reads:
   no write, no start, no stop, no setting changed. Collecting is a live
-  step, so it is Claude's to run (the ops repo's ops\claude-queue\2165-prod-parity.md).
+  step, so it is Claude's to run, after every Deploy-Docs, Setup-Domain,
+  Install-Voice or Install-Bot and at least monthly (the ops repo's
+  docs\SERVER.md).
 
   Without -Collect it reads a saved -Facts file and compares it with
   records\prod-parity.json and the repository's own files. That part is
-  offline and is what tests\test-prod-parity.ps1 runs.
+  offline and is what tests\test-prod-parity.ps1 runs. The one thing it
+  may write is into its own checkout: a row held to the commit a folder was
+  deployed from ("at": "deployed", #6581) fetches that one commit from
+  origin, depth 1, when the checkout does not have it, since the gate's
+  checkout holds main's tip alone.
 
   Every difference is one row: area, item, expected, actual, and a class.
     ok            matches
@@ -83,9 +89,12 @@ function Row([string]$Area, [string]$Item, [string]$Expected, [string]$Actual, [
     $rows.Add([pscustomobject]@{ area = $Area; item = $Item; expected = $Expected; actual = $Actual; class = $cls; why = $why })
 }
 
+# public is the any-address form; address is one of the box's own addresses,
+# which is just as reachable from outside unless it is loopback (#4246).
 function Get-BindKind([string]$a) {
-    if ($a -in '127.0.0.1', '::1') { return 'loopback' }
     if ($a -in '0.0.0.0', '::') { return 'public' }
+    $ip = $null
+    if ([Net.IPAddress]::TryParse($a, [ref]$ip) -and [Net.IPAddress]::IsLoopback($ip)) { return 'loopback' }
     return 'address'
 }
 
@@ -100,11 +109,13 @@ foreach ($e in $r.listeners) {
     $procOk = ($e.process -eq '*') -or ($procs -contains $e.process)
     Row 'listener' $item "$($e.bind) $($e.process)" (($kinds -join '+') + ' ' + ($procs -join '+')) ($bindOk -and $procOk)
 }
-# Anything public the record does not name is a door nobody wrote down.
+# Anything reachable from outside that the record does not name is a door
+# nobody wrote down: the any-address form or one of the box's own addresses.
 $named = @($r.listeners | ForEach-Object { "$($_.proto) $($_.port)" })
-$f.listeners | Where-Object { (Get-BindKind $_.address) -eq 'public' -and "$($_.proto) $($_.port)" -notin $named -and [int]$_.port -lt 49152 } |
+$f.listeners | Where-Object { (Get-BindKind $_.address) -ne 'loopback' -and "$($_.proto) $($_.port)" -notin $named -and [int]$_.port -lt 49152 } |
     Group-Object { "$($_.proto) $($_.port)" } | ForEach-Object {
-        Row 'listener' $_.Name 'not listed in the record' ('public ' + (@($_.Group.process | Sort-Object -Unique) -join '+')) $false
+        $kinds = @($_.Group | ForEach-Object { Get-BindKind $_.address } | Sort-Object -Unique) -join '+'
+        Row 'listener' $_.Name 'not listed in the record' ($kinds + ' ' + (@($_.Group.process | Sort-Object -Unique) -join '+')) $false
     }
 
 # ---- tasks -----------------------------------------------------------------
@@ -132,12 +143,53 @@ foreach ($e in $r.services) {
 }
 
 # ---- live files against the repository -------------------------------------
-function Get-RepoHashes([string]$rel) {
-    $bytes = [IO.File]::ReadAllBytes((Join-Path $Repo $rel))
+function Get-TextHashes([byte[]]$bytes) {
+    # The bytes as they are first: a file with mixed line endings, committed
+    # so and deployed so, is neither all LF nor all CR LF, and is still the
+    # same file (#6581). Then the same text with LF, and with CR LF, for a
+    # checkout whose core.autocrlf turned one into the other.
+    $sha = [Security.Cryptography.SHA256]::Create()
     $text = [Text.Encoding]::UTF8.GetString($bytes)
     $lf = $text -replace "`r`n", "`n"; $crlf = $lf -replace "`n", "`r`n"
-    $sha = [Security.Cryptography.SHA256]::Create()
-    @($lf, $crlf) | ForEach-Object { -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($_)) | ForEach-Object { $_.ToString('x2') }) }
+    @(-join ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') })) +
+    @(@($lf, $crlf) | ForEach-Object { -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($_)) | ForEach-Object { $_.ToString('x2') }) })
+}
+function Get-RepoHashes([string]$rel) { Get-TextHashes ([IO.File]::ReadAllBytes((Join-Path $Repo $rel))) }
+# The file as it was at a commit (#6581): its bytes, or the reason there are
+# none. The gate's checkout is a depth 1 clone of main's tip
+# (scripts\vps\gate\GateBroker.ps1, Update-Checkout), so once main has moved
+# past the deployed commit that commit is not in it; it is fetched from
+# origin by its id, depth 1, as Deploy-DevGamemode.ps1 -At fetches its
+# commit. git's output is read as bytes, so nothing in between changes them.
+function Invoke-GitBytes([string[]]$GitArgs) {
+    $psi = New-Object Diagnostics.ProcessStartInfo
+    $psi.FileName = 'git'
+    # Arguments as one line, which Windows PowerShell's ProcessStartInfo takes
+    # too: every argument here is a commit's 40 hex digits, a plain
+    # repository path or a git word, and the checkout's path is quoted.
+    $psi.Arguments = '-C "' + $Repo + '" ' + ($GitArgs -join ' ')
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.UseShellExecute = $false
+    $p = [Diagnostics.Process]::Start($psi)
+    $err = $p.StandardError.ReadToEndAsync()
+    $ms = New-Object IO.MemoryStream
+    $p.StandardOutput.BaseStream.CopyTo($ms)
+    $p.WaitForExit()
+    [pscustomobject]@{ Exit = $p.ExitCode; Bytes = $ms.ToArray(); Err = ([string]$err.Result).Trim() }
+}
+function Get-CommitBytes([string]$commit, [string]$rel) {
+    $have = Invoke-GitBytes @('cat-file', '-e', ($commit + '^{commit}'))
+    if ($have.Exit -ne 0) {
+        $got = Invoke-GitBytes @('fetch', '--quiet', '--depth', '1', '--no-tags', 'origin', $commit)
+        if ($got.Exit -ne 0) {
+            # git names the commit in full; the row names it short, as every
+            # row does, so the report's secret scan has no 40-digit run to stop on.
+            $said = (@($got.Err -split "`r?`n" | Where-Object { $_ }) | Select-Object -Last 1) -replace $commit, $commit.Substring(0, 12)
+            return [pscustomobject]@{ Bytes = $null; Why = "could not fetch $($commit.Substring(0, 8)) from origin: $said" }
+        }
+    }
+    $blob = Invoke-GitBytes @('cat-file', 'blob', ($commit + ':' + $rel))
+    if ($blob.Exit -ne 0) { return [pscustomobject]@{ Bytes = $null; Why = "$($commit.Substring(0, 8)) has no $rel" } }
+    return [pscustomobject]@{ Bytes = $blob.Bytes; Why = '' }
 }
 . (Join-Path $PSScriptRoot 'Get-ProdFacts.ps1') -Define
 foreach ($e in $r.files) {
@@ -170,6 +222,21 @@ foreach ($e in $r.files) {
     }
     $live = [string]$f.files.($e.live)
     if (-not $live) { Row 'file' $e.live "same as $($e.repo)" 'missing on the box' $false; continue }
+    # "at": "deployed" holds the file to the commit the deploy record beside
+    # it names, not to this checkout: the gate runs this from main, which is
+    # ahead of what a folder runs until its next Deployment (#6581).
+    if ($e.at -eq 'deployed') {
+        $root = $e.live.Substring(0, $e.live.LastIndexOf('\'))
+        $from = if ($f.PSObject.Properties.Name -contains 'deployed') { $f.deployed.$root } else { $null }
+        $commit = [string]$(if ($from) { $from.commit })
+        if ($commit -notmatch '^[0-9a-f]{40}$') { Row 'file' $e.live "same as $($e.repo) at the commit it was deployed from" "no deploy record in $root names a commit" $false; continue }
+        $short = $commit.Substring(0, 12)
+        $at = Get-CommitBytes $commit $e.repo
+        if ($null -eq $at.Bytes) { Row 'file' $e.live "same as $($e.repo) at $short, the commit it was deployed from" $at.Why $false; continue }
+        $ok = (Get-TextHashes $at.Bytes) -contains $live
+        Row 'file' $e.live "same as $($e.repo) at $short, the commit it was deployed from" $(if ($ok) { 'same' } else { 'differs from what was deployed' }) $ok
+        continue
+    }
     $ok = (Get-RepoHashes $e.repo) -contains $live
     Row 'file' $e.live "same as $($e.repo) at this checkout" $(if ($ok) { 'same' } else { 'differs (or deployed from another commit)' }) $ok
 }

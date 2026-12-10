@@ -218,7 +218,7 @@ section(function () {
   const st = { requiring: true, held: {}, ran: [], told: [], logged: [], taken: [], actors: { 700: 1, 800: 2 } };
   const box = {
     Object: Object, Number: Number, String: String, Date: Date, Math: Math,
-    WORDS: ['/ooc', '/help', '/give', '/trade', '/place'],
+    WORDS: ['/roll', '/help', '/give', '/trade', '/place'],
     handle: function (cmd) { st.ran.push(cmd.profileId + ' ' + cmd.text); },
     actorOf: function (pid) { return st.actors[pid] || 0; },
     toProfile: function (pid, t) { st.told.push(pid + ': ' + t); },
@@ -405,8 +405,11 @@ section(function () {
       box.peerName({ proven: true, profileId: 701, name: 'Somebody' }) === 'Somebody');
   yes('voice: and an unproven connection never borrows a character name for its claimed number',
       box.peerName({ proven: false, profileId: 700, name: 'Me' }) === 'Me');
+  // The roster asks nameFor, which is peerName for a name its reader knows
+  // and Stranger otherwise (#7476).
   yes('voice: the room\'s chat, the roster and the chat log all use it',
-      /name: peerName\(me\),\s*text: text,/.test(code) && /name: peerName\(p\), mode:/.test(code) && /name: peerName\(me\),\s*proven:/.test(code));
+      /name: peerName\(me\),\s*text: said,/.test(code) && /name: nameFor\(forPeer, p\), mode:/.test(code) &&
+      /function nameFor\([^)]*\) \{\s*const name = peerName\(speaker\);/.test(code) && /name: peerName\(me\),\s*proven:/.test(code));
   const feed = src.slice(src.indexOf('// ==== thornswood voice feed'), src.indexOf('// ==== end thornswood voice feed'));
   yes('feed: the gamemode sends the switch with the positions, every tick, with nobody in the world too',
       /send\(\{ who: who, requirePass: requirePass \}\)/.test(feed) && !/if \(who\.length === 0\) return;/.test(feed));

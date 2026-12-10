@@ -856,10 +856,73 @@ function Send-ThornswoodArtifactFile([string]$Local, [string]$Target, [string[]]
 }
 
 <#
+  Sends one file to the box under a name of this send's own, beside the name
+  it is for, then has the box check its hash and rename it onto that name in
+  one step, replacing what is there. Throws, saying why, when the copy that
+  came is not these bytes or could not be renamed, and the box then removes
+  this send's copy.
+
+  WHY, issue #4130. Until 30 Nov 2026 the zip and its record went by scp
+  straight onto their final names. Two deploys of the same build at once
+  could both find the store without it and both send, each truncating and
+  writing the one file the other was writing and checking; and until a send
+  ended, the name held half a file, which a deploy that had already checked
+  it could be reading. Now each send writes only its own <name>.sending-<id>,
+  and the name only ever holds a whole file: the one before, or a checked
+  copy. tests\test-4130-two-sends.ps1 runs two sends at once.
+#>
+function Send-ThornswoodArtifactWhole {
+  param(
+    [Parameter(Mandatory = $true)][string]$Local,
+    [Parameter(Mandatory = $true)][string]$Target,
+    [string[]]$SshArgs = @(),
+    [Parameter(Mandatory = $true)][string]$Far
+  )
+  $sha = (Get-FileHash -LiteralPath $Local -Algorithm SHA256).Hash.ToLowerInvariant()
+  $sending = $Far + '.sending-' + [Guid]::NewGuid().ToString('N')
+  # Forward slashes as given: Windows takes them, and so does a stand-in box
+  # off Windows.
+  $q = { param($x) "'" + ([string]$x).Replace("'", "''") + "'" }
+  $place = @"
+`$sending = $(& $q $sending)
+`$name = $(& $q $Far)
+try {
+  `$came = (Get-FileHash -LiteralPath `$sending -Algorithm SHA256).Hash.ToLowerInvariant()
+  if (`$came -ne '$sha') { 'NOT PLACED: the copy that came is ' + `$came }
+  else {
+    try { [IO.File]::Move(`$sending, `$name, `$true); 'PLACED' }
+    catch {
+      # A deploy reading the name holds it open, so it cannot be replaced
+      # then. When it already holds these bytes there is nothing to replace.
+      if ((Test-Path -LiteralPath `$name) -and (Get-FileHash -LiteralPath `$name -Algorithm SHA256).Hash.ToLowerInvariant() -eq '$sha') { 'PLACED' }
+      else { 'NOT PLACED: ' + `$_.Exception.Message }
+    }
+  }
+} catch { 'NOT PLACED: ' + `$_.Exception.Message }
+finally { Remove-Item -LiteralPath `$sending -Force -ErrorAction SilentlyContinue }
+"@
+  try { Send-ThornswoodArtifactFile $Local $Target $SshArgs $sending }
+  catch {
+    # scp failed with the line still up (a full disk, a refused write): its
+    # copy is taken off again, and the failure stands.
+    $null = Invoke-ThornswoodArtifactRemote $Target $SshArgs ("Remove-Item -LiteralPath $(& $q $sending) -Force -ErrorAction SilentlyContinue")
+    throw
+  }
+  $said = @(Invoke-ThornswoodArtifactRemote $Target $SshArgs $place)
+  if ($said -notcontains 'PLACED') {
+    $why = @($said | Where-Object { $_ -like 'NOT PLACED: *' }) | Select-Object -First 1
+    if ($why) { $why = $why.Substring(12) } else { $why = 'the box said ' + $(if ($said.Count) { $said -join ' ' } else { 'nothing' }) }
+    throw ('The box did not take ' + (Split-Path -Leaf $Local) + ' as ' + $Far + ' (' + $why + '). What was there before is still there.')
+  }
+}
+
+<#
   Puts the zip and its record in the box's store, before anything is swapped.
   A zip the store already holds with the same hash is not sent again, so
-  deploying the same commit twice moves nothing. Throws when the box does not
-  end up holding exactly these bytes.
+  deploying the same commit twice moves nothing. Each goes by
+  Send-ThornswoodArtifactWhole, so the store never holds half of one, and
+  two sends at once never write one file (#4130). Throws when the box does
+  not end up holding exactly these bytes.
 #>
 function Send-ThornswoodArtifact {
   param(
@@ -884,15 +947,10 @@ if (Test-Path -LiteralPath '$zipWin') { 'HAS ' + (Get-FileHash -LiteralPath '$zi
   if ($have -eq ('HAS ' + $Artifact.Sha256)) {
     Write-Host ('  ' + $Artifact.Name + ' is already in the store on the box') -ForegroundColor DarkGray
   } else {
-    Send-ThornswoodArtifactFile $Artifact.Zip $Target $SshArgs ($dir + '/' + $Artifact.Name)
-    $said = @(Invoke-ThornswoodArtifactRemote $Target $SshArgs $ask)
-    $lockFailed = Get-ThornswoodLockFailure $said
-    if ($lockFailed) { throw ('The box could not lock the deploy store, so nothing was swapped: ' + $lockFailed) }
-    $have = @($said | Where-Object { $_ -like 'HAS *' }) | Select-Object -Last 1
-    if ($have -ne ('HAS ' + $Artifact.Sha256)) { throw ('The box does not hold ' + $Artifact.Name + ' as it was built (' + $have + '). Nothing was swapped.') }
+    Send-ThornswoodArtifactWhole $Artifact.Zip $Target $SshArgs ($dir + '/' + $Artifact.Name)
     Write-Host ('  ' + $Artifact.Name + ' sent to the store on the box, ' + $Artifact.Sha256.Substring(0, 16) + ' checked there') -ForegroundColor DarkGray
   }
-  Send-ThornswoodArtifactFile $Artifact.RecordPath $Target $SshArgs ($dir + '/' + [IO.Path]::GetFileName($Artifact.RecordPath))
+  Send-ThornswoodArtifactWhole $Artifact.RecordPath $Target $SshArgs ($dir + '/' + [IO.Path]::GetFileName($Artifact.RecordPath))
 }
 
 # What the box keeps for a part: the artifact's record without its file list,
@@ -917,6 +975,13 @@ function New-ThornswoodDeployRecord($Artifact, [string]$Root) {
   the same record beside what it runs (-Beside, default <Root>/thornswood-
   deploy.json), and a line in history.log. Called once the new files are in
   place, never before.
+
+  When the box has not written all three it throws, saying the part runs the
+  new files and which record still names the old ones, and every deploy that
+  calls it stops there with exit 1 (#4221). Until 27 Nov 2026 it printed a
+  yellow line and returned, the box said RECORDED even when the copy beside
+  the part failed, and the seven deploys that call it went on to PASS while
+  the record beside the part named the build before.
 #>
 function Set-ThornswoodArtifactCurrent {
   param(
@@ -935,16 +1000,22 @@ function Set-ThornswoodArtifactCurrent {
   $far = $store + '/current/' + $rec.part + '.json'
   Send-ThornswoodArtifactFile $local $Target $SshArgs $far
   $line = ($rec.deployedUtc + ' ' + $rec.part + ' ' + $rec.name + ' from ' + $rec.from).Replace("'", "''")
+  # RECORDED only once both are written: a copy that fails stops the rest, so
+  # history.log never has a line for a record that is not beside the part.
   $said = Invoke-ThornswoodArtifactRemote $Target $SshArgs @"
-Copy-Item -LiteralPath '$($far.Replace('/', '\'))' -Destination '$($Beside.Replace('/', '\').Replace("'", "''"))' -Force
-Add-Content -LiteralPath '$($store.Replace('/', '\'))\history.log' -Value '$line'
-'RECORDED'
+`$ErrorActionPreference = 'Stop'
+try {
+  Copy-Item -LiteralPath '$($far.Replace('/', '\'))' -Destination '$($Beside.Replace('/', '\').Replace("'", "''"))' -Force
+  Add-Content -LiteralPath '$($store.Replace('/', '\'))\history.log' -Value '$line'
+  'RECORDED'
+} catch { 'NOT RECORDED: ' + `$_.Exception.Message }
 "@
   if ($said -notcontains 'RECORDED') {
-    Write-Host ('  the record went to the store and not beside ' + $rec.part + ': ' + ($said -join ' ')) -ForegroundColor Yellow
-  } else {
-    Write-Host ('  the box records ' + $rec.part + ' as ' + $rec.name) -ForegroundColor DarkGray
+    $why = @($said | Where-Object { $_ -like 'NOT RECORDED: *' }) | Select-Object -First 1
+    if (-not $why) { $why = 'the box said ' + $(if (@($said).Count) { ($said -join ' ') } else { 'nothing' }) }
+    throw ($rec.part + ' runs ' + $rec.name + ' now, but the box has not recorded it (' + $why + '): current/' + $rec.part + '.json in the store names it, and ' + $Beside + ' does not name it. Run the deploy again once the box can write there.')
   }
+  Write-Host ('  the box records ' + $rec.part + ' as ' + $rec.name) -ForegroundColor DarkGray
   return $rec
 }
 

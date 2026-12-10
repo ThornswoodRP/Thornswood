@@ -8,7 +8,7 @@ roles in the plan's order in one request and Discord refused it whole: "the
 roles were not put in order (400 Missing Permissions)". The read-only audit
 from cfcefcea (#3317 comment 6351722611) measured why. The bot's highest role
 is at position 110, but 125 roles sit under it, because Discord made the 16
-Officer roles all at position 1, beside Updates Pings, and moved nothing up for
+Officer roles all at position 1, beside Updates Pings (Announcements Pings since 28 Nov 2026), and moved nothing up for
 them. The build numbered its list 1 to 123, so it asked for positions 110 to
 123, at or above the bot's own role, and Discord turns that down. Patreon and
 Jockie Music, which their own bots manage, were left out of the list but
@@ -118,6 +118,7 @@ LIVE = """
 69 Blades Leader
 68 Volkihar Clan Leader
 67 Playtester
+66 Sweetroll Thief
 66 Thalmor Boot-Licker
 65 Talos Worshiper
 64 Milk Drinker
@@ -182,8 +183,8 @@ LIVE = """
 5 Free Skyrim Trading Company
 4 Member
 3 Banned
-2 News Pings
-1 Updates Pings
+2 Updates Pings
+1 Announcements Pings
 """
 
 # The 16 Officer roles, made by the layout run of 22 Oct in the plan's order,
@@ -305,8 +306,9 @@ def plan_of(g):
 
 
 def in_plan_order(g):
-    want = [n for n, _c, _h, _p in B.ROLES]
-    return [n for n in g.top_down() if n in want] == want
+    live = g.top_down()
+    want = [n for n, _c, _h, _p in B.ROLES if n not in B.NOT_MADE or n in live]
+    return [n for n in live if n in want] == want
 
 
 def build(g):
@@ -329,8 +331,8 @@ def asked(g):
 
 # ---- N1 the old numbering -------------------------------------------------
 g = Guild(LIVE)
-yes('N1 the stand-in is the audit\'s server: 125 roles under the bot at 110, 17 of them at 1',
-    sum(1 for r in g.roles if 0 < r.position < 110) == 125
+yes('N1 the stand-in is the audit\'s server: 126 roles under the bot at 110, 17 of them at 1',
+    sum(1 for r in g.roles if 0 < r.position < 110) == 126
     and sum(1 for r in g.roles if r.position == 1) == 17)
 order = B.role_order(g, plan_of(g))
 old = dict((r, len(order) - i) for i, r in enumerate(order))
@@ -379,7 +381,7 @@ yes('  ids the other way round: still under the bot and in the plan\'s order',
     req and max(req[0].values()) < 110 and in_plan_order(g) and B.failed == [])
 
 # ---- N5 room for all --------------------------------------------------------
-g = Guild(LIVE)
+g = Guild(LIVE + '1 Roleplay Connections Pings\n')
 g.me.top_role.position = 200
 build(g)
 req = asked(g)
@@ -420,7 +422,7 @@ g = Guild(LIVE)
 by = by_name(g)
 yes('N7 rank puts the older of two roles at one position above',
     B.rank(by['Imperial Embassy Officer']) > B.rank(by['Thalmor Officer'])
-    and B.rank(by['Updates Pings']) > B.rank(by['Imperial Embassy Officer']))
+    and B.rank(by['Announcements Pings']) > B.rank(by['Imperial Embassy Officer']))
 by['Member'].position = by['Banned'].position = 3
 by['Member'].id, by['Banned'].id = max(by['Member'].id, by['Banned'].id), min(by['Member'].id, by['Banned'].id)
 slips = B.order_slips(plan_of(g))

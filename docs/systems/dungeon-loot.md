@@ -13,6 +13,32 @@ of a dungeon or anywhere else. What this pays is created by the
 server, the same way a scene quest creates its reward, and goes into
 the pack of the person who opened the chest. See [Gold](gold.md).
 
+## The door asks first
+
+E on a door into a dungeon, a cave, or a sewer that has a tier does not
+open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
+names the place and says it is active. It shows the tier, out of four,
+and what that tier means: how much tougher its enemies are, and how much
+gold its chests hold and how soon they fill again. It says how many other
+people are inside now, and how many of them are in your party. Nobody is
+named. Enter goes in through that door. Turn back, or Escape, leaves the
+door shut.
+
+The tier is the one on the table below, so the panel and the chests say
+the same thing. The enemies there have that tier too:
+
+| Tier | Enemy health | Enemy damage |
+| --- | --- | --- |
+| 1 | as Skyrim made them | as Skyrim made them |
+| 2 | a quarter more | a tenth more |
+| 3 | half again | a fifth more |
+| 4 | twice | about a third more |
+
+A place is every room with a tier joined to it by doors. A door between
+two rooms of one place never asks, and neither does the way out. A
+locked door says it is locked and asks nothing. When you are no longer
+at the door by the time you press Enter, you are told to press it again.
+
 ## What opens
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
@@ -32,11 +58,14 @@ tier.
 | 2 | 12 to 35 | 45 minutes | 32 in 100 | 9 in 100 | novice |
 | 3 | 25 to 70 | 60 minutes | 42 in 100 | 14 in 100 | novice, rarely master |
 | 4 | 50 to 120 | 90 minutes | 55 in 100 | 22 in 100 | novice, or master |
+| 5 | 100 to 250 | 120 minutes | 65 in 100 | 30 in 100 | novice or master, half each |
 
 The boss chest at the end of a place pays one tier above the place:
 its gold, goods, tome and exclusive rolls are the next row's. A boss
-chest in a tier 4 place has no row above it and pays tier 4, with the
-exclusive roll made a second time. Every boss chest holds a spell tome
+chest in a tier 5 place has no row above it and pays tier 5, with the
+exclusive roll made a second time. Tier 5 is the Legend tier of the
+dungeon tier design Patrick settled on 6 December 2026 (#8102); until
+then tier 4 was the top, and its boss chests paid tier 4. Every boss chest holds a spell tome
 or a dungeon exclusive for certain: when neither roll comes up, one of
 the two is put in, the tome or the exclusive in proportion to their
 chances on that row. It rests for the place's own time, like every
@@ -65,7 +94,7 @@ glowing mushroom for shock. Decided by Patrick on 26 October 2026
 ## Spell tomes
 
 This is how a tome gets into a pack when nobody handed one over. The
-chest rolls novice tomes, and at tier 3 and tier 4 it can also roll a
+chest rolls novice tomes, and from tier 3 up it can also roll a
 master tome. Apprentice, adept, and expert tomes are not in this roll.
 
 A person who is not a mage can learn from a tome only after a master
@@ -97,6 +126,12 @@ One of them, when the exclusive roll hits. The world puts nothing
 in a container of its own. Ordinary iron, steel, and the
 rest of the gear list above are created by the chest, and the burial
 set is created only from this list.
+
+The Ancient Nord burial set is dungeon only: no bench makes any of it
+(Patrick, 26 October 2026, #4676). Its weapons and amulet have no
+recipe, and its helmet, armour, boots and gauntlets, which Skyrim makes
+at the Skyforge, are in the cut file
+([Cut items](cut-items.md)).
 
 ## Mines
 
@@ -149,6 +184,31 @@ carries one common supply. Anything good on it is rare:
 
 A person is not searched. A hunter carcass stays on the hunter path
 and is not paid again here.
+
+## Puzzles
+
+The claw doors and the pillar puzzles are run by the server (#8106), in
+the rooms Skyrim made and in every tier copy of them. Skyrim runs them
+with game scripts, which this server does not run, so before this each
+ring or pillar turned on the presser's own screen only, and no gate or
+claw door ever opened for anybody.
+
+- A ring of a claw door, or a puzzle pillar, turns one place each
+  press, for everybody in the room, and for anybody who comes in later.
+- The pillar puzzle's lever opens its gate when every pillar stands the
+  way the room's carvings show. Pulled while any is wrong, it opens
+  nothing. Skyrim fires darts at a wrong pull; the darts are not run.
+- A claw door's keyhole needs the claw that fits it in the presser's
+  pack, and opens the door when the three rings show the claw's
+  carving.
+- An open gate or door stays open, and its rings and pillars stop
+  turning. After a server restart every puzzle is shut again, as Skyrim
+  set it.
+
+Where each piece starts, where it is right, which rings a keyhole asks
+and which claw it wants are read from the game's own records, so every
+claw door (17) and pillar puzzle (4) in the base game and its add-ons
+runs the same way.
 
 ## Where this is
 

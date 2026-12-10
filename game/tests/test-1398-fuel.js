@@ -95,8 +95,15 @@ if (RECIPES && KEPT) {
   yes('a nordic bow and a glass bow, made at the woodworking bench, burn nothing',
       ['Nordic Bow', 'Glass Bow'].every(function (n) { return !!byName(n) && grade(n) === 0; }));
   yes('a stalhrim sword burns Coke', grade('Stalhrim Sword') === 4);
-  yes('ancient nord at the skyforge takes Poor Charcoal, which does not get poorer',
-      FUEL[byName('Ancient Nord Armor')] && FUEL[byName('Ancient Nord Armor')].join() === '1,ancient nord,skyforge,0');
+  // #4676 cuts the burial armour's four recipes (#7346). Keep its metal rule
+  // on the archived row, and exercise the minimum on a live skyforge recipe.
+  const burial = 'f46cc:Skyrim.esm';
+  yes('the cut Ancient Nord armour stays refused and has no fuel entry, while its skyforge fuel rule stays Poor Charcoal',
+      RECIPES_JSON.recipes[burial].book === 'cut' && !!RECIPES[burial].nobody && !FUEL[burial] &&
+      Fuel.fuelOf(RECIPES_JSON.recipes[burial]).join() === '1,ancient nord,skyforge,0');
+  const wolfShield = '214aa:Hothtrooper44_ArmorCompilation.esp';
+  yes('the live Wolf Shield at the skyforge takes Poor Charcoal, which does not get poorer',
+      byName('Wolf Shield') === wolfShield && FUEL[wolfShield] && FUEL[wolfShield].join() === '1,steel,skyforge,0');
   yes('stalhrim at the skyforge takes briquette (the rule, on a row the table has no skyforge copy of)',
       Fuel.fuelOf({ name: 'Stalhrim Sword', benchName: 'CraftingSmithingSkyforge', inputItems: [] }).join() === '3,stalhrim,skyforge,0');
   yes('ebony at the skyforge takes Charcoal',
@@ -170,11 +177,12 @@ const pieces = {
         'function unfitToMake(actorId, workbenchId)',
         // The trade's tool (#3162): asked before anything is taken and worn after.
         'function aWord(name)', 'function toolFor(key)', 'function holdsTool(actorId, tool)',
-        'function toolGate(actorId, key)', 'function toolStamps(actorId)', 'function heldToolId(actorId, tool)',
+        'function toolGate(actorId, key)', 'function toolIds(tool)', 'function toolUsesLeft(entry, limit)',
+        'function toolNamed(entry, left)', 'function toolToWear(entries, tool, limit)', 'function foldedEntries(entries)',
         'function takeItemById(actorId, baseId, count)', 'function wearTool(actorId, key)',
         'function benchToolKey(row)'].map(cut),
   toolNumbers: [lineOf(/^const TOOL_USES = .*$/m), lineOf(/^const TOOL_WARN_AT = .*$/m),
-                lineOf(/^const POLE_USES = .*$/m), lineOf(/^const TOOL_PROPERTY = .*$/m)].join('\n'),
+                lineOf(/^const POLE_USES = .*$/m), lineOf(/^const TOOL_LEFT = .*$/m)].join('\n'),
   onCraft: slice(gm, "mp.onCraft = guard('onCraft', function (actorId, craftedItemBaseId, count, recipeId, workbenchId, effects) {", '\n});\n')
 };
 const TOOLS_TABLE = pieces.tools ? new Function(pieces.tools.replace(/^const TOOLS = /, 'return '))() : {};
@@ -219,7 +227,9 @@ function craftRig(state) {
     __thornswoodProgression: P,
     __thornswoodCharacter: { stateOf: function () { return state; }, weaveOf: weaveOf },
     __thornswoodNeeds: { NEEDS: { wear: { woven: { degrees: 4, mark: 'Master-Woven ' } } } },
-    __thornswoodManeuvers: { WOVEN: WOVEN }
+    __thornswoodManeuvers: { WOVEN: WOVEN },
+    // The name a tool's count of uses left is written on (#4906).
+    __thornswoodDurability: { baseName: function () { return 'Tool'; }, renameWorn: function () { return 0; } }
   };
   const body = [pieces.tools, pieces.toolNumbers, pieces.key, pieces.quality]
     .concat(pieces.fns).join('\n') + '\n' + pieces.onCraft + '\nreturn mp.onCraft;';
@@ -435,7 +445,11 @@ const WARMTH = JSON.parse(require('../../tests/gamemode-tables.js').lineOf(gm, '
 const WEATHER = JSON.parse(require('../../tests/gamemode-tables.js').lineOf(gm, 'WEATHER')[1]);
 const WATERS = JSON.parse(require('../../tests/gamemode-tables.js').lineOf(gm, 'WATERS')[1]);
 
-function needsRig(states) {
+// FIRE_SPOTS: the fires the server measures from (#4940), by default one
+// flame in cell:X.esm at 0, 0, 0.
+const OPEN = 'open:X.esm';
+function needsRig(states, spots) {
+  const FIRE_SPOTS = { reach: 300, inside: 90, items: spots || { 'cell:X.esm': [[0, 0, 0, 1, 0]] } };
   const store = {}, cells = {}, pos = {}, worn = {};
   const ids = {};
   let next = 0x10;
@@ -460,11 +474,14 @@ function needsRig(states) {
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    'idOf', 'WARMTH', 'WEATHER', 'WATERS',
+    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
     needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; }, function () { }, function () { },
-    Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS);
+    Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS,
+    // The load order's worldspaces (#7805): cell:X.esm, where the fires
+    // are, is a room, and OPEN is the open air.
+    new Set([OPEN]));
   api.at = function (id, cell, xyz) { cells[id] = cell; pos[id] = xyz; if (!store[id]) { store[id] = {}; } };
   api.wear = function (id, entries) {
     worn[id] = entries.map(function (e) { return Object.assign({ baseId: idOf(e.desc), worn: true }, e.name ? { name: e.name } : {}, e.ench ? { enchantmentId: 7 } : {}); });
@@ -481,37 +498,46 @@ if (needsSrc && P) {
   attempt('Master Carver\'s fire', function () {
     const N = needsRig({});
     yes('the master fire is 48 and reaches no further than any other', N.NEEDS.fire.master === 48 && N.NEEDS.fire.at === 34 && N.NEEDS.fire.reach === 300);
+    // The fire is measured from where the server has them (#4940), so each
+    // stands at the distance the check names; it is taken at their /place.
     N.at(A, 'cell:X.esm', [0, 0, 0]);
-    N.place(A, 'indoors', '-', '0', '1', '0', '0');
+    N.place(A, 'indoors', '-', '0', '1', '0');
     yes('an ordinary fire at your feet is 34', N.view(A).fireWorth === 34);
 
     const M = needsRig({ [A]: carver });
     M.at(A, 'cell:X.esm', [0, 0, 0]);
-    M.place(A, 'indoors', '-', '0', '1', '0', '0');
+    M.place(A, 'indoors', '-', '0', '1', '0');
     yes('a Master Carver at their own fire gets 48', M.view(A).fireWorth === 48);
-    M.place(A, 'indoors', '-', '0', '1', '0', '150');
+    M.at(A, 'cell:X.esm', [150, 0, 0]);
+    M.place(A, 'indoors', '-', '0', '1', '0');
     yes('half way to 300 it is 24', M.view(A).fireWorth === 24);
-    M.place(A, 'indoors', '-', '0', '1', '0', '300');
+    M.at(A, 'cell:X.esm', [300, 0, 0]);
+    M.place(A, 'indoors', '-', '0', '1', '0');
     yes('and at 300 it is nothing', M.view(A).fireWorth === 0);
 
-    const S = needsRig({ [A]: carver, [B]: novice });
+    // A flame 50 from the master and one at the other's feet.
+    const TWO = { 'cell:X.esm': [[50, 0, 0, 1, 0], [100, 0, 0, 1, 0]] };
+    const S = needsRig({ [A]: carver, [B]: novice }, TWO);
     S.at(A, 'cell:X.esm', [0, 0, 0]);
     S.at(B, 'cell:X.esm', [100, 0, 0]);
-    S.place(A, 'indoors', '-', '0', '1', '0', '50');
-    S.place(B, 'indoors', '-', '0', '1', '0', '0');
+    S.place(A, 'indoors', '-', '0', '1', '0');
+    S.place(B, 'indoors', '-', '0', '1', '0');
     yes('somebody at the fire a Master Carver is working gets 48', S.view(B).fireWorth === 48);
     S.at(B, 'cell:Y.esm', [100, 0, 0]);
     yes('not in another cell', S.view(B).fireWorth === 34);
     S.at(B, 'cell:X.esm', [1000, 0, 0]);
     yes('not 1000 units from the master', S.view(B).fireWorth === 34);
-    S.at(B, 'cell:X.esm', [100, 0, 0]);
-    S.place(A, 'indoors', '-', '0', '1', '0', '-');
+    // The master walks off to where there is no fire, and the other, still
+    // at theirs, stands beside them.
+    S.at(A, 'cell:X.esm', [3000, 0, 0]);
+    S.place(A, 'indoors', '-', '0', '1', '0');
+    S.at(B, 'cell:X.esm', [3000, 100, 0]);
     yes('not when the master is at no fire', S.view(B).fireWorth === 34);
-    const T = needsRig({ [A]: novice, [B]: novice });
-    T.at(A, 'cell:X.esm', [0, 0, 0]);
+    const T = needsRig({ [A]: novice, [B]: novice }, TWO);
+    T.at(A, 'cell:X.esm', [50, 0, 0]);
     T.at(B, 'cell:X.esm', [100, 0, 0]);
-    T.place(A, 'indoors', '-', '0', '1', '0', '0');
-    T.place(B, 'indoors', '-', '0', '1', '0', '0');
+    T.place(A, 'indoors', '-', '0', '1', '0');
+    T.place(B, 'indoors', '-', '0', '1', '0');
     yes('a novice charburner\'s fire is 34', T.view(B).fireWorth === 34);
   });
 
@@ -519,7 +545,8 @@ if (needsSrc && P) {
     const cloth = Object.keys(WARMTH.items).filter(function (d) { return WARMTH.items[d].m === 'cloth'; });
     const N = needsRig({ [A]: weaver });
     yes('the weaver ignores 4 degrees', N.NEEDS.wear.woven.degrees === 4);
-    N.at(A, 'cell:X.esm', [0, 0, 0]);
+    // Out of doors, which the server takes from the cell (#7805).
+    N.at(A, OPEN, [0, 0, 0]);
     // Night with no roof is 6 colder, before anything is worn.
     N.place(A, 'outdoors', '-', '1', '0', '0', '-');
     N.wear(A, [{ desc: cloth[0] }]);
@@ -538,12 +565,16 @@ if (needsSrc && P) {
     yes('a garment woven for armour keeps no weather off: 6 colder', N.view(A).exposure === -6);
     N.wear(A, [{ desc: cloth[0], name: 'Master-Lined Shirt' }, { desc: cloth[1], name: 'Master-Woven Hat' }]);
     yes('one of each worn: the warm one still counts, 2 colder', N.view(A).exposure === -2);
+    // Up a mountain, where the server has them (#7805).
+    N.at(A, OPEN, [0, 0, 20000]);
     N.place(A, 'outdoors', '-', '1', '0', '20000', '-');
     N.wear(A, [{ desc: cloth[0], name: 'Master-Woven Shirt' }]);
     yes('at night up a mountain, 20 colder becomes 16', N.view(A).exposure === -16);
     const sunny = Object.keys(WEATHER.items).filter(function (d) { return WEATHER.items[d].k === 1 && WEATHER.items[d].w <= WEATHER.mid; })[0];
+    N.at(A, OPEN, [0, 0, 0]);
     N.place(A, 'outdoors', N.idOf(sunny).toString(16), '0', '0', '0', '-');
     yes('a clear day is still 4 warmer, not 8', N.view(A).exposure === 4);
+    N.at(A, 'cell:X.esm', [0, 0, 0]);
     N.place(A, 'indoors', '-', '1', '1', '0', '-');
     yes('under a roof there is nothing to ignore', N.view(A).exposure === 0);
   });

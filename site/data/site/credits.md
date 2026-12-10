@@ -21,6 +21,15 @@ the collection on Nexus, linked from the [Downloads](/downloads) page, and each
 mod in it links to its own page and its author. Go and endorse the ones you
 like.
 
+## Patreon supporters
+
+The server, the domain and the rest of what it costs to keep Thornswood
+running are paid for by the people on its Patreon. Patreon gives each tier
+its role in the Discord, and this page names whoever holds one, read from the
+Discord each time the page is served, so a name comes and goes with its tier.
+
+The names could not be read just now.
+
 ## Thornswood's own work
 
 Thornswood's own code (the launcher, the installer, the overlays, the
@@ -51,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`728a6191`](https://github.com/ThornswoodRP/skymp/tree/728a6191a7c15b9932182467303d2ff5fca58853).
+[`8a9d8c50`](https://github.com/ThornswoodRP/skymp/tree/8a9d8c500e8d3b52d159c6f29f3430c562539965).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...728a6191)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...8a9d8c50)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -176,6 +185,9 @@ on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
 [HarfBuzz](https://github.com/harfbuzz/harfbuzz),
 [MicroCom](https://github.com/kekekeks/MicroCom) at commit `cd2fa3c8` and
 [Velopack](https://github.com/velopack/velopack) at commit `92d6a1c9`.
+Gallery video playback uses [Avalonia.Controls.WebView](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/tree/3df9183123403dfb0d079f876bed03f8c8c78353) 12.1.2
+under the MIT licence, with the [WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/)
+installed on Windows.
 
 **The Thornswood Client Runtime** is Thornswood's own mod on
 [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/192762), and
@@ -230,10 +242,12 @@ value to weight** show no gold value on Thornswood, because an item here has
 no gold price. **SkyUI's journal** has no saving, loading, Skyrim help or
 Creation Club on its System page, because Thornswood keeps your character on
 the server and has its own help. **SkyUI's inventory** closes with its mapped
-key. These menus are the work of the SkyUI Team, the
-SkyHUD Team and Ahzaab, moreHUD's author. Thornswood ships none of those
-files: the launcher makes them on your computer from your own copy of each
-mod.
+key. **RaceMenu's character creation menu** has one page of sliders, with no
+tabs, no ALL list and no category that repeats another or changes only your
+own screen. These menus are the work of the SkyUI Team, the SkyHUD Team,
+Ahzaab, moreHUD's author, and expired6978, RaceMenu's author. Thornswood
+ships none of those files: the launcher makes them on your computer from your
+own copy of each mod.
 
 **Tavern**, the font Skyrim Platform draws its text in, is Typey McTypeface by
 Paul J. Miller and Dieter Steffmann, under the SIL Open Font License. It comes

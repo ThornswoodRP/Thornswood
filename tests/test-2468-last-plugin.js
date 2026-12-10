@@ -17,10 +17,11 @@
   without the game, the checks that read its records print SKIP and the rest,
   the manifest's, still run:
 
-    P  the plugin: light, no record of its own, the manifest's bytes
+    P  the plugin: light, exactly the declared new records, the manifest's bytes
     A  every actor the catalogue cuts is switched off here or listed with
        why it is not; every one switched off is off, with nothing that could
-       switch it on again
+       switch it on again; every kept spot drawn from a leveled list places
+       the creature the catalogue picked for it (#7482)
     Q  every vanilla quest the manifest stops cannot start; the kept ones
        are exactly the policy's and are not in the plugin
     G  the gate, door and arrival talk the manifest lists is all stopped or
@@ -78,7 +79,7 @@ function subs(d) {
 
 const made = lastPlugin.made();
 const esp = made.buf;
-if (!esp) { console.log('SKIP  P, A3, A4, Q1, Q2, Q4b: ' + made.why); }
+if (!esp) { console.log('SKIP  P, A3, A4, A7, Q1, Q2, Q4b: ' + made.why); }
 // A check that reads the plugin's records, only where it was made.
 function yesR(w, c) { if (esp) { yes(w, c()); } }
 const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
@@ -106,7 +107,8 @@ yes('P7 it was built against the catalogue\'s load order (rebuild it after the c
     JSON.stringify(manifest.loadOrder) === JSON.stringify(catalogueOrder));
 
 const recs = {};
-let own = 0, count = 0, groups = 0;
+const own = [];
+let count = 0, groups = 0;
 if (esp) (function walk(s, e) {
   let p = s;
   while (p + 24 <= e) {
@@ -116,21 +118,41 @@ if (esp) (function walk(s, e) {
     const flags = esp.readUInt32LE(p + 8), fid = esp.readUInt32LE(p + 12);
     let d = esp.subarray(p + 24, p + 24 + size);
     if (flags & COMPRESSED) { d = zlib.inflateSync(d.subarray(4)); }
-    if ((fid >>> 24) >= masters.length) { own++; }
+    if ((fid >>> 24) === masters.length) { own.push(tag + ':' + fid); }
     recs[tag + ':' + fid] = { tag: tag, flags: flags, fid: fid, subs: subs(d) };
     count++;
     p += 24 + size;
   }
 })(24 + hs, esp.length);
-yesR('P8 every record is an override of a master\'s, none is new', () => own === 0);
 yesR('P9 the header counts every record and group', () => head[0].t === 'HEDR' && head[0].b.readInt32LE(4) === count + groups);
 
 function fidOf(desc) {
   const at = desc.indexOf(':');
   const obj = parseInt(desc.slice(0, at), 16), plugin = desc.slice(at + 1).toLowerCase();
-  const i = masters.findIndex((m) => m.toLowerCase() === plugin);
+  const i = plugin === NAME.toLowerCase() ? masters.length : masters.findIndex((m) => m.toLowerCase() === plugin);
   return i < 0 ? null : ((i << 24) | obj) >>> 0;
 }
+
+const ownExpected = (manifest.newSeams?.seams || []).map((row) => 'REFR:' + fidOf(row.ref));
+for (const row of (manifest.hallDoors || [])) {
+  ownExpected.push('ACTI:' + fidOf(row.base), 'REFR:' + fidOf(row.ref));
+}
+yesR('P8 the plugin owns exactly the measured seams and declared hall doors', () =>
+  JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
+
+// #7468. The Palace of the Kings throne keeps its model and sitting markers.
+yesR('the Windhelm throne keeps its seat and drops only the camera keyword', () => {
+  const throne = recs['FURN:' + fidOf('10f636:Skyrim.esm')];
+  if (!throne || recs['REFR:' + fidOf('94124:Skyrim.esm')]) { return false; }
+  const fields = Object.fromEntries(throne.subs.map(({ t, b }) => [t, b]));
+  return fields.KSIZ?.readUInt32LE(0) === 2 && fields.KWDA?.length === 8 &&
+    fields.KWDA.readUInt32LE(0) === fidOf('6e9c7:Skyrim.esm') &&
+    fields.KWDA.readUInt32LE(4) === fidOf('10651b:Skyrim.esm') &&
+    fields.MODL?.toString('latin1') === 'Furniture\\Windhelm\\WindhelmThrone.nif\0' &&
+    fields.KNAM?.readUInt32LE(0) === fidOf('13794:Skyrim.esm') &&
+    fields.MNAM?.readUInt32LE(0) === 0x40000001 &&
+    fields.FNPR?.readUInt32LE(0) === 0x00010001;
+});
 
 // #4612. Only the frost effect should remain in each winning food override.
 const foodEffects = policy.foodEffects;
@@ -185,8 +207,26 @@ for (const d of lists.disabled) {
 yesR('A3 all ' + lists.disabled.length + ' switched off: initially disabled, keeping only their base and place, ' +
     'with no enable parent, script or link that could switch one on' + (bad.length ? ' (not: ' + bad.slice(0, 5).join(', ') + ')' : ''),
     () => off === lists.disabled.length && lists.disabled.length > 0);
+// #7482: a kept spot drawn from a leveled list places the creature the
+// catalogue picked for it, as the winning record with only its base changed.
+const picked = (manifest.leveledSpots || {}).picked || [];
+const wanted = catalogue.npcs.filter((r) => r.keep && r.listBase && r.base !== r.listBase);
+const pickedBy = {};
+for (const p of picked) { pickedBy[p.ref] = p; }
+yes('A6 the leveled spots the manifest lists (' + picked.length + ') are the ones the catalogue picked a creature for',
+    picked.length === wanted.length &&
+    wanted.every((r) => pickedBy[r.ref] && pickedBy[r.ref].draws === r.base && pickedBy[r.ref].list === r.listBase));
+let pbad = [];
+for (const p of picked) {
+  const r = recs['ACHR:' + fidOf(p.ref)];
+  const name = r ? r.subs.find((s) => s.t === 'NAME') : null;
+  if (!r || (r.flags & (DISABLED | DELETED)) || !name || name.b.readUInt32LE(0) !== fidOf(p.draws)) { pbad.push(p.ref); }
+}
+yesR('A7 each leveled spot stands in the plugin, on, with its picked creature as its base' +
+    (pbad.length ? ' (not: ' + pbad.slice(0, 5).join(', ') + ')' : ''), () => pbad.length === 0);
 const achr = Object.keys(recs).filter((k) => k.startsWith('ACHR:')).length;
-yesR('A4 the plugin switches off nothing else: ' + achr + ' placed actors', () => achr === lists.disabled.length);
+yesR('A4 the plugin switches off nothing else and places no other actor: ' + achr + ' placed actors',
+    () => achr === lists.disabled.length + picked.length);
 const guard = catalogue.npcs.find((r) => r.name === 'Whiterun Guard' && !r.keep && listed[r.ref] === 'disabled');
 yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : ''), !!guard);
 

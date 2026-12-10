@@ -27,8 +27,14 @@ const cases = [
   {label:'old moved ID', desc:'231c6:Hothtrooper44_ArmorCompilation.esp',
     prof:'tailor',half:'haberdasher',bench:moved['231c6:Hothtrooper44_ArmorCompilation.esp'].from,
     reason:/not made at this bench/},
-  {label:'recosted recipe', desc:'286a:Hothtrooper44_ArmorCompilation.esp',
-    prof:'tailor',half:'haberdasher',remapped:true,reason:/Advanced Haberdasher/,
+  // Since #7184 the Eyepatch lists its Leather Strips, not the gold every
+  // game takes out, so it is novice work. Another trade is still refused,
+  // and a Haberdasher with no shears is told so before any wait (#7226).
+  {label:'recosted recipe, another trade', desc:'286a:Hothtrooper44_ArmorCompilation.esp',
+    prof:'smith',half:'platewright',remapped:true,reason:/Only a Haberdasher/,
+    inputs:recosted['286a:Hothtrooper44_ArmorCompilation.esp'].inputs.filter(x => x[2]).map(x => ({item:x[0],count:x[2]}))},
+  {label:'recosted recipe, no shears', desc:'286a:Hothtrooper44_ArmorCompilation.esp',
+    prof:'tailor',half:'haberdasher',remapped:true,reason:/pair of shears/,
     inputs:recosted['286a:Hothtrooper44_ArmorCompilation.esp'].inputs.filter(x => x[2]).map(x => ({item:x[0],count:x[2]}))},
   {label:'moved recipe', desc:'231c6:Hothtrooper44_ArmorCompilation.esp',
     // Linen now has its novice supplier; Troll Fat sets this row's Advanced rung.
@@ -55,9 +61,13 @@ function fixture(desc, index, options = {}) {
 }
 cases.forEach((row,index) => Object.assign(row,fixture(row.desc,index,row)));
 const normal = fixture('dca01:Skyrim.esm',cases.length);
+const eyepatchDesc = '286a:Hothtrooper44_ArmorCompilation.esp';
+const noviceRecosted = fixture(eyepatchDesc,cases.length+1,{prof:'tailor',half:'haberdasher',remapped:true,
+  inputs:recosted[eyepatchDesc].inputs.filter(x => x[2]).map(x => ({item:x[0],count:x[2]}))});
+w.row(noviceRecosted.actor).inventory.entries.push({baseId:w.idOf('1b000:Thornswood-Content.esp'),count:1});
 yes('the whole gamemode loads',w.boot());
 if (!w.loaded()) { t.done(w); }
-cases.concat(normal).forEach(row => w.arrive(row.actor));
+cases.concat(normal,noviceRecosted).forEach(row => w.arrive(row.actor));
 w.run(30000);
 const pack = actor => JSON.stringify(w.row(actor).inventory);
 const character = actor => JSON.stringify(w.row(actor).thornswoodCharacter);
@@ -96,6 +106,23 @@ yes('allowed completion spends the original inputs and nothing more, and makes o
   w.count(actor,craft.output) === craft.count
   && craft.inputs.every((x,i) => w.count(actor,x.baseId) === beforeInputs[i]-x.count)
   && (craft.inputs.some(x => x.baseId === COAL) || w.count(actor,COAL) === beforeCoal));
+{
+  const {actor,bench,craft} = noviceRecosted;
+  const beforePack = pack(actor), beforeCharacter = character(actor), beforeCoal = w.count(actor,COAL);
+  const beforeInputs = craft.inputs.map(x => w.count(actor,x.baseId));
+  const beforeCompletion = completed(), begin = w.now();
+  let unchanged = false;
+  const made = w.craft(actor,bench,craft,() => {
+    unchanged = pack(actor) === beforePack && character(actor) === beforeCharacter;
+  });
+  yes('canonical novice Eyepatch remains allowed after recosting without preflight spending',
+    rows[eyepatchDesc].rank === 'novice' && unchanged && made.started && made.made && made.workMs === 5000
+    && w.now() === begin+5000 && completed() === beforeCompletion+1);
+  yes('novice recosted completion spends its canonical inputs once and makes one output',
+    w.count(actor,craft.output) === craft.count
+    && craft.inputs.every((x,i) => w.count(actor,x.baseId) === beforeInputs[i]-x.count)
+    && w.count(actor,COAL) === beforeCoal);
+}
 const unknown = {recipe:w.idOf('abcdef:Skyrim.esm'),output:w.idOf('abcdee:Skyrim.esm'),inputs:[]};
 const unclassified = w.craft(actor,bench,unknown);
 yes('a recipe with no known row retains its existing allowance and default time',
@@ -109,18 +136,15 @@ yes('eligibility changing during the wait is checked again at completion',
   changed.started && !changed.made && changed.workMs === 5000
   && /Only a Platewright/.test(last(actor)) && pack(actor) === remaining
   && w.count(actor,craft.output) === output);
-const legacy = cases[0];
-const legacyRow = w.row(legacy.actor);
-delete legacyRow.thornswoodCharacter;
-legacyRow.thornswoodChargen = {class:'smith', half:'platewright'};
-const legacySnapshot = JSON.stringify(legacyRow.thornswoodChargen);
-const legacyPack = pack(legacy.actor);
-const legacyArgs = [legacy.actor,legacy.craft.output,legacy.craft.count,legacy.craft.recipe,legacy.bench,null,legacy.craft.inputs,[]];
-yes('staged craft permission reads the legacy trade without starting work',
-  w.fire('onCraftWork',legacyArgs) === false && /Advanced Platewright/.test(last(legacy.actor)));
-yes('craft preflight never saves a migrated character or changes the old record',
-  legacyRow.thornswoodCharacter === undefined && JSON.stringify(legacyRow.thornswoodChargen) === legacySnapshot &&
-  pack(legacy.actor) === legacyPack);
+const blank = cases[0];
+const blankRow = w.row(blank.actor);
+delete blankRow.thornswoodCharacter;
+const blankPack = pack(blank.actor);
+const blankArgs = [blank.actor,blank.craft.output,blank.craft.count,blank.craft.recipe,blank.bench,null,blank.craft.inputs,[]];
+yes('a character with no record is a fresh one: the staged craft is refused without starting work',
+  w.fire('onCraftWork',blankArgs) === false && /not chosen a profession yet/.test(last(blank.actor)));
+yes('craft preflight never saves a fresh character',
+  blankRow.thornswoodCharacter === undefined && pack(blank.actor) === blankPack);
 yes('no handler or timer throws',w.faults.length === 0 && w.threw.length === 0
   && w.logged(/\] on[A-Z][A-Za-z]+ threw/).length === 0);
 t.done(w);

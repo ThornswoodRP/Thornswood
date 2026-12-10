@@ -13,6 +13,7 @@ from bot_github import (GITHUB_API, KNOWN_REPO, TASK_MARK, _github_get,
     github_token, known_repo_now)
 from bot_task_text import CLAUDE_WORDS, FOOTER_LINE, FOOTER_RULE, _all_marked
 from bot_testing import TASK_BODY_ROOM
+from bot_test_filters import bound_filters
 
 
 # The rules every post is checked against before it goes up (Patrick, 22
@@ -69,6 +70,33 @@ STAFF_STEP = re.compile(
     r'|\badmin\b', re.I)
 
 
+# What a Main test task is made of (#8127): its numbered steps and a "What
+# should happen:" line, so a tester can tell a pass from a fail. A paragraph
+# after the first goes on only with a line of its own, the same lines
+# done-on-merge.yml and bot/pr_tasks.py read a block with (OWN there); a
+# "Release note:" line, a "Whose work:" line or a review or draft note is the
+# pull request's, never the post's. On 6 Dec 2026, of 263 Main posts up, 74
+# ended in a Release note block, 12 in Whose work or draft notes, and 22 had
+# no What should happen line, and every rule here passed them.
+RELEASE_NOTE_LINE = re.compile(r'(?im)^\s*Release note\s*:')
+WHOSE_WORK_LINE = re.compile(r'(?im)^\s*Whose work\s*:')
+OUTCOME_LINE = re.compile(r'(?im)^\s*What should happen\s*:')
+TASK_OWN_LINE = re.compile(r'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)')
+
+
+def _not_own(body):
+    """The first line of each paragraph after the first that is not the
+       test task's own (TASK_OWN_LINE), "Release note:" ones left out, since
+       their own rule names them."""
+    paras = re.split(r'\n[ \t]*\n', str(body or '').strip())
+    out = []
+    for p in paras[1:]:
+        first = p.strip().split('\n')[0]
+        if first and not TASK_OWN_LINE.match(first) and not RELEASE_NOTE_LINE.match(first):
+            out.append(first.strip())
+    return out
+
+
 def _steps(body):
     return [l for l in str(body or '').split('\n') if STEP_LINE.match(l)]
 
@@ -82,9 +110,22 @@ def task_server_line(issue, comments, url):
     return None
 
 
+# Two rules rest on something outside the issue's own comments: whether the
+# newest main Release carries the fix, and whether another issue's post holds
+# the title. The issue does not change when either does, so the forum pass
+# reads the refusal said for it (state['refused']) to know to look again
+# (#8128).
+NOT_IN_MAIN = ('Main test tasks: the fix commit is not in the latest main '
+               'release yet.')
+DUPLICATE_TITLE = ('Duplicates: another issue already has a post titled "%s" '
+                   'in this channel; one post per issue.')
+DUPLICATE_RULE = re.compile(r'^Duplicates: another issue already has a post '
+                            r'titled "(.*)" in this channel; one post per issue\.$')
+
+
 def post_problems(channel, title, body, *, server=None, issue=None,
                   merged_pr=False, has_task=False, fix_in_main=None,
-                  taken_titles=(), written=True):
+                  taken_titles=(), written=True, require_filters=False):
     """
     The rules the post breaks, in words for the issue comment; empty when
     it may go up. channel is 'dev', 'main' (#test-tasks) or 'known'. body is
@@ -118,8 +159,7 @@ def post_problems(channel, title, body, *, server=None, issue=None,
         out.append('Format: the title is %d characters; it may be %d at most.'
                    % (len(str(title)), POST_TITLE_ROOM))
     if str(title or '') in set(taken_titles):
-        out.append('Duplicates: another issue already has a post titled "%s" '
-                   'in this channel; one post per issue.' % title)
+        out.append(DUPLICATE_TITLE % title)
     if ISSUE_NUMBER.search(text) or LINK.search(text) or CODE.search(text):
         out.append('Format: the text has an issue number, a link or code; '
                    'posts carry none.')
@@ -156,6 +196,11 @@ def post_problems(channel, title, body, *, server=None, issue=None,
             out.append('Known issues: the issue has a "Test task:" comment.')
         return out
     want = 'Dev' if channel == 'dev' else 'Main'
+    try:
+        if bound_filters(text) is None and require_filters:
+            out.append('Add Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any, with values for this task.')
+    except ValueError as exc:
+        out.append(str(exc))
     if server != want:
         out.append('Format: the line under "Test task:" must be "Server: %s" '
                    'for this channel.' % want)
@@ -175,8 +220,25 @@ def post_problems(channel, title, body, *, server=None, issue=None,
                        'task, written once a main release carries the fix.')
     else:
         if fix_in_main is False:
-            out.append('Main test tasks: the fix commit is not in the latest '
-                       'main release yet.')
+            out.append(NOT_IN_MAIN)
+        outcome = OUTCOME_LINE.search(text)
+        if not outcome or not text[outcome.end():].strip():
+            out.append('Main test tasks: there is no "What should happen:" line '
+                       'saying what the tester sees, so nobody can tell a pass '
+                       'from a fail. Write one under the steps.')
+        if RELEASE_NOTE_LINE.search(text):
+            out.append('Main test tasks: the text has a "Release note:" line. The '
+                       'release note is the pull request\'s and the release\'s; '
+                       'the post is only the test task.')
+        notes = ([l.strip() for l in text.split('\n') if WHOSE_WORK_LINE.match(l)]
+                 + [l for l in _not_own(text) if not WHOSE_WORK_LINE.match(l)])
+        if notes:
+            out.append('Main test tasks: the text has lines that are not the test '
+                       'task\'s own, which testers should never see: '
+                       + ' / '.join(n[:80] for n in notes[:3])
+                       + '. A test task is its numbered steps and its What '
+                       'should happen line; Whose work lines and review or '
+                       'draft notes stay in the pull request.')
         staff = [s.strip() for s in steps if STAFF_STEP.search(s)]
         if staff:
             out.append('Main test tasks: these steps need staff or dev '
@@ -321,14 +383,15 @@ def latest_main_release(get):
     return None
 
 
-def fix_in_main(prs, commits, get=None):
+def fix_in_main(prs, commits, get=None, tag=None):
     """True when a fix commit of the issue (a merged pull request's merge
        commit, or a commit naming it) is in the newest main Release
        (latest_main_release), False when none is, None when that cannot be
-       read."""
+       read. tag is that Release when the caller has read it already, so
+       what it remembers a refusal against is the Release this checked."""
     get = get or _github_get
     try:
-        tag = latest_main_release(get)
+        tag = tag or latest_main_release(get)
         if not tag:
             return None
         shas = list(commits or [])

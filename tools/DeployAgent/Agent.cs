@@ -86,8 +86,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// the server build it goes onto (#5196). Writes the record on success.
     /// With after, the Release's steps after a deploy (its part "after",
     /// #5186) are read into it, for the Deployment to run once the Release is
-    /// in. Every line goes to log.</summary>
-    public async Task<Outcome> ApplyRelease(string env, string tag, string expectCommit, string workName, Action<string> logf, CancellationToken ct, bool botPass = false, Dictionary<string, byte[]>? after = null)
+    /// in. Every line goes to log, and what a game server's own log said to
+    /// quote (#5268).</summary>
+    public async Task<Outcome> ApplyRelease(string env, string tag, string expectCommit, string workName, Action<string> logf, Quote quote, CancellationToken ct, bool botPass = false, Dictionary<string, byte[]>? after = null)
     {
         if (Apps.ContainsKey(env)) return await ApplyAppRelease(env, tag, expectCommit, workName, logf, ct);
         if (!servers.TryGetValue(env, out var srv)) return new Outcome("failure", $"not applied: this agent does not look after {env}");
@@ -218,7 +219,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                             {
                                 return new Outcome("error", $"the Release commit's {ServerOrder.Record} could not be read: " + e.Message);
                             }
-                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf);
+                            // What the record's revision takes out (#4069): no file is no drop.
+                            byte[]? droppedDoc = null;
+                            try { droppedDoc = await gh.FileAt(ServerOrder.DroppedRecord, m.Commit, ct); }
+                            catch (GitHubException e) when (e.Status == 404) { }
+                            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+                            {
+                                return new Outcome("error", $"the Release commit's {ServerOrder.DroppedRecord} could not be read: " + e.Message);
+                            }
+                            var mayDrop = ServerOrder.MayDrop(droppedDoc, record);
+                            order = ServerOrder.Stage(srv.Env.Root, want, record, cfg.CollectionStore, Path.Combine(f.Dir, "order-stage"), [ServerPlugins.Content, ServerPlugins.Last], logf, mayDrop);
                             logf("load order: " + (order.Added.Count > 0 ? $"{string.Join(", ", order.Added)} added, " : "") + $"{order.Entries.Count} plugins, collection {record.Slug} revision {record.Revision}");
                             plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
                             foreach (var (at, path) in order.Files) plugins[at] = path;
@@ -241,7 +251,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             {
                 logf(swapZip == null ? "the bot pass first, on a throwaway copy of the server with this gamemode (#5196)"
                                      : "the bot pass first, on a throwaway copy of the server with this gamemode and the new server build (#5196)");
-                var bp = await (MakeBotPass?.Invoke(srv.Env) ?? new BotPass(srv.Env, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, ct, swapZip, workName, plugins, order?.Entries);
+                var bp = await (MakeBotPass?.Invoke(srv.Env) ?? new BotPass(srv.Env, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries);
                 if (bp.State != "success") return bp;
                 logf(bp.Summary);
             }
@@ -264,8 +274,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 voiceIn = "; voice runs it too";
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
-                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, ct, plugins: plugins)
-                : await srv.ApplyGamemode(f.Files, who, logf, ct);
+                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins)
+                : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");
             Records.Write(srv, new DeployRecord
@@ -325,6 +335,29 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         }
     }
 
+    /// <summary>What a deploy quotes from a game server's own log (#5268):
+    /// into quoted, under what it is and when, and only a line in the
+    /// deploy's log saying how many lines and where they are kept. The
+    /// deploy's log is served to anybody; a server's lines carry Discord ids,
+    /// character and game data, and addresses, so they stay where only the
+    /// gate reads them (Records.PublishQuotes, Get-Logs).</summary>
+    static Quote Quoter(string id, List<string> quoted, Action<string> logf) => (what, said) =>
+    {
+        if (said.Count == 0) return;
+        quoted.Add($"{DateTime.Now:h:mm:ss tt}  --- {what} ---");
+        foreach (var l in said) quoted.Add("  " + l);
+        logf($"{what}: {said.Count} line{(said.Count == 1 ? "" : "s")}, kept on the box in the server's {Records.PrivateDir} folder as {Records.QuotesName(id)}, not here (Get-Logs brings it)");
+    };
+
+    /// <summary>Writes what the deploy quoted before its log is published, so
+    /// a file that could not be written is said in that log.</summary>
+    void KeepQuotes(string env, string id, List<string> quoted, Action<string> logf)
+    {
+        if (quoted.Count == 0 || !servers.TryGetValue(env, out var srv)) return;
+        var why = Records.PublishQuotes(srv, id, quoted);
+        if (why != "") logf($"THE SERVER'S LINES NAMED ABOVE WERE NOT KEPT: {Records.QuotesName(id)} could not be written: {why}");
+    }
+
     /// <summary>Leaves a deploy's log where the outside can read it and hands
     /// back its address: a server's data folder, or an app's LogDir.</summary>
     string PublishLog(string env, string id, List<string> lines)
@@ -343,13 +376,16 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         var id = $"{tag}-{DateTime.Now:yyyyMMdd-HHmmss}";
         var lines = new List<string>();
         void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log(s); }
+        var quoted = new List<string>();
+        var quote = Quoter(id, quoted, Logf);
         Logf($"deploy agent {version} on {Host}: {tag} to {env}, by the deploy gate");
         // Main takes only a Deployment Patrick approved (#5181); putting main
         // back is promoting the Release before through promote-main.yml.
         var outc = servers.TryGetValue(env, out var s0) && s0.Env.Approved
             ? new Outcome("failure", $"not applied: {env} takes only a Deployment Patrick approved (promote-main.yml), never a tag by the gate")
-            : await ApplyRelease(env, tag, "", "tag-" + id, Logf, ct);
+            : await ApplyRelease(env, tag, "", "tag-" + id, Logf, quote, ct);
         Logf(outc.State.ToUpperInvariant() + ": " + outc.Summary);
+        KeepQuotes(env, id, quoted, Logf);
         var url = PublishLog(env, id, lines);
         if (url != "") log("the log: " + url);
         return outc;
@@ -498,6 +534,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         // Only the service builds content, through the gate; a single look
         // (once) leaves its Deployments to it.
         if (cfg.Environments[env].Kind == ContentBuild.Kind && Content == null) return;
+        if (cfg.Environments[env].Kind == ContentBuild.Kind) { await PassContent(env, ct); return; }
         var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 10, ct);
         if (deps.Count == 0) return;
         var newest = deps[0];
@@ -509,6 +546,29 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             log($"{env}: deployment {d.Id} is older than {newest.Id} and was never applied; marked inactive");
         }
         await Apply(env, newest, ct);
+    }
+
+    /// <summary>The content build's asks (#6879). The newest ask for main's
+    /// build stands for every older one, which are marked inactive: the gate
+    /// builds main as it is. Each ask for a queued merge is its own, since
+    /// each merge group waits on its own commit's build. The oldest ask left
+    /// unanswered is applied, one a pass.</summary>
+    async Task PassContent(string env, CancellationToken ct)
+    {
+        var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 15, ct);
+        var open = new List<Deployment>();
+        foreach (var d in deps) if ((await gh.Statuses(d.Id, ct)).Count == 0) open.Add(d);
+        if (open.Count == 0) return;
+        // Newest first, as GitHub lists them, answered or not.
+        var newestMain = deps.FirstOrDefault(d => !ContentBuild.IsQueued(d.Payload));
+        foreach (var d in open.Where(d => !ContentBuild.IsQueued(d.Payload) && d.Id != newestMain!.Id).ToList())
+        {
+            await gh.SetStatus(d.Id, "inactive", $"not applied: deployment {newestMain!.Id} came after it and builds main as it is", "", ct);
+            log($"{env}: deployment {d.Id} is older than {newestMain!.Id} and was never applied; marked inactive");
+            open.Remove(d);
+        }
+        if (open.Count == 0) return;
+        await Apply(env, open.OrderBy(d => d.Id).First(), ct);
     }
 
     /// <summary>Reads the payload a Deployment carries: the Release tag. GitHub
@@ -543,6 +603,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     {
         var lines = new List<string>();
         void Logf(string s) { lines.Add($"{DateTime.Now:h:mm:ss tt}  {s}"); log($"{env} deployment {d.Id}: {s}"); }
+        var quoted = new List<string>();
+        var quote = Quoter(d.Id.ToString(), quoted, Logf);
         Files.WriteWhole(StatePath(env), JsonSerializer.SerializeToUtf8Bytes(new Working(d.Id.ToString(), env, Records.UtcNow())));
         try
         {
@@ -572,7 +634,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                     else if (refused != "") outc = new Outcome("failure", "not applied: " + refused);
                     else
                     {
-                        outc = await ApplyRelease(env, tag, d.Sha, $"deployment-{d.Id}", Logf, ct, botPass: !approved, after: Gate != null && servers.ContainsKey(env) ? after : null);
+                        outc = await ApplyRelease(env, tag, d.Sha, $"deployment-{d.Id}", Logf, quote, ct, botPass: !approved, after: Gate != null && servers.ContainsKey(env) ? after : null);
                         if (outc.State == "success" && env == DevEnv && Gate != null) outc = await LoadOrder(env, d.Sha, outc, Logf, ct);
                         // The steps after a deploy (#5186) once the Release is
                         // wholly in, load order and all, before it is said.
@@ -587,6 +649,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 catch (Exception e) when (e is InvalidDataException or JsonException) { outc = new Outcome("failure", "not applied: " + e.Message); }
             }
             Logf(outc.State.ToUpperInvariant() + ": " + outc.Summary);
+            KeepQuotes(env, d.Id.ToString(), quoted, Logf);
             var url = PublishLog(env, d.Id.ToString(), lines);
             // What became of each step after the deploy, for after-deploy.yml,
             // which files the in-game checks and says a failed step on its issue.

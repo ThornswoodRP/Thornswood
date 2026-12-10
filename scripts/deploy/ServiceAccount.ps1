@@ -57,11 +57,26 @@
   one. -AsSystem on each installer registers the task as it was, SYSTEM and
   Highest, and is the way back.
 
-  Install-ThornswoodServer.ps1 runs on the box and carries a copy of these
-  functions (every file Publish-Server.ps1 sends is a recorded remote call);
-  the test fails when the copy differs. Install-Voice.ps1 and
-  Setup-Domain.ps1 run on this machine, so they send the functions as text
-  inside the script they run on the box (Get-ThornswoodServiceAccountScript).
+  WHO ELSE CARRIES THEM. Two scripts run on the box alone and carry a copy
+  of these functions between the lines "# ---- ServiceAccount.ps1 (copy)"
+  and "# ---- end ServiceAccount.ps1"; the test fails when a copy differs:
+      scripts\deploy\Install-ThornswoodServer.ps1
+      scripts\vps\vps-dev-instance.ps1
+  (every file Publish-Server.ps1 sends is a recorded remote call). Nine run
+  on this machine and send the functions as text inside the script they run
+  on the box (Get-ThornswoodServiceAccountScript):
+      scripts\deploy\Deploy-Docs.ps1
+      scripts\deploy\Install-AdminService.ps1
+      scripts\deploy\Install-Backup.ps1
+      scripts\deploy\Install-Bridge.ps1
+      scripts\deploy\Install-DeployAgent.ps1
+      scripts\deploy\Install-Mongo.ps1
+      scripts\deploy\Install-Tunnel.ps1
+      scripts\deploy\Install-Voice.ps1
+      scripts\deploy\Setup-Domain.ps1
+  So a change to a function here is made in both copies too; the senders
+  take it as it is. The test also fails when a script copies or sends the
+  functions and is not named here, or is named here and no longer does.
   scripts\tests\test-2578-service-principals.ps1 runs it on scratch folders, and
   tests\test-4077-service-owner.ps1 builds the launcher and runs it.
 #>
@@ -195,6 +210,29 @@ function Get-ThornswoodTaskSidFromName {
     $parts = @()
     for ($i = 0; $i -lt 20; $i += 4) { $parts += [BitConverter]::ToUInt32($h, $i) }
     return ('S-1-5-87-' + ($parts -join '-'))
+}
+
+# A task by its name in the root folder, as the object Get-ScheduledTask gives
+# and Set-ScheduledTask takes, or $null when there is no such task (#7849).
+# Not Get-ScheduledTask, which finds a task by walking every task the Task
+# Scheduler has: when another process deletes a task during that walk, the
+# walk fails with "The system cannot find the file specified" and a task that
+# is there reads as missing. Asking for the one instance by its key
+# (TaskName, TaskPath) walks nothing. Measured 30 Nov 2026 on windows-latest
+# beside 12 workers making and removing tasks: Get-ScheduledTask missed 1 to
+# 4 of 150, with or without -TaskPath; this missed 0 of 300, and its object
+# reads and updates the same. Any other error throws, so it is never read as
+# no task.
+function Get-ThornswoodTask {
+    param([string]$TaskName)
+    $key = New-CimInstance -ClassName MSFT_ScheduledTask -Namespace 'Root/Microsoft/Windows/TaskScheduler' -ClientOnly `
+        -Key TaskName, TaskPath -Property @{ TaskName = $TaskName; TaskPath = '\' }
+    try { return Get-CimInstance -InputObject $key -ErrorAction Stop }
+    catch {
+        # HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND): no task by that name.
+        if ([string]$_.Exception.MessageId -eq 'HRESULT 0x80070002' -or $_.FullyQualifiedErrorId -like 'HRESULT 0x80070002,*') { return $null }
+        throw
+    }
 }
 
 # thornswood-owner.exe (the header, WHO OWNS WHAT A SERVICE MAKES).
@@ -495,13 +533,14 @@ function Set-ThornswoodTaskOwner {
     $said = @()
     foreach ($r in @($Roots | Where-Object { $_ })) { $said += @(Repair-ThornswoodServiceOwner -Root $r -Sid $Sid) }
     if (-not $Launcher) { $Launcher = Install-ThornswoodOwnerLaunch }
-    $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop
+    $t = Get-ThornswoodTask $TaskName
+    if (-not $t) { throw ('there is no task called ' + $TaskName) }
     if (-not $Action) { $Action = @($t.Actions)[0] }
     $plain = Get-ThornswoodPlainAction $Action
     $owned = New-ThornswoodOwnedAction -Launcher $Launcher -Sid $Sid -Execute $plain.Execute -Argument $plain.Argument -WorkingDirectory $plain.WorkingDirectory
     $t.Actions = $owned
     $t | Set-ScheduledTask -ErrorAction Stop | Out-Null
-    $got = @((Get-ScheduledTask -TaskName $TaskName -ErrorAction Stop).Actions)[0]
+    $got = @((Get-ThornswoodTask $TaskName).Actions)[0]
     if ([string]$got.Execute -ne $Launcher -or [string]$got.Arguments -ne [string]$owned.Arguments) { throw ('the task''s action did not read back as the launcher: ' + $got.Execute) }
     $said += ('starts through ' + $Launcher + ', so what it makes is ' + $Sid + '''s')
     return $said
@@ -512,7 +551,7 @@ function Get-ThornswoodServiceAccountScript {
     $out = ''
     foreach ($n in 'New-ThornswoodServicePrincipal', 'Get-ThornswoodTaskSid', 'Get-ThornswoodServiceNeverReach',
                    'Test-ThornswoodServiceCannotReach', 'Set-ThornswoodServiceAcl', 'Grant-ThornswoodServiceFolder',
-                   'Get-ThornswoodTaskSidFromName', 'Get-ThornswoodOwnerLaunchSource', 'Install-ThornswoodOwnerLaunch',
+                   'Get-ThornswoodTaskSidFromName', 'Get-ThornswoodTask', 'Get-ThornswoodOwnerLaunchSource', 'Install-ThornswoodOwnerLaunch',
                    'New-ThornswoodOwnedAction', 'Get-ThornswoodPlainAction', 'Enable-ThornswoodRestorePrivilege',
                    'Get-ThornswoodServiceItemAcl', 'Repair-ThornswoodServiceOwner', 'Set-ThornswoodTaskOwner') {
         $out += 'function ' + $n + ' {' + (Get-Item ('function:' + $n)).ScriptBlock.ToString() + "}`r`n"

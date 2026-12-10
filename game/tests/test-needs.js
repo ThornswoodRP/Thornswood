@@ -52,6 +52,17 @@ function rig(startAt) {
   const g = {};
   const gone = {};
   const named = {};
+  // Whether two people are together is social's together() since #7348
+  // (#5046), which the bard's rest bonus asks; this rig runs the needs block
+  // alone. Every cell here is an interior, where together() is the same
+  // cell and nothing else, so that is what stands in for it. Without it the
+  // bonus asked nobody and S5 failed on main from 27 Nov 2026.
+  g.__thornswoodSocial = {
+    together: function (a, b) {
+      const x = Fake.get(a, 'worldOrCellDesc'), y = Fake.get(b, 'worldOrCellDesc');
+      return !!x && x === y;
+    }
+  };
   const Fake = {
     makeProperty: function () { },
     get: function (id, key) {
@@ -68,7 +79,7 @@ function rig(startAt) {
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    block + '\nreturn globalThis.__thornswoodNeeds;');
+    'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },

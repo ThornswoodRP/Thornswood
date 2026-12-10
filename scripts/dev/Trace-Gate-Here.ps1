@@ -5,7 +5,8 @@
 
 .DESCRIPTION
   .github\workflows\gate-map.yml traces the whole gate every night on
-  GitHub's hosted Windows runner, whose job runs as an administrator, so the
+  GitHub's hosted Windows runners, in shares since #8060, each running these
+  steps around its own part; each job runs as an administrator, so the
   ETW session can be started right there (Patrick's q-3114 option C: the
   trace is taken on the machine the gate runs on, which since #5119 is
   GitHub's runner). Each step is Trace-Gate-Box.ps1 with $TraceMode set
@@ -59,7 +60,7 @@ foreach ($k in $vars.Keys) {
     $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$vars[$k]))
     $pre += '$' + $k + " = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + $b64 + "'))`r`n"
 }
-$dir = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-trace-step-' + [Guid]::NewGuid().ToString('N'))
+$dir = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('thornswood-trace-step-' + [Guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $dir
 $script = Join-Path $dir ('Trace-Gate-Box-' + $Mode + '.ps1')
 try {

@@ -221,7 +221,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   // Take on, as K's button sends it: the form id from the crosshair, and the half.
   let lines = heard(srv.send(EORLUND, '/apprentice ' + hex(LINA) + ' platewright'));
   yes('C1: Take on sends the form id and the half, and the offer stands on her prompt (' + lines.join(' ') + ')',
-      /Asked Lina to be your apprentice in Platewright/.test(lines.join(' ')) &&
+      /Asked Stranger to be your apprentice in Platewright/.test(lines.join(' ')) &&
       !!srv.soc.standingOffer(202) && srv.soc.standingOffer(202).half === 'platewright');
   heard(srv.answer(LINA, '/yes'));
   yes('C1: she accepts on the prompt and both sides are recorded',
@@ -313,7 +313,7 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
   // Lines typed without the half or the id say where the buttons are.
   lines = heard(srv.send(HROKI, '/apprentice ' + hex(LINA)));
   yes('C7: a Master of two halves asked without the half is pointed at the prompt (' + lines.join(' ') + ')',
-      /could take Lina on in Hearthcook or Confectioner/.test(lines.join(' ')) && /press the key the prompt names/.test(lines.join(' ')));
+      /could take Stranger on in Hearthcook or Confectioner/.test(lines.join(' ')) && /press the key the prompt names/.test(lines.join(' ')));
   lines = heard(srv.send(LINA, '/apprentice'));
   yes('C7: and the line on its own points at K (' + lines.join(' ') + ')', /K lists all of it under Masters and apprentices/.test(lines.join(' ')));
 
@@ -336,6 +336,9 @@ person(BRYN, 'Bryn', 209, 'smith', 'edgewright');
       set: function (v) { n._text = String(v); n.children = []; }
     });
     n.appendChild = function (c) { n.children.push(c); return c; };
+    n.attrs = {};
+    n.setAttribute = function (k, v) { n.attrs[k] = String(v); };
+    n.removeAttribute = function (k) { delete n.attrs[k]; };
     n.querySelector = function (sel) { return (n._q && n._q[sel]) || node('div'); };
     return n;
   }

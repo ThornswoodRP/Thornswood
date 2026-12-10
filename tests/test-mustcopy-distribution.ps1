@@ -19,13 +19,16 @@
        inputs: the 67 Distribution rows marked V come out linked; the two
        recorded Distribution paths come out copied whether or not they are in
        the deployed set; other Data\Platform paths stay copied.
-    3. On this machine, where Profile\OwnGame\files.txt exists, the real
-       Distribution V rows are asked the same way, and there are as many as
-       THIRD-PARTY.md's Client Runtime section says the mod has.
+    3. On this machine, where Profile\OwnGame\files.txt exists, every real
+       Distribution V row is a file of the Client Runtime the collection
+       installs, each one that is not named (#4263), and there are as many
+       as THIRD-PARTY.md's Client Runtime section says the mod has. Text
+       only, so it runs before the compiler, on any machine. On Windows the
+       rows are then asked the same way as in 2.
 
   Read only apart from the compiled dll, under the temp folder and removed
-  once loaded. Off Windows, 2 and 3 say SKIP: the build's compiler is only
-  there.
+  once loaded. Off Windows, 2 and the asking in 3 say SKIP: the build's
+  compiler is only there.
 #>
 [CmdletBinding()]
 param(
@@ -158,6 +161,47 @@ foreach ($k in @($lifted.Keys)) {
     Yes "lifted $k from OwnGame.cs" ([bool]$lifted[$k])
 }
 if (@($lifted.Values | Where-Object { -not $_ }).Count -gt 0) { Done }
+
+# 3, the rows. This machine's files.txt, when present: its Distribution rows
+# from Vortex, by name and by count against the Client Runtime THIRD-PARTY.md
+# describes. Text only, so it runs on any machine and before the compiler.
+# Until #4263 it gave only the count, after the Windows-only part: a team
+# machine with 68 against 67 failed and nobody could tell which row was the
+# extra one. Client Runtime 1.0.0, which revisions 1 and 2 still install,
+# carries ___systemPolyfill.js under Distribution as well, which is one more.
+# A row is a Client Runtime file when the section names it, by its file name,
+# or is a CEF locale, which the section gives as CEF\locales\*.pak, as
+# tests\test-third-party.js reads it.
+$realDist = @()
+if (Test-Path -LiteralPath $FilesList) {
+    $rows = @(Get-Content -LiteralPath $FilesList | ForEach-Object {
+        $p = $_ -split '\|', 5
+        if ($p.Count -eq 5) {
+            [pscustomobject]@{ Kind = $p[0]; Origin = $p[1]; Rel = $p[4] }
+        }
+    })
+    $realDist = @($rows | Where-Object { $_.Rel -like 'Data\Platform\Distribution\*' -and $_.Origin -eq 'V' })
+    $notices = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\THIRD-PARTY.md'))
+    $at = $notices.IndexOf("`n## Thornswood Client Runtime")
+    $next = if ($at -ge 0) { $notices.IndexOf("`n## ", $at + 4) } else { -1 }
+    $section = if ($at -lt 0) { '' } elseif ($next -lt 0) { $notices.Substring($at) } else { $notices.Substring($at, $next - $at) }
+    Yes 'THIRD-PARTY.md has the Client Runtime section' ($section.Length -gt 0)
+    # What the version the collection installs carries: the section up to its
+    # part on an older version, which names ___systemPolyfill.js as 1.0.0's.
+    $older = $section.IndexOf("`n### Version ")
+    $current = if ($older -ge 0) { $section.Substring(0, $older) } else { $section }
+    $modCount = if ($current -match 'It is the largest thing somebody else wrote that Thornswood hands out: (\d+)\s+files,') { [int]$Matches[1] } else { -1 }
+    $notRuntime = @($realDist | Where-Object {
+        if ($_.Rel -match '\\CEF\\locales\\[^\\]+\.pak$') { -not $current.Contains('`CEF\locales\*.pak`') }
+        else { -not $current.Contains(($_.Rel -split '\\')[-1]) }
+    })
+    foreach ($n in $notRuntime) { Write-Host ('      not a Client Runtime file: ' + $n.Rel) }
+    Yes ("every Data\Platform\Distribution row from Vortex is a Client Runtime file ({0} is not)" -f $notRuntime.Count) ($notRuntime.Count -eq 0)
+    Yes ("this machine's files.txt has the Client Runtime's {0} Distribution rows from Vortex (has {1})" -f $modCount, $realDist.Count) ($modCount -gt 0 -and $realDist.Count -eq $modCount)
+} else {
+    Write-Host "SKIP  no files.txt at $FilesList (synthetic 67 still checked)"
+}
+
 if (-not $OnWindows) {
     Write-Host 'SKIP  2 and 3, MustCopy and its helpers compiled and asked: its compiler is the Roslyn csc that comes with Visual Studio''s Build Tools, which only Windows has'
     Done
@@ -246,36 +290,20 @@ if ($lifted.Contains('IsArchive')) {
     Yes 'one of Skyrim''s archives is not copied: Share decides' (-not $T::MustCopy('Data\Skyrim - Textures0.bsa', $deployed))
 }
 
-# Real files.txt when present.
-if (Test-Path -LiteralPath $FilesList) {
-    $rows = @(Get-Content -LiteralPath $FilesList | ForEach-Object {
-        $p = $_ -split '\|', 5
-        if ($p.Count -eq 5) {
-            [pscustomobject]@{ Kind = $p[0]; Origin = $p[1]; Rel = $p[4] }
-        }
-    })
-    $realDist = @($rows | Where-Object { $_.Rel -like 'Data\Platform\Distribution\*' -and $_.Origin -eq 'V' })
-    # As many as the Client Runtime the collection installs has, which
-    # THIRD-PARTY.md gives (tests\test-third-party.js holds it to the mod).
-    $notices = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\THIRD-PARTY.md'))
-    $modCount = if ($notices -match '(?s)## Thornswood Client Runtime.*?It is the largest thing somebody else wrote that Thornswood hands out: (\d+)\s+files,') { [int]$Matches[1] } else { -1 }
-    Yes ("this machine's files.txt has the Client Runtime's {0} Distribution rows from Vortex (has {1})" -f $modCount, $realDist.Count) ($modCount -gt 0 -and $realDist.Count -eq $modCount)
-    if ($realDist.Count -gt 0) {
-        $realDeployed = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
-        foreach ($r in $realDist) { [void]$realDeployed.Add($r.Rel) }
-        $realLinked = @($realDist | Where-Object { -not $T::MustCopy($_.Rel, $realDeployed) })
-        Yes ("and MustCopy links all {0} of them" -f $realDist.Count) ($realLinked.Count -eq $realDist.Count)
-        $realOther = @($rows | Where-Object {
-            $_.Rel -like 'Data\Platform\*' -and $_.Rel -notlike 'Data\Platform\Distribution\*'
-        } | Select-Object -First 20)
-        if ($realOther.Count -gt 0) {
-            $realOtherCopy = @($realOther | Where-Object { $T::MustCopy($_.Rel, $realDeployed) })
-            Yes ("and other Data\Platform rows on this machine stay copied ({0} of {1})" -f $realOtherCopy.Count, $realOther.Count) (
-                $realOtherCopy.Count -eq $realOther.Count)
-        }
+# The real Distribution rows, read above, asked the same way.
+if ($realDist.Count -gt 0) {
+    $realDeployed = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($r in $realDist) { [void]$realDeployed.Add($r.Rel) }
+    $realLinked = @($realDist | Where-Object { -not $T::MustCopy($_.Rel, $realDeployed) })
+    Yes ("and MustCopy links all {0} of them" -f $realDist.Count) ($realLinked.Count -eq $realDist.Count)
+    $realOther = @($rows | Where-Object {
+        $_.Rel -like 'Data\Platform\*' -and $_.Rel -notlike 'Data\Platform\Distribution\*'
+    } | Select-Object -First 20)
+    if ($realOther.Count -gt 0) {
+        $realOtherCopy = @($realOther | Where-Object { $T::MustCopy($_.Rel, $realDeployed) })
+        Yes ("and other Data\Platform rows on this machine stay copied ({0} of {1})" -f $realOtherCopy.Count, $realOther.Count) (
+            $realOtherCopy.Count -eq $realOther.Count)
     }
-} else {
-    Write-Host "SKIP  no files.txt at $FilesList (synthetic 67 still checked)"
 }
 
 Done

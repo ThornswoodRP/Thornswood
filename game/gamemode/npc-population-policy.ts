@@ -196,9 +196,14 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(!rule && id>=0xff000000) {
       const base=resolve(call('get',id,'baseDesc'),call);
       const saved=call('get',id,'thornswoodNpcHome');
-      const validHome=saved && Number.isInteger(saved.cell) && Array.isArray(saved.home) &&
+      // The home's cell is kept by its plugin, never the raw id (#6245).
+      let savedCell=0;
+      if(saved && typeof saved.cell==='string' && saved.cell.indexOf(':')>0) {
+        try {savedCell=resolve(saved.cell,call);} catch(error) {savedCell=0;}
+      }
+      const validHome=savedCell>0 && Array.isArray(saved.home) &&
         saved.home.length===3 && saved.home.every(Number.isFinite);
-      const anchor=validHome ? saved.home : state.pos,cell=validHome ? saved.cell : state.cellOrWorld;
+      const anchor=validHome ? saved.home : state.pos,cell=validHome ? savedCell : state.cellOrWorld;
       // A Thalmor patrol member (#1390): its road and slot decide, never a
       // habitat row or the spawn command's marker.
       const patrolMark=call('get',id,'thornswoodNpcPatrol');
@@ -241,7 +246,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         // A patrol member's home is always its road's point, so staff moving
         // a point moves the member's home at the next start.
         home=rule.patrol ? rule.row[3].slice() : validHome ? saved.home.slice() : state.pos.slice();
-        call('set',id,'thornswoodNpcHome',{home,cell:rule.cell,
+        call('set',id,'thornswoodNpcHome',{home,cell:call('getDescFromId',rule.cell),
           source:rule.commanded ? 'command' : rule.patrol ? rule.bucket : rule.row[0]});
         if(closed) return null;
         call('set',id,'spawnPoint',{cellOrWorldDesc:rule.row[2],pos:home,rot:[0,0,0]});
@@ -269,6 +274,17 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    // A coach driver sits on his carriage's seat, where each game's AI
+    // package sits him, and is never walked (#6620; carriages.ts says how the
+    // seat was read). One with no seat stops here, in the runtime's report.
+    if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
+      const seats=options && typeof options.seats==='function' ? options.seats() : null;
+      const seat=seats && seats[rule.row[0]];
+      if(!seat || seat.world!==rule.row[2] || !Array.isArray(seat.pos) || seat.pos.length!==3 ||
+          !seat.pos.every(Number.isFinite) || !Array.isArray(seat.rot) || !seat.rot.every(Number.isFinite))
+        throw new Error('Coach driver '+rule.row[0]+' has no seat in carriages.ts');
+      policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
+    }
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     if(rule.patrol) patrolSlots.set(rule.patrol,id);

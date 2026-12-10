@@ -38,6 +38,15 @@
 
   var ID = 'ts-journal';
   var data = null;
+  /*
+    The journals: what this person owns, what is shared with them and the
+    answer to their last save. The server sends them on a property of their
+    own (thornswoodSocialJournals) when they change or the panel opens, not
+    in the P and J panel it sends every time anything on it moves (#4485);
+    setJournals takes them. Until it has, they are read off the panel.
+  */
+  var journalData = null;
+  function jd() { return journalData || data; }
   var shown = false;
   var root = null;
   // JournalKey's name as bound, from the front (setKey); J on a fresh
@@ -145,7 +154,7 @@
     '#' + ID + ' .main{overflow:auto;padding:18px 24px;font-size:17px}',
     '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);display:flex;gap:10px;',
     '  align-items:center;font-size:13.5px;font-style:italic;color:rgba(217,207,180,.7)}',
-    '#' + ID + ' h3{margin:14px 0 7px;padding-bottom:6px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;',
+    '#' + ID + ' h3{margin:14px 0 7px;padding-bottom:6px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;',
     '  color:rgba(198,170,109,.85);font-weight:normal;border-bottom:1px solid rgba(198,170,109,.22)}',
     '#' + ID + ' h3:first-child{margin-top:0}',
     // The K panel's button at 11px rather than its 13px. Uppercase and spaced
@@ -163,9 +172,9 @@
     '  color:#f6e9c8;font-size:15px;letter-spacing:.02em;text-transform:none;white-space:normal}',
     '#' + ID + ' .item.sel{border-color:rgba(198,170,109,.55);background:rgba(120,94,44,.24);',
     '  box-shadow:inset 3px 0 0 0 #c6aa6d}',
-    '#' + ID + ' .item.go{text-align:center;font-size:11px;letter-spacing:.14em;text-transform:uppercase;',
+    '#' + ID + ' .item.go{text-align:center;font-size:12px;letter-spacing:.14em;text-transform:uppercase;',
     '  background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
-    '#' + ID + ' .item .c{float:right;color:rgba(217,207,180,.5);font-size:12px;font-style:italic}',
+    '#' + ID + ' .item .c{float:right;color:rgba(217,207,180,.7);font-size:12px;font-style:italic}',
     '#' + ID + ' button[data-page]{font-size:13.5px;letter-spacing:.02em;text-transform:none;color:#d9cfb4;',
     '  border-color:rgba(198,170,109,.30);background:rgba(0,0,0,.20)}',
     '#' + ID + ' button[data-page].go{border-color:#e9d19b;background:rgba(201,162,75,.20);color:#f6e9c8}',
@@ -178,9 +187,9 @@
     '#' + ID + ' textarea{min-height:300px;resize:vertical;line-height:1.55;font-size:15px}',
     '#' + ID + ' .bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}',
     '#' + ID + ' .bar .grow{flex:1}',
-    '#' + ID + ' .none{color:rgba(217,207,180,.6);font-style:italic;padding:8px 2px;line-height:1.55}',
+    '#' + ID + ' .none{color:rgba(217,207,180,.7);font-style:italic;padding:8px 2px;line-height:1.55}',
     '#' + ID + ' .read{white-space:pre-wrap;line-height:1.65;font-size:17px;color:#d9cfb4}',
-    '#' + ID + ' .from{color:rgba(217,207,180,.6);font-style:italic;font-size:12.5px;margin-bottom:10px}',
+    '#' + ID + ' .from{color:rgba(217,207,180,.7);font-style:italic;font-size:12.5px;margin-bottom:10px}',
     '#' + ID + ' .main b{font-weight:normal;font-size:16.5px;color:#f6e9c8}',
     // The K panel's scrollbars, the same rules scoped to this panel, so the
     // journal has them whether or not the K panel's page loaded first.
@@ -209,6 +218,9 @@
   var BASE_W = 1920, BASE_H = 1080, MAX_SCALE = 2.4;
 
   function scaleFor(w, h) {
+    // The one rule every panel scales by, with the text size (#4474), when
+    // the page has it; the journal's own otherwise.
+    if (window.thornswoodScale) { return window.thornswoodScale.scaleFor(w, h, 1040, 660); }
     var s = Math.min(w / BASE_W, h / BASE_H);
     if (!isFinite(s) || s < 1) { s = 1; }
     return Math.min(s, MAX_SCALE);
@@ -265,6 +277,7 @@
       var button = ev.target;
       if (!shown || !button || button.tagName !== 'BUTTON' ||
           (button.getAttribute('data-do') !== 'dropbook' && button.getAttribute('data-g') !== 'disband' &&
+           button.getAttribute('data-g') !== 'remove' &&
            button.id !== ID + '-discard') || (ev.key !== 'Enter' && ev.key !== ' ')) return;
       ev.preventDefault(); ev.stopPropagation();
       if (ev.repeat || destructiveHeld) return;
@@ -327,7 +340,7 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function books() { return (data && data.journals) || []; }
+  function books() { var d = jd(); return (d && d.journals) || []; }
   function bookOf(id) {
     var b = books();
     for (var i = 0; i < b.length; i++) { if (b[i].id === id) { return b[i]; } }
@@ -463,7 +476,7 @@
     }
     html += '<button class="item go" data-new="1" style="margin-top:8px">New journal</button>';
 
-    var shared = (data && data.shared) || [];
+    var shared = (jd() && jd().shared) || [];
     html += '<h3>Shared with you</h3>';
     if (!shared.length) {
       html += '<div class="none">Nothing. A page only shows here while the person who wrote it is online.</div>';
@@ -472,7 +485,7 @@
         html += '<button class="item' + (readingShared === j ? ' sel' : '') +
                 '" data-shared="' + j + '">' + esc(shared[j].title) +
                 '<span class="c">' + shared[j].pages.length + '</span>' +
-                '<div style="color:rgba(217,207,180,.6);font-size:12px;font-style:italic">from ' + esc(shared[j].from) + '</div></button>';
+                '<div style="color:rgba(217,207,180,.7);font-size:12px;font-style:italic">from ' + esc(shared[j].from) + '</div></button>';
       }
     }
     var group = data && data.group;
@@ -514,10 +527,10 @@
         }
         if (this.getAttribute('data-shared') !== null) {
           var index = Number(this.getAttribute('data-shared'));
-          var sharedSnapshot = JSON.stringify(((data && data.shared) || [])[index]);
+          var sharedSnapshot = JSON.stringify(((jd() && jd().shared) || [])[index]);
           leavePage(function () {
             readingShared = index; openBook = ''; openPage = ''; editing = false; openGroup = ''; draw();
-          }, function () { return sharedSnapshot !== undefined && JSON.stringify(((data && data.shared) || [])[index]) === sharedSnapshot; });
+          }, function () { return sharedSnapshot !== undefined && JSON.stringify(((jd() && jd().shared) || [])[index]) === sharedSnapshot; });
           return;
         }
         var bookId = this.getAttribute('data-book');
@@ -924,8 +937,14 @@
     }
     if (verb === 'remove') {
       var gone = gval('gwho');
-      if (!needGroupField('gwho', 'Name the person to remove.')) return;
-      net('/book member ' + book.id + ' remove | ' + gone);
+      if (!needGroupField('gwho', 'Name the person to remove.')) { resetDestructive(); return; }
+      confirmDestructive(this, function () {
+        var current = groupBook();
+        return current && current.id === book.id && current.invite && gval('gwho') === gone
+          ? { book: current, who: gone } : null;
+      }, 'remove "' + gone + '" from "' + book.name + '"', function () {
+        net('/book member ' + book.id + ' remove | ' + gone);
+      });
       return;
     }
     if (verb === 'give') {
@@ -949,7 +968,7 @@
     if (openGroup) { drawGroup(main); return; }
 
     if (readingShared >= 0) {
-      var sh = ((data && data.shared) || [])[readingShared];
+      var sh = ((jd() && jd().shared) || [])[readingShared];
       if (!sh) { put(main, '<div class="none">Gone.</div>'); return; }
       var out = '<div class="from">' + esc(sh.title) + ', from ' + esc(sh.from) +
                 (sh.whole ? ' (the whole journal)' : ' (shared pages)') + '</div>';
@@ -969,7 +988,7 @@
     }
 
     var friends = ((data && data.friends) || []).filter(function (f) { return true; });
-    var pick = '<select id="' + ID + '-who"><option value="">a friend...</option>';
+    var pick = '<select id="' + ID + '-who" aria-label="Friend to share with"><option value="">a friend...</option>';
     for (var f = 0; f < friends.length; f++) {
       var whoId = friends[f].p != null && friends[f].p !== '' ? String(friends[f].p) : friends[f].name;
       pick += '<option value="' + esc(whoId) + '">' + esc(friends[f].name) + '</option>';
@@ -1050,8 +1069,8 @@
   }
 
   function reconcileDraft() {
-    if (!pageDraft || !data) return;
-    var answer = data.journalSave;
+    if (!pageDraft || !jd()) return;
+    var answer = jd().journalSave;
     var book = bookOf(pageDraft.journalId), page = book && pageOf(book, pageDraft.pageId);
     if (answer && answer.status === 'saved' && answer.journalId === pageDraft.journalId &&
         answer.pageId === pageDraft.pageId && answer.title === pageDraft.title && answer.text === pageDraft.text &&
@@ -1191,6 +1210,7 @@
     toggle: toggle,
     isOpen: function () { return shown; },
     scaleFor: scaleFor,
+    fit: fit,
     /*
       JournalKey's name, as the front has it bound, so the key that opened
       this closes it wherever it is. A key the front has no name for (#57,
@@ -1215,31 +1235,39 @@
       if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
       draw();
     },
-    setData: function (d) {
-      resetDestructive();
-      var sourceWasMissing = draftSourceMissing();
-      data = d || null;
-      reconcileDraft();
-      // The new journal has arrived, so New answers the next press again.
-      if ((newAt || newQueued) && books().length !== newFrom) { newAt = 0; newFrom = -1; newQueued = false; }
-      /*
-        Redrawn on every push, and that is a real cost: typing into a page and
-        having a friend log in would otherwise rebuild the textarea under the
-        cursor. So a draw that would replace the text box leaves it alone
-        while it has focus.
-      */
-      if (!shown) { return; }
-      if (sourceWasMissing || draftSourceMissing()) { draw(); return; }
-      var el = document.activeElement;
-      if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
-      draw();
-    }
+    setData: function (d) { took(function () { data = d || null; }); },
+    // The journals, from their own property (#4485): see journalData.
+    setJournals: function (j) { took(function () { journalData = j || null; }); }
   };
+
+  // What setData and setJournals do once their part is in.
+  function took(put) {
+    resetDestructive();
+    var sourceWasMissing = draftSourceMissing();
+    put();
+    reconcileDraft();
+    // The new journal has arrived, so New answers the next press again.
+    if ((newAt || newQueued) && books().length !== newFrom) { newAt = 0; newFrom = -1; newQueued = false; }
+    /*
+      Redrawn on every push, and that is a real cost: typing into a page and
+      having a friend log in would otherwise rebuild the textarea under the
+      cursor. So a draw that would replace the text box leaves it alone
+      while it has focus.
+    */
+    if (!shown) { return; }
+    if (sourceWasMissing || draftSourceMissing()) { draw(); return; }
+    var el = document.activeElement;
+    if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
+    draw();
+  }
 
   build();
   // Owner updates can precede this asynchronously loaded script (#1275).
   if (window.thornswoodSocialView) {
     window.thornswoodJournal.setData(window.thornswoodSocialView);
+  }
+  if (window.thornswoodJournalView) {
+    window.thornswoodJournal.setJournals(window.thornswoodJournalView);
   }
   tell('ready');
 })();

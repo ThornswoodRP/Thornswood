@@ -222,6 +222,23 @@
     var me = lastWho[cfg.profileId];
     return !!(hushed[cfg.profileId] || (me && me.hush));
   }
+  /*
+    Whether my voice is going out (#4773): the one test the microphone and
+    its indicator both read. The indicator used to work it out on its own
+    rules, so while staff had you silenced, holding push to talk still
+    pulsed it as if you were heard, and with push to talk off it sat at
+    resting while the microphone was open.
+
+    In relay mode the launcher's word is that it is sending, which already
+    leaves out a silence (VoiceSession.MicLive). The key held here counts as
+    well, so the indicator lights the moment the key goes down instead of a
+    status line later, and the silence is checked on that half too.
+  */
+  function voiceOut() {
+    if (selfHushed()) return false;
+    if (inRelay()) return !!(relay.mic && (relay.talking || talking));
+    return !!mic && (cfg.pushToTalk ? talking : true);
+  }
   var conns = new Map();
   var waiting = null;
 
@@ -249,8 +266,12 @@
 
   // ------------------------------------------------------------- reporting --
   var lastReport = '';
+  /* One report is one line, in the plugin's log and in the console. Names
+     and errors in it come from the network, so a line break one carries is
+     taken out, and nothing from outside can start a line that reads as
+     this page's own (#6006). */
   function report(stage, detail) {
-    var line = stage + ' | ' + detail;
+    var line = String(stage + ' | ' + detail).replace(/\r/g, '').replace(/\n/g, '');
     if (line === lastReport) return;
     lastReport = line;
     try { window.skyrimPlatform.sendMessage('thornswood-voice', line); } catch (e) { }
@@ -298,7 +319,7 @@
       css.textContent = [
         '#thornswood-mic{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);',
         'z-index:2147483646;pointer-events:none;display:flex;flex-direction:column;',
-        'align-items:center;gap:3px;font:600 11px/1 "Segoe UI",system-ui,sans-serif;',
+        'align-items:center;gap:3px;font:600 12px/1 "Segoe UI",system-ui,sans-serif;',
         'letter-spacing:.14em;text-transform:uppercase;transition:opacity .18s ease}',
         '#thornswood-mic .tw-word{text-shadow:0 1px 3px rgba(0,0,0,.95)}',
         '#thornswood-mic svg{display:block;filter:drop-shadow(0 1px 3px rgba(0,0,0,.95))}',
@@ -339,12 +360,11 @@
     var b = micOverlay();
     if (!b) return;
 
-    var live, usable, silent = false;
+    var live = voiceOut(), usable, silent = false;
     if (inRelay()) {
       // The microphone is the launcher's. Asking this page whether it has one
       // is asking the wrong process, and the answer was always no.
       usable = !!relay.mic;
-      live = !!(relay.mic && (relay.talking || talking));
       /*
         MIC SILENT (#6470). The launcher has held the microphone open with
         push to talk down for five seconds and got nothing but digital
@@ -353,15 +373,21 @@
       */
       silent = usable && !!relay.silent;
     } else {
-      live = !!(mic && talking);
       usable = !!mic && !micError;
     }
+    // Silenced is its own state (#4773): the microphone itself tells a
+    // silenced person their voice is not going out. Nothing is sent, so
+    // whether the microphone hears anything does not matter then.
+    var silenced = usable && selfHushed();
+    if (silenced) { silent = false; }
 
-    var colour = silent ? '#d0703c'             // open, but nothing in it
+    var colour = silenced ? '#c0504d'           // staff have silenced you
+               : silent ? '#d0703c'             // open, but nothing in it
                : live ? modeOf(myMode).colour   // going out, at this distance
                : usable ? '#cdc6b8'        // ready, nothing being sent
                : '#8d857a';                // cannot speak at all
-    var word = silent ? 'MIC SILENT'
+    var word = silenced ? 'SILENCED'
+             : silent ? 'MIC SILENT'
              : usable ? modeOf(myMode).label.toUpperCase() : 'LISTENING ONLY';
 
     /*
@@ -413,10 +439,15 @@
   }
 
   // ------------------------------------------------------------- the mic ----
+  /*
+    Draws in relay mode too: a staff silence or its end arrives here, and the
+    indicator has to show it whoever holds the microphone.
+  */
   function applyMic() {
-    if (!mic || inRelay()) return;
-    var live = (cfg.pushToTalk ? talking : true) && !selfHushed();
-    mic.getAudioTracks().forEach(function (t) { t.enabled = live; });
+    if (mic && !inRelay()) {
+      var live = voiceOut();
+      mic.getAudioTracks().forEach(function (t) { t.enabled = live; });
+    }
     draw();
   }
 
@@ -912,6 +943,23 @@
     draw();
   }
 
+  /*
+    A PAIR THAT CANNOT CONNECT SAYS SO (#4639). When ICE has failed again
+    after its restart, no route between the two computers works, and voice
+    between them never will this session. That used to go only to the
+    plugin's log, so in the game both people simply never heard each other
+    and neither knew why. Each side's own ICE fails, so each side tells its
+    own person, once for that connection, in the chat they read.
+  */
+  function tellCannotHear(rec) {
+    if (rec.toldCannotHear) return;
+    rec.toldCannotHear = true;
+    var c = window.thornswoodChat;
+    if (!c || typeof c.add !== 'function') return;
+    c.add([{ text: 'You and ' + (rec.name || 'somebody near you') + ' can\'t hear each other. Voice found no way ' +
+                   'between your two computers. Text chat still reaches them.', color: '#c98b6b' }], 'plain');
+  }
+
   function open(id, info, initiator) {
     // No connection is built unless this page is the one playing the audio.
     // In relay mode the launcher is, and with no audio context there is
@@ -978,6 +1026,7 @@
         report('peer', (rec.name || id) +
                ' ice failed twice. STUN is not enough for this pair, ' +
                'which needs a TURN relay.');
+        tellCannotHear(rec);
         return;
       }
       rec.restarts++;
@@ -986,8 +1035,13 @@
     };
 
     pc.ontrack = function (e) {
+      // A second track for the same person (a renegotiation) replaces the
+      // first, and the first comes out of the graph rather than staying
+      // wired to the panner with nothing holding it (#4782).
+      unplug(rec);
       var src = ctx.createMediaStreamSource(e.streams[0]);
       src.connect(panner);
+      rec.src = src;
       // Chromium will not pump a WebRTC stream through WebAudio unless the
       // stream is also attached to a media element. It is muted: the audible
       // path is the panner.
@@ -1043,20 +1097,44 @@
     */
     if (!rec) return;
 
-    // Glare. Two offers crossed in flight, so somebody has to give way.
-    var collision = m.sdp.type === 'offer' &&
-                    (rec.makingOffer || rec.pc.signalingState !== 'stable');
+    /*
+      Glare. Two offers crossed in flight, so somebody has to give way.
+
+      An offer is only a collision when this side has an offer of its own
+      out. While the answer to that offer is still being applied, the state
+      reads have-local-offer, but this side's offer is already settled: the
+      next offer from the other side came after their answer, and it is the
+      next negotiation, not a crossed one (#4639). It used to be taken for
+      glare there, and the impolite side ignored it, so the polite side sat
+      on its offer for good: its microphone never reached this side, and it
+      could not negotiate again. In a room of twelve whose microphones all
+      open after the room is up, every polite side answers and offers again
+      in the same moment: tests/test-4639-voice-pairs.js left a pair that
+      way in 7 rooms of 40 on this code before. The standard rule (perfect
+      negotiation) counts the answer being applied as stable, and the
+      browser applies the two in the order they came.
+    */
+    var ready = !rec.makingOffer && (rec.pc.signalingState === 'stable' || rec.applyingAnswer);
+    var collision = m.sdp.type === 'offer' && !ready;
     if (collision && !rec.polite) {
       return;
     }
 
+    // Settled whichever way the browser takes the answer.
+    var answer = m.sdp.type === 'answer';
+    if (answer) rec.applyingAnswer = true;
+    var applied = function () { if (answer) rec.applyingAnswer = false; };
     rec.pc.setRemoteDescription(m.sdp).then(function () {
+      applied();
       rec.haveRemote = true;
       flushIce(rec);
       if (m.sdp.type !== 'offer') return null;
       return rec.pc.setLocalDescription().then(function () {
         post({ t: 'sdp', to: m.from, sdp: rec.pc.localDescription });
       });
+    }, function (e) {
+      applied();
+      throw e;
     }).catch(function (e) {
       report('peer', (rec.name || m.from) + ' sdp failed: ' + e);
     });
@@ -1091,11 +1169,31 @@
     rec.pc.addIceCandidate(m.candidate).catch(function () { });
   }
 
+  /* A person's incoming stream, out of the audio graph: the source node and
+     the muted element that keeps Chromium pumping it. disconnect() with no
+     argument, pause() and close() do not throw, so nothing here is caught. */
+  function unplug(rec) {
+    if (rec.src) rec.src.disconnect();
+    rec.src = null;
+    if (rec.el) { rec.el.pause(); rec.el.srcObject = null; }
+    rec.el = null;
+  }
+
+  /*
+    Everything open() built for a person comes down here, the audio nodes
+    too. Closing the connection ends the stream but leaves the source, the
+    panner and the gain wired to the speakers, and the audio thread went on
+    running every one of them for the rest of the session: one set for each
+    person who left, each roster blip, and each time the chat socket dropped
+    and the whole mesh was rebuilt (#4782).
+  */
   function drop(id) {
     var rec = conns.get(id);
     if (!rec) return;
-    try { rec.pc.close(); } catch (e) { }
-    try { if (rec.el) { rec.el.pause(); rec.el.srcObject = null; } } catch (e) { }
+    rec.pc.close();
+    unplug(rec);
+    rec.panner.disconnect();
+    rec.gain.disconnect();
     conns.delete(id);
     draw();
   }
@@ -1110,18 +1208,22 @@
      fields that changed (#5358; a row new to this person comes whole), and
      the ids in gone are nobody this person can hear any more. A copy is
      made, never the held row changed in place, since the chat's kept view
-     may hold the same object. */
+     may hold the same object.
+     The table is keyed by profile id (viewsOf in voice/voice-server.js), so
+     each key is read as that number and a key that is not one names nobody.
+     The copy has no prototype, so a field the message names __proto__ is
+     only a field on it. A name from the message is never written onto the
+     table (#6006). */
   function applyMoved(table, m) {
     var who = m.who || {};
     for (var k in who) {
       if (!Object.prototype.hasOwnProperty.call(who, k)) { continue; }
-      var was = table[k], row = {}, f;
-      if (was) { for (f in was) { if (Object.prototype.hasOwnProperty.call(was, f)) { row[f] = was[f]; } } }
-      for (f in who[k]) { if (Object.prototype.hasOwnProperty.call(who[k], f)) { row[f] = who[k][f]; } }
-      table[k] = row;
+      var id = Number(k);
+      if (!id) { continue; }
+      table[id] = Object.assign(Object.create(null), table[id], who[k]);
     }
     var gone = m.gone || [];
-    for (var i = 0; i < gone.length; i++) { delete table[gone[i]]; }
+    for (var i = 0; i < gone.length; i++) { delete table[Number(gone[i])]; }
   }
 
   /*

@@ -60,6 +60,20 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'Run-RealClient.ps1 drives the real game, so it runs on Windows only.' }
 
+# Not from inside an app package's container (#5197). There a folder the
+# launcher moves under %LOCALAPPDATA% goes to that package's own store and
+# the real one stays, so Play cannot point Skyrim's folders at the build and
+# stops on "Could not redirect ... a folder is there again" (One, 26 and 27
+# Nov, runs started from the Claude app's Remote Control). Patrick chose on
+# 27 Nov that runs on One go only through the scheduled task, which runs
+# outside any app by design (q-5197-sandbox-exit, B).
+. (Join-Path $PSScriptRoot 'Get-AppContainerStore.ps1')
+$container = Get-AppContainerStore
+if ($container) {
+    throw ("This run is inside the app container of $container, where Windows keeps a folder moved under AppData\Local in that app's own store, so the launcher could not point Skyrim's folders at the build. " +
+           "Runs go through the scheduled task 'Thornswood real game run': scripts\dev\Watch-RealClient.ps1 -Now [-Steps <file>] asks it for one from here.")
+}
+
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $where = Join-Path $repoRoot 'scripts\release\Where.ps1'
 if (-not $Root) { $Root = & $where Install }
@@ -284,6 +298,20 @@ namespace ThornswoodRealClient {
       return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
     }
 
+    // One input for an explicit local trace. A turn is horizontal relative motion.
+    public static uint SendCameraInput(int delta, bool turn) {
+      INPUT[] i = new INPUT[1];
+      i[0].type = 0;
+      if (turn) {
+        i[0].u.mi.dx = delta;
+        i[0].u.mi.dwFlags = 0x0001; // MOUSEEVENTF_MOVE
+      } else {
+        i[0].u.mi.mouseData = unchecked((uint)delta);
+        i[0].u.mi.dwFlags = 0x0800; // MOUSEEVENTF_WHEEL
+      }
+      return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
+    }
+
     // The game window's picture, the game and our page over it. PrintWindow
     // with PW_RENDERFULLCONTENT asks the window for its own frame, which
     // works for a DirectX window behind another one; the screen is copied
@@ -394,9 +422,48 @@ function Invoke-GameKey([IntPtr]$handle, $code, [int]$holdMs = 120, $with = @())
     return @{ ok = $true; note = "$what, held $holdMs ms, key-up; game window focused" }
 }
 
+function Invoke-GameCameraInput([IntPtr]$handle, [string]$kind, $delta) {
+    $bound = switch -CaseSensitive ($kind) { 'wheel' { 120 }; 'turn' { 96 }; default { 0 } }
+    $amount = 0
+    if (!$bound -or -not [int]::TryParse([string]$delta, [Globalization.NumberStyles]::Integer, [Globalization.CultureInfo]::InvariantCulture, [ref]$amount) -or
+        ($amount -ne $bound -and $amount -ne -$bound)) {
+        return @{ ok = $false; note = 'unsupported camera input or signed delta' }
+    }
+    if ($handle -eq [IntPtr]::Zero) { return @{ ok = $false; note = 'no game window' } }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle -and
+        -not [ThornswoodRealClient.Win]::SetForegroundWindow($handle)) {
+        return @{ ok = $false; note = 'Windows refused game focus; no mouse input sent' }
+    }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+        return @{ ok = $false; note = 'the game window is not in front; no mouse input sent' }
+    }
+    try { $sent = [ThornswoodRealClient.Win]::SendCameraInput($amount, ($kind -ceq 'turn')) }
+    catch { return @{ ok = $false; note = 'the mouse input failed' } }
+    if ($sent -ne 1) { return @{ ok = $false; note = 'SendInput did not accept one mouse event' } }
+    if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
+        return @{ ok = $false; note = 'the game window lost focus during mouse input' }
+    }
+    return @{ ok = $true; note = 'one mouse event accepted by Windows; game handling is unconfirmed' }
+}
+
+function Test-CameraInputRequest($request, [string]$runId, [array]$plans, [Collections.Generic.HashSet[int]]$used) {
+    $i = 0
+    if ($request.do -cnotin @('turn','wheel') -or $request.run -cne $runId -or
+        -not [int]::TryParse([string]$request.i, [ref]$i) -or $i -lt 0 -or $i -ge $plans.Count) { return $false }
+    $plan = $plans[$i]
+    $bound = if ($request.do -ceq 'turn') { 96 } else { 120 }
+    return ($plan.do -ceq $request.do -and $plan.cameraTrace -eq $true -and
+        ($plan.delta -ceq $bound -or $plan.delta -ceq -$bound) -and
+        $plan.delta -ceq $request.arg -and $used.Count -lt 8 -and $used.Add($i))
+}
+
 # ---------------------------------------------------------------- the run --
 $stepsJson = Get-Content -LiteralPath $Steps -Raw | ConvertFrom-Json
+if ($Publish -and @($stepsJson.steps | Where-Object { $_.cameraTrace -eq $true }).Count) {
+    throw 'Camera trace stays local; -Publish cannot be used with cameraTrace steps.'
+}
 $run = [ordered]@{ id = $runId; steps = $stepsJson.steps }
+$cameraInputRequests = [Collections.Generic.HashSet[int]]::new()
 foreach ($f in @($resultsFile, $ackFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
 [IO.File]::WriteAllText($runFile, ($run | ConvertTo-Json -Depth 8))
 [IO.File]::WriteAllText($ackFile, '0')
@@ -517,6 +584,51 @@ try {
             '"' + $_.Current.Name + '" (' + $_.Current.ClassName + ', ' + $_.Current.NativeWindowHandle + ')'
         }) -join '; '
     }
+    # A steps file with "scanShot": true asks for a picture of the
+    # Diagnostics page after a Scan, before Play (the wipe news, 29 Nov): the
+    # Diagnostics button, then Scan, then the shot once the launcher writes
+    # "Scan finished." to its log, which it does after painting the card. A
+    # picture that cannot be taken is said and the run goes on to Play.
+    $scanShot = ($stepsJson.PSObject.Properties.Name -contains 'scanShot') -and ($stepsJson.scanShot -eq $true)
+    function Invoke-LauncherButton($win, [string]$id) {
+        $c = New-Object System.Windows.Automation.PropertyCondition ($ae::AutomationIdProperty, $id)
+        $e = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $c)
+        if (-not $e) { return "no $id in the window" }
+        if (-not $e.Current.IsEnabled) { return "$id is not pressable" }
+        $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        return ''
+    }
+    function Save-ScanShot($h) {
+        $win = $ae::FromHandle($h)
+        $why = Invoke-LauncherButton $win 'NavDiag'
+        if ($why) { return $why }
+        [void](Read-LauncherLines)
+        $scanDeadline = (Get-Date).AddSeconds(30)
+        while ($true) {
+            $why = Invoke-LauncherButton $win 'BtnScan'
+            if (-not $why) { break }
+            if ((Get-Date) -gt $scanDeadline) { return $why + ' after 30 s on the Diagnostics page' }
+            Start-Sleep -Milliseconds 500
+        }
+        Say 'Pressed Scan on the Diagnostics page'
+        $scanDeadline = (Get-Date).AddMinutes(5)
+        $line = ''
+        while (-not $line) {
+            if ((Get-Date) -gt $scanDeadline) { return 'no "Scan finished." line in launcher.log in 5 minutes' }
+            $line = @(Read-LauncherLines | Where-Object { $_ -match 'Scan finished\.' }) | Select-Object -First 1
+            if (-not $line) { Start-Sleep -Milliseconds 500 }
+        }
+        Say ('The launcher wrote: ' + ($line -replace $launcherStamp, ''))
+        # The card is painted before that line is written; the window draws
+        # it on its next frame.
+        Start-Sleep -Milliseconds 1000
+        $how = [ThornswoodRealClient.Win]::Shot($h, (Join-Path $Out 'launcher-scan.png'))
+        Say "shot launcher-scan ($how)"
+        $why = Invoke-LauncherButton $win 'NavPlay'
+        if ($why) { return $why + ', after the shot' }
+        return ''
+    }
+    $scanShotDone = -not $scanShot
     while (-not $pressed) {
         if ((Get-Date) -gt $deadline) {
             # A fresh read of the process, not a refresh of the one followed:
@@ -564,6 +676,12 @@ try {
         $state = Get-PlayState $h $btn
         if ($state -ne $sawPlay) { Say ('Launcher ' + $launcher.Id + ': ' + $state); $sawPlay = $state }
         if ($h -ne [IntPtr]::Zero) {
+            if ($btn -and $btn.Current.IsEnabled -and -not $scanShotDone) {
+                $scanShotDone = $true
+                $why = Save-ScanShot $h
+                if ($why) { Say "No Scan picture: $why" }
+                continue
+            }
             if ($btn -and $btn.Current.IsEnabled) {
                 $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
                 $pressed = $true
@@ -624,6 +742,14 @@ try {
                         $reply.ok = $delivery.ok
                         $reply.note = $delivery.note
                         Say "key $(($o.arg | ConvertTo-Json -Compress)): $($delivery.note) (ok=$($delivery.ok))"
+                    } elseif ($o.do -cin @('turn','wheel')) {
+                        $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
+                        if (Test-CameraInputRequest $o $runId $stepsJson.steps $cameraInputRequests) {
+                            $delivery = Invoke-GameCameraInput $handle $o.do $o.arg
+                        } else { $delivery = @{ ok = $false; note = 'camera input request does not match an unused opted-in plan step' } }
+                        $reply.ok = $delivery.ok
+                        $reply.note = $delivery.note
+                        Say "camera $($o.do) $($o.arg): $($delivery.note) (ok=$($delivery.ok))"
                     } elseif ($o.do -eq 'end') { $ended = $true }
                     [IO.File]::WriteAllText($ackFile, ($reply | ConvertTo-Json -Compress))
                 }

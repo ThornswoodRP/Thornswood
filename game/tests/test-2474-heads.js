@@ -62,11 +62,32 @@ function constLine(src, name) {
 
   const handlers = [];
   const calls = [];
+  const rendered = new Map();
+  const positions = new Map();
+  const sizes = new Map();
+  const numberWrites = [];
+  let nextTextId = 100;
   const store = {};
   const g = {};
   const sp = {
     storage: store,
     setTextColor: function (id, c) { calls.push([id, c.join(',')]); },
+    getTextPos: id => positions.get(id),
+    getTextSize: id => sizes.get(id) ?? 0.5,
+    createText(x, y, text, color) {
+      const id = nextTextId++;
+      rendered.set(id, { x, y, text, color });
+      return id;
+    },
+    setTextSize(id, size) {
+      numberWrites.push('size');
+      rendered.get(id).size = size;
+    },
+    setTextPos(id, x, y) {
+      numberWrites.push('position');
+      Object.assign(rendered.get(id), { x, y });
+    },
+    destroyText(id) { rendered.delete(id); },
     on: function (ev, fn) { if (ev === 'update') { handlers.push(fn); } }
   };
   const lines = [];
@@ -144,6 +165,54 @@ function constLine(src, name) {
   yes('and turning it off gives each its own colour back',
       calls.some(c => c[0] === 14 && c[1] === green) && calls.some(c => c[0] === 6 && c[1] === white));
   yes('the colours are said in the log, for the next session to read', lines.some(l => /^name tags: /.test(l)));
+
+  const bjornHex = BJORN.toString(16);
+  near[bjornHex] = { n: 'Stranger', p: 123456789 };
+  positions.set(6, [200, 150]);
+  frame();
+  const [firstNumberId, firstNumber] = [...rendered][0] || [];
+  yes('a stranger shows the smaller muted character number below the name',
+      firstNumber?.text === '#123456789' && firstNumber.y > 150 && firstNumber.size < 0.5 &&
+      firstNumber.color.slice(0, 3).every(value => value > 0.5 && value < 1));
+  const nearSize = firstNumber.size;
+  const nearGap = firstNumber.y - 150;
+  sizes.set(6, 0.375);
+  frame();
+  yes('the number follows the parent size and stays closer below the shrinking name',
+      rendered.get(firstNumberId)?.size === nearSize * 0.75 &&
+      rendered.get(firstNumberId)?.y - 150 < nearGap && rendered.size === 1);
+  const scaledY = rendered.get(firstNumberId).y;
+  numberWrites.length = 0;
+  frame();
+  yes('an unchanged name position and scale do not rewrite the number', numberWrites.length === 0);
+  positions.set(6, [236, 201]);
+  frame();
+  yes('the same scaled number follows the moving name with the smaller gap',
+      numberWrites.join() === 'position' && rendered.get(firstNumberId)?.x === 236 &&
+      rendered.get(firstNumberId)?.y - 201 === scaledY - 150);
+  positions.set(6, [200, 150]);
+  sizes.set(6, 0.5);
+  frame();
+  yes('approaching again restores the original size and gap on the same number',
+      rendered.get(firstNumberId)?.size === nearSize && rendered.get(firstNumberId)?.y - 150 === nearGap);
+  near[bjornHex].n = 'Bjorn';
+  positions.set(6, [240, 220]);
+  frame();
+  yes('the revealed name keeps the same number and follows the parent',
+      rendered.get(firstNumberId)?.x === 240 && rendered.get(firstNumberId)?.y > 220 &&
+      rendered.size === 1);
+  near[bjornHex].h = 1;
+  frame();
+  yes('hiding the name removes the number', rendered.size === 0);
+  delete near[bjornHex].h;
+  store.idTextNickname[BJORN] = 16;
+  positions.set(16, [300, 250]);
+  frame();
+  yes('a new nameplate creates one matching number', rendered.size === 1 &&
+      [...rendered.values()][0]?.text === '#123456789');
+  store.idTextNickname = null;
+  frame();
+  yes('switching away or clearing the nameplate map leaves no orphan numbers', rendered.size === 0);
 }
 
 // ---------------------------------------------------------- the server's id
@@ -214,7 +283,8 @@ function constLine(src, name) {
   yes('no mode is the party\'s green, which is the name\'s alone',
       ['whisper', 'local', 'yell'].every(k => marks[k].join(',') !== eval(PARTY).join(',')));
   yes('the microphone takes the mode\'s colour while you speak',
-      /var colour = live \? modeOf\(myMode\)\.colour/.test(voice));
+      // After the states that override it (a silence #4773, a silent microphone #6470).
+      /var colour = [^;]*\blive \? modeOf\(myMode\)\.colour/.test(voice));
 
   // Live: the page sends the list on every position tick, and only people
   // inside the distance of the mode they speak in.

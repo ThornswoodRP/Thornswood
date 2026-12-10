@@ -19,23 +19,23 @@
 //     a novice: creditWork is the only road to rankUp.
 //
 // So the runtime line is the discriminator. Above it something was made from
-// nothing and the BENCH says which trade. Below it the item already existed,
-// which is tempering, and this gate has no business in it.
+// nothing and the BENCH says which trade. Below it the item already existed.
 //
-// BELOW THE LINE WAS A DOOR ROUND THE WHOLE CRAFT GATE (To Do 347g). A craft
-// whose list of inputs matched no recipe exactly came below the line and was
-// allowed with no race, profession or rank asked. On 23 September a Riekling
-// helmet arrived that way listing thirteen entries. So at any bench but the two
-// tempering benches, an item a recipe row makes now goes to the real
-// craftAnswer, and S9 to S16 below drive it beside the real function, with the
-// helmet's own row out of the generated table. An item no row makes, and a
-// bench nobody has classified, are still let through.
+// BELOW THE LINE WAS A DOOR ROUND THE WHOLE CRAFT GATE (To Do 347g, #4695).
+// A craft whose list of inputs matched no recipe exactly came below the line
+// and was allowed, at first with nobody asked, then when any recipe row for
+// the item let the person make it, and always for an item no row makes. A
+// changed client could list one ingot and name gold coins. Below the line,
+// with no effects named, a craft matches no recipe and makes nothing for
+// anybody: S9 to S11 drive a short input list and gold. The woodworking bench
+// and the kiln came this way honestly until the engine matched a bench's own
+// keyword (#8097, fork #259).
 //
-// A TEMPER IS REFUSED NOW (#1384). Tempering is cut and a piece is mended
+// A TEMPER IS REFUSED (#1384). Tempering is cut and a piece is mended
 // with a kit (docs/systems/durability.md), so a craft at the sharpening wheel
 // or the armour table is refused to everybody, points at the kit in the
 // inventory and never at a command (no chat commands for what people do,
-// Patrick, 4 October), and is not credited. S9 and S16 drive it.
+// Patrick, 4 October), and is not credited. S12 drives it.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
@@ -58,6 +58,15 @@ const b = a < 0 ? -1 : src.indexOf(END, a);
 const block = (a >= 0 && b >= 0) ? src.slice(a, b + END.length) : null;
 
 yes('the recipeless gate is in the gamemode', block !== null);
+
+// What splits made-from-nothing from the rest, and the line a craft that
+// matches no recipe is refused with (#4695), cut out as they are.
+const mfnAt = src.indexOf('function madeFromNothing(craftedItemBaseId, effects) {');
+const MADE_FROM_NOTHING = mfnAt < 0 ? '' : src.slice(mfnAt, src.indexOf('\n}\n', mfnAt) + 3);
+const noMatchM = /^const NO_RECIPE_MATCHED = '([^']*)' \+\s*'([^']*)';$/m.exec(src);
+const NO_MATCH = noMatchM ? noMatchM[1] + noMatchM[2] : null;
+const NO_MATCH_LINE = noMatchM ? noMatchM[0] : '';
+yes('madeFromNothing is in the gamemode', MADE_FROM_NOTHING.length > 0);
 
 // The one sentence somebody with no profession hears at any bench (#1037).
 const noProfM = /^const NO_PROFESSION_AT_A_BENCH = '([^']*)';$/m.exec(src);
@@ -174,8 +183,8 @@ function context(opts) {
   const fn = new Function(
     'globalThis', 'log', 'notify', 'say', 'mp', 'idOf', 'Number',
     'RECIPES_BY_ID', 'BENCH_BY_BASE', 'RANK_LADDER', 'NO_PROFESSION_AT_A_BENCH', 'raceOf',
-    'creditWork', 'holdsPerk', 'toolGate', 'wearTool', 'toolFor', 'benchToolKey',
-    GATE + '\n' + block +
+    'creditWork', 'holdsPerk', 'toolGate', 'wearTool', 'toolFor', 'benchToolKey', 'listAnswer',
+    GATE + '\n' + MADE_FROM_NOTHING + '\n' + NO_MATCH_LINE + '\n' + block +
     '\nreturn { recipelessCraft: recipelessCraft, craftAnswer: craftAnswer };');
 
   const character = opts.noCharacter ? null : {
@@ -227,14 +236,16 @@ function context(opts) {
     function () { return false; },
     // The trade's tool is held (#3162); game/tests/test-3162-bench-tools.js asks the refusal.
     function () { return null; }, function () { return null; }, function () { return { name: 'tool' }; },
-    function () { return ''; });
+    function () { return ''; },
+    // The lists' own answers are test-1389-lists.js; here every effect is listed.
+    function () { return {}; });
   return { api: api, said: said, spoken: spoken, logs: logs, credited: credited, told: told };
 }
 
 /** Drive the real function. */
 function run(opts) {
   const c = context(opts);
-  const out = c.api.recipelessCraft(ACTOR, opts.made, 0x1234);
+  const out = c.api.recipelessCraft(ACTOR, opts.made, 0x1234, opts.effects, opts.inputs);
   return { refused: out === false, said: c.said, spoken: c.spoken, logs: c.logs,
            credited: c.credited, told: c.told };
 }
@@ -280,17 +291,14 @@ if (block !== null) {
   }
 
   // S4: TEMPERING. The item already existed, so the id is below the runtime
-  //     line and this gate has no business in it. A smith must not be refused
-  //     at a grindstone, which is what deciding on the output type did.
+  //     line and it never reaches the trade questions above: a smith at a
+  //     grindstone is not told the bench is an alchemist's. It is refused,
+  //     with the kit's line (#1384), in S12.
   {
-    const r = run({ made: TEMPERED, bench: 'CraftingSmithingSharpeningWheel',
+    const r = run({ made: TEMPERED, bench: 'CraftingSmithingSharpeningWheel', benchBase: WHEELS[0],
                     state: smith });
-    yes('S4 tempering is allowed, whoever is doing it', !r.refused);
-    yes('S4 and nothing is said', r.said.length === 0);
-    yes('S4 and it is not credited as a brew', r.credited.length === 0);
-    yes('S4 an Alchemist tempering is also allowed, because it is not this gate\'s business',
-        !run({ made: TEMPERED, bench: 'CraftingSmithingArmorTable',
-               state: alchemist }).refused);
+    yes('S4 a temper is not asked about the trade or credited',
+        r.refused && r.credited.length === 0 && r.spoken.length === 1 && /repair kit/.test(r.spoken[0]));
   }
 
   // S5: a half taught by a Master of another profession counts, at novice.
@@ -341,230 +349,102 @@ if (block !== null) {
                stateThrows: true }).refused);
   }
 
-  // ------------------------------------------------ below the line, 347g
-  const nordSmith = { prof: 'smith', half: 'platewright', ranks: { platewright: 'master' }, taught: [] };
-  const novicePlate = { prof: 'smith', half: 'platewright', ranks: { platewright: 'novice' }, taught: [] };
+  // ------------------------------------------ below the line, 347g and #4695
+  //
+  // A craft below the runtime line with no effects named matched no recipe:
+  // its inputs or its output are not any recipe's. It makes nothing, for
+  // anybody, whatever recipe rows make that item (#4695). The rows below are
+  // shaped as the generated table writes them, so a row that would let this
+  // person make the item is there to be wrongly asked.
   const advancedPlate = { prof: 'smith', half: 'platewright', ranks: { platewright: 'advanced' }, taught: [] };
-  const edgewright = { prof: 'smith', half: 'edgewright', ranks: { edgewright: 'master' }, taught: [] };
-  const cook = { prof: 'cook', half: 'confectioner', ranks: { confectioner: 'novice' }, taught: [] };
-  const taughtCook = { prof: 'cook', half: 'hearthcook', ranks: { hearthcook: 'master' },
-                       taught: ['platewright'] };
+  const masterPlate = { prof: 'smith', half: 'platewright', ranks: { platewright: 'master' }, taught: [] };
   const nobodyYet = { prof: null, taught: [] };
-
-  // Rows shaped as the generated table writes them. Steel Armor and Iron
-  // Fittings are copied from it; the pie, the dumpling and the cloak are made
-  // up to put several rows behind one output in an order that proves something.
   const STEEL = { out: 'f6f22:Skyrim.esm', name: 'Steel Armor', type: 'ARMO', makes: 1,
                   owner: 'Smith', half: 'Platewright', race: '', rank: 'advanced',
                   family: 'Body armour', open: false };
-  const FITTINGS = { out: '3035:HearthFires.esm', name: 'Iron Fittings', type: 'MISC', makes: 1,
-                     owner: '', half: '', race: '', rank: '', family: '',
-                     nobody: 'house fittings, for a house nobody builds here.' };
-  const PIE_MASTER = { out: 'pie:Test.esp', name: 'Apple Pie', owner: 'Cook',
-                       half: 'Confectioner', race: '', rank: 'master' };
-  const PIE_ADVANCED = { out: 'pie:Test.esp', name: 'Apple Pie', owner: 'Cook',
-                         half: 'Confectioner', race: '', rank: 'advanced' };
-  const CLOAK_RIEKLING = { out: 'cloak:Test.esp', name: 'Fur Cloak', owner: 'Smith',
-                           half: 'Platewright', race: 'riekling', rank: 'novice' };
-  const CLOAK_ANYBODY = { out: 'cloak:Test.esp', name: 'Fur Cloak', owner: 'Smith',
-                          half: 'Platewright', race: '', rank: 'novice' };
-  const TABLE = {
-    'f6f2c:Skyrim.esm': STEEL,
-    '3036:HearthFires.esm': FITTINGS,
-    // The dearer pie first, so the order of the table cannot be what picks the sentence.
-    'p2:Test.esp': PIE_MASTER,
-    'p1:Test.esp': PIE_ADVANCED,
-    // The advanced dumpling first: any row that allows is enough.
-    'd3:Test.esp': { out: 'dumpling:Test.esp', name: 'Apple Dumpling', owner: 'Cook',
-                     half: 'Confectioner', race: '', rank: 'advanced' },
-    'd1:Test.esp': { out: 'dumpling:Test.esp', name: 'Apple Dumpling', owner: 'Cook',
-                     half: 'Confectioner', race: '', rank: 'novice' },
-    'd2:Test.esp': { out: 'dumpling:Test.esp', name: 'Apple Dumpling', owner: 'Cook',
-                     half: 'Confectioner', race: '', rank: 'novice' },
-    // A race's row first and an open one after it, for the note.
-    'c1:Test.esp': CLOAK_RIEKLING,
-    'c2:Test.esp': CLOAK_ANYBODY
-  };
+  const TABLE = { 'f6f2c:Skyrim.esm': STEEL };
   const PLUGIN_ITEM = 0x0100abcd;
+  const IRON_INGOT = 0x5ace4;
+  const GOLD = 0xf;
   function atForge(state, outDesc, extra) {
     return Object.assign({ made: PLUGIN_ITEM, benchBase: FORGE, outDesc: outDesc,
                            table: TABLE, state: state, race: 'nordrace' }, extra || {});
   }
+  function refusedPlainly(r) {
+    return r.refused && r.spoken.length === 1 && r.spoken[0] === NO_MATCH &&
+           r.credited.length === 0 && Object.keys(r.told).length === 0;
+  }
 
-  // S9: THE CRAFT THAT FOUND IT. The Riekling helmet of 23 September, by its
-  //     own form id out of the log and its own row out of the generated table.
-  //     The open book was cut on 2 October (#1511) and that helmet went with
-  //     it: its row is still riekling, and nobody makes it, so the gate answers
-  //     the cut row's own sentence to everybody, a riekling smith included.
-  //     What the helmet first proved (a riekling row refuses a Nord smith in
-  //     the riekling words and lets a riekling smith through) is driven on the
-  //     Riekling Horned Helmet, a riekling helmet the cut kept, as S9b.
+  yes('the sentence for a craft that matches no recipe is in the gamemode and says the materials are kept',
+      !!NO_MATCH && /no recipe/.test(NO_MATCH) && /materials are kept/.test(NO_MATCH));
+
+  // S9: A SHORT INPUT LIST (#4695). One iron ingot listed for Steel Armor, by
+  //     an advanced Platewright whose row would let them make it: no recipe
+  //     wants one ingot for it, so nothing is made and the ingot is kept.
   {
-    const HELM = 0x38019f67;
-    const helmDesc = '19f67:Playable Rieklings.esp';
-    const rows = Object.keys(REAL_TABLE).filter(function (k) { return REAL_TABLE[k].out === helmDesc; });
-    yes('S9 the helmet has a row in the generated table, and it is riekling work',
-        rows.length > 0 && rows.every(function (k) { return REAL_TABLE[k].race === 'riekling'; }));
-    yes('S9 and since the cut nobody makes it, with the reason on the row',
-        rows.length > 0 && rows.every(function (k) { return typeof REAL_TABLE[k].nobody === 'string' && REAL_TABLE[k].nobody.length > 0; }));
-    const nord = { made: HELM, benchBase: FORGE, outDesc: helmDesc, table: REAL_TABLE,
-                   state: nordSmith, race: 'nordrace' };
-    const r = run(nord);
-    yes('S9 a Nord smith whose list matched no recipe is refused the helmet at a forge', r.refused);
-    yes('S9 and is told in the words the recipe gate uses for that row',
-        rows.length > 0 && r.spoken.length === 1 &&
-        r.spoken[0] === expected(nord, REAL_TABLE[rows[0]]).refusal &&
-        r.spoken[0].indexOf('Nobody makes that here.') === 0);
-    yes('S9 and the log says who was refused what',
-        r.logs.some(function (l) { return l.indexOf('was refused') !== -1 && l.indexOf(helmDesc) !== -1; }));
-    const rk = run(Object.assign({}, nord, { race: 'dlc2rieklingrace' }));
-    yes('S9 a riekling smith is refused it too, with the same sentence',
-        rk.refused && rk.spoken.length === 1 && rk.spoken[0] === r.spoken[0]);
-    yes('S9 and tempering that helmet at the armour table is refused, riekling or not (#1384)',
-        ARMOUR_TABLES.every(function (b) {
-          const t = run(Object.assign({}, nord, { benchBase: b }));
-          const r2 = run(Object.assign({}, nord, { benchBase: b, race: 'dlc2rieklingrace' }));
-          return t.refused && r2.refused && t.spoken.length === 1 &&
-                 t.spoken[0].indexOf('/repair') === -1 && /inventory/.test(t.spoken[0]) &&
-                 t.credited.length === 0;
+    const o = atForge(advancedPlate, STEEL.out, { made: 0xf6f22 });
+    const r = run(Object.assign({}, o, { inputs: [{ baseId: IRON_INGOT, count: 1 }] }));
+    yes('S9 one ingot listed for Steel Armor is refused, though the person may make Steel Armor',
+        refusedPlainly(r) && expected(o, STEEL).refusal === null);
+    yes('S9 and the log says what the client listed',
+        r.logs.some(function (l) {
+          return l.indexOf('was refused a craft of f6f22') !== -1 && l.indexOf('matches no recipe') !== -1 &&
+                 l.indexOf('"baseId":' + IRON_INGOT) !== -1;
         }));
   }
 
-  // S9b: A RIEKLING HELMET THE CUT KEPT, the Riekling Horned Helmet, novice
-  //      Platewright work for a riekling.
+  // S10: AN ITEM NO RECIPE MAKES (#4695). Gold coins out of one ingot.
   {
-    const HORNED = 0x38019f62;
-    const hornedDesc = '19f62:Playable Rieklings.esp';
-    const rows = Object.keys(REAL_TABLE).filter(function (k) { return REAL_TABLE[k].out === hornedDesc; });
-    yes('S9b the Riekling Horned Helmet has a row, riekling Platewright work nobody has cut',
-        rows.length > 0 && rows.every(function (k) {
-          const row = REAL_TABLE[k];
-          return row.race === 'riekling' && row.half === 'Platewright' && !row.nobody;
-        }));
-    const nord = { made: HORNED, benchBase: FORGE, outDesc: hornedDesc, table: REAL_TABLE,
-                   state: nordSmith, race: 'nordrace' };
-    const r = run(nord);
-    yes('S9b a Nord smith is refused it at a forge', r.refused);
-    yes('S9b and is told in the words the recipe gate uses for that row',
-        rows.length > 0 && r.spoken.length === 1 &&
-        r.spoken[0] === expected(nord, REAL_TABLE[rows[0]]).refusal &&
-        r.spoken[0].indexOf('Riekling') !== -1);
-    yes('S9b a riekling smith is let through',
-        !run(Object.assign({}, nord, { race: 'dlc2rieklingrace' })).refused);
+    const r = run(atForge(masterPlate, 'f:Skyrim.esm',
+                          { made: GOLD, inputs: [{ baseId: IRON_INGOT, count: 1 }] }));
+    yes('S10 gold coins named from one ingot are refused to a master smith', refusedPlainly(r));
+    yes('S10 and the log names gold, by its form id', r.logs.some(function (l) {
+      return l.indexOf('was refused a craft of f at bench') !== -1;
+    }));
   }
 
-  // S10: NOBODY MAKES IT, asked first, as it is for a matched recipe.
+  // S11: NOT EVEN WITH NOTHING ELSE TO GO ON. A bench the table does not
+  //      know, a bench that cannot be read, and an item whose descriptor
+  //      cannot be read used to be let through. Refusing them costs nothing.
   {
-    const o = atForge(nordSmith, FITTINGS.out);
-    const r = run(o);
-    yes('S10 a thing nobody makes here is refused even to a master smith', r.refused);
-    yes('S10 with the row\'s own sentence',
-        r.spoken[0] === expected(o, FITTINGS).refusal &&
-        r.spoken[0].indexOf('Nobody makes that here.') === 0);
+    [['a bench the table does not know', { benchBase: 'abc:Nowhere.esp' }],
+     ['a bench whose base cannot be read', { baseThrows: true }],
+     ['a bench whose base reads as nothing', { benchBase: '' }],
+     ['an item whose descriptor cannot be read', { descThrows: true }],
+     ['an item no row makes', { outDesc: 'nothing:Made.esp' }],
+     ['somebody with no profession', {}]].forEach(function (c) {
+      const who = c[0] === 'somebody with no profession' ? nobodyYet : masterPlate;
+      yes('S11 ' + c[0] + ' is refused with the same line', refusedPlainly(run(atForge(who, STEEL.out, c[1]))));
+    });
   }
 
-  // S11: ANOTHER PROFESSION ENTIRELY.
+  // S12: A TEMPER IS REFUSED TO EVERYBODY AND SAYS THE KIT (#1384).
   {
-    const o = atForge(cook, STEEL.out);
-    const r = run(o);
-    yes('S11 a Cook is refused Steel Armor', r.refused);
-    yes('S11 and told whose work it is, as the recipe gate would',
-        r.spoken[0] === expected(o, STEEL).refusal &&
-        r.spoken[0] === 'Only a Platewright can make a Steel Armor. That is Smith work and you are a Cook. Ask one.');
-  }
-
-  // S12: THE HALF. A sister half and a taught half both stop at novice.
-  {
-    const o = atForge(edgewright, STEEL.out);
-    const r = run(o);
-    yes('S12 an Edgewright, whose sister half this is, is refused advanced Platewright work',
-        r.refused && r.spoken[0] === expected(o, STEEL).refusal &&
-        r.spoken[0].indexOf('sister half') !== -1);
-    const t = atForge(taughtCook, STEEL.out);
-    const rt = run(t);
-    yes('S12 and so is somebody a Master taught Platewright',
-        rt.refused && rt.spoken[0] === expected(t, STEEL).refusal &&
-        rt.spoken[0].indexOf('never goes further than novice') !== -1);
-  }
-
-  // S13: THE RANK.
-  {
-    const o = atForge(novicePlate, STEEL.out);
-    const r = run(o);
-    yes('S13 a novice Platewright is refused advanced work, and told the rank it wants',
-        r.refused && r.spoken[0] === expected(o, STEEL).refusal &&
-        r.spoken[0].indexOf('an Advanced') !== -1);
-    const ok = run(atForge(advancedPlate, STEEL.out));
-    yes('S13 an advanced Platewright makes it', !ok.refused && ok.said.length === 0);
-    yes('S13 and it is not credited, which this path never was', ok.credited.length === 0);
-    yes('S13 and the log names the row that let it through',
-        ok.logs.some(function (l) { return l.indexOf('f6f2c:Skyrim.esm') !== -1; }));
-  }
-
-  // S14: SEVERAL ROWS FOR ONE THING. Any row that allows is enough, and a
-  //      refusal names the least rank that would have done.
-  {
-    yes('S14 a novice Confectioner makes a dumpling whose first row is advanced',
-        !run(atForge(cook, 'dumpling:Test.esp')).refused);
-    const o = atForge(cook, 'pie:Test.esp');
-    const r = run(o);
-    yes('S14 a novice Confectioner is refused a pie that is master and advanced work', r.refused);
-    yes('S14 and told advanced, the lower of the two, though master comes first in the table',
-        r.spoken[0] === expected(o, PIE_ADVANCED).refusal &&
-        r.spoken[0].indexOf('Advanced') !== -1 && r.spoken[0].indexOf('Master') === -1);
-  }
-
-  // S15: NO PROFESSION, NOTHING MADE, below the line too (#1037). Every row
-  //      that makes the thing refuses them, and they hear one line.
-  {
-    const o = atForge(nobodyYet, 'cloak:Test.esp');
-    const r = run(o);
-    yes('S15 somebody with no profession is refused the cloak with no recipe matched', r.refused);
-    yes('S15 and hears one line, the one the recipe gate gives the row it names',
-        r.spoken.length === 1 && expected(o, CLOAK_ANYBODY).refusal === NO_PROF);
-    const d = run(atForge(nobodyYet, 'dumpling:Test.esp'));
-    yes('S15 three rows, every one refused, still one line, and it says to press K',
-        d.refused && d.spoken.length === 1 && d.spoken[0] === NO_PROF);
-    const c = run(atForge(cook, 'dumpling:Test.esp'));
-    yes('S15 and somebody with the profession still makes it', !c.refused);
-  }
-
-  // S16: EVERYTHING ELSE IS AS IT WAS. An item no row makes, and a bench that
-  //      cannot be read, are let through with nothing said, and the note is
-  //      not touched, which shows craftAnswer was never asked. A temper is
-  //      refused to everybody, says the kit, and is not credited (#1384).
-  {
-    function asToday(what, extra) {
-      const told = {};
-      const r = run(atForge(nobodyYet, STEEL.out, Object.assign({ told: told }, extra)));
-      const r2 = run(atForge(cook, STEEL.out, extra));
-      yes('S16 ' + what,
-          !r.refused && r.said.length === 0 && Object.keys(told).length === 0 &&
-          !r2.refused && r2.said.length === 0 &&
-          r2.logs.some(function (l) { return l.indexOf('no recipe matched the inputs') !== -1; }));
-    }
     function aTemper(what, extra) {
       const told = {};
       const r = run(atForge(nobodyYet, STEEL.out, Object.assign({ told: told }, extra)));
-      const r2 = run(atForge(cook, STEEL.out, extra));
-      const smithing = run(atForge({ prof: 'smith', half: 'edgewright', ranks: { edgewright: 'master' }, taught: [] },
-                                   STEEL.out, extra));
-      yes('S16 ' + what + ' is refused to everybody, a master smith included, and says the kit',
-          r.refused && r2.refused && smithing.refused &&
+      const smithing = run(atForge(masterPlate, STEEL.out, extra));
+      yes('S12 ' + what + ' is refused to everybody, a master smith included, and says the kit',
+          r.refused && smithing.refused &&
           smithing.spoken.length === 1 && /repair kit/.test(smithing.spoken[0]) &&
           smithing.spoken[0].indexOf('/repair') === -1 && /inventory/.test(smithing.spoken[0]) &&
           Object.keys(told).length === 0 &&
           smithing.logs.some(function (l) { return l.indexOf('was refused a temper') !== -1; }));
-      yes('S16 ' + what + ' is not counted as work', r.credited.length === 0 &&
-          r2.credited.length === 0 && smithing.credited.length === 0);
+      yes('S12 ' + what + ' is not counted as work', r.credited.length === 0 && smithing.credited.length === 0);
     }
     WHEELS.forEach(function (b) { aTemper('tempering at the sharpening wheel ' + b, { benchBase: b }); });
     ARMOUR_TABLES.forEach(function (b) { aTemper('tempering at the armour table ' + b, { benchBase: b }); });
-    asToday('an item no row makes, at a forge', { outDesc: 'nothing:Made.esp' });
-    asToday('a bench the table does not know', { benchBase: 'abc:Nowhere.esp' });
-    asToday('a bench whose base cannot be read', { baseThrows: true });
-    asToday('a bench whose base reads as nothing', { benchBase: '' });
-    asToday('an item whose descriptor cannot be read', { descThrows: true });
+  }
+
+  // S13: THE LINE STILL SPLITS IT. Effects named make it an enchantment, a
+  //      runtime id a brew, and neither of those is this refusal.
+  {
+    const ench = run({ made: PLUGIN_ITEM, bench: 'CraftingEnchantingTable', state: enchanter,
+                       effects: [0x1ea6c], benchBase: 'abc:Nowhere.esp' });
+    yes('S13 an enchantment, below the line but with its effects named, goes to the enchanting gate',
+        !ench.refused && ench.credited[0] === 'bladebinder');
+    const brew = run({ made: BREWED, bench: 'AlchemyWorkbench', state: alchemist });
+    yes('S13 and a brew still goes to the alchemy gate', !brew.refused && brew.credited[0] === 'physicker');
   }
 }
 
@@ -578,7 +458,7 @@ if (block !== null) {
   // One set in each game (#613) is named first and goes on as its recipe.
   yes('and a craft with no recipe goes to the gate',
       /if \(!recipeId && !desc\) \{/.test(code) &&
-      /return recipelessCraft\(actorId, craftedItemBaseId, workbenchId, effects, inputs\);/.test(code));
+      /const made = recipelessCraft\(actorId, craftedItemBaseId, workbenchId, effects, inputs\);[\s\S]{0,120}return made;/.test(code));
   yes('the runtime line is what splits made-from-nothing from tempering',
       /0xff000000/.test(code) && /madeFromNothing/.test(code));
   yes('and the output record type is no longer consulted',

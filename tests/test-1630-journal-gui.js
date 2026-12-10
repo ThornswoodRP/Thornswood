@@ -204,9 +204,10 @@ if (block) {
   const stand = slice(gm, '  function standingOffer(toPid) {', '\n  }\n');
   let o = null;
   try {
-    const run = new Function('profileOf', 'nameOfPerson', 'SOCIAL',
+    // nameSeenBy is the name the one asked knows the asker by (#7476).
+    const run = new Function('profileOf', 'nameOfPerson', 'nameSeenBy', 'SOCIAL',
       'var offers = {};' + off + stand + 'return { offer: offer, standingOffer: standingOffer };')(
-      function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, { offerFor: 45000 });
+      function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, function () { return 'Ada'; }, { offerFor: 45000 });
     run.offer('book', 11, 44, 'the faction The North Gate');
     o = run.standingOffer(4);
     run.offer('friend', 11, 44);
@@ -411,6 +412,9 @@ function parse(html) {
       buttons('remove').length === 1 && buttons('setrole').length === 0 && buttons('perm').length === 0 &&
       buttons('rolenew').length === 0);
   root.querySelector('#ts-journal-gwho').value = 'M5';
+  const beforeMemberRemoval = sent.length;
+  press(buttons('remove')[0]);
+  yes('E15a: Remove first names its target and sends nothing', sent.length === beforeMemberRemoval && /again/.test(buttons('remove')[0].textContent));
   yes('E15: and Remove names who', press(buttons('remove')[0]) === '/book member g1 remove | M5');
   yes('E16: a member can leave on the tab', press(buttons('leave')[0]) === '/book leave g1');
 

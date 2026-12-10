@@ -62,16 +62,22 @@
   any machine makes byte for byte from a commit (#459). -GamemodeOnly sends
   that, from any machine, and reads nothing out of -Dist:
     - gamemode.js and its gamemode-tables folder (#5191) from the gamemode
-      artifact, the build stamp made from that
-      artifact (channel main), and Thornswood-Content.esp into plugins when
-      its size is not the box's copy's (the rule the full deploy uses);
+      artifact, and the build stamp made from that artifact (channel main);
+    - every plugin of ours (RepoPlugins.ps1), by the rule the full deploy
+      uses: Thornswood-Content.esp from the repository into plugins when the
+      box has none or holds other bytes, by size and sha256 (#2308), and
+      Thornswood-Last.esp made on the box from its recipe (#2791) when the box
+      does not hold the bytes game\data\last-plugin.json names;
     - server-settings.json made on the box: the running server's own file,
       copied into the stage unchanged, and the swap reads it back with no key
       allowed to move.
   Before anything is sent it asks the box which server build it runs, and
   refuses unless the box's server-build.json is the record the commit holds
   (ServerBuild.ps1 says how the two are compared), so the gamemode comes from
-  a commit whose recorded server build is the one running. A gamemode that
+  a commit whose recorded server build is the one running. It refuses too
+  when the live load order does not end with Thornswood-Last.esp, since only
+  the full deploy (Deploy-Gamemode.ps1, then this without -GamemodeOnly) puts
+  it there and this run changes no setting. A gamemode that
   needs a newer server build goes the full way, from a machine with the
   build. It sets no setting, so it takes none of -RequirePass, -Devs and
   -Playtesters, and a change to what Deploy-Gamemode.ps1 writes for live (the
@@ -166,9 +172,11 @@ param(
   [switch]$Now,
   [string]$Why     = 'a server update',
   # Where the plugin files the load order names are read from, for the ones the
-  # VPS turns out not to have yet. This is the live Steam game, the same place
-  # Deploy-Gamemode -Vortex built the list from.
-  [string]$Data    = 'C:\Program Files (x86)\Steam\steamapps\common\Skyrim Special Edition\Data',
+  # VPS turns out not to have yet. Left off, it is the Data folder the build's
+  # own server-settings.json names its plugins in, the game folder
+  # Deploy-Gamemode built the list from, in whichever Steam library that is
+  # (#4706). Given, it wins.
+  [string]$Data    = '',
   # How long the new server has to answer on its game port and its resources
   # port before the old files go back. Left off, the shared ceiling in
   # ServerReadyWait.ps1, derived from measured Live and Dev starts (#1938).
@@ -273,6 +281,37 @@ function Remote($script) {
   # Send-Script.ps1 (issue #1070): a long script goes by scp and its run takes
   # it off the box before it runs, and the far side's exit code comes back.
   return Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script $script
+}
+
+# WHICH DATA FOLDER THE PLUGINS GO UP FROM (#4706). Until then -Data defaulted
+# to Skyrim in Steam's own library on drive C, whatever game folder the build
+# was made from, so on a machine with Skyrim in another library a deploy
+# looked for every plugin in the wrong place, or sent an old copy's bytes from
+# a C: folder still there. Deploy-Gamemode writes each plugin of the build's
+# loadOrder at its full path in the Data folder it built from, so that folder
+# is the one: every entry has to agree on it, and a build whose entries do not
+# stops here, naming two of them. An explicit -Data wins.
+function Resolve-ThornswoodDeployData([string]$Given, [object[]]$LoadOrder, [string]$From) {
+  if ($Given) { return $Given }
+  $folder = ''
+  $first = ''
+  foreach ($entry in @($LoadOrder)) {
+    $p = ([string]$entry).Replace('\', '/')
+    $cut = $p.LastIndexOf('/')
+    if ($cut -le 0) {
+      throw ("$From names $entry in its loadOrder with no folder, so which game folder the build was made from is not known. " +
+             'Pass -Data with the Data folder it was built from.')
+    }
+    $dir = $p.Substring(0, $cut)
+    if (-not $folder) { $folder = $dir; $first = [string]$entry; continue }
+    if (-not $dir.Equals($folder, [StringComparison]::OrdinalIgnoreCase)) {
+      throw ("$From names its plugins in more than one folder ($first and $entry), so which game folder the build was made from is not known. " +
+             'Pass -Data with the Data folder it was built from.')
+    }
+  }
+  if (-not $folder) { throw "$From has no loadOrder, so which game folder the build was made from is not known. Pass -Data with the Data folder it was built from." }
+  if ($folder -match '^[A-Za-z]:') { return $folder.Replace('/', '\') }
+  return $folder
 }
 
 # The box's folders, worked out on this machine. .NET resolves a path by this
@@ -794,6 +833,13 @@ foreach ($f in $files) {
   '{0,-22} {1:N0} bytes' -f $f, (Get-Item $p).Length | Write-Host
 }
 
+# This run's own scratch (#4264), in the repository's temp folder under a
+# name no other run shares, so a deploy from another checkout cannot write
+# over a file of this one's before it is sent. It goes when the run ends,
+# however it ends: an exit inside the try still runs the finally.
+$runScratch = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('deploy-server-' + [Guid]::NewGuid().ToString('N').Substring(0, 12))
+$null = New-Item -ItemType Directory -Force -Path $runScratch
+try {
 if ($noBuild) {
   # ------------------------------------------ which build the live server runs
   #
@@ -830,7 +876,8 @@ if (Test-Path -LiteralPath $rp) {
 '@
   # The content plugin the box holds, by size and sha256, rides in the same
   # answer: ServerContent.ps1's far side text, the read Ship makes (#2308).
-  $boxSaid = @(Remote ($ThornswoodRecordSumText + "`r`n`$root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n" + $boxRead + "`r`n" + $ThornswoodServerContentText) |
+  $contentProbe = Get-ThornswoodServerContentProbe $Root.Replace('/', '\')
+  $boxSaid = @(Remote ($ThornswoodRecordSumText + "`r`n`$root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n" + $boxRead + "`r`n" + $contentProbe) |
                ForEach-Object { "$_".Trim() })
   $livePort = 0
   $boxPass = ''
@@ -903,6 +950,7 @@ if (Test-Path -LiteralPath $rp) {
     }
     $stored = Get-ThornswoodStoredServerBuild -Record $recordPath -Target "$User@$Vps" -SshArgs $ssh
     if (-not $stored.Answered) { throw ('the box did not say what its store keeps: ' + ((@($stored.Said | Where-Object { $_ }) | Select-Object -Last 3) -join ' | ') + '. Nothing was sent and the server was not touched.') }
+    if ($stored.Unreadable) { throw ('the store on the box cannot say which server build it keeps for this record, so the box would refuse it after everything was sent: ' + $stored.Unreadable + '. Nothing was sent and the server was not touched.') }
     if ($stored.Many) { throw 'the store on the box keeps more than one server build for this record, and one record makes one zip, so the store is not what its records say. Look at C:\Thornswood-Deploys\server. Nothing was sent and the server was not touched.' }
     if (-not $stored.Name) {
       throw ('the store on the box keeps no server build of ' + $stored.Commit.Substring(0, 8) + ' with the record this commit holds' +
@@ -1044,11 +1092,14 @@ if (Test-Path -LiteralPath $rp) {
   $settingsSrc = Join-Path $Dist 'server-settings.json'
   $settings = ConvertFrom-ThornswoodJson (Get-Content -LiteralPath $settingsSrc -Raw) $settingsSrc
   if (-not $settings.loadOrder) { throw 'server-settings.json has no loadOrder' }
+  # Read before the paths are made the box's, below (#4706).
+  $Data = Resolve-ThornswoodDeployData $Data @($settings.loadOrder) $settingsSrc
+  Write-Host "  plugins the VPS does not have yet go up from $Data" -ForegroundColor DarkGray
   # Split on either separator: GetFileName off Windows takes \ as part of the name (#2989).
   $pluginNames = @($settings.loadOrder | ForEach-Object { @(([string]$_) -split '[\\/]')[-1] })
   $remotePlugins = ($Root -replace '\\', '/') + '/plugins'
   $settings.loadOrder = @($pluginNames | ForEach-Object { "$remotePlugins/$_" })
-  $settingsForVps = Join-Path ([IO.Path]::GetTempPath()) 'thornswood-server-settings-vps.json'
+  $settingsForVps = Join-Path $runScratch 'server-settings.json'
   # WriteAllText with an explicit encoding: Set-Content -Encoding UTF8 writes a
   # byte order mark under Windows PowerShell 5.1, and a BOM is not JSON to node.
   [IO.File]::WriteAllText($settingsForVps, ($settings | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding($false)))
@@ -1081,7 +1132,8 @@ if (Test-Path -LiteralPath $rp) {
 
   # OUR OWN PLUGIN COMES FROM THE REPO, NOT FROM A GAME FOLDER.
   #
-  # $Data is the Steam copy, which is right for the other 59: Vortex deploys them
+  # $Data is the game folder the build was made from (#4706), which is right for
+  # the other 59: Vortex deploys them
   # there and that is where they live. Thornswood-Content.esp is not one of those.
   # It is built by scripts in this repo and installed into a game folder by
   # Install-ThornswoodContent.ps1, whose default target is C:\Thornswood\Game and
@@ -1405,3 +1457,4 @@ if ($outside.Answered) {
   Write-Host ("  .\scripts\vps\Remote.ps1 `"Get-NetFirewallPortFilter -PolicyStore ActiveStore -Protocol TCP | Where-Object LocalPort -eq {0} | Get-NetFirewallRule | Format-Table DisplayName,Enabled,Action,Profile`"" -f $resPort) -ForegroundColor DarkGray
   exit 1
 }
+} finally { Remove-Item -LiteralPath $runScratch -Recurse -Force -ErrorAction SilentlyContinue }

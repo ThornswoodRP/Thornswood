@@ -3,7 +3,8 @@
   Runs one share of the test harnesses for the nightly checks, or the ones it is named, one at a time or a few side by side, each on a clock, and always ends by naming every harness that failed and the ten slowest, inside the time it is given.
 
 .DESCRIPTION
-  Run by .github/workflows/nightly.yml once for each of its harness jobs:
+  Run by .github/workflows/nightly.yml once for each of its harness jobs,
+  with two shares:
 
       .\scripts\dev\Nightly-Harnesses.ps1 -Shard 1 -Of 2
       .\scripts\dev\Nightly-Harnesses.ps1 -Shard 2 -Of 2
@@ -129,8 +130,9 @@
   Which share to run, from 1.
 
 .PARAMETER Of
-  How many shares there are. nightly.yml types the number into its -Of and
-  job name to match its shard list (#4298).
+  How many shares there are. nightly.yml passes its matrix's length
+  (strategy.job-total), and the matrix is the list its "shares" job makes,
+  so the shares are counted in one place (#4298).
 
 .PARAMETER BudgetSeconds
   How long this may take in all. A harness starts only when the time used so
@@ -238,8 +240,7 @@ function Get-RootEntries([string]$path) {
 }
 $rootBefore = Get-RootEntries $Root
 if (-not $OutDir) {
-    $base = $(if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() })
-    $OutDir = Join-Path $base ('harness-out-' + $Shard)
+    $OutDir = $(if ($env:RUNNER_TEMP) { Join-Path $env:RUNNER_TEMP ('harness-out-' + $Shard) } else { & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('harness-out-' + $Shard) })
 }
 if ($Summary -and -not $Report) { $Report = Join-Path $OutDir 'report.xml' }
 if ($Report) { $Report = [IO.Path]::GetFullPath($Report) }
@@ -436,12 +437,18 @@ function Undo-GitSetting($was) {
 # Start-Process joins -ArgumentList with spaces and quotes nothing, so a path
 # is quoted here. $p.Handle is read at once because without it ExitCode comes
 # back empty once the process is gone.
+# Off Windows, Start-Process -RedirectStandardInput does not hand the harness
+# the file: it starts it on a pipe and then writes the file into that pipe,
+# a newline even for an empty file, so a harness that has already ended
+# makes the write, and Start-Process, fail with "Broken pipe" (#8275). There
+# sh opens the three files as the harness's input, output and errors and
+# execs the harness in its own place, so the process started is the harness.
 function Start-One($t) {
     $file = $t.Name -replace '[\\/]', '_'
     $o = Join-Path $OutDir ($file + '.out'); $e = Join-Path $OutDir ($file + '.err')
     $mark = [Guid]::NewGuid().ToString('N')
-    if ($t.File.Extension -eq '.js') { $exe = 'node'; $argList = @('"' + $t.File.FullName + '"') }
-    else { $exe = 'pwsh'; $argList = @('-NoProfile', '-File', ('"' + $t.File.FullName + '"')) }
+    if ($t.File.Extension -eq '.js') { $exe = 'node'; $plain = @($t.File.FullName) }
+    else { $exe = 'pwsh'; $plain = @('-NoProfile', '-File', $t.File.FullName) }
     if (-not $onWindows) { $env:THORNSWOOD_NIGHTLY_RUN = $mark }
     # Git's auto maintenance off for the harness and all it starts (#3835).
     # A commit, fetch, merge or pull starts `git maintenance run --auto`
@@ -455,8 +462,17 @@ function Start-One($t) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $before = [DateTime]::UtcNow
     try {
-        $p = Start-Process -FilePath $exe -ArgumentList $argList -NoNewWindow -PassThru -WorkingDirectory $Root `
-               -RedirectStandardInput $nothing -RedirectStandardOutput $o -RedirectStandardError $e
+        if ($onWindows) {
+            $argList = @($plain | ForEach-Object { if ($_ -eq $t.File.FullName) { '"' + $_ + '"' } else { $_ } })
+            $p = Start-Process -FilePath $exe -ArgumentList $argList -NoNewWindow -PassThru -WorkingDirectory $Root `
+                   -RedirectStandardInput $nothing -RedirectStandardOutput $o -RedirectStandardError $e
+        } else {
+            $psi = [Diagnostics.ProcessStartInfo]::new('/bin/sh')
+            foreach ($a in @('-c', 'i=$1; o=$2; e=$3; shift 3; exec "$@" <"$i" >"$o" 2>"$e"', 'sh', $nothing, $o, $e, $exe) + $plain) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $psi.WorkingDirectory = $Root
+            $p = [Diagnostics.Process]::Start($psi)
+        }
     } finally {
         Remove-Item Env:\THORNSWOOD_NIGHTLY_RUN -ErrorAction SilentlyContinue
         Undo-GitSetting $gitWas
@@ -488,85 +504,9 @@ function Start-One($t) {
 }
 
 # What a failed harness's annotation carries after "harness failed (exit n)"
-# (#5660): its own FAIL lines, or when it printed none, its last lines. The
-# annotation is what the checks page and the API's annotations show; the
-# job log, where the harness's whole output is, is too big for a Bot to
-# read (Ops #266), so a failure named there without its FAIL lines could be
-# understood only by someone who opened the log. At most FAIL_LINES lines
-# of at most FAIL_LINE_CHARS each, and a line saying how many more there
-# were, so one harness that fails a thousand checks cannot fill the run's
-# annotations. Each line is its own line of the message: a workflow
-# command's message takes %0A for a new line, and % itself as %25.
-$FAIL_LINES = 10
-$FAIL_LINE_CHARS = 300
-# A harness says why a check failed on indented lines under its FAIL line
-# (#6137: test-4389 prints its site copy's own output there). The annotation
-# is the only part of a failed run a Bot can read, so up to this many of
-# those lines go with each FAIL line shown.
-$FAIL_REASON_LINES = 8
-# A child process that dies prints how, and then the harness prints a FAIL
-# line about what it did not get (#5752): exit 139 on Linux share 2 of
-# 4 for #5781, where the FAIL lines alone said only that a child was gone.
-# So up to DEATH_LINES of the lines the runtime or the OS write as a
-# process dies go in after the FAIL lines: .NET's "Unhandled exception.",
-# "Process terminated." (a fail fast), "Fatal error." and "Stack
-# overflow.", and a shell's "Segmentation fault" and "Aborted", with
-# "(core dumped)" or without. Only what the harness printed: a child's
-# output that the harness kept to itself is not here to carry.
-$DEATH_LINES = 5
-$DEATH_SAYS = '^(Unhandled exception\.|Process terminated\.|Fatal error\.|Stack overflow\.|Aborted\b)|Segmentation fault|\(core dumped\)'
-function Get-FailSaid([string]$printed) {
-    $raw = @($printed -split "`r?`n")
-    $lines = @($raw | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    $cut = { param($s) if ($s.Length -gt $FAIL_LINE_CHARS) { $s.Substring(0, $FAIL_LINE_CHARS) + '...' } else { $s } }
-    # Each FAIL line, with the indented lines straight under it. A line that
-    # is not indented ends what belongs to the FAIL line above; a blank one
-    # does not.
-    $fails = New-Object System.Collections.Generic.List[object]
-    $open = $null
-    foreach ($line in $raw) {
-        $t = $line.Trim()
-        if (-not $t) { continue }
-        if ($t -match '^FAIL\b') { $open = [pscustomobject]@{ Line = $t; Why = New-Object System.Collections.Generic.List[string] }; $fails.Add($open); continue }
-        if ($null -ne $open -and $line -match '^\s') { $open.Why.Add($t); continue }
-        $open = $null
-    }
-    $head = 'its FAIL lines'
-    if (-not $fails.Count) {
-        $show = @($lines | Select-Object -Last $FAIL_LINES | ForEach-Object { & $cut $_ })
-        if (-not $show.Count) { return ': it printed nothing' }
-        $text = ': no FAIL line; its last lines' + "`n" + ($show -join "`n")
-        return $text.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-    }
-    $more = $fails.Count - $FAIL_LINES
-    $show = New-Object System.Collections.Generic.List[string]
-    $shown = New-Object System.Collections.Generic.List[string]
-    foreach ($f in @($fails | Select-Object -First $FAIL_LINES)) {
-        $show.Add((& $cut $f.Line)); $shown.Add($f.Line)
-        foreach ($w in @($f.Why | Select-Object -First $FAIL_REASON_LINES)) { $show.Add('    ' + (& $cut $w)); $shown.Add($w) }
-        $over = $f.Why.Count - $FAIL_REASON_LINES
-        if ($over -gt 0) { $show.Add(('    and {0} more line(s) under it, in the job log' -f $over)) }
-    }
-    if ($more -gt 0) { $show.Add(('and {0} more FAIL line(s), in the job log' -f $more)) }
-    # A header that ends at its full stop (.NET 10 prints "Process
-    # terminated." and the fail fast's message on the next line, measured on
-    # #5785's Linux share) takes that next line with it, unless it is a line
-    # of the stack or a harness's own.
-    $deaths = [System.Collections.Generic.List[string]]::new()
-    for ($i = 0; $i -lt $lines.Count; $i++) {
-        $d = $lines[$i]
-        if ($d -cnotmatch $DEATH_SAYS -or $shown -ccontains $d) { continue }
-        if ($d -cmatch '^(Unhandled exception|Process terminated|Fatal error)\.$' -and $i + 1 -lt $lines.Count -and $lines[$i + 1] -cnotmatch '^(at |FAIL\b|PASS\b|SKIP\b|NOT RUN\b)') { $d += ' ' + $lines[$i + 1] }
-        if (-not $deaths.Contains($d)) { $deaths.Add($d) }
-    }
-    if ($deaths.Count) {
-        $show.Add('and what it printed of a process dying')
-        foreach ($d in @($deaths | Select-Object -First $DEATH_LINES)) { $show.Add((& $cut $d)) }
-        if ($deaths.Count -gt $DEATH_LINES) { $show.Add(('and {0} more such line(s), in the job log' -f ($deaths.Count - $DEATH_LINES))) }
-    }
-    $text = ': ' + $head + "`n" + ($show -join "`n")
-    return $text.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
-}
+# (#5660), Get-FailSaid, is in FailSaid.ps1, which Run-BotHarnesses.ps1
+# shares (#5712).
+. (Join-Path $PSScriptRoot 'FailSaid.ps1')
 
 function Finish-One($r, [bool]$timedOut) {
     $t = $r.T; $p = $r.P

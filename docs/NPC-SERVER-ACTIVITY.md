@@ -25,15 +25,20 @@ native acceptance run with the plugin and no list, 13 Oct: all 5,072 kept
 identities loaded and controlled before and after a gamemode reload, none of
 the 9,596 cut ones, peak 1,477 MiB.
 
-The 107-plugin catalogue in [NPC-POPULATION.md](NPC-POPULATION.md), which
+The 106-plugin catalogue in [NPC-POPULATION.md](NPC-POPULATION.md), which
 `scripts/dev/Build-NpcPopulation.py` writes, inspects
-14,668 placements: 4,883 retained and 9,785 excluded. Its counts by hold and
+14,668 placements: 4,576 retained and 10,092 excluded. Its counts by hold and
 location are there; this page does not repeat them. Named pets and enemies
 are cut even without a Unique flag. Fourteen
 old Justiciars and the embassy soldier are excluded too. Remnant patrols are
 not placed by this catalogue. Traders, outside transport services, ecological
 wildlife and generic hostile encounters remain under habitat caps.
 Authored corpses are excluded from live encounters.
+A placement in a place no door people can use leads into is cut too (#7474):
+`reachable_places` walks the load doors from Tamriel and from each world a
+kept ride stops in, counting a door only when it is not deleted and does not
+start switched off, by its own flag or its enable parent. The Soul Cairn and
+its Boneyard are cut whatever door leads in (Patrick, 28 Nov 2026).
 The native eligibility filter excludes mannequins and permits retained vampires
 and their traders. Humans, profiles and connected identities are protected.
 
@@ -94,8 +99,15 @@ its timers and the minute line's count of each run at about 2.5 s of the
 
 ## Walking
 
-Movement follows walkable triangles in the local region. It retains the saved
-height above the navigation surface and crosses only verified reciprocal edges.
+Movement follows walkable triangles in the local region, on the navigation
+surface, and crosses only verified reciprocal edges. Each game moves a server's
+NPC with translateTo, which neither falls nor collides, so the height the server
+sends is the height everybody sees. A walker found above or below its navmesh,
+where it was placed or where something moved it, is set down onto it where it
+stands, as the game drops a placed actor onto the floor (#6474: until 27 Nov
+2026 a walker kept its placement's height over the navmesh wherever it walked,
+and floated up to 96 units above the ground). The minute report's heights line
+says how far off each was found and how many stand off it now.
 Missing or corrupt geometry, an unsuitable saved position, or a displacement
 outside the prepared region pauses activity. The NPC remains loaded and owned by
 the server. A reliable stopped snapshot prevents continued walking extrapolation.
@@ -149,7 +161,11 @@ and staff, Djinn's choice on 17 Oct) or `'staff'`.
 
 Native inherited aggression, confidence, and current faction membership inform
 target selection. Common membership and ally or friend reactions suppress
-spontaneous hostility. Accepted damage can provoke temporary retaliation.
+spontaneous hostility. An NPC whose AI data has the aggro radius on also
+fights a person inside the larger of its warn or attack and attack radius,
+whatever its aggression, as the game itself does (#6493): an Aggressive
+skeever has no Enemy faction toward people, and it attacks them through its
+radius (1,500 units). The warn radius alone starts no fight. Accepted damage can provoke temporary retaliation.
 Confidence zero flees along safe local navigation. Targets are read again before
 an attack; disconnected human identities and profiles are protected immediately.
 Melee uses owned equipped weapons, or unarmed damage, with the existing native

@@ -3,10 +3,18 @@
 
       pwsh -NoProfile -File .\tests\test-tools-retired.ps1
 
-  tools\ is gone: git tracks nothing in it, this checkout has no such folder,
-  nothing in the repository tells anybody to type one of the old forwarding
-  copies, no script, harness or workflow reads a path under it, and every
-  file a machine used to keep there has a home of its own that git ignores.
+  The old tools\ is gone: nothing a machine used to keep or run from it is
+  left there, nothing in the repository tells anybody to type one of the old
+  forwarding copies, no script, harness or workflow reads one of those old
+  files under it, and every file a machine used to keep there has a home of
+  its own that git ignores.
+
+  The name is in use again. Since 31 October tools\ is where the compiled
+  tools live, each in a folder of its own with its project file: the deploy
+  agent (tools\DeployAgent, #5180), the release note rules
+  (tools\ReleaseNotes, #5179) and the TURN relay (tools\turn-relay, #6564),
+  with their tests. So git may track files there, and code may build paths
+  into those folders, but only those (#5170).
 
   WHY. The reorganisation (issue #440) moved every script out of tools\ into
   scripts\<area> on 25 September and left forwarding copies of the eleven
@@ -29,10 +37,12 @@
   there, and a script that still reads tools\signing.json would decide a
   signing machine cannot sign, which is what this catches.
 
-  HOW. git ls-files, and every tracked text file read for a path to one of
-  the old copies, and every script, harness and workflow read for a path it
-  builds into tools\. docs\archive and scripts\oneoff are history and keep the
-  paths they were written with.
+  HOW. git ls-files, the folder's top level in this checkout, every tracked
+  text file read for a path to one of the old copies, and every script,
+  harness and workflow read for a path it builds to one of the old files in
+  tools\. A folder that only shares the name, like the tools folder inside a
+  box run or a test's temp folder, names none of them. docs\archive and
+  scripts\oneoff are history and keep the paths they were written with.
 
   Read only.
 #>
@@ -59,14 +69,28 @@ function Yes([string]$what, [bool]$cond) {
 # searches below.
 $T = 'to' + 'ols'
 
-# ---- 1. there is no tools folder --------------------------------------------
+# ---- 1. tools holds only the compiled tools ---------------------------------
+# Every file git tracks there is the folder's .gitignore or is in a folder of
+# its own whose project file (a .csproj, or go.mod) sits at that folder's top.
 $trackedTools = @(& git -C $Repo ls-files -- $T)
-Yes ('git tracks nothing in ' + $T + ' (' + ($trackedTools -join ', ') + ')') ($trackedTools.Count -eq 0)
+$projects = @($trackedTools | Where-Object { $_ -match ('^' + $T + '/([^/]+)/[^/]+\.csproj$') -or $_ -match ('^' + $T + '/([^/]+)/go\.mod$') } |
+    ForEach-Object { ($_ -split '/')[1] } | Sort-Object -Unique)
+$loose = @($trackedTools | Where-Object {
+    $parts = $_ -split '/'
+    -not (($parts.Count -eq 2 -and $parts[1] -eq '.gitignore') -or ($parts.Count -gt 2 -and $projects -contains $parts[1]))
+})
+Yes ('git tracks in ' + $T + ' only its .gitignore and the projects ' + ($projects -join ', ') + $(if ($loose.Count) { ' (also: ' + ($loose -join ', ') + ')' } else { '' })) (
+    $trackedTools.Count -gt 0 -and $projects.Count -ge 3 -and $loose.Count -eq 0)
+foreach ($want in @('DeployAgent', 'DeployAgent.Tests', 'ReleaseNotes', 'ReleaseNotes.Tests', 'turn-relay')) {
+    Yes ('  ' + $T + '\' + $want + ' is one of them') ($projects -contains $want)
+}
+# What the old folder held was files at its top. The new one has only its
+# .gitignore there, so a file left at the top on a machine is an old one.
 $folder = Join-Path $Repo $T
 $left = @()
-if (Test-Path -LiteralPath $folder) { $left = @(Get-ChildItem -LiteralPath $folder -Force -Recurse -File | ForEach-Object { $_.Name }) }
-Yes ('there is no ' + $T + ' folder in this checkout' + $(if ($left.Count) { ' (it still holds ' + ($left -join ', ') + ': move them to their homes, see the header)' } else { '' })) (
-    -not (Test-Path -LiteralPath $folder))
+if (Test-Path -LiteralPath $folder) { $left = @(Get-ChildItem -LiteralPath $folder -Force -File | Where-Object { $_.Name -ne '.gitignore' } | ForEach-Object { $_.Name }) }
+Yes ('this checkout''s ' + $T + ' folder has no file at its top but its .gitignore' + $(if ($left.Count) { ' (it still holds ' + ($left -join ', ') + ': move them to their homes, see the header)' } else { '' })) (
+    $left.Count -eq 0)
 
 $stubs = @('Build-Launcher', 'Deploy-DevGamemode', 'Deploy-Docs', 'Deploy-Gamemode',
            'Deploy-Server', 'Go', 'Install-Bot', 'Install-Runner', 'Install-Voice', 'Ship', 'Vps')
@@ -98,34 +122,45 @@ foreach ($f in $all) {
 foreach ($h in $hits) { Write-Host "      still names an old $T copy: $h" }
 Yes ("no tracked file names an old $T copy ($read files read)") ($hits.Count -eq 0 -and $read -gt 500)
 
-# ---- 3. no script, harness or workflow builds a path into tools -------------
-# What a path into the folder looks like in code: '..\..\tools\x', 'tools\x'
-# handed to Join-Path, (Split-Path -Parent $Here) 'tools', the harnesses' old
-# TOOLS_DIR, path.join(__dirname, '..', 'tools'), and a workflow that lists
-# the folder beside scripts.
+# ---- 3. no script, harness or workflow reads an old file in tools -----------
+# A path to one of the old forwarding copies or kept files in a folder called
+# tools: written out ('..\..\tools\signing.json', 'tools/Ship.ps1'), or as
+# Join-Path or path.join pieces ('tools') 'Vps.ps1' and 'tools', 'Vps.ps1').
+# A path into one of the compiled tools' folders is what tools\ is for now,
+# and a folder that is only called tools, like the one inside a box run that
+# LastPluginOnBox unpacks into or a test's temp folder, holds none of these
+# names, so neither matches (#5170).
 #
 # The folder name is matched as written, lowercase. Skyrim's Creation Kit
 # installs its own Tools\ into the game folder, and the lines that keep those
 # files out of a release (#1152) name it that way. A capital T is that game
 # folder, not this repository.
-$code = @(
-    ("'(?:\.\.\\)*" + $T + "\\"),
-    ("Join-Path \S+ '" + $T + "'"),
-    ("'\.\.', '" + $T + "'"),
-    ($T.ToUpper() + '_DIR'),
-    ("scripts, " + $T + ", tests")
-)
-$codeRx = [regex]($code -join '|')
-# Proved on strings in this file, which the scan below skips. A real path into
-# this repository still matches. A Creation Kit path does not.
-$intoRepo = "'" + '..\..\' + $T + '\signing.json' + "'"
-$intoGame = "'Tools\Archive\Archive.exe'"
-Yes 'a path into this repository''s tools\ still matches' (
-    $codeRx.IsMatch($intoRepo) -and $codeRx.IsMatch(("'" + $T + '\signing.json' + "'")) -and
-    $codeRx.IsMatch(('Join-Path $Here ''' + $T + '''')))
-Yes 'a Creation Kit path under Tools\ is not a path into this repository' (
-    -not $codeRx.IsMatch($intoGame) -and -not $codeRx.IsMatch('$_ -like ''Tools\*'''))
-$codeSkip = '^(scripts/oneoff/|tests/test-tools-retired\.ps1$)'
+$oldNames = @($stubs | ForEach-Object { [regex]::Escape($_ + '.ps1') }) +
+    @('signing\.json', 'setup-stub\.(?:exe|pdb)', 'thornswood-front\.zip', 'mod-audit\.json', 'backup-key\.txt')
+$codeRx = [regex]('(?<![A-Za-z])' + $T + "(?:\\\\|[\\/]|'\)? '|', ')(?:" + ($oldNames -join '|') + ')\b')
+# Proved on strings in this file, which the scan below skips. A path to an
+# old file still matches; a path into a compiled tool, a run's own tools
+# folder and a Creation Kit path do not.
+$sl = [string][char]92
+$old = @(
+    ("'" + '..' + $sl + '..' + $sl + $T + $sl + 'signing.json' + "'"),
+    ("'" + $T + $sl + 'Ship.ps1' + "'"),
+    ("(Join-Path (Join-Path `$Repo '" + $T + "') 'Vps.ps1')"),
+    ("path.join(root, '" + $T + "', 'backup-key.txt')"),
+    ('"' + $T + $sl + $sl + 'Go.ps1' + '"'))
+$fine = @(
+    ("(Join-Path `$Repo '" + $T + $sl + 'ReleaseNotes' + $sl + "NoteRules.cs')"),
+    ("Join-Path (Join-Path `$Repo '" + $T + "') 'DeployAgent'"),
+    ("`$" + $T + " = Join-Path `$run '" + $T + "'"),
+    ("Join-Path `$root ('" + $T + $sl + "gh-2.62.0')"),
+    "'Tools\Archive\Archive.exe'",
+    "`$_ -like 'Tools\*'")
+$oldMissed = @($old | Where-Object { -not $codeRx.IsMatch($_) })
+$fineHit = @($fine | Where-Object { $codeRx.IsMatch($_) })
+Yes ('a path to an old file in ' + $T + ' still matches' + $(if ($oldMissed.Count) { ' (not: ' + ($oldMissed -join '; ') + ')' } else { '' })) ($oldMissed.Count -eq 0)
+Yes ('a path into a compiled tool, a run''s own ' + $T + ' folder, and a Creation Kit path do not' + $(if ($fineHit.Count) { ' (but: ' + ($fineHit -join '; ') + ')' } else { '' })) ($fineHit.Count -eq 0)
+# test-vps-defaults checks that the old tools\\Vps.ps1 is not there.
+$codeSkip = '^(scripts/oneoff/|tests/test-tools-retired\.ps1$|tests/test-vps-defaults\.ps1$)'
 $codeHits = @()
 $codeRead = 0
 foreach ($f in $all) {
@@ -142,8 +177,8 @@ foreach ($f in $all) {
         if ($codeRx.IsMatch($line)) { $codeHits += ('{0}:{1}  {2}' -f $f, $i, $line.Trim()) }
     }
 }
-foreach ($h in $codeHits) { Write-Host "      builds a path into ${T}: $h" }
-Yes ("no script, harness or workflow builds a path into $T ($codeRead files read)") ($codeHits.Count -eq 0 -and $codeRead -gt 300)
+foreach ($h in $codeHits) { Write-Host "      reads an old file in ${T}: $h" }
+Yes ("no script, harness or workflow reads an old file in $T ($codeRead files read)") ($codeHits.Count -eq 0 -and $codeRead -gt 300)
 
 # ---- 4. every file a machine kept there has its own home ---------------------
 # Its new path is ignored by git, the script that reads it names that path,

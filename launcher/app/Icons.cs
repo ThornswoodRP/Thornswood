@@ -83,7 +83,7 @@ namespace Thornswood
 
                 if (!Directory.Exists(Paths.LauncherDir)) return null;
                 string want = Path.Combine(Paths.LauncherDir, "icon-" + hash + ".ico");
-                if (!File.Exists(want) || new FileInfo(want).Length != bytes.Length)
+                if (!WholeFile.Holds(want, bytes))
                 {
                     File.WriteAllBytes(want, bytes);
                     // The shortcuts may have been drawn while it was gone, and
@@ -402,7 +402,7 @@ namespace Thornswood
                 if (bytes != null && Directory.Exists(Paths.LauncherDir))
                 {
                     icon = Path.Combine(Paths.LauncherDir, "icon-" + Hash(bytes) + ".ico");
-                    if (!File.Exists(icon) || new FileInfo(icon).Length != bytes.Length) l.Add("the icon file " + Path.GetFileName(icon) + " is not beside the launcher");
+                    if (!WholeFile.Holds(icon, bytes)) l.Add("the icon file " + Path.GetFileName(icon) + " is not beside the launcher, or is not the launcher's icon");
                 }
             }
             catch (Exception ex) { Swallow.Note("Icons.OutOfDate, the icon file", ex); }

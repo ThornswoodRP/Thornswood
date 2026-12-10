@@ -1,5 +1,11 @@
 # Exhaustion
 
+Hunger, thirst and exhaustion are temporarily paused on Thornswood Main and
+Dev. Temperature remains active. To resume the meters on a server, set
+`thornswoodPauseSurvival` to `false` in its server settings and reload the
+gamemode. A character whose meters were paused keeps their saved values
+when the clocks resume.
+
 The bar is labelled Rest. 100 is rested. 0 is spent. It is about
 sleeping, not about a single fight.
 
@@ -36,22 +42,24 @@ does not count. Sitting down or lying down is how you rest, and there
 is nothing to type. Sit on the [emote wheel](emotes.md) is sitting on
 the ground, and the ground is a seat.
 
-| Place | Per real hour |
-| --- | --- |
-| A seat | 20 |
-| A bed or bedroll nobody can lend you | 25 |
-| A seat with a fire in reach | 35 |
-| A bed or bedroll nobody can lend you, with a fire in reach | 45 |
-| An inn or temple bed nobody holds | 40 |
-| An inn or temple bed nobody holds, with a fire in reach | 45 |
-| A bed you are allowed in: a night the holder gave you, or its key or deed carried | 50 |
-| Your own bed | 80 |
+| Place | In a bed, per real hour | On a bedroll, per real hour |
+| --- | --- | --- |
+| A seat | 20 | |
+| Nobody can lend it to you | 25 | 22 |
+| A seat with a fire in reach | 35 | |
+| Nobody can lend it to you, with a fire in reach | 45 | 38 |
+| An inn or temple nobody holds | 40 | 35 |
+| An inn or temple nobody holds, with a fire in reach | 45 | 40 |
+| You are allowed in it: a night the holder gave you, or its key or deed carried | 50 | 45 |
+| Your own | 80 | 70 |
 
 Patrick, 4 Oct: "use some common sense". A bed is better than a
 campfire. A bed or bedroll nobody lends you is a little better than
 sitting. A campfire with a bedroll is better than a campfire alone. And
-so on up to your own bed. Whose bed it is decides the rate, not whether
-it is a bed or a bedroll. A fire in reach is one close enough to warm
+so on up to your own bed. Whose it is decides the row. Patrick, 6 Dec
+(#8129): "bedrolls shouldnt rest as much as a normal bed though aswell",
+so a bedroll rests less than a bed in the same row, and still more than
+sitting, by a fire or not. A fire in reach is one close enough to warm
 you, the way [Temperature and weather](temperature.md) measures it. A
 bed in a building somebody else holds, who has not let you sleep there,
 is no rest at all. See [Property](property.md).
@@ -73,7 +81,9 @@ singing". There is no bard profession. The check is that the server
 sees them playing.
 
 Sleeping on open ground is sitting, 20 an hour, and it can start a
-chill. See [Disease](disease.md).
+chill. See [Disease](disease.md). A bedroll you carry can be laid down
+anywhere out of doors outside a town (#8129), and lying on it is a
+bedroll's rate; see [Property](property.md), "A bedroll on the road".
 
 ## Logging out
 
@@ -85,7 +95,10 @@ away costs and what a night away gives back. Patrick, 12 Oct, on #2246:
 | Your own bed | Nothing runs down | Rest 100, 25 back on hunger and on thirst |
 | A bed you are allowed in | Nothing runs down | Rest 100, 25 back on hunger and on thirst |
 | An inn or temple bed nobody holds, by a fire or not | Nothing runs down | Rest 100, 15 back on hunger and on thirst |
-| A bed or bedroll nobody can lend you, by a fire or not | Half the clock, never under 25 | Rest at least 50 |
+| A bed nobody can lend you, by a fire or not | Half the clock, never under 25 | Rest at least 50 |
+| Your own bedroll, or one you are allowed on | Nothing runs down | Rest at least 80, 25 back on hunger and on thirst |
+| An inn or temple bedroll nobody holds, by a fire or not | Nothing runs down | Rest at least 80, 15 back on hunger and on thirst |
+| A bedroll anywhere nobody holds, the road included, by a fire or not | Half the clock, never under 25 | Rest at least 40 |
 | A seat, by a fire or not, or on your feet | Half the clock, never under 25 | Nothing |
 
 Half the clock is hunger, thirst and rest falling at half their pace
@@ -125,12 +138,13 @@ starts the next time you are in the world (Patrick, 22 Oct 2026).
 
 ## Where this is
 
-The 8 hour clock, the per-swing costs, the craft gate at 15, the eight
-rest rates, the bard's +25, and the logout table are in the server.
+The 8 hour clock, the per-swing costs, the craft gate at 15, the
+fourteen rest rates, the bard's +25, and the logout table are in the server.
 Sitting down and lying down tell the server by themselves, and nobody
 types anything. The server counts only furniture it saw the person
 press and that they are still beside. A chair, bench, stool or throne
-is a seat. A bed or bedroll is a bed, and whose it is decides the rate.
+is a seat. A bed or bedroll is a bed, whose it is decides its row, and
+a bedroll's rate is under a bed's in that row.
 Any other furniture, such as a forge or a chopping block, is not a
 rest. The fire is the distance the game already reports for warmth.
 All of it is measured again every 5 seconds, so walking away, losing a
@@ -140,7 +154,8 @@ wheel is a seat on the ground, by a fire or not: the server reads the
 last animation the game sent for the person, which ends the moment they
 stand up, walk or play anything else. The bard is read the same way,
 every 20 seconds: the wheel's lute, flute or drum with that instrument
-in the pack, or Sing. The logout fill is
+in the pack, or Sing. It helps people resting with the bard: in the same
+building or cave, or outdoors near enough to be in their Near you list. The logout fill is
 counted once, the first time the server reads your meters after you
 come back into the world, whatever reads them first. The server
 counts you as up then, not lying in the bed. Coming back from any

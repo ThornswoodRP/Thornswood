@@ -5,8 +5,10 @@ leave it as it is. CONTRIBUTING.md says how a change gets here. -->
 ## What changed
 
 <!-- What a person will notice, in plain words, and why. If it fixes a problem, say
-what caused it and how you found that out: a log line, a file, the steps. One
-change per pull request. -->
+what caused it and how you found that out: a log line, a file, the steps. If it
+fixes something that used to work, name the last build where it worked, the
+first where it did not, and the change between them that broke it. One change
+per pull request. -->
 
 ## How you checked it
 
@@ -40,11 +42,15 @@ Whose work: mine
 says Refs #N and carries its test task, which moves the issue to Merged on merge.
 That issue stays open until a main Ship puts the fix on the main server, and that
 Ship closes it with this test task; never close it at the merge, or testers are
-sent to look for a fix main lacks. Main if any playtester can check it with the
+sent to look for a fix main lacks. Every open issue named with Refs says which
+it is: its test task, or one of these two lines:
+No test task for #N: nobody would notice this fix.
+More to come on #N: <what is left after this pull request> Main if any playtester can check it with the
 normal game (even if a dev command would be quicker); plain words, no numbers,
 links, code or "dev":
 Test task for #N: <title, at most 45 characters>
 Server: Main
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
 1. Plain steps.
 What should happen: what the tester sees.
 Dev only if it needs staff or dev commands, the dev server, logs, the box or a
@@ -52,9 +58,20 @@ setup testers cannot make; developer terms, posted for staff as soon as a build
 carries it, and it stays while the fix is on main:
 Test task for #N: <title, at most 45 characters>
 Server: Dev
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
 Build: <the dev release or commit it needs>
 1. Steps with the files, commands and log lines.
 What should happen: what each prints or shows.
+A pull request that names an open Main or Dev finding and carries no test
+task for it says what is true for testers after the merge instead, which the
+merge writes on the issue for #known-issues:
+Known issue for #N: <title, at most 45 characters>
+Server: Main
+What happens: ...
+Where: ...
+How to avoid it: ...
+What is being done: ...
+or "Known issue for #N: unchanged" when nothing changes for them.
 One test task per issue and kind; never post one by hand in Discord. The
 check "Test tasks in the pull request" holds every block to the bot's post
 rules before the merge; when it is red, edit this body and it runs again.
@@ -85,4 +102,5 @@ in that table, the one copy of them. They all run in the same sitting. -->
 - [ ] It says what the cause was. No band-aids: nothing that notices the damage and undoes it, no retry that hopes a race comes out right, no layer over an earlier band-aid (docs/guide/rules.md, "Fix the cause, no band-aids").
 - [ ] If it edits Shell.cs, Checks.cs, Keep.cs, Hold.cs, Updater.cs or Publish-Update.ps1 in a way that blocks others' work, a line went in #dev-coordination about it first, as docs/guide/how-work-moves.md, "Signing, the build check, and the six shared files", says. No line anywhere for opening or merging the pull request itself.
 - [ ] If it changes anything in the settled design (docs/guide/settled-design.md), the team agreed it in #staff-updates first.
+- [ ] If it fixes something that used to work, it names the last build where it worked, the first where it did not and the change that broke it, and it carries a harness that fails on that first bad build (docs/guide/rules.md, "Fix the cause, no band-aids").
 - [ ] Anything it found or left unfinished is on the board (GitHub Issues).

@@ -33,7 +33,7 @@
   Usage:
     .\scripts\dev\Build-SpellTable.ps1
     .\scripts\dev\Build-SpellTable.ps1 -Data 'C:\Thornswood\Game\Data'
-    .\scripts\dev\Build-SpellTable.ps1 -JsOut "$env:TEMP\spells.js"
+    .\scripts\dev\Build-SpellTable.ps1 -JsOut .\temp\spells.js
 
   Exit code 1 if a name in the book has no record, if two names land on the
   same record, or if a name had to be resolved by a rule other than the first.
@@ -661,7 +661,12 @@ if (-not $NoInstall -and $fail -eq 0) {
 Write-Host ''
 Write-Host 'the same table, as JavaScript (the gamemode reads its file in game\gamemode-tables):' -ForegroundColor Cyan
 Write-Host $literal
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

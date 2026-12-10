@@ -20,7 +20,10 @@ This holds:
      privately and only to people who can read the forum.
   4. Known issues: one post per open labelled issue, never a second, not
      after a restart and not after a crash between a post and its save;
-     closed or unlabelled, its post is deleted; reopened, it is back. A
+     closed as completed (Dev receipt or none), its post is deleted, an
+     archived one too; closed any other way, unlabelled, moved or deleted, it
+     is archived with its replies; reopened or labelled again, the archived
+     post is back (#8242). A
      finding with a merged pull request naming it, or a "Test task:"
      comment, is not a known issue any more (Patrick, 22 Oct). A finding
      with no "Known issue:" comment has no post at all (Patrick, 12 Nov);
@@ -51,6 +54,10 @@ This holds:
  10. A post in #test-tasks or #dev-test-tasks whose issue GitHub deleted
      comes down (#5197): the deleted issue is in no list, so #test-tasks reads
      each post's issue it did not list, and #dev-test-tasks asks once an hour.
+ 11. A refused Main test task is read again when what refused it changes,
+     and a post gone from Discord while its record stays is made again
+     while its test task stands (#8128): heard deleted while the bot is up,
+     or missing from the forum's list on the first pass after a start.
 
 The real bot module is imported. Discord and GitHub are stand-ins that
 count what is asked of them. Never connects to anything.
@@ -184,9 +191,13 @@ class Thread(object):
         th = self
 
         class Starter(object):
+            content = th.content
+            embeds = th.embeds
+
             async def edit(self, content=None, **k):
                 assert 0 < len(content) <= 2000, len(content)
                 th.content = content
+                th.embeds = k.get('embeds', th.embeds)
         return Starter()
 
     async def delete(self):
@@ -262,6 +273,7 @@ class Channel(object):
             self.name = k['name']
         if 'available_tags' in k:
             self.available_tags = list(k['available_tags'])
+        return self
 
     async def set_permissions(self, t, overwrite=None, reason=None):
         self.guild.calls.append(('set_permissions', self.name, t))
@@ -586,50 +598,104 @@ yes('a text #known-issues holding anything that is not the bot\'s is kept, '
 g, tasks, results, play, staff = server()
 run(bot.channel_setup(g, apply=True, path=os.path.join(TMP, 'tasks.json')))
 forum = bot._channel_named(g, 'test-tasks', ('forum',))
+FILTERS = 'Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any\n\n'
+forum.available_tags.append(discord.ForumTag(name='In-Game'))
+missing, said = run(bot.post_test_task(g, 'No requirements', 'Try the ferry.'))
+yes('new hand posts require all test filters',
+    missing is None and 'all six fields' in said and not forum.threads)
 th, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim',
-                                  'Board at Windhelm and arrive.'))
+                                  FILTERS + 'Board at Windhelm and arrive.'))
 yes('a test task is one thread in the forum, titled and with its body',
     th is not None and len(forum.threads) == 1
     and forum.threads[0].name == 'Ride the ferry to Solstheim'
-    and forum.threads[0].content == 'Board at Windhelm and arrive.')
+    and forum.threads[0].content == FILTERS + 'Board at Windhelm and arrive.')
 yes('  tagged Main by default (#2276: Main only)',
-    [t.name for t in th.applied_tags] == ['Main'])
-th2, said = run(bot.post_test_task(g, 'Buy a house', 'In Whiterun.', 'main'))
+    [t.name for t in th.applied_tags] == ['Main', 'In-Game'])
+th2, said = run(bot.post_test_task(g, 'Buy a house', FILTERS + 'In Whiterun.', 'main'))
 yes('a Main task gets the Main tag (any case)',
-    [t.name for t in th2.applied_tags] == ['Main'])
+    [t.name for t in th2.applied_tags] == ['Main', 'In-Game'])
 tpath = os.path.join(TMP, 'tasks.json')
 dforum = bot.dev_tasks_forum(g, tpath)
-dv, said = run(bot.post_test_task(g, 'Fish in Riften', 'At the docks.', 'Dev',
+dforum.available_tags.append(discord.ForumTag(name='In-Game'))
+dv, said = run(bot.post_test_task(g, 'Fish in Riften', FILTERS + 'At the docks.', 'Dev',
                                   path=tpath))
 yes('a hand post tagged Dev goes to #dev-test-tasks (found by its recorded '
     'id), tagged Dev, and not to #test-tasks (Patrick, 12 Oct, on #2276)',
     dv is not None and dforum is not None and dv in dforum.threads
-    and [t.name for t in dv.applied_tags] == ['Dev']
+    and [t.name for t in dv.applied_tags] == ['Dev', 'In-Game']
     and not [x for x in forum.threads if x.name == 'Fish in Riften']
     and len(forum.threads) == 2)
 dforum.name = 'renamed-by-hand'
-dv2, said = run(bot.post_test_task(g, 'Fish in Riften', 'Again.', 'dev', path=tpath))
+dv2, said = run(bot.post_test_task(g, 'Fish in Riften', FILTERS + 'Again.', 'dev', path=tpath))
 yes('  the same title again (any case of Dev, the forum renamed) is not a '
     'second thread', dv2 is dv and len(dforum.threads) == 1
     and said.startswith('Already'))
-again, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim', 'x'))
+again, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim', FILTERS + 'x'))
 yes('the same title again is not a second thread',
     again is th and len(forum.threads) == 2 and said.startswith('Already'))
-no, said = run(bot.post_test_task(g, 'x', 'y', 'Live'))
+no, said = run(bot.post_test_task(g, 'x', FILTERS + 'y', 'Live'))
 yes('a tag that is not Main or Dev is refused, and nothing is posted',
     no is None and 'Main' in said and 'Dev' in said
     and len(forum.threads) == 2 and len(dforum.threads) == 1)
 no, said = run(bot.post_test_task(g, 'x' * 101, 'y'))
 yes('a title Discord would refuse is refused first', no is None)
 g2, *_ = server()
-no, said = run(bot.post_test_task(g2, 'x', 'y'))
+no, said = run(bot.post_test_task(g2, 'x', FILTERS + 'y'))
 yes('before the setup, it says #test-tasks is not a forum yet',
     no is None and 'not a forum yet' in said)
-no, said = run(bot.post_test_task(g2, 'x', 'y', 'Dev',
+no, said = run(bot.post_test_task(g2, 'x', FILTERS + 'y', 'Dev',
                                   path=os.path.join(TMP, 'never.json')))
 yes('  and a Dev one says #dev-test-tasks is not made yet, nothing posted',
     no is None and 'dev-test-tasks is not made yet' in said)
 import inspect as _insp  # noqa: E402
+import hashlib as _hashlib
+from bot_forums import _forum_edit, _new_handwritten_task, backfill_test_filters
+
+task_address = 'https://github.com/example/project/issues/12#issuecomment-34'
+task_pick = ('Check the ferry', '1. Walk to the boat.', 'Dev', '2026-12-10T09:00:00Z', task_address)
+hand_task = {'html_url': task_address, 'user': {'login': 'author'}}
+workflow_task = {'html_url': task_address, 'user': {'login': 'github-actions[bot]'}}
+yes('new hand-written issue tasks require filters and legacy release tasks keep their rules',
+    _new_handwritten_task(task_pick, [hand_task])
+    and not _new_handwritten_task(task_pick, [workflow_task])
+    and not _new_handwritten_task(task_pick[:3] + ('2026-12-09T09:00:00Z', task_address), [hand_task]))
+
+legacy = Thread('Old ferry check', [forum.available_tags[0]], 'Legacy instructions.', forum)
+legacy.applied_tags = [bot.task_tag_of(forum, 'Main')]
+legacy.archived = True
+legacy.locked = True
+legacy.more.append(Msg(legacy.id + 1000, 'Existing test result.', legacy))
+forum.threads.append(legacy)
+row = dict(thread_id=legacy.id, title=legacy.name, area='In-Game', race='Any',
+           profession='Any', half='Any', **{'class': 'Any'}, hold='Eastmarch',
+           starter_sha256=_hashlib.sha256(legacy.content.encode()).hexdigest())
+yes('historical preview makes no change to an archived task',
+    run(backfill_test_filters(forum, [row], 2)) == [(legacy.id, 'ready')]
+    and legacy.content == 'Legacy instructions.')
+yes('historical apply updates the existing starter and keeps its replies and state',
+    run(backfill_test_filters(forum, [row], 2, apply=True)) == [(legacy.id, 'updated')]
+    and legacy.archived and legacy.locked and len(legacy.more) == 1
+    and legacy.content.endswith('\n\nLegacy instructions.')
+    and [tag.name for tag in legacy.applied_tags] == ['Main', 'In-Game'])
+
+receipt = discord.Embed().set_footer(text='existing revision receipt')
+legacy.embeds.append(receipt)
+legacy_long = 'Updated ferry instructions. ' + 'a' * 1950
+bot.TEST_REQUIREMENTS_CACHE[legacy.id] = (1000, ('In-Game',))
+run(_forum_edit(forum, legacy.id, legacy.name, legacy_long, ['Main']))
+yes('a longer legacy edit keeps requirements in a dedicated embed and clears cached results',
+    legacy.content == legacy_long and legacy.embeds[0] is receipt
+    and len(legacy.embeds) == 2 and 'hold=Eastmarch' in legacy.embeds[1].description
+    and legacy.id not in bot.TEST_REQUIREMENTS_CACHE and legacy.archived and legacy.locked
+    and len(legacy.more) == 1 and [tag.name for tag in legacy.applied_tags] == ['Main', 'In-Game'])
+run(_forum_edit(forum, legacy.id, legacy.name, 'Short revised steps.', ['Main']))
+yes('already embedded requirements survive a legacy edit once',
+    legacy.content == 'Short revised steps.' and len(legacy.embeds) == 2
+    and 'hold=Eastmarch' in legacy.embeds[1].description)
+run(_forum_edit(forum, legacy.id, legacy.name, FILTERS + 'New steps.', ['Main', 'In-Game']))
+yes('new inline requirements replace the old metadata embed and leave the receipt',
+    legacy.content == FILTERS + 'New steps.' and legacy.embeds == [receipt])
+
 _sig_cmd = _insp.signature(bot.test_task_cmd.callback)
 yes('/test-task has a tag option, Main or Dev, Main when left out (%s)'
     % list(_sig_cmd.parameters),
@@ -869,11 +935,8 @@ COMMENTS[14] = [{'body': 'Test task: Ride the ferry\nServer: Dev\nBoard it.\nYou
 run(bot.known_issues_once(kf, st, gh, me_id=me.id))
 ASKED[:] = []
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('a finding with a test task is not posted, and the next pass does not read '
-    'its comments again',
-    posted == [] and len(kf.threads) == 2
-    and not [u for u in ASKED if '/issues/14/comments' in u]
-    and st['known_read'].get('14', '').startswith(ISSUES[14]['updated_at']))
+yes('a finding with a Dev task stays posted, and the next pass does not read its comments again',
+    posted == [] and len(kf.threads) == 3 and not [u for u in ASKED if '/issues/14/comments' in u])
 issue(14, 'Has a task', ['Dev Findings'])
 ASKED[:] = []
 run(bot.known_issues_once(kf, st, gh, me_id=me.id))
@@ -882,23 +945,65 @@ path = os.path.join(TMP, 'known-issues.json')
 bot._known_save(dict(st, _dirty=True), path)
 posted, _, _ = run(bot.known_issues_once(kf, bot._state_read(path), gh, me_id=me.id))
 yes('after a restart, read back from the file, nothing is posted again',
-    posted == [] and len(kf.threads) == 2)
-st3 = {'issues': {'10': st['issues']['10']}}
+    posted == [] and len(kf.threads) == 3)
+st3 = {'issues': {'10': st['issues']['10'], '14': st['issues']['14']}}
 posted, _, _ = run(bot.known_issues_once(kf, st3, gh, me_id=me.id))
 yes('a post that never reached the file is found again by its title, not doubled',
-    posted == [11] and len(kf.threads) == 2
+    posted == [11] and len(kf.threads) == 3
     and st3['issues']['11']['thread_id'] == st['issues']['11']['thread_id'])
 
 issue(10, 'Ferry sinks', ['Dev Findings'], state='closed', reason='completed',
       closed_at='2026-10-12T05:00:00Z')
 issue(11, 'Gold resets', ['bug'])
+
+def open_names(forum):
+    return sorted(th.name for th in forum.threads if not th.archived)
+
+
+# #8242: a completed closure (shipped) deletes its post at once: no Dev
+# receipt is ever written on a closed issue, so waiting for one kept the post
+# up for good, and an archived post still shows in the forum's list (Patrick,
+# 7 Dec). Every other way off the list archives the post, never deletes it.
+thread_of = dict((th.name, th) for th in kf.threads)
+deletes = len([c for c in g.calls if c[0] == 'delete_thread'])
+said = []
+bot_log = bot.log
+bot.log = lambda *a: said.append(' '.join(str(x) for x in a))
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('fixed and closed, or the findings label taken off: the post is DELETED',
-    sorted(removed) == [10, 11] and kf.threads == []
-    and [c for c in g.calls if c[0] == 'delete_thread'])
+bot.log = bot_log
+yes('a completed closure with no Dev receipt deletes its post on the next pass, '
+    'and an unlabelled issue archives its post',
+    sorted(removed) == [10, 11] and open_names(kf) == ['Has a task']
+    and 'Ferry sinks' not in [th.name for th in kf.threads] and thread_of['Gold resets'].archived
+    and len(kf.threads) == 2 and '10' not in st.get('known_retired', {})
+    and len([c for c in g.calls if c[0] == 'delete_thread']) == deletes + 1)
+yes('  the bot logs each with its reason',
+    any('deleted the post for #10: its issue closed as completed' in x for x in said)
+    and any('archived the post for #11: it no longer carries' in x for x in said))
+yes('  an honest repeated pass changes nothing',
+    run(bot.known_issues_once(kf, st, gh, me_id=me.id)) == ([], [], [])
+    and open_names(kf) == ['Has a task'])
+issue(14, 'Has a task', ['Dev Findings'], state='closed', reason='not_planned',
+      closed_at='2026-10-12T05:30:00Z')
+said = []
+bot.log = lambda *a: said.append(' '.join(str(x) for x in a))
+removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))[2]
+bot.log = bot_log
+yes('a closure that is not completed archives its post rather than deleting it',
+    removed == [14] and open_names(kf) == [] and thread_of['Has a task'].archived
+    and len(kf.threads) == 2
+    and len([c for c in g.calls if c[0] == 'delete_thread']) == deletes + 1)
+yes('  and the log says how it was closed',
+    any('archived the post for #14: it was closed as not planned' in x for x in said))
+run(thread_of['Gold resets'].send('A tester says it still resets.'))
 issue(10, 'Ferry sinks', ['Dev Findings'])
+issue(11, 'Gold resets', ['Main Findings', 'Dev Findings'])
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('reopened as a finding: a post again', posted == [10] and len(kf.threads) == 1)
+yes('a labelled-again finding brings back its own post, replies and all, and a '
+    'reopened shipped one gets a new post',
+    posted == [10] and open_names(kf) == ['Ferry sinks', 'Gold resets']
+    and len(kf.threads) == 3 and len(thread_of['Gold resets'].more) == 1
+    and st['issues']['11']['thread_id'] == thread_of['Gold resets'].id)
 
 
 # --------------------------------------------- 5. automatic test tasks --
@@ -1554,15 +1659,17 @@ yes('  and a new Server: Dev test task on it edits that dev post, not a second',
     dp == [] and de == [81] and 'Ferry lag again on dev' in names(df)
     and 'Ferry lag on dev' not in names(df))
 
-hd, said = run(bot.post_test_task(g, 'Measure on dev', 'x', 'Dev',
+tf.available_tags.append(discord.ForumTag(name='In-Game'))
+df.available_tags.append(discord.ForumTag(name='In-Game'))
+hd, said = run(bot.post_test_task(g, 'Measure on dev', FILTERS + 'x', 'Dev',
                                   path=os.path.join(TMP, 'devpass.json')))
-th, said2 = run(bot.post_test_task(g, 'By hand', 'Do it on main.'))
+th, said2 = run(bot.post_test_task(g, 'By hand', FILTERS + 'Do it on main.'))
 out = both()
 yes('a hand post tagged Dev lands in #dev-test-tasks and one tagged Main in '
     '#test-tasks, and the passes from the board leave both alone',
-    hd in df.threads and [x.name for x in hd.applied_tags] == ['Dev']
+    hd in df.threads and [x.name for x in hd.applied_tags] == ['Dev', 'In-Game']
     and 'Measure on dev' not in names(tf)
-    and th in tf.threads and [x.name for x in th.applied_tags] == ['Main']
+    and th in tf.threads and [x.name for x in th.applied_tags] == ['Main', 'In-Game']
     and out == (([], [], []), ([], [], [])))
 
 # ------------ 11. two shapes: #dev-test-tasks for developers, #test-tasks plain --
@@ -1892,17 +1999,18 @@ bump(122)
 # itself), so a stray one left from before is just a label, and keeps its post.
 bump(121, labels=[{'name': 'Main Findings'}, {'name': 'board: Done'}])
 posted, edited, removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
-yes('a "Test task:" comment takes its post down; a leftover board: Done '
-    'label does not',
-    sorted(removed) == [122]
-    and sorted(names(kf)) == ['Chairs stand you up', 'Killmoves unseen', 'Scripts never fire'])
+yes('a task comment and an old board label keep the known issues visible without a deployment receipt',
+    removed == [] and sorted(names(kf)) == [
+        'Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 yes('  nothing comes back on the next pass', out == ([], [], [])
-    and sorted(names(kf)) == ['Chairs stand you up', 'Killmoves unseen', 'Scripts never fire'])
+    and sorted(names(kf)) == ['Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 bump(121, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  it goes when it closes', removed == [121]
-    and sorted(names(kf)) == ['Chairs stand you up', 'Scripts never fire'])
+yes('  closed as completed with no deployment receipt, it is deleted at once (#8242): '
+    'no receipt is written on a closed issue',
+    removed == [121] and open_names(kf) == ['Chairs stand you up', 'Ferry lag', 'Scripts never fire']
+    and 'Killmoves unseen' not in names(kf))
 # 26 Oct: board-status.yml took board: Done off within a minute, so #613 and
 # #1626 were in Done and still posted. done-on-merge.yml's comment is the
 # mark, its test task inside a code block where "Test task:" is not the first
@@ -1912,30 +2020,83 @@ issue(125, 'Ladders creak', ['Main Findings'])
 run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 DOM = ('Pull request #3302 merged (1d39df361ea3), so this is in Done and stays '
        'open: the merge puts the fix on the main branch.\n\n```\nTest task: '
-       'Forge recipes\n1. Open the forge.\n```')
-COMMENTS[124] = [{'body': DOM, 'user': {'login': 'github-actions[bot]'},
+       'Forge recipes\nServer: Main\n1. Open the forge.\nWhat should happen: the list is tidy.\n```\n\n---\n'
+       '_Done on merge, .github/workflows/done-on-merge.yml_')
+COMMENTS[124] = [{'id': 444, 'body': DOM, 'user': {'login': 'github-actions[bot]'},
                   'created_at': tick()}]
 COMMENTS[125] = [{'body': DOM, 'user': {'login': 'someone'},
                   'created_at': tick()}]
 bump(124)
 bump(125)
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  done-on-merge\'s comment takes its post down; the same words from a '
-    'person do not',
-    removed == [124] and 'Ladders creak' in names(kf)
-    and 'Forge list messy' not in names(kf))
+yes('  a merge alone keeps the known issue visible', removed == [] and 'Forge list messy' in names(kf))
+receipt = ('Dev deployment 8303890612 runs build-1.3.165 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa). '
+           'Main task prepared for fix comment 444.\n\n'
+           '_Known issue handoff, .github/workflows/close-shipped.yml_')
+COMMENTS[124].append({'body': receipt, 'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+th124 = g.get_thread(ks['issues']['124']['thread_id'])
+run(th124.send('Existing discussion stays on the original thread.'))
+yes('  a non-workflow claim of deployment is ignored',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2] == [] and not th124.archived)
+COMMENTS[124].append({'body': receipt, 'user': {'login': 'github-actions[bot]'}, 'created_at': tick()})
+COMMENTS[124].append({'body': 'Known issue: unchanged\nA stray body should never become a forum post.',
+                      'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
+yes('  a trusted Dev receipt for the exact valid Main task archives the known issue with replies intact',
+    removed == [124] and th124.archived and len(th124.more) == 1 and '124' not in ks['issues'])
+yes('  no Main task is posted for an open issue after Dev only',
+    run(bot.test_tasks_once(tf, ks, gh, me_id=me.id))[0] == [])
+yes('  an honest repeated pass leaves the one archived post intact',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id)) == ([], [], [])
+    and g.get_thread(th124.id) is th124)
+COMMENTS[124].append({'body': 'Known issue: Forge list still messy\nThe issue returned on Dev.',
+                      'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+yes('  a later report can return the same archived post and its replies',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[1] == [124]
+    and not th124.archived and th124.name == 'Forge list still messy' and len(th124.more) == 1)
 bump(125, state='closed', state_reason='completed', closed_at=tick())
 run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
+yes('  a completed closure with no receipt deletes its post (#8242)',
+    'Ladders creak' not in names(kf))
 ks['known_changed'] = {'123': 2, '120': True}
 del ks['issues']['123']
 out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 yes('  a finding the old merged-pull-request rule took down is posted again, '
     'and that rule\'s record is gone',
     out[0] == [123] and 'known_changed' not in ks)
+old_record = ks['issues']['123']
+old_record['form'] = 5
+old_thread = g.get_thread(old_record['thread_id'])
+run(old_thread.delete())
+out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
+yes('  a stale record left by a stopped old deletion restores the unresolved post',
+    out[0] == [123] and ks['issues']['123']['thread_id'] != old_thread.id
+    and g.get_thread(old_thread.id) is None)
 bump(120, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  a closed finding goes, as before', removed == [120]
-    and names(kf) == ['Scripts never fire'])
+yes('  other completed closures are deleted too, with no handoff to wait for',
+    removed == [120] and open_names(kf) == [
+        'Ferry lag', 'Forge list still messy', 'Scripts never fire'])
+issue(126, 'Bridge sways', ['Main Findings'])
+run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
+COMMENTS[126] = [{'id': 446, 'body': DOM, 'user': {'login': 'github-actions[bot]'},
+                  'created_at': tick()},
+                 {'body': receipt.replace('444', '446'), 'user': {'login': 'github-actions[bot]'},
+                  'created_at': tick()}]
+bump(126)
+removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
+th126 = g.get_thread(ks['known_retired']['126']['thread_id'])
+yes('  a Dev receipt archives the post while the issue is open',
+    removed == [126] and th126.archived)
+bump(126, state='closed', state_reason='completed', closed_at=tick())
+removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
+yes('  and its issue then closing as completed deletes the archived post',
+    removed == [126] and 'Bridge sways' not in names(kf) and '126' not in ks['known_retired'])
+yes('  a pass after that changes nothing',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id)) == ([], [], []))
 
 
 # --- 12b. a label list that leaves an issue out does not take its post down --
@@ -1981,13 +2142,17 @@ try:
     bump(2710, labels=[{'name': 'bug'}])
     DELETED.add(385)
     del said[:]
+    deletes = len([c for c in g.calls if c[0] == 'delete_thread'])
     removed = sorted(run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2])
-    yes('a left out issue that is closed, unlabelled or deleted does come down',
-        removed == [385, 2299, 2710] and kf.threads == [] and ks['issues'] == {})
-    yes('  each with its reason in the bot log',
-        any('took #2299 down: it is closed' in x for x in said)
-        and any('took #2710 down: it no longer carries' in x for x in said)
-        and any('took #385 down: GitHub has no issue #385' in x for x in said))
+    yes('a completed closure deletes its post; an unlabelled issue and a deleted one '
+        'archive theirs (#8242)',
+        removed == [385, 2299, 2710] and open_names(kf) == [] and len(kf.threads) == 2
+        and sorted(ks['issues']) == []
+        and len([c for c in g.calls if c[0] == 'delete_thread']) == deletes + 1)
+    yes('  the bot logs each with its own reason',
+        any('archived the post for #2710: it no longer carries' in x for x in said)
+        and any('archived the post for #385: GitHub has no issue #385' in x for x in said)
+        and any('deleted the post for #2299: its issue closed as completed' in x for x in said))
     EMPTY_LISTS.clear()
     DELETED.clear()
     issue(2299, 'Pauses on load', ['Dev Findings'])
@@ -1998,8 +2163,9 @@ try:
     del said[:]
     removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
     yes('  and so does one moved to another repository',
-        removed == [2215] and any('took #2215 down: it moved to thornswoodrp/skymp'
-                                  in x for x in said))
+        removed == [2215] and any('archived the post for #2215: it moved to thornswoodrp/skymp'
+                                  in x for x in said)
+        and [th for th in kf.threads if th.name == 'Moved away' and th.archived])
     # The repository itself moved to another owner (#5184): GitHub answers
     # its issues under the new name, and they are still the bot's. Here the
     # bot still has the name from before the move, as a bot.env.json that
@@ -2017,7 +2183,7 @@ try:
     del said[:]
     removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
     yes('  but one whose repository moved to another owner stays up (#5184)',
-        2216 not in removed and not any('took #2216 down' in x for x in said))
+        2216 not in removed and not any('#2216' in x and 'archived' in x for x in said))
     # and its writes go to the new name, since GitHub answers a POST to the
     # old one with a 307 that urllib does not follow (#5184).
     wrote = []
@@ -2034,27 +2200,25 @@ try:
 
     real_open = bot.urllib.request.urlopen
     bot.urllib.request.urlopen = lambda req, timeout=None: (wrote.append(req.full_url), _Answer())[1]
-    token = os.environ.get('GITHUB_TOKEN')
-    os.environ['GITHUB_TOKEN'] = 'stand-in'
+    real_token = bot.github_token
+    bot.github_token = lambda *a, **k: 'stand-in'
     try:
         bot.github_say(2216, 'x')
         bot.github_file('t', 'b', [])
     finally:
         bot.urllib.request.urlopen = real_open
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        bot.github_token = real_token
     yes('  and its comments and new issues go to the name it has now',
         wrote == [bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues/2216/comments',
                   bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues'])
     # The App's token from the box admin service (#5184, Patrick's A of 1 Nov).
     tf = os.path.join(TMP, 'github-token.json')
     t0 = 1793502400  # 2026-11-01T03:06:40Z
+    # The old fine-grained GITHUB_TOKEN expired and is never read (#6073).
     os.environ['GITHUB_TOKEN'] = 'github_pat_old'
     try:
-        yes('no token file: the bot uses GITHUB_TOKEN',
-            bot.github_token(tf, t0) == 'github_pat_old' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
+        yes('no token file: no token, and the old GITHUB_TOKEN is not read',
+            bot.github_token(tf, t0) == '' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
         with open(tf, 'w', encoding='utf-8') as f:
             json.dump({'token': 'ghs_app', 'expires_at': '2026-11-01T04:06:40Z'}, f)
         del said[:]
@@ -2064,19 +2228,16 @@ try:
             [x for x in said if 'github:' in x] == ["github: the App's token from " + tf] and not any('ghs_app' in x for x in said))
         bot.github_token(tf, t0)
         yes('  (said once while it stays the same)', len([x for x in said if 'github:' in x]) == 1)
-        yes('  one with under two minutes left is not used',
-            bot.github_token(tf, t0 + 3600 - 60) == 'github_pat_old' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+        yes('  one with under two minutes left is not used, and nothing stands in for it',
+            bot.github_token(tf, t0 + 3600 - 60) == '' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+        yes('  and the log says why there is none',
+            any(x.startswith('github: ') and x.endswith(', so no token') for x in said))
         with open(tf, 'w', encoding='utf-8') as f:
             f.write('{half')
         yes('  a file that will not read is not used, and why names no token',
-            bot.github_token(tf, t0) == 'github_pat_old' and 'will not read' in bot._token_from_file(tf, t0)[1])
-        os.environ['GITHUB_TOKEN'] = ''
-        yes('  with neither there is no token', bot.github_token(tf, t0) == '')
+            bot.github_token(tf, t0) == '' and 'will not read' in bot._token_from_file(tf, t0)[1])
     finally:
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        os.environ.pop('GITHUB_TOKEN', None)
         bot._TOKEN_SAID['line'] = ''
     yes('  and the bot can say which kind of token it has, never the token',
         [bot.github_token_kind(t) for t in
@@ -2101,8 +2262,7 @@ try:
     except bot.urllib.error.HTTPError:
         failed = True
     yes('a left out issue that will not read fails the pass, and every post '
-        'is still up', failed and sorted(th.id for th in kf.threads) == keep
-        and len(keep) == 2)
+        'is still up', failed and sorted(th.id for th in kf.threads) == keep and keep)
 finally:
     bot.log = bot_log
     EMPTY_LISTS.clear()
@@ -2380,6 +2540,20 @@ yes('5515: a pending withdrawal archives original history before posting revised
     and len([t for t in forum.threads if not t.archived]) == 1)
 
 forum, state, thread, _, _, read, g = reclosed_task('not_planned')
+thread.content = FILTERS + thread.content
+old_body = thread.content
+COMMENTS[5515][0]['body'] = 'Test task: Revised filtered check\nServer: Main\n1. Try the new fix.\nIt works.'
+issue(5515, 'Completed revised fix', [], state='closed', reason='completed',
+      closed_at='2026-10-18T00:00:00Z')
+result = run(bot.test_tasks_once(forum, state, read, me_id=g.me.id))
+active = [t for t in forum.threads if not t.archived]
+yes('replacing a revised legacy task copies its filters to its new receipt',
+    result == ([5515], [], []) and thread.content == old_body and len(active) == 1
+    and set(t.name for t in active[0].applied_tags) == {'Main', 'In-Game'}
+    and active[0].embeds[0].description == FILTERS.strip()
+    and active[0].embeds[0].footer.text.startswith('Main test task #5515'))
+
+forum, state, thread, _, _, read, g = reclosed_task('not_planned')
 COMMENTS[5515][0]['body'] = 'Test task: Try unvalidated revised instructions\nServer: Main\n1. As staff, use /ban on somebody.\nIt works.'
 issue(5515, 'Completed revised fix', [], state='closed', reason='completed',
       closed_at='2026-10-18T00:00:00Z')
@@ -2643,6 +2817,318 @@ yes('with no GitHub token the watcher warns once and pauses at its normal cadenc
     and len(warned) == 1 and slept == [bot.KNOWN_EVERY])
 yes('the poll is no more often than once a minute (default %ds)' % bot.KNOWN_EVERY,
     bot.KNOWN_EVERY >= 60)
+
+
+# -------------------- 11. one listing of the archive per forum per pass --
+# #4332: _forum_post listed the forum's whole archive (_bot_threads, every
+# archived thread, 100 a request) for every new post, to find one of the
+# bot's with the same title, and _dev_post listed it and then let
+# _forum_post list it again. So a pass cost (new posts) x (archive / 100)
+# list requests, twice that in #dev-test-tasks. Each pass now lists each
+# forum's archive once, and only when it makes a post.
+def counted(forum):
+    real, seen = forum.archived_threads, {'lists': 0, 'pages': 0}
+
+    async def listing(limit=None, **k):
+        seen['lists'] += 1
+        n = 0
+        async for th in real(limit=limit, **k):
+            if n % 100 == 0:
+                seen['pages'] += 1          # discord.py asks for 100 at a time
+            n += 1
+            yield th
+        if n == 0:
+            seen['pages'] += 1
+    forum.archived_threads = listing
+    return seen
+
+
+def gh_paged(url):
+    # The stand-in above answers every page with the whole list; this section
+    # has more than 100 issues, so its lists are paged as GitHub pages them.
+    rows = gh(url)
+    if isinstance(rows, list) and 'per_page=100' in url and '&page=' in url:
+        page = int(url.split('&page=')[1].split('&')[0])
+        return rows[(page - 1) * 100:page * 100]
+    return rows
+
+
+for archive in (300, 1000):
+    ISSUES.clear()
+    COMMENTS.clear()
+    TIMELINE.clear()
+    HOUR[0] = '2026-10-20T09'
+    UPD[0] = 0
+    g, tasks, results, play, staff = server()
+    run(bot.channel_setup(g, apply=True, path=os.path.join(TMP, 'lists-%d.json' % archive)))
+    me = g.me
+    forums = {'known-issues': bot._channel_named(g, 'known-issues', ('forum',)),
+              'test-tasks': bot._channel_named(g, 'test-tasks', ('forum',)),
+              'dev-test-tasks': bot._channel_named(g, 'dev-test-tasks', ('forum',))}
+    for name, forum in forums.items():
+        for i in range(archive):
+            old = Thread('Archived %s post %d' % (name, i), [], 'An old post.', forum)
+            old.archived = True
+            forum.threads.append(old)
+    st = {}
+    run(bot.test_tasks_once(forums['test-tasks'], st, gh_paged, me_id=me.id, now='2026-10-20T08:00:00Z'))
+    run(bot.dev_tasks_once(forums['dev-test-tasks'], st, gh_paged, me_id=me.id, now='2026-10-20T08:00:30Z'))
+    for n in range(40):
+        issue(6000 + n, 'Finding %d' % n, ['Main Findings'])
+        COMMENTS[7000 + n] = [task('Fixed thing %d works' % n if n else 'Archived test-tasks post 7',
+                                   'Main', '1. Try it.', 'What should happen: it works.')]
+        issue(7000 + n, 'Fixed thing %d' % n, ['bug'], state='closed', reason='completed',
+              closed_at=tick())
+        COMMENTS[8000 + n] = [task('Dev check %d' % n, 'Dev', '1. Try it on dev.')]
+        issue(8000 + n, 'Dev thing %d' % n, ['bug'])
+    seen = dict((name, counted(f)) for name, f in forums.items())
+    made = dict((name, len(f.threads)) for name, f in forums.items())
+    kp = run(bot.known_issues_once(forums['known-issues'], {}, gh_paged, me_id=me.id))[0]
+    tp = run(bot.test_tasks_once(forums['test-tasks'], st, gh_paged, me_id=me.id))[0]
+    dp = run(bot.dev_tasks_once(forums['dev-test-tasks'], st, gh_paged, me_id=me.id))[0]
+    new = dict((name, len(f.threads) - made[name]) for name, f in forums.items())
+    yes('%d archived posts, 40 new: every new post is made, and the one whose title is '
+        'already an archived post of the bot\'s is taken up, not made twice' % archive,
+        len(kp) == 40 and len(tp) == 40 and len(dp) == 40
+        and new == {'known-issues': 40, 'test-tasks': 39, 'dev-test-tasks': 40}
+        and st['tasks']['7000']['thread_id'] == [th for th in forums['test-tasks'].threads
+                                                 if th.name == 'Archived test-tasks post 7'][0].id)
+    yes('  each forum\'s archive is listed once in the pass, whatever the number of new '
+        'posts, #dev-test-tasks too (%s)'
+        % ', '.join('%s %d listing(s), %d request(s)' % (k, v['lists'], v['pages'])
+                    for k, v in sorted(seen.items())),
+        all(v['lists'] == 1 for v in seen.values())
+        and all(v['pages'] == archive // 100 for v in seen.values()))
+    again = counted(forums['test-tasks'])
+    tp = run(bot.test_tasks_once(forums['test-tasks'], st, gh_paged, me_id=me.id))[0]
+    yes('  a pass that makes no new post lists no archive at all',
+        tp == [] and again['lists'] == 0)
+
+# #8128: a post refused for a rule that rests on something outside the issue
+# is read again when that changes, though the issue does not. On 6 Dec, 44
+# Main test tasks were still refused as "not in the latest main release" long
+# after a main Release carried their fixes (#6711 among them): the read mark
+# was the issue's update time, which a Release does not move.
+RELEASES = [{'tag_name': 'main-build-1', 'draft': False}]
+IN_MAIN = {}                      # (tag, sha) -> compare status
+
+
+def gh8128(url):
+    path = url.split('?')[0]
+    if path.endswith('/releases'):
+        ASKED.append(url)
+        return RELEASES
+    if '/pulls/' in path:
+        ASKED.append(url)
+        return {'merge_commit_sha': 'sha-%s' % path.rsplit('/', 1)[1]}
+    if '/compare/' in path:
+        ASKED.append(url)
+        tag, sha = path.split('/compare/')[1].split('...')
+        return {'status': IN_MAIN.get((tag, sha), 'diverged')}
+    return gh(url)
+
+
+def merged_pr(num, pr):
+    TIMELINE[num] = [{'event': 'cross-referenced', 'source': {'issue': {
+        'number': pr, 'state': 'closed', 'title': 'The fix', 'html_url': '',
+        'pull_request': {'merged_at': '2026-11-29T00:00:00Z'}}}}]
+
+
+said8128 = []
+st8128 = {'since': '2026-01-01T00:00:00Z'}
+
+
+def pass8128():
+    bot.POST_RULES = True
+    try:
+        return run(bot.test_tasks_once(tf, st8128, gh8128, me_id=me.id,
+                                       say=lambda n, t: said8128.append((n, t))))
+    finally:
+        bot.POST_RULES = False
+
+
+COMMENTS[6711] = [task('A blank mold stamps at your door', 'Main',
+                       '1. Stamp a blank key mold at your door.',
+                       'What should happen: you get the key.')]
+COMMENTS[6711][0]['created_at'] = tick()
+merged_pr(6711, 7101)
+issue(6711, 'Mold at a door', ['Main Findings'], state='closed', reason='completed',
+      closed_at=tick())
+posted = pass8128()[0]
+yes('8128: a Main test task whose fix no main Release carries is refused and '
+    'the issue told so',
+    6711 not in posted and [n for n, _t in said8128].count(6711) == 1
+    and 'not in the latest main release' in dict(said8128)[6711]
+    and st8128['refused_main'].get('6711') == 'main-build-1')
+before = comments_read()
+posted = pass8128()[0]
+yes('  a pass with no new main Release does not read the issue again',
+    6711 not in posted and comments_read() == before)
+RELEASES.insert(0, {'tag_name': 'main-build-2', 'draft': False})
+IN_MAIN[('main-build-2', 'sha-7101')] = 'behind'
+posted = pass8128()[0]
+yes('  once a newer main Release carries the fix, the next pass posts it, the '
+    'issue untouched, and says nothing more on the issue',
+    posted == [6711] and '6711' in st8128['tasks']
+    and 'A blank mold stamps at your door' in [th.name for th in tf.threads]
+    and [n for n, _t in said8128].count(6711) == 1
+    and '6711' not in st8128['refused_main']
+    and 'main:6711' not in st8128['refused'])
+
+RELEASES.insert(0, {'tag_name': 'main-build-3', 'draft': False})
+COMMENTS[6712] = [task('Sleep in a rented bed', 'Main', '1. Rent a bed.',
+                       'What should happen: you sleep.')]
+COMMENTS[6712][0]['created_at'] = tick()
+merged_pr(6712, 7102)
+issue(6712, 'Beds', ['Main Findings'], state='closed', reason='completed',
+      closed_at=tick())
+pass8128()
+RELEASES.insert(0, {'tag_name': 'main-build-4', 'draft': False})
+posted = pass8128()[0]
+yes('  a newer main Release still without the fix is read again once, '
+    'refused again without a second comment, and remembered against it',
+    6712 not in posted and [n for n, _t in said8128].count(6712) == 1
+    and st8128['refused_main'].get('6712') == 'main-build-4')
+
+# The same for a title another issue's post holds: when that post goes, the
+# refused one goes up, though its own issue did not change.
+for n, title in ((6720, 'Ring the shared bell'), (6721, 'Ring the shared bell')):
+    COMMENTS[n] = [task(title, 'Main', '1. Ring it.', 'What should happen: it rings.')]
+    COMMENTS[n][0]['created_at'] = tick()
+    merged_pr(n, n + 1000)
+    IN_MAIN[('main-build-4', 'sha-%d' % (n + 1000))] = 'behind'
+    issue(n, 'Bell %d' % n, ['Main Findings'], state='closed', reason='completed',
+          closed_at=tick())
+posted = pass8128()[0]
+yes('8128: of two issues with one title, the second is refused as a duplicate',
+    posted == [6720] and [n for n, _t in said8128].count(6721) == 1
+    and 'Duplicates:' in dict(said8128)[6721])
+COMMENTS[6720][0]['body'] = 'Taken back: the bell is not for testers.'
+bump(6720)
+posted = pass8128()[0] + pass8128()[0]
+yes('  when the first one\'s post is taken back, the second goes up with its '
+    'issue untouched, once',
+    posted == [6721] and '6721' in st8128['tasks'] and '6720' not in st8128['tasks'])
+
+# #8223: the merge an issue's comments name as its fix counts, as
+# Close-ShippedIssues.ps1 reads it: a staff member's "Fixed by" line (#4890's,
+# and #7689's, whose engine fix reached main through a pin pull request) and
+# done-on-merge.yml's comment. Before, with no pull request or commit
+# mentioning the issue, the fix was "not in the latest main release" for good.
+TAG8223 = RELEASES[0]['tag_name']
+
+
+def fixed_by(sha, pr, who='MEMBER'):
+    return {'body': 'Fixed by %s (pull request #%d).\n\nChecked by hand.' % (sha, pr),
+            'author_association': who, 'user': {'login': 'someone'}, 'created_at': tick()}
+
+
+for n, title, said in (
+        (8301, 'Accept with a full list', fixed_by('d7ef4f4d80f0', 5433)),
+        (8302, 'Move an item after a change', fixed_by('E69C3330649A6B5B68B8FCEF18C308C757F00312', 8069)),
+        (8303, 'Brew a draught', {
+            'body': 'Pull request #8100 merged (432ee1bb822b), so this is in Merged.\n\n'
+                    '_Done on merge, .github/workflows/done-on-merge.yml_',
+            'author_association': 'CONTRIBUTOR', 'user': {'login': 'github-actions[bot]'},
+            'created_at': tick()}),
+        (8304, 'Ring a strangers bell', fixed_by('aaaabbbbcccc', 8101, who='NONE'))):
+    COMMENTS[n] = [said, task(title, 'Main', '1. Do it.', 'What should happen: it works.')]
+    issue(n, 'Fix %d' % n, ['Main Findings'], state='closed', reason='completed',
+          closed_at=tick())
+for sha in ('d7ef4f4d80f0', 'e69c3330649a6b5b68b8fcef18c308c757f00312', '432ee1bb822b', 'aaaabbbbcccc'):
+    IN_MAIN[(TAG8223, sha)] = 'behind'
+posted = pass8128()[0]
+yes('8223: a fix named only by a staff Fixed by line, short or long, upper or '
+    'lower case, and one named only by done-on-merge\'s comment, both in the '
+    'newest main Release, are posted',
+    8301 in posted and 8302 in posted and 8303 in posted
+    and not [n for n, _t in said8128 if n in (8301, 8302, 8303)])
+yes('  a Fixed by line from outside the team names no fix, so its task is '
+    'refused as not in main',
+    8304 not in posted and [n for n, _t in said8128].count(8304) == 1
+    and 'not in the latest main release' in dict(said8128)[8304])
+
+# #8128: a post that is gone from Discord while its record stays is noticed,
+# and made again while its test task stands. On 21 Nov at 8:00 PM, 54 Main
+# test task posts were deleted under the bot's token, not by its pass, and
+# the records the pass kept said they were up until 6 Dec.
+def by_hand(forum, title):
+    th = [t for t in forum.threads if t.name == title][0]
+    forum.threads.remove(th)
+    del forum.guild.threads[th.id]
+    return th
+
+
+LOGGED = []
+for tag in ('main-build-3', 'main-build-4'):
+    IN_MAIN[(tag, 'sha-7101')] = 'behind'     # a later Release still carries it
+real_log = bot.bot_forums.log
+bot.bot_forums.log = lambda *a: (LOGGED.append(' '.join(map(str, a))), real_log(*a))
+gone = by_hand(tf, 'A blank mold stamps at your door')
+posted = pass8128()[0]
+yes('8128: a post deleted by hand while the bot was up is not seen by a pass '
+    'that heard nothing of it',
+    posted == [] and st8128['tasks']['6711']['thread_id'] == gone.id)
+bot.bot_forums._LISTED.clear()          # the bot starts again
+before = comments_read()
+posted = pass8128()[0]
+again = [t for t in tf.threads if t.name == 'A blank mold stamps at your door']
+yes('  the first pass after a start finds it gone from the forum\'s list, '
+    'reads its issue again and makes the post again, once',
+    posted == [6711] and len(again) == 1 and again[0].id != gone.id
+    and st8128['tasks']['6711']['thread_id'] == again[0].id
+    and comments_read() == before + 1
+    and any('the post for #6711 is gone from Discord' in line for line in LOGGED))
+listed = counted(tf)
+posted = pass8128()[0]
+yes('  a later pass of the same start does not list the forum again',
+    posted == [] and listed['lists'] == 0)
+
+gone = by_hand(tf, 'A blank mold stamps at your door')
+bot.thread_deleted(tf.id, gone.id)      # what on_raw_thread_delete hands over
+posted = pass8128()[0]
+yes('  a deletion the bot hears while it is up is made good on the next pass',
+    posted == [6711]
+    and len([t for t in tf.threads if t.name == 'A blank mold stamps at your door']) == 1)
+
+COMMENTS[6721].append({'body': 'Checked: passed', 'created_at': tick()})
+gone = by_hand(tf, 'Ring the shared bell')
+bot.thread_deleted(tf.id, gone.id)
+posted = pass8128()[0]
+yes('  a gone post whose test task was checked and passed is forgotten, not '
+    'made again',
+    posted == [] and '6721' not in st8128['tasks']
+    and 'Ring the shared bell' not in [t.name for t in tf.threads])
+
+mold = [t for t in tf.threads if t.name == 'A blank mold stamps at your door'][0]
+COMMENTS[6711][0]['body'] = 'Taken back: the mold is not for testers.'
+bump(6711)
+removed = pass8128()[2]
+bot.thread_deleted(tf.id, mold.id)      # the bot's own delete, heard after it
+posted = pass8128()[0]
+yes('  a post the pass took down itself is not made again when its deletion '
+    'is heard',
+    removed == [6711] and posted == [] and '6711' not in st8128['tasks']
+    and 'A blank mold stamps at your door' not in [t.name for t in tf.threads])
+bot.bot_forums.log = real_log
+
+# The same in #dev-test-tasks, which reads only the issues GitHub says
+# changed: a gone post's issue is read there by itself.
+dfx = bot._channel_named(g, 'dev-test-tasks', ('forum',))
+dsx = {'dev_since': tick()}          # only what follows is read
+COMMENTS[6730] = [task('Stamp a mold with dev commands', 'Dev', '1. Use /mold.',
+                       'What should happen: a mold.')]
+issue(6730, 'Mold dev check', ['Dev Findings'])
+posted = run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))[0]
+issue(6731, 'Another change', ['bug'])     # the changed list moves past #6730
+run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))
+gone = by_hand(dfx, 'Stamp a mold with dev commands')
+bot.thread_deleted(dfx.id, gone.id)
+posted2 = run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))[0]
+yes('8128: a #dev-test-tasks post deleted by hand is made again on the next '
+    'pass, though its issue did not change',
+    posted == [6730] and posted2 == [6730] and dsx['dev_seen'] > ISSUES[6730]['updated_at']
+    and len([t for t in dfx.threads if t.name == 'Stamp a mold with dev commands']) == 1)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print('')

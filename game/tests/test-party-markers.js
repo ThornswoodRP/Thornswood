@@ -110,14 +110,20 @@ function code(s) {
   yes('a party member two holds away is still on the list', mineA.length === 1);
   yes('with the form id the client needs to find their name tag',
       mineA[0].a === (0xff000002).toString(16));
-  yes('their name, so the marker can be called something', mineA[0].n === 'Sera');
+  // #7476: a name shows as Stranger until you are friends.
+  yes('a name the marker can be called, Stranger while they are no friend', mineA[0].n === 'Stranger');
   yes('and where they actually are', mineA[0].p[0] === 90000);
 
   yes('you are not your own marker', !mineA.some(r => r.a === A.toString(16)));
   yes('and somebody who is not in your party is not on it',
-      !mineA.some(r => r.n === 'Stranger'));
+      !mineA.some(r => r.a === C.toString(16)));
   yes('a stranger gets an empty list of their own',
       (store[C][soc.PARTY_PROPERTY] || { m: null }).m.length === 0);
+
+  soc.addFriend(A, B);
+  soc.partyTick();
+  yes('their name, once they are your friend',
+      store[A][soc.PARTY_PROPERTY].m[0].n === 'Sera');
 
   // Nothing is written when nothing moved: this runs on a tick.
   const was = store[A][soc.PARTY_PROPERTY].at;
@@ -236,6 +242,9 @@ function code(s) {
 
   yes('the same room and somewhere else are told apart',
       /String\(them\.cell\) === String\(mine\.cell\)/.test(page));
+  // #4474: and in words, not by colour alone.
+  yes('the same room says so in words beside the distance, not only in green',
+      /reads \+ \(sameRoom \? ', same room' : ''\)/.test(page));
   yes('and the strip says how far, in something a person reads',
       /' km'/.test(page) && /' m'/.test(page));
   yes('it uses the same seventy units to the metre the voice page does',

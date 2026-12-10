@@ -1097,9 +1097,22 @@ namespace Thornswood
             {
                 if (type == "offer")
                 {
-                    // Only the lower id offers, so an offer to the side that
-                    // offers is a collision, and this side does not give way.
-                    if (rec.Initiator) return;
+                    if (rec.Initiator)
+                    {
+                        // Perfect negotiation, as the overlay holds it too:
+                        // the side that offers first is impolite. While its
+                        // own offer waits for an answer, an offer from the
+                        // other side crossed it, and is ignored; the polite
+                        // side rolls its back and answers this one. Once the
+                        // answer is in, the connection is stable, and an
+                        // offer is the next negotiation (an overlay whose
+                        // microphone opened after it answered), which is
+                        // answered as Chromium answers it (#5375).
+                        if (rec.Pc.RemoteUfrag.Length == 0) return;
+                        rec.Pc.Renegotiate(sdp);
+                        SendSdp(from, "answer", rec.Pc.Answer());
+                        return;
+                    }
                     string ufrag = UfragOf(sdp);
                     if (rec.Pc.RemoteUfrag.Length > 0 && rec.Pc.RemoteUfrag != ufrag) Build(from, rec);
                     if (rec.Pc.RemoteUfrag != ufrag) rec.Pc.SetRemote(sdp);
@@ -1204,6 +1217,7 @@ namespace Thornswood
         {
             Post(delegate
             {
+                asking = false;
                 cfg = new Cfg { ProfileId = profileId, Name = name ?? "", Token = token ?? "", Base = vbase ?? "", Socket = vsocket ?? "" };
                 myProfile = cfg.ProfileId;
                 Say("configured as profile " + cfg.ProfileId + (cfg.Token.Length > 0 ? "" : ", with no join token"));

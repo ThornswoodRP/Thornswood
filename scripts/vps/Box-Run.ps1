@@ -10,6 +10,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'Build-Content -Server dev'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Server -GamemodeOnly -Build <main's full commit>'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Watch-Services -Install'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Install-AdminService -Commit <main's full commit>'
       pwsh scripts/vps/Box-Run.ps1 -Line 'Hold-Server -Service dev -Why "swapping the ledger" -Minutes 45'
       pwsh scripts/vps/Box-Run.ps1 -Line 'ping'
       pwsh scripts/vps/Box-Run.ps1 -Run 1234567890     read an earlier run again
@@ -21,7 +22,10 @@
   (Deploy-Server, Publish-Server-Main) names the commit of main Patrick gave
   his word for with -Build, and the box runs it from that commit, also once
   main has moved past it, and refuses a commit that is not on main
-  (Ops #379).
+  (Ops #379). Any other verb may name one the same way with -Commit, the
+  commit a box-step card's yes covers, and the box runs it from that commit
+  in the same way, so a merge between the card and the run does not leave
+  the yes behind (#5620).
 
   HOW. It starts box-run.yml on main of the private ops repository,
   ThornswoodRP/Thornswood-Ops, where the VPS runners are registered since
@@ -153,7 +157,9 @@ if ($OnTheBox) {
                 }
                 elseif ($l -match '^@REFUSED (.*)$') { $r.Refused = $Matches[1]; [IO.File]::AppendAllText($out, 'gate: REFUSED ' + $Matches[1] + "`n", $utf8) }
                 elseif ($l -match '^@END (-?[0-9]+)$') { $r.Code = [int]$Matches[1] }
-                elseif ($l -and $l -notmatch 'post-quantum|store now, decrypt later|openssh\.com/pq\.html') { [IO.File]::AppendAllText($out, 'ssh: ' + $l + "`n", $utf8) }
+                # Anything else ssh said goes in the output as it is, a warning
+                # it prints included, so one that starts is seen (#1043, #4385).
+                elseif ($l) { [IO.File]::AppendAllText($out, 'ssh: ' + $l + "`n", $utf8) }
             }
             $sshCode = $LASTEXITCODE
             $ErrorActionPreference = $old

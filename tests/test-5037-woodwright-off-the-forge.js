@@ -21,9 +21,9 @@
 // build that puts one back at the forge fails in the merge release's content
 // checks before any release carries it:
 // - the Woodwright's bows (family Bows), arrows and bolts (family Arrows and
-//   bolts), instruments (its why says the output is an instrument) and
-//   fishing poles (name starts Fishing Pole) are each found, so a reader that
-//   finds nothing cannot pass;
+//   bolts), plain instruments (the authored recipe IDs) and fishing poles
+//   (name starts Fishing Pole) are each found, so a reader that finds nothing
+//   cannot pass;
 // - not one of them, in any of the table's three lists, is at the forge
 //   (CraftingSmithingForge), named by kind, name, record and editor ID;
 // - each one at the woodworking bench that its mod put at the forge carries
@@ -49,17 +49,33 @@ const loop = (loopAt >= 0 && loopEnd > loopAt) ? ps.slice(loopAt, loopEnd) : '';
 yes('Build-RecipeTable.ps1 has its move loop', loop.indexOf('MovedFromName') >= 0);
 yes('the move loop does not pass over a cut row', !!loop && !/Book\s+-eq\s+'cut'/.test(loop));
 
+// #5886: the rule that gives a fishing pole that is a MISC record to the
+// Woodwright matched the spear words too, and outside a WEAP "Spear" is in
+// the name of two Playable Rieklings spell tomes. It matches the fishing
+// pole words alone.
+const poleWords = (ps.match(/^\$FISHING_POLE_WORDS = @\(([^)]*)\)/m) || [])[1] || '';
+yes('the fishing pole words are only fishing pole words (#5886)',
+  /Fishing ?Pole/.test(poleWords) && !/'(Spear|Pike|Halberd)'/.test(poleWords));
+const poleAt = ps.indexOf("$reason = 'the output is a fishing pole");
+const poleRule = poleAt < 0 ? '' : ps.slice(ps.lastIndexOf('\n', ps.lastIndexOf('if (', poleAt)), poleAt);
+yes('the rule for a fishing pole that is not a WEAP matches the fishing pole words, not the spear words (#5886)',
+  /MatchesWord \$o\.Edid \$FISHING_POLE_WORDS/.test(poleRule) && /MatchesWord \$o\.Name \$FISHING_POLE_WORDS/.test(poleRule) &&
+  poleRule.indexOf('$SPEAR_WORDS') < 0);
+
 // ---- the rows, in the content build -----------------------------------------
 
 const FORGE = 'CraftingSmithingForge';
 const BENCH = 'ThornswoodCraftingWoodworking';
+const PLAIN_INSTRUMENT = /^ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$/;
+const instrumentKinds = new Set();
 const table = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'recipes.json'), 'utf8'));
 const last = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'last-plugin.json'), 'utf8'));
 
 function kind(row) {
   if (row.family === 'Bows') return 'bow';
   if (row.family === 'Arrows and bolts') return 'arrow or bolt';
-  if (/^the output is an instrument\b/.test(row.why || '')) return 'instrument';
+  if (PLAIN_INSTRUMENT.test(row.editorId || '') ||
+      /^the output is an instrument\b/.test(row.why || '')) return 'instrument';
   if (/^Fishing Pole\b/.test(row.name || '')) return 'fishing pole';
   return null;
 }
@@ -81,7 +97,11 @@ for (const list of ['recipes', 'refused', 'unowned']) {
     // read for every row of these kinds; a kind is counted for the Woodwright.
     const k = kind(row);
     if (!k) continue;
-    if (woodwright && list === 'recipes') found[k]++;
+    if (woodwright && list === 'recipes') {
+      found[k]++;
+      const instrument = PLAIN_INSTRUMENT.exec(row.editorId || '');
+      if (instrument && row.benchName === BENCH) instrumentKinds.add(instrument[1]);
+    }
     const what = k + ' ' + row.name + ' (' + id + ', ' + row.editorId + ', ' + list + ')';
     if (row.benchName === FORGE) atForge.push(what);
     if (row.benchName === BENCH) {
@@ -95,7 +115,22 @@ for (const list of ['recipes', 'refused', 'unowned']) {
     }
   }
 }
+// A spell tome is never woodworking (#5886), in any of the three lists.
+const tomes = [];
+for (const list of ['recipes', 'refused', 'unowned']) {
+  for (const [id, row] of Object.entries(table[list] || {})) {
+    if ((row.type === 'BOOK' || /^Spell Tome\b/.test(row.name || '')) && (row.owner === 'Woodworker' || row.half === 'Woodwright')) {
+      tomes.push(row.name + ' (' + id + ', ' + row.editorId + ', ' + list + ')');
+    }
+  }
+}
+yes('no spell tome or other book is the Woodwright\'s (#5886)', tomes.length === 0);
+for (const w of tomes) console.log('      the Woodwright\'s: ' + w);
 for (const k of KINDS) yes('the table has the Woodwright\'s ' + k + ' rows (' + found[k] + ')', found[k] > 0);
+for (const instrument of ['Flute', 'Lute', 'Drum', 'Horn']) {
+  yes('the Woodwright can make the plain ' + instrument.toLowerCase() + ' at the woodworking bench',
+    instrumentKinds.has(instrument));
+}
 yes('the woodworking bench is a keyword of Thornswood-Content.esp', !!benchKey && /:thornswood-content\.esp$/.test(benchKey));
 yes('no bow, arrow, bolt, instrument or fishing pole is at the forge', atForge.length === 0);
 for (const w of atForge) console.log('      at the forge: ' + w);

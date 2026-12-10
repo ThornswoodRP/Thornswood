@@ -24,12 +24,16 @@
      it lays the newest content build over the clone
      (Get-ContentBuild.ps1 -Newest) and says which key in one line; a lay
      that fails says so and the session still starts; --register lays
-     nothing.
+     nothing. Thornswood-Ops #446: the same file puts scripts/dev/cloud-bin
+     first on PATH, once however often it is read, so the session's gh
+     checks a merge's closing words first, and says so; --register writes
+     nothing there.
   D  --register adds the hook once to the settings it is pointed at and keeps
      every other key; off Linux it refuses and writes nothing.
   E  scripts/dev/cloud-environment-setup.sh, the text of the environment's
      setup script, which every session of the environment runs, the project
-     chat too (#3085): it is stored LF, names the clone in one place, and
+     chat too (#3085): it is stored LF, names the clone in one place,
+     installs the .NET 10 SDK the launcher builds with (#7537), and
      runs Setup-CloudSession.sh --register only when the clone is there. A
      session with no clone gets through it with exit 0, one with the clone
      runs the register line, and one whose clone lacks the script stops.
@@ -146,8 +150,8 @@ else {
     const envFile = path.join(tmp, 'session.env');
     r = run([], { CLAUDE_CODE_REMOTE: 'true', CLAUDE_ENV_FILE: envFile });
     const line = called().trim();
-    yes('C1 in a cloud session it exits 0 (' + r.status + ') with one line each for the identity, the pre-push checks, the content build and the libraries',
-      r.status === 0 && r.stdout.trim().split('\n').length === 4 && r.stderr === '');
+    yes('C1 in a cloud session it exits 0 (' + r.status + ') with one line each for the identity, the merge guard, the pre-push checks, the content build and the libraries',
+      r.status === 0 && r.stdout.trim().split('\n').length === 5 && r.stderr === '');
     yes('C8 #5191: it lays the newest content build over the clone, and says which key (' + laid().trim() + ')',
       laid().trim() === '-NoProfile -File scripts/release/Get-ContentBuild.ps1 -Newest' &&
       r.stdout.indexOf('The newest content build is laid over this clone (SAME KEY).') >= 0);
@@ -160,7 +164,7 @@ else {
     const envLines = envText.trim().split('\n');
     const NOREPLY = '187923600+EvilPatrick06@users.noreply.github.com';
     yes('C4 #5231: the session\'s environment file makes its commits EvilPatrick06\'s, author and committer (' + envLines.length + ' lines)',
-      envLines.length === 4 &&
+      envLines.length === 5 &&
       envLines.indexOf("export GIT_AUTHOR_NAME='EvilPatrick06'") >= 0 &&
       envLines.indexOf("export GIT_AUTHOR_EMAIL='" + NOREPLY + "'") >= 0 &&
       envLines.indexOf("export GIT_COMMITTER_NAME='EvilPatrick06'") >= 0 &&
@@ -173,6 +177,17 @@ else {
     catch (e) { who = 'git var failed: ' + e.message; }
     yes('C5 and git, with that file read, names EvilPatrick06 as author and committer',
       who.split('\n').filter(function (l) { return l.indexOf('EvilPatrick06 <' + NOREPLY + '>') === 0; }).length === 2);
+    const BIN = path.join(ROOT, 'scripts', 'dev', 'cloud-bin');
+    let pathSeen = '';
+    try {
+      pathSeen = cp.execFileSync('bash', ['-c', '. "$1"; . "$1"; printf "%s" "$PATH"', 'x', envFile],
+        { encoding: 'utf8', env: Object.assign({}, process.env, { PATH: '/usr/bin:/bin' }) });
+    }
+    catch (e) { pathSeen = 'bash failed: ' + e.message; }
+    const parts = pathSeen.split(':');
+    yes('C10 Thornswood-Ops #446: that file puts scripts/dev/cloud-bin first on PATH once, however often it is read, and it says so (' + parts.slice(0, 2).join(':') + ')',
+      parts[0] === BIN && parts.filter(function (p) { return p === BIN; }).length === 1 &&
+      r.stdout.indexOf('check their closing words first (Thornswood-Ops #446)') >= 0);
     fs.unlinkSync(calls);
     r = run([], { CLAUDE_CODE_REMOTE: 'true', CLAUDE_ENV_FILE: null });
     yes('C6 with no CLAUDE_ENV_FILE it says the identity was not set, and still installs and exits 0',
@@ -236,7 +251,7 @@ else {
     // exits without reading can end before echo writes, and under
     // set -o pipefail echo's SIGPIPE then ends the script 141 (seen on a busy
     // machine on 22 Oct 2026, #3114).
-    ['pwsh', 'curl', 'dpkg', 'apt-get', 'npm', 'sha256sum', 'install', 'ln', 'ls',
+    ['pwsh', 'dotnet', 'curl', 'dpkg', 'apt-get', 'npm', 'sha256sum', 'install', 'ln', 'ls',
       'chromium', 'lighthouse', 'linkinator', 'osv-scanner'].forEach(function (n) {
       fs.writeFileSync(path.join(ebin, n), '#!/bin/sh\n' + (n === 'sha256sum' ? 'cat > /dev/null\n' : '') + 'echo "' + n + ' $*" >> \'' + ecalls + '\'\nexit 0\n');
       fs.chmodSync(path.join(ebin, n), 0o755);
@@ -254,6 +269,10 @@ else {
     yes('E5 with no clone (the project chat) the setup script exits 0 (' + r.status + ': ' + r.stderr.trim().split('\n').pop() + ')',
       r.status === 0 && r.stdout.indexOf('No Thornswood clone in this session') >= 0);
     yes('E6 having run every step before the clone\'s', /^npm install -g /m.test(ecalled()) && /^osv-scanner --version$/m.test(ecalled()));
+    // #7537: the launcher's .NET 10 SDK, from Ubuntu's own packages, on a
+    // machine whose dotnet lists no 10.0 SDK (the stand-in lists none).
+    yes('E6b it installs the .NET 10 SDK the launcher builds with, and says its version',
+      /^apt-get install -y dotnet-sdk-10\.0$/m.test(ecalled()) && /^dotnet --list-sdks$/m.test(ecalled()) && /^dotnet --version$/m.test(ecalled()));
 
     const fake = path.join(tmp, 'clone');
     fs.mkdirSync(path.join(fake, '.git'), { recursive: true });

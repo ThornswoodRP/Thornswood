@@ -61,6 +61,17 @@ namespace Thornswood.Tests
                     .SetupWithoutStarting();
                 return SetupLook.Run();
             }
+            // launcher\tests\test-4754-install-log.ps1: what the install says
+            // is in sight while it installs, and nothing else. Its text is
+            // shaped by Skia too, for the same reason.
+            if (argv.Length > 1 && argv[1] == "setup-log")
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return SetupLog.Run();
+            }
 
             bool pictures = argv.Length > 1 && argv[1] == "news-pictures";
             var builder = AppBuilder.Configure<App>();
@@ -90,6 +101,9 @@ namespace Thornswood.Tests
             // launcher\tests\test-4693-setup-reader.ps1: the install window as
             // a screen reader finds it, and nothing else.
             if (argv.Length > 1 && argv[1] == "setup-reader") return SetupReader.Run();
+            // launcher\tests\test-4708-disabled-tooltips.ps1: a greyed
+            // control's tooltip shows when hovered, and nothing else.
+            if (argv.Length > 1 && argv[1] == "disabled-tips") return DisabledTips.Run();
 
             MainWindow win = null;
             Check("the window is made from its markup", () => win = new MainWindow());

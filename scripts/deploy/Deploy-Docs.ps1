@@ -443,14 +443,27 @@ if ($SeedDocs -or $docNames.Count) {
   # "backed up 0 document(s)" on every run: no -Docs or -SeedDocs
   # ever left the .bak the messages below promise. Measured 24 September on
   # Windows PowerShell 5.1: 0 files without it, every .md and .json with it.
-  Remote @"
+  #
+  # Each copy is counted only when it worked (#4219): a copy that failed was
+  # counted all the same, and the overwrite below went ahead with no .bak
+  # behind it. One that fails stops the deploy before any document is sent.
+  $backup = @(Remote @"
 `$n = 0
+`$bad = @()
 foreach (`$f in Get-ChildItem '$rootWin\data\*' -File -Include *.md,*.json -EA SilentlyContinue) {
-  Copy-Item `$f.FullName (`$f.FullName + '.bak') -Force -EA SilentlyContinue
-  `$n++
+  try { Copy-Item -LiteralPath `$f.FullName -Destination (`$f.FullName + '.bak') -Force -ErrorAction Stop; `$n++ }
+  catch { `$bad += `$f.Name + ' (' + `$_.Exception.Message + ')' }
 }
-'backed up ' + `$n + ' document(s) to .bak before overwriting'
-"@ | ForEach-Object { "  $_" }
+if (`$bad.Count) { 'BACKUP FAILED for ' + `$bad.Count + ' document(s): ' + (`$bad -join '; ') }
+else { 'backed up ' + `$n + ' document(s) to .bak before overwriting' }
+"@ | ForEach-Object { Write-Host ('  ' + $_); "$_".Trim() })
+  if (-not @($backup | Where-Object { $_ -match '^backed up \d+ document\(s\) to \.bak before overwriting$' }).Count) {
+    Remote "Remove-Item -LiteralPath '$rootWin\$stageName' -Recurse -Force -EA SilentlyContinue" | Out-Null
+    Write-Host ''
+    Write-Host '  THE DOCUMENTS WERE NOT ALL BACKED UP, so none was overwritten and the' -ForegroundColor Red
+    Write-Host '  site was not stopped or changed. The lines above say why.' -ForegroundColor Red
+    exit 1
+  }
 }
 $there = @((Remote "Get-ChildItem '$rootWin\data' -File -EA SilentlyContinue | ForEach-Object Name") |
            Where-Object { $_ -is [string] } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
@@ -539,6 +552,12 @@ Write-Host 'Opening the port and setting up the task...'
 $setup = @(Remote @"
 $siteAccountHelpers
 `$ErrorActionPreference = 'Continue'
+# A step below that did not do what the setup meant says so in capitals, and
+# is kept here too: SETUP DONE is said only when none was (#4219). Before,
+# every such line still ended on SETUP DONE, and the deploy swapped and
+# recorded a site whose task or rights were not what this script set.
+`$notDone = [Collections.Generic.List[string]]::new()
+function Failed([string]`$line) { [void]`$notDone.Add(`$line); `$line }
 
 # The site answers on loopback only unless THORNSWOOD_DOCS_EXPOSE=1 (#2185),
 # and Caddy holds 80 and 443. Opening 3001 would put a plain HTTP way straight
@@ -631,7 +650,10 @@ elseif (-not `$fwHas) {
 `$already = `$false
 if (-not `$runAs) {
   `$runAs = 'LOCAL SERVICE'
-  `$was = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Principal
+  # By its key, not Get-ScheduledTask, which misses a task that is there
+  # while another task is removed (Get-ThornswoodTask, #7849).
+  try { `$was = (Get-ThornswoodTask '$Task').Principal }
+  catch { 'COULD NOT READ THE TASK ${Task}: ' + `$_.Exception.Message + '. Nothing was stopped or changed.'; return }
   if (`$was) {
     try { `$sid = (New-Object Security.Principal.NTAccount([string]`$was.UserId)).Translate([Security.Principal.SecurityIdentifier]).Value }
     catch { 'the task runs as ' + `$was.UserId + ', which does not translate to an account here (' + `$_.Exception.Message + ')' }
@@ -693,7 +715,10 @@ if (-not `$node) { 'NODE NOT FOUND ON THIS MACHINE'; return }
 `$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries ``
       -DontStopIfGoingOnBatteries -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) ``
       -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -Priority 4
-`$have = Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue
+# A task that is there and read as missing would be registered again over
+# itself, so a read that fails stops here (#7849).
+try { `$have = Get-ThornswoodTask '$Task' }
+catch { 'COULD NOT READ THE TASK ${Task}: ' + `$_.Exception.Message + '. Nothing was stopped or changed.'; return }
 # Through the launcher when the site is on its own SID (#4077, the account
 # block above). OWNER NEW tells the deploy the running site still makes its
 # files as LOCAL SERVICE, so it is restarted even when no file changed.
@@ -738,7 +763,7 @@ if (-not `$have) {
     `$have | Set-ScheduledTask -ErrorAction Stop | Out-Null
     'scheduled task updated'
   } catch {
-    'COULD NOT UPDATE THE SCHEDULED TASK, it keeps what it had: ' + `$_.Exception.Message
+    Failed ('COULD NOT UPDATE THE SCHEDULED TASK, it keeps what it had: ' + `$_.Exception.Message)
   }
 }
 # ==== thornswood site grants ====
@@ -799,7 +824,7 @@ if (`$own) {
     if (-not `$named.Count) { continue }
     `$said = & icacls `$p /remove:g '*S-1-5-19' 2>&1
     if (`$LASTEXITCODE -eq 0) { 'LOCAL SERVICE no longer has a rule on ' + `$p }
-    else { 'COULD NOT TAKE LOCAL SERVICE OFF ' + `$p + ': ' + ((`$said | Out-String).Trim()) }
+    else { Failed ('COULD NOT TAKE LOCAL SERVICE OFF ' + `$p + ': ' + ((`$said | Out-String).Trim())) }
   }
 
   # #913, approved by Patrick on 28 Sep. The site reads the update feed and
@@ -827,7 +852,7 @@ if (`$own) {
       foreach (`$r in @(`$acl.GetAccessRules(`$true, `$false, [Security.Principal.SecurityIdentifier]) | Where-Object { `$_.IdentityReference.Value -eq 'S-1-5-19' })) { [void]`$acl.RemoveAccessRuleSpecific(`$r) }
       Set-Acl -LiteralPath `$f -AclObject `$acl -ErrorAction Stop
       'denied NT TASK\$Task writing and deleting in ' + `$f
-    } catch { 'COULD NOT DENY NT TASK\$Task writing in ' + `$f + ': ' + `$_.Exception.Message }
+    } catch { Failed ('COULD NOT DENY NT TASK\$Task writing in ' + `$f + ': ' + `$_.Exception.Message) }
   }
 
   # BUILTIN\Users inherits read and create on C:\ and so on the whole site
@@ -850,13 +875,17 @@ if (`$own) {
     `$acl.PurgeAccessRules(`$users)
     SetAccess '$rootWin' `$acl
     'BUILTIN\Users no longer reaches $rootWin'
-  } catch { 'COULD NOT TAKE BUILTIN\Users OFF ' + '$rootWin' + ': ' + `$_.Exception.Message }
+  } catch { Failed ('COULD NOT TAKE BUILTIN\Users OFF ' + '$rootWin' + ': ' + `$_.Exception.Message) }
 }
 # ==== end thornswood site grants ====
 
 # Read back rather than assumed. Set-ScheduledTask is quiet about settings
 # it did not apply.
-`$chk = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Settings
+`$back = `$null
+`$backWhy = 'there is no task $Task'
+try { `$back = Get-ThornswoodTask '$Task' } catch { `$backWhy = `$_.Exception.Message }
+if (`$null -eq `$back) { Failed ('COULD NOT READ THE TASK BACK: ' + `$backWhy) }
+`$chk = `$back.Settings
 if (`$chk) {
   'task settings: restart count ' + `$chk.RestartCount +
   ', execution time limit ' + (`$(if (`$chk.ExecutionTimeLimit -eq 'PT0S') { 'none' } else { `$chk.ExecutionTimeLimit })) +
@@ -864,15 +893,15 @@ if (`$chk) {
 }
 # And the account, compared by SID, because the task says SYSTEM or LOCAL
 # SERVICE where -RunAs may have said it with NT AUTHORITY in front.
-`$who = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Principal
+`$who = `$back.Principal
 if (`$who) {
   `$got = ''
   `$gotWhy = ''
   try { `$got = (New-Object Security.Principal.NTAccount(`$who.UserId)).Translate([Security.Principal.SecurityIdentifier]).Value }
   catch { `$gotWhy = `$_.Exception.Message }
-  if (`$gotWhy) { 'THE TASK RUNS AS ' + `$who.UserId + ', WHICH DOES NOT TRANSLATE TO AN ACCOUNT HERE (' + `$gotWhy + '), NOT ' + `$runAs }
+  if (`$gotWhy) { Failed ('THE TASK RUNS AS ' + `$who.UserId + ', WHICH DOES NOT TRANSLATE TO AN ACCOUNT HERE (' + `$gotWhy + '), NOT ' + `$runAs) }
   elseif (`$got -eq `$sid) { 'task runs as ' + `$who.UserId + ', run level ' + `$who.RunLevel }
-  else { 'THE TASK RUNS AS ' + `$who.UserId + ', NOT ' + `$runAs }
+  else { Failed ('THE TASK RUNS AS ' + `$who.UserId + ', NOT ' + `$runAs) }
   # The privilege cut too, because the account alone is not what makes it low
   # privilege, and a box that dropped the list would otherwise pass as done.
   if (`$runAs -ne 'SYSTEM') {
@@ -885,12 +914,16 @@ if (`$who) {
       # privilege the account has, which is what this block is here to stop.
       `$shown = `$privs
       if (-not `$shown) { `$shown = 'every one ' + `$runAs + ' has' }
-      'THE TASK KEEPS MORE THAN IT SHOULD: privileges ' + `$shown + ', token SID type ' + `$sidType +
-      '. It should be SeChangeNotifyPrivilege only, Unrestricted.'
+      Failed ('THE TASK KEEPS MORE THAN IT SHOULD: privileges ' + `$shown + ', token SID type ' + `$sidType +
+      '. It should be SeChangeNotifyPrivilege only, Unrestricted.')
     }
   }
 }
 
+if (`$notDone.Count) {
+  'SETUP NOT DONE: ' + `$notDone.Count + ' step(s) above did not do what the setup meant, so the deploy stops here and nothing is swapped.'
+  return
+}
 'SETUP DONE'
 "@ | ForEach-Object { "$_" })
 foreach ($l in $setup) { Write-Host "  $l" }
@@ -1002,7 +1035,7 @@ function Why {
     Stop-Process -Id $h.Id -Force -EA SilentlyContinue
   }
   Get-Content $o, $e -EA SilentlyContinue | Select-Object -First 25
-  (Get-ScheduledTask -TaskName $Task -EA SilentlyContinue | Get-ScheduledTaskInfo).LastTaskResult |
+  (Get-ScheduledTaskInfo -TaskName $Task -EA SilentlyContinue).LastTaskResult |
     ForEach-Object { 'task last result: ' + $_ }
 }
 

@@ -144,6 +144,7 @@ function rig(opts) {
     'function furniturePress() { return false; }\n' +
     'function arrangePress() { return false; }\n' +
     'function deliverPress() { return false; }\n' +
+    'function returnFromHallWalk() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
     'function driverPress() { return false; }\n' +
@@ -272,12 +273,12 @@ function world() {
   function run(block) {
     new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
-      'JSON', 'isFinite', 'parseInt', require('../../tests/fixtures/ordinary-quest-items') + block)(
+      'JSON', 'isFinite', 'parseInt', 'WORLDSPACES', require('../../tests/fixtures/ordinary-quest-items') + block)(
       g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
       function () { return 1; }, function () { }, function (n, f) { return f; },
       function (id, line) { said.push({ to: id, line: line }); },
       function () { },
-      Math, Number, String, Object, Array, JSON, isFinite, parseInt);
+      Math, Number, String, Object, Array, JSON, isFinite, parseInt, new Set(['3c:Skyrim.esm']));
   }
   run(social);
   run(trade);
@@ -320,7 +321,7 @@ if (social && trade && branch) {
   yes('S1 P\'s line puts a party ask in front of the person looked at',
       !!o && o.kind === 'party' && o.from === 701);
   yes('S1 they are told to answer on the prompt', /Accept or refuse on the prompt/.test(w.last(B)));
-  yes('S1 and the asker is told it went', /^Asked Second\. They have \d+ seconds\./.test(w.last(A)));
+  yes('S1 and the asker is told it went', /^Asked a stranger\. They have \d+ seconds\./.test(w.last(A)));
 
   // Accept on the prompt.
   w.send(B, '/yes');
@@ -336,7 +337,7 @@ if (social && trade && branch) {
   // whatever the near list said when the key went down.
   w.send(A, '/party ff000004');
   yes('S3 the server will not ask somebody already in your party',
-      /^Second is already in your party\.$/.test(w.last(A)) && !w.soc.standingOffer(702));
+      /^A stranger is already in your party\.$/.test(w.last(A)) && !w.soc.standingOffer(702));
 
   // Anyone in the party can ask.
   w.send(B, '/party ff000005');

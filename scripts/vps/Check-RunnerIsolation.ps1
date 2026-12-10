@@ -7,9 +7,11 @@
     Get-RunnerFacts.ps1 and Get-ProdFacts.ps1 (issue #2165) on the VPS
     through Remote.ps1, and the repository's Actions settings through gh
     api GET calls (visibility, fork pull request policy, default token
-    permissions, the runners and their labels, how many collaborators).
-  It saves them to -Facts. Collecting is a live step: Claude's
-  (the ops repo's ops\claude-queue\2161-runner-isolation.md).
+    permissions, the runners and their labels, how many collaborators, and
+    what each environment the record counts as main only admits).
+  It saves them to -Facts. Collecting is a live step, and Claude runs it
+  after any Install-Runner.ps1 or Lock-VpsFolders.ps1 run and monthly, as
+  section 5 of the ops repo's docs\RUNNER-ISOLATION.md says.
 
   Without -Collect it compares a saved -Facts file with
   records\runner-isolation.json and the workflows in .github\workflows.
@@ -20,8 +22,12 @@
   job that could land on the signing runner to main's code; no runner of
   the box signs since #4013, so there is none to hold.
 
+  What the facts do not hold is a risk, never ok (#4286): no runner at all,
+  a box runner the records number that is not there, a path not checked or
+  not read, an account with no SID (its groups and firewall rules unknown).
+
   Each row is ok, intentional (the record's reason), or risk. A risk row is
-  a finding for the threat model in the ops repo's RUNNER-ISOLATION.md, not a change:
+  a finding for the threat model in the ops repo's docs\RUNNER-ISOLATION.md, not a change:
   this script never changes a runner, an ACL, a setting or a credential.
   Rights come from reading ACLs, not from Windows' effective access check,
   and the report says so. No file contents, setting values or tokens are
@@ -55,6 +61,23 @@ function Get-RemoteJson([string]$file) {
     return ($j | ConvertFrom-Json)
 }
 
+# The deployment branch policy of one environment (#3550): custom with its
+# refs, protected branches, any (GitHub holds the environment with no
+# policy), or missing (GitHub has no environment of that name here, #5111).
+# A missing one used to read as any, because its 404 answer has no policy
+# in it either. Any other failure stops the collection (#4286).
+function Read-EnvironmentPolicy([string]$slug, [string]$en) {
+    $said = @(gh api "repos/$slug/environments/$en" 2>&1 | ForEach-Object { "$_" })
+    if ($LASTEXITCODE -ne 0) {
+        if (($said -join ' ') -match '\(HTTP 404\)') { return [ordered]@{ name = $en; policy = 'missing'; refs = @() } }
+        throw ("GitHub did not say what environment $en admits: " + ($said -join ' '))
+    }
+    $p = (($said -join "`n") | ConvertFrom-Json).deployment_branch_policy
+    $refs = @()
+    if ($p -and $p.custom_branch_policies) { $refs = @((gh api "repos/$slug/environments/$en/deployment-branch-policies" | ConvertFrom-Json).branch_policies | ForEach-Object { "$($_.type):$($_.name)" }) }
+    return [ordered]@{ name = $en; policy = $(if (-not $p) { 'any' } elseif ($p.protected_branches) { 'protected branches' } else { 'custom' }); refs = $refs }
+}
+
 if ($Collect) {
     $origin = (git -C $Repo remote get-url origin) -replace '\.git$', ''
     $slug = ($origin -split '[/:]')[-2..-1] -join '/'
@@ -67,12 +90,7 @@ if ($Collect) {
         collaborators = @(gh api "repos/$slug/collaborators" | ConvertFrom-Json).Count
         # The deployment branch policy of each environment the record counts
         # as main only (#3550): custom with only main, or what it is instead.
-        environments = @(foreach ($en in @((Get-Content -LiteralPath $Record -Raw | ConvertFrom-Json).mainOnlyEnvironments.names)) {
-            $p = (gh api "repos/$slug/environments/$en" | ConvertFrom-Json).deployment_branch_policy
-            $refs = @()
-            if ($p -and $p.custom_branch_policies) { $refs = @((gh api "repos/$slug/environments/$en/deployment-branch-policies" | ConvertFrom-Json).branch_policies | ForEach-Object { "$($_.type):$($_.name)" }) }
-            [ordered]@{ name = $en; policy = $(if (-not $p) { 'any' } elseif ($p.protected_branches) { 'protected branches' } else { 'custom' }); refs = $refs }
-        })
+        environments = @(foreach ($en in @((Get-Content -LiteralPath $Record -Raw | ConvertFrom-Json).mainOnlyEnvironments.names)) { Read-EnvironmentPolicy $slug $en })
     }
     $all = [ordered]@{ runner = (Get-RemoteJson 'Get-RunnerFacts.ps1'); prod = (Get-RemoteJson 'Get-ProdFacts.ps1'); github = $gh }
     $all | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath $Facts -Encoding utf8
@@ -80,15 +98,20 @@ if ($Collect) {
 
 $f = Get-Content -LiteralPath $Facts -Raw | ConvertFrom-Json
 $r = Get-Content -LiteralPath $Record -Raw | ConvertFrom-Json
-# The labels records\<name>-runners.json give runners on the box by number:
-# the build runners' (#2994) and the pull request builds' (#4010). Each one
-# reaches the box.
+# The labels records\<name>-runners.json give runners on the box by number,
+# such as the pull request builds' (#4010). Each one reaches the box.
+# Their numbers are the box runners the facts must hold (#4286), and so is
+# runner 1, thornswood-vps, which the ops repository's box jobs run on whether
+# or not a record numbers it (its build label went with build-runners.json,
+# #7528).
+$boxNumbers = @(1)
 $boxLabels = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'records') -Filter '*-runners.json' | Sort-Object Name | ForEach-Object {
     $rr = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
     if (-not [string]$rr.label) { throw ('records\' + $_.Name + ' names no label, so a job on the runners it lists cannot be told from one that is not.') }
+    $script:boxNumbers += @($rr.runners | ForEach-Object { [int]$_ })
     if (@($rr.runners).Count) { [string]$rr.label }
 })
-if (-not ($boxLabels -contains 'thornswood-build')) { throw 'no records\*-runners.json names thornswood-build, so a job on the box''s build runners cannot be told from one that is not.' }
+$boxNumbers = @($boxNumbers | Sort-Object -Unique)
 $rows = New-Object System.Collections.Generic.List[object]
 function Row([string]$Area, [string]$Item, [string]$Expected, [string]$Actual, [bool]$Ok, [string]$Kind = 'risk') {
     $cls = 'ok'; $why = ''
@@ -218,7 +241,10 @@ foreach ($wf in Get-ChildItem -LiteralPath $Workflows -Filter *.yml) {
 # ---- repository settings ----------------------------------------------------
 if ($f.github) {
     $g = $f.github
-    Row 'github' 'visibility' 'private' $(if ($g.private) { 'private' } else { 'public' }) ([bool]$g.private)
+    # What the record says it should be: public since 30 Oct 2026 (#3721), and
+    # the record follows that decision rather than the check assuming one (#5111).
+    $vis = $(if ($g.private) { 'private' } else { 'public' })
+    Row 'github' 'visibility' ([string]$r.repository.visibility + ' (records\runner-isolation.json repository)') $vis ($vis -eq [string]$r.repository.visibility)
     # A public repository may have no self-hosted runner at all: any fork's
     # pull request can carry a workflow that names one (#3685).
     if (-not $g.private) { Row 'github' 'self-hosted runners on a public repository' 'none' ([string]@($g.runners).Count) (@($g.runners).Count -eq 0) }
@@ -227,27 +253,51 @@ if ($f.github) {
     Row 'github' 'collaborators who can push and so run code on the runners' 'known and few' ([string]$g.collaborators) $true
     foreach ($ru in $g.runners) { Row 'github' "runner $($ru.name) labels" 'listed' (@($ru.labels) -join ',') $true }
     foreach ($e in @($g.environments | Where-Object { $_ })) {
-        Row 'github' "environment $($e.name) admits" 'main only (records\runner-isolation.json mainOnlyEnvironments)' ("$($e.policy)" + $(if (@($e.refs).Count) { ': ' + (@($e.refs) -join ',') } else { '' })) ($e.policy -eq 'custom' -and (@($e.refs) -join ',') -eq 'branch:main')
+        # A missing environment says so: a job that names one GitHub does not
+        # have makes it, with no branch policy at all (#5111).
+        $found = $(if ($e.policy -eq 'missing') { 'missing: GitHub has no environment of that name here, and a job that names it makes one that admits any branch' } else { "$($e.policy)" + $(if (@($e.refs).Count) { ': ' + (@($e.refs) -join ',') } else { '' }) })
+        Row 'github' "environment $($e.name) admits" 'main only (records\runner-isolation.json mainOnlyEnvironments)' $found ($e.policy -eq 'custom' -and (@($e.refs) -join ',') -eq 'branch:main')
     }
 }
 
 # ---- runner accounts on the box ---------------------------------------------
-foreach ($ru in @($f.runner.runners)) {
+# What was not collected is a risk, never fine (#4286): a check that saw no
+# runner, no path or no account has shown nothing about it. Every runner the
+# records number must be in the facts, under the service name
+# Install-Runner.ps1 gives it (thornswood-vps, then thornswood-vps-<n>), and
+# facts with no runner at all are a risk even if the records number none.
+$facRunners = @($f.runner.runners | Where-Object { $_ })
+if (-not $facRunners.Count) { Row 'runner' 'runner services in the facts' 'at least one' 'none' $false }
+foreach ($n in $boxNumbers) {
+    $rn = 'thornswood-vps' + $(if ($n -gt 1) { '-' + $n } else { '' })
+    $hit = @($facRunners | Where-Object { ([string]$_.service) -like ('actions.runner.*.' + $rn) })
+    Row 'runner' "box runner $n ($rn)" 'in the facts' $(if ($hit.Count) { [string]$hit[0].service } else { 'not in the facts' }) ([bool]$hit.Count)
+}
+foreach ($ru in $facRunners) {
     $id = $ru.account
+    $noSid = -not [string]$ru.sid
+    Row 'account' "$id SID" 'the account translates to a SID' $(if ($noSid) { 'none' } else { 'known' }) (-not $noSid)
     $bad = @($ru.groups | Where-Object { $r.forbiddenGroups -contains $_ })
-    Row 'account' "$id groups" ('none of ' + ($r.forbiddenGroups -join ', ')) (@($ru.groups) -join ',') (-not $bad)
+    $unread = @($ru.groupsUnread | Where-Object { $r.forbiddenGroups -contains $_ })
+    Row 'account' "$id groups" ('none of ' + ($r.forbiddenGroups -join ', ')) ((@($ru.groups) -join ',') + $(if ($noSid) { '; not read, the account has no SID' } elseif ($unread.Count) { '; not read: ' + ($unread -join ', ') } else { '' })) (-not $bad -and -not $noSid -and -not $unread.Count)
+    # 'missing' is a path that does not exist on the box, which no one reaches.
+    # Anything else that is not rights ('not read', or no entry because the
+    # collector was not asked for the path) is unknown.
     foreach ($p in $r.noReach) {
         $x = $ru.reach.$p
-        if ($null -eq $x -or $x -is [string]) { Row 'reach' "$id $p" 'no read, no write' $(if ($x) { [string]$x } else { 'not checked' }) $true; continue }
+        if ($x -eq 'missing') { Row 'reach' "$id $p" 'no read, no write' 'missing' $true; continue }
+        if ($null -eq $x -or $x -is [string]) { Row 'reach' "$id $p" 'no read, no write' $(if ($x) { [string]$x } else { 'not checked' }) $false; continue }
         Row 'reach' "$id $p" 'no read, no write' ("read=" + $x.read + " write=" + $x.write) (-not $x.read -and -not $x.write)
     }
     foreach ($p in $r.writeOnly) {
         $x = $ru.reach.$p
-        if ($null -eq $x -or $x -is [string]) { continue }
+        if ($x -eq 'missing') { continue }
+        if ($null -eq $x -or $x -is [string]) { Row 'reach' "$id $p" 'write, no read' $(if ($x) { [string]$x } else { 'not checked' }) $false; continue }
         Row 'reach' "$id $p" 'write, no read' ("read=" + $x.read + " write=" + $x.write) (-not $x.read)
     }
     Row 'cleanup' "$id _work\_temp" "nothing older than $($r.tempMaxHours) h" ("$($ru.tempLeftFiles) files, oldest $($ru.tempOldestHours) h") (-not ($ru.tempLeftFiles -gt 0 -and [double]$ru.tempOldestHours -gt [double]$r.tempMaxHours))
-    Row 'network' "$id outbound" 'limited to GitHub, as Install-Runner -OffBox does' ("$($ru.firewallRules) firewall rules name the account") ([int]$ru.firewallRules -gt 0)
+    $fwKnown = -not $noSid -and $null -ne $ru.firewallRules
+    Row 'network' "$id outbound" 'limited to GitHub and the package feeds the record names, as Install-Runner -NetworkOnly -AllowHost puts on' $(if ($fwKnown) { "$($ru.firewallRules) firewall rules name the account" } else { 'not counted, the account has no SID' }) ($fwKnown -and [int]$ru.firewallRules -gt 0)
     Row 'credentials' "$id .credentials" 'readable by its own jobs (GitHub design)' $(if ($ru.hasCredentials) { 'present' } else { 'absent' }) $true
 }
 

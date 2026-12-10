@@ -29,9 +29,9 @@
     },
     {
       "do": "page",
-      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. Until the page says it is joining",
+      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it plays a character made with the name box's default name, Adventurer and a number, as Patrick allowed on Dev (29 Nov, 11:20 AM: \"it's dev, as of right now you delete any chacrther and use any existing chacrther you like\"), and never Pattie or another named character; with none of those it fails and names the slots. Until the page says it is joining",
       "timeout": 120000,
-      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer';})()"
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
     },
     {
       "do": "wait",
@@ -39,8 +39,14 @@
       "menu": "RaceSex Menu",
       "open": true,
       "timeout": 90000,
-      "skip": 9,
+      "skip": 10,
       "why": "a character this server has not got is made first: the race menu opens in the hall. A character it has goes straight to the world, and the race menu steps are skipped"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the menu's camera swings round to the character's face while the menu is open and the game paused (#6979); a shot a second after it opens caught the hall door"
     },
     {
       "do": "shot",
@@ -302,31 +308,20 @@
     },
     {
       "do": "wait",
-      "for": "menu",
-      "menu": "Sleep/Wait Menu",
-      "open": true,
-      "timeout": 8000,
-      "skip": 3,
-      "why": "a bed that takes the character opens Sleep/Wait; results.jsonl says whether they lay down",
+      "for": "time",
+      "ms": 4000,
+      "why": "a bed takes the character like any furniture in a live world, no Sleep/Wait picker (engine fork, GameplayMenuPatches.h kBedWindow); results.jsonl's furniture lines say whether they lay down",
       "task": 6712
     },
     {
       "do": "shot",
-      "name": "bed-sleep-menu",
+      "name": "bed-lying",
       "task": 6712
     },
     {
       "do": "key",
-      "code": 1,
-      "why": "Escape leaves the menu",
-      "task": 6712
-    },
-    {
-      "do": "wait",
-      "for": "menu",
-      "menu": "Sleep/Wait Menu",
-      "open": false,
-      "timeout": 10000,
+      "code": 18,
+      "why": "E, get up, as from a chair",
       "task": 6712
     },
     {
@@ -550,6 +545,147 @@
       "do": "shot",
       "name": "back-in-world",
       "task": 5197
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 4581,
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 4581
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodJournal;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "timeout": 5000,
+      "task": 4581,
+      "why": "and our journal shut, if a step before left it open"
+    },
+    {
+      "do": "page",
+      "task": 4581,
+      "timeout": 30000,
+      "js": "(function(){if(window.__tsRideTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp whiterun',{quiet:true});window.__tsRideTp=1;return 'sent';})()",
+      "why": "to Whiterun's start spot outside the gate, once, about 1,700 units from the stables' carriage driver, Bjorlam (#4581)"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "task": 4581
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 4581,
+      "why": "outside Whiterun"
+    },
+    {
+      "do": "face",
+      "what": "driver",
+      "ref": "bbf6d:CFTO.esp",
+      "task": 4581,
+      "why": "stand before Bjorlam, the Whiterun carriage driver, by his placed reference (carriages.ts carriage:whiterun)"
+    },
+    {
+      "do": "wait",
+      "for": "crosshair",
+      "what": "driver",
+      "timeout": 10000,
+      "task": 4581
+    },
+    {
+      "do": "shot",
+      "name": "driver-prompt",
+      "task": 4581,
+      "why": "what the game's prompt says over him"
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "task": 4581,
+      "why": "E on the driver"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:wants"
+      ],
+      "timeout": 10000,
+      "task": 4581,
+      "why": "the server answered /ride e with his stops and fares, and the page asks for the panel"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:opened"
+      ],
+      "timeout": 15000,
+      "task": 4581,
+      "why": "the panel is up, once no menu of the game's is"
+    },
+    {
+      "do": "shot",
+      "name": "ride-panel",
+      "task": 4581,
+      "why": "his stops and their fares"
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "task": 4581,
+      "why": "Escape closes the panel; no ride is taken and no fare paid"
+    },
+    {
+      "do": "wait",
+      "for": "message",
+      "match": [
+        "thornswood-front",
+        "ride:closed"
+      ],
+      "timeout": 10000,
+      "task": 4581
     },
     {
       "do": "end"

@@ -35,9 +35,8 @@ so switching back to your usual profile and running Purge Mods leaves your own
 Skyrim the way it was.
 
 1. From the [Downloads](/downloads) page take the installer. One file. Run it.
-   It fetches Thornswood's own content while you watch, about half a gigabyte,
-   and puts the launcher, the script extender and Thornswood's content into
-   your Skyrim.
+   It fetches Thornswood's own content while you watch, and puts the launcher,
+   the script extender and Thornswood's content into your Skyrim.
 2. Open Thornswood from the desktop shortcut. If your Skyrim is newer than
    1.6.1170, which most copies are, a card on the front page says so. Press
    **Downgrade** and Steam downloads that build under your own account. It is
@@ -45,12 +44,17 @@ Skyrim the way it was.
 3. Install the collection in Vortex. The link is on the Downloads page and on
    the launcher's Diagnostics page, and it opens the revision the server was
    built against. Install that revision, not a newer one Nexus may show first.
+   No Vortex yet? Download it from [its page on Nexus Mods](https://www.nexusmods.com/site/mods/1)
+   and install it. Open Vortex, log in to Nexus Mods in it with the same
+   account, and let it handle Nexus download links when it offers to. Then
+   press **Add to Vortex** on the collection's page, and Nexus hands the
+   collection to Vortex.
    Not optional: without it you have a launcher and no mods, and the server
    turns you away when you press Play. Some of the collection's mods are
    marked adult, so first turn on adult content in your Nexus Mods settings,
    or Nexus shows the collection as hidden. On a free account Vortex opens
    each file's page on Nexus and you press **Slow download** there, once for
-   each file: 120 files, from 111 mods.
+   each file: 119 files, from 111 mods.
 4. Press **Connect Discord** at the bottom of the launcher's left sidebar,
    above Settings. Your browser opens, you say yes, and it closes itself. You
    never do this again.
@@ -166,7 +170,8 @@ is handed over at the moment its pick is made.
 
 These are the keys a fresh install has. Every one is changed in the game, on
 **Settings** at the foot of the help panel and of the K, P and J panels: press
-Change beside it, then the key you want. It takes effect at once.
+Change beside it, then the key you want. It takes effect at once. Its Screen
+and chat page has the text size too, which draws every panel bigger.
 
 - **Enter** opens the chat, and **/** opens it with the slash already typed.
 - **K** your character panel, **P** your friends and party, **J** your journals.
@@ -216,7 +221,8 @@ they accept.
 
 If you are a Tailor, carry a bottle of water and what the dye needs, press
 **E** on the cooking spot, and stay by the fire until the dye is done. Walk
-away before then and nothing is made or used. The dye goes into your pack,
+away before then and nothing is made or used. Logging out does not lose it:
+come back by the fire once it is done and the dye is made. The dye goes into your pack,
 under its own name. Anyone who is not a Haberdasher or Liverywright and
 tries it is turned away and keeps everything they carry. They are told:
 "Steeping hair dye is work for a Haberdasher or Liverywright. Nothing was
@@ -246,9 +252,10 @@ has not handed your microphone to something else.
 
 Type **/helpme** and a few words about what is wrong. Anybody from staff in the
 world is told at once, with where you are, and it goes to the staff channel in
-the Discord. **/report**, the person's name and what they did, reaches staff and
-nobody else. The game tells you whether it got through; if it did not, open a
-ticket in the Discord.
+the Discord. To report someone privately to staff, type **/report**, the
+number below their name (including the **#**) or their full name, and what
+happened. The game tells you whether the report went through. If delivery
+fails, open a ticket in the Discord.
 
 Wedged in a wall or a rock and cannot walk out? Type **/stuck**. It takes you
 back a few steps to where you were last standing safely, or to the nearest

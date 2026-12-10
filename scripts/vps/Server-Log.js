@@ -332,8 +332,8 @@ function rollNow(log, now, o) {
       { "profiles": [ 5001 ], "actors": [ 4278192641 ], "done": { ... } }
 
   Its actors are runtime form ids, 0xff000000 | the local hex of a change
-  form's formDesc (#2870); a list with an actor outside that range is the old
-  shape and is left as it is, as one that is not a list is.
+  form's formDesc (#2870); a list with an actor outside that range is not a
+  list and is left as it is.
 
   Here is its part "saves": every change form of theirs in the engine's own
   folder (<databaseName, world>\changeForms, the files the engine loads at its
@@ -530,7 +530,7 @@ function worldPeople(settings, op, profiles) {
   }
 }
 
-const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'restraints', 'merchants'];
+const RELEASE_PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants'];
 
 function startDeletions(dir, now) {
   const out = [];

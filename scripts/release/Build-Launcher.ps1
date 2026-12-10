@@ -6,7 +6,7 @@
   where the launcher is packed (merge-release.yml).
 
   THE LAUNCHER (#4823, #4825). Avalonia on .NET 10, compiled to native code
-  and self-contained (Patrick, 27 Oct 2026, docs/studies/launcher-stack):
+  and self-contained (Patrick, 27 Oct 2026, docs/studies/launcher-stack.md):
       dotnet publish launcher\app\Thornswood.csproj -c Release -r win-x64
                      -p:PublishAot=true -p:Version=<number>
   into -OutDir. That needs the .NET 10 SDK and, for the native step, the
@@ -172,7 +172,7 @@ Head 'Publishing the launcher'
 # as it was. --disable-build-servers (#3169): otherwise the build servers stay
 # up after the build, holding files under out\obj, and a runner names them
 # as left behind.
-$pubDir = Join-Path ([IO.Path]::GetTempPath()) ('ThornswoodLauncherPublish-' + [guid]::NewGuid().ToString('N'))
+$pubDir = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('ThornswoodLauncherPublish-' + [guid]::NewGuid().ToString('N'))
 $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
 # Every line is shown as dotnet says it and kept, for the check below.
 $said = New-Object System.Collections.Generic.List[string]

@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-2700-trade-ship-dock.js
 
@@ -208,6 +209,7 @@ try {
       require: require, Buffer: Buffer, JSON: JSON, Math: Math,
       Date: { now: function () { return clock.now; } },
       setTimeout: function (fn, ms) { const t = { fn: fn, ms: ms, live: true }; timers.push(t); return t; },
+      setInterval: function () { return 1; }, clearInterval: function () { },   // packFirst's settle, run by hand (#5908)
       clearTimeout: function (t) { if (t) { t.live = false; } },
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
       kindIsContainer: function (desc) { return desc === 'container'; },
@@ -215,6 +217,8 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodIsCompany: function (pid) { return pid === 5001; },
       mp: {
+        // The engine's pack entry converter (#6245): this fake keeps no load order.
+        ...PACK_IDS,
         getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
         get: function (id, k) {
           if (k === 'onlinePlayers') { return [ACT.a, ACT.b, ACT.staff]; }
@@ -222,17 +226,20 @@ try {
           return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
         },
         set: function (id, k, v) { put(id, k, v); },
-        getDescFromId: function (id) { return id === CRATE.solitude ? '1a001:Skyrim.esm' : id === CRATE.windhelm ? '1a002:Skyrim.esm' : id === CRATE.other ? '1b009:Skyrim.esm' : ''; },
+        getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+        getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
         makeProperty: function () { }
       }
     };
     if (opt.company !== false) { box.__thornswoodCompany = companyRule(opt.calls); }
     if (opt.property) { box.__thornswoodProperty = opt.property; }
+    // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
+    if (box.mp) { box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp); box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit }; }
     box.globalThis = box;
     vm.createContext(box);
     const back = process.cwd();
     process.chdir(dir);
-    try { vm.runInContext(require('../../tests/fixtures/ordinary-quest-items') + blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
+    try { vm.runInContext(require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
     const ts = box.__thornswoodTradeShips;
     return {
       box: box, ts: ts, store: store, timers: timers, clock: clock, logged: logged,
@@ -264,14 +271,14 @@ try {
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'dock' && w.view(ACT.a).port.key === 'solitude');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
-  w.say(ACT.a, '/ship load ship-1 f 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/ship load ship-1 f%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
-  w.say(ACT.a, '/ship load ship-1 5ace4 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
   const line1 = w.disk().cargo.holds['ship-1'].lines['1'];
-  yes('W4 a load: ten out of the pack and aboard for Onund, through a debit receipt, on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
-      line1.for.actor === ACT.b && line1.by.profile === 5001 && /^debit:/.test(line1.receipt));
+  yes('W4 a load: ten out of the pack and aboard for Onund, through its debit\'s receipt (#5908), on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
+      line1.for.actor === ACT.b && line1.by.profile === 5001 && /^pack:[0-9a-f-]{36}$/.test(line1.receipt));
   yes('W5 the charter was asked once a load, as mayCharter(who, terms)', calls2.length >= 1 && JSON.stringify(calls2[calls2.length - 1].who) === '{"company":true,"staff":false}');
-  w.say(ACT.a, '/ship load ship-1 34cdf 0 1 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm 0 1 ' + ACT.a.toString(16));
   yes('W6 every field of a stack goes aboard with it', w.disk().cargo.holds['ship-1'].lines['2'].entry.health === 1.2);
 
   w.press(ACT.b, CRATE.solitude);
@@ -282,10 +289,10 @@ try {
       w.view(ACT.b).holds[0].lines[0].forName === 'you' && w.view(ACT.b).holds[0].lines[1].forName === 'someone else' &&
       w.view(ACT.b).pack.length === 0 && JSON.stringify(w.pack(ACT.b)) === bBefore);
 
-  for (let i = 0; i < 22; i++) { w.say(ACT.a, '/ship load ship-1 5ace4 0 1 ' + ACT.a.toString(16)); }
+  for (let i = 0; i < 22; i++) { w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.a.toString(16)); }
   yes('W9 one hold carries 24 lines', Object.keys(w.disk().cargo.holds['ship-1'].lines).length === 24 && w.view(ACT.a).holds[0].used === 24 && !w.view(ACT.a).holds[0].canLoad);
   const full = count(w.pack(ACT.a), IRON);
-  w.say(ACT.a, '/ship load ship-1 5ace4 0 1 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.a.toString(16));
   yes('W10 the 25th is refused before the pack is touched', /The hold is full/.test(w.view(ACT.a).note) && count(w.pack(ACT.a), IRON) === full);
 
   w.clock.now = 2000000;
@@ -346,7 +353,7 @@ try {
   const d2 = server('return', text);
   const w2 = start(d2);
   w2.press(ACT.a, CRATE.solitude);
-  w2.say(ACT.a, '/ship load ship-1 5ace4 0 5 ' + ACT.b.toString(16));
+  w2.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 5 ' + ACT.b.toString(16));
   w2.say(ACT.a, '/ship return ship-1 1 5');
   yes('W26 the loader takes it back at the port it was loaded, through a receipt', count(w2.pack(ACT.a), IRON) === 40 &&
       w2.disk().cargo.holds['ship-1'].outs[0].how === 'returned' && /^credit:/.test(w2.disk().cargo.holds['ship-1'].outs[0].receipt));
@@ -355,7 +362,7 @@ try {
   const d3 = server('no-company', text);
   const w3 = start(d3, { company: false });
   w3.press(ACT.a, CRATE.solitude);
-  w3.say(ACT.a, '/ship load ship-1 5ace4 0 5 ' + ACT.b.toString(16));
+  w3.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 5 ' + ACT.b.toString(16));
   yes('W27 with no Trading Company rule running nobody loads, the pack untouched', /not running/.test(w3.view(ACT.a).note) && count(w3.pack(ACT.a), IRON) === 40);
 
   // A restart after the ship was due.

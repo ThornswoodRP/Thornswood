@@ -29,7 +29,7 @@ const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-4398-'));
 let list;
 try {
   const { reads } = steps.find(step => step.tool === generator);
-  for (const rel of [generator, ...reads, 'scripts/dev/Check-Makers.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
+  for (const rel of [generator, ...reads, 'scripts/dev/Check-Makers.js', 'scripts/dev/DocSections.js', 'scripts/dev/GamemodeTables.js', 'game/gamemode-tables/SPELL_IDS.json']) {
     const destination = path.join(scratch, rel);
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     fs.copyFileSync(path.join(root, rel), destination);
@@ -62,8 +62,13 @@ const authored = [
 for (const [rel, text, link] of authored) {
   const counts = Array.from(text.matchAll(/\b(\d+) water records\b/g), m => Number(m[1]));
   yes(rel + ' points to the fisher list', text.includes('](' + link + ')'));
-  yes(rel + ' gives the number of placed waters (' + waterCount + ')',
-    counts.length > 0 && counts.every(count => count === waterCount));
+  if (rel === classesPage) {
+    // classes.md's class table links each list and gives no count (#4546, #7521).
+    yes(rel + ' gives no count of placed waters in its Fisher row, the list does', counts.length === 0);
+  } else {
+    yes(rel + ' gives the number of placed waters (' + waterCount + ')',
+      counts.length > 0 && counts.every(count => count === waterCount));
+  }
 }
 
 const listCount = /^Generated from[^\n]*, (\d+) placed records\./m.exec(list);

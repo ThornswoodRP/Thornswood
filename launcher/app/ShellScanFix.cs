@@ -161,11 +161,14 @@ namespace Thornswood
                         ? (blocking == 1 ? "1 problem will stop you connecting" : blocking + " problems will stop you connecting") +
                           (rest > 0 ? ", and " + rest + " more worth putting right" : "")
                         : (all.Count == 1 ? "1 thing worth putting right" : all.Count + " things worth putting right");
+                var ordered = new List<Issue>(all.Count);
+                foreach (Issue i in all) if (i.Blocking) ordered.Add(i);
+                foreach (Issue i in all) if (!i.Blocking) ordered.Add(i);
                 var sb = new System.Text.StringBuilder();
                 int shown = 0;
-                foreach (Issue i in all)
+                foreach (Issue i in ordered)
                 {
-                    if (shown >= 4) { sb.Append("\nand " + (all.Count - shown) + " more, in the launcher log."); break; }
+                    if (shown >= 4) { sb.Append("\nand " + (ordered.Count - shown) + " more, in the launcher log."); break; }
                     if (shown > 0) sb.Append("\n");
                     sb.Append(Says(i));
                     shown++;
@@ -299,6 +302,26 @@ namespace Thornswood
         static bool restartAfterFirstFix;
 
         /// <summary>
+        /// Set while the Fix after a make runs (RunFix afterMake): its end
+        /// takes the make's note (MakeFixEnded, #6086).
+        /// </summary>
+        static bool makeFixRunning;
+
+        /// <summary>
+        /// The Fix after a make has ended, whatever it found: the make's note
+        /// is taken, so the next start does not run it again. Before the
+        /// first setup's one restart (FirstSetupRestart), so the start after
+        /// that runs no second Fix. A Fix that stops before it scans leaves
+        /// the note, and the next start runs it.
+        /// </summary>
+        static void MakeFixEnded()
+        {
+            if (!makeFixRunning) return;
+            makeFixRunning = false;
+            OwnGame.TakeFixAfterMake();
+        }
+
+        /// <summary>
         /// The end of the first setup (Patrick, 12 Nov): ask GitHub for the
         /// newest launcher now, so the answer is not left to a check that
         /// lands after the restart and restarts it a second time. A newer one
@@ -377,6 +400,7 @@ namespace Thornswood
             }
 
             fixing = true;
+            makeFixRunning = afterMake;
             btnFix.IsEnabled = false;
             btnScan.IsEnabled = false;
             triedByFix.Clear();
@@ -397,6 +421,7 @@ namespace Thornswood
             catch (Exception ex)
             {
                 fixing = false;
+                makeFixRunning = false;
                 Log("Fix could not scan first (" + Failure.Why("ShellScanFix, scanning before Fix", ex) + "), so nothing was changed.");
                 ShowVerify(Verify.LastIssues, false);
                 return;
@@ -409,6 +434,7 @@ namespace Thornswood
                     : afterMake ? "The scan after making the folder found nothing wrong."
                     : "Fix found nothing to put right.");
                 ShowVerify(plugins, false);
+                MakeFixEnded();
                 FirstSetupRestart();
                 return;
             }
@@ -416,6 +442,11 @@ namespace Thornswood
             // The folder first: the plugins, the lost files and this build's
             // own files are judged on the folder as Vortex has it now. Fix
             // carries on whether it succeeds or not, and the scan after says.
+            // Before that, Thornswood itself onto the drive Vortex uses, when
+            // its folder can follow Vortex from nowhere else (InstallMove):
+            // the launcher restarts there, so nothing after this runs now.
+            if (StartMove(rest, delegate { Begin(FixRest(afterUpdate, afterVortex)); }))
+                return;
             if (Has(rest, IssueKind.Behind) &&
                 StartOwnGame(false, true, delegate { Begin(FixRest(afterUpdate, afterVortex)); }, delegate { Begin(FixRest(afterUpdate, afterVortex)); }))
                 return;
@@ -490,6 +521,7 @@ namespace Thornswood
                 }
             }
             fixing = false;
+            MakeFixEnded();
             Report(plugins);
 
             // The first setup ends in its one restart (FirstSetupRestart),

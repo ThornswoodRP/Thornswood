@@ -9,9 +9,9 @@ Weapons and armour, as magic rather than as metal.
   There is no recipe row for them.
 
 The arcane enchanter is closed. Either half, from novice. The staff
-enchanter is Bladebinder only, from novice. A Wardweaver does not
-make a staff unless a master Bladebinder has taught them, and then
-only novice staves, from the tome, two at most.
+enchanter is Bladebinder work, from novice. A Wardweaver holds
+Bladebinder as the sister half at novice, so makes the novice staves,
+and goes past novice only when a Master Bladebinder takes them on.
 
 ## Points for staff spells
 
@@ -23,8 +23,10 @@ Separate from a mage's spell points.
 | Each Bladebinder rank before master | +1 |
 | Master Bladebinder | +2 |
 
-A Wardweaver does not earn these. They hold Bladebinder as the sister
-half at novice until taught.
+Every Enchanter earns these, either half. A Wardweaver holds
+Bladebinder as the sister half at novice, so their 2 unlock novice
+staff spells, and each Bladebinder rank a Master Bladebinder gives them
+brings its points the same as a Bladebinder's.
 
 Unlocking asks for a point, a Bladebinder rank at least the spell's
 rank, and a staff spell one rank down already unlocked. No tome. Press
@@ -50,9 +52,8 @@ half places one more.
 The bench gates, the staff list, the staff points, and the unlock
 rules are in the server. Twin Souls is in the menu: a master is
 handed the game's Extra Effect perk, put back on every spawn. The
-enchantments list is in the server, and it is asked once the engine
-says what went on a piece, which it does not yet (see
-[Enchantments](../enchantments.md)). Soul gems and the disenchant
-menu are the game's, and the server does not keep a list of learned
-enchantments beyond the staff spells, because it is never told about
-a disenchant.
+enchantments list is in the server, and it is asked for every piece
+enchanted (see [Enchantments](../enchantments.md)). Soul gems and the
+disenchant menu are the game's. A disenchant is told to the server,
+which keeps what it taught on the character, so a learned enchantment
+stays learned across a relog.

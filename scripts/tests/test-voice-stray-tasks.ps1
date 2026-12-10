@@ -16,13 +16,14 @@
   HOW. Install-Voice builds its task on the VPS in a script it sends there, a
   here-string. That here-string is found and read as the script the box runs,
   and its RemoveStrayTasks function taken out of it and run here, with the
-  installer's own $Root and $TaskName, against three tasks registered for the
+  installer's own $Root and $TaskName, against four tasks registered for the
   person running this (no elevation needed):
     a stray one that starts voice-server.js from the root, by working folder;
     the install's own task, also in the root;
-    another root's, whose folder only begins like this one.
-  The stray goes, the other two stay. A second stray, named by its full path
-  with another working folder, goes too.
+    another root's, whose folder only begins like this one;
+    a hidden stray in a nested Scheduler folder, named by its full path
+    with another working folder.
+  The two strays go, the other two stay.
 
   -InstallVoice reads another copy, so the same test runs on the one from
   before this change:
@@ -74,11 +75,20 @@ Yes 'the script it sends parses' (-not $e2 -or $e2.Count -eq 0)
 $fn = @($inner.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'RemoveStrayTasks' }, $true))
 Yes 'it has a step that takes off another task starting voice from its root' ($fn.Count -eq 1)
 $start = @($inner.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'StartIt' }, $true))
-Yes '  and StartIt runs it when it registers the task' ($start.Count -eq 1 -and $start[0].Body.Extent.Text -match '(?m)^\s*RemoveStrayTasks\s*$')
+Yes '  and StartIt runs it when it registers the task' ($start.Count -eq 1 -and $start[0].Body.Extent.Text -match '\bRemoveStrayTasks\b')
 if ($fn.Count -ne 1) { Done }
+Yes 'stray cleanup reads folders and deletes tasks through Task Scheduler' (
+    $fn[0].Body.Extent.Text -match 'Schedule\.Service' -and
+    $fn[0].Body.Extent.Text -match '\.GetTasks\(1\)' -and
+    $fn[0].Body.Extent.Text -match '\.DeleteTask\(' -and
+    $fn[0].Body.Extent.Text -notmatch 'Get-ScheduledTask|Unregister-ScheduledTask')
+Yes 'failed cleanup takes the install through rollback, even if the voice port answers' (
+    $start[0].Body.Extent.Text -match '(?s)catch\s*\{\s*\$script:voiceTaskCleanupFailed = \$true.*?\breturn\b' -and
+    $sent[0].Value -match 'function Healthy \{\s*if \(\$script:voiceTaskCleanupFailed\) \{ return \$false \}')
 
 # ---- run, through Task Scheduler ----------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')   # $OnWindows (#2957)
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')   # Get-ScratchTaskFolder, Test-ScratchTask (#7414)
 if (-not $onWindows) { Write-Host 'SKIP  the task part needs Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -96,20 +106,25 @@ $names = [ordered]@{
 }
 $node = 'C:\Program Files\nodejs\node.exe'
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-function Add-Task([string]$name, [string]$args2, [string]$dir) {
+function Add-Task([string]$name, [string]$args2, [string]$dir, [switch]$Nested) {
     $a = New-ScheduledTaskAction -Execute $node -Argument $args2 -WorkingDirectory $dir
     $p = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive
-    Register-ScheduledTask -TaskName $name -Action $a -Principal $p -Settings (New-ScheduledTaskSettingsSet) | Out-Null
+    $taskPath = '\'
+    if ($Nested) { $taskPath = '\' + $taskFolderName + '\' }
+    Register-ScheduledTask -TaskName $name -TaskPath $taskPath -Action $a -Principal $p -Settings (New-ScheduledTaskSettingsSet -Hidden:$Nested) | Out-Null
 }
+$taskFolderName = "Thornswood stray harness $id"
+$fixtureFolder = $null
 try {
     $taskStage = 'create-folders'; $taskAlias = 'unavailable'
     New-Item -ItemType Directory -Force -Path $Root, $otherRoot | Out-Null
     # As Fix-Voice.ps1 made it: the full path, and the root as its folder.
     $taskStage = 'register'; $taskAlias = 'stray'
     Add-Task $names.stray ('"' + $Root + '\voice-server.js"') $Root
-    # The full path only, from somewhere else.
+    # The full path only, from somewhere else and in a hidden nested task.
     $taskAlias = 'byPath'
-    Add-Task $names.byPath ('"' + $Root + '\voice-server.js"') $base
+    $fixtureFolder = (Get-ScratchTaskFolder).CreateFolder($taskFolderName)
+    Add-Task $names.byPath ('"' + $Root + '\voice-server.js"') $base -Nested
     # The install's own, as Install-Voice's cmd starts it: a bare name in the root.
     $taskAlias = 'own'
     Add-Task $names.own 'voice-server.js' $Root
@@ -130,7 +145,12 @@ try {
     $taskStage = 'read-results'
     foreach ($k in $names.Keys) {
         $taskAlias = $k
-        $left[$k] = [bool](Get-ScheduledTask -TaskName $names[$k] -ErrorAction SilentlyContinue)
+        if ($k -ne 'byPath') { $left[$k] = Test-ScratchTask $names[$k]; continue }
+        try { $null = $fixtureFolder.GetTask($names[$k]); $left[$k] = $true }
+        catch {
+            if ($_.Exception.GetBaseException().HResult -ne $script:ScratchTaskNotThere) { throw }
+            $left[$k] = $false
+        }
     }
     Yes 'the stray task in the root is taken off' (-not $left.stray)
     Yes '  and so is one that names the root''s voice-server.js from another folder' (-not $left.byPath)
@@ -148,9 +168,10 @@ catch {
             if ($entry.Value -eq $boundName) { $taskAlias = $entry.Key; break }
         }
     }
+    $cause = $taskError.Exception.GetBaseException()
     Write-Host ('VOICE_TASK_FAILURE ' + ([ordered]@{
         stage = $taskStage; taskAlias = $taskAlias
-        message = $taskError.Exception.Message; hResult = $taskError.Exception.HResult
+        message = $cause.Message; hResult = $cause.HResult
         errorId = $taskError.FullyQualifiedErrorId
         position = if ($taskError.InvocationInfo) { [string]$taskError.InvocationInfo.PositionMessage } else { '' }
         stack = [string]$taskError.ScriptStackTrace
@@ -158,7 +179,16 @@ catch {
     Yes ('the harness ran to the end without an error: ' + $_.Exception.Message) $false
 }
 finally {
-    foreach ($n in $names.Values) { Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue }
-    Remove-Item -LiteralPath $base -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-ScratchTask @($names.stray, $names.own, $names.other)
+    if ($fixtureFolder) {
+        try { $fixtureFolder.DeleteTask($names.byPath, 0) }
+        catch { if ($_.Exception.GetBaseException().HResult -ne $script:ScratchTaskNotThere) { throw } }
+        (Get-ScratchTaskFolder).DeleteFolder($taskFolderName, 0)
+    }
+    $testRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+    $resolved = [IO.Path]::GetFullPath($base)
+    if ($resolved.StartsWith($testRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        Remove-Item -LiteralPath $resolved -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }
 Done

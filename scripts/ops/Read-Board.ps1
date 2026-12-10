@@ -38,27 +38,25 @@ $ErrorActionPreference = 'Stop'
 
 # Get-GhLogFlags, for reading the job's log (#5202).
 . (Join-Path $PSScriptRoot '..\release\LogHandBack.ps1')
+. (Join-Path $PSScriptRoot 'WorkflowRun.ps1')
 
 $workflow = 'board-read.yml'
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Die($m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 1 }
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Die 'there is no gh here to start the board-read workflow with.' }
-if (-not $OutFile) { $OutFile = Join-Path ([IO.Path]::GetTempPath()) 'thornswood-board.json' }
+if (-not $OutFile) { $OutFile = Join-Path (& (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') 'board-review') 'board.json' }
 $OutFile = [IO.Path]::GetFullPath($OutFile)
 
 # One GET, its answer as an object; a refusal stops the script with why.
 # -NotYet: GitHub's Not Found means not served yet, and comes back as $null.
 function Get-GitHub([string]$path, [switch]$NotYet) {
-    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $o = @(& gh api $path 2>&1 | ForEach-Object { "$_" })
-    $c = $LASTEXITCODE
-    $ErrorActionPreference = $old
-    if ($c -ne 0) {
-        if ($NotYet -and ($o -join ' ') -match '\(HTTP 404\)') { return $null }
-        Die ("GitHub answered GET $path with: " + (($o | Select-Object -Last 2) -join ' '))
-    }
-    return (($o -join "`n") | ConvertFrom-Json)
+    # Through WorkflowRun.ps1's reader, so the wait's reads of an unchanged
+    # run are asked conditionally and cost none of the hour's calls (#7682).
+    $g = Get-ThornswoodGitHub $path
+    if (-not $g.Why) { return $g.Body }
+    if ($NotYet -and $g.NotFound) { return $null }
+    Die $g.Why
 }
 
 # board.json from the lines of a board-read job's log (board-read.yml, THE

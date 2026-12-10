@@ -3,24 +3,31 @@ The ping buttons, in #welcome.
 
 Part of the bot: bot.py loads it (#5357).
 
-Two roles somebody can give themselves: News Pings, which the bot pings when
-it posts a change to the live server in #news (bot_news.py), and Updates
-Pings, which it pings when it warns of a live game server restart in #updates
-(bot_restarts.py). One button for each, pressed again to stop. The staff
-side pings them too: News Pings for a dev release in #staff-news, Updates
-Pings for a dev server restart in #staff-updates (Patrick, 15 Nov 2026), so
-staff who took a role hear of both.
+Updates Pings covers live releases in #updates (bot_news.py), and
+Announcements Pings covers live restarts in #announcements (bot_restarts.py).
+Staff can use Roleplay Connections Pings for meetups in #roleplay-connections.
+Each role has a button that toggles it on or off. The staff side also pings
+Updates Pings for dev releases in #staff-news and Announcements Pings for dev
+restarts in #staff-updates (Patrick, 15 Nov 2026).
+
+RENAMED 28 Nov 2026 (Patrick, before the wipe of 29 Nov: "News needs changed
+to Updates, News pings to Updates pings, Updates needs changed to
+Announcements and Updates pings needs changed to Announcements pings"). The
+two roles keep their ids and whoever holds them: ensure_ping_roles renames
+them (PING_WAS) before it makes anything, so no second role of either name
+is ever made beside the old one.
 
 They were under the hold buttons in #choose-your-hold until 12 Nov 2026, when
 Patrick moved them out: "those buttons don't fit well there and also aren't
 IC nor about choosing a hold so maybe in #welcome". #choose-your-hold opens
 only to Playtesters and staff, so a Member who read #news and #updates could
-not ask to be pinged for them. #welcome opens with Member (the order of
-bot_rules_gate.py), so everybody who reads the two channels can press them.
+not ask to be pinged for them (the two channels are #updates and
+#announcements since 28 Nov 2026). #welcome opens with Member (the order of
+bot_rules_gate.py), so Members can press them.
 Pressing them takes the same: Member, Playtester or a staff role, the second
 lock, so a button reached some other way does nothing for somebody not in.
 
-The two roles are made when missing, not mentionable, so only the bot and
+The roles are made when missing, not mentionable, so only the bot and
 staff who can already mention everyone can ping them.
 """
 import os
@@ -35,20 +42,31 @@ from bot_rules_gate import MEMBER_IDS, MEMBER_NAMES, keeps_more
 PING_CHANNEL = [n.strip().lower() for n in
                 os.environ.get('PING_CHANNEL', 'welcome').split(',') if n.strip()]
 # key, role name, button label
-PINGS = [('news', 'News Pings', 'News pings'),
-         ('updates', 'Updates Pings', 'Updates pings')]
-NEWS_PING_ROLE = 'News Pings'
+PINGS = [('updates', 'Updates Pings', 'Updates pings'),
+         ('announcements', 'Announcements Pings', 'Announcements pings'),
+         ('roleplay-connections', 'Roleplay Connections Pings', 'Roleplay connections pings')]
+UPDATES_PING_ROLE = 'Updates Pings'
+ANNOUNCEMENTS_PING_ROLE = 'Announcements Pings'
+
+# (old name, new name), in the order they are renamed. Updates Pings is
+# renamed to Announcements Pings first, so the name Updates Pings is free
+# when News Pings takes it. A rename happens only while the old name is there
+# and the new one is not, so once both are done this asks for nothing.
+PING_WAS = (('Updates Pings', 'Announcements Pings'),
+            ('News Pings', 'Updates Pings'))
 
 PING_FIRST_LINE = '**Pings**'
 PING_PANEL = (PING_FIRST_LINE + '\n\n'
-              'News pings you when the bot posts a change to the live server, '
-              'the launcher, the site or the Discord in #news. Updates pings '
-              'you a few minutes before the live game server restarts, in '
-              '#updates. Press either again to stop.')
+              'Updates pings you when the bot posts a change to the live server, '
+              'the launcher, the site or the Discord in #updates. Announcements '
+              'pings you a few minutes before the live game server restarts, in '
+              '#announcements. Opt into Roleplay connections pings for meetup notices from '
+              'staff in #roleplay-connections. Press a button again to stop.')
 
 
 def may_ping(who):
-    """Member, Playtester or staff: everybody who can read #news and #updates."""
+    """Member, Playtester or staff: everybody who can read #updates and
+       #announcements."""
     return _who_hits(who, MEMBER_IDS, MEMBER_NAMES) or keeps_more(who)
 
 
@@ -136,7 +154,28 @@ def ping_role(guild, name):
     return _role(guild, name)
 
 
+async def rename_ping_roles(guild):
+    """The renames of PING_WAS, in order. False when one Discord refused, so
+       nothing is made beside a role that still has its old name: the old
+       Updates Pings, still so named, would otherwise be pinged for releases
+       and a new empty Announcements Pings for restarts."""
+    for old, new in PING_WAS:
+        role = _role(guild, old)
+        if role is None or _role(guild, new) is not None:
+            continue
+        try:
+            await role.edit(name=new, reason='Renamed by Patrick on 28 Nov 2026')
+            log('renamed the %s role to %s' % (old, new))
+        except Exception:
+            log('could not rename %s to %s, so no ping role is made until it '
+                'is:\n' % (old, new) + traceback.format_exc())
+            return False
+    return True
+
+
 async def ensure_ping_roles(guild):
+    if not await rename_ping_roles(guild):
+        return
     for _, name, _ in PINGS:
         if _role(guild, name) is not None:
             continue

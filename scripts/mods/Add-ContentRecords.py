@@ -350,11 +350,12 @@ the recipe's bench, and because the server then refuses it too.
 
 THE MASTER KEY (issue #2254)
 
-    ThornswoodMiscMasterKey       one MISC, named per instance in the pack:
+    ThornswoodMiscMasterKey       one KEYM, named per instance in the pack:
                                   "Master key to Breezehome, no. 12". Handed
                                   with the deed at a claim and cut again at a
                                   forge by the server, so no recipe. On the
                                   key's mesh, weightless, worth nothing.
+                                  A KEYM since #7171, so it sorts under Keys.
 
 THIS IS A SHIPPED FILE, so its size changing means a release and every client
 downloading it again.
@@ -433,6 +434,9 @@ import struct
 import sys
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from character_colors import HAIR_COLORS, SCALE_COLORS  # noqa: E402
+
 COMPRESSED = 0x00040000
 
 # The other server's full name, lower case. Written as its code points so that
@@ -457,7 +461,7 @@ OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 # (Thornswood's own, or Bethesda's records this plugin changes), and the words
 # that name them. A record takes the first row it matches. A record that
 # matches none stops the tool; a row that matches nothing is left out.
-DESCRIPTION_LEAD = "Thornswood's crafting and gathering content: "
+DESCRIPTION_LEAD = "Thornswood's content: "
 DESCRIPTION_BETHESDA = " Changes to Skyrim's: "
 # The file format gives the header's description 512 bytes at most, its closing
 # zero included (UESP, Skyrim Mod:Mod File Format/TES4, SNAM), which is what the
@@ -479,11 +483,11 @@ CONTENTS = (
     (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
     (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$', 'own', 'charcoal'),
     (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
-     r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe))$',
+     r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
      'own', 'tools and handles'),
-    (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum)$', 'own', 'instruments'),
+    (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
     (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
-    (r'(MISC ThornswoodMisc(Master)?Key(Mold)?|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
+    (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
     (r'(MISC ThornswoodMisc(Pole\w+|FishTrap)|FLOR ThornswoodFish\w+|COBJ ThornswoodRecipe(Pole\w+|FishTrap))$',
      'own', 'fishing'),
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
@@ -497,12 +501,13 @@ CONTENTS = (
     # feasts and brews (#3152) share one row, which keeps the description
     # under its 512.
     (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned)\w+$'
-     r'|ALCH Thornswood(FoodBurntMeal|FoodFine\w+|FoodSpoiled)$'
-     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Feast|Brew|Spoiled)Effect$'
+     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater)$'
+     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater)Effect$'
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
     (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'the screen looks'),
+    (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
     (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
     (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
@@ -559,17 +564,20 @@ RECIPE_SHOVEL = 0x5015492
 # document rather than a spell tome or a skill book.
 DEED = 0x5015493
 
-# A KEY AND A KEY MOLD, AND WHY BOTH ARE MISC RATHER THAN KEYM.
-#
-# Skyrim has a record type for keys and this does not use it. A KEYM lands in the
-# Keys tab, which is a list the game treats as yours: a vanilla key is weightless,
-# is not dropped, and is not what a pickpocket takes.
+# A KEY AND A KEY MOLD. THE KEY IS A KEYM, THE MOLD A MISC.
 #
 # Patrick, 21 September, on what a key is for here: it "can be given to people
 # used by you or pickpocketed or taken out of unlocked chests or lockpicked", and
-# "a stolen key only gets you in". Every one of those is a thing a MISC does and a
-# KEYM does not. So a key here is an object somebody carries and can lose, which
-# is the whole point of it, and the Keys tab is the wrong home for it.
+# "a stolen key only gets you in". So a key here is an object somebody carries
+# and can lose, which is the whole point of it.
+#
+# Until #7171 the key was a MISC, because the engine did not count a KEYM as an
+# item: the server refused every pack that held one and never picked one up, so
+# a KEYM key could not be handed over, dropped or lifted. A MISC sorts under Misc
+# in the inventory, where nobody looks for a key. Fork #220 made a KEYM an item
+# on the server and the client, so the key and the master key are KEYM records
+# now, under Keys like Skyrim's own, with Skyrim's VendorItemKey keyword. The
+# mold is not a key and stays a MISC.
 #
 # Both are one record for the whole game, named per instance in the pack exactly
 # as the deed is: "Key to Breezehome", "Key mold for Honeyside".
@@ -591,9 +599,9 @@ RECIPE_KEY = 0x5015497
 # THE MASTER KEY (#2254). Patrick, 12 Oct 2026: a "Master key to" one building,
 # handed with the deed when the building is claimed, which opens it and turns
 # its lock, works only while the person it was cut for holds the building, and
-# is re-cut from the mold for 2 iron ingots. One MISC for every building, named
+# is re-cut from the mold for 2 iron ingots. One KEYM for every building, named
 # per instance in the pack like the key ("Master key to Breezehome, no. 12"),
-# a MISC for the reasons the key is one, on the key's own mesh. It has no
+# a KEYM as the key is one (#7171), on the key's own mesh. It has no
 # recipe: it is handed at the claim and cut at a forge by the server, never
 # made in the crafting menu, because a master key nobody cut for a holder
 # opens nothing. 0x50154D0 is the drop box (#2298), so after a gap from it.
@@ -618,6 +626,31 @@ CATCH_SCALES = 0x50154A2
 CATCH_PERCH = 0x50154A3
 CATCH_SPADETAIL = 0x50154A4
 CATCH_LONGFIN = 0x50154A5
+
+# WHAT THE POLES AND THE TRAP LOOK LIKE (#7680). Until #7680 all four were
+# stick()s, on the charcoal's mesh, so a fishing pole in the pack and on the
+# ground was a lump of charcoal. Each now wears a mesh of Skyrim's own mesh
+# archive, so still no new art ships, and none is Fishing In Skyrim's (its
+# pole asks for its author's permission, which nobody has) or Creation Club's.
+# Read on the box with scripts/dev/List-ToolRecords.py (List-GameData
+# -Lister ToolRecords, gate runs of 30 November 2026):
+#   meshes\clutter\common\fishingpole.nif  Skyrim - Meshes0.bsa  BSXFlags 0xc2,
+#     one rigid body on the CLUTTER layer, box (-10, -7, -8, 3, 168, 3)
+#   meshes\clutter\basket06.nif   BSXFlags 0xc2, CLUTTER, box (-31, -20, -1, 31, 18, 29)
+#   meshes\clutter\quest\tg06charcoalstick.nif  BSXFlags 0xc2, CLUTTER, box (-2, -2, -8, 2, 2, 8)
+# The pole is Skyrim's single fishing pole, the one its FishingPoleCollection
+# rack (STAT 0xEA65B) holds several of; no record of the five masters wears
+# it on its own. It is made as the charcoal stick is, to be carried, dropped
+# and picked up: Havok on (BSXFlags 0x2) and a body on the clutter layer.
+# Its bounds are its box rounded inward by one, as Skyrim's own records round
+# theirs: the charcoal's (-1, -1, -7, 1, 1, 7) and Basket06's
+# (-30, -19, 0, 30, 17, 28) are their boxes above, each side one in.
+# The trap is a wicker basket, Skyrim.esm's Basket MISC (Basket06, 0x9BAF8),
+# whose own bounds are taken as they are. Worth and weight stay Thornswood's.
+POLE_MODEL = 'Clutter\\Common\\FishingPole.nif'
+POLE_BOUNDS = (-9, -6, -7, 2, 167, 2)
+TRAP_MODEL = 'Clutter\\Basket06.nif'
+TRAP_BOUNDS = (-30, -19, 0, 30, 17, 28)
 
 # The three repair kits and the recipes that make them (#1384). After a gap
 # from the catches, so somebody else adding the next record after 0x50154A5
@@ -746,6 +779,14 @@ WOODWORKER_MASTER_RECIPES = (
     (0x0403CF53, 'DLC2RecipeArrowNordic', 'Dragonborn.esm'),
     (0x0403CF54, 'DLC2RecipeArrowStalhrim', 'Dragonborn.esm'),
 )
+
+# These two Dragonborn recipes are already open to Woodwrights by rank (#7958).
+# Skyrim's crafting menu must not wait for DLC2ArrowSmithing or the Stalhrim
+# smithing quest, which never advance here. Thornswood-Last removes HasPerk.
+WOODWORKER_VANILLA_QUEST_CONDITIONS = {
+    0x0403CF53: {(0, 1.0, 74, 0x0403CF52, 0)},  # DLC2ArrowSmithing == 1
+    0x0403CF54: {(0, 1.0, 74, 0x0403CF52, 0), (0, 1.0, 59, 0x0401CAF1, 200)},
+}
 
 LEATHER_STRIPS = 0x000800E4
 TUNDRA_COTTON = 0x0003F7F8
@@ -1102,6 +1143,8 @@ BURNT_EFFECT = 0x5019001
 BURNT_EFFECT_WORDS = 'Burnt. Stamina recovers 10% slower for 10 minutes.'
 FINE_EFFECT = 0x5019002
 FINE_EFFECT_WORDS = 'A fine dish. The help a meal of it gives lasts 30 minutes, not 20.'
+COOKED_EFFECT = 0x501909F
+COOKED_EFFECT_WORDS = 'Prepared by a Cook. Restores some health and stamina.'
 # #4610. The added ingredient determines which server-side effect is applied.
 # These display effects have no script and never grant the benefit themselves.
 # season.recipes holds the kept COBJ for each original dish. A plain seasoned
@@ -1160,6 +1203,26 @@ WELL_BUCKET_BOUNDS = (-18, -18, 0, 18, 18, 46)
 # river water is), placed where game\data\station-sites.json, kind river,
 # measures.
 RIVER_BUCKET = 0x5018031
+# RIVER WATER (#4790): the bottle the water bucket fills, a record of its own.
+# The client names what it drinks by record alone, so while every filled
+# bottle was Glacier Water (13f598:WindhelmSSE.esp, NEEDS.waterItems.full)
+# the server kept a count of where the water came from on the person who
+# filled it, and the count stayed behind when a bottle left the pack: a river
+# bottle handed on drank as clean water, and the giver's next clean bottle
+# drank as river water. The same reason spoiled food is its own record
+# (SPOILED_FOOD). A bottle of river water now is one wherever it goes, and
+# boiling at a cook fire turns it into Glacier Water. It wears Skyrim's Mead
+# bottle (34c5d:Skyrim.esm), read from the masters as a fine dish's look is,
+# is worth nothing, carries no vendor keyword, and its one effect is a script
+# effect with no script, as the spoiled food's is, saying what the server
+# does.
+RIVER_WATER = 0x5018040
+RIVER_WATER_EFFECT = 0x5018041
+RIVER_WATER_EDID = 'ThornswoodFoodRiverWater'
+RIVER_WATER_NAME = 'River Water'
+RIVER_WATER_LOOK = '34c5d:Skyrim.esm'
+RIVER_WATER_EFFECT_WORDS = ('Unboiled. It can foul you. A minute at a cook fire boils it '
+                            'into clean water.')
 # THE STUDY DESK (#1387). Patrick, 22 October 2026, A on #1387: a semester at
 # the College is taken at a study desk in the College halls, not a command.
 # Skyrim's NobleDesk01 (STAT 0xD70EC) is a static, which raises no activation,
@@ -1168,6 +1231,11 @@ RIVER_BUCKET = 0x5018031
 # block of gamemode.js). Where each one stands is game\data\station-sites.json,
 # kind study, measured by scripts\dev\Build-StationSites.py.
 STUDY_DESK = 0x5018032
+# THE INN'S COOKING POT (#6893): Skyrim's own CraftingCookingPotSm, the pot
+# every inn's cook already uses, placed in an inn that has no cooking station
+# where game\data\station-sites.json, kind cook, measures. It is a master's
+# record, so its form id here is Skyrim.esm's (master 0).
+INN_COOKPOT = 0x001010B3
 STUDY_DESK_MODEL = 'Furniture\\Noble\\NobleDesk01.nif'
 STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
 
@@ -1264,6 +1332,7 @@ FORM_TAIL = struct.pack('<IHH', 0, 44, 0)
 
 # Keywords and records of Bethesda's that the remade records point at.
 VENDOR_ITEM_TOOL = 0x000914EE         # the keyword Skyrim's own Charcoal carries
+VENDOR_ITEM_KEY = 0x000914EF          # VendorItemKey, the keyword Skyrim's own keys carry
 FURNITURE_FORCE_3RD = 0x000A56D8      # FurnitureForce3rdPerson
 FURNITURE_SPECIAL = 0x0006E9C7        # FurnitureSpecial
 RACE_TO_SCALE = 0x000FD0E1            # RaceToScale
@@ -1386,6 +1455,31 @@ RECIPE_FLUTE = 0x501B008
 RECIPE_LUTE = 0x501B009
 RECIPE_DRUM = 0x501B00A
 
+# THE LOCKPICK (#4646). Lockpicks came only from dungeon and body loot, the
+# most common thing it hands out, and no recipe made one
+# (docs/systems/who-makes-it.md). A smith forges a handful from one iron
+# ingot at the forge, with the forge's other small iron goods (the shears,
+# the key mold), as an Edgewright's work (records/recipe-owners.json). The
+# pick is Skyrim's own Lockpick record, as the instruments are Skyrim's own,
+# so a forged one is the same pick the loot hands out. One ingot makes
+# LOCKPICKS_MADE: a key mold takes the whole ingot for one, and a pick is a
+# bent sliver of it. Form id after the drum's.
+LOCKPICK = 0x0000000A     # Skyrim's Lockpick (MISC)
+RECIPE_LOCKPICK = 0x501B00B
+LOCKPICKS_MADE = 5
+
+# THE HORN (#7167). The emote wheel's Horn blows Skyrim's own war horn
+# (IdleBlowHornStormcloak), and nothing in the load order made one. Skyrim's
+# Nord War Horn is the instrument, as the flute, lute and drum are Skyrim's
+# own (THE INSTRUMENTS above), so the Woodwright makes it at the woodworking
+# bench with them: a horker tusk hollowed into the horn and a leather strap
+# to carry it. Measured on the box on 27 Nov 2026 (List-GameData -Lister
+# ToolRecords): the Nord War Horn is MISC 200b6 of Skyrim.esm, on
+# Clutter\WarHorns\NordWarHorn.nif, worth 70. Form id after the lockpick's.
+HORN = 0x000200B6         # Skyrim's Nord War Horn (MISC)
+HORKER_TUSK = 0x0003AD68  # Skyrim's Horker Tusk (MISC), a hunter's
+RECIPE_HORN = 0x501B00C
+
 # THE STATIONS.
 #
 # The charcoal kiln (charburner.md) is Skyrim's smelter marker furniture
@@ -1424,6 +1518,16 @@ def own_record(tag, fid, pairs):
     return Rec(tag, 0, fid, FORM_TAIL, pack_subrecords(pairs))
 
 
+def character_color_records():
+    own_index = len(PLUGIN_MASTERS) << 24
+    return [own_record(b'CLFM', own_index | fid, [
+        (b'EDID', zstr('Thornswood' + editor_id)),
+        (b'FULL', zstr(name)),
+        (b'CNAM', bytes((*rgb, 0))),
+        (b'FNAM', struct.pack('<I', 1)),
+    ]) for fid, editor_id, name, rgb in HAIR_COLORS + SCALE_COLORS]
+
+
 def bounds(b):
     return struct.pack('<6h', *b)
 
@@ -1442,6 +1546,15 @@ def misc(fid, edid, name, model, box, value, weight, kws=(VENDOR_ITEM_TOOL,)):
     return own_record(b'MISC', fid, [
         (b'EDID', zstr(edid)), (b'OBND', bounds(box)), (b'FULL', zstr(name)),
         (b'MODL', zstr(model))] + keywords(kws) + [
+        (b'DATA', struct.pack('<If', value, weight))])
+
+
+def key_record(fid, edid, name, model, box, value, weight):
+    """A key (#7171): a KEYM, laid out as a MISC is (its DATA a value and a
+    weight), so it sorts under Keys in the inventory like Skyrim's own keys."""
+    return own_record(b'KEYM', fid, [
+        (b'EDID', zstr(edid)), (b'OBND', bounds(box)), (b'FULL', zstr(name)),
+        (b'MODL', zstr(model))] + keywords((VENDOR_ITEM_KEY,)) + [
         (b'DATA', struct.pack('<If', value, weight))])
 
 
@@ -1549,6 +1662,7 @@ def quality_effects():
         for fid, edid, name, words in (
             (BURNT_EFFECT, 'ThornswoodBurntEffect', 'Burnt', BURNT_EFFECT_WORDS),
             (FINE_EFFECT, 'ThornswoodFineEffect', 'Fine', FINE_EFFECT_WORDS),
+            (COOKED_EFFECT, 'ThornswoodCookedEffect', 'Cooked', COOKED_EFFECT_WORDS),
             *((fid, 'ThornswoodSeasoned' + kind, kind, words) for _, fid, kind, words in SEASONING.values()))]
 
 
@@ -1569,9 +1683,40 @@ def spoiled_records():
             (b'EFID', struct.pack('<I', SPOILED_EFFECT)), (b'EFIT', struct.pack('<fII', 0.0, 0, 0))])]
 
 
+def river_water_records(masters_dir, plugin_masters, problems):
+    """River water and its effect (#4790). See RIVER_WATER. A look that
+    cannot be read is added to problems and nothing comes back."""
+    look = dish_look(masters_dir, RIVER_WATER_LOOK, plugin_masters, problems)
+    if look is None:
+        return []
+
+    def field(t):
+        return [(t2, b) for t2, b in look if t2 == t]
+    enit = field(b'ENIT')[0][1]
+    sound = struct.unpack_from('<I', enit, 16)[0] if len(enit) >= 20 else 0
+    data = bytearray(TEA_EFFECT_DATA)
+    struct.pack_into('<I', data, 0, TEA_EFFECT_FLAGS)
+    return [
+        own_record(b'MGEF', RIVER_WATER_EFFECT, [
+            (b'EDID', zstr('ThornswoodRiverWaterEffect')), (b'FULL', zstr('Unboiled')),
+            (b'DATA', bytes(data)), (b'SNDD', b''), (b'DNAM', zstr(RIVER_WATER_EFFECT_WORDS))]),
+        own_record(b'ALCH', RIVER_WATER, [
+            (b'EDID', zstr(RIVER_WATER_EDID))] + field(b'OBND') + [(b'FULL', zstr(RIVER_WATER_NAME))] +
+            field(b'MODL') + field(b'MODT') + field(b'YNAM') + field(b'ZNAM') + field(b'DATA') + [
+            # Worth nothing, no auto calc and a food item, no addiction, the mead's drinking sound.
+            (b'ENIT', struct.pack('<iIIfI', 0, 0x3, 0, 0.0, sound)),
+            (b'EFID', struct.pack('<I', RIVER_WATER_EFFECT)), (b'EFIT', struct.pack('<fII', 0.0, 0, 0))])]
+
+
 def food_groups():
     with open(FOOD_GROUPS_TABLE, encoding='utf-8') as fh:
         return json.load(fh)
+
+
+def cooked_dishes():
+    """The ordinary Cook output records, keyed by their base dishes."""
+    with open(os.path.join(os.path.dirname(FOOD_GROUPS_TABLE), 'cooked-dishes.json'), encoding='utf-8') as fh:
+        return {dish: '%x:%s' % (fid, PLUGIN) for dish, fid in json.load(fh).items()}
 
 
 def quality_table():
@@ -1580,11 +1725,12 @@ def quality_table():
 
 
 def quality_fids(plugin_masters, plugin_name):
-    """The form ids of the burnt meal and every fine dish, in this plugin's
+    """The form ids of the burnt meal and every Cook-made dish, in this plugin's
     numbering."""
     quality = quality_table()
     return ([local_fid(quality['burnt'], plugin_masters, plugin_name)] +
-            [local_fid(fine, plugin_masters, plugin_name) for fine in quality.get('fine', {}).values()])
+            [local_fid(ref, plugin_masters, plugin_name)
+             for rows in (quality.get('fine', {}), cooked_dishes()) for ref in rows.values()])
 
 
 def quality_wanted(plugin_masters, plugin_name, names):
@@ -1618,6 +1764,19 @@ def quality_wanted(plugin_masters, plugin_name, names):
                                                ''.join(c if c.isalnum() else ' '
                                                        for c in name.replace("'", '')).split())
         out.append((local_fid(fine, plugin_masters, plugin_name), edid, 'Fine ' + name, plain, FINE_EFFECT))
+    cooked = cooked_dishes()
+    if set(cooked) != set(quality['fine']):
+        raise ValueError('ordinary and fine Cook outputs must cover the same dishes')
+    for plain, ref in cooked.items():
+        row = seasoned.get(plain)
+        if row:
+            look = row['of']
+            name = '%s %s' % (SEASONING[row['extra']][0], names[look])
+        else:
+            look = plain
+            name = names[plain]
+        fid = local_fid(ref, plugin_masters, plugin_name)
+        out.append((fid, 'ThornswoodFoodCooked' + ref.split(':')[0], 'Cook-made ' + name, look, COOKED_EFFECT))
     return out
 
 
@@ -1951,16 +2110,16 @@ def thornswood_records(clam, scrap):
         note(fid, edid, title, passage_words(title, line)) for fid, edid, title, line in PASSAGES
     ] + [
         note(DEED, 'ThornswoodBookDeed', 'Deed', DEED_WORDS),
-        misc(KEY, 'ThornswoodMiscKey', 'Key', KEY_MODEL, KEY_BOUNDS, 0, 0.0),
+        key_record(KEY, 'ThornswoodMiscKey', 'Key', KEY_MODEL, KEY_BOUNDS, 0, 0.0),
         misc(MOLD, 'ThornswoodMiscKeyMold', 'Key Mold', MOLD_MODEL, MOLD_BOUNDS, 25, 1.0),
         cobj(RECIPE_MOLD, 'ThornswoodRecipeKeyMold', [(IRON_INGOT, 1)], MOLD, FORGE_KEYWORD),
         # Never listed (#2487): a key is cut by the server, named, at the forge's lock key.
         cobj(RECIPE_KEY, 'ThornswoodRecipeKey', [(IRON_INGOT, 1)], KEY, FORGE_KEYWORD,
              conditions=(NEVER_TRUE,)),
-        stick(POLE_CRUDE, 'ThornswoodMiscPoleCrude', 'Crude Fishing Pole', 25, 1.0),
-        stick(POLE_FINE, 'ThornswoodMiscPoleFine', 'Fine Fishing Pole', 80, 1.0),
-        stick(POLE_MASTER, 'ThornswoodMiscPoleMaster', 'Master Fishing Pole', 200, 1.0),
-        stick(FISH_TRAP, 'ThornswoodMiscFishTrap', 'Fish Trap', 10, 0.5),
+        misc(POLE_CRUDE, 'ThornswoodMiscPoleCrude', 'Crude Fishing Pole', POLE_MODEL, POLE_BOUNDS, 25, 1.0),
+        misc(POLE_FINE, 'ThornswoodMiscPoleFine', 'Fine Fishing Pole', POLE_MODEL, POLE_BOUNDS, 80, 1.0),
+        misc(POLE_MASTER, 'ThornswoodMiscPoleMaster', 'Master Fishing Pole', POLE_MODEL, POLE_BOUNDS, 200, 1.0),
+        misc(FISH_TRAP, 'ThornswoodMiscFishTrap', 'Fish Trap', TRAP_MODEL, TRAP_BOUNDS, 10, 0.5),
         cobj(RECIPE_POLE_CRUDE, 'ThornswoodRecipePoleCrude',
              [(FIREWOOD, 2), (LEATHER_STRIPS, 1), (TUNDRA_COTTON, 2)], POLE_CRUDE, WOODWORKING_KEYWORD),
         cobj(RECIPE_POLE_FINE, 'ThornswoodRecipePoleFine',
@@ -1988,6 +2147,12 @@ def thornswood_records(clam, scrap):
              LUTE, WOODWORKING_KEYWORD),
         cobj(RECIPE_DRUM, 'ThornswoodRecipeInstrumentDrum', [(FIREWOOD, 2), (LEATHER, 1), (LEATHER_STRIPS, 1)],
              DRUM, WOODWORKING_KEYWORD),
+        # Skyrim's own war horn (#7167), THE HORN above.
+        cobj(RECIPE_HORN, 'ThornswoodRecipeInstrumentHorn', [(HORKER_TUSK, 1), (LEATHER_STRIPS, 1)],
+             HORN, WOODWORKING_KEYWORD),
+        # Skyrim's own lockpick (#4646), THE LOCKPICK above.
+        cobj(RECIPE_LOCKPICK, 'ThornswoodRecipeLockpick', [(IRON_INGOT, 1)], LOCKPICK, FORGE_KEYWORD,
+             makes=LOCKPICKS_MADE),
     ]
 
     def catch(fid, edid, name, produce):
@@ -2029,7 +2194,7 @@ def thornswood_records(clam, scrap):
         cobj(fid, edid, [(globals()[name], 1) for name in inputs], potion, ALCHEMY_KEYWORD)
         for fid, edid, potion, inputs in POTION_RECIPES
     ] + [
-        misc(MASTER_KEY, 'ThornswoodMiscMasterKey', 'Master Key', KEY_MODEL, KEY_BOUNDS, 0, 0.0),
+        key_record(MASTER_KEY, 'ThornswoodMiscMasterKey', 'Master Key', KEY_MODEL, KEY_BOUNDS, 0, 0.0),
     ]
     # Tea, its recipes and the screen looks (#1382, #3153).
     out += needs_records()
@@ -2191,7 +2356,7 @@ STATION_SITES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__
                                               'game', 'data', 'station-sites.json'))
 STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 'beehives',
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
-                 STUDY_DESK: 'study desks'}
+                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots'}
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))
@@ -2655,9 +2820,9 @@ PLUGIN = 'Thornswood-Content.esp'
 PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
-NEXT_OBJECT_ID = 0x00E80054
-GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'FLOR', b'FURN', b'COBJ', b'CELL', b'WRLD',
-               b'MGEF', b'ALCH', b'IMAD')
+NEXT_OBJECT_ID = 0x00E8005A
+GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'CELL', b'WRLD',
+               b'MGEF', b'ALCH', b'IMAD', b'CLFM')
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
 # nothing; GROUP_STAMP is the last four, which new_group() takes.
@@ -2829,7 +2994,7 @@ def main():
             return 1
         scrap.append(Rec(r.tag, r.flags, r.fid, r.extra, pack_subrecords([(t, b) for t, b in pairs if t != b'BNAM'])))
     own = thornswood_records(clam, scrap)
-    own += seasonal_records()
+    own += seasonal_records() + character_color_records()
     if len({r.fid for r in own}) != len(own):
         raise ValueError('Two authored records share a form ID')
     unmade = sorted(remade - set(r.fid for r in own))
@@ -2863,6 +3028,12 @@ def main():
                   % (master, fid & 0xFFFFFF, r.editor_id(), edid))
             return 1
         set_bnam(r, WOODWORKING_KEYWORD)
+        quest_conditions = WOODWORKER_VANILLA_QUEST_CONDITIONS.get(fid)
+        if quest_conditions:
+            r.data = pack_subrecords([
+                (tag, body) for tag, body in subrecords(r.data)
+                if tag != b'CTDA' or struct.unpack_from('<B3xfH2xII', body) not in quest_conditions
+            ])
         wood.append(r)
 
     # COOKING QUALITY (#2906): the burnt meal and a fine record of every dish,
@@ -2872,6 +3043,7 @@ def main():
     try:
         quality_made = quality_records(args.masters, args.plugins, plugin_masters, problems)
         seasoned_made = seasoned_records(args.masters, args.plugins, plugin_masters, problems)
+        water_made = river_water_records(args.masters, plugin_masters, problems)
     except (KeyError, ValueError) as e:
         print('')
         print('STOP. game\\data\\food-groups.json has no usable cooking records (%s). '
@@ -2885,7 +3057,7 @@ def main():
         print('Nothing was written.')
         return 1
 
-    records = own + house + wood + quality_made + seasoned_made
+    records = own + house + wood + quality_made + seasoned_made + water_made
     by_edid = {}
     for r in records:
         other = by_edid.get(r.editor_id())
@@ -2919,7 +3091,9 @@ def main():
     want, want_cell, want_world = {}, {}, {}
     quest_doc = quest_content()
     quest_sites = quest_doc['sites']
-    authored_sites = dict(sites['sites'])
+    # A site the server stands (#6893, standBy server) is in a cell this plugin
+    # cannot place into: the gamemode stands it, so it is not written here.
+    authored_sites = {n: r for n, r in sites['sites'].items() if r.get('standBy') != 'server'}
     if set(authored_sites) & set(quest_sites):
         raise ValueError('A quest and a station share a site name')
     authored_sites.update(quest_sites)
@@ -3038,6 +3212,7 @@ def main():
     print('  %d Dwarven scrap recipes of Skyrim.esm on no bench (#613)' % len(scrap))
     print('  %d cooking quality records (#2906)' % len(quality_made))
     print('  %d seasoned dish and recipe records (#4610)' % len(seasoned_made))
+    print('  %d river water records (#4790)' % len(water_made))
     kinds = {}
     for r in want.values():
         b = struct.unpack_from('<I', dict(subrecords(r.data))[b'NAME'])[0]

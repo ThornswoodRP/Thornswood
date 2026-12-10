@@ -436,6 +436,17 @@ try:
     yes('M14 no em dash and never the forbidden word',
         all(chr(0x2014) not in t and ('pla' + 'yer') not in t.lower() for t in (ev, rn, nr)))
 
+    # #8129, Patrick's answer A on 6 Dec: a bedroll laid on the road is its
+    # owner's to pick up, and staff may pick up anybody's, a staff press in
+    # the staff log the bot says.
+    yes('M14 the furniture block records a staff pick-up of somebody\'s bedroll, and it has a sentence here',
+        "record('roadbedroll'" in gm and 'roadbedroll' in bot._MOD_DID)
+    rb = bot.moderation_text('live', json.loads(row('roadbedroll', who='Alice',
+                                                    why='the Bedroll at 100, 200, 0 in 3c:Skyrim.esm')))
+    yes('M14 a bedroll picked up by staff says whose it was and where it lay',
+        rb == '**Staff on the live server:** Aela (profile 1001) picked up a bedroll Alice (profile 2002) laid on the road: '
+              'the Bedroll at 100, 200, 0 in 3c:Skyrim.esm')
+
     # The testing command writes the selected profession in why, while the
     # subject remains the character whose profession actually changed.
     put(LIVE, [])

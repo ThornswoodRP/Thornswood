@@ -70,7 +70,7 @@ function load(answer, feedDocs) {
     'const { https, feedFile, readJsonQuiet } = env;\n' + block + '\n' +
     'releaseGitHub = (p) => { env.calls.push(p); return Promise.resolve(env.answer(p)); };\n' +
     'return { releaseCopy, releaseCopies, RELEASE_LOOK_MS, feedReleaseTag, newestSetup, assetLocation, ASSET_KEEP_MS,\n' +
-    '  releaseAsset, releaseList, RELEASE_KEEP_MS, LIST_SIGNED_MS, signed: (v) => { githubSigned = v; } };');
+    '  releaseAsset, releaseList, releaseNotes, RELEASE_KEEP_MS, LIST_SIGNED_MS, signed: (v) => { githubSigned = v; } };');
   // releaseGitHub is a function declaration in the block, so it can be
   // replaced by assignment inside the same function body.
   env.answer = answer;
@@ -140,11 +140,12 @@ async function main() {
 
   // ---- 4. the routes ------------------------------------------------------
   const assetRoute = server.indexOf("const feedAsset = p.match(");
-  const assetEnd = server.indexOf('return fs.createReadStream(file).pipe(res);', assetRoute);
+  // The file goes out through streamFile (#4402).
+  const assetEnd = server.indexOf('return streamFile(res, file, 200, whole);', assetRoute);
   const assetBody = assetRoute >= 0 && assetEnd > assetRoute ? server.slice(assetRoute, assetEnd) : '';
   const redirectAt = assetBody.indexOf('releaseCopy(feedAsset[1], feedAsset[2], st.size)');
   yes('the feed asset route asks for the Release copy after it found its own file',
-      redirectAt > assetBody.indexOf('fs.existsSync(file)') && redirectAt > assetBody.indexOf('const st = fs.statSync(file)'));
+      redirectAt > assetBody.indexOf('isFile(file)') && redirectAt > assetBody.indexOf('const st = fs.statSync(file)'));
   yes('  and answers 302 to where GitHub keeps it, from the API\'s asset route, before any byte is sent',
       /const at = copy \? await assetLocation\(copy\) : null;\s*if \(at && at\.url\) \{\s*res\.writeHead\(302, \{ location: at\.url, 'cache-control': 'no-store'/.test(assetBody.slice(redirectAt)) &&
       redirectAt < assetBody.indexOf('rangeReply('));
@@ -314,6 +315,26 @@ async function main() {
   yes('with no answer from GitHub yet, there is no list to give (the route says 503)', (await t.api.releaseList()) === null);
   got = await t.api.releaseAsset('build-1.3.9', 'manifest.json');
   yes('  and a file of a build Release GitHub could not be asked about is a why, not a 404', !got.url && !got.missing && /ten seconds/.test(got.why));
+  // #5721: GitHub list order is not publication order, even across pages.
+  const firstPage = '/releases?per_page=100&page=1';
+  const secondPage = '/releases?per_page=100&page=2';
+  const early = rel('build-1.3.90', '2026-11-09T10:00:00Z', []);
+  const late = rel('build-1.3.8', '2026-11-10T10:00:00Z', []);
+  const draft = rel('build-1.3.91', '2026-11-11T10:00:00Z', [], { draft: true });
+  let pageTwoFails = false;
+  t = load((p) => p === firstPage
+    ? { ...releases([draft, early]), link: '<https://api.github.com/repos/example/repo' + secondPage + '>; rel="next"' }
+    : p === secondPage && !pageTwoFails ? releases([late, early]) : { status: 503 }, {});
+  const notes = await t.api.releaseNotes();
+  yes('News reads the second page and stops at the last page', t.calls.join('|') === [firstPage, secondPage].join('|'));
+  yes('News orders by publication across pages, skips drafts and counts a repeated tag once',
+      notes?.map((r) => r.tag).join(',') === 'build-1.3.8,build-1.3.90');
+  pageTwoFails = true;
+  t.clock.now += t.api.RELEASE_LOOK_MS;
+  await t.api.releaseNotes();
+  await tick();
+  yes('a later page failure keeps the complete previous News list',
+      (await t.api.releaseNotes()) === notes && t.calls.filter((p) => p === secondPage).length === 2);
   // The move program, on a setup program's Release.
   const mainRel = rel('main-build-1.3.0', '2026-11-08T12:00:00Z',
     [setupAsset('main-build-1.3.0', 'Thornswood-Setup.exe', F, 8), setupAsset('main-build-1.3.0', 'Thornswood-Move.exe', E, 4)]);
@@ -418,4 +439,4 @@ async function main() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 }
-main().catch((e) => { console.log('FAIL  ' + (e && e.stack)); process.exitCode = 1; });
+main().catch((e) => { console.log('FAIL  ' + String(e && e.stack).replace(/\n/g, '\n      ')); process.exitCode = 1; });

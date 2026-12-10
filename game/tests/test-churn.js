@@ -199,6 +199,8 @@ function world(opts) {
     'isPlant', 'harvest', 'ALLOW',
     'isVein', 'mineOre', 'loot', 'milk', 'log', 'ITEMS', 'floraHanded', 'isHive', 'hive'];
   const body = "'use strict';\n" + 'function economyGathered() { }\n' +
+    // At the thing pressed: test-4795-gather-reach.js holds the reach (#4795).
+    'function withinResourceReach() { return true; }\n' +
     [parts.coolBlock, parts.waitLine, parts.churnsLine,
      parts.waitWord, parts.isChurn, parts.churn,
      parts.ownerLists, parts.isWorldProduce, parts.worldProduce].filter(Boolean).join('\n') + '\n' +
@@ -305,7 +307,7 @@ function world(opts) {
     const r = on(0x9003, FARMER);
     const said = w.rec.told[w.rec.told.length - 1];
     yes('with HearthFires missing from the load order the farmer is told so, not given a wait',
-        r === false && /nothing in this load order/.test(said || '') && /dev channel/.test(said || ''));
+        r === false && /nothing in this load order/.test(said || '') && /\/helpme/.test(said || ''));
     yes('nothing is put back and nothing is counted',
         w.rec.putBack.length === 0 && w.rec.credited.length === 0);
     on(0x9003, FARMER);

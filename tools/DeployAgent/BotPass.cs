@@ -189,18 +189,20 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     public string ServerLogPath => Path.Combine(ServerDir, "bot-pass-server.log");
 
     /// <summary>For a pass that wrote no result: where Bot-Pass.js had got to
-    /// (bot-pass.log, which it writes as each step starts and ends) and what
-    /// the copy's server said last, so the Deployment's log says where it
-    /// stopped and nobody has to fetch either off the box.</summary>
-    void SayWhereItGot(Action<string> log)
+    /// (bot-pass.log, which it writes as each step starts and ends), in the
+    /// Deployment's log, and what the copy's server said last, quoted (#5268):
+    /// a game server's own lines go where only the gate reads them, and the
+    /// Deployment's log says where.</summary>
+    void SayWhereItGot(Action<string> log, Quote quote)
     {
         SayTail(log, PassLogPath, 20, "the pass's own lines, last 20 (bot-pass.log)",
-            "Bot-Pass.js wrote nothing to bot-pass.log, so node never ran it (or it stopped before its first line)");
+            "Bot-Pass.js wrote nothing to bot-pass.log, so node never ran it (or it stopped before its first line)",
+            (what, tail) => { log($"--- {what} ---"); foreach (var l in Server.Redact(tail)) log("  " + l); });
         SayTail(log, ServerLogPath, 40, "the copy's server said, last 40 lines (bot-pass-server.log)",
-            "the copy's server wrote nothing to bot-pass-server.log, so it was never started");
+            "the copy's server wrote nothing to bot-pass-server.log, so it was never started", quote);
     }
 
-    static void SayTail(Action<string> log, string at, int n, string what, string none)
+    static void SayTail(Action<string> log, string at, int n, string what, string none, Quote say)
     {
         List<string> tail;
         try
@@ -218,8 +220,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"{Path.GetFileName(at)} could not be read: {e.Message}"); return; }
         if (tail.Count == 0) { log(none); return; }
-        log($"--- {what} ---");
-        foreach (var l in Server.Redact(tail)) log("  " + l);
+        say(what, tail);
     }
 
     /// <summary>Makes the copy, runs the task, reads what it wrote. files are
@@ -229,7 +230,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     /// serverZip, when given, is the server build the Deployment swaps dev
     /// onto (#5219), held to the signed manifest too: the copy runs that
     /// engine and not dev's, so the pass checks what dev will run.</summary>
-    public async Task<Outcome> Run(IReadOnlyDictionary<string, string> files, IReadOnlyCollection<string> bot, Action<string> log, CancellationToken ct, string? serverZip = null, string name = "",
+    public async Task<Outcome> Run(IReadOnlyDictionary<string, string> files, IReadOnlyCollection<string> bot, Action<string> log, Quote quote, CancellationToken ct, string? serverZip = null, string name = "",
         IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null)
     {
         if (!bot.Contains(Runs)) return new Outcome("failure", $"not applied: the Release's bot part has no {Runs}, and dev's deploys wait on the bot pass");
@@ -286,7 +287,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
                 log($"Task Scheduler at the limit: {info.State}, last run {info.LastRun:yyyy-MM-dd HH:mm:ss}Z" + (ran ? ", this run" : $", the run it had before this start ({before.LastRun:yyyy-MM-dd HH:mm:ss}Z), so this start never ran"));
                 try { tasks.End(env.BotPassTask); log("the bot pass was still running at its time limit and was stopped"); }
                 catch (InvalidOperationException e) { log("the bot pass was still running at its time limit and could not be stopped: " + e.Message); }
-                SayWhereItGot(log);
+                SayWhereItGot(log, quote);
                 return new Outcome("failure", $"not applied: the bot pass did not end within {env.BotPassSeconds} s");
             }
             try { await Task.Delay(Tick, ct); } catch (OperationCanceledException) { tasks.End(env.BotPassTask); throw; }
@@ -303,7 +304,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         if (r == null || r.Schema != 1)
         {
             why = why != "" ? why : r == null ? "it wrote no result.json" : $"its result.json is schema {r.Schema}, and this agent reads 1";
-            SayWhereItGot(log);
+            SayWhereItGot(log, quote);
             return new Outcome("failure", $"not applied: the bot pass ended (Task Scheduler says {info.LastResult}) and {why}; its log is {ServerLogPath}");
         }
         // Network addresses stay on the box, as in a server log (Server.Redact).
@@ -312,8 +313,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         var bad = r.Lines.FirstOrDefault(l => !l.Ok);
         if (r.Ok && bad == null && r.Lines.Count > 0)
             return new Outcome("success", $"bot pass: {r.Lines.Count} of {r.Lines.Count} passed");
-        log("--- the copy's server said, last lines ---");
-        foreach (var l in Server.Redact(r.Tail)) log("  " + l);
+        quote("the copy's server said, last lines", r.Tail);
         return new Outcome("failure", bad != null ? $"not applied: the bot pass failed at {bad.Step}: {bad.Detail}" : "not applied: the bot pass says it failed and names no step");
     }
 
@@ -415,6 +415,14 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         var newOrder = new JsonArray();
         foreach (var p in loads) newOrder.Add(Cache(p, "load order"));
         settings["loadOrder"] = newOrder;
+        // The plugins whose forms the Deployment's settings let go go with
+        // its order, so the copy loads dev's saves the way the server will.
+        if (staged != null && staged.TryGetValue(ServerOrder.Settings, out var stagedSettings))
+        {
+            var forget = JsonNode.Parse(File.ReadAllText(stagedSettings).TrimStart('\uFEFF'))?["forgetPlugins"];
+            if (forget is JsonArray) settings["forgetPlugins"] = forget.DeepClone();
+            else settings.Remove("forgetPlugins");
+        }
         if (settings["archives"] is JsonArray ar)
         {
             var newAr = new JsonArray();

@@ -33,6 +33,7 @@ from bot_holds import OFFICE_TOWNS
 KINDS = [
     ('playtest',    'Apply to be an alpha playtester',
                     'How you get into the world. Anyone can apply. Break it and write down how.'),
+    ('highking',    'Apply: High King',     'The throne of Skyrim, over every Jarl. In character, and the first one comes out of these.'),
     ('jarl',        'Apply: Jarl',          'A seat in a hold. In character, and the first ones come out of these.'),
     ('faction',     'Apply: Faction Leader', 'A seat at the head of a faction. In character, and the first ones come out of these.'),
     ('gamemaster',  'Apply: Gamemaster',    'Run events, settle disputes, hold the line in character.'),
@@ -45,11 +46,31 @@ KINDS = [
     ('help',        'I need help',          'It will not install, will not start, or will not connect.'),
 ]
 
+# Priority on support tickets, a Patreon perk (#7591, Patrick 29 Nov): an
+# I need help or Report ticket from somebody on Talos Worshiper or a higher
+# tier says so in its thread name and on its first line, the two places staff
+# read first, so they take it before the rest. Applications are not support
+# and are not marked. The tier names are Apply-Discord.py's, and the site's
+# access.priority names the same tiers for the line at the menu.
+TICKET_PRIORITY_ROLES = ('Talos Worshiper', 'Thalmor Boot-Licker', 'Sweetroll Thief')
+TICKET_PRIORITY_KINDS = ('help', 'report')
+TICKET_PRIORITY_MARK = 'Priority'
+
+
+def ticket_priority(kind, who):
+    """Whether this ticket is a support ticket from a priority tier."""
+    if kind not in TICKET_PRIORITY_KINDS:
+        return False
+    names = set(getattr(r, 'name', '') for r in (getattr(who, 'roles', None) or ()))
+    return any(n in names for n in TICKET_PRIORITY_ROLES)
+
+
 # The role each application is asking for, so the thread and the site inbox say
 # what it is without anybody reading three answers first. None of these grant
 # anything: giving out the role is still a person deciding.
 ROLE_FOR = {
     'playtest':   'Playtester',
+    'highking':   'High King',
     'jarl':       'Jarl of the hold named below',
     'faction':    'Faction Lead of the faction named below',
     'gamemaster': 'Gamemaster',
@@ -200,6 +221,19 @@ QUESTIONS = {
     # the seat and keep playing.
     # The hold itself is a Select of the open seats only, built in
     # TicketModal (#3317, Patrick, 22 Oct: "only include the open seats").
+    # The High King (Patrick, 29 Nov 2026, page card q-kingdom-high-king, B):
+    # one seat, over every Jarl, so nothing to pick. The Jarl's four
+    # questions, the claim and the change asked of all of Skyrim.
+    'highking': [
+        ('Who is your character?',
+         'Name, where they come from, what they have been doing until now. In character.', True),
+        ('What is their claim to the throne?',
+         'Blood, a war record, the Moot behind them. Something the Jarls would accept.', True),
+        ('What would they change in Skyrim?',
+         'What they actually do with the crown. Answer as them, not as you.', True),
+        ('What happens if they lose the throne?',
+         'A seat that cannot be lost is not a seat. Say how you play that.', True),
+    ],
     'jarl': [
         ('Who is your character?',
          'Name, where they come from, what they have been doing until now. In character.', True),
@@ -267,7 +301,7 @@ HOLD_PICK_Q = 'Which hold?'
 # Trial Gamemaster, Content Creator and Support included, so the names are
 # Apply-Discord.py's STAFF, and test-3317-seats.py holds the two to the same
 # list. STAFF_ROLES ids count too.
-LEADERSHIP_KINDS = ('jarl', 'faction')
+LEADERSHIP_KINDS = ('highking', 'jarl', 'faction')
 SEAT_RULE_STAFF = ('Owner', 'Co-Owner',
                    'Lead Dev', 'Dev',
                    'Lead Gamemaster', 'Gamemaster', 'Trial Gamemaster',
@@ -282,14 +316,18 @@ STAFF_JOB_KINDS = ('gamemaster', 'loremaster', 'moderator', 'dev', 'creator', 's
 FACTION_SHORT = {'Thalmor Remnant': 'Thalmor', 'The Companions': 'Companions'}
 # Djinn, 12 Oct 2026. On the public panel, word for word.
 STAFF_LEADERSHIP_RULE = 'No GM or staff member (Loremaster, Discord Moderator, or any other staff role) may hold an in-game RP role with faction leadership, such as a Jarl or a faction lead.'
-SEAT_STAFF_REFUSED = ('You hold a staff role (%s). Nobody on staff may hold a '
-                      'Jarl seat or lead a faction, so this application is '
-                      'closed to you.')
-SEAT_HELD_REFUSED = ('You hold %s. Nobody who holds a Jarl seat or leads a '
-                     'faction may be on staff. To apply, give the seat up '
-                     'first: say so in an "I need help" ticket.')
+SEAT_STAFF_REFUSED = ('You hold a staff role (%s). Nobody on staff may be '
+                      'High King, hold a Jarl seat or lead a faction, so this '
+                      'application is closed to you.')
+SEAT_HELD_REFUSED = ('You hold %s. Nobody who is High King, holds a Jarl seat '
+                     'or leads a faction may be on staff. To apply, give the '
+                     'seat up first: say so in an "I need help" ticket.')
 NO_OPEN_HOLD = ('Every Jarl seat is held right now, so there is nothing to '
                 'apply for. When one opens it is listed here.')
+THRONE_HELD = ('Skyrim has a High King right now, so there is nothing to '
+               'apply for. When the throne is empty you can apply here.')
+# The High King's role, as Apply-Discord.py makes it (HIGH_KING).
+HIGH_KING = 'High King'
 
 
 def faction_leader_role(faction):
@@ -302,8 +340,9 @@ def jarl_role(hold):
 
 
 def seat_roles():
-    """Every seat of the world, as role names: each Jarl, then each faction leader."""
-    return ([jarl_role(h) for h in OFFICE_TOWNS] +
+    """Every seat of the world, as role names: the High King, each Jarl,
+       then each faction leader."""
+    return ([HIGH_KING] + [jarl_role(h) for h in OFFICE_TOWNS] +
             [faction_leader_role(f) for f in faction_names()])
 
 
@@ -357,6 +396,8 @@ def seat_refusal(kind, who, guild):
                 return SEAT_STAFF_REFUSED % ', '.join(held)
             if kind == 'jarl' and not open_holds(guild):
                 return NO_OPEN_HOLD
+            if kind == 'highking' and not seat_is_open(guild, HIGH_KING):
+                return THRONE_HELD
         if kind in STAFF_JOB_KINDS:
             held = seats_held(who)
             if held:
@@ -615,6 +656,9 @@ class TicketModal(discord.ui.Modal):
         shown = written(as_typed)
 
         title =('%s, %s' % (self.label_text, who.display_name))[:96]
+        priority = ticket_priority(self.kind, who)
+        if priority:
+            title = ('%s: %s' % (TICKET_PRIORITY_MARK, title))[:96]
 
         # Mentioning a role does not put anybody in a private thread. Only
         # people who have been added to one can see it, so a ticket opened
@@ -633,6 +677,9 @@ class TicketModal(discord.ui.Modal):
                 % (sorted(ids), sorted(names)))
         head = '%s opened this. %s' % (who.mention,
                                        ' '.join(r.mention for r in staff_roles))
+        if priority:
+            head = ('**%s ticket:** a Patreon supporter, so it goes first. '
+                    % TICKET_PRIORITY_MARK) + head
 
         ch = ticket_channel(guild, self.kind)
         why = None
@@ -675,7 +722,7 @@ class TicketModal(discord.ui.Modal):
             try:
                 await opened.add_user(who)
             except Exception as e:
-                log('could not add %s to their own ticket: %s' % (who, e))
+                log('could not add Discord id %s to their own ticket: %s' % (who.id, e))
 
             added = 0
             seen = set()
@@ -688,7 +735,7 @@ class TicketModal(discord.ui.Modal):
                         await opened.add_user(m)
                         added += 1
                     except Exception as e:
-                        log('could not add %s to the ticket thread: %s' % (m, e))
+                        log('could not add Discord id %s to the ticket thread: %s' % (m.id, e))
 
             if staff_roles and added == 0:
                 log('staff roles %r matched but nobody was added to the ticket '
@@ -759,8 +806,8 @@ class TicketModal(discord.ui.Modal):
             try:
                 await who.send(FACTION_THREAD_FAILED)
             except Exception as e:
-                log('could not DM %s about the refused Faction Leader '
-                    'ticket: %s' % (who, e))
+                log('could not DM Discord id %s about the refused Faction Leader '
+                    'ticket: %s' % (who.id, e))
         elif not posted:
             try:
                 book = await log_channel(guild)
@@ -815,15 +862,15 @@ class TicketModal(discord.ui.Modal):
                         'inbox on the site, and somebody will get back to you '
                         'by message.')
                 except Exception as e:
-                    log('could not even DM %s about the failed ticket: %s' % (who, e))
+                    log('could not even DM Discord id %s about the failed ticket: %s' % (who.id, e))
             elif kept is False:
                 _last_ticket.pop(_ticket_key(guild, who), None)
-                log('ticket from %s was kept nowhere: no thread, no staff only '
-                    'channel, and the site did not take it.' % who)
+                log('ticket from Discord id %s was kept nowhere: no thread, no staff only '
+                    'channel, and the site did not take it.' % who.id)
             else:
                 # A lost reply can follow a save. Keep the ordinary cooldown
                 # so the person can check with staff before sending another.
-                log('could not confirm delivery of a site-only ticket from %s' % who)
+                log('could not confirm delivery of a site-only ticket from Discord id %s' % who.id)
 
         # Where Discord holds a copy (the thread, or the staff only log
         # channel), the site copy is bookkeeping, and nobody waits on it. With
@@ -1020,7 +1067,7 @@ def remember_ticket(guild, who, thread):
     except Exception:
         log('could not write down which ticket %s has open in %s, so they '
             'can open a second one; the file is left as it was:\n'
-            % (who, OPEN_TICKETS) + traceback.format_exc())
+            % (who.id, OPEN_TICKETS) + traceback.format_exc())
 
 
 def forget_ticket(guild, who, thread):
@@ -1039,7 +1086,7 @@ def forget_ticket(guild, who, thread):
         _open_tickets_write(have)
     except Exception:
         log('could not forget the half-written ticket for %s in %s; the file '
-            'is left as it was:\n' % (who, OPEN_TICKETS) + traceback.format_exc())
+            'is left as it was:\n' % (who.id, OPEN_TICKETS) + traceback.format_exc())
 
 
 def ticket_refusal(interaction):
@@ -1141,6 +1188,17 @@ def can_close_ticket(who, ch):
     return is_faction_leader_thread(ch) and holds_upper_staff(who)
 
 
+# What close_here says when Discord archives a ticket but will not lock it
+# (#6965). Unlocked, anybody in the thread opens it again by posting in it,
+# where the closing line has just said it takes staff.
+UNLOCKED_IN_TICKET = ('Discord would not lock this ticket, so anybody in it '
+                      'can open it again by posting here.')
+UNLOCKED_TO_CLOSER = ('Archived, but Discord would not lock it (%s), so anybody '
+                      'in it can open it again by posting.')
+UNLOCKED_IN_LOG = ('Not locked: **%s**. Discord would not lock it (%s), so '
+                   'anybody in it can open it again by posting.\n%s')
+
+
 async def close_here(interaction, why=None):
     """
     Close the ticket this was used in.
@@ -1187,6 +1245,7 @@ async def close_here(interaction, why=None):
     # closed ticket nobody can find again is barely better than a lost one, so
     # a line is written down somewhere searchable with a link straight back to
     # it. Somewhere being the staff channel, not the one people apply in.
+    book = None
     try:
         book = await log_channel(interaction.guild)
         if book is not None:
@@ -1196,18 +1255,46 @@ async def close_here(interaction, why=None):
     except Exception:
         log('could not write the ticket down:\n' + traceback.format_exc())
 
-    # Sent first, then archived. The other way round the message never lands,
-    # because an archived thread will not take one.
+    # Locked, then archived, as two asks, so a lock Discord refuses is known
+    # as that and said, rather than hidden behind a second archive (#6965).
+    # Archived last: a thread takes no message once it is archived, so the
+    # line below that it is not locked has to land before.
+    lock_refused = None
+    try:
+        await ch.edit(locked=True)
+    except Exception as e:
+        lock_refused = as_typed(getattr(e, 'text', None) or type(e).__name__, 200)
+        log('could not lock the ticket thread:\n' + traceback.format_exc())
+        try:
+            await ch.send(UNLOCKED_IN_TICKET, allowed_mentions=mentions,
+                          suppress_embeds=True)
+        except Exception:
+            log('could not say in the ticket that it is not locked:\n'
+                + traceback.format_exc())
+
     archived = False
     try:
-        await ch.edit(archived=True, locked=True)
+        await ch.edit(archived=True)
         archived = True
     except Exception:
+        log('could not archive the ticket thread:\n' + traceback.format_exc())
+
+    if archived and lock_refused is not None:
         try:
-            await ch.edit(archived=True)
-            archived = True
+            await interaction.followup.send(
+                UNLOCKED_TO_CLOSER % lock_refused, ephemeral=True,
+                allowed_mentions=mentions, suppress_embeds=True)
         except Exception:
-            log('could not archive the ticket thread:\n' + traceback.format_exc())
+            log('could not tell the closer the ticket is not locked:\n'
+                + traceback.format_exc())
+        try:
+            if book is not None:
+                await book.send(
+                    UNLOCKED_IN_LOG % (as_typed(ch.name, 100), lock_refused, ch.jump_url),
+                    allowed_mentions=mentions, suppress_embeds=True)
+        except Exception:
+            log('could not write down that the ticket is not locked:\n'
+                + traceback.format_exc())
 
     if not archived:
         fail_msg = 'Discord could not archive the ticket thread, so it remains open.'

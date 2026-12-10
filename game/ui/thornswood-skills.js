@@ -165,7 +165,8 @@
 
     property: [ { name, mine: <bool>, locked, keyed, master (#2254), b, by,
                   rent: { amount, every, owed } | null, before, owes (#3893),
-                  sleep: [ { pid, name } ], farm, days, reach } ]
+                  sleep: [ { pid, name } ], farm, days, reach,
+                  upkeep: { missed, asks, hours, wood, mendSeconds, mending } | null } ]
       The property page (#1637, #1603), sent once somebody holds a building
       or a farm or carries a key to one, and left out otherwise: the page is
       drawn from whether this arrived. mine is a place you hold, b is its
@@ -174,10 +175,18 @@
       A farm row has farm, days and reach and nothing else. owes is rent
       still owed on a place you no longer hold, and before the same on one
       you hold again (#3893); a row with owes and no key is that alone.
+      upkeep is the weekly upkeep of a place you hold (#4564): hours until
+      it falls due, asks once it may be met, missed while it is in
+      disrepair, and mending while a minute of mending runs. Keep it up
+      sends '/upkeep wood <b>' and Mend '/upkeep mend <b>'.
+      A storage row (#7471) has storage, s (the container by its plugin),
+      name and days. Give it up, on every row you hold, asks twice and
+      sends '/giveup property <b>', '/giveup farm' or '/giveup storage <s>'.
 
     body: { food, drink, rest, temp, foodBand, drinkBand, restBand, tempBand,
             resting, place, roof, night, fireAway, fireWorth, tempTarget,
-            exposure, cover, worn: [ { name, worth, known } ] }
+            exposure, clothes, everyday, wet, moving, movingBand, drinkWarm,
+            sheltered, tent, worn: [ { name, worth, known } ] }
       The Body page (#1631), the needs block's view, sent with every panel
       in the world and never while creating. What /needs used to say: the
       four meters and their bands, where you are resting, the warmth with
@@ -269,7 +278,7 @@
         { key: 'warrior', name: 'Warrior', desc: 'Arms, and the people who carry them.',
           subs: [{ key: 'bulwark', name: 'Bulwark', desc: 'Shields, heavy armour, holding the line' },
                  { key: 'berserker', name: 'Berserker', desc: 'Two handed, dual wield, ending the fight' }],
-          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier manoeuvres.' },
+          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier maneuvers.' },
         { key: 'mage', name: 'Mage', desc: 'Two schools of magic, and spells learned by the point.', pick: 2,
           subs: [{ key: 'destruction', name: 'Destruction' }, { key: 'restoration', name: 'Restoration' },
                  { key: 'alteration', name: 'Alteration' }, { key: 'conjuration', name: 'Conjuration' },
@@ -486,7 +495,7 @@
     },
     home: {
       title: 'Starting Location',
-      lead: 'The town you start in. You arrive at a quiet spot in or near it, not in its inn.',
+      lead: 'Your story begins in 4E 205. The Civil War and the Dragon Crisis have recently ended. Choose a town and you will arrive at a quiet spot in or near it.',
       rows: []   // the server sends the towns while you are new
     },
     review: {
@@ -561,7 +570,7 @@
         bulwark: 'Nothing at a bench. A Bulwark holds the line, and each rank gives one more maneuver on the maneuver key.',
         berserker: 'Nothing at a bench. A Berserker breaks the line, and each rank gives one more maneuver on the maneuver key.'
       },
-      climb: 'A kill counts on your half: anything that is not a person, brought down by you. A chicken is 1 piece of work, a bear 4, a giant 8 and a dragon 16. A person killed by a person counts for nothing, and no other profession is credited for a kill.',
+      climb: 'A kill counts on your half: anything that is not a person, brought down by you. A chicken is 1 piece of work, a bear 4, a giant 8 and a dragon 16. A person killed by a person counts for nothing, and so do a block, a hit taken and the armour you wear. No other profession is credited for a kill.',
       where: 'A warrior needs no materials of their own. A Smith makes the arms and armour, and a Tailor the clothes under them.',
       sister: 'Your sister half stays at Novice, and its Novice maneuver opens only when a Master of it takes you on.'
     },
@@ -609,11 +618,48 @@
   };
   // The class whose work an input rests on, as a person says it.
   var GUIDE_WHO = { miner: 'Miner', hunter: 'Hunter', gatherer: 'Gatherer', farmer: 'Farmer', fisher: 'Fisher', woodworker: 'Woodworker' };
+
+  /*
+    WHAT MOVES A BAR (#7469). The lines over the Skill tree said how far each
+    class, half and school was from its next rank, and never what moves it.
+    A Bulwark on main blocked with a shield in heavy armour through a fight
+    with another person and watched the Bulwark bar stay where it was while
+    the Gatherer bar climbed: the half is picked as "Shields, heavy armour,
+    holding the line", and it climbs only on a kill of something that is not
+    a person (the server's onDeath, docs/systems/professions/warrior.md). So
+    under each line is the sentence that says what counts toward it: a
+    class's from CLASS_CLIMB, a half's or a school's from its profession's
+    climb above, the words the profession guide already shows. A key this
+    page has no sentence for, or whose sentence needs a ladder number the
+    guides file has not brought yet, draws none.
+  */
+  var CLASS_CLIMB = {
+    hunter: 'Each animal body you dress is one piece of work, whatever you take from it.',
+    fisher: 'Each catch is one piece of work, and so is setting or emptying a fish trap. A catch of nothing is none.',
+    gatherer: 'Each plant or material you pick is one piece of work.',
+    miner: 'Each swing that takes ore from a seam is one piece of work, however much it gives.',
+    farmer: 'Each crop you sow and each crop you bring in is one piece of work.'
+  };
+  function climbOf(key) {
+    if (Object.prototype.hasOwnProperty.call(CLASS_CLIMB, key)) return CLASS_CLIMB[key];
+    var rows = DATA.profession.rows;
+    for (var i = 0; i < rows.length; i++) {
+      var subs = rows[i].subs || [];
+      for (var j = 0; j < subs.length; j++) {
+        if (subs[j].key !== key) continue;
+        var g = GUIDE_TEXT[rows[i].key];
+        var said = (g && g.climb) ? guideFill(g.climb) : '';
+        // A ladder number the guides file has not brought yet is no sentence.
+        return /\{\w+\}/.test(said) ? '' : said;
+      }
+    }
+    return '';
+  }
   // What each maneuver does, from the table on docs/systems/professions/warrior.md.
   var GUIDE_MANEUVER = {
     Set: 'a block costs half the stamina for 8 seconds',
     Plant: 'nothing staggers you for 8 seconds',
-    Cover: 'one person within 3 metres takes 20% less damage while you block',
+    Cover: 'one person in your party within 3 metres takes 20% less damage while you block',
     Wall: 'you and your party within 3 metres take 20% less damage for 10 seconds',
     Rush: '+4 speed for 5 seconds',
     Heavy: 'the next power attack within 8 seconds deals 25% more',
@@ -645,6 +691,7 @@
   var footKey = '';        // the same for the foot
   var keyName = 'K';       // SkillsKey as bound, until the front says otherwise (#1919)
   var progRows = [];       // the value half of each progress line on the page, in order
+  var progBars = [];       // and its bar (#7173), or null on a line that has no numbers to fill one
   var progKey = '';        // the same for those lines: their words, so a tick writes once
   var candidate = null;    // who the look prompt's K opened the page on: { id, name, halves: [{ h, k }] } (#1634)
   var endArmed = null;     // an End pressed once, waiting for the second press: { key, at }
@@ -677,31 +724,42 @@
     // head
     '#ts-skills .head{grid-column:1/3;min-width:0;display:flex;align-items:flex-end;justify-content:space-between;gap:32px;',
     'padding:22px 32px 16px;border-bottom:1px solid rgba(198,170,109,.22)}',
-    '#ts-skills .eyebrow{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:rgba(198,170,109,.75);margin-bottom:6px}',
+    '#ts-skills .eyebrow{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(198,170,109,.85);margin-bottom:6px}',
     '#ts-skills .title{font-size:26px;color:#f6e9c8;line-height:1.1;white-space:nowrap}',
     '#ts-skills .who{flex:0 1 560px;min-width:0;text-align:right;font-size:13.5px;color:#d9cfb4;line-height:1.5}',
-    '#ts-skills .who .dim{color:rgba(217,207,180,.6);font-style:italic}',
+    '#ts-skills .who .dim{color:rgba(217,207,180,.7);font-style:italic}',
     '#ts-skills .who .pts{color:#e9d19b}',
     // nav: the first row's text sits 22px under the head line, level with the body's lead,
     // and 32px in from the panel's edge, level with the head and the body
     '#ts-skills .nav{grid-column:1;min-width:0;border-right:1px solid rgba(198,170,109,.22);padding:8px 0;overflow:auto}',
+    // Every action is a real button (#4419). This takes off only what a
+    // browser puts on a button, below every class rule here, so each action
+    // keeps the look it had as a span or a div; and the ring shows which
+    // one the keyboard is on.
+    '#ts-skills button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer}',
+    '#ts-skills button.half{display:block;width:100%}',
+    '#ts-skills button:focus-visible{outline:2px solid #e9d19b;outline-offset:2px}',
     '#ts-skills .navrow{display:block;width:100%;font:inherit;text-align:inherit;color:inherit;background:none;border:0;border-radius:0;padding:14px 20px 13px 29px;border-left:3px solid transparent;cursor:pointer}',
     '#ts-skills .navrow.on{border-left-color:#e9d19b;background:rgba(120,94,44,.24)}',
     '#ts-skills .navrow .k{font-size:16px;color:#d9cfb4;letter-spacing:.02em}',
     '#ts-skills .navrow.on .k{color:#f6e9c8}',
-    '#ts-skills .navrow .v{font-size:12.5px;color:rgba(217,207,180,.58);font-style:italic;margin-top:3px}',
+    '#ts-skills .navrow .v{font-size:12.5px;color:rgba(217,207,180,.7);font-style:italic;margin-top:3px}',
     '#ts-skills .navrow .v.set{color:#9fcf92;font-style:normal}',
     '#ts-skills .navrow .v.need{color:#e9d19b}',
     '#ts-skills .navrow .v.chosen{color:#e9d19b;font-style:normal}',   // a soft choice while creating, gold like .tag.gold
     // body
     '#ts-skills .body{grid-column:2;min-width:0;padding:22px 32px 18px;overflow:auto}',
-    '#ts-skills .lead{font-size:13.5px;line-height:1.55;color:rgba(217,207,180,.66);font-style:italic;margin:0 0 16px;max-width:680px}',
+    '#ts-skills .lead{font-size:13.5px;line-height:1.55;color:rgba(217,207,180,.7);font-style:italic;margin:0 0 16px;max-width:680px}',
     '#ts-skills .cards{display:grid;grid-template-columns:1fr;gap:9px}',
     '#ts-skills .cards.three{grid-template-columns:repeat(3,1fr)}',
     '#ts-skills .card{border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);padding:13px 18px 12px;position:relative;cursor:pointer}',
     '#ts-skills .card.at{border-color:rgba(198,170,109,.55);box-shadow:inset 3px 0 0 0 #c6aa6d}',
     '#ts-skills .card.mine{border-color:rgba(160,205,150,.85);background:rgba(120,170,115,.13)}',
-    '#ts-skills .card.off{opacity:.42}',
+    // A card you cannot take now is quieter, but still reads at 4.5 to 1 (#4474):
+    // its frame fades, and its words take the faint parchment rather than the
+    // whole card going to 42 percent, which left them at 2.2 to 1.
+    '#ts-skills .card.off{border-color:rgba(198,170,109,.14);background:rgba(0,0,0,.10)}',
+    '#ts-skills .card.off .name,#ts-skills .card.off .desc,#ts-skills .card.off .inn{color:rgba(217,207,180,.7)}',
     '#ts-skills .card.chosen{border-color:#e9d19b;background:rgba(201,162,75,.16)}',
     '#ts-skills .spell.on{background:rgba(201,162,75,.16)}',
     '#ts-skills .spell.mine{background:rgba(120,170,115,.11)}',
@@ -712,21 +770,21 @@
     '#ts-skills .card.later{border-style:dashed}',
     '#ts-skills .card .name{font-size:16.5px;color:#f6e9c8;display:flex;align-items:baseline;gap:12px}',
     '#ts-skills .card .desc{font-size:13px;line-height:1.5;color:rgba(217,207,180,.78);margin-top:4px}',
-    '#ts-skills .card .inn{font-size:12.5px;color:rgba(217,207,180,.6);font-style:italic;margin-top:3px}',
+    '#ts-skills .card .inn{font-size:12.5px;color:rgba(217,207,180,.7);font-style:italic;margin-top:3px}',
     '#ts-skills .card .guest{display:flex;align-items:center;gap:12px;font-size:13px;color:#d9cfb4;margin-top:5px}',
-    '#ts-skills .card .guest .stop{border:1px solid rgba(198,170,109,.55);color:#e9d19b;padding:1px 9px;font-size:11.5px;cursor:pointer}',
+    '#ts-skills .card .guest .stop{border:1px solid rgba(198,170,109,.55);color:#e9d19b;padding:1px 9px;font-size:12px;cursor:pointer}',
     // Take on and End on Masters and apprentices (#1634); End asks twice, in Close Skyrim's colours.
     '#ts-skills .card .act{flex:0 0 auto;margin-left:auto;border:1px solid rgba(198,170,109,.55);color:#e9d19b;padding:1px 9px;',
-    'font-size:11.5px;white-space:nowrap;cursor:pointer}',
+    'font-size:12px;white-space:nowrap;cursor:pointer}',
     '#ts-skills .card .act.armed{border-color:#e9a27a;color:#f6c9b0;background:rgba(120,40,30,.45)}',
     // The Office page (#1638): its rows are guest rows, and these wrap.
     '#ts-skills .card .guest.wrap{flex-wrap:wrap;gap:8px}',
     '#ts-skills .card .guest .who{flex:1;min-width:160px}',
-    '#ts-skills .card .guest .dim{color:rgba(217,207,180,.5)}',
+    '#ts-skills .card .guest .dim{color:rgba(217,207,180,.7)}',
     '#ts-skills .card .guest input{width:80px;font-family:inherit;font-size:13px;color:#d9cfb4;background:rgba(0,0,0,.25);border:1px solid rgba(198,170,109,.42);padding:1px 6px}',
-    '#ts-skills .tag{margin-left:auto;font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:#9fcf92;white-space:nowrap}',
+    '#ts-skills .tag{margin-left:auto;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:#9fcf92;white-space:nowrap}',
     '#ts-skills .tag.gold{color:#e9d19b}',
-    '#ts-skills .tag.dim{color:rgba(217,207,180,.5)}',
+    '#ts-skills .tag.dim{color:rgba(217,207,180,.7)}',
     // halves and schools inside an open profession card
     '#ts-skills .halves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}',
     '#ts-skills .halves.five{grid-template-columns:repeat(5,1fr)}',
@@ -738,18 +796,18 @@
     '#ts-skills .half.on{border-color:#e9d19b;background:rgba(201,162,75,.20)}',
     '#ts-skills .half.mine{border-color:rgba(160,205,150,.85);background:rgba(120,170,115,.13)}',
     '#ts-skills .half .hn{font-size:14.5px;color:#f6e9c8}',
-    '#ts-skills .half .hd{font-size:12px;color:rgba(217,207,180,.66);margin-top:2px}',
-    '#ts-skills .half .hr{font-size:11px;color:#9fcf92;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}',
+    '#ts-skills .half .hd{font-size:12px;color:rgba(217,207,180,.7);margin-top:2px}',
+    '#ts-skills .half .hr{font-size:12px;color:#9fcf92;letter-spacing:.12em;text-transform:uppercase;margin-top:4px}',
     '#ts-skills .perk{font-size:12.5px;line-height:1.5;color:rgba(198,170,109,.85);margin-top:10px;padding-top:8px;border-top:1px solid rgba(198,170,109,.18)}',
     // the tree
     '#ts-skills .cols{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}',
-    '#ts-skills .colhead{font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85);',
+    '#ts-skills .colhead{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85);',
     'padding-bottom:8px;border-bottom:1px solid rgba(198,170,109,.22);margin-bottom:6px}',
     '#ts-skills .skill{display:grid;grid-template-columns:1fr auto auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;',
     'padding:9px 6px 8px;border:1px solid transparent}',
     '#ts-skills .skill.at{border-color:transparent;box-shadow:inset 3px 0 0 0 rgba(198,170,109,.75)}',
     '#ts-skills .skill .sn{font-size:15px;color:#f6e9c8}',
-    '#ts-skills .skill .sd{grid-column:1/4;font-size:12px;color:rgba(217,207,180,.6);line-height:1.45;margin-top:3px}',
+    '#ts-skills .skill .sd{grid-column:1/4;font-size:12px;color:rgba(217,207,180,.7);line-height:1.45;margin-top:3px}',
     '#ts-skills .skill .sd.lit{color:#9fcf92}',
     '#ts-skills .pips{display:flex;gap:4px}',
     '#ts-skills .pip{width:10px;height:10px;border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.2)}',
@@ -760,18 +818,24 @@
     // so it wins the tie whatever the rest of the row is.
     '#ts-skills .skill.some .pip.given,#ts-skills .skill.full .pip.given,#ts-skills .skill .pip.given{',
     'background:#7fb877;border-color:#9fcf92}',
-    // how far off the next rank is, one line per half, above the tree. Words
-    // and a number, never a bar: a bar with no number on it says nothing.
+    // how far off the next rank is, one line per half, above the tree. Words,
+    // a number and a bar (#7173): the bar shows how far, the words how many,
+    // so neither is drawn without the other.
     '#ts-skills .progress{max-width:680px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid rgba(198,170,109,.18)}',
     '#ts-skills .prow{display:flex;align-items:baseline;gap:18px;padding:4px 0}',
-    '#ts-skills .prow .pk{flex:0 0 150px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
-    '#ts-skills .prow .pv{flex:1 1 auto;min-width:0;font-size:14px;color:#d9cfb4}',
+    '#ts-skills .prow .pk{flex:0 0 150px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
+    '#ts-skills .prow .pv{flex:0 0 auto;min-width:0;font-size:14px;color:#d9cfb4}',
+    '#ts-skills .prow .pbar{flex:1 1 auto;min-width:60px;max-width:260px;height:8px;align-self:center;',
+    'border:1px solid rgba(198,170,109,.45);background:rgba(0,0,0,.35)}',
+    '#ts-skills .prow .pfill{height:100%;background:#c6aa6d}',
+    '#ts-skills .prow .pbar.done .pfill{background:#7fb877}',
+    '#ts-skills .progress .phow{margin:0 0 6px 168px;max-width:512px;font-size:12px;line-height:1.45;color:rgba(217,207,180,.7)}',
     '#ts-skills .plus{width:26px;height:26px;border:1px solid rgba(198,170,109,.55);color:#e9d19b;display:grid;place-items:center;',
     'font-size:18px;line-height:1;background:rgba(0,0,0,.25);cursor:pointer}',
     '#ts-skills .plus.off{opacity:.25;pointer-events:none}',
     // A filled perk a person starts (Font of Magic): under the perk's words.
     '#ts-skills .skill .use{grid-column:1/4;justify-self:start;margin-top:6px;padding:3px 14px;border:1px solid rgba(198,170,109,.55);',
-    'color:#e9d19b;background:rgba(0,0,0,.25);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}',
+    'color:#e9d19b;background:rgba(0,0,0,.25);font-size:12px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}',
     '#ts-skills .skill .use.off{opacity:.35;pointer-events:none}',
     // foot: the hint on the left takes what is left and wraps; the buttons never shrink
     '#ts-skills .foot{grid-column:1/3;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:24px;',
@@ -801,27 +865,27 @@
     // review, while creating: one row per choice, the key on the left
     '#ts-skills .review{max-width:680px;margin:2px 0 18px}',
     '#ts-skills .rrow{display:flex;align-items:baseline;gap:24px;padding:11px 0;border-bottom:1px solid rgba(198,170,109,.18)}',
-    '#ts-skills .rrow .rk{flex:0 0 150px;font-size:11.5px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
+    '#ts-skills .rrow .rk{flex:0 0 150px;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:rgba(198,170,109,.85)}',
     '#ts-skills .rrow .rv{flex:1 1 auto;min-width:0;font-size:16px;color:#f6e9c8}',
     '#ts-skills .rrow .rv.chosen{color:#e9d19b}',
     '#ts-skills .rrow .rv.set{color:#9fcf92}',
-    '#ts-skills .rrow .rv.dim{color:rgba(217,207,180,.58);font-style:italic}',
+    '#ts-skills .rrow .rv.dim{color:rgba(217,207,180,.7);font-style:italic}',
     '#ts-skills .rrow .rv.need{color:#e9d19b;font-style:italic}',
     // the spell book
     '#ts-skills .spellbar{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0 0 12px}',
     '#ts-skills .spellpts{font-size:14px;color:#e9d19b}',
-    '#ts-skills .spellnote{font-size:12px;font-style:italic;color:rgba(217,207,180,.55)}',
+    '#ts-skills .spellnote{font-size:12px;font-style:italic;color:rgba(217,207,180,.7)}',
     '#ts-skills .spellcols{grid-template-columns:repeat(2,minmax(0,1fr))}',
     // the school's name on the left, the server's rank in it on the right
     '#ts-skills .spellcols .colhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}',
-    '#ts-skills .rankhead{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(217,207,180,.5);margin:10px 0 4px}',
+    '#ts-skills .rankhead{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:rgba(217,207,180,.7);margin:10px 0 4px}',
     '#ts-skills .spell{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;',
     'border:1px solid transparent;cursor:pointer}',
     '#ts-skills .spell.at{border-color:transparent;box-shadow:inset 3px 0 0 0 rgba(198,170,109,.75)}',
     '#ts-skills .spell.on .spellname{color:#f6e9c8}',
     '#ts-skills .spell.mine .spellname{color:#9fcf92}',
     '#ts-skills .spellname{font-size:14px}',
-    '#ts-skills .spell.shut .spellname{color:rgba(217,207,180,.38)}',
+    '#ts-skills .spell.shut .spellname{color:rgba(217,207,180,.7)}',
     '#ts-skills .spell.shut{cursor:default}',
     // the recipe book, written against the spell book's rules above so the two
     // sections read as one panel: the same two columns, the same column head
@@ -833,11 +897,11 @@
     // there can ever be and three across fits them without a second row.
     '#ts-skills .bookcols.wide{grid-template-columns:repeat(3,minmax(0,1fr))}',
     '#ts-skills .bookcols .colhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px}',
-    '#ts-skills .bookhow{font-size:12px;font-style:italic;color:rgba(217,207,180,.58);line-height:1.45;margin:8px 0 2px}',
+    '#ts-skills .bookhow{font-size:12px;font-style:italic;color:rgba(217,207,180,.7);line-height:1.45;margin:8px 0 2px}',
     '#ts-skills .bookopen{font-size:13px;color:#e9d19b;margin:0 0 6px}',
     '#ts-skills .bookrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px}',
     '#ts-skills .bookrow .bn{font-size:14px;color:#f6e9c8}',
-    '#ts-skills .bookrow .bv{font-size:12.5px;color:rgba(217,207,180,.66);white-space:nowrap}',
+    '#ts-skills .bookrow .bv{font-size:12.5px;color:rgba(217,207,180,.7);white-space:nowrap}',
     '#ts-skills .bookwhy{font-size:12.5px;line-height:1.5;color:rgba(217,207,180,.7);margin:8px 0 0}',
     /*
       Scrollbars, here and everywhere else in this window.
@@ -860,7 +924,7 @@
     // the K, drawn as a key cap beside Close
     '#ts-skills .key{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;',
     'border:1px solid rgba(233,209,155,.55);border-bottom-width:2px;border-radius:3px;background:rgba(0,0,0,.35);',
-    'font-size:11px;letter-spacing:0;line-height:1;color:#e9d19b}'
+    'font-size:12px;letter-spacing:0;line-height:1;color:#e9d19b}'
   ].join('');
 
   var style = document.createElement('style');
@@ -879,13 +943,13 @@
       '<div class="nav"></div>' +
       '<div class="body"></div>' +
       '<div class="foot"><div class="status"></div><div class="btns">' +
-        '<div class="tsbtn ghost" data-act="switch">Change character</div>' +
-        '<div class="tsbtn ghost" data-act="help">Help</div>' +
-        '<div class="tsbtn ghost" data-act="settings">Settings</div>' +
+        '<button type="button" class="tsbtn ghost" data-act="switch">Change character</button>' +
+        '<button type="button" class="tsbtn ghost" data-act="help">Help</button>' +
+        '<button type="button" class="tsbtn ghost" data-act="settings">Settings</button>' +
         '<button type="button" class="tsbtn ghost" data-act="back">Back</button>' +
         '<button type="button" class="tsbtn ghost" data-act="next">Next</button>' +
-        '<div class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></div>' +
-        '<div class="tsbtn primary" data-act="confirm">Confirm</div>' +
+        '<button type="button" class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></button>' +
+        '<button type="button" class="tsbtn primary" data-act="confirm">Confirm</button>' +
       '</div></div>' +
     '</div>';
   document.body.appendChild(root);
@@ -927,7 +991,11 @@
   */
   function fit() {
     try {
-      var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+      // The one rule every panel scales by, with the text size (#4474), when
+      // the page has it (thornswood-scale.js); this panel's own otherwise.
+      var s = window.thornswoodScale
+        ? window.thornswoodScale.scaleFor(window.innerWidth, window.innerHeight, 1120, 700)
+        : Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
       if (!isFinite(s) || s < 1) s = 1;
       elPanel.style.transformOrigin = 'center center';
       elPanel.style.transform = 'scale(' + Math.min(s, 2.4).toFixed(3) + ')';
@@ -943,6 +1011,9 @@
 
   function el(tag, cls, text) {
     var d = document.createElement(tag);
+    // Every action on the panel is a real button (#4419), so Tab reaches it
+    // and Enter or Space presses it; type=button so it never submits.
+    if (tag === 'button') d.type = 'button';
     if (cls) d.className = cls;
     if (text !== undefined && text !== null) d.textContent = text;
     return d;
@@ -1493,6 +1564,44 @@
     var have = Number((mine.tree || {})[key]) || 0;
     return Math.min(Math.floor(n), have, CAP);
   }
+  /*
+    WHAT A PICK WILL PLACE, BEFORE IT IS SENT (#7168). While creating, a class
+    and a profession are this page's until Confirm, so the server's tree holds
+    nothing of them and the tree read empty until the character was in the
+    world. The server sends its own table of what each pick places
+    (mine.placing, progression's TUNING.placed), and this adds up the picks
+    lit here the way progression's place() does: the profession, then its
+    half or each of a mage's schools, then the class, each kept under CAP. A
+    pick the server already holds is in mine.tree and mine.placed, so only
+    what is still this page's is added. Nothing is added from a pick that is
+    not whole, since the server would refuse it.
+  */
+  function pendingPlaced() {
+    var out = {};
+    var table = mine && mine.placing;
+    if (!creating() || !table || typeof table !== 'object') return out;
+    var tree = (mine && mine.tree) || {};
+    function add(where, key) {
+      var pts = table[where] && table[where][key];
+      if (!pts || typeof pts !== 'object') return;
+      for (var skill in pts) {
+        if (!Object.prototype.hasOwnProperty.call(pts, skill)) continue;
+        var n = Math.floor(Number(pts[skill]) || 0);
+        var was = (Number(tree[skill]) || 0) + (out[skill] || 0);
+        var room = Math.min(n, CAP - was);
+        if (room > 0) out[skill] = (out[skill] || 0) + room;
+      }
+    }
+    var prof = picked.profession;
+    var soft = haveProf() ? null : softProf();
+    if (soft && soft.whole && prof && prof.row) {
+      add('professions', prof.row);
+      (prof.subs || []).forEach(function (sub) { add(prof.row === 'mage' ? 'schools' : 'halves', sub); });
+    }
+    var cls = picked['class'];
+    if (!haveClass() && cls && cls.row) add('classes', cls.row);
+    return out;
+  }
   function placedTotal() {
     var total = 0;
     var attrs = (DATA.tree && DATA.tree.rows) || [];
@@ -1546,11 +1655,16 @@
       if (!p || typeof p !== 'object') continue;
       var next = p.next ? (RANK_NAMES[p.next] || cap(p.next)) : '';
       if (!next) continue;
-      var left = null;
-      if (p.need !== undefined && p.need !== null) left = Number(p.need) - (Number(p.done) || 0);
+      var left = null, bar = null;
+      if (p.need !== undefined && p.need !== null) {
+        var need = Number(p.need), done = Number(p.done) || 0;
+        left = need - done;
+        // The bar (#7173) is the same two numbers: how much of need is done.
+        if (isFinite(need) && need > 0) bar = { done: Math.max(0, Math.min(done, need)), need: need };
+      }
       else if (p.left !== undefined && p.left !== null) left = Number(p.left);
       if (left === null || !isFinite(left)) continue;
-      out.push({ k: labelOf(k),
+      out.push({ k: labelOf(k), next: next, bar: bar, how: climbOf(k),
                  t: left > 0 ? next + ' in ' + left + ' more' + (p.unit ? ' ' + p.unit : '') : next + ' earned' });
     }
     return out;
@@ -1563,7 +1677,7 @@
     somebody who is reading it.
   */
   function progressShape() {
-    return progressLines().map(function (p) { return p.k; });
+    return progressLines().map(function (p) { return p.k + (p.bar ? ' bar' : ''); });
   }
 
   /*
@@ -1807,10 +1921,40 @@
     if (!progRows.length) return;
     var prog = progressLines();
     if (prog.length !== progRows.length) return;   // the shape moved; the rebuild has it
-    var key = JSON.stringify(prog.map(function (p) { return p.t; }));
+    var key = progWords(prog);
     if (key === progKey) return;
     progKey = key;
-    for (var i = 0; i < prog.length; i++) progRows[i].textContent = prog[i].t;
+    for (var i = 0; i < prog.length; i++) {
+      progRows[i].textContent = prog[i].t;
+      if (progBars[i]) fillBar(progBars[i], prog[i]);
+    }
+  }
+  // What decides a write: the words and how full each bar is.
+  function progWords(prog) {
+    return JSON.stringify(prog.map(function (p) { return [p.t, p.bar ? p.bar.done + '/' + p.bar.need : '']; }));
+  }
+  /*
+    One bar toward the next rank (#7173), filled to done of need. It carries
+    the same numbers for a screen reader as the words beside it carry for
+    the eye.
+  */
+  function makeBar(p) {
+    var bar = el('div', 'pbar');
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', p.k + ', toward ' + p.next);
+    bar.setAttribute('aria-valuemin', '0');
+    bar.appendChild(el('div', 'pfill'));
+    fillBar(bar, p);
+    return bar;
+  }
+  function fillBar(bar, p) {
+    var b = p.bar;
+    bar.setAttribute('aria-valuemax', String(b.need));
+    bar.setAttribute('aria-valuenow', String(b.done));
+    bar.setAttribute('aria-valuetext', p.t);
+    var whole = b.done >= b.need;
+    if (whole) bar.classList.add('done'); else bar.classList.remove('done');
+    bar.firstChild.style.width = (Math.round(1000 * b.done / b.need) / 10) + '%';
   }
 
   function drawHead() {
@@ -1984,6 +2128,7 @@
     resetOfficeArm();
     elBody.textContent = '';
     progRows = [];   // whatever was on the page is gone with it
+    progBars = [];
     progKey = '';
     var lead = DATA[section] ? DATA[section].lead : '';
     if (section === 'tree') {
@@ -1995,6 +2140,13 @@
       if (gv) {
         lead += ' ' + (gv === 1 ? 'One point came' : gv + ' points came') + ' with what you chose, ' +
                 'in green, and ' + (gv === 1 ? 'it does' : 'they do') + ' not move.';
+      }
+      // While creating: what the picks lit here will place once Confirm sends them (#7168).
+      var pend = pendingPlaced(), pn = 0;
+      for (var pk in pend) { if (Object.prototype.hasOwnProperty.call(pend, pk)) pn += pend[pk]; }
+      if (pn) {
+        lead += ' ' + (pn === 1 ? 'One point comes' : pn + ' points come') + ' with the class and profession ' +
+                'chosen here, in green, once Confirm sends them.';
       }
     }
     if (lead) elBody.appendChild(el('p', 'lead', lead));
@@ -2195,9 +2347,13 @@
   var BAND_WORDS = { fine: 'fine', weary: 'weary', bad: 'bad', spent: 'spent' };
   var REST_WORDS = {
     sit: 'sitting', campfire: 'sitting by a fire', rough: 'in a bed nobody can lend you',
-    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed', bedroll: 'in a bedroll',
+    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed',
     // An inn or a temple nobody holds (#2246).
-    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire'
+    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire',
+    // A bedroll, under the bed of the same place (#8129).
+    rollrough: 'on a bedroll, sleeping rough', rollcamp: 'on a bedroll by a fire',
+    rollinn: 'on a bedroll you may use', rollbed: 'on your own bedroll',
+    rollcommon: 'on an inn or temple bedroll nobody holds', rollcommonfire: 'on an inn or temple bedroll by a fire'
   };
   var PLACE_WORDS = {
     indoors: 'indoors', outdoors: 'out of doors', rain: 'out in the rain', snow: 'out in the snow',
@@ -2216,15 +2372,18 @@
       card.appendChild(el('div', 'desc', (Number(value) || 0) + ' of 100.' + (extra ? ' ' + extra : '')));
       wrap.appendChild(card);
     }
-    meter('Hunger', v.food, v.foodBand, 'Eating something from your pack fills it.');
-    meter('Thirst', v.drink, v.drinkBand, 'Drinking something from your pack fills it.');
-    meter('Rest', v.rest, v.restBand, (v.resting
-      ? 'Resting now, ' + (REST_WORDS[v.resting] || v.resting) + '.'
-      : 'Not resting. Sit down or lie down and it fills.') +
-      // What logging out here would do (#2246), the server's own words.
-      (v.away ? ' ' + String(v.away) : ''));
+    if (!v.survivalPaused) {
+      meter('Hunger', v.food, v.foodBand, 'Eating something from your pack fills it.');
+      meter('Thirst', v.drink, v.drinkBand, 'Drinking something from your pack fills it.');
+      meter('Rest', v.rest, v.restBand, (v.resting
+        ? 'Resting now, ' + (REST_WORDS[v.resting] || v.resting) + '.'
+        : 'Not resting. Sit down or lie down and it fills.') +
+        // What logging out here would do (#2246), the server's own words.
+        (v.away ? ' ' + String(v.away) : ''));
+    }
 
     var t = Number(v.temp) || 0, to = Number(v.tempTarget) || 0;
+    var MOVING_WORDS = { run: 'Running', work: 'Working', still: 'Standing still out of doors' };
     var card = el('div', 'card' + (v.tempBand && v.tempBand !== 'fine' ? '' : ' mine'));
     var nm = el('div', 'name', 'Warmth');
     nm.appendChild(el('span', 'tag' + (v.tempBand && v.tempBand !== 'fine' ? ' gold' : ''), tempWord(t) + ' ' + t));
@@ -2237,22 +2396,31 @@
       : (v.burning ? 'no nearby fire in reach' : 'no fire in reach');
     card.appendChild(el('div', 'inn',
       'You are ' + (PLACE_WORDS[v.place] || 'somewhere the server does not know yet') +
-      (v.roof ? ', under a roof' : ', with no roof') + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
-      'Weather and height are worth ' + (Number(v.exposure) || 0) + '. ' +
+      (v.roof ? ', under a roof' : (v.tent ? ', in a tent' : ', with no roof')) + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
+      'Weather and height are worth ' + (Number(v.exposure) || 0) +
+      // Walls breaking the wind, moving, and a drink's heat (#6479).
+      (v.sheltered ? ', with the town\'s walls breaking the wind' : '') +
+      (v.tent ? ', with the tent keeping off the wind, rain and snow' : '') + '. ' +
+      (MOVING_WORDS[v.movingBand] && Number(v.moving) ? MOVING_WORDS[v.movingBand] + ' is worth ' + Number(v.moving) + '. ' : '') +
+      (Number(v.drinkWarm) > 0 ? 'A warm drink is worth ' + Number(v.drinkWarm) + '. ' : '') +
       (v.burning ? 'You are on fire. It counts as a fire at your feet. ' : '') +
       // A blizzard or a heavy storm (#3176), the server's own number.
       (Number(v.storm) > 0 ? 'The storm slows you by ' + Number(v.storm) + ' per cent while you are out in it. ' : '') +
-      'What you are wearing covers ' + (Number(v.cover) || 0) + ' per cent of you.'));
+      // What is worn, in degrees, against everyday clothes (#6479), the
+      // server's own numbers.
+      'What you are wearing is worth ' + (Number(v.clothes) || 0) +
+      (Number(v.wet) > 0 ? ' while you are wet (' + Number(v.wet) + ' per cent)' : '') + '; a shirt and boots are worth ' +
+      (Number(v.everyday) || 0) + ', and the place is reckoned for those.'));
     var worn = Array.isArray(v.worn) ? v.worn : [];
     if (!worn.length) {
       card.appendChild(el('div', 'inn',
         'The server has no record of anything on you. Whatever you are wearing was handed to your own ' +
-        'game and never reached it, so it cannot count toward warmth. Say so in the dev channel.'));
+        'game and never reached it, so it cannot count toward warmth. Tell staff with /helpme.'));
     }
     worn.forEach(function (w) {
       var row = el('div', 'guest');
       row.appendChild(el('span', 'who', String((w && w.name) || 'something')));
-      row.appendChild(el('span', 'dim', (w && w.known) ? (Number(w.worth) || 0) + '%' : 'not in the warmth table'));
+      row.appendChild(el('span', 'dim', (w && w.known) ? 'worth ' + (Number(w.worth) || 0) : 'not in the warmth table'));
       card.appendChild(row);
     });
     wrap.appendChild(card);
@@ -2260,7 +2428,7 @@
     var again = el('div', 'card');
     var line = el('div', 'guest');
     line.appendChild(el('span', 'who', 'These are the server\'s numbers from when K opened.'));
-    var go = el('span', 'act', 'Read again');
+    var go = el('button', 'act', 'Read again');
     go.onclick = function (ev) { ev.stopPropagation(); tell('refresh'); };
     line.appendChild(go);
     again.appendChild(line);
@@ -2392,7 +2560,7 @@
     pRows.forEach(function (r) {
       var card = el('div', 'card' + (r.mine ? ' mine' : ' off'));
       var name = el('div', 'name', String(r.name || 'somewhere'));
-      name.appendChild(el('span', 'tag', r.farm ? 'farm' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed')))));
+      name.appendChild(el('span', 'tag', r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed'))))));
       card.appendChild(name);
       // Rent you still owe on a place you no longer hold (#3893): the debt stayed yours.
       if (!r.mine && !r.keyed && r.owes) {
@@ -2405,6 +2573,16 @@
         card.appendChild(el('div', 'desc', 'The ground ' + (Number(r.reach) || 0) +
           ' out from the plot you claimed it at. Sowing or bringing something in keeps it; ' +
           'with nothing done on it, it goes back in ' + days + (days === 1 ? ' day.' : ' days.')));
+        drawGiveUp(card, '/giveup farm', 'your farm');
+        wrap.appendChild(card);
+        return;
+      }
+      // Storage you claimed at the chest (#7471): yours alone to open.
+      if (r.storage) {
+        var sDays = Number(r.days) || 0;
+        card.appendChild(el('div', 'desc', 'Only you open it. Opening it keeps it; with nobody opening it, ' +
+          'it goes back in ' + sDays + (sDays === 1 ? ' day.' : ' days.')));
+        drawGiveUp(card, '/giveup storage ' + String(r.s || ''), String(r.name || 'this storage'));
         wrap.appendChild(card);
         return;
       }
@@ -2422,10 +2600,45 @@
                     : (r.locked ? 'Your key opens the door.'
                                 : 'It is not locked, so your key is not needed yet.')) +
           (r.owes ? ' ' + owesLine(r.owes) : '')));
+      if (r.mine) drawUpkeep(card, r);
       if (r.mine) drawGuests(card, r);
+      if (r.mine) drawGiveUp(card, '/giveup property ' + String(r.b || ''), String(r.name || 'this place'));
       wrap.appendChild(card);
     });
     elBody.appendChild(wrap);
+  }
+
+  /*
+    GIVE IT UP (#7471). Patrick, 28 Nov: people unclaim their storage,
+    property and farms. One button on the card of each thing you hold, and
+    it asks twice, the way Evict does, because a claim given up is anybody's
+    to take. It sends '/giveup property <b>', '/giveup farm' or
+    '/giveup storage <container>'; the server checks it is yours and draws
+    the page again.
+  */
+  var GIVE_UP_ARM_MS = 5000;
+  var giveUpArmed = null;   // { line, until } while the first press waits for the second
+  function drawGiveUp(card, line, what) {
+    var row = el('div', 'guest');
+    var armed = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
+    var b = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
+    b.title = 'Give up ' + what + ': it is anybody\'s to claim after';
+    b.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var again = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
+      if (!again) {
+        giveUpArmed = { line: line, until: Date.now() + GIVE_UP_ARM_MS };
+        b.className = 'act armed';
+        b.textContent = 'Press again to give up ' + what;
+        return;
+      }
+      giveUpArmed = null;
+      b.className = 'act';
+      b.textContent = 'Give it up';
+      if (window.thornswoodNet && window.thornswoodNet.say) window.thornswoodNet.say(line);
+    };
+    row.appendChild(b);
+    card.appendChild(row);
   }
 
   /* What you still owe on a place you no longer hold (#3893), and how it is paid. */
@@ -2442,6 +2655,54 @@
       ' days, ' + (owed ? owed + ' gold owed now.' : 'and nothing is owed now.');
   }
 
+  /*
+    THE WEEKLY UPKEEP OF A PLACE YOU HOLD (#4564). Patrick, 22 Oct and
+    13 Nov: every week, 2 Firewood or a minute of mending inside, and a
+    week missed leaves its beds resting you at 50 until it is met; the
+    claim stays. The line says where it stands, and while it asks, Keep it
+    up and Mend send '/upkeep wood <b>' and '/upkeep mend <b>'. The server
+    checks that you are inside and that it is yours.
+  */
+  function upkeepHours(h) {
+    h = Number(h) || 0;
+    if (h < 1) return 'less than an hour';
+    if (h < 24) return h + (h === 1 ? ' hour' : ' hours');
+    var d = Math.round(h / 24);
+    return d + (d === 1 ? ' day' : ' days');
+  }
+
+  function drawUpkeep(card, r) {
+    var u = r.upkeep;
+    if (!u || typeof u !== 'object') return;
+    var wood = Number(u.wood) || 2;
+    var desc = u.missed
+      ? 'In disrepair: its upkeep was not met, so its beds rest you at 50 instead of 80 until it is. The claim stays yours.'
+      : (u.asks ? 'Its upkeep for the week falls due in ' + upkeepHours(u.hours) + '.'
+                : 'Kept up for ' + upkeepHours(u.hours) + ' more.');
+    if (u.asks || u.missed) {
+      desc += ' Inside, keep it up with ' + wood + ' Firewood or a minute of mending.';
+    }
+    if (u.mending) desc += ' You are mending it now: stay inside until the minute is up.';
+    card.appendChild(el('div', 'inn', desc));
+    if (!(u.asks || u.missed) || u.mending) return;
+    var row = el('div', 'guest');
+    function button(label, title, how) {
+      var b = el('button', 'act', label);
+      b.title = title;
+      b.onclick = function (ev) {
+        ev.stopPropagation();
+        var line = '/upkeep ' + how + ' ' + String(r.b || '');
+        if (window.thornswoodNet && window.thornswoodNet.say) {
+          window.thornswoodNet.say(line);
+        }
+      };
+      row.appendChild(b);
+    }
+    button('Keep it up', 'Use ' + wood + ' Firewood from your pack to keep ' + String(r.name || 'this place') + ' up for a week', 'wood');
+    button('Mend', 'Spend a minute mending inside ' + String(r.name || 'this place') + ' to keep it up for a week', 'mend');
+    card.appendChild(row);
+  }
+
   /* Who may sleep in a place you hold tonight, and a Stop for each. */
   function drawGuests(card, r) {
     var guests = Array.isArray(r.sleep) ? r.sleep : [];
@@ -2452,7 +2713,7 @@
     guests.forEach(function (gst) {
       var row = el('div', 'guest');
       row.appendChild(el('span', '', String(gst.name || 'somebody')));
-      var stop = el('span', 'stop', 'Stop');
+      var stop = el('button', 'stop', 'Stop');
       stop.title = 'Stop letting ' + String(gst.name || 'them') + ' sleep at ' + String(r.name || 'this place');
       stop.onclick = function (ev) {
         ev.stopPropagation();
@@ -2588,7 +2849,7 @@
 
   /* Only one Office action may await its second press, for five seconds. */
   function officeButton(text, line, twice) {
-    var b = el('span', 'stop', text);
+    var b = el('button', 'stop', text);
     b.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       var again = officeArmed && officeArmed.button === b && Date.now() < officeArmed.until;
@@ -3085,7 +3346,7 @@
         line.appendChild(el('span', '', h.k === 'sister'
           ? nameOf('profession', h.h) + ', their sister half. It climbs past novice on their own work while you stand as their Master, and costs them nothing.'
           : 'Novice ' + nameOf('profession', h.h) + ', an outside trade. It never climbs past novice, and it is one of only two they can ever take.'));
-        var go = el('span', 'act', 'Take on');
+        var go = el('button', 'act', 'Take on');
         go.onclick = function (ev) { ev.stopPropagation(); takeOnPress(h.h); };
         line.appendChild(go);
         card.appendChild(line);
@@ -3139,7 +3400,7 @@
     var row = el('div', 'guest');
     row.appendChild(el('span', '', desc));
     var armed = !!(endArmed && endArmed.key === key && Date.now() - endArmed.at < END_ARM_MS);
-    var end = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
+    var end = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
     end.onclick = function (ev) { ev.stopPropagation(); endPress(key, line, String(name || 'them')); };
     row.appendChild(end);
     card.appendChild(row);
@@ -3286,7 +3547,7 @@
     var at = guideProf();
     var tabs = el('div', 'halves eight');
     guideRows().forEach(function (r) {
-      var tab = el('div', 'half' + (r.key === at ? ' on' : '') + (mine && mine.profession === r.key ? ' mine' : ''));
+      var tab = el('button', 'half' + (r.key === at ? ' on' : '') + (mine && mine.profession === r.key ? ' mine' : ''));
       tab.appendChild(el('div', 'hn', r.name));
       if (mine && mine.profession === r.key) tab.appendChild(el('div', 'hr', 'yours'));
       tab.onclick = function () { guideAt = r.key; draw(); };
@@ -3428,7 +3689,7 @@
         (r.subs || []).forEach(function (s) {
           var on = !isMine && p.row === r.key && (p.subs || []).indexOf(s.key) >= 0;
           var mineHalf = isMine && ownHalves().indexOf(s.key) >= 0;
-          var h = el('div', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
+          var h = el('button', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
           h.appendChild(el('div', 'hn', s.name));
           if (s.desc) h.appendChild(el('div', 'hd', s.desc));
           var rk = rankOf(s.key);
@@ -3493,7 +3754,7 @@
     var row = el('div', 'halves');
     WEAVES.forEach(function (w) {
       var on = mine.weave === w.key;
-      var h = el('div', 'half' + (on ? ' mine' : ''));
+      var h = el('button', 'half' + (on ? ' mine' : ''));
       h.appendChild(el('div', 'hn', w.name));
       h.appendChild(el('div', 'hd', w.desc));
       if (on) h.appendChild(el('div', 'hr', 'What you weave now'));
@@ -3511,6 +3772,12 @@
 
   function drawHome() {
     var towns = (mine && mine.towns) || [];
+    if (mine && mine.hallDoors && !haveHome()) {
+      var walk = el('button', 'tsbtn ghost', 'Choose at a door');
+      walk.type = 'button';
+      walk.onclick = function () { tell('pick', 'halldoor walk'); };
+      elBody.appendChild(walk);
+    }
     var wrap = el('div', 'cards three');
     var p = picked.home || {};
     towns.forEach(function (t, i) {
@@ -3525,6 +3792,24 @@
     });
     if (!towns.length) elBody.appendChild(el('p', 'lead', 'The server has not sent the town list yet. Give it a moment.'));
     elBody.appendChild(wrap);
+  }
+
+  function applyHallDoorView(before) {
+    var doors = creating() && mine.hallDoors;
+    if (!doors) return;
+    if (doors.walking) {
+      if (root.className !== 'gone') {
+        root.className = 'gone';
+        tell('closed');
+      }
+      return;
+    }
+    var previous = before && before.hallDoors;
+    if (doors.choice && (!previous || previous.choice !== doors.choice) &&
+        mine.towns.some(function (town) { return town.key === doors.town; })) {
+      choose('home', doors.town, []);
+      goTo('review');
+    }
   }
 
   /*
@@ -3576,24 +3861,31 @@
         // Kept, so drawProgress can write the number into it without the
         // body being torn down around it.
         var pv = el('div', 'pv', p.t);
+        var bar = p.bar ? makeBar(p) : null;
+        if (bar) prow.appendChild(bar);
         prow.appendChild(pv);
         progRows.push(pv);
+        progBars.push(bar);
         pw.appendChild(prow);
+        // What moves it (#7469), under the line: see CLASS_CLIMB.
+        if (p.how) pw.appendChild(el('div', 'phow', p.how));
       });
       elBody.appendChild(pw);
-      progKey = JSON.stringify(prog.map(function (p) { return p.t; }));
+      progKey = progWords(prog);
     }
     var cols = el('div', 'cols');
     var pts = mine ? Number(mine.points) || 0 : 0;
     var tree = (mine && mine.tree) || {};
+    var pending = pendingPlaced();
     var flat = [];
     rows().forEach(function (attr) {
       var col = el('div', 'col');
       col.appendChild(el('div', 'colhead', attr.name));
       (attr.subs || []).forEach(function (s) {
         var idx = flat.length; flat.push(s.key);
-        var have = Number(tree[s.key]) || 0;
-        var given = placedAt(s.key);
+        var coming = pending[s.key] || 0;
+        var have = (Number(tree[s.key]) || 0) + coming;
+        var given = placedAt(s.key) + coming;
         var full = have >= CAP;
         var row = el('div', 'skill' + (idx === rowAt ? ' at' : '') + (full ? ' full' : (have ? ' some' : '')));
         row.appendChild(el('div', 'sn', s.name));
@@ -3614,17 +3906,19 @@
           refuses only at the cap, and this page decides none of it.
         */
         var allPlaced = given > 0 && given >= have;
-        var plus = el('div', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
+        var plus = el('button', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
         plus.title = (full && allPlaced) ? s.name + ' came with what you chose.'
                    : 'Put a point in ' + s.name +
                      (given ? '. ' + given + ' of these came with what you chose and do not move.' : '');
+        if (/ off$/.test(plus.className)) { plus.setAttribute('aria-disabled', 'true'); plus.disabled = true; }
         plus.onclick = function (ev) { ev.stopPropagation(); spend(s.key); };
         row.appendChild(plus);
         var clock = full ? perkClock(PERK_OF[s.key]) : '';
         row.appendChild(el('div', 'sd' + (full ? ' lit' : ''), full ? s.perk + (clock ? ' ' + clock : '') : s.desc + '. ' + s.perk));
         if (full && PERK_OF[s.key] === 'fontofmagic') {
-          var use = el('div', 'use' + (perkReady('fontofmagic') && !perkWaiting() ? '' : ' off'), 'Use');
+          var use = el('button', 'use' + (perkReady('fontofmagic') && !perkWaiting() ? '' : ' off'), 'Use');
           use.title = 'Start Font of Magic';
+          if (/ off$/.test(use.className)) { use.setAttribute('aria-disabled', 'true'); use.disabled = true; }
           use.onclick = function (ev) { ev.stopPropagation(); usePerk('fontofmagic'); };
           row.appendChild(use);
         }
@@ -3669,6 +3963,8 @@
     elStatus.className = 'status' + (statusKind ? ' ' + statusKind : '');
     elStatus.textContent = line;
     elConfirm.className = 'tsbtn primary' + (can ? '' : ' off');
+    // What is shown faded and takes no press says so, as a disabled button does (#4474).
+    if (can) elConfirm.removeAttribute('aria-disabled'); else elConfirm.setAttribute('aria-disabled', 'true');
     elConfirm.textContent = label;
     elConfirm.style.display = showConfirm ? '' : 'none';
     elClose.style.display = '';
@@ -3871,7 +4167,7 @@
     var last = el('div', 'card');
     var away = el('div', 'guest');
     away.appendChild(el('span', '', 'Know your way already?'));
-    var go = el('span', 'act', 'Put this away');
+    var go = el('button', 'act', 'Put this away');
     go.onclick = function (ev) {
       ev.stopPropagation();
       tell('pick', 'firststeps hide');
@@ -3901,7 +4197,7 @@
       card.appendChild(nm);
       var mineLine = el('div', 'guest');
       mineLine.appendChild(el('span', '', 'Your own hair.'));
-      var go = el('span', 'act', 'Dye my hair');
+      var go = el('button', 'act', 'Dye my hair');
       go.onclick = function (ev) { ev.stopPropagation(); dyePress('/hairdye self ' + d.id, 'Sent. The server answers in the chat.'); };
       mineLine.appendChild(go);
       card.appendChild(mineLine);
@@ -3909,7 +4205,7 @@
         var who = dyeTarget;
         var theirs = el('div', 'guest');
         theirs.appendChild(el('span', '', who.name + ', in front of you. Nothing is used until they say yes.'));
-        var ask = el('span', 'act', 'Offer to dye');
+        var ask = el('button', 'act', 'Offer to dye');
         ask.onclick = function (ev) {
           ev.stopPropagation();
           dyeTarget = null;
@@ -3948,7 +4244,7 @@
   function contractButtons(list) {
     var line = el('div', 'guest');
     list.forEach(function (b) {
-      var go = el('span', 'act', b.label);
+      var go = el('button', 'act', b.label);
       go.onclick = function (ev) { ev.stopPropagation(); dyePress(b.line, b.done); };
       line.appendChild(go);
     });
@@ -3970,7 +4266,7 @@
       box.style.boxSizing = 'border-box';
       write.appendChild(box);
       var send = el('div', 'guest');
-      var go = el('span', 'act', 'Sign and give to ' + who.name);
+      var go = el('button', 'act', 'Sign and give to ' + who.name);
       go.onclick = function (ev) {
         ev.stopPropagation();
         var raw = String(box.value || '');
@@ -4417,16 +4713,21 @@
   */
   function onKey(e) {
     if (root.className === 'gone') return;
-    // Native footer buttons own Enter and Space; the row shortcuts below
-    // must not turn keyboard navigation into a choice or confirmation.
+    // A focused button owns Enter and Space, as a button does: the row
+    // shortcuts below must not turn its press into a choice or confirmation.
+    // Every action on the panel is a button (#4419), so Tab reaches each one
+    // and this is how it is pressed. A held key presses it once. The arrows
+    // still move the panel's list, since a button has no use for them.
     if (e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) {
       if (e.repeat) e.preventDefault();
       return;
     }
     // A number being typed into the Office page's rent (#1638) is the box's,
     // Enter and the arrows included. Escape still closes. And the terms of a
-    // contract (#4561), K among them: a contract may say "keep".
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.key !== 'Escape') return;
+    // contract (#4561), K among them: a contract may say "keep". A drop-down
+    // (the company's terms) is the same: its arrows pick an option (#4419).
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' ||
+        e.target.tagName === 'SELECT') && e.key !== 'Escape') return;
     if (e.key === 'Escape') { closeByHand(); e.preventDefault(); return; }
     /*
       K closes it too, as the K on the Close button says (#1919). The
@@ -4514,6 +4815,7 @@
   var api = {
     open: function () {
       if (root.className !== 'gone') return;
+      if (creating() && mine.hallDoors && mine.hallDoors.walking) return;
       root.className = '';
       fit();
       draw();
@@ -4613,6 +4915,7 @@
       if (got && typeof got === 'object') {
         var before = mine;
         mine = (got.panel && typeof got.panel === 'object') ? got.panel : got;
+        applyHallDoorView(before);
         answered(before, mine);
         apprAnswered();
         // A note is new when its time, its words or what it is about
@@ -4636,6 +4939,7 @@
     }
   };
 
+  api.fit = fit;
   window.thornswoodSkills = api;
   draw();
   tell('ready');

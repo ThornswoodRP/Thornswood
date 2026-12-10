@@ -1,5 +1,12 @@
 # The test harnesses
 
+Run `node tests/test-7071-claim-eligibility.js` for the real door compiler's
+general claim-site rule over synthetic plugins: stable existing holdings,
+exterior pairs, standalone gates, exact protected doors and safe passage.
+`node game/tests/test-502-jail-rules.js`, `node game/tests/test-502-jail-cells.js`
+and `node game/tests/test-scenario-offices.js` retain actual guard-cell controls
+while ordinary ownership no longer depends on a Jarl office.
+
 Run `node game/tests/test-7071-riften-gate-claim.js` for claiming Riften's
 existing gates from either side, the normal deed and holder flow, safe inside
 egress, active guard cell controls and unrelated door mappings. It executes the actual
@@ -23,8 +30,8 @@ Every `test-*.js` and `test-*.ps1` here checks one thing the scripts, the
 launcher, the plugins, the gamemode or the site promise, by reading the files
 or by running a piece of them against a scratch copy. None of them talks to
 the VPS or to GitHub unless it says so at the top (`test-branch-rules.js
---live` is one that does; `test-collection-revision-2.ps1` reads both
-servers' manifests over plain HTTP unless given `-Offline`). One that asks a
+--live` is one that does; `test-collection-revision-2.ps1 -Live` reads both
+servers' manifests over plain HTTP). One that asks a
 GitHub repository which commits a branch has asks git, through
 `tests\fork-git.js`, and not GitHub's REST API: signed out, that allows 60
 requests an hour per address, and a cloud thread's address is shared (#3052).
@@ -154,7 +161,6 @@ starts an offline server of its own on a port the system picks.
 node tests/native-merchant-settlement.js <built addon .node> <installed record .json>
 node tests/native-retrieval-sources.js <built addon .node> <Skyrim Data folder> <scratch folder> [mammoth|orchard]
 node game/tests/test-npc-merchant-native.js <built addon .node> <installed record .json>
-node game/tests/test-npc-runtime-native.js <built addon .node> <installed record .json>
 node game/tests/test-npc-shared-native.js <built addon .node> <installed record .json>
 ```
 
@@ -173,8 +179,6 @@ node game/tests/test-npc-shared-native.js <built addon .node> <installed record 
   folders above the repository.
 - `test-npc-merchant-native.js` loads NPC population data and tests merchant
   purses and stock initialization against the built server addon.
-- `test-npc-runtime-native.js` checks NPC server runtime message queue, tick,
-  and state updates against the built server addon.
 - `test-npc-shared-native.js` verifies shared NPC runtime population batches,
   callback limits, and memory usage against the built server addon.
 
@@ -335,6 +339,24 @@ and polled the port. `test-1703-test-ports.js` fails on any `.js` harness here
 or in a product's tests folder that names a fixed port, or on any `.js` or `.ps1` harness that
 starts the site without waiting for that line.
 
+## A harness that stops a process
+
+Six harnesses run at once on a gate machine, and Windows gives a process
+number that has come free to the next process that starts, within seconds.
+So a harness never stops a process by a number alone: not one it wrote down
+when the process started, not one a pid file or a log line gave it, and not
+CIM's `ProcessId`, since by the time it stops that number the process may
+have ended and the number may be another harness's. It stops what it started
+through the Process object it holds (an open handle keeps the number its
+own), or with `tests\OwnProcesses.ps1`: `Stop-MarkedProcess` for a process
+known by its mark, its number and the moment it began, and `Enter-RunJob`
+with `Stop-RunJob` for everything it and its children started. Stop-Process
+and `taskkill /PID` are given only the `Id` of a Process object the harness
+holds. Before #8130, #8140 and #7922 three harnesses ended other harnesses'
+processes this way, and those failed on changes that never reached them.
+`test-7922-stop-own-processes.ps1` fails on any PowerShell harness here or
+in a product's tests folder that stops a process by a number alone.
+
 ## A harness that runs the launcher's voice
 
 Since #4823 the launcher's voice is C# (`launcher\app\VoiceSession.cs` and
@@ -356,4 +378,6 @@ to Chrome's own: the driver's `--hrtf` tool renders a signal through it, and
 `tests\chrome-audio.js` renders the same signal through a PannerNode in a
 headless Chrome over the DevTools protocol, with node's own WebSocket and no
 packages. `chrome-audio.js` finds Chrome on its own (CHROME names one); with
-none on the machine those checks say SKIP.
+none on the machine those checks say SKIP. Its cost check reads the bench
+thread's own CPU clock, not a wall clock, so other harnesses busy on the same
+cores don't count against the mix (#5654).

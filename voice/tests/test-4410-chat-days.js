@@ -4,41 +4,36 @@
 
       node voice\tests\test-4410-chat-days.js
 
+  #4410 and #5845: how many days the voice service keeps chat.
+
   #4410. voice\voice-server.js read THORNSWOOD_CHAT_DAYS with
-  Number(process.env.THORNSWOOD_CHAT_DAYS || 365) and pruned at start with
-  cutoff = now - CHAT_DAYS days, deleting every day file older than the
-  cutoff. Number() turns anything into a number or NaN, and nothing checked
-  which:
+  Number(process.env.THORNSWOOD_CHAT_DAYS || 365), so a word, a blank, 0 or a
+  negative put the prune's cutoff at or past now and every day of chat went
+  at start, today's too, and a value below 365 dropped days the privacy page
+  promises to keep.
 
-    - not a number ("abc")  NaN cutoff, and "day >= NaN" is never true, so
-                            every day was deleted, today's too;
-    - blank (" ")           Number(" ") is 0, the cutoff is now, so every
-                            day was deleted, today's too;
-    - 0                     the same;
-    - negative              the cutoff is in the future, so every day went;
-    - below 365             days still inside the 365 days the privacy page
-                            promises (and staff rely on to copy a kept
-                            session's chat) went early.
+  #5845. The fix for that still took any whole number of 365 or more, so a
+  box set to 500 kept chat 135 days longer than the privacy page says, and
+  nothing said so. The keeping time is now one number in voice-server.js,
+  with no setting, and the page's number is the one it must equal.
 
-  And nothing said which value was in use.
+  This holds:
 
-  This runs the real voice-server.js in a scratch folder once per value,
-  with chat days at 0, 1, 100 and 360 days old (all inside the 365-day
-  window) and one at 400 days (outside it), and holds:
-
-    - no value deletes a day inside the window, and the 400-day day still
-      goes, so the prune still runs;
-    - /health says the days in use (chatRetention.days), 365 for any value
-      that is not a whole number of 365 or more;
-    - a whole number above 365 is used as it is, so a day younger than it
-      stays;
-    - the service says in its log, once, a value it did not use.
+    A  the privacy page's line for session records and chat gives a number
+       of days and says chat on the voice service ages the same way, and
+       voice-server.js's CHAT_DAYS is that number;
+    B  voice-server.js reads no THORNSWOOD_CHAT_DAYS;
+    C  the real voice-server.js, run in a scratch folder once per value of
+       THORNSWOOD_CHAT_DAYS (unset, 500, 30, 0, a word), with chat days at 0,
+       1, 100 and 360 days old (inside the page's window) and one at 400
+       days (outside it): every day inside the window stays, the 400-day
+       day goes, /health says the page's days (chatRetention.days), and the
+       log says nothing about the value.
 
   Never connects to anything off this machine.
 */
 const { spawn } = require('child_process');
 const fs = require('fs');
-const net = require('net');
 const os = require('os');
 const path = require('path');
 
@@ -49,6 +44,21 @@ function yes(what, cond, more) {
 }
 
 const VOICE = path.join(__dirname, '..', '..', 'voice');
+const ROOT = path.join(__dirname, '..', '..');
+const CR = String.fromCharCode(13);
+const src = fs.readFileSync(path.join(VOICE, 'voice-server.js'), 'utf8').split(CR).join('');
+const privacy = fs.readFileSync(path.join(ROOT, 'site', 'data', 'site', 'privacy.md'), 'utf8').split(CR).join('');
+
+/* The privacy page's bullet for session records and chat, its wrapped lines
+   joined, up to the next bullet or blank line. */
+function chatBullet(md) {
+  const lines = md.split('\n');
+  const i = lines.findIndex((l) => /^- \*\*Session records and chat\*\*/.test(l));
+  if (i < 0) return '';
+  const out = [lines[i]];
+  for (let j = i + 1; j < lines.length && lines[j].trim() !== '' && !/^- /.test(lines[j]); j++) out.push(lines[j].trim());
+  return out.join(' ');
+}
 
 /* A day's file name, the way voice-server.js names it (local time), n days
    before today. */
@@ -61,28 +71,23 @@ function dayName(n) {
 const INSIDE = [0, 1, 100, 360];
 const OUTSIDE = 400;
 
-function freePort() {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.once('error', bad);
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-
-/* Waits for this run's own "[voice] listening on ...:port" line (#1703). */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
-    const said = (d) => { out += d; const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && Number(m[1]) === port) { end(null); } };
+    const said = (d) => { out += d; const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); } };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') + 'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port + ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -91,7 +96,8 @@ function listening(srv, port) {
 }
 
 /* One start of the service with THORNSWOOD_CHAT_DAYS set to value (or unset
-   for undefined): which day files are left, /health, and the log. */
+   for undefined), to show it has no effect: which day files are left,
+   /health, and the log. */
 async function run(value) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-chatdays-'));
   fs.copyFileSync(path.join(VOICE, 'voice-server.js'), path.join(dir, 'voice-server.js'));
@@ -101,9 +107,8 @@ async function run(value) {
   for (const n of INSIDE.concat([OUTSIDE])) {
     fs.writeFileSync(path.join(chat, dayName(n)), JSON.stringify({ text: 'a line from ' + n + ' days ago' }) + '\n');
   }
-  const port = await freePort();
   const env = Object.assign({}, process.env, {
-    THORNSWOOD_VOICE_PORT: String(port),
+    THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_SITE: 'http://127.0.0.1:9',
     THORNSWOOD_CHAT_DIR: chat
   });
@@ -114,7 +119,8 @@ async function run(value) {
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
   let up = false;
-  try { await listening(srv, port); up = true; } catch (e) { log += '\n' + e.message; }
+  let port = 0;
+  try { port = await listening(srv, 0); up = true; } catch (e) { log += '\n' + e.message; }
   let health = null;
   if (up) {
     try { health = await (await fetch('http://127.0.0.1:' + port + '/health')).json(); } catch (e) { }
@@ -131,40 +137,42 @@ function days(r) { return r.health && r.health.chatRetention ? r.health.chatRete
 function kept(r) { return INSIDE.filter((n) => r.left[n]); }
 
 (async () => {
-  /* A value that is not a whole number of 365 or more: the window holds. */
-  const BAD = [
-    ['not a number', 'abc'],
-    ['blank', ' '],
+  console.log('A  the privacy page and the code:');
+  const bullet = chatBullet(privacy);
+  const m = /are kept for (\d+) days, then dropped/.exec(bullet);
+  const PAGE_DAYS = m ? Number(m[1]) : NaN;
+  yes('the privacy page gives session records and chat a number of days', Number.isSafeInteger(PAGE_DAYS) && PAGE_DAYS > 0, bullet || 'no "Session records and chat" line');
+  yes('and says chat on the voice service ages the same way', /Chat on the voice service ages\s+the same way/.test(bullet), bullet);
+  const d = /^const CHAT_DAYS = (\d+);$/m.exec(src);
+  const CODE_DAYS = d ? Number(d[1]) : NaN;
+  yes('voice-server.js keeps chat a plain number of days (const CHAT_DAYS = <digits>;)', Number.isSafeInteger(CODE_DAYS));
+  yes('and that number is the privacy page\'s (' + PAGE_DAYS + ')', CODE_DAYS === PAGE_DAYS, 'code ' + CODE_DAYS + ', page ' + PAGE_DAYS);
+
+  console.log('\nB  no setting moves it:');
+  yes('voice-server.js reads no THORNSWOOD_CHAT_DAYS', !/THORNSWOOD_CHAT_DAYS['"]?\s*\]|env\.THORNSWOOD_CHAT_DAYS/.test(src));
+
+  /* C. Unset, a value above the page's, one below it, zero and a word: the
+     window is the page's every time, and the log says nothing. */
+  const VALUES = [
+    ['unset', undefined],
+    ['above the page\'s days', '500'],
+    ['below the page\'s days', '30'],
     ['zero', '0'],
-    ['negative', '-30'],
-    ['below the window', '30'],
-    ['not whole', '400.5'],
-    ['a number with words after it', '365 days']
+    ['not a number', 'abc']
   ];
-  for (const [what, v] of BAD) {
-    console.log('\nTHORNSWOOD_CHAT_DAYS=' + JSON.stringify(v) + ' (' + what + '):');
+  for (const [what, v] of VALUES) {
+    console.log('\nC  THORNSWOOD_CHAT_DAYS ' + (v === undefined ? 'unset' : '=' + JSON.stringify(v) + ' (' + what + ')') + ':');
     const r = await run(v);
-    yes('the voice service started', r.up);
-    yes('no day inside the 365-day window is deleted (0, 1, 100 and 360 days old)',
+    /* The service prunes before it listens, so the day files alone cannot
+       say it started: a copy that lost its port pruned and then stopped,
+       and only /health failed, with nothing to say why (#7284). */
+    yes('the voice service started', r.up, r.log.trim());
+    yes('no day inside the window is deleted (0, 1, 100 and 360 days old)',
       kept(r).length === INSIDE.length, 'kept ' + JSON.stringify(kept(r)));
-    yes('the day 400 days old still goes', r.up && !r.left[OUTSIDE]);
-    yes('/health says the days in use are 365', days(r) === 365, 'chatRetention ' + JSON.stringify(r.health && r.health.chatRetention));
-    const said = r.log.split(/\r?\n/).filter((l) => /THORNSWOOD_CHAT_DAYS/.test(l));
-    yes('the log says, once, that the value was not used and 365 is',
-      said.length === 1 && said[0].indexOf(JSON.stringify(v)) >= 0 && /365/.test(said[0]), JSON.stringify(said));
+    yes('the day 400 days old goes', r.up && !r.left[OUTSIDE]);
+    yes('/health says the page\'s days (' + PAGE_DAYS + ')', days(r) === PAGE_DAYS, 'chatRetention ' + JSON.stringify(r.health && r.health.chatRetention));
+    yes('the log says nothing about the value', !/THORNSWOOD_CHAT_DAYS/.test(r.log));
   }
-
-  console.log('\nTHORNSWOOD_CHAT_DAYS unset:');
-  let r = await run(undefined);
-  yes('nothing inside the window goes, the 400-day day does', kept(r).length === INSIDE.length && !r.left[OUTSIDE]);
-  yes('/health says 365', days(r) === 365);
-  yes('and the log says nothing about the setting', !/THORNSWOOD_CHAT_DAYS/.test(r.log));
-
-  console.log('\nTHORNSWOOD_CHAT_DAYS="500":');
-  r = await run('500');
-  yes('a whole number above 365 is used: the day 400 days old stays', kept(r).length === INSIDE.length && r.left[OUTSIDE]);
-  yes('/health says 500', days(r) === 500);
-  yes('and the log says nothing about the setting', !/THORNSWOOD_CHAT_DAYS/.test(r.log));
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;

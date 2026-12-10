@@ -18,9 +18,23 @@
   script, is a failure too, because then nothing was checked. -NoVerify is the
   one way to skip the check, and says so.
 
+  WHICH ONES WERE CHECKED (#4844). Each copy that opens is written into
+  checked.txt in the -To folder, with its size. A copy here that is not in
+  it, one a -NoVerify run brought down or one from before checked.txt, is
+  checked by the next run that checks, along with what that run brings
+  down. Each copy is copied to <name>.partial first and given its name only
+  when scp ended 0 and the size is right, so a copy that failed part way
+  never has a backup's name.
+
   Everything it brings down is encrypted, so where it lands matters less than
   it would otherwise. The passphrase is the thing to keep carefully, and it is
   not in here.
+
+  ONLY THE ENCRYPTED ONES (#4841). A thornswood-<stamp>.zip with no .enc on
+  the VPS, such as the nightly's -Plain copy, has no signature, so nothing
+  could say it had not been changed. It is named on the VPS list as not
+  encrypted and is not brought down, kept, counted among the newest seven, or
+  told to the box as the newest copy.
 
   WHERE THEY LAND: local\backups in the repository (Where.ps1 Backups), or
   the folder -To names. Until 5 October it was Downloads\Thornswood-Backups;
@@ -32,9 +46,13 @@
 
   ON ITS OWN, since issue #401:
 
-      .\scripts\vps\Fetch-Backups.ps1 -Schedule      every day at 04:15, an hour after the box takes one
+      .\scripts\vps\Fetch-Backups.ps1 -Schedule      every day at 4:15 AM on this machine's clock
       .\scripts\vps\Fetch-Backups.ps1 -Unschedule    take that task off again
       .\scripts\vps\Fetch-Backups.ps1 -PruneOnly     only the tidy below, no ssh
+
+  The box takes its backup at 08:15 UTC (Install-Backup.ps1), which is 2:15 AM
+  Mountain time in summer and 1:15 AM in winter, so on a machine on Mountain
+  time the fetch comes two hours after it in summer and three in winter.
 
   -Schedule copies this script, Restore-Backup.ps1, Vps.ps1 and vps.json to
   %LOCALAPPDATA%\Thornswood\Backups-Fetch and points a task on this machine at
@@ -65,15 +83,15 @@
   Every run adds to fetch.log in the -To folder, because a task that runs
   unattended says nothing to anybody otherwise.
 
-  THE BOX IS TOLD (issue #2755). After a run that checked what it brought
-  down, or found nothing new, the name of the newest copy here goes into
-  offbox.txt in the watchdog's folder on the box (-WatchRoot), and
-  Watch-Services.ps1 there tells staff when that copy is over 26 hours old.
-  So a copy that falls behind is told while this machine is off, which is
-  when it falls behind. A run that could not check what it brought down
-  (-NoVerify, no passphrase, no Restore-Backup.ps1) tells the box nothing,
-  because the newest copy here is then not one anybody has opened. The box
-  not taking the name fails the run.
+  THE BOX IS TOLD (issue #2755). After every run that reaches the box, the
+  name of the newest copy here that opened, the newest in checked.txt at its
+  size, goes into offbox.txt in the watchdog's folder on the box
+  (-WatchRoot), and Watch-Services.ps1 there tells staff when that copy is
+  over 26 hours old. So a copy that falls behind is told while this machine
+  is off, which is when it falls behind. A copy nobody opened (-NoVerify, no
+  passphrase, no Restore-Backup.ps1) is never the one told (#4844), so the
+  box goes on judging from the newest that did. With none here opened, the
+  box is told nothing. The box not taking the name fails the run.
 #>
 [CmdletBinding()]
 param(
@@ -98,6 +116,8 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here 'Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here 'Send-Script.ps1')
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c; Log $m }
 function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray; Log "-- $m" }
@@ -113,8 +133,8 @@ function Log($m) {
 # A file that failed is renamed out of the backup pattern, so it is never
 # kept as one of the newest seven, never pruned and never taken for a copy
 # already here. Kept, not deleted, so it can be looked at (#2200).
-function Set-Aside($path) {
-  $to = $path + '.failed-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+function Set-Aside($path, $as = $path) {
+  $to = $as + '.failed-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
   try {
     Move-Item -LiteralPath $path -Destination $to -Force
     Say ("          set aside as {0}" -f (Split-Path -Leaf $to)) 'Yellow'
@@ -127,7 +147,7 @@ function Set-Aside($path) {
 function Prune {
   if ($KeepDays -le 0) { return }
   $mine = @(Get-ChildItem -LiteralPath $To -File -EA SilentlyContinue |
-            Where-Object { $_.Name -match '^thornswood-(\d{8})-(\d{6})\.zip(\.enc)?$' } |
+            Where-Object { $_.Name -match '^thornswood-(\d{8})-(\d{6})\.zip\.enc$' } |
             Sort-Object Name -Descending)
   $cut = (Get-Date).Date.AddDays(-$KeepDays)
   $dropped = 0
@@ -175,21 +195,50 @@ function Prune {
     }
   }
   if ($byHand.Count) { Say ("  kept {0} copy(ies) taken by hand here" -f $kept) 'DarkGray' }
+  # The lines for copies dropped above go too.
+  Save-Checked (Get-Checked)
 }
 $script:pruneFailed = 0
+
+# checked.txt (WHICH ONES WERE CHECKED above): one line per copy here that
+# opened, its name and its size. Get-Checked reads it as name to size; a
+# line for a copy no longer here, or here at another size, counts for
+# nothing, and Save-Checked keeps only the lines for copies still here at
+# their size. It is written whole to a file of its own and then moved over
+# the old one, so it is never half written.
+function Get-Checked {
+  $h = @{}
+  $f = Join-Path $To 'checked.txt'
+  if (Test-Path -LiteralPath $f) {
+    foreach ($line in [IO.File]::ReadAllLines($f)) {
+      if ($line -match '^(thornswood-\d{8}-\d{6}\.zip\.enc)\|(\d+)$') { $h[$Matches[1]] = [long]$Matches[2] }
+    }
+  }
+  return $h
+}
+function Save-Checked($h) {
+  $here = @{}
+  foreach ($f in @(Get-ChildItem -LiteralPath $To -File -EA SilentlyContinue)) { $here[$f.Name] = $f.Length }
+  $lines = @($h.Keys | Sort-Object | Where-Object { $here.ContainsKey($_) -and $here[$_] -eq $h[$_] } | ForEach-Object { $_ + '|' + $h[$_] })
+  $f = Join-Path $To 'checked.txt'
+  if (-not $lines.Count -and -not (Test-Path -LiteralPath $f)) { return }
+  [IO.File]::WriteAllLines($f + '.new', [string[]]$lines)
+  Move-Item -LiteralPath ($f + '.new') -Destination $f -Force
+}
 
 # The box's watchdog judges how old the copy off it is from this (THE BOX IS
 # TOLD above). Only a name matched the way the box names its backups is
 # written, so nothing else ever reaches the command line.
 function Send-OffBoxMark {
+  $ok = Get-Checked
   $newest = @(Get-ChildItem -LiteralPath $To -File -EA SilentlyContinue |
-              Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip(\.enc)?$' } |
+              Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip\.enc$' -and $ok[$_.Name] -eq $_.Length } |
               Sort-Object Name -Descending | Select-Object -First 1)
-  if (-not $newest.Count) { Say '  the box was not told of a copy: there is none here' 'Yellow'; return }
+  if (-not $newest.Count) { Say '  the box was not told of a copy: none here has opened' 'Yellow'; return }
   $name = $newest[0].Name
   $file = $WatchRoot.Replace('/', '\') + '\offbox.txt'
-  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Set-Content -LiteralPath '$file' -Value '$name' -Encoding ASCII; 'MARKED'"))
-  $said = @(Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $enc" } 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+  $farLine = Get-ThornswoodFarCommand -Script "Set-Content -LiteralPath '$file' -Value '$name' -Encoding ASCII; 'MARKED'"
+  $said = @(Invoke-ThornswoodNative { & ssh @ssh $target $farLine } 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
   if ($said -contains 'MARKED') { Say ("  told the box the newest copy here is {0}" -f $name) 'Green'; return }
   $first = $(if ($said.Count) { $said[0] } else { 'it said nothing' })
   Say ("  NOT TOLD  the box did not take {0} into {1}: {2}" -f $name, $file, $first) 'Red'
@@ -245,7 +294,7 @@ if ($Schedule) {
   Head 'Putting the fetch on a schedule on this machine'
   $home2 = Join-Path $env:LOCALAPPDATA 'Thornswood\Backups-Fetch'
   [void](New-Item -ItemType Directory -Path $home2 -Force)
-  foreach ($n in 'Fetch-Backups.ps1', 'Restore-Backup.ps1', 'Vps.ps1', 'vps.json') {
+  foreach ($n in 'Fetch-Backups.ps1', 'Restore-Backup.ps1', 'Vps.ps1', 'Send-Script.ps1', 'vps.json') {
     $from = Join-Path $Here $n
     if (-not (Test-Path -LiteralPath $from)) { Die "$n is not beside this script, so the task would not run." }
     Copy-Item -LiteralPath $from -Destination (Join-Path $home2 $n) -Force
@@ -284,36 +333,49 @@ foreach ($t in 'ssh', 'scp') {
 }
 if (-not (Test-Path -LiteralPath $To)) { [void](New-Item -ItemType Directory -Path $To -Force) }
 
-$e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(@"
+$farLine = Get-ThornswoodFarCommand -Script (@"
 Get-ChildItem '$($Remote.Replace('/','\'))' -File -EA SilentlyContinue |
   Where-Object { `$_.Name -match '^thornswood-\d{8}-\d{6}\.zip(\.enc)?`$' } |
   ForEach-Object { `$_.Name + '|' + `$_.Length }
-"@))
-$listing = Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $e" } 2>&1
+"@)
+$listing = Invoke-ThornswoodNative { & ssh @ssh $target $farLine } 2>&1
 
 Head 'On the VPS'
 $onBox = @()
 foreach ($line in $listing) {
   $s = "$line".Trim()
-  if ($s -match '^(thornswood-\d{8}-\d{6}\.zip(?:\.enc)?)\|(\d+)$') {
+  if ($s -match '^(thornswood-\d{8}-\d{6}\.zip\.enc)\|(\d+)$') {
     $onBox += [pscustomobject]@{ Name = $Matches[1]; Length = [long]$Matches[2] }
+  } elseif ($s -match '^(thornswood-\d{8}-\d{6}\.zip)\|\d+$') {
+    # No .enc, so no signature: not a backup this can vouch for (#4841).
+    Say ("  NOT ENCRYPTED  {0}  has no signature, so it is not brought down or counted" -f $Matches[1]) 'Yellow'
   } elseif ($s) { Say "  $s" 'DarkGray' }
 }
-if (-not $onBox.Count) { Die "No backups on the VPS at $Remote. Has Install-Backup.ps1 been run, and has the task fired yet?" }
+if (-not $onBox.Count) { Die "No encrypted backups on the VPS at $Remote. Has Install-Backup.ps1 been run, and has the task fired yet?" }
 Say ("  {0} backup(s)" -f $onBox.Count)
 
 $want = @()
+$ok = Get-Checked
 foreach ($b in ($onBox | Sort-Object Name)) {
   $local = Join-Path $To $b.Name
   # Matched on size, not just on the name. A copy that was interrupted halfway
   # is the one thing worse than no copy, because it looks like a copy.
   if (-not $All -and (Test-Path -LiteralPath $local) -and (Get-Item $local).Length -eq $b.Length) {
-    Say ("  have    {0}" -f $b.Name) 'DarkGray'
+    if ($ok[$b.Name] -eq $b.Length) { Say ("  have    {0}" -f $b.Name) 'DarkGray' }
+    else { Say ("  have    {0}, not checked yet" -f $b.Name) 'Yellow' }
     continue
   }
   $want += $b
 }
-if (-not $want.Count) {
+# Every copy here by the box's name that has not opened yet, on the VPS or
+# not (WHICH ONES WERE CHECKED above): this run checks them with what it
+# brings down, unless it brings them down again.
+$wanted = @{}
+foreach ($b in $want) { $wanted[$b.Name] = $true }
+$unchecked = @(Get-ChildItem -LiteralPath $To -File -EA SilentlyContinue |
+               Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip\.enc$' -and $ok[$_.Name] -ne $_.Length -and -not $wanted[$_.Name] } |
+               ForEach-Object { $_.FullName })
+if (-not $want.Count -and ($NoVerify -or -not $unchecked.Count)) {
   Head 'Nothing new'
   Say "  Everything on the box is already in $To" 'Green'
   Prune
@@ -323,53 +385,70 @@ if (-not $want.Count) {
   exit 0
 }
 
-Head ("Copying {0}" -f $want.Count)
+if ($want.Count) { Head ("Copying {0}" -f $want.Count) }
 $got = @()
 # Counted so an unattended run ends non-zero, which is what the task
 # scheduler shows as its last result.
 $failed = 0
 foreach ($b in $want) {
-  Invoke-ThornswoodNative { & scp @ssh "${target}:$Remote/$($b.Name)" (Join-Path $To $b.Name) }
-  if ($LASTEXITCODE -ne 0) { Say ("  FAILED  " + $b.Name) 'Red'; $failed++; continue }
+  # Copied to a name of its own, outside the backup pattern, and given the
+  # backup's name only once it is whole (WHICH ONES WERE CHECKED above).
   $local = Join-Path $To $b.Name
-  $len = (Get-Item $local).Length
-  if ($len -ne $b.Length) {
-    Say ("  SHORT   {0}  got {1} of {2} bytes" -f $b.Name, $len, $b.Length) 'Red'
-    Set-Aside $local
+  $part = $local + '.partial'
+  Invoke-ThornswoodNative { & scp @ssh "${target}:$Remote/$($b.Name)" $part }
+  $code = $LASTEXITCODE
+  if ($code -ne 0) {
+    Say ("  FAILED  {0}  scp ended with exit {1}" -f $b.Name, $code) 'Red'
+    if (Test-Path -LiteralPath $part) { Set-Aside $part $local }
     $failed++
     continue
   }
+  $len = (Get-Item -LiteralPath $part).Length
+  if ($len -ne $b.Length) {
+    Say ("  SHORT   {0}  got {1} of {2} bytes" -f $b.Name, $len, $b.Length) 'Red'
+    Set-Aside $part $local
+    $failed++
+    continue
+  }
+  # A copy of the same name that opened before is not this one (-All, or a
+  # copy here at another size), so its line goes before the name is taken.
+  $was = Get-Checked
+  if ($was.ContainsKey($b.Name)) { $was.Remove($b.Name); Save-Checked $was }
+  Move-Item -LiteralPath $part -Destination $local -Force
   Say ("  {0}  {1} MB" -f $b.Name, [math]::Round($len / 1MB, 2)) 'Green'
   $got += $local
 }
+# What is checked: what this run brought down, and every copy here that
+# had not opened yet.
+$check = @($got) + @($unchecked)
 
-if ($NoVerify -or -not $got.Count) {
+if ($NoVerify -or -not $check.Count) {
   Write-Host ''
-  if ($NoVerify -and $got.Count) { Say ("  -NoVerify: {0} copied and NOT checked, so the box was not told of them" -f $got.Count) 'Yellow' }
+  if ($NoVerify -and $got.Count) { Say ("  -NoVerify: {0} copied and NOT checked, so the box is not told of them, and the next run that checks opens them" -f $got.Count) 'Yellow' }
   Prune
-  if (-not $NoVerify) { Send-OffBoxMark }
+  Send-OffBoxMark
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   if ($failed -or $script:pruneFailed -or $script:markFailed) { exit 1 }
   exit 0
 }
 
-Head ("Checking every one opens ({0})" -f $got.Count)
+Head ("Checking every one opens ({0})" -f $check.Count)
 # Copying a file proves the bytes moved. It does not prove the backup is a
 # backup, and that is the failure worth catching: the two that existed before
 # any of this were both readable and both had no characters in them. Every
-# file this run brought down is checked, in name order, not only the newest
-# (#2200): a newest-only check proves nothing about the rest.
+# file this run brought down is checked, and every one here that had not
+# opened yet (#4844), in name order, not only the newest (#2200): a
+# newest-only check proves nothing about the rest.
 $restore = Join-Path $Here 'Restore-Backup.ps1'
-$checked = $false
 if (-not (Test-Path -LiteralPath $restore)) {
-  Say ("  NOT CHECKED  Restore-Backup.ps1 is not next to this script, so none of the {0} could be opened." -f $got.Count) 'Red'
+  Say ("  NOT CHECKED  Restore-Backup.ps1 is not next to this script, so none of the {0} could be opened." -f $check.Count) 'Red'
   $failed++
 } elseif (-not (Test-Path -LiteralPath $KeyFile)) {
-  Say ("  NOT CHECKED  No passphrase at {0}, so none of the {1} could be opened. Pass -KeyFile, or -NoVerify to only copy." -f $KeyFile, $got.Count) 'Red'
+  Say ("  NOT CHECKED  No passphrase at {0}, so none of the {1} could be opened. Pass -KeyFile, or -NoVerify to only copy." -f $KeyFile, $check.Count) 'Red'
   $failed++
 } else {
-  $checked = $true
-  foreach ($one in ($got | Sort-Object)) {
+  $ok = Get-Checked
+  foreach ($one in ($check | Sort-Object)) {
     $leaf = Split-Path -Leaf $one
     $global:LASTEXITCODE = 0
     try { & $restore -Backup $one -KeyFile $KeyFile -CheckOnly -NoPause; $code = $LASTEXITCODE }
@@ -380,14 +459,15 @@ if (-not (Test-Path -LiteralPath $restore)) {
       $failed++
     } else {
       Say ("  OK      {0}  opens and its signature is good" -f $leaf) 'Green'
+      $ok[$leaf] = (Get-Item -LiteralPath $one).Length
     }
   }
+  Save-Checked $ok
 }
 
 Prune
-# A failed one was set aside out of the backup pattern, so the newest here is
-# one that opened. Unchecked copies are not told about.
-if ($checked) { Send-OffBoxMark } else { Say '  the box was not told of these, because none of them was opened' 'Yellow' }
+# The newest copy here that opened, never one nobody opened (#4844).
+Send-OffBoxMark
 Write-Host ''
 Say "  They are in $To" 'DarkGray'
 Say '  Restoring one for real is RESTORING.md in the ops repo.' 'DarkGray'

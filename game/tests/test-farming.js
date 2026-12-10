@@ -40,6 +40,15 @@ function log() { /* quiet */ }
 
 var mp = {
   makeProperty: function () { },
+  // A form by its plugin (#6245): the reverse of idOf above.
+  getDescFromId: function (id) {
+    for (var d in ids) { if (ids[d] === id) { return d; } }
+    return (id >>> 0).toString(16) + ':Skyrim.esm';
+  },
+  getIdFromDesc: function (desc) {
+    if (Object.prototype.hasOwnProperty.call(ids, desc)) { return ids[desc]; }
+    return parseInt(String(desc), 16) || 0;
+  },
   get: function (id, key) {
     if (Object.prototype.hasOwnProperty.call(actors, id)) {
       var a = actors[id];
@@ -138,7 +147,7 @@ process.on('exit', function () {
   try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { }
 });
 
-eval(cropCode + '\n' + farmCode);
+eval(require('../../tests/fixtures/form-desc-helpers') + cropCode + '\n' + farmCode);
 var F = globalThis.__thornswoodFarming;
 
 // ------------------------------------------------------------- the fixtures --
@@ -418,6 +427,33 @@ ripeMaster(505);
 check('and 3 the rest', F.activate(120, 505, CABBAGE), 'You bring in 3 Cabbage. Winter gives less.');
 delete globalThis.__thornswoodSeasonUnit;
 delete globalThis.__thornswoodSeason;
+
+// 9. What a plot looks like is the server's, for everybody (#7472). Skyrim
+//    takes no E on a plant it holds picked, so an emptied plot stays full and
+//    E on it sows it; a sown plot shows picked until it is ripe, and the list
+//    of plots shown picked outlives a restart in the claims file.
+objects = {}; actors = {};
+addActor(130, 51, 'Ingrid', 'farmer', 0, CELL, [FAR * 3, 0, 0]);
+addPlot(700, CABBAGE, CELL, [FAR * 3 + 50, 0, 0]);
+check('a standing crop brought in', F.activate(130, 700, CABBAGE), 'You bring in the Cabbage that was standing here');
+check('the emptied plot is not shown picked, so E still reaches it',
+      objects[700].props.isHarvested === true, 'false');
+check('E on the emptied plot sows it', F.activate(130, 700, CABBAGE), 'You sow the Cabbage.');
+check('the sown plot shows picked, for everybody', objects[700].props.isHarvested, 'true');
+var file = JSON.parse(fs.readFileSync(path.join(work, 'private', 'farm-claims.json'), 'utf8'));
+check('the plot shown picked is written down for after a restart',
+      !!(file.showing && file.showing['2bc:Skyrim.esm']), 'true');
+F.lookAgain();
+check('still growing, it stays picked', objects[700].props.isHarvested, 'true');
+objects[700].props.thornswoodPlot.at = Date.now() - 60 * 60000;
+F.lookAgain();
+check('ripe, it comes back full', objects[700].props.isHarvested, 'false');
+file = JSON.parse(fs.readFileSync(path.join(work, 'private', 'farm-claims.json'), 'utf8'));
+check('and it is no longer on the list', !!(file.showing && file.showing['2bc:Skyrim.esm']), 'false');
+check('the ripe plot brings in', F.activate(130, 700, CABBAGE), 'You bring in');
+check('the plot it emptied stays full', objects[700].props.isHarvested, 'false');
+check("a crop is the farming block's to show (answerFlora leaves it)", F.ownsLook(CABBAGE), 'true');
+check('a mountain flower is not', F.ownsLook('77e1c:Skyrim.esm'), 'false');
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

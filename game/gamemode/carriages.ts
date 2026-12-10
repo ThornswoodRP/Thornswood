@@ -9,7 +9,7 @@
   only the crossing between the mainland and Solstheim, the Northern Maiden
   between Windhelm and Raven Rock (Patrick, 4 Oct, on #1394). The fare
   goes into the drop box of the hold the stop you leave from is in, as real
-  gold, by itself (Patrick, 12 Oct, #2298: boxFare, in the property block);
+  gold, by itself (Patrick, 12 Oct, #2298: payFare and landFare, in the property block, through packFirst since #5908);
   until then it was only counted on that hold's ledger. A pack that is
   short does not move and loses nothing. Fast travel stays off: nothing here
   offers the map, and there is no word that skips the driver.
@@ -108,31 +108,40 @@
     // The carriage, one in every hold.
     { key: 'carriage:whiterun', line: 'carriage', name: 'Whiterun', hold: 'whiterun', driver: 'Bjorlam',
       ref: 'bbf6d:CFTO.esp', base: '6ae98:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [17527.8, -12395.6, -4753.2], rot: 108.9 },
+      pos: [17527.8, -12395.6, -4753.2], rot: 108.9,
+      seat: { ref: 'bbf6a:CFTO.esp', pos: [17740, -12438.1, -4740.5], rot: [0, 0, 188.1] } },
     { key: 'carriage:solitude', line: 'carriage', name: 'Solitude', hold: 'solitude', driver: 'Thaer',
       ref: 'bbf76:CFTO.esp', base: '6ae97:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-73260.4, 99388.7, -10910], rot: 60 },
+      pos: [-73260.4, 99388.7, -10910], rot: 60,
+      seat: { ref: 'bbf79:CFTO.esp', pos: [-73113, 99517.6, -10895.2], rot: [359, 359, 142.6] } },
     { key: 'carriage:windhelm', line: 'carriage', name: 'Windhelm', hold: 'windhelm', driver: 'Alfarinn',
       ref: 'bbf6e:CFTO.esp', base: '6ae99:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [136396.2, 25084.2, -12805.3], rot: 199.6 },
+      pos: [136396.2, 25084.2, -12805.3], rot: 199.6,
+      seat: { ref: 'bbf70:CFTO.esp', pos: [136433.5, 24821.5, -12811.1], rot: [0, -2.9, 263.6] } },
     { key: 'carriage:riften', line: 'carriage', name: 'Riften', hold: 'riften', driver: 'Sigaar',
       ref: 'bbf7f:CFTO.esp', base: '6ae96:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [173633.8, -91556.8, 11131.7], rot: 319.9 },
+      pos: [173633.8, -91556.8, 11131.7], rot: 319.9,
+      seat: { ref: 'bbf7a:CFTO.esp', pos: [173572.1, -91340.1, 11119.7], rot: [0, 0, 85.9] } },
     { key: 'carriage:markarth', line: 'carriage', name: 'Markarth', hold: 'markarth', driver: 'Kibell',
       ref: '9d8bf:CFTO.esp', base: '6ae95:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-169393.6, 4767.4, -4098.1], rot: 0 },
+      pos: [-169393.6, 4767.4, -4098.1], rot: 0,
+      seat: { ref: '9d8bc:CFTO.esp', pos: [-169460, 4979.4, -4100.7], rot: [0, 0, 79.9] } },
     { key: 'carriage:falkreath', line: 'carriage', name: 'Falkreath', hold: 'falkreath', driver: 'Tulinn',
       ref: 'bbf90:CFTO.esp', base: 'bbf8f:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-34633, -90053, -2987.1], rot: 177.6 },
+      pos: [-34633, -90053, -2987.1], rot: 177.6,
+      seat: { ref: 'bbf81:CFTO.esp', pos: [-34690.6, -90293.9, -2963.7], rot: [1, 352, 256.9] } },
     { key: 'carriage:morthal', line: 'carriage', name: 'Morthal', hold: 'morthal', driver: 'Wilhod',
       ref: 'bbf8e:CFTO.esp', base: 'bbf8c:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-39903.4, 71131.3, -13872], rot: 0 },
+      pos: [-39903.4, 71131.3, -13872], rot: 0,
+      seat: { ref: 'bbf89:CFTO.esp', pos: [-39850.9, 71335.3, -13869.3], rot: [358, 0.5, 97.4] } },
     { key: 'carriage:dawnstar', line: 'carriage', name: 'Dawnstar', hold: 'dawnstar', driver: 'Berud',
       ref: 'bbf91:CFTO.esp', base: 'bbf8d:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [26606.7, 100962.1, -13255.7], rot: 97.4 },
+      pos: [26606.7, 100962.1, -13255.7], rot: 97.4,
+      seat: { ref: 'bbf83:CFTO.esp', pos: [26847.4, 100992.5, -13252.2], rot: [0, 0, 178.4] } },
     { key: 'carriage:winterhold', line: 'carriage', name: 'Winterhold', hold: 'winterhold', driver: 'Thors',
       ref: '1c355d:CFTO.esp', base: '1be45a:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [110568, 99564.5, -9024], rot: 54.4 },
+      pos: [110568, 99564.5, -9024], rot: 54.4,
+      seat: { ref: '1aa04f:CFTO.esp', pos: [110468, 99542.5, -9024], rot: [0, 0, 142] } },
     // The North Coast ferry. Dragon Bridge is the fix's ferryman on the Karth.
     { key: 'coast:solitudelighthouse', line: 'coast', name: 'Solitude Lighthouse', hold: 'solitude', driver: 'Perius',
       ref: '14c5b:CFTO.esp', base: '14c5a:CFTO.esp', world: '3c:Skyrim.esm',
@@ -274,6 +283,54 @@
       pos: [21277.0, 91639.9, 305.2], rot: 114.6 }
   ];
 
+  /*
+    THE DRIVER SITS ON HIS CARRIAGE, WHERE EACH GAME SITS HIM (#6620). Read
+    out of the plugins and the game's archive on 7 Dec 2026 (Thornswood-Ops
+    issues/6620.md, issues/6620-read-driver-seats.js): every coach driver CFTO
+    places has one AI package, Skyrim's CartDriverOnCart, whose target is the
+    driver's own linked reference (PTDA type 3), and that reference is the
+    CartFurnitureDriver seat of his carriage, 100 to 265 units from where he
+    is placed. So each game sits him on that seat. Until this the server took
+    him as a walker at his placed spot and moved him there with translateTo,
+    which carries a sitting actor along in his seat's pose: he sat on the air
+    beside the carriage, and walked about it sitting. Now the server holds him
+    where the seat puts him, and never walks him, so the game and the server
+    say the same place.
+
+    seat is the seat's placement as its winning plugin has it (rot in
+    degrees, as the editor shows it). Where it puts a sitting actor is the
+    seat model's one furniture marker, CartFurnDriver01.nif's
+    BSFurnitureMarkerNode: 132.35 straight up, heading 0, a sitting entry.
+    The marker turns with the seat, the same turn modelPointAt in
+    scripts/dev/Build-FireTable.js takes a model point out into the world by
+    (the pinned CommonLib's NiMatrix3::SetEulerAnglesXYZ).
+  */
+  var CART_DRIVER_SITS = [0, 0, 132.35];
+
+  function modelPointAt(pos, rotDegrees, at) {
+    var r = rotDegrees.map(function (d) { return d * Math.PI / 180; });
+    var sx = Math.sin(r[0]), cx = Math.cos(r[0]);
+    var sy = Math.sin(r[1]), cy = Math.cos(r[1]);
+    var sz = Math.sin(r[2]), cz = Math.cos(r[2]);
+    var u = [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz];
+    var v = [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz];
+    var n = [-sy, sx * cy, cx * cy];
+    return [0, 1, 2].map(function (k) {
+      return pos[k] + at[0] * u[k] + at[1] * v[k] + at[2] * n[k];
+    });
+  }
+
+  /* Each seated driver's reference, and where and which way he sits. */
+  var DRIVER_SEATS = {};
+  RIDE_STOPS.forEach(function (stop) {
+    if (!stop.seat) { return; }
+    DRIVER_SEATS[stop.ref] = {
+      seat: stop.seat.ref, world: stop.world,
+      pos: modelPointAt(stop.seat.pos, stop.seat.rot, CART_DRIVER_SITS),
+      rot: [0, 0, stop.seat.rot[2]]
+    };
+  });
+
   var HOLD_NAMES = {
     whiterun: 'Whiterun', solitude: 'Solitude', riften: 'Riften', markarth: 'Markarth',
     windhelm: 'Windhelm', falkreath: 'Falkreath', morthal: 'Morthal', dawnstar: 'Dawnstar',
@@ -347,15 +404,39 @@
   */
   var pressedBy = {};
 
+  /*
+    WHAT A PRESS FOUND IS SAID (#4581). Every press on a driver that people
+    made from 15 to 27 November reached this server as /ride e with the
+    driver's own id (Read-RideLines, the chat logs), and not one opened the
+    panel, while the server said nothing about any of them. So each press
+    says here which of the three ways it went, with what decided it: the
+    base the server read for that id when it is no driver's, where both
+    stood when he was out of reach, and the stop when his panel was sent.
+    One line a press, and a press is somebody's E.
+  */
+  function pressSaid(driverId, actorId, what) {
+    plog('E on ' + (Number(driverId) >>> 0).toString(16) + ' by ' + (Number(actorId) >>> 0).toString(16) + ': ' + what);
+  }
+
+  function placeSaid(p) {
+    return p ? p.cell + ' ' + p.pos.map(Math.round).join(',') : 'nowhere the server can read';
+  }
+
   function pressDriver(actorId, driverId) {
-    var base = '';
-    try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; }
+    var base = '', why = '';
+    try { base = String(mp.get(driverId, 'baseDesc') || ''); } catch (e) { base = ''; why = String(e && e.message || e); }
     var stop = stopByBase(base);
-    if (!stop) { return null; }
+    if (!stop) {
+      pressSaid(driverId, actorId, 'no driver, its base is ' + (base || 'unreadable' + (why ? ' (' + why + ')' : '')));
+      return null;
+    }
     var me = placeOf(actorId), them = placeOf(driverId);
     if (!me || !them || me.cell !== them.cell || apart(me.pos, them.pos) > RIDE_REACH) {
+      pressSaid(driverId, actorId, stop.driver + ' at ' + stop.key + ' is out of reach: the person at ' + placeSaid(me) +
+                ', the driver at ' + placeSaid(them) + (me && them && me.cell === them.cell ? ', ' + Math.round(apart(me.pos, them.pos)) + ' apart' : ''));
       return { stop: stop, far: true };
     }
+    pressSaid(driverId, actorId, stop.driver + ' at ' + stop.key + ', ' + Math.round(apart(me.pos, them.pos)) + ' apart: the panel is sent');
     pressedBy[actorId] = { stop: stop.key, driver: driverId, at: Date.now() };
     return { stop: stop, far: false };
   }
@@ -474,8 +555,8 @@
     }
   }
 
-  /* Whether the pack can pay, by the same test takeGold makes: one stack of
-     coin with the whole fare in it. Read only. */
+  /* Whether the pack can pay, by the same test the fare's goldCut makes: one
+     stack of coin with the whole fare in it. Read only. */
   function canPay(actorId, amount) {
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
@@ -534,12 +615,12 @@
     if (!to) { return answer('No ride to ' + wanted + ' from here.', from); }
     var price = fare(from, to);
     // Never 0 or less: destinations() offers only rides with a fare, and an
-    // amount below 1 would make takeGold add rather than take.
+    // amount below 1 is no fare at all.
     if (!(price > 0)) { return answer('No ride to ' + wanted + ' from here.', from); }
     var prop = g.__thornswoodProperty;
-    if (!prop || typeof prop.takeGold !== 'function' || typeof prop.boxFare !== 'function') {
+    if (!prop || typeof prop.payFare !== 'function') {
       plog('a ride was asked for and the hold ledger is not loaded');
-      return answer('The hold\'s ledger is not running on this server, so nobody rides. Say so in the dev channel.', from);
+      return answer('The hold\'s ledger is not running on this server, so nobody rides. Tell staff with /helpme.', from);
     }
     var rider = riderCheck(actorId, profileId);
     if (rider.line) { return answer(rider.line, from); }
@@ -551,31 +632,34 @@
     if (current.line) { return answer(current.line, from); }
     /*
       THE MOVE, THEN THE FARE, so a move the server could not make costs
-      nothing and no coin ever has to go back into a pack. The pack was read a
-      line ago and nothing between here and there touches it, so takeGold
-      finds what canPay found. If writing the pack fails all the same, there
-      is no fare and so no ride: they go back to the stop they left.
+      nothing and no coin ever has to go back into a pack. The fare comes
+      out through the property block's packFirst (#5908): the pack and its
+      debit marker are written together, and the gold goes into the hold's
+      box only once the pack is saved without it, so a server that stops
+      in between never leaves it in both. A fare that is refused (the pack
+      is still being saved, or is busy) is no ride: they go back to the stop
+      they left.
     */
     try {
       moveTo(actorId, to);
     } catch (e) {
       plog('profile', profileId, 'could not be moved from', from.key, 'to', to.key + ':', e);
-      return answer('The ride did not go, and nothing was taken. Say so in the dev channel.', from);
+      return answer('The ride did not go, and nothing was taken. Tell staff with /helpme.', from);
     }
-    if (!prop.takeGold(actorId, price)) {
-      try { moveTo(actorId, from); } catch (e2) { }
+    var what = RIDE_LINES[from.line].what;
+    var paid = prop.payFare(actorId, from.hold, price, from.name + ' to ' + to.name + ' by ' + what +
+                            ', profile ' + profileId);
+    if (!paid || paid.why) {
+      try { moveTo(actorId, from); } catch (e2) {
+        plog('profile', profileId, 'could not be put back at', from.key + ':', e2);
+      }
       plog('profile', profileId, 'rode from', from.key, 'to', to.key,
            'and the fare could not be taken, so they were put back');
-      return answer('The fare could not be taken, so the ride did not go. Nothing was taken.', from);
+      return answer(((paid && paid.why) || 'The fare could not be taken.') + ' The ride did not go.', from);
     }
     delete pressedBy[actorId];
-    var what = RIDE_LINES[from.line].what;
-    if (!prop.boxFare(from.hold, price, from.name + ' to ' + to.name + ' by ' + what +
-                      ', profile ' + profileId)) {
-      plog('profile', profileId, 'paid', price, 'at', from.key, 'and', from.hold, 'has no drop box for it');
-    }
     plog('profile', profileId, 'rode', what, 'from', from.name, 'to', to.name, 'for', price,
-         'gold, into', from.hold + '\'s drop box');
+         'gold, into', from.hold + '\'s drop box once the pack is saved');
     return answer('You pay the ' + price + ' gold fare and ride to ' + to.name + '.', from, true);
   }
 
@@ -614,7 +698,7 @@
   g.__thornswoodCarriages = {
     STOPS: RIDE_STOPS, LINES: RIDE_LINES, REACH: RIDE_REACH, SOLSTHEIM: SOLSTHEIM,
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
-    FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY,
+    FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
     stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command
   };

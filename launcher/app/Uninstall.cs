@@ -150,7 +150,7 @@ namespace Thornswood
         /// folder in Profile, left the rest of Profile on the PC untouched,
         /// the Discord sign-in among it.
         /// </summary>
-        static void DeleteTree(string dir)
+        internal static void DeleteTree(string dir)
         {
             foreach (string sub in Directory.GetDirectories(dir))
             {

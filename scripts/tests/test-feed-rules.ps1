@@ -21,9 +21,10 @@
     and where Repair-Manifest looks for applied.txt when it is not given one,
       which is the install Publish-Update.ps1's Find-Root finds rather than
       C:\Thornswood every time.
-  When the releases clone is on this machine, a COPY of its version.json is
+  When this machine has received the live feed (Where.ps1 Releases, the
+  working copy of the feed store, #907), a COPY of its version.json is
   repaired too, to measure what the repair would do to the live feed. The
-  clone and the live applied.txt are never written.
+  working copy and the live applied.txt are never written.
 
   Never connects to anything.
 #>

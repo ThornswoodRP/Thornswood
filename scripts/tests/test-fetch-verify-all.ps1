@@ -23,6 +23,18 @@
     - the box is told the newest copy that opened, into offbox.txt in the
       watchdog's folder (#2755); never one nobody opened, and a box that
       does not take it fails the run
+    - a plain thornswood-<stamp>.zip on the VPS has no signature, so it is
+      named as not encrypted and never brought down, checked, kept or told
+      to the box, even when it is the newest (#4841); one already here from
+      before is not told to the box either, and a VPS with only plain ones
+      has no backups
+    - the box is told only a copy that opened (#4844): one a -NoVerify run
+      brought down is not told, though it is the newest, until a later run
+      that checks opens it (and that run checks it with nothing new to
+      bring down); -All brings every copy down again and none counts as
+      opened until it is checked again; and a scp that fails part way
+      leaves its part set aside out of the backup pattern, never under the
+      backup's name, with nothing left as .partial
 
   Runs under Windows PowerShell 5.1 and PowerShell 7. No network, no VPS,
   nothing outside a scratch folder under the temp folder.
@@ -51,7 +63,8 @@ $null = New-Item -ItemType Directory -Force -Path $bin
 # The fake ssh prints the listing in FAKE_LIST, or, asked to write
 # offbox.txt, writes the name it was given into FAKE_MARK and says MARKED
 # (nothing at all when FAKE_MARK_REFUSE is set); the fake scp copies from
-# FAKE_SRC, and copies only FAKE_SHORT_BYTES bytes of the file FAKE_SHORT.
+# FAKE_SRC, and copies only FAKE_SHORT_BYTES bytes of the file FAKE_SHORT;
+# of the file FAKE_CUT it writes half and then ends 1, as a scp cut off does.
 # Both are node, not PowerShell (#3168): the ten runs start them 35 times,
 # and a PowerShell start costs the box about ten times a node start.
 $node = (Get-Command node -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1)
@@ -60,7 +73,9 @@ $node = $node.Source
 Set-Content -LiteralPath (Join-Path $bin 'ssh.js') -Encoding ASCII -Value @'
 const fs = require('fs');
 const cmd = String(process.argv[process.argv.length - 1]);
-const said = Buffer.from(cmd.slice(cmd.lastIndexOf(' ') + 1), 'base64').toString('utf16le');
+// The script is the word after -EncodedCommand (#7674: -OutputFormat Text follows it).
+const enc = /-EncodedCommand (\S+)/.exec(cmd);
+const said = enc ? Buffer.from(enc[1], 'base64').toString('utf16le') : '';
 const m = /offbox\.txt' -Value '([^']+)'/.exec(said);
 if (m) {
   if (process.env.FAKE_MARK_REFUSE) { process.exitCode = 1; return; }
@@ -91,6 +106,7 @@ const from = path.join(process.env.FAKE_SRC, name);
 if (!fs.existsSync(from)) { process.exitCode = 1; return; }
 let b = fs.readFileSync(from);
 if (process.env.FAKE_SHORT === name) { b = b.subarray(0, parseInt(process.env.FAKE_SHORT_BYTES, 10)); }
+if (process.env.FAKE_CUT === name) { fs.writeFileSync(dst, b.subarray(0, Math.floor(b.length / 2))); process.exitCode = 1; return; }
 fs.writeFileSync(dst, b);
 '@
 Put-Launcher 'scp'
@@ -116,6 +132,7 @@ function Scene([hashtable]$files, [switch]$NoRestore, [switch]$NoKey, [string[]]
     $null = New-Item -ItemType Directory -Force -Path $scripts, $src, $to
     Copy-Item -LiteralPath (Join-Path $Vps 'Fetch-Backups.ps1') -Destination $scripts
     Copy-Item -LiteralPath (Join-Path $Vps 'Vps.ps1') -Destination $scripts
+    Copy-Item -LiteralPath (Join-Path $Vps 'Send-Script.ps1') -Destination $scripts
     $vj = Join-Path $Vps 'vps.json'
     if (Test-Path -LiteralPath $vj) { Copy-Item -LiteralPath $vj -Destination $scripts }
     if (-not $NoRestore) { Set-Content -LiteralPath (Join-Path $scripts 'Restore-Backup.ps1') -Value $fakeRestore -Encoding UTF8 }
@@ -146,6 +163,7 @@ function Scene([hashtable]$files, [switch]$NoRestore, [switch]$NoKey, [string[]]
 
 $old = 'thornswood-20261009-031500.zip.enc'
 $new = 'thornswood-20261010-031500.zip.enc'
+$plain = 'thornswood-20261011-031500.zip'
 
 try {
     $r = Scene @{ $old = 'BAD older'; $new = 'good newest' }
@@ -196,7 +214,50 @@ try {
     Yes "a short copy fails the run and is set aside, not kept as a backup (exit $($r.Code))" (
         $r.Code -ne 0 -and $r.Out -match 'SHORT' -and ($r.Left -notcontains $old) -and
         @($r.Left | Where-Object { $_ -like "$old.failed-*" }).Count -eq 1 -and $r.Checked -notcontains $old)
+
+    # #4841: a plain zip, newest by name, beside an encrypted one.
+    $r = Scene @{ $old = 'good'; $plain = 'plain, unsigned' }
+    Yes "a plain zip on the VPS is named as not encrypted, and the run passes (exit $($r.Code))" (
+        $r.Code -eq 0 -and $r.Out -match ('NOT ENCRYPTED\s+' + [regex]::Escape($plain)))
+    Yes '  it is not brought down or checked' (($r.Left -notcontains $plain) -and ($r.Checked -notcontains $plain) -and $r.Checked -contains $old)
+    Yes '  never called good, and the box is told the encrypted one though the plain one is newer' (
+        $r.Out -notmatch ('OK\s+' + [regex]::Escape($plain)) -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $old)
+    $keep = $r.To
+    [IO.File]::WriteAllText((Join-Path $keep $plain), 'brought down before')
+    $r = Scene @{ $old = 'good' } -Keep $keep
+    Yes "one already here from before is not told to the box as the newest (exit $($r.Code))" ($r.Code -eq 0 -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $old)
+    $r = Scene @{ $plain = 'plain, unsigned' }
+    Yes "a VPS with only plain zips has no backups, and says so (exit $($r.Code))" ($r.Code -ne 0 -and $r.Out -match 'No encrypted backups' -and $r.Checked.Count -eq 0)
+
+    # #4844: only a copy that opened is told to the box.
+    $r = Scene @{ $old = 'good' }
+    $keep = $r.To
+    $r = Scene @{ $old = 'good'; $new = 'good, newer' } -Keep $keep -More @('-NoVerify')
+    Yes "a -NoVerify copy is not told to the box though it is the newest (exit $($r.Code))" (
+        $r.Code -eq 0 -and $r.Left -contains $new -and $r.Checked.Count -eq 0 -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $old)
+    $r = Scene @{ $old = 'good'; $new = 'good, newer' } -Keep $keep
+    Yes "the next run that checks opens it, with nothing new to bring down (exit $($r.Code))" (
+        $r.Code -eq 0 -and (@($r.Checked) -join ',') -eq $new -and $r.Out -match ([regex]::Escape($new) + ', not checked yet'))
+    Yes '  and then tells the box it' ($r.Mark.Count -eq 2 -and $r.Mark[1] -eq $new)
+    $r = Scene @{ $old = 'good'; $new = 'good, newer' } -Keep $keep
+    Yes "  a run after that checks neither again, and still tells the box it (exit $($r.Code))" ($r.Code -eq 0 -and $r.Checked.Count -eq 0 -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $new)
+    $r = Scene @{ $old = 'good'; $new = 'good, newer' } -Keep $keep -More @('-All', '-NoVerify')
+    Yes "-All brings both down again, and neither counts as opened until it is checked again (exit $($r.Code))" (
+        $r.Code -eq 0 -and $r.Checked.Count -eq 0 -and $r.Mark.Count -eq 0 -and $r.Out -match 'box was not told')
+
+    $r = Scene @{ $old = 'good' }
+    $keep = $r.To
+    $env:FAKE_CUT = $new
+    $r = Scene @{ $old = 'good'; $new = 'good, newer, cut off' } -Keep $keep
+    $env:FAKE_CUT = ''
+    Yes "a scp that fails part way fails the run, naming its exit (exit $($r.Code))" ($r.Code -ne 0 -and $r.Out -match ('FAILED\s+' + [regex]::Escape($new) + '\s+scp ended with exit 1'))
+    Yes '  its part is set aside out of the backup pattern, never under the backup''s name' (
+        ($r.Left -notcontains $new) -and @($r.Left | Where-Object { $_ -like "$new.failed-*" }).Count -eq 1 -and @($r.Left | Where-Object { $_ -like '*.partial' }).Count -eq 0)
+    Yes '  it is not checked, and the box is told the copy that opened' ($r.Checked -notcontains $new -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $old)
+    $r = Scene @{ $old = 'good'; $new = 'good, newer' } -Keep $keep
+    Yes "  and the next run brings it down whole, checks it and tells the box it (exit $($r.Code))" ($r.Code -eq 0 -and $r.Checked -contains $new -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $new)
 } finally {
+    $env:FAKE_CUT = ''
     $env:PATH = $oldPath
     Remove-Item -LiteralPath $root -Recurse -Force -EA SilentlyContinue
 }

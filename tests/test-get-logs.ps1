@@ -6,7 +6,8 @@
   Get-Logs.ps1, issue #453 leftover: the rolled generations of every log
   that rolls come down with the current file. door.log does not roll, so it
   stays current-only. The deploy agent's log of each Deployment comes down
-  too (#6149).
+  too (#6149), and what the game server said during it, which the agent
+  keeps in the server's private folder and out of the log it serves (#5268).
 
   And the pull itself (#1605). On 4 Oct every pull under PowerShell 7.6.6
   printed a MetadataError for every log, said "1 lines" for each, and wrote a
@@ -25,6 +26,10 @@
   And the window (#7060): only generations the box wrote in the last -Days
   days come down, and -Match keeps only the lines holding one of its words,
   so a pull fits under what the gate sends back.
+
+  And the folder after a pull (#4477): a copy an earlier pull left of a log
+  this one did not write (not on the box now, a read that failed, outside
+  the window) is taken out and said, so every log left is this pull's.
 
   No ssh and no VPS.
 #>
@@ -152,11 +157,26 @@ Put 'Thornswood-Bot\data\bot.log' 7
 # them that is not one.
 Put 'Thornswood-Server-Dev\data\deploy-7808834094.log' 7
 Put 'Thornswood-Server-Dev\data\deploy-7808834094.after.json' 2
+# What the server said during that Deployment, kept out of the served folder
+# (#5268), and a file beside it that is not one.
+Put 'Thornswood-Server-Dev\private\deploy-7808834094.server.log' 5
+Put 'Thornswood-Server-Dev\private\deleted-characters.json' 1
 New-Item -ItemType Directory -Path (Join-Path $global:standInBox 'Thornswood-Docs') -Force | Out-Null
 
 # Here, from an earlier pull: an older voice.log.1, which the empty one on
 # the box must replace.
 Set-Content -LiteralPath (Join-Path $pulled 'voice.log.1') -Value 'an older voice.log.1' -Encoding UTF8
+# And earlier copies this pull will not write (#4477): site.log, which the
+# box does not have now; server.log.2, whose read fails; server.log.3,
+# outside the window; and the log of a Deployment the box has since
+# dropped. Beside them, files that are not these logs, which must stay.
+foreach ($n in 'site.log', 'server.log.2', 'server.log.3', 'deploy-1111111111.log', 'deploy-1111111111.server.log') {
+    Set-Content -LiteralPath (Join-Path $pulled $n) -Value ('an earlier ' + $n) -Encoding UTF8
+}
+Set-Content -LiteralPath (Join-Path $pulled 'load.csv') -Value 'time,cores' -Encoding UTF8
+Set-Content -LiteralPath (Join-Path $pulled 'server.log.bak') -Value 'kept by hand' -Encoding UTF8
+New-Item -ItemType Directory -Path (Join-Path $pulled 'dev') -Force | Out-Null
+Set-Content -LiteralPath (Join-Path $pulled 'dev\site.log') -Value 'a dev pull' -Encoding UTF8
 
 # The stand-in ssh. It takes the question the script would send the box,
 # moves its C: paths into the stand-in box, and runs it in a PowerShell of
@@ -168,7 +188,7 @@ $global:standInPs = (Get-Process -Id $PID).Path
 $global:standInAsks = New-Object System.Collections.Generic.List[string]
 $global:standInListed = @()
 function global:ssh {
-    $b64 = ([string]$args[-1] -split ' ')[-1]
+    $b64 = [regex]::Match([string]$args[-1], '-EncodedCommand (\S+)').Groups[1].Value
     $remote = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($b64))
     $global:standInAsks.Add($remote)
     # The voice service's /health on the box (#3806): no service runs here,
@@ -220,8 +240,8 @@ try {
     $healthAsks = @($global:standInAsks | Where-Object { $_.Contains('/health') })
     $reads = @($global:standInAsks | Where-Object { $_ -match "Get-Content -LiteralPath '([^']+)'" } | ForEach-Object { [regex]::Match($_, "Get-Content -LiteralPath '([^']+)'").Groups[1].Value })
     Yes 'it asks the box once which files it has' ($listings.Count -eq 1)
-    Yes ('the box names 9 files, and the pull reads those 9, asks voice once and nothing else ({0} asks)' -f $global:standInAsks.Count) (
-        $global:standInListed.Count -eq 9 -and $reads.Count -eq 9 -and $healthAsks.Count -eq 1 -and $global:standInAsks.Count -eq 11)
+    Yes ('the box names 10 files, and the pull reads those 10, asks voice once and nothing else ({0} asks)' -f $global:standInAsks.Count) (
+        $global:standInListed.Count -eq 10 -and $reads.Count -eq 10 -and $healthAsks.Count -eq 1 -and $global:standInAsks.Count -eq 12)
 
     # ---- voice's /health, on the box (#3806) ----
     # Only a caller on the box is told the build, so the detail is read there,
@@ -243,8 +263,11 @@ try {
     Yes 'a rolled generation the box has comes down: server.log.1' (Test-Path -LiteralPath (Pulled 'server.log.1'))
     Yes 'one that rolled away between the question and the read is said as not read' ($words -match '(?m)^\s*server\.log\.2\s+could not be read\. ssh exit 1: .*server\.log\.2')
     Yes 'and nothing is written for it' (-not (Test-Path -LiteralPath (Pulled 'server.log.2')))
+    # The server.log.bak here is the one kept by hand (#4477, below), never
+    # the box's, which is 7 lines.
     Yes 'files beside a log that are not its generations are not read: server.log.bak, server.log.1.old' (
-        -not (Test-Path -LiteralPath (Pulled 'server.log.bak')) -and -not (Test-Path -LiteralPath (Pulled 'server.log.1.old')) -and
+        (Get-Content -LiteralPath (Pulled 'server.log.bak') -Raw).Trim() -eq 'kept by hand' -and
+        -not (Test-Path -LiteralPath (Pulled 'server.log.1.old')) -and
         -not ($reads | Where-Object { $_ -match '\.bak$|\.old$' }))
     Yes 'door.log comes down, and door.log.1 does not, because door.log does not roll' (
         (Test-Path -LiteralPath (Pulled 'door.log')) -and -not (Test-Path -LiteralPath (Pulled 'door.log.1')))
@@ -260,8 +283,25 @@ try {
     Yes 'the deploy agent''s log of a Deployment comes down by its own name (#6149)' (
         (Test-Path -LiteralPath (Pulled 'deploy-7808834094.log')) -and $words -match '(?m)^\s*deploy-7808834094\.log\s+3 lines')
     Yes 'and the file beside it that is not a log does not' (-not (Test-Path -LiteralPath (Pulled 'deploy-7808834094.after.json')))
+    Yes 'what the server said during it comes down from the private folder by its own name (#5268)' (
+        (Test-Path -LiteralPath (Pulled 'deploy-7808834094.server.log')) -and $words -match '(?m)^\s*deploy-7808834094\.server\.log\s+3 lines')
+    Yes 'and the private folder''s other files do not' (-not (Test-Path -LiteralPath (Pulled 'deleted-characters.json')))
     Yes 'a generation last written before the window is not named or read: server.log.3, ten days old (#7060)' (
         -not (Test-Path -LiteralPath (Pulled 'server.log.3')) -and -not ($global:standInListed | Where-Object { $_ -match 'server\.log\.3$' }))
+
+    # ---- nothing from an earlier pull is left beside this one (#4477) ----
+    foreach ($n in 'site.log', 'server.log.2', 'server.log.3', 'deploy-1111111111.log', 'deploy-1111111111.server.log') {
+        Yes ("an earlier pull's $n, not written by this one, is taken out of the folder") (-not (Test-Path -LiteralPath (Pulled $n)))
+        Yes ('and the pull says so') ($words -match ('(?m)^\s*' + [regex]::Escape($n) + "\s+taken out of .*an earlier pull's copy, not read this time"))
+    }
+    $left = @(Get-ChildItem -LiteralPath $pulled -File | ForEach-Object { $_.Name } | Sort-Object)
+    $fresh = @('bot.log', 'deploy-7808834094.log', 'deploy-7808834094.server.log', 'door.log', 'health.json', 'server.log', 'server.log.1', 'thornswood.log', 'voice.log', 'voice.log.1')
+    $other = @('load.csv', 'server.log.bak')
+    Yes ('every log left is one this pull wrote, beside the files that are not these logs (' + ($left -join ', ') + ')') (
+        (($left -join ',') -eq ((@($fresh + $other) | Sort-Object) -join ',')))
+    Yes 'the files that are not these logs are left as they were' (
+        (Get-Content -LiteralPath (Pulled 'load.csv') -Raw).Trim() -eq 'time,cores' -and (Get-Content -LiteralPath (Pulled 'server.log.bak') -Raw).Trim() -eq 'kept by hand')
+    Yes 'and a dev pull''s folder inside it is not touched' ((Get-Content -LiteralPath (Join-Path $pulled 'dev\site.log') -Raw).Trim() -eq 'a dev pull')
 
     # ---- a window of 0 days, and only the lines asked for (#7060) ----
     $picked = Join-Path $work 'picked'

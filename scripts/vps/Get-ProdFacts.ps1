@@ -10,6 +10,8 @@
     services   sshd, ThornswoodBot and the runners: account, start mode, state
     files      sha256 of the live copies Check-ProdParity names (Caddyfile,
                site server.js, voice-server.js)
+    deployed   for each voice folder, the Release name and commit its
+               thornswood-deploy.json says it was deployed from (#6581)
     certs      subject and NotAfter of each certificate Caddy keeps
     versions   file versions of node, caddy, python and sshd
     inboundRules  every enabled inbound Allow firewall rule: Name,
@@ -38,7 +40,10 @@ function ConvertTo-TaskFact($Task) {
         user     = [string]$Task.Principal.UserId
         runLevel = [string]$Task.Principal.RunLevel
         state    = [string]$Task.State
-        triggers = @(@($Task.Triggers) | ForEach-Object { ([string]$_.CimClass.CimClassName) -replace '^MSFT_Task|Trigger$', '' })
+        # A task with no trigger has $null for its triggers, and @($null) is a
+        # list of one, so a pipe over it named one blank trigger (#4822). A
+        # foreach over $null runs no times.
+        triggers = @(foreach ($t in $Task.Triggers) { ([string]$t.CimClass.CimClassName) -replace '^MSFT_Task|Trigger$', '' })
         execute  = if ($act) { [string]$act.Execute } else { '' }
         argsSha256 = if ($act) { Get-ArgHash ([string]$act.Arguments) } else { '' }
     }
@@ -52,6 +57,17 @@ function Get-ConfigBodyHash([string]$Text) {
     $keep = @(($Text -split "\r?\n") | ForEach-Object { $_.TrimEnd() } | Where-Object { $_.Trim() -ne '' -and -not $_.TrimStart().StartsWith('#') })
     $sha = [Security.Cryptography.SHA256]::Create()
     return -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($keep -join "`n"))) | ForEach-Object { $_.ToString('x2') })
+}
+
+# What a deploy record beside a folder says it put there: the Release's name
+# and the full commit, nothing else of the record (#6581). Empty when there is
+# no record, it does not parse, or its commit is not a full commit.
+function Get-DeployedFrom([string]$Path) {
+    $out = [ordered]@{ name = ''; commit = '' }
+    if (-not (Test-Path -LiteralPath $Path)) { return $out }
+    try { $r = [IO.File]::ReadAllText($Path).TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { return $out }
+    if ($r -and [string]$r.commit -match '^[0-9a-f]{40}$') { $out.commit = [string]$r.commit; $out.name = [string]$r.name }
+    return $out
 }
 
 # Key names and value types only. A value never leaves this function.
@@ -87,6 +103,14 @@ function Get-ProdFacts {
     $fileBodies = [ordered]@{}
     foreach ($f in 'C:\Thornswood-Caddy\Caddyfile') {
         $fileBodies[$f] = if (Test-Path -LiteralPath $f) { Get-ConfigBodyHash (Get-Content -LiteralPath $f -Raw) } else { '' }
+    }
+    # The commit each voice folder was deployed from, off the record every
+    # deploy leaves beside it (Artifact.ps1, the deploy agent's Record.cs), so
+    # a file is held to the source it came from (#6581). Only the Release's
+    # name and the commit leave the box.
+    $deployed = [ordered]@{}
+    foreach ($d in 'C:\Thornswood-Voice', 'C:\Thornswood-Voice-Dev') {
+        $deployed[$d] = Get-DeployedFrom (Join-Path $d 'thornswood-deploy.json')
     }
     $certs = @()
     foreach ($root in "$env:SystemRoot\System32\config\systemprofile\AppData\Roaming\Caddy\certificates", 'C:\Thornswood-Caddy\data\caddy\certificates') {
@@ -127,7 +151,7 @@ function Get-ProdFacts {
     $envNames = @([Environment]::GetEnvironmentVariables('Machine').Keys | Where-Object { $_ -like 'THORNSWOOD_*' } | Sort-Object)
     [ordered]@{
         takenUtc = (Get-Date).ToUniversalTime().ToString('o'); host = $env:COMPUTERNAME
-        listeners = $listen; tasks = $tasks; services = $svcs; files = $files; fileBodies = $fileBodies
+        listeners = $listen; tasks = $tasks; services = $svcs; files = $files; fileBodies = $fileBodies; deployed = $deployed
         certs = $certs; versions = $versions; settings = $settings; machineEnvNames = $envNames; inboundRules = $inbound
         firewallProfiles = $fwProfiles; edgeVersion = $edge; edgeInstallBlocked = $edgeBlocked
     }

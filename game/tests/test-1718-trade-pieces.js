@@ -103,6 +103,13 @@ function tradeWorld(company) {
       }
       if (store[id]) { store[id][prop] = value; }
     },
+    // The fork's two-pack write (#5814): both packs, each as set keeps it.
+    setInventoriesTogether: function (a, packA, b, packB) {
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      mp.set(a, 'inventory', packA);
+      mp.set(b, 'inventory', packB);
+      return true;
+    },
     makeProperty: function () { },
     lookupEspmRecordById: function (baseId) {
       const r = RECORDS[baseId];
@@ -113,7 +120,7 @@ function tradeWorld(company) {
   const said = [];
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
-    require('../../tests/fixtures/ordinary-quest-items') + TRADE)(
+    require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + TRADE)(
     require, g, mp, { log: function () { } }, function () { return 1; }, function () { },
     function (n, f) { return f; }, function (id, line) { said.push([id, line]); }, function () { });
   const tr = g.__thornswoodTrade;

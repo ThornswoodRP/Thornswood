@@ -134,9 +134,24 @@ try {
     $i = At $nn 'Read-ThornswoodRecord -Path $PluginRecord -Kind collection-plugins'
     Yes 'New-NexusRevision reads collection-plugins.json through Read-ThornswoodRecord in its light-flag step' ($i -gt 0 -and (At $nn ". (Join-Path `$Here 'RecordShape.ps1')") -gt 0 -and (At $nn ". (Join-Path `$Here 'RecordShape.ps1')") -lt $i)
     Yes '  does not pass over a missing record' (-not $nn.Contains('if (Test-Path -LiteralPath $recordPath)') -and -not $nn.Contains('if (Test-Path -LiteralPath $PluginRecord)'))
-    $j = $nn.IndexOf('-ne $BaseRevision', [Math]::Max($i, 0))
-    Yes '  holds the record''s revision to the revision it starts from' ($i -gt 0 -and $j -gt $i -and $j - $i -lt 700)
-    Yes '  and both before any archive is downloaded for it' ($i -gt 0 -and $j -lt $nn.IndexOf('Get-NexusFileArchive $Game $fid'))
+    # The revision it starts from is the record's: BaseRevision, plus the
+    # Dev collection's offset when it publishes to one (#7210).
+    $j = $nn.IndexOf('-ne $baseRec', [Math]::Max($i, 0))
+    $b = $nn.LastIndexOf('$baseRec = $BaseRevision + $recOffset', [Math]::Max($i, 0))
+    Yes '  holds the record''s revision to the revision it starts from' ($i -gt 0 -and $j -gt $i -and $j - $i -lt 700 -and $b -ge 0 -and $i - $b -lt 300)
+    # The light-flag step opens its archives through Get-EntryArchive (#7519).
+    # Only check this step: -Replicate opens archives before it (#7127).
+    $stepStart = $nn.LastIndexOf('$baseRec = $BaseRevision + $recOffset', [Math]::Max($i, 0))
+    $stepEnd = if ($j -gt 0) { $nn.IndexOf('$got = Get-EntryArchive $e $staged', $j) } else { -1 }
+    $step = if ($stepStart -ge 0 -and $stepEnd -gt $stepStart) { $nn.Substring($stepStart, $stepEnd - $stepStart) } else { '' }
+    $helper = At $nn 'function Get-EntryArchive('
+    $helperEnd = if ($helper -gt 0) { $nn.IndexOf('# -Remove reads', $helper) } else { -1 }
+    $helperText = if ($helperEnd -gt $helper) { $nn.Substring($helper, $helperEnd - $helper) } else { '' }
+    Yes '  and both before the light-flag step opens an archive' (
+        $i -gt $stepStart -and $j -gt $i -and $stepEnd -gt $j -and
+        $step -notmatch 'Get-EntryArchive|Get-NexusFileArchive|Find-NexusCachedArchive' -and
+        $helperText.Contains('Find-NexusCachedArchive $Cache $fid') -and
+        $helperText.Contains('Get-NexusFileArchive $Game $fid $Folder'))
 
     # The builders: one shared helper in Python, the same checks.
     $wbSrc = Src 'scripts\dev\Build-WoodworkingBenches.py'
@@ -179,10 +194,14 @@ try {
         Yes 'the committed collection-plugins.json reads through own_plugins.read_collection_plugins' ($n -match '^\d+$' -and [int]$n -gt 50)
     }
 
-    # The header of CollectionPlugins.ps1 shows the record as it is now.
+    # The header of CollectionPlugins.ps1 shows the record's shape. Its
+    # revision is a placeholder, not a number: each published revision moves
+    # the record's, and a number written by hand went stale at every one
+    # (8 against 11, then 11 against $realRev, #6606).
     $cph = Src 'scripts\deploy\CollectionPlugins.ps1'
     $ex = [regex]::Match($cph, '"revision": (\d+)')
-    Yes "CollectionPlugins.ps1's example names revision $realRev, the one the record is on" ($ex.Success -and [int]$ex.Groups[1].Value -eq $realRev)
+    Yes "CollectionPlugins.ps1's example names no revision by number (the record is on $realRev)" (-not $ex.Success)
+    Yes '  it gives the revision as <n>, and says it is the one the record is on' ($cph.Contains('"revision": <n>') -and $cph -match '<n> is the revision')
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -128,7 +128,12 @@ yes('the panel says what its Close button does, in closeWord', !!P.closeWord);
 yes('and presses it in closeButton, which asks twice', !!P.quit && P.quit.indexOf('function closeButton()') >= 0);
 
 function el() {
-  const e = { textContent: '', className: '', style: { display: '' } };
+  // Confirm says aria-disabled while it is off (#4474), so the stand-in
+  // keeps attributes as the page's elements do.
+  const e = { textContent: '', className: '', style: { display: '' }, attrs: {} };
+  e.setAttribute = function (k, v) { e.attrs[k] = String(v); };
+  e.removeAttribute = function (k) { delete e.attrs[k]; };
+  e.getAttribute = function (k) { return Object.prototype.hasOwnProperty.call(e.attrs, k) ? e.attrs[k] : null; };
   return e;
 }
 
@@ -303,12 +308,17 @@ function frontRig(opts) {
     };
   };
   const body =
+    // The frame line's count of menu asks, which the race handler adds to (#4478).
+    'let menuAsks = 0;\n' +
     F.iniNumber + '\n' + (F.keyName || 'function keyName(c) { return "#" + c; }\n') + '\n' +
     F.raceMenuOpen + '\n' +
-    // The code before the change has none of these; the race watcher there
-    // does not read closingGame, so it is only declared when the block is.
+    // The race watcher first, as the plugin registers it: the close key line
+    // reads the answer it keeps (#4478). The code before the change has none
+    // of the close key block; the race watcher there does not read
+    // closingGame, so it is only declared when the block is.
+    F.race + '\n' +
     (F.closeKey || '') + '\n' + (F.closeGame || '') + '\n' + (F.creatingFrom || '') + '\n' +
-    F.race + '\n' + F.messages + '\n';
+    F.messages + '\n';
   new Function('sp', 'T', 'Date', 'ini', 'log', 'say', 'guard', 'tellServer', 'treeFromView', 'treeFromMap',
                'maneuversFromView', 'perksFromView', 'overheadMessage', body)(
     sp, T, clock.Date, opts.ini === undefined ? '' : opts.ini,

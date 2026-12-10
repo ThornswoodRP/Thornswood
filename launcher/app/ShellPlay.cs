@@ -185,6 +185,22 @@ namespace Thornswood
 
                 if (!File.Exists(Paths.Loader)) { Log("skse64_loader.exe is missing from this build."); return; }
                 if (!File.Exists(Paths.MpClient)) { Log("MpClientPlugin.dll is missing, so this build has no multiplayer in it."); return; }
+                if (!Paths.OwnFirst)
+                {
+                    List<string> missingDeps = Checks.MissingDistribution(Paths.Game);
+                    if (missingDeps.Count > 0)
+                    {
+                        Log("Not launching. Client runtime dependencies are missing from Data\\Platform\\Distribution, so SkyrimPlatformImpl.dll cannot load.");
+                        await RunScanAsync(false);
+                        DrawStatus();
+                        ShowPage(PageDiag);
+                        Ask.Tell(
+                            "The client runtime dependencies (Thornswood Client Runtime) are missing from Data\\Platform\\Distribution, so SkyrimPlatform would fail to load (Error 126).\n\n" +
+                            "Open Vortex, make sure Thornswood Client Runtime is enabled and installed on the Mods page, press Deploy Mods, then press Scan on Diagnostics.",
+                            "Thornswood", Ask.Icon.Warning);
+                        return;
+                    }
+                }
 
                 // Starting a second one on top of a copy that never exited is
                 // how people end up staring at a launcher that says the game is
@@ -549,8 +565,9 @@ namespace Thornswood
                 // simply nothing said.
                 try { Presence.Start(cfg, PresenceLog); } catch (Exception ex) { Swallow.Note("Shell.Play, Presence.Start", ex); }
 
-                try { File.WriteAllText(Paths.PlayedFile, DateTime.Now.ToString("o")); } catch (Exception ex) { Swallow.Note("Shell.Play, writing Paths.PlayedFile", ex); }
-                playStartedAt = DateTime.Now;
+                try { File.WriteAllText(Paths.PlayedFile, DateTime.UtcNow.ToString("o")); } catch (Exception ex) { Swallow.Note("Shell.Play, writing Paths.PlayedFile", ex); }
+                playStartedAt = Stopwatch.GetTimestamp();
+                playStartedUtc = DateTime.UtcNow;
                 Stats.StartedPlaying();
                 BuildStatRow();
                 Thread.Sleep(1200);
@@ -571,6 +588,7 @@ namespace Thornswood
                 try { Presence.Stop(); } catch (Exception stopEx) { Swallow.Note("Shell.Play, Presence.Stop", stopEx); }
                 Keep.TakeNote();
                 playing = false;
+                Voice.GameEnded();
                 headerVideoDecide();
                 GalleryDecide();
                 btnPlay.Content = "PLAY";

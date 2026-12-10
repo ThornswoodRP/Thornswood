@@ -41,7 +41,7 @@ yes('its check keeps the name Launcher builds', /\n    name: Launcher builds\n/.
 // Linux, saying so. A failed pick still builds.
 yes('a pull request build has no "tested" job, and its launcher job always runs, on Windows unless the pick says the change cannot reach it (#3182, #5292)',
     !/\n  tested:\n|needs\.tested|needs: \[?tested/.test(code(pr)) && /\n  launcher:\n    name: Launcher builds\n    needs: pick\n    if: \$\{\{ !cancelled\(\) \}\}\n    runs-on: \$\{\{ needs\.pick\.outputs\.launcher == 'false' && 'ubuntu-24\.04-arm' \|\| 'windows-latest' \}\}\n/.test(pr));
-yes('  and the tree checks always run, on Linux (#5292)', /\n  checks:\n    name: Tree checks\n    runs-on: ubuntu-latest\n/.test(pr));
+yes('  and the tree checks always run, on Linux, once the pick laid their content build (#5292, #7115)', /\n  checks:\n    name: Tree checks\n    needs: pick\n    runs-on: ubuntu-latest\n/.test(pr));
 const prTree = (/\n  checks:\n[\s\S]*?(?=\n  \w[\w-]*:\n|$)/.exec(pr) || [''])[0];
 yes('PR role derivation checks can read the retained commit without persisting credentials',
     /persist-credentials: false\n\s+fetch-depth: 0\n\s+filter: blob:none/.test(prTree) &&
@@ -69,7 +69,19 @@ const rj = result ? result[1] : '';
 yes('a "Build check result" job needs the pick, the tree checks, the build and the gate\'s shares on both platforms (#3683, #5292, #5293)', /^    name: Build check result\n    needs: \[pick, checks, launcher, gate, gate-linux, bot\]\n/.test(rj));
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));
-yes('  with no checkout, action or secret: it reads only their results', !/uses:|secrets\.|checkout/.test(rj) &&
+// On the queue's run it also reads whether the pull request was held after
+// it entered the queue (#7111), and whether a Claude branch that changes the
+// box has its Main card (#6392): one checkout, at the queue's base, of that
+// script, Auto-Merge.js and the files that say what is the box's.
+const rjSteps = rj.split(/\n(?=      - name: )/).map((st) => st + '\n');
+const hold = rjSteps.filter((st) => /^      - name: /.test(st) && /checkout|Queue-Hold/.test(st));
+yes('  on the queue\'s run only, it checks out Queue-Hold.js, Auto-Merge.js, the verb lists and the remote-command record at the queue\'s base, keeps no credential, and runs it with the run\'s own token (#7111, #6392)',
+  hold.length === 2 && hold.every((st) => /\n        if: \$\{\{ github\.event_name == 'merge_group' \}\}\n/.test(st)) &&
+  /\n        uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n        with:\n          ref: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n          persist-credentials: false\n          sparse-checkout: \|\n            scripts\/dev\/Queue-Hold\.js\n            scripts\/ops\/Auto-Merge\.js\n            scripts\/vps\/gate\/verbs\.json\n            scripts\/release\/nexus-verbs\.json\n            records\/remote-commands\.json\n          sparse-checkout-cone-mode: false\n/.test(hold[0]) &&
+  /\n          GH_TOKEN: \$\{\{ github\.token \}\}\n/.test(hold[1]) && /\n        run: node scripts\/dev\/Queue-Hold\.js\n/.test(hold[1]) &&
+  /\n    permissions:\n      contents: read\n      pull-requests: read\n      issues: read\n/.test(rj) && !/: write/.test(rj));
+const rjRest = rjSteps.filter((st) => hold.indexOf(st) < 0).join('');
+yes('  and apart from that, no checkout, action or secret: it reads only their results', !/uses:|secrets\.|actions\/checkout/.test(rjRest) && !/secrets\./.test(rj) &&
     /BUILD: \$\{\{ needs\.launcher\.result \}\}/.test(rj) && /GATE: \$\{\{ needs\.gate\.result \}\}/.test(rj) &&
     /BOT: \$\{\{ needs\.bot\.result \}\}/.test(rj) && /CHECKS: \$\{\{ needs\.checks\.result \}\}/.test(rj) && /PICK: \$\{\{ needs\.pick\.result \}\}/.test(rj) &&
     /GATE_LINUX: \$\{\{ needs\['gate-linux'\]\.result \}\}/.test(rj) && /LINUX_SHARES: \$\{\{ needs\.pick\.outputs\.linux_shares \}\}/.test(rj));
