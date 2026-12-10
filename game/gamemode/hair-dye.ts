@@ -634,7 +634,7 @@ module.exports = {
       var refused = soc.offer('dye', actorId, them, dye.name);
       if (refused) { return refused; }
       var pid = soc.profileOf(them);
-      var o = soc.offers[pid];
+      var o = soc.standingOffer(pid);
       if (o) { o.dye = dye.id; o.dyer = actorId; }
       var me = soc.nameInLine(them, actorId, true);
       try { say(them, me + ' offers to dye your hair with ' + dye.name + '. Accept or refuse on the prompt.'); } catch (e) { }
