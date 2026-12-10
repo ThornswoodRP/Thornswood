@@ -65705,31 +65705,34 @@ module.exports = {
     return DOWN.keep;
   }
 
-  /*
-    BACK UP: the property says so, and health is a quarter of their most, or
-    what they have if that is more. The record is already written without
-    the down.
-  */
+  // The native setter can return without applying a write during respawn.
+  // Keep the countdown and controls held until the health readback agrees.
+  function stabilize(actorId) {
+    try {
+      if (mp.get(actorId, 'isDead') !== false) { return false; }
+      var p = mp.get(actorId, 'percentages');
+      if (!p || typeof p !== 'object') { throw new Error('vitals unavailable'); }
+      mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), DOWN.stable),
+                                       magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
+      var confirmed = mp.get(actorId, 'percentages');
+      if (mp.get(actorId, 'isDead') === false && confirmed && confirmed.health >= DOWN.stable) { return true; }
+      throw new Error('health was not restored');
+    } catch (e) {
+      hlog('could not stand', actorId.toString(16), 'up:', e);
+      return false;
+    }
+  }
+
   function rise(actorId, how) {
     showDown(actorId, false);
     closeTreat(actorId);
-    var p = null;
-    try { p = mp.get(actorId, 'percentages'); } catch (e) { p = null; }
-    if (!p || typeof p !== 'object') {
-      hlog('could not read the health of', actorId.toString(16), 'to stand them up');
-    } else {
-      try {
-        mp.set(actorId, 'percentages', { health: Math.max(num(p.health, 0), DOWN.stable),
-                                         magicka: num(p.magicka, 0), stamina: num(p.stamina, 0) });
-      } catch (e) { hlog('could not stand', actorId.toString(16), 'up:', e); }
-    }
     hlog(actorId.toString(16), 'is back up:', how);
   }
 
   /* Stood up by a healing spell or a potion. Answers the line to tell them, or ''. */
   function standUp(actorId, how) {
     var rec = read(actorId);
-    if (!rec.down) { return ''; }
+    if (!rec.down || !stabilize(actorId)) { return ''; }
     rec.down = null;
     if (!write(actorId, rec)) { return ''; }
     redraw(actorId);
@@ -65780,7 +65783,7 @@ module.exports = {
     put right, every disease and a hangover ended, and the fire out. An agreed
     loss (a hand, an eye, a scar) stays: it is a decision, not a wound.
     Answers { ok, did: [what it cleared] } or { ok: false, why }. The caller
-    writes the bars after it, so a person stood up here is stood up whole.
+    confirms the restored bars before asking to clear the down.
   */
   function staffHeal(actorId) {
     var rec = read(actorId);
@@ -66025,10 +66028,9 @@ module.exports = {
     if (what === 'up') {
       if (self) { return { irrelevant: true, why: 'You cannot get yourself back up. Somebody near you has to.' }; }
       if (!rec.down) { return { irrelevant: true, why: 'They are not down.' }; }
-      return { item: '', apply: function () {
-        rec.down = null;
+      return { item: '', rise: true, apply: function () {
         return { line: 'You help ' + nameOf(targetId) + ' back to their feet.',
-                 them: by + ' helps you back to your feet.', up: true };
+                 them: by + ' helps you back to your feet.' };
       } };
     }
     /*
@@ -66063,11 +66065,10 @@ module.exports = {
                                          : 'There is no open wound a bandage would help.' };
       }
       if (carried(doerId, 'bandage') < 1) { return { why: 'You carry no bandage. ' + TREAT.bandage.maker }; }
-      return { item: 'bandage', apply: function () {
+      return { item: 'bandage', rise: downed, apply: function () {
         if (!wb) {
-          rec.down = null;
           return { line: 'You bandage ' + nameOf(targetId) + ' and help them back up.',
-                   them: by + ' bandages you and helps you back up.', up: true };
+                   them: by + ' bandages you and helps you back up.' };
         }
         var bled = cutOrBite(wb) && wb.bleed;
         wb.bandage = true;
@@ -66075,9 +66076,8 @@ module.exports = {
         var after = bled ? ' The bleeding stops.' : '';
         var up = downed ? ' You help them back up.' : '';
         var upThem = downed ? ' You are back on your feet.' : '';
-        if (downed) { rec.down = null; }
         return { line: 'You bandage ' + your + ' ' + wordFor(wb) + '.' + after + up,
-                 them: by + ' bandages your ' + wordFor(wb) + '.' + after + upThem, up: downed };
+                 them: by + ' bandages your ' + wordFor(wb) + '.' + after + upThem };
       } };
     }
     if (what === 'splint') {
@@ -66170,6 +66170,9 @@ module.exports = {
     var now = Date.now();
     var p = plan(doerId, targetId, rec, String(what || ''), now);
     if (p.why) { return { ok: false, line: p.why }; }
+    if (p.rise && !stabilize(targetId)) {
+      return { ok: false, line: 'The server could not restore their health. They are still down.' };
+    }
     if (p.item) {
       var took = false;
       try { took = typeof takeItem === 'function' && takeItem(doerId, TREAT[p.item].item, 1); } catch (e) { took = false; }
@@ -66178,10 +66181,17 @@ module.exports = {
       }
     }
     var said = p.apply();
-    write(targetId, rec);
+    if (p.rise) { rec.down = null; }
+    if (!write(targetId, rec) && p.rise) {
+      if (p.item) {
+        try { if (!addItem(doerId, TREAT[p.item].item, 1)) { throw new Error('bandage unavailable'); } }
+        catch (e) { hlog('could not return the bandage to', doerId.toString(16) + ':', e); }
+      }
+      return { ok: false, line: 'The server could not record the recovery. They are still down.' };
+    }
     redraw(targetId);
     hlog(doerId.toString(16), 'tended', targetId.toString(16) + ':', what);
-    if (said.up) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
+    if (p.rise) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
     if (said.giveUp && !wake(targetId, 'gave up')) {
       return { ok: false, line: 'The server could not let that through. You are still down.' };
     }
@@ -66478,6 +66488,7 @@ module.exports = {
       '  var actorId = v ? v.actorId : 0;',
       '  if (st.thornswoodDownAt !== at || st.thornswoodDown !== down || st.thornswoodDownActorId !== actorId) {',
       '    var was = !!st.thornswoodDown;',
+      '    if (was && !down && (pc.isDead() || !(pc.getActorValue("Health") > 0))) { return; }',
       '    st.thornswoodDownAt = at;',
       '    st.thornswoodDownActorId = actorId;',
       '    st.thornswoodDown = down;',
@@ -73814,7 +73825,7 @@ module.exports = {
 // Restore vitals for a self-only playtest or an admin's named target (#6733).
 // The heal is the whole body (#7705): it stands somebody down back up and
 // clears their wounds, their diseases and a hangover through the injury
-// block's staffHeal, before the bars are filled. Before that it filled the
+// block's staffHeal, once the bars are confirmed full. Before that it filled the
 // bars alone, and somebody down stayed down until the clock let their death
 // through at full health. An agreed loss (a hand, an eye, a scar) stays.
 (function () {
@@ -73847,6 +73858,21 @@ module.exports = {
     })) {
       staff.tell(pid, 'The server could not read those vitals. Nothing was requested.'); return true;
     }
+    var full = current.health === 1 && current.magicka === 1 && current.stamina === 1;
+    if (!full) {
+      try {
+        mp.set(target.actorId, 'percentages', { health: 1, magicka: 1, stamina: 1 });
+        var confirmed = mp.get(target.actorId, 'percentages');
+        if (mp.get(target.actorId, 'isDead') !== false || !confirmed ||
+            confirmed.health !== 1 || confirmed.magicka !== 1 || confirmed.stamina !== 1) {
+          throw new Error('The native vitals write was not applied.');
+        }
+      } catch (e) {
+        log('heal: could not confirm vitals for ' + target.actorId.toString(16) + ': ' + e);
+        staff.tell(pid, 'Healing could not be confirmed. The server recorded why; try again only after the problem is checked.');
+        return true;
+      }
+    }
     var hurt = g.__thornswoodHurt;
     var body = { ok: true, did: [] };
     if (hurt && hurt.staffHeal) {
@@ -73855,28 +73881,16 @@ module.exports = {
     }
     if (!body.ok) {
       log('heal: could not clear the wounds of ' + target.actorId.toString(16) + ': ' + body.why);
-      staff.tell(pid, 'Healing could not clear the wounds. The server recorded why; nothing else was changed.');
+      staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'vitals confirmed, wound care failed', 0);
+      staff.tell(pid, 'Those vitals are full. Healing could not clear the wounds, and the server recorded why.');
       return true;
     }
     var cleared = body.did.length ? ' and cleared ' + body.did.join(', ') : '';
-    if (current.health === 1 && current.magicka === 1 && current.stamina === 1) {
+    if (full) {
       if (!cleared) { staff.tell(pid, target.name + ' already has full health, magicka and stamina, and nothing to heal.'); return true; }
       staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'cleared ' + body.did.join(', '), 0);
       staff.tell(pid, 'Healed ' + target.name + ': cleared ' + body.did.join(', ') + '.');
       if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
-      return true;
-    }
-    try {
-      mp.set(target.actorId, 'percentages', { health: 1, magicka: 1, stamina: 1 });
-      var confirmed = mp.get(target.actorId, 'percentages');
-      if (mp.get(target.actorId, 'isDead') !== false || !confirmed ||
-          confirmed.health !== 1 || confirmed.magicka !== 1 || confirmed.stamina !== 1) {
-        throw new Error('The native vitals write was not applied.');
-      }
-    }
-    catch (e) {
-      log('heal: could not confirm vitals for ' + target.actorId.toString(16) + ': ' + e);
-      staff.tell(pid, 'Healing could not be confirmed. The server recorded why; try again only after the problem is checked.');
       return true;
     }
     var byName = staff.nameOf(actorId);
