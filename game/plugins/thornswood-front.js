@@ -3753,9 +3753,10 @@
     overlay's socket to the voice service, which queues any line starting with
     a slash for the gamemode to collect. It arrives a second or two late.
 
-    A destroyed item is the one with no destination. The shipped bundle reads
-    it the same way in its own drop handler, which is where the shape comes
-    from.
+    A broken pick leaves the local pack during the lockpicking menu with no
+    destination. Inventory reconciliation can also remove one locally with no
+    destination. Count a removal only within the menu's open and close events
+    (#8598), which arrive in the same native queue as the container event.
   */
   const LOCKPICK = 0xa;
   const toServer = [];
@@ -4015,20 +4016,40 @@
   let lockpicking = false;
   let lockCombatEvent = '';
   let lockCombatReported = false;
+  let lockpicksLeft = 0;
+  let closingPickPending = false;
+
+  function localLockpickCount() {
+    try {
+      const player = sp.Game.getPlayer();
+      const pick = sp.Game.getFormEx(LOCKPICK);
+      if (player && pick) { return player.getItemCount(pick); }
+    } catch (e) { /* If the pack cannot be read, there is no last-pick proof. */ }
+    return -1;
+  }
 
   sp.on('menuOpen', guard('lockpicking opens', (e) => {
     if (!e || e.name !== LOCKPICK_MENU) { return; }
     lockpicking = true;
     lockCombatReported = false;
+    lockpicksLeft = localLockpickCount();
+    closingPickPending = false;
   }));
   sp.on('menuClose', guard('lockpicking closes', (e) => {
-    if (e && e.name === LOCKPICK_MENU) { lockpicking = false; }
+    if (!e || e.name !== LOCKPICK_MENU) { return; }
+    // Running out can enqueue the close before the removal itself. Accept
+    // just the observed last pick for the rest of this native event batch.
+    closingPickPending = lockpicking && lockpicksLeft === 1 && localLockpickCount() === 0;
+    lockpicking = false;
   }));
   sp.on('loadGame', guard('lockpicking resets', () => {
     lockpicking = false;
     lockCombatEvent = '';
+    lockpicksLeft = 0;
+    closingPickPending = false;
   }));
   sp.on('update', guard('lockpicking combat receipt', () => {
+    closingPickPending = false;
     if (!lockCombatEvent) { return; }
     say('lockpicking: blocked local combat animation ' + lockCombatEvent);
     lockCombatEvent = '';
@@ -4194,7 +4215,7 @@
     due.forEach((a) => afterLine(a[0]));
   }));
   sp.on('containerChanged', guard('picks', (e) => {
-    if (!e) { return; }
+    if ((!lockpicking && !closingPickPending) || !e) { return; }
 
     let base = 0;
     try { base = e.baseObj ? e.baseObj.getFormID() : 0; } catch (err) { return; }
@@ -4213,6 +4234,11 @@
     if (!mine || from !== mine) { return; }
 
     const n = Math.max(1, Math.min(20, Number(e.numItems) || 1));
+    if (!lockpicking && n !== 1) { return; }
+    closingPickPending = false;
+    // Native inventory may already reflect even later queued breaks. Advance
+    // the opening count by the event delivered here, once for each event.
+    lockpicksLeft = Math.max(0, lockpicksLeft - n);
     say('lockpick broke x' + n + ', asking the server to spend it');
     tellServer('/tspicks ' + n);
   }));
