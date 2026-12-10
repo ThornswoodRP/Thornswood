@@ -26,7 +26,8 @@ const fs = require('fs');
 const path = require('path');
 const SRC = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
-const src = require('../../tests/gamemode-tables.js').joined(fs.readFileSync(SRC, 'utf8')).split(CR).join('');
+const tables = require('../../tests/gamemode-tables.js');
+const src = fs.readFileSync(SRC, 'utf8').split(CR).join('');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -34,14 +35,9 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-function table(name) {
-  const re = new RegExp('^const ' + name + ' = (\\{.*\\});$', 'm');
-  const m = re.exec(src);
-  return m ? JSON.parse(m[1]) : null;
-}
-
-const NAME = table('BUILDING_NAME');
-const BYDOOR = table('BUILDING_BY_DOOR');
+const NAME = tables.inGamemode(src, 'BUILDING_NAME');
+const BYDOOR = tables.inGamemode(src, 'BUILDING_BY_DOOR');
+const DATA = tables.inGamemode(src, 'DATA');
 yes('the named building table is in the gamemode', NAME !== null);
 yes('and the doors that lead into them', BYDOOR !== null);
 
@@ -76,9 +72,6 @@ function rig(opts) {
     was broken was the rig. A harness that does not supply what the code reads
     is measuring itself.
   */
-  const dataLine = src.split('\n').find(function (l) { return l.indexOf('const DATA = ') === 0; });
-  const DATA = JSON.parse(dataLine.slice('const DATA = '.length).replace(/;\s*$/, ''));
-
   const fn = new Function(
     'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'DATA',
     'g', 'idOf', 'mp', 'log', 'Object', 'String',
@@ -289,6 +282,19 @@ if (api && NAME && BYDOOR) {
     yes('S10 Mixwater Mill is a stop of the carriages block', false);
   }
   delete globalThis.__thornswoodCarriages;
+}
+
+{
+  const full = api.findPlace('bleak falls barrow');
+  const temple = api.findPlace('bleak falls temple');
+  const marker = [-2966.176513671875, -43330.66796875, 6141.13330078125];
+  yes('Bleak Falls Barrow uses the Temple exit marker outside its real front door',
+    full.where?.desc === '3c:Skyrim.esm' && JSON.stringify(full.where.pos) === JSON.stringify(marker));
+  yes('Bleak Falls Temple lands on the same front porch',
+    temple.where?.desc === '3c:Skyrim.esm' && JSON.stringify(temple.where.pos) === JSON.stringify(marker));
+  yes('the demo cell is not exposed under the principal Bleak Falls name', !api.index()['bleak falls barrow']);
+  yes('the same porch is offered for a unique partial Barrow search', api.findPlace('falls barrow').where?.town === 'Bleak Falls Barrow');
+  yes('the adjacent Sanctum remains a separately searchable place', !!api.index()['bleak falls sanctum']);
 }
 
 console.log('');
