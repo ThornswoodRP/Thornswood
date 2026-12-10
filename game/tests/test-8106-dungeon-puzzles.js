@@ -200,9 +200,11 @@ function box(reachable = true, waitForLever) {
     }
   };
   const g = {};
-  new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS', 'YSGRAMOR_EXIT_CHAINS', 'idOf', BLOCK)(
+  new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
+    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'idOf', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
-    [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd], desc => parseInt(desc, 16));
+    [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], desc => parseInt(desc, 16));
   return { g, calls, said, logs, sets, packs, P: g.__thornswoodPuzzles };
 }
 const A = 0xff000001, B = 0xff000002;
@@ -375,6 +377,47 @@ function anims(calls, id) {
     yes('both published activation parent links are required', bad.calls.length === 0 && /activation parents/.test(error.message));
   }
   records[exit].fields.push(wrong);
+}
+
+// The persistent chain beyond Folgunthur's two rotating doors opens a shaft.
+{
+  const lever = 0x85f8c, pieces = [0x85dd7, 0x85dd8, 0x85dd9], trapdoor = 0x85ddc;
+  const placement = 'defaultPillarPuzzlePullBarNoFurn';
+  base(0xf13b4, 'ACTI');
+  base(0xf13b5, 'ACTI');
+  ref(lever, 0xf13b4, { vmad: vmad([{ name: placement, props: [
+    ['pillarCount', 3, 3], ['refActOnSuccess01', 1, trapdoor], ['puzzleDoorActivator', 1, trapdoor]
+  ] }]) });
+  [[1, 1], [2, 3], [3, 2]].forEach(([start, goal], i) => {
+    ref(pieces[i], 0xf13b5, { link: lever, vmad: vmad([{
+      name: 'defaultPuzzlePillarPullBarNoFurn', props: [['initialState', 3, start], ['solveState', 3, goal]]
+    }]) });
+  });
+  ref(trapdoor, 0x68930);
+  const w = box();
+  yes('the lower Folgunthur chain leaves the shaft closed with unsolved pillars',
+    w.P.pressed(A, lever) && !w.sets.length && w.said.some(row => row.id === A && /do not stand right/.test(row.line)));
+  w.P.pressed(A, pieces[1]);
+  w.P.pressed(B, pieces[2]);
+  w.P.pressed(A, pieces[2]);
+  yes('the lower Folgunthur pillars use their placed starting angles before wrapping',
+    w.P.positionOf(pieces[1], w.P.pieceOf(pieces[1])) === 3 &&
+    w.P.positionOf(pieces[2], w.P.pieceOf(pieces[2])) === 2);
+  yes('a second player can open the same solved shaft trapdoor', w.P.pressed(B, lever) &&
+    w.sets.some(s => s.id === trapdoor && s.key === 'isOpen' && s.v === true) &&
+    w.calls.some(c => c.fn === 'PlayAnimationAndWait' && c.self === '85f8c:Skyrim.esm' && c.args.join() === 'Pull,Reset'));
+  yes('turning a correct pillar can close the open shaft again', w.P.pressed(A, pieces[0]) &&
+    w.sets.at(-1)?.id === trapdoor && w.sets.at(-1)?.v === false);
+  const far = box(false);
+  yes('a distant player cannot change a Folgunthur shaft pillar', far.P.pressed(A, pieces[0]) && !far.calls.length);
+  let finish;
+  const moving = box(true, { then: complete => { finish = complete; } });
+  moving.P.pressed(A, pieces[1]);
+  yes('a moving shaft pillar cannot turn twice or let the chain read a mid-turn position',
+    moving.P.pressed(B, pieces[1]) && moving.P.pressed(B, lever) && moving.calls.length === 1);
+  finish();
+  yes('another player can turn a shaft pillar when it finishes',
+    moving.P.pressed(B, pieces[1]) && moving.calls.length === 2);
 }
 
 // ===================================================================== B
