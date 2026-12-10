@@ -323,13 +323,17 @@
       right and middle are never taken.
     */
     document.addEventListener('mousedown', function (ev) {
-      if (!shown || !listening) { return; }
       if (ev.button === 3 || ev.button === 4) {
-        if (ev.preventDefault) { ev.preventDefault(); }
-        answer(ev.button === 3 ? 259 : 260);
+        if (captureThumbButton(ev.button === 3 ? 259 : 260) && ev.preventDefault) { ev.preventDefault(); }
       }
     });
     return root;
+  }
+
+  function captureThumbButton(code) {
+    if (!shown || !listening || (code !== 259 && code !== 260)) { return false; }
+    answer(code);
+    return true;
   }
 
   function answer(code) {
@@ -505,6 +509,7 @@
 
   window.thornswoodSettings = {
     open: open, close: close, toggle: toggle, setState: setState,
+    captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },
     // For the harness: the rows and the names, read rather than retyped.
     KEYS: KEYS, MODS: MODS, nameOf: nameOf

@@ -1067,6 +1067,7 @@
         "scripts/dev/bsa.py",
         "scripts/dev/claim_sites.py",
         "scripts/dev/claimable_doors.py",
+        "scripts/dev/doc_sections.py",
         "scripts/dev/gamemode_tables.py",
         "scripts/dev/own_plugins.py",
         "scripts/dev/riftweald.py",

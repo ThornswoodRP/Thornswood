@@ -477,7 +477,9 @@ for name in TASK_ROLES:
         guild = Server()
         ask = Ask(Person([name]), guild, Posted('general'))
         kw = {} if tag is None else {'tag': tag}
-        asyncio.run(LEAVES['test-task'].callback(ask, title='x', body='x', **kw))
+        asyncio.run(LEAVES['test-task'].callback(ask, title='x', body='x', area='In-Game', race='Any',
+                                                 profession='Any', half='Any', character_class='Any',
+                                                 hold='Any', **kw))
         yes('%s gets past the test task gate (%s)' % (name, tag or 'Main'),
             ask.response.said and want in ask.response.said[-1][0])
 

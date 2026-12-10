@@ -232,6 +232,14 @@ attempt('A', function () {
   pressWith('PushToTalk', { button: 3 }, 'mousedown');
   yes('A6 a thumb button is taken: Mouse 4 is 259', sets().join() === 'PushToTalk 259');
   p.told.length = 0;
+  pressWith('PushToTalk', {}, 'unused');
+  if (s.captureThumbButton) {
+    s.captureThumbButton(258);
+    s.captureThumbButton(260);
+    p.fire('mousedown', { button: 4 });
+  }
+  yes('A6 Skyrim native Mouse 5 sets the binding once, with no duplicate browser event', sets().join() === 'PushToTalk 260');
+  p.told.length = 0;
   pressWith('PushToTalk', { button: 0 }, 'mousedown');
   yes('A6 the left button is never taken, and it keeps listening', sets().length === 0 && /Listening/.test(body().html));
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
@@ -515,6 +523,8 @@ attempt('C', function () {
       /if \(what === 'settings:closed'\) \{ T\.claimFocus\('settings', false\); return; \}/.test(front) &&
       /if \(what === 'settings:ready'\) \{[^\n]*settingsToPage\(''\); return; \}/.test(front) &&
       /what\.indexOf\('settings:set '\) === 0[\s\S]{0,200}setSetting\(bits\[0\], bits\[1\]\)/.test(front));
+  yes('C7 native thumb-button down is offered only to the focused Settings panel',
+      /if \(\(e\.code === 259 \|\| e\.code === 260\) && T\.hasFocus\('settings'\)\)[\s\S]{0,250}captureThumbButton/.test(front));
 });
 
 // ============================================================ D. where it opens

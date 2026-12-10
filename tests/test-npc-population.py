@@ -352,6 +352,35 @@ class PopulationTests(unittest.TestCase):
             with self.subTest(faction=faction):
                 self.classify("fake_vendor", "city", False)
 
+    def test_a_trader_whose_looks_come_from_a_leveled_list_is_still_a_trader(self):
+        # From #8164 a vendor that takes its traits from a list of townsfolk
+        # was judged as the townsperson, cut, and every content build stopped
+        # at MerchantRoster's check that each guild merchant is kept.
+        self.catalogue.base("towny", "EncTownsperson", "NordRace")
+        looks = desc(0x950)
+        self.catalogue.tables[b"LVLN"][looks] = {"edid": "LCharTownsfolk",
+                                                 "entries": [self.catalogue.bases["towny"]]}
+        vendor = self.catalogue.base("looks_vendor", "ListLooksMerchant", "NordRace",
+                                     ["ServicesWhiterunGeneralGoods"])
+        self.catalogue.tables[b"NPC_"][vendor].update(template=looks, uses=CAST.USE_TRAITS)
+        ref, actor = self.catalogue.placement("looks_vendor", "city")
+        policy, placed = self.population.pick_draw(CAST.Cast(self.catalogue.tables), ref, actor)
+        self.assertEqual((policy["role"], policy["keep"]), ("trader", True), policy)
+        self.assertEqual(placed["base"], vendor, "the vendor keeps the base the plugins place")
+        self.assertNotIn("listBase", policy, "Thornswood-Last.esp must not repoint a trader")
+
+    def test_a_creature_spot_still_draws_from_its_leveled_list(self):
+        wolves = desc(0x951)
+        self.catalogue.tables[b"LVLN"][wolves] = {"edid": "LCharWolf",
+                                                  "entries": [self.catalogue.bases["wolf"]]}
+        spot = self.catalogue.base("wolf_spot", "EncWolfSpot", "WolfRace")
+        self.catalogue.tables[b"NPC_"][spot].update(template=wolves, uses=CAST.USE_TRAITS)
+        ref, actor = self.catalogue.placement("wolf_spot", "wild")
+        policy, placed = self.population.pick_draw(CAST.Cast(self.catalogue.tables), ref, actor)
+        self.assertTrue(policy["keep"], policy)
+        self.assertEqual(placed["base"], self.catalogue.bases["wolf"])
+        self.assertEqual(policy["listBase"], spot)
+
     def test_bandit_and_giant_camps_survive_outside_the_city(self):
         self.classify("bandit", "bandit", True)
         self.classify("giant", "giant", True)

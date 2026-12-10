@@ -1,0 +1,305 @@
+// test-8106-dungeon-puzzles.js
+//
+// #8106. The tier design wants puzzles from tier 2 up, and Skyrim's claw
+// doors and pillar puzzles are game scripts, which this server does not run.
+// Done when the server runs at least the claw door and the pillar puzzle in a
+// tier copy, and solving one opens what it guards.
+//
+// A. The dungeon puzzles block from game/gamemode.js, in a box holding Bleak
+//    Falls Barrow's two puzzles as a tier copy holds them: the records the
+//    masters carry (measured on One on 7 Dec 2026, issues/8106.md in Ops),
+//    every form id moved into the copy's own plugin, scripts and all:
+//    - the pillar puzzle: each pillar turns one place on, for everybody,
+//      with the game's own animation; the lever opens nothing until all three
+//      stand right, then opens the portcullis for everybody, once; the
+//      pillars stop turning;
+//    - the claw door: no claw, no turn; with the claw and the rings wrong,
+//      no door; the rings set as the claw is carved, it opens, with its dust,
+//      and the rings stop turning;
+//    - a keyhole the game marks always-succeeds opens with neither;
+//    - a lever whose gate is a door opens it the engine's way (isOpen);
+//    - anything else, a piece another script decides for, and a record that
+//      cannot be read are not pieces, and say so where it matters.
+// B. Where it is asked: first in the scripted activators' onActivate after
+//    the character hall door, and its bases are published so the client does
+//    not turn a ring a second time; the block loads after the scripted
+//    activators block.
+// C. The bases on the list are every base a ring, a pillar or a keyhole
+//    stands on in the masters, as measured.
+//
+// Read only.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const REPO_DIR = path.join(__dirname, '..', '..');
+function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
+
+let pass = 0, fail = 0;
+function yes(what, cond) {
+  if (cond) { pass++; console.log('PASS  ' + what); }
+  else { fail++; console.log('FAIL  ' + what); }
+}
+function done() {
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+}
+function slice(src, start, end) {
+  const a = src.indexOf(start);
+  const b = a < 0 ? -1 : src.indexOf(end, a);
+  return (a >= 0 && b > a) ? src.slice(a, b + end.length) : null;
+}
+
+const gm = read('game/gamemode.js');
+const BLOCK = slice(gm, '// ==== thornswood dungeon puzzles ====', '// ==== end thornswood dungeon puzzles ====');
+yes('the dungeon puzzles block is in the built gamemode', !!BLOCK);
+if (!BLOCK) { done(); return; }
+
+// ------------------------------------------------------------- the records
+// A tier copy's own plugin sits at 0x05 in this load order; inside its
+// records it calls itself 0x01 (Skyrim.esm is its master 0x00).
+const COPY = 0x05000000, LOCAL = 0x01000000;
+const C = (n) => COPY | n;          // a copy's thing, as the server knows it
+const L = (n) => LOCAL | n;         // the same, as its own records spell it
+function u16(v) { return [v & 255, (v >> 8) & 255]; }
+function u32(v) { v = v >>> 0; return [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >>> 24) & 255]; }
+function wstr(s) { return u16(s.length).concat([...s].map(c => c.charCodeAt(0))); }
+// VMAD version 5, object format 2. props: [name, type, value]; type 1 object, 3 int, 5 bool, 99 a type the game never wrote.
+function vmad(scripts) {
+  let b = u16(5).concat(u16(2), u16(scripts.length));
+  for (const s of scripts) {
+    b = b.concat(wstr(s.name), [0], u16(s.props.length));
+    for (const [n, t, v] of s.props) {
+      b = b.concat(wstr(n), [t], [1]);
+      if (t === 1) { b = b.concat(u16(0), u16(0xffff), u32(v)); }
+      else if (t === 3) { b = b.concat(u32(v)); }
+      else if (t === 5) { b = b.concat([v ? 1 : 0]); }
+      else { b = b.concat(u32(v)); }
+    }
+  }
+  return Uint8Array.from(b);
+}
+function field(type, bytes) { return { type, data: Uint8Array.from(bytes) }; }
+const records = {};   // global id -> { type, fields, owner: 'copy' | 'master' }
+function ref(id, base, opts) {
+  const fields = [field('NAME', u32(base))];
+  if (opts && opts.vmad) { fields.push(field('VMAD', opts.vmad)); }
+  if (opts && opts.link) { fields.push(field('XLKR', u32(0).concat(u32(opts.link)))); }
+  records[id] = { type: 'REFR', fields, copy: (id >>> 24) === 5 };
+}
+function base(id, type, scripts) {
+  const fields = [];
+  if (scripts) { fields.push(field('VMAD', vmad(scripts))); }
+  records[id] = { type, fields, copy: false };
+}
+const pillarScript = (i, s) => [{ name: 'defaultPuzzlePillarScript', props: [['initialState', 3, i], ['solveState', 3, s]] }];
+const ringScript = (i, s) => [{ name: 'HallofStoriesDiskScript', props: [['initialState', 3, i], ['solveState', 3, s]] }];
+
+// Bases, as the masters have them.
+base(0xaa8ce, 'ACTI', [{ name: 'defaultPuzzlePillarScript', props: [['solveState', 3, 1], ['initialState', 3, 2]] }]);
+base(0xb7db4, 'FURN', [{ name: 'TrapLever', props: [['TriggerType', 3, 2]] }]);
+base(0x3e726, 'ACTI', [{ name: 'default2StateActivator', props: [] }]);
+base(0x4e2b2, 'ACTI', [{ name: 'HallofStoriesKeyholeScript', props: [['ringCount', 3, 3], ['ActivateWithoutObjMessage', 1, 0x50962]] }]);
+base(0x50553, 'ACTI'); base(0x50554, 'ACTI'); base(0x50555, 'ACTI');
+base(0x4e2b3, 'ACTI'); base(0x52172, 'MSTT'); base(0x173fc, 'ACTI');
+base(0x68930, 'DOOR');
+base(0x21513, 'ACTI', [{ name: 'TrapLever', props: [['TriggerType', 3, 2]] }, { name: 'NorLever01SCRIPT', props: [] }]);
+
+// The tier copy of the Temple: the lever, its three pillars, the portcullis.
+const LEVER = C(0x200101), P1 = C(0x200102), P2 = C(0x200103), P3 = C(0x200104), GATE = C(0x200105), DART = C(0x200106);
+ref(LEVER, 0xb7db4, { vmad: vmad([{ name: 'defaultPillarPuzzleLever', props: [
+  ['pillarCount', 3, 3], ['refActOnSuccess01', 1, L(0x200105)], ['refActOnFailure01', 1, L(0x200106)], ['puzzleDoorActivator', 1, L(0x200107)]] },
+  { name: 'traplever', props: [] }]) });
+ref(P1, 0xaa8ce, { vmad: vmad(pillarScript(1, 3)), link: L(0x200101) });
+ref(P2, 0xaa8ce, { vmad: vmad(pillarScript(3, 2)), link: L(0x200101) });
+ref(P3, 0xaa8ce, { vmad: vmad(pillarScript(1, 2)), link: L(0x200101) });
+ref(GATE, 0x3e726);
+ref(DART, 0x173fc);
+// The tier copy of the Sanctum: keyhole, three rings, door, dust.
+const KEY = C(0x200201), LR = C(0x200202), MR = C(0x200203), SR = C(0x200204), DOOR = C(0x200205), DUST = C(0x200206);
+const CLAW = 0x39647;
+ref(KEY, 0x4e2b2, { link: L(0x200205), vmad: vmad([{ name: 'HallofStoriesKeyholeScript', props: [
+  ['doorFX', 1, L(0x200206)], ['smallRing', 1, L(0x200204)], ['mediumRing', 1, L(0x200203)], ['largeRing', 1, L(0x200202)],
+  ['myMiscObject', 1, CLAW], ['myQuest', 1, 0x39645], ['myQuestStageSuccess', 3, 50], ['doorBase', 1, L(0x200205)]] }]) });
+ref(LR, 0x50553, { vmad: vmad(ringScript(3, 2)), link: L(0x200201) });
+ref(MR, 0x50554, { vmad: vmad(ringScript(1, 3)), link: L(0x200201) });
+ref(SR, 0x50555, { vmad: vmad(ringScript(2, 1)), link: L(0x200201) });
+ref(DOOR, 0x4e2b3);
+ref(DUST, 0x52172);
+// A keyhole the game marks always-succeeds (Reachwater Rock's inner doors).
+const KEY2 = C(0x200301), DOOR2 = C(0x200302), R2 = [C(0x200303), C(0x200304), C(0x200305)];
+ref(KEY2, 0x4e2b2, { link: L(0x200302), vmad: vmad([{ name: 'HallofStoriesKeyholeScript', props: [
+  ['activationAlwaysSucceeds', 5, true], ['allowNonPlayerActivation', 5, true], ['myMiscObject', 1, 0xed417],
+  ['largeRing', 1, L(0x200303)], ['mediumRing', 1, L(0x200304)], ['smallRing', 1, L(0x200305)], ['doorBase', 1, L(0x200302)]] }]) });
+ref(DOOR2, 0x4e2b3);
+R2.forEach(r => ref(r, 0x50553, { vmad: vmad(ringScript(1, 3)), link: L(0x200301) }));
+// The tundra's pull bar, whose pillars open a trap door (a DOOR).
+const BAR = 0xdb5cd, TP = [0xdb5a4, 0xdb5c7, 0xdb5c9], TRAPDOOR = 0xdb5a5;
+ref(BAR, 0x98668, { vmad: vmad([{ name: 'defaultPillarPuzzleLever', props: [['pillarCount', 3, 3], ['refActOnSuccess01', 1, TRAPDOOR]] },
+  { name: 'TrapLever', props: [] }, { name: 'defaultBlockFollowerActivation', props: [] }]) });
+base(0x98668, 'ACTI', [{ name: 'NorPullBar01SCRIPT', props: [] }, { name: 'TrapLever', props: [['TriggerType', 3, 2]] }]);
+ref(TP[0], 0xaa8ce, { link: BAR });                                   // the base's values: 2, right at 1
+ref(TP[1], 0xaa8ce, { vmad: vmad(pillarScript(1, 3)), link: BAR });
+ref(TP[2], 0xaa8ce, { vmad: vmad(pillarScript(3, 2)), link: BAR });
+ref(TRAPDOOR, 0x68930);
+// Kolbjorn Barrow's second puzzle: a pillar another script decides for.
+const KOLB = 0x03020b75;
+ref(KOLB, 0xaa8ce, { vmad: vmad([{ name: 'DLC2dunKolbjornPuzzlePillarScript', props: [['initialState', 3, 1]] },
+  { name: 'defaultPuzzlePillarScript', props: [] }, { name: 'defaultNoFavorOnLoad', props: [] }]), link: 0x03020b86 });
+// An ordinary lever, and a placed thing whose script data the game never wrote.
+const PLAIN = 0x6a9e2, BAD = C(0x200401);
+ref(PLAIN, 0x21513);
+ref(BAD, 0xaa8ce, { vmad: vmad([{ name: 'defaultPuzzlePillarScript', props: [['initialState', 99, 1]] }]), link: LEVER });
+
+function box() {
+  const calls = [], said = [], logs = [], sets = [];
+  const packs = {};
+  const mp = {
+    lookupEspmRecordById(id) {
+      const r = records[id >>> 0];
+      if (!r) { return { record: null }; }
+      return {
+        record: { type: r.type, fields: r.fields },
+        toGlobalRecordId(local) { return r.copy && (local >>> 24) === 1 ? (COPY | (local & 0xffffff)) : local; }
+      };
+    },
+    getDescFromId(id) { return (id >>> 0).toString(16) + ((id >>> 24) === 5 ? ':Thornswood-Content.esp' : ':Skyrim.esm'); },
+    callPapyrusFunction(kind, cls, fn, self, args) { calls.push({ kind, cls, fn, self: self.desc, args }); },
+    get(id, key) {
+      if (key === 'inventory') { return { entries: packs[id] || [] }; }
+      if (key === 'worldOrCellDesc') { return id === BAR ? 'd74:Skyrim.esm' : '22c001:Thornswood-Content.esp'; }
+      if (key === 'pos') { return [5002, -902, -753]; }
+      return undefined;
+    },
+    set(id, key, v) { sets.push({ id, key, v }); },
+    getNeighborsByPosition(cell, pos) {
+      if (cell === 'd74:Skyrim.esm') { return [BAR, TRAPDOOR].concat(TP); }
+      return [LEVER, P1, P2, P3, GATE, DART, BAD, PLAIN, 0xff000123];
+    }
+  };
+  const g = {};
+  new Function('globalThis', 'mp', 'say', 'console', BLOCK)(g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) });
+  return { g, calls, said, logs, sets, packs, P: g.__thornswoodPuzzles };
+}
+const A = 0xff000001, B = 0xff000002;
+function anims(calls, id) {
+  const desc = (id >>> 0).toString(16);
+  return calls.filter(c => c.fn === 'PlayAnimation' && c.self.startsWith(desc + ':')).map(c => c.args[0]);
+}
+
+// ===================================================================== A
+{
+  const w = box();
+  const P = w.P;
+  yes('A: the block hands out its press', !!(P && P.pressed));
+  yes('A: the pillars of the copy\'s lever are found by their link, nothing else', P.pillars(LEVER).join() === [P1, P2, P3].join());
+  yes('A: a thing that is no piece is not taken', P.pressed(A, PLAIN) === false && P.pressed(A, GATE) === false);
+  yes('A: nor anything the server made', P.pressed(A, 0xff000123) === false);
+
+  w.said.length = 0;
+  yes('A: the lever is taken', P.pressed(A, LEVER) === true);
+  yes('A: pulled with the pillars wrong, the gate stays shut, and the presser is told', anims(w.calls, GATE).length === 0 &&
+    w.said.length === 1 && w.said[0].id === A && /pillars do not stand right/.test(w.said[0].line));
+
+  // Pillar 1: 1 -> 3, two turns; pillar 2: 3 -> 2, two turns; pillar 3: 1 -> 2, one.
+  P.pressed(A, P1); P.pressed(B, P1);
+  yes('A: a pillar turns one place each press, playing the turn out of the place it leaves',
+    anims(w.calls, P1).join() === 'Trigger01,Trigger02' && P.positionOf(P1, P.pieceOf(P1)) === 3);
+  yes('A: the turn is the server\'s, played on the server, so every client in the room sees it',
+    w.calls.every(c => c.kind === 'method' && c.cls === 'ObjectReference'));
+  P.pressed(A, P2);
+  yes('A: from the third place it goes round to the first', anims(w.calls, P2).join() === 'Trigger03' && P.positionOf(P2, P.pieceOf(P2)) === 1);
+  P.pressed(A, P2); P.pressed(A, P3);
+  yes('A: the copy\'s pillars read their places from its own records', P.positionOf(P2, P.pieceOf(P2)) === 2 && P.positionOf(P3, P.pieceOf(P3)) === 2);
+  yes('A: a pillar turn says nothing', w.said.length === 1);
+
+  P.pressed(B, LEVER);
+  yes('A: all three right, the lever opens the copy\'s portcullis with the game\'s "open"', anims(w.calls, GATE).join() === 'open');
+  yes('A: and says so to whoever pulled it', /gate grinds open/.test(w.said[w.said.length - 1].line) && w.said[w.said.length - 1].id === B);
+  P.pressed(A, LEVER);
+  yes('A: pulled again, it opens nothing more', anims(w.calls, GATE).length === 1 && /already open/.test(w.said[w.said.length - 1].line));
+  const before = anims(w.calls, P1).length;
+  P.pressed(A, P1);
+  yes('A: an opened puzzle\'s pillars no longer turn', anims(w.calls, P1).length === before && P.positionOf(P1, P.pieceOf(P1)) === 3);
+  yes('A: the dart trap is not fired', anims(w.calls, DART).length === 0);
+}
+{
+  const w = box();
+  const P = w.P;
+  P.pressed(A, KEY);
+  yes('A: the keyhole without its claw does nothing, and says why', anims(w.calls, DOOR).length === 0 && /dragon claw you do not carry/.test(w.said[0].line));
+  w.packs[A] = [{ baseId: CLAW, count: 1 }];
+  P.pressed(A, KEY);
+  yes('A: with the claw and the rings as they start, the door stays shut', anims(w.calls, DOOR).length === 0 && /rings do not show its carving/.test(w.said[1].line));
+  // Large 3 -> 2, medium 1 -> 3, small 2 -> 1.
+  P.pressed(B, LR); P.pressed(B, LR);
+  P.pressed(B, MR); P.pressed(B, MR);
+  P.pressed(B, SR); P.pressed(B, SR);
+  yes('A: each ring turns with the game\'s own animations',
+    anims(w.calls, LR).join() === 'Trigger03,Trigger01' && anims(w.calls, MR).join() === 'Trigger01,Trigger02' && anims(w.calls, SR).join() === 'Trigger02,Trigger03');
+  P.pressed(B, KEY);
+  yes('A: somebody else without the claw still cannot open it', anims(w.calls, DOOR).length === 0);
+  P.pressed(A, KEY);
+  yes('A: the claw and the rings as carved: the door opens for everybody', anims(w.calls, DOOR).join() === 'Open');
+  yes('A: the keyhole turns and the dust rises', anims(w.calls, KEY).join() === 'Trigger01' && anims(w.calls, DUST).join() === 'FXDoorOpen');
+  yes('A: the presser is told', /door sinks into the floor/.test(w.said[w.said.length - 1].line));
+  P.pressed(A, LR);
+  yes('A: the rings of an open door no longer turn', anims(w.calls, LR).length === 2 && /rings no longer turn/.test(w.said[w.said.length - 1].line));
+  P.pressed(A, KEY);
+  yes('A: the keyhole opens nothing twice', anims(w.calls, DOOR).length === 1);
+}
+{
+  const w = box();
+  w.P.pressed(A, KEY2);
+  yes('A: a keyhole the game marks always-succeeds opens with no claw and the rings anywhere', anims(w.calls, DOOR2).join() === 'Open');
+}
+{
+  const w = box();
+  const P = w.P;
+  P.pressed(A, TP[0]);                 // 2 -> 3
+  P.pressed(A, TP[0]); P.pressed(A, TP[1]); P.pressed(A, TP[1]); P.pressed(A, TP[2]); P.pressed(A, TP[2]);
+  yes('A: a pillar whose values are its base\'s reads them there', P.positionOf(TP[0], P.pieceOf(TP[0])) === 1);
+  P.pressed(A, BAR);
+  yes('A: a lever whose gate is a door opens it the engine\'s way, for everybody',
+    w.sets.length === 1 && w.sets[0].id === TRAPDOOR && w.sets[0].key === 'isOpen' && w.sets[0].v === true && anims(w.calls, TRAPDOOR).length === 0);
+}
+{
+  const w = box();
+  yes('A: a pillar another script decides for is left to it', w.P.pressed(A, KOLB) === false && w.logs.some(l => /dlc2dunkolbjornpuzzlepillarscript also decides/.test(l)));
+  yes('A: a placed thing whose script data cannot be read is no piece, and the log says so',
+    w.P.pressed(A, BAD) === false && w.logs.some(l => /could not read/.test(l)));
+  yes('A: it is read once', w.P.pressed(A, BAD) === false && w.logs.filter(l => /could not read/.test(l)).length === 1);
+}
+
+// ===================================================================== B
+{
+  const SA = read('game/gamemode/scripted-activators.ts');
+  const on = SA.indexOf('mp.onActivate = guard(');
+  const hall = SA.indexOf('chargen.activateHallDoor', on);
+  const ask = SA.indexOf('puzzles.pressed(casterRefrId, refrId)', on);
+  const desk = SA.indexOf('collegeDesk.deskActivated', on);
+  yes('B: onActivate asks the puzzles block after the character hall door, before the rest of the chain', on > 0 && hall > on && ask > hall && desk > ask);
+  const after = SA.slice(ask, ask + 400);
+  yes('B: a piece\'s press ends there, refused to the engine', /if \(piece\) return false;/.test(after));
+  const pub = SA.indexOf('(function publishServerBases()');
+  yes('B: the puzzle bases are published with the rest the server answers for',
+    pub > 0 && SA.indexOf('add(PUZZLE_BASES[pb])', pub) > pub && SA.indexOf('const PUZZLE_BASES', 0) < pub);
+  const order = JSON.parse(read('game/gamemode/order.json')).parts;
+  yes('B: the block loads after the scripted activators block', order.indexOf('dungeon-puzzles.ts') > order.indexOf('scripted-activators.ts'));
+}
+
+// ===================================================================== C
+{
+  const SA = read('game/gamemode/scripted-activators.ts');
+  const list = new Function(slice(SA, 'const PUZZLE_BASES = [', '];') + '\nreturn PUZZLE_BASES;')();
+  // Every base a ring, a pillar or a keyhole stood on, read over the five
+  // masters on 7 Dec 2026 (issues/8106.md in Ops).
+  const MEASURED = ['4e2b2', '4dac6', '4dac7', '4dac8', '4dac9', '4daca', '4dacb', '4dacc', '8cdcc', '95576',
+    '4e2ae', '4e2b0', '4e2b1', '50553', '50554', '50555', '5b35b', '5b35c', '5b35d', '66b21', '66b22', '66b23',
+    '7122f', '71231', '71233', '977e6', 'aa8ce'].map(x => x + ':Skyrim.esm').concat(['38d44:Dragonborn.esm']);
+  yes('C: every measured base is on the list', MEASURED.every(d => list.includes(d)));
+  yes('C: and nothing else', list.length === MEASURED.length && new Set(list).size === list.length);
+  yes('C: no pull chain, pull bar or lever base, which stand on chains that are no puzzle\'s',
+    !list.includes('98665:Skyrim.esm') && !list.includes('98668:Skyrim.esm') && !list.includes('21513:Skyrim.esm'));
+}
+
+done();

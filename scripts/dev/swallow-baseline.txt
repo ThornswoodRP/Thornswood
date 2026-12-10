@@ -328,7 +328,7 @@ scripts\vps\Write-BotToken.ps1 1
 # Each line below is that file's count today, its allowance, so it can only
 # go down; converting one lowers its line.
 game\gamemode\alchemy.ts 3
-game\gamemode\asking-staff.ts 6
+game\gamemode\asking-staff.ts 5
 game\gamemode\carriages.ts 3
 game\gamemode\character-creation.ts 2
 game\gamemode\character-roster.ts 6

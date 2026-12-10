@@ -21,6 +21,7 @@
 //   node scripts/dev/Write-CutItems.js
 const fs = require('fs');
 const path = require('path');
+const { layout } = require('./DocSections.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const recipes = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'recipes.json'), 'utf8'));
@@ -720,7 +721,13 @@ RIEKLING_KEEP.forEach(function (name) {
 md += '\n';
 
 function section(title, disposition, blurb) {
+  // By name on the page, so a part's ### heading (DocSections.js, #6103)
+  // says which names it holds; cut-items.json keeps the order above.
   const rows = outCuts.filter(function (item) { return item.disposition === disposition; });
+  rows.sort(function (a, b) {
+    if (a.name !== b.name) { return a.name < b.name ? -1 : 1; }
+    return a.id < b.id ? -1 : 1;
+  });
   let body = '## ' + title + '\n\n' + blurb + '\n\n';
   body += rows.length + ' references.\n\n';
   body += '| Item | Id | Half | Why |\n| --- | --- | --- | --- |\n';
@@ -754,7 +761,7 @@ const keptJson = {
 // Both are written with LF, the ending .gitattributes gives them on every
 // checkout (#3029), so a run that changes nothing writes the same bytes.
 const dir = path.join(ROOT, 'docs', 'systems');
-fs.writeFileSync(path.join(dir, 'cut-items.md'), md, 'utf8');
+fs.writeFileSync(path.join(dir, 'cut-items.md'), layout(md), 'utf8');
 fs.writeFileSync(CUT_JSON, JSON.stringify(json, null, 2) + '\n', 'utf8');
 // Written once there is something in it, so a table from before #4087 with no
 // row outside the cut file writes back only the two files it always had.

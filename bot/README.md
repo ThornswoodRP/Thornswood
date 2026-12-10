@@ -199,7 +199,14 @@ on dev has to measure. `#test-tasks` itself only ever holds Main (Patrick,
 #2276). On 12 Oct Patrick gave hand posts the Dev choice back, now that Dev
 has a forum of its own; #2413 had made them Main only.
 
-    /test-task title body [tag]   in Discord: Owner, Dev and Lead Gamemaster; tag is Main (default) or Dev
+    /test-task title body area race profession half character_class hold [tag]
+
+Use Any for a character or location requirement that does not restrict the task.
+The five area tags are Launcher, Installer, Discord, Website and In-Game.
+Run `/test-queue` to combine area, race, profession, profession half, class
+and hold filters. Choosing a specific value includes tasks open to Any.
+Typing Any shows tasks that have no restriction for that field.
+Only roles already allowed to post test tasks can run `/test-task`.
     python bot.py --env-file C:\Thornswood-Bot\bot.env.json --post-task --title "..." --body-file task.txt [--tag Dev]
 
 Who may post is `TEST_TASK_ROLES` in `bot.env.json`, by role id (preferred) or

@@ -905,11 +905,12 @@ FIELDS = {
     # A placed actor kept as it stands, drawing the creature the catalogue
     # picked (#7482): every field the kept leveled spots carry, measured on
     # One on 6 Dec 2026 over the 3,229 of them (NAME, DATA, XLCM, XLKR, XLCN,
-    # XESP, XAPD, XAPR, VMAD, XLRT, EDID, XEZN, XSCL, XLRL). A linked
+    # XESP, XAPD, XAPR, VMAD, XLRT, EDID, XEZN, XSCL, XLRL), plus the
+    # patrol fields on Skyrim's a400b. A linked
     # reference is its keyword then the reference, an activate parent the
     # reference then a delay, an enable parent the reference then its flags.
     b'ACHR': {
-        'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL'},
+        'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL', b'INAM'},
         'array': {b'XLRT'},
         'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,))},
         'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL'},
@@ -1068,6 +1069,19 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
                 o = 8 + 8 * i
                 struct.pack_into('<I', b, o, rn.one(src, struct.unpack_from('<I', b, o)[0], what))
             b = bytes(b)
+        elif entry.tag == b'ACHR' and t in (b'XPRD', b'XPPA'):
+            if len(b) != (4 if t == b'XPRD' else 0):
+                raise SystemExit('STOP. %s carries malformed patrol data. Nothing was written.' % what)
+        elif t == b'PDTO' and entry.tag == b'ACHR':
+            # TES5Edit's placed-NPC definition: the union is either a
+            # dialogue FormID (0) or a four-character subtype (1).
+            if len(b) != 8:
+                raise SystemExit('STOP. %s carries malformed patrol topic data. Nothing was written.' % what)
+            topic_type, topic = struct.unpack('<II', b)
+            if topic_type == 0:
+                b = struct.pack('<II', topic_type, rn.one(src, topic, what))
+            elif topic_type != 1:
+                raise SystemExit('STOP. %s carries an unknown patrol topic type. Nothing was written.' % what)
         elif t == b'CTDA':
             b = rn.ctda(src, b, what)
         elif t == b'CNTO':
@@ -1090,6 +1104,20 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
                              'Nothing was written.' % (what, t.decode()))
         out.append((t, b))
     return out
+
+
+def parent_changes(winning_src, winner, allowed_src, allowed, rn, strings, what):
+    """Compare the header flags and every copied field after resolving names and IDs."""
+    winning = copy_record(winning_src, winner, rn, strings, what)
+    below = copy_record(allowed_src, allowed, rn, strings, what)
+    win_fields = collections.Counter(winning)
+    below_fields = collections.Counter(below)
+    changes = sorted({tag.decode() for tag, _ in (win_fields - below_fields) | (below_fields - win_fields)})
+    if not changes and winning != below:
+        changes.append('field order')
+    if (winner.flags & ~COMPRESSED) != (allowed.flags & ~COMPRESSED):
+        changes.append('record flags')
+    return changes
 
 
 def picked_spot(src, e, base, rn, strings, what):
@@ -2409,10 +2437,14 @@ def build(data_dir, tables_dir=None):
             raise SystemExit('STOP. the catalogue picked for %s as placing %s, and %s places %s. Rebuild the '
                              'catalogue first (scripts/dev/Build-NpcPopulation.py). Nothing was written.'
                              % (row['ref'], row['listBase'], src.name, desc_of(placed_base, canon)))
-        if src.name.lower() in blocked or in_blocked_place(e):
-            raise SystemExit('STOP. %s stands where a plugin the policy never copies from (notCopiedFrom) '
-                             'wins, so its pick cannot be written here. Decide it on #7482. Nothing was '
-                             'written.' % row['ref'])
+        if src.name.lower() in blocked:
+            raise SystemExit('STOP. %s is placed by a plugin policy never copies from (notCopiedFrom). '
+                             'Its pick cannot be written here. Decide it on #7482. Nothing was written.'
+                             % row['ref'])
+        # Keep a permitted actor whose parent was overridden by a restricted
+        # plugin. The parent pass below emits an allowed record only after its
+        # localized fields match the winner. A changed parent still stops the
+        # build, and none of the restricted parent's bytes are emitted.
         picks.append((e, ref_key(row['base'])))
         pick_rows.append({'ref': row['ref'], 'list': row['listBase'], 'draws': row['base']})
     for e in actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries:
@@ -2728,10 +2760,7 @@ def build(data_dir, tables_dir=None):
     for kind, g, e, prev in swapped:
         what = '%s %s' % (kind.decode(), desc_of(g, canon))
         try:
-            mine = copy_record(plugins[e.pi], e, rn, strings, what)
-            theirs = copy_record(plugins[prev.pi], prev, rn, strings, what)
-            changed = sorted({t.decode() for t, b in mine if (t, b) not in theirs} |
-                             {t.decode() for t, b in theirs if (t, b) not in mine})
+            changed = parent_changes(plugins[e.pi], e, plugins[prev.pi], prev, rn, strings, what)
         except (ValueError, SystemExit) as x:
             changed = ['names a record no copy here names (%s)' % str(x).split('\n')[0][:80]]
         if changed:

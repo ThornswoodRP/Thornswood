@@ -40,8 +40,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tw-1590-"));
 try {
   fs.mkdirSync(path.join(tmp, "scripts", "dev"), { recursive: true });
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "Write-SystemLists.js"), path.join(tmp, "scripts", "dev", "Write-SystemLists.js"));
-  // The list builder also runs the maker check with its unchanged gap policy.
-  ["Check-Makers.js", "Check-Makers.waiting.json"].forEach(function (name) {
+  // The list builder also runs the maker check with its unchanged gap policy,
+  // and both lay their pages out with DocSections.js (#6103).
+  ["Check-Makers.js", "Check-Makers.waiting.json", "DocSections.js"].forEach(function (name) {
     fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", name), path.join(tmp, "scripts", "dev", name));
   });
   fs.mkdirSync(path.join(tmp, "game", "data"), { recursive: true });
