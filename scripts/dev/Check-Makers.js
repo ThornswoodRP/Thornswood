@@ -94,6 +94,8 @@ function askerText(rec, sources, by) {
   if (owned) return owned.half + ': ' + owned.name;
   const open = (rec.unowned || {})[by];
   if (open) return 'Anybody: ' + open.name;
+  const cls = (rec.classWork || {})[by];
+  if (cls) return cap(cls.cls) + ': ' + cls.name;
   if (sources.items[by]) return 'Hair dye: ' + sources.items[by].name;
   return by;
 }

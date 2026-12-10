@@ -317,6 +317,27 @@ def main():
         if have is None or RANKS.index(rank) < RANKS.index(have):
             a['halves'][half] = rank
 
+    # A row one class makes (#4675, classWork in recipes.json): the bone meal
+    # a Hunter grinds at the grain mill. It is one of the bench's rows, so the
+    # door opens for whoever the craft gate lets make it, and the class stands
+    # in halves beside the halves, at its rank, so the sentence that says whose
+    # bench it is names the Hunter too. The rules hold a class's rank under the
+    # class's own name, as they hold a half's, so the gate reads it the same way.
+    for desc, row in (table.get('classWork') or {}).items():
+        bench, bname = row.get('bench'), row.get('benchName')
+        cls = str(row.get('cls') or '').lower()
+        rank = str(row.get('rank') or 'novice').lower()
+        # Build-RecipeTable.ps1 refuses a class row without these, so one that
+        # arrives without them is a table this builder must not guess at.
+        if not bench or not cls or rank not in RANKS:
+            raise SystemExit('classWork row %s has no bench, class or rank of the four: %r' % (desc, row))
+        by_name[bname] = bench
+        a = access.setdefault(bench, {'name': bname, 'halves': {}})
+        a.setdefault('rows', []).append(desc)
+        have = a['halves'].get(cls)
+        if have is None or RANKS.index(rank) < RANKS.index(have):
+            a['halves'][cls] = rank
+
     # ------------------------------------------------- the load order, once
     # A switched off line is not part of this build: the game does not load it
     # and the server never sees its records (#1712, own_plugins.load_order).

@@ -222,8 +222,14 @@ function benchGate(actorId, baseDesc) {
   if (!s) { return null; }
 
   // No profession, nothing made, and the sentence says which key fixes it
-  // (NO_PROFESSION_AT_A_BENCH, #1037).
-  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
+  // (NO_PROFESSION_AT_A_BENCH, #1037). A class's own row (#4675) is the one
+  // thing at a bench that asks no profession, so a bench that holds one is
+  // asked about its rows first, and the profession sentence comes after.
+  const classRowHere = Array.isArray(bench.rows) && bench.rows.some(function (desc) {
+    const r = craftRow(desc);
+    return !!(r && r.cls);
+  });
+  if (!s.prof && !classRowHere) { return NO_PROFESSION_AT_A_BENCH; }
 
   /*
     THE DOOR ASKS THE CRAFT'S OWN QUESTION (#3080). Patrick, 21 October: "An
@@ -263,6 +269,7 @@ function benchGate(actorId, baseDesc) {
     }
   }
   if (noTool) { return noTool; }
+  if (!s.prof) { return NO_PROFESSION_AT_A_BENCH; }
 
   // Nothing here is theirs. Say who it belongs to rather than refusing blankly,
   // because 'you cannot use that' with no second sentence sends people to the
@@ -642,6 +649,36 @@ function craftAnswer(actorId, row) {
   const rank = String(row.rank || 'novice').toLowerCase();
   const made = String(row.name || 'that');
   const halfName = C.nameOf ? C.nameOf(half) : half;
+
+  /*
+    A CLASS'S OWN ROW (#4675). Patrick, 26 October 2026, A on his report page:
+    a Hunter grinds bone meal from bones at the grain mill. A class is not a
+    profession, so the row names no owner and no half: "cls" names the class
+    and "rank" the rank of that class it asks for (RECIPE_CLASS in
+    scripts/dev/Build-RecipeTable.ps1, records/recipe-owners.json). It is asked
+    before the profession, because the class is the whole answer: a Hunter with
+    no profession yet still grinds, and a Smith who is no Hunter never does. The
+    work counts on the class's own ladder, as a carcass does.
+  */
+  if (row.cls) {
+    const cls = String(row.cls).toLowerCase();
+    const clsName = C.nameOf ? C.nameOf(cls) : cls;
+    if (s.cls !== cls) {
+      out.refusal = 'Only ' + aWord(clsName) + ' can make ' + made + '. It is ' + clsName +
+                    ' work, not a profession\'s, and you are ' +
+                    (s.cls ? aWord(C.nameOf ? C.nameOf(s.cls) : s.cls) : 'no class yet') + '.';
+      return out;
+    }
+    if (!P.canWork(s, cls, rank)) {
+      const have = P.rankOf(s, cls);
+      out.refusal = made + ' is ' + rankWord(rank) + ' ' + clsName + '\'s work' +
+                    (have ? ' and you are ' + rankWord(have) + ' ' + clsName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = cls;
+    return out;
+  }
 
   /*
     NO PROFESSION, NOTHING MADE (#1037). Every row that reaches this gate is

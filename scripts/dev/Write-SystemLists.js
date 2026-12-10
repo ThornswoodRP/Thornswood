@@ -208,7 +208,7 @@ index.push('- [Race locks](race-locks.md) (' + raceRows.length + ')');
   // What asks for an item is the table's askedBy: a live recipe by id, a hair
   // dye by its row, or the water bottle.
   function askerName(by) {
-    const row = (recipes.recipes || {})[by] || (recipes.unowned || {})[by];
+    const row = (recipes.recipes || {})[by] || (recipes.unowned || {})[by] || (recipes.classWork || {})[by];
     if (row) { return clean(row.name); }
     if (sources.items[by]) { return clean(sources.items[by].name); }
     return by === 'NEEDS.waterItems' ? 'a bottle of water' : by;
