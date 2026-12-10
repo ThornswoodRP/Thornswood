@@ -126,7 +126,7 @@ const ZOMBIE = spell('7e8e1:Skyrim.esm', 'Raise Zombie', 0, 'conjuration', REANI
 const THUNDER = spell('11111:Apocalypse - Magic of Skyrim.esp', 'Thunderclap', 0, 'destruction');
 const MENDING = spell('22222:Apocalypse - Magic of Skyrim.esp', 'Mending Touch', 0, 'restoration');
 const STAFFSP = spell('33333:Apocalypse - Magic of Skyrim.esp', 'Spark Staff Spell', 0, 'destruction');
-const BLESSING = spell('fb988:Skyrim.esm', 'Blessing of Talos', 4, 'restoration');
+const BLESSING = spell('fb996:Skyrim.esm', 'AltarJulianosSpell', 0, 'restoration');
 const RATTLES = spell('b8780:Skyrim.esm', 'Rattles', 1, null);
 const POWER = spell('44444:Apocalypse - Magic of Skyrim.esp', 'A Power Of Fire', 2, 'destruction');
 const LUTE = spell('9456:PlayFluteLuteDrum.esp', 'Play Instrument', 0, 'illusion');
@@ -186,6 +186,8 @@ function server(store, opts) {
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
+  vm.runInContext(between('const SHRINES = {', '\nfunction restoreShrineBlessing').replace(/\nfunction restoreShrineBlessing$/, ''),
+    ctx, { filename: 'shrine records' });
   // spellOn, the real one, as the character block and the college block call it.
   vm.runInContext(between('function spellOn(actorId, spellDesc, on) {', '\n}\n'), ctx, { filename: 'spellOn' });
   vm.runInContext(RULES, ctx, { filename: 'gamemode.js rules' });
@@ -392,8 +394,8 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   const gone = srv.CO.cleanAtLogin(CASTER);
   if (process.env.DEBUG) { console.log(gone, srv.learned[CASTER]); }
   const sc = srv.C.stateOf(CASTER);
-  yes('D1: at login the engine\'s list loses the off-book spell and keeps the book, a blessing, a disease, a power and the instruments',
-      gone.join() === THUNDER && srv.learned[CASTER].join() === [FLAMES, BLESSING, RATTLES, POWER, LUTE].join() &&
+  yes('D1: login removes the old learned blessing and the off-book spell, and keeps the book, disease, power and instruments',
+      gone.join() === [THUNDER, BLESSING].join() && srv.learned[CASTER].join() === [FLAMES, RATTLES, POWER, LUTE].join() &&
       srv.calls.some(function (c) { return c.fn === 'RemoveSpell' && c.args[0].desc === THUNDER; }));
   yes('D1: the name leaves the book, the mage has the point back, and is told (' + srv.told(CASTER).join(' ') + ')',
       sc.spells.known.join() === 'Flames' && sc.spells.points === 1 && !sc.spells.tomes &&
@@ -430,6 +432,59 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
       srv.made[srv.CO.TAKE_PROPERTY].isVisibleByOwner && !srv.made[srv.CO.TAKE_PROPERTY].isVisibleByNeighbors);
   srv.CO.cleanAtLogin(CASTER);
   yes('D3: the next login clears the order, so nothing replays', JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]).at === 0);
+  srv.said.length = 0;
+  srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { leftSpell: idOf(BLESSING), rightSpell: idOf(FLAMES) }, true);
+  yes('D4: a legacy altar spell that appears in hand is cleared silently',
+      JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]).ids.join() === BLESSING && srv.told(CASTER).length === 0);
+}
+
+// Run the exact owner script against a client that already has a weapon drawn.
+{
+  const steps = [];
+  const start = 1000;
+  let now = start;
+  let character = 1;
+  const model = {};
+  const julianos = 'fb996:Skyrim.esm';
+  const mara = 'fb998:Skyrim.esm';
+  const actor = {
+    weapon: 'iron sword',
+    doCombatSpellApply(spell, target) { steps.push(['apply', spell, target === this]); },
+    dispelSpell(spell) { steps.push(['dispel', spell]); }
+  };
+  const run = new Function('Date', 'ctx', 'formOf',
+    between('function updateShrineBlessing(ctx, formOf) {', '\n}\n') + '\nupdateShrineBlessing(ctx, formOf);');
+  const ctx = {
+    state: {}, _model: model, getMyFormIdInServerFormat: () => character,
+    sp: { Game: { getPlayer: () => actor }, Spell: { from: form => form } },
+    value: { spell: julianos, until: start + 20 }
+  };
+  const update = () => run({ now: () => now }, ctx, (_sp, desc) => desc);
+  update();
+  update();
+  yes('D5: the shrine applies Julianos directly once without changing the equipped weapon',
+    JSON.stringify(steps) === JSON.stringify([['apply', julianos, true]]) && actor.weapon === 'iron sword');
+  ctx.value = { spell: mara, until: start + 30 };
+  update();
+  yes('D5: a second shrine dispels the old effect and applies the new one',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['dispel', julianos], ['apply', mara, true]]));
+  ctx._model = {};
+  update();
+  yes('D5: a fresh in-game character model restores an active blessing',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['dispel', mara], ['apply', mara, true]]));
+  now = ctx.value.until;
+  update();
+  update();
+  yes('D5: expiration dispels the effect once, including after reconnect',
+    steps.length === 6 && JSON.stringify(steps.at(-1)) === JSON.stringify(['dispel', mara]));
+  character = 2;
+  ctx.value = { spell: julianos, until: now + 20 };
+  update();
+  character = 3;
+  ctx.value = { spell: '', until: 0 };
+  update();
+  yes('D5: changing character drops the previous character’s blessing',
+    JSON.stringify(steps.slice(-2)) === JSON.stringify([['apply', julianos, true], ['dispel', julianos]]));
 }
 
 // ------------------------------------------- E. no thrall of a person --

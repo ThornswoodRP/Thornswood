@@ -145,9 +145,9 @@ refused, and the tome is kept. A spell like that which a tome taught
 before this comes off the character at the next login, and a mage has
 the point back. A spell a mod's menu hands out is taken back the moment
 it is put in a hand, and the client drops it at every spawn as well. A
-disease, a power, an ability, a shrine blessing, the instruments, and a
-staff spell the staff rules unlocked are not spells of the book and
-stay.
+disease, a power, an ability, the instruments, and a staff spell the
+staff rules unlocked stay. A shrine applies its timed blessing directly.
+The blessing appears under Active Effects and leaves both hands free.
 
 A tome whose spell has no school at all is refused the same way, with
 the same line, and the tome is kept: the Oghma Infinium, which a mod

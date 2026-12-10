@@ -69,7 +69,10 @@ const OTHER = '16bdf:Skyrim.esm';
 const values = new Map();
 const mp = {
   get(id, name) { return values.has(id + ':' + name) ? JSON.parse(JSON.stringify(values.get(id + ':' + name))) : undefined; },
-  set(id, name, v) { values.set(id + ':' + name, v); }
+  set(id, name, v) {
+    values.set(id + ':' + name, v);
+    if (name === 'blessing') blessed++;
+  }
 };
 const THING = [1000, 2000, -300];
 function standAt(dx, cell) {
@@ -119,7 +122,7 @@ const ctx = {
   oreExtra: function () { return null; },
   // The shrine.
   SHRINES: { 'shrine:Test.esp': { spell: 'spell:Test.esp', who: 'Mara' } },
-  spellOn: function (a, s, on) { if (on) { blessed++; } return true; },
+  SHRINE_BLESSING_PROPERTY: 'blessing', SHRINE_BLESSING_MS: 28800000,
   // The plants and world produce.
   isCrop: function () { return false; },
   plantAt: function (d) { return d === 'flower:Test.esp' ? { name: 'Lavender', produce: 'lav:Test.esp', rank: 'novice' } : null; },
