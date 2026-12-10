@@ -295,8 +295,8 @@ function main() {
     (r.inputItems || []).forEach(function (it) { asked(it.item, it.name, it.type, id); });
   });
 
-  // What the server makes in place of a recipe's output: the cook's fine and
-  // burnt dishes (food-groups.json quality, #2906) and the tailor's hair dye
+  // What the server makes in place of a recipe's output: the Cook's dishes
+  // (food-groups.json quality) and the tailor's hair dye
   // (hair-dyes.json, #2675).
   const outOwner = {};
   Object.keys(recipes.recipes).forEach(function (id) {
@@ -307,6 +307,10 @@ function main() {
   Object.keys(quality.fine || {}).sort().forEach(function (base) {
     if (!outOwner[base]) { return; }
     add(quality.fine[base], { kind: 'crafted', by: outOwner[base], rank: '', table: 'food-groups.json quality fine', of: base });
+  });
+  Object.keys(quality.cooked || {}).sort().forEach(function (base) {
+    if (!outOwner[base]) { return; }
+    add(quality.cooked[base], { kind: 'crafted', by: outOwner[base], rank: '', table: 'food-groups.json quality cooked', of: base });
   });
   if (quality.burnt) { add(quality.burnt, { kind: 'crafted', by: 'Cook', rank: '', table: 'food-groups.json quality burnt' }); }
   // A dye is carried on a plain vanilla record that nothing else in game\ may

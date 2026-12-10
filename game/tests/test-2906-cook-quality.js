@@ -62,6 +62,7 @@ const file = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'food-gr
 const recipes = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'recipes.json'), 'utf8')).recipes;
 const Q = (GROUPS && GROUPS.quality) || {};
 const FINE = Q.fine || {};
+const COOKED = Q.cooked || {};
 const SEASONED = (GROUPS && GROUPS.season && GROUPS.season.dishes) || {};
 
 // ------------------------------------------------------------ 1. the table --
@@ -129,7 +130,7 @@ if (N && typeof N.cookedAs === 'function') {
     const at = function (rank, roll) { return N.cookedAs(stew, rank, roll); };
     yes('2 a novice burns a stew on a roll under 0.2', at('novice', 0.19).baseId === burnt && at('novice', 0.19).quality === 'burnt');
     yes('2 makes it fine from 0.2 to under 0.25', at('novice', 0.2).baseId === fine && at('novice', 0.249).quality === 'fine');
-    yes('2 and plain above that', at('novice', 0.25).baseId === stew && at('novice', 0.99).quality === 'plain');
+    yes('2 and plain above that', at('novice', 0.25).baseId === idOf(COOKED[STEW]) && at('novice', 0.99).quality === 'plain');
     yes('2 an advanced cook: burnt under 0.1, fine under 0.2', at('advanced', 0.09).quality === 'burnt' &&
       at('advanced', 0.1).quality === 'fine' && at('advanced', 0.2).quality === 'plain');
     yes('2 an expert: burnt under 0.05, fine under 0.25', at('expert', 0.04).quality === 'burnt' &&
@@ -219,11 +220,11 @@ if (N && pieces.every(Boolean)) {
     yes('3 a novice\'s fine stew: the fine record', o2.baseId === fine && o2.count === 1);
     const r3 = onCraftRig(novice, [], 0.9);
     const o3 = r3.craft(stewRow, stew, 1);
-    yes('3 a plain stew is left as the recipe has it, and nothing is said', o3.baseId === stew && o3.count === 1 && r3.said.length === 0);
+    yes('3 an ordinary stew is marked as Cook-made, and nothing is said', o3.baseId === idOf(COOKED[STEW]) && o3.count === 1 && r3.said.length === 0);
     const o4 = onCraftRig(master, ['grandchef'], 0.1).craft(stewRow, stew, 1);
     yes('3 a Grand Chef\'s batch is two of the one quality', o4.baseId === fine && o4.count === 2);
     const o5 = onCraftRig(master, ['grandchef'], 0.9).craft(stewRow, stew, 2);
-    yes('3 and a batch of two plain comes out as four', o5.baseId === stew && o5.count === 4);
+    yes('3 and a batch of two plain comes out as four', o5.baseId === idOf(COOKED[STEW]) && o5.count === 4);
     const sister = { prof: 'cook', ranks: { confectioner: 'master', hearthcook: 'novice' } };
     yes('3 a master confectioner at the pot cooks a Hearthcook stew at their novice there',
       onCraftRig(sister, [], 0.1).craft(stewRow, stew, 1).baseId === burnt);
@@ -298,8 +299,17 @@ function checkRecords(plugin, label) {
   });
   yes(label + ' every fine dish is there: ALCH "Fine <dish>", food, wearing a mesh, the fine effect alone' +
     (bad.length ? ' (missing or wrong: ' + bad.slice(0, 5).join(', ') + (bad.length > 5 ? ', ...' : '') + ')' : ''), bad.length === 0);
-  const effects = [burntEffect, fineEffect].map(function (f) { return by.get(f); });
-  yes(label + ' the two effects are the plugin\'s own MGEFs, with what the server does written on them',
+  const cookedEffect = localFid('1909f:Thornswood-Content.esp', plugin.masters);
+  const missingCooked = Object.keys(COOKED).filter(function (plain) {
+    const r = by.get(localFid(COOKED[plain], plugin.masters));
+    return !r || r.tag !== 'ALCH' || zs(sub(r, 'FULL')) !== 'Cook-made ' + dishes[plain] ||
+      !sub(r, 'MODL') || !sub(r, 'ENIT') || (sub(r, 'ENIT').body.readUInt32LE(4) & 0x2) === 0 ||
+      r.subs.filter(function (s) { return s.tag === 'EFID'; }).length !== 1 ||
+      sub(r, 'EFID').body.readUInt32LE(0) !== cookedEffect;
+  });
+  yes(label + ' every ordinary Cook output is a named food with one display effect', missingCooked.length === 0);
+  const effects = [burntEffect, fineEffect, cookedEffect].map(function (f) { return by.get(f); });
+  yes(label + ' the three effects are the plugin\'s own MGEFs, with what the server does written on them',
     effects.every(function (r) { return r && r.tag === 'MGEF' && zs(sub(r, 'DNAM')).length > 20; }));
   return by;
 }
@@ -394,7 +404,7 @@ try {
   yes('5 python is on this machine', run !== null);
   if (run) {
     yes('5 the tool makes the records from the masters, every one of them', run.status === 0 &&
-      run.stdout.split(/\r?\n/).includes((Object.keys(FINE).length + 1) + ' made') && !/PROBLEM/.test(run.stdout));
+      run.stdout.split(/\r?\n/).includes((Object.keys(FINE).length + Object.keys(COOKED).length + 1) + ' made') && !/PROBLEM/.test(run.stdout));
     if (run.status !== 0 || /PROBLEM/.test(run.stdout)) { console.log(run.stdout + run.stderr); }
     const made = readPlugin(fs.readFileSync(out));
     const by = checkRecords(made, '5');
@@ -421,7 +431,7 @@ try {
     }).length;
     const named = stop && stop.status === 0 ? stop.stdout.split(/\r?\n/).filter(function (l) { return /^PROBLEM .*Gourmet\.esp.* which this plugin does not master$/.test(l); }).length : -1;
     yes('5 a dish whose look names Gourmet.esp\'s own record is a problem the tool names, every such dish (' + gourmetCount + ')',
-      named === gourmetCount);
+      named === gourmetCount * 2);
   }
   const stopped = python([TOOL, '--masters', path.join(dir, 'no-game'), '--out', path.join(dir, 'Thornswood-Content.esp')]);
   yes('5 with no game, the tool stops and writes nothing',

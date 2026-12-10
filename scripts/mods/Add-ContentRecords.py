@@ -501,8 +501,8 @@ CONTENTS = (
     # feasts and brews (#3152) share one row, which keeps the description
     # under its 512.
     (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned)\w+$'
-     r'|ALCH Thornswood(FoodBurntMeal|FoodFine\w+|FoodSpoiled|FoodRiverWater)$'
-     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Feast|Brew|Spoiled|RiverWater)Effect$'
+     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater)$'
+     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater)Effect$'
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
@@ -1143,6 +1143,8 @@ BURNT_EFFECT = 0x5019001
 BURNT_EFFECT_WORDS = 'Burnt. Stamina recovers 10% slower for 10 minutes.'
 FINE_EFFECT = 0x5019002
 FINE_EFFECT_WORDS = 'A fine dish. The help a meal of it gives lasts 30 minutes, not 20.'
+COOKED_EFFECT = 0x501909F
+COOKED_EFFECT_WORDS = 'Prepared by a Cook. Restores some health and stamina.'
 # #4610. The added ingredient determines which server-side effect is applied.
 # These display effects have no script and never grant the benefit themselves.
 # season.recipes holds the kept COBJ for each original dish. A plain seasoned
@@ -1660,6 +1662,7 @@ def quality_effects():
         for fid, edid, name, words in (
             (BURNT_EFFECT, 'ThornswoodBurntEffect', 'Burnt', BURNT_EFFECT_WORDS),
             (FINE_EFFECT, 'ThornswoodFineEffect', 'Fine', FINE_EFFECT_WORDS),
+            (COOKED_EFFECT, 'ThornswoodCookedEffect', 'Cooked', COOKED_EFFECT_WORDS),
             *((fid, 'ThornswoodSeasoned' + kind, kind, words) for _, fid, kind, words in SEASONING.values()))]
 
 
@@ -1716,11 +1719,12 @@ def quality_table():
 
 
 def quality_fids(plugin_masters, plugin_name):
-    """The form ids of the burnt meal and every fine dish, in this plugin's
+    """The form ids of the burnt meal and every Cook-made dish, in this plugin's
     numbering."""
     quality = quality_table()
     return ([local_fid(quality['burnt'], plugin_masters, plugin_name)] +
-            [local_fid(fine, plugin_masters, plugin_name) for fine in quality.get('fine', {}).values()])
+            [local_fid(ref, plugin_masters, plugin_name)
+             for kind in ('fine', 'cooked') for ref in quality.get(kind, {}).values()])
 
 
 def quality_wanted(plugin_masters, plugin_name, names):
@@ -1754,6 +1758,19 @@ def quality_wanted(plugin_masters, plugin_name, names):
                                                ''.join(c if c.isalnum() else ' '
                                                        for c in name.replace("'", '')).split())
         out.append((local_fid(fine, plugin_masters, plugin_name), edid, 'Fine ' + name, plain, FINE_EFFECT))
+    cooked = quality.get('cooked', {})
+    if set(cooked) != set(quality['fine']):
+        raise ValueError('ordinary and fine Cook outputs must cover the same dishes')
+    for plain, ref in cooked.items():
+        row = seasoned.get(plain)
+        if row:
+            look = row['of']
+            name = '%s %s' % (SEASONING[row['extra']][0], names[look])
+        else:
+            look = plain
+            name = names[plain]
+        fid = local_fid(ref, plugin_masters, plugin_name)
+        out.append((fid, 'ThornswoodFoodCooked' + ref.split(':')[0], 'Cook-made ' + name, look, COOKED_EFFECT))
     return out
 
 

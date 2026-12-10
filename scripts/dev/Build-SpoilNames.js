@@ -42,7 +42,11 @@ if (!spoil || typeof spoil !== 'object' || !spoil.days) {
 function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
 
 /** The days a record keeps, by the spoil block's rule, or 0 for never. */
+const cookedToPlain = Object.fromEntries(Object.entries(groups.quality?.cooked || {})
+  .map(([plain, cooked]) => [cooked, plain]));
+
 function lifeOf(desc) {
+  if (own(cookedToPlain, desc)) { return lifeOf(cookedToPlain[desc]); }
   if (own(spoil.keeps || {}, desc)) { return 0; }
   if (own(spoil.extra || {}, desc)) { return Number(spoil.extra[desc]) || 0; }
   const group = own(groups.items, desc) ? groups.items[desc] : '';

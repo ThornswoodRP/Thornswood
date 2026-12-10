@@ -187,6 +187,9 @@
     }
 
     function lifeOfDesc(desc) {
+      var plain = '';
+      try { plain = String(api.plainOfCooked?.(desc) || ''); } catch (e) { plain = ''; }
+      if (plain && plain !== desc) { return lifeOfDesc(plain); }
       if (own(table.keeps, desc)) { return 0; }
       if (own(table.extra, desc)) { return Number(table.extra[desc]) || 0; }
       var group = '';
@@ -716,6 +719,16 @@
     }
   }
 
+  var cookedToPlain = null;
+  function plainOfCooked(desc) {
+    if (!cookedToPlain) {
+      cookedToPlain = {};
+      var cooked = (typeof FOOD_GROUPS !== 'undefined' && FOOD_GROUPS?.quality?.cooked) || {};
+      for (var plain in cooked) { if (own(cooked, plain)) { cookedToPlain[cooked[plain]] = plain; } }
+    }
+    return own(cookedToPlain, desc) ? cookedToPlain[desc] : '';
+  }
+
   var fineToPlain = null;
   function plainOfFine(desc) {
     if (!fineToPlain) {
@@ -763,6 +776,7 @@
               own(FOOD_GROUPS.items, desc)) ? FOOD_GROUPS.items[desc] : '';
     },
     plainOfFine: plainOfFine,
+    plainOfCooked: plainOfCooked,
     inventory: entriesOf,
     setInventory: writeInventory,
     packClock: function (id) { return mp.get(id, PACK_PROPERTY) || null; },

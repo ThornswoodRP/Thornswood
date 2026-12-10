@@ -247,15 +247,15 @@ function checkBakeryOrder() {
   recipe.inputItems.forEach(({item,count})=>{inv[item]-=2*count;});
   const quality=require('../data/food-groups.json').quality;
   inv[quality.burnt]=1;
-  inv[quality.fine[recipe.out]]=1;
+  inv[quality.cooked[recipe.out]]=1;
   yes('wrong merchant and stale offer replay cannot turn in the dumplings',
-    !action('return',actor,nils,token).ok && !action('return',actor,hulda,'@1').ok && have(actor,quality.burnt)===1 && have(actor,quality.fine[recipe.out])===1);
+    !action('return',actor,nils,token).ok && !action('return',actor,hulda,'@1').ok && have(actor,quality.burnt)===1 && have(actor,quality.cooked[recipe.out])===1);
   fault.noAdd=['f:Skyrim.esm'];
   yes('a refused payout leaves both dumplings and the accepted order intact',
-    !action('return',actor,hulda,token).ok && have(actor,quality.burnt)===1 && have(actor,quality.fine[recipe.out])===1 && show().state==='open');
+    !action('return',actor,hulda,token).ok && have(actor,quality.burnt)===1 && have(actor,quality.cooked[recipe.out])===1 && show().state==='open');
   fault.noAdd=[];
-  yes('Hulda takes the burnt and fine portions and pays 15 gold once',
-    show().canReturn && action('return',actor,hulda,token).ok && have(actor,quality.burnt)===0 && have(actor,quality.fine[recipe.out])===0 &&
+  yes('Hulda takes the burnt and ordinary Cook-made portions and pays 15 gold once',
+    show().canReturn && action('return',actor,hulda,token).ok && have(actor,quality.burnt)===0 && have(actor,quality.cooked[recipe.out])===0 &&
     have(actor,'f:Skyrim.esm')===15 && !action('return',actor,hulda,token).ok);
   yes('another character on the same account cannot take more supplies once the first order is delivered',
     show(alternate).state==='cooldown' && !action('take',alternate).ok);

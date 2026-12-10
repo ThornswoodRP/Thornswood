@@ -54,8 +54,11 @@ Food does not carry its own magic. The regeneration boosts the game's
 food records came with are gone, so the restore and the help above and
 the alchemist's potions are what a meal or a bottle is for (Patrick,
 18 October 2026). Hunger and thirst are not touched. The cooked restore
-is the server's, by the meal's group, so a fine dish restores what its
-plain dish does.
+is granted by the server when the dish came from a Cook. Both ordinary
+Cook-made dishes and fine dishes keep that benefit when sold, traded or
+stored. An ordinary copy bought as world stock or found already placed
+fills hunger without restoring either bar. Plain copies made before the
+change share the world stock's record and behave the same way.
 
 Frostwheat Bread, the Sack of Frostwheat Flour and Snowberry Juice keep
 their frost resistance. The Thornswood-Last.esp recipe removes their
@@ -130,8 +133,8 @@ same way. A Grand Chef's second portion is the same quality as the
 first. A tea, the mill's flour and anything else that is not a dish
 comes out as it is. There is no timing minigame.
 
-The crafting menu shows the plain dish until it closes; the burnt or
-fine one is what is in the pack after.
+The crafting menu shows the recipe's dish until it closes. The pack then
+shows the Cook-made dish, fine dish or Burnt Meal the Cook produced.
 
 ## Spoilage
 

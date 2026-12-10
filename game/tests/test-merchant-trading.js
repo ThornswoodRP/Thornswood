@@ -127,6 +127,29 @@ function roleAction(box,verb,name='Iron Ingot') {
     .concat(verb==='supply'?[]:['1']).concat(name.split(' '))});
 }
 const roleMarket={catalog:prices.catalog,quote(hold,name){return name==='Free Salt'?{buy:1,sell:2}:prices.quote(hold,name);}};
+{
+  const dish='Venison Chop', desc='722bd:Skyrim.esm', quality=require('../data/food-groups.json').quality;
+  const original=parseInt(desc,16), ordinary=parseInt(quality.cooked[desc],16), fine=parseInt(quality.fine[desc],16);
+  const merchant=service({on:true},250,undefined,{
+    catalog:()=>[{name:dish,buy:3,sell:5}],quote:()=>({buy:3,sell:5})
+  },{
+    ...roleConfig('Cook'),
+    roleTables:{...roleConfig('Cook').roleTables,Cook:{buy:[original],sell:[original],supply:[]}},
+    baseDish:record=>record===ordinary||record===fine ? original : 0,
+    resolve:name=>name===dish?{name:dish,baseId:original}:null
+  });
+  Object.assign(merchant.world.inv[10],{[ordinary]:1,[fine]:1});
+  assert.equal(open(merchant.api).view.offers[0].carried,2);
+  assert.match(roleAction(merchant,'sell',dish).text,/sold/i);
+  assert.match(roleAction(merchant,'sell',dish).text,/sold/i);
+  assert.deepEqual(merchant.purses.read(1).stock.map(row=>row.baseId).sort(),[ordinary,fine].sort());
+  assert.equal(open(merchant.api).view.offers[0].stock,2);
+  assert.match(roleAction(merchant,'buy',dish).text,/bought/i);
+  assert.match(roleAction(merchant,'buy',dish).text,/bought/i);
+  assert.equal(merchant.world.inv[10][ordinary],1);
+  assert.equal(merchant.world.inv[10][fine],1);
+  assert.equal(merchant.world.inv[10][original],undefined);
+}
 for(const role of ['Smith','Woodworker','Tailor','Enchanter','Cook','Alchemist']) {
   const configured=service({on:true},250,undefined,roleMarket,roleConfig(role));
   assert.equal(configured.api.questRole(1),role);

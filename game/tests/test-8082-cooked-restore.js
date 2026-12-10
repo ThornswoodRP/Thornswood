@@ -58,6 +58,7 @@ function idOf(d) { return ids[d] || 0; }
 const STEW = 'f431d:Skyrim.esm';        // Venison Stew, soup
 const CHOP = '722bd:Skyrim.esm';        // Venison Chop, cooked
 const FINE_CHOP = GROUPS && GROUPS.quality && GROUPS.quality.fine && GROUPS.quality.fine[CHOP];
+const COOKED = GROUPS && GROUPS.quality && GROUPS.quality.cooked || {};
 const FEAST = '1a012:Thornswood-Content.esp';  // Harvest's End Roast
 const RAW = '669a2:Skyrim.esm';         // Raw venison
 const BREAD = '65c98:Skyrim.esm';
@@ -136,27 +137,35 @@ function ate(desc, h, s, food) {
 
 if (ok) {
   // ------------------------------------------- 2. a properly cooked meal --
-  const chop = ate(CHOP);
+  yes('2 every Cook dish has a distinct ordinary output in its original group',
+    Object.keys(GROUPS.quality.fine).every(base => COOKED[base] && COOKED[base] !== base &&
+      COOKED[base] !== GROUPS.quality.fine[base] && GROUPS.items[COOKED[base]] === GROUPS.items[base]));
+  const chop = ate(COOKED[CHOP]);
   yes('2 a plain venison chop restores a tenth of health and of stamina (0.5 to 0.6, 0.4 to 0.5)',
     near(chop.bars.health, 0.6) && near(chop.bars.stamina, 0.5));
   yes('2 and leaves magicka alone', near(chop.bars.magicka, 0.3));
   yes('2 and is still 25 hunger', Math.round(chop.needs.food - 30) === 25);
-  const stew = ate(STEW);
+  const stew = ate(COOKED[STEW]);
   yes('2 a venison stew restores the same, and still warms',
     near(stew.bars.health, 0.6) && near(stew.bars.stamina, 0.5) && stew.needs.mealHelp === 'warm');
   yes('2 the fine venison chop is a fine record in the cooked group', !!FINE_CHOP && GROUPS.items[FINE_CHOP] === 'cooked');
   const fine = ate(FINE_CHOP);
   yes('2 a fine chop restores what its plain chop does', near(fine.bars.health, 0.6) && near(fine.bars.stamina, 0.5));
   yes('2 Harvest\'s End Roast is a feast', GROUPS.items[FEAST] === 'feast');
-  const feast = ate(FEAST);
+  const feast = ate(COOKED[FEAST]);
   yes('2 a feast restores a fifth (0.5 to 0.7, 0.4 to 0.6)', near(feast.bars.health, 0.7) && near(feast.bars.stamina, 0.6));
-  const top = ate(CHOP, 0.95, 1);
+  const top = ate(COOKED[CHOP], 0.95, 1);
   yes('2 never past full', top.bars.health === 1 && top.bars.stamina === 1);
   const writesBefore = r.writes.length;
-  const full = ate(CHOP, 1, 1);
+  const full = ate(COOKED[CHOP], 1, 1);
   yes('2 full bars are not written again', r.writes.length === writesBefore && full.bars.health === 1);
 
   // ---------------------------------- 3. basic food and the burnt meal --
+  for (const generic of [CHOP, STEW, FEAST]) {
+    const e = ate(generic);
+    yes('3 a copy from world stock (' + generic + ') feeds without restoring',
+      e.bars.health === 0.5 && e.bars.stamina === 0.4 && e.needs.food > 30);
+  }
   [[RAW, 'raw venison'], [BREAD, 'bread'], [CABBAGE, 'a cabbage'], [CHEESE, 'a cheese wheel'], [APPLE, 'an apple'], [SKOOMA, 'skooma']].forEach(function (pair) {
     const w = r.writes.length;
     const e = ate(pair[0]);
@@ -176,25 +185,25 @@ if (ok) {
   // -------------------------------------- 4. only a meal that went down --
   {
     const id = person();
-    r.N.consumed(id, idOf(CHOP));
+    r.N.consumed(id, idOf(COOKED[CHOP]));
     const after1 = JSON.stringify(r.bars[id]);
-    r.N.consumed(id, idOf(STEW));   // inside the 8 seconds
+    r.N.consumed(id, idOf(COOKED[STEW]));   // inside the 8 seconds
     yes('4 a dish inside the 8 seconds restores nothing', JSON.stringify(r.bars[id]) === after1);
-    const stuffed = ate(CHOP, 0.5, 0.4, 95);
+    const stuffed = ate(COOKED[CHOP], 0.5, 0.4, 95);
     yes('4 a dish on a full stomach restores nothing', stuffed.bars.health === 0.5 && stuffed.bars.stamina === 0.4);
   }
 
   // ------------------------------------------------- 5. down, dead, unread --
   {
     const id = person(); r.down[id] = true;
-    r.N.consumed(id, idOf(CHOP));
+    r.N.consumed(id, idOf(COOKED[CHOP]));
     yes('5 somebody down is not put back on their feet by a meal', r.bars[id].health === 0.5 && r.bars[id].stamina === 0.4);
     const d = person(); r.dead[d] = true;
-    r.N.consumed(d, idOf(CHOP));
+    r.N.consumed(d, idOf(COOKED[CHOP]));
     yes('5 nor is the dead', r.bars[d].health === 0.5);
     const u = person(); delete r.bars[u];
     let threw = false;
-    try { r.N.consumed(u, idOf(CHOP)); } catch (e) { threw = true; }
+    try { r.N.consumed(u, idOf(COOKED[CHOP])); } catch (e) { threw = true; }
     yes('5 bars the server cannot read are left alone, and the meal still lands',
       !threw && r.bars[u] === undefined && Math.round(r.needs[u].food - 30) === 25);
   }
