@@ -28,12 +28,11 @@ var PLAYABLE_SPECIES=new Set(['argonian','breton','darkelf','highelf','imperial'
 // A leveled placement keeps its authored parent for saved work, while the
 // installed Last plugin replaces the base with the draw the native actor uses.
 function sourceBase(kept,leveledBases,authored) {
-  if (leveledBases && own(leveledBases,kept[0])) {
-    if (leveledBases[kept[0]]!==authored || kept[1]===authored ||
-        typeof kept[1]!=='string' || !/^[0-9a-f]+:[^:]+$/i.test(kept[1])) return null;
-    return kept[1];
-  }
-  return kept[1]===authored?authored:null;
+  var chosen=kept[1];
+  if (chosen===authored) return chosen;
+  if (leveledBases && own(leveledBases,kept[0]) && leveledBases[kept[0]]===authored &&
+      typeof chosen==='string' && /^[0-9a-f]+:[^:]+$/i.test(chosen)) return chosen;
+  return null;
 }
 function createKillContracts(deps) {
   var mp=deps.mp, sources={},byId={},rows=[];

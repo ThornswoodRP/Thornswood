@@ -18,7 +18,7 @@ const mp = {getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>states.get(id).ref
   getNpcAIState:id=>copy(states.get(id)),
   get:(id,key)=>key === 'baseDesc' ? states.get(id).base : key === 'worldOrCellDesc' ? states.get(id).world : undefined};
 const spec = {id:'q-4763-saved-source',kind:'kill',merchant:{hold:'the Pale'},count:1,targets:[target]};
-const create = data => createKillContracts({mp,population:data,expandedRows:[spec],
+const create = (data, definition = spec) => createKillContracts({mp,population:data,expandedRows:[definition],
   raceOf:id=>states.get(id).race,identity:id=>id === 1 ? 'human-session' : null});
 const legacy = copy(compact);
 delete legacy.leveledBases;
@@ -54,6 +54,12 @@ assert.equal(after.ready(saved,spec.id),true,'the accepted work can complete wit
 assert.equal(after.credit(saved,1,id).ok,false,'the same life still credits only once');
 const relabeled = copy(compact); relabeled.keep.find(row=>row[0] === target.ref)[7] = 'cave';
 assert.throws(()=>create(relabeled),/kill source disagrees/i,'a habitat-only change remains rejected by the strict validator');
+if (compact.leveledBases?.[target.ref]) {
+  const actual = compact.keep.find(row=>row[0]===target.ref)[1];
+  const afterDraw = {...spec,targets:[{...target,base:actual}]};
+  assert.equal(create(compact,afterDraw).verified(saved,spec.id),true,
+    'an exact published drawn base is also recognized');
+}
 const wrongParent = copy(compact);
 wrongParent.leveledBases = {...wrongParent.leveledBases,[target.ref]:'1:Skyrim.esm'};
 assert.throws(()=>create(wrongParent),/kill source disagrees/i,'unrelated authored list parent is refused');
