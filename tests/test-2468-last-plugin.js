@@ -137,7 +137,10 @@ const ownExpected = (manifest.newSeams?.seams || []).map((row) => 'REFR:' + fidO
 for (const row of (manifest.hallDoors || [])) {
   ownExpected.push('ACTI:' + fidOf(row.base), 'REFR:' + fidOf(row.ref));
 }
-yesR('P8 the plugin owns exactly the measured seams and declared hall doors', () =>
+if (manifest.harmugstahlChestLight) {
+  ownExpected.push('REFR:' + fidOf(manifest.harmugstahlChestLight.ref));
+}
+yesR('P8 the plugin owns exactly the measured seams, declared hall doors and chest light', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
 
 // #7468. The Palace of the Kings throne keeps its model and sitting markers.
