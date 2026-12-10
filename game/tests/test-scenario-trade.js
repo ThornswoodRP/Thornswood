@@ -126,10 +126,14 @@ yes('D2 Corvin putting up two ore takes her agreement back (' + JSON.stringify(w
 say(BRENNA, '/trade agree ' + win(BRENNA).offerVersion);
 heardAt = w.heard(BRENNA).length;
 const corvinHeard = w.heard(CORVIN).length;
+const completedSession = win(CORVIN).sessionId;
 say(CORVIN, '/trade agree ' + win(CORVIN).offerVersion);
 yes('E1 both agree and both windows close without a completion message',
   w.heardSince(BRENNA, heardAt).length === 0 && w.heardSince(CORVIN, corvinHeard).length === 0 &&
   !win(BRENNA).open && !win(CORVIN).open);
+yes('D3 both owner views identify the successfully completed trade',
+  typeof completedSession === 'string' && completedSession.length === 48 &&
+  win(BRENNA).completedSessionId === completedSession && win(CORVIN).completedSessionId === completedSession);
 const tradeAudit = w.box().__thornswoodLedgerState.rows.filter((row) => row.kind === 'trade');
 const tradeLog = w.logged(/\[thornswood trade\].*traded:.*Iron Sword.*Iron Ore/);
 yes('E1 the server audit records both sides and the console retains its trade entry (' + JSON.stringify(tradeAudit) + ' || ' + tradeLog.join(' | ') + ')',
@@ -159,7 +163,8 @@ heardAt = w.heard(BRENNA).length;
 w.moveTo(CORVIN, WINDHELM, at(1200, 0));
 w.run(3000);
 yes('G2 walking away ends it with nothing moved (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
-  !win(BRENNA).open && !win(CORVIN).open && show(BRENNA) + show(CORVIN) === before &&
+  !win(BRENNA).open && !win(CORVIN).open && !win(BRENNA).completedSessionId &&
+  !win(CORVIN).completedSessionId && show(BRENNA) + show(CORVIN) === before &&
   w.heardSince(BRENNA, heardAt).indexOf('You moved too far apart, so the trade is off.') !== -1);
 w.moveTo(CORVIN, WINDHELM, at(200, 0));
 w.run(500);
