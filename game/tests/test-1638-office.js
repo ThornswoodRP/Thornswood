@@ -100,7 +100,7 @@ const NAMES = ['officeView', 'officeHolders', 'officeRedraw', 'officeCmd', 'offi
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
                'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
                'rentDue', 'nameOf', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
-               'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance',
+               'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
                // Staff at any door (#2551, Patrick, 17 Oct).
                'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord',
                // Who owes rent at the door, and Rent paid (#3893, #3895).
