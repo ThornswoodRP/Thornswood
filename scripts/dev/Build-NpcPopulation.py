@@ -72,7 +72,12 @@ TIERS = {1: {'cap': 8, 'returnMinutes': 30}, 2: {'cap': 12, 'returnMinutes': 45}
 # (Location, room, placement). Bleak Falls Sanctum has a regular draugr
 # facing the main chamber. Reserve its place in the dungeon's shared cap
 # before the exterior and Temple fill it by reference order (#8642).
-EARLY_ENCOUNTER = {('18ee9:Skyrim.esm', '371dd:Skyrim.esm', '38e5f:Skyrim.esm')}
+EARLY_ENCOUNTER = {
+    ('18ee9:Skyrim.esm', '371dd:Skyrim.esm', '38e5f:Skyrim.esm'),
+    # Existing Shades near the Ruins balcony and the Catacombs pedestal (#8635).
+    ('19260:Skyrim.esm', '4624f:Skyrim.esm', '9cbc0:Skyrim.esm'),
+    ('19260:Skyrim.esm', '27d1c:Skyrim.esm', '9cbc9:Skyrim.esm'),
+}
 # A name is not evidence of the Unique flag. Named quest bosses and pets often
 # omit it. Keep species and encounter titles, never personal names or aliases.
 GENERIC_NAMES = set('''Albino Spider|Ash Hopper|Ash Spawn|Bandit|Bandit Chief|Bandit Outlaw|

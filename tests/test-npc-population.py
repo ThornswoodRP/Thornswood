@@ -60,6 +60,27 @@ class SanctumPopulationTests(unittest.TestCase):
             self.assertEqual({row["cap"] for row in kept}, {8})
 
 
+class KilkreathPopulationTests(unittest.TestCase):
+    def test_ruins_and_pedestal_are_retained_inside_the_shared_tier_cap(self):
+        population = load_module("kilkreath_test_population", "Build-NpcPopulation.py")
+
+        def enemy(ref, cell):
+            return {"ref": desc(ref), "cell": desc(cell), "keep": True, "habitat": "dungeon",
+                    "role": "enemy", "location": desc(0x19260), "tier": 3}
+
+        temple, ruins, catacombs = 0x15255, 0x4624f, 0x27d1c
+        rows = [enemy(ref, temple) for ref in (0x9cba0, 0x9cba2, 0x9cba5, 0x9cba8, 0x9cbab, 0x9cbad, 0x9cbb0)]
+        rows += [enemy(ref, 0x92a2) for ref in (0x1071a5, 0x1071a6, 0x1071a7, 0x1071a8)]
+        rows += [enemy(ref, 0x356a3) for ref in (0x93a34, 0x93a35, 0x93a3a)]
+        rows += [enemy(0x29d87, catacombs), enemy(0x9cbb3, ruins), enemy(0x9cbc0, ruins), enemy(0x9cbc9, catacombs)]
+        population.assign_caps(rows)
+        kept = [row for row in rows if row["keep"]]
+        self.assertEqual(len(kept), 16)
+        self.assertEqual({row["cap"] for row in kept}, {16})
+        self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9, 0x29d87)}, {row["ref"] for row in kept})
+        self.assertLessEqual({desc(cell) for cell in (temple, ruins, catacombs)}, {row["cell"] for row in kept})
+
+
 class Catalogue:
     def __init__(self):
         self.tables = {tag: {} for tag in CAST.WANTED}
