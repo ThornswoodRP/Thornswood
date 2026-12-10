@@ -104,6 +104,14 @@ const api = rig();
 yes('the /tp lookup block runs', api !== null);
 
 if (api && NAME && BYDOOR) {
+  const ruins = api.findPlace("serpent's bluff ruins");
+  const shortBluff = api.findPlace("serpent's bluff");
+  const redoubt = api.findPlace("Serpent’s Bluff Redoubt");
+  yes('S0 Serpent’s Bluff Redoubt and its shorthand use the published Ruins entrance',
+    !!ruins.where && !!redoubt.where && !!shortBluff.where &&
+    JSON.stringify(ruins.where) === JSON.stringify(redoubt.where) &&
+    JSON.stringify(ruins.where) === JSON.stringify(shortBluff.where));
+
   // S1: the towns still work exactly as they did.
   {
     const r = api.findPlace('whiterun');
