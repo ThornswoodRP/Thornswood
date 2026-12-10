@@ -34,7 +34,7 @@
        100 percent one: never bigger than the screen, never smaller than it
        has to be, and the full size wherever it fits.
   All of it runs on Linux as well as Windows. With no -Exe, step 2 on Windows
-  builds the release way (Build-Launcher.ps1, Native AOT, which links on
+  builds an unsigned Native AOT exe with Build-Launcher.ps1 (links on
   Windows only), and elsewhere publishes the same project for win-x64 without
   Native AOT, which embeds the same stamped manifest.
   What a person still checks: a real mixed-DPI desktop, window sharp on both
@@ -213,7 +213,7 @@ if (-not $want[0]) { $Exe = $null; $Root = $null }
 elseif (-not $Exe -and $Root) {
     if ($OnWindows) {
         Write-Host "      building into $Root"
-        & pwsh -NoProfile -File (Join-Path $repo 'scripts\release\Build-Launcher.ps1') -Root $Root -NoPause -Version $want[0] | Out-Null
+        & pwsh -NoProfile -File (Join-Path $repo 'scripts\release\Build-Launcher.ps1') -Root $Root -NoPause -NoSign -Version $want[0] | Out-Null
         Yes 'Build-Launcher built' ($LASTEXITCODE -eq 0)
     } else {
         # Native AOT links on Windows only; the same project published for
