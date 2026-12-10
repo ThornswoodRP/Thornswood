@@ -48,8 +48,12 @@ const needsBlock = (a >= 0 && b > a) ? gm.slice(a, b) : null;
 const FOODS = table('FOODS');
 const GROUPS = table('FOOD_GROUPS');
 
+const DISHES = require('../data/cooked-dishes.json');
+const COOKED = Object.fromEntries(Object.entries(DISHES).map(([desc,id]) => [desc,id.toString(16)+':Thornswood-Content.esp']));
+
 const ids = {}; let next = 0x100;
 [FOODS, GROUPS].forEach(function (t) { if (t) { for (const d in t.items) { if (!ids[d]) { ids[d] = next++; } } } });
+Object.values(COOKED).forEach(desc => { if (!ids[desc]) { ids[desc]=next++; } });
 const BURNT = GROUPS && GROUPS.quality && GROUPS.quality.burnt;
 if (BURNT && !ids[BURNT]) { ids[BURNT] = next++; }
 function idOf(d) { return ids[d] || 0; }
@@ -58,7 +62,6 @@ function idOf(d) { return ids[d] || 0; }
 const STEW = 'f431d:Skyrim.esm';        // Venison Stew, soup
 const CHOP = '722bd:Skyrim.esm';        // Venison Chop, cooked
 const FINE_CHOP = GROUPS && GROUPS.quality && GROUPS.quality.fine && GROUPS.quality.fine[CHOP];
-const COOKED = GROUPS && GROUPS.quality && GROUPS.quality.cooked || {};
 const FEAST = '1a012:Thornswood-Content.esp';  // Harvest's End Roast
 const RAW = '669a2:Skyrim.esm';         // Raw venison
 const BREAD = '65c98:Skyrim.esm';
@@ -90,9 +93,9 @@ function rig() {
   };
   const g = { __thornswoodHurt: hurt };
   const N = new Function('globalThis', 'mp', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'COOKED_DISHES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { log: function () { } }, function () { return 0; }, function () { },
-    function (n, f) { return f; }, function () { }, function () { }, idOf, FOODS, GROUPS);
+    function (n, f) { return f; }, function () { }, function () { }, idOf, FOODS, GROUPS, DISHES);
   return { N: N, needs: needs, bars: bars, down: down, dead: dead, writes: writes };
 }
 
@@ -139,7 +142,7 @@ if (ok) {
   // ------------------------------------------- 2. a properly cooked meal --
   yes('2 every Cook dish has a distinct ordinary output in its original group',
     Object.keys(GROUPS.quality.fine).every(base => COOKED[base] && COOKED[base] !== base &&
-      COOKED[base] !== GROUPS.quality.fine[base] && GROUPS.items[COOKED[base]] === GROUPS.items[base]));
+      COOKED[base] !== GROUPS.quality.fine[base] && r.N.plainDishOf(idOf(COOKED[base])) === idOf(base)));
   const chop = ate(COOKED[CHOP]);
   yes('2 a plain venison chop restores a tenth of health and of stamina (0.5 to 0.6, 0.4 to 0.5)',
     near(chop.bars.health, 0.6) && near(chop.bars.stamina, 0.5));

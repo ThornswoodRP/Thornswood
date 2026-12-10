@@ -129,7 +129,7 @@ function roleAction(box,verb,name='Iron Ingot') {
 const roleMarket={catalog:prices.catalog,quote(hold,name){return name==='Free Salt'?{buy:1,sell:2}:prices.quote(hold,name);}};
 {
   const dish='Venison Chop', desc='722bd:Skyrim.esm', quality=require('../data/food-groups.json').quality;
-  const original=parseInt(desc,16), ordinary=parseInt(quality.cooked[desc],16), fine=parseInt(quality.fine[desc],16);
+  const original=parseInt(desc,16), ordinary=require('../data/cooked-dishes.json')[desc], fine=parseInt(quality.fine[desc],16);
   const merchant=service({on:true},250,undefined,{
     catalog:()=>[{name:dish,buy:3,sell:5}],quote:()=>({buy:3,sell:5})
   },{

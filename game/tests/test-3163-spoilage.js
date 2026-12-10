@@ -119,7 +119,7 @@ descFor(APPLE, firstOf('ingredient'));
 descFor(ALE, Object.keys(GROUPS.items).filter(function (d) { return GROUPS.items[d] === 'ale'; })[0]);
 descFor(SOUP, '3cd5b:Dragonborn.esm');
 descFor(FINE_SOUP, GROUPS.quality.fine['3cd5b:Dragonborn.esm']);
-descFor(COOKED_SOUP, GROUPS.quality.cooked['3cd5b:Dragonborn.esm']);
+descFor(COOKED_SOUP, require('../data/cooked-dishes.json')['3cd5b:Dragonborn.esm'].toString(16)+':Thornswood-Content.esp');
 descFor(BEEF_STEW, firstOf('cooked'));
 descFor(MILK, '3534:HearthFires.esm');
 descFor(CHEESE, '64b33:Skyrim.esm');
@@ -369,7 +369,7 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('G1 a dish comes off the pot at its full life', w.rot.outputName(BEEF_STEW) === S.names[DESC[BEEF_STEW]] + ' (14 days left)');
   yes('G1 Cook-made and fine food names retain identity and shelf life',
     w.rot.outputName(FINE_SOUP) === S.names[DESC[FINE_SOUP]] + ' (14 days left)' &&
-    w.rot.outputName(COOKED_SOUP) === S.names[DESC[COOKED_SOUP]] + ' (14 days left)');
+    w.rot.outputName(COOKED_SOUP) === 'Cook-made ' + S.names[DESC[SOUP]] + ' (14 days left)');
   yes('G1 an output that never spoils is not named', w.rot.outputName(ALE) === '' && w.rot.outputName(SWORD) === '');
   yes('G2 plain inputs and food with its days on it may go into a craft',
       w.rot.inputRefusal([{ baseId: VENISON, count: 1 }, { baseId: VENISON, count: 1, name: 'Venison (2 days left)' },

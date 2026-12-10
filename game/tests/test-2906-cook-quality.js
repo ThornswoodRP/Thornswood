@@ -62,7 +62,11 @@ const file = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'food-gr
 const recipes = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'recipes.json'), 'utf8')).recipes;
 const Q = (GROUPS && GROUPS.quality) || {};
 const FINE = Q.fine || {};
-const COOKED = Q.cooked || {};
+const DISHES = require('../data/cooked-dishes.json');
+const COOKED = Object.fromEntries(Object.entries(DISHES).map(([desc,id]) => [desc,id.toString(16)+':Thornswood-Content.esp']));
+const builtDishes = /^const COOKED_DISHES = (\{[\s\S]*?^\});$/m.exec(gm);
+yes('1 the generated gamemode reads the committed Cook-made records', !!builtDishes &&
+  JSON.stringify(JSON.parse(builtDishes[1])) === JSON.stringify(DISHES));
 const SEASONED = (GROUPS && GROUPS.season && GROUPS.season.dishes) || {};
 
 // ------------------------------------------------------------ 1. the table --
@@ -98,6 +102,7 @@ yes('2 the odds are the #2906 plan\'s, and fine lasts 30 minutes, burnt is 8 hun
 
 const ids = {}; let next = 0x100;
 [FOODS, GROUPS].forEach(function (t) { if (t) { for (const d in t.items) { if (!ids[d]) { ids[d] = next++; } } } });
+Object.values(COOKED).forEach(desc => { if (!ids[desc]) { ids[desc]=next++; } });
 if (Q.burnt && !ids[Q.burnt]) { ids[Q.burnt] = next++; }
 function idOf(d) { return ids[d] || 0; }
 
@@ -115,9 +120,9 @@ function rig() {
   };
   const g = { __thornswoodHurt: hurt };
   const N = new Function('globalThis', 'mp', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'COOKED_DISHES', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { log: function () { } }, function () { return 0; }, function () { },
-    function (n, f) { return f; }, function () { }, function () { }, idOf, FOODS, GROUPS);
+    function (n, f) { return f; }, function () { }, function () { }, idOf, FOODS, GROUPS, DISHES);
   return { N: N, store: store, calls: calls };
 }
 

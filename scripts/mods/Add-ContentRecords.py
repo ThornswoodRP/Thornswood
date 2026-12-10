@@ -1713,6 +1713,12 @@ def food_groups():
         return json.load(fh)
 
 
+def cooked_dishes():
+    """The ordinary Cook output records, keyed by their base dishes."""
+    with open(os.path.join(os.path.dirname(FOOD_GROUPS_TABLE), 'cooked-dishes.json'), encoding='utf-8') as fh:
+        return {dish: '%x:%s' % (fid, PLUGIN) for dish, fid in json.load(fh).items()}
+
+
 def quality_table():
     """food-groups.json's quality block: the burnt meal and {plain dish: fine record}."""
     return food_groups().get('quality') or {}
@@ -1724,7 +1730,7 @@ def quality_fids(plugin_masters, plugin_name):
     quality = quality_table()
     return ([local_fid(quality['burnt'], plugin_masters, plugin_name)] +
             [local_fid(ref, plugin_masters, plugin_name)
-             for kind in ('fine', 'cooked') for ref in quality.get(kind, {}).values()])
+             for rows in (quality.get('fine', {}), cooked_dishes()) for ref in rows.values()])
 
 
 def quality_wanted(plugin_masters, plugin_name, names):
@@ -1758,7 +1764,7 @@ def quality_wanted(plugin_masters, plugin_name, names):
                                                ''.join(c if c.isalnum() else ' '
                                                        for c in name.replace("'", '')).split())
         out.append((local_fid(fine, plugin_masters, plugin_name), edid, 'Fine ' + name, plain, FINE_EFFECT))
-    cooked = quality.get('cooked', {})
+    cooked = cooked_dishes()
     if set(cooked) != set(quality['fine']):
         raise ValueError('ordinary and fine Cook outputs must cover the same dishes')
     for plain, ref in cooked.items():

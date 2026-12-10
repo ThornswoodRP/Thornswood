@@ -179,17 +179,16 @@
       if (own(lives, baseId)) { return lives[baseId]; }
       var desc = '';
       try { desc = String(api.descOf(baseId) || ''); } catch (e) { desc = ''; }
-      var life = 0;
-      if (desc && own(table.names, desc)) { life = lifeOfDesc(desc); }
+      var original = '';
+      try { original = String(api.plainOfCooked?.(desc) || ''); } catch (e) { original = ''; }
+      var name = table.names[original || desc];
+      var life = name ? lifeOfDesc(original || desc) : 0;
       lives[baseId] = life;
-      names[baseId] = life ? String(table.names[desc]) : '';
+      names[baseId] = life ? (original ? 'Cook-made ' : '') + name : '';
       return life;
     }
 
     function lifeOfDesc(desc) {
-      var plain = '';
-      try { plain = String(api.plainOfCooked?.(desc) || ''); } catch (e) { plain = ''; }
-      if (plain && plain !== desc) { return lifeOfDesc(plain); }
       if (own(table.keeps, desc)) { return 0; }
       if (own(table.extra, desc)) { return Number(table.extra[desc]) || 0; }
       var group = '';
@@ -723,8 +722,10 @@
   function plainOfCooked(desc) {
     if (!cookedToPlain) {
       cookedToPlain = {};
-      var cooked = (typeof FOOD_GROUPS !== 'undefined' && FOOD_GROUPS?.quality?.cooked) || {};
-      for (var plain in cooked) { if (own(cooked, plain)) { cookedToPlain[cooked[plain]] = plain; } }
+      var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+      for (var plain in cooked) {
+        if (own(cooked, plain)) { cookedToPlain[cooked[plain].toString(16) + ':Thornswood-Content.esp'] = plain; }
+      }
     }
     return own(cookedToPlain, desc) ? cookedToPlain[desc] : '';
   }

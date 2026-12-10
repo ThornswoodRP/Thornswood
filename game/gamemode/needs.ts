@@ -2075,7 +2075,7 @@
         }
       }
     }
-    return groupIndex[baseId] || '';
+    return groupIndex[quality().ordinaryDishOf[baseId] || baseId] || '';
   }
 
   // One key of FOOD_GROUPS, or null.
@@ -2200,11 +2200,11 @@
           try { plain = idOf(d); made = idOf(fine[d]); } catch (e) { plain = 0; made = 0; }
           if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.fineDishOf[made] = plain; }
         }
-        var cooked = q.cooked || {};
+        var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
         for (var dish in cooked) {
           if (!Object.prototype.hasOwnProperty.call(cooked, dish)) { continue; }
           var original = 0, cookedId = 0;
-          try { original = idOf(dish); cookedId = idOf(cooked[dish]); } catch (e) { original = 0; cookedId = 0; }
+          try { original = idOf(dish); cookedId = idOf(cooked[dish].toString(16) + ':Thornswood-Content.esp'); } catch (e) { original = 0; cookedId = 0; }
           if (original && cookedId && original !== cookedId) {
             qualityIndex.cookedOf[original] = cookedId;
             qualityIndex.ordinaryDishOf[cookedId] = original;

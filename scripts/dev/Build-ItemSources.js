@@ -82,6 +82,7 @@ const INPUTS = [
   'game/data/recipes.json',
   'game/data/cut-items.json',
   'game/data/food-groups.json',
+  'game/data/cooked-dishes.json',
   'game/data/hair-dyes.json',
   'game/data/harvests.json',
   'game/data/hunts.json',
@@ -308,9 +309,11 @@ function main() {
     if (!outOwner[base]) { return; }
     add(quality.fine[base], { kind: 'crafted', by: outOwner[base], rank: '', table: 'food-groups.json quality fine', of: base });
   });
-  Object.keys(quality.cooked || {}).sort().forEach(function (base) {
+  const cooked = json('game/data/cooked-dishes.json');
+  Object.keys(cooked).sort().forEach(function (base) {
     if (!outOwner[base]) { return; }
-    add(quality.cooked[base], { kind: 'crafted', by: outOwner[base], rank: '', table: 'food-groups.json quality cooked', of: base });
+    add(cooked[base].toString(16) + ':Thornswood-Content.esp',
+      { kind: 'crafted', by: outOwner[base], rank: '', table: 'cooked-dishes.json', of: base });
   });
   if (quality.burnt) { add(quality.burnt, { kind: 'crafted', by: 'Cook', rank: '', table: 'food-groups.json quality burnt' }); }
   // A dye is carried on a plain vanilla record that nothing else in game\ may
