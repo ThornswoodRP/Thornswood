@@ -9,7 +9,7 @@ import re
 from bot_testing import DEV_TAG, TASK_BODY_ROOM, TASK_TAGS
 from bot_github import (CHECK_MARK, TASK_MARK, TASK_SERVER, _labels,
     is_known_repo)
-from bot_test_filters import bound_filters
+from bot_test_filters import HEAD, bound_filters, filter_line
 
 
 def issue_tags(issue, server=None):
@@ -243,6 +243,9 @@ def dev_render(issue, task, prs=(), commits=()):
         head.append('**Test task comment:** <%s>' % comment_url)
     values = task_filters(body)
     tags = [DEV_TAG, values[0]] if values else [DEV_TAG]
+    if values:
+        head.insert(0, filter_line(values))
+        body = '\n'.join(line for line in body.splitlines() if not line.startswith(HEAD))
     return title, strip_footer('\n'.join(head) + '\n\n' + strip_footer(body)), tags
 
 

@@ -384,6 +384,8 @@ async def _forum_edit(forum, tid, title, body, tags, then=None, requirements=Non
     th = await _forum_thread(forum, tid)
     if th is None:
         return False
+    if any(tag in TEST_AREAS and task_tag_of(forum, tag) is None for tag in tags):
+        forum = await ensure_test_area_tags(forum)
     applied = [x for x in (task_tag_of(forum, n) for n in tags) if x is not None]
     task_forum = bool(set(tags) & {'Main', 'Dev'}) and forum.name in (TASKS_NAME, DEV_TASKS_NAME)
     if task_forum and not any(tag in TEST_AREAS for tag in tags):
