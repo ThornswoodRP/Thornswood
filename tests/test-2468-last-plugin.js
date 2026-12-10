@@ -190,12 +190,21 @@ for (const k of ['disabled', 'deleted', 'alreadyOff', 'corpseKept', 'heldByServe
 yes('A1 the catalogue cuts ' + cut.length + ' placed actors, and each is in exactly one of the manifest\'s lists',
     twice === 0 && cut.every((r) => listed[r.ref]) && Object.keys(listed).length === cut.length);
 const corpses = cut.filter((r) => r.reason === 'Authored corpse, not a living encounter' &&
-                              listed[r.ref] !== 'deleted' && listed[r.ref] !== 'alreadyOff');
+                              listed[r.ref] !== 'deleted' && listed[r.ref] !== 'alreadyOff' && listed[r.ref] !== 'heldByServer');
 if (policy.corpses.action === 'keep') {
   yes('A2 the policy keeps the authored corpses, and those ' + corpses.length + ' are the only ones left on',
       lists.corpseKept.length === corpses.length && corpses.every((r) => listed[r.ref] === 'corpseKept'));
+} else if (policy.corpses.action === 'remove-scenery') {
+  // Build-LastPlugin verifies the actual live dependencies against the source
+  // plugins. Independently check that this policy partitions the catalogue and
+  // that the plugin has no override disabling a body the manifest preserves.
+  const corpseRefs = new Set(corpses.map((r) => r.ref));
+  yes('A2 the scenery policy cuts unneeded bodies and leaves a protected subset of the authored corpses',
+      lists.corpseKept.length > 0 && lists.corpseKept.length < corpseRefs.size &&
+      lists.corpseKept.every((ref) => corpseRefs.has(ref) && !recs['ACHR:' + fidOf(ref)]) &&
+      corpses.every((r) => listed[r.ref] === 'corpseKept' || listed[r.ref] === 'disabled'));
 } else {
-  yes('A2 the policy cuts the authored corpses, and none is left on', lists.corpseKept.length === 0);
+  yes('A2 the corpse policy is recognized', false);
 }
 let off = 0, bad = [];
 for (const d of lists.disabled) {
