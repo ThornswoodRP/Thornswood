@@ -35923,6 +35923,7 @@ module.exports = {
     '15261:skyrim.esm': 1,
     '15262:skyrim.esm': 3,
     '15265:skyrim.esm': 1,
+    '15268:skyrim.esm': 1, // Haemar's Cavern leads into Haemar's Shame.
     '1526b:skyrim.esm': 1,
     '1526c:skyrim.esm': 1,
     '1526e:skyrim.esm': 2,
