@@ -1,0 +1,155 @@
+// test-8108-dungeon-quests.js
+//
+// #8108. Patrick's dungeon design, 6 Dec 2026: tier 3 is the first tier with
+// quest lines (short ones, like fetching something) and tier 4 has bigger
+// storied ones, some needing a key, a clue or an earlier quest to get in;
+// the quests come from the Merchant's Guild traders, and no new kind of NPC.
+//
+// A. The dungeon quests block from game/gamemode.js, in a box with the real
+//    tier table and the guild's two Bleak Falls Barrow jobs:
+//    - each job is bound to its tier's copy of the sanctum;
+//    - opening that end chest while holding the job marks it done, once, and
+//      says so; without the job, or in another tier's room, nothing;
+//    - the tier 4 door refuses until the account finished the tier 3 job,
+//      and says who to ask; tier 3 and other places never refuse;
+//    - a job whose room the tier table lacks is not bound.
+// B. Where it is asked: the dungeon loot block at an end chest whose boss is
+//    down, before its rest; the dungeon entry block's Enter, before the party
+//    count; and it loads after the custom quests block whose jobs it reads.
+// C. The jobs are the guild's: the Whiterun Enchanter's, from the roster.
+//    test-1621-quest-state.js runs them through the custom quests block.
+// D. The words.
+//
+// Read only.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const REPO_DIR = path.join(__dirname, '..', '..');
+function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').replace(/\r/g, ''); }
+
+let pass = 0, fail = 0;
+function yes(what, cond) {
+  if (cond) { pass++; console.log('PASS  ' + what); }
+  else { fail++; console.log('FAIL  ' + what); }
+}
+function done() {
+  console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+}
+function slice(src, start, end) {
+  const a = src.indexOf(start);
+  const b = a < 0 ? -1 : src.indexOf(end, a);
+  return (a >= 0 && b > a) ? src.slice(a, b + end.length) : null;
+}
+
+const gm = read('game/gamemode.js');
+const BLOCK = slice(gm, '// ==== thornswood dungeon quests ====', '// ==== end thornswood dungeon quests ====');
+yes('the dungeon quests block is in the built gamemode', !!BLOCK);
+if (!BLOCK) { done(); return; }
+
+const SOURCE = read('game/gamemode/custom-quests.ts');
+// The guild's two jobs as the custom quests block holds them.
+function jobsOf(src) {
+  const a = src.indexOf("{id:'q-bleak-falls-carving'"), b = src.indexOf('\n  ];', a);
+  return a < 0 || b < 0 ? [] : new Function('return [' + src.slice(a, b) + '];')();
+}
+const JOBS = jobsOf(SOURCE);
+yes('the custom quests block holds the two barrow jobs, each a lesson with a delve',
+  JOBS.length === 2 && JOBS.every(j => j.kind === 'lesson' && j.delve && j.delve.place === 'Bleak Falls Barrow'));
+const TIERS = JSON.parse(read('game/data/dungeon-tiers.json'));
+
+const A = 0xff000001, B = 0xff000002;
+function box(jobs) {
+  const props = {}, said = [], logs = [];
+  const open = {}, finished = {};
+  const mp = {
+    makeProperty() { },
+    get(id, key) { const v = (props[id] || {})[key]; return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); },
+    set(id, key, v) { (props[id] = props[id] || {})[key] = JSON.parse(JSON.stringify(v)); }
+  };
+  const g = {
+    __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places },
+    __thornswoodQuests: {
+      delves() { return JSON.parse(JSON.stringify(jobs)); },
+      holdsOpen(who, id) { return !!open[who + ':' + id]; },
+      lessonComplete(who, id) { return !!finished[id]; }
+    }
+  };
+  new Function('globalThis', 'mp', 'say', 'console', BLOCK)(g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) });
+  return { g, props, said, logs, open, finished, Q: g.__thornswoodDungeonQuests };
+}
+
+// ===================================================================== A
+{
+  const w = box(JOBS);
+  const Q = w.Q;
+  const rows = Q.rows();
+  const bfb = TIERS.places.find(p => p.name === 'Bleak Falls Barrow');
+  const T3 = bfb.copies[3].cells['371dd:Skyrim.esm'], T4 = bfb.copies[4].cells['371dd:Skyrim.esm'];
+  yes('A: the tier 3 job is bound to the tier 3 copy of the sanctum', rows['q-bleak-falls-carving'] && rows['q-bleak-falls-carving'].room === T3.toLowerCase());
+  yes('A: the tier 4 job to the tier 4 copy, after the tier 3 job',
+    rows['q-bleak-falls-deep'] && rows['q-bleak-falls-deep'].room === T4.toLowerCase() && rows['q-bleak-falls-deep'].after === 'q-bleak-falls-carving');
+  yes('A: both are bound', Q.bound('q-bleak-falls-carving') && Q.bound('q-bleak-falls-deep') && !Q.bound('q-other'));
+
+  yes('A: an end chest opened without the job marks nothing', Q.endChest(A, T3).length === 0 && !Q.done(A, 'q-bleak-falls-carving'));
+  w.open[A + ':q-bleak-falls-carving'] = true;
+  yes('A: in another tier\'s room it marks nothing', Q.endChest(A, T4).length === 0 && Q.endChest(A, '371dd:Skyrim.esm').length === 0);
+  const marked = Q.endChest(A, T3.toUpperCase());
+  yes('A: opened while holding the job, it is done', marked.join() === 'q-bleak-falls-carving' && Q.done(A, 'q-bleak-falls-carving'));
+  yes('A: and the character is told to go back to the trader',
+    w.said.length === 1 && w.said[0].id === A && /The carving in the sanctum/.test(w.said[0].line) && /Return to the trader/.test(w.said[0].line));
+  yes('A: a second opening says nothing more', Q.endChest(A, T3).length === 0 && w.said.length === 1);
+  yes('A: it is this character\'s, not another\'s', !Q.done(B, 'q-bleak-falls-carving'));
+
+  const shut = Q.doorRefusal(B, 'Bleak Falls Barrow', 4);
+  yes('A: the tier 4 door refuses before the tier 3 job is finished, and names it', /tier 4/.test(shut) && /The carving in the sanctum/.test(shut));
+  yes('A: tier 3 there, and other places, never refuse',
+    Q.doorRefusal(B, 'Bleak Falls Barrow', 3) === '' && Q.doorRefusal(B, "Geirmund's Hall", 3) === '');
+  w.finished['q-bleak-falls-carving'] = true;
+  yes('A: once the account has finished it, the tier 4 door lets them in', Q.doorRefusal(B, 'Bleak Falls Barrow', 4) === '');
+}
+{
+  const bad = JSON.parse(JSON.stringify(JOBS));
+  bad[0].delve.tier = 4;
+  bad[0].delve.place = 'Redbelly Mine';
+  const w = box(bad);
+  yes('A: a job whose tier room the table lacks is not bound, and the log says so',
+    !w.Q.bound(bad[0].id) && w.logs.some(l => /is not offered/.test(l)));
+}
+
+// ===================================================================== B
+{
+  const LOOT = read('game/gamemode/dungeon-loot.ts');
+  const at = LOOT.indexOf('questsHere.endChest(actorId, cell)');
+  yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
+    at > 0 && /if \(BOSS_WORD\.test\(baseName\) && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
+  yes('B: before the chest\'s rest, so a resting chest still counts', at < LOOT.indexOf('if (last && (now - last) < wait) return null;'));
+  const ENTRY = read('game/gamemode/dungeon-entry.ts');
+  const ask = ENTRY.indexOf('quests.doorRefusal(actorId, found.place.name, tier)');
+  yes('B: Enter asks the door before the party count and before going in',
+    ask > 0 && ask < ENTRY.indexOf('var need = GROUP_MIN[tier] || 0;') && ask < ENTRY.indexOf('if (tier !== tiers[0]) return enterCopy('));
+  yes('B: the block loads after the custom quests block it reads',
+    gm.indexOf('// ==== thornswood dungeon quests ====') > gm.indexOf('// ==== end thornswood custom quests ===='));
+}
+
+// ===================================================================== C
+{
+  const roster = JSON.parse(read('game/data/merchant-roster.json')).merchants;
+  const trader = roster.find(m => m.reference === '1a672:Skyrim.esm');
+  yes('C: both jobs are the Whiterun Enchanter\'s, a guild trader on the roster',
+    !!trader && trader.role === 'Enchanter' && trader.hold === 'Whiterun' &&
+    JOBS.every(j => j.merchantRef === trader.reference && j.role === trader.role));
+  yes('C: the merchant panel words what the server answers', /'delve-progress':/.test(read('game/merchant-trading.js')) &&
+    /'delve-before':/.test(read('game/merchant-trading.js')) && /quest\.delve\?'Expedition underway\.'/.test(read('game/ui/thornswood-merchant.js')));
+}
+
+// ===================================================================== D
+{
+  const EM = String.fromCharCode(0x2014);
+  const BANNED = new RegExp('pla' + 'yer', 'i');
+  const words = [read('game/gamemode/dungeon-quests.ts'), JSON.stringify(JOBS),
+    slice(read('docs/systems/quests.md'), '## Dungeon work', '## Who may take one')];
+  yes('D: no em dash and never the banned word', words.every(t => !!t && t.indexOf(EM) < 0 && !BANNED.test(t)));
+}
+
+done();

@@ -274,7 +274,7 @@ function checkBakeryOrder() {
 
 function checkApprenticeLessons() {
   const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'];
-  let standing, learned=[], tasted=[];
+  let standing, learned=[], tasted=[], delved=[];
   const staff=require('../gamemode-tables/STAFF_SPELLS.json');
   const novice=Object.keys(staff).find(spell=>staff[spell].rank==='novice');
   const advanced=Object.keys(staff).find(spell=>staff[spell].rank==='advanced');
@@ -289,6 +289,8 @@ function checkApprenticeLessons() {
       ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':'';
       ctx.__thornswoodAlchemy={tasteRefusal:(id,required)=>required.every(item=>tasted.includes(item))?'':'missing taste'};
       ctx.__thornswoodStaffSpells={rankOf:spell=>staff[spell]?.rank};
+      // The dungeon's half of the guild's dungeon work (#8108).
+      ctx.__thornswoodDungeonQuests={bound:id=>id.indexOf('q-bleak-falls-')===0,done:(who,id)=>delved.includes(who+':'+id)};
     };
     return boot(ctx).svc;
   }
@@ -323,8 +325,39 @@ function checkApprenticeLessons() {
       act('return').ok && have(actor,'f:Skyrim.esm')===gold+15 && !act('return').ok &&
       show().state==='complete' && show(alt).state==='complete' && !act('take',alt).ok);
   }
+  /*
+    DUNGEON WORK (#8108): the Whiterun Enchanter's two Bleak Falls Barrow
+    jobs. Open to anyone; the tier 4 one is not offered before the tier 3 one
+    is finished on the account; each is turned in once the dungeon says its
+    end chest was opened, and pays its gold once per account.
+  */
   delete forms[actor];
   delete forms[alt];
+  {
+    let svc=service();
+    const CARVING='q-bleak-falls-carving',DEEP='q-bleak-falls-deep';
+    const show=(id,who=actor)=>svc.describe(who,belethor).find(row=>row.id===id);
+    const act=(verb,id,who=actor,ref=belethor)=>svc.act(who,verb,id,null,ref);
+    standing={v:1,prof:'miner',ranks:{}};
+    yes('8108: the Whiterun Enchanter offers the tier 3 barrow work to anyone, as dungeon work',
+      !!show(CARVING) && show(CARVING).state==='available' && show(CARVING).delve===true && show(CARVING).gold===60);
+    yes('8108: and not another trader', !svc.describe(actor,arcadia).some(row=>row.id===CARVING) && !act('take',CARVING,actor,arcadia).ok);
+    yes('8108: the tier 4 work is not offered before the tier 3 work is finished',
+      show(DEEP).state==='locked' && !show(DEEP).canTake && act('take',DEEP).why==='delve-before');
+    yes('8108: the tier 3 work is taken, and cannot be turned in before its end chest is opened',
+      act('take',CARVING).ok && show(CARVING).state==='open' && !show(CARVING).canReturn && act('return',CARVING).why==='delve-progress');
+    delved.push(actor+':'+CARVING);
+    const gold=have(actor,'f:Skyrim.esm');
+    yes('8108: once the dungeon says it is done, it pays 60 gold once',
+      show(CARVING).canReturn && act('return',CARVING).ok && have(actor,'f:Skyrim.esm')===gold+60 && show(CARVING).state==='complete');
+    yes('8108: then the tier 4 work is offered, to the account\'s other character too',
+      show(DEEP).state==='available' && show(DEEP,alt).state==='available');
+    yes('8108: and pays 150 gold when its own end chest is opened',
+      act('take',DEEP).ok && !act('return',DEEP).ok && (delved.push(actor+':'+DEEP),act('return',DEEP).ok) &&
+      have(actor,'f:Skyrim.esm')===gold+210 && show(DEEP,alt).state==='complete');
+    delete forms[actor];
+    delete forms[alt];
+  }
 }
 
 let w = boot();

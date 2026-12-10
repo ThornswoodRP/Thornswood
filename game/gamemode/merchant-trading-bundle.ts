@@ -3088,6 +3088,8 @@ function createMerchantTrading(deps) {
         'goods-short':'Bring two practice portions to turn in this order.',
         'lesson-progress':'Finish the lesson, then return to your instructor.',
         'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
+        'delve-progress':'Open the end chest this work names, then return.',
+        'delve-before':'Finish the work this one follows first.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
         unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
