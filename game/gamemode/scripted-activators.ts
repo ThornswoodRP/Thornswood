@@ -664,9 +664,8 @@ function worldProduce(actorId, refrId, baseDesc) {
   return NOBODYS_PRODUCE;
 }
 
-/* Shrine -> the ability it grants. These are the Altar*Spell records, which
- * are what the vanilla shrine script adds; the blessing is one ability at a
- * time, so the other eight come off when a new one goes on. */
+/* The altar records are timed self spells. The shrine applies their effects
+ * without adding a learned spell to the character. */
 const SHRINES = {
   'd9883:Skyrim.esm': { spell: 'fb988:Skyrim.esm', who: 'Akatosh' },
   '71854:Skyrim.esm': { spell: 'fb994:Skyrim.esm', who: 'Arkay' },
@@ -679,6 +678,51 @@ const SHRINES = {
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
   '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
 };
+
+const SHRINE_SPELLS = new Set(Object.values(SHRINES).map(shrine => shrine.spell.toLowerCase()));
+const SHRINE_BLESSING_PROPERTY = 'thornswoodShrineBlessing';
+const SHRINE_BLESSING_MS = 8 * 60 * 60 * 1000;
+
+function isShrineSpell(desc) {
+  return SHRINE_SPELLS.has(String(desc).toLowerCase());
+}
+
+function restoreShrineBlessing(actorId) {
+  const blessing = mp.get(actorId, SHRINE_BLESSING_PROPERTY);
+  if (!blessing || !isShrineSpell(blessing.spell) || !(blessing.until > Date.now())) {
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, { spell: '', until: 0 });
+  }
+}
+
+function updateShrineBlessing(ctx, formOf) {
+  const v = ctx.value;
+  const state = ctx.state;
+  const player = ctx.sp.Game.getPlayer();
+  if (!v || !state || !player) return;
+  const character = ctx.getMyFormIdInServerFormat();
+  if (!character) return;
+  const spellDesc = v.until > Date.now() ? v.spell : '';
+  const old = state.shrineBlessing;
+  if (old && old.character === character && old.model === ctx._model &&
+      old.until === v.until && old.spell === spellDesc) return;
+
+  const spell = spellDesc ? ctx.sp.Spell.from(formOf(ctx.sp, spellDesc)) : null;
+  if (spellDesc && !spell) return;
+  if (old && old.spell) {
+    const previous = ctx.sp.Spell.from(formOf(ctx.sp, old.spell));
+    if (previous) player.dispelSpell(previous);
+  }
+  if (spell) player.doCombatSpellApply(spell, player);
+  state.shrineBlessing = { character, model: ctx._model, spell: spellDesc, until: v.until };
+}
+
+try {
+  mp.makeProperty(SHRINE_BLESSING_PROPERTY, {
+    isVisibleByOwner: true, isVisibleByNeighbors: false,
+    updateOwner: '(' + updateShrineBlessing.toString() + ')(ctx, ' + clientFormOfDesc() + ');',
+    updateNeighbor: ''
+  });
+} catch (e) { log('shrine: could not register the blessing:', String(e)); }
 
 const HARVEST_COOLDOWN_MS = 600000;   // ten minutes, roughly a vanilla reloot
 
@@ -916,17 +960,7 @@ function isCrop(baseDesc) {
   return Object.prototype.hasOwnProperty.call(CROPS, baseDesc);
 }
 
-/**
- * Add or remove an ability on somebody's character.
- *
- * This is the one Papyrus call from here that is known to reach a client.
- * Debug.Notification and Message.Show find their actor through the Papyrus
- * stack, which is empty when the call starts in this file, so they do nothing.
- * Actor.AddSpell takes its target from `self` instead: the native records the
- * spell on the server and sends the client a snippet to match, and the list
- * comes back on every spawn as learnedSpells. So a blessing survives logging
- * out, which the vanilla one does not.
- */
+/** Add or remove a learned spell on the server and the owning client. */
 function spellOn(actorId, spellDesc, on) {
   try {
     mp.callPapyrusFunction(
@@ -962,9 +996,11 @@ function bless(actorId, refrId, baseDesc) {
   if (!shrine) return null;
   // The reach first (#4795): a blessing is taken at the shrine.
   if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
-  for (const d in SHRINES) {
-    if (d === baseDesc) continue;
-    spellOn(actorId, SHRINES[d].spell, false);
+  try {
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, { spell: shrine.spell, until: Date.now() + SHRINE_BLESSING_MS });
+  } catch (e) {
+    log('shrine: could not record the blessing for', actorId, '-', e);
+    return 'The shrine of ' + shrine.who + ' does not answer.';
   }
   /*
     A SHRINE IN A TEMPLE IS ALSO THE TEMPLE RITE (#1383): it clears ordinary
@@ -976,9 +1012,6 @@ function bless(actorId, refrId, baseDesc) {
     const hurt = globalThis.__thornswoodHurt;
     rite = (hurt && hurt.rite) ? hurt.rite(actorId) : '';
   } catch (e) { log('injury: the temple rite threw:', e); }
-  if (!spellOn(actorId, shrine.spell, true)) {
-    return 'The shrine of ' + shrine.who + ' does not answer.' + (rite ? ' ' + rite : '');
-  }
   return 'You take the blessing of ' + shrine.who + '.' + (rite ? ' ' + rite : '');
 }
 

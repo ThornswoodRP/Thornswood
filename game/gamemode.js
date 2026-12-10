@@ -7535,9 +7535,8 @@ function worldProduce(actorId, refrId, baseDesc) {
   return NOBODYS_PRODUCE;
 }
 
-/* Shrine -> the ability it grants. These are the Altar*Spell records, which
- * are what the vanilla shrine script adds; the blessing is one ability at a
- * time, so the other eight come off when a new one goes on. */
+/* The altar records are timed self spells. The shrine applies their effects
+ * without adding a learned spell to the character. */
 const SHRINES = {
   'd9883:Skyrim.esm': { spell: 'fb988:Skyrim.esm', who: 'Akatosh' },
   '71854:Skyrim.esm': { spell: 'fb994:Skyrim.esm', who: 'Arkay' },
@@ -7550,6 +7549,51 @@ const SHRINES = {
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
   '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
 };
+
+const SHRINE_SPELLS = new Set(Object.values(SHRINES).map(shrine => shrine.spell.toLowerCase()));
+const SHRINE_BLESSING_PROPERTY = 'thornswoodShrineBlessing';
+const SHRINE_BLESSING_MS = 8 * 60 * 60 * 1000;
+
+function isShrineSpell(desc) {
+  return SHRINE_SPELLS.has(String(desc).toLowerCase());
+}
+
+function restoreShrineBlessing(actorId) {
+  const blessing = mp.get(actorId, SHRINE_BLESSING_PROPERTY);
+  if (!blessing || !isShrineSpell(blessing.spell) || !(blessing.until > Date.now())) {
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, { spell: '', until: 0 });
+  }
+}
+
+function updateShrineBlessing(ctx, formOf) {
+  const v = ctx.value;
+  const state = ctx.state;
+  const player = ctx.sp.Game.getPlayer();
+  if (!v || !state || !player) return;
+  const character = ctx.getMyFormIdInServerFormat();
+  if (!character) return;
+  const spellDesc = v.until > Date.now() ? v.spell : '';
+  const old = state.shrineBlessing;
+  if (old && old.character === character && old.model === ctx._model &&
+      old.until === v.until && old.spell === spellDesc) return;
+
+  const spell = spellDesc ? ctx.sp.Spell.from(formOf(ctx.sp, spellDesc)) : null;
+  if (spellDesc && !spell) return;
+  if (old && old.spell) {
+    const previous = ctx.sp.Spell.from(formOf(ctx.sp, old.spell));
+    if (previous) player.dispelSpell(previous);
+  }
+  if (spell) player.doCombatSpellApply(spell, player);
+  state.shrineBlessing = { character, model: ctx._model, spell: spellDesc, until: v.until };
+}
+
+try {
+  mp.makeProperty(SHRINE_BLESSING_PROPERTY, {
+    isVisibleByOwner: true, isVisibleByNeighbors: false,
+    updateOwner: '(' + updateShrineBlessing.toString() + ')(ctx, ' + clientFormOfDesc() + ');',
+    updateNeighbor: ''
+  });
+} catch (e) { log('shrine: could not register the blessing:', String(e)); }
 
 const HARVEST_COOLDOWN_MS = 600000;   // ten minutes, roughly a vanilla reloot
 
@@ -7787,17 +7831,7 @@ function isCrop(baseDesc) {
   return Object.prototype.hasOwnProperty.call(CROPS, baseDesc);
 }
 
-/**
- * Add or remove an ability on somebody's character.
- *
- * This is the one Papyrus call from here that is known to reach a client.
- * Debug.Notification and Message.Show find their actor through the Papyrus
- * stack, which is empty when the call starts in this file, so they do nothing.
- * Actor.AddSpell takes its target from `self` instead: the native records the
- * spell on the server and sends the client a snippet to match, and the list
- * comes back on every spawn as learnedSpells. So a blessing survives logging
- * out, which the vanilla one does not.
- */
+/** Add or remove a learned spell on the server and the owning client. */
 function spellOn(actorId, spellDesc, on) {
   try {
     mp.callPapyrusFunction(
@@ -7833,9 +7867,11 @@ function bless(actorId, refrId, baseDesc) {
   if (!shrine) return null;
   // The reach first (#4795): a blessing is taken at the shrine.
   if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
-  for (const d in SHRINES) {
-    if (d === baseDesc) continue;
-    spellOn(actorId, SHRINES[d].spell, false);
+  try {
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, { spell: shrine.spell, until: Date.now() + SHRINE_BLESSING_MS });
+  } catch (e) {
+    log('shrine: could not record the blessing for', actorId, '-', e);
+    return 'The shrine of ' + shrine.who + ' does not answer.';
   }
   /*
     A SHRINE IN A TEMPLE IS ALSO THE TEMPLE RITE (#1383): it clears ordinary
@@ -7847,9 +7883,6 @@ function bless(actorId, refrId, baseDesc) {
     const hurt = globalThis.__thornswoodHurt;
     rite = (hurt && hurt.rite) ? hurt.rite(actorId) : '';
   } catch (e) { log('injury: the temple rite threw:', e); }
-  if (!spellOn(actorId, shrine.spell, true)) {
-    return 'The shrine of ' + shrine.who + ' does not answer.' + (rite ? ' ' + rite : '');
-  }
   return 'You take the blessing of ' + shrine.who + '.' + (rite ? ' ' + rite : '');
 }
 
@@ -43137,6 +43170,9 @@ return module.exports;
     had no form id for it all end up in the same place.
   */
   function grantKnown(actorId) {
+    if (typeof restoreShrineBlessing === 'function') {
+      try { restoreShrineBlessing(actorId); } catch (e) { clog('could not restore shrine blessing:', e); }
+    }
     var current = stateOf(actorId);
     if (current.spellHistory) {
       var active = writeState(actorId, current);
@@ -47060,7 +47096,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
              off as well, because the client rebuilds its spells from the
              server's list every time it spawns (remoteServer.ts).
   Kept, because none of them is a spell of the book's kind: a disease, a
-  power or an ability (SPIT type), a shrine blessing, the instruments, and a
+  power or an ability (SPIT type), the instruments, and a
   staff spell the staff rules unlocked (staffKnown), which the staff block
   owns.
 
@@ -47301,7 +47337,9 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       var desc = (r && r.desc) ? String(r.desc) : '';
       var id = desc ? idOfDesc(desc) : 0;
       var kind = id ? spellKind(id) : null;
-      if (id && offBook(s, desc, kind)) { gone.push(desc); names.push(kind.name); }
+      if (!id) { continue; }
+      if (typeof isShrineSpell === 'function' && isShrineSpell(desc)) { gone.push(desc); }
+      else if (offBook(s, desc, kind)) { gone.push(desc); names.push(kind.name); }
     }
     for (var j = 0; j < gone.length; j++) {
       if (typeof spellOn === 'function') { spellOn(actorId, gone[j], false); }
@@ -47348,10 +47386,12 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       if (!desc || take.indexOf(desc) !== -1) { continue; }
       var kind = spellKind(ids[i]);
       // The order names each spell by its plugin, never the raw id (#6245).
-      if (offBook(s, desc, kind)) { take.push(desc); names.push(kind.name); }
+      if (typeof isShrineSpell === 'function' && isShrineSpell(desc)) { take.push(desc); }
+      else if (offBook(s, desc, kind)) { take.push(desc); names.push(kind.name); }
     }
     if (!take.length) { return; }
     try { mp.set(actorId, TAKE_PROPERTY, { ids: take, at: now() }); } catch (e) { clog(hex(actorId), 'could not order', names.join(', '), 'taken back:', e); return; }
+    if (!names.length) { return; }
     clog(hex(actorId), 'held', names.join(', '), 'from outside the book; taken back');
     tell(actorId, names.join(' and ') + (names.length === 1 ? ' is' : ' are') + ' not in the College\'s book, so ' +
          (names.length === 1 ? 'it is' : 'they are') + ' taken back. Only the book\'s spells are granted here.');
