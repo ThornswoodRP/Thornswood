@@ -24,11 +24,23 @@ function speciesOf(race) {
 }
 var SPECIES={wolf:'wolf',sabre:'sabre-cat',bear:'bear',barrow:'draugr',giant:'giant'};
 var BANDITS={'50533':'imperial','50549':'imperial','5054a':'breton','5054e':'imperial'};
+var PLAYABLE_SPECIES=new Set(['argonian','breton','darkelf','highelf','imperial','khajiit','nord','orc','redguard','woodelf']);
+// A leveled placement keeps its authored parent for saved work, while the
+// installed Last plugin replaces the base with the draw the native actor uses.
+function sourceBase(kept,leveledBases,authored) {
+  if (leveledBases && own(leveledBases,kept[0])) {
+    if (leveledBases[kept[0]]!==authored || kept[1]===authored ||
+        typeof kept[1]!=='string' || !/^[0-9a-f]+:[^:]+$/i.test(kept[1])) return null;
+    return kept[1];
+  }
+  return kept[1]===authored?authored:null;
+}
 function createKillContracts(deps) {
   var mp=deps.mp, sources={},byId={},rows=[];
   var expanded=deps.expandedRows===undefined ? [] : copy(deps.expandedRows);
   if(!Array.isArray(expanded) || expanded.length>11)throw new Error('Invalid expanded kill source catalogue');
   if(!deps.population || !Array.isArray(deps.population.keep))throw new Error('Kill source catalogue is unavailable.');
+  var leveledBases=deps.population.leveledBases;
   SPEC.forEach(function(spec){
     var row={id:spec.id,hold:spec.hold,place:spec.place,count:spec.count,world:spec.world+':Skyrim.esm',
       bounds:spec.bounds,refs:[]};
@@ -36,11 +48,14 @@ function createKillContracts(deps) {
       var ref=local+':Skyrim.esm',base=spec.refs[local]+':Skyrim.esm';
       var matches=deps.population.keep.filter(function(r){return r[0]===ref;});
       var kept=matches[0];
-      var species=spec.id==='camp'?BANDITS[local]:SPECIES[spec.id];
-      if(matches.length!==1 || kept[1]!==base || kept[2]!==row.world || !point(kept[3]) ||
-          !Number.isFinite(kept[4]) || kept[4]<=0 || kept[12]!==species ||
+      var liveBase=kept && sourceBase(kept,leveledBases,base);
+      var species=kept && kept[12];
+      var speciesMatches=spec.id==='camp' && liveBase!==base
+        ? PLAYABLE_SPECIES.has(species) : species===(spec.id==='camp'?BANDITS[local]:SPECIES[spec.id]);
+      if(matches.length!==1 || !liveBase || kept[2]!==row.world || !point(kept[3]) ||
+          !Number.isFinite(kept[4]) || kept[4]<=0 || !speciesMatches ||
           spec.id==='camp' && kept[6]!=='enemy')throw new Error('Kill source disagrees with the kept cast: '+ref);
-      sources[ref]={row:row,base:base,species:species,role:spec.id==='camp'?'bandit':species,
+      sources[ref]={row:row,base:liveBase,species:species,role:spec.id==='camp'?'bandit':species,
         pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);
     });
     byId[row.id]=row;rows.push(row);
@@ -55,15 +70,16 @@ function createKillContracts(deps) {
       world:first.world||first.cell,refs:[]};
     spec.targets.forEach(function(target){
       var matches=deps.population.keep.filter(function(kept){return kept[0]===target.ref;}),kept=matches[0];
+      var liveBase=kept && sourceBase(kept,leveledBases,target.base);
       if(typeof target.ref!=='string' || typeof target.species!=='string' || !target.species ||
-          own(sources,target.ref) || matches.length!==1 || kept[1]!==target.base || kept[2]!==row.world ||
+          own(sources,target.ref) || matches.length!==1 || !liveBase || kept[2]!==row.world ||
           (target.world||target.cell)!==row.world || !point(target.pos) ||
           JSON.stringify(kept[3])!==JSON.stringify(target.pos) || kept[4]!==target.leash || !(target.leash>0) ||
           kept[5]!==target.returnMinutes || kept[6]!==target.role || !['enemy','animal'].includes(target.role) ||
           kept[7]!==target.habitat || kept[8]!==target.tier || kept[12]!==target.species ||
           (target.cap!==undefined && kept[9]!==target.cap) || !!(kept[11]&2)!==!!target.ambush)
         throw new Error('Expanded kill source disagrees with the kept cast: '+target.ref);
-      sources[target.ref]={row:row,base:target.base,species:target.species,role:target.role,
+      sources[target.ref]={row:row,base:liveBase,species:target.species,role:target.role,
         pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);
     });
     byId[row.id]=row;rows.push(row);

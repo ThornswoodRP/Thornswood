@@ -16,9 +16,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const population = require('../../game/data/npc-population.json');
-const compactPopulation={keep:population.npcs.filter(r=>r.keep).map(r=>
-  [r.ref,r.base,r.world||r.cell,r.pos,r.leash,r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+const compactPopulation = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
 const npcStates={}, npcIds={};
 compactPopulation.keep.forEach((r,i)=>{
   const id=i+5000;npcIds[r[0]]=id;npcStates[id]={ref:r[0],base:r[1],world:r[2],pos:r[3].slice(),

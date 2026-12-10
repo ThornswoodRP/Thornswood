@@ -582,6 +582,17 @@ class PopulationTests(unittest.TestCase):
         self.assertTrue(policy["keep"])
         self.assertIn(drawn["base"], {self.catalogue.bases["mudcrab"], self.catalogue.bases["chaurus"]})
 
+    def test_published_target_draw_keeps_its_species_and_role(self):
+        self.leveled("predator", "LvlAnimalForestPredator", ["bear", "wolf"], 0x951)
+        ref, actor = self.catalogue.placement("predator", "wild", 0x3200)
+        context = CAST.Cast(self.catalogue.tables)
+        policy, drawn = self.population.pick_draw(context, ref, actor, ("animal", "wolf"))
+        self.assertTrue(policy["keep"])
+        self.assertEqual(drawn["base"], self.catalogue.bases["wolf"])
+        self.assertEqual(policy["listBase"], self.catalogue.bases["predator"])
+        with self.assertRaisesRegex(ValueError, "Published quest target"):
+            self.population.pick_draw(context, ref, actor, ("animal", "goat"))
+
     def test_each_spot_keeps_one_creature_and_spots_share_the_list_out(self):
         self.leveled("predator", "LvlAnimalForestPredator", ["wolf", "bear"], 0x951)
         picks = {}

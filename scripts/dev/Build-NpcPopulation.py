@@ -32,6 +32,7 @@ spec.loader.exec_module(cast_module)
 C = cast_module
 
 LAST_PLUGIN = 'Thornswood-Last.esp'
+QUEST_DATA = HERE.parent.parent / 'game' / 'data'
 CITY_WORLDS = {'WhiterunWorld', 'RiftenWorld', 'SolitudeWorld', 'WindhelmWorld', 'MarkarthWorld'}
 DOMESTIC = {'chicken', 'cow', 'goat', 'dog', 'horse'}
 CITY_ANIMALS = {'chicken', 'dog', 'goat'}
@@ -359,7 +360,17 @@ def list_entries(context, lvl, depth):
     return out
 
 
-def pick_draw(context, ref, actor):
+def published_target_kinds():
+    """The fixed species and role named by each active, published guild hunt."""
+    with open(QUEST_DATA / 'merchant-quest-activation.json', encoding='utf-8') as active:
+        ids = {row['id'] for row in json.load(active)['killScenes']}
+    with open(QUEST_DATA / 'merchant-quests.json', encoding='utf-8') as authored:
+        return {target['ref']: (target['role'], target['species'])
+                for row in json.load(authored)['quests'] if row['id'] in ids
+                for target in row['targets']}
+
+
+def pick_draw(context, ref, actor, target_kind=None):
     """(policy, actor) for one placed actor: classify's own answer, or for a
     spot drawn from a leveled list (list_draws) the creature it draws, picked
     once (#7482, Patrick's B on q-7482-leveled-spots, 6 Dec 2026).
@@ -391,10 +402,12 @@ def pick_draw(context, ref, actor):
     fitting, reasons = [], set()
     for creature in draws:
         policy = classify(context, ref, dict(actor, base=creature))
-        if policy['keep']:
+        if policy['keep'] and (target_kind is None or (policy['role'], policy['species']) == target_kind):
             fitting.append((creature, policy))
         reasons.add(policy['reason'])
     if not fitting:
+        if target_kind is not None:
+            raise ValueError(f'Published quest target {ref} has no allowed {target_kind[1]} draw')
         # One reason for every creature (the place, or cave creatures out in
         # the open) is said as it is; creatures cut for different reasons are
         # said together.
@@ -604,8 +617,9 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     context = C.Cast(tables)
     context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
     rows = []
+    targets = published_target_kinds()
     for ref, actor in sorted(tables[b'ACHR'].items()):
-        policy, actor = pick_draw(context, ref, actor)
+        policy, actor = pick_draw(context, ref, actor, targets.get(ref))
         # Cast's hold resolver expects the XY pair; retain full source XYZ here.
         hold, via = context.place(dict(actor, pos=actor.get('pos', [])[:2]), actor.get('base'))
         cell = context.cells.get(actor.get('cell'), {})
@@ -741,6 +755,8 @@ def write_runtime(payload):
     compact = {'version': 1, 'plugins': [s['name'] for s in payload['loadOrder']],
         'merchantHistory': payload['merchantHistory'], 'merchantRoster': payload['merchantRoster'],
         'merchantRoles': {r['ref']: r['guildRole'] for r in payload['npcs'] if r['keep'] and r['role'] == 'trader'},
+        'leveledBases': {r['ref']: r['listBase'] for r in payload['npcs']
+                         if r['keep'] and r.get('listBase') and r['listBase'] != r['base']},
         'keep': [[r['ref'], r['base'], r['world'] or r['cell'], r['pos'], r['leash'],
                   r['returnMinutes'], r['role'], r['habitat'], r['tier'], r.get('cap'),
                   r.get('populationBucket'),

@@ -3,10 +3,8 @@ const assert=require('node:assert/strict');
 const population=require('../../game/data/npc-population.json');
 const {createKillContracts}=require('../../game/kill-contracts');
 const clone=value=>JSON.parse(JSON.stringify(value));
-const compact={keep:population.npcs.filter(r=>r.keep).map(r=>[r.ref,r.base,r.world||r.cell,r.pos,r.leash,
-  r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
-const mode=require('node:fs').readFileSync(require('node:path').join(__dirname,'../../game/gamemode.js'),'utf8');
-const runtime=require('../../tests/gamemode-tables.js').inGamemode(mode,'NPC_POPULATION_DATA');
+const compact = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
+
 function world() {
   const states=new Map(),ids=new Map();
   population.npcs.filter(r=>r.keep).forEach((r,i)=>{
@@ -36,7 +34,7 @@ for(const row of w.svc.rows) {
 }
 for(const row of world().svc.rows)for(const ref of row.refs) {
   w=world();const b=held(),id=w.ids.get(ref);
-  assert.equal(runtime.keep.find(r=>r[0]===ref)[12],compact.keep.find(r=>r[0]===ref)[12]);
+  assert.equal(population.npcs.find(r=>r.ref===ref).species,compact.keep.find(r=>r[0]===ref)[12]);
   assert.ok(w.svc.take(b,row.id).ok);
   w.states.get(id).isDead=true;
   assert.ok(w.svc.credit(b,1,id).ok,'all fourteen authored sources credit with their canonical race');

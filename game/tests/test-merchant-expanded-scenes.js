@@ -226,8 +226,7 @@ for(const row of rows) {
  // Every owned target history can coexist with the three original-term
  // records and the largest valid remaining paid list for the 60 gold already held.
  const legacySources=require('../../game/kill-contracts').createKillContracts({mp:w.ctx.mp,
-   population:{keep:require('../../game/data/npc-population.json').npcs.filter(row=>row.keep).map(row=>
-     [row.ref,row.base,row.world||row.cell,row.pos,row.leash,row.returnMinutes,row.role,row.habitat,row.tier,row.cap,row.populationBucket,0,row.species])},
+   population:require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA'),
    raceOf:id=>fixture.npcStates[id].race,identity:()=> 'actor:1'}).rows;
  saved.killHistory={};
  for(const ref of legacySources.flatMap(row=>row.refs).concat(rows.flatMap(row=>row.targets.map(target=>target.ref))))
