@@ -7849,8 +7849,8 @@
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
   const characterNumberTags = {};
   const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
-  const CHARACTER_NUMBER_SIZE = 0.32;
-  const CHARACTER_NUMBER_OFFSET = 14;
+  const CHARACTER_NUMBER_SIZE_RATIO = 0.64;
+  const CHARACTER_NUMBER_GAP_PER_SIZE = 28;
   let tagParty = {};          // form id hex -> true: in your party (the server's party list)
   let tagHide = {};           // form id hex -> true: you hid their name (near list or party row h)
 
@@ -7899,16 +7899,24 @@
     // Use the parent's actual position so the number follows the name through
     // camera motion and uses the same line-of-sight and distance checks.
     const [x, nameY] = sp.getTextPos(textId);
-    if (!Number.isFinite(x) || !Number.isFinite(nameY)) {
+    const nameSize = sp.getTextSize(textId);
+    if (!Number.isFinite(x) || !Number.isFinite(nameY) || !(nameSize > 0)) {
       removeCharacterNumberTag(hex);
       return;
     }
-    const y = nameY + CHARACTER_NUMBER_OFFSET;
+    const size = nameSize * CHARACTER_NUMBER_SIZE_RATIO;
+    const y = nameY + Math.round(nameSize * CHARACTER_NUMBER_GAP_PER_SIZE);
     if (!tag) {
       const id = sp.createText(x, y, '#' + profileId, CHARACTER_NUMBER_COLOUR);
-      characterNumberTags[hex] = { id, parent: textId, profileId, x, y };
-      sp.setTextSize(id, CHARACTER_NUMBER_SIZE);
-    } else if (tag.x !== x || tag.y !== y) {
+      characterNumberTags[hex] = { id, parent: textId, profileId, x, y, size };
+      sp.setTextSize(id, size);
+      return;
+    }
+    if (tag.size !== size) {
+      sp.setTextSize(tag.id, size);
+      tag.size = size;
+    }
+    if (tag.x !== x || tag.y !== y) {
       sp.setTextPos(tag.id, x, y);
       tag.x = x;
       tag.y = y;
