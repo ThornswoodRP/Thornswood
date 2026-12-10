@@ -9839,6 +9839,7 @@ const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
   .map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
 const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
   .map(form => idOf(form + ':Skyrim.esm'));
+const FOLGUNTHUR_SHAFT_CONTROLS = ['85f8c', '85dd7', '85dd8', '85dd9'].map(form => idOf(form + ':Skyrim.esm'));
 
 (function serverFirstBases() {
   const ids = [];
@@ -9854,7 +9855,8 @@ const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
-    references: FOLGUNTHUR_CATA_LEVERS.concat(YSGRAMOR_EXIT_CHAINS.filter(Boolean)) });
+    references: FOLGUNTHUR_CATA_LEVERS.concat(
+      YSGRAMOR_EXIT_CHAINS.filter(Boolean), FOLGUNTHUR_SHAFT_CONTROLS.filter(Boolean)) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -37379,6 +37381,14 @@ module.exports = {
     var own = {};
     var ownV = fieldsOf(res, 'VMAD');
     if (ownV.length) { own = readVmad(res, ownV[0]); }
+    if (FOLGUNTHUR_SHAFT_CONTROLS.indexOf(refrId) > 0) {
+      var shaftPillar = own.defaultpuzzlepillarpullbarnofurn;
+      var shaftLink = fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
+      if (shaftPillar && shaftLink && globalOf(res, u32(shaftLink, 4)) === FOLGUNTHUR_SHAFT_CONTROLS[0]) {
+        return { kind: 'shaftPillar', props: shaftPillar, link: FOLGUNTHUR_SHAFT_CONTROLS[0], base: base };
+      }
+      return null;
+    }
     var onBase = {};
     var bres = base ? lookup(base) : null;
     if (bres) {
@@ -37512,6 +37522,78 @@ module.exports = {
         plog('Ysgramor exit gate animation failed:', error);
       });
     }
+  }
+
+  var shaftPillarMoving = new Set();
+  var shaftLeverMoving = false;
+  var shaftRoom;
+
+  function resolveShaftRoom() {
+    var lever = FOLGUNTHUR_SHAFT_CONTROLS[0];
+    var shaftPillars = FOLGUNTHUR_SHAFT_CONTROLS.slice(1);
+    var record = lookup(lever);
+    var vmad = record && fieldsOf(record, 'VMAD')[0];
+    var props = vmad && readVmad(record, vmad).defaultpillarpuzzlepullbarnofurn;
+    var trapdoor = idOf('85ddc:Skyrim.esm');
+    var target = lookup(trapdoor);
+    var names = target ? fieldsOf(target, 'NAME') : [];
+    var base = names.length && names[0].length >= 4 ? lookup(globalOf(target, u32(names[0], 0))) : null;
+    if (!props || props.pillarcount !== shaftPillars.length || props.refactonsuccess01 !== trapdoor ||
+        props.puzzledooractivator !== trapdoor || !base || String(base.record.type) !== 'DOOR' ||
+        !shaftPillars.every(id => {
+          var p = pieceOf(id);
+          return p && p.kind === 'shaftPillar' && p.props.solvestate >= 1 && p.props.solvestate <= 3;
+        })) {
+      throw new Error('Folgunthur shaft controls do not match their placed room');
+    }
+    return { lever: lever, pillars: shaftPillars, trapdoor: trapdoor };
+  }
+
+  function playShaftControl(refrId, animation, event, finish) {
+    var completion;
+    try {
+      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+        { type: 'form', desc: mp.getDescFromId(refrId) }, [animation, event]);
+    } catch (error) {
+      finish();
+      throw error;
+    }
+    if (completion && typeof completion.then === 'function') {
+      completion.then(finish, error => {
+        finish();
+        plog('Folgunthur shaft control animation failed:', error);
+      });
+    } else {
+      finish();
+    }
+  }
+
+  function operateShaftControl(actorId, control) {
+    if (!withinResourceReach(actorId, control)) { return; }
+    if (!shaftRoom) { shaftRoom = resolveShaftRoom(); }
+    var room = shaftRoom;
+    if (control === room.lever) {
+      if (shaftLeverMoving || shaftPillarMoving.size) { return; }
+      var solved = room.pillars.every(id => right(id, pieceOf(id)));
+      if (solved) {
+        opened[room.lever] = !opened[room.lever];
+        mp.set(room.trapdoor, 'isOpen', opened[room.lever]);
+      }
+      shaftLeverMoving = true;
+      playShaftControl(control, 'Pull', 'Reset', () => { shaftLeverMoving = false; });
+      if (!solved) { say(actorId, 'The pillars do not stand right, and the shaft stays shut.'); }
+      return;
+    }
+    if (shaftPillarMoving.has(control)) { return; }
+    var piece = pieceOf(control);
+    var from = positionOf(control, piece);
+    at[control] = from === 3 ? 1 : from + 1;
+    if (opened[room.lever] && !right(control, piece)) {
+      mp.set(room.trapdoor, 'isOpen', false);
+      opened[room.lever] = false;
+    }
+    shaftPillarMoving.add(control);
+    playShaftControl(control, 'Trigger0' + from, 'Turned0' + from, () => { shaftPillarMoving.delete(control); });
   }
 
   /*
@@ -37657,6 +37739,10 @@ module.exports = {
     }
     if (refrId && YSGRAMOR_EXIT_CHAINS.includes(refrId)) {
       pullYsgramorExit(actorId, refrId);
+      return true;
+    }
+    if (refrId && FOLGUNTHUR_SHAFT_CONTROLS.includes(refrId)) {
+      operateShaftControl(actorId, refrId);
       return true;
     }
     var piece = pieceOf(refrId);
