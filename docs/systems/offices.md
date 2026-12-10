@@ -4,6 +4,10 @@ A title is not a profession and not a class. Jarl, steward, housecarl,
 thane, captain, priest of a named temple, Ambassador, Archmage of the
 College.
 
+A champion's title is not an office. It is earned by clearing a tier 5
+place, holds nothing and is never taken
+([Dungeon loot](dungeon-loot.md#champions-of-a-tier-5-place)).
+
 Most of them are empty. How one comes free is something you find out
 in the world, not on a panel.
 

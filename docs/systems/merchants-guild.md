@@ -77,6 +77,12 @@ for the person at the moment. Accepted work keeps its return and leave
 controls, including work that needs recovery. The server checks every
 request again; hiding an offer does not change who can accept it.
 
+## Talk in the shop
+
+A trader's panel also says what talk in the shop is of that day: a
+dungeon with a pick of tiers, where it is, and which tiers its door
+offers. See [Dungeon loot](dungeon-loot.md#how-a-place-is-found) (#8113).
+
 ## Guild sites
 
 One spot a hold, taken from the notice-board seeds. Raven Rock's board
