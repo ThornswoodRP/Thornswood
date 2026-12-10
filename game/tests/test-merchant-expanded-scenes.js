@@ -228,7 +228,7 @@ for(const row of rows) {
  const legacySources=require('../../game/kill-contracts').createKillContracts({mp:w.ctx.mp,
    population:require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA'),
    raceOf:id=>fixture.npcStates[id].race,identity:()=> 'actor:1'}).rows;
- saved.killHistory={};
+ saved.killHistory={'380b8:Skyrim.esm':Number.MAX_SAFE_INTEGER};
  for(const ref of legacySources.flatMap(row=>row.refs).concat(rows.flatMap(row=>row.targets.map(target=>target.ref))))
    saved.killHistory[ref]=Number.MAX_SAFE_INTEGER;
  assert.equal(Object.keys(saved.killHistory).length,32);
