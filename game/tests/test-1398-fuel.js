@@ -558,7 +558,10 @@ if (needsSrc && P) {
     N.wear(A, [{ desc: cloth[0], name: 'Master-Woven Shirt' }, { desc: cloth[1], name: 'Master-Woven Hat' }]);
     yes('two woven pieces do not ignore 8', N.view(A).exposure === -2);
     N.wear(A, [{ desc: cloth[0], name: 'Master-Woven Shirt', ench: true }]);
-    yes('a piece named that at the enchanting table is not woven', N.view(A).exposure === -6);
+    yes('an enchanted garment with its original woven name keeps the warmth', N.view(A).exposure === -2);
+    // Equipment reports the authoritative pack name, without a name typed at the table.
+    N.wear(A, [{ desc: cloth[0], name: 'Shirt', ench: true }]);
+    yes('an enchanted garment with a plain pack name has no bonus', N.view(A).exposure === -6);
     N.wear(A, [{ desc: cloth[0], name: 'Master-Woven Shirt (85%)' }]);
     yes('a woven piece below 100% is still woven', N.view(A).exposure === -2);
     N.wear(A, [{ desc: cloth[0], name: 'Master-Lined Shirt' }]);
