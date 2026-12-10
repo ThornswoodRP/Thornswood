@@ -63,6 +63,10 @@ function compiler() {
       + path.join(os.tmpdir(), 'gamemode-tsc') + ' --no-save typescript@' + TYPESCRIPT + ', or set THORNSWOOD_TSC)', 2);
   }
   const v = spawnSync(process.execPath, [tsc, '--version'], { encoding: 'utf8' });
+  if (v.error || v.status !== 0 || String(v.stderr || '').trim()) {
+    throw new Stop('FAIL  tsc --version failed: ' + (v.error ? v.error.message
+      : String(v.stderr || '').trim() || v.signal || 'exit ' + v.status), 2);
+  }
   const said = String(v.stdout || '').trim();
   if (said !== 'Version ' + TYPESCRIPT) {
     throw new Stop('FAIL  ' + tsc + ' says "' + said + '", and the check is pinned to TypeScript ' + TYPESCRIPT, 2);
@@ -77,16 +81,25 @@ function errorsOf(tsc, dir, parts, work, name) {
   fs.writeFileSync(config, JSON.stringify({ compilerOptions: OPTIONS, files: parts.map((p) => path.join(dir, p)) }));
   const r = spawnSync(process.execPath, [tsc, '-p', config, '--pretty', 'false'], { encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.error) throw new Stop('FAIL  tsc did not run: ' + r.error.message, 2);
-  const text = String(r.stdout || '') + String(r.stderr || '');
-  if (r.status !== 0 && r.status !== 1 && r.status !== 2) throw new Stop('FAIL  tsc ended with ' + r.status + ': ' + text.trim().split('\n')[0], 2);
+  const text = String(r.stdout || '');
+  const stderr = String(r.stderr || '').trim();
+  if (stderr || (r.status !== 0 && r.status !== 1 && r.status !== 2)) {
+    throw new Stop('FAIL  tsc failed checking ' + name + ' (' + (r.signal || 'exit ' + r.status)
+      + '): ' + (stderr || text).trim(), 2);
+  }
+  const inputs = new Set(parts.map((p) => path.resolve(dir, p)));
   const errors = [];
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
     const m = /^(.*?)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(line);
-    if (m) { errors.push(path.basename(m[1]) + '(' + m[2] + ',' + m[3] + '): error ' + m[4] + ': ' + m[5]); continue; }
-    if (/^\s/.test(line) && errors.length) { errors[errors.length - 1] += ' ' + line.trim(); continue; }
-    // An error that names no part (a compiler option, a file it cannot read).
-    errors.push(line.trim());
+    if (m && inputs.has(path.resolve(m[1]))) {
+      errors.push(path.basename(m[1]) + '(' + m[2] + ',' + m[3] + '): error ' + m[4] + ': ' + m[5]);
+      continue;
+    }
+    if (!m && /^\s/.test(line) && errors.length) { errors[errors.length - 1] += ' ' + line.trim(); continue; }
+    // Only errors in the requested parts can enter the baseline. Config
+    // diagnostics can have a location too, but it won't be in a part.
+    throw new Stop('FAIL  tsc could not check ' + name + ': ' + line.trim(), 2);
   }
   if (r.status !== 0 && !errors.length) throw new Stop('FAIL  tsc ended with ' + r.status + ' and printed no error', 2);
   return errors;

@@ -103,6 +103,22 @@ function main() {
     yes('U1 untyped JavaScript and right types pass', u.code === 0, u.out);
     yes('U2 and it counts the one part that carries types', /types written in 1 of the 2 parts/.test(u.out), u.out);
 
+    // ================================================================ C
+    // Both projects use the same compiler options. Simulate tsc rejecting
+    // those options with the same diagnostic for either project.
+    const broken = path.join(work, 'broken-tsc.js');
+    fs.writeFileSync(broken, [
+      "if (process.argv[2] === '--version') console.log('Version 7.0.2');",
+      'else {',
+      "  console.log(\"error TS5023: Unknown compiler option 'brokenOption'.\");",
+      '  process.exitCode = 1;',
+      '}',
+    ].join('\n'));
+    const c = run(['--source', loose], { THORNSWOOD_TSC: broken });
+    yes('C1 the same config error in either project cannot be subtracted away',
+      c.code === 2 && /^FAIL  .*error TS5023:/m.test(c.out) && !/^PASS  /m.test(c.out),
+      'exit ' + c.code + '\n' + c.out);
+
     // ================================================================ P
     const fake = path.join(work, 'old-tsc.js');
     fs.writeFileSync(fake, "console.log('Version 5.9.3');\n");
