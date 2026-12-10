@@ -2776,7 +2776,7 @@
   let heldSince = 0;    // when the keyboard was handed over, for the hard cap
   let boxReady = false; // the page has said, once, that it has a chat box
 
-  // Skyrim Together can keep these menus open without pausing the game.
+  // Connected play keeps these menus open without pausing the game.
   // Suppress chat independently of CEF visibility so inventory kit hints still render.
   const CHAT_GAME_MENUS = ['InventoryMenu', 'ContainerMenu', 'Lockpicking Menu'];
   let chatGameMenuOpen = false;

@@ -123,7 +123,7 @@ function page(cfg) {
   };
 }
 
-// A native menu can stay open in Skyrim Together while the chat's page is rendered.
+// A native menu can stay open during connected play while the chat page is rendered.
 {
   const p = page({ chatFade: 0 });
   const menu = p.chat.setGameMenuOpen;
