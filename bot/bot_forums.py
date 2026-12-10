@@ -382,7 +382,8 @@ def _task_edit_text(body, msg, requirements):
     if not values and not requirements:
         try:
             previous = message_filters(msg)
-        except ValueError:
+        except ValueError as e:
+            log('test tasks: post %s has invalid existing filters: %s' % (msg.id, e))
             previous = None
         if not previous:
             return body, {}
@@ -1118,8 +1119,8 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
             if not task_filters(post[1]):
                 try:
                     filters = message_filters(await thread.fetch_message(thread.id))
-                except ValueError:
-                    pass
+                except ValueError as e:
+                    log('test tasks: post %s has invalid existing filters: %s' % (thread.id, e))
                 except discord.HTTPException:
                     return
             if not thread.archived and not await _main_task_archive_state(forum, thread, True):
