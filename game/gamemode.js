@@ -69861,9 +69861,9 @@ module.exports = {
   }
 
   var LIMIT = {
-    // One profile: this many of either kind in an hour. The site takes five
-    // an hour from one profile as well, so this is the one people meet.
+    // Main shares this allowance. Dev gives bug reports their own allowance.
     hour: 5,
+    devProblems: 15,
     // /helpme again within this long is the same call, not a new one.
     helpEvery: 5 * 60 * 1000,
     // The same person reported by the same person within this long.
@@ -69887,7 +69887,7 @@ module.exports = {
 
   function prune(now) {
     var cut = now - 60 * 60 * 1000;
-    seen.all = seen.all.filter(function (t) { return t > cut; });
+    seen.all = seen.all.filter(function (r) { return (typeof r === 'number' ? r : r.at) > cut; });
     for (var k in seen.by) {
       if (!Object.prototype.hasOwnProperty.call(seen.by, k)) { continue; }
       var kept = seen.by[k].filter(function (r) { return r.at > cut; });
@@ -69900,16 +69900,31 @@ module.exports = {
     return m === 1 ? 'a minute' : m + ' minutes';
   }
 
+  function isDevServer(cfg) {
+    return String((cfg && cfg.thornswoodServer) || '').trim().toLowerCase() === 'dev';
+  }
+
+  function serverSettings() {
+    try { return JSON.parse(fs.readFileSync('server-settings.json', 'utf8')); }
+    catch (e) { return null; }
+  }
+
   /** Why this one is refused, in a sentence, or '' when it may go. */
-  function refusal(kind, profileId, aboutKey, now) {
+  function refusal(kind, profileId, aboutKey, now, dev = isDevServer(serverSettings())) {
     prune(now);
     var mine = seen.by[profileId] || [];
-    if (mine.length >= LIMIT.hour && kind === 'problem') {
+    var devProblem = dev && kind === 'problem';
+    if (dev) { mine = mine.filter(function (r) { return (r.kind === 'problem') === devProblem; }); }
+    if (devProblem && mine.length >= LIMIT.devProblems) {
+      return 'That is ' + LIMIT.devProblems + ' problem reports from you in the last hour. Try again in ' +
+             minutes(mine[0].at + 60 * 60 * 1000 - now) + ', or post it in #dev-test-findings in the Discord.';
+    }
+    if (!devProblem && mine.length >= LIMIT.hour && kind === 'problem') {
       return 'That is ' + LIMIT.hour + ' reports and calls to staff from you in the last hour, ' +
              'which is as many as the game takes. Try again in ' +
              minutes(mine[0].at + 60 * 60 * 1000 - now) + ', or post it in #test-findings in the Discord.';
     }
-    if (mine.length >= LIMIT.hour) {
+    if (!devProblem && mine.length >= LIMIT.hour) {
       return 'That is ' + LIMIT.hour + ' calls to staff from you in the last hour, which is ' +
              'as many as the game takes. Try again in ' +
              minutes(mine[0].at + 60 * 60 * 1000 - now) +
@@ -69943,8 +69958,22 @@ module.exports = {
 
   function taken(kind, profileId, aboutKey, now) {
     if (!seen.by[profileId]) { seen.by[profileId] = []; }
-    seen.by[profileId].push({ kind: kind, about: aboutKey || '', at: now });
-    seen.all.push(now);
+    var row = { kind: kind, about: aboutKey || '', at: now };
+    seen.by[profileId].push(row);
+    // Global entries from before a reload can still be bare timestamps.
+    seen.all.push(row);
+    return row;
+  }
+
+  function release(profileId, row) {
+    var all = seen.all.indexOf(row);
+    if (all >= 0) { seen.all.splice(all, 1); }
+    var mine = seen.by[profileId];
+    var own = mine ? mine.indexOf(row) : -1;
+    if (own >= 0) {
+      mine.splice(own, 1);
+      if (!mine.length) { delete seen.by[profileId]; }
+    }
   }
 
   function nameOf(actorId) {
@@ -70033,12 +70062,8 @@ module.exports = {
   }
 
   /** Where the site is and the key to it, from the door's own file. */
-  function door() {
-    var privDir = 'private';
-    try {
-      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8'));
-      if (cfg && cfg.privDir) { privDir = String(cfg.privDir); }
-    } catch (e) { }
+  function door(cfg = serverSettings()) {
+    var privDir = (cfg && cfg.privDir) ? String(cfg.privDir) : 'private';
     try {
       var conf = JSON.parse(fs.readFileSync(path.join(privDir, 'door.json'), 'utf8')
                               .replace(/^\uFEFF/, ''));
@@ -70052,10 +70077,10 @@ module.exports = {
     inbox, done(false, why) for anything else, and done is called once.
     The key goes in a header and never the address, like the door's fetch.
   */
-  function toSite(row, done, route) {
+  function toSite(row, done, route, cfg = serverSettings()) {
     var once = false;
     function end(ok, why) { if (!once) { once = true; done(ok, why || ''); } }
-    var conf = door();
+    var conf = door(cfg);
     if (!conf) { end(false, 'no door.json'); return; }
     var url;
     try { url = new URL(conf.site.replace(/\/+$/, '') + (route || '/api/report/game')); }
@@ -70138,9 +70163,11 @@ module.exports = {
     var aboutPid = about ? (about.profileId || (about.person && about.person.profileId) || 0) : 0;
     var aboutKey = about ? (aboutPid ? 'p' + aboutPid : 'n' + about.name.toLowerCase())
                          : (kind === 'problem' ? 's' + said.toLowerCase() : '');
-    var no = refusal(kind, profileId, aboutKey, now);
+    var cfg = serverSettings();
+    var dev = isDevServer(cfg);
+    var no = refusal(kind, profileId, aboutKey, now, dev);
     if (no) { toProfile(profileId, no); return; }
-    taken(kind, profileId, aboutKey, now);
+    var reservation = taken(kind, profileId, aboutKey, now);
 
     var pos = [0, 0, 0], cell = '';
     try {
@@ -70190,6 +70217,7 @@ module.exports = {
     toSite(row, function (ok, why) {
       if (!ok) { slog('the site did not take it:', why); }
       if (kind === 'problem') {
+        if (!ok && dev) { release(profileId, reservation); }
         toProfile(profileId, ok
           ? 'Your problem report reached the site and goes on the board for the developers, ' +
             'with where you are and the logs of this game once you close it. Thank you.'
@@ -70218,7 +70246,7 @@ module.exports = {
                   ' and the site could not be reached. Open a ticket in the Discord (' +
                   (kind === 'help' ? 'I need help' : 'Report somebody') + ') and it will.');
       }
-    });
+    }, undefined, cfg);
   }
 
   const prayerProperty = 'thornswoodShrinePrayer';
