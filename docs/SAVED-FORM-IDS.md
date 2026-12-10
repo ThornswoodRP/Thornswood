@@ -68,6 +68,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodFurnitureDebit` | furniture.ts | no form id (a marker) | state |
 | `thornswoodHairMade` | hair-dye.ts | no form id | state |
 | `thornswoodHurt` | injury-and-disease.ts | server-made ids (brewed bottles) | state |
+| `thornswoodConsumedAnimation` | injury-and-disease.ts | no form id (animation name and timestamp) | order |
 | `thornswoodDown` | injury-and-disease.ts | no form id | order |
 | `thornswoodTreatView` | injury-and-disease.ts | server-made id (the one treated) | view |
 | `thornswoodCalendar` | map-calendar.ts | no form id | view |
