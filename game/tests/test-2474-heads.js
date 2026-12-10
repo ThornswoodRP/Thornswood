@@ -64,6 +64,8 @@ function constLine(src, name) {
   const calls = [];
   const rendered = new Map();
   const positions = new Map();
+  const sizes = new Map();
+  const numberWrites = [];
   let nextTextId = 100;
   const store = {};
   const g = {};
@@ -71,13 +73,20 @@ function constLine(src, name) {
     storage: store,
     setTextColor: function (id, c) { calls.push([id, c.join(',')]); },
     getTextPos: id => positions.get(id),
+    getTextSize: id => sizes.get(id) ?? 0.5,
     createText(x, y, text, color) {
       const id = nextTextId++;
       rendered.set(id, { x, y, text, color });
       return id;
     },
-    setTextSize(id, size) { rendered.get(id).size = size; },
-    setTextPos(id, x, y) { Object.assign(rendered.get(id), { x, y }); },
+    setTextSize(id, size) {
+      numberWrites.push('size');
+      rendered.get(id).size = size;
+    },
+    setTextPos(id, x, y) {
+      numberWrites.push('position');
+      Object.assign(rendered.get(id), { x, y });
+    },
     destroyText(id) { rendered.delete(id); },
     on: function (ev, fn) { if (ev === 'update') { handlers.push(fn); } }
   };
@@ -165,6 +174,27 @@ function constLine(src, name) {
   yes('a stranger shows the smaller muted character number below the name',
       firstNumber?.text === '#123456789' && firstNumber.y > 150 && firstNumber.size < 0.5 &&
       firstNumber.color.slice(0, 3).every(value => value > 0.5 && value < 1));
+  const nearSize = firstNumber.size;
+  const nearGap = firstNumber.y - 150;
+  sizes.set(6, 0.375);
+  frame();
+  yes('the number follows the parent size and stays closer below the shrinking name',
+      rendered.get(firstNumberId)?.size === nearSize * 0.75 &&
+      rendered.get(firstNumberId)?.y - 150 < nearGap && rendered.size === 1);
+  const scaledY = rendered.get(firstNumberId).y;
+  numberWrites.length = 0;
+  frame();
+  yes('an unchanged name position and scale do not rewrite the number', numberWrites.length === 0);
+  positions.set(6, [236, 201]);
+  frame();
+  yes('the same scaled number follows the moving name with the smaller gap',
+      numberWrites.join() === 'position' && rendered.get(firstNumberId)?.x === 236 &&
+      rendered.get(firstNumberId)?.y - 201 === scaledY - 150);
+  positions.set(6, [200, 150]);
+  sizes.set(6, 0.5);
+  frame();
+  yes('approaching again restores the original size and gap on the same number',
+      rendered.get(firstNumberId)?.size === nearSize && rendered.get(firstNumberId)?.y - 150 === nearGap);
   near[bjornHex].n = 'Bjorn';
   positions.set(6, [240, 220]);
   frame();
