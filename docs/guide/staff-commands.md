@@ -132,6 +132,7 @@ describes their native dependency, lifecycle and game acceptance checks.
 | `/fly [on\|off]` | Toggles collision-free flight for yourself. Frozen, cuffed or locked-jail movement remains refused |
 | `/phase` | Moves you 256 units forward in the same cell, unless frozen, cuffed or held in a locked jail |
 | `/godmode [on\|off]` | Toggles flight, damage protection, lethal validated attacks and paused hunger, thirst, Rest and temperature. Existing needs values resume on exit; dead characters cannot enable it |
+| `/godmode speed on\|off` | Toggles the optional 50-point movement speed bonus while god mode is active. Restraints end the boost |
 | `/invisible [on\|off]` | Hides or shows your rendered body and nearby/party name tags; NPC perception stays as it was |
 | `/cleareffects` | Clears your alcohol and drug effects, pending crashes, hangover and withdrawal. Existing injuries, disease and unrelated magic remain |
 
