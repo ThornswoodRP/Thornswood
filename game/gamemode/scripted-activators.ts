@@ -2890,8 +2890,8 @@ function showsPick(refrId) {
   sent once to every connection: a character's connection is its GUID, the
   same identity join-pass.ts reads, and a new one is told again.
 
-  CHOPPING_BLOCKS and ORES_BY_BASE are the whole of it. Benches, doors,
-  plants and trees already wait by their type.
+  Benches, ordinary doors, plants and trees already wait by their type.
+  The hall's hold doors use activators, so they wait by their base.
 */
 (function serverFirstBases() {
   const ids = [];
@@ -2905,6 +2905,7 @@ function showsPick(refrId) {
   for (const veinBase in ORES_BY_BASE) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
+  for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids });
   // actorId to the connection it was last sent on.
   const told = {};
@@ -2974,6 +2975,7 @@ function showsPick(refrId) {
   }
   try {
     add(STATIONS.saltQuarry);
+    for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
     for (var shrine in SHRINES) { add(shrine); }
     for (var handPlant in HARVESTS) { add(handPlant); }
     // Every farm crop as well. A crop base missing from this list is pressed
