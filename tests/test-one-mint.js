@@ -984,12 +984,18 @@ function goldDescriptors(text) {
   };
   const re = /\baddItem\(\s*[^,()]+,\s*([^,]+?),/g;
   const unknown = [];
+  // A failed recovery returns one of the same treatment it just removed.
+  const treatmentRefund = 'injury and disease/treat';
+  const treatment = bodyOf(treatmentRefund) || '';
+  const treatmentUsesSameItem = /takeItem\(doerId, TREAT\[p\.item\]\.item, 1\)/.test(treatment) &&
+    /if \(!write\(targetId, rec\) && p\.rise\) \{\s*if \(p\.item\) \{\s*try \{ if \(!addItem\(doerId, TREAT\[p\.item\]\.item, 1\)\)/.test(treatment);
   let calls = 0;
   let m;
   while ((m = re.exec(code)) !== null) {
     if (code.slice(Math.max(0, m.index - 9), m.index) === 'function ') { continue; }
     calls++;
     const arg = m[1].trim();
+    if (arg === 'TREAT[p.item].item' && treatmentUsesSameItem && where(m.index) === treatmentRefund) { continue; }
     if (!Object.prototype.hasOwnProperty.call(ADD_FROM, arg)) {
       unknown.push(arg + ' at line ' + lineOf(m.index));
     }

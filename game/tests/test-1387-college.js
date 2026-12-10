@@ -566,6 +566,11 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   yes('F2: after the fourth, the next is refused for 20 seconds, and stamina and health recover at the weary cold numbers (' + srv.told(CASTER).join(' ') + ')',
       e4.RestorationMod === -S.shut && e4.staminaRateMult === -20 && e4.healRateMult === -20 &&
       effectsOnPanel().healRateMult === -20 && /for 20 seconds no restoration spell takes/.test(srv.told(CASTER)[0]));
+  const applied = srv.C.effectsOf(CASTER);
+  const panel = effectsOnPanel();
+  yes('F2: the client panel and server effects retain the same three restoration penalties',
+      ['RestorationMod', 'staminaRateMult', 'healRateMult'].every(k =>
+        applied[k] === e4[k] && panel[k] === e4[k]));
   srv.at(t0 + 12000 + 19999); srv.tick();
   yes('F2: still refused until the 20 seconds are up', (srv.CO.effects(CASTER) || {}).staminaRateMult === -20);
   srv.at(t0 + 12000 + 20051); srv.tick();
@@ -584,8 +589,6 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
       (src.match(/mp\['onPapyrusEvent:OnSpellCast'\] =/g) || []).length === 1 &&
       /var college = g\.__thornswoodCollege;\s*if \(college && college\.cast\) \{\s*try \{ college\.cast\(casterId, spell\); \}/.test(src.slice(castAt, castAt + 600)) &&
       !/return false/.test(src.slice(castAt, src.indexOf('\n  });', castAt))));
-  yes('F5: the effects reach the client on the map it already applies, on top of the tree, the needs and the maneuvers',
-      /view\.effects = withCollege\(actorId, view\.effects\);/.test(CHARACTER));
 }
 
 // ------------------------------------------------------------ W. withered --
