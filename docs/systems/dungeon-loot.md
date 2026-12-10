@@ -58,25 +58,18 @@ tier.
 
 | Tier | Gold | Rest | Tome | Exclusive | Tomes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 5 to 15 | 30 minutes | 22 in 100 | 5 in 100 | novice |
-| 2 | 12 to 35 | 45 minutes | 32 in 100 | 9 in 100 | novice |
-| 3 | 25 to 70 | 60 minutes | 42 in 100 | 14 in 100 | novice, rarely master |
-| 4 | 50 to 120 | 90 minutes | 55 in 100 | 22 in 100 | novice, or master |
-| 5 | 100 to 250 | 120 minutes | 65 in 100 | 30 in 100 | novice or master, half each |
+| 1 | 5 to 15 | 30 minutes | None | 5 in 100 | None |
+| 2 | 12 to 35 | 45 minutes | None | 9 in 100 | None |
+| 3 | 25 to 70 | 60 minutes | 8 in 100 | 14 in 100 | novice, rarely master |
+| 4 | 50 to 120 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
+| 5 | 100 to 250 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
 
-The boss chest at the end of a place pays one tier above the place:
-its gold, goods, tome and exclusive rolls are the next row's. A boss
-chest in a tier 5 place has no row above it and pays tier 5, with the
-exclusive roll made a second time. Tier 5 is the Legend tier of the
-dungeon tier design Patrick settled on 6 December 2026 (#8102); until
-then tier 4 was the top, and its boss chests paid tier 4. Every boss chest holds a spell tome
-or a dungeon exclusive for certain: when neither roll comes up, one of
-the two is put in, the tome or the exclusive in proportion to their
-chances on that row. It rests for the place's own time, like every
-other chest there. A boss chest is one whose record Skyrim names as
-the boss's: 33 containers in the load order, such as the draugr,
-bandit, Falmer and Riekling boss chests. Decided by Patrick on 12
-October 2026.
+The boss chest at the end of a dungeon uses the next reward tier for gold,
+goods and exclusives. It rolls for tomes using that same reward tier in
+Tier 3 and higher dungeons. In Tier 5, it keeps the Tier 5 rewards and
+makes a second exclusive roll. Every boss chest awards a dungeon exclusive
+if its rolls produce neither a tome nor an exclusive. A boss chest uses the
+dungeon's own rest timer, just like every other chest there.
 
 Gold is always in the chest pile, inside those spans. Two draws are
 made for ordinary goods. The pile is food, drink, ore, gems,
@@ -97,9 +90,9 @@ glowing mushroom for shock. Decided by Patrick on 26 October 2026
 
 ## Spell tomes
 
-This is how a tome gets into a pack when nobody handed one over. The
-chest rolls novice tomes, and from tier 3 up it can also roll a
-master tome. Apprentice, adept, and expert tomes are not in this roll.
+Dungeon chests and enemies can drop spell tomes from Tier 3 onward.
+The drop pool includes novice and master tomes. Apprentice, adept and
+expert tomes come from other sources.
 
 A person who is not a mage can learn from a tome only after a master
 has apprenticed them, and then only a novice spell, and only two, in
