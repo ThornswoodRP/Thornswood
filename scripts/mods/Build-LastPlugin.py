@@ -436,7 +436,8 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'SPEL', b'RACE', b'ACTI', b'FURN', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'SPEL', b'RACE', b'ACTI', b'FURN', b'ALCH', b'COBJ',
+               b'CELL', b'WRLD', b'QUST', b'MESG', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -889,6 +890,14 @@ FIELDS = {
         # The offset table points at byte offsets inside the plugin it came
         # from. In this file it would point at nothing, so it is left out.
         'drop': {b'OFST'},
+    },
+    b'MESG': {
+        'fid': {b'INAM', b'QNAM'},
+        'array': set(),
+        'plain': {b'EDID', b'DNAM', b'TNAM', b'CIS1', b'CIS2'},
+        'strings': {b'FULL', b'ITXT'},
+        'dlstrings': {b'DESC'},
+        'drop': set(),
     },
     b'QUST': {
         'fid': {b'VTCK', b'ALPC', b'ALUA', b'ALFR', b'ALRT', b'ALFC', b'ALCO', b'ALDN', b'ECOR',
@@ -2079,11 +2088,66 @@ def harmugstahl_light_ref(base, pos):
                             (b'DATA', struct.pack('<6f', *pos, 0, 0, 0))])
 
 
+ELYSIUM = 'elysiumestate.esp'
+ELYSIUM_DISPLAY_SCRIPTS = {b'ee_displayactivatorscript', b'weaponrackactivatescript'}
+ELYSIUM_DISPLAY_PREFIXES = (b'EEMannequinActivator', b'EE_VerticalPillarRacksActivator',
+                            b'EE_WallPlaquesActivator', b'EE_PillarPlaquesActivator')
+ELYSIUM_OPTIONS = {
+    0x3F535: (b'EE_OptionsBookHouseFollowersKidsMESG',
+              {b'Kids Room Enabled'}),
+    0x3B5818: (b'EE_LedgerMenuMESG',
+               {b'Pair of Chickens (100g)', b'Goat (150g)', b'Dairy Cow (200g)'}),
+}
+
+
+def elysium_displays(plugins, win):
+    """The placed controls for item displays, excluding the storage containers."""
+    out = []
+    for (tag, key), entry in win.items():
+        if tag != b'REFR' or key[0] != ELYSIUM or entry.flags & DELETED:
+            continue
+        src = plugins[entry.pi]
+        fields = dict(subrecords(src.data(entry)))
+        editor = fields.get(b'EDID', b'')
+        scripts = {s['name'].lower() for s in vmad_parse(fields[b'VMAD'], False)['scripts']} if b'VMAD' in fields else set()
+        if editor.startswith(ELYSIUM_DISPLAY_PREFIXES) or scripts & ELYSIUM_DISPLAY_SCRIPTS:
+            out.append((key, entry, 'Elysium Estate display control'))
+    if not out:
+        raise SystemExit('STOP. Elysium Estate has no recognized display controls. Nothing was written.')
+    return sorted(out, key=lambda row: row[0])
+
+
+def elysium_menus(plugins, win, rn, strings):
+    """Hide exact buttons with conditions so Papyrus button indices stay valid."""
+    out = []
+    for obj, (editor, hidden) in ELYSIUM_OPTIONS.items():
+        entry = win.get((b'MESG', (ELYSIUM, obj)))
+        what = editor.decode('ascii')
+        if not entry or entry.flags & DELETED or plugins[entry.pi].name.lower() != ELYSIUM:
+            raise SystemExit(f'STOP. Missing Elysium Estate menu {what}. Nothing was written.')
+        src = plugins[entry.pi]
+        fields = copy_record(src, entry, rn, strings, what)
+        names = [value.rstrip(b'\0') for tag, value in fields if tag == b'ITXT']
+        if (dict(fields).get(b'EDID', b'').rstrip(b'\0') != editor or
+                any(names.count(label) != 1 for label in hidden)):
+            raise SystemExit(f'STOP. Elysium Estate menu {what} changed. Nothing was written.')
+        result = []
+        for tag, value in fields:
+            result.append((tag, value))
+            if tag == b'ITXT' and value.rstrip(b'\0') in hidden:
+                result.append((b'CTDA', NEVER_TRUE))
+        out.append((rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
+                    pack_subrecords(result), entry))
+    return out
+
+
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
-    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN', b'LIGH'} | set(FLOOR_TYPES))
+    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ',
+                            b'DOOR', b'ACTI', b'FURN', b'LIGH', b'MESG'} | set(FLOOR_TYPES))
+    elysium_off = elysium_displays(plugins, win)
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     tables = {}
 
@@ -2506,7 +2570,7 @@ def build(data_dir, tables_dir=None):
     # actors, and none follows a floor item). A follower that is switched off
     # here itself, a floor item or a cut actor, has no enable parent left.
     # A hold-only plant or ore switched off counts the same way (#3150).
-    items_off = {g for g, _, _ in floor + hold_off}
+    items_off = {g for g, _, _ in floor + hold_off + elysium_off}
     off_here = items_off | {plugins[e.pi].gid(e.fid) for e in actors}
     followers = sorted('%s follows %s' % (desc_of(g, canon), desc_of(p, canon))
                        for g, (e, p) in parents.items() if p in items_off and g not in off_here)
@@ -2580,6 +2644,10 @@ def build(data_dir, tables_dir=None):
         picks.append((e, ref_key(row['base'])))
         pick_rows.append({'ref': row['ref'], 'list': row['listBase'], 'draws': row['base']})
     for e in actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries:
+        stand(e)
+    for _, e, _ in elysium_off:
+        if in_blocked_place(e) or plugins[e.pi].name.lower() in blocked:
+            raise SystemExit('STOP. An Elysium display is supplied by an excluded plugin. Nothing was written.')
         stand(e)
     # And the cells only the leveled spots need (#7482).
     had = set(cells)
@@ -2688,7 +2756,8 @@ def build(data_dir, tables_dir=None):
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
                'alch': [], 'race': [], 'hdpt': [], 'acti': [],
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
-               'furn': [windhelm_throne_override(plugins, throne, rn, strings)]}
+               'furn': [windhelm_throne_override(plugins, throne, rn, strings)],
+               'mesg': elysium_menus(plugins, win, rn, strings)}
         for row in hall_doors:
             base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
             if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
@@ -2768,8 +2837,8 @@ def build(data_dir, tables_dir=None):
             out['achr'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(picked_spot(src, e, base, rn, strings, what)), e))
         # A floor item the same way: its base and its place, nothing else.
-        # A hold-only plant or ore outside its hold too (#3150).
-        for g, e, kind in floor + hold_off:
+        # The same format disables hold-only resources and estate displays.
+        for _, e, _ in floor + hold_off + elysium_off:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
             keep = []
@@ -2950,6 +3019,10 @@ def build(data_dir, tables_dir=None):
         'cisternPassage': cistern_passage.receipt(policy),
         'claimableDoorsUnlocked': [desc_of(plugins[e.pi].gid(e.fid), canon) for e in claimable_entries],
         **authored_summary,
+        'elysiumEstate': {
+            'displaysOff': [desc_of(key, canon) for key, _, _ in elysium_off],
+            'menus': [desc_of((ELYSIUM, obj), canon) for obj in ELYSIUM_OPTIONS],
+        },
         'quests': {'stopped': quests_cut, 'kept': quests_kept, 'modStopped': mod_stopped},
         # The mod quests whose script properties are set here (#3101), each
         # with the plugin whose record it is a copy of.
@@ -3080,7 +3153,7 @@ def make_recipe(plugin, made, plugins):
     index = {}
     for tag, rows in ((b'RACE', made.get('race', [])), (b'HDPT', made.get('hdpt', [])),
                       (b'ACTI', made.get('acti', [])), (b'FURN', made.get('furn', [])),
-                      (b'SPEL', made.get('spel', [])),
+                      (b'SPEL', made.get('spel', [])), (b'MESG', made.get('mesg', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
@@ -3623,7 +3696,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'SPEL', b'RACE', b'ACTI', b'FURN'):
+    for tag in (b'HDPT', b'SPEL', b'RACE', b'ACTI', b'FURN', b'MESG'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -3666,9 +3739,11 @@ def verify(data_dir, plugin_bytes, manifest):
     if not last.hflags & LIGHT:
         return ['the plugin is not flagged light']
     source_plugins = plugins
-    source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL', b'FURN', b'LIGH'})
+    source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST',
+                                          b'CELL', b'FURN', b'LIGH', b'MESG'})
     plugins = plugins + [last]
-    win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES))
+    win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ',
+                            b'DOOR', b'ACTI', b'MESG'} | set(FLOOR_TYPES))
     policy = json.load(open(POLICY, encoding='utf-8'))
     blocked = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
     perks_off = perk_recipes_copied(policy)
@@ -3739,6 +3814,23 @@ def verify(data_dir, plugin_bytes, manifest):
     expected_ids = {row['recipe'] for row in expected_seasoned}
     if {row['recipe'] for row in manifest.get('seasonedRecipes', [])} != expected_ids:
         fails.append('seasoned recipe manifest does not cover the complete source plan')
+    elysium = manifest.get('elysiumEstate') or {}
+    displays = elysium_displays(source_plugins, source_win)
+    if elysium.get('displaysOff') != [desc_of(key, canon) for key, _, _ in displays]:
+        fails.append('the Elysium Estate display list differs from the source controls')
+    for key, _, _ in displays:
+        entry = win.get((b'REFR', key))
+        tags = {tag for tag, _ in subrecords(last.data(entry))} if entry and entry.pi == last.index else set()
+        if (not {b'NAME', b'DATA'} <= tags or not entry.flags & DISABLED or entry.flags & DELETED or
+                tags - {b'EDID', b'NAME', b'DATA'}):
+            fails.append(f'the Elysium Estate display control {desc_of(key, canon)} is still active')
+    if elysium.get('menus') != [desc_of((ELYSIUM, obj), canon) for obj in ELYSIUM_OPTIONS]:
+        fails.append('the Elysium Estate menu list differs from the source records')
+    for fid, flags, body, _ in elysium_menus(source_plugins, source_win, rn,
+                                           lambda src, kind: string_table(data_dir, src.name, kind)):
+        entry = win.get((b'MESG', last.gid(fid)))
+        if not entry or entry.pi != last.index or entry.flags != flags or last.data(entry) != body:
+            fails.append(f'the Elysium Estate menu {desc_of(last.gid(fid), canon)} has wrong button conditions')
     throne = windhelm_throne_source(source_plugins, source_win)
     fid, flags, data, _ = windhelm_throne_override(
         source_plugins, throne, rn, lambda src, kind: string_table(data_dir, src.name, kind))
