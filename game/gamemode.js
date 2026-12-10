@@ -99,6 +99,163 @@ const WEATHER = table('WEATHER');
 const WARMTH = table('WARMTH');
 const FOODS = table('FOODS');
 const FOOD_GROUPS = {"items":{"10211a:Skyrim.esm":"raw","10394d:Skyrim.esm":"ingredient","10d666:Skyrim.esm":"ingredient","117ff:HearthFires.esm":"cooked","11801:HearthFires.esm":"cooked","12010f:WindhelmSSE.esp":"prepared","12f9c4:WindhelmSSE.esp":"ingredient","1391d:Dawnguard.esm":"drugs","13f593:WindhelmSSE.esp":"ale","14dc4:Dawnguard.esm":"ingredient","17167b:WindhelmSSE.esp":"drink","18001:Thornswood-Content.esp":"tea","18002:Thornswood-Content.esp":"tea","18003:Thornswood-Content.esp":"tea","19010:Thornswood-Content.esp":"soup","19011:Thornswood-Content.esp":"cooked","19012:Thornswood-Content.esp":"cooked","19013:Thornswood-Content.esp":"cooked","19014:Thornswood-Content.esp":"cooked","19015:Thornswood-Content.esp":"soup","19016:Thornswood-Content.esp":"soup","19017:Thornswood-Content.esp":"soup","19018:Thornswood-Content.esp":"soup","19019:Thornswood-Content.esp":"cooked","1901a:Thornswood-Content.esp":"soup","1901b:Thornswood-Content.esp":"soup","1901c:Thornswood-Content.esp":"cooked","1901d:Thornswood-Content.esp":"cooked","1901e:Thornswood-Content.esp":"soup","1901f:Thornswood-Content.esp":"soup","19020:Thornswood-Content.esp":"soup","19021:Thornswood-Content.esp":"soup","19022:Thornswood-Content.esp":"soup","19023:Thornswood-Content.esp":"cooked","19024:Thornswood-Content.esp":"cooked","19025:Thornswood-Content.esp":"cooked","19026:Thornswood-Content.esp":"cooked","19027:Thornswood-Content.esp":"cooked","19028:Thornswood-Content.esp":"cooked","19029:Thornswood-Content.esp":"cooked","1902a:Thornswood-Content.esp":"cooked","1902b:Thornswood-Content.esp":"cooked","1902c:Thornswood-Content.esp":"cooked","1902d:Thornswood-Content.esp":"cooked","1902e:Thornswood-Content.esp":"soup","1902f:Thornswood-Content.esp":"soup","19030:Thornswood-Content.esp":"cooked","19031:Thornswood-Content.esp":"cooked","19032:Thornswood-Content.esp":"cooked","19033:Thornswood-Content.esp":"cooked","19034:Thornswood-Content.esp":"cooked","19035:Thornswood-Content.esp":"cooked","19036:Thornswood-Content.esp":"cooked","19037:Thornswood-Content.esp":"cooked","19038:Thornswood-Content.esp":"cooked","19039:Thornswood-Content.esp":"cooked","1903a:Thornswood-Content.esp":"cooked","1903b:Thornswood-Content.esp":"cooked","1903c:Thornswood-Content.esp":"cooked","1903d:Thornswood-Content.esp":"cooked","1903e:Thornswood-Content.esp":"cooked","1903f:Thornswood-Content.esp":"cooked","19040:Thornswood-Content.esp":"cooked","19041:Thornswood-Content.esp":"cooked","19042:Thornswood-Content.esp":"cooked","19043:Thornswood-Content.esp":"cooked","19044:Thornswood-Content.esp":"cooked","19045:Thornswood-Content.esp":"cooked","19046:Thornswood-Content.esp":"soup","19047:Thornswood-Content.esp":"soup","19048:Thornswood-Content.esp":"soup","19049:Thornswood-Content.esp":"soup","1904a:Thornswood-Content.esp":"soup","1904b:Thornswood-Content.esp":"soup","1904c:Thornswood-Content.esp":"soup","1904d:Thornswood-Content.esp":"soup","1904e:Thornswood-Content.esp":"cooked","1a010:Thornswood-Content.esp":"feast","1a011:Thornswood-Content.esp":"feast","1a012:Thornswood-Content.esp":"feast","1a013:Thornswood-Content.esp":"feast","1a030:Thornswood-Content.esp":"feast","1a031:Thornswood-Content.esp":"feast","1a032:Thornswood-Content.esp":"feast","1a033:Thornswood-Content.esp":"feast","1a040:Thornswood-Content.esp":"ale","1a041:Thornswood-Content.esp":"ale","1a042:Thornswood-Content.esp":"ale","1a043:Thornswood-Content.esp":"ale","1c000:Thornswood-Content.esp":"soup","1c001:Thornswood-Content.esp":"soup","1c003:Thornswood-Content.esp":"soup","1c004:Thornswood-Content.esp":"soup","1c006:Thornswood-Content.esp":"soup","1c007:Thornswood-Content.esp":"soup","1c009:Thornswood-Content.esp":"soup","1c00a:Thornswood-Content.esp":"soup","1c00c:Thornswood-Content.esp":"cooked","1c00d:Thornswood-Content.esp":"cooked","1c00f:Thornswood-Content.esp":"cooked","1c010:Thornswood-Content.esp":"cooked","1c012:Thornswood-Content.esp":"soup","1c013:Thornswood-Content.esp":"soup","1c015:Thornswood-Content.esp":"soup","1c016:Thornswood-Content.esp":"soup","1c018:Thornswood-Content.esp":"cooked","1c019:Thornswood-Content.esp":"cooked","1c01b:Thornswood-Content.esp":"cooked","1c01c:Thornswood-Content.esp":"cooked","1c01e:Thornswood-Content.esp":"cooked","1c01f:Thornswood-Content.esp":"cooked","1c021:Thornswood-Content.esp":"cooked","1c022:Thornswood-Content.esp":"cooked","1c024:Thornswood-Content.esp":"cooked","1c025:Thornswood-Content.esp":"cooked","1c027:Thornswood-Content.esp":"cooked","1c028:Thornswood-Content.esp":"cooked","1c02a:Thornswood-Content.esp":"cooked","1c02b:Thornswood-Content.esp":"cooked","1c02d:Thornswood-Content.esp":"cooked","1c02e:Thornswood-Content.esp":"cooked","1c030:Thornswood-Content.esp":"cooked","1c031:Thornswood-Content.esp":"cooked","1c033:Thornswood-Content.esp":"cooked","1c034:Thornswood-Content.esp":"cooked","1c036:Thornswood-Content.esp":"cooked","1c037:Thornswood-Content.esp":"cooked","1c039:Thornswood-Content.esp":"cooked","1c03a:Thornswood-Content.esp":"cooked","1c03c:Thornswood-Content.esp":"cooked","1c03d:Thornswood-Content.esp":"cooked","1c03f:Thornswood-Content.esp":"cooked","1c040:Thornswood-Content.esp":"cooked","1c042:Thornswood-Content.esp":"cooked","1c043:Thornswood-Content.esp":"cooked","1c045:Thornswood-Content.esp":"cooked","1c046:Thornswood-Content.esp":"cooked","1c048:Thornswood-Content.esp":"cooked","1c049:Thornswood-Content.esp":"cooked","1c04b:Thornswood-Content.esp":"cooked","1c04c:Thornswood-Content.esp":"cooked","1c04e:Thornswood-Content.esp":"cooked","1c04f:Thornswood-Content.esp":"cooked","1c051:Thornswood-Content.esp":"cooked","1c052:Thornswood-Content.esp":"cooked","1c054:Thornswood-Content.esp":"cooked","1c055:Thornswood-Content.esp":"cooked","1c057:Thornswood-Content.esp":"cooked","1c058:Thornswood-Content.esp":"cooked","1c05a:Thornswood-Content.esp":"cooked","1c05b:Thornswood-Content.esp":"cooked","1c05d:Thornswood-Content.esp":"cooked","1c05e:Thornswood-Content.esp":"cooked","1c060:Thornswood-Content.esp":"cooked","1c061:Thornswood-Content.esp":"cooked","1c063:Thornswood-Content.esp":"cooked","1c064:Thornswood-Content.esp":"cooked","1c066:Thornswood-Content.esp":"soup","1c067:Thornswood-Content.esp":"soup","1c069:Thornswood-Content.esp":"soup","1c06a:Thornswood-Content.esp":"soup","1c06c:Thornswood-Content.esp":"soup","1c06d:Thornswood-Content.esp":"soup","1c06f:Thornswood-Content.esp":"soup","1c070:Thornswood-Content.esp":"soup","1c072:Thornswood-Content.esp":"soup","1c073:Thornswood-Content.esp":"soup","1c075:Thornswood-Content.esp":"soup","1c076:Thornswood-Content.esp":"soup","1c078:Thornswood-Content.esp":"soup","1c079:Thornswood-Content.esp":"soup","1c07b:Thornswood-Content.esp":"soup","1c07c:Thornswood-Content.esp":"soup","1c07e:Thornswood-Content.esp":"cooked","1c07f:Thornswood-Content.esp":"cooked","1c081:Thornswood-Content.esp":"cooked","1c082:Thornswood-Content.esp":"cooked","1c084:Thornswood-Content.esp":"soup","1c085:Thornswood-Content.esp":"soup","1c087:Thornswood-Content.esp":"soup","1c088:Thornswood-Content.esp":"soup","1c08a:Thornswood-Content.esp":"soup","1c08b:Thornswood-Content.esp":"soup","1c08d:Thornswood-Content.esp":"soup","1c08e:Thornswood-Content.esp":"soup","1c090:Thornswood-Content.esp":"cooked","1c091:Thornswood-Content.esp":"cooked","1c093:Thornswood-Content.esp":"cooked","1c094:Thornswood-Content.esp":"cooked","1c096:Thornswood-Content.esp":"soup","1c097:Thornswood-Content.esp":"soup","1c099:Thornswood-Content.esp":"soup","1c09a:Thornswood-Content.esp":"soup","1c09c:Thornswood-Content.esp":"soup","1c09d:Thornswood-Content.esp":"soup","1c09f:Thornswood-Content.esp":"soup","1c0a0:Thornswood-Content.esp":"soup","1c0a2:Thornswood-Content.esp":"soup","1c0a3:Thornswood-Content.esp":"soup","1c0a5:Thornswood-Content.esp":"soup","1c0a6:Thornswood-Content.esp":"soup","1c0a8:Thornswood-Content.esp":"soup","1c0a9:Thornswood-Content.esp":"soup","1c0ab:Thornswood-Content.esp":"soup","1c0ac:Thornswood-Content.esp":"soup","1c0ae:Thornswood-Content.esp":"soup","1c0af:Thornswood-Content.esp":"soup","1c0b1:Thornswood-Content.esp":"soup","1c0b2:Thornswood-Content.esp":"soup","1c0b4:Thornswood-Content.esp":"cooked","1c0b5:Thornswood-Content.esp":"cooked","1c0b7:Thornswood-Content.esp":"cooked","1c0b8:Thornswood-Content.esp":"cooked","1c0ba:Thornswood-Content.esp":"cooked","1c0bb:Thornswood-Content.esp":"cooked","1c0bd:Thornswood-Content.esp":"cooked","1c0be:Thornswood-Content.esp":"cooked","1c0c0:Thornswood-Content.esp":"cooked","1c0c1:Thornswood-Content.esp":"cooked","1c0c3:Thornswood-Content.esp":"cooked","1c0c4:Thornswood-Content.esp":"cooked","1c0c6:Thornswood-Content.esp":"cooked","1c0c7:Thornswood-Content.esp":"cooked","1c0c9:Thornswood-Content.esp":"cooked","1c0ca:Thornswood-Content.esp":"cooked","1c0cc:Thornswood-Content.esp":"cooked","1c0cd:Thornswood-Content.esp":"cooked","1c0cf:Thornswood-Content.esp":"cooked","1c0d0:Thornswood-Content.esp":"cooked","1c0d2:Thornswood-Content.esp":"soup","1c0d3:Thornswood-Content.esp":"soup","1c0d5:Thornswood-Content.esp":"soup","1c0d6:Thornswood-Content.esp":"soup","1c0d8:Thornswood-Content.esp":"soup","1c0d9:Thornswood-Content.esp":"soup","1c0db:Thornswood-Content.esp":"soup","1c0dc:Thornswood-Content.esp":"soup","1c0de:Thornswood-Content.esp":"soup","1c0df:Thornswood-Content.esp":"soup","1c0e1:Thornswood-Content.esp":"soup","1c0e2:Thornswood-Content.esp":"soup","1c0e4:Thornswood-Content.esp":"soup","1c0e5:Thornswood-Content.esp":"soup","1c0e7:Thornswood-Content.esp":"soup","1c0e8:Thornswood-Content.esp":"soup","1c0ea:Thornswood-Content.esp":"soup","1c0eb:Thornswood-Content.esp":"soup","1c0ed:Thornswood-Content.esp":"soup","1c0ee:Thornswood-Content.esp":"soup","1c0f0:Thornswood-Content.esp":"soup","1c0f1:Thornswood-Content.esp":"soup","1c0f3:Thornswood-Content.esp":"soup","1c0f4:Thornswood-Content.esp":"soup","1c0f6:Thornswood-Content.esp":"soup","1c0f7:Thornswood-Content.esp":"soup","1c0f9:Thornswood-Content.esp":"soup","1c0fa:Thornswood-Content.esp":"soup","1c0fc:Thornswood-Content.esp":"soup","1c0fd:Thornswood-Content.esp":"soup","1c0ff:Thornswood-Content.esp":"soup","1c100:Thornswood-Content.esp":"soup","1c102:Thornswood-Content.esp":"cooked","1c103:Thornswood-Content.esp":"cooked","1c105:Thornswood-Content.esp":"cooked","1c106:Thornswood-Content.esp":"cooked","206e7:Dragonborn.esm":"ingredient","2844d3:Triumvirate - Mage Archetypes.esp":"potion","3206fc:WindhelmSSE.esp":"ale","3533:HearthFires.esm":"cooked","3534:HearthFires.esm":"drink","3537:HearthFires.esm":"cooked","3538:HearthFires.esm":"ingredient","3539:HearthFires.esm":"cooked","353a:HearthFires.esm":"cooked","353b:HearthFires.esm":"cooked","353c:HearthFires.esm":"ingredient","353d:HearthFires.esm":"soup","353e:HearthFires.esm":"soup","353f:HearthFires.esm":"cooked","3540:HearthFires.esm":"raw","3541:HearthFires.esm":"cooked","3bd14:Dragonborn.esm":"raw","3bd15:Dragonborn.esm":"raw","3cd5b:Dragonborn.esm":"soup","3cf72:Dragonborn.esm":"cooked","3d125:Dragonborn.esm":"raw","3f4bd:Skyrim.esm":"drugs","4477e9:WindhelmSSE.esp":"prepared","4477ea:WindhelmSSE.esp":"prepared","57a7a:Skyrim.esm":"drugs","64b2e:Skyrim.esm":"ingredient","64b2f:Skyrim.esm":"ingredient","64b30:Skyrim.esm":"cooked","64b31:Skyrim.esm":"prepared","64b32:Skyrim.esm":"prepared","64b33:Skyrim.esm":"prepared","64b34:Skyrim.esm":"prepared","64b35:Skyrim.esm":"prepared","64b36:Skyrim.esm":"prepared","64b38:Skyrim.esm":"cooked","64b39:Skyrim.esm":"prepared","64b3a:Skyrim.esm":"cooked","64b3b:Skyrim.esm":"cooked","64b3c:Skyrim.esm":"cooked","64b3d:Skyrim.esm":"cooked","64b3e:Skyrim.esm":"cooked","64b3f:Skyrim.esm":"ingredient","64b40:Skyrim.esm":"ingredient","64b41:Skyrim.esm":"ingredient","64b42:Skyrim.esm":"ingredient","64b43:Skyrim.esm":"cooked","65c37:Skyrim.esm":"ale","65c38:Skyrim.esm":"ale","65c39:Skyrim.esm":"ale","65c97:Skyrim.esm":"cooked","65c98:Skyrim.esm":"prepared","65c99:Skyrim.esm":"raw","65c9a:Skyrim.esm":"raw","65c9b:Skyrim.esm":"raw","65c9c:Skyrim.esm":"raw","65c9d:Skyrim.esm":"raw","65c9e:Skyrim.esm":"raw","65c9f:Skyrim.esm":"raw","669a2:Skyrim.esm":"raw","669a3:Skyrim.esm":"prepared","669a4:Skyrim.esm":"raw","669a5:Skyrim.esm":"ingredient","721e8:Skyrim.esm":"cooked","7224c:Skyrim.esm":"cooked","7224e:Skyrim.esm":"cooked","722b0:Skyrim.esm":"cooked","722bb:Skyrim.esm":"cooked","722bd:Skyrim.esm":"cooked","722c2:Skyrim.esm":"cooked","722c7:Skyrim.esm":"cooked","80d:Gourmet.esp":"cooked","810:Gourmet.esp":"cooked","815:Gourmet.esp":"cooked","816:Gourmet.esp":"soup","817:Gourmet.esp":"soup","818:Gourmet.esp":"soup","81c:Gourmet.esp":"soup","822:Gourmet.esp":"ale","8aa:Gourmet.esp":"cooked","8ac:Gourmet.esp":"raw","8ae:Gourmet.esp":"raw","8b1:Gourmet.esp":"soup","8b3:Gourmet.esp":"soup","8e2:Gourmet.esp":"cooked","8e4:Gourmet.esp":"cooked","8ea:Gourmet.esp":"soup","8eb:Gourmet.esp":"soup","8f5:Gourmet.esp":"soup","8f6:Gourmet.esp":"soup","8f7:Gourmet.esp":"soup","901:Gourmet.esp":"cooked","902:Gourmet.esp":"cooked","903:Gourmet.esp":"cooked","936:Gourmet.esp":"drugs","981:Gourmet.esp":"cooked","9db:HearthFires.esm":"cooked","9dc:HearthFires.esm":"cooked","9df:Gourmet.esp":"soup","9e0:Gourmet.esp":"soup","9e1:Gourmet.esp":"soup","9e2:Gourmet.esp":"soup","9e3:Gourmet.esp":"soup","9e4:Gourmet.esp":"soup","9e5:Gourmet.esp":"soup","9e6:Gourmet.esp":"soup","aed90:Skyrim.esm":"drugs","cadfb:Skyrim.esm":"prepared","cd614:Skyrim.esm":"cooked","dc172:Skyrim.esm":"drugs","e8448:Skyrim.esm":"cooked","e8947:Skyrim.esm":"cooked","eba01:Skyrim.esm":"soup","eba02:Skyrim.esm":"soup","eba03:Skyrim.esm":"raw","edb2e:Skyrim.esm":"raw","f2011:Skyrim.esm":"raw","f4314:Skyrim.esm":"soup","f4315:Skyrim.esm":"soup","f431b:Skyrim.esm":"soup","f431c:Skyrim.esm":"soup","f431d:Skyrim.esm":"soup","f431e:Skyrim.esm":"soup","f4320:Skyrim.esm":"cooked"},"strip":{"groups":["raw","cooked","soup","ingredient","prepared","drink"],"keep":{"12f9c4:WindhelmSSE.esp":"Sack of Frostwheat Flour: Resist Frost 3 for 60s","12010f:WindhelmSSE.esp":"Frostwheat Bread: Resist Frost 5 for 60s","17167b:WindhelmSSE.esp":"Snowberry Juice: Resist Frost 5 for 30s"}},"season":{"plain":{"soup":"warm"},"extras":{"34d22:Skyrim.esm":"guard","34cdf:Skyrim.esm":"stamina"},"dishes":{"1c000:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c002:Thornswood-Content.esp"},"1c001:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c003:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c005:Thornswood-Content.esp"},"1c004:Thornswood-Content.esp":{"of":"353d:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c006:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c008:Thornswood-Content.esp"},"1c007:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c009:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c00b:Thornswood-Content.esp"},"1c00a:Thornswood-Content.esp":{"of":"353e:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c00c:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34d22:Skyrim.esm","recipe":"1c00e:Thornswood-Content.esp"},"1c00d:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34d22:Skyrim.esm"},"1c00f:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34cdf:Skyrim.esm","recipe":"1c011:Thornswood-Content.esp"},"1c010:Thornswood-Content.esp":{"of":"353f:HearthFires.esm","extra":"34cdf:Skyrim.esm"},"1c012:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34d22:Skyrim.esm","recipe":"1c014:Thornswood-Content.esp"},"1c013:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34d22:Skyrim.esm"},"1c015:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34cdf:Skyrim.esm","recipe":"1c017:Thornswood-Content.esp"},"1c016:Thornswood-Content.esp":{"of":"3cd5b:Dragonborn.esm","extra":"34cdf:Skyrim.esm"},"1c018:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34d22:Skyrim.esm","recipe":"1c01a:Thornswood-Content.esp"},"1c019:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34d22:Skyrim.esm"},"1c01b:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34cdf:Skyrim.esm","recipe":"1c01d:Thornswood-Content.esp"},"1c01c:Thornswood-Content.esp":{"of":"3cf72:Dragonborn.esm","extra":"34cdf:Skyrim.esm"},"1c01e:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c020:Thornswood-Content.esp"},"1c01f:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c021:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c023:Thornswood-Content.esp"},"1c022:Thornswood-Content.esp":{"of":"64b3b:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c024:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c026:Thornswood-Content.esp"},"1c025:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c027:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c029:Thornswood-Content.esp"},"1c028:Thornswood-Content.esp":{"of":"64b3c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c02a:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c02c:Thornswood-Content.esp"},"1c02b:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c02d:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c02f:Thornswood-Content.esp"},"1c02e:Thornswood-Content.esp":{"of":"721e8:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c030:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c032:Thornswood-Content.esp"},"1c031:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c033:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c035:Thornswood-Content.esp"},"1c034:Thornswood-Content.esp":{"of":"7224c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c036:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c038:Thornswood-Content.esp"},"1c037:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c039:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c03b:Thornswood-Content.esp"},"1c03a:Thornswood-Content.esp":{"of":"7224e:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c03c:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c03e:Thornswood-Content.esp"},"1c03d:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c03f:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c041:Thornswood-Content.esp"},"1c040:Thornswood-Content.esp":{"of":"722b0:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c042:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c044:Thornswood-Content.esp"},"1c043:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c045:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c047:Thornswood-Content.esp"},"1c046:Thornswood-Content.esp":{"of":"722bb:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c048:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c04a:Thornswood-Content.esp"},"1c049:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c04b:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c04d:Thornswood-Content.esp"},"1c04c:Thornswood-Content.esp":{"of":"722bd:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c04e:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c050:Thornswood-Content.esp"},"1c04f:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c051:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c053:Thornswood-Content.esp"},"1c052:Thornswood-Content.esp":{"of":"722c2:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c054:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c056:Thornswood-Content.esp"},"1c055:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c057:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c059:Thornswood-Content.esp"},"1c058:Thornswood-Content.esp":{"of":"722c7:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c05a:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c05c:Thornswood-Content.esp"},"1c05b:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c05d:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c05f:Thornswood-Content.esp"},"1c05e:Thornswood-Content.esp":{"of":"810:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c060:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c062:Thornswood-Content.esp"},"1c061:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c063:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c065:Thornswood-Content.esp"},"1c064:Thornswood-Content.esp":{"of":"815:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c066:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c068:Thornswood-Content.esp"},"1c067:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c069:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c06b:Thornswood-Content.esp"},"1c06a:Thornswood-Content.esp":{"of":"816:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c06c:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c06e:Thornswood-Content.esp"},"1c06d:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c06f:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c071:Thornswood-Content.esp"},"1c070:Thornswood-Content.esp":{"of":"817:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c072:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c074:Thornswood-Content.esp"},"1c073:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c075:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c077:Thornswood-Content.esp"},"1c076:Thornswood-Content.esp":{"of":"818:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c078:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c07a:Thornswood-Content.esp"},"1c079:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c07b:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c07d:Thornswood-Content.esp"},"1c07c:Thornswood-Content.esp":{"of":"81c:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c07e:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c080:Thornswood-Content.esp"},"1c07f:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c081:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c083:Thornswood-Content.esp"},"1c082:Thornswood-Content.esp":{"of":"8aa:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c084:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c086:Thornswood-Content.esp"},"1c085:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c087:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c089:Thornswood-Content.esp"},"1c088:Thornswood-Content.esp":{"of":"8b1:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c08a:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c08c:Thornswood-Content.esp"},"1c08b:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c08d:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c08f:Thornswood-Content.esp"},"1c08e:Thornswood-Content.esp":{"of":"8b3:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c090:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c092:Thornswood-Content.esp"},"1c091:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c093:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c095:Thornswood-Content.esp"},"1c094:Thornswood-Content.esp":{"of":"8e4:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c096:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c098:Thornswood-Content.esp"},"1c097:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c099:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c09b:Thornswood-Content.esp"},"1c09a:Thornswood-Content.esp":{"of":"8ea:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c09c:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c09e:Thornswood-Content.esp"},"1c09d:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c09f:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0a1:Thornswood-Content.esp"},"1c0a0:Thornswood-Content.esp":{"of":"8eb:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0a2:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0a4:Thornswood-Content.esp"},"1c0a3:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0a5:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0a7:Thornswood-Content.esp"},"1c0a6:Thornswood-Content.esp":{"of":"8f5:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0a8:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0aa:Thornswood-Content.esp"},"1c0a9:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0ab:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0ad:Thornswood-Content.esp"},"1c0ac:Thornswood-Content.esp":{"of":"8f6:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0ae:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0b0:Thornswood-Content.esp"},"1c0af:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0b1:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0b3:Thornswood-Content.esp"},"1c0b2:Thornswood-Content.esp":{"of":"8f7:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0b4:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0b6:Thornswood-Content.esp"},"1c0b5:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0b7:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0b9:Thornswood-Content.esp"},"1c0b8:Thornswood-Content.esp":{"of":"901:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0ba:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0bc:Thornswood-Content.esp"},"1c0bb:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0bd:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0bf:Thornswood-Content.esp"},"1c0be:Thornswood-Content.esp":{"of":"902:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0c0:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34d22:Skyrim.esm","recipe":"1c0c2:Thornswood-Content.esp"},"1c0c1:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34d22:Skyrim.esm"},"1c0c3:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34cdf:Skyrim.esm","recipe":"1c0c5:Thornswood-Content.esp"},"1c0c4:Thornswood-Content.esp":{"of":"903:Gourmet.esp","extra":"34cdf:Skyrim.esm"},"1c0c6:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0c8:Thornswood-Content.esp"},"1c0c7:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0c9:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0cb:Thornswood-Content.esp"},"1c0ca:Thornswood-Content.esp":{"of":"e8448:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0cc:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0ce:Thornswood-Content.esp"},"1c0cd:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0cf:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0d1:Thornswood-Content.esp"},"1c0d0:Thornswood-Content.esp":{"of":"e8947:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0d2:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0d4:Thornswood-Content.esp"},"1c0d3:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0d5:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0d7:Thornswood-Content.esp"},"1c0d6:Thornswood-Content.esp":{"of":"eba01:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0d8:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0da:Thornswood-Content.esp"},"1c0d9:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0db:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0dd:Thornswood-Content.esp"},"1c0dc:Thornswood-Content.esp":{"of":"eba02:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0de:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0e0:Thornswood-Content.esp"},"1c0df:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0e1:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0e3:Thornswood-Content.esp"},"1c0e2:Thornswood-Content.esp":{"of":"f4314:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0e4:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0e6:Thornswood-Content.esp"},"1c0e5:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0e7:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0e9:Thornswood-Content.esp"},"1c0e8:Thornswood-Content.esp":{"of":"f4315:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0ea:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0ec:Thornswood-Content.esp"},"1c0eb:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0ed:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0ef:Thornswood-Content.esp"},"1c0ee:Thornswood-Content.esp":{"of":"f431b:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0f0:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0f2:Thornswood-Content.esp"},"1c0f1:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0f3:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0f5:Thornswood-Content.esp"},"1c0f4:Thornswood-Content.esp":{"of":"f431c:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0f6:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0f8:Thornswood-Content.esp"},"1c0f7:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0f9:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c0fb:Thornswood-Content.esp"},"1c0fa:Thornswood-Content.esp":{"of":"f431d:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c0fc:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c0fe:Thornswood-Content.esp"},"1c0fd:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c0ff:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c101:Thornswood-Content.esp"},"1c100:Thornswood-Content.esp":{"of":"f431e:Skyrim.esm","extra":"34cdf:Skyrim.esm"},"1c102:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34d22:Skyrim.esm","recipe":"1c104:Thornswood-Content.esp"},"1c103:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34d22:Skyrim.esm"},"1c105:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34cdf:Skyrim.esm","recipe":"1c107:Thornswood-Content.esp"},"1c106:Thornswood-Content.esp":{"of":"f4320:Skyrim.esm","extra":"34cdf:Skyrim.esm"}},"recipes":{"353d:HearthFires.esm":"3542:HearthFires.esm","353e:HearthFires.esm":"3543:HearthFires.esm","353f:HearthFires.esm":"3544:HearthFires.esm","3cd5b:Dragonborn.esm":"3cd5d:Dragonborn.esm","3cf72:Dragonborn.esm":"81e:Gourmet.esp","64b3b:Skyrim.esm":"f4310:Skyrim.esm","64b3c:Skyrim.esm":"8af:Gourmet.esp","721e8:Skyrim.esm":"f4309:Skyrim.esm","7224c:Skyrim.esm":"f430a:Skyrim.esm","7224e:Skyrim.esm":"f430b:Skyrim.esm","722b0:Skyrim.esm":"f430c:Skyrim.esm","722bb:Skyrim.esm":"f430d:Skyrim.esm","722bd:Skyrim.esm":"f4311:Skyrim.esm","722c2:Skyrim.esm":"f430f:Skyrim.esm","722c7:Skyrim.esm":"f430e:Skyrim.esm","810:Gourmet.esp":"811:Gourmet.esp","815:Gourmet.esp":"813:Gourmet.esp","816:Gourmet.esp":"81b:Gourmet.esp","817:Gourmet.esp":"81a:Gourmet.esp","818:Gourmet.esp":"819:Gourmet.esp","81c:Gourmet.esp":"81d:Gourmet.esp","8aa:Gourmet.esp":"8ab:Gourmet.esp","8b1:Gourmet.esp":"8bb:Gourmet.esp","8b3:Gourmet.esp":"8ba:Gourmet.esp","8e4:Gourmet.esp":"8e5:Gourmet.esp","8ea:Gourmet.esp":"8ec:Gourmet.esp","8eb:Gourmet.esp":"8ed:Gourmet.esp","8f5:Gourmet.esp":"8f8:Gourmet.esp","8f6:Gourmet.esp":"8f9:Gourmet.esp","8f7:Gourmet.esp":"8fa:Gourmet.esp","901:Gourmet.esp":"904:Gourmet.esp","902:Gourmet.esp":"905:Gourmet.esp","903:Gourmet.esp":"906:Gourmet.esp","e8448:Skyrim.esm":"8ad:Gourmet.esp","e8947:Skyrim.esm":"f4308:Skyrim.esm","eba01:Skyrim.esm":"f4312:Skyrim.esm","eba02:Skyrim.esm":"3cd5c:Dragonborn.esm","f4314:Skyrim.esm":"f4313:Skyrim.esm","f4315:Skyrim.esm":"f4316:Skyrim.esm","f431b:Skyrim.esm":"f431a:Skyrim.esm","f431c:Skyrim.esm":"f4318:Skyrim.esm","f431d:Skyrim.esm":"f4317:Skyrim.esm","f431e:Skyrim.esm":"f4319:Skyrim.esm","f4320:Skyrim.esm":"812:Gourmet.esp"}},"quality":{"burnt":"19000:Thornswood-Content.esp","fine":{"117ff:HearthFires.esm":"19031:Thornswood-Content.esp","11801:HearthFires.esm":"19032:Thornswood-Content.esp","1a010:Thornswood-Content.esp":"1a030:Thornswood-Content.esp","1a011:Thornswood-Content.esp":"1a031:Thornswood-Content.esp","1a012:Thornswood-Content.esp":"1a032:Thornswood-Content.esp","1a013:Thornswood-Content.esp":"1a033:Thornswood-Content.esp","1c000:Thornswood-Content.esp":"1c001:Thornswood-Content.esp","1c003:Thornswood-Content.esp":"1c004:Thornswood-Content.esp","1c006:Thornswood-Content.esp":"1c007:Thornswood-Content.esp","1c009:Thornswood-Content.esp":"1c00a:Thornswood-Content.esp","1c00c:Thornswood-Content.esp":"1c00d:Thornswood-Content.esp","1c00f:Thornswood-Content.esp":"1c010:Thornswood-Content.esp","1c012:Thornswood-Content.esp":"1c013:Thornswood-Content.esp","1c015:Thornswood-Content.esp":"1c016:Thornswood-Content.esp","1c018:Thornswood-Content.esp":"1c019:Thornswood-Content.esp","1c01b:Thornswood-Content.esp":"1c01c:Thornswood-Content.esp","1c01e:Thornswood-Content.esp":"1c01f:Thornswood-Content.esp","1c021:Thornswood-Content.esp":"1c022:Thornswood-Content.esp","1c024:Thornswood-Content.esp":"1c025:Thornswood-Content.esp","1c027:Thornswood-Content.esp":"1c028:Thornswood-Content.esp","1c02a:Thornswood-Content.esp":"1c02b:Thornswood-Content.esp","1c02d:Thornswood-Content.esp":"1c02e:Thornswood-Content.esp","1c030:Thornswood-Content.esp":"1c031:Thornswood-Content.esp","1c033:Thornswood-Content.esp":"1c034:Thornswood-Content.esp","1c036:Thornswood-Content.esp":"1c037:Thornswood-Content.esp","1c039:Thornswood-Content.esp":"1c03a:Thornswood-Content.esp","1c03c:Thornswood-Content.esp":"1c03d:Thornswood-Content.esp","1c03f:Thornswood-Content.esp":"1c040:Thornswood-Content.esp","1c042:Thornswood-Content.esp":"1c043:Thornswood-Content.esp","1c045:Thornswood-Content.esp":"1c046:Thornswood-Content.esp","1c048:Thornswood-Content.esp":"1c049:Thornswood-Content.esp","1c04b:Thornswood-Content.esp":"1c04c:Thornswood-Content.esp","1c04e:Thornswood-Content.esp":"1c04f:Thornswood-Content.esp","1c051:Thornswood-Content.esp":"1c052:Thornswood-Content.esp","1c054:Thornswood-Content.esp":"1c055:Thornswood-Content.esp","1c057:Thornswood-Content.esp":"1c058:Thornswood-Content.esp","1c05a:Thornswood-Content.esp":"1c05b:Thornswood-Content.esp","1c05d:Thornswood-Content.esp":"1c05e:Thornswood-Content.esp","1c060:Thornswood-Content.esp":"1c061:Thornswood-Content.esp","1c063:Thornswood-Content.esp":"1c064:Thornswood-Content.esp","1c066:Thornswood-Content.esp":"1c067:Thornswood-Content.esp","1c069:Thornswood-Content.esp":"1c06a:Thornswood-Content.esp","1c06c:Thornswood-Content.esp":"1c06d:Thornswood-Content.esp","1c06f:Thornswood-Content.esp":"1c070:Thornswood-Content.esp","1c072:Thornswood-Content.esp":"1c073:Thornswood-Content.esp","1c075:Thornswood-Content.esp":"1c076:Thornswood-Content.esp","1c078:Thornswood-Content.esp":"1c079:Thornswood-Content.esp","1c07b:Thornswood-Content.esp":"1c07c:Thornswood-Content.esp","1c07e:Thornswood-Content.esp":"1c07f:Thornswood-Content.esp","1c081:Thornswood-Content.esp":"1c082:Thornswood-Content.esp","1c084:Thornswood-Content.esp":"1c085:Thornswood-Content.esp","1c087:Thornswood-Content.esp":"1c088:Thornswood-Content.esp","1c08a:Thornswood-Content.esp":"1c08b:Thornswood-Content.esp","1c08d:Thornswood-Content.esp":"1c08e:Thornswood-Content.esp","1c090:Thornswood-Content.esp":"1c091:Thornswood-Content.esp","1c093:Thornswood-Content.esp":"1c094:Thornswood-Content.esp","1c096:Thornswood-Content.esp":"1c097:Thornswood-Content.esp","1c099:Thornswood-Content.esp":"1c09a:Thornswood-Content.esp","1c09c:Thornswood-Content.esp":"1c09d:Thornswood-Content.esp","1c09f:Thornswood-Content.esp":"1c0a0:Thornswood-Content.esp","1c0a2:Thornswood-Content.esp":"1c0a3:Thornswood-Content.esp","1c0a5:Thornswood-Content.esp":"1c0a6:Thornswood-Content.esp","1c0a8:Thornswood-Content.esp":"1c0a9:Thornswood-Content.esp","1c0ab:Thornswood-Content.esp":"1c0ac:Thornswood-Content.esp","1c0ae:Thornswood-Content.esp":"1c0af:Thornswood-Content.esp","1c0b1:Thornswood-Content.esp":"1c0b2:Thornswood-Content.esp","1c0b4:Thornswood-Content.esp":"1c0b5:Thornswood-Content.esp","1c0b7:Thornswood-Content.esp":"1c0b8:Thornswood-Content.esp","1c0ba:Thornswood-Content.esp":"1c0bb:Thornswood-Content.esp","1c0bd:Thornswood-Content.esp":"1c0be:Thornswood-Content.esp","1c0c0:Thornswood-Content.esp":"1c0c1:Thornswood-Content.esp","1c0c3:Thornswood-Content.esp":"1c0c4:Thornswood-Content.esp","1c0c6:Thornswood-Content.esp":"1c0c7:Thornswood-Content.esp","1c0c9:Thornswood-Content.esp":"1c0ca:Thornswood-Content.esp","1c0cc:Thornswood-Content.esp":"1c0cd:Thornswood-Content.esp","1c0cf:Thornswood-Content.esp":"1c0d0:Thornswood-Content.esp","1c0d2:Thornswood-Content.esp":"1c0d3:Thornswood-Content.esp","1c0d5:Thornswood-Content.esp":"1c0d6:Thornswood-Content.esp","1c0d8:Thornswood-Content.esp":"1c0d9:Thornswood-Content.esp","1c0db:Thornswood-Content.esp":"1c0dc:Thornswood-Content.esp","1c0de:Thornswood-Content.esp":"1c0df:Thornswood-Content.esp","1c0e1:Thornswood-Content.esp":"1c0e2:Thornswood-Content.esp","1c0e4:Thornswood-Content.esp":"1c0e5:Thornswood-Content.esp","1c0e7:Thornswood-Content.esp":"1c0e8:Thornswood-Content.esp","1c0ea:Thornswood-Content.esp":"1c0eb:Thornswood-Content.esp","1c0ed:Thornswood-Content.esp":"1c0ee:Thornswood-Content.esp","1c0f0:Thornswood-Content.esp":"1c0f1:Thornswood-Content.esp","1c0f3:Thornswood-Content.esp":"1c0f4:Thornswood-Content.esp","1c0f6:Thornswood-Content.esp":"1c0f7:Thornswood-Content.esp","1c0f9:Thornswood-Content.esp":"1c0fa:Thornswood-Content.esp","1c0fc:Thornswood-Content.esp":"1c0fd:Thornswood-Content.esp","1c0ff:Thornswood-Content.esp":"1c100:Thornswood-Content.esp","1c102:Thornswood-Content.esp":"1c103:Thornswood-Content.esp","1c105:Thornswood-Content.esp":"1c106:Thornswood-Content.esp","3533:HearthFires.esm":"19029:Thornswood-Content.esp","3537:HearthFires.esm":"1902a:Thornswood-Content.esp","3539:HearthFires.esm":"1902b:Thornswood-Content.esp","353a:HearthFires.esm":"1902c:Thornswood-Content.esp","353b:HearthFires.esm":"1902d:Thornswood-Content.esp","353d:HearthFires.esm":"1902e:Thornswood-Content.esp","353e:HearthFires.esm":"1902f:Thornswood-Content.esp","353f:HearthFires.esm":"19030:Thornswood-Content.esp","3cd5b:Dragonborn.esm":"19010:Thornswood-Content.esp","3cf72:Dragonborn.esm":"19011:Thornswood-Content.esp","64b30:Skyrim.esm":"19033:Thornswood-Content.esp","64b38:Skyrim.esm":"19034:Thornswood-Content.esp","64b3a:Skyrim.esm":"19035:Thornswood-Content.esp","64b3b:Skyrim.esm":"19036:Thornswood-Content.esp","64b3c:Skyrim.esm":"19037:Thornswood-Content.esp","64b3d:Skyrim.esm":"19038:Thornswood-Content.esp","64b3e:Skyrim.esm":"19039:Thornswood-Content.esp","64b43:Skyrim.esm":"1903a:Thornswood-Content.esp","65c97:Skyrim.esm":"1903b:Thornswood-Content.esp","721e8:Skyrim.esm":"1903c:Thornswood-Content.esp","7224c:Skyrim.esm":"1903d:Thornswood-Content.esp","7224e:Skyrim.esm":"1903e:Thornswood-Content.esp","722b0:Skyrim.esm":"1903f:Thornswood-Content.esp","722bb:Skyrim.esm":"19040:Thornswood-Content.esp","722bd:Skyrim.esm":"19041:Thornswood-Content.esp","722c2:Skyrim.esm":"19042:Thornswood-Content.esp","722c7:Skyrim.esm":"19043:Thornswood-Content.esp","80d:Gourmet.esp":"19012:Thornswood-Content.esp","810:Gourmet.esp":"19013:Thornswood-Content.esp","815:Gourmet.esp":"19014:Thornswood-Content.esp","816:Gourmet.esp":"19015:Thornswood-Content.esp","817:Gourmet.esp":"19016:Thornswood-Content.esp","818:Gourmet.esp":"19017:Thornswood-Content.esp","81c:Gourmet.esp":"19018:Thornswood-Content.esp","8aa:Gourmet.esp":"19019:Thornswood-Content.esp","8b1:Gourmet.esp":"1901a:Thornswood-Content.esp","8b3:Gourmet.esp":"1901b:Thornswood-Content.esp","8e2:Gourmet.esp":"1901c:Thornswood-Content.esp","8e4:Gourmet.esp":"1901d:Thornswood-Content.esp","8ea:Gourmet.esp":"1901e:Thornswood-Content.esp","8eb:Gourmet.esp":"1901f:Thornswood-Content.esp","8f5:Gourmet.esp":"19020:Thornswood-Content.esp","8f6:Gourmet.esp":"19021:Thornswood-Content.esp","8f7:Gourmet.esp":"19022:Thornswood-Content.esp","901:Gourmet.esp":"19023:Thornswood-Content.esp","902:Gourmet.esp":"19024:Thornswood-Content.esp","903:Gourmet.esp":"19025:Thornswood-Content.esp","981:Gourmet.esp":"19026:Thornswood-Content.esp","9db:HearthFires.esm":"19027:Thornswood-Content.esp","9dc:HearthFires.esm":"19028:Thornswood-Content.esp","e8448:Skyrim.esm":"19044:Thornswood-Content.esp","e8947:Skyrim.esm":"19045:Thornswood-Content.esp","eba01:Skyrim.esm":"19046:Thornswood-Content.esp","eba02:Skyrim.esm":"19047:Thornswood-Content.esp","f4314:Skyrim.esm":"19048:Thornswood-Content.esp","f4315:Skyrim.esm":"19049:Thornswood-Content.esp","f431b:Skyrim.esm":"1904a:Thornswood-Content.esp","f431c:Skyrim.esm":"1904b:Thornswood-Content.esp","f431d:Skyrim.esm":"1904c:Thornswood-Content.esp","f431e:Skyrim.esm":"1904d:Thornswood-Content.esp","f4320:Skyrim.esm":"1904e:Thornswood-Content.esp"}},"feasts":{"1a010:Thornswood-Content.esp":"stamina","1a011:Thornswood-Content.esp":"guard","1a012:Thornswood-Content.esp":"stamina","1a013:Thornswood-Content.esp":"warm"},"inSeason":{"45c28:Skyrim.esm":["spring","summer"],"6ac4a:Skyrim.esm":["summer","autumn"],"1b3bd:Skyrim.esm":["autumn","winter"],"5076e:Skyrim.esm":["winter","spring"]},"spoil":{"days":{"raw":7,"ingredient":7,"cooked":14,"soup":14,"prepared":14,"feast":14},"keeps":{"10394d:Skyrim.esm":"Honey","12f9c4:WindhelmSSE.esp":"Sack of Frostwheat Flour","14dc4:Dawnguard.esm":"Soul Husk","3538:HearthFires.esm":"Sack of Flour","4477ea:WindhelmSSE.esp":"Nord Chocolate","64b31:Skyrim.esm":"Goat Cheese Wedge","64b32:Skyrim.esm":"Eidar Cheese Wedge","64b33:Skyrim.esm":"Goat Cheese Wheel","64b34:Skyrim.esm":"Eidar Cheese Wheel","64b35:Skyrim.esm":"Sliced Goat Cheese Wheel","64b36:Skyrim.esm":"Sliced Eidar Cheese Wheel","64b39:Skyrim.esm":"Long Taffy Treat","669a3:Skyrim.esm":"Mammoth Cheese Bowl","cadfb:Skyrim.esm":"Spiced Beef"},"extra":{"3534:HearthFires.esm":7,"353c:HearthFires.esm":14,"19000:Thornswood-Content.esp":14},"preserve":["raw"],"salt":"34cdf:Skyrim.esm","firewood":"6f993:Skyrim.esm","spoiled":"19100:Thornswood-Content.esp","names":{"10211a:Skyrim.esm":"Mammoth Snout","10d666:Skyrim.esm":"Gourd","117ff:HearthFires.esm":"Jazbay Dumpling","11801:HearthFires.esm":"Snowberry Dumpling","12010f:WindhelmSSE.esp":"Frostwheat Bread","19000:Thornswood-Content.esp":"Burnt Meal","19010:Thornswood-Content.esp":"Fine Ash Yam Soup","19011:Thornswood-Content.esp":"Fine Cooked Boar Meat","19012:Thornswood-Content.esp":"Fine Juniper Berry Dumpling","19013:Thornswood-Content.esp":"Fine Mammoth Cheese Fondue","19014:Thornswood-Content.esp":"Fine Eidar Cheese Fondue","19015:Thornswood-Content.esp":"Fine Ash Hopper Stew","19016:Thornswood-Content.esp":"Fine Boar Stew","19017:Thornswood-Content.esp":"Fine Mammoth Stew","19018:Thornswood-Content.esp":"Fine Goat Stew","19019:Thornswood-Content.esp":"Fine Cooked Dog","1901a:Thornswood-Content.esp":"Fine Gourd Soup","1901b:Thornswood-Content.esp":"Fine Carrot Soup","1901c:Thornswood-Content.esp":"Fine Roasted Carrots","1901d:Thornswood-Content.esp":"Fine Roasted Yams","1901e:Thornswood-Content.esp":"Fine Rabbit Stew","1901f:Thornswood-Content.esp":"Fine Pheasant Stew","19020:Thornswood-Content.esp":"Fine Mushroom Stew","19021:Thornswood-Content.esp":"Fine Wild Mushroom Stew","19022:Thornswood-Content.esp":"Fine Glowing Mushroom Stew","19023:Thornswood-Content.esp":"Fine Roasted Mushrooms","19024:Thornswood-Content.esp":"Fine Roasted Wild Mushrooms","19025:Thornswood-Content.esp":"Fine Roasted Glowing Mushroom","19026:Thornswood-Content.esp":"Fine Jelly Dumpling","19027:Thornswood-Content.esp":"Fine Braided Bread","19028:Thornswood-Content.esp":"Fine Garlic Bread","19029:Thornswood-Content.esp":"Fine Apple Dumpling","1902a:Thornswood-Content.esp":"Fine Potato Bread","1902b:Thornswood-Content.esp":"Fine Juniper Berry Crostata","1902c:Thornswood-Content.esp":"Fine Jazbay Crostata","1902d:Thornswood-Content.esp":"Fine Snowberry Crostata","1902e:Thornswood-Content.esp":"Fine Potato Soup","1902f:Thornswood-Content.esp":"Fine Clam Chowder","19030:Thornswood-Content.esp":"Fine Steamed Mudcrab Legs","19031:Thornswood-Content.esp":"Fine Jazbay Dumpling","19032:Thornswood-Content.esp":"Fine Snowberry Dumpling","19033:Thornswood-Content.esp":"Fine Boiled Creme Treat","19034:Thornswood-Content.esp":"Fine Honey Nut Treat","19035:Thornswood-Content.esp":"Fine Baked Potatoes","19036:Thornswood-Content.esp":"Fine Salmon Steak","19037:Thornswood-Content.esp":"Fine Slaughterfish Steak","19038:Thornswood-Content.esp":"Fine Sweet Roll","19039:Thornswood-Content.esp":"Fine Grilled Leeks","1903a:Thornswood-Content.esp":"Fine Apple Pie","1903b:Thornswood-Content.esp":"Fine Bread Loaf","1903c:Thornswood-Content.esp":"Fine Cooked Beef","1903d:Thornswood-Content.esp":"Fine Goat Roast","1903e:Thornswood-Content.esp":"Fine Horker Loaf","1903f:Thornswood-Content.esp":"Fine Horse Haunch","19040:Thornswood-Content.esp":"Fine Mammoth Steak","19041:Thornswood-Content.esp":"Fine Venison Chop","19042:Thornswood-Content.esp":"Fine Rabbit Haunch","19043:Thornswood-Content.esp":"Fine Pheasant Roast","19044:Thornswood-Content.esp":"Fine Cooked Skeever","19045:Thornswood-Content.esp":"Fine Grilled Chicken Breast","19046:Thornswood-Content.esp":"Fine Cabbage and Tomato Soup","19047:Thornswood-Content.esp":"Fine Cabbage Soup","19048:Thornswood-Content.esp":"Fine Beef Stew","19049:Thornswood-Content.esp":"Fine Horker Stew","1904a:Thornswood-Content.esp":"Fine Cabbage Potato Soup","1904b:Thornswood-Content.esp":"Fine Tomato Soup","1904c:Thornswood-Content.esp":"Fine Venison Stew","1904d:Thornswood-Content.esp":"Fine Vegetable Soup","1904e:Thornswood-Content.esp":"Fine Goat Cheese Fondue","1a010:Thornswood-Content.esp":"First Planting Loaf","1a011:Thornswood-Content.esp":"Midyear Jazbay Tart","1a012:Thornswood-Content.esp":"Harvest's End Roast","1a013:Thornswood-Content.esp":"Saturalia Spice Cake","1a030:Thornswood-Content.esp":"Fine First Planting Loaf","1a031:Thornswood-Content.esp":"Fine Midyear Jazbay Tart","1a032:Thornswood-Content.esp":"Fine Harvest's End Roast","1a033:Thornswood-Content.esp":"Fine Saturalia Spice Cake","1c000:Thornswood-Content.esp":"Garlic Potato Soup","1c001:Thornswood-Content.esp":"Fine Garlic Potato Soup","1c003:Thornswood-Content.esp":"Salted Potato Soup","1c004:Thornswood-Content.esp":"Fine Salted Potato Soup","1c006:Thornswood-Content.esp":"Garlic Clam Chowder","1c007:Thornswood-Content.esp":"Fine Garlic Clam Chowder","1c009:Thornswood-Content.esp":"Salted Clam Chowder","1c00a:Thornswood-Content.esp":"Fine Salted Clam Chowder","1c00c:Thornswood-Content.esp":"Garlic Steamed Mudcrab Legs","1c00d:Thornswood-Content.esp":"Fine Garlic Steamed Mudcrab Legs","1c00f:Thornswood-Content.esp":"Salted Steamed Mudcrab Legs","1c010:Thornswood-Content.esp":"Fine Salted Steamed Mudcrab Legs","1c012:Thornswood-Content.esp":"Garlic Ash Yam Soup","1c013:Thornswood-Content.esp":"Fine Garlic Ash Yam Soup","1c015:Thornswood-Content.esp":"Salted Ash Yam Soup","1c016:Thornswood-Content.esp":"Fine Salted Ash Yam Soup","1c018:Thornswood-Content.esp":"Garlic Cooked Boar Meat","1c019:Thornswood-Content.esp":"Fine Garlic Cooked Boar Meat","1c01b:Thornswood-Content.esp":"Salted Cooked Boar Meat","1c01c:Thornswood-Content.esp":"Fine Salted Cooked Boar Meat","1c01e:Thornswood-Content.esp":"Garlic Salmon Steak","1c01f:Thornswood-Content.esp":"Fine Garlic Salmon Steak","1c021:Thornswood-Content.esp":"Salted Salmon Steak","1c022:Thornswood-Content.esp":"Fine Salted Salmon Steak","1c024:Thornswood-Content.esp":"Garlic Slaughterfish Steak","1c025:Thornswood-Content.esp":"Fine Garlic Slaughterfish Steak","1c027:Thornswood-Content.esp":"Salted Slaughterfish Steak","1c028:Thornswood-Content.esp":"Fine Salted Slaughterfish Steak","1c02a:Thornswood-Content.esp":"Garlic Cooked Beef","1c02b:Thornswood-Content.esp":"Fine Garlic Cooked Beef","1c02d:Thornswood-Content.esp":"Salted Cooked Beef","1c02e:Thornswood-Content.esp":"Fine Salted Cooked Beef","1c030:Thornswood-Content.esp":"Garlic Goat Roast","1c031:Thornswood-Content.esp":"Fine Garlic Goat Roast","1c033:Thornswood-Content.esp":"Salted Goat Roast","1c034:Thornswood-Content.esp":"Fine Salted Goat Roast","1c036:Thornswood-Content.esp":"Garlic Horker Loaf","1c037:Thornswood-Content.esp":"Fine Garlic Horker Loaf","1c039:Thornswood-Content.esp":"Salted Horker Loaf","1c03a:Thornswood-Content.esp":"Fine Salted Horker Loaf","1c03c:Thornswood-Content.esp":"Garlic Horse Haunch","1c03d:Thornswood-Content.esp":"Fine Garlic Horse Haunch","1c03f:Thornswood-Content.esp":"Salted Horse Haunch","1c040:Thornswood-Content.esp":"Fine Salted Horse Haunch","1c042:Thornswood-Content.esp":"Garlic Mammoth Steak","1c043:Thornswood-Content.esp":"Fine Garlic Mammoth Steak","1c045:Thornswood-Content.esp":"Salted Mammoth Steak","1c046:Thornswood-Content.esp":"Fine Salted Mammoth Steak","1c048:Thornswood-Content.esp":"Garlic Venison Chop","1c049:Thornswood-Content.esp":"Fine Garlic Venison Chop","1c04b:Thornswood-Content.esp":"Salted Venison Chop","1c04c:Thornswood-Content.esp":"Fine Salted Venison Chop","1c04e:Thornswood-Content.esp":"Garlic Rabbit Haunch","1c04f:Thornswood-Content.esp":"Fine Garlic Rabbit Haunch","1c051:Thornswood-Content.esp":"Salted Rabbit Haunch","1c052:Thornswood-Content.esp":"Fine Salted Rabbit Haunch","1c054:Thornswood-Content.esp":"Garlic Pheasant Roast","1c055:Thornswood-Content.esp":"Fine Garlic Pheasant Roast","1c057:Thornswood-Content.esp":"Salted Pheasant Roast","1c058:Thornswood-Content.esp":"Fine Salted Pheasant Roast","1c05a:Thornswood-Content.esp":"Garlic Mammoth Cheese Fondue","1c05b:Thornswood-Content.esp":"Fine Garlic Mammoth Cheese Fondue","1c05d:Thornswood-Content.esp":"Salted Mammoth Cheese Fondue","1c05e:Thornswood-Content.esp":"Fine Salted Mammoth Cheese Fondue","1c060:Thornswood-Content.esp":"Garlic Eidar Cheese Fondue","1c061:Thornswood-Content.esp":"Fine Garlic Eidar Cheese Fondue","1c063:Thornswood-Content.esp":"Salted Eidar Cheese Fondue","1c064:Thornswood-Content.esp":"Fine Salted Eidar Cheese Fondue","1c066:Thornswood-Content.esp":"Garlic Ash Hopper Stew","1c067:Thornswood-Content.esp":"Fine Garlic Ash Hopper Stew","1c069:Thornswood-Content.esp":"Salted Ash Hopper Stew","1c06a:Thornswood-Content.esp":"Fine Salted Ash Hopper Stew","1c06c:Thornswood-Content.esp":"Garlic Boar Stew","1c06d:Thornswood-Content.esp":"Fine Garlic Boar Stew","1c06f:Thornswood-Content.esp":"Salted Boar Stew","1c070:Thornswood-Content.esp":"Fine Salted Boar Stew","1c072:Thornswood-Content.esp":"Garlic Mammoth Stew","1c073:Thornswood-Content.esp":"Fine Garlic Mammoth Stew","1c075:Thornswood-Content.esp":"Salted Mammoth Stew","1c076:Thornswood-Content.esp":"Fine Salted Mammoth Stew","1c078:Thornswood-Content.esp":"Garlic Goat Stew","1c079:Thornswood-Content.esp":"Fine Garlic Goat Stew","1c07b:Thornswood-Content.esp":"Salted Goat Stew","1c07c:Thornswood-Content.esp":"Fine Salted Goat Stew","1c07e:Thornswood-Content.esp":"Garlic Cooked Dog","1c07f:Thornswood-Content.esp":"Fine Garlic Cooked Dog","1c081:Thornswood-Content.esp":"Salted Cooked Dog","1c082:Thornswood-Content.esp":"Fine Salted Cooked Dog","1c084:Thornswood-Content.esp":"Garlic Gourd Soup","1c085:Thornswood-Content.esp":"Fine Garlic Gourd Soup","1c087:Thornswood-Content.esp":"Salted Gourd Soup","1c088:Thornswood-Content.esp":"Fine Salted Gourd Soup","1c08a:Thornswood-Content.esp":"Garlic Carrot Soup","1c08b:Thornswood-Content.esp":"Fine Garlic Carrot Soup","1c08d:Thornswood-Content.esp":"Salted Carrot Soup","1c08e:Thornswood-Content.esp":"Fine Salted Carrot Soup","1c090:Thornswood-Content.esp":"Garlic Roasted Yams","1c091:Thornswood-Content.esp":"Fine Garlic Roasted Yams","1c093:Thornswood-Content.esp":"Salted Roasted Yams","1c094:Thornswood-Content.esp":"Fine Salted Roasted Yams","1c096:Thornswood-Content.esp":"Garlic Rabbit Stew","1c097:Thornswood-Content.esp":"Fine Garlic Rabbit Stew","1c099:Thornswood-Content.esp":"Salted Rabbit Stew","1c09a:Thornswood-Content.esp":"Fine Salted Rabbit Stew","1c09c:Thornswood-Content.esp":"Garlic Pheasant Stew","1c09d:Thornswood-Content.esp":"Fine Garlic Pheasant Stew","1c09f:Thornswood-Content.esp":"Salted Pheasant Stew","1c0a0:Thornswood-Content.esp":"Fine Salted Pheasant Stew","1c0a2:Thornswood-Content.esp":"Garlic Mushroom Stew","1c0a3:Thornswood-Content.esp":"Fine Garlic Mushroom Stew","1c0a5:Thornswood-Content.esp":"Salted Mushroom Stew","1c0a6:Thornswood-Content.esp":"Fine Salted Mushroom Stew","1c0a8:Thornswood-Content.esp":"Garlic Wild Mushroom Stew","1c0a9:Thornswood-Content.esp":"Fine Garlic Wild Mushroom Stew","1c0ab:Thornswood-Content.esp":"Salted Wild Mushroom Stew","1c0ac:Thornswood-Content.esp":"Fine Salted Wild Mushroom Stew","1c0ae:Thornswood-Content.esp":"Garlic Glowing Mushroom Stew","1c0af:Thornswood-Content.esp":"Fine Garlic Glowing Mushroom Stew","1c0b1:Thornswood-Content.esp":"Salted Glowing Mushroom Stew","1c0b2:Thornswood-Content.esp":"Fine Salted Glowing Mushroom Stew","1c0b4:Thornswood-Content.esp":"Garlic Roasted Mushrooms","1c0b5:Thornswood-Content.esp":"Fine Garlic Roasted Mushrooms","1c0b7:Thornswood-Content.esp":"Salted Roasted Mushrooms","1c0b8:Thornswood-Content.esp":"Fine Salted Roasted Mushrooms","1c0ba:Thornswood-Content.esp":"Garlic Roasted Wild Mushrooms","1c0bb:Thornswood-Content.esp":"Fine Garlic Roasted Wild Mushrooms","1c0bd:Thornswood-Content.esp":"Salted Roasted Wild Mushrooms","1c0be:Thornswood-Content.esp":"Fine Salted Roasted Wild Mushrooms","1c0c0:Thornswood-Content.esp":"Garlic Roasted Glowing Mushroom","1c0c1:Thornswood-Content.esp":"Fine Garlic Roasted Glowing Mushroom","1c0c3:Thornswood-Content.esp":"Salted Roasted Glowing Mushroom","1c0c4:Thornswood-Content.esp":"Fine Salted Roasted Glowing Mushroom","1c0c6:Thornswood-Content.esp":"Garlic Cooked Skeever","1c0c7:Thornswood-Content.esp":"Fine Garlic Cooked Skeever","1c0c9:Thornswood-Content.esp":"Salted Cooked Skeever","1c0ca:Thornswood-Content.esp":"Fine Salted Cooked Skeever","1c0cc:Thornswood-Content.esp":"Garlic Grilled Chicken Breast","1c0cd:Thornswood-Content.esp":"Fine Garlic Grilled Chicken Breast","1c0cf:Thornswood-Content.esp":"Salted Grilled Chicken Breast","1c0d0:Thornswood-Content.esp":"Fine Salted Grilled Chicken Breast","1c0d2:Thornswood-Content.esp":"Garlic Cabbage and Tomato Soup","1c0d3:Thornswood-Content.esp":"Fine Garlic Cabbage and Tomato Soup","1c0d5:Thornswood-Content.esp":"Salted Cabbage and Tomato Soup","1c0d6:Thornswood-Content.esp":"Fine Salted Cabbage and Tomato Soup","1c0d8:Thornswood-Content.esp":"Garlic Cabbage Soup","1c0d9:Thornswood-Content.esp":"Fine Garlic Cabbage Soup","1c0db:Thornswood-Content.esp":"Salted Cabbage Soup","1c0dc:Thornswood-Content.esp":"Fine Salted Cabbage Soup","1c0de:Thornswood-Content.esp":"Garlic Beef Stew","1c0df:Thornswood-Content.esp":"Fine Garlic Beef Stew","1c0e1:Thornswood-Content.esp":"Salted Beef Stew","1c0e2:Thornswood-Content.esp":"Fine Salted Beef Stew","1c0e4:Thornswood-Content.esp":"Garlic Horker Stew","1c0e5:Thornswood-Content.esp":"Fine Garlic Horker Stew","1c0e7:Thornswood-Content.esp":"Salted Horker Stew","1c0e8:Thornswood-Content.esp":"Fine Salted Horker Stew","1c0ea:Thornswood-Content.esp":"Garlic Cabbage Potato Soup","1c0eb:Thornswood-Content.esp":"Fine Garlic Cabbage Potato Soup","1c0ed:Thornswood-Content.esp":"Salted Cabbage Potato Soup","1c0ee:Thornswood-Content.esp":"Fine Salted Cabbage Potato Soup","1c0f0:Thornswood-Content.esp":"Garlic Tomato Soup","1c0f1:Thornswood-Content.esp":"Fine Garlic Tomato Soup","1c0f3:Thornswood-Content.esp":"Salted Tomato Soup","1c0f4:Thornswood-Content.esp":"Fine Salted Tomato Soup","1c0f6:Thornswood-Content.esp":"Garlic Venison Stew","1c0f7:Thornswood-Content.esp":"Fine Garlic Venison Stew","1c0f9:Thornswood-Content.esp":"Salted Venison Stew","1c0fa:Thornswood-Content.esp":"Fine Salted Venison Stew","1c0fc:Thornswood-Content.esp":"Garlic Vegetable Soup","1c0fd:Thornswood-Content.esp":"Fine Garlic Vegetable Soup","1c0ff:Thornswood-Content.esp":"Salted Vegetable Soup","1c100:Thornswood-Content.esp":"Fine Salted Vegetable Soup","1c102:Thornswood-Content.esp":"Garlic Goat Cheese Fondue","1c103:Thornswood-Content.esp":"Fine Garlic Goat Cheese Fondue","1c105:Thornswood-Content.esp":"Salted Goat Cheese Fondue","1c106:Thornswood-Content.esp":"Fine Salted Goat Cheese Fondue","206e7:Dragonborn.esm":"Ash Yam","3533:HearthFires.esm":"Apple Dumpling","3534:HearthFires.esm":"Jug of Milk","3537:HearthFires.esm":"Potato Bread","3539:HearthFires.esm":"Juniper Berry Crostata","353a:HearthFires.esm":"Jazbay Crostata","353b:HearthFires.esm":"Snowberry Crostata","353c:HearthFires.esm":"Butter","353d:HearthFires.esm":"Potato Soup","353e:HearthFires.esm":"Clam Chowder","353f:HearthFires.esm":"Steamed Mudcrab Legs","3540:HearthFires.esm":"Mudcrab Legs","3541:HearthFires.esm":"Salmon Steak","3bd14:Dragonborn.esm":"Boar Meat","3bd15:Dragonborn.esm":"Ash Hopper Meat","3cd5b:Dragonborn.esm":"Ash Yam Soup","3cf72:Dragonborn.esm":"Cooked Boar Meat","3d125:Dragonborn.esm":"Ash Hopper Leg","4477e9:WindhelmSSE.esp":"Nord Rolled Cake","64b2e:Skyrim.esm":"Red Apple","64b2f:Skyrim.esm":"Green Apple","64b30:Skyrim.esm":"Boiled Creme Treat","64b38:Skyrim.esm":"Honey Nut Treat","64b3a:Skyrim.esm":"Baked Potatoes","64b3b:Skyrim.esm":"Salmon Steak","64b3c:Skyrim.esm":"Slaughterfish Steak","64b3d:Skyrim.esm":"Sweet Roll","64b3e:Skyrim.esm":"Grilled Leeks","64b3f:Skyrim.esm":"Cabbage","64b40:Skyrim.esm":"Carrot","64b41:Skyrim.esm":"Potato","64b42:Skyrim.esm":"Tomato","64b43:Skyrim.esm":"Apple Pie","65c97:Skyrim.esm":"Bread Loaf","65c98:Skyrim.esm":"Bread","65c99:Skyrim.esm":"Raw Beef","65c9a:Skyrim.esm":"Goat Meat","65c9b:Skyrim.esm":"Horker Meat","65c9c:Skyrim.esm":"Horse Meat","65c9d:Skyrim.esm":"Pheasant Breast","65c9e:Skyrim.esm":"Raw Rabbit Leg","65c9f:Skyrim.esm":"Salmon Meat","669a2:Skyrim.esm":"Venison","669a4:Skyrim.esm":"Mammoth Snout","669a5:Skyrim.esm":"Leek","721e8:Skyrim.esm":"Cooked Beef","7224c:Skyrim.esm":"Goat Roast","7224e:Skyrim.esm":"Horker Loaf","722b0:Skyrim.esm":"Horse Haunch","722bb:Skyrim.esm":"Mammoth Steak","722bd:Skyrim.esm":"Venison Chop","722c2:Skyrim.esm":"Rabbit Haunch","722c7:Skyrim.esm":"Pheasant Roast","80d:Gourmet.esp":"Juniper Berry Dumpling","810:Gourmet.esp":"Mammoth Cheese Fondue","815:Gourmet.esp":"Eidar Cheese Fondue","816:Gourmet.esp":"Ash Hopper Stew","817:Gourmet.esp":"Boar Stew","818:Gourmet.esp":"Mammoth Stew","81c:Gourmet.esp":"Goat Stew","8aa:Gourmet.esp":"Cooked Dog","8ac:Gourmet.esp":"Skeever Meat","8ae:Gourmet.esp":"Slaughterfish Meat","8b1:Gourmet.esp":"Gourd Soup","8b3:Gourmet.esp":"Carrot Soup","8e2:Gourmet.esp":"Roasted Carrots","8e4:Gourmet.esp":"Roasted Yams","8ea:Gourmet.esp":"Rabbit Stew","8eb:Gourmet.esp":"Pheasant Stew","8f5:Gourmet.esp":"Mushroom Stew","8f6:Gourmet.esp":"Wild Mushroom Stew","8f7:Gourmet.esp":"Glowing Mushroom Stew","901:Gourmet.esp":"Roasted Mushrooms","902:Gourmet.esp":"Roasted Wild Mushrooms","903:Gourmet.esp":"Roasted Glowing Mushroom","981:Gourmet.esp":"Jelly Dumpling","9db:HearthFires.esm":"Braided Bread","9dc:HearthFires.esm":"Garlic Bread","9df:Gourmet.esp":"Hot Goat Stew","9e0:Gourmet.esp":"Hot Mammoth Stew","9e1:Gourmet.esp":"Hot Pheasant Stew","9e2:Gourmet.esp":"Hot Rabbit Stew","9e3:Gourmet.esp":"Hot Mushroom Stew","9e4:Gourmet.esp":"Hot Wild Mushroom Stew","9e5:Gourmet.esp":"Hot Glowing Mushroom Stew","9e6:Gourmet.esp":"Hot Ash Hopper Stew","cd614:Skyrim.esm":"Homecooked Meal","e8448:Skyrim.esm":"Cooked Skeever","e8947:Skyrim.esm":"Grilled Chicken Breast","eba01:Skyrim.esm":"Cabbage and Tomato Soup","eba02:Skyrim.esm":"Cabbage Soup","eba03:Skyrim.esm":"Clam Meat","edb2e:Skyrim.esm":"Dog Meat","f2011:Skyrim.esm":"Chicken Breast","f4314:Skyrim.esm":"Beef Stew","f4315:Skyrim.esm":"Horker Stew","f431b:Skyrim.esm":"Cabbage Potato Soup","f431c:Skyrim.esm":"Tomato Soup","f431d:Skyrim.esm":"Venison Stew","f431e:Skyrim.esm":"Vegetable Soup","f4320:Skyrim.esm":"Goat Cheese Fondue"}}};
+const COOKED_DISHES = {
+  "3cd5b:Dragonborn.esm": 118784,
+  "3cf72:Dragonborn.esm": 118785,
+  "80d:Gourmet.esp": 118786,
+  "810:Gourmet.esp": 118787,
+  "815:Gourmet.esp": 118788,
+  "816:Gourmet.esp": 118789,
+  "817:Gourmet.esp": 118790,
+  "818:Gourmet.esp": 118791,
+  "81c:Gourmet.esp": 118792,
+  "8aa:Gourmet.esp": 118793,
+  "8b1:Gourmet.esp": 118794,
+  "8b3:Gourmet.esp": 118795,
+  "8e2:Gourmet.esp": 118796,
+  "8e4:Gourmet.esp": 118797,
+  "8ea:Gourmet.esp": 118798,
+  "8eb:Gourmet.esp": 118799,
+  "8f5:Gourmet.esp": 118800,
+  "8f6:Gourmet.esp": 118801,
+  "8f7:Gourmet.esp": 118802,
+  "901:Gourmet.esp": 118803,
+  "902:Gourmet.esp": 118804,
+  "903:Gourmet.esp": 118805,
+  "981:Gourmet.esp": 118806,
+  "9db:HearthFires.esm": 118807,
+  "9dc:HearthFires.esm": 118808,
+  "3533:HearthFires.esm": 118809,
+  "3537:HearthFires.esm": 118810,
+  "3539:HearthFires.esm": 118811,
+  "353a:HearthFires.esm": 118812,
+  "353b:HearthFires.esm": 118813,
+  "353d:HearthFires.esm": 118814,
+  "353e:HearthFires.esm": 118815,
+  "353f:HearthFires.esm": 118816,
+  "117ff:HearthFires.esm": 118817,
+  "11801:HearthFires.esm": 118818,
+  "64b30:Skyrim.esm": 118819,
+  "64b38:Skyrim.esm": 118820,
+  "64b3a:Skyrim.esm": 118821,
+  "64b3b:Skyrim.esm": 118822,
+  "64b3c:Skyrim.esm": 118823,
+  "64b3d:Skyrim.esm": 118824,
+  "64b3e:Skyrim.esm": 118825,
+  "64b43:Skyrim.esm": 118826,
+  "65c97:Skyrim.esm": 118827,
+  "721e8:Skyrim.esm": 118828,
+  "7224c:Skyrim.esm": 118829,
+  "7224e:Skyrim.esm": 118830,
+  "722b0:Skyrim.esm": 118831,
+  "722bb:Skyrim.esm": 118832,
+  "722bd:Skyrim.esm": 118833,
+  "722c2:Skyrim.esm": 118834,
+  "722c7:Skyrim.esm": 118835,
+  "e8448:Skyrim.esm": 118836,
+  "e8947:Skyrim.esm": 118837,
+  "eba01:Skyrim.esm": 118838,
+  "eba02:Skyrim.esm": 118839,
+  "f4314:Skyrim.esm": 118840,
+  "f4315:Skyrim.esm": 118841,
+  "f431b:Skyrim.esm": 118842,
+  "f431c:Skyrim.esm": 118843,
+  "f431d:Skyrim.esm": 118844,
+  "f431e:Skyrim.esm": 118845,
+  "f4320:Skyrim.esm": 118846,
+  "1a010:Thornswood-Content.esp": 118847,
+  "1a011:Thornswood-Content.esp": 118848,
+  "1a012:Thornswood-Content.esp": 118849,
+  "1a013:Thornswood-Content.esp": 118850,
+  "1c000:Thornswood-Content.esp": 118851,
+  "1c003:Thornswood-Content.esp": 118852,
+  "1c006:Thornswood-Content.esp": 118853,
+  "1c009:Thornswood-Content.esp": 118854,
+  "1c00c:Thornswood-Content.esp": 118855,
+  "1c00f:Thornswood-Content.esp": 118856,
+  "1c012:Thornswood-Content.esp": 118857,
+  "1c015:Thornswood-Content.esp": 118858,
+  "1c018:Thornswood-Content.esp": 118859,
+  "1c01b:Thornswood-Content.esp": 118860,
+  "1c01e:Thornswood-Content.esp": 118861,
+  "1c021:Thornswood-Content.esp": 118862,
+  "1c024:Thornswood-Content.esp": 118863,
+  "1c027:Thornswood-Content.esp": 118864,
+  "1c02a:Thornswood-Content.esp": 118865,
+  "1c02d:Thornswood-Content.esp": 118866,
+  "1c030:Thornswood-Content.esp": 118867,
+  "1c033:Thornswood-Content.esp": 118868,
+  "1c036:Thornswood-Content.esp": 118869,
+  "1c039:Thornswood-Content.esp": 118870,
+  "1c03c:Thornswood-Content.esp": 118871,
+  "1c03f:Thornswood-Content.esp": 118872,
+  "1c042:Thornswood-Content.esp": 118873,
+  "1c045:Thornswood-Content.esp": 118874,
+  "1c048:Thornswood-Content.esp": 118875,
+  "1c04b:Thornswood-Content.esp": 118876,
+  "1c04e:Thornswood-Content.esp": 118877,
+  "1c051:Thornswood-Content.esp": 118878,
+  "1c054:Thornswood-Content.esp": 118879,
+  "1c057:Thornswood-Content.esp": 118880,
+  "1c05a:Thornswood-Content.esp": 118881,
+  "1c05d:Thornswood-Content.esp": 118882,
+  "1c060:Thornswood-Content.esp": 118883,
+  "1c063:Thornswood-Content.esp": 118884,
+  "1c066:Thornswood-Content.esp": 118885,
+  "1c069:Thornswood-Content.esp": 118886,
+  "1c06c:Thornswood-Content.esp": 118887,
+  "1c06f:Thornswood-Content.esp": 118888,
+  "1c072:Thornswood-Content.esp": 118889,
+  "1c075:Thornswood-Content.esp": 118890,
+  "1c078:Thornswood-Content.esp": 118891,
+  "1c07b:Thornswood-Content.esp": 118892,
+  "1c07e:Thornswood-Content.esp": 118893,
+  "1c081:Thornswood-Content.esp": 118894,
+  "1c084:Thornswood-Content.esp": 118895,
+  "1c087:Thornswood-Content.esp": 118896,
+  "1c08a:Thornswood-Content.esp": 118897,
+  "1c08d:Thornswood-Content.esp": 118898,
+  "1c090:Thornswood-Content.esp": 118899,
+  "1c093:Thornswood-Content.esp": 118900,
+  "1c096:Thornswood-Content.esp": 118901,
+  "1c099:Thornswood-Content.esp": 118902,
+  "1c09c:Thornswood-Content.esp": 118903,
+  "1c09f:Thornswood-Content.esp": 118904,
+  "1c0a2:Thornswood-Content.esp": 118905,
+  "1c0a5:Thornswood-Content.esp": 118906,
+  "1c0a8:Thornswood-Content.esp": 118907,
+  "1c0ab:Thornswood-Content.esp": 118908,
+  "1c0ae:Thornswood-Content.esp": 118909,
+  "1c0b1:Thornswood-Content.esp": 118910,
+  "1c0b4:Thornswood-Content.esp": 118911,
+  "1c0b7:Thornswood-Content.esp": 118912,
+  "1c0ba:Thornswood-Content.esp": 118913,
+  "1c0bd:Thornswood-Content.esp": 118914,
+  "1c0c0:Thornswood-Content.esp": 118915,
+  "1c0c3:Thornswood-Content.esp": 118916,
+  "1c0c6:Thornswood-Content.esp": 118917,
+  "1c0c9:Thornswood-Content.esp": 118918,
+  "1c0cc:Thornswood-Content.esp": 118919,
+  "1c0cf:Thornswood-Content.esp": 118920,
+  "1c0d2:Thornswood-Content.esp": 118921,
+  "1c0d5:Thornswood-Content.esp": 118922,
+  "1c0d8:Thornswood-Content.esp": 118923,
+  "1c0db:Thornswood-Content.esp": 118924,
+  "1c0de:Thornswood-Content.esp": 118925,
+  "1c0e1:Thornswood-Content.esp": 118926,
+  "1c0e4:Thornswood-Content.esp": 118927,
+  "1c0e7:Thornswood-Content.esp": 118928,
+  "1c0ea:Thornswood-Content.esp": 118929,
+  "1c0ed:Thornswood-Content.esp": 118930,
+  "1c0f0:Thornswood-Content.esp": 118931,
+  "1c0f3:Thornswood-Content.esp": 118932,
+  "1c0f6:Thornswood-Content.esp": 118933,
+  "1c0f9:Thornswood-Content.esp": 118934,
+  "1c0fc:Thornswood-Content.esp": 118935,
+  "1c0ff:Thornswood-Content.esp": 118936,
+  "1c102:Thornswood-Content.esp": 118937,
+  "1c105:Thornswood-Content.esp": 118938
+};
 const RACES = table('RACES');
 
 const PREFER_SLOT = 'temple';
@@ -10577,8 +10734,9 @@ function qualityOutput(actorId, row, margin) {
   Patrick, 20 October 2026, B on #2906: a cook comes out burnt, plain or fine,
   the odds by the cook's rank, and a fine dish's help lasts 30 minutes instead
   of 20. A record cannot carry per-copy data and the eat event names only a
-  record, so each quality is its own record (FOOD_GROUPS.quality), and the
-  craft has to give that record instead of the recipe's dish.
+  record, so each quality is its own record (FOOD_GROUPS.quality). The
+  ordinary result also has its own record so it keeps the Cook's work when
+  it is traded, stored or eaten. World stock keeps the recipe's original id.
 
   mp.onCraft could only allow or refuse a craft, so the only way to give a
   burnt meal was to let the engine add the dish and then take it back out of
@@ -56180,10 +56338,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (own(lives, baseId)) { return lives[baseId]; }
       var desc = '';
       try { desc = String(api.descOf(baseId) || ''); } catch (e) { desc = ''; }
-      var life = 0;
-      if (desc && own(table.names, desc)) { life = lifeOfDesc(desc); }
+      var original = '';
+      try { original = String(api.plainOfCooked?.(desc) || ''); } catch (e) { original = ''; }
+      var name = table.names[original || desc];
+      var life = name ? lifeOfDesc(original || desc) : 0;
       lives[baseId] = life;
-      names[baseId] = life ? String(table.names[desc]) : '';
+      names[baseId] = life ? (original ? 'Cook-made ' : '') + name : '';
       return life;
     }
 
@@ -56717,6 +56877,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
   }
 
+  var cookedToPlain = null;
+  function plainOfCooked(desc) {
+    if (!cookedToPlain) {
+      cookedToPlain = {};
+      var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+      for (var plain in cooked) {
+        if (own(cooked, plain)) { cookedToPlain[cooked[plain].toString(16) + ':Thornswood-Content.esp'] = plain; }
+      }
+    }
+    return own(cookedToPlain, desc) ? cookedToPlain[desc] : '';
+  }
+
   var fineToPlain = null;
   function plainOfFine(desc) {
     if (!fineToPlain) {
@@ -56764,6 +56936,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
               own(FOOD_GROUPS.items, desc)) ? FOOD_GROUPS.items[desc] : '';
     },
     plainOfFine: plainOfFine,
+    plainOfCooked: plainOfCooked,
     inventory: entriesOf,
     setInventory: writeInventory,
     packClock: function (id) { return mp.get(id, PACK_PROPERTY) || null; },
@@ -60213,7 +60386,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         }
       }
     }
-    return groupIndex[baseId] || '';
+    return groupIndex[quality().ordinaryDishOf[baseId] || baseId] || '';
   }
 
   // One key of FOOD_GROUPS, or null.
@@ -60284,7 +60457,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (id) { seasonIndex[id] = help; }
       }
     }
-    if (baseId && seasonIndex[baseId]) { return seasonIndex[baseId]; }
+    var dish = quality().ordinaryDishOf[baseId] || baseId;
+    if (dish && seasonIndex[dish]) { return seasonIndex[dish]; }
     if (group === 'feast') { return feastHelpOf(baseId); }
     var plain = (s && s.plain && typeof s.plain === 'object') ? s.plain : {};
     var byGroup = Object.prototype.hasOwnProperty.call(plain, group) ? plain[group] : '';
@@ -60308,7 +60482,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (id) { feastIndex[id] = f[d]; }
       }
     }
-    var plainId = quality().plainOf[baseId] || baseId;
+    var plainId = plainDishOf(baseId) || baseId;
     return feastIndex[plainId] || '';
   }
 
@@ -60318,17 +60492,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
-    THE QUALITY RECORDS (#2906), out of FOOD_GROUPS.quality: the burnt meal,
-    and each dish's fine record by the plain dish it is a fine one of. A fine
-    record is in its plain dish's group in FOOD_GROUPS.items, so it is worth
-    what the dish is and its own magic goes the same way; only its help lasts
-    longer. Built once, by id.
+    Quality records pair every ordinary and fine Cook output with its base
+    dish. Both retain the dish's food group and may restore health and
+    stamina. A fine dish's meal help lasts longer. Built once, by id.
   */
   var qualityIndex = null;
 
   function quality() {
     if (!qualityIndex) {
-      qualityIndex = { burnt: 0, fineOf: {}, plainOf: {} };
+      qualityIndex = { burnt: 0, fineOf: {}, fineDishOf: {}, cookedOf: {}, ordinaryDishOf: {} };
       var q = foodGroupsKey('quality');
       if (q) {
         try { qualityIndex.burnt = q.burnt ? (idOf(q.burnt) || 0) : 0; } catch (e) { qualityIndex.burnt = 0; }
@@ -60337,7 +60509,17 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           if (!Object.prototype.hasOwnProperty.call(fine, d)) { continue; }
           var plain = 0, made = 0;
           try { plain = idOf(d); made = idOf(fine[d]); } catch (e) { plain = 0; made = 0; }
-          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.plainOf[made] = plain; }
+          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.fineDishOf[made] = plain; }
+        }
+        var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+        for (var dish in cooked) {
+          if (!Object.prototype.hasOwnProperty.call(cooked, dish)) { continue; }
+          var original = 0, cookedId = 0;
+          try { original = idOf(dish); cookedId = idOf(cooked[dish].toString(16) + ':Thornswood-Content.esp'); } catch (e) { original = 0; cookedId = 0; }
+          if (original && cookedId && original !== cookedId) {
+            qualityIndex.cookedOf[original] = cookedId;
+            qualityIndex.ordinaryDishOf[cookedId] = original;
+          }
         }
       }
     }
@@ -60363,7 +60545,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /** The fine record of a plain dish, or 0 when the dish has none. */
   function fineOf(baseId) { return quality().fineOf[baseId] || 0; }
   /** True for a fine dish. */
-  function isFine(baseId) { return !!quality().plainOf[baseId]; }
+  function isFine(baseId) { return !!quality().fineDishOf[baseId]; }
+
+  function plainDishOf(baseId) {
+    var q = quality();
+    return q.ordinaryDishOf[baseId] || q.fineDishOf[baseId] || 0;
+  }
 
   /*
     WHAT A COOK OF THIS DISH COMES OUT AS (#2906): the id the craft gives, by
@@ -60378,7 +60565,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var odds = NEEDS.cookQuality.odds[rank] || NEEDS.cookQuality.odds.novice;
     if (roll < odds.burnt) { return { baseId: burnt, quality: 'burnt' }; }
     if (roll < odds.burnt + odds.fine) { return { baseId: fine, quality: 'fine' }; }
-    return { baseId: plainId, quality: 'plain' };
+    return { baseId: quality().cookedOf[plainId] || plainId, quality: 'plain' };
   }
 
   /*
@@ -60581,7 +60768,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // inside the 8 seconds, and not on a full stomach, where it sits badly.
       if (ate1.taken && !ate1.full) {
         // And a properly cooked meal's restore (#8082), on the same terms.
-        if (row.restore) { mealRestored(actorId, row.restore); }
+        if (row.restore && plainDishOf(baseId)) { mealRestored(actorId, row.restore); }
         if (group === 'cooked' || group === 'soup' || group === 'feast') {
           var college = g.__thornswoodCollege;
           if (college && college.cookedMeal) { college.cookedMeal(actorId); }
@@ -63196,7 +63383,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // magic is taken away (#2682), else the potion window's scale.
     effectScale: effectScale, stripped: stripped, mealHelpOf: mealHelpOf,
     // How a cook comes out, and the records it can come out as (#2906).
-    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, burntMeal: burntMeal,
+    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, plainDishOf: plainDishOf, burntMeal: burntMeal,
     settle: settle, view: view, effects: effects,
     // Stage a needs snapshot; saving and delivery remain the caller's job.
     project: projectNeeds,
@@ -76247,11 +76434,13 @@ function plainPiece(entry, freshName) {
 }
 // skip, when given, names entries that are not the plain item even though
 // they are on its record (a hair dye on the Bowl, #2675): they are never taken.
-function takeEntries(snapshot, baseId, count, skip) {
+// baseDish groups Cook variants with the original dish for settlement while
+// keeping the actual item record in the debit and the transfer.
+function takeEntries(snapshot, baseId, count, skip, baseDish) {
   var next = inventory(snapshot), taken = [], left = count;
   for (var i = 0; i < next.entries.length && left > 0; i++) {
     var row = next.entries[i];
-    if (row.baseId !== baseId) continue;
+    if (row.baseId !== baseId && (!baseDish || baseDish(row.baseId) !== baseId)) continue;
     if (typeof skip === 'function' && skip(row)) continue;
     var n = Math.min(left, row.count);
     taken.push(Object.assign({}, copy(row), {count:n}));
@@ -77186,6 +77375,11 @@ function createCommissions(deps) {
   STATE.spendable(state);
   return {state,human,key:STATE.key(human,row.id),jobs:STATE.read(state.commissions)};
  }
+ function matchesGood(entry, baseId) {
+  if(offShelf(entry))return false;
+  if(entry.baseId===baseId)return true;
+  return typeof deps.baseDish==='function'&&deps.baseDish(entry.baseId)===baseId;
+ }
  function view(actor,merchant) {
   const result=[];
   for(const row of rows.values()) {
@@ -77199,7 +77393,7 @@ function createCommissions(deps) {
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
    const inventory=original?INVENTORY.inventory(transfer.inventory(actor)):null;
-   const enough=!!original&&quote.goods.every(good=>inventory.entries.filter(item=>item.baseId===good.item.baseId&&!offShelf(item))
+   const enough=!!original&&quote.goods.every(good=>inventory.entries.filter(item=>matchesGood(item,good.item.baseId))
      .reduce((sum,item)=>sum+item.count,0)>=good.count);
    const open=!!original,openLimit=STATE.openCount(namespace(),human)>=3;
    const activeCool=Object.keys(jobs.cool).filter(key=>at-STATE.cooldownAt(jobs.cool[key])<STATE.cooldownWait(jobs.cool[key])).length;
@@ -77266,7 +77460,7 @@ function createCommissions(deps) {
   let debit=expected,stock=copy(state.stock);
   try {
    for(const good of held.goods||[{item:held.item,count:held.count,unit:held.unit}]) {
-    const outgoing=INVENTORY.takeEntries(debit,good.item.baseId,good.count,offShelf);
+    const outgoing=INVENTORY.takeEntries(debit,good.item.baseId,good.count,offShelf,deps.baseDish);
     debit=outgoing.inventory;stock=deps.addStock(stock,outgoing.entries,good.item.name);
    }
   }catch(error){return {ok:false,why:'short'};}
@@ -78591,7 +78785,7 @@ function createMerchantTrading(deps) {
   var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now,stableForm:deps.stableForm});
   var active = deps.suspended !== true, closed = false;
   var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
-    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,now:now});
+    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,baseDish:deps.baseDish,now:now});
 
   /*
     What a piece that is not the plain one is, in words, for the line that
@@ -78634,6 +78828,11 @@ function createMerchantTrading(deps) {
     return { text: text, view: view || null };
   }
 
+  // The hold's book prices a dish once. Each shelf entry keeps its own form.
+  function marketBase(baseId) {
+    return typeof deps.baseDish === 'function' ? deps.baseDish(baseId) || baseId : baseId;
+  }
+
   function stockCopy(stock) { return JSON.parse(JSON.stringify(stock || [])); }
   function addStock(stock, entries, name) {
     entries.forEach(function (entry) {
@@ -78653,7 +78852,7 @@ function createMerchantTrading(deps) {
     var entries = [], left = count;
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
-      if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
+      if (marketBase(row.baseId) !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
       if (!plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
@@ -78765,7 +78964,8 @@ function createMerchantTrading(deps) {
         pack = SETTLEMENT.inventory(transfer.inventory(actorId)).entries;
         pack.forEach(function (entry) {
           if (offShelf(entry)) return;
-          counts[entry.baseId] = (counts[entry.baseId] || 0) + entry.count;
+          var baseId = marketBase(entry.baseId);
+          counts[baseId] = (counts[baseId] || 0) + entry.count;
         });
       } catch (error) { packReady = false; pack = []; }
     }
@@ -78794,13 +78994,10 @@ function createMerchantTrading(deps) {
       }
       if (buy !== null) quotedBuy = true;
       if (buy !== null && carried > 0) carriedBuy = true;
-      var held = (state.stock || []).find(function (entry) {
-        return entry.baseId === resolved.baseId && String(entry.name || '').toLowerCase() === key;
-      });
       var count = 0;
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
-        if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
+        if (marketBase(stock[s].baseId) === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
             plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
       }
       offers.push({
@@ -79190,7 +79387,6 @@ function createMerchantTrading(deps) {
     }
     if (npcBuys && COMMISSION_STATE.spendable(state) < gold) return fail('The trader cannot pay that much from its purse.');
     if (!npcBuys && gold > 0 && world.carry(actorId, GOLD_BASE) < gold) return fail('You cannot pay.');
-    if (npcBuys && world.carry(actorId, resolved.baseId) < asked.count) return fail('You are not carrying that.');
     if (!settlement.available()) {
       return response('Buying and selling wait on the native transfer. Nothing was taken.',state);
     }
@@ -79220,14 +79416,14 @@ function createMerchantTrading(deps) {
       if (npcBuys) {
         keptWords = keptPieces(expected.entries, resolved.baseId, itemName);
         var plainHeld = expected.entries.reduce(function (n, entry) {
-          return entry.baseId === resolved.baseId && !offShelf(entry) ? n + entry.count : n;
+          return marketBase(entry.baseId) === resolved.baseId && !offShelf(entry) ? n + entry.count : n;
         }, 0);
         if (plainHeld < asked.count && keptWords.length)
           throw SETTLEMENT.refusal('A trader takes only plain pieces at the book price, and you carry ' + plainHeld + ' plain ' + itemName +
             '. Your ' + listed(keptWords) + ' stayed with you. Nothing moved.');
       }
       var outgoing = SETTLEMENT.takeEntries(expected, npcBuys ? resolved.baseId : GOLD_BASE, npcBuys ? asked.count : gold,
-        npcBuys ? offShelf : minted);
+        npcBuys ? offShelf : minted, npcBuys ? deps.baseDish : undefined);
       var stock = stockCopy(state.stock), credit;
       if (npcBuys) {
         stock = addStock(stock, outgoing.entries, itemName);
@@ -79421,6 +79617,9 @@ function installMerchantTrading(env) {
     places: doc.byRef || {},
     roleTables: env.roleTables,
     commissions: env.commissions,
+    baseDish: function (baseId) {
+      return g.__thornswoodNeeds?.plainDishOf?.(baseId) || 0;
+    },
     // What a commission pays for each good: the staff's reward prices, kept
     // with the books (#6180).
     rewards: {
@@ -81226,7 +81425,13 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       }
       const bakeryRecipe=typeof RECIPES_BY_ID!=='undefined' && RECIPES_BY_ID && RECIPES_BY_ID[bakeryOrder.recipe];
       const foodQuality=typeof FOOD_GROUPS!=='undefined' && FOOD_GROUPS && FOOD_GROUPS.quality;
-      const bakeryPortions=[bakeryOrder.product,foodQuality && foodQuality.burnt,foodQuality && foodQuality.fine && foodQuality.fine[bakeryOrder.product]];
+      const cookedBakeryId=typeof COOKED_DISHES==='undefined' ? 0 : COOKED_DISHES[bakeryOrder.product];
+      const bakeryPortions=[
+        bakeryOrder.product,
+        foodQuality?.burnt,
+        foodQuality?.fine?.[bakeryOrder.product],
+        cookedBakeryId && cookedBakeryId.toString(16) + ':Thornswood-Content.esp'
+      ];
       let bakeryOven=0;
       try { bakeryOven=mp.getIdFromDesc(bakeryOrder.oven); } catch (error) { /* The offer needs its oven. */ }
       globalThis.__thornswoodQuests = createCustomQuests({

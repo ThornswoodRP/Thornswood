@@ -1133,7 +1133,13 @@
       }
       const bakeryRecipe=typeof RECIPES_BY_ID!=='undefined' && RECIPES_BY_ID && RECIPES_BY_ID[bakeryOrder.recipe];
       const foodQuality=typeof FOOD_GROUPS!=='undefined' && FOOD_GROUPS && FOOD_GROUPS.quality;
-      const bakeryPortions=[bakeryOrder.product,foodQuality && foodQuality.burnt,foodQuality && foodQuality.fine && foodQuality.fine[bakeryOrder.product]];
+      const cookedBakeryId=typeof COOKED_DISHES==='undefined' ? 0 : COOKED_DISHES[bakeryOrder.product];
+      const bakeryPortions=[
+        bakeryOrder.product,
+        foodQuality?.burnt,
+        foodQuality?.fine?.[bakeryOrder.product],
+        cookedBakeryId && cookedBakeryId.toString(16) + ':Thornswood-Content.esp'
+      ];
       let bakeryOven=0;
       try { bakeryOven=mp.getIdFromDesc(bakeryOrder.oven); } catch (error) { /* The offer needs its oven. */ }
       globalThis.__thornswoodQuests = createCustomQuests({

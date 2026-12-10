@@ -209,7 +209,7 @@ yes('P  the trader asks the spoilage block\'s ownName for food\'s names',
   yes('C  and refuses when only pieces that are not plain are carried', refused && refused.refusal === true, String(refused));
   const src = require('fs').readFileSync(path.join(ROOT, 'game', 'merchant-commissions.js'), 'utf8');
   yes('C  the commission turn-in passes its skip to takeEntries and counts with it',
-    /takeEntries\(debit,good\.item\.baseId,good\.count,offShelf\)/.test(src) && /item\.baseId===good\.item\.baseId&&!offShelf\(item\)/.test(src));
+    /takeEntries\(debit,good\.item\.baseId,good\.count,offShelf,deps\.baseDish\)/.test(src) && /items?=>matchesGood\(item,good\.item\.baseId\)/.test(src) && /if\(offShelf\(entry\)\)return false;/.test(src));
   yes('C  with no skip given, a turn-in still takes only plain pieces', /deps\.offShelf:entry=>!INVENTORY\.plainPiece\(entry\)/.test(src));
   yes('C  the trader hands its own rule to the commissions', typeof COMMISSIONS.createCommissions === 'function' &&
     /offShelf:offShelf/.test(require('fs').readFileSync(path.join(ROOT, 'game', 'merchant-trading.js'), 'utf8')));

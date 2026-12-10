@@ -99,7 +99,7 @@ if (typeof create !== 'function') {
 
 // ------------------------------------------------------------- the world --
 const VENISON = 0x65c99, SALMON = 0x106e1b, APPLE = 0x64b2f, ALE = 0x34c5e, HONEY = 0x0;
-const SOUP = 0x3cd5b, FINE_SOUP = 0x5019010, BEEF_STEW = 0x1000001, MILK = 0x6003534;
+const SOUP = 0x3cd5b, FINE_SOUP = 0x5019010, COOKED_SOUP = 0x501d000, BEEF_STEW = 0x1000001, MILK = 0x6003534;
 const SALT = 0x34cdf, WOOD = 0x6f993, SWORD = 0x12eb7, POTION = 0x3eae3, CHEESE = 0x64b33;
 const SPOILED = 0x5019100;
 const DESC = {};
@@ -119,6 +119,7 @@ descFor(APPLE, firstOf('ingredient'));
 descFor(ALE, Object.keys(GROUPS.items).filter(function (d) { return GROUPS.items[d] === 'ale'; })[0]);
 descFor(SOUP, '3cd5b:Dragonborn.esm');
 descFor(FINE_SOUP, GROUPS.quality.fine['3cd5b:Dragonborn.esm']);
+descFor(COOKED_SOUP, require('../data/cooked-dishes.json')['3cd5b:Dragonborn.esm'].toString(16)+':Thornswood-Content.esp');
 descFor(BEEF_STEW, firstOf('cooked'));
 descFor(MILK, '3534:HearthFires.esm');
 descFor(CHEESE, '64b33:Skyrim.esm');
@@ -144,6 +145,7 @@ function world() {
     descOf: function (id) { return DESC[id] || ''; },
     idOf: function (desc) { return ID[desc] || 0; },
     groupOfDesc: function (desc) { return own(GROUPS.items, desc) ? GROUPS.items[desc] : ''; },
+    plainOfCooked: function (desc) { return desc === DESC[COOKED_SOUP] ? DESC[SOUP] : ''; },
     plainOfFine: function (desc) { return own(FINE_TO_PLAIN, desc) ? FINE_TO_PLAIN[desc] : ''; },
     inventory: function (id) { return w.inv[id] ? JSON.parse(JSON.stringify(w.inv[id])) : null; },
     setInventory: function (id, entries) {
@@ -180,7 +182,8 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('C1 raw meat keeps 7 days', w.rot.lifeOf(VENISON) === 7);
   yes('C1 fruit and vegetables keep 7 days', w.rot.lifeOf(APPLE) === 7);
   yes('C1 a cooked dish keeps 14 days', w.rot.lifeOf(BEEF_STEW) === 14 && w.rot.lifeOf(SOUP) === 14);
-  yes('C1 a fine dish keeps as its plain dish does', w.rot.lifeOf(FINE_SOUP) === w.rot.lifeOf(SOUP));
+  yes('C1 fine and ordinary Cook dishes keep as the original dish does',
+    w.rot.lifeOf(FINE_SOUP) === w.rot.lifeOf(SOUP) && w.rot.lifeOf(COOKED_SOUP) === w.rot.lifeOf(SOUP));
   yes('C1 milk, outside the groups that spoil, keeps 7 days', w.rot.lifeOf(MILK) === 7);
   yes('C1 cheese, a keep, never spoils', w.rot.lifeOf(CHEESE) === 0);
   yes('C1 ale, a potion, salt and a sword never spoil',
@@ -364,7 +367,9 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
 (function () {
   const w = world();
   yes('G1 a dish comes off the pot at its full life', w.rot.outputName(BEEF_STEW) === S.names[DESC[BEEF_STEW]] + ' (14 days left)');
-  yes('G1 and a fine dish too', w.rot.outputName(FINE_SOUP) === S.names[DESC[FINE_SOUP]] + ' (14 days left)');
+  yes('G1 Cook-made and fine food names retain identity and shelf life',
+    w.rot.outputName(FINE_SOUP) === S.names[DESC[FINE_SOUP]] + ' (14 days left)' &&
+    w.rot.outputName(COOKED_SOUP) === 'Cook-made ' + S.names[DESC[SOUP]] + ' (14 days left)');
   yes('G1 an output that never spoils is not named', w.rot.outputName(ALE) === '' && w.rot.outputName(SWORD) === '');
   yes('G2 plain inputs and food with its days on it may go into a craft',
       w.rot.inputRefusal([{ baseId: VENISON, count: 1 }, { baseId: VENISON, count: 1, name: 'Venison (2 days left)' },
