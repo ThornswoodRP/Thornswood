@@ -32,6 +32,34 @@ def desc(number):
     return "%x:Skyrim.esm" % number
 
 
+class SanctumPopulationTests(unittest.TestCase):
+    def test_sanctum_reserves_one_regular_draugr_inside_existing_tier_cap(self):
+        population = load_module("sanctum_test_population", "Build-NpcPopulation.py")
+        def enemy(ref, cell, name, keep=True):
+            return {"ref": desc(ref), "cell": desc(cell), "name": name, "keep": keep,
+                    "habitat": "dungeon", "role": "enemy", "location": desc(0x18ee9), "tier": 1}
+
+        rows = [
+            enemy(0x1d219, 0x371de, "Draugr"),
+            enemy(0x29600, 0x9b0e, "Bandit"), enemy(0x29602, 0x9b0e, "Bandit"),
+            enemy(0x29613, 0x9b0d, "Bandit"),
+            *[enemy(ref, 0x371de, "Draugr Wight") for ref in [0x380b3, 0x380b5, 0x380b7, 0x380b8]],
+            enemy(0x38e5d, 0x371dd, "Draugr", keep=False),
+            enemy(0x38e5f, 0x371dd, "Draugr"),
+            enemy(0x9b0f9, 0x371dd, "Restless Draugr"),
+            enemy(0x9bcd6, 0x371dd, "Dragon Priest"),
+        ]
+        reordered = list(reversed(copy.deepcopy(rows)))
+        for fixtures in (rows, reordered):
+            population.assign_caps(fixtures)
+            kept = [row for row in fixtures if row["keep"]]
+            self.assertEqual(len(kept), 8)
+            self.assertEqual([row["ref"] for row in kept if row["cell"] == desc(0x371dd)],
+                             [desc(0x38e5f)])
+            self.assertEqual({row["cell"] for row in kept}, {desc(n) for n in (0x9b0d, 0x9b0e, 0x371de, 0x371dd)})
+            self.assertEqual({row["cap"] for row in kept}, {8})
+
+
 class Catalogue:
     def __init__(self):
         self.tables = {tag: {} for tag in CAST.WANTED}
