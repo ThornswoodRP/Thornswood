@@ -26,6 +26,7 @@ that has no row here, or a row names a part that does not set it.
 | mp.onPutItem | cuffs.ts | test-2298-box-retired (drives it: no container has a rule since #2298, only the join pass refuses), test-coffers, test-join-pass-trust |
 | mp.onTakeItem | cuffs.ts | test-take-limit (drives it), test-audit-handlers, test-join-pass-trust |
 | mp.onDropItem | cuffs.ts | test-audit-handlers, test-1384-condition, test-join-pass-trust |
+| mp.onPickUpItem | cuffs.ts | test-6270-gold-ledger (drives it), test-audit-handlers |
 | mp.onUpdateAppearanceAttempt | cuffs.ts | test-body-shape, test-unpublished-until-appearance, test-audit-handlers, test-join-pass-trust |
 | mp.onEatItem | injury-and-disease.ts | test-1383-injury (drives swallowed()), test-audit-handlers |
 

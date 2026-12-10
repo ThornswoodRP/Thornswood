@@ -13,8 +13,8 @@
   WHAT IS LOGGED. Every finished trade and company sale, both sides, gold
   and things (the trading block calls trade()), and every move of gold
   through the engine's own events: taken out of a container or off a body,
-  dropped, and put into a container (cuffs.ts's onTakeItem, onDropItem and
-  onPutItem call gold()). Each row names who it came from and who it went
+  picked up off the ground, dropped, and put into a container (cuffs.ts's
+  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()). Each row names who it came from and who it went
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
@@ -23,8 +23,14 @@
   the way the staff log reaches the bot. Gold taken out of a container is
   flagged unless the last gold put into that container on this run was the
   same person's: a person's own stash coming back out is not a hand-off.
-  Gold dropped on the ground is flagged at the drop, because a pickup off
-  the ground reaches the gamemode as an activation with no count (#6272).
+  Gold picked up off the ground is flagged at the pickup, unless the one
+  who dropped it there picks it back up (#6272): the engine's onPickUpItem
+  says what a pickup gave, to whom, and who dropped it. Before it, a pickup
+  reached the gamemode only as an activation with no count, so ground gold
+  was never logged. A drop is a row and never a flag: it hands nothing to
+  anybody until somebody picks it up. (The engine refuses to drop gold at
+  all, MpActor::DropItem, so gold on the ground is the world's own and the
+  server's, and that is what a pickup logs.)
 
   WHAT IT COSTS THE SERVER. A row is a few property reads and an array push.
   Nothing is written on the game server's loop: the rows go to the site in
@@ -165,20 +171,22 @@
 
   /*
     Gold moved by the engine's own events. how is 'take' (out of sourceRefrId,
-    a container or a body, into actorId), 'drop' (actorId to the ground) or
+    a container or a body, into actorId), 'pickup' (off the ground into
+    actorId: sourceRefrId is the reference picked up and droppedBy the
+    character who dropped it there, or 0), 'drop' (actorId to the ground) or
     'put' (actorId into the container sourceRefrId). Only gold is logged
     here; anything else returns null.
   */
-  function gold(how, actorId, baseId, count, sourceRefrId) {
+  function gold(how, actorId, baseId, count, sourceRefrId, droppedBy) {
     if ((Number(baseId) || 0) !== GOLD) { return null; }
     var n = Math.floor(Number(count) || 0);
     if (!(n > 0)) { return null; }
     var me = person(actorId);
     var src = Number(sourceRefrId) || 0;
-    var owner = src ? person(src) : null;          // a body is a person's
+    var owner = (src && how !== 'pickup') ? person(src) : null;   // a body is a person's
     var base = '';
-    if (src && !owner) { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
-    var source = how === 'drop' ? 'the ground'
+    if (src && !owner && how !== 'pickup') { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
+    var source = (how === 'drop' || how === 'pickup') ? 'the ground'
       : owner ? 'the body of ' + (owner.name || 'somebody')
       : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
     var row;
@@ -190,17 +198,24 @@
         sayFlag(row, who(me) + ' took ' + goldWords(n) + ' from ' + (owner ? 'the body of ' + who(owner) : 'container ' + source) +
           ' in ' + row.where + '. It is on the hub\'s Gold and trades page.');
       }
+    } else if (how === 'pickup') {
+      // Written as a take from the ground (#6272): from the one who dropped
+      // it there, when somebody did, else from nobody.
+      var dropper = Number(droppedBy) ? person(Number(droppedBy)) : null;
+      var ownBack = !!(dropper && me && dropper.pid === me.pid);
+      row = add({ kind: 'take', from: dropper, to: me, gold: n, things: [], source: source,
+                  where: cellOf(actorId), flagged: n >= FLAG_GOLD && !ownBack });
+      if (row.flagged) {
+        sayFlag(row, who(me) + ' picked up ' + goldWords(n) + ' off the ground in ' + row.where +
+          (dropper ? ', dropped there by ' + who(dropper) : '') + '. It is on the hub\'s Gold and trades page.');
+      }
     } else if (how === 'put') {
       if (me) { state.putBy[src] = me.pid; }
       row = add({ kind: 'put', from: me, to: null, gold: n, things: [], source: source,
                   where: cellOf(actorId), flagged: false });
     } else if (how === 'drop') {
       row = add({ kind: 'drop', from: me, to: null, gold: n, things: [], source: source,
-                  where: cellOf(actorId), flagged: n >= FLAG_GOLD });
-      if (row.flagged) {
-        sayFlag(row, who(me) + ' dropped ' + goldWords(n) + ' on the ground in ' + row.where +
-          '. Whoever picks it up is not logged yet. It is on the hub\'s Gold and trades page.');
-      }
+                  where: cellOf(actorId), flagged: false });
     } else { return null; }
     return row;
   }
