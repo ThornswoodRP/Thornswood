@@ -65777,11 +65777,6 @@ module.exports = {
     else, Give up on yourself. Anywhere else they are left off the panel
     rather than shown refused.
   */
-  function rowFits(what, rec, self) {
-    if (what === 'up') { return !!rec.down && !self; }
-    if (what === 'giveup') { return !!rec.down && self; }
-    return true;
-  }
   // About 4 metres. The look prompt offers only somebody under the
   // crosshair, and the server measures again when the line arrives.
   var TREAT_REACH = 300;
@@ -65827,7 +65822,7 @@ module.exports = {
     }
     return false;
   }
-  function careOf(actorId) { return needsCare(read(actorId)) || hungOver(actorId); }
+  function careOf(actorId) { return !deadNow(actorId) && (needsCare(read(actorId)) || hungOver(actorId)); }
   /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
     (docs/systems/drink.md), and the remedy is given from this panel, so the
@@ -65889,8 +65884,8 @@ module.exports = {
       bandage or a healing spell stops.
     */
     if (what === 'up') {
-      if (self) { return { why: 'You cannot get yourself back up. Somebody near you has to.' }; }
-      if (!rec.down) { return { why: 'They are not down.' }; }
+      if (self) { return { irrelevant: true, why: 'You cannot get yourself back up. Somebody near you has to.' }; }
+      if (!rec.down) { return { irrelevant: true, why: 'They are not down.' }; }
       return { item: '', apply: function () {
         rec.down = null;
         return { line: 'You help ' + nameOf(targetId) + ' back to their feet.',
@@ -65902,17 +65897,17 @@ module.exports = {
       the clock gives (death.md: silence is the temple, with no new loss).
     */
     if (what === 'giveup') {
-      if (!self) { return { why: 'Only they can give up.' }; }
-      if (!rec.down) { return { why: 'You are not down.' }; }
+      if (!self) { return { irrelevant: true, why: 'Only they can give up.' }; }
+      if (!rec.down) { return { irrelevant: true, why: 'You are not down.' }; }
       return { item: '', apply: function () {
         return { line: 'You give up, and wake at the temple.', them: '', giveUp: true };
       } };
     }
     if (what === 'cloth') {
       var bleeding = rec.wounds.filter(function (w) { return cutOrBite(w) && w.bleed; });
-      if (!bleeding.length) { return { why: 'Nothing is bleeding.' }; }
+      if (!bleeding.length) { return { irrelevant: true, why: 'Nothing is bleeding.' }; }
       var bare = bleeding.filter(function (w) { return !w.cloth; });
-      if (!bare.length) { return { why: 'The bleeding is already bound with cloth. A bandage stops it.' }; }
+      if (!bare.length) { return { irrelevant: true, why: 'The bleeding is already bound with cloth. A bandage stops it.' }; }
       return { item: '', apply: function () {
         bare.forEach(function (w) { w.cloth = true; });
         return { line: 'You tear a strip of cloth and bind ' + your + ' bleeding. It slows. It has not stopped.',
@@ -65925,7 +65920,7 @@ module.exports = {
       // else's: injury.md, "if someone stabilizes you".
       var downed = !!rec.down && !self;
       if (!wb && !downed) {
-        return { why: (rec.down && self) ? 'You cannot get yourself back up. Somebody near you has to.'
+        return { irrelevant: true, why: (rec.down && self) ? 'You cannot get yourself back up. Somebody near you has to.'
                                          : 'There is no open wound a bandage would help.' };
       }
       if (carried(doerId, 'bandage') < 1) { return { why: 'You carry no bandage. ' + TREAT.bandage.maker }; }
@@ -65948,7 +65943,7 @@ module.exports = {
     }
     if (what === 'splint') {
       var ws = firstWound(rec, function (w) { return w.k === 'break' && !w.splint && !w.set; });
-      if (!ws) { return { why: 'There is no broken bone a splint would hold.' }; }
+      if (!ws) { return { irrelevant: true, why: 'There is no broken bone a splint would hold.' }; }
       if (carried(doerId, 'splint') < 1) { return { why: 'You carry no splint. ' + TREAT.splint.maker }; }
       return { item: 'splint', apply: function () {
         ws.splint = true;
@@ -65959,7 +65954,7 @@ module.exports = {
     }
     if (what === 'poultice') {
       var wp = firstWound(rec, poulticeHelps, cutOrBite);
-      if (!wp) { return { why: 'There is no open wound whose fever is still to come.' }; }
+      if (!wp) { return { irrelevant: true, why: 'There is no open wound whose fever is still to come.' }; }
       if (carried(doerId, 'poultice') < 1) { return { why: 'You carry no poultice. ' + TREAT.poultice.maker }; }
       return { item: 'poultice', apply: function () {
         wp.poultice = true;
@@ -65973,7 +65968,7 @@ module.exports = {
       // A hangover is the remedy's too (#1382, docs/systems/drink.md).
       var needsR = g.__thornswoodNeeds;
       var hung = hungOver(targetId);
-      if (!rec.ills.length && !wr && !hung) { return { why: 'There is no sickness, no open cut and no hangover for a remedy.' }; }
+      if (!rec.ills.length && !wr && !hung) { return { irrelevant: true, why: 'There is no sickness, no open cut and no hangover for a remedy.' }; }
       if (carried(doerId, 'remedy') < 1) { return { why: 'You carry no remedy. ' + TREAT.remedy.maker }; }
       return { item: 'remedy', apply: function () {
         var did = [];
@@ -65995,7 +65990,7 @@ module.exports = {
     if (what === 'set') {
       var breaks = rec.wounds.filter(function (w) { return w.k === 'break' && !w.set; });
       var crooked = ['arm', 'leg'].filter(function (l) { return !!rec.crooked[l]; });
-      if (!breaks.length && !crooked.length) { return { why: 'There is no broken or crooked bone to set.' }; }
+      if (!breaks.length && !crooked.length) { return { irrelevant: true, why: 'There is no broken or crooked bone to set.' }; }
       var P = g.__thornswoodProgression;
       var s = stateOf(doerId);
       var rankOk = function (rank) {
@@ -66061,10 +66056,10 @@ module.exports = {
     var now = Date.now();
     var dead = deadNow(targetId);
     var rows = [];
-    for (var i = 0; i < TREAT_ROWS.length; i++) {
+    for (var i = 0; !dead && i < TREAT_ROWS.length; i++) {
       var what = TREAT_ROWS[i][0];
-      if (!rowFits(what, rec, self)) { continue; }
-      var p = dead ? { why: 'It is too late for that.' } : plan(doerId, targetId, rec, what, now);
+      var p = plan(doerId, targetId, rec, what, now);
+      if (p.irrelevant) { continue; }
       rows.push({ id: what, name: TREAT_ROWS[i][1], can: !p.why, why: p.why || '',
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
