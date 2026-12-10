@@ -35770,6 +35770,9 @@ module.exports = {
     5: [['novice', 50], ['master', 50]]
   };
   var GOLD_DESC = 'f:Skyrim.esm';
+  var PINEWATCH_CABIN = '1522f:skyrim.esm';
+  var PINEWATCH_CUPBOARD = '7861a:skyrim.esm';
+  var PINEWATCH_BANDIT = '10de80:Skyrim.esm';
   if(g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.shutdown) g.__thornswoodDungeonLoot.shutdown();
   var active=true,storage=null,ledger=null;
   try {
@@ -36373,7 +36376,7 @@ module.exports = {
     return (/^[aeiou]/i.test(label) ? 'an ' : 'a ') + label;
   }
 
-  function heldLine(rolled) {
+  function heldLine(rolled, container = 'chest') {
     var bits = [];
     if (rolled.gold) bits.push(rolled.gold + ' gold');
     var items = rolled.items || [];
@@ -36386,7 +36389,7 @@ module.exports = {
     var body = bits.length === 1
       ? bits[0]
       : bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1];
-    return 'The chest held ' + body + '.';
+    return 'The ' + container + ' held ' + body + '.';
   }
 
   function edidOf(baseId) {
@@ -36448,18 +36451,26 @@ module.exports = {
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var baseName = edidOf(baseId);
-    if (!isLootContainer(baseName)) return null;
-    var now = Date.now();
     var reference='';
     try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
     if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
+    var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
+    var baseName = edidOf(baseId);
+    if (cabinReward) {
+      if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
+      var banditId = idOf(PINEWATCH_BANDIT);
+      if (!banditId) return null;
+      var bandit = mp.getNpcAIState(banditId);
+      if (!bandit || bandit.isDead !== true) return null;
+    } else if (!isLootContainer(baseName)) return null;
+    var now = Date.now();
     var prior=ledger.entries[reference],last=prior ? prior.at : 0;
     var wait = RETURN_MIN[tier] * 60000;
     if (last && (now - last) < wait) return null;
     var boss = BOSS_WORD.test(baseName);
-    var rolled = roll(payTierFor(tier, baseName), Math.random,
-      boss ? { secondExclusive: tier === TOP_TIER } : null);
+    var rolled = cabinReward
+      ? { tier: 1, gold: 5, items: [{ desc: '65c98:Skyrim.esm', name: 'Bread', count: 1 }] }
+      : roll(payTierFor(tier, baseName), Math.random, boss ? { secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     // Reserve durably before touching inventory. The ledger is the only
@@ -36468,7 +36479,7 @@ module.exports = {
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
     if (!give(actorId, rolled)) return null;
-    var line = heldLine(rolled);
+    var line = heldLine(rolled, cabinReward ? 'cupboard' : 'chest');
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }
