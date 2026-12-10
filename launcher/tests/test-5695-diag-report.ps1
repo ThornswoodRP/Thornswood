@@ -31,16 +31,38 @@
   (SKSE\skse64.log), so off Windows the report part prints SKIP after the
   build: a SKIP is not a pass, the Windows result comes from CI.
 #>
+param([switch]$MissingReportPathCase)
+
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-. (Join-Path (Join-Path $repo 'tests') 'Windows.ps1')
-. (Join-Path $repo 'tests/Launcher-Csc.ps1')
 $pass = 0; $fail = 0
 function Yes([string]$name, [bool]$ok, [string]$why = '') {
     if ($ok) { $script:pass++; Write-Host "PASS  $name" }
     else { $script:fail++; Write-Host ("FAIL  $name" + $(if ($why) { ' | ' + $why } else { '' })) }
 }
 function Done { Write-Host ''; Write-Host "$pass passed, $fail failed"; if ($fail) { exit 1 }; exit 0 }
+
+function Require-ReportPath([string]$zip) {
+    if ([string]::IsNullOrWhiteSpace($zip)) {
+        Yes 'Diag.Report returned a report path' $false 'no path was returned'
+        Done
+    }
+}
+
+# Exercise the same guard as the real Report call, without needing a launcher build.
+if ($MissingReportPathCase) {
+    Require-ReportPath $null
+    Done
+}
+$childOutput = & (Get-Process -Id $PID).Path -NoProfile -File $PSCommandPath -MissingReportPathCase
+$childExit = $LASTEXITCODE
+Yes 'a report that returns no path makes the harness exit nonzero' (
+    $childExit -eq 1 -and $childOutput -contains 'FAIL  Diag.Report returned a report path | no path was returned') (
+    "exit $childExit; " + ($childOutput -join '; '))
+if ($fail) { Done }
+
+$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path (Join-Path $repo 'tests') 'Windows.ps1')
+. (Join-Path $repo 'tests/Launcher-Csc.ps1')
 
 Yes 'the .NET SDK the launcher builds with is on this machine' (Test-Path -LiteralPath $LauncherDotnet) $LauncherDotnet
 if (-not (Test-Path -LiteralPath $LauncherDotnet)) { Done }
@@ -160,8 +182,8 @@ try {
     $cfg.ServerAddress = $address
     $zip = $null
     try { $zip = [string]$asm.GetType('Thornswood.Diag', $true).GetMethod('Report').Invoke($null, [object[]]@($cfg, [string]$version)) }
-    catch { Yes 'Diag.Report builds a report from the scratch install' $false $_.Exception.ToString() }
-    if (-not $zip) { Done }
+    catch { Yes 'Diag.Report builds a report from the scratch install' $false $_.Exception.ToString(); Done }
+    Require-ReportPath $zip
 
     $reports = Join-Path $prof 'Reports'
     $problems = Report-Problems $zip $reports
