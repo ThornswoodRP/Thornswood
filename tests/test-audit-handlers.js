@@ -174,7 +174,8 @@ if (handlersSrc !== null) {
   yes('the cuffs\' refusal is in the drop watcher at most once',
       dropSrc.split(CUFFS_DROP).length <= 2);
   yes('the drop watcher only refuses bound or unverifiable quest-item identities, and the cuffs on a prisoner',
-      (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 && /if\(questItemBlocked\(baseId\)\)return false;/.test(dropSrc));
+      (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 &&
+      /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(dropSrc));
   yes('the take watcher refuses quest items and the original take limit',
       (takeSrc.match(/\breturn\b/g) || []).length === 2 &&
       /if\(questItemBlocked\(baseId\)\)return false;/.test(takeSrc) &&
