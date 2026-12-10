@@ -83,6 +83,7 @@ const IRON_SWORD = 0x12eb7, GLASS_SWORD = 0x139a0, EBONY_ARMOR = 0x13961, STALHR
 const STEEL_ARMOR = 0x13952, LEATHER = 0x3619e, ROBES = 0x10cee3, GLOVES = 0x261c1, SHIELD = 0x12eb6;
 const GOLD_RING = 0x1cf2b, AMULET_OF = 0x9171b, PLAIN_RING = 0x5000001;
 const PICKAXE = 0xe3c16, BREAD = 0x65c97, ARROW = 0x1397d;
+const LONG_BOW = 0x3b562, LOCALIZED_SWORD = 0x42, REAL_SHORT_NAME = 0x43;
 const WEAPON_KIT = 0x5100001, ARMOR_KIT = 0x5100002, SEWING_KIT = 0x5100003;
 
 const RECORDS = {};
@@ -101,6 +102,12 @@ RECORDS[PLAIN_RING] = armo('ModRing', RING, 2);
 RECORDS[PICKAXE] = weapon('Pickaxe');
 RECORDS[BREAD] = { type: 'ALCH', fields: [] };
 RECORDS[ARROW] = { type: 'AMMO', fields: [] };
+RECORDS[LONG_BOW] = { ...weapon('LongBow'), isLocalized: true };
+RECORDS[LOCALIZED_SWORD] = { ...weapon('SampleSword'), isLocalized: true };
+RECORDS[REAL_SHORT_NAME] = { ...weapon('ShortNameSword'), isLocalized: false };
+for (const id of [LONG_BOW, LOCALIZED_SWORD, REAL_SHORT_NAME]) {
+  RECORDS[id].fields.push({ type: 'FULL', data: [104, 58, 0, 0] });
+}
 [WEAPON_KIT, ARMOR_KIT, SEWING_KIT].forEach(function (k) { RECORDS[k] = { type: 'MISC', fields: [] }; });
 
 const NAMES = {};
@@ -145,7 +152,7 @@ function world(opts) {
   opts = opts || {};
   const w = {
     t: opts.t || 1000000,
-    packs: {}, worn: {}, records: {}, recordWrites: 0, refuseRecord: false,
+    packs: {}, worn: {}, records: {}, recordWrites: 0, refuseRecord: false, atomicWrites: 0,
     held: {}, clocks: {}, states: {}, cells: {},
     rolls: (opts.rolls || []).slice(), said: [], logs: [], queue: [], writes: 0, refuseWrite: false,
     shown: []
@@ -196,9 +203,21 @@ function world(opts) {
       w.records[id] = JSON.parse(JSON.stringify(rec));
       return true;
     },
+    renameEquipment: function (id, entries, nextEntries, rec, nextRecord) {
+      if (w.refuseWrite || w.refuseRecord) { return false; }
+      if (JSON.stringify(entries) !== JSON.stringify(w.packs[id]) ||
+          JSON.stringify(rec) !== JSON.stringify(w.records[id])) { return false; }
+      w.atomicWrites++;
+      w.packs[id] = JSON.parse(JSON.stringify(nextEntries));
+      w.records[id] = JSON.parse(JSON.stringify(nextRecord));
+      return true;
+    },
     recordOf: function (id) { return RECORDS[id] || null; },
     nameOf: function (id) { return NAMES[id] || ''; },
-    idOf: function (desc) { return KIT_DESC[desc] || (/^ff/.test(desc) ? parseInt(desc, 16) : 0) || Number(desc) || 0; },
+    idOf: function (desc) {
+      if (desc === '3b562:Skyrim.esm') { return LONG_BOW; }
+      return KIT_DESC[desc] || (/^ff/.test(desc) ? parseInt(desc, 16) : 0) || Number(desc) || 0;
+    },
     stateOf: function (id) { return w.states[id] || null; },
     isPerson: function (id) { return id >= 0xff000000; },
     isTool: function (id) { return id === PICKAXE; },
@@ -242,6 +261,29 @@ yes('the page and the block agree on the ends: 0, 100 and 120',
   yes('a name somebody gave a piece is kept, with the condition after it',
       named.name === 'Shard of Morning (40%)' &&
       D.withCondition(named, 100).name === 'Shard of Morning');
+}
+{
+  const w = world();
+  yes('the starter bow uses its complete name on the first wear',
+      w.api.withCondition({ baseId: LONG_BOW, count: 1 }, 99).name === 'Long Bow (99%)');
+  yes('a localized string key is never used as text, while literal short text is kept',
+      w.api.baseName(LOCALIZED_SWORD) === 'Sample Sword' && w.api.baseName(REAL_SHORT_NAME) === 'h:');
+  const malformed = { baseId: LONG_BOW, count: 1, name: 'h: (91%)', worn: true };
+  const named = { baseId: LONG_BOW, count: 1, name: 'Hunting at Dawn (53%)' };
+  w.packs[PERSON] = [malformed, named, { baseId: LOCALIZED_SWORD, count: 1, name: 'h: (62%)' }];
+  w.records[PERSON] = recordOf([malformed]);
+  w.refuseWrite = true;
+  yes('a refused bow rename leaves both records untouched',
+      !w.api.normalizeStarterBow(PERSON) && w.packs[PERSON][0].name === 'h: (91%)' &&
+      recName(w, PERSON, 0) === 'h: (91%)');
+  w.refuseWrite = false;
+  yes('the already-issued bow keeps condition and matches its worn record',
+      w.api.normalizeStarterBow(PERSON) && w.atomicWrites === 1 &&
+      w.packs[PERSON][0].name === 'Long Bow (91%)' && w.packs[PERSON][0].worn &&
+      recName(w, PERSON, 0) === 'Long Bow (91%)');
+  yes('a retry does not write again, and other items and intentional names are unchanged',
+      !w.api.normalizeStarterBow(PERSON) && w.atomicWrites === 1 &&
+      w.packs[PERSON][1].name === named.name && w.packs[PERSON][2].name === 'h: (62%)');
 }
 
 // ---------------------------------------------------------- what has one --
