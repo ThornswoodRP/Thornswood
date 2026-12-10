@@ -377,14 +377,32 @@ finally {
 # #690: nothing the repository ships or deploys names Elysium Estate's old
 # plugin as something to load, and the old file is on its way out everywhere.
 function RepoText([string]$rel) { return [IO.File]::ReadAllText((Join-Path $Repo $rel), [Text.Encoding]::UTF8) }
-# The gamemode is gamemode.js and the tables it reads from game\gamemode-tables (#5191).
-$gmText = (@(RepoText 'game\gamemode.js') + @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game\gamemode-tables') -Filter *.json -File |
-            Sort-Object Name | ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) })) -join "`n"
-Yes 'no gamemode table keys a record to ElysiumEstateSSE.esp' (-not ($gmText -match '[0-9a-fA-F]+:ElysiumEstateSSE\.esp'))
+# A clean checkout has the gamemode and its checked-in inputs. The box's
+# separate content build supplies the compiled table files (#5191).
+$gmText = RepoText 'game\gamemode.js'
+$generated = Join-Path $Repo 'game\gamemode-tables'
+$tables = if (Test-Path -LiteralPath $generated -PathType Container) {
+    @(Get-ChildItem -LiteralPath $generated -Filter *.json -File)
+}
+if ($tables) {
+    $gmText = (@($gmText) + @($tables | Sort-Object Name |
+        ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) })) -join "`n"
+} else {
+    Skip 'generated gamemode tables: a built content checkout is needed'
+}
+Yes 'no available gamemode code or table keys a record to ElysiumEstateSSE.esp' (-not ($gmText -match '[0-9a-fA-F]+:ElysiumEstateSSE\.esp'))
 $dataHits = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game\data') -Filter *.json -File |
               Where-Object { [IO.File]::ReadAllText($_.FullName) -match '[0-9a-fA-F]+:ElysiumEstateSSE\.esp' } | ForEach-Object Name)
 Yes ('no game\data table keys a record to ElysiumEstateSSE.esp' + $(if ($dataHits) { ' (' + ($dataHits -join ', ') + ')' })) ($dataHits.Count -eq 0)
-Yes 'the gamemode still knows Elysium Estate, by the collection''s plugin' ($gmText -match '[0-9a-fA-F]+:ElysiumEstate\.esp')
+if ($tables) {
+    Yes 'the gamemode still knows Elysium Estate, by the collection''s plugin' ($gmText -match '[0-9a-fA-F]+:ElysiumEstate\.esp')
+} else {
+    $collectionOrder = (RepoText 'records\load-order.json' | ConvertFrom-Json).loadOrder
+    Yes 'the authoring records keep the collection''s Elysium Estate plugin' (
+        $collectionOrder -contains 'ElysiumEstate.esp' -and
+        $collectionOrder -notcontains 'ElysiumEstateSSE.esp' -and
+        (RepoText 'game\data\station-sites.json') -match '[0-9a-fA-F]+:ElysiumEstate\.esp')
+}
 $required = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game\required-data') -File | ForEach-Object Name)
 Yes 'game\required-data no longer carries ElysiumEstateSSE.esp' ($required -notcontains 'ElysiumEstateSSE.esp')
 $rulesText = RepoText 'scripts\release\Ship-Rules.ps1'
