@@ -50737,6 +50737,11 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
                        rot: [0, 0, 104.6127], named: true };
     out['bleak falls barrow'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Barrow' });
     out['bleak falls temple'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Temple' });
+    // The inside door (cd66d:Skyrim.esm) sends travelers to this marker
+    // outside the main gate (354cd), in Tamriel rather than the quest world.
+    out.labyrinthian = { desc: '3c:Skyrim.esm',
+                         pos: [-23556.646484375, 40878.578125, -6417.04052734375],
+                         rot: [0, 0, 5.2481], town: 'Labyrinthian', named: true };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -50827,6 +50832,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         // The unused demo interior and the real entrance are accounted for
         // by the measured porch in places(). Keep the Sanctum separate.
         if (building === '75669:Skyrim.esm' || building === '371de:Skyrim.esm') { continue; }
+        // The principal name uses the main gate's return marker in places().
+        if (building === '83559:Skyrim.esm') { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }

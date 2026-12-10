@@ -305,6 +305,19 @@ if (api && NAME && BYDOOR) {
   yes('the adjacent Sanctum remains a separately searchable place', !!api.index()['bleak falls sanctum']);
 }
 
+{
+  const marker = [-23556.646484375, 40878.578125, -6417.04052734375];
+  rigCell = '1cdd9:Skyrim.esm';
+  const named = api.findPlace('labyrinthian');
+  yes('Labyrinthian lands at the main gate’s return marker in Tamriel',
+    named.where?.desc === '3c:Skyrim.esm' && JSON.stringify(named.where.pos) === JSON.stringify(marker));
+  yes('only the main Labyrinthian entry is replaced',
+    !api.index().labyrinthian && !!api.index()['labyrinthian thoroughfare']);
+  yes('a partial name still asks which Labyrinthian destination',
+    /Labyrinthian Thoroughfare/.test(api.findPlace('labyrinth').why || ''));
+  rigCell = '3c:Skyrim.esm';
+}
+
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
