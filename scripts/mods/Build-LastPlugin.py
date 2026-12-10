@@ -395,6 +395,9 @@ HARMUGSTAHL_CHEST_LIGHT = ('skyrim.esm', 0x0668F2)  # DefaultCandleLight01_Desat
 HARMUGSTAHL_CHEST_LIGHT_ID = 0xFF0
 WINDHELM_THRONE = ('skyrim.esm', 0x10F636)
 WINDHELM_THRONE_REF = ('skyrim.esm', 0x094124)
+YSGRAMOR_TOMB = ('skyrim.esm', 0x015254)
+YSGRAMOR_ENTRANCE_GATE = ('skyrim.esm', 0x0AB10B)
+YSGRAMOR_ENTRANCE_BASE = ('skyrim.esm', 0x024207)
 PALACE_OF_THE_KINGS = ('skyrim.esm', 0x01677C)
 FURNITURE_FORCE_3RD_PERSON = ('skyrim.esm', 0x0A56D8)
 HALL_DOOR_SCALE = 0.53
@@ -2023,6 +2026,26 @@ def windhelm_throne_override(plugins, entry, rn, strings):
             pack_subrecords(copy_record(src, entry, rn, strings, what, edited)), entry)
 
 
+def ysgramor_entrance_source(plugins, win):
+    """The gate C06 disables after its open animation. C06 is stopped here."""
+    gate = win.get((b'REFR', YSGRAMOR_ENTRANCE_GATE))
+    if gate:
+        source = plugins[gate.pi]
+        world, cell, child, _, _ = gate.ctx
+        payload = source.data(gate)
+        if (source.name.lower() == 'skyrim.esm' and gate.flags & ~COMPRESSED == 0x40000400 and
+                world is None and cell and source.gid(cell) == YSGRAMOR_TOMB and child == 8 and
+                hashlib.sha256(payload).hexdigest() ==
+                '013059305df2fdf66b1d04f2bdb3a926519172fa0554276c2766e873f0ac1355'):
+            return gate
+    raise SystemExit('STOP. Ysgramor’s first chamber gate has changed. Nothing was written.')
+
+
+def ysgramor_entrance_data(source, gate, base):
+    position = dict(subrecords(source.data(gate)))[b'DATA']
+    return pack_subrecords([(b'NAME', struct.pack('<I', base)), (b'DATA', position)])
+
+
 def protected_authored_corpses(plugins, win, catalogue, policy, stopped_quests):
     """Keep bodies which still have a gameplay dependency."""
     corpses = {ref_key(row['ref']) for row in catalogue['npcs']
@@ -2105,6 +2128,7 @@ def build(data_dir, tables_dir=None):
     if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
     throne = windhelm_throne_source(plugins, win)
+    ysgramor_gate = ysgramor_entrance_source(plugins, win)
 
     # 2. The quests.
     kept_ids = {ref_key(q['quest']): q for q in policy['questsKept']}
@@ -2579,7 +2603,9 @@ def build(data_dir, tables_dir=None):
         # build, and none of the restricted parent's bytes are emitted.
         picks.append((e, ref_key(row['base'])))
         pick_rows.append({'ref': row['ref'], 'list': row['listBase'], 'draws': row['base']})
-    for e in actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries:
+    placed_overrides = actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries
+    placed_overrides.append(ysgramor_gate)
+    for e in placed_overrides:
         stand(e)
     # And the cells only the leveled spots need (#7482).
     had = set(cells)
@@ -2660,7 +2686,7 @@ def build(data_dir, tables_dir=None):
     # (Build-Recost.py lists those under notCopied instead).
     held = sorted('%s %s (won by %s)%s' % (e.tag.decode(), desc_of(plugins[e.pi].gid(e.fid), canon),
                                            plugins[e.pi].name, placed(e))
-                  for e in actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries + qentries + [e for e, _ in qprops] +
+                  for e in placed_overrides + qentries + [e for e, _ in qprops] +
                   [e for e, _, _ in hold_locs]
                   if plugins[e.pi].name.lower() in blocked)
     for e, row in recipes:
@@ -2723,6 +2749,10 @@ def build(data_dir, tables_dir=None):
                 keep.append((t, b))
             out['refr'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(keep), e))
+        source = plugins[ysgramor_gate.pi]
+        gate_flags = (ysgramor_gate.flags & ~COMPRESSED) | DISABLED
+        gate_data = ysgramor_entrance_data(source, ysgramor_gate, rn.gid(YSGRAMOR_ENTRANCE_BASE))
+        out['refr'].append((rn.gid(YSGRAMOR_ENTRANCE_GATE), gate_flags, gate_data, ysgramor_gate))
         for e, kind in riftweald_copies:
             src = plugins[e.pi]
             pairs = riftweald.copy_pairs(src, subrecords(src.data(e)), rn, kind)
@@ -3746,6 +3776,14 @@ def verify(data_dir, plugin_bytes, manifest):
     if (len(furniture) != 1 or furniture[0].flags != flags or
             last.data(furniture[0]) != data or win[(b'REFR', WINDHELM_THRONE_REF)].pi == last.index):
         fails.append('the Windhelm throne must keep its placement and differ only in its furniture camera keyword')
+    source_gate = ysgramor_entrance_source(source_plugins, source_win)
+    gate = win.get((b'REFR', YSGRAMOR_ENTRANCE_GATE))
+    gate_flags = (source_gate.flags & ~COMPRESSED) | DISABLED
+    gate_data = ysgramor_entrance_data(source_plugins[source_gate.pi], source_gate, rn.gid(YSGRAMOR_ENTRANCE_BASE))
+    if (not gate or gate.pi != last.index or gate.flags != gate_flags or gate.ctx[0] is not None or
+            not gate.ctx[1] or last.gid(gate.ctx[1]) != YSGRAMOR_TOMB or gate.ctx[2] != 8 or
+            last.data(gate) != gate_data):
+        fails.append('Ysgramor’s entrance gate must stay disabled in its original chamber without the quest script')
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,

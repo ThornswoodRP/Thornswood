@@ -157,6 +157,17 @@ yesR('the Windhelm throne keeps its seat and drops only the camera keyword', () 
     fields.FNPR?.readUInt32LE(0) === 0x00010001;
 });
 
+// #8631. The first passage stays open without moving or replacing the gate.
+yesR('Ysgramor’s entrance gate starts disabled without its vanilla quest script', () => {
+  const gate = recs['REFR:' + fidOf('ab10b:Skyrim.esm')];
+  if (!gate || !(gate.flags & DISABLED) || gate.flags & DELETED ||
+      gate.subs.map(({ t }) => t).join(',') !== 'NAME,DATA' ||
+      recs['REFR:' + fidOf('ab105:Skyrim.esm')]) { return false; }
+  const [{ b: base }, { b: position }] = gate.subs;
+  return base.readUInt32LE(0) === fidOf('24207:Skyrim.esm') && position.length === 24 &&
+    [256, 512, -384].every((value, index) => position.readFloatLE(index * 4) === value);
+});
+
 // #4612. Only the frost effect should remain in each winning food override.
 const foodEffects = policy.foodEffects;
 if (foodEffects) {
