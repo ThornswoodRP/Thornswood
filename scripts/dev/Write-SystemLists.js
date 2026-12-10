@@ -168,7 +168,7 @@ index.push('- [Embassy and remnant rolls](roll-gates.md) (' + gated.length + ')'
 anybody.sort(function (a, b) { return clean(a.name) < clean(b.name) ? -1 : 1; });
 write('anybody.md', head('Anybody may make these', 'game/data/recipes.json',
   anybody.length + ' recipes with no profession. Smelting and tanning live here.') +
-  recipeTable(anybody));
+  '## Recipes\n\n' + recipeTable(anybody));
 index.push('- [Anybody](anybody.md) (' + anybody.length + ')');
 
 let refusedBody = head('Refused', 'game/data/recipes.json',
