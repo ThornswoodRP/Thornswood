@@ -57,18 +57,15 @@
   file in this machine's own data (not in the repository, so every clone and
   worktree reads it) that names the folder for a channel, as
   {"dev": "C:\\Thornswood-Repo\\local\\release-devbuild"}
-  on One since 5 October; Setup-ShipMachine.ps1 -Root writes it. A channel
-  it does not name is the rule above. These three are this machine's, and
+  on One since 5 October; Setup-ShipMachine.ps1 -Root writes it. Without a
+  record, main uses Install and dev stops. These places are this machine's, and
   only the PowerShell release scripts ask, so where.js does not answer them.
 
   WHO NAMED THE FOLDER, issue #2662. ShipRootNamed and ShipRootNamedDev
   answer only what ShipRoots names for the channel, and '' when it names
-  none, so a script can tell a recorded folder from the install rule's
-  answer, which ShipRoot and ShipRootDev give as one string. A dev Ship asks:
-  the install rule's <install>-DevBuild with no Launcher folder means the
-  main launcher never installed the dev build there, and Ship refuses it; a
-  recorded folder is made by Update-ShipRoot.ps1, which writes no Launcher
-  folder, and the Ship's own launcher step makes one, so it is not refused.
+  none, so a script can tell a recorded folder from the main install default.
+  Dev release sources are named by -Root or recorded. They need no Launcher
+  folder.
 
   THE ENGINE BUILD, issue #2019. engine\README.md "One engine": there is one
   engine, and an engine change is built in a worktree of the fork
@@ -102,11 +99,11 @@
   of its own pin. Like any place it is answered whether or not it is there
   yet; Sync-Client.ps1 fetches it when it needs the client from it.
 
-  THE LAUNCHER INSTALL, issue #3003. Install is the folder this machine's
-  launcher is installed in: C:\Thornswood, or Thornswood on the first other
-  fixed drive with Launcher\Thornswood.exe in it, else C:\Thornswood.
-  InstallDev is the same with -DevBuild on the end, where the main launcher's
-  Settings page installs the dev build (DevBuild.cs). Until 21 October six
+  THE LAUNCHER INSTALL, issues #3003 and #6207. Install reads the folder
+  recorded by InstallPlace.cs in %LOCALAPPDATA%\Thornswood\install-root.txt,
+  or C:\Thornswood when there is no valid record. THORNSWOOD_INSTALL still
+  overrides it for build runners. Dev is a channel of this same install.
+  Until 21 October six
   scripts (Publish-Update, Repair-Manifest, Sync-Client, Go, Deploy-Gamemode
   and Check-CollectionRules) each carried a pasted Find-Root with this rule,
   and Check-Editions a seventh copy inline, so a change to it had to be made
@@ -120,7 +117,7 @@
 .PARAMETER What
   Which place: Repo, Engine, EngineBuild, EngineBuilds, EngineArtifact, ServerDist,
   ClientDist, ServerSettings, ChangeForms, Out, Dist, Package, Payload,
-  ServerZip, Local, Backups, Releases, ReleasesDev, Install, InstallDev,
+  ServerZip, Local, Backups, Releases, ReleasesDev, Install,
   ShipRoot, ShipRootDev, ShipRoots, ShipRootNamed or ShipRootNamedDev; or a top folder
   from layout.json (docs, bot, voice, site, tests, game, launcher,
   installer, records, scripts).
@@ -185,20 +182,15 @@ function Get-Named($obj, [string]$name) {
     return $prop.Value
 }
 
-# The launcher install (#3003, see the header): C:\Thornswood, or Thornswood
-# on the first other fixed drive that has Launcher\Thornswood.exe in it, else
-# C:\Thornswood. The only copy of the rule: every script asks Where.ps1
-# Install or InstallDev for it. The first is asked as a plain string, so a
-# machine with no C: drive (a harness off Windows) gets an answer rather than
-# an error from Join-Path.
+# Read the same UTF-8 line as InstallPlace.Recorded. The default is a
+# location for a fresh install, not evidence of an existing installation.
 function Find-InstallRoot {
-    $first = 'C:\Thornswood'
-    if (Test-Path -LiteralPath ($first + '\Launcher\Thornswood.exe')) { return $first }
-    foreach ($d in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Root -match '^[A-Za-z]:\\$' })) {
-        $cand = Join-Path $d.Root 'Thornswood'
-        if (Test-Path -LiteralPath (Join-Path $cand 'Launcher\Thornswood.exe')) { return $cand }
+    $record = Join-Path (Get-MachineData) 'install-root.txt'
+    if (Test-Path -LiteralPath $record -PathType Leaf) {
+        $root = [IO.File]::ReadAllText($record, [Text.Encoding]::UTF8).Trim()
+        if ([IO.Path]::IsPathFullyQualified($root)) { return $root }
     }
-    return $first
+    return 'C:\Thornswood'
 }
 
 # A build runner off the box names its own install folder (#3860): on One the
@@ -231,7 +223,7 @@ function Get-NamedShipRoot([string]$channel) {
 function Get-ShipRoot([string]$channel) {
     $named = Get-NamedShipRoot $channel
     if ($named) { return $named }
-    if ($channel -eq 'dev') { return Get-Place 'InstallDev' }
+    if ($channel -eq 'dev') { throw 'No dev release folder is recorded. Name it with -Root, or record it with Setup-ShipMachine.ps1 -Channel dev -Root <folder>.' }
     return Get-Place 'Install'
 }
 
@@ -275,9 +267,8 @@ function Get-Place([string]$name) {
         'Releases'    { return Join-Path (Get-MachineData) 'feed\main' }
         'ReleasesDev' { return Join-Path (Get-MachineData) 'feed\dev' }
         # The folder a release is built from here, and the file that names it (#1692).
-        # The launcher install, and the dev build beside it (#3003).
+        # The one play install, whichever channel it uses (#6207).
         'Install'     { return Get-InstallRoot }
-        'InstallDev'  { return ((Get-InstallRoot) + '-DevBuild') }
         'ShipRoots'   { return Join-Path (Get-MachineData) 'ship-roots.json' }
         'ShipRoot'    { return Get-ShipRoot 'main' }
         'ShipRootDev' { return Get-ShipRoot 'dev' }
@@ -302,7 +293,7 @@ function Get-Place([string]$name) {
 
 $placeNames = @('Repo', 'MachineData', 'Engine', 'EngineBuild', 'EngineBuilds', 'EngineArtifact', 'ServerDist', 'ClientDist', 'ServerSettings', 'ChangeForms',
                 'Out', 'Dist', 'Package', 'Payload', 'ServerZip', 'Local', 'Backups', 'Releases', 'ReleasesDev',
-                'Install', 'InstallDev', 'ShipRoot', 'ShipRootDev', 'ShipRoots', 'ShipRootNamed', 'ShipRootNamedDev')
+                'Install', 'ShipRoot', 'ShipRootDev', 'ShipRoots', 'ShipRootNamed', 'ShipRootNamedDev')
 if ($placeNames -contains $What) {
     Get-Place $What
 }

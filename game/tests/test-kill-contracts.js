@@ -21,7 +21,7 @@ const held=()=>({open:{},expected:{v:1,open:{},cool:{}}});
 let w=world();
 assert.ok(w.svc.take({open:{},expected:null},'wolf').ok,'a new character has no retained quest record');
 assert.equal(w.svc.rows.length,6);
-assert.equal(w.svc.rows.reduce((n,r)=>n+r.refs.length,0),14);
+assert.equal(w.svc.rows.reduce((n,r)=>n+r.refs.length,0),13);
 for(const row of w.svc.rows) {
   for(const ref of row.refs)assert.ok(population.npcs.some(r=>r.ref===ref&&r.keep));
   const b=held();assert.equal(w.svc.take(b,row.id).ok,true);
@@ -37,7 +37,7 @@ for(const row of world().svc.rows)for(const ref of row.refs) {
   assert.equal(population.npcs.find(r=>r.ref===ref).species,compact.keep.find(r=>r[0]===ref)[12]);
   assert.ok(w.svc.take(b,row.id).ok);
   w.states.get(id).isDead=true;
-  assert.ok(w.svc.credit(b,1,id).ok,'all fourteen authored sources credit with their canonical race');
+  assert.ok(w.svc.credit(b,1,id).ok,'all current authored sources credit with their canonical race');
   assert.equal(b.open[row.id].kills,1);
 }
 for(const mutation of [s=>s.isDead=false,s=>s.isHuman=true,s=>s.isServerControlled=false,
@@ -105,6 +105,34 @@ for(const id of ['constructor','toString','__proto__']) {
   w=world();const b=held();w.svc.take(b,'wolf');w.svc.abandon(b,'wolf');w.svc.take(b,'wolf');
   const id=w.ids.get('86a88:Skyrim.esm');w.states.get(id).isDead=true;
   assert.ok(w.svc.credit(b,1,id).ok,'an uncredited living body can count after valid zero-progress abandonment');
+}
+{
+  w=world();
+  const retired='380b8:Skyrim.esm', current='380b7:Skyrim.esm';
+  const [savedLife, currentLife]=[2,3];
+  assert.ok(!w.svc.rows.find(row=>row.id==='barrow').refs.includes(retired));
+  assert.ok(w.svc.rows.find(row=>row.id==='barrow').refs.includes(current));
+  const saved={v:1,open:{barrow:{kills:1,credited:[{ref:retired,life:savedLife}]}},
+    cool:{},killHistory:{[retired]:savedLife}};
+  const book={open:clone(saved.open),expected:saved};
+  assert.ok(w.svc.verified(book,'barrow'),'a saved Temple credit remains valid');
+  assert.ok(w.svc.ready(book,'barrow'),'completed Temple work remains redeemable');
+  assert.equal(w.svc.ready({open:{wolf:clone(saved.open.barrow)},expected:saved},'wolf'),false,
+    'the retired Temple reference cannot complete another contract');
+  const malformed=clone(book);
+  malformed.open.barrow.credited[0].ref=[retired];
+  assert.equal(w.svc.ready(malformed,'barrow'),false,'saved source identifiers must still be exact strings');
+  const unfinished={open:{barrow:{kills:0,credited:[]}},expected:saved};
+  const retiredId=50000;
+  w.states.set(retiredId,{...w.states.get(w.ids.get(current)),ref:retired,isDead:true,lifeGeneration:currentLife});
+  assert.equal(w.svc.credit(unfinished,1,retiredId).ok,false,'the retired actor cannot earn a new credit');
+  const currentId=w.ids.get(current);
+  Object.assign(w.states.get(currentId),{isDead:true,lifeGeneration:currentLife});
+  assert.ok(w.svc.credit(unfinished,1,currentId).ok,'a current Temple draugr completes work already accepted');
+  assert.equal(unfinished.killHistory[retired],savedLife,'the old replay floor remains in the save');
+  assert.ok(w.svc.take({open:{},expected:saved},'barrow').ok,'old history also permits taking new work');
+  assert.equal(w.svc.take({open:{},expected:{killHistory:{[retired]:-1}}},'barrow').ok,false,
+    'even retired history still needs a valid life counter');
 }
 console.log('PASS six authored kill contracts, exact sources, lifecycle credit, replay protection and legacy recovery');
 {

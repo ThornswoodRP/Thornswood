@@ -326,7 +326,7 @@
     var hit = exact.length ? exact : part;
     if (hit.length === 1) { return { actorId: hit[0], why: '' }; }
     if (hit.length > 1) {
-      return { actorId: 0, why: 'More than one person here answers to that. Look at them and press the key instead.' };
+      return { actorId: 0, ambiguous: true, why: 'More than one person here answers to that. Look at them and press the key instead.' };
     }
     return { actorId: 0, why: 'Nobody here by that name.' };
   }

@@ -683,6 +683,22 @@
     return withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId))))));
   }
 
+  function publishRestorationCost(actorId, effects) {
+    var native;
+    try {
+      native = mp.get(actorId, 'valueAdds');
+    } catch (e) {
+      if (String(e && e.message) === "Property 'valueAdds' doesn't exist") { return; }
+      throw e;
+    }
+    if (!native || typeof native !== 'object') { return; }
+    var cost = Number(effects && effects.RestorationMod) || 0;
+    if ((Number(native.RestorationMod) || 0) === cost) { return; }
+    if (cost) { native.RestorationMod = cost; }
+    else { delete native.RestorationMod; }
+    mp.set(actorId, 'valueAdds', native);
+  }
+
   /*
     A warrior's maneuvers, for the panel the maneuver key opens (#1386). The
     maneuvers block owns the rows and loads after this one, so it is asked at
@@ -1112,6 +1128,9 @@
     */
     writeResults[actorId] = written;
     if (written) {
+      // The server's Healing reconciliation needs the same price as the game.
+      try { publishRestorationCost(actorId, view && view.effects); }
+      catch (eCost) { clog('restoration cost could not be published for', actorId.toString(16), eCost); }
       // Twin Souls is a second enchantment slot in the menu (#1389). It lives
       // beside the craft gate, outside this block, the way spellOn does.
       try { if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); } }
@@ -1950,6 +1969,8 @@
     woodwright: [{ item: '6f993:Skyrim.esm', count: 2 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '3f7f8:Skyrim.esm', count: 2 }],
     charburner: [{ item: '6f993:Skyrim.esm', count: 2 }]
   };
+  const mageStarterRobe = '10cff1:Skyrim.esm';
+  const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
 
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
@@ -2340,12 +2361,24 @@
       }
     }
 
-    const goods = about === 'class' ? starterClassGoods[st.cls] :
+    let goods = about === 'class' ? starterClassGoods[st.cls] :
                   about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
-    if (goods) {
+    const choseMage = about === 'profession' && st.prof === 'mage';
+    if (goods || choseMage) {
       try {
-        if (!addItemsAtomic(actorId, goods)) { throw new Error('One or more starter items are missing from the load order'); }
-        toProfile(profileId, 'Your starting supplies are in your pack.');
+        if (choseMage) {
+          const robe = raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+          const robeId = idOf(robe);
+          const inventory = mp.get(actorId, 'inventory');
+          if (!inventory || !Array.isArray(inventory.entries)) { throw new Error('Inventory unavailable'); }
+          if (!inventory.entries.some((entry) => entry.baseId === robeId && entry.count > 0)) {
+            goods = [{ item: robe, count: 1 }];
+          }
+        }
+        if (goods) {
+          if (!addItemsAtomic(actorId, goods)) { throw new Error('One or more starter items are missing from the load order'); }
+          toProfile(profileId, 'Your starting supplies are in your pack.');
+        }
       } catch (err) {
         clog('could not give starting supplies to', actorId.toString(16) + ':', err);
         toProfile(profileId, 'Your choice was saved, but your starting supplies could not be added. Ask staff for help.');

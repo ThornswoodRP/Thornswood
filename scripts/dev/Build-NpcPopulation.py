@@ -70,6 +70,10 @@ HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('city', 'LocTypeCity'), ('city', 'LocTypeTown')]
 TIERS = {1: {'cap': 8, 'returnMinutes': 30}, 2: {'cap': 12, 'returnMinutes': 45},
          3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90}}
+# (Location, room, placement). Bleak Falls Sanctum has a regular draugr
+# facing the main chamber. Reserve its place in the dungeon's shared cap
+# before the exterior and Temple fill it by reference order (#8642).
+EARLY_ENCOUNTER = {('18ee9:Skyrim.esm', '371dd:Skyrim.esm', '38e5f:Skyrim.esm')}
 # A name is not evidence of the Unique flag. Named quest bosses and pets often
 # omit it. Keep species and encounter titles, never personal names or aliases.
 GENERIC_NAMES = set('''Albino Spider|Ash Hopper|Ash Spawn|Bandit|Bandit Chief|Bandit Outlaw|
@@ -421,8 +425,11 @@ def pick_draw(context, ref, actor, target_kind=None):
 
 def assign_caps(rows):
     counts = collections.Counter()
-    # Source identity order makes selection reproducible across connections/reloads.
-    for row in sorted(rows, key=lambda r: r['ref']):
+    def priority(row):
+        key = (row.get('location'), row.get('cell'), row['ref'])
+        return key not in EARLY_ENCOUNTER, row['ref']
+    # Source identity order makes selection reproducible within each priority.
+    for row in sorted(rows, key=priority):
         if not row['keep']:
             continue
         habitat, role, species = row['habitat'], row['role'], row.get('species')

@@ -47,6 +47,10 @@ shelf, or a crate does not pay. A burnt body left in the world is a
 person, not an urn, and does not pay. A container somebody placed does
 not pay. The world's copy of that container does.
 
+Pinewatch's cabin has one cupboard that pays five gold and a loaf of
+bread after the cabin bandit falls. The cupboard shares the usual reward
+cooldown with everyone who opens it.
+
 The same container pays once, to the person who opens it. Everybody
 else shares that pile by handing it over themselves. It pays again
 after the place has rested. The rest is the population rest for that

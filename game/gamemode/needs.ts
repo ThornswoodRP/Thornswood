@@ -2075,7 +2075,7 @@
         }
       }
     }
-    return groupIndex[baseId] || '';
+    return groupIndex[quality().ordinaryDishOf[baseId] || baseId] || '';
   }
 
   // One key of FOOD_GROUPS, or null.
@@ -2146,7 +2146,8 @@
         if (id) { seasonIndex[id] = help; }
       }
     }
-    if (baseId && seasonIndex[baseId]) { return seasonIndex[baseId]; }
+    var dish = quality().ordinaryDishOf[baseId] || baseId;
+    if (dish && seasonIndex[dish]) { return seasonIndex[dish]; }
     if (group === 'feast') { return feastHelpOf(baseId); }
     var plain = (s && s.plain && typeof s.plain === 'object') ? s.plain : {};
     var byGroup = Object.prototype.hasOwnProperty.call(plain, group) ? plain[group] : '';
@@ -2170,7 +2171,7 @@
         if (id) { feastIndex[id] = f[d]; }
       }
     }
-    var plainId = quality().plainOf[baseId] || baseId;
+    var plainId = plainDishOf(baseId) || baseId;
     return feastIndex[plainId] || '';
   }
 
@@ -2180,17 +2181,15 @@
   }
 
   /*
-    THE QUALITY RECORDS (#2906), out of FOOD_GROUPS.quality: the burnt meal,
-    and each dish's fine record by the plain dish it is a fine one of. A fine
-    record is in its plain dish's group in FOOD_GROUPS.items, so it is worth
-    what the dish is and its own magic goes the same way; only its help lasts
-    longer. Built once, by id.
+    Quality records pair every ordinary and fine Cook output with its base
+    dish. Both retain the dish's food group and may restore health and
+    stamina. A fine dish's meal help lasts longer. Built once, by id.
   */
   var qualityIndex = null;
 
   function quality() {
     if (!qualityIndex) {
-      qualityIndex = { burnt: 0, fineOf: {}, plainOf: {} };
+      qualityIndex = { burnt: 0, fineOf: {}, fineDishOf: {}, cookedOf: {}, ordinaryDishOf: {} };
       var q = foodGroupsKey('quality');
       if (q) {
         try { qualityIndex.burnt = q.burnt ? (idOf(q.burnt) || 0) : 0; } catch (e) { qualityIndex.burnt = 0; }
@@ -2199,7 +2198,17 @@
           if (!Object.prototype.hasOwnProperty.call(fine, d)) { continue; }
           var plain = 0, made = 0;
           try { plain = idOf(d); made = idOf(fine[d]); } catch (e) { plain = 0; made = 0; }
-          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.plainOf[made] = plain; }
+          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.fineDishOf[made] = plain; }
+        }
+        var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+        for (var dish in cooked) {
+          if (!Object.prototype.hasOwnProperty.call(cooked, dish)) { continue; }
+          var original = 0, cookedId = 0;
+          try { original = idOf(dish); cookedId = idOf(cooked[dish].toString(16) + ':Thornswood-Content.esp'); } catch (e) { original = 0; cookedId = 0; }
+          if (original && cookedId && original !== cookedId) {
+            qualityIndex.cookedOf[original] = cookedId;
+            qualityIndex.ordinaryDishOf[cookedId] = original;
+          }
         }
       }
     }
@@ -2225,7 +2234,12 @@
   /** The fine record of a plain dish, or 0 when the dish has none. */
   function fineOf(baseId) { return quality().fineOf[baseId] || 0; }
   /** True for a fine dish. */
-  function isFine(baseId) { return !!quality().plainOf[baseId]; }
+  function isFine(baseId) { return !!quality().fineDishOf[baseId]; }
+
+  function plainDishOf(baseId) {
+    var q = quality();
+    return q.ordinaryDishOf[baseId] || q.fineDishOf[baseId] || 0;
+  }
 
   /*
     WHAT A COOK OF THIS DISH COMES OUT AS (#2906): the id the craft gives, by
@@ -2240,7 +2254,7 @@
     var odds = NEEDS.cookQuality.odds[rank] || NEEDS.cookQuality.odds.novice;
     if (roll < odds.burnt) { return { baseId: burnt, quality: 'burnt' }; }
     if (roll < odds.burnt + odds.fine) { return { baseId: fine, quality: 'fine' }; }
-    return { baseId: plainId, quality: 'plain' };
+    return { baseId: quality().cookedOf[plainId] || plainId, quality: 'plain' };
   }
 
   /*
@@ -2443,7 +2457,7 @@
       // inside the 8 seconds, and not on a full stomach, where it sits badly.
       if (ate1.taken && !ate1.full) {
         // And a properly cooked meal's restore (#8082), on the same terms.
-        if (row.restore) { mealRestored(actorId, row.restore); }
+        if (row.restore && plainDishOf(baseId)) { mealRestored(actorId, row.restore); }
         if (group === 'cooked' || group === 'soup' || group === 'feast') {
           var college = g.__thornswoodCollege;
           if (college && college.cookedMeal) { college.cookedMeal(actorId); }
@@ -2911,7 +2925,11 @@
   */
   function effects(actorId, n) {
     var out = {};
-    if (ignoresNeeds(actorId)) { return out; }
+    if (ignoresNeeds(actorId)) {
+      var tools = g.__thornswoodStaffTools;
+      var speed = tools && tools.speedBonus ? tools.speedBonus(actorId) : 0;
+      return speed ? { speedMult: speed } : out;
+    }
     if (!n) { return out; }
     function add(cost) {
       for (var av in cost) {
@@ -3137,6 +3155,8 @@
   */
   function whereNow(actorId) {
     try {
+      var at = mp.get(actorId, 'locationalData');
+      if (at && Array.isArray(at.pos)) return { cell: String(at.cellOrWorldDesc || ''), pos: at.pos };
       return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
     } catch (e) { return { cell: '', pos: null }; }
   }
@@ -3243,12 +3263,9 @@
            lz >= b[2] - NEEDS.tent.feet / t.scale && lz <= b[5];
   }
 
-  function tentHere(actorId) {
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return false; }
+  function tentHere(actorId, at) {
+    at = at || whereNow(actorId);
+    var where = at.cell, pos = at.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return false; }
     var list = tentSquaresOf(where)[Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE)] || [];
     for (var i = 0; i < list.length; i++) {
@@ -3257,12 +3274,9 @@
     return false;
   }
 
-  function fireSquareKey(actorId) {
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return ''; }
+  function fireSquareKey(actorId, at) {
+    at = at || whereNow(actorId);
+    var where = at.cell, pos = at.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return ''; }
     return where + '|' + Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE);
   }
@@ -3399,7 +3413,7 @@
     kind = placeIn(kind, hasRoof);
     var high = heightHere(at);
     var away = fireHere(actorId, at).away;
-    var tent = tentHere(actorId);
+    var tent = tentHere(actorId, at);
     try {
       var Ssn = g.__thornswoodSeason;
       if (Ssn && Ssn.skyAdjust) {
@@ -4281,14 +4295,10 @@
     second ago and now (NEEDS.activity). Keeps movedOf's place and still
     clock; the band itself is moved by fireTick, after it settles.
   */
-  function movedBand(actorId, n) {
+  function movedBand(actorId, n, at) {
     var A = NEEDS.activity, now = Date.now();
     var working = !!(n && n.worked && (now - n.worked) < NEEDS.workFor);
-    var pos = null, cell = '';
-    try {
-      pos = mp.get(actorId, 'pos');
-      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
-    } catch (e) { return working ? 'work' : ''; }
+    var pos = at.pos, cell = at.cell;
     var m = movedOf[actorId];
     if (!Array.isArray(pos) || !isFinite(pos[0])) { return working ? 'work' : (m ? m.band : ''); }
     if (!m || m.cell !== cell) {
@@ -4316,20 +4326,21 @@
       try {
         var before = read(who);
         if (!before) { continue; }
-        var moved = fireMoved(before.fire, fireHere(who).away);
+        var at = whereNow(who);
+        var moved = fireMoved(before.fire, fireHere(who, at).away);
         // Into another square or cell: the HUD needs the fires around it.
-        var square = fireSquareKey(who) !== fireSquareOf[who];
+        var square = fireSquareKey(who, at) !== fireSquareOf[who];
         // Moving, working or standing still: settled in the old band first.
-        var band = movedBand(who, before);
+        var band = movedBand(who, before, at);
         var banded = band !== activityBand(who, before);
         // Into a tent or out of one (NEEDS.tent).
-        var tent = tentHere(who);
+        var tent = tentHere(who, at);
         var tented = tent !== !!before.tent;
         if (!moved && !square && !banded && !tented) { continue; }
         var n = settle(who);
         if (banded) { movedOf[who].band = band; }
         if (tented) { moveTo(who, n, n.place, n.sky, tent); }
-        if (measureFire(who, n)) { boilSay(who, n); }
+        if (measureFire(who, n, at)) { boilSay(who, n); }
         else if (square || banded || tented) { write(who, n); }
       } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
     }
@@ -5058,7 +5069,7 @@
     // magic is taken away (#2682), else the potion window's scale.
     effectScale: effectScale, stripped: stripped, mealHelpOf: mealHelpOf,
     // How a cook comes out, and the records it can come out as (#2906).
-    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, burntMeal: burntMeal,
+    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, plainDishOf: plainDishOf, burntMeal: burntMeal,
     settle: settle, view: view, effects: effects,
     // Stage a needs snapshot; saving and delivery remain the caller's job.
     project: projectNeeds,
@@ -5080,7 +5091,7 @@
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
-    ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged,
+    ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords
   };

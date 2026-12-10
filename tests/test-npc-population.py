@@ -3,8 +3,10 @@ import copy
 import importlib.util
 import json
 import pathlib
+import struct
 import sys
 import tempfile
+import types
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -28,6 +30,34 @@ CAST = load_module("population_test_cast", "Build-CastTable.py")
 
 def desc(number):
     return "%x:Skyrim.esm" % number
+
+
+class SanctumPopulationTests(unittest.TestCase):
+    def test_sanctum_reserves_one_regular_draugr_inside_existing_tier_cap(self):
+        population = load_module("sanctum_test_population", "Build-NpcPopulation.py")
+        def enemy(ref, cell, name, keep=True):
+            return {"ref": desc(ref), "cell": desc(cell), "name": name, "keep": keep,
+                    "habitat": "dungeon", "role": "enemy", "location": desc(0x18ee9), "tier": 1}
+
+        rows = [
+            enemy(0x1d219, 0x371de, "Draugr"),
+            enemy(0x29600, 0x9b0e, "Bandit"), enemy(0x29602, 0x9b0e, "Bandit"),
+            enemy(0x29613, 0x9b0d, "Bandit"),
+            *[enemy(ref, 0x371de, "Draugr Wight") for ref in [0x380b3, 0x380b5, 0x380b7, 0x380b8]],
+            enemy(0x38e5d, 0x371dd, "Draugr", keep=False),
+            enemy(0x38e5f, 0x371dd, "Draugr"),
+            enemy(0x9b0f9, 0x371dd, "Restless Draugr"),
+            enemy(0x9bcd6, 0x371dd, "Dragon Priest"),
+        ]
+        reordered = list(reversed(copy.deepcopy(rows)))
+        for fixtures in (rows, reordered):
+            population.assign_caps(fixtures)
+            kept = [row for row in fixtures if row["keep"]]
+            self.assertEqual(len(kept), 8)
+            self.assertEqual([row["ref"] for row in kept if row["cell"] == desc(0x371dd)],
+                             [desc(0x38e5f)])
+            self.assertEqual({row["cell"] for row in kept}, {desc(n) for n in (0x9b0d, 0x9b0e, 0x371de, 0x371dd)})
+            self.assertEqual({row["cap"] for row in kept}, {8})
 
 
 class Catalogue:
@@ -660,6 +690,47 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual({row["ref"] for row in rows if row["keep"]}, expected)
         self.assertEqual({row["ref"] for row in reversed_rows if row["keep"]}, expected)
         self.assertTrue(all(row["reason"] for row in rows if not row["keep"]))
+
+
+class AuthoredCorpsePolicyTests(unittest.TestCase):
+    def test_removes_scenery_but_keeps_live_dependencies(self):
+        last_spec = importlib.util.spec_from_file_location(
+            "last_corpse_fixture", ROOT / "scripts/mods/Build-LastPlugin.py")
+        last = importlib.util.module_from_spec(last_spec)
+        last_spec.loader.exec_module(last)
+        key = lambda number: ("skyrim.esm", number)
+        corpse_reason = "Authored corpse, not a living encounter"
+        catalogue = {"npcs": [{"ref": desc(number), "reason": corpse_reason}
+                               for number in range(10, 17)]}
+        corpus = {}
+        source = types.SimpleNamespace(gid=key, data=lambda entry: corpus[entry.id])
+        win = {}
+
+        def add(tag, number, pairs=()):
+            win[tag, key(number)] = types.SimpleNamespace(pi=0, flags=0, id=number)
+            corpus[number] = last.pack_subrecords(pairs)
+
+        def scripts(name, target=None):
+            props = [{"name": b"body", "type": 1, "status": 1,
+                      "value": {"fid": target, "alias": -1, "unused": 0}}] if target else []
+            return last.vmad_write({"ver": 5, "fmt": 2, "quest": None, "rest": b"",
+                                    "scripts": [{"name": name, "status": 0, "props": props}]})
+
+        for number in range(10, 17):
+            add(b"ACHR", number)
+        add(b"ACHR", 11, [(b"VMAD", scripts(b"CorpseScene"))])
+        add(b"QUST", 30, [(b"ALFR", struct.pack("<I", 12))])
+        add(b"QUST", 31, [(b"ALFR", struct.pack("<I", 13))])
+        add(b"REFR", 32, [(b"XESP", struct.pack("<II", 14, 0))])
+        add(b"REFR", 33, [(b"XLKR", struct.pack("<II", 0, 15))])
+        add(b"ACTI", 34, [(b"VMAD", scripts(b"Activator", 16))])
+
+        def protected(action):
+            return last.protected_authored_corpses(
+                [source], win, catalogue, {"corpses": {"action": action}}, {key(31)})
+
+        self.assertEqual(protected("remove-scenery"), {key(n) for n in (11, 12, 14, 15, 16)})
+        self.assertEqual(protected("keep"), {key(n) for n in range(10, 17)})
 
 
 if __name__ == "__main__":

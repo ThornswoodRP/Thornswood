@@ -74,6 +74,10 @@ const C3 = w.ref(w.idOf('3a104:Skyrim.esm'), { base: CHEST, cell: T3, pos: [0, 0
 const B2 = w.ref(w.idOf('3a105:Skyrim.esm'), { base: BOSS, cell: T2, pos: [0, 0, 0] });
 const B4 = w.ref(w.idOf('3a106:Skyrim.esm'), { base: BOSS, cell: T4, pos: [0, 0, 0] });
 const CC = w.ref(w.idOf('3a107:Skyrim.esm'), { base: CHEST, cell: CITY, pos: [20000, -8000, -3500] });
+const PINEWATCH = '1522f:Skyrim.esm';
+const CABIN_CUPBOARD = w.ref(w.idOf('7861a:Skyrim.esm'), {
+  base: cont('24ca4:Skyrim.esm', 'Cupboard01'), cell: PINEWATCH, pos: [-1993, -446, 384]
+});
 
 // A camp bandit (the population catalogue names this one at a bandit camp) and a cave draugr.
 const BANDIT_BASE = 'b623b:Skyrim.esm', DRAUGR_BASE = '567c8:Skyrim.esm';
@@ -81,7 +85,8 @@ w.record(BANDIT_BASE, 'NPC_');
 w.record(DRAUGR_BASE, 'NPC_');
 const BANDIT = w.ref(w.idOf('15a56:Skyrim.esm'), { base: BANDIT_BASE, type: 'NPC_', cell: CAVE, pos: [0, 200, 0] });
 const DRAUGR = w.ref(w.idOf('1006ac:Skyrim.esm'), { base: DRAUGR_BASE, type: 'NPC_', cell: CAVE, pos: [0, 260, 0] });
-[BANDIT, DRAUGR].forEach(function (n) { Object.assign(w.row(n), { profileId: -1, percentages: { health: 1, magicka: 1, stamina: 1 } }); });
+const CABIN_BANDIT = w.ref(w.idOf('10de80:Skyrim.esm'), { base: BANDIT_BASE, type: 'NPC_', cell: PINEWATCH, pos: [-1739, -426, 385] });
+[BANDIT, DRAUGR, CABIN_BANDIT].forEach(function (n) { Object.assign(w.row(n), { profileId: -1, percentages: { health: 1, magicka: 1, stamina: 1 } }); });
 
 const BOB = w.person(0xff001500, { profileId: 1000, name: 'Bob', cell: CAVE, pos: [40, 0, 0], inventory: { entries: [] } });
 const ALDIS = w.person(0xff001501, { profileId: 1001, name: 'Aldis', cell: CAVE, pos: [40, 40, 0], inventory: { entries: [] } });
@@ -128,6 +133,19 @@ yes('B2 at 29 minutes it still rests', open(C1, ALDIS).got === 0);
 w.run(60 * 1000 + 1000);
 const b3 = open(C1, ALDIS);
 yes('B2 after the tier\'s 30 minutes it pays again, to whoever opens it (' + b3.line + ')', b3.gold === 10 && /^The chest held/.test(b3.line));
+
+stand(BOB, PINEWATCH, [-1900, -446, 384]);
+stand(ALDIS, PINEWATCH, [-1920, -446, 384]);
+yes('Pinewatch cupboard gives nothing while the cabin bandit lives', open(CABIN_CUPBOARD, BOB).got === 0);
+w.row(CABIN_BANDIT).isDead = true;
+const pinewatchReward = open(CABIN_CUPBOARD, BOB);
+yes('after the cabin encounter, the cupboard gives five gold and one bread',
+    pinewatchReward.gold === 5 && pinewatchReward.got === 6 &&
+    /cupboard held 5 gold and .*bread/i.test(pinewatchReward.line));
+yes('reopening the cupboard cannot give somebody else the same reward',
+    open(CABIN_CUPBOARD, ALDIS).got === 0 && !!ledger().entries['7861a:Skyrim.esm']);
+stand(BOB, CAVE, [40, 0, 0]);
+stand(ALDIS, CAVE, [40, 40, 0]);
 
 // ------------------------------------------------------ C. what does not pay --
 w.run(31 * 60 * 1000);

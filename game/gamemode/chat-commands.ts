@@ -116,7 +116,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                '/give', '/spawn',
                // Staff's, gated on the staff roles and left out of
                // PLAYER_WORDS for the same reason. See the staff block.
-               '/kick', '/freeze', '/unfreeze', '/bring', '/silence',
+               '/kick', '/freeze', '/unfreeze', '/bring', '/to', '/silence',
                '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/note',
                // One character or the whole account, and a character killed
                // for good (#1010).

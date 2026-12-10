@@ -95,7 +95,9 @@ try {
     $file = Ask 'ShipRoots'
     Yes 'ShipRoots is in this machine''s own data' (Same $file (Join-Path $env:LOCALAPPDATA 'Thornswood\ship-roots.json'))
     Yes 'no file: ShipRootNamedDev and ShipRootNamed are empty' ((Ask 'ShipRootNamedDev') -eq '' -and (Ask 'ShipRootNamed') -eq '')
-    Yes '  and ShipRootDev is still the install rule''s -DevBuild folder' ((Ask 'ShipRootDev') -match '-DevBuild$')
+    $missingDev = ''
+    try { $null = Ask 'ShipRootDev' } catch { $missingDev = $_.Exception.Message }
+    Yes '  and ShipRootDev does not invent a second install' ($missingDev -like 'No dev release folder is recorded*')
     $relDev = Join-Path $T 'release-dev'
     Put $file (ConvertTo-Json -InputObject ([ordered]@{ dev = $relDev }))
     Yes 'a file naming dev: ShipRootNamedDev is that folder' (Same (Ask 'ShipRootNamedDev') $relDev)
@@ -195,40 +197,35 @@ exit 0
     # ---- 4. Publish-Update.ps1's dev gate, run -------------------------------------
     Write-Host ''
     Write-Host 'Publish-Update.ps1 dev gate'
-    $gate = LiftIf $pubPath 'No dev build at'
-    # The folder a publish with no -Root reads, which Where.ps1 InstallDev
-    # answers on the dev channel (#3003). The runner below gives it a Where.ps1
-    # of its own that answers from TS_INSTALL.
-    $dev = LiftIf $pubPath "^if \(-not \`$PSBoundParameters\.ContainsKey\('Root'\)\) \{\s+\`$Root = \[string\]\(& \(Join-Path \`$Here 'Where\.ps1'\) \`$\(if \(\`$Dev\) \{ 'InstallDev' \} else \{ 'Install' \}\)\)\s+\}$"
-    Yes 'Publish-Update.ps1 has one dev gate, after it asks Where.ps1 for the install' ($null -ne $gate -and $null -ne $dev -and $gate.Extent.StartOffset -gt $dev.Extent.StartOffset)
-    Yes '  and it asks only when no -Root was given' ($gate -and $gate.Clauses[0].Item1.Extent.Text -match '-not \$PSBoundParameters\.ContainsKey\(''Root''\)')
-    if ($gate -and $dev) {
+    $dev = LiftIf $pubPath '^if \(-not \$PSBoundParameters\.ContainsKey\(''Root''\)\) \{[\s\S]*ShipRootDev'
+    Yes 'Publish-Update resolves a dev release source only when -Root is absent' ($null -ne $dev)
+    if ($dev) {
         $installWhere = Join-Path $T 'install-where'
         New-Item -ItemType Directory -Force -Path $installWhere | Out-Null
-        [IO.File]::WriteAllText((Join-Path $installWhere 'Where.ps1'), "param([string]`$What)`nif (`$What -eq 'InstallDev') { `$env:TS_INSTALL + '-DevBuild' } elseif (`$What -eq 'Install') { `$env:TS_INSTALL } else { throw `$What }`n", $utf8)
+        Copy-Item -LiteralPath (Join-Path $release 'Where.ps1') -Destination $installWhere
         $runner = @"
 param([string]`$Channel = 'main', [string]`$Root = '')
 function Die(`$m) { Write-Output "STOP. `$m"; exit 1 }
 `$Dev = (`$Channel -eq 'dev')
 `$Here = '$installWhere'
+`$env:LOCALAPPDATA = '$T'
+`$env:THORNSWOOD_INSTALL = '$bare'
 $($dev.Extent.Text)
-$($gate.Extent.Text)
 Write-Output "WENT ON `$Root"
 exit 0
 "@
-        $env:TS_INSTALL = Join-Path $T 'Install'
-        New-Item -ItemType Directory -Force -Path $env:TS_INSTALL | Out-Null
         $r = RunScript $runner @('-Channel', 'dev')
-        Yes ("dev, no -Root, <install>-DevBuild with no Launcher folder: stops (exit {0})" -f $r.Code) (
-            $r.Code -eq 1 -and $r.Out -match ('No dev build at ' + [regex]::Escape($env:TS_INSTALL + '-DevBuild')))
+        Yes 'dev without an explicit or recorded release source stops' (
+            $r.Code -eq 1 -and $r.Out -match 'No dev release folder is recorded')
         $r = RunScript $runner @('-Channel', 'dev', '-Root', $bare)
         Yes ("dev, -Root naming a ship root with no Launcher folder, as Ship always passes: goes on (exit {0})" -f $r.Code) (
             $r.Code -eq 0 -and $r.Out -match ('WENT ON ' + [regex]::Escape($bare)))
-        New-Item -ItemType Directory -Force -Path (Join-Path ($env:TS_INSTALL + '-DevBuild') 'Launcher') | Out-Null
+        $releaseRecord = Join-Path (Join-Path $T 'Thornswood') 'ship-roots.json'
+        Put $releaseRecord (@{ dev = $relDev } | ConvertTo-Json)
         $r = RunScript $runner @('-Channel', 'dev')
-        Yes ("dev, no -Root, the dev build installed: goes on (exit {0})" -f $r.Code) ($r.Code -eq 0)
+        Yes 'dev without -Root uses the recorded release source' ($r.Code -eq 0 -and $r.Out.Contains("WENT ON $relDev"))
         $r = RunScript $runner @()
-        Yes ("main asks nothing (exit {0})" -f $r.Code) ($r.Code -eq 0)
+        Yes 'main without -Root uses the install' ($r.Code -eq 0 -and $r.Out.Contains("WENT ON $bare"))
     }
     $shipPub = $shipText.IndexOf('$pubArgs = @{ Notes = $Notes; Root = $Root;')
     Yes 'Ship always passes Publish-Update -Root' ($shipPub -gt 0)

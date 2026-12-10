@@ -2,10 +2,10 @@
  "version": 3,
  "issue": 2468,
  "readBy": "scripts/mods/Build-LastPlugin.py, and scripts/dev/Build-DoorTable.py for gatesUnlocked",
- "why": "What Thornswood-Last.esp leaves alone, the mod quests it stops as well, and the places it gives a hold. Patrick, 12 Oct 2026: every vanilla quest can be cut. His answers the same evening to the eight decisions on issue 2468 were 'all recommended': the barter, carriage, follower, courier and start-up quests are stopped with the rest, the creature voices and the authored corpses stay, and the sixteen mod quests with gate, door or arrival talk are stopped too.",
+ "why": "What Thornswood-Last.esp leaves alone, the mod quests it stops as well, and the places it gives a hold. Patrick, 12 Oct 2026: the barter, carriage, follower, courier and start-up quests are stopped with the other vanilla quests, creature voices stay, and sixteen mod quests with gate, door or arrival talk are stopped too (issue 2468).",
  "corpses": {
-  "action": "keep",
-  "why": "The 1,361 authored corpses (startsDead) are cut from the living population, but they never flashed: the client's world cleaner leaves a dead placed actor where it lies, so they stand as scenery. Patrick, 12 Oct 2026: keep them as scenery (decision 7 on issue 2468)."
+  "action": "remove-scenery",
+  "why": "Remove pre-placed bodies used only as scenery, per the 9 December 2026 playtest (issue 8646). Keep placements with scripts or linked records, including unstopped quest references. Players can still loot bodies from combat."
  },
  "questsKept": [],
  "questEditorIdPrefixesKept": {

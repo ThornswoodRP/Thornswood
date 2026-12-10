@@ -27,7 +27,7 @@ const authoredSources = {
   '5054a': ['1e79f','breton'], '5054e': ['b623b','imperial'],
   '19f3e': ['1e7a4','bear'], '1d219': ['1e7ad','draugr'],
   '380b3': ['4a59a','draugr'], '380b5': ['567c8','draugr'], '380b7': ['bf7b3','draugr'],
-  '380b8': ['a6850','draugr'], '33f9f': ['3053f','giant'], '33fa3': ['3053f','giant']
+  '33f9f': ['3053f','giant'], '33fa3': ['3053f','giant']
 };
 function legacyBase(ref, base, species) {
   const kept = legacy.keep.find(row => row[0] === ref);
