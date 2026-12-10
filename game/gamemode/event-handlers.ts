@@ -344,6 +344,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
+    // The last one standing in a tier 5 place clears it (#8111, legends.ts).
+    try {
+      var legends = globalThis.__thornswoodLegends;
+      if (legends && legends.onDeath) legends.onDeath(actorId);
+    } catch (eLegend) { /* a clear must not block the rest of death */ }
   }
   if (npcDeath && killerId) {
     try {
@@ -486,6 +491,16 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     } catch (eGone) { /* the body's loot record goes with the body either way */ }
     setTimeout(function () { removeSpawned(actorId); }, 0);
     log('respawn', actorId, 'refused: a temporary spawn, removed instead');
+    return false;
+  }
+  /*
+    A CLEARED LEGEND STAYS CLEARED (#8112, legends.ts). Nothing that fights
+    stands up again in a cleared tier 5 place: false keeps the body dead,
+    and the engine asks again after a restart, so it stays down then too.
+  */
+  const legendsHold = globalThis.__thornswoodLegends;
+  if (legendsHold && legendsHold.holdsDown && legendsHold.holdsDown(actorId)) {
+    log('respawn', actorId, 'refused: a cleared Legend stays cleared');
     return false;
   }
   const stuck = globalThis.__thornswoodStuck;

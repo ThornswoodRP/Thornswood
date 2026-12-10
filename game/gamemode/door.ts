@@ -188,6 +188,22 @@
           }
         }
       }
+      // The factions each profile's account is in, by its member, Officer or
+      // Leader role (#8110): faction name -> profiles. For the tier 5
+      // dungeons only a faction may fight for, and the base its winner keeps.
+      var factionIds = {};
+      var fp = doc.factionProfiles;
+      if (fp && typeof fp === 'object' && !Array.isArray(fp)) {
+        for (var fn in fp) {
+          if (!Object.prototype.hasOwnProperty.call(fp, fn) || !/^[^\n]{1,96}$/.test(fn) || !Array.isArray(fp[fn])) continue;
+          for (var fq = 0; fq < fp[fn].length; fq++) {
+            var fid = Number(fp[fn][fq]);
+            if (!fid) continue;
+            if (!factionIds[fid]) factionIds[fid] = [];
+            if (factionIds[fid].indexOf(fn) === -1) factionIds[fid].push(fn);
+          }
+        }
+      }
       // The Discord role named Dev, not every staff seat. A Dev may found
       // one business and one faction. The other seats only open a book.
       var devRoleIds = {};
@@ -261,7 +277,7 @@
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, factionIds: factionIds, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -326,6 +342,20 @@
       leads: (proved && l && l.leadRoles && l.leadRoles[n]) ? l.leadRoles[n].slice() : [],
       account: (l && l.accounts && l.accounts[n]) ? String(l.accounts[n]) : ('p:' + n)
     };
+  };
+
+  /*
+    THE FACTIONS A PROFILE IS IN (#8110): the names of the factions whose
+    member, Officer or Leader role its account holds in Discord, as the site
+    read them. Empty for a profile the pass has not proved, the same as the
+    Leader roles above. The legends block asks it at a faction's dungeon
+    door and at its clear; the property block asks it at the faction's base.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodFactionsOf = function (profileId) {
+    var l = load();
+    var n = Number(profileId);
+    if (!passProved(n) || !l || !l.factionIds || !l.factionIds[n]) return [];
+    return l.factionIds[n].slice();
   };
 
   /*

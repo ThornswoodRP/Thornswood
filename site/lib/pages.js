@@ -352,9 +352,66 @@ function roadmapBoard(lists) {
 }
 // ==== end thornswood lists ====
 
+/*
+  THE LORE TIMELINE ON THE WORLD PAGE (#8112).
+
+  Patrick's dungeon design, 6 Dec 2026: "Whatever happens in these dungeons
+  is added to the lore timeline." The game server keeps the timeline: every
+  tier 5 dungeon, a Legend, that opens and every one that is cleared, oldest
+  first, and writes it whole into its data folder as lore-timeline.json
+  (legends.ts in the gamemode): { at, entries: [{ at, date, line }] }, the
+  date by the game's calendar and the line in words, naming nobody. The
+  world page shows it under its own heading, above the Accord, newest first.
+  No file yet is the world before any Legend opened, and says so; a file
+  that will not read is said as not read, never drawn as an empty timeline.
+*/
+// ==== thornswood lore timeline ====
+const LORE_HEAD = '## Legends of the age';
+const LORE_INTRO = 'The tier 5 dungeons, the Legends, as they open and as they are cleared. A Legend that is\n' +
+  'cleared stays cleared, and another opens in its place.';
+function loreText(v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); }
+// The section's markdown out of the timeline file's text (null: no file).
+function loreMarkdown(text) {
+  const out = [LORE_HEAD, '', LORE_INTRO, ''];
+  if (text === null) {
+    out.push('No Legend has opened yet.');
+    return out.join('\n') + '\n';
+  }
+  let doc = null;
+  try { doc = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e) { doc = null; }
+  const entries = doc && Array.isArray(doc.entries) ? doc.entries : null;
+  if (!entries) {
+    out.push('The timeline could not be read from the game server just now. Try again in a few minutes.');
+    return out.join('\n') + '\n';
+  }
+  const rows = entries.filter((e) => e && loreText(e.date) && loreText(e.line));
+  if (!rows.length) out.push('No Legend has opened yet.');
+  for (let i = rows.length - 1; i >= 0; i--) {
+    out.push('- **' + loreText(rows[i].date).replace(/[*_`\[\]<>]/g, '') + '.** ' +
+      loreText(rows[i].line).replace(/[*_`\[\]<>]/g, ''));
+  }
+  return out.join('\n') + '\n';
+}
+// The world page with the timeline put in above the Accord, or at the end.
+function worldWithLore(world, lore) {
+  const at = world.indexOf("<a id='accord'></a>");
+  if (at < 0) return world.replace(/\s*$/, '\n\n') + lore;
+  return world.slice(0, at) + lore + '\n' + world.slice(at);
+}
+// ==== end thornswood lore timeline ====
+function readLore() {
+  try { return fs.readFileSync(cfg.loreFile, 'utf8'); }
+  catch (e) {
+    if (e && e.code === 'ENOENT') return null;
+    console.error('[thornswood-docs] could not read the lore timeline in ' + cfg.loreFile + ': ' + e.message);
+    return '';
+  }
+}
+
 // A written page's markdown, or null. Help lives in the data folder with the
 // other documents, not under site; Known Issues is written from the issue
-// board, by way of the bot's lists.json (#3140).
+// board, by way of the bot's lists.json (#3140). The world page carries the
+// lore timeline the game server writes (#8112).
 function pageMarkdown(name) {
   if (name === 'known') {
     try { return forMode(knownMarkdown(readLists()), cfg.open); } catch (e) { return null; }
@@ -362,7 +419,10 @@ function pageMarkdown(name) {
   const dir = PUBLIC_DOCS.indexOf(name) >= 0 ? DATA : SITE;
   const file = path.join(dir, name + '.md');
   if (!file.startsWith(dir + path.sep) || !fs.existsSync(file)) return null;
-  try { return forMode(fs.readFileSync(file, 'utf8'), cfg.open); } catch (e) { return null; }
+  let md;
+  try { md = fs.readFileSync(file, 'utf8'); } catch (e) { return null; }
+  if (name === 'world') md = worldWithLore(md, loreMarkdown(readLore()));
+  try { return forMode(md, cfg.open); } catch (e) { return null; }
 }
 
 // The hints and lore lines (#3147): data\site\lines.md is the one copy of

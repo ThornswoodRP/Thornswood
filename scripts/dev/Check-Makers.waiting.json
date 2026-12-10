@@ -687,6 +687,16 @@
       "desc": "2c672:Skyrim.esm",
       "name": "Ancient Nord War Axe",
       "why": "The burial set is found in a dungeon and nowhere else. Patrick, 26 Oct, B on #3132; its four Skyforge armour recipes are cut on #4676."
+    },
+    {
+      "desc": "39647:Skyrim.esm",
+      "name": "Golden Claw",
+      "why": "One of a kind: made once, by its place's end chest at its tier, and never made again. Patrick, 6 Dec 2026, tier 4 and tier 5 give one-of-a-kind items (#8114)."
+    },
+    {
+      "desc": "956b5:Skyrim.esm",
+      "name": "Wuuthrad",
+      "why": "One of a kind: made once, by its place's end chest at its tier, and never made again. Patrick, 6 Dec 2026, tier 4 and tier 5 give one-of-a-kind items (#8114)."
     }
   ]
 }

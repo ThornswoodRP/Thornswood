@@ -12,6 +12,7 @@ court's, and the server does not pick a side.
 
 - [A claim](#a-claim)
 - [City entrances](#city-entrances)
+- [A faction's base](#a-factions-base)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -92,6 +93,19 @@ City entrances do not count against anyone's ordinary property claim.
 To transfer an entrance, give its current deed to the new owner. They take
 ownership when they open a door of that entrance, just as with an ordinary
 deed. The new owner does not need to hold office.
+
+## A faction's base
+
+The rooms of a Legend that only certain factions fight for are claimed by
+the faction that clears it, not by a person (see
+[A faction's Legend](dungeon-loot.md#a-factions-legend)). Its claim is
+held by the character of the account with the faction's Leader role, and
+moves to the next Leader's character when they open its door. Everybody
+in the faction passes its locked doors, and each of them going in keeps
+it. There is no deed. It does not count against anyone's ordinary
+property claim. Nobody claims a room of such a Legend for themselves;
+once it is cleared and held by nobody, a Leader of one of its factions
+claims it at the door, for the faction.
 
 ## Giving a claim up
 

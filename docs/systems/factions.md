@@ -207,7 +207,12 @@ Staff seats read Owner, Gamemaster, Dev, Loremaster, and Moderator
 off the Discord account. Business Owner and the faction Leader roles
 are read the same way; the site sends each Leader role with the
 profiles of the account that holds it (`factionLeaderProfiles`), and
-leaves out a Leader role two accounts hold. A Dev may found one
+leaves out a Leader role two accounts hold. It also sends, for each
+faction, the profiles of every account that holds its member, Officer or
+Leader role (`factionProfiles`, #8110): a faction is a role that has a
+Leader role of the same name. The game reads it for the Legends only a
+faction may fight for and the base the winner keeps
+([A faction's Legend](dungeon-loot.md#a-factions-legend)). A Dev may found one
 business. Any other staff seat founds a business only when the
 account also holds Business Owner. One business is capped on the
 account, and one book on each faction.
