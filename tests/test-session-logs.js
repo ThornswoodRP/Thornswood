@@ -317,6 +317,7 @@ function grabConst(name) {
 }
 const TROUBLE_BAD = eval(grabConst('TROUBLE_BAD'));
 const TROUBLE_WARN = eval(grabConst('TROUBLE_WARN'));
+const SKYRIM_EXIT = eval(grabConst('SKYRIM_EXIT'));
 function grabLine(name) {
   const m = src.match(new RegExp('^const ' + name + ' = [^\\n]*;$', 'm'));
   if (!m) throw new Error('site/server.js has no one line const ' + name);
@@ -357,6 +358,16 @@ yes('a session that both crashed and had a load order complaint is RED',
     both && both.level === 'bad');
 
 yes('a clean session is neither', readTrouble({ 'launcher.log': PLAY + 'played\nclosed\n' }) === null);
+const exitStatus = 'Skyrim ended with Windows exception 0xC0000005.\n';
+const exceptionExit = readTrouble({ 'launcher.log': PLAY + exitStatus });
+yes('a Skyrim exception status marks the current session even without a crash report',
+    exceptionExit && exceptionExit.level === 'bad' && exceptionExit.file === 'launcher.log' &&
+    exceptionExit.line.includes('0xC0000005'));
+yes('an exception exit in a previous session or a different log is ignored',
+    readTrouble({ 'launcher.log': PLAY + exitStatus + PLAY + 'closed\n' }) === null &&
+    readTrouble({ 'thornswood-front.log': exitStatus }) === null);
+yes('a Crash Logger stack still outranks the observed exception exit',
+    readTrouble({ 'launcher.log': PLAY + exitStatus, 'crash.log': 'Unhandled exception in Skyrim\n' }).file === 'crash.log');
 
 // ---- a crash log in the set is a crash (#2319) -------------------------------
 /*

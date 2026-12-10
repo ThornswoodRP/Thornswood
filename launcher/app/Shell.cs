@@ -2685,6 +2685,9 @@ namespace Thornswood
                 MusicDecide();
                 headerVideoDecide();
                 GalleryDecide();
+                // The log upload can use an exception exit even if Crash Logger did not write a report.
+                string exceptionExit = Checks.TakeSkyrimExceptionExit();
+                if (exceptionExit.Length > 0) LogOnly(exceptionExit);
                 try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
                 try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
                 Keep.TakeNote();
