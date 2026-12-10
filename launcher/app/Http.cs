@@ -43,6 +43,42 @@ namespace Thornswood
             Timeout = Timeout.InfiniteTimeSpan
         };
 
+        // Only the published start check sets this process's fixture folder.
+        // Answer at the transport boundary so normal endpoint selection still
+        // runs, but the test cannot fall through to the real feed.
+        static readonly string SmokeFeedDir = Environment.GetEnvironmentVariable("THORNSWOOD_SMOKE_FEED_DIR");
+        internal static bool SmokeFeed { get { return !string.IsNullOrEmpty(SmokeFeedDir); } }
+        static readonly object smokeFeedLog = new object();
+
+        static HttpResponseMessage SmokeAnswer(HttpRequestMessage request)
+        {
+            Uri uri = request.RequestUri;
+            string path = uri.AbsolutePath;
+            bool api = uri.Host == "api.github.com";
+            bool feed = path == "/feed" || path == "/feed-dev" ||
+                path.StartsWith("/feed/", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/feed-dev/", StringComparison.OrdinalIgnoreCase);
+            string fixture = null;
+            if (api && request.Method == HttpMethod.Get && path.StartsWith("/repos/", StringComparison.Ordinal))
+            {
+                if (path.EndsWith("/deployments", StringComparison.Ordinal)) fixture = "deployments";
+                if (path.EndsWith("/releases", StringComparison.Ordinal)) fixture = "releases";
+            }
+            if (fixture != null)
+            {
+                byte[] bytes = File.ReadAllBytes(Path.Combine(SmokeFeedDir, fixture + ".json"));
+                SmokeNote("fixture " + (Thread.CurrentThread.Name == "launcher update poll" ? "poll" : "startup") + " " + fixture);
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+            }
+            if (api || feed) SmokeNote("refused " + request.Method + " " + uri.Host + path);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable);
+        }
+
+        static void SmokeNote(string line)
+        {
+            lock (smokeFeedLog) File.AppendAllText(Path.Combine(SmokeFeedDir, "requests.log"), line + Environment.NewLine);
+        }
+
         /// <summary>
         /// Sends the request and hands back the answer once its status line
         /// and headers are in, whatever the status. Throws TimeoutException
@@ -51,6 +87,7 @@ namespace Thornswood
         /// </summary>
         public static HttpResponseMessage Send(HttpRequestMessage request, int waitMs)
         {
+            if (SmokeFeed) return SmokeAnswer(request);
             using (var wait = new CancellationTokenSource(waitMs))
             {
                 try { return Client.Send(request, HttpCompletionOption.ResponseHeadersRead, wait.Token); }

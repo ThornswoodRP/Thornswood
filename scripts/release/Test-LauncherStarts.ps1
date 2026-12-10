@@ -19,7 +19,9 @@
   install itself. Its Profile\accepted.json is written the way the setup
   writes one when the site does not answer, so the terms window at start
   (Acceptance.Ensure) is not asked; a later recheck may ask, after the
-  window, which does not stop anything here. Then:
+  window, which does not stop anything here. The child reads a local update
+  fixture instead of asking GitHub. The check requires reads at startup
+  and from the update poll, and fails on a refused update request. Then:
     1. the exe starts, and within -WindowSeconds its launcher.log says
        "Launcher start: the window was on screen" (Shell.LogStartTime, on the
        window's first frame);
@@ -123,11 +125,25 @@ function Write-OnScreen([System.Diagnostics.Process]$p, [string]$when) {
     return $shown
 }
 
+function Get-SmokeFeedProblem([string[]]$Requests) {
+    $refused = @($Requests -like 'refused *')
+    if ($refused.Count) { return ('unexpected update request: ' + ($refused -join '; ')) }
+    if ($Requests -notcontains 'fixture startup deployments') { return 'no startup read from the smoke feed' }
+    if ($Requests -notcontains 'fixture poll deployments') { return 'no poll read from the smoke feed' }
+}
+
 $failed = $null
 $proc = $null
 try {
+    # Only this child sees the fixture. An empty release and deployment list
+    # cannot point to an update or to files outside this scratch root.
+    $feed = Join-Path $root 'smoke-feed'
+    $null = New-Item -ItemType Directory -Path $feed
+    foreach ($file in 'deployments.json', 'releases.json') {
+        [IO.File]::WriteAllText((Join-Path $feed $file), '[]')
+    }
     Write-Host "starting $Exe -root $root"
-    $proc = Start-Process -FilePath $Exe -ArgumentList @('-root', ('"' + $root + '"')) -PassThru
+    $proc = Start-Process -FilePath $Exe -ArgumentList @('-root', ('"' + $root + '"')) -Environment @{ THORNSWOOD_SMOKE_FEED_DIR = $feed } -PassThru
     $until = (Get-Date).AddSeconds($WindowSeconds)
     $window = $false
     while ((Get-Date) -lt $until) {
@@ -161,6 +177,15 @@ try {
         if (-not $proc.WaitForExit(10000)) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue; $null = $proc.WaitForExit(10000) }
     }
     $said = Read-Log
+    if ($proc) {
+        $requests = Join-Path $feed 'requests.log'
+        $reads = @(if (Test-Path -LiteralPath $requests) { Get-Content -LiteralPath $requests })
+        Write-Host '---- the smoke feed requests ----'
+        foreach ($read in $reads) { Write-Host "  $read" }
+        $feedProblem = Get-SmokeFeedProblem $reads
+        if (-not $failed) { $failed = $feedProblem }
+        if (-not $feedProblem) { Write-Host 'PASS  startup and poll read the fixture, with no unexpected update request' }
+    }
     if ($failed) {
         Write-Host "FAIL  $failed"
         Write-Host '---- the launcher''s log ----'

@@ -59,7 +59,7 @@ namespace Thornswood
             {
                 while (!launcherPollStop)
                 {
-                    Thread.Sleep(launcherCheckFailed ? LauncherMinGap : LauncherPoll);
+                    Thread.Sleep(Http.SmokeFeed ? TimeSpan.FromSeconds(5) : launcherCheckFailed ? LauncherMinGap : LauncherPoll);
                     if (launcherPollStop) break;
                     if (playing) continue;
                     CheckUpdatesBackground(false);
@@ -85,7 +85,7 @@ namespace Thornswood
             lock (launcherAskGate)
             {
                 DateTime now = DateTime.UtcNow;
-                if (!loud && now - launcherAskedAt < LauncherMinGap) return false;
+                if (!loud && now - launcherAskedAt < (Http.SmokeFeed ? TimeSpan.FromSeconds(1) : LauncherMinGap)) return false;
                 launcherAskedAt = now;
                 return true;
             }
