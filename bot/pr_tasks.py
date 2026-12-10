@@ -149,6 +149,9 @@ FINDINGS = ('Dev Findings', 'Main Findings')
 # The engine pin's branch: its body carries the fork's pull requests, whose
 # changes are the fork's, and engine-pin.yml writes it.
 PIN_HEAD = 'engine-pin/'
+# Earlier pull requests already have task copy in circulation. Require the
+# fields on newly filed work while allowing that existing queue to drain.
+TEST_FILTERS_FIRST_PR = 8551
 # Every issue a "Refs" line names (#8144): Refs alone does not say whether the
 # pull request finishes the issue, so each open one it names says which of
 # three it is, a test task block or one of the two lines below
@@ -669,8 +672,7 @@ def main(argv):
         closing = closing_report(body, repo, token, '', _event_title(number))
     else:
         closing = closing_report(body, repo, token, pr_number, title)
-    minimum = os.environ.get('TEST_FILTERS_FIRST_PR', '').strip()
-    require_filters = minimum.isdecimal() and number.isdecimal() and int(number) >= int(minimum)
+    require_filters = number.isdecimal() and int(number) >= TEST_FILTERS_FIRST_PR
     code = _report(body, github_reader(repo, token) if token and repo else None,
                    verified_head, require_filters=require_filters)
     return 1 if (closing or code) else 0
