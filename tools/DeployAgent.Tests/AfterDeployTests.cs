@@ -10,6 +10,8 @@ namespace Thornswood.DeployAgent.Tests;
 // The steps after a deploy (#5186).
 public sealed partial class AgentTests
 {
+    static string DevNpcSurvey => $"Reset-Npcs-Dev -Survey -Commit {Commit}";
+
     static readonly string Verbs = """
         { "verbs": {
             "Reset-Npcs-Dev": { "script": "a.ps1", "afterDeploy": ["dev"] },
@@ -93,19 +95,19 @@ public sealed partial class AgentTests
     {
         var (a, gh, s, _, cfg) = Make();
         var gate = new FakeGate();
-        gate.Answers["Reset-Npcs-Dev -Survey"] = new GateRun(0, ["the verb said something"]);
+        gate.Answers[DevNpcSurvey] = new GateRun(0, ["the verb said something"]);
         a.Gate = gate;
         StepsRelease(gh, "build-1", "// new gamemode\n", StepFiles(("5186-gates.json", Good), ("5300-main.json", """{ "issue": 5300, "environment": "main", "steps": [ { "run": "Check-ProdParity" } ] }""")));
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         HasStates(gh, s, id, "in_progress,success");
         // Only the dev file's run step; main's waits for a main deploy.
-        Assert.Equal(["Reset-Npcs-Dev -Survey"], StepLines(gate));
+        Assert.Equal([DevNpcSurvey], StepLines(gate));
         Assert.StartsWith("build-1: ", (string)gh.Last(id)!["description"]!);
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
         // The whole summary is the log's last line; GitHub's description is cut to fit.
         Assert.Matches("SUCCESS: build-1: .*; load order moved; 1 after-deploy step\\(s\\) ran, 1 in-game check\\(s\\) filed", log);
-        Assert.Contains("after-deploy 5186-gates#1 (#5186): Reset-Npcs-Dev -Survey", log);
+        Assert.Contains($"after-deploy 5186-gates#1 (#5186): {DevNpcSurvey}", log);
         Assert.Contains("  gate: the verb said something", log);
         Assert.Contains("after-deploy 5186-gates#2: for a person in the game: Walk in at Whiterun's main gate.", log);
         var pub = Published(s, id);
@@ -131,7 +133,7 @@ public sealed partial class AgentTests
     {
         var (a, gh, s, _, _) = Make();
         var gate = new FakeGate();
-        gate.Answers["Reset-Npcs-Dev -Survey"] = new GateRun(3, ["the verb said something"]);
+        gate.Answers[DevNpcSurvey] = new GateRun(3, ["the verb said something"]);
         a.Gate = gate;
         StepsRelease(gh, "build-1", "// new gamemode\n", StepFiles(("5186-gates.json", Good)));
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
@@ -165,14 +167,14 @@ public sealed partial class AgentTests
     {
         var (a, gh, s, _, _) = Make();
         var gate = new FakeGate();
-        gate.Answers["Reset-Npcs-Dev -Survey"] = new GateRun(65, ["the gate did not take the request"], Taken: false);
+        gate.Answers[DevNpcSurvey] = new GateRun(65, ["the gate did not take the request"], Taken: false);
         a.Gate = gate;
         StepsRelease(gh, "build-1", "// new gamemode\n", StepFiles(("5186-gates.json", Good)));
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
         Assert.Contains("1 wait for the gate", (string)gh.Last(id)!["description"]!);
         Assert.Equal("not-started", (string)Published(s, id)["steps"]![0]!["state"]!);
-        gate.Answers.Remove("Reset-Npcs-Dev -Survey");
+        gate.Answers.Remove(DevNpcSurvey);
         StepsRelease(gh, "build-2", "// newer gamemode\n", StepFiles(("5186-gates.json", Good)));
         var id2 = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-2\"}");
         await a.Pass("dev", default);
@@ -207,8 +209,27 @@ public sealed partial class AgentTests
         StepsRelease(gh, "build-1", "// new gamemode\n", StepFiles(("5186-gates.json", Good), ("5301-wipe.json", """{ "issue": 5301, "environment": "dev", "steps": [ { "run": "Wipe-Dev" } ] }""")));
         var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
         await a.Pass("dev", default);
-        Assert.Equal(["Reset-Npcs-Dev -Survey"], StepLines(gate));
+        Assert.Equal([DevNpcSurvey], StepLines(gate));
         Assert.Contains("after-deploy: NOT RUN, the file breaks a rule: 5301-wipe.json: step 1: Wipe-Dev is not a verb", s.Read(Path.Combine("data", $"deploy-{id}.log")));
+    }
+
+    [Fact]
+    public async Task ADevNpcResetUsesTheSignedDeploymentCommitWithoutChangingOtherVerbs()
+    {
+        var (a, gh, s, _, _) = Make();
+        var gate = new FakeGate();
+        a.Gate = gate;
+        const string steps = """
+            { "issue": 7482, "environment": "dev", "steps": [
+                { "run": "Reset-Npcs-Dev" },
+                { "run": "Check-ProdParity" } ] }
+            """;
+        StepsRelease(gh, "build-1", "// new gamemode\n", StepFiles(("7482-reset.json", steps)));
+        var id = gh.AddDeployment("Dev", Commit, "{\"release\":\"build-1\"}");
+        await a.Pass("dev", default);
+        HasStates(gh, s, id, "in_progress,success");
+        Assert.Equal([$"Reset-Npcs-Dev -Commit {Commit}"], StepLines(gate));
+        Assert.Equal(2, gate.Asked.Count(line => line == "Check-ProdParity"));
     }
 
     /// <summary>The repository's own steps and verbs hold, as a pull request's check holds them.</summary>
