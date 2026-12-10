@@ -100,6 +100,7 @@
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
+  const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const CLIENT_SETTINGS = 'Data/Platform/Plugins/skymp5-client-settings.txt';
 
@@ -117,6 +118,9 @@
   // there is a plugin reload per line: a black screen and a dead keyboard.
   let fsm = null;
   try { fsm = require('fs'); fsm.writeFileSync(LOG_FILE, ''); } catch (e) { fsm = null; }
+  // The outfit check's own log (#7628), started afresh with this one.
+  let outfitFs = null;
+  try { outfitFs = require('fs'); outfitFs.writeFileSync(OUTFIT_FILE, ''); } catch (e) { outfitFs = null; }
 
   // Every line carries the clock, because a report that the K panel opened
   // late after the face (20 September) had nothing in this log to measure it
@@ -150,6 +154,31 @@
     if (typeof note !== 'string' || note === lastCleanerNote) { return; }
     lastCleanerNote = note;
     log('world cleaner removed:', note);
+  }
+
+  /*
+    THE OUTFIT CHECK, IN A SMALL LOG OF ITS OWN (#7628). The launcher sends
+    skyrim-platform.log and this plugin's log by their tail, so in a session
+    of half an hour or more the login's outfit check was gone from both, and
+    #6723 was left with a whole session whose failed check nobody could
+    explain. The engine queues every step of each check (the snapshot, the
+    waits, ready or failed, the face menu's), each naming what it was still
+    waiting for, and they go here as they come, whole and nothing else, so
+    the log stays small however long the session runs: about a kilobyte a
+    step, five or six steps a check.
+    The note the engine leaves for the line below holds only its newest
+    record, so two in one frame left that line the second; the queue keeps
+    both.
+  */
+  function logOwnerOutfitChecks() {
+    const queue = sp.storage && sp.storage.ownerOutfitChecks;
+    if (!Array.isArray(queue) || queue.length === 0) { return; }
+    const taken = queue.splice(0, queue.length);
+    if (!outfitFs) { return; }
+    let text = '';
+    for (const record of taken) { text += '[outfit] ' + clock() + ' ' + record + '\n'; }
+    try { outfitFs.appendFileSync(OUTFIT_FILE, text); }
+    catch (e) { outfitFs = null; log('the outfit check log could not be written, so it stops here:', e); }
   }
 
   let lastOwnerOutfitNote = '';
@@ -8942,6 +8971,7 @@
 
   sp.on('update', guard('pulse', () => {
     logOwnerOutfitTransition();
+    logOwnerOutfitChecks();
     logCleanerRemoval();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();

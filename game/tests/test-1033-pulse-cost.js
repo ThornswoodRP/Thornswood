@@ -112,8 +112,8 @@ function rig(opts) {
     };
   }
   const prelude = 'let lastPulse = 0;\nlet keysSeen = 0;\nvar seatedInFurniture = false;\n' + controlsCode + '\n';
-  new Function('sp', 'guard', 'say', 'logOwnerOutfitTransition', 'logCleanerRemoval', 'frameWent', 'Date', prelude + code)(
-    sp, guard, function (t) { w.lines.push(String(t)); }, function () { }, function () { }, function () { }, FakeDate);
+  new Function('sp', 'guard', 'say', 'logOwnerOutfitTransition', 'logOwnerOutfitChecks', 'logCleanerRemoval', 'frameWent', 'Date', prelude + code)(
+    sp, guard, function (t) { w.lines.push(String(t)); }, function () { }, function () { }, function () { }, function () { }, FakeDate);
   function fire(ev, e) { (w.handlers[ev] || []).forEach(function (f) { f(e); }); }
   w.open = function (name) { w.up[name] = true; fire('menuOpen', { name: name }); };
   w.close = function (name) { delete w.up[name]; fire('menuClose', { name: name }); };
