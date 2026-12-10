@@ -79,6 +79,11 @@ EARLY_ENCOUNTER = {
     ('19260:Skyrim.esm', '4624f:Skyrim.esm', '9cbc0:Skyrim.esm'),
     ('19260:Skyrim.esm', '27d1c:Skyrim.esm', '9cbc9:Skyrim.esm'),
 }
+# Redbelly's entrance, descent and lower chamber each keep one ordinary
+# frostbite spider. The two large spiders and the extra in the lower chamber
+# crowded the route used by novice miners (#8588).
+REDBELLY_MINE = '1382e:Skyrim.esm'
+REDBELLY_REMOVED = {'d53ff:Skyrim.esm', 'd5400:Skyrim.esm', 'd5402:Skyrim.esm'}
 # A name is not evidence of the Unique flag. Named quest bosses and pets often
 # omit it. Keep species and encounter titles, never personal names or aliases.
 GENERIC_NAMES = set('''Albino Spider|Ash Hopper|Ash Spawn|Bandit|Bandit Chief|Bandit Outlaw|
@@ -439,6 +444,9 @@ def assign_caps(rows):
             continue
         habitat, role, species = row['habitat'], row['role'], row.get('species')
         place = row.get('location') or row.get('cell')
+        if place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
+            row.update(keep=False, reason='Redbelly Mine keeps three ordinary frostbite spiders')
+            continue
         cap = None
         if role == 'animal' and habitat == 'city':
             key, cap = (place, 'city-animals'), 6
