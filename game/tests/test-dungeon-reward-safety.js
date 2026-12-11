@@ -36,5 +36,14 @@ service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2
 delete ledger.entries['4:Skyrim.esm'];service=reload();
 ledger.entries['2:Skyrim.esm'].at=-1;
 service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2,'Invalid saved cooldown refuses awards');
+// The tier 1 runs (#8103) are checked like the reservations beside them.
+ledger.entries['2:Skyrim.esm'].at=clock-60*60000;
+ledger.entries['runs:1']={kind:'runs',actor:1,runs:[{place:'371de:skyrim.esm',at:clock,last:clock-1,chests:[]}]};
+service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2,'A tier 1 run that ends before it starts refuses awards');
+ledger.entries['runs:1']={kind:'runs',actor:1,runs:[1,2,3,4].map(i=>({place:'p'+i+':skyrim.esm',at:clock-i,last:clock-i,chests:[]}))};
+service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2,'More tier 1 runs than the cap refuses awards');
+ledger.entries['runs:1']={kind:'runs',actor:1,runs:[{place:'p1:skyrim.esm',at:clock-60*60000,last:clock-60*60000,chests:['2:Skyrim.esm']}]};
+service=reload();assert.ok(service.onChest(1,2));assert.equal(payments,3,'A sound run record loads and the chest pays');
+assert.equal(ledger.entries['runs:1'].runs.length,2,'and that chest is the character\'s second run, kept with the reservation');
 console.log('PASS durable dungeon reward reservation, reload, uncertain writes and reach checks');
 }

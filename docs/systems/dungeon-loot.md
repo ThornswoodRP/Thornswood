@@ -39,6 +39,26 @@ two rooms of one place never asks, and neither does the way out. A
 locked door says it is locked and asks nothing. When you are no longer
 at the door by the time you press Enter, you are told to press it again.
 
+## Three tier 1 runs
+
+Tier 1 is for getting started. Each character gets three tier 1 runs,
+then moves on (Patrick, 6 and 10 December 2026, #8103). It counts per
+character, because a second character needs the same start the first
+one did.
+
+A run is a visit to one tier 1 place that pays. The first chest there
+that pays you starts it. Every chest and body in that place keeps it going
+until 30 minutes pass with nothing paying you there. Inside a run each
+chest pays you once, so waiting for a chest to fill again is not more of
+the same run. A chest in another tier 1 place starts another run. Once your three are used, a tier 1 chest
+or body pays you nothing and says so, and stays as it was for whoever
+comes next. Tier 2 and up pay as before.
+
+The door panel of a tier 1 place says how many runs you have left,
+whether your run there is still going, or that they are used. You can
+still go in. The runs are kept with the chests' record, so a restart does
+not give one back, and a deleted character's runs go with them.
+
 ## What opens
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
