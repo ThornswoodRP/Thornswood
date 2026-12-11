@@ -68,6 +68,7 @@ path into the game folder.
 | `Data\Interface\skyhud\skyhud.txt` | SkyHUD's settings |
 | `Data\Interface\Translations\Thornswood-Content_ENGLISH.txt` | The names of our plugin's crafting categories |
 | `Data\SKSE\Plugins\CraftingCategories\Thornswood-Content.json` | Which crafting category each of our plugin's recipes is in |
+| `Data\SKSE\Plugins\CrashFixCompendium_Custom.ini` | Thornswood's settings for Crash Fix Compendium 1.16.0, enabling only the NPC detection listener fix |
 | `Data\SKSE\Plugins\QuickLootIE.json` | QuickLoot IE's settings |
 | `Data\Platform\Fonts\Barlow-SemiBold.spritefont` | The sprite font the voice mark draws in, written by `scripts\mods\Build-SpriteFont.py` |
 | `Data\Platform\Fonts\Barlow-SemiBold-OFL.txt` | The licence that font goes out under |

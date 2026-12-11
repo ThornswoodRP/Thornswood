@@ -548,6 +548,19 @@
       "status": "cleared"
     },
     {
+      "path": "game/ours/Data/SKSE/Plugins/CrashFixCompendium_Custom.ini",
+      "sha256": "e38137f22cb146f20a062a51194b3fc32b02fde1e8d32fed677e6273bed21cd5",
+      "what": "Thornswood's custom settings for Crash Fix Compendium 1.16.0. Only DetectionListener is enabled. The hash uses the LF line endings stored in Git.",
+      "published": "Every pack and the installer (Data\\SKSE\\Plugins)",
+      "source": "Written for Thornswood on 10 Dec 2026 using the custom settings keys read by Crash Fix Compendium 1.16.0. The original mod archive is supplied separately through Nexus Mods.",
+      "creator": "Thornswood",
+      "licence": "Thornswood's own",
+      "attribution": "Thornswood preset for Yuof's Crash Fix Compendium 1.16.0",
+      "approved": "Patrick authorized the settings in #8730 at ce07d48434763a9df1b7b033910660e549a6f14e on 10 Dec 2026.",
+      "evidence": "https://github.com/ThornswoodRP/Thornswood/pull/8730#issuecomment-7608425270 and https://github.com/Yuof/CrashFixCompendium/blob/v1.16.0/src/settings.cpp. The pack lists the custom file in scripts\\release\\Ship-Rules.ps1 $ShipOursFiles.",
+      "status": "ours"
+    },
+    {
       "path": "game/ours/Data/SKSE/Plugins/QuickLootIE.json",
       "sha256": "a38d8add4004f2c7f77b1d646939b4b95466c0a6ab5bf95741cf03074bd72354",
       "what": "QuickLoot IE 4.1.3's settings file with one override added, \"_root.lootMenu.infoColumns\": [\"weight\"], so the loot menu shows weight and no gold value column (#3113), and a comment at the top saying what Thornswood changed and when. Hash as git stores it, with LF line endings.",
