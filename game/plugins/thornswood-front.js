@@ -6158,7 +6158,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0)) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6199,6 +6199,9 @@
       // Only while you carry a letter for them: the near list's d (#1595).
       // See deliverPress.
       (row.d ? keyRow(deliverName(), 'Hand over the letter', false) : '') +
+      // Only while you sneak within reach and E is not the letter's: rb, which
+      // the crosshair poll adds from the game (#8599). See robPress.
+      (row.rb && !row.d ? keyRow(deliverName(), 'Rob', false) : '') +
       // Only for a Master looking at somebody they could take on: the
       // server's near list says so, with the halves (#1634). See
       // apprenticePress.
@@ -6430,7 +6433,71 @@
       if (cover) { say('look prompt down while ' + cover + ' is open'); }
       lookCover = cover;
     }
-    drawPrompt(cover ? null : row);
+    lookingRob = robReach(ref);
+    drawPrompt(cover ? null : (lookingRob ? Object.assign({}, row, { rb: 1 }) : row));
+  }));
+
+  // Whether the last poll found the person under the crosshair robbable (#8599).
+  let lookingRob = false;
+  // The person a Rob press asked for, activated in the next update.
+  let robAsked = '';
+
+  /*
+    ROB (#8599). Patrick: robbery is called Rob, it is on this panel when you
+    look at another person, and Skyrim's own Pickpocket prompt goes (the
+    fork's PickpocketPrompt now gives no actor that line). The panel offers
+    it on the people the near list names, while you sneak within the reach
+    the server holds a robbery to (MpActor::MayPickpocket: 256 units, the
+    same cell). The press activates them, which the client sends to the
+    server as an activation, and the server measures all of it again before
+    it opens their pack in Skyrim's steal window. A press that comes too late
+    opens nothing.
+  */
+  const ROB_REACH = 256;
+  function robReach(ref) {
+    let pc = null;
+    try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
+    if (!pc || !ref) { return false; }
+    try {
+      if (!pc.isSneaking()) { return false; }
+      if (pc.getParentCell() && ref.getParentCell() &&
+          pc.getParentCell().getFormID() !== ref.getParentCell().getFormID()) { return false; }
+      const dx = pc.getPositionX() - ref.getPositionX();
+      const dy = pc.getPositionY() - ref.getPositionY();
+      const dz = pc.getPositionZ() - ref.getPositionZ();
+      return dx * dx + dy * dy + dz * dz <= ROB_REACH * ROB_REACH;
+    } catch (e) { return false; }
+  }
+
+  /* E while the panel offers Rob. Answers whether it was used, so an E on
+     anybody else goes on to the driver or the trader. Nothing is called on
+     the game here: the activation goes out in the next update. */
+  function robPress(e) {
+    if (!e || !lookingAt || !lookingRob) { return false; }
+    if (e.userEventName !== 'Activate') { return false; }
+    if (claims.chat) { return false; }
+    if (busyMenuOpenNow()) { return false; }
+    robAsked = lookingAt;
+    return true;
+  }
+
+  sp.on('update', guard('rob', () => {
+    if (!robAsked) { return; }
+    const want = robAsked;
+    robAsked = '';
+    let ref = null;
+    try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
+    let hex = '';
+    try {
+      const convert = globalThis.thornswoodSocialServerId;
+      const serverId = ref && typeof convert === 'function' ? convert(ref.getFormID() >>> 0) : 0;
+      if (serverId) { hex = (serverId >>> 0).toString(16); }
+    } catch (e) { hex = ''; }
+    if (hex !== want || !robReach(ref)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
+    try {
+      ref.activate(sp.Game.getPlayer(), false);
+      say('rob on ' + want + ': asked the server');
+    } catch (e) { log('rob: could not activate', want + ':', e); }
   }));
 
   /*
@@ -10211,6 +10278,8 @@
     // E on somebody you carry a letter for hands it over (#1595), before the
     // trader's E below takes any press on a person.
     if (deliverPress(e)) return;
+    // E on a person while sneaking within reach robs them (#8599).
+    if (robPress(e)) return;
     if (driverPress(e)) return;
     if (merchantPress(e)) return;
 
