@@ -70,7 +70,7 @@ yes('it walks the full list and the light list (#1715)',
     body.indexOf('manifestLight') >= 0 && /:\s*mods\)/.test(body));
 yes('it does not start from the collection reference, which is what the guess did',
     body.indexOf('Paths.Golden') < 0);
-yes('it leaves ours to Bytes, whose Fix fetches the server’s copy', body.indexOf('m.Served') >= 0);
+yes('it leaves ours to Bytes, whose Fix puts in the release’s copy', body.indexOf('m.Served') >= 0);
 yes('it skips an .esl, which is light by its name', /EndsWith\("\.esl"/.test(body));
 yes('it reads the flag through Checks.FlaggedLight and skips an unreadable file',
     body.indexOf('Checks.FlaggedLight(m.filename)') >= 0 && body.indexOf('here != null') >= 0);
