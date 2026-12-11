@@ -393,6 +393,12 @@ HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
 HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
 HARMUGSTAHL_CHEST_LIGHT = ('skyrim.esm', 0x0668F2)  # DefaultCandleLight01_Desat
 HARMUGSTAHL_CHEST_LIGHT_ID = 0xFF0
+FOLGUNTHUR = ('skyrim.esm', 0x015280)
+DAYNAS_BODY = ('skyrim.esm', 0x0861A1)
+DAYNAS_BASE = ('skyrim.esm', 0x04CEDF)
+IVORY_CLAW = ('skyrim.esm', 0x0AB7BB)
+IVORY_CLAW_SOURCE_BASE = 0xFF1
+IVORY_CLAW_SOURCE_REF = 0xFF2
 WINDHELM_THRONE = ('skyrim.esm', 0x10F636)
 WINDHELM_THRONE_REF = ('skyrim.esm', 0x094124)
 YSGRAMOR_TOMB = ('skyrim.esm', 0x015254)
@@ -2102,12 +2108,46 @@ def harmugstahl_light_ref(base, pos):
                             (b'DATA', struct.pack('<6f', *pos, 0, 0, 0))])
 
 
+def ivory_claw_source(plugins, win):
+    body = win.get((b'ACHR', DAYNAS_BODY))
+    cell = win.get((b'CELL', FOLGUNTHUR))
+    claw = win.get((b'MISC', IVORY_CLAW))
+    # Daynas's authored placement supplies coordinates only. The final actor
+    # policy can hide him without hiding the separate claw reference.
+    if not body or not cell or not claw or body.flags & DELETED or not body.flags & 0x200:
+        raise SystemExit('STOP. The original Folgunthur claw placement is missing. Nothing was written.')
+    source = plugins[body.pi]
+    fields = dict(subrecords(source.data(body)))
+    if (not body.ctx[1] or source.gid(body.ctx[1]) != FOLGUNTHUR or
+            source.gid(struct.unpack('<I', fields[b'NAME'])[0]) != DAYNAS_BASE):
+        raise SystemExit('STOP. Daynas Valen’s body has moved. Nothing was written.')
+    x, y, z, _, _, yaw = struct.unpack('<6f', fields[b'DATA'])
+    # On the same ledge as Daynas and offset from the claw pedestal.
+    position = (x - 12, y - 8, z + 5, 0, 0, yaw)
+    return cell, position, claw
+
+
+def ivory_claw_source_base(plugins, claw):
+    fields = dict(subrecords(plugins[claw.pi].data(claw)))
+    return pack_subrecords([(b'EDID', b'ThornswoodTakeIvoryClaw\0'),
+                            (b'OBND', fields[b'OBND']),
+                            (b'FULL', b'Ivory Dragon Claw\0'),
+                            (b'MODL', fields[b'MODL']),
+                            (b'RNAM', b'Take\0')])
+
+
+def ivory_claw_source_ref(base, position):
+    return pack_subrecords([(b'NAME', struct.pack('<I', base)),
+                            (b'DATA', struct.pack('<6f', *position))])
+
+
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
     win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN', b'LIGH'} | set(FLOOR_TYPES))
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
+    daynas_cell, daynas_source_pos, ivory_claw = ivory_claw_source(plugins, win)
     tables = {}
 
     def strings(src, kind):
@@ -2635,6 +2675,7 @@ def build(data_dir, tables_dir=None):
         cells[g] = e
     cells[HALL] = hall_cell
     cells[HARMUGSTAHL] = chest_light_cell
+    cells[FOLGUNTHUR] = daynas_cell
     floor_cells -= set(hold_cells)
     pick_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
@@ -2724,6 +2765,10 @@ def build(data_dir, tables_dir=None):
             out['new'].append((rn.own(ref_key_[1]), 0, hall_door_ref(row, base), hall_cell, HALL))
         candlelight = harmugstahl_light_ref(rn.gid(HARMUGSTAHL_CHEST_LIGHT), chest_light_pos)
         out['new'].append((rn.own(HARMUGSTAHL_CHEST_LIGHT_ID), 0, candlelight, chest_light_cell, HARMUGSTAHL))
+        daynas_base = rn.own(IVORY_CLAW_SOURCE_BASE)
+        out['acti'].append((daynas_base, 0, ivory_claw_source_base(plugins, ivory_claw), ivory_claw))
+        out['new'].append((rn.own(IVORY_CLAW_SOURCE_REF), 0, ivory_claw_source_ref(daynas_base, daynas_source_pos),
+                           daynas_cell, FOLGUNTHUR))
         for tag, row in color_overrides(colors, starting_spells, rieklings, plugins, rn, strings):
             out[tag.decode('ascii').lower()].append(row)
         for e, pairs, what in foods:
@@ -3077,6 +3122,12 @@ def build(data_dir, tables_dir=None):
         'ref': '%x:%s' % (HARMUGSTAHL_CHEST_LIGHT_ID, PLUGIN),
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
         'pos': list(chest_light_pos),
+    }
+    manifest['folgunthurIvoryClaw'] = {
+        'base': '%x:%s' % (IVORY_CLAW_SOURCE_BASE, PLUGIN),
+        'ref': '%x:%s' % (IVORY_CLAW_SOURCE_REF, PLUGIN),
+        'positionSource': desc_of(DAYNAS_BODY, canon),
+        'pos': list(daynas_source_pos),
     }
     manifest['removedRaceSpells'] = {desc_of(race, canon): sorted(desc_of(spell, canon) for spell in dropped)
                                      for race, dropped in starting_spells.items()}
@@ -3696,7 +3747,7 @@ def verify(data_dir, plugin_bytes, manifest):
     if not last.hflags & LIGHT:
         return ['the plugin is not flagged light']
     source_plugins = plugins
-    source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL', b'FURN', b'LIGH'})
+    source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL', b'FURN', b'LIGH', b'MISC'})
     plugins = plugins + [last]
     win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -3727,6 +3778,15 @@ def verify(data_dir, plugin_bytes, manifest):
     if manifest.get('hallDoors') != hall_doors:
         fails.append('the Creation Hall door manifest differs from the town plan')
     _, chest_light_pos = harmugstahl_chest_light(source_win, source_plugins)
+    _, daynas_source_pos, claw = ivory_claw_source(source_plugins, source_win)
+    clue_base = win.get((b'ACTI', (PLUGIN.lower(), IVORY_CLAW_SOURCE_BASE)))
+    clue = win.get((b'REFR', (PLUGIN.lower(), IVORY_CLAW_SOURCE_REF)))
+    if (not clue_base or clue_base.pi != last.index or clue_base.flags or
+            last.data(clue_base) != ivory_claw_source_base(source_plugins, claw) or
+            not clue or clue.pi != last.index or clue.flags or not clue.ctx[1] or
+            last.gid(clue.ctx[1]) != FOLGUNTHUR or clue.ctx[2] != 9 or
+            last.data(clue) != ivory_claw_source_ref(clue_base.fid, daynas_source_pos)):
+        fails.append('the Ivory Claw pickup must stand independently at the original Folgunthur ledge')
     light = win.get((b'REFR', (PLUGIN.lower(), HARMUGSTAHL_CHEST_LIGHT_ID)))
     if (not light or light.pi != last.index or light.flags or not light.ctx[1] or
             last.gid(light.ctx[1]) != HARMUGSTAHL or light.ctx[2] != 9):

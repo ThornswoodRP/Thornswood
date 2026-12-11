@@ -76,7 +76,7 @@ if (firstBlock && blocksLine) {
     firstBlock + '\nreturn globalThis.__thornswoodServerFirst;');
   const api = run(mp, idOf, BLOCKS, ORES, CHARGEN, function (n, f) { return f; }, function () { }, G,
     function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { });
-  const want = BLOCKS.map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xa57]);
+  const want = BLOCKS.map(idOf).filter(Boolean).concat([0x1001, 0x1002, 0xa57, 0xff1]);
   yes('S1 the list is every loaded chopping block, vein and hold door (' + (api && api.bases.length) + ')',
       !!api && api.bases.length === want.length && want.every(function (id) { return api.bases.indexOf(id) >= 0; }));
   yes('S1 and nothing from a plugin that is not loaded', !!api && api.bases.indexOf(0) < 0 && api.bases.indexOf(9) < 0);
