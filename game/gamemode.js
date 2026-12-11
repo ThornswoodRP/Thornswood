@@ -9847,6 +9847,8 @@ const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
   .map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
 const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
   .map(form => idOf(form + ':Skyrim.esm'));
+const FOLGUNTHUR_SHAFT_CONTROLS = ['85f8c', '85dd7', '85dd8', '85dd9'].map(form => idOf(form + ':Skyrim.esm'));
+const FOLGUNTHUR_BRIDGE_KEYHOLE = idOf('e6cd3:Skyrim.esm');
 
 (function serverFirstBases() {
   const ids = [];
@@ -9863,7 +9865,8 @@ const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
   add('ff1:Thornswood-Last.esp'); // The named Daynas search marker.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
-    references: FOLGUNTHUR_CATA_LEVERS.concat(YSGRAMOR_EXIT_CHAINS.filter(Boolean)) });
+    references: FOLGUNTHUR_CATA_LEVERS.concat(
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -33470,14 +33473,19 @@ module.exports = {
     return c;
   }
 
-  /* The storage this person holds, by its form by plugin. */
+  function isPublicDungeonStorage(cell) {
+    var loot = g.__thornswoodDungeonLoot;
+    return !!(loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0);
+  }
+
+  /* The storage this person can use as private storage, by its form by plugin. */
   function storageHeldBy(profileId) {
     var out = [];
     if (!profileId) { return out; }
     for (var d in storage) {
       if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
       var c = storageHolder(d);
-      if (c && c.by === profileId) { out.push(d); }
+      if (c && c.by === profileId && !isPublicDungeonStorage(c.cell)) { out.push(d); }
     }
     return out;
   }
@@ -33529,10 +33537,7 @@ module.exports = {
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
     }
-    var loot = g.__thornswoodDungeonLoot;
-    var tier = 0;
-    try { tier = (loot && typeof loot.tierOf === 'function') ? (Number(loot.tierOf(cell)) || 0) : 0; } catch (e) { tier = 0; }
-    if (tier > 0) {
+    if (isPublicDungeonStorage(cell)) {
       out.why = 'A chest in a dungeon fills again for whoever comes next, so it is nobody\'s storage.';
       return out;
     }
@@ -33678,7 +33683,15 @@ module.exports = {
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
-    var c = desc ? storageHolder(desc) : null;
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return ''; }
+    var cell = '';
+    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) {
+      plog('Could not read the current cell for storage ' + desc + ':', e);
+    }
+    // The current cell rules govern access even when a previous build let
+    // somebody claim this dungeon chest. Leave the saved claim alone.
+    if (isPublicDungeonStorage(cell || storage[desc].cell)) { return ''; }
+    var c = storageHolder(desc);
     if (!c) { return ''; }
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
@@ -37388,6 +37401,14 @@ module.exports = {
     var own = {};
     var ownV = fieldsOf(res, 'VMAD');
     if (ownV.length) { own = readVmad(res, ownV[0]); }
+    if (FOLGUNTHUR_SHAFT_CONTROLS.indexOf(refrId) > 0) {
+      var shaftPillar = own.defaultpuzzlepillarpullbarnofurn;
+      var shaftLink = fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
+      if (shaftPillar && shaftLink && globalOf(res, u32(shaftLink, 4)) === FOLGUNTHUR_SHAFT_CONTROLS[0]) {
+        return { kind: 'shaftPillar', props: shaftPillar, link: FOLGUNTHUR_SHAFT_CONTROLS[0], base: base };
+      }
+      return null;
+    }
     var onBase = {};
     var bres = base ? lookup(base) : null;
     if (bres) {
@@ -37445,6 +37466,89 @@ module.exports = {
     mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
       { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
   }
+
+  // The placed bridge at Daynas has a raised start pose. Its original
+  // OnLoad initializes that pose in Skyrim, but the multiplayer client
+  // blocks the vanilla script. Load the saved latch before putting it back.
+  var bridgeLatch = 'private.thornswoodFolgunthurBridge';
+  var bridgeRuntime = g.__thornswoodFolgunthurBridge || { initialized: false, moving: false };
+  g.__thornswoodFolgunthurBridge = bridgeRuntime;
+
+  function linkedWith(ref, keyword) {
+    var matches = fieldsOf(ref, 'XLKR').filter(data => data.length >= 8 && globalOf(ref, u32(data, 0)) === keyword);
+    return matches.length === 1 ? globalOf(ref, u32(matches[0], 4)) : 0;
+  }
+
+  function placementBase(ref) {
+    var name = ref && fieldsOf(ref, 'NAME')[0];
+    return name && name.length >= 4 ? globalOf(ref, u32(name, 0)) : 0;
+  }
+
+  function initializeFolgunthurBridge() {
+    if (bridgeRuntime.initialized) { return true; }
+    var pedestal = lookup(FOLGUNTHUR_BRIDGE_KEYHOLE);
+    var bridge = idOf('ab5a4:Skyrim.esm');
+    var initialLink = idOf('e6cd6:Skyrim.esm');
+    var claw = idOf('ab7bb:Skyrim.esm');
+    var vmad = pedestal && fieldsOf(pedestal, 'VMAD')[0];
+    var props = vmad && readVmad(pedestal, vmad).dunfolgunthurdragonkeyholeactivator;
+    if (!props || !claw || props.myclawobject !== claw ||
+        placementBase(pedestal) !== idOf('abaa5:Skyrim.esm') ||
+        !bridge || linkedWith(pedestal, props.mainactivationlink) !== bridge ||
+        placementBase(lookup(bridge)) !== idOf('42ec6:Skyrim.esm') ||
+        !initialLink || linkedWith(pedestal, props.initialactivationlink) !== initialLink ||
+        placementBase(lookup(initialLink)) !== idOf('79986:Skyrim.esm')) {
+      return false;
+    }
+    var savedLatch = mp.get(bridge, bridgeLatch);
+    if (savedLatch != null && typeof savedLatch !== 'boolean') {
+      throw new Error('The saved Folgunthur bridge latch is invalid');
+    }
+    var lowered = savedLatch === true;
+    // SkyMP reapplies the reference's latest named animation on stream-in.
+    // A late client is already lowered by default, so Lower is safe there too.
+    play(bridge, lowered ? 'Lower' : 'StartRaised');
+    Object.assign(bridgeRuntime, { initialized: true, bridge: bridge, initialLink: initialLink,
+      claw: claw, lowered: lowered });
+    return true;
+  }
+
+  function operateFolgunthurBridge(actorId, pedestalId) {
+    if (!withinResourceReach(actorId, pedestalId)) { return; }
+    if (!initializeFolgunthurBridge()) { return; }
+    if (bridgeRuntime.moving || bridgeRuntime.lowered) { return; }
+    if (!hasItem(actorId, bridgeRuntime.claw)) {
+      say(actorId, 'The pedestal takes the Ivory Dragon Claw.');
+      return;
+    }
+    bridgeRuntime.moving = true;
+    try {
+      var form = id => ({ type: 'form', desc: mp.getDescFromId(id) });
+      mp.callPapyrusFunction('method', 'ObjectReference', 'Activate', form(bridgeRuntime.initialLink),
+        [form(actorId), false]);
+      play(pedestalId, 'Trigger01');
+      setTimeout(() => {
+        try {
+          mp.set(bridgeRuntime.bridge, bridgeLatch, true);
+          bridgeRuntime.lowered = true;
+          play(bridgeRuntime.bridge, 'Lower');
+        } catch (error) {
+          // If animation failed after persisting the latch, reapply the
+          // saved state at the next interaction or gamemode load.
+          bridgeRuntime.initialized = false;
+          plog('Folgunthur bridge could not lower:', error);
+        } finally {
+          bridgeRuntime.moving = false;
+        }
+      }, 3000);
+    } catch (error) {
+      bridgeRuntime.moving = false;
+      throw error;
+    }
+  }
+
+  try { initializeFolgunthurBridge(); }
+  catch (error) { plog('Could not restore the Folgunthur bridge:', error); }
 
   // The Catacombs controller in Folgunthur toggles a different set of
   // portcullises with each press. It has no server Papyrus script.
@@ -37521,6 +37625,78 @@ module.exports = {
         plog('Ysgramor exit gate animation failed:', error);
       });
     }
+  }
+
+  var shaftPillarMoving = new Set();
+  var shaftLeverMoving = false;
+  var shaftRoom;
+
+  function resolveShaftRoom() {
+    var lever = FOLGUNTHUR_SHAFT_CONTROLS[0];
+    var shaftPillars = FOLGUNTHUR_SHAFT_CONTROLS.slice(1);
+    var record = lookup(lever);
+    var vmad = record && fieldsOf(record, 'VMAD')[0];
+    var props = vmad && readVmad(record, vmad).defaultpillarpuzzlepullbarnofurn;
+    var trapdoor = idOf('85ddc:Skyrim.esm');
+    var target = lookup(trapdoor);
+    var names = target ? fieldsOf(target, 'NAME') : [];
+    var base = names.length && names[0].length >= 4 ? lookup(globalOf(target, u32(names[0], 0))) : null;
+    if (!props || props.pillarcount !== shaftPillars.length || props.refactonsuccess01 !== trapdoor ||
+        props.puzzledooractivator !== trapdoor || !base || String(base.record.type) !== 'DOOR' ||
+        !shaftPillars.every(id => {
+          var p = pieceOf(id);
+          return p && p.kind === 'shaftPillar' && p.props.solvestate >= 1 && p.props.solvestate <= 3;
+        })) {
+      throw new Error('Folgunthur shaft controls do not match their placed room');
+    }
+    return { lever: lever, pillars: shaftPillars, trapdoor: trapdoor };
+  }
+
+  function playShaftControl(refrId, animation, event, finish) {
+    var completion;
+    try {
+      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+        { type: 'form', desc: mp.getDescFromId(refrId) }, [animation, event]);
+    } catch (error) {
+      finish();
+      throw error;
+    }
+    if (completion && typeof completion.then === 'function') {
+      completion.then(finish, error => {
+        finish();
+        plog('Folgunthur shaft control animation failed:', error);
+      });
+    } else {
+      finish();
+    }
+  }
+
+  function operateShaftControl(actorId, control) {
+    if (!withinResourceReach(actorId, control)) { return; }
+    if (!shaftRoom) { shaftRoom = resolveShaftRoom(); }
+    var room = shaftRoom;
+    if (control === room.lever) {
+      if (shaftLeverMoving || shaftPillarMoving.size) { return; }
+      var solved = room.pillars.every(id => right(id, pieceOf(id)));
+      if (solved) {
+        opened[room.lever] = !opened[room.lever];
+        mp.set(room.trapdoor, 'isOpen', opened[room.lever]);
+      }
+      shaftLeverMoving = true;
+      playShaftControl(control, 'Pull', 'Reset', () => { shaftLeverMoving = false; });
+      if (!solved) { say(actorId, 'The pillars do not stand right, and the shaft stays shut.'); }
+      return;
+    }
+    if (shaftPillarMoving.has(control)) { return; }
+    var piece = pieceOf(control);
+    var from = positionOf(control, piece);
+    at[control] = from === 3 ? 1 : from + 1;
+    if (opened[room.lever] && !right(control, piece)) {
+      mp.set(room.trapdoor, 'isOpen', false);
+      opened[room.lever] = false;
+    }
+    shaftPillarMoving.add(control);
+    playShaftControl(control, 'Trigger0' + from, 'Turned0' + from, () => { shaftPillarMoving.delete(control); });
   }
 
   /*
@@ -37666,6 +37842,14 @@ module.exports = {
     }
     if (refrId && YSGRAMOR_EXIT_CHAINS.includes(refrId)) {
       pullYsgramorExit(actorId, refrId);
+      return true;
+    }
+    if (refrId && FOLGUNTHUR_SHAFT_CONTROLS.includes(refrId)) {
+      operateShaftControl(actorId, refrId);
+      return true;
+    }
+    if (refrId && refrId === FOLGUNTHUR_BRIDGE_KEYHOLE) {
+      operateFolgunthurBridge(actorId, refrId);
       return true;
     }
     var piece = pieceOf(refrId);

@@ -68,13 +68,13 @@ const HOUSE = '133c6:Skyrim.esm';      // Breezehome, held by Alice
 const INN = '133c7:Skyrim.esm';        // the Sleeping Giant, held by nobody
 const DOOR = 'a1b2:Skyrim.esm';
 const STREET = '3c:Skyrim.esm';
-const CAVE = '1382e:skyrim.esm';       // a dungeon by the dungeon loot table's own row
+const CAVE = '15268:skyrim.esm';       // Haemar's Cavern now has a Tier 1 loot row.
 const CHEST_BASE = 'c0de:Skyrim.esm';
 const BARREL_BASE = 'c0df:Skyrim.esm';
 const ROCK_BASE = 'c0e0:Skyrim.esm';
 const INN_CHEST = 0x00101001;
 const HOUSE_CHEST = 0x00101002;
-const CAVE_CHEST = 0x00101003;
+const CAVE_CHEST = 0x0005183b;         // Treasure chest claimed on Dev before the tier was assigned.
 const SET_DOWN = 0xff000777;           // a chest the server set down
 const INN_BARREL = 0x00101004;
 const ROCK = 0x00101005;
@@ -206,6 +206,27 @@ function heard(s) { lines.push(s); return s; }
 const INN_DESC = INN_CHEST.toString(16) + ':Skyrim.esm';
 
 // ------------------------------------------------- A. the line at a chest, and what may be claimed
+const beforePublicTier = onDisk();
+const caveDesc = CAVE_CHEST.toString(16) + ':Skyrim.esm';
+const oldCaveClaim = { by: ALICE.pid, name: ALICE.name, at: T0, touched: T0, cell: CAVE, label: 'Storage in Haemar’s Cavern' };
+beforePublicTier.storage = { [caveDesc]: oldCaveClaim };
+fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify(beforePublicTier));
+W = makeBlock();
+yes('A0 a visitor can open the Cavern chest even when an old private claim is on disk', opened(BOB, CAVE_CHEST) === '');
+yes('A0 opening ignores the stale Cavern claim and leaves the saved row intact',
+    opened(ALICE, CAVE_CHEST) === '' && JSON.stringify(onDisk().storage[caveDesc]) === JSON.stringify(oldCaveClaim));
+yes('A0 the stale Cavern claim no longer takes a storage slot or appears on the property panel', W.storageOf(ALICE.pid).length === 0);
+
+const legacyCellUnknown = onDisk();
+legacyCellUnknown.storage[caveDesc].cell = '';
+fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify(legacyCellUnknown));
+W = makeBlock();
+yes('A0 the live Cavern cell is authoritative even when the saved claim has no cell', opened(BOB, CAVE_CHEST) === '');
+const restored = onDisk();
+delete restored.storage[caveDesc];
+fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify(restored));
+W = makeBlock();
+
 let l = lineFor(BOB, INN_CHEST);
 yes('A1 at a chest nobody holds in a building nobody holds, the line offers the claim (' + JSON.stringify(l) + ')',
     l.x === 'Claim this as your storage' && l.ref === INN_DESC);

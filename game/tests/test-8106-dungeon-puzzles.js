@@ -165,9 +165,10 @@ const PLAIN = 0x6a9e2, BAD = C(0x200401);
 ref(PLAIN, 0x21513);
 ref(BAD, 0xaa8ce, { vmad: vmad([{ name: 'defaultPuzzlePillarScript', props: [['initialState', 99, 1]] }]), link: LEVER });
 
-function box(reachable = true, waitForLever) {
+function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
   const calls = [], said = [], logs = [], sets = [];
   const packs = {};
+  const timers = [];
   const mp = {
     lookupEspmRecordById(id) {
       const r = records[id >>> 0];
@@ -190,20 +191,27 @@ function box(reachable = true, waitForLever) {
         return '22c001:Thornswood-Content.esp';
       }
       if (key === 'pos') { return [5002, -902, -753]; }
+      if (key === 'private.thornswoodFolgunthurBridge') { return saved[id]; }
       return undefined;
     },
-    set(id, key, v) { sets.push({ id, key, v }); },
+    set(id, key, v) {
+      sets.push({ id, key, v });
+      if (key === 'private.thornswoodFolgunthurBridge') saved[id] = v;
+    },
     getNeighborsByPosition(cell, pos) {
       if (cell === 'd74:Skyrim.esm') { return [BAR, TRAPDOOR].concat(TP); }
       if (cell === 'a5a71:Skyrim.esm') { return [GEIRMUND_LEVER, GEIRMUND_GATE, ...GEIRMUND_PILLARS.map(([refId]) => refId)]; }
       return [LEVER, P1, P2, P3, GATE, DART, BAD, PLAIN, 0xff000123];
     }
   };
-  const g = {};
-  new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS', 'YSGRAMOR_EXIT_CHAINS', 'idOf', BLOCK)(
+  const g = existingGlobal;
+  new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
+    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'idOf', 'setTimeout', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
-    [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd], desc => parseInt(desc, 16));
-  return { g, calls, said, logs, sets, packs, P: g.__thornswoodPuzzles };
+    [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3,
+    desc => parseInt(desc, 16), (f, ms) => timers.push({f, ms}));
+  return { g, calls, said, logs, sets, packs, timers, P: g.__thornswoodPuzzles };
 }
 const A = 0xff000001, B = 0xff000002;
 function anims(calls, id) {
@@ -375,6 +383,102 @@ function anims(calls, id) {
     yes('both published activation parent links are required', bad.calls.length === 0 && /activation parents/.test(error.message));
   }
   records[exit].fields.push(wrong);
+}
+
+// The persistent chain beyond Folgunthur's two rotating doors opens a shaft.
+{
+  const lever = 0x85f8c, pieces = [0x85dd7, 0x85dd8, 0x85dd9], trapdoor = 0x85ddc;
+  const placement = 'defaultPillarPuzzlePullBarNoFurn';
+  base(0xf13b4, 'ACTI');
+  base(0xf13b5, 'ACTI');
+  ref(lever, 0xf13b4, { vmad: vmad([{ name: placement, props: [
+    ['pillarCount', 3, 3], ['refActOnSuccess01', 1, trapdoor], ['puzzleDoorActivator', 1, trapdoor]
+  ] }]) });
+  [[1, 1], [2, 3], [3, 2]].forEach(([start, goal], i) => {
+    ref(pieces[i], 0xf13b5, { link: lever, vmad: vmad([{
+      name: 'defaultPuzzlePillarPullBarNoFurn', props: [['initialState', 3, start], ['solveState', 3, goal]]
+    }]) });
+  });
+  ref(trapdoor, 0x68930);
+  const w = box();
+  yes('the lower Folgunthur chain leaves the shaft closed with unsolved pillars',
+    w.P.pressed(A, lever) && !w.sets.length && w.said.some(row => row.id === A && /do not stand right/.test(row.line)));
+  w.P.pressed(A, pieces[1]);
+  w.P.pressed(B, pieces[2]);
+  w.P.pressed(A, pieces[2]);
+  yes('the lower Folgunthur pillars use their placed starting angles before wrapping',
+    w.P.positionOf(pieces[1], w.P.pieceOf(pieces[1])) === 3 &&
+    w.P.positionOf(pieces[2], w.P.pieceOf(pieces[2])) === 2);
+  yes('a second player can open the same solved shaft trapdoor', w.P.pressed(B, lever) &&
+    w.sets.some(s => s.id === trapdoor && s.key === 'isOpen' && s.v === true) &&
+    w.calls.some(c => c.fn === 'PlayAnimationAndWait' && c.self === '85f8c:Skyrim.esm' && c.args.join() === 'Pull,Reset'));
+  yes('turning a correct pillar can close the open shaft again', w.P.pressed(A, pieces[0]) &&
+    w.sets.at(-1)?.id === trapdoor && w.sets.at(-1)?.v === false);
+  const far = box(false);
+  yes('a distant player cannot change a Folgunthur shaft pillar', far.P.pressed(A, pieces[0]) && !far.calls.length);
+  let finish;
+  const moving = box(true, { then: complete => { finish = complete; } });
+  moving.P.pressed(A, pieces[1]);
+  yes('a moving shaft pillar cannot turn twice or let the chain read a mid-turn position',
+    moving.P.pressed(B, pieces[1]) && moving.P.pressed(B, lever) && moving.calls.length === 1);
+  finish();
+  yes('another player can turn a shaft pillar when it finishes',
+    moving.P.pressed(B, pieces[1]) && moving.calls.length === 2);
+}
+
+{
+  const keyhole = 0xe6cd3, link = 0xe6cd6, bridge = 0xab5a4, claw = 0xab7bb;
+  base(0xabaa5, 'ACTI');
+  base(0x79986, 'ACTI');
+  base(0x42ec6, 'ACTI', [{ name: 'default2StateActivator', props: [
+    ['openAnim', 2, 'raise'], ['startOpenAnim', 2, 'startRaised'], ['closeAnim', 2, 'lower']
+  ] }]);
+  ref(keyhole, 0xabaa5, { vmad: vmad([{ name: 'dunFolgunthurDragonKeyholeActivator', props: [
+    ['myClawObject', 1, claw], ['MainActivationLink', 1, 0x5d5e7], ['InitialActivationLink', 1, 0x5d5e6]
+  ] }]) });
+  records[keyhole].fields.push(field('XLKR', u32(0x5d5e7).concat(u32(bridge))),
+    field('XLKR', u32(0x5d5e6).concat(u32(link))));
+  ref(0xad647, 0xabaa5);
+  ref(link, 0x79986);
+  ref(bridge, 0x42ec6, { vmad: vmad([{ name: 'default2StateActivator', props: [['isOpen', 5, true]] }]) });
+
+  const saved = {};
+  const w = box(true, undefined, saved);
+  yes('the bridge starts raised before any character touches the keyhole', anims(w.calls, bridge).join() === 'StartRaised');
+  yes('the original claw is required at the bridge keyhole', w.P.pressed(A, keyhole) && w.timers.length === 0 &&
+    w.said.some(({line}) => /Ivory Dragon Claw/.test(line)));
+  yes('other exact placements of the same keyhole base are left alone', !w.P.pressed(A, 0xad647));
+  const far = box(false);
+  far.packs[A] = [{baseId: claw, count: 1}];
+  yes('a distant character cannot use the pedestal even with the claw', far.P.pressed(A, keyhole) && far.timers.length === 0);
+  w.packs[A] = [{baseId: claw, count: 1}];
+  w.packs[B] = [{baseId: claw, count: 1}];
+  yes('the claw first activates its authored linker and animates the pedestal', w.P.pressed(A, keyhole) &&
+    w.calls.some(call => call.fn === 'Activate' && call.self === 'e6cd6:Skyrim.esm') &&
+    anims(w.calls, keyhole).join() === 'Trigger01' && w.timers.length === 1 && w.timers[0]?.ms === 3000 &&
+    anims(w.calls, bridge).join() === 'StartRaised');
+  const reloadMoving = box(true, undefined, saved, w.g);
+  reloadMoving.packs[B] = w.packs[B];
+  yes('a reload preserves the pending pedestal transition against another press', reloadMoving.P.pressed(B, keyhole) &&
+    reloadMoving.timers.length === 0 && anims(reloadMoving.calls, bridge).length === 0);
+  if (w.timers[0]) w.timers[0].f();
+  yes('the server latches the bridge down for everyone, without spending the claw',
+    anims(w.calls, bridge).join() === 'StartRaised,Lower' && saved[bridge] === true && w.packs[A][0].count === 1);
+  const reloadLowered = box(true, undefined, saved, w.g);
+  yes('a hot reload never raises an already lowered bridge', anims(reloadLowered.calls, bridge).length === 0);
+  const restart = box(true, undefined, JSON.parse(JSON.stringify(saved)));
+  yes('a cold restart restores a previously lowered bridge without raising it', anims(restart.calls, bridge).join() === 'Lower');
+  restart.packs[B] = w.packs[B];
+  yes('another character cannot reset or retrigger the lowered bridge', restart.P.pressed(B, keyhole) && restart.timers.length === 0);
+  const unreadable = box(true, undefined, { [bridge]: 'broken' });
+  yes('an invalid saved latch is never interpreted as a raised bridge',
+    anims(unreadable.calls, bridge).length === 0 && unreadable.logs.some(line => /saved.*latch/.test(line)));
+  const authoredLink = records[keyhole].fields.pop();
+  const malformed = box();
+  malformed.packs[A] = w.packs[A];
+  yes('changed authored links fail closed without touching another reference', malformed.P.pressed(A, keyhole) &&
+    malformed.calls.length === 0 && malformed.timers.length === 0);
+  records[keyhole].fields.push(authoredLink);
 }
 
 // ===================================================================== B
