@@ -11967,11 +11967,19 @@
           log('tree: the game had no number for', name + ', leaving it alone');
           continue;
         }
-        const natural = (rec && base === rec.total) ? base - rec.add : base;
+        /* The game keeps an actor value as a 32 bit float (#8572), so a
+           total like 78.45 reads back as 78.44999694824219. Compared exactly,
+           our own fractional change looked like somebody else's and was
+           counted into the natural value, and restoration strain grew on
+           every pass and stayed after it ended. So the readback is ours when
+           it is the float our total became, and the natural value is the one
+           this record kept, not the readback less what we added. */
+        const ours = rec && Math.fround(base) === Math.fround(rec.total);
+        const natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
         const want = natural + add;
-        if (want !== base) { pc.setActorValue(name, want); }
+        if (Math.fround(want) !== Math.fround(base)) { pc.setActorValue(name, want); }
         if (add) {
-          mine[key] = { name: name, add: add, total: want };
+          mine[key] = { name: name, add: add, total: want, natural: natural };
           said.push(name + ' ' + (add > 0 ? '+' : '') + add + ' (' + want + ')');
         }
       } catch (e) {

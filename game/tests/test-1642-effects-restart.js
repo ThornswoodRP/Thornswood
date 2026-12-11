@@ -426,6 +426,52 @@ delete srv.ctx.__thornswoodChargen;
   delete srv.M.state.on[R];
 }
 
+// ------------------------- G. a game that keeps values as 32 bit floats --
+/*
+  #8572: magicka stayed empty after restoration strain. The game stores an
+  actor value as a float, so a fractional strain total reads back a hair off
+  what was set, and the hand once took its own change for the natural value
+  and added the strain again on every pass. This character rounds what it is
+  given the way the game does.
+*/
+{
+  const base = { restorationmod: 0, speedmult: 100 };
+  const pc = {
+    getBaseActorValue: function (name) { const k = String(name).toLowerCase(); return k in base ? base[k] : 0; },
+    setActorValue: function (name, v) { base[String(name).toLowerCase()] = Math.fround(v); }
+  };
+  let update = null;
+  const hand = {
+    console: { log: function () { } }, T: { js: function () { } }, log: function () { },
+    guard: function (name, fn) { return fn; },
+    sp: { on: function (ev, fn) { if (ev === 'update') { update = fn; } }, Game: { getPlayer: function () { return pc; } } }
+  };
+  hand.globalThis = hand;
+  hand.__thornswoodInWorld = true;
+  vm.createContext(hand);
+  vm.runInContext(TREE, hand, { filename: 'thornswood-front.js tree apply' });
+  function send(map) { hand.treeFromMap(JSON.stringify(map)); update(); }
+  function near(a, b) { return Math.abs(a - b) < 1e-3; }
+  const steps = [-21.55, -47.21, -77.31, -112.55];
+  let ok = true;
+  for (let i = 0; i < steps.length; i++) {
+    send({ RestorationMod: steps[i], speedMult: 4 });
+    if (!near(base.restorationmod, steps[i]) || !near(base.speedmult, 104)) { ok = false; }
+    // The same view again, and a view that only moves another value.
+    send({ RestorationMod: steps[i], speedMult: 5 });
+    if (!near(base.restorationmod, steps[i]) || !near(base.speedmult, 105)) { ok = false; }
+  }
+  yes('G1 each rising strain total lands on the character as sent, not added to the last (' + base.restorationmod + ')', ok);
+  send({ speedMult: 5 });
+  yes('G2 the strain ends and restoration is back to its natural value (' + base.restorationmod + ')',
+    near(base.restorationmod, 0));
+  base.restorationmod = Math.fround(12.7);
+  send({ RestorationMod: -21.55, speedMult: 5 });
+  send({ speedMult: 5 });
+  yes('G3 a value the game moved itself is still the natural one under a fractional strain (' + base.restorationmod + ')',
+    near(base.restorationmod, 12.7));
+}
+
 // ------------------------------------------------------------ the wiring --
 {
   const at = FIRST_SIGHT.indexOf('c.arrival(actorId)');
