@@ -695,9 +695,33 @@
     return Object.assign({}, effects, { speedMult: (effects.speedMult || 0) + SKIRMISH_SPEED });
   }
 
+  /*
+    And a Raven Rock shrine blessing while it lasts (#8580): Azura's magic
+    resistance, Boethiah's one-handed damage or Mephala's poison resistance,
+    from shrineBlessingEffects in the scripted activators block. Folded in
+    last for the same reason as the rest: the client sets each value to the
+    one total it is sent. One blessing is stored at a time, so these never
+    stack with each other or with a Divine blessing.
+  */
+  function withShrine(actorId, base) {
+    if (!actorId || typeof shrineBlessingEffects !== 'function') { return base; }
+    var add = null;
+    try { add = shrineBlessingEffects(actorId); } catch (e) { return base; }
+    if (!add) { return base; }
+    var out = {};
+    for (var k in base) {
+      if (Object.prototype.hasOwnProperty.call(base, k)) { out[k] = base[k]; }
+    }
+    for (var av in add) {
+      if (!Object.prototype.hasOwnProperty.call(add, av)) { continue; }
+      out[av] = (Object.prototype.hasOwnProperty.call(out, av) ? out[av] : 0) + add[av];
+    }
+    return out;
+  }
+
   function effectsOf(actorId) {
-    return withSkirmish(actorId,
-      withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId)))))));
+    return withShrine(actorId, withSkirmish(actorId,
+      withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId))))))));
   }
 
   function skirmishTick(online, now) {
@@ -874,7 +898,7 @@
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
     // And restoration strain while it lasts (#1387): see withCollege.
-    view.effects = withSkirmish(actorId, withCollege(actorId, view.effects));
+    view.effects = withShrine(actorId, withSkirmish(actorId, withCollege(actorId, view.effects)));
     /*
       The recipe book, and only in the world. Creation is about choosing who
       you are, and a page counting what a half you have not picked yet could

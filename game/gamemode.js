@@ -7556,9 +7556,25 @@ const SHRINES = {
   '100780:Skyrim.esm': { spell: 'fb99a:Skyrim.esm', who: 'Talos' },
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
   '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
+  /*
+    THE RAVEN ROCK TEMPLE SHRINES (#8580), Patrick's decision of 10 December:
+    Azura 5% magic resistance, Boethiah 5% one-handed damage, Mephala 5%
+    poison resistance, each for 30 real minutes. They carry no spell. Their
+    original Dragonborn altar scripts are never run (the press is answered
+    here and stops), so Mephala's merchant price blessing never applies and
+    the merchant ledgers keep setting every price. The numbers ride the same
+    effects map as the skill tree (shrineBlessingEffects below), so taking
+    another shrine's blessing or letting this one run out takes them off.
+    OneHandedPowerMod is the engine's name for the value Fortify One-handed
+    raises, "one-handed weapons do X% more damage".
+  */
+  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000 },
+  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000 },
+  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000 },
 };
 
-const SHRINE_SPELLS = new Set(Object.values(SHRINES).map(shrine => shrine.spell.toLowerCase()));
+const SHRINE_SPELLS = new Set(Object.values(SHRINES)
+  .filter(shrine => shrine.spell).map(shrine => shrine.spell.toLowerCase()));
 const SHRINE_BLESSING_PROPERTY = 'thornswoodShrineBlessing';
 const SHRINE_BLESSING_MS = 8 * 60 * 60 * 1000;
 
@@ -7566,11 +7582,42 @@ function isShrineSpell(desc) {
   return SHRINE_SPELLS.has(String(desc).toLowerCase());
 }
 
+/** The shrine whose numbers a stored blessing carries, or null. */
+function effectShrineOf(blessing) {
+  if (!blessing || typeof blessing.shrine !== 'string') return null;
+  const shrine = SHRINES[blessing.shrine];
+  return shrine && shrine.effects ? shrine : null;
+}
+
+/** What an active Raven Rock blessing adds to the effects map; {} otherwise. */
+function shrineBlessingEffects(actorId) {
+  let blessing = null;
+  try { blessing = mp.get(actorId, SHRINE_BLESSING_PROPERTY); } catch (e) { return {}; }
+  const shrine = effectShrineOf(blessing);
+  if (!shrine || !(blessing.until > Date.now())) return {};
+  return Object.assign({}, shrine.effects);
+}
+
+/** Redraws the character's effects map the moment a timed blessing ends. */
+function redrawShrineBlessingAt(actorId, until) {
+  const wait = until - Date.now();
+  if (!(wait > 0)) return;
+  setTimeout(function () {
+    const ch = globalThis.__thornswoodCharacter;
+    if (!ch || !ch.writeState || !ch.stateOf) return;
+    try { ch.writeState(actorId, ch.stateOf(actorId), true); }
+    catch (e) { log('shrine: could not take an ended blessing off', actorId, '-', e); }
+  }, wait + 50);
+}
+
 function restoreShrineBlessing(actorId) {
   const blessing = mp.get(actorId, SHRINE_BLESSING_PROPERTY);
-  if (!blessing || !isShrineSpell(blessing.spell) || !(blessing.until > Date.now())) {
+  const known = blessing && (isShrineSpell(blessing.spell) || effectShrineOf(blessing));
+  if (!known || !(blessing.until > Date.now())) {
     mp.set(actorId, SHRINE_BLESSING_PROPERTY, { spell: '', until: 0 });
+    return;
   }
+  if (effectShrineOf(blessing)) redrawShrineBlessingAt(actorId, blessing.until);
 }
 
 function updateShrineBlessing(ctx, formOf) {
@@ -7875,12 +7922,24 @@ function bless(actorId, refrId, baseDesc) {
   if (!shrine) return null;
   // The reach first (#4795): a blessing is taken at the shrine.
   if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
+  const until = Date.now() + (shrine.ms || SHRINE_BLESSING_MS);
   try {
-    mp.set(actorId, SHRINE_BLESSING_PROPERTY, { spell: shrine.spell, until: Date.now() + SHRINE_BLESSING_MS });
+    // One record, so a new blessing always replaces the old one (#8580).
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, shrine.effects
+      ? { spell: '', shrine: baseDesc, until: until }
+      : { spell: shrine.spell, until: until });
   } catch (e) {
     log('shrine: could not record the blessing for', actorId, '-', e);
     return 'The shrine of ' + shrine.who + ' does not answer.';
   }
+  // The effects map is redrawn now, to add these numbers or take off the
+  // last shrine's, and again when a timed blessing runs out.
+  const ch = globalThis.__thornswoodCharacter;
+  if (ch && ch.writeState && ch.stateOf) {
+    try { ch.writeState(actorId, ch.stateOf(actorId), true); }
+    catch (e) { log('shrine: could not redraw the blessing for', actorId, '-', e); }
+  }
+  if (shrine.effects) redrawShrineBlessingAt(actorId, until);
   /*
     A SHRINE IN A TEMPLE IS ALSO THE TEMPLE RITE (#1383): it clears ordinary
     disease, sets a break and puts a crooked heal right, and the injury and
@@ -42802,9 +42861,33 @@ return module.exports;
     return Object.assign({}, effects, { speedMult: (effects.speedMult || 0) + SKIRMISH_SPEED });
   }
 
+  /*
+    And a Raven Rock shrine blessing while it lasts (#8580): Azura's magic
+    resistance, Boethiah's one-handed damage or Mephala's poison resistance,
+    from shrineBlessingEffects in the scripted activators block. Folded in
+    last for the same reason as the rest: the client sets each value to the
+    one total it is sent. One blessing is stored at a time, so these never
+    stack with each other or with a Divine blessing.
+  */
+  function withShrine(actorId, base) {
+    if (!actorId || typeof shrineBlessingEffects !== 'function') { return base; }
+    var add = null;
+    try { add = shrineBlessingEffects(actorId); } catch (e) { return base; }
+    if (!add) { return base; }
+    var out = {};
+    for (var k in base) {
+      if (Object.prototype.hasOwnProperty.call(base, k)) { out[k] = base[k]; }
+    }
+    for (var av in add) {
+      if (!Object.prototype.hasOwnProperty.call(add, av)) { continue; }
+      out[av] = (Object.prototype.hasOwnProperty.call(out, av) ? out[av] : 0) + add[av];
+    }
+    return out;
+  }
+
   function effectsOf(actorId) {
-    return withSkirmish(actorId,
-      withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId)))))));
+    return withShrine(actorId, withSkirmish(actorId,
+      withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId))))))));
   }
 
   function skirmishTick(online, now) {
@@ -42981,7 +43064,7 @@ return module.exports;
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
     // And restoration strain while it lasts (#1387): see withCollege.
-    view.effects = withSkirmish(actorId, withCollege(actorId, view.effects));
+    view.effects = withShrine(actorId, withSkirmish(actorId, withCollege(actorId, view.effects)));
     /*
       The recipe book, and only in the world. Creation is about choosing who
       you are, and a page counting what a half you have not picked yet could

@@ -782,5 +782,63 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   }
 }
 
+// ------------------------------- I. the Raven Rock shrine blessings (#8580) --
+{
+  const BLESS = between('function bless(actorId, refrId, baseDesc) {', '\n}\n');
+  const RESTORE = between('function restoreShrineBlessing(actorId) {', '\n}\n');
+  yes('I0: bless and restoreShrineBlessing are in the gamemode', !!BLESS && !!RESTORE);
+  if (BLESS && RESTORE) {
+    const bs = {};
+    const s8580 = server(bs);
+    s8580.ctx.withinResourceReach = function () { return true; };
+    vm.runInContext(RESTORE + '\n' + BLESS, s8580.ctx, { filename: 'shrine bless' });
+    const who = 0xff000201;
+    const saved = Object.keys(store);
+    // person() writes into the shared store, so this one is put in the shrine server's store.
+    bs[who] = { profileId: JSON.stringify(81), appearance: JSON.stringify({ name: 'P81' }),
+                worldOrCellDesc: JSON.stringify('whiterun:Skyrim.esm'), pos: JSON.stringify([0, 0, 0]) };
+    s8580.C.writeState(who, s8580.P.fresh());
+    const T0 = s8580.now();
+    const fx = function () { return s8580.C.effectsOf(who); };
+    const base = fx();
+    const RAVEN = { Azura: '3a484:Dragonborn.esm', Boethiah: '39e34:Dragonborn.esm', Mephala: '3a481:Dragonborn.esm' };
+    const blessing = function () { return s8580.mp.get(who, 'thornswoodShrineBlessing'); };
+    const plus = function (key) { return (Number(fx()[key]) || 0) - (Number(base[key]) || 0); };
+
+    const said = s8580.ctx.bless(who, 0xff0000aa, RAVEN.Azura);
+    yes('I1: Azura blesses with 5% magic resistance for 30 minutes and no spell (' + said + ')',
+        /You take the blessing of Azura\./.test(said) && plus('magicResist') === 5 &&
+        blessing().spell === '' && blessing().shrine === RAVEN.Azura && blessing().until === T0 + 30 * 60000);
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Boethiah);
+    yes('I2: Boethiah replaces Azura: 5% one-handed damage, magic resistance back to its own',
+        plus('OneHandedPowerMod') === 5 && plus('magicResist') === 0);
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Mephala);
+    yes('I3: Mephala replaces Boethiah with 5% poison resistance and no price change',
+        plus('poisonResist') === 5 && plus('OneHandedPowerMod') === 0 &&
+        !Object.keys(fx()).some(function (k) { return /price|barter|speech/i.test(k); }));
+    s8580.ctx.bless(who, 0xff0000aa, 'd9885:Skyrim.esm');   // Julianos's altar
+    yes('I4: a Divine blessing replaces Mephala, and only one blessing is kept',
+        plus('poisonResist') === 0 && blessing().spell === 'fb996:Skyrim.esm' && !blessing().shrine);
+
+    s8580.ctx.bless(who, 0xff0000aa, RAVEN.Azura);
+    s8580.at(T0 + 10 * 60000);
+    s8580.ctx.restoreShrineBlessing(who);
+    yes('I5: a reconnect inside the 30 minutes keeps the one blessing, not two',
+        blessing().shrine === RAVEN.Azura && plus('magicResist') === 5);
+    s8580.at(blessing().until + 100);
+    s8580.tick();
+    yes('I6: when the 30 minutes are up the magic resistance comes off', plus('magicResist') === 0);
+    s8580.ctx.restoreShrineBlessing(who);
+    yes('I7: a reconnect after it ran out clears the stored blessing',
+        blessing().shrine === undefined && blessing().until === 0);
+    yes('I8: the three shrines are answered by the server and none carries a spell',
+        Object.keys(RAVEN).every(function (k) {
+          const sh = s8580.ctx.SHRINES ? s8580.ctx.SHRINES[RAVEN[k]] : vm.runInContext('SHRINES', s8580.ctx)[RAVEN[k]];
+          return sh && sh.who === k && !sh.spell && sh.ms === 30 * 60000;
+        }));
+    yes('I9: the shared store was not touched', Object.keys(store).join() === saved.join());
+  }
+}
+
 done();
 }
