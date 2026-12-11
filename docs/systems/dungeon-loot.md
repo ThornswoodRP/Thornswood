@@ -209,8 +209,8 @@ runs the same way.
 
 Some single levers open a hidden way the same way, run by the server for
 everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
-the way out of Geirmund's Hall (#8607). Past its boss, the lever beside a
-cave wall opens that wall back to the entrance, and it stays open.
+the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
+between the boss and the entrance, opens that wall, and it stays open.
 
 ## Where this is
 
