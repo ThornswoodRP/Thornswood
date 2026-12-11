@@ -206,10 +206,10 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
   };
   const g = existingGlobal;
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
-    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'idOf', 'setTimeout', BLOCK)(
+    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'GEIRMUND_EXIT_LEVER', 'idOf', 'setTimeout', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
     [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
-    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3,
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, 0xa5df2,
     desc => parseInt(desc, 16), (f, ms) => timers.push({f, ms}));
   return { g, calls, said, logs, sets, packs, timers, P: g.__thornswoodPuzzles };
 }
@@ -383,6 +383,39 @@ function anims(calls, id) {
     yes('both published activation parent links are required', bad.calls.length === 0 && /activation parents/.test(error.message));
   }
   records[exit].fields.push(wrong);
+}
+
+// Geirmund's Hall's way out (#8607): its lever opens a secret cave door for everybody.
+{
+  const lever = 0xa5df2, door = 0xa5ada, leverBase = 0x21513, doorBase = 0x6fd4d;
+  base(doorBase, 'DOOR');
+  ref(lever, leverBase);
+  ref(door, doorBase);
+  records[door].fields.push(field('XAPR', u32(lever).concat(u32(0))));
+  const w = box();
+  const opens = (calls) => calls.filter(c => c.id === door && c.key === 'isOpen').map(c => c.v);
+  w.said.length = 0;
+  yes('G1 the Geirmund lever is the server\'s press', w.P.pressed(A, lever) === true);
+  yes('G1 it opens the secret door for everybody and pulls the lever down',
+    opens(w.sets).join() === 'true' && anims(w.calls, lever).join() === 'FullPull');
+  yes('G1 and tells the presser the way out is open',
+    w.said.length === 1 && w.said[0].id === A && /grinds open on the way out/.test(w.said[0].line));
+  w.P.pressed(B, lever);
+  yes('G2 a second pull pushes the lever back up and leaves the door open, so nobody is shut in',
+    opens(w.sets).join() === 'true,true' && anims(w.calls, lever).join() === 'FullPull,FullPush');
+  const distant = box(false);
+  yes('G3 out of reach, the lever does nothing', distant.P.pressed(A, lever) === true && distant.calls.length === 0 &&
+    !distant.sets.some(c => c.id === door));
+  const busy = box(true, new Promise(() => {}));
+  busy.P.pressed(A, lever); busy.P.pressed(B, lever);
+  yes('G4 while the lever moves another pull is ignored', anims(busy.calls, lever).join() === 'FullPull');
+  const link = records[door].fields.pop();
+  const bad = box();
+  let threw = '';
+  try { bad.P.pressed(A, lever); } catch (error) { threw = error.message; }
+  yes('G5 a door that no longer names the lever as its activate parent is not opened',
+    !bad.sets.some(c => c.id === door) && (threw === '' || /does not match its lever/.test(threw)));
+  records[door].fields.push(link);
 }
 
 // The persistent chain beyond Folgunthur's two rotating doors opens a shaft.
