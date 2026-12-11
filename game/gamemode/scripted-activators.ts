@@ -2442,14 +2442,6 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     and opens what the puzzle guards, so the press is its alone. Anything
     else answers false there and goes on down the chain.
   */
-  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
-    const quests = globalThis.__thornswoodQuests;
-    const inReach = () => withinResourceReach(casterRefrId, refrId);
-    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
-      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
-    }
-    return false;
-  }
   const puzzles = globalThis.__thornswoodPuzzles;
   if (puzzles && puzzles.pressed) {
     let piece = false;
@@ -2746,6 +2738,21 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     } catch (e) {
       log('the spoils rule threw, so the press goes on:', e);
     }
+  }
+
+  /*
+    THE IVORY DRAGON CLAW ON THE FOLGUNTHUR LEDGE (#8742). A quest press,
+    so it comes after the spoils block like the rest of the quest presses
+    (test-502-jail-rules.js, K6). The pedestal is no container, so the
+    spoils block has nothing to do with it.
+  */
+  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
+    const quests = globalThis.__thornswoodQuests;
+    const inReach = () => withinResourceReach(casterRefrId, refrId);
+    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
+      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
+    }
+    return false;
   }
 
   try {
