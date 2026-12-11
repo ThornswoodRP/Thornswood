@@ -2386,8 +2386,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if (refrId === idOf('ff2:Thornswood-Last.esp')) {
     const quests = globalThis.__thornswoodQuests;
     const inReach = () => withinResourceReach(casterRefrId, refrId);
-    if (inReach() && quests && typeof quests.searchDaynas === 'function') {
-      say(casterRefrId, quests.searchDaynas(casterRefrId, inReach));
+    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
+      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
     }
     return false;
   }
@@ -2984,7 +2984,7 @@ const FOLGUNTHUR_BRIDGE_KEYHOLE = idOf('e6cd3:Skyrim.esm');
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
-  add('ff1:Thornswood-Last.esp'); // The named Daynas search marker.
+  add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
       YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE).filter(Boolean) });

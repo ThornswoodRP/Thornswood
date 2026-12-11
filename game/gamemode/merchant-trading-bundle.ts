@@ -2029,8 +2029,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered from
-  Daynas Valen. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered in
+  Folgunthur. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a

@@ -9265,8 +9265,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   if (refrId === idOf('ff2:Thornswood-Last.esp')) {
     const quests = globalThis.__thornswoodQuests;
     const inReach = () => withinResourceReach(casterRefrId, refrId);
-    if (inReach() && quests && typeof quests.searchDaynas === 'function') {
-      say(casterRefrId, quests.searchDaynas(casterRefrId, inReach));
+    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
+      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
     }
     return false;
   }
@@ -9863,7 +9863,7 @@ const FOLGUNTHUR_BRIDGE_KEYHOLE = idOf('e6cd3:Skyrim.esm');
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
-  add('ff1:Thornswood-Last.esp'); // The named Daynas search marker.
+  add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
       YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE).filter(Boolean) });
@@ -78931,8 +78931,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered from
-  Daynas Valen. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered in
+  Folgunthur. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a
@@ -82076,22 +82076,22 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function searchDaynas(actor, stillInReach) {
+    function takeIvoryClaw(actor, stillInReach) {
       var held = questsOf(actor);
       var claw = 'ab7bb:Skyrim.esm';
-      if (!held) { return 'You cannot search Daynas right now. Try again in a moment.'; }
+      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
       if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
         return 'You have already recovered the Ivory Dragon Claw.';
       }
       if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
-        return 'You are too far away to search Daynas.';
+        return 'You are too far away to take the claw.';
       }
       held.folgunthurIvoryClaw = true;
       held.admission = stillInReach;
       if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
         return 'You cannot take the claw right now. Try again in a moment.';
       }
-      return 'You recover the Ivory Dragon Claw from Daynas Valen.';
+      return 'You recover the Ivory Dragon Claw.';
     }
 
     function onActivate(actor, refrId, baseDesc, allowStorage) {
@@ -82110,7 +82110,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, searchDaynas: searchDaynas, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }

@@ -144,20 +144,22 @@ const daynasClue = manifest.folgunthurIvoryClaw;
 if (daynasClue) {
   ownExpected.push('ACTI:' + fidOf(daynasClue.base), 'REFR:' + fidOf(daynasClue.ref));
 }
-yesR('P8 the plugin owns exactly the measured seams, hall doors, chest light and Daynas search marker', () =>
+yesR('P8 the plugin owns exactly the measured seams, hall doors, chest light and Ivory Claw pickup', () =>
   JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
-yesR('the Ivory Dragon Claw can be recovered at Daynas’s body without starting the quest', () => {
-  if (!daynasClue || daynasClue.body !== '861a1:Skyrim.esm') return false;
+yesR('the Ivory Dragon Claw stands on its original ledge independently of the actor or quest', () => {
+  if (!daynasClue || daynasClue.positionSource !== '861a1:Skyrim.esm') return false;
   const base = recs['ACTI:' + fidOf(daynasClue.base)];
   const ref = recs['REFR:' + fidOf(daynasClue.ref)];
   if (!base || !ref || base.flags || ref.flags) return false;
   const fields = Object.fromEntries(base.subs.map(({t, b}) => [t, b]));
   const placed = Object.fromEntries(ref.subs.map(({t, b}) => [t, b]));
-  return !fields.VMAD && fields.RNAM?.toString('latin1') === 'Search\0' &&
+  return !fields.VMAD && !placed.XESP && !placed.VMAD &&
+    fields.FULL?.toString('latin1') === 'Ivory Dragon Claw\0' &&
+    fields.RNAM?.toString('latin1') === 'Take\0' &&
     fields.MODL?.toString('latin1') === 'Clutter\\Ruins\\RuinsDragonClawIvory.nif\0' &&
     placed.NAME?.readUInt32LE(0) === fidOf(daynasClue.base) &&
     [5929.91357421875, 9054.873046875, 830.3544921875].every((value, i) =>
-      placed.DATA?.readFloatLE(i * 4) === value);
+      placed.DATA?.readFloatLE(i * 4) === value && daynasClue.pos[i] === value);
 });
 
 // #7468. The Palace of the Kings throne keeps its model and sitting markers.

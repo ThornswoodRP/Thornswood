@@ -2089,8 +2089,10 @@ def ivory_claw_source(plugins, win):
     body = win.get((b'ACHR', DAYNAS_BODY))
     cell = win.get((b'CELL', FOLGUNTHUR))
     claw = win.get((b'MISC', IVORY_CLAW))
-    if not body or not cell or not claw or body.flags & (DISABLED | DELETED) or not body.flags & 0x200:
-        raise SystemExit('STOP. The Ivory Claw needs Daynas Valen’s body in Folgunthur. Nothing was written.')
+    # Daynas's authored placement supplies coordinates only. The final actor
+    # policy can hide him without hiding the separate claw reference.
+    if not body or not cell or not claw or body.flags & DELETED or not body.flags & 0x200:
+        raise SystemExit('STOP. The original Folgunthur claw placement is missing. Nothing was written.')
     source = plugins[body.pi]
     fields = dict(subrecords(source.data(body)))
     if (not body.ctx[1] or source.gid(body.ctx[1]) != FOLGUNTHUR or
@@ -2104,11 +2106,11 @@ def ivory_claw_source(plugins, win):
 
 def ivory_claw_source_base(plugins, claw):
     fields = dict(subrecords(plugins[claw.pi].data(claw)))
-    return pack_subrecords([(b'EDID', b'ThornswoodSearchDaynasValen\0'),
+    return pack_subrecords([(b'EDID', b'ThornswoodTakeIvoryClaw\0'),
                             (b'OBND', fields[b'OBND']),
-                            (b'FULL', b'Daynas Valen\0'),
+                            (b'FULL', b'Ivory Dragon Claw\0'),
                             (b'MODL', fields[b'MODL']),
-                            (b'RNAM', b'Search\0')])
+                            (b'RNAM', b'Take\0')])
 
 
 def ivory_claw_source_ref(base, position):
@@ -3094,7 +3096,7 @@ def build(data_dir, tables_dir=None):
     manifest['folgunthurIvoryClaw'] = {
         'base': '%x:%s' % (IVORY_CLAW_SOURCE_BASE, PLUGIN),
         'ref': '%x:%s' % (IVORY_CLAW_SOURCE_REF, PLUGIN),
-        'body': desc_of(DAYNAS_BODY, canon),
+        'positionSource': desc_of(DAYNAS_BODY, canon),
         'pos': list(daynas_source_pos),
     }
     manifest['removedRaceSpells'] = {desc_of(race, canon): sorted(desc_of(spell, canon) for spell in dropped)
@@ -3749,14 +3751,12 @@ def verify(data_dir, plugin_bytes, manifest):
     _, daynas_source_pos, claw = ivory_claw_source(source_plugins, source_win)
     clue_base = win.get((b'ACTI', (PLUGIN.lower(), IVORY_CLAW_SOURCE_BASE)))
     clue = win.get((b'REFR', (PLUGIN.lower(), IVORY_CLAW_SOURCE_REF)))
-    corpse = win.get((b'ACHR', DAYNAS_BODY))
     if (not clue_base or clue_base.pi != last.index or clue_base.flags or
             last.data(clue_base) != ivory_claw_source_base(source_plugins, claw) or
             not clue or clue.pi != last.index or clue.flags or not clue.ctx[1] or
             last.gid(clue.ctx[1]) != FOLGUNTHUR or clue.ctx[2] != 9 or
-            last.data(clue) != ivory_claw_source_ref(clue_base.fid, daynas_source_pos) or
-            not corpse or corpse.flags & (DISABLED | DELETED)):
-        fails.append('the Ivory Claw search marker must be at Daynas Valen’s preserved body')
+            last.data(clue) != ivory_claw_source_ref(clue_base.fid, daynas_source_pos)):
+        fails.append('the Ivory Claw pickup must stand independently at the original Folgunthur ledge')
     light = win.get((b'REFR', (PLUGIN.lower(), HARMUGSTAHL_CHEST_LIGHT_ID)))
     if (not light or light.pi != last.index or light.flags or not light.ctx[1] or
             last.gid(light.ctx[1]) != HARMUGSTAHL or light.ctx[2] != 9):

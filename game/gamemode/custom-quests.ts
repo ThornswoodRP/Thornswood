@@ -1014,22 +1014,22 @@
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function searchDaynas(actor, stillInReach) {
+    function takeIvoryClaw(actor, stillInReach) {
       var held = questsOf(actor);
       var claw = 'ab7bb:Skyrim.esm';
-      if (!held) { return 'You cannot search Daynas right now. Try again in a moment.'; }
+      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
       if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
         return 'You have already recovered the Ivory Dragon Claw.';
       }
       if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
-        return 'You are too far away to search Daynas.';
+        return 'You are too far away to take the claw.';
       }
       held.folgunthurIvoryClaw = true;
       held.admission = stillInReach;
       if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
         return 'You cannot take the claw right now. Try again in a moment.';
       }
-      return 'You recover the Ivory Dragon Claw from Daynas Valen.';
+      return 'You recover the Ivory Dragon Claw.';
     }
 
     function onActivate(actor, refrId, baseDesc, allowStorage) {
@@ -1048,7 +1048,7 @@
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, searchDaynas: searchDaynas, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }
