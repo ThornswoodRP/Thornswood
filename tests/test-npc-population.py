@@ -770,6 +770,32 @@ class AuthoredCorpsePolicyTests(unittest.TestCase):
 
         self.assertEqual(protected("remove-scenery"), {key(n) for n in (11, 12, 14, 15, 16)})
         self.assertEqual(protected("keep"), {key(n) for n in range(10, 17)})
+        self.assertEqual(protected("remove-all"), set())
+
+    def test_only_placed_corpse_models_are_removed(self):
+        last = load_module("last_body_models", "../mods/Build-LastPlugin.py")
+        policy = json.loads((ROOT / "game/data/last-plugin-policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(policy["corpses"]["action"], "remove-all")
+        models = [
+            (b"CONT", b"Clutter/Ruins/RuinsDeadDraugr06.nif"),
+            (b"STAT", b"clutter/burntcorpses/CORPSE04.nif"),
+            (b"ACTI", b"Clutter/NightMother/NMBody01.nif"),
+            (b"MSTT", b"Effects/FXSpiderWebKitDinnerHumanGnd.nif"),
+            (b"CONT", b"Clutter/Containers/Chest01/Chest01.nif"),
+            (b"ACTI", b"Traps/DoorDeadBolt/DoorDeadBolt01.nif"),
+            (b"NPC_", b"Clutter/Ruins/RuinsDeadDraugr06.nif"),
+            (b"FLOR", b"Clutter/DeadAnimals/HangingRabbit01.nif"),
+            (b"STAT", b"Clutter/Ruins/RuinsDeadDraugr06.nif.bak"),
+        ]
+        source = types.SimpleNamespace(data=lambda entry: entry.data)
+        win = {}
+        for index, (tag, model) in enumerate(models):
+            data = last.pack_subrecords([(b"EDID", b"DeadBody"), (b"MODL", model + b"\x00")])
+            win[tag, index] = types.SimpleNamespace(pi=0, flags=0, data=data)
+        win[b"CONT", 9] = types.SimpleNamespace(pi=0, flags=last.DELETED, data=win[b"CONT", 0].data)
+        self.assertEqual(set(last.corpse_bases([source], win, policy)), {0, 1, 2, 3})
+        policy["corpses"]["action"] = "remove-scenery"
+        self.assertFalse(last.corpse_bases([source], win, policy))
 
 
 if __name__ == "__main__":

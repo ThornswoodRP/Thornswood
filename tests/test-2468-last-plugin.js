@@ -134,6 +134,9 @@ function fidOf(desc) {
 }
 
 const ownExpected = (manifest.newSeams?.seams || []).map((row) => 'REFR:' + fidOf(row.ref));
+if (manifest.questSatchels?.length) {
+  ownExpected.push('CONT:' + fidOf('ff3:Thornswood-Last.esp'));
+}
 for (const row of (manifest.hallDoors || [])) {
   ownExpected.push('ACTI:' + fidOf(row.base), 'REFR:' + fidOf(row.ref));
 }
@@ -236,6 +239,34 @@ if (policy.corpses.action === 'keep') {
       lists.corpseKept.length > 0 && lists.corpseKept.length < corpseRefs.size &&
       lists.corpseKept.every((ref) => corpseRefs.has(ref) && !recs['ACHR:' + fidOf(ref)]) &&
       corpses.every((r) => listed[r.ref] === 'corpseKept' || listed[r.ref] === 'disabled'));
+} else if (policy.corpses.action === 'remove-all') {
+  yes('A2 all pre-placed dead actors are removed, including the previously scripted ones',
+      corpses.length > 0 && lists.corpseKept.length === 0 &&
+      corpses.every((r) => listed[r.ref] === 'disabled') &&
+      ['861a1:Skyrim.esm', '6c6ce:WindhelmSSE.esp'].every((ref) => listed[ref] === 'disabled'));
+  const models = manifest.corpseModelsOff || [];
+  yes('A2b corpse models include Geirmund, with the mod quest objects listed separately',
+      models.includes('a6075:Skyrim.esm') && models.length === manifest.floorItems.byType['corpse model'] &&
+      new Set(models).size === models.length &&
+      JSON.stringify(manifest.questSatchels) === JSON.stringify(['10e4c6:Arena - Markarth Side.esp', '6c6c9:WindhelmSSE.esp']));
+  yesR('A2c corpse models are disabled in the plugin, including the Geirmund container', () =>
+    models.every((ref) => {
+      const record = recs['REFR:' + fidOf(ref)];
+      return record && (record.flags & DISABLED) && !(record.flags & DELETED) &&
+        record.subs.every((field) => ['EDID', 'NAME', 'DATA'].includes(field.t));
+    }));
+  yesR('A2d satchels preserve the quest alias, enable parent and both items from Tedril', () => {
+    const [relic, tedril] = manifest.questSatchels.map((ref) => recs['REFR:' + fidOf(ref)]);
+    const bag = recs['CONT:' + fidOf('ff3:Thornswood-Last.esp')];
+    const field = (r, tag) => r.subs.find((s) => s.t === tag)?.b;
+    return relic && tedril && bag && !((relic.flags | tedril.flags | bag.flags) & (DISABLED | DELETED)) &&
+      field(relic, 'NAME').readUInt32LE() === fidOf('acd6f:Skyrim.esm') &&
+      field(relic, 'XESP').readUInt32LE() === fidOf('113607:Arena - Markarth Side.esp') &&
+      field(tedril, 'NAME').readUInt32LE() === bag.fid && !field(tedril, 'VMAD') &&
+      field(bag, 'COCT').readUInt32LE() === 2 &&
+      JSON.stringify(bag.subs.filter((s) => s.t === 'CNTO').map((s) => [s.b.readUInt32LE(), s.b.readUInt32LE(4)])) ===
+        JSON.stringify([[fidOf('6c6d0:WindhelmSSE.esp'), 1], [fidOf('2cec2e:WindhelmSSE.esp'), 1]]);
+  });
 } else {
   yes('A2 the corpse policy is recognized', false);
 }

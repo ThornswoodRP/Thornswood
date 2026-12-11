@@ -48,8 +48,9 @@ WHAT IT PUTS IN THE PLUGIN
      actor's base, position and editor id and nothing else: no scripts, no
      links, no enable parent, so nothing can switch it back on.
      Left alone: actors a later plugin already deleted, actors that are
-     already disabled with no enable parent (they never show), and the
-     authored corpses with scripts or other records depending on them (#8646).
+     already disabled with no enable parent and no active script. Authored
+     bodies include dead placements and props using a reviewed corpse model.
+     The two surviving mod quest connections use satchels (#8610).
 
   1b. Every kept placed actor that takes its traits from a leveled list
      places the one creature the catalogue picked for it (#7482, Patrick's B
@@ -445,7 +446,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'SPEL', b'RACE', b'ACTI', b'FURN', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -1493,6 +1494,88 @@ def place_holds(policy, plugins, win, canon):
     return locs, cells
 
 
+CORPSE_TYPES = {b'CONT', b'ACTI', b'STAT', b'MSTT'}
+CORPSE_KIND = 'corpse model'
+MARKARTH_BODY = ('arena - markarth side.esp', 0x10E4C6)
+MARKARTH_BASE = ('arena - markarth side.esp', 0x10E4C5)
+MARKARTH_PARENT = ('arena - markarth side.esp', 0x113607)
+TEDRIL = ('windhelmsse.esp', 0x6C6CE)
+TEDRIL_ROPE = ('windhelmsse.esp', 0x6C6C9)
+TEDRIL_RUG = ('windhelmsse.esp', 0x6C68F)
+TEDRIL_ROOM = ('windhelmsse.esp', 0x6C658)
+TEDRIL_ITEMS = (('windhelmsse.esp', 0x6C6D0), ('windhelmsse.esp', 0x2CEC2E))
+TEDRIL_SATCHEL = 0xFF3
+SATCHEL = ('skyrim.esm', 0xACD6F)
+
+
+def corpse_bases(plugins, win, policy):
+    """Only the reviewed models, on winning prop records. Actor deaths use ACHR."""
+    if policy['corpses']['action'] != 'remove-all':
+        return {}
+    models = {name.lower() for name in policy['corpses']['models']}
+    found = {}
+    for (tag, gid), entry in win.items():
+        if tag not in CORPSE_TYPES or entry.flags & DELETED:
+            continue
+        fields = dict(subrecords(plugins[entry.pi].data(entry)))
+        model = fields.get(b'MODL', b'').rstrip(b'\x00').decode('latin1').replace('\\', '/')
+        if model.lower() in models:
+            found[gid] = CORPSE_KIND
+    return found
+
+
+def quest_satchels(plugins, win, rn, blocked):
+    """Keep the Lost Family Relic alias and Death Do Us Part's separate belongings."""
+    relic = win[b'REFR', MARKARTH_BODY]
+    tedril = win[b'ACHR', TEDRIL]
+    rope = win[b'REFR', TEDRIL_ROPE]
+    rug = win[b'REFR', TEDRIL_RUG]
+    bag = win[b'CONT', SATCHEL]
+    npc = win[b'NPC_', ('windhelmsse.esp', 0x6C6D1)]
+    sources = (relic, tedril, rope, rug, bag, npc)
+    if (any(e.flags & (DISABLED | DELETED) or plugins[e.pi].name.lower() in blocked for e in sources) or
+            form_field(plugins, relic, b'NAME') != MARKARTH_BASE or
+            form_field(plugins, tedril, b'NAME') != ('windhelmsse.esp', 0x6C6D1) or
+            not tedril.flags & 0x200 or form_field(plugins, rope, b'NAME') != ('skyrim.esm', 0x35328) or
+            form_field(plugins, rug, b'NAME') != ('skyrim.esm', 0x93D3D) or
+            any(plugins[e.pi].gid(e.ctx[1]) != TEDRIL_ROOM for e in (tedril, rope, rug)) or
+            edid_of(plugins, bag) != 'TreasSatchel'):
+        raise ValueError('The quest body or satchel sources changed. Check #8610.')
+    # Keep the quest's forced reference, parent, flags and transform. Its alias
+    # places the amulet into that exact container when the quest starts.
+    src = plugins[relic.pi]
+    fields = list(subrecords(src.data(relic)))
+    if [tag for tag, _ in fields] != [b'NAME', b'XESP', b'DATA']:
+        raise ValueError('The Lost Family Relic placement changed.')
+    parent, flags = struct.unpack('<II', fields[1][1])
+    if src.gid(parent) != MARKARTH_PARENT or flags:
+        raise ValueError('The Lost Family Relic enable parent changed.')
+    relic_data = pack_subrecords([(b'NAME', struct.pack('<I', rn.gid(SATCHEL))),
+                                  (b'XESP', struct.pack('<II', rn.gid(MARKARTH_PARENT), 0)), fields[2]])
+    # The quest's Tedril property is typed Actor. Leave that identity disabled
+    # and put his exact note and ring on the rug, replacing the orphaned rope.
+    source = plugins[npc.pi]
+    inventory = []
+    for tag, body in subrecords(source.data(npc)):
+        if tag == b'CNTO':
+            item, count = struct.unpack('<Ii', body)
+            inventory.append((source.gid(item), count))
+    if inventory != [(item, 1) for item in TEDRIL_ITEMS]:
+        raise ValueError('The quest inventory for Tedril changed.')
+    template = dict(subrecords(plugins[bag.pi].data(bag)))
+    contents = [(b'CNTO', struct.pack('<Ii', rn.gid(item), count)) for item, count in inventory]
+    bag_data = pack_subrecords([(b'EDID', b'ThornswoodTedrilSatchel\0'), (b'OBND', template[b'OBND']),
+                                (b'FULL', b"Tedril's Satchel\0"), (b'MODL', template[b'MODL']),
+                                (b'COCT', struct.pack('<I', len(contents))), *contents,
+                                (b'DATA', bytes(5))])
+    x, y, z = struct.unpack('<6f', dict(subrecords(plugins[rug.pi].data(rug)))[b'DATA'])[:3]
+    bag_ref = pack_subrecords([(b'NAME', struct.pack('<I', rn.own(TEDRIL_SATCHEL))),
+                               (b'DATA', struct.pack('<6f', x, y, z + 2, 0, 0, 0))])
+    return [(rn.gid(MARKARTH_BODY), relic.flags & ~COMPRESSED, relic_data, relic),
+            (rn.gid(TEDRIL_ROPE), rope.flags & ~COMPRESSED, bag_ref, rope)], (
+                rn.own(TEDRIL_SATCHEL), 0, bag_data, bag)
+
+
 def floor_bases(plugins, win, canon):
     """{base: what it is} for every base whose placed references may not lie in
     the world (#3077): the item types, a light only when it can be carried,
@@ -2057,6 +2140,8 @@ def protected_authored_corpses(plugins, win, catalogue, policy, stopped_quests):
     corpses = {ref_key(row['ref']) for row in catalogue['npcs']
                if row['reason'] == 'Authored corpse, not a living encounter'}
     action = policy['corpses']['action']
+    if action == 'remove-all':
+        return set()
     if action == 'keep':
         return corpses
     if action != 'remove-scenery':
@@ -2145,7 +2230,7 @@ def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
-    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN', b'LIGH'} | set(FLOOR_TYPES))
+    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN', b'LIGH'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
     chest_light_cell, chest_light_pos = harmugstahl_chest_light(win, plugins)
     daynas_cell, daynas_source_pos, ivory_claw = ivory_claw_source(plugins, win)
     tables = {}
@@ -2212,7 +2297,7 @@ def build(data_dir, tables_dir=None):
     # Determine which quests survive before deciding which bodies can be removed.
     stopped_here = {plugins[e.pi].gid(e.fid) for e in qentries}
 
-    # 1. The cut actors. Unstopped quests can still refer to an authored body.
+    # 1. The cut actors, including ones the original source places dead.
     kept_corpses = protected_authored_corpses(plugins, win, catalogue, policy, stopped_here)
     refs = {'disabled': [], 'deleted': [], 'alreadyOff': [], 'corpseKept': [], 'heldByServer': []}
     actors, actor_ref = [], {}
@@ -2227,7 +2312,7 @@ def build(data_dir, tables_dir=None):
         tags = [t for t, _ in subrecords(plugins[e.pi].data(e))]
         if e.flags & DELETED:
             refs['deleted'].append(row['ref'])
-        elif e.flags & DISABLED and b'XESP' not in tags:
+        elif e.flags & DISABLED and b'XESP' not in tags and not (e.flags & 0x200 and b'VMAD' in tags):
             refs['alreadyOff'].append(row['ref'])
         elif key in kept_corpses:
             refs['corpseKept'].append(row['ref'])
@@ -2354,6 +2439,8 @@ def build(data_dir, tables_dir=None):
     # plugin deleted, and one already off with no enable parent. The
     # hold-only plants and ores (10, #3150) are found in the same pass.
     bases = floor_bases(plugins, win, canon)
+    body_bases = corpse_bases(plugins, win, policy)
+    bases.update(body_bases)
     hold_bases, hold_rows = hold_only_rows(policy)
     scan = dict(bases)
     for g, row in hold_bases.items():
@@ -2376,6 +2463,13 @@ def build(data_dir, tables_dir=None):
                              % desc_of(g, canon))
         scan.setdefault(g, SEAM + row['name'])
     found, parents = floor_scan(plugins, win, scan)
+    if body_bases:
+        if MARKARTH_BODY not in found or found[MARKARTH_BODY][1] != CORPSE_KIND:
+            raise ValueError('The Lost Family Relic is no longer on the expected body.')
+        del found[MARKARTH_BODY]
+        overlap = quest_sources() & {g for g, (_, kind) in found.items() if kind == CORPSE_KIND}
+        if overlap:
+            raise ValueError('Move the quest source off its authored body before removing it: %s' % sorted(overlap))
     hold_found = {g: v for g, v in found.items() if v[1].startswith(HOLD_ONLY)}
     seam_found = {g: v for g, v in found.items() if v[1].startswith(SEAM)}
     found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM))}
@@ -2647,6 +2741,12 @@ def build(data_dir, tables_dir=None):
     placed_overrides.append(ysgramor_gate)
     for e in placed_overrides:
         stand(e)
+    if body_bases:
+        for key in (MARKARTH_BODY, TEDRIL_ROPE):
+            entry = win[b'REFR', key]
+            if plugins[entry.pi].name.lower() in blocked:
+                raise ValueError('A protected plugin owns a quest satchel placement.')
+            stand(entry)
     # And the cells only the leveled spots need (#7482).
     had = set(cells)
     pick_cells = {stand(e) for e, _ in picks} - had
@@ -2756,6 +2856,10 @@ def build(data_dir, tables_dir=None):
                'alch': [], 'race': [], 'hdpt': [], 'acti': [],
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
                'furn': [windhelm_throne_override(plugins, throne, rn, strings)]}
+        if body_bases:
+            placements, satchel = quest_satchels(plugins, win, rn, blocked)
+            out['refr'].extend(placements)
+            out['cont'] = [satchel]
         for row in hall_doors:
             base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
             if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
@@ -3016,6 +3120,9 @@ def build(data_dir, tables_dir=None):
                    'recipesFueledInGame': len(fueled_in_game),
                    **{name: len(rows) for name, rows in authored_summary.items()}},
         'refs': {k: sorted(v, key=ref_key) for k, v in refs.items()},
+        'ysgramorGateOff': desc_of(YSGRAMOR_ENTRANCE_GATE, canon),
+        'questSatchels': [desc_of(key, canon) for key in (MARKARTH_BODY, TEDRIL_ROPE)] if body_bases else [],
+        'corpseModelsOff': sorted(desc_of(g, canon) for g, _, kind in floor if kind == CORPSE_KIND),
         # The leveled spots (#7482): each placement, the list's head it
         # placed, and the creature the catalogue picked, which it places here.
         'leveledSpots': {'picked': sorted(pick_rows, key=lambda r: ref_key(r['ref'])),
@@ -3161,7 +3268,7 @@ def make_recipe(plugin, made, plugins):
     index = {}
     for tag, rows in ((b'RACE', made.get('race', [])), (b'HDPT', made.get('hdpt', [])),
                       (b'ACTI', made.get('acti', [])), (b'FURN', made.get('furn', [])),
-                      (b'SPEL', made.get('spel', [])),
+                      (b'SPEL', made.get('spel', [])), (b'CONT', made.get('cont', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
@@ -3636,7 +3743,7 @@ def write_plugin(made, masters, plugins, rn):
     for fid, flags, data, e, cg in made.get('new', []):
         children[cg][9].append((fid, b'REFR', flags, data))
     own = [fid & 0xFFFFFF for fid, _, _, _, _ in made.get('new', [])]
-    own += [fid & 0xFFFFFF for fid, _, _, _ in made.get('acti', [])]
+    own += [fid & 0xFFFFFF for tag in ('acti', 'cont') for fid, _, _, _ in made.get(tag, [])]
     if len(own) != len(set(own)):
         raise SystemExit('STOP. The build reused one of its own ESL object IDs. Nothing was written.')
 
@@ -3704,7 +3811,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'SPEL', b'RACE', b'ACTI', b'FURN'):
+    for tag in (b'HDPT', b'SPEL', b'RACE', b'ACTI', b'CONT', b'FURN'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -3749,7 +3856,7 @@ def verify(data_dir, plugin_bytes, manifest):
     source_plugins = plugins
     source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL', b'FURN', b'LIGH', b'MISC'})
     plugins = plugins + [last]
-    win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES))
+    win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES) | CORPSE_TYPES | {b'NPC_'})
     policy = json.load(open(POLICY, encoding='utf-8'))
     blocked = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
     perks_off = perk_recipes_copied(policy)
@@ -3840,7 +3947,8 @@ def verify(data_dir, plugin_bytes, manifest):
     gate = win.get((b'REFR', YSGRAMOR_ENTRANCE_GATE))
     gate_flags = (source_gate.flags & ~COMPRESSED) | DISABLED
     gate_data = ysgramor_entrance_data(source_plugins[source_gate.pi], source_gate, rn.gid(YSGRAMOR_ENTRANCE_BASE))
-    if (not gate or gate.pi != last.index or gate.flags != gate_flags or gate.ctx[0] is not None or
+    if (manifest.get('ysgramorGateOff') != desc_of(YSGRAMOR_ENTRANCE_GATE, canon) or
+            not gate or gate.pi != last.index or gate.flags != gate_flags or gate.ctx[0] is not None or
             not gate.ctx[1] or last.gid(gate.ctx[1]) != YSGRAMOR_TOMB or gate.ctx[2] != 8 or
             last.data(gate) != gate_data):
         fails.append('Ysgramor’s entrance gate must stay disabled in its original chamber without the quest script')
@@ -4006,7 +4114,25 @@ def verify(data_dir, plugin_bytes, manifest):
                          % (row['quest'], row['edid']))
     # No floor item is left able to show (#3077), and nothing follows one off
     # or on through its enable parent.
-    found, parents = floor_scan(plugins, win, floor_bases(plugins, win, canon))
+    bases = floor_bases(plugins, win, canon)
+    if policy['corpses']['action'] == 'remove-all':
+        bases.update(corpse_bases(plugins, win, policy))
+        source_win.update(winners(source_plugins, {b'CONT', b'NPC_'}))
+        placements, bag = quest_satchels(source_plugins, source_win, rn, blocked)
+        for fid, flags, raw, _ in placements + [bag]:
+            tag = b'CONT' if fid == bag[0] else b'REFR'
+            actual = win.get((tag, last.gid(fid)))
+            if not actual or actual.pi != last.index or actual.flags != flags or last.data(actual) != raw:
+                fails.append('missing or altered quest satchel %x' % fid)
+        for (tag, key), entry in win.items():
+            if tag == b'ACHR' and entry.flags & 0x200 and not entry.flags & (DISABLED | DELETED):
+                if desc_of(key, canon) not in manifest['refs']['heldByServer']:
+                    fails.append('actor placed dead is still visible: ' + desc_of(key, canon))
+    found, parents = floor_scan(plugins, win, bases)
+    bodies_off = sorted(desc_of(g, canon) for g, (e, kind) in found.items()
+                        if kind == CORPSE_KIND and e.pi == last.index)
+    if bodies_off != manifest.get('corpseModelsOff', []):
+        fails.append('the disabled corpse model placements differ from the manifest')
     floor = manifest.get('floorItems') or {}
     # The ones a never-copied plugin places are held off by the server, and
     # nothing else of theirs may be.

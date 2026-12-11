@@ -907,6 +907,13 @@ def main():
         pl.walk(lambda tag, p, size, flags, fid, w, c: placed.append((fid, flags)) if tag == b'REFR' else None,
                 tops={b'WRLD', b'CELL'})
         named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
+        other_live = set(lo_doc.get('questSatchels', []))
+        other_live.update(row['ref'] for row in lo_doc.get('hallDoors', []))
+        other_live.update(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw')
+                          if lo_doc.get(key))
+        seen_live = set()
+        gate_off = lo_doc.get('ysgramorGateOff')
+        seen_gate = False
         for fid, flags in placed:
             i = fid >> 24
             desc = '%x:%s' % (fid & 0xFFFFFF, pl.masters[i]) if i < len(pl.masters) else None
@@ -914,6 +921,10 @@ def main():
                 seen_doors.add(desc)
                 continue
             if n == 'Thornswood-Last.esp' and not flags & (DELETED | DISABLED):
+                identity = desc or ('%x:%s' % (fid & 0xFFFFFF, n) if i == len(pl.masters) else None)
+                if identity in other_live and identity not in seen_live:
+                    seen_live.add(identity)
+                    continue
                 if desc in ore_swaps:
                     seen_swaps.add(desc)
                     continue
@@ -921,6 +932,9 @@ def main():
                     seen_seams.add(fid & 0xFFFFFF)
                     continue
             if n == 'Thornswood-Last.esp' and desc and flags & DISABLED and not flags & DELETED:
+                if desc == gate_off and not seen_gate:
+                    seen_gate = True
+                    continue
                 off += 1
                 continue
             named.append(desc or '%08X (its own)' % fid)
@@ -934,6 +948,12 @@ def main():
             return 1
         if n == 'Thornswood-Last.esp' and (seen_swaps != ore_swaps or seen_seams != seam_ids):
             print('STOP. %s does not match the recorded ore swaps and placed seams; rebuild it first.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and gate_off and not seen_gate:
+            print('STOP. %s is missing the disabled Ysgramor gate.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and seen_live != other_live:
+            print('STOP. %s is missing active placements (%s).' % (n, ', '.join(sorted(other_live - seen_live))))
             return 1
         if n == 'Thornswood-Last.esp' and off != floor_off:
             print('STOP. %s switches off %d floor item(s) or hold-only plant(s) and ore(s), and last-plugin.json '
