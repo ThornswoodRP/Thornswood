@@ -48,8 +48,9 @@ one did.
 
 A run is a visit to one tier 1 place that pays. The first chest there
 that pays you starts it. Every chest and body in that place keeps it going
-until 30 minutes pass with nothing paying you there. A chest in another
-tier 1 place starts another run. Once your three are used, a tier 1 chest
+until 30 minutes pass with nothing paying you there. Inside a run each
+chest pays you once, so waiting for a chest to fill again is not more of
+the same run. A chest in another tier 1 place starts another run. Once your three are used, a tier 1 chest
 or body pays you nothing and says so, and stays as it was for whoever
 comes next. Tier 2 and up pay as before.
 

@@ -313,8 +313,8 @@ function registers(dir) {
     '1a2b4:Skyrim.esm': { at: NOW, actor: AY, tier: 2, gold: 20, items: [] },
     '1a2b5:Skyrim.esm': { kind: 'body', at: NOW, taken: false, gold: 3, items: [], camp: false },
     // Tier 1 runs (#8103): theirs and yours.
-    ['runs:' + A1.toString(16)]: { kind: 'runs', actor: A1, runs: [{ place: '1382e:skyrim.esm', at: NOW, last: NOW }] },
-    ['runs:' + AY.toString(16)]: { kind: 'runs', actor: AY, runs: [{ place: '1382e:skyrim.esm', at: NOW, last: NOW }] }
+    ['runs:' + A1.toString(16)]: { kind: 'runs', actor: A1, runs: [{ place: '1382e:skyrim.esm', at: NOW, last: NOW, chests: ['1a2b3:Skyrim.esm'] }] },
+    ['runs:' + AY.toString(16)]: { kind: 'runs', actor: AY, runs: [{ place: '1382e:skyrim.esm', at: NOW, last: NOW, chests: [] }] }
   } };
   fs.writeFileSync(path.join(P, 'dungeon-rewards-ledger.json'), JSON.stringify({ version: dungeon.version, entries: dungeon.entries, sha256: checksum(dungeon) }));
   fs.writeFileSync(path.join(P, 'dungeon-rewards-ledger.initialized'), '1');

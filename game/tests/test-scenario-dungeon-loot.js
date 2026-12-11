@@ -35,7 +35,8 @@
        life is a new roll. A person's body is not searched.
     F  A restart: the chest's rest and the searched body are as they were.
     G  Three tier 1 runs (#8103). Cara's first chest in the cave starts a
-       run and a second chest there keeps it. Two more visits, each after
+       run and a second chest there keeps it. The first chest, full again,
+       does not pay her twice on that run. Two more visits, each after
        the cave's 30 minutes, are runs two and three. The fourth pays her
        nothing, says why, and leaves the chest for Aldis, who is paid. A
        tier 1 body is nothing for her too, and stays for Aldis. The door
@@ -250,10 +251,15 @@ yes('G0 the door says a new character has all three runs (' + E8103.view(CAVE, C
 w.run(31 * 60 * 1000);
 w.dice(0.5);
 const g1 = open(C1, CARA);
+w.run(20 * 60 * 1000);
 const g1b = open(C1B, CARA);
-yes('G1 her first cave chest pays and starts a run, and a second chest there keeps it (' + JSON.stringify(runsOf(CARA)) + ')',
-    g1.gold === 10 && g1b.gold === 10 && runsOf(CARA).length === 1);
+yes('G1 her first cave chest pays and starts a run, and a second chest there 20 minutes later keeps it (' + JSON.stringify(runsOf(CARA)) + ')',
+    g1.gold === 10 && g1b.gold === 10 && runsOf(CARA).length === 1 && runsOf(CARA)[0].chests.length === 2);
 yes('G1 the door says her run is still going', /^Your run here is still going for 30 minutes .* 2 of 3 tier 1 runs left after it\./.test(E8103.view(CAVE, CARA, '').note));
+w.run(11 * 60 * 1000);
+const g1c = open(C1, CARA);
+yes('G1 the first chest, full again 31 minutes on, does not pay her twice on one run (' + g1c.line + ')',
+    g1c.got === 0 && g1c.line === 'This chest already paid you on this run.' && runsOf(CARA).length === 1);
 w.run(31 * 60 * 1000);
 const g2 = open(C1, CARA);
 w.run(31 * 60 * 1000);

@@ -59,7 +59,10 @@
     A run is a visit to one tier 1 place that pays: the first chest there
     that pays the character starts it, and every chest and body in the same
     place keeps it going until a tier 1 rest (30 minutes) passes with
-    nothing paid there. A chest in another tier 1 place starts another run.
+    nothing paid there. Inside a run each chest pays the character once, so
+    opening two chests in turn as they fill cannot make one run last for
+    ever (the rule #8462 had). A chest in another tier 1 place starts
+    another run.
     Once three runs are used, a tier 1 chest or body pays that character
     nothing and says why, and stays as it was for whoever comes next. The
     door panel says how many runs are left (dungeon-entry.ts, view).
@@ -90,7 +93,10 @@
             !Array.isArray(saved.runs) || saved.runs.length>TIER1_RUNS ||
             !saved.runs.every(function (r) {
               return r && typeof r.place==='string' && r.place.length>0 && r.place.length<=80 &&
-                Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at;
+                Number.isSafeInteger(r.at) && r.at>0 && Number.isSafeInteger(r.last) && r.last>=r.at &&
+                Array.isArray(r.chests) && r.chests.length<=500 && r.chests.every(function (c) {
+                  return typeof c==='string' && /^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(c);
+                });
             })) throw new Error('Invalid tier 1 run record');
           continue;
         }
@@ -755,30 +761,37 @@
     return c;
   }
   /*
-    'same' while a run in this place is still going, 'new' when one may
-    start, 'spent' when the character has used them all.
+    'same' while a run in this place is still going, 'had' when it is and
+    this chest already paid the character on it, 'new' when one may start,
+    'spent' when the character has used them all.
   */
-  function runFor(actorId, place, now) {
+  function runFor(actorId, place, now, chest) {
     var runs = runsOf(actorId), rest = RETURN_MIN[1] * 60000;
     for (var i = 0; i < runs.length; i++) {
-      if (runs[i].place === place && now - runs[i].last < rest) return { kind: 'same', at: i, runs: runs };
+      if (runs[i].place === place && now - runs[i].last < rest) {
+        var had = !!chest && runs[i].chests.indexOf(chest) >= 0;
+        return { kind: had ? 'had' : 'same', at: i, runs: runs };
+      }
     }
     return { kind: runs.length >= TIER1_RUNS ? 'spent' : 'new', at: -1, runs: runs };
   }
   /* The record a paid run leaves, put into next.entries with what paid. */
-  function keepRun(next, actorId, place, run, now) {
-    var runs = run.runs.map(function (r) { return { place: r.place, at: r.at, last: r.last }; });
-    if (run.kind === 'same') runs[run.at].last = now;
-    else runs.push({ place: place, at: now, last: now });
+  function keepRun(next, actorId, place, run, now, chest) {
+    var runs = run.runs.map(function (r) { return { place: r.place, at: r.at, last: r.last, chests: r.chests.slice() }; });
+    if (run.kind !== 'same') { runs.push({ place: place, at: now, last: now, chests: [] }); }
+    var kept = runs[run.kind === 'same' ? run.at : runs.length - 1];
+    kept.last = now;
+    if (chest && kept.chests.indexOf(chest) < 0) kept.chests.push(chest);
     next.entries[runsKey(actorId)] = { kind: 'runs', actor: Number(actorId) >>> 0, runs: runs };
   }
   var SPENT_LINE = 'You have used your three tier 1 runs, so tier 1 pays you nothing now. Tier 2 places are next.';
+  var HAD_LINE = 'This chest already paid you on this run.';
   /* What the door panel says about runs, for a tier 1 place. */
   function runsLine(actorId, cell) {
     if (!active || !ledger || !actorId) return '';
     var now = Date.now(), place = placeKey(cell), run = runFor(actorId, place, now);
     if (run.kind === 'spent') return 'You have used your three tier 1 runs. Its chests and bodies pay you nothing now.';
-    if (run.kind === 'same') {
+    if (run.kind === 'same' || run.kind === 'had') {
       var mins = Math.max(1, Math.ceil((run.runs[run.at].last + RETURN_MIN[1] * 60000 - now) / 60000));
       return 'Your run here is still going for ' + mins + (mins === 1 ? ' minute' : ' minutes') +
         ' after the last thing that paid you. ' + (TIER1_RUNS - run.runs.length) + ' of ' + TIER1_RUNS + ' tier 1 runs left after it.';
@@ -829,9 +842,9 @@
     var wait = RETURN_MIN[tier] * 60000;
     if (last && (now - last) < wait) return null;
     var runPlace = tier === 1 ? placeKey(cell) : '';
-    var run = runPlace ? runFor(actorId, runPlace, now) : null;
-    if (run && run.kind === 'spent') {
-      try { say(actorId, SPENT_LINE); } catch (eSpent) { /* nothing was paid either way */ }
+    var run = runPlace ? runFor(actorId, runPlace, now, reference) : null;
+    if (run && (run.kind === 'spent' || run.kind === 'had')) {
+      try { say(actorId, run.kind === 'had' ? HAD_LINE : SPENT_LINE); } catch (eSpent) { /* nothing was paid either way */ }
       return null;
     }
     var boss = BOSS_WORD.test(baseName);
@@ -840,7 +853,7 @@
       : roll(payTierFor(tier, baseName), Math.random, boss ? { placeTier: tier, secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
-    if (run) keepRun(next, actorId, runPlace, run, now);
+    if (run) keepRun(next, actorId, runPlace, run, now, reference);
     // Reserve durably before touching inventory. The ledger is the only
     // record of when a chest paid, so an uncertain inventory write cannot be
     // replayed by reopening or reload.
@@ -1084,7 +1097,7 @@
     if (bodyRun && bodyRun.kind === 'spent') return SPENT_LINE;
     var next = JSON.parse(JSON.stringify(ledger));
     var reward = next.entries[reference];
-    if (bodyRun && bodyRun.kind === 'same') keepRun(next, actorId, bodyPlace, bodyRun, bodyNow);
+    if (bodyRun && bodyRun.kind === 'same') keepRun(next, actorId, bodyPlace, bodyRun, bodyNow, '');
     var placement = placeOf(refrId);
     if (placement && placement.tier > 0 && placement.tier < 3 && reward.items.some(function (item) { return item.rank; })) {
       reward.items = reward.items.filter(function (item) { return !item.rank; });
