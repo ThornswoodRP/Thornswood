@@ -9759,9 +9759,33 @@
     return c;
   }
 
+  /*
+    NO STORAGE IN ANY PART OF ANY DUNGEON (#8614, Patrick, 10 Dec 2026).
+    A room the loot table gives a tier, and every other interior the
+    location records make part of a dungeon, cave or sewer: the
+    population build lists those as dungeonCells, so a room with no tier
+    and nobody in it is still a dungeon room.
+  */
+  var dungeonRooms = null;
+  function isDungeonRoom(cell) {
+    if (!dungeonRooms) {
+      var rooms = Object.create(null);
+      var data = null;
+      try { data = typeof NPC_POPULATION_DATA !== 'undefined' ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
+      var list = (data && Array.isArray(data.dungeonCells)) ? data.dungeonCells : [];
+      for (var i = 0; i < list.length; i++) { rooms[String(list[i]).toLowerCase()] = true; }
+      // Only kept once the table has them, so a gamemode loaded before its
+      // tables asks again.
+      if (list.length) { dungeonRooms = rooms; } else { return false; }
+    }
+    return dungeonRooms[String(cell || '').toLowerCase()] === true;
+  }
+
   function isPublicDungeonStorage(cell) {
+    if (!cell) { return false; }
     var loot = g.__thornswoodDungeonLoot;
-    return !!(loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0);
+    if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
+    return isDungeonRoom(cell);
   }
 
   /* The storage this person can use as private storage, by its form by plugin. */
@@ -9824,7 +9848,7 @@
       return out;
     }
     if (isPublicDungeonStorage(cell)) {
-      out.why = 'A chest in a dungeon fills again for whoever comes next, so it is nobody\'s storage.';
+      out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
     var crates = [g.__thornswoodTradeShips, g.__thornswoodTradeCarts];
