@@ -8305,6 +8305,47 @@
   }
 
   /*
+    NO SNEAK EYE FOR PEOPLE (#8596). Patrick asked for Skyrim's sneak meter
+    to stop answering to other people's characters. On this machine another
+    person is an actor the client placed, so the game counted them like any
+    NPC: the eye opened when one turned towards you, as if they had spotted
+    you. Whether a person noticed you is theirs to roleplay.
+
+    Every two seconds each person the near list names (people online, in
+    your cell, within reach) is marked NotShowOnStealthMeter, the game's own
+    switch for an actor the meter leaves out. Setting it again is cheap and
+    harmless, and doing so every time also catches a character this machine
+    placed again after a loading screen. NPCs are not in the near list, so
+    the eye still answers to them.
+  */
+  const STEALTH_EVERY = 2000;
+  let stealthAt = 0;
+  let stealthMarked = 0;
+  function markPeopleOffStealthMeter(now) {
+    if (now - stealthAt < STEALTH_EVERY) { return 0; }
+    stealthAt = now;
+    const near = nearList();
+    if (!near) { return 0; }
+    let marked = 0;
+    for (const hex in near) {
+      if (!Object.prototype.hasOwnProperty.call(near, hex)) { continue; }
+      const ref = localRef(parseInt(hex, 16));
+      if (!ref) { continue; }
+      let actor = null;
+      try { actor = sp.Actor.from(ref); } catch (e) { actor = null; }
+      if (!actor) { continue; }
+      try { actor.setNotShowOnStealthMeter(true); marked++; }
+      catch (e) { log('stealth meter: could not leave out', hex + ':', e); }
+    }
+    if (marked !== stealthMarked) {
+      say('stealth meter leaves out ' + marked + (marked === 1 ? ' person' : ' people'));
+      stealthMarked = marked;
+    }
+    return marked;
+  }
+  sp.on('update', guard('stealth-people', () => { markPeopleOffStealthMeter(Date.now()); }));
+
+  /*
     THE SERVER'S FORM ID IS NOT THIS MACHINE'S (#2474). Words and marks come
     keyed by the actor id the server knows, out of the voice feed (the
     gamemode's voiceFeed sends mp's own id). The character standing in front
