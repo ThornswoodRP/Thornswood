@@ -3045,6 +3045,8 @@ const FOLGUNTHUR_CLAW_GATES = ['ab7bd', 'ab7ec', 'ad647', 'ad650', 'ad653'].map(
 const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
 // The lever in Geirmund's Hall that opens the hidden way out (#8607).
 const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
+// Harmugstahl's four gate levers, in the order its puzzle script names them (#8609).
+const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf(form + ':Skyrim.esm'));
 
 (function serverFirstBases() {
   const ids = [];
@@ -3062,7 +3064,7 @@ const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER).filter(Boolean) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 

@@ -216,6 +216,11 @@ class StationGuardTests(unittest.TestCase):
         self.assertEqual(run(gate,with_live+[(0xab10b,0x800)]),0)
         self.assertNotEqual(run(gate,with_live),0)
         self.assertNotEqual(run(gate,with_live+[(0xab10b,0)]),0)
+        # Harmugstahl's collision box stays live, now with an enable parent (#8609).
+        box=dict(satchels,harmugstahlCollision={'ref':'d45e7:Skyrim.esm','enableParent':'8c3f1:Skyrim.esm'})
+        self.assertEqual(run(box,with_live+[(0xd45e7,0)]),0)
+        self.assertNotEqual(run(box,with_live),0)
+        self.assertNotEqual(run(satchels,with_live+[(0xd45e7,0)]),0)
         self.assertNotEqual(run(satchels,with_live+[(0x301,0)]),0)
         self.assertNotEqual(run(satchels,with_live[:-1]),0)
         self.assertNotEqual(run(satchels,with_live[:-1]+[(0x02000810,0)]),0)
