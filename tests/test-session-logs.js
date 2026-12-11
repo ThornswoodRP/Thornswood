@@ -531,7 +531,7 @@ yes('the word error on its own does not colour a session',
 */
 const CS = fs.readFileSync(path.join(REPO_DIR, 'launcher', 'app', 'Discord.cs'), 'utf8');
 const sends = (function () {
-  const at = CS.indexOf('public static void SessionLogs()');
+  const at = CS.indexOf('public static Action CaptureSessionLogs(');
   const end = at < 0 ? -1 : CS.indexOf('};', at);
   const block = end < 0 ? '' : CS.slice(at, end);
   const out = [];
