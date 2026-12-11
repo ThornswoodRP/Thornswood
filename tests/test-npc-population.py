@@ -1,4 +1,5 @@
 """Population policy against small winning-record tables, without game files."""
+import collections
 import copy
 import importlib.util
 import json
@@ -54,31 +55,61 @@ class SanctumPopulationTests(unittest.TestCase):
             population.assign_caps(fixtures)
             kept = [row for row in fixtures if row["keep"]]
             self.assertEqual(len(kept), 8)
-            self.assertEqual([row["ref"] for row in kept if row["cell"] == desc(0x371dd)],
-                             [desc(0x38e5f)])
+            # The reserved draugr stands in the Sanctum; the rooms share the
+            # rest by size (#8628), so the Sanctum keeps one more beside it.
+            self.assertIn(desc(0x38e5f), [row["ref"] for row in kept if row["cell"] == desc(0x371dd)])
             self.assertEqual({row["cell"] for row in kept}, {desc(n) for n in (0x9b0d, 0x9b0e, 0x371de, 0x371dd)})
             self.assertEqual({row["cap"] for row in kept}, {8})
 
 
 class KilkreathPopulationTests(unittest.TestCase):
-    def test_ruins_and_pedestal_are_retained_inside_the_shared_tier_cap(self):
-        population = load_module("kilkreath_test_population", "Build-NpcPopulation.py")
+    def setUp(self):
+        self.population = load_module("kilkreath_test_population", "Build-NpcPopulation.py")
 
-        def enemy(ref, cell):
-            return {"ref": desc(ref), "cell": desc(cell), "keep": True, "habitat": "dungeon",
-                    "role": "enemy", "location": desc(0x19260), "tier": 3}
+    def rows(self):
+        # Kilkreath as the Dec 10 catalogue has it: Temple, Ruins and
+        # Catacombs, the Forsworn camp, and the hares and fox outside.
+        def enemy(ref, cell, world=None):
+            return {"ref": desc(ref), "cell": desc(cell), "world": world and desc(world), "keep": True,
+                    "habitat": "dungeon", "role": "enemy", "location": desc(0x19260), "tier": 3,
+                    "pos": [0.0, 0.0, 0.0]}
 
-        temple, ruins, catacombs = 0x15255, 0x4624f, 0x27d1c
+        def wild(ref, cell, species):
+            return dict(enemy(ref, cell, 0x3c), role="animal", species=species, pos=[-61000.0, 98000.0, 0.0])
+
+        temple, ruins, catacombs, camp = 0x15255, 0x4624f, 0x27d1c, 0x356a3
         rows = [enemy(ref, temple) for ref in (0x9cba0, 0x9cba2, 0x9cba5, 0x9cba8, 0x9cbab, 0x9cbad, 0x9cbb0)]
-        rows += [enemy(ref, 0x92a2) for ref in (0x1071a5, 0x1071a6, 0x1071a7, 0x1071a8)]
-        rows += [enemy(ref, 0x356a3) for ref in (0x93a34, 0x93a35, 0x93a3a)]
-        rows += [enemy(0x29d87, catacombs), enemy(0x9cbb3, ruins), enemy(0x9cbc0, ruins), enemy(0x9cbc9, catacombs)]
-        population.assign_caps(rows)
-        kept = [row for row in rows if row["keep"]]
-        self.assertEqual(len(kept), 16)
-        self.assertEqual({row["cap"] for row in kept}, {16})
-        self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9, 0x29d87)}, {row["ref"] for row in kept})
-        self.assertLessEqual({desc(cell) for cell in (temple, ruins, catacombs)}, {row["cell"] for row in kept})
+        rows += [enemy(ref, ruins) for ref in (0x9cbb3, 0x9cbb8, 0x9cbbb, 0x9cbbd, 0x9cbc0, 0x9cbc3, 0x9cbc8)]
+        rows += [enemy(ref, catacombs) for ref in (0x29d87, 0x9cbc9, 0x9cbd1, 0x9cbd2, 0x9cbd3)]
+        rows += [enemy(ref, camp, 0x35699) for ref in (0x93a34, 0x93a35, 0x93a3a)]
+        rows += [wild(ref, 0x92a2, "rabbit") for ref in (0x1071a5, 0x1071a6, 0x1071a7)]
+        rows += [wild(0x1071a4, 0x92c4, "fox")]
+        return rows
+
+    def test_every_room_shares_the_tier_cap(self):
+        for rows in (self.rows(), list(reversed(self.rows()))):
+            self.population.assign_caps(rows)
+            kept = collections.Counter(row["cell"] for row in rows if row["keep"] and row["role"] == "enemy")
+            self.assertEqual(sum(kept.values()), 16)
+            # One each, then the other twelve by size: 6, 6, 4 and 2 more
+            # inhabitants share them as 4, 4, 3 and 1.
+            self.assertEqual(kept[desc(0x15255)], 5)
+            self.assertEqual(kept[desc(0x4624f)], 5)
+            self.assertEqual(kept[desc(0x27d1c)], 4)
+            self.assertEqual(kept[desc(0x356a3)], 2)
+            refs = {row["ref"] for row in rows if row["keep"]}
+            self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9, 0x29d87)}, refs)
+
+    def test_wildlife_outside_takes_no_dungeon_slot(self):
+        rows = self.rows()
+        self.population.assign_caps(rows)
+        for row in rows:
+            if row["role"] == "animal":
+                self.assertTrue(row["keep"])
+                self.assertNotIn("encounter", row["populationBucket"])
+
+    def test_skyrims_rabbit_race_is_a_rabbit(self):
+        self.assertEqual(self.population.species_of("HareRace"), "rabbit")
 
 
 class RedbellyPopulationTests(unittest.TestCase):
