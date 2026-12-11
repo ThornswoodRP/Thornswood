@@ -440,6 +440,52 @@
     }
   }
 
+  /*
+    THE WAY OUT OF GEIRMUND'S HALL (#8607). Past the boss, the way back to
+    the entrance is a cave wall that is a secret door (CaveGSecretDoor01,
+    a5ada), and the lever beside it (a5df2) is its activate parent. On a
+    client the lever's own script runs, but a door waits for the server, so
+    nothing ever told the server and the wall stayed shut: the December 9
+    tester was sent back round the hall. The server answers the lever now,
+    checks the door still names it as its one activate parent, and opens
+    the door for everybody. It stays open, so nobody on the far side is
+    shut in by a second pull.
+  */
+  var geirmundExitDoor = 0;
+  var geirmundLeverDown = false;
+  var geirmundLeverMoving = false;
+
+  function pullGeirmundExit(actorId, leverId) {
+    if (geirmundLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
+    if (!geirmundExitDoor) {
+      var door = idOf('a5ada:Skyrim.esm');
+      var record = lookup(door);
+      var parents = record ? fieldsOf(record, 'XAPR')
+        .filter(field => field.length >= 4).map(field => globalOf(record, u32(field, 0))) : [];
+      var base = record ? lookup(placementBase(record)) : null;
+      if (parents.length !== 1 || parents[0] !== leverId || !base || String(base.record.type) !== 'DOOR') {
+        throw new Error('Geirmund\'s Hall way out does not match its lever');
+      }
+      geirmundExitDoor = door;
+    }
+    var wasOpen = false;
+    try { wasOpen = mp.get(geirmundExitDoor, 'isOpen') === true; } catch (e) { wasOpen = false; }
+    mp.set(geirmundExitDoor, 'isOpen', true);
+    var down = geirmundLeverDown;
+    geirmundLeverDown = !down;
+    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+      { type: 'form', desc: mp.getDescFromId(leverId) },
+      down ? ['FullPush', 'FullPushedUp'] : ['FullPull', 'FullPulledDown']);
+    if (completion && typeof completion.then === 'function') {
+      geirmundLeverMoving = true;
+      completion.then(() => { geirmundLeverMoving = false; }, error => {
+        geirmundLeverMoving = false;
+        plog('Geirmund lever animation failed:', error);
+      });
+    }
+    if (!wasOpen) { say(actorId, 'The lever drops, and the cave wall beside it grinds open on the way out.'); }
+  }
+
   var shaftPillarMoving = new Set();
   var shaftLeverMoving = false;
   var shaftRoom;
@@ -663,6 +709,10 @@
     }
     if (refrId && refrId === FOLGUNTHUR_BRIDGE_KEYHOLE) {
       operateFolgunthurBridge(actorId, refrId);
+      return true;
+    }
+    if (refrId && refrId === GEIRMUND_EXIT_LEVER) {
+      pullGeirmundExit(actorId, refrId);
       return true;
     }
     var piece = pieceOf(refrId);

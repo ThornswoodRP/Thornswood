@@ -207,6 +207,11 @@ and which claw it wants are read from the game's own records, so every
 claw door (17) and pillar puzzle (4) in the base game and its add-ons
 runs the same way.
 
+Some single levers open a hidden way the same way, run by the server for
+everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
+the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
+between the boss and the entrance, opens that wall, and it stays open.
+
 ## Where this is
 
 The roll, the rest, and the pay into the pack are in the server. The
