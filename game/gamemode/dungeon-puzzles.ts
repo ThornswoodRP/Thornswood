@@ -727,7 +727,9 @@
   }
 
   g.__thornswoodPuzzles = {
-    pressed: pressed, pieceOf: pieceOf, pillars: pillars, positionOf: positionOf, at: at, opened: opened
+    pressed: pressed, pieceOf: pieceOf, pillars: pillars, positionOf: positionOf, at: at, opened: opened,
+    // The record readers, for the pressure plate block below (#8589).
+    records: { lookup: lookup, globalOf: globalOf, fieldsOf: fieldsOf, readVmad: readVmad, u32: u32 }
   };
   plog('ready');
 })();

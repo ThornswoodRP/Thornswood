@@ -232,6 +232,14 @@ everybody: the far gate in Ysgramor's Tomb from either chain (#8631), and
 the way out of Geirmund's Hall (#8607). The lever beside a cave wall,
 between the boss and the entrance, opens that wall, and it stays open.
 
+The round plate on the altar in Serpent's Bluff Redoubt holds the small
+gate behind it open (#8589). The server checks the plate once a second:
+while somebody stands on it, or something dropped lies on it, the plate
+sinks and the gate opens for everybody. Once the plate is clear again the
+gate shuts. A thing dropped counts where it was dropped, at the feet of
+whoever dropped it. So to hold the gate, drop it while standing on the
+plate. After a restart the gate is shut until somebody steps on the plate.
+
 ## Where this is
 
 The roll, the rest, and the pay into the pack are in the server. The
