@@ -217,6 +217,29 @@ def habitat_at(context, actor):
     return 'wilderness', location or actor.get('cell')
 
 
+DUNGEON_HABITATS = {'dungeon', 'cave', 'sewer'}
+
+
+def dungeon_cells(context):
+    """Every interior cell the location chain makes part of a dungeon (#8614).
+
+    Patrick, 10 Dec 2026: no claimable storage in any part of any dungeon.
+    The loot tier table names the rooms a dungeon pays from and the keep rows
+    only the rooms that hold somebody, so either one alone leaves rooms out.
+    This asks each interior's own location the same question habitat_at
+    asks for an actor: a dungeon, cave or sewer keyword, or a ruin, den,
+    lair or mine interior, or an authored habitat annotation saying so.
+    """
+    out = []
+    for form, cell in context.cells.items():
+        if not cell.get('interior') or TEST_INTERIORS.search(cell.get('edid', '')):
+            continue
+        habitat, _ = habitat_at(context, {'cell': form})
+        if habitat in DUNGEON_HABITATS:
+            out.append(form)
+    return sorted(out)
+
+
 def species_of(race):
     lower = race.lower()
     for word, species in [('chicken', 'chicken'), ('cow', 'cow'), ('goat', 'goat'),
@@ -700,7 +723,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     return {'version': 1, 'builtBy': 'scripts/dev/Build-NpcPopulation.py', 'loadOrder': sources,
             'summary': {'catalogued': len(rows), 'retained': sum(counts.values()),
                         'excluded': sum(not r['keep'] for r in rows), 'retainedByRole': dict(counts)},
-            'tierRules': TIERS, 'npcs': rows, 'locations': locations}
+            'tierRules': TIERS, 'npcs': rows, 'locations': locations,
+            'dungeonCells': dungeon_cells(context)}
 
 
 def activate_guild(payload):
@@ -783,7 +807,10 @@ def write_runtime(payload):
                   # 1: swims and cannot walk; 2: an ambush placement (#2067).
                   (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0), r['species']] +
                  ([r['displayName']] if 'displayName' in r else [])
-                 for r in payload['npcs'] if r['keep']]}
+                 for r in payload['npcs'] if r['keep']],
+        # Every dungeon interior, for the storage rule (#8614): property.ts
+        # refuses a storage claim in any of them.
+        'dungeonCells': payload.get('dungeonCells', [])}
     # The gamemode reads it as table('NPC_POPULATION_DATA') where it runs (#5191,
     # stage 4): game/gamemode/npc-population-data.ts carries the call, not
     # the catalogue, so a population rebuild changes no gamemode source.

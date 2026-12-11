@@ -78,6 +78,10 @@ const CAVE_CHEST = 0x0005183b;         // Treasure chest claimed on Dev before t
 const SET_DOWN = 0xff000777;           // a chest the server set down
 const INN_BARREL = 0x00101004;
 const ROCK = 0x00101005;
+// A dungeon room with no loot tier and nobody in it (#8614): the population
+// build lists it in dungeonCells, and no storage is claimed there.
+const EMPTY_ROOM = '2b0f1:Skyrim.esm';
+const EMPTY_ROOM_CHEST = 0x00101006;
 
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob' };
@@ -121,6 +125,7 @@ refs[HOUSE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: HOUSE, pos: [100, 0
 refs[CAVE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: CAVE, pos: [100, 0, 0] };
 refs[SET_DOWN] = { baseDesc: CHEST_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
 refs[ROCK] = { baseDesc: ROCK_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
+refs[EMPTY_ROOM_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: EMPTY_ROOM, pos: [100, 0, 0] };
 const told = [];
 const farm = { held: { [ALICE.pid]: true }, saves: true };
 function makeMp() {
@@ -148,6 +153,7 @@ function makeBlock() {
     require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
     BUILDING_BY_DOOR: { [DOOR]: HOUSE }, BUILDING_NAME: { [HOUSE]: 'Breezehome', [INN]: 'The Sleeping Giant' },
     WAY_OUT: {}, BENCH_BY_BASE: {},
+    NPC_POPULATION_DATA: { keep: [], dungeonCells: [EMPTY_ROOM] },
     ITEM_NAMES: {}, idOf: idOf,
     kindIsContainer: function (base) { return base === CHEST_BASE || base === BARREL_BASE; },
     clientHexOfDesc: function () { return 'function (sp, d) { return ""; }'; },
@@ -234,6 +240,8 @@ l = lineFor(BOB, HOUSE_CHEST);
 yes('A2 a chest in a building somebody holds offers nothing', !l.x);
 l = lineFor(BOB, CAVE_CHEST);
 yes('A3 a chest in a dungeon offers nothing', !l.x);
+l = lineFor(BOB, EMPTY_ROOM_CHEST);
+yes('A3 nor does a chest in a dungeon room with no tier and nobody in it (#8614)', !l.x);
 l = lineFor(BOB, SET_DOWN);
 yes('A4 a chest the server set down offers nothing', !l.x);
 l = lineFor(BOB, ROCK);
@@ -246,6 +254,9 @@ yes('A7 and the key from there claims nothing', !W.storageHolder(INN_DESC));
 refs[BOB.a].pos = [0, 0, 0];
 refs[BOB.a].worldOrCellDesc = CAVE;
 yes('A8 the key at a dungeon chest is refused, and says why (' + heard(say(BOB, '/storage claim ' + CAVE_CHEST.toString(16))) + ')',
+    /dungeon/.test(lines[lines.length - 1]) && Object.keys(W.storage()).length === 0);
+refs[BOB.a].worldOrCellDesc = EMPTY_ROOM;
+yes('A8 the key at a chest in an untiered dungeon room is refused too (' + heard(say(BOB, '/storage claim ' + EMPTY_ROOM_CHEST.toString(16))) + ')',
     /dungeon/.test(lines[lines.length - 1]) && Object.keys(W.storage()).length === 0);
 refs[BOB.a].worldOrCellDesc = HOUSE;
 refs[ALICE.a].worldOrCellDesc = HOUSE;

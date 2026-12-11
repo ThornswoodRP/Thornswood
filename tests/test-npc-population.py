@@ -267,6 +267,26 @@ class PopulationTests(unittest.TestCase):
         self.assertIs(result["keep"], keep, (base, location, result))
         return result
 
+    def test_dungeon_cells_lists_every_dungeon_cave_and_sewer_interior(self):
+        # #8614, Patrick, 10 Dec 2026: no claimable storage in any part of
+        # any dungeon. A room with no tier and nobody in it is still listed.
+        cat = self.catalogue
+
+        def interior(number, edid, location):
+            cell = desc(number)
+            cat.tables[b"CELL"][cell] = {"edid": edid, "location": cat.locations[location],
+                "interior": True, "persistent": False, "world": cat.world, "grid": (number, 0)}
+            return cell
+
+        empty_room = interior(0x7f0, "WhiterunCatacombs02", "dungeon")
+        house = interior(0x7f1, "BreezehomeCell", "city")
+        farmhouse = interior(0x7f2, "BattleBornFarmhouse", "farm")
+        interior(0x7f3, "WerewolfPreload", "dungeon")
+        cells = set(self.population.dungeon_cells(CAST.Cast(cat.tables)))
+        self.assertEqual(cells, {cat.cells["dungeon"], cat.cells["sewer"], cat.cells["cave"], empty_room})
+        self.assertNotIn(house, cells)
+        self.assertNotIn(farmhouse, cells)
+
     def test_a_race_that_swims_and_cannot_walk_is_marked_to_keep_to_water(self):
         # RACE DATA flags: 0x40 swims, 0x100 walks (#2067).
         fish = desc(0x2f0)
