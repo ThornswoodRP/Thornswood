@@ -84,9 +84,11 @@ namespace Thornswood
         }
 
         /// <summary>Writes the record. Only once the install finished, so a stopped one is asked again.</summary>
-        public static void Record(string root)
+        public static void Record(string root) => Record(root, RecordFile);
+
+        internal static void Record(string root, string file)
         {
-            File.WriteAllText(RecordFile, root.TrimEnd('\\') + "\r\n", new UTF8Encoding(false));
+            File.WriteAllText(file, root.TrimEnd('\\') + "\r\n", new UTF8Encoding(false));
         }
 
         // ------------------------------------------------------- Skyrim's drive
