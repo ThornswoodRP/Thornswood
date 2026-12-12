@@ -42,6 +42,7 @@ from bot_core import WELCOME, _int_env, _state_read, _state_write, by_name, clie
 # and .gitignore keeps it out of the repo, like open-tickets.json.
 JOINS = os.path.join(DATA_DIR, 'joins.json')
 WELCOME_POSTS = os.path.join(DATA_DIR, 'welcome-posts.json')
+LEGACY_WELCOME_DELETIONS = os.path.join(DATA_DIR, 'legacy-welcome-deletions.json')
 JOIN_FLOOR = _int_env('JOIN_NUMBER_FLOOR', 28)
 
 # HOW LONG A NUMBER IS KEPT (#2353). It was kept for ever, after its person
@@ -246,6 +247,89 @@ async def forget_welcomes(rec):
         _state_write(WELCOME_POSTS, current)
 
 
+def _read_welcome_map(path):
+    # An invalid index is not an empty one when deciding what to delete.
+    try:
+        with open(path, encoding='utf-8') as f:
+            rows = json.load(f)
+    except FileNotFoundError:
+        return {}
+    if not isinstance(rows, dict):
+        raise ValueError('welcome state is not a JSON object')
+    return rows
+
+
+def queue_legacy_welcomes(ids):
+    """Keep only the account and a cutoff, before startup consumes the request."""
+    pending = _read_welcome_map(LEGACY_WELCOME_DELETIONS)
+    cutoff = discord.utils.time_snowflake(discord.utils.utcnow())
+    for member in ids:
+        pending.setdefault(member, cutoff)
+    _state_write(LEGACY_WELCOME_DELETIONS, pending)
+
+
+async def forget_legacy_welcomes():
+    pending = _read_welcome_map(LEGACY_WELCOME_DELETIONS)
+    if not pending:
+        return
+    if any(not re.fullmatch(r'[0-9]{17,20}', member) or type(cutoff) is not int or cutoff <= 0
+           for member, cutoff in pending.items()):
+        log('legacy welcome cards: invalid pending requests; nothing removed')
+        return
+    indexed = _read_welcome_map(WELCOME_POSTS)
+    # These are the channels the original backfill searched. Do not expand
+    # the search to other channels or infer a match from an image or number.
+    channels = [(guild, ch) for guild in client.guilds for ch in guild.text_channels
+                if ch.name in {WELCOME, 'general-chat', 'general'}]
+    if not channels:
+        log('legacy welcome cards: no welcome channels available; requests kept')
+        return
+    for guild, channel in channels:
+        perms = channel.permissions_for(guild.me)
+        if not (perms.view_channel and perms.read_message_history):
+            log('legacy welcome cards: welcome channel history is not readable; requests kept')
+            return
+    matches = {}
+    ambiguous = set()
+    before = discord.Object(id=max(pending.values()))
+    try:
+        for _, channel in channels:
+            async for msg in channel.history(limit=None, before=before):
+                if msg.author.id != client.user.id or str(msg.id) in indexed:
+                    continue
+                match = re.fullmatch(r'<@!?([0-9]{17,20})> came up the road\.', msg.content or '')
+                if not match or [a.filename for a in msg.attachments] != ['welcome.png']:
+                    continue
+                member = match[1]
+                if member not in pending or msg.id >= pending[member]:
+                    continue
+                if member in matches:
+                    ambiguous.add(member)
+                else:
+                    matches[member] = msg
+    except discord.HTTPException as e:
+        log('legacy welcome cards: history unavailable (HTTP %d); nothing removed' % e.status)
+        return
+
+    failed = {}
+    handled = 0
+    for member, msg in matches.items():
+        if member in ambiguous:
+            continue
+        try:
+            await msg.delete()
+        except discord.NotFound:
+            pass  # The unique message is already absent.
+        except discord.HTTPException as e:
+            log('legacy welcome cards: could not remove an exact match (HTTP %d)' % e.status)
+            failed[member] = pending[member]
+            continue
+        handled += 1
+    _state_write(LEGACY_WELCOME_DELETIONS, failed)
+    log('legacy welcome cards: %d handled, %d missing, %d ambiguous, %d kept pending'
+        % (handled, len(pending) - len(matches), len(ambiguous), len(failed)))
+
+
 async def watch_join_numbers():
     """
     Marks who has left and drops the numbers past JOIN_KEEP_DAYS, as the bot
@@ -256,6 +340,10 @@ async def watch_join_numbers():
     Nothing in here may end the loop.
     """
     await client.wait_until_ready()
+    try:
+        await forget_legacy_welcomes()
+    except (OSError, ValueError) as e:
+        log('legacy welcome cards: pending requests could not be processed (%s)' % type(e).__name__)
     partial = set()
     while not client.is_closed():
         try:

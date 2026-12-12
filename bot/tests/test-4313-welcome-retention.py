@@ -29,6 +29,63 @@ class WelcomeRetention(unittest.TestCase):
             root = Path(folder)
             self.run_scenario(root)
 
+    def test_legacy_card_requires_one_exact_match(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            target, ambiguous, absent = (str(100000000000000000 + n) for n in range(1, 4))
+            request = root / 'deletion-requests.json'
+            request.write_text(json.dumps({'people': [{'discordId': i} for i in (target, ambiguous, absent)]}))
+
+            def post(mid, who, *, author=42, text=None, filename='welcome.png'):
+                return SimpleNamespace(id=mid, author=SimpleNamespace(id=author),
+                                       content=text or f'<@{who}> came up the road.',
+                                       attachments=[SimpleNamespace(filename=filename)], delete=AsyncMock())
+
+            exact = post(21, target)
+            others = [post(22, ambiguous), post(23, ambiguous), post(24, target, author=43),
+                      post(25, target, text=f'Quote: <@{target}> came up the road.'),
+                      post(26, target, filename='other.png'), post(27, target),
+                      post(28, str(int(target) + 10))]
+            cards = root / 'welcome-posts.json'
+            cards.write_text(json.dumps({'27': {'member': target}}))
+
+            async def history(**kwargs):
+                for message in [exact, *others]:
+                    yield message
+
+            perms = SimpleNamespace(view_channel=True, read_message_history=False)
+            room = SimpleNamespace(name='general', history=history, permissions_for=lambda _: perms)
+            guild = SimpleNamespace(text_channels=[room], me=SimpleNamespace(id=42))
+            def new_client():
+                return SimpleNamespace(user=SimpleNamespace(id=42), guilds=[guild])
+
+            pending = root / 'legacy-welcome-deletions.json'
+            with patch.object(bot_joins, 'JOINS', str(root / 'joins.json')), \
+                    patch.object(bot_joins, 'LEGACY_WELCOME_DELETIONS', str(pending)), \
+                    patch.object(bot_joins, 'WELCOME_POSTS', str(cards)), \
+                    patch.object(bot_deletion, 'DELETION_REQUESTS', str(request)), \
+                    patch.object(bot_tickets, 'OPEN_TICKETS', str(root / 'tickets.json')):
+                bot_deletion.apply_deletion_requests()
+                self.assertFalse(request.exists())
+                queued = json.loads(pending.read_text())
+                self.assertEqual(set(queued), {target, ambiguous, absent})
+                # An unavailable first scan cannot consume the account reference.
+                with patch.object(bot_joins, 'client', new_client()):
+                    asyncio.run(bot_joins.forget_legacy_welcomes())
+                exact.delete.assert_not_called()
+                self.assertEqual(json.loads(pending.read_text()), queued)
+
+                # Restart with a fresh client and no original request to replay.
+                self.assertIsNone(bot_deletion.apply_deletion_requests())
+                perms.read_message_history = True
+                others.append(post(queued[target] + 1, target))
+                with patch.object(bot_joins, 'client', new_client()):
+                    asyncio.run(bot_joins.forget_legacy_welcomes())
+                exact.delete.assert_awaited_once()
+                for message in others:
+                    message.delete.assert_not_called()
+                self.assertEqual(json.loads(pending.read_text()), {})
+
     def run_scenario(self, root):
         joins = root / 'joins.json'
         request = root / 'deletion-requests.json'
@@ -55,7 +112,7 @@ class WelcomeRetention(unittest.TestCase):
 
         room.send = send
         room.get_partial_message = partial
-        guild = SimpleNamespace(id=1, name='Fixture', member_count=50, chunked=True)
+        guild = SimpleNamespace(id=1, name='Fixture', member_count=50, chunked=True, text_channels=[])
         avatar = SimpleNamespace(read=AsyncMock(return_value=b'image'))
         avatar.replace = lambda **kw: avatar
         first, second, third = [SimpleNamespace(id=n, guild=guild, display_name='Fixture',
@@ -78,6 +135,7 @@ class WelcomeRetention(unittest.TestCase):
 
         with patch.object(bot_joins, 'JOINS', str(joins)), \
                 patch.object(bot_joins, 'WELCOME_POSTS', str(cards), create=True), \
+                patch.object(bot_joins, 'LEGACY_WELCOME_DELETIONS', str(root / 'legacy-welcome-deletions.json')), \
                 patch.object(bot_joins, 'DATA_DIR', str(root)), \
                 patch.object(bot_joins, 'client', client), \
                 patch.object(bot_joins, 'by_name', return_value=room), \
