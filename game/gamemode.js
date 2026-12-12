@@ -50361,6 +50361,37 @@ function thornswoodBooks(env) {
     return !!(role && role.perms && role.perms.indexOf(perm) !== -1);
   }
 
+  /* What this person may hand out in the book (#4304). The owner, and staff,
+     every permission; anybody else only what their own role holds. Roles is
+     the right to arrange the roles that sit within your own, so it never
+     gives a permission its holder does not hold, the holder's own role
+     included. */
+  function permsOf(book, pid) {
+    if (isOwner(book, pid)) { return PERMS.slice(); }
+    var m = memberOf(book, pid);
+    var role = m ? roleByName(book, m.role) : null;
+    return role && role.perms ? role.perms.slice() : [];
+  }
+
+  // The permissions in a list that this person does not hold.
+  function beyond(book, pid, perms) {
+    var held = permsOf(book, pid);
+    var out = [];
+    for (var i = 0; i < (perms || []).length; i++) {
+      if (held.indexOf(perms[i]) === -1) { out.push(perms[i]); }
+    }
+    return out;
+  }
+
+  /* A role that holds a permission this person lacks is out of their reach:
+     they cannot change it, rename it, or move anyone onto it or off it. */
+  function outOfReach(book, pid, role) {
+    var past = beyond(book, pid, role.perms);
+    if (!past.length) { return ''; }
+    return role.name + ' holds ' + past.join(', ') + ', which you do not hold, ' +
+           'so the owner changes it.';
+  }
+
   function canSee(book, pid) {
     var r = rolesOf(pid);
     if (r.staff) { return true; }
@@ -50665,7 +50696,7 @@ function thornswoodBooks(env) {
     return out;
   }
 
-  function editRoles(book, rest) {
+  function editRoles(book, pid, rest) {
     var bits = pipes(rest);
     var verb = String(bits[0] || '').toLowerCase();
     if (verb === 'new') {
@@ -50681,6 +50712,8 @@ function thornswoodBooks(env) {
       var role = roleByName(book, bits[1] || '');
       if (!role) { return 'No role by that name.'; }
       if (role.name === 'Member') { return 'Member stays, so a new person has a role to land on.'; }
+      var renameReach = outOfReach(book, pid, role);
+      if (renameReach) { return renameReach; }
       var next = clipName(bits[2] || '');
       if (!next.name) { return next.why; }
       if (roleByName(book, next.name) && roleByName(book, next.name) !== role) {
@@ -50699,7 +50732,15 @@ function thornswoodBooks(env) {
     if (verb === 'perm') {
       var held = roleByName(book, bits[1] || '');
       if (!held) { return 'No role by that name.'; }
-      held.perms = knownPerms(bits[2] || '');
+      var permReach = outOfReach(book, pid, held);
+      if (permReach) { return permReach; }
+      var wanted = knownPerms(bits[2] || '');
+      var notHeld = beyond(book, pid, wanted);
+      if (notHeld.length) {
+        return 'You can give only a permission you hold yourself, and you do not hold ' +
+               notHeld.join(', ') + '.';
+      }
+      held.perms = wanted;
       save();
       refresh();
       return 'Set ' + held.name + '.';
@@ -50738,6 +50779,11 @@ function thornswoodBooks(env) {
       }
       var role = roleByName(book, bits[2] || '');
       if (!role) { return 'No role by that name.'; }
+      var current = roleByName(book, person.member.role);
+      var fromReach = current ? outOfReach(book, pid, current) : '';
+      if (fromReach) { return fromReach; }
+      var toReach = outOfReach(book, pid, role);
+      if (toReach) { return toReach; }
       person.member.role = role.name;
       save();
       refresh();
@@ -51052,7 +51098,7 @@ function thornswoodBooks(env) {
       if (sub === 'give') { return hand(taken.book, pid, taken.rest); }
       if (sub === 'role') {
         if (!hasPerm(taken.book, pid, 'Roles')) { return 'You cannot set roles in that book.'; }
-        return editRoles(taken.book, taken.rest);
+        return editRoles(taken.book, pid, taken.rest);
       }
       if (sub === 'member') { return editMember(taken.book, pid, taken.rest); }
       if (!hasPerm(taken.book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
@@ -51118,13 +51164,20 @@ function thornswoodBooks(env) {
       }
       var roleNames = [];
       var roleRows = [];
+      var grant = [];
       if (hasPerm(b, pid, 'Roles')) {
+        grant = permsOf(b, pid);
         var roles = b.roles || [];
         for (var rr = 0; rr < roles.length; rr++) {
           roleNames.push(roles[rr].name);
           // What each role may do, so J switches a permission on and off
-          // rather than anybody typing the list (#1630).
-          roleRows.push({ name: roles[rr].name, perms: (roles[rr].perms || []).slice() });
+          // rather than anybody typing the list (#1630). A role holding a
+          // permission this person lacks is locked to them (#4304).
+          roleRows.push({
+            name: roles[rr].name,
+            perms: (roles[rr].perms || []).slice(),
+            locked: !!outOfReach(b, pid, roles[rr])
+          });
         }
       }
       books.push({
@@ -51144,7 +51197,8 @@ function thornswoodBooks(env) {
         priceList: prices,
         submitted: read ? submittedHolds(b.id) : [],
         roleNames: roleNames,
-        roles: roleRows
+        roles: roleRows,
+        grant: grant
       });
     }
     return {

@@ -757,12 +757,21 @@
       out += '<b>Roles</b>';
       var roleRows = book.roles || [];
       var permNames = (data && data.group && data.group.permNames) || [];
+      /*
+        Roles reaches only as far as the permissions you hold (#4304): a
+        permission you lack cannot be switched, and a role that holds one
+        is the owner's to change. The server refuses both; the buttons say
+        so before anybody presses.
+      */
+      var grant = book.grant || [];
       for (var ri = 0; ri < roleRows.length; ri++) {
         out += '<div class="bar"><span class="grow">' + esc(roleRows[ri].name) + '</span>';
         for (var pn = 0; pn < permNames.length; pn++) {
           var held = (roleRows[ri].perms || []).indexOf(permNames[pn]) !== -1;
+          var shut = !!roleRows[ri].locked || grant.indexOf(permNames[pn]) === -1;
           out += '<button data-g="perm" data-role="' + esc(roleRows[ri].name) + '" data-perm="' +
-                 esc(permNames[pn]) + '"' + (held ? ' class="go"' : '') + '>' + esc(permNames[pn]) + '</button>';
+                 esc(permNames[pn]) + '"' + (held ? ' class="go"' : '') + (shut ? ' disabled' : '') + '>' +
+                 esc(permNames[pn]) + '</button>';
         }
         out += '</div>';
       }
