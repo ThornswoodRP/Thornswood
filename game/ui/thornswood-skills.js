@@ -224,7 +224,9 @@
       its own hold's board; boards are those boards only. door is the door
       the steward opened in the last minute; door.where is the
       town whose hold the building is in (null for none), and door.ours is
-      true when this character keeps it. staff (#2551, Patrick, 17 Oct): staff
+      true when this character keeps it. door.mine is true when this account
+      holds the building, and an owing row's mine when the debt is this
+      account's: those get no Set rent, No rent or Rent paid (#4866). staff (#2551, Patrick, 17 Oct): staff
       hold no office, but end claims and set rent at any building, so they
       get the door card at every door, with door.staff true where they act
       as staff rather than as its steward; the server logs each press for
@@ -3168,7 +3170,12 @@
       return card;
     }
     // Rent handed over in person (#3895): Rent paid beside each who owes, the clock untouched.
-    owing.forEach(function (o) { officeRow(card, String(o.name || 'somebody'), rentOwedText(o), rentPaidButtons(o)); });
+    // Never beside your own: somebody else marks that, so two people are named (#4866).
+    owing.forEach(function (o) {
+      officeRow(card, String(o.name || 'somebody'),
+        rentOwedText(o) + (o.mine ? '. It is yours, so the hold\'s Steward or Jarl, or staff, marks it paid' : ''),
+        o.mine ? [] : rentPaidButtons(o));
+    });
     if (!d.by) {
       // A free building, granted to somebody in the world (#6894): it is theirs
       // beside the one property they claim themselves.
@@ -3183,6 +3190,11 @@
       return card;
     }
     officeRow(card, '', '', [officeButton('Evict', '/evict', 'Press again to end ' + d.by + '\'s claim')]);
+    // A place you hold has its rent set by somebody else (#4866).
+    if (d.mine) {
+      card.appendChild(el('div', 'desc', 'You hold it, so its rent is set by the hold\'s Steward or Jarl, or by staff.'));
+      return card;
+    }
     var input = document.createElement('input');
     input.setAttribute('aria-label', 'Weekly rent in gold');
     input.placeholder = 'gold';

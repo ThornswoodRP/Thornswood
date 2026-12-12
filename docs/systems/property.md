@@ -322,6 +322,13 @@ record, beside the box's own payments: who was handed it, by whom, how
 much and for which building. Staff who press it at a door are in the
 staff log too.
 
+Nobody settles their own rent (#4866). Rent paid is not offered beside
+your own name, nor beside another character of your Discord account, and
+Set rent and No rent are not offered at a building you hold: the hold's
+other officer, its Steward or its Jarl, or staff does it, so two people
+are named. A steward who forgives a debt marks somebody else's paid,
+never their own.
+
 Paying never moves the rent clock (#3891, #3895). The next rent falls
 due 7 days after the last one did, however early or late it was paid,
 and taking gold back out of the box does not move it either.
