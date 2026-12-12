@@ -1011,8 +1011,10 @@ namespace Thornswood
 
                 var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
                 steps.Run();
+                // The checks at the end that failed, by name, as the log's
+                // last line says (#5274).
                 if (steps.Bad > 0)
-                    why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in the Discord.";
+                    why = steps.FailedLine();
                 else
                     InstallPlace.Record(choice.Root);
             }

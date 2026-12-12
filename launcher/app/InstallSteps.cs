@@ -128,6 +128,22 @@ namespace Thornswood
         /// <summary>How many checks at the end failed, and how many come from the collection next.</summary>
         public int Bad, Later;
 
+        /// <summary>The checks at the end that failed, by the names their [MISS] lines give (#5274).</summary>
+        public readonly List<string> Missed = new List<string>();
+
+        /// <summary>
+        /// What an install whose checks at the end failed stops on, naming
+        /// each one (#5274), or null when none did. The log ends with it as a
+        /// STOP line, and the window shows it. Until #5274 both said only how
+        /// many failed, and which was left to the lines above.
+        /// </summary>
+        public string FailedLine()
+        {
+            if (Missed.Count == 0) return null;
+            return Missed.Count + " check" + (Missed.Count == 1 ? "" : "s") + " failed: " + string.Join(", ", Missed) +
+                ". Send staff a screenshot of this window in the Discord.";
+        }
+
         /// <summary>
         /// Thornswood's own game files, in the launcher's package: the folder
         /// merge-release.yml packs beside Thornswood.exe as Game. The script's
@@ -1083,6 +1099,7 @@ namespace Thornswood
             if (!madeOwn) fromCollection.Add("Load order");
             Bad = 0;
             Later = 0;
+            Missed.Clear();
             foreach (KeyValuePair<string, bool> c in checks)
             {
                 if (c.Value) Say("  [ok]   " + c.Key);
@@ -1103,13 +1120,14 @@ namespace Thornswood
                 {
                     Say("  [MISS] " + c.Key);
                     Bad++;
+                    Missed.Add(c.Key);
                 }
             }
 
             Say("");
             if (Bad > 0)
             {
-                Say(Bad + " check" + (Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in the Discord.");
+                Say("STOP. " + FailedLine());
                 return;
             }
             Say("Installed.");
