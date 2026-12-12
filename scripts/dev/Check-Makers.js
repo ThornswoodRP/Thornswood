@@ -57,7 +57,7 @@ const MAKER_KINDS = ['crafted', 'race', 'faction', 'gathered', 'quest'];
 const MENU_WORK = {
   'Alchemist/Blightbrewer': 'brews poisons in the alchemy lab\'s menu, which has no recipe rows',
   'Alchemist/Physicker': 'also brews medicine in the alchemy lab\'s menu, which has no recipe rows',
-  'Enchanter/Wardweaver': 'enchants armour and clothing in the arcane enchanter\'s menu, which has no recipe rows',
+  'Enchanter/Wardweaver': 'also enchants armour and clothing in the arcane enchanter\'s menu',
   'Enchanter/Bladebinder': 'also enchants in the arcane enchanter\'s menu'
 };
 const CLASSES = ['Farmer', 'Fisher', 'Gatherer', 'Hunter', 'Miner'];
