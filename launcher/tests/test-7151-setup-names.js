@@ -21,6 +21,10 @@ yes('the visible progress heading uses Thornswood Setup, not the split banner',
   copy(steps).includes('Say($"  Thornswood Setup");') && !steps.includes('Say("  THORNSWOOD");') && !steps.includes('Say("  Setup");'));
 yes('the package and acceptance refusals call the installer Thornswood Setup',
   copy(steps).includes('Run Thornswood Setup again') && copy(steps).includes('Thornswood Setup found no note'));
+yes('acceptance recovery tells you to reopen Thornswood Setup',
+  copy(steps).includes('Close and reopen Thornswood Setup to answer them.'));
+yes('install location recovery tells you to reopen Thornswood Setup',
+  copy(steps).includes('Close and reopen Thornswood Setup to choose the install location again.'));
 yes('the close and downgrade directions name the installed program Thornswood',
   names.get('LauncherName') === 'Thornswood' && copy(window).includes('press Close to open Thornswood.') &&
   copy(steps).includes('Open Thornswood and press Downgrade') &&

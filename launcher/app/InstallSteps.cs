@@ -218,7 +218,7 @@ namespace Thornswood
             string accepted = Path.Combine(ProfileDir, InstallAgreements.AcceptedFile);
             if (!File.Exists(accepted))
                 throw Die($"{InstallPlace.SetupName} found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed. " +
-                          $"Close {InstallPlace.SetupName} and open {InstallPlace.LauncherName} again to answer them.");
+                          $"Close and reopen {InstallPlace.SetupName} to answer them.");
 
             // ------------------------------------------------- find steam
             Head("Finding Skyrim");
@@ -353,7 +353,7 @@ namespace Thornswood
                 Say("  " + InstallPlace.Gb(freeOn(r.Drive)) + " free on " + InstallPlace.Letter(r.Drive) + (r.Steam ? ", where Steam keeps Skyrim" : ""));
             InstallPlace.Room shortOn;
             string refused = InstallPlace.Short(rooms, freeOn, out shortOn);
-            if (refused != null) throw Die(refused + $" Close {InstallPlace.SetupName} and open {InstallPlace.LauncherName} again to choose again.");
+            if (refused != null) throw Die(refused + $" Close and reopen {InstallPlace.SetupName} to choose the install location again.");
 
             // ------------------------------------------------- the base game
             // Copying Bethesda's files into the Steam folder they are already
