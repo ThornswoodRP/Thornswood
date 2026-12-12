@@ -13506,7 +13506,11 @@ log('gamemode loaded:',
       if (why !== writeFailed) { console.log('[thornswood] could not write ' + FILE + ': ' + why); }
       writeFailed = why;
     }
-    push();
+    // A change is posted once (#4362). Before, every write posted, and a
+    // write that failed was tried again every EVERY_MS with dirty still set,
+    // so the same book went to the site every four seconds until the disk
+    // took it.
+    if (unsent) { unsent = false; push(); }
     return wrote;
   }
 
@@ -13573,6 +13577,22 @@ log('gamemode loaded:',
     return { checked: ids, held: held };
   }
 
+  /*
+    The held report is measured on its own timer (#4362): once before the
+    first post and every HELD_EVERY_MS, not on every post. Every post carries
+    the last one measured, because the site reads held on each post when it
+    clears its deletion marks (#3677): a post with no held list would count
+    as this server holding none of them.
+  */
+  var heldLast = null;
+  var heldMeasured = false;
+  function measureHeld() {
+    heldLast = heldReport();
+    heldMeasured = true;
+  }
+
+  var unsent = false;
+
   var pushSaid = false;
   function push() {
     var conf;
@@ -13585,7 +13605,8 @@ log('gamemode loaded:',
     var u;
     try { u = new URL(String(conf.site).replace(/\/+$/, '') + '/api/roster'); } catch (e) { return; }
     var msg = { key: String(conf.key), who: book, server: serverName };
-    var rep = heldReport();
+    if (!heldMeasured) measureHeld();
+    var rep = heldLast;
     if (rep) { msg.checked = rep.checked; msg.held = rep.held; }
     var body = JSON.stringify(msg);
     try {
@@ -13609,13 +13630,14 @@ log('gamemode loaded:',
       req.end(body);
     } catch (e) { }
   }
-  setTimeout(push, 15000);
+  function pushHeld() { measureHeld(); push(); }
+  setTimeout(pushHeld, 15000);
   // The held report goes again every five minutes, a new character included.
   // Stored so a hot reload replaces it rather than adding another.
   if (globalThis.__thornswoodHeldPush) {
     try { clearInterval(globalThis.__thornswoodHeldPush); } catch (e) { }
   }
-  globalThis.__thornswoodHeldPush = setInterval(push, HELD_EVERY_MS);
+  globalThis.__thornswoodHeldPush = setInterval(pushHeld, HELD_EVERY_MS);
 
   var dirty = false;
 
@@ -13669,6 +13691,7 @@ log('gamemode loaded:',
             was.town !== row.town || was.where !== row.where) {
           book[String(pid)] = row;
           dirty = true;
+          unsent = true;
         }
       } catch (e) { }
     }
