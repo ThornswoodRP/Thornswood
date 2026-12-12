@@ -46,7 +46,10 @@ const yes = t.yes;
 const CATALOGUE = standIn.npcCatalogue();
 const P = CATALOGUE.population;
 const DATA = require('../../game/gamemode-tables/DATA.json');
-const RACES = { imperial: '13744:Skyrim.esm', breton: '13741:Skyrim.esm' };
+const RACES = {
+  imperial: '13744:Skyrim.esm', breton: '13741:Skyrim.esm',
+  woodelf: '13749:Skyrim.esm', nord: '13746:Skyrim.esm'
+};
 const CAMP = ['50533:Skyrim.esm', '50549:Skyrim.esm', '5054a:Skyrim.esm', '5054e:Skyrim.esm'];
 const AT_CAMP = { cell: '3c:Skyrim.esm', pos: [15600, 20000, -4300] };       // Tamriel, Whiterun hold
 const OUTSIDE_WINDHELM = { cell: '1691d:Skyrim.esm', pos: [132900, 37900, -11800] };

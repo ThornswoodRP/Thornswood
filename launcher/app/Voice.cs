@@ -38,7 +38,8 @@ namespace Thornswood
     /// </summary>
     static class Voice
     {
-        static VoiceSession session;
+        static volatile VoiceSession session;
+        public static bool Playing => session != null;
         static Action<string> logger = delegate { };
 
         /// <summary>
@@ -108,18 +109,12 @@ namespace Thornswood
         /// </summary>
         public static void Stop()
         {
-            try
-            {
-                if (session != null) { session.Dispose(); session = null; }
-            }
-            catch (Exception ex) { Swallow.Note("Voice.Stop, session", ex); }
+            GameEnded();
         }
 
         /// <summary>
-        /// Bring voice up. Safe to call more than once, and from any thread:
-        /// nothing here needs the window.
-        /// Returns quietly on any failure: a launcher that will not open
-        /// because voice did not start is a worse outcome than silent voice.
+        /// Start the game bridge. It also carries chat and queue tokens, so it
+        /// is available before a character enters the world.
         /// </summary>
         public static void Start(Action<string> log, Config config)
         {
@@ -130,11 +125,8 @@ namespace Thornswood
 
             try
             {
-                session = new VoiceSession(OnSessionEvent, config);
-                Say("Voice: up, in the launcher (no browser)");
-                StartPttListener(log);
-                StartFileChannel(log);
-                Configure(log);
+                StartPttListener();
+                StartFileChannel();
             }
             catch (Exception ex)
             {
@@ -142,32 +134,62 @@ namespace Thornswood
             }
         }
 
-        /// <summary>
-        /// The profile id has to be the one the game uses or nobody is matched
-        /// to their own character, so it is read from the same file the game
-        /// reads rather than worked out again here.
-        ///
-        /// Unless Reconfigure(int) has said otherwise. Since 20 September the
-        /// settings file holds the id played last and the person picks at the
-        /// game's menu, so once the choice file names somebody the file is
-        /// stale and the number Shell hands over is the truth. The file is
-        /// never rewritten while the game runs (it hot reloads every plugin),
-        /// which is why this cannot simply read it again.
-        /// </summary>
-        static long profileOverride;
-
-        static long ProfileId()
+        /// <summary>Start or retarget native voice after the game chooses a character.</summary>
+        public static void PlayCharacter(int profile)
         {
-            if (profileOverride > 0) return profileOverride;
+            if (profile <= 0 || conf == null) return;
+            string host = conf.ServerAddress;
+            if (string.IsNullOrEmpty(host)) return;
+            string port = string.IsNullOrEmpty(conf.VoicePort) ? "7778" : conf.VoicePort;
+            string want = host + ":" + port + ":" + profile;
+
             try
             {
-                string f = Path.Combine(Paths.Game, "Data\\Platform\\Plugins\\skymp5-client-settings.txt");
-                if (!File.Exists(f)) return 0;
-                Match m = Regex.Match(File.ReadAllText(f), "\"profileId\"\\s*:\\s*(\\d+)");
-                if (!m.Success) return 0;
-                return long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                lock (tokenLock)
+                {
+                    if (want == lastConfig && session != null) return;
+                    if (session == null)
+                    {
+                        VoiceSession opened = null;
+                        opened = new VoiceSession((kind, text) => OnSessionEvent(opened, kind, text), conf);
+                        session = opened;
+                        mutedSeen = null;
+                    }
+                    lastConfig = want;
+                    int seq = ++configSeq;
+                    VoiceSession active = session;
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        try { SendConfig(active, seq, host, port, profile); }
+                        catch (Exception ex) { Swallow.Note("Voice.PlayCharacter, send", ex); }
+                    });
+                }
             }
-            catch { return 0; }
+            catch (Exception ex) { Say("Voice: did not start: " + Failure.Say("Voice, character choice", ex)); }
+        }
+
+        /// <summary>Leave the voice room and release audio when Skyrim exits.</summary>
+        public static void GameEnded()
+        {
+            VoiceSession old;
+            lock (tokenLock)
+            {
+                old = session;
+                if (old == null) return;
+                configSeq++;
+                session = null;
+                lastConfig = "";
+                tokenHost = tokenPort = "";
+                tokenProfile = 0;
+                micOk = micSilent = talking = false;
+                peerCount = 0;
+                voiceMode = "local";
+                lastPeers = lastStatus = "";
+                WriteChannel("voice-ptt.txt", "0 local");
+                PublishStatus();
+            }
+            try { old.Dispose(); }
+            catch (Exception ex) { Swallow.Note("Voice.GameEnded, session", ex); }
         }
 
         /// <summary>
@@ -329,6 +351,7 @@ namespace Thornswood
         static string tokenHost = "";
         static string tokenPort = "";
         static long tokenProfile = 0;
+        static int tokenConfigSeq;
         static readonly object tokenLock = new object();
 
         /// <summary>
@@ -343,7 +366,7 @@ namespace Thornswood
         /// failed, so it never waits on one that is not coming, and its own
         /// backoff decides when to ask again.
         /// </remarks>
-        static void PageToken()
+        static void PageToken(VoiceSession active, int seq)
         {
             string token = "";
             string why = "";
@@ -351,7 +374,13 @@ namespace Thornswood
             {
                 string host, port;
                 long profile;
-                lock (tokenLock) { host = tokenHost; port = tokenPort; profile = tokenProfile; }
+                lock (tokenLock)
+                {
+                    if (session != active || seq != configSeq || seq != tokenConfigSeq) return;
+                    host = tokenHost;
+                    port = tokenPort;
+                    profile = tokenProfile;
+                }
                 if (profile <= 0 || host.Length == 0) { why = "no character yet"; }
                 else
                 {
@@ -361,8 +390,10 @@ namespace Thornswood
             }
             finally
             {
-                VoiceSession s = session;
-                if (s != null) s.Token(token, why);
+                lock (tokenLock)
+                {
+                    if (session == active && seq == configSeq && seq == tokenConfigSeq) active.Token(token, why);
+                }
             }
         }
 
@@ -421,129 +452,26 @@ namespace Thornswood
             });
         }
 
-        // The last config voice was given, as host, port and profile.
+        // Guarded by tokenLock along with the session and token destination.
         static string lastConfig = "";
-
-        // Voice that has just started knows nothing of what it was sent
-        // before, so that path sends a config whatever this says.
-        static void Configure(Action<string> log)
-        {
-            // Nor who is muted, so the file channel hands that over again.
-            mutedSeen = null;
-            Configure(log, true);
-        }
-
-        static void Configure(Action<string> log, bool force)
-        {
-            long profile = ProfileId();
-            string host = conf == null ? "" : conf.ServerAddress;
-            string port = conf == null ? "" : conf.VoicePort;
-            if (string.IsNullOrEmpty(port)) port = "7778";
-
-            if (string.IsNullOrEmpty(host) || profile == 0)
-            {
-                Say("Voice: not configured yet (host '" + host + "', profile " + profile + ")");
-                return;
-            }
-
-            // Voice opens a socket for every config it is handed and the
-            // voice service keeps a peer for every socket. Pressing Play twice
-            // in one session on the same character is the same config again,
-            // and all the second one leaves behind is a ghost on the roster
-            // announcing where the last slot was standing. Only a config that
-            // changed something is worth sending.
-            string want = host + ":" + port + ":" + profile;
-            if (!force && want == lastConfig)
-            {
-                // Worded as the working state it is. This used to read
-                // "already configured for ...", one word away from the
-                // success line below, and a tester on 21 September reported
-                // it as a fault. Nothing is wrong here: voice is up for this
-                // profile and there was nothing left to send it.
-                Say("Voice: on for " + host + ":" + port + " as profile " + profile);
-                return;
-            }
-            lastConfig = want;
-
-            /*
-              The rest waits on a network, so it never runs on the window's
-              thread. Reconfigure is called on that thread, and the token
-              fetch below is a web request with five second
-              timeouts and a name lookup that can take fifteen seconds
-              whatever the timeout says, so a slow network at startup could
-              hold the launcher window that long (issue #409). Numbered, so
-              that when two configs are in flight only the newest reaches
-              voice.
-            */
-            int seq = Interlocked.Increment(ref configSeq);
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                try { SendConfig(seq, host, port, profile); }
-                catch (Exception ex) { Swallow.Note("Voice.Configure, send", ex); }
-            });
-        }
-
         static int configSeq;
 
-        static void SendConfig(int seq, string host, string port, long profile)
+        static void SendConfig(VoiceSession active, int seq, string host, string port, long profile)
         {
-            // Fetched here rather than in VoiceSession, because the ticket is
-            // the launcher's and voice has no business holding it.
+            // The ticket stays in the launcher, and the fetch must not hold
+            // the session open if Skyrim closes while the request is running.
             string token = FetchToken(host, port, profile, Say);
-            if (seq != Volatile.Read(ref configSeq)) return;
-
-            // Who voice's next tokens are for, whether or not this fetch
-            // worked. These used to move only on success, so a config for a
-            // new id whose first fetch failed went on minting for the
-            // previous id.
+            string vbase = conf.VoiceBase();
+            string vsock = conf.VoiceSocket();
             lock (tokenLock)
             {
+                if (session != active || seq != configSeq) return;
                 tokenHost = host;
                 tokenPort = port;
                 tokenProfile = profile;
+                tokenConfigSeq = seq;
+                active.Configure(profile, "", token, vbase, vsock);
             }
-
-            // This token is voice's alone (#1322). The game's chat asks for
-            // its own when it connects: PassTokenAsk.
-
-            // Always https and wss (#1304); Configure returns before this with
-            // no config, so the built-in address is only there for the compiler.
-            string vbase = conf == null ? Config.Voice : conf.VoiceBase();
-            string vsock = conf == null ? ("wss://" + Config.Voice.Substring(8) + "/") : conf.VoiceSocket();
-            VoiceSession s = session;
-            if (s != null) s.Configure(profile, "", token, vbase, vsock);
-            Say("Voice: configured for " + host + ":" + port + " as profile " + profile +
-                (token.Length == 0 ? " with no join token" : ""));
-        }
-
-        /// <summary>
-        /// Send voice its config again.
-        ///
-        /// Voice is configured once, when it starts, and that happens while
-        /// the launcher is still starting up. Pressing Play on a
-        /// new character rolls a new profile id well after that, so voice went
-        /// on announcing itself as whoever last held the slot and nobody was
-        /// matched to their own character. The launch at 2026-09-16 02:25 had
-        /// voice on 950724594 while the game was handed 579810940.
-        ///
-        /// Chars.Prepare calls this before the game starts with the id played
-        /// last, and Shell calls it again with whoever the person picked at
-        /// the game's menu (20 September; until then Chars.Use called the
-        /// parameterless version the moment a slot's id was written). The id
-        /// is passed rather than read back out of the settings file because
-        /// the file is not rewritten while the game runs. Safe to call before
-        /// voice has started: SendConfig does nothing without a session, and
-        /// Configure says so and returns when there is no id yet.
-        ///
-        /// A config voice already has is not sent twice. Every one it is
-        /// handed opens a socket, and the service keeps a peer per socket, so a
-        /// second Play on the same character used to leave a ghost peer behind
-        /// announcing the previous slot.
-        /// </summary>
-        public static void Reconfigure(int profileId)
-        {
-            if (profileId > 0) profileOverride = profileId;
-            try { Configure(null, false); } catch (Exception ex) { Swallow.Note("Voice.Reconfigure", ex); }
         }
 
         /// <summary>
@@ -551,7 +479,16 @@ namespace Thornswood
         /// talking, debug, token, peers, status, and everything else a line
         /// for the log. Called on the voice thread.
         /// </summary>
-        static void OnSessionEvent(string kind, string text)
+        static void OnSessionEvent(VoiceSession active, string kind, string text)
+        {
+            lock (tokenLock)
+            {
+                if (active == null || session != active) return;
+                HandleSessionEvent(active, kind, text);
+            }
+        }
+
+        static void HandleSessionEvent(VoiceSession active, string kind, string text)
         {
             if (text == null) text = "";
             // Push to talk flips many times a minute and the peer count
@@ -565,9 +502,11 @@ namespace Thornswood
             // (#1322). Fetched off this thread, and always answered.
             if (kind == "token")
             {
+                int seq = configSeq;
+                if (seq != tokenConfigSeq) return;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { PageToken(); } catch (Exception ex) { Swallow.Note("Voice.OnSessionEvent, token", ex); }
+                    try { PageToken(active, seq); } catch (Exception ex) { Swallow.Note("Voice.OnSessionEvent, token", ex); }
                 });
                 return;
             }
@@ -774,12 +713,13 @@ namespace Thornswood
         /// republishes our own state on a slow tick so a game that starts late
         /// still finds something to read.
         /// </summary>
-        static void StartFileChannel(Action<string> log)
+        static void StartFileChannel()
         {
             ThreadPool.QueueUserWorkItem(delegate
             {
                 string[] dirs = ChannelDirs();
                 string seen = null;
+                VoiceSession pttSession = null;
                 DateTime republished = DateTime.UtcNow;
 
                 // Clear anything left behind by the last session, or a key held
@@ -843,15 +783,17 @@ namespace Thornswood
                             catch { now = null; readAgain = true; }   // mid-write, try again in 100ms
                             if (now != null) break;
                         }
-                        if (now == null || now.Length == 0 || now == seen) continue;
+                        VoiceSession s = session;
+                        if (now == null || now.Length == 0 || (now == seen && s == pttSession)) continue;
                         seen = now;
+                        bool changedSession = s != pttSession;
+                        pttSession = s;
 
                         string[] bits = now.Split(' ');
                         bool on = bits.Length > 0 && bits[0] == "1";
-                        VoiceSession s = session;
                         if (s != null) s.Ptt(on);
 
-                        if (bits.Length > 1 && bits[1].Length > 0 && bits[1] != voiceMode)
+                        if (bits.Length > 1 && bits[1].Length > 0 && (changedSession || bits[1] != voiceMode))
                         {
                             voiceMode = bits[1];
                             if (s != null) s.Mode(voiceMode);
@@ -867,7 +809,7 @@ namespace Thornswood
         /// any other way. A loopback listener on a port nobody else wants, and
         /// the port written where the game plugin can find it.
         /// </summary>
-        static void StartPttListener(Action<string> log)
+        static void StartPttListener()
         {
             ThreadPool.QueueUserWorkItem(delegate
             {

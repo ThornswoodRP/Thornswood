@@ -6,6 +6,11 @@ const audio = app('VoiceAudio');
 const worker = app('VoiceDefaultDevices');
 const session = app('VoiceSession');
 const mix = app('VoiceMix');
+const voice = app('Voice');
+const shell = app('Shell');
+const choice = app('ShellChars');
+const chars = app('Chars');
+const checks = app('Checks');
 const capture = audio.slice(audio.indexOf('unsafe Func<int> CapturePackets'), audio.indexOf('unsafe int RenderAudio'));
 const playback = audio.slice(audio.indexOf('unsafe int RenderAudio'));
 let failed = 0;
@@ -31,4 +36,25 @@ check('capture stays one mono frame per Opus encode while talking', capture.incl
 check('both workers use the Windows watcher and the existing selection policies',
   /using var watcher = WatchDefaults\(enumerator, label\);[\s\S]*?VoiceEndpointWorker\.Run\(flow, stopping, watcher\?\.Changes/.test(audio) &&
   audio.includes('Mics.OpenForVoice(enumerator, cfg') && audio.includes('AudioOutput.OpenForVoice(enumerator, cfg.AudioOutputId'));
+const startup = voice.slice(voice.indexOf('public static void Start('), voice.indexOf('static string FetchToken('));
+const open = startup.slice(0, startup.indexOf('public static void PlayCharacter('));
+check('opening the launcher starts its bridge without opening a voice session',
+  open.includes('StartPttListener()') && open.includes('StartFileChannel()') &&
+  !open.includes('new VoiceSession(') && !open.includes('Configure('));
+check('only a choice during play opens native voice, using the chosen character',
+  /if \(id <= 0 \|\| id == chosenId\) return;[\s\S]*?Voice\.PlayCharacter\(id\)/.test(choice) &&
+  !chars.includes('Voice.Reconfigure(') &&
+  /public static void PlayCharacter\(int profile\)[\s\S]*?new VoiceSession\([\s\S]*?SendConfig\([^\n]*profile/.test(startup));
+check('the game-exit tick tears down native voice and invalidates outstanding config',
+  /if \(Checks\.GameStillRunning\(\)\)[\s\S]*?PollChoice\(\);[\s\S]*?playing = false;\s*Voice\.GameEnded\(\);/.test(shell) &&
+  /public static void GameEnded\(\)[\s\S]*?configSeq\+\+;[\s\S]*?session = null;[\s\S]*?old\.Dispose\(\)/.test(voice) &&
+  /if \(session != active \|\| seq != configSeq\) return;[\s\S]*?active\.Configure\(/.test(voice));
+check('orphaned browser helpers cannot open or retain the voice session',
+  /if \(!Checks\.SkyrimStillRunning\(\)\) return;[\s\S]*?Voice\.PlayCharacter\(id\)/.test(choice) &&
+  shell.includes('if (Voice.Playing && !Checks.SkyrimStillRunning()) Voice.GameEnded();') &&
+  checks.includes('skyrimForVoice = WatchProcesses(() => GameProcesses(true))') &&
+  /var names = new List<string> \{ "SkyrimSE" \};\s*if \(!skyrimOnly\)/.test(checks));
+check('a delayed token cannot be delivered into another session or after a character change',
+  /if \(session == active && seq == configSeq && seq == tokenConfigSeq\) active\.Token\(token, why\);/.test(voice) &&
+  /public void Configure\([\s\S]*?asking = false;\s*cfg =/.test(session));
 process.exitCode = Number(failed !== 0);

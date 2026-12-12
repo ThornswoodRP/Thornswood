@@ -107,6 +107,7 @@ namespace Thornswood
             // two and a half seconds of nothing drawing otherwise. A throw
             // here is the settings file or the list refusing to be written,
             // and the game is not started on either.
+            await sessionLogCapture;
             string saveNote = null;
             try
             {
@@ -300,6 +301,7 @@ namespace Thornswood
             int id = 0;
             try { id = Chars.ReadChoice(); } catch { id = 0; }
             if (id <= 0 || id == chosenId) return;
+            if (!Checks.SkyrimStillRunning()) return;
             // Change character (#3128): the one played until now gets its
             // own time, and the count starts again for this one.
             int before = chosenId;
@@ -307,6 +309,7 @@ namespace Thornswood
             if (chosenId > 0) choseAt = Stopwatch.GetTimestamp();
             chosenId = id;
             JoinPass.For(id, PresenceLog);
+            Voice.PlayCharacter(id);
             // Every character this session plays, for its end (#4643).
             Discord.Played(id);
             Log("chose character " + id);
@@ -325,7 +328,6 @@ namespace Thornswood
                 try { Chars.Chose(id); }
                 catch (Exception ex) { PresenceLog("Could not write that choice down: " + Failure.Say("ShellChars, the choice", ex)); }
                 int spareNow = Chars.SpareId();
-                try { Voice.Reconfigure(id); } catch (Exception ex) { Swallow.Note("Shell.PollChoice, voice", ex); }
                 // A New character pick minted the next spare, which the site
                 // has never heard of. Play checks every id in before the menu
                 // shows, and Change character brings the menu back without a

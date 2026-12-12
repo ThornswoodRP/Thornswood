@@ -695,11 +695,6 @@ namespace Thornswood
             // The log level and the text window are Enforce's now (#963):
             // normal logging and no window, every Play, for everybody.
 
-            // Voice read the old id out of the settings file at startup and has
-            // been using it ever since. The write above just changed it, and
-            // Shell hands voice the chosen id again once the menu answers.
-            Voice.Reconfigure(point);
-
             // How many slots the menu draws: the site's answer with the list.
             int slots = Slots();
             WriteCharacters(cfg, rows, last, spare, slots);

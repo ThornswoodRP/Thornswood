@@ -218,6 +218,10 @@ namespace Thornswood
             Check("unrelated healthy peer objects and ICE/DTLS remain intact", a.Pc(3) == ac && c.Pc(1) == ca && b.Pc(3) == bc && c.Pc(2) == cb && Secure(ac) && Secure(ca) && Secure(bc) && Secure(cb));
             Check("no signaling socket or native peer ID was replaced", (int)Get(a.Session, "myPeer") == 1 && (int)Get(b.Session, "myPeer") == 2 && (int)Get(c.Session, "myPeer") == 3);
             Check("answerer sent exactly one targeted request", Count(b, "voice-restart") == 1);
+            Check("the two ends log request queueing and acceptance without the current offer fragment",
+                b.Events.Exists(x => x.EndsWith("peer 1 pair retry queued for the offerer")) &&
+                a.Events.Exists(x => x.EndsWith("peer 2 requested its pair retry")) &&
+                !b.Events.Exists(x => x.Contains(ab.LocalUfrag)) && !a.Events.Exists(x => x.Contains(ab.LocalUfrag)));
 
             var renewed = a.Pc(2); int offers = Count(a, "sdp");
             a.Message(new { t = "voice-restart", from = 2, to = 1, ufrag = ab.LocalUfrag });
@@ -226,6 +230,9 @@ namespace Thornswood
             Call(a.Session, "IceState", 2, a.Rec(2), ab, "failed");
             room.Pump();
             Check("stale, duplicate, exhausted-budget and retired-PC callbacks cannot rebuild", a.Pc(2) == renewed && Count(a, "sdp") == offers);
+            Check("the offerer distinguishes stale requests and a spent budget in its log",
+                a.Events.Exists(x => x.EndsWith("pair retry ignored: the offer has changed")) &&
+                a.Events.Exists(x => x.EndsWith("pair retry ignored: budget already spent")));
             b.Message(new { t = "voice-restart", from = 1, to = 2, ufrag = b.Pc(1).LocalUfrag });
             room.Pump();
             Check("the offerer cannot request a reverse-role restart", Count(b, "voice-restart") == 1 && (int)Get(b.Rec(1), "Restarts") == 1 && Secure(b.Pc(1)));
@@ -251,6 +258,19 @@ namespace Thornswood
             a.Clock.Advance(31000, () => room.Pump()); b.Clock.Advance(31000, () => room.Pump());
             Check("completed restart cancels its old wait without failure notice", !b.Events.Exists(x => x.Contains("could not reach")));
 
+            // Drop one direction again after the recovered pair has been
+            // secured and healthy long enough to be a separate interruption.
+            a.Clock.Advance(90000, room.Pump);
+            b.Clock.Advance(90000, room.Pump);
+            var stableA = a.Pc(2); var stableB = b.Pc(1);
+            var recoveredRelay = room.Pair(1, 2);
+            recoveredRelay.DropAToB = true;
+            Check("a later one-way loss sends a fresh targeted request", room.Wait(() => Count(b, "voice-restart") == 2, 42000));
+            Check("second recovery replaces only the failed pair and secures it", room.Wait(() => a.Pc(2) != stableA && b.Pc(1) != stableB &&
+                Secure(a.Pc(2)) && Secure(b.Pc(1)), 10000) && a.Pc(3) == ac && b.Pc(3) == bc && c.Pc(1) == ca && c.Pc(2) == cb);
+            Check("second recovery leaves the same signaling connection and peer IDs in place",
+                (int)Get(a.Session, "myPeer") == 1 && (int)Get(b.Session, "myPeer") == 2 && (int)Get(c.Session, "myPeer") == 3);
+
             // An older peer or older service safely ignores this optional kind.
             // Model that wire behavior; do not pretend it can recover the pair.
             using var old = new Side(4) { Legacy = true }; using var modern = new Side(5);
@@ -263,6 +283,8 @@ namespace Thornswood
             Check("legacy ignore causes no reverse offer or unrelated teardown", old.Pc(5) == oldPc && modern.Pc(4) == modernPc && Count(modern, "voice-restart") == 1);
             modern.Clock.Advance(30001, mixed.Pump);
             Check("ignored request ends in one bounded, honest failure notice", modern.Events.FindAll(x => x.Contains("could not reach")).Count == 1);
+            Check("the answerer logs a timeout waiting for an offer",
+                modern.Events.FindAll(x => x.EndsWith("pair retry timed out waiting for a new offer")).Count == 1);
             modern.Clock.Advance(60000, mixed.Pump);
             Check("no unbounded request/rejoin retry follows legacy ignore", Count(modern, "voice-restart") == 1 && old.Pc(5) == oldPc &&
                 (int)Get(modern.Session, "myPeer") == 5 && ReferenceEquals(Get(modern.Session, "ws"), modernSocket) && modern.Rec(4) != null && modern.Pc(4) == modernPc);

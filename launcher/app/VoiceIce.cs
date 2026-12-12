@@ -381,6 +381,7 @@ namespace Thornswood
         byte[] turnKey;
         IPEndPoint relayed;
         long turnRefreshAt;
+        uint turnLifetime;   // seconds the relay last granted the allocation
         readonly Dictionary<string, long> permissions = new Dictionary<string, long>();   // ip -> when asked
 
         /// <summary>
@@ -419,9 +420,8 @@ namespace Thornswood
                 {
                     relayed = addr;
                     relay = new Local { Type = "relay", Priority = Prio(0, 65535), Relay = true };
-                    // Permissions expire after 300s even when the allocation
-                    // lasts longer (RFC 8656 9). Refresh both within four minutes.
-                    turnRefreshAt = Now() + Math.Min(240, Math.Max(30, (long)life - 60)) * 1000;
+                    turnLifetime = life;
+                    turnRefreshAt = Now() + RefreshDelay(life);
                     foreach (Remote r in remotes) { AddPair(relay, r); askFor.Add(r.Addr); }
                     line = Line("3", relay.Priority, addr.Address.ToString(), addr.Port, "relay",
                                 mapped == null ? "0.0.0.0" : mapped.Address.ToString(), mapped == null ? 0 : mapped.Port);
@@ -512,15 +512,53 @@ namespace Thornswood
             });
         }
 
-        void RefreshRelay(uint lifetime)
+        /// <summary>
+        /// How long after a grant of <paramref name="life"/> seconds the
+        /// allocation and its permissions are refreshed, in milliseconds.
+        /// Permissions expire after 300 seconds even when the allocation
+        /// lasts longer (RFC 8656 9), so never more than four minutes; and
+        /// always well inside the grant itself, which a relay may shorten on
+        /// any Refresh (RFC 8656 8.3).
+        /// </summary>
+        static long RefreshDelay(uint life)
+        {
+            return Math.Min(240, (long)life - Math.Min(60, (long)life / 2)) * 1000;
+        }
+
+        /// <summary>
+        /// Asks the relay to keep the allocation (a Refresh, RFC 8656 8). The
+        /// relay answers with the lifetime it actually granted, which can be
+        /// shorter than the one asked for, and the next refresh is set from
+        /// that grant, counted from when this one was asked.
+        /// </summary>
+        void RefreshRelay(uint lifetime, long askedAt)
         {
             ThreadPool.QueueUserWorkItem(delegate
             {
                 try
                 {
                     StunMessage ans = TurnAsk(StunMessage.Refresh, delegate (StunMessage m) { m.AddUInt(StunMessage.AttrLifetime, lifetime); });
-                    if (lifetime > 0 && (ans == null || ans.Class != StunMessage.Success))
+                    if (ans == null || ans.Class != StunMessage.Success)
+                    {
                         Debug("ice: the relay would not keep this connection's address (" + (ans == null ? "no answer" : "error " + ans.ErrorCode()) + ")");
+                        return;
+                    }
+                    byte[] lb = ans.Get(StunMessage.AttrLifetime);
+                    if (lb == null || lb.Length != 4)
+                    {
+                        // RFC 8656 7.3 makes LIFETIME part of every successful
+                        // Refresh answer; without it the last grant still stands.
+                        Debug("ice: the relay's Refresh answer had no lifetime; keeping the last grant");
+                        return;
+                    }
+                    uint granted = BinaryPrimitives.ReadUInt32BigEndian(lb);
+                    if (granted == 0) return;
+                    lock (gate)
+                    {
+                        if (relayed == null) return;
+                        turnLifetime = granted;
+                        turnRefreshAt = askedAt + RefreshDelay(granted);
+                    }
                 }
                 catch (Exception ex) { Swallow.Note("VoiceIce.RefreshRelay", ex); }
             });
@@ -667,6 +705,7 @@ namespace Thornswood
             if (closed) return;
             string to = null;
             bool refresh = false;
+            long refreshAt = 0;
             var permit = new List<IPEndPoint>();
             try
             {
@@ -717,7 +756,10 @@ namespace Thornswood
 
                     if (relayed != null && turnRefreshAt > 0 && now >= turnRefreshAt)
                     {
-                        turnRefreshAt = now + 240000;
+                        // Until the relay answers, the last grant sets the next
+                        // deadline; its answer moves it to the new grant's.
+                        turnRefreshAt = now + RefreshDelay(turnLifetime);
+                        refreshAt = now;
                         refresh = true;
                         var seen = new HashSet<IPAddress>();
                         foreach (Remote r in remotes)
@@ -726,7 +768,7 @@ namespace Thornswood
                 }
             }
             catch (Exception ex) { Swallow.Note("VoiceIce.Tick", ex); }
-            if (refresh) { RefreshRelay(600); foreach (IPEndPoint r in permit) Permit(r, true); }
+            if (refresh) { RefreshRelay(600, refreshAt); foreach (IPEndPoint r in permit) Permit(r, true); }
             if (to != null) SetState(to);
         }
 

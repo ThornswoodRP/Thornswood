@@ -214,9 +214,11 @@ if (lastMade.buf) {
   const holdOff = (last.holdOnly?.off || []).length;
   const oreSwaps = new Set([...(last.holdOnly?.swapped || []), ...(last.onePlace?.swapped || [])].map(row => row.ref));
   const newSeams = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'new-seams.json'), 'utf8')).seams;
-  yes('B3 Last changes only recorded doors, floor items, hold-only resources and ore seams',
+  const extra = (last.hallDoors || []).length + (last.questSatchels || []).length +
+    Number(!!last.harmugstahlChestLight) + Number(!!last.folgunthurIvoryClaw) + Number(!!last.ysgramorGateOff);
+  yes('B3 Last changes only the recorded placements',
       last.counts.gatesUnlocked === 3 &&
-      placements(lastMade.buf) === doorEdits.size + floorOff + holdOff + oreSwaps.size + newSeams.length);
+      placements(lastMade.buf) === doorEdits.size + floorOff + holdOff + oreSwaps.size + newSeams.length + extra);
 } else {
   console.log('SKIP  B3: ' + lastMade.why);
 }

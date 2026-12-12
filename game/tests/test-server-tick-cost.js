@@ -160,6 +160,7 @@ const mpBase = {
     if (!row) { return undefined; }
     // The engine hands an appearance back parsed, a fresh object each time.
     if (k === 'appearance') { return row.appearanceDump ? JSON.parse(row.appearanceDump) : null; }
+    if (k === 'locationalData') { return { cellOrWorldDesc: row.worldOrCellDesc, pos: row.pos.slice(), rot: row.angle.slice() }; }
     const v = row[k];
     return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
   },

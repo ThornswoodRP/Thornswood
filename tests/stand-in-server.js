@@ -1607,11 +1607,16 @@ function world(opts) {
   /* Health written to nothing, by a blow or by the gamemode's own write (NetSetPercentages, then SetPercentages' Kill). */
   function toNothing(actorId, p, killerId) {
     const row = store.get(actorId);
-    row.percentages = p;
-    if (fire('onDying', [actorId, killerId || 0]) === false) {
-      row.percentages = Object.assign({}, p, { health: Number(row.dyingHealth) > 0 ? Number(row.dyingHealth) : 0.1 });
+    const before = row.percentages?.health ?? 1;
+    delete row.dyingHealth;
+    const refused = fire('onDying', [actorId, killerId || 0, before]) === false;
+    const kept = row.dyingHealth ?? before;
+    delete row.dyingHealth;
+    if (refused && kept > 0) {
+      row.percentages = Object.assign({}, p, { health: kept });
       return;
     }
+    row.percentages = p;
     row.isDead = true;
     runtimeIds.delete(actorId);
     fire('onDeath', [actorId, killerId || 0]);
