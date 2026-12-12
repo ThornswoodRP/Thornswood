@@ -17,7 +17,9 @@
     4. Get-EnginePinNotes: the fork pull requests by merge commit, the
        Thornswood issues they name, and their Test tasks and explicitly authored
        known issues in the shape
-       done-on-merge.yml reads;
+       done-on-merge.yml reads, each ending where done-on-merge.yml and
+       bot/pr_tasks.py end one, so a link under a fork's test task stays out
+       of the pin (#8117);
     5. engine-pin.yml's shape: the tick, the three jobs, which token each
        holds, that only the read only job runs the npm build, every action by
        commit, and no secret or self-hosted runner;
@@ -370,6 +372,24 @@ Yes 'explicit unchanged declarations survive without invented body lines' (@($mi
 Yes 'a full known-issue block preserves authored lines and stops at the next test task' (@($mixed.KnownIssues).Count -eq 3 -and $mixed.KnownIssues[1] -ceq "Known issue for #5053: A drop remains out of reach`nServer: Main`nWhat happens: A dropped item can remain out of reach.`nWhere: Beside a container.`nHow to avoid it: Leave room beside the container.`nWhat is being done: The remaining placement case is being checked.")
 Yes 'a test task stops at a following known-issue block without losing its own steps' ($mixed.TestTasks.Count -eq 2 -and $mixed.TestTasks[1] -ceq "Test task for #6885: A character keeps the same view`nServer: Main`n1. Join and look around.`nWhat should happen: The view stays where you set it.")
 Yes 'known-only issues are still included among the pin references' ((@($mixed.Issues) -join ',') -eq '1649,3130,4511,5053,6885,6886')
+
+# #8117: a line between a fork test task's last step and the footer came
+# over into the pin's test task, and the pin's check refused the link (30 Nov
+# and 6 Dec). The block ends where done-on-merge.yml and bot/pr_tasks.py end
+# it: after a blank line only a test task's own line goes on, and the pull
+# request's own Release note line ends any block.
+$script:body81 = "Refs Thornswood #6885.`r`n`r`nTest task for Thornswood #6885: A character keeps the same view`r`nServer: Main`r`n`r`n1. Join and look around.`r`n`r`nWhat should happen: The view stays where you set it.`r`n`r`nhttps://claude.ai/code/session_0000example`r`n`r`nRelease note: none"
+$trail = Get-EnginePinNotes $P $H $fake
+Yes 'a link after a fork test task is left out of the pin''s test task (#8117)' ($trail.TestTasks.Count -eq 2 -and
+    $trail.TestTasks[1] -ceq "Test task for #6885: A character keeps the same view`nServer: Main`n`n1. Join and look around.`n`nWhat should happen: The view stays where you set it." -and
+    -not ($trail.TestTasks[1] -match 'claude\.ai|Release note'))
+$script:body81 = "Test task for Thornswood #6885: A character keeps the same view`nServer: Main`n1. Join and look around.`nWhat should happen: The view stays where you set it.`nRelease note: The view stays put"
+$field = Get-EnginePinNotes $P $H $fake
+Yes '  and a Release note line right under it is the pull request''s, not the test task''s' ($field.TestTasks.Count -eq 2 -and $field.TestTasks[1].EndsWith('What should happen: The view stays where you set it.'))
+$script:body81 = "Known issue for Thornswood #5053: A drop remains out of reach`nServer: Main`n`nWhat happens: A dropped item can remain out of reach.`n`nNot a line of the test task grammar, but the known issue's own.`nRelease note: none"
+$kgap = Get-EnginePinNotes $P $H $fake
+Yes '  a known issue keeps its paragraphs, which only a test task is held to, and ends at the Release note line' (@($kgap.KnownIssues).Count -eq 1 -and
+    $kgap.KnownIssues[0] -ceq "Known issue for #5053: A drop remains out of reach`nServer: Main`n`nWhat happens: A dropped item can remain out of reach.`n`nNot a line of the test task grammar, but the known issue's own.")
 
 foreach ($ending in @('## Another section', '---', ([char]::ConvertFromUtf32(0x1F332) + ' Footer'))) {
     $script:body81 = "Known issue for Thornswood #4511: unchanged`r`n$ending`r`nnot part of this block"
