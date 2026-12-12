@@ -325,7 +325,13 @@ release: `ChannelSource` reads the newest Releases that carry
 `releases.<channel>.json` (the newest and the `MaxDeltas` before it, for
 deltas) and hands Velopack the newest Release's package, up or down
 (`ChannelRelease`, `AllowVersionDowngrade`), so a promotion of an older build
-reaches the channel too. The collection revision the channel's servers run is
+reaches the channel too. Only the Releases at or below the build Release the
+channel's newest successful Deployment names count (`DeployedRelease`, Dev
+for dev and Main for main, #6210): a Release is published before the box puts
+it on its server, so until then the launchers stay on the release the server
+runs, and a Deployment the box refuses leaves both on the release before.
+`DeployedRelease` is read once a minute for every reader: the update check,
+main's number and the News tab. The collection revision the channel's servers run is
 read from that Release's signed record at the same time
 (`ServerCollectionRevision`, #5767). On the dev channel it is the Dev
 collection's revision the record names in `devCollection`, and
@@ -395,7 +401,7 @@ launcher.log. On a dev build the News tab's header says what main is on from
 main's newest Release (#2434, #5385): each time the tab is shown,
 `ShellNews.cs ReadMainVersion` asks `MainVersion.cs MainLauncherVersion()` on
 a pool thread, which reads the newest Release carrying `releases.main.json`
-through the update check's own `ChannelSource`, and puts the version of its
+that main's Deployment reached, through the update check's own `ChannelSource`, and puts the version of its
 package into the header line. The header names this build by
 `Updater.Version`.
 

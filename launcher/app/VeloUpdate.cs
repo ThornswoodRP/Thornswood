@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Velopack;
 using Velopack.Locators;
@@ -88,9 +91,11 @@ namespace Thornswood
             string channel = Velo.ChannelFor(cfg);
             var opts = new UpdateOptions();
             opts.ExplicitChannel = channel;
-            // The channel's release is the one its newest Release carries
-            // (ChannelSource, THE CHANNEL'S RELEASE), so a lower number than
-            // this one's is taken too: Velopack alone takes only a higher one.
+            // The channel's release is the one its server runs, the newest
+            // Release at or below the one its Deployment names (ChannelSource,
+            // THE CHANNEL'S DEPLOYMENT and THE CHANNEL'S RELEASE), so a lower
+            // number than this one's is taken too: Velopack alone takes only a
+            // higher one.
             opts.AllowVersionDowngrade = true;
             // Each delta is held to the signed record of its own Release, two
             // of GitHub's calls the first time (VeloRecord.Get), so a climb is
@@ -263,6 +268,156 @@ namespace Thornswood
             }
         }
 
+        /// <summary>The GitHub environment whose Deployments say which release a channel is on: Main for main, Dev for dev.</summary>
+        internal static string EnvironmentOf(string channel)
+        {
+            return channel == "main" ? "Main" : "Dev";
+        }
+
+        /// <summary>
+        /// Whether the Release <paramref name="tag"/> is one of the channel's
+        /// at or below the build Release whose key is <paramref name="top"/>
+        /// (BuildKey): dev's are the build Releases themselves, main's the
+        /// main-build Releases promote-main.yml puts main's package on
+        /// (VeloRecord.MainRelease). Any other tag is no channel's.
+        /// </summary>
+        internal static bool OnChannel(string channel, string tag, long top)
+        {
+            if (top < 0 || string.IsNullOrEmpty(tag)) return false;
+            string build = tag;
+            if (channel == "main")
+            {
+                if (!tag.StartsWith("main-", StringComparison.Ordinal)) return false;
+                build = tag.Substring("main-".Length);
+            }
+            long k = BuildKey(build);
+            return k >= 0 && k <= top;
+        }
+
+        /// <summary>
+        /// How many Deployments' statuses one read asks at most before it
+        /// gives up on finding a successful one. Each is one request.
+        /// </summary>
+        const int DeployStatusReads = 6;
+
+        /// <summary>How long one read of an environment's Deployments serves every reader: the update check, main's number and the News tab.</summary>
+        static readonly TimeSpan DeployedFresh = TimeSpan.FromMinutes(1);
+
+        static readonly object deployLock = new object();
+        // Deployments GitHub said succeeded: a status that is success stays
+        // the newest one, so it is not asked again.
+        static readonly HashSet<long> deploySucceeded = new HashSet<long>();
+        // Each environment's last answer and when it was read.
+        static readonly Dictionary<string, KeyValuePair<DateTime, string>> deployedRead = new Dictionary<string, KeyValuePair<DateTime, string>>(StringComparer.Ordinal);
+
+        static readonly Regex BuildTag = new Regex(@"^build-(\d{8})\.(\d{1,9})$");
+        static readonly Regex NumberTag = new Regex(@"^build-1\.3\.(\d{1,5})$");
+
+        /// <summary>
+        /// A build tag as a number that sorts the way the Releases were made:
+        /// build-1.3.&lt;n&gt; by n, after every build-&lt;yyyyMMdd&gt;.&lt;n&gt; from
+        /// before it (the date numbers of 1 to 8 Nov 2026, whose notes stay
+        /// on the tab), those by the day, then the day's count. -1 for
+        /// anything else.
+        /// </summary>
+        internal static long BuildKey(string tag)
+        {
+            if (string.IsNullOrEmpty(tag)) return -1;
+            Match v = NumberTag.Match(tag);
+            if (v.Success) return 100000000000000000L + long.Parse(v.Groups[1].Value, CultureInfo.InvariantCulture);
+            Match m = BuildTag.Match(tag);
+            if (!m.Success) return -1;
+            return long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) * 1000000000L
+                 + long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
+        /// What the update check and the News tab read of a Deployment: its id, and the build Release
+        /// its payload names ({"release": "build-..."}, merge-release.yml and
+        /// promote-main.yml). The payload is read as it comes, since GitHub
+        /// gives an object, an empty one or a string.
+        /// </summary>
+        internal sealed class GitHubDeployment
+        {
+            [JsonPropertyName("id")] public long Id { get; set; }
+            [JsonPropertyName("payload")] public JsonElement Payload { get; set; }
+
+            [JsonIgnore]
+            public string ReleaseTag
+            {
+                get
+                {
+                    JsonElement r;
+                    if (Payload.ValueKind != JsonValueKind.Object || !Payload.TryGetProperty("release", out r) || r.ValueKind != JsonValueKind.String)
+                        return null;
+                    return r.GetString();
+                }
+            }
+        }
+
+        /// <summary>A Deployment's status: success once the agent has the server on it.</summary>
+        internal sealed class GitHubStatus
+        {
+            [JsonPropertyName("state")] public string State { get; set; }
+        }
+
+        /// <summary>
+        /// The tag of the build Release the newest successful Deployment to
+        /// environment names, or null when none of its Deployments names one
+        /// that succeeded. A Deployment that names no build Release (a Ship's
+        /// record from before #5179, or the one GitHub lists for a job waiting
+        /// on an approval) is passed over without asking its status. GitHub
+        /// lists Deployments newest first, and a newer one still running or
+        /// failed leaves the server on the one before, so the first success
+        /// is the answer. One read serves every reader for DeployedFresh.
+        /// Throws when GitHub could not be read, or when none of the newest
+        /// DeployStatusReads that name a release succeeded.
+        /// </summary>
+        internal static string DeployedRelease(string environment)
+        {
+            lock (deployLock)
+            {
+                KeyValuePair<DateTime, string> had;
+                if (deployedRead.TryGetValue(environment, out had) && DateTime.UtcNow - had.Key < DeployedFresh) return had.Value;
+            }
+            List<GitHubDeployment> list = JsonSerializer.Deserialize(
+                GitHub.Json("/deployments?environment=" + Uri.EscapeDataString(environment) + "&per_page=20"),
+                DeploymentJson.Default.ListGitHubDeployment);
+            string found = null;
+            if (list != null)
+            {
+                int asked = 0;
+                foreach (GitHubDeployment d in list)
+                {
+                    string tag = d == null ? null : d.ReleaseTag;
+                    if (BuildKey(tag) < 0) continue;
+                    bool known;
+                    lock (deployLock) known = deploySucceeded.Contains(d.Id);
+                    if (known) { found = tag; break; }
+                    if (asked == DeployStatusReads)
+                        throw new Exception("none of the newest " + DeployStatusReads + " Deployments to " + environment + " that name a release ended in success");
+                    asked++;
+                    List<GitHubStatus> st = JsonSerializer.Deserialize(
+                        GitHub.Json("/deployments/" + d.Id.ToString(CultureInfo.InvariantCulture) + "/statuses?per_page=1"),
+                        DeploymentJson.Default.ListGitHubStatus);
+                    if (st != null && st.Count > 0 && st[0] != null && st[0].State == "success")
+                    {
+                        lock (deployLock) deploySucceeded.Add(d.Id);
+                        found = tag;
+                        break;
+                    }
+                }
+            }
+            lock (deployLock) deployedRead[environment] = new KeyValuePair<DateTime, string>(DateTime.UtcNow, found);
+            return found;
+        }
+
+        /// <summary>Forgets what DeployedRelease read, so a harness can start over.</summary>
+        internal static void ForgetDeployed()
+        {
+            lock (deployLock) { deployedRead.Clear(); deploySucceeded.Clear(); }
+        }
+
         /// <summary>
         /// The feed cut to the channel's release (ChannelSource, THE CHANNEL'S
         /// RELEASE): the full package of the newest published Release among
@@ -315,8 +470,21 @@ namespace Thornswood
         /// keeps the ones with the channel's feed: the newest, and the ones
         /// before it Velopack may take deltas from (MaxDeltas).
         ///
-        /// THE CHANNEL'S RELEASE (the plan: "which release a channel gets
-        /// comes from its Dev or Main Deployment"). Velopack on its own takes
+        /// THE CHANNEL'S DEPLOYMENT (#6210; DECIDED.md: "which release a
+        /// channel gets comes from its Dev or Main Deployment"). Only the
+        /// Releases at or below the build Release the channel's newest
+        /// successful Deployment names are read (DeployedRelease): dev's
+        /// build-1.3.&lt;n&gt;, main's main-build-1.3.&lt;n&gt;. A Release is
+        /// published before its Deployment is made (merge-release.yml, and
+        /// promote-main.yml for main's), and until this the newest published
+        /// one was taken: on 15 Nov 2026 dev launchers took build-1.3.72 at
+        /// 3:14:50 PM, the box refused its Deployment at 3:16:16 PM, and every
+        /// dev launcher held game files the dev server did not run, so Play
+        /// was refused. Now a Release reaches a channel's launchers when the
+        /// box has its server on it, and a refused Deployment leaves both on
+        /// the release before.
+        ///
+        /// THE CHANNEL'S RELEASE. Velopack on its own takes
         /// the highest version anywhere in the feed, and only when it is
         /// higher than the running one. So a Release published after one with
         /// a higher number, a promotion of an older build to main, would never
@@ -331,8 +499,9 @@ namespace Thornswood
         /// Accept: application/octet-stream (GetAssetUrlFromName), which
         /// GitHub answers with a redirect to its storage.
         /// </summary>
-        sealed class ChannelSource : GithubSource
+        internal sealed class ChannelSource : GithubSource
         {
+            readonly string channel;
             readonly string feedName;
             readonly int take;
             // The Release each of Velopack's GithubRelease stands for, so a
@@ -345,6 +514,7 @@ namespace Thornswood
             /// on (MainVersion.cs), which is the newest Release's own package.</param>
             public ChannelSource(string channel, int take) : base(Velo.RepoUrl, null, true, null)
             {
+                this.channel = channel;
                 feedName = "releases." + channel + ".json";
                 this.take = take;
             }
@@ -368,7 +538,12 @@ namespace Thornswood
 
             protected override Task<GithubRelease[]> GetReleases(bool includePrereleases)
             {
-                Func<GitHub.Release, bool> carries = r => (includePrereleases || !r.Prerelease) && r.File(feedName) != null;
+                string environment = EnvironmentOf(channel);
+                string on = DeployedRelease(environment);
+                if (on == null)
+                    throw new Exception("No Deployment of a release to " + environment + " has ended in success on GitHub, so the " + channel + " channel is on no release yet.");
+                long top = BuildKey(on);
+                Func<GitHub.Release, bool> carries = r => (includePrereleases || !r.Prerelease) && r.File(feedName) != null && OnChannel(channel, r.TagName, top);
                 var picked = new List<GithubRelease>();
                 foreach (GitHub.Release r in GitHub.Releases(carries, take).Where(carries).Take(take))
                 {
@@ -411,5 +586,19 @@ namespace Thornswood
                 return GitHub.AssetUrl(a);
             }
         }
+    }
+
+    /// <summary>
+    /// GitHub's Deployments and their statuses, as DeployedRelease reads them
+    /// for the update check and the News tab (#6210), compiled when the
+    /// launcher builds (no reflection, so it works in the native build).
+    /// Strings read loosely (LooseString), like every document from outside.
+    /// It is beside the update check, which ShipRoot compiles too.
+    /// </summary>
+    [JsonSourceGenerationOptions(Converters = new[] { typeof(LooseString) })]
+    [JsonSerializable(typeof(List<Updater.GitHubDeployment>))]
+    [JsonSerializable(typeof(List<Updater.GitHubStatus>))]
+    internal partial class DeploymentJson : JsonSerializerContext
+    {
     }
 }
