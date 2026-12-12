@@ -77415,15 +77415,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const flee=s.confidence===0;
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
+          const threatDistance = distance(a.pos, targetState.pos);
+          const farther = p => distance(p, targetState.pos) > threatDistance + 0.01;
+          const farthestFirst = (p, q) => distance(q, targetState.pos) - distance(p, targetState.pos);
           const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,s) &&
-            withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center))).sort((x,y)=>
-            distance(y.node.center,targetState.pos)-distance(x.node.center,targetState.pos));
-          if(links.length) a.path=[links[0].middle.map((v,j)=>v+(j===2?a.lift:0)),
-            links[0].node.center.map((v,j)=>v+(j===2?a.lift:0))];
+            withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center)) &&
+            farther(standAt(a,l.node.center))).sort((x,y)=>
+            farthestFirst(standAt(a,x.node.center),standAt(a,y.node.center)));
+          if(links.length) a.path=[standAt(a,links[0].middle),standAt(a,links[0].node.center)];
           else {
+            // At the safest point on this face, stand instead of taking a
+            // return portal or an ambient step toward the threat.
             const safe=a.node.points.map(p=>p.map((v,j)=>v*0.6+a.node.center[j]*0.4+(j===2?a.lift:0)))
-              .filter(p=>withinHome(a,p)).sort((p,q)=>distance(q,targetState.pos)-distance(p,targetState.pos));
-            if(safe.length) a.path=[safe[0]];else ambient(a);
+              .filter(p=>withinHome(a,p) && farther(p)).sort(farthestFirst);
+            a.path=safe.length ? [safe[0]] : [];
           }
         } else {
           // Route points the actor already stands on are behind it. With none
