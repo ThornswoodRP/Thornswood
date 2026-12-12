@@ -674,7 +674,7 @@ if (beat) {
   ids.forEach(function (id, i) {
     stats[i] = { lastPingMs: 80 + i, averagePingMs: 75, lowestPingMs: 40, bytesSent: 1000000 * (i + 1),
                  bytesResent: 1000, bytesReceived: 200000, messagesWaiting: 0, messagesToResend: 2,
-                 packetLoss: 0, limitedByCongestion: false };
+                 packetLoss: 0, limitedByCongestion: false, createsSent: 40, placedAsPluginsNotSent: 300 };
   });
   mpBase.getUserByActor = function (id) { return ids.indexOf(id); };
   const runtime = ids.map(function (id, i) { return String(100 + i); });
@@ -695,6 +695,10 @@ if (beat) {
   stats[0].messagesWaiting = 37;
   stats[0].packetLoss = 0.031;
   stats[0].limitedByCongestion = true;
+  // #6253: they walked into a city: 12 creates and 316 references their own
+  // plugins already place.
+  stats[0].createsSent += 12;
+  stats[0].placedAsPluginsNotSent += 316;
   // The beat measures its minute from the clock; hold it to 60 seconds.
   let netNow = Date.now();
   const second = (function () {
@@ -704,7 +708,7 @@ if (beat) {
   })();
   console.log('  ' + (second[0] || '').replace(/^\S+ \S+ /, ''));
   yes('a minute later it gives the minute\'s rates, the queue, the loss and the congestion hold',
-      /ping 80ms \(average 75, lowest 40\), sent [\d.]+ KiB\/s, resent [\d.]+ KiB\/s, received [\d.]+ KiB\/s, 37 waiting to send, 2 unacknowledged, loss 3\.1%, held back by congestion control$/.test(second[0] || ''));
+      /ping 80ms \(average 75, lowest 40\), sent [\d.]+ KiB\/s, resent [\d.]+ KiB\/s, received [\d.]+ KiB\/s, creates 12 sent and 316 left as placed, 37 waiting to send, 2 unacknowledged, loss 3\.1%, held back by congestion control$/.test(second[0] || ''));
   const rate = /sent ([\d.]+) KiB\/s, resent ([\d.]+) KiB\/s, received ([\d.]+) KiB\/s/.exec(second[0] || '');
   yes('and the rates are the minute\'s difference: 60 KiB/s sent, 1 resent, 2 received (' + (rate ? rate.slice(1).join(', ') : 'none') + ')',
       !!rate && Math.abs(Number(rate[1]) - 60) <= 1.5 && Math.abs(Number(rate[2]) - 1) <= 0.1 && Math.abs(Number(rate[3]) - 2) <= 0.1);
