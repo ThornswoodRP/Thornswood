@@ -364,6 +364,12 @@ $s = Session @{ DeleteBranch = $b; Commit = $main } $done @((Note 'failure' "$b 
 Yes 'a stopped runner: exit 1 with its reason' ($s.Code -eq 1 -and $s.Out -match '#3300')
 $s = Session @{ DeleteBranch = $b; Commit = $main; WaitMinutes = '0' } $done.Replace('"completed"', '"queued"') @()
 Yes 'a run not ended in time: exit 2 with the -Run line' ($s.Code -eq 2 -and $s.Out -match 'Set-Ref\.ps1 -Run 88')
+# GitHub serves the completed run before it serves the answer for the same job.
+$s = Session @{ Run = 88 } $done @()
+Yes 'completed with no visible annotation: exit 2, ref outcome unknown' ($s.Code -eq 2 -and $s.Out -match 'not yet visible' -and $s.Out -notmatch 'nothing.*changed')
+Yes '  the read names the run and reads annotations once, with no write' ($s.Out -match 'actions/runs/88' -and @($s.Calls | Where-Object { $_ -match '/annotations$' }).Count -eq 1 -and -not ($s.Calls -match 'POST|dispatches'))
+$s = Session @{ Run = 88 } $done @((Note 'notice' "TAGGED $t $main"))
+Yes 'the same completed run now returns its published tag answer' ($s.Code -eq 0 -and $s.Out -match 'is on GitHub' -and -not ($s.Calls -match 'POST|dispatches'))
 $s = Session @{ Run = '88' } $done @((Note 'notice' "GONE $b"))
 Yes '-Run reads the answer later' ($s.Code -eq 0 -and $s.Out -match 'already gone')
 $s = Session @{ Run = '88' } $done.Replace('git-ref.yml', 'build.yml') @((Note 'notice' "GONE $b"))
@@ -459,7 +465,7 @@ exit [int]$env:TS_RC
     Yes '  and leaves the exit code as it was, because Ship''s own is its last one' ($global:LASTEXITCODE -eq 0)
     $env:TS_RC = '2'
     $tg = Add-ReleaseTag $work $vf $id 'origin'
-    Yes 'a run that had not ended is said, with nothing to run' ($tg.Why -match 'had not ended' -and -not $tg.PutRight)
+    Yes 'an unconfirmed outcome is said without suggesting another tag write' ($tg.Why -match 'outcome is not confirmed' -and -not $tg.PutRight)
 } finally {
     foreach ($k in $was.Keys) { [Environment]::SetEnvironmentVariable($k, $was[$k]) }
     Remove-Item Env:TS_SAID, Env:TS_RC -ErrorAction SilentlyContinue
