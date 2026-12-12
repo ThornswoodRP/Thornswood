@@ -182,13 +182,76 @@ namespace Thornswood
             SwapIn(next, path);
         }
 
-        /// <summary>Renames next over path in one call, replacing it.</summary>
+        /// <summary>
+        /// Renames next over path in one call, replacing it. When Windows
+        /// refuses, the refusal names every process that had path open at
+        /// that moment (#5830): the swap is refused when something holds the
+        /// record open without delete sharing, and on 12 Nov a hosted runner
+        /// refused it with nothing to say who.
+        /// </summary>
         static void SwapIn(string next, string path)
         {
             if (!MoveFileEx(next, path, MoveReplaceExisting | MoveWriteThrough))
+            {
+                int err = Marshal.GetLastWin32Error();
                 throw new IOException(path + " could not be replaced by " + next + ": " +
-                                      new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()).Message);
+                                      new System.ComponentModel.Win32Exception(err).Message + " " + Holders(path));
+            }
         }
+
+        /// <summary>
+        /// Who has path open, from Windows's own list for the file
+        /// (NtQueryInformationFile, FileProcessIdsUsingFileInformation, the
+        /// list StopAndMove.ps1's ThornswoodOpeners reads), each by process id
+        /// and name. Asked once, at the refusal, through a handle that shares
+        /// everything and reads only attributes, so asking holds nothing up.
+        /// </summary>
+        internal static string Holders(string path)
+        {
+            IntPtr h = CreateFileW(path, 0x80, 7, IntPtr.Zero, 3, 0x02000000 | 0x00200000, IntPtr.Zero);
+            if (h == new IntPtr(-1))
+                return "Who had it open was not asked: it would not open to ask (Windows error " + Marshal.GetLastWin32Error() + ").";
+            IntPtr io = Marshal.AllocHGlobal(2 * IntPtr.Size);
+            int len = 1 << 12;
+            IntPtr buf = Marshal.AllocHGlobal(len);
+            try
+            {
+                int st = NtQueryInformationFile(h, io, buf, len, 47);
+                if (st != 0) return "Who had it open was not asked: Windows would not say (0x" + st.ToString("X8") + ").";
+                int n = Marshal.ReadInt32(buf);
+                if (n * IntPtr.Size + IntPtr.Size > len) n = (len - IntPtr.Size) / IntPtr.Size;
+                var who = new List<string>();
+                int self = Environment.ProcessId;
+                for (int i = 0; i < n; i++)
+                {
+                    long id = Marshal.ReadIntPtr(buf, IntPtr.Size + i * IntPtr.Size).ToInt64();
+                    who.Add("pid " + id + " " + ProcessName(id) + (id == self ? " (this process)" : ""));
+                }
+                return who.Count == 0 ? "No process had it open when Windows was asked." : "Open at that moment in: " + string.Join("; ", who) + ".";
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buf);
+                Marshal.FreeHGlobal(io);
+                CloseHandle(h);
+            }
+        }
+
+        /// <summary>A process's name, or why there is none: one that has ended has no name to give.</summary>
+        static string ProcessName(long id)
+        {
+            try { using (var p = System.Diagnostics.Process.GetProcessById((int)id)) return p.ProcessName; }
+            catch (ArgumentException) { return "(ended before it was named)"; }
+            catch (InvalidOperationException) { return "(ended before it was named)"; }
+        }
+
+        [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+        private static partial IntPtr CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
+        [LibraryImport("kernel32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool CloseHandle(IntPtr h);
+        [LibraryImport("ntdll.dll")]
+        private static partial int NtQueryInformationFile(IntPtr h, IntPtr ioStatus, IntPtr info, int length, int infoClass);
 
         /// <summary>
         /// Puts next in path's place in one rename (#2599), the same MoveFileEx
