@@ -1836,7 +1836,7 @@ if (-not $NoUpload) {
     if ($mvLeft.Count) {
         Say ("  {0} url(s) on the feed still point off the site, because the site does not hold those bytes:" -f $mvLeft.Count) 'Yellow'
         foreach ($mvOne in @($mvLeft | Select-Object -First 5)) { Say "    $($mvOne.What)" 'Yellow' }
-        Say '  Launchers cannot fetch them once Thornswood-Releases is gone. Send the bytes with' 'Yellow'
+        Say '  Thornswood-Releases went with #907, so a url that points there answers 404. Send the bytes with' 'Yellow'
         Say '  .\scripts\deploy\Remirror-Site-Feed.ps1 -Send <file>; the next publish moves the urls.' 'Yellow'
     }
 }
@@ -1995,8 +1995,8 @@ if (Test-Path $cfgPath) {
             if ($cfg.PSObject.Properties.Name -contains $pair[0]) { Set-Prop $doc $pair[1] ([string]$cfg.($pair[0])) }
         }
         # updateRepo named Thornswood-Releases, the GitHub repository a
-        # launcher asked when the site feed did not answer. That repository is
-        # going (#907) and the launcher no longer asks it, so the feed stops
+        # launcher asked when the site feed did not answer. That repository went
+        # with #907 and the launcher no longer asks it, so the feed stops
         # naming it. A launcher that still has the old fallback keeps the name
         # it saved and asks it at most once every five minutes while the site
         # is down; the site answering is all it needs.
@@ -2554,8 +2554,8 @@ if ($profileChanged.Count -and -not $FromFeed) {
 
 # ------------------------------------------------------- old packs go
 #
-# After the upload, never before it. A pack is on the releases repository the
-# moment it is made and nothing in the update path reads an old one off this
+# After the upload, never before it. A pack is on the site from the moment it
+# is uploaded and nothing in the update path reads an old one off this
 # disk, so the copies here are a local convenience. Nothing pruned them until
 # 22 September, by which time 62 of them had piled up inside the folder
 # Patrick plays from and come to 10.9 GB.
