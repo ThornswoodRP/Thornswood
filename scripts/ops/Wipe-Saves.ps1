@@ -271,6 +271,19 @@ $WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'car
 # Both lists go across as literals. A single quote inside either would end the
 # string early on the far side, so it is doubled first.
 function Lit($a) { return (($a | ForEach-Object { "'" + ($_ -replace "'", "''") + "'" }) -join ',') }
+
+# StopAndMove.ps1's Test-ThornswoodChild, sent in front of the stop below, so
+# the box counts a node as a server's child the way every other stop does: by
+# its parent id and a start no earlier than its parent's. Windows gives a
+# parent that exited its id to new processes, so a parent id alone can name
+# anything (#8384).
+function Get-ChildTestScript {
+  $text = [IO.File]::ReadAllText((Join-Path $Here '..\deploy\StopAndMove.ps1'))
+  $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$null, [ref]$null)
+  $f = @($ast.EndBlock.Statements | Where-Object { $_ -is [Management.Automation.Language.FunctionDefinitionAst] -and $_.Name -eq 'Test-ThornswoodChild' })
+  if ($f.Count -ne 1) { Die 'scripts\deploy\StopAndMove.ps1 has no Test-ThornswoodChild, which the stop needs. Nothing was stopped.' }
+  return $f[0].Extent.Text
+}
 $movesLit = Lit $Moves
 $wipeDoneLit = Lit $WipeDone
 
@@ -500,6 +513,7 @@ Head 'Stopping the servers'
 $out = Remote @"
 `$ErrorActionPreference = 'Continue'
 $(Get-ThornswoodHoldScript -Script 'Wipe-Saves.ps1')
+$(Get-ChildTestScript)
 foreach (`$t in @($tasksLit)) {
   # Held until "Starting them again" below takes it away (#5155).
   Set-ThornswoodHold -Target `$t -Why 'wiping the saves' -By `$HoldBy
@@ -508,14 +522,15 @@ foreach (`$t in @($tasksLit)) {
 }
 function Holders {
   `$all = @(Get-CimInstance Win32_Process -EA SilentlyContinue | Where-Object { `$_.CommandLine })
-  `$ids = @()
+  `$ours = @()
   foreach (`$r in @($rootsLit)) {
     `$mark = `$r.TrimEnd('\') + '\'
     foreach (`$p in `$all) {
-      if (`$p.Name -match '^(node|cmd)(\d|\.)*\.exe$' -and `$p.CommandLine.IndexOf(`$mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { `$ids += [int]`$p.ProcessId }
+      if (`$p.Name -match '^(node|cmd)(\d|\.)*\.exe$' -and `$p.CommandLine.IndexOf(`$mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { `$ours += `$p }
     }
   }
-  foreach (`$p in `$all) { if (`$p.Name -match '^node(\d|\.)*\.exe$' -and `$ids -contains [int]`$p.ParentProcessId) { `$ids += [int]`$p.ProcessId } }
+  foreach (`$p in `$all) { if (`$p.Name -match '^node(\d|\.)*\.exe$' -and @(`$ours | Where-Object { Test-ThornswoodChild `$p `$_ }).Count) { `$ours += `$p } }
+  `$ids = @(`$ours | ForEach-Object { [int]`$_.ProcessId })
   return @(`$ids | Where-Object { `$_ -gt 0 -and `$_ -ne `$PID } | Sort-Object -Unique)
 }
 foreach (`$id in @(Holders)) { Stop-Process -Id `$id -Force -EA SilentlyContinue; 'ended process ' + `$id }

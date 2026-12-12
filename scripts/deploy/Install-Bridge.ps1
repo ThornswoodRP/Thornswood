@@ -190,7 +190,7 @@ function StopIt {
     `$ids = @()
     foreach (`$p in `$mine) {
         `$ids += [int]`$p.ProcessId
-        `$ids += @(`$all | Where-Object { `$_.ParentProcessId -eq `$p.ProcessId } | ForEach-Object { [int]`$_.ProcessId })
+        `$ids += @(`$all | Where-Object { Test-ThornswoodChild `$_ `$p } | ForEach-Object { [int]`$_.ProcessId })
     }
     `$held = @(Get-ThornswoodProcessHeld `$ids)
     `$ThornswoodNotHeld

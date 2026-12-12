@@ -325,7 +325,7 @@ Yes '-Status says whether another service could read the key' ($statusCode -matc
 Yes 'the stage is checked by hash and node --check before the old service stops' (
     $installCode.IndexOf('did not arrive as it was sent') -lt $installCode.IndexOf('if (-not $stopOk)') -and $installCode.IndexOf('--check') -lt $installCode.IndexOf('if (-not $stopOk)'))
 Yes 'a service that does not answer gets the old files and task back' ($installCode -match 'Register-ScheduledTask -TaskName .Thornswood Admin. -Xml \$oldXml' -and $installCode -match 'ADMIN ROLLED BACK')
-Yes 'StopIt stops only what names admin.log, and its child' ($stopIt -match [regex]::Escape("like ('*' + 'C:\Thornswood-Admin\admin.log' + '*')") -and $stopIt -match 'ParentProcessId -eq')
+Yes 'StopIt stops only what names admin.log, and its child, by parent id and start time (#8384)' ($stopIt -match [regex]::Escape("like ('*' + 'C:\Thornswood-Admin\admin.log' + '*')") -and $stopIt -match 'Test-ThornswoodChild \$_ \$p')
 $adminJs = [IO.File]::ReadAllText((Join-Path $repo 'scripts/vps/admin/admin.js'))
 Yes 'it looks for the whole line admin.js answers a plain request with (#2875)' ($adminJs -match "const PLAIN = 'box admin: not here';" -and $install -match "(?m)^\`$Plain = 'box admin: not here'\r?$")
 Yes '  through Caddy at /github-app/, and on the port, never by status code alone' (

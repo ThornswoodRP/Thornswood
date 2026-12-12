@@ -930,6 +930,7 @@
     "Wipe-Dev": {
       "script": "scripts/ops/Wipe-Saves.ps1",
       "reads": [
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/deploy/World.ps1",
         "scripts/ops/Release-List.ps1",
         "scripts/vps/Send-Script.ps1",
@@ -944,6 +945,7 @@
     "Wipe-Main": {
       "script": "scripts/ops/Wipe-Saves.ps1",
       "reads": [
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/deploy/World.ps1",
         "scripts/ops/Release-List.ps1",
         "scripts/vps/Send-Script.ps1",
@@ -959,6 +961,7 @@
     "Wipe-Survey": {
       "script": "scripts/ops/Wipe-Saves.ps1",
       "reads": [
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/deploy/World.ps1",
         "scripts/ops/Release-List.ps1",
         "scripts/vps/Send-Script.ps1",

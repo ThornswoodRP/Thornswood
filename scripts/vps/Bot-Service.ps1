@@ -149,7 +149,10 @@ function Stop-ThornswoodBotService([string]$Name) {
   $w = Get-CimInstance Win32_Service -Filter ("Name = '" + $Name + "'") -EA SilentlyContinue
   if ($w -and $w.ProcessId) {
     $ids += [int]$w.ProcessId
-    $ids += @(Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + [int]$w.ProcessId) -EA SilentlyContinue | ForEach-Object { [int]$_.ProcessId })
+    # Its python, by parent id and started after it (Test-ThornswoodChild, #8384).
+    $svc = Get-CimInstance Win32_Process -Filter ("ProcessId=" + [int]$w.ProcessId) -EA SilentlyContinue
+    $ids += @(Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + [int]$w.ProcessId) -EA SilentlyContinue |
+      Where-Object { Test-ThornswoodChild $_ $svc } | ForEach-Object { [int]$_.ProcessId })
   }
   $held = @(Get-ThornswoodProcessHeld $ids)
   $ThornswoodNotHeld

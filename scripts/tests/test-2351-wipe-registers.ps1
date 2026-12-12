@@ -128,6 +128,21 @@ $fl = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.A
 Yes 'there is one text of the fresh merchant ledger''s functions, $FreshLedger' ($fl.Count -eq 1)
 $FreshLedgerText = ''
 if ($fl.Count -eq 1) { $FreshLedgerText = [string](& ([scriptblock]::Create($fl[0].Right.Extent.Text))) }
+# The stop sends StopAndMove.ps1's Test-ThornswoodChild (#8384), which the
+# script's Get-ChildTestScript reads from beside it: run here as the script
+# runs it, from scripts\ops.
+$gc = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-ChildTestScript' }, $true))
+Yes 'there is one Get-ChildTestScript, which reads the child test the stop sends' ($gc.Count -eq 1)
+$ChildTestText = ''
+if ($gc.Count -eq 1) {
+    $ChildTestText = [string](& {
+        $Here = Join-Path (Join-Path $Repo 'scripts') 'ops'
+        function Die($m) { throw $m }
+        . ([scriptblock]::Create($gc[0].Extent.Text))
+        Get-ChildTestScript
+    })
+}
+function Get-ChildTestScript { return $ChildTestText }
 function Fill([string]$body, [string]$stamp) {
     $rootsLit = Lit @($Root)
     $movesLit = Lit $Moves

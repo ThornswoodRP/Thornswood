@@ -17,7 +17,9 @@
       join it into the script they run on the box. SiteRestart.ps1 reads it
       and sends the part that stops a process and waits for it to exit, in
       front of the site restart Set-Turnstile.ps1, Rotate-ServerPassword.ps1
-      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart;
+      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart.
+      Wipe-Saves.ps1 reads it and sends its Test-ThornswoodChild in front of
+      the stop it runs on the box (#8384);
     - dot-sourced by Reset-Character.ps1, on this machine with -UseLocal, and
       by Read-ServerHolders.ps1 and Reset-ClaimRegisters.ps1 on the box;
     - a copy: Install-ThornswoodServer.ps1 carries a copy of what is below
@@ -116,6 +118,21 @@ function Stop-ThornswoodProcessHeld($Held) {
     if ($why.ContainsKey($p.Id)) { $line += '; ending it said: ' + $why[$p.Id] }
     $line
   }
+}
+
+# Whether $Child is $Parent's child: its parent id is $Parent's id and it
+# started no earlier than $Parent did. Both are Win32_Process instances, as
+# Get-CimInstance gives them. Windows keeps a process's parent id after that
+# parent exits and gives the id to new processes, so a parent id alone names
+# whatever has that id now: on 7 Dec 2026 a Windows gate run took csrss and
+# wininit, whose first parent exited at boot, as the bot service's children,
+# could not end them, and rolled the swap back (#8384). A child always
+# starts after its parent, so its start time tells the two apart. One with
+# no start time is nobody's child.
+function Test-ThornswoodChild($Child, $Parent) {
+  if (-not $Child -or -not $Parent -or -not $Child.CreationDate -or -not $Parent.CreationDate) { return $false }
+  if ([int]$Child.ProcessId -eq [int]$Parent.ProcessId) { return $false }
+  return ([int]$Child.ParentProcessId -eq [int]$Parent.ProcessId -and [datetime]$Child.CreationDate -ge [datetime]$Parent.CreationDate)
 }
 
 # The C# the looks and the folder rename below use, compiled once, when this
