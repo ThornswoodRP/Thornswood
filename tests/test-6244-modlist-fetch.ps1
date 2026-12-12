@@ -24,7 +24,8 @@
        kept and no working folder left;
     U  SevenZip.With unpacks a 7z archive through 7-Zip, and the modlist
        install takes a 7z archive's files through it; a broken archive stops
-       the install, naming it (with 7-Zip's own Linux build, which
+       the install, naming it, and 7-Zip's reason names one in letters outside
+       English exactly (#4736) (with 7-Zip's own Linux build, which
        scripts\release\Get-SevenZip.ps1 puts in; SKIP where it is not);
     A  ModlistFetch.ByAddress downloads a modlist archive from the GitHub
        Release its address names and puts it in downloads under its name, so
@@ -214,11 +215,11 @@ try {
         $script:ran += , ([string[]](@($exe) + @($argv)))
         if ($script:runMode -eq 'fail') { return [Tuple]::Create(2, 'ERROR: stand-in failure') }
         $out = (@($argv) | Where-Object { $_.StartsWith('-o') } | Select-Object -First 1).Substring(2)
-        $arc = @($argv)[5]
+        $arc = @($argv)[6]
         New-Item -ItemType Directory -Path $out -Force | Out-Null
         $za = [IO.Compression.ZipFile]::OpenRead($arc)
         try {
-            foreach ($n in @($argv)[6..(@($argv).Count - 1)]) {
+            foreach ($n in @($argv)[7..(@($argv).Count - 1)]) {
                 $e = $za.GetEntry($n); $to = Join-Path $out $n
                 [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $to, $true)
                 if ($script:runMode -eq 'other' -and $n -eq '7z.exe') { [IO.File]::WriteAllText($to, 'another 7z.exe') }
@@ -245,7 +246,7 @@ try {
     $dir = Join-Path $tools '7zip-25.01'
     Yes 'S1 7-Zip goes in from its Release: 7z.exe and 7z.dll as pinned, and nothing else kept' ($exe -eq (Join-Path $dir '7z.exe') -and [IO.File]::ReadAllText($exe) -eq 'a stand-in for 7z.exe' -and [IO.File]::ReadAllText((Join-Path $dir '7z.dll')) -eq 'a stand-in for 7z.dll' -and @(Get-ChildItem -LiteralPath $dir).Count -eq 2 -and @(Get-ChildItem -LiteralPath $tools).Count -eq 1) (@(Get-ChildItem -LiteralPath $tools -Recurse | ForEach-Object Name) -join ', ')
     $a0 = if ($script:ran.Count) { $script:ran[0] } else { @() }
-    Yes 'S2 by running the downloaded 7zr on the installer for just 7z.exe and 7z.dll' ($script:ran.Count -eq 1 -and (Split-Path -Leaf $a0[0]) -eq '7zr.exe' -and $a0[1] -eq 'x' -and (Split-Path -Leaf $a0[6]) -eq '7z2501-x64.exe' -and $a0[7] -eq '7z.exe' -and $a0[8] -eq '7z.dll') ($a0 -join ' ')
+    Yes 'S2 by running the downloaded 7zr on the installer for just 7z.exe and 7z.dll, told to write UTF-8' ($script:ran.Count -eq 1 -and (Split-Path -Leaf $a0[0]) -eq '7zr.exe' -and $a0[1] -eq 'x' -and $a0[2] -eq '-sccUTF-8' -and (Split-Path -Leaf $a0[7]) -eq '7z2501-x64.exe' -and $a0[8] -eq '7z.exe' -and $a0[9] -eq '7z.dll') ($a0 -join ' ')
     Yes 'S3 through the API: the Release by its tag, then each file by its asset address' ((@($srv.Asked()) -join ' ') -eq '/repos/ip7z/7zip/releases/tags/25.01 /repos/ip7z/7zip/releases/assets/11 /repos/ip7z/7zip/releases/assets/12') (@($srv.Asked()) -join ' ')
     Forget
     $exe2 = Ensure $tools
@@ -296,9 +297,18 @@ try {
         $mb = [Thornswood.CollectionModlist]::Read($wf)
         $why = Stop-Of { [Thornswood.ModlistInstall]::Install($mb, $dlU, $mo2, (Join-Path $T 'Game'), $with, $null, $null) }
         Yes 'U2 a broken archive stops the install, naming it and what 7-Zip said' ($why.Contains('7-Zip could not unpack Seven-300-3-0.7z (exit ')) $why
+        # A name in Polish, Chinese and Greek letters (#4736): 7-Zip is told to
+        # write UTF-8 and read as that, so its reason names the file exactly.
+        $oddDir = Join-Path $T ("$([char]0x0141)$([char]0xF3)d$([char]0x17A) $([char]0x5F20) $([char]0x03A8)")
+        New-Item -ItemType Directory -Path $oddDir -Force | Out-Null
+        $odd = Join-Path $oddDir ("$([char]0x0141)$([char]0xF3)d$([char]0x17A).7z")
+        [IO.File]::WriteAllBytes($odd, $broken)
+        $why = Stop-Of { $with.Invoke($odd, (Join-Path $T 'out-odd')) }
+        Yes 'U3 7-Zip''s reason names an archive with letters outside English exactly' ($why.Contains('7-Zip could not unpack ' + (Split-Path -Leaf $odd) + ' (exit ') -and $why.Substring($why.IndexOf('):') + 2).Contains($odd)) $why
     } else {
         Skip 'U1 the install takes a 7z archive''s files through 7-Zip (7-Zip''s Linux build is not here: pwsh scripts/release/Get-SevenZip.ps1)'
         Skip 'U2 a broken archive stops the install, naming it'
+        Skip 'U3 7-Zip''s reason names an archive with letters outside English exactly'
     }
 
     # ------------------------------------------------------------------ A ----

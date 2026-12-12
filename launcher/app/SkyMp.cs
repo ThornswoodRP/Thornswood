@@ -158,6 +158,11 @@ namespace Thornswood
                 psi.CreateNoWindow = true;
                 psi.RedirectStandardOutput = true;
                 psi.RedirectStandardError = true;
+                // Node writes UTF-8, and server.log is UTF-8; read as the
+                // console's code page, which the launcher has none of, a path
+                // with letters outside English was garbled there (#4736).
+                psi.StandardOutputEncoding = new UTF8Encoding(false);
+                psi.StandardErrorEncoding = new UTF8Encoding(false);
 
                 Process p = Process.Start(psi);
                 try { File.WriteAllText(PidFile, p.Id.ToString()); } catch (Exception ex) { Swallow.Note("SkyMp.Start, writing pid file", ex); }

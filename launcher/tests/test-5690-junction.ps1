@@ -17,8 +17,9 @@
        target is unchanged;
     2. an existing folder with a file in it is not made a link, and keeps
        its file;
-    3. a junction that fails on a name that was not there removes the folder
-       it made for it, and nothing beside it;
+    3. a junction that fails on a name that was not there says why in
+       Windows' words, with no second try through cmd's mklink (#8238), and
+       removes the folder it made for it, and nothing beside it;
     4. a junction that fails on an empty folder that was already there
        leaves that folder where it was.
 
@@ -84,9 +85,7 @@ static class JunctionDriver
         File.WriteAllText(Path.Combine(target, "save.ess"), "target bytes");
         string beside = Path.Combine(root, "beside.txt");
         File.WriteAllText(beside, "beside bytes");
-        // Longer than a junction's names can hold, so Set refuses it, and
-        // longer than cmd's 8191-character command line, so mklink cannot
-        // take it either.
+        // Longer than a junction's names can hold, so Set refuses it.
         string tooLong = root;
         for (int i = 0; i < 42; i++) tooLong = Path.Combine(tooLong, new string((char)('a' + i % 26), 200));
         string why;
@@ -106,7 +105,7 @@ static class JunctionDriver
 
         string made = Path.Combine(root, "failed-link");
         ok = Junction.Create(made, tooLong, out why);
-        Yes("3. a junction that fails says why", !ok && !string.IsNullOrEmpty(why), why);
+        Yes("3. a junction that fails says why, in Windows' words alone with no second try through cmd (#8238)", !ok && !string.IsNullOrEmpty(why) && why.IndexOf("mklink", StringComparison.OrdinalIgnoreCase) < 0, why);
         Yes("3. the folder it made for it is gone", !Directory.Exists(made) && !File.Exists(made), null);
         Yes("3. and nothing beside it changed", File.ReadAllText(beside) == "beside bytes" && File.ReadAllText(Path.Combine(target, "save.ess")) == "target bytes" && Directory.Exists(full), null);
 
