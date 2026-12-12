@@ -33,6 +33,17 @@
 # queued a Closes for (#6880, #6915, #6916, #6925, #6936, #6953) closed at
 # its merge, each closed by hand minutes later, while the three Patrick's
 # account queued (#6878, #6891, #6896) closed two seconds after theirs.
+#
+# PARKED BUILDS (#7242). The Desk may cancel queued pull request builds so a
+# priority build gets the runners first (Patrick, 27 Oct 2026, kept on 7 Dec
+# 2026: "Allow it"), and every build it cancels is run again once that one
+# is through. The parked job does that from what GitHub says, so nothing
+# rests on a list someone keeps: scripts/ops/Rerun-Parked.js runs a build
+# cancelled while it waited for a runner again once no build that was going
+# before it was cancelled is still going. A pull request build ending is
+# when that changes, so it runs at the same times as the sweep. It uses the
+# run's own token, allowed only to run builds again (actions: write) and to
+# read pull requests; the pin robot's App holds no actions permission.
 name: Auto-merge
 on:
   workflow_run:
@@ -79,3 +90,25 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           REPO: ${{ github.repository }}
         run: node scripts/ops/Auto-Merge.js
+  parked:
+    name: Run again the builds the Desk parked
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ops/Rerun-Parked.js
+          sparse-checkout-cone-mode: false
+      - name: Run again each parked build whose turn has come
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node scripts/ops/Rerun-Parked.js
