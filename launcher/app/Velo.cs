@@ -209,6 +209,24 @@ namespace Thornswood
         public static string StagedVersion { get { lock (stageGate) return staged != null && staged.Version != null ? staged.Version.ToString() : null; } }
 
         /// <summary>
+        /// Velopack's own log, %LocalAppData%\velopack\velopack_&lt;app&gt;.log,
+        /// with a time on each line. Setup's unpack, before the install
+        /// window opens, is logged there and not in setup-log.txt (#4737).
+        /// Empty when the app id cannot be read.
+        /// </summary>
+        public static string OwnLog()
+        {
+            try
+            {
+                IVelopackLocator l = Locator;
+                if (l == null || string.IsNullOrEmpty(l.AppId)) return "";
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                                    "velopack", "velopack_" + l.AppId + ".log");
+            }
+            catch (Exception ex) { Swallow.Note("Velo.OwnLog", ex); return ""; }
+        }
+
+        /// <summary>
         /// The last line Velopack's own log says an error on, for the launcher
         /// to say why an update did not go in (#6129). Velopack writes it in
         /// %LocalAppData%\velopack\velopack_&lt;app&gt;.log, not beside the
@@ -218,11 +236,8 @@ namespace Thornswood
         {
             try
             {
-                IVelopackLocator l = Locator;
-                if (l == null || string.IsNullOrEmpty(l.AppId)) return "";
-                string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                           "velopack", "velopack_" + l.AppId + ".log");
-                if (!File.Exists(file)) return "";
+                string file = OwnLog();
+                if (file.Length == 0 || !File.Exists(file)) return "";
                 string last = "";
                 using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (var r = new StreamReader(fs))

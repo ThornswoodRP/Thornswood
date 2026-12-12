@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -36,6 +38,64 @@ namespace Thornswood
             string log = Path.Combine(profile, Name);
             if (File.Exists(log)) File.Move(log, Path.Combine(profile, PreviousName), true);
             return new StreamWriter(log, false, new UTF8Encoding(false)) { AutoFlush = true };
+        }
+
+        /// <summary>
+        /// One line of the log as it goes in the file: the time on this PC's
+        /// clock, then what the install said, so how long each step took can
+        /// be read off the lines either side of it (#4737). A blank line stays
+        /// blank, and each line of a text that runs over several (an
+        /// exception) has its own time.
+        /// </summary>
+        internal static string Stamped(DateTime at, string said)
+        {
+            if (string.IsNullOrEmpty(said)) return "";
+            string time = at.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+            string[] lines = said.Replace("\r\n", "\n").Split('\n');
+            for (int i = 0; i < lines.Length; i++) lines[i] = time + "  " + lines[i];
+            return string.Join(Environment.NewLine, lines);
+        }
+
+        /// <summary>
+        /// The log's first line: the date, the clock its times are on, and
+        /// the UTC offset, so a time in it can be matched to launcher.log's
+        /// UTC ones (#4737).
+        /// </summary>
+        internal static string Header(DateTimeOffset at)
+        {
+            TimeSpan off = at.Offset;
+            return "Thornswood Setup, " + at.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) +
+                   ". Times are this PC's clock, UTC" + (off < TimeSpan.Zero ? "-" : "+") +
+                   off.Duration().ToString(@"hh\:mm", CultureInfo.InvariantCulture) + ".";
+        }
+
+        /// <summary>
+        /// The log's second line: where the time before this window is
+        /// written. Setup.exe is downloaded by the browser, and Velopack
+        /// unpacks it before the window opens, so this log cannot time
+        /// either (#4824); Velopack's own log times the unpack. Named only
+        /// when it is there (#4746).
+        /// </summary>
+        internal static string Before(string velopackLog)
+        {
+            // File.Exists answers false, never throws, for a path it cannot read.
+            return !string.IsNullOrEmpty(velopackLog) && File.Exists(velopackLog)
+                ? "Setup.exe was unpacked before this window opened. The unpack and its times are in " + velopackLog + "."
+                : "Setup.exe was unpacked before this window opened. Velopack's log of the unpack was not found.";
+        }
+
+        /// <summary>
+        /// The log's last line: whether the install finished cleanly, and
+        /// how long it took from the log opening (#4737).
+        /// </summary>
+        internal static string Took(bool finished, TimeSpan took)
+        {
+            int secs = (int)Math.Round(took.TotalSeconds);
+            if (secs < 0) secs = 0;
+            string length = secs < 60
+                ? secs + (secs == 1 ? " second" : " seconds")
+                : secs / 60 + (secs / 60 == 1 ? " minute " : " minutes ") + secs % 60 + (secs % 60 == 1 ? " second" : " seconds");
+            return (finished ? "Setup finished in " : "Setup ended after ") + length + ".";
         }
 
         /// <summary>

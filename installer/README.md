@@ -16,7 +16,10 @@ parts, and neither is a script:
   (`launcher\app\InstallWindow.cs`), which asks what the old setup window
   asked, and then runs every step the old install script took, in compiled
   code (`launcher\app\InstallSteps.cs`), with the bar on the bytes copied and
-  every line in the window and in `Profile\setup-log.txt`.
+  every line in the window and in `Profile\setup-log.txt`. Each line of that
+  log has its time, and its last says how long setup took. The unpack before
+  the window opens is Velopack's, timed in its own log, which the second line
+  names (#4737).
 
 Until #4824, `setup\Bootstrap.cs` built `Thornswood-Setup.exe`, which
 downloaded the payload from the site and ran the install script,
@@ -84,6 +87,7 @@ is gone, or says another workflow than they give.
 | `launcher/tests/test-4409-setup-look.ps1` | Runs the real setup window on Avalonia's headless platform to verify Windows contrast colours, text scaling and layout at several window sizes | Pull request and nightly |
 | `launcher/tests/test-4681-install-room.ps1` | What the install window says about room on each drive is what the install refuses: the window's line, its Install button and InstallSteps all read InstallPlace.Rooms and InstallPlace.Short, held over a spread of free space on both drives | Pull request and nightly |
 | `launcher/tests/test-4746-setup-logs-kept.ps1` | A setup run keeps the last run's log beside its own (InstallLog.Open), and a stop names a log only when one was written (InstallLog.Where), driven on the real InstallLog.cs twice | Pull request and nightly |
+| `launcher/tests/test-4737-setup-log-times.ps1` | Every line of the setup log has its time, the first gives the date and the clock's UTC offset, the second names Velopack's log of the unpack, and the last says how long setup took (InstallLog.Stamped, Header, Before and Took, driven on the real InstallLog.cs; InstallWindow.Work writes through them) | Pull request and nightly |
 | `launcher/tests/test-4757-stopped-setup-room.ps1` | A setup stopped part way can start again when the room is there: what is left in the install folder's Profile\Payload, which the install takes away before it copies, counts as room (InstallPlace.Leftover), in the window and in InstallSteps | Pull request and nightly |
 | `launcher/tests/test-4751-existing-install.ps1` | Setup run again starts on the install already on the PC, found from Thornswood's entries in Installed apps (Register.Installs, InstallPlace.Earlier), says so under the folder, and asks before a second install in another folder | Pull request and nightly |
 | `launcher/tests/test-4750-install-folder.ps1` | The folder picker and Install turn away a network share or a mapped network drive by InstallPlace.FolderProblem before anything is written, and the drive buttons are the fixed drives and Skyrim's removable one (InstallPlace.Offered) | Pull request and nightly |

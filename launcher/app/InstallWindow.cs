@@ -997,8 +997,13 @@ namespace Thornswood
                 // The last run's log is kept beside this one, so a run after a
                 // stop never writes over what staff were asked for (#4746).
                 lock (logLock) logFile = InstallLog.Open(profile);
+                logOpened = DateTime.UtcNow;
                 written = true;
-                Log("Thornswood Setup, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+                Log(InstallLog.Header(DateTimeOffset.Now));
+                // The download is the browser's and the unpack Velopack's,
+                // both before this window opened, so neither is timed here.
+                // Velopack's own log times the unpack (#4737).
+                Log(InstallLog.Before(Velo.OwnLog()));
                 Log("Install to " + choice.Root + (choice.MakeOwnGame ? ", Thornswood's own Skyrim folder on" : "") +
                     (choice.VortexGame.Length > 0 ? ", Vortex's folder " + choice.VortexGame : "") + ", from " + choice.Package);
 
@@ -1036,6 +1041,8 @@ namespace Thornswood
             }
             finally
             {
+                // The last line, with how long it all took (#4737).
+                Log(InstallLog.Took(why == null, DateTime.UtcNow - logOpened));
                 lock (logLock)
                 {
                     logFile?.Dispose();
@@ -1079,11 +1086,15 @@ namespace Thornswood
             btnClose.Focus(NavigationMethod.Tab);
         }
 
+        /// <summary>When this run's log opened, for its last line (InstallLog.Took).</summary>
+        DateTime logOpened;
+
+        /// <summary>One line to the log file only, with the time it was said (InstallLog.Stamped, #4737).</summary>
         void Log(string s)
         {
             lock (logLock)
             {
-                if (logFile != null) logFile.WriteLine(s);
+                if (logFile != null) logFile.WriteLine(InstallLog.Stamped(DateTime.Now, s));
             }
         }
 
