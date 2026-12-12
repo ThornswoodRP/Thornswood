@@ -2682,7 +2682,6 @@ namespace Thornswood
                 // (#978). Same answer as GameRunning, on the same tick.
                 if (Checks.GameStillRunning())
                 {
-                    if (Voice.Playing && !Checks.SkyrimStillRunning()) Voice.GameEnded();
                     // Who was picked at the game's menu, every tick. One file
                     // read, and nothing when the file says what it said last.
                     PollChoice();
