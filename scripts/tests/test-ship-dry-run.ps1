@@ -434,9 +434,11 @@ if (-not $NoPush) {
     # What follows a tip: the host feed remirror. The real one reaches the VPS
     # and the site, so a dry run must not call it at all and a real Ship calls it
     # once. Ship reads the exit code and says at the end whether it completed,
-    # so this hands back 0 like the rest.
-    Stub 'Publish-PostShip' ('[string]$Channel, [string]$Root, [string]$DistRoot, [string]$Only, ' +
-                             '[switch]$NoPause') ''
+    # so this hands back 0 like the rest. It takes what the real one takes, and
+    # writes a second line for anything else it is handed (#7619).
+    Stub 'Publish-PostShip' '[string]$Channel, [string]$Only, [switch]$NoPause' @'
+if ($args.Count) { [IO.File]::AppendAllText($env:TS_DRY_CALLS, 'Publish-PostShip was also handed ' + ($args -join ' ') + "`r`n") }
+'@
     # The stand-ins are .ps1, not .cmd (issue #1013). PowerShell finds a .ps1 on
     # PATH before an .exe further along it and runs it with every argument
     # whole. A .cmd gets its arguments through cmd.exe, which ends a command at
@@ -585,16 +587,16 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     foreach ($n in 'Publish-Discord', 'Request-Restart') {
         Yes "R $n.ps1 is called" ((Called $r $n).Count -eq 1)
     }
-    # What follows the tip: one call per half, on the main channel, each with the
-    # install and the staging folder. No
-    # switch can hold either half back, so nothing here says -Skip anything, and
-    # no clone is passed: the remirror works its own out from the channel.
+    # What follows the tip: one call, the remirror, on the main channel. No
+    # switch can hold it back, so nothing here says -Skip anything, and no
+    # clone, install or staging folder is passed: the remirror works its own
+    # working copy out from the channel (#7619).
     $post = Called $r 'Publish-PostShip'
-    Yes ('R what follows the tip runs once (remirror) for main, with the install and the staging folder' +
+    Yes ('R what follows the tip runs once (remirror) for main, given the channel and nothing it does not take' +
          $(if ($post.Count) { ' (' + ($post -join '; ') + ')' } else { '' })) (
         $post.Count -eq 1 -and
-        @($post | Where-Object { $_ -match ' -Channel main\b' -and $_.Contains(' -Root ' + $root) -and
-                                 $_.Contains(' -DistRoot ' + $dist) -and $_ -notmatch ' -Skip' -and
+        @($post | Where-Object { $_ -match ' -Channel main\b' -and $_ -notmatch ' -Root\b' -and
+                                 $_ -notmatch ' -DistRoot\b' -and $_ -notmatch ' -Skip' -and
                                  $_ -notmatch ' -ReleaseDir' }).Count -eq 1 -and
         @($post | Where-Object { $_ -match ' -Only Remirror\b' }).Count -eq 1 -and
         @($post | Where-Object { $_ -match ' -Only VirusTotal\b' }).Count -eq 0)
