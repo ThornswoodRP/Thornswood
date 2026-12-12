@@ -152,6 +152,42 @@
     log('world cleaner removed:', note);
   }
 
+  /*
+    WHAT THE GAME CHANGED THAT A VIEW PUT BACK (#8486). Every server form's
+    view puts the server's state back over the game's own on three clocks
+    (a door's open state every 133 ms, switched on and harvested every
+    666 ms, an actor another game hosts back to its place every 2 s), and
+    nobody has measured what the game changes that they put back, so they
+    cannot yet be taken out at a cause. The engine notes each kind it puts
+    back once a reference (storage.viewStateCorrections, the last 20, each
+    with its n) and counts every one (storage.viewStateCorrectionCount).
+    The front writes each new note once, and the count every pulse it moved.
+  */
+  let lastViewCorrection = 0;
+  let lastViewCorrectionList = null;
+  // No catch: it runs inside the pulse's guard(), which logs what throws.
+  function logViewCorrections() {
+    const list = sp.storage && sp.storage.viewStateCorrections;
+    if (!Array.isArray(list) || list === lastViewCorrectionList) { return; }
+    lastViewCorrectionList = list;
+    for (let i = 0; i < list.length; i++) {
+      if (typeof list[i] !== 'string') { continue; }
+      let n = 0;
+      try { n = JSON.parse(list[i]).n; } catch (e) { continue; }
+      if (typeof n !== 'number' || n <= lastViewCorrection) { continue; }
+      lastViewCorrection = n;
+      log('view put back:', list[i]);
+    }
+  }
+
+  let lastViewCorrectionCount = 0;
+  function logViewCorrectionCount() {
+    const count = sp.storage && sp.storage.viewStateCorrectionCount;
+    if (typeof count !== 'number' || count === lastViewCorrectionCount) { return; }
+    lastViewCorrectionCount = count;
+    log('views put back so far:', count);
+  }
+
   let lastOwnerOutfitNote = '';
   function logOwnerOutfitTransition() {
     try {
@@ -9291,6 +9327,7 @@
   sp.on('update', guard('pulse', () => {
     logOwnerOutfitTransition();
     logCleanerRemoval();
+    logViewCorrections();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();
 
@@ -9299,6 +9336,7 @@
     if (!lastPulse) { lastPulse = now; return; }
     if (now - lastPulse < 5000) { return; }
     lastPulse = now;
+    logViewCorrectionCount();
 
     let focused = 'unknown';
     try { focused = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { }
