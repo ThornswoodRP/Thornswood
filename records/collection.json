@@ -125,7 +125,8 @@
     { "modId": 182534, "fileId": 809224, "name": "Cheddar's Mashups - Cheddars Mashups ESL", "plugins": ["cheddars_mashups.esl"] },
     { "modId": 182534, "fileId": 809278, "name": "Cheddar's Mashups V1.8.8", "plugins": [] },
     { "modId": 192001, "fileId": 829844, "name": "Thornswood Content", "plugins": ["Thornswood-Content.esp"] },
-    { "modId": 192762, "fileId": 823485, "name": "Thornswood Client Runtime", "plugins": [] }
+    { "modId": 192762, "fileId": 823485, "name": "Thornswood Client Runtime", "plugins": [] },
+    { "modId": 198155, "fileId": 854374, "name": "Crash Fix Compendium", "plugins": [] }
   ],
   "plugins": [
     { "name": "Water for ENB.esm", "master": true, "light": false, "masters": ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "Dragonborn.esm"], "after": [] },
