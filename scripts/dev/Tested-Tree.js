@@ -57,13 +57,25 @@
 // THE MERGE QUEUE (#5182). Once main's ruleset puts pull requests in
 // GitHub's merge queue, build-pr.yml runs again on the queue's merge of each
 // one onto the newest main (a merge_group event, on a gh-readonly-queue/
-// branch), and the pick runs the whole gate there. That merge is what lands
-// on main, so before anything else this reads the newest passed merge_group
-// runs of build-pr.yml and takes one whose commit is HEAD or whose commit's
-// tree is HEAD's tree, under the same rules as below: Launcher builds through
-// its last step, every share of the whole gate passed, and the tree in its
-// log. A pull request's own run is still read after it, for a merge made
-// before the queue.
+// branch). That merge is what lands on main, so before anything else this
+// reads the newest passed merge_group runs of build-pr.yml and takes one
+// whose commit is HEAD or whose commit's tree is HEAD's tree, under the same
+// rules as below: Launcher builds through its last step, every share of its
+// gate passed, and the tree in its log. A pull request's own run is still
+// read after it, for a merge made before the queue.
+//
+// THE QUEUE'S GATE IS WHAT ITS CHANGE REACHES (#5961, 7 Dec 2026). Until
+// then the queue's run was the whole gate, 15 jobs for every entry, and with
+// the org's 60 hosted runners full its builds passed the ruleset's 30 minute
+// limit and were built again (scripts/dev/Run-Gate.ps1, WHY THE QUEUE
+// NARROWS TOO). Its pick measures the change from main's traced tree to the
+// very commit that lands, so it holds everything main changed since the
+// trace, which is what main's own build would have to run: a queue run that
+// ran only that, or no share at all when the change reaches none, is main's
+// build early. Its "Build check result" passing says no share was skipped
+// for another reason. A pull request's own run is of an older main, so a
+// narrowed one still leaves main to run the whole gate, and the nightly runs
+// every harness each night.
 //
 // WHY THE TREE IS ENOUGH. actions/checkout fetches one commit, so a check
 // sees the same files and no history on both builds; what differs is the
@@ -116,7 +128,8 @@ const CONTENT_LEFT = ', content checks at release';
 
 // '' when one platform's shares are all there and passed, or why not; none
 // at all is '' here, and gateShares says whether that is enough. queue: the
-// run is the merge queue's, where CONTENT_LEFT counts as the whole gate.
+// run is the merge queue's, where a share of what the change reaches, or one
+// that left out content checks, is main's build early.
 function platformShares(jobs, re, where, queue) {
   const shares = jobs.map(x => ({ m: re.exec(String(x && x.name || '')), x: x })).filter(s => s.m);
   if (shares.length === 0) { return ''; }
@@ -126,7 +139,7 @@ function platformShares(jobs, re, where, queue) {
     if (Number(s.m[2]) !== of) { return 'its gate shares' + where + ' do not agree how many there are'; }
     if (s.x.conclusion !== 'success') { return 'gate share ' + s.m[1] + ' of ' + of + where + ' did not pass'; }
     if (s.m[3] === CONTENT_LEFT && !queue) { return 'its gate left out content checks and it is not the merge queue\'s run, so main runs the whole gate'; }
-    if (s.m[3] && s.m[3] !== CONTENT_LEFT) { return 'its gate ran only what its change can reach, so main runs the whole gate'; }
+    if (s.m[3] && s.m[3] !== CONTENT_LEFT && !queue) { return 'its gate ran only what its change can reach, so main runs the whole gate'; }
     seen.add(Number(s.m[1]));
   }
   for (let n = 1; n <= of; n++) { if (!seen.has(n)) { return 'gate share ' + n + ' of ' + of + where + ' is not in it'; } }
@@ -134,10 +147,12 @@ function platformShares(jobs, re, where, queue) {
 }
 
 // '' when the run's jobs hold every share of the gate, on Windows and on
-// Linux, each passed, or why not.
+// Linux, each passed, or why not. A queue run whose change reaches no gate
+// harness has no share, and its passed Build check result says the pick
+// gave that reason, so it is enough there.
 function gateShares(jobs, queue) {
   const any = jobs.some(x => GATE.test(String(x && x.name || '')) || GATE_LINUX.test(String(x && x.name || '')));
-  if (!any) { return 'no share of the gate ran in it'; }
+  if (!any) { return queue ? '' : 'no share of the gate ran in it'; }
   return platformShares(jobs, GATE, '', queue) || platformShares(jobs, GATE_LINUX, ' on Linux', queue);
 }
 const MARK = 'TESTED-TREE';
