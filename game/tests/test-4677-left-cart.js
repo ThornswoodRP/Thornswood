@@ -85,6 +85,7 @@ function start(dir) {
   const clock = { now: 1000000 };
   const who = { online: [ACT.a, ACT.b, ACT.c] };
   const store = {}, logged = [], told = [];
+  const delivery = { fail: false };
   function put(id, k, v) { (store[id] = store[id] || {})[k] = JSON.parse(JSON.stringify(v)); }
   put(ACT.a, 'inventory', { entries: [{ baseId: IRON, count: 40, name: 'Iron Ingot' }, { baseId: GOLD, count: 100 }, { baseId: SALT, count: 40, name: 'Salt' }] });
   put(ACT.b, 'inventory', { entries: [] });
@@ -106,7 +107,10 @@ function start(dir) {
     kindIsContainer: function (desc) { return desc === 'container'; },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodIsAdmin: function () { return false; },
-    __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
+    __thornswoodToProfile: function (pid, text) {
+      if (delivery.fail) { throw new Error('chat send failed'); }
+      told.push({ pid: pid, text: text });
+    },
     mp: {
       ...PACK_IDS,
       getServerSettings: function () { return settings; },
@@ -136,7 +140,7 @@ function start(dir) {
   const tc = box.__thornswoodTradeCarts;
   function inDir(fn) { process.chdir(dir); try { return fn(); } finally { process.chdir(back); } }
   return {
-    tc: tc, store: store, clock: clock, who: who, told: told,
+    tc: tc, store: store, clock: clock, who: who, told: told, delivery: delivery,
     say: function (actor, line) { return inDir(function () { return tc.command(line.split(' '), actor, PID[actor]); }); },
     press: function (actor, ref) { return inDir(function () { return tc.activated(ref, actor, 'crate'); }); },
     near: function (actor) { return inDir(function () { return typeof tc.leftNear === 'function' ? tc.leftNear(actor) : null; }); },
@@ -209,6 +213,12 @@ try {
 
   // Brynja comes back.
   w.who.online = [ACT.a, ACT.b, ACT.c];
+  const beforeNotice = w.disk().cargo.holds['cart-1'].sailing.told;
+  w.delivery.fail = true;
+  const failedNotice = w.back(ACT.a);
+  yes('W8a a failed send leaves the notice pending', failedNotice === '' && toldTo(w, 5001).length === 0 &&
+      w.disk().cargo.holds['cart-1'].sailing.told === beforeNotice);
+  w.delivery.fail = false;
   const said = w.back(ACT.a);
   yes('W8 back in the world, the driver is told what was taken, and that they can drive on (' + said + ')',
       typeof said === 'string' && /While you were away/.test(said) && /3 Iron Ingot/.test(said) && /Riften stables/.test(said) &&
