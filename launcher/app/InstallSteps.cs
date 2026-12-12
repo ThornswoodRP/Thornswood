@@ -181,7 +181,8 @@ namespace Thornswood
         {
             using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("skyrim-files.json"))
             {
-                if (s == null) throw Die("This launcher was built without the list of Skyrim's own files (records\\skyrim-files.json), so it cannot tell which build of Skyrim is the server's.");
+                if (s == null) throw Die("This launcher was built without the list of Skyrim's own files (records\\skyrim-files.json), so it cannot tell which build of Skyrim is the server's. " +
+                                       "Send staff a screenshot of this window in " + Failure.StaffDiscord + ".");
                 using (JsonDocument doc = JsonDocument.Parse(s))
                     return doc.RootElement.GetProperty("files").GetProperty("SkyrimSE.exe").GetProperty("bytes").GetInt64();
             }
@@ -225,8 +226,8 @@ namespace Thornswood
             Head("Finding Skyrim");
             // Steam's own folder is what finds Skyrim. InstallWindow finds
             // both the way the launcher does (Steam.cs).
-            if (choice.SteamRoot.Length == 0 && choice.SteamGame.Length == 0) throw Die("Steam is not installed on this PC.");
-            if (choice.SteamGame.Length == 0) throw Die("Skyrim Special Edition was not found in any Steam library. Install it first.");
+            if (choice.SteamRoot.Length == 0 && choice.SteamGame.Length == 0) throw Die("Steam is not installed on this PC. Install Steam and Skyrim Special Edition in it, then run this again.");
+            if (choice.SteamGame.Length == 0) throw Die("Skyrim Special Edition was not found in any Steam library. Install it in Steam, then run this again.");
             string steamGame = Path.GetFullPath(choice.SteamGame);
             Say("  " + steamGame);
 
@@ -316,8 +317,8 @@ namespace Thornswood
                 {
                     Say("");
                     Say("  It would not move: " + Failure.Say("InstallSteps, moving it aside", e));
-                    Say("  Close Skyrim, Vortex and the launcher, then run this again.");
-                    throw Die("The old Game folder is in the way and the launcher will read it instead.");
+                    throw Die("The old Game folder is in the way and the launcher will read it instead. " +
+                              "Close Skyrim, Vortex and the launcher, then run this again.");
                 }
                 Say("  moved to " + parked);
                 Say("  Delete that yourself once Thornswood starts properly.");
@@ -510,8 +511,8 @@ namespace Thornswood
             try { SaveOwnership(manifest, lines); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                throw Die("Could not write the setup ownership list " + manifest + " (" +
-                          Failure.Why("InstallSteps, writing the setup ownership list", e, manifest) + ").");
+                throw Die("Could not write the setup ownership list " + manifest + ": " +
+                          Failure.Say("InstallSteps, writing the setup ownership list", e, "it"));
             }
         }
 
@@ -546,7 +547,8 @@ namespace Thornswood
                     foreach (string line in prepared)
                     {
                         if (!SetupOwnership.TryPrepared(game, line, out string rel, out string stage, out _))
-                            throw Die("Invalid setup ownership record: " + line);
+                            throw Die("The setup ownership list has a line setup cannot read: " + line + ". Run this again, and if it " +
+                                      "stops here again, send staff a screenshot of this window in " + Failure.StaffDiscord + ".");
                         string dest = Path.Combine(game, rel);
                         try { File.Move(stage, dest, false); }
                         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
@@ -1110,7 +1112,7 @@ namespace Thornswood
             Say("");
             if (Bad > 0)
             {
-                Say(Bad + " check" + (Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in the Discord.");
+                Say(Bad + " check" + (Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".");
                 return;
             }
             Say("Installed.");

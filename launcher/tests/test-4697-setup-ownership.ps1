@@ -40,7 +40,11 @@ namespace Thornswood {
             throw new Exception(where, e);
         }
     }
-    static class Failure { public static string Why(string where, Exception e, string target) => e.Message; }
+    static class Failure {
+        internal const string StaffDiscord = "the Thornswood Discord";
+        public static string Why(string where, Exception e, string target) => e.Message;
+        public static string Say(string where, Exception e, string target) => e.Message;
+    }
     public class OwnershipFixture {
         bool ownFirst, madeOwn;
         string ProfileDir => Paths.ProfileDir;
