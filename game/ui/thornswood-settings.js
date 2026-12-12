@@ -420,13 +420,6 @@
       '<p class="note">Hunger, Thirst, Rest and Temp. Hidden, your needs carry on as before, the Body page on ' +
       esc(nameOf(state.keys.hasOwnProperty('SkillsKey') ? state.keys.SkillsKey : 37)) +
       ' shows all of them, and /needs in the chat says them as a line of text.</p>';
-    if (state.mods.menu) {
-      out += '<div class="group">Loot popup</div>' +
-        '<p class="note">Open the mod settings window with ' + esc(nameOf(state.mods.menu)) +
-        ' and choose TrueHUD, then Recent Loot. For a smaller popup near the bottom right, try ' +
-        'Recent Loot Scale 0.82, Anchor X 0.97 and Anchor Y 0.93. Scale also shrinks the text and icons. ' +
-        'Keep a note of your current values if you want to switch back.</p>';
-    }
     out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
       'again, so they stay on the launcher\'s Settings.</p>';
     return out;

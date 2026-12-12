@@ -260,6 +260,69 @@ function Get-ClientLicenceLines($Licences) {
     return $lines
 }
 
+# THORNSWOOD'S TrueHUD.dll (#4555). Thornswood ships its own build of Ersh's
+# TrueHUD (GPL-3.0-or-later, with a modding and a linking exception) from the
+# Release records\truehud-build.json names, and Ship-Rules.ps1 packs that path
+# only when its bytes are that build. The GPL asks for the licence and
+# directions to the source to go with every copy, and the libraries built into
+# it (CommonLibSSE-NG and the vcpkg ports) for their notices, so a download
+# that carries the file says where its source is, in SOURCE CODE.txt, and
+# carries the notices the build collected (records\truehud-licences, held to
+# the record's sha256) in licences\TrueHUD, beside the SkyMP libraries' texts
+# and apart from them, since the two builds can take one library at two
+# versions. The GPL text is the same GPL-3.0.txt the SkyMP files bring.
+$TrueHudNoticeFile = 'Data\SKSE\Plugins\TrueHUD.dll'
+
+<#
+  What a download that carries $Carried says about TrueHUD.dll, as
+  @{ Lines (the note's paragraph); Entries (licences/TrueHUD/<name>) }, or
+  $null when it does not carry the file. Throws a sentence when $Record is
+  missing, names no build or no notices, or a notice is missing or not the
+  text it names: the directions and the notices are owed with the file, so
+  the release stops.
+#>
+function Get-TrueHudNotice([string]$Record, [string[]]$Carried) {
+    $has = $false
+    foreach ($x in @($Carried)) { if ($x -and $x.Equals($TrueHudNoticeFile, [StringComparison]::OrdinalIgnoreCase)) { $has = $true; break } }
+    if (-not $has) { return $null }
+    if (-not $Record -or -not (Test-Path -LiteralPath $Record)) { throw "$Record is missing. Where TrueHUD.dll's source is has to go with the file (#4555)." }
+    $raw = "$(Get-Content -LiteralPath $Record -Raw)"
+    if (-not $raw.Trim([char]0xFEFF, ' ', [char]9, [char]13, [char]10)) { throw "$Record is empty" }
+    $r = $raw.TrimStart([char]0xFEFF) | ConvertFrom-Json
+    foreach ($need in 'repository', 'commit', 'release', 'upstream', 'commonlib', 'vcpkg', 'licences') {
+        if (-not $r.PSObject.Properties[$need] -or -not $r.$need) { throw "$Record names no $need, so the note cannot say where TrueHUD.dll's source is (#4555)." }
+    }
+    $repo = ([string]$r.repository).TrimEnd('/')
+    $dir = Join-Path (Split-Path -Parent $Record) 'truehud-licences'
+    $entries = @(); $names = @()
+    foreach ($l in @($r.licences)) {
+        $n = [string]$l.name
+        if ($n -notmatch '^[A-Za-z0-9._+-]+\.txt$') { throw "$Record names a notice called '$n'." }
+        $text = Join-Path $dir $n
+        if (-not (Test-Path -LiteralPath $text -PathType Leaf)) { throw "$text is missing. The notices of what is built into TrueHUD.dll have to go with it (#4555)." }
+        $bytes = [IO.File]::ReadAllBytes($text)
+        $sha = ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($bytes))).Replace('-', '').ToLowerInvariant()
+        if ($sha -ne ([string]$l.sha256).ToLowerInvariant()) { throw "$text is not the text $Record names for $n" }
+        $entries += @{ Name = ('licences/TrueHUD/' + $n); Bytes = $bytes }
+        $names += ('  ' + $n)
+    }
+    $lines = @(
+        'TrueHUD.dll is TrueHUD - HUD Additions by Ersh, built by Thornswood from',
+        'Ersh''s source with one change of its own, to the popup that shows what',
+        'went into your pack. TrueHUD is free software under the GNU GPL version 3',
+        'or later (GPL-3.0.txt beside this note), with a modding exception and a',
+        'linking exception (licences\TrueHUD\TrueHUD-EXCEPTIONS.txt). Its source:',
+        ('  TrueHUD          ' + ([string]$r.upstream.repository).TrimEnd('/') + '/tree/' + $r.upstream.commit),
+        ('  the change       ' + $repo + '/tree/' + $r.commit + '/game/truehud'),
+        ('  CommonLibSSE-NG  ' + ([string]$r.commonlib.repository).TrimEnd('/') + '/tree/' + $r.commonlib.commit),
+        ('  vcpkg            ' + ([string]$r.vcpkg.repository).TrimEnd('/') + '/tree/' + $r.vcpkg.commit),
+        ('  the build        ' + $repo + '/releases/tag/' + $r.release.tag),
+        '',
+        'licences\TrueHUD holds the notices of what is built into it:'
+    ) + $names + @('')
+    return @{ Lines = $lines; Entries = $entries }
+}
+
 <#
   The files to put at the top of a download that carries $Carried (paths in
   the game folder), as a list of @{ Name; Bytes }. Empty when none of them is
@@ -280,12 +343,35 @@ function Get-ClientLicenceLines($Licences) {
   build of another commit than the client record's, so the note never names
   one commit for files built from two. With no front record it is said as
   SkyMP's own, with no commit, as before #2931.
+
+  A download that carries Thornswood's TrueHUD.dll says where its source is
+  too, from $TrueHudRecord (truehud-build.json beside the client record,
+  unless named), and carries its notices (Get-TrueHudNotice, #4555). One that
+  carries it and no SkyMP file gets a note of TrueHUD alone.
 #>
-function Get-SourceNoticeEntries([string]$ClientRecord, [string[]]$Carried, [string]$Kind, [string]$LicenceDir, [string]$FrontRecord) {
+function Get-SourceNoticeEntries([string]$ClientRecord, [string[]]$Carried, [string]$Kind, [string]$LicenceDir, [string]$FrontRecord, [string]$TrueHudRecord) {
     if ($Kind -notin 'runtime', 'pack', 'setup') { throw "Kind is runtime, pack or setup, not $Kind" }
+    if (-not $TrueHudRecord -and $ClientRecord) { $TrueHudRecord = Join-Path (Split-Path -Parent $ClientRecord) 'truehud-build.json' }
+    $trueHud = Get-TrueHudNotice $TrueHudRecord $Carried
     $any = $false
     foreach ($x in @($Carried)) { if ($x -and $SourceNoticeFiles.Contains($x)) { $any = $true; break } }
-    if (-not $any) { return @() }
+    if (-not $any -and -not $trueHud) { return @() }
+    $utf8 = New-Object Text.UTF8Encoding($false)
+    if (-not $any) {
+        $note = if ($Kind -eq 'runtime') { 'README.txt' } else { 'SOURCE CODE.txt' }
+        $lines = @(
+            'THORNSWOOD: WHERE THE SOURCE CODE IS',
+            '====================================',
+            ''
+        ) + $trueHud.Lines + @(
+            'https://thornswood.net/credits#source says where the source of everything',
+            'Thornswood hands out is.',
+            ''
+        )
+        $gpl = Join-Path $LicenceDir 'GPL-3.0.txt'
+        if (-not (Test-Path -LiteralPath $gpl)) { throw "$gpl is missing. The GPL text has to go with TrueHUD.dll (#4555)." }
+        return @(@{ Name = $note; Bytes = $utf8.GetBytes(($lines -join "`r`n")) }, @{ Name = 'GPL-3.0.txt'; Bytes = [IO.File]::ReadAllBytes($gpl) }) + $trueHud.Entries
+    }
     if (-not (Test-Path -LiteralPath $ClientRecord)) { throw "$ClientRecord is missing" }
     # An empty record reads as $null; say so, rather than a method call on $null.
     $raw = "$(Get-Content -LiteralPath $ClientRecord -Raw)"
@@ -399,13 +485,14 @@ function Get-SourceNoticeEntries([string]$ClientRecord, [string[]]$Carried, [str
         '  GPL-3.0.txt     GNU GPL version 3 (skymp5-client, skyrim-platform, skymp5-front)',
         '  AGPL-3.0.txt    GNU AGPL version 3 (skymp5-server, which MpClientPlugin.dll is built from)',
         ''
-    ) + (Get-ClientLicenceLines $libs) + @(
+    ) + (Get-ClientLicenceLines $libs)
+    if ($trueHud) { $lines += $trueHud.Lines }
+    $lines += @(
         'https://thornswood.net/credits#source says where the source of everything',
         'Thornswood hands out is.',
         ''
     )
 
-    $utf8 = New-Object Text.UTF8Encoding($false)
     $out = @(@{ Name = $note; Bytes = $utf8.GetBytes(($lines -join "`r`n")) })
     foreach ($lic in @('GPL-3.0.txt', 'AGPL-3.0.txt')) {
         $p = Join-Path $LicenceDir $lic
@@ -413,6 +500,7 @@ function Get-SourceNoticeEntries([string]$ClientRecord, [string[]]$Carried, [str
         $out += @{ Name = $lic; Bytes = [IO.File]::ReadAllBytes($p) }
     }
     foreach ($x in $libs) { $out += @{ Name = ('licences/' + $x.Port + '.txt'); Bytes = $x.Bytes } }
+    if ($trueHud) { $out += $trueHud.Entries }
     return $out
 }
 

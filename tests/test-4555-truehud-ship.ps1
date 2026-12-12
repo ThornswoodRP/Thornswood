@@ -1,0 +1,202 @@
+<#
+  test-4555-truehud-ship.ps1
+
+      pwsh -NoProfile -File .\tests\test-4555-truehud-ship.ps1
+
+  Issue #4555: the pack popup is TrueHUD's recent loot widget, and both of
+  its faults are in TrueHUD's code, so Thornswood ships its own build of
+  Ersh's GPL source with its patch (game\truehud, .github\workflows\truehud.yml).
+  This holds the way that build reaches a pack:
+
+    1. records\truehud-build.json reads: it names main's build on its Release,
+       TrueHUD.dll by size and sha256 at that Release's address, the source
+       commits, and every notice, each in records\truehud-licences as the
+       record's sha256.
+    2. Sync-TrueHud.ps1 puts in only the recorded bytes: a file of other bytes
+       stops it with the game folder untouched, the recorded one goes in, and
+       -Check says which the game folder holds.
+    3. Ship-Rules.ps1 calls the path ours only when its bytes are the recorded
+       build, so the collection's own TrueHUD.dll is never packed.
+    4. Go.ps1 puts it in, and fails the run when it cannot.
+    5. Source-Notice.ps1: a download that carries TrueHUD.dll says where its
+       source is and carries the GPL text and the notices in
+       licences/TrueHUD, apart from the SkyMP libraries' texts; one that does
+       not carry it says nothing of it; a changed notice or a missing record
+       stops the release.
+
+  Scratch folders only; nothing reaches the network (Sync-TrueHud.ps1 is
+  given -Source).
+#>
+$ErrorActionPreference = 'Stop'
+$Repo = Split-Path -Parent $PSScriptRoot
+$Shell = (Get-Process -Id $PID).Path
+$script:pass = 0; $script:fail = 0
+function Yes([string]$what, [bool]$cond) {
+    if ($cond) { $script:pass++; Write-Host "PASS  $what" } else { $script:fail++; Write-Host "FAIL  $what" }
+}
+function Sha([byte[]]$b) { ([BitConverter]::ToString([Security.Cryptography.SHA256]::HashData($b))).Replace('-', '').ToLowerInvariant() }
+function Child([string[]]$a) {
+    $ErrorActionPreference = 'Continue'
+    $o = & $Shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File @a 2>&1 | Out-String
+    return @{ Code = $LASTEXITCODE; Out = $o }
+}
+$rel = 'Data\SKSE\Plugins\TrueHUD.dll'
+$T = Join-Path ([IO.Path]::GetTempPath()) ('ts-4555-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+[void][IO.Directory]::CreateDirectory($T)
+try {
+    # ---- 1. the record -----------------------------------------------------------
+    $recPath = Join-Path $Repo 'records/truehud-build.json'
+    $rec = $null
+    try { $rec = Get-Content -LiteralPath $recPath -Raw | ConvertFrom-Json } catch { }
+    Yes '1  records/truehud-build.json reads' ($null -ne $rec)
+    if ($rec) {
+        $tag = [string]$rec.release.tag
+        Yes '1  it names main''s build on a Release truehud-<commit 12> of that commit' ($tag -match '^truehud-[0-9a-f]{12}$' -and ([string]$rec.commit).StartsWith($tag.Substring(8)))
+        Yes '1  and TrueHUD.dll at that Release''s address' ([string]$rec.release.url -eq ([string]$rec.repository).TrimEnd('/') + "/releases/download/$tag/TrueHUD.dll")
+        $f = $rec.files.$rel
+        Yes '1  TrueHUD.dll by size and sha256' ($f -and [long]$f.bytes -gt 0 -and [string]$f.sha256 -match '^[0-9a-f]{64}$')
+        $up = Get-Content -LiteralPath (Join-Path $Repo 'game/truehud/upstream.json') -Raw | ConvertFrom-Json
+        Yes '1  built from the commits game/truehud/upstream.json names' ($rec.upstream.commit -eq $up.commit -and $rec.commonlib.commit -eq $up.commonlib.commit -and $rec.vcpkg.commit -eq $up.vcpkg.commit)
+        # The patches as git stores them, LF: the build checks them out with
+        # autocrlf off, and a Windows checkout of this one may have made CRLF.
+        function GitBytes([string]$p) { [Text.Encoding]::UTF8.GetBytes(([IO.File]::ReadAllText($p)).Replace("`r`n", "`n")) }
+        $patches = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'game/truehud') -Filter *.patch | Sort-Object Name)
+        $same = (@($rec.patches).Count -eq $patches.Count)
+        for ($i = 0; $same -and $i -lt $patches.Count; $i++) {
+            $same = ($rec.patches[$i].name -eq $patches[$i].Name -and $rec.patches[$i].sha256 -eq (Sha (GitBytes $patches[$i].FullName)))
+        }
+        Yes '1  with the patches game/truehud holds now, byte for byte' $same
+        $libs = @($rec.licences)
+        $bad = @($libs | Where-Object { $p = Join-Path $Repo ('records/truehud-licences/' + $_.name); -not (Test-Path -LiteralPath $p) -or (Sha ([IO.File]::ReadAllBytes($p))) -ne $_.sha256 })
+        Yes "1  every one of its $($libs.Count) notices is in records/truehud-licences as recorded" ($libs.Count -gt 2 -and $bad.Count -eq 0)
+        Yes '1  among them TrueHUD''s and CommonLibSSE-NG''s exceptions and the MIT notice CommonLibSSE-NG keeps' (@($libs.name) -contains 'TrueHUD-EXCEPTIONS.txt' -and @($libs.name) -contains 'CommonLibSSE-NG-EXCEPTIONS.txt' -and @($libs.name) -contains 'CommonLibSSE-NG-MIT.txt')
+        $extra = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'records/truehud-licences') -File | Where-Object { @($libs.name) -notcontains $_.Name })
+        Yes '1  and the folder holds nothing the record does not name' ($extra.Count -eq 0)
+    }
+
+    # ---- 2. Sync-TrueHud.ps1 ---------------------------------------------------------
+    $good = [byte[]](1..200 | ForEach-Object { [byte]($_ % 256) })
+    $other = [byte[]](1..200 | ForEach-Object { [byte](255 - ($_ % 256)) })
+    $fx = Join-Path $T 'fixture'
+    [void][IO.Directory]::CreateDirectory((Join-Path $fx 'truehud-licences'))
+    $exc = [Text.Encoding]::UTF8.GetBytes("Modding Exception`n")
+    $cl = [Text.Encoding]::UTF8.GetBytes("MIT License`n")
+    $fmt = [Text.Encoding]::UTF8.GetBytes("fmt's notice, as vcpkg installed it`n")
+    [IO.File]::WriteAllBytes((Join-Path $fx 'truehud-licences/TrueHUD-EXCEPTIONS.txt'), $exc)
+    [IO.File]::WriteAllBytes((Join-Path $fx 'truehud-licences/CommonLibSSE-NG.txt'), $cl)
+    [IO.File]::WriteAllBytes((Join-Path $fx 'truehud-licences/fmt.txt'), $fmt)
+    $fxRec = [ordered]@{
+        repository = 'https://github.com/ThornswoodRP/Thornswood'
+        commit     = 'abcdef0123456789abcdef0123456789abcdef01'
+        release    = [ordered]@{ tag = 'truehud-abcdef012345'; url = 'https://github.com/ThornswoodRP/Thornswood/releases/download/truehud-abcdef012345/TrueHUD.dll' }
+        upstream   = [ordered]@{ repository = 'https://github.com/ersh1/TrueHUD'; commit = '727e051f5b1935c2981e858d8145752a3e688675' }
+        commonlib  = [ordered]@{ repository = 'https://github.com/alandtse/CommonLibSSE-NG'; commit = '8b032fa992750d654d6d38a33731714d8b86be1f' }
+        vcpkg      = [ordered]@{ repository = 'https://github.com/microsoft/vcpkg'; commit = 'ee12231b20c95013c6638d845d04c91559a1d1ff' }
+        files      = [ordered]@{ $rel = [ordered]@{ bytes = $good.Length; sha256 = (Sha $good) } }
+        licences   = @(
+            [ordered]@{ name = 'CommonLibSSE-NG.txt'; sha256 = (Sha $cl) },
+            [ordered]@{ name = 'TrueHUD-EXCEPTIONS.txt'; sha256 = (Sha $exc) },
+            [ordered]@{ name = 'fmt.txt'; sha256 = (Sha $fmt) })
+    }
+    $fxRecPath = Join-Path $fx 'truehud-build.json'
+    [IO.File]::WriteAllText($fxRecPath, ($fxRec | ConvertTo-Json -Depth 6))
+    $srcGood = Join-Path $T 'good.dll'; [IO.File]::WriteAllBytes($srcGood, $good)
+    $srcOther = Join-Path $T 'other.dll'; [IO.File]::WriteAllBytes($srcOther, $other)
+    $game = Join-Path $T 'Game'
+    $dst = Join-Path $game 'Data/SKSE/Plugins/TrueHUD.dll'
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $dst))
+    $collection = [Text.Encoding]::UTF8.GetBytes('the collection''s own TrueHUD.dll')
+    [IO.File]::WriteAllBytes($dst, $collection)
+    $sync = Join-Path $Repo 'scripts/release/Sync-TrueHud.ps1'
+
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Check', '-NoPause')
+    Yes '2  -Check says the collection''s copy is not the recorded build (exit 2)' ($r.Code -eq 2 -and $r.Out -match 'not the recorded build')
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Source', $srcOther, '-NoPause')
+    Yes '2  a file of other bytes stops it (exit 1) and says both hashes' ($r.Code -eq 1 -and $r.Out -match (Sha $other) -and $r.Out -match (Sha $good))
+    Yes '2  and leaves the game folder''s file as it was, with no scratch beside it' ((Sha ([IO.File]::ReadAllBytes($dst))) -eq (Sha $collection) -and -not (Test-Path -LiteralPath ($dst -replace 'TrueHUD\.dll$', 'TrueHUD.dll.thornswood-new')))
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Source', $srcGood, '-NoPause')
+    Yes '2  the recorded bytes go in (exit 0)' ($r.Code -eq 0 -and (Sha ([IO.File]::ReadAllBytes($dst))) -eq (Sha $good))
+    $r = Child @($sync, '-Game', $game, '-Record', $fxRecPath, '-Check', '-NoPause')
+    Yes '2  and -Check then says the game folder holds them (exit 0)' ($r.Code -eq 0 -and $r.Out -match 'is the recorded build')
+    $r = Child @($sync, '-Game', $game, '-Record', (Join-Path $T 'none.json'), '-Check', '-NoPause')
+    Yes '2  with no record it stops (exit 1)' ($r.Code -eq 1 -and $r.Out -match 'no record')
+
+    # ---- 3. Ship-Rules.ps1 -------------------------------------------------------------
+    . (Join-Path $Repo 'scripts/release/Ship-Rules.ps1')
+    $ShipTrueHudHashes = @{ $rel = (Sha $good) }
+    $GameDir = $game
+    Yes '3  the recorded bytes at that path are ours' (Test-ShipOurs $rel)
+    [IO.File]::WriteAllBytes($dst, $collection)
+    Yes '3  the collection''s bytes at that path are not' (-not (Test-ShipOurs $rel))
+    Remove-Item -LiteralPath $dst -Force
+    Yes '3  and no file there is not ours either' (-not (Test-ShipOurs $rel))
+    $real = $null
+    try { $real = Get-Content -LiteralPath $recPath -Raw | ConvertFrom-Json } catch { }
+    if ($real) {
+        . (Join-Path $Repo 'scripts/release/Ship-Rules.ps1')
+        Yes '3  Ship-Rules reads the real record''s hash for the path' ($ShipTrueHudHashes[$rel] -eq ([string]$real.files.$rel.sha256).ToLowerInvariant())
+    }
+
+    # ---- 4. Go.ps1 -------------------------------------------------------------------------
+    $go = Get-Content -LiteralPath (Join-Path $Repo 'scripts/release/Go.ps1') -Raw
+    Yes '4  Go.ps1 runs Sync-TrueHud.ps1 on the game folder' ($go -match "Join-Path \`$Here 'Sync-TrueHud\.ps1'" -and $go -match '& \$trueHud -Game \$Game -NoPause')
+    Yes '4  and fails the run when it cannot put the build in' ($go -match "if \(\`$LASTEXITCODE -ne 0\) \{ Gone 'TrueHUD\.dll")
+
+    # ---- 5. Source-Notice.ps1 -----------------------------------------------------------
+    . (Join-Path $Repo 'scripts/release/Source-Notice.ps1')
+    $lic = Join-Path $T 'lic'
+    [void][IO.Directory]::CreateDirectory($lic)
+    [IO.File]::WriteAllText((Join-Path $lic 'GPL-3.0.txt'), 'GPL')
+    [IO.File]::WriteAllText((Join-Path $lic 'AGPL-3.0.txt'), 'AGPL')
+    $noClient = Join-Path $fx 'client-build.json'
+    $e = @(Get-SourceNoticeEntries $noClient @($rel, 'Data\SKSE\Plugins\Other.dll') 'pack' $lic '' $fxRecPath)
+    $names = @($e | ForEach-Object { $_.Name })
+    Yes '5  a pack with TrueHUD.dll and no SkyMP file gets a note, the GPL and the notices' (($names -join ',') -eq 'SOURCE CODE.txt,GPL-3.0.txt,licences/TrueHUD/CommonLibSSE-NG.txt,licences/TrueHUD/TrueHUD-EXCEPTIONS.txt,licences/TrueHUD/fmt.txt')
+    $note = if ($e.Count) { [Text.Encoding]::UTF8.GetString($e[0].Bytes) } else { '' }
+    Yes '5  the note names Ersh''s commit, the change, CommonLibSSE-NG, vcpkg and the build''s Release' (
+        $note.Contains('https://github.com/ersh1/TrueHUD/tree/727e051f5b1935c2981e858d8145752a3e688675') -and
+        $note.Contains('https://github.com/ThornswoodRP/Thornswood/tree/abcdef0123456789abcdef0123456789abcdef01/game/truehud') -and
+        $note.Contains('https://github.com/alandtse/CommonLibSSE-NG/tree/8b032fa992750d654d6d38a33731714d8b86be1f') -and
+        $note.Contains('https://github.com/microsoft/vcpkg/tree/ee12231b20c95013c6638d845d04c91559a1d1ff') -and
+        $note.Contains('https://github.com/ThornswoodRP/Thornswood/releases/tag/truehud-abcdef012345'))
+    Yes '5  and the GNU GPL with TrueHUD''s exceptions' ($note -match 'GNU GPL version 3' -and $note -match 'TrueHUD-EXCEPTIONS\.txt')
+    $fmtEntry = @($e | Where-Object { $_.Name -eq 'licences/TrueHUD/fmt.txt' })
+    Yes '5  each notice is the recorded text' ($fmtEntry.Count -eq 1 -and (Sha $fmtEntry[0].Bytes) -eq (Sha $fmt))
+    Yes '5  a pack without TrueHUD.dll gets nothing of it' (@(Get-SourceNoticeEntries $noClient @('Data\SKSE\Plugins\Other.dll') 'pack' $lic '' $fxRecPath).Count -eq 0)
+
+    # With SkyMP files too: one note, both builds, the notices apart.
+    $client = Join-Path $fx 'client-build.json'
+    [IO.File]::WriteAllText($client, (@{ fork = 'https://github.com/ThornswoodRP/skymp'; forkCommit = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'; forkBranch = 'thornswood/engine-changes'; upstreamBase = '0123456'; files = @{ 'Data\SKSE\Plugins\SkyrimPlatform.dll' = @{ sha256 = ('0' * 64); bytes = 1 } } } | ConvertTo-Json -Depth 4))
+    # The SkyMP files bring a fmt of their own: its text is licences/fmt.txt,
+    # TrueHUD's stays apart under licences/TrueHUD.
+    $skympFmt = [Text.Encoding]::UTF8.GetBytes("the fork's fmt notice`n")
+    [void][IO.Directory]::CreateDirectory((Join-Path $fx 'client-licences'))
+    [IO.File]::WriteAllBytes((Join-Path $fx 'client-licences/fmt.txt'), $skympFmt)
+    [IO.File]::WriteAllText((Join-Path $fx 'client-licences.json'), (@{
+        forkCommit = 'deadbeefdeadbeefdeadbeefdeadbeefdeadbeef'
+        files = @{ 'Data\SKSE\Plugins\SkyrimPlatform.dll' = @('fmt') }
+        ports = @{ fmt = @{ version = '10.0.0'; licence = 'MIT'; sha256 = (Sha $skympFmt); bytes = $skympFmt.Length } }
+    } | ConvertTo-Json -Depth 4))
+    $threw = ''
+    $e2 = @()
+    try { $e2 = @(Get-SourceNoticeEntries $client @('Data\SKSE\Plugins\SkyrimPlatform.dll', $rel) 'setup' $lic '' $fxRecPath) } catch { $threw = $_.Exception.Message }
+    $n2 = @($e2 | ForEach-Object { $_.Name })
+    $note2 = if ($e2.Count) { [Text.Encoding]::UTF8.GetString($e2[0].Bytes) } else { '' }
+    Yes "5  the setup's note with SkyMP files names both, once each$(if ($threw) { ' (' + $threw + ')' })" (-not $threw -and $note2 -match 'SkyMP is free software' -and $note2.Contains('/releases/tag/truehud-abcdef012345') -and (@($n2 | Where-Object { $_ -eq 'GPL-3.0.txt' }).Count -eq 1))
+    Yes '5  and every entry name is its own, the two fmt texts apart' (@($n2 | Sort-Object -Unique).Count -eq $n2.Count -and @($n2 | Where-Object { $_ -like 'licences/TrueHUD/*' }).Count -eq 3 -and $n2 -contains 'licences/fmt.txt' -and $n2 -contains 'licences/TrueHUD/fmt.txt')
+    Yes '5  the truehud record beside the client record is the one read when none is named' ((@(Get-SourceNoticeEntries $client @($rel) 'pack' $lic) | ForEach-Object { $_.Name }) -contains 'licences/TrueHUD/fmt.txt')
+
+    [IO.File]::WriteAllText((Join-Path $fx 'truehud-licences/fmt.txt'), 'another text')
+    $threw = ''
+    try { $null = Get-SourceNoticeEntries $noClient @($rel) 'pack' $lic '' $fxRecPath } catch { $threw = $_.Exception.Message }
+    Yes '5  a notice that is not the recorded text stops the release' ($threw -match 'fmt\.txt is not the text')
+    $threw = ''
+    try { $null = Get-SourceNoticeEntries $noClient @($rel) 'pack' $lic '' (Join-Path $T 'none.json') } catch { $threw = $_.Exception.Message }
+    Yes '5  and so does a missing record' ($threw -match 'is missing')
+} finally {
+    Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host ''
+Write-Host "$($script:pass) passed, $($script:fail) failed"
+if ($script:fail) { exit 1 }
+exit 0
