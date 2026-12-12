@@ -4483,6 +4483,20 @@ namespace Thornswood
                 stays.AppendLine("    Your own Skyrim on Steam");
             }
 
+            // The old Game folders an earlier install moved aside, which go
+            // with the game files (Uninstall.Parked, #5821). Each named with
+            // its size, because it is usually the biggest thing on the list.
+            // Neither Parked nor Measure throws: each notes what it could not
+            // read and goes on.
+            foreach (string parked in Uninstall.Parked())
+            {
+                int pf = 0;
+                long pb = Uninstall.Measure(parked, ref pf);
+                string line = "    " + parked + "   (" + (pb / 1024.0 / 1024.0 / 1024.0).ToString("0.0") +
+                              " GB, the old Game folder an earlier install moved aside)";
+                if (dropMods) goes.AppendLine(line); else stays.AppendLine(line);
+            }
+
             goes.AppendLine("    " + Paths.LauncherDir);
             // The launcher itself, where Velopack's setup put it: its folder,
             // shortcuts and Installed apps entry go by Velopack's own

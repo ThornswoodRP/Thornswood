@@ -157,6 +157,19 @@ namespace Thornswood
         static InstallStop Die(string m) { return new InstallStop(m); }
 
         /// <summary>
+        /// The name an old Game folder is moved aside under: Game-old- and
+        /// the minute it was moved. Uninstall.Parked finds them by this shape,
+        /// so the uninstall knows them as Thornswood's (#5821).
+        /// </summary>
+        internal const string ParkedPrefix = "Game-old-";
+        internal const string ParkedStamp = "yyyyMMdd-HHmm";
+
+        public static string ParkedName(DateTime when)
+        {
+            return ParkedPrefix + when.ToString(ParkedStamp, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
         /// The question before an old Game folder is moved: where it is,
         /// where it goes, why, and what each answer does.
         /// </summary>
@@ -297,7 +310,7 @@ namespace Thornswood
             // whole, nothing in it changed.
             if (!madeOwn && Directory.Exists(ownGame))
             {
-                string parked = Path.Combine(Root, "Game-old-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture));
+                string parked = Path.Combine(Root, ParkedName(DateTime.Now));
                 Say("");
                 Say("  There is an old Game folder here from a previous install.");
                 Say("  The launcher reads that one instead of your Steam copy, so it has to");

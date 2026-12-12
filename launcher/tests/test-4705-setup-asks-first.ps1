@@ -49,11 +49,14 @@ $steps = [IO.File]::ReadAllText((Join-Path $app 'InstallSteps.cs'))
 # The old-folder block, from its if to its closing brace, and the question.
 $move = [regex]::Match($steps, '(?ms)^            if \(!madeOwn && Directory\.Exists\(ownGame\)\)\r?\n.*?^            \}\r?\n').Value
 $question = [regex]::Match($steps, '(?ms)^        public static string MoveOldGameQuestion\(string from, string to\)\r?\n.*?^        \}\r?\n').Value
+# And the name it parks the folder under, which the uninstall finds it by (#5821).
+$parkedName = [regex]::Match($steps, '(?ms)^        internal const string ParkedPrefix = .*?^        public static string ParkedName\(DateTime when\)\r?\n.*?^        \}\r?\n').Value
+Yes 'and the name it moves the folder to (ParkedName)' ($parkedName.Length -gt 0)
 Yes 'the old Game folder block is found in InstallSteps.Run' ($move.Length -gt 0)
 Yes 'and so is the question it asks (MoveOldGameQuestion)' ($question.Length -gt 0)
 Yes 'InstallWindow hands the steps a Yes or No box' (
     [IO.File]::ReadAllText((Join-Path $app 'InstallWindow.cs')).Contains('new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)))'))
-if (-not $move -or -not $question) { Write-Host "$pass passed, $fail failed"; exit 1 }
+if (-not $move -or -not $question -or -not $parkedName) { Write-Host "$pass passed, $fail failed"; exit 1 }
 
 # Process is the fake for the whole compilation; the waits are the real code's.
 $sky = $sky.Replace('using System.Diagnostics;', "using System.Diagnostics;`nusing Process = Thornswood.FakeProcess;")
@@ -102,7 +105,7 @@ __MOVE__
     }
 }
 '@
-$src = $sky.Replace('using System.ComponentModel;', "using System.ComponentModel;`nusing System.Globalization;`nusing System.IO;") + "`n" + $driver.Replace('__QUESTION__', $question).Replace('__MOVE__', $move)
+$src = $sky.Replace('using System.ComponentModel;', "using System.ComponentModel;`nusing System.Globalization;`nusing System.IO;") + "`n" + $driver.Replace('__QUESTION__', $parkedName + $question).Replace('__MOVE__', $move)
 $compileError = ''
 try { Add-Type -TypeDefinition $src -Language CSharp }
 catch { $compileError = $_.Exception.Message }
