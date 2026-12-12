@@ -44453,6 +44453,14 @@ return module.exports;
     return false;
   }
 
+  /*
+    The emote powers (#4577): WAVE_POWER in scripts/mods/Add-ContentRecords.py,
+    by descriptor. Every character holds them. A character with a spell
+    history gets them in the one atomic spell write (character-knowledge.ts
+    commit), every other character from grantKnown below.
+  */
+  var EMOTE_POWERS = ['27000:Thornswood-Content.esp'];
+
   /**
     Everything in somebody's book, back onto their character.
 
@@ -44501,6 +44509,20 @@ return module.exports;
     if (staff.length) {
       clog('spawn:', put, 'of', staff.length, 'staff spells put back on', actorId.toString(16));
     }
+    // And the emote powers (#4577), on every character, so an emote can sit
+    // on a favourites key: the content plugin's own lesser powers, which do
+    // nothing of their own (game/plugins/thornswood-emotes.js plays the
+    // emote when it is cast). The College's sweep above takes off only
+    // spells of a school, never a power.
+    var powers = 0;
+    for (var k = 0; k < EMOTE_POWERS.length; k++) {
+      try {
+        if (spellOn(actorId, EMOTE_POWERS[k], true)) { powers++; }
+      } catch (e) {
+        clog('could not put emote power', EMOTE_POWERS[k], 'on', actorId.toString(16), e);
+      }
+    }
+    if (powers) { clog('spawn:', powers, 'emote power(s) put on', actorId.toString(16)); }
     // And the second enchantment slot Twin Souls gives (#1389): a session
     // starts from a save with no perks on it.
     if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); }
@@ -45603,7 +45625,7 @@ return module.exports;
   }
 
   g.__thornswoodCharacter = {
-    PROPERTY: CHAR_PROPERTY, stateOf: stateOf, previewState: previewState, writeState: writeState,
+    PROPERTY: CHAR_PROPERTY, EMOTE_POWERS: EMOTE_POWERS, stateOf: stateOf, previewState: previewState, writeState: writeState,
     // ReadBookEvent owns AddSpell and consuming the tome after this returns.
     // Saving eligible book/history here must not pre-add that engine spell.
     writeTomeState: function (actorId, s) {
@@ -51317,8 +51339,11 @@ function thornswoodBooks(env) {
       return !Number.isInteger(id) || id <= 0 || id >= 0xff000000 || current.indexOf(id) !== i;
     })) { throw new Error('The full learned spell snapshot cannot be read safely.'); }
     current = current.slice();
+    // The emote powers (#4577) are the server's like the book and the staff
+    // spells: on every character, so the active set always holds them.
+    var emotePowers = g.__thornswoodCharacter.EMOTE_POWERS || [];
     var managed = Object.keys(P.SPELL_IDS).map(function (name) { return P.SPELL_IDS[name]; })
-      .concat(Object.keys(SS.STAFF_SPELLS)).map(function (desc) { return mp.getIdFromDesc(desc); });
+      .concat(Object.keys(SS.STAFF_SPELLS)).concat(emotePowers).map(function (desc) { return mp.getIdFromDesc(desc); });
     var college = g.__thornswoodCollege;
     if (!college || !college.spellKind) { throw new Error('The spell type catalogue is not running.'); }
     var history = replacement.spellHistory.otherSpells;
@@ -51336,7 +51361,7 @@ function thornswoodBooks(env) {
       return false;
     });
     var wanted = replacement.spells.known.map(function (name) { return P.SPELL_IDS[name]; })
-      .concat(replacement.staffSpells);
+      .concat(replacement.staffSpells).concat(emotePowers);
     wanted.forEach(function (desc) {
       var id = mp.getIdFromDesc(desc);
       if (!Number.isInteger(id) || id <= 0) { throw new Error('An eligible spell has no form in this load order.'); }
