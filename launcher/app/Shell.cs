@@ -362,10 +362,13 @@ namespace Thornswood
             // recorded and none was given, so the install window asks where
             // and puts Thornswood there. Closed without installing, the
             // launcher ends. After success, setup keeps its next steps on
-            // screen until it is closed, then hands the folder to the launcher.
+            // screen until it is closed, then hands the folder to the launcher
+            // and stays up, saying what the launcher is doing, until the
+            // launcher's own window is shown (#7152).
             // Somebody sent here by Windows Settings to
             // uninstall is not asked to install.
             string recorded = Velo.InstallRoot;
+            InstallWindow setup = null;
             // A launcher from before Velopack handed its folder over and ran
             // this setup (InstallPlace.TakeHandover, launcher\move): that
             // folder is the install, already made, and nothing is asked.
@@ -378,6 +381,7 @@ namespace Thornswood
                 string installed = Pump(installing.Done);
                 if (installed == null) return;
                 root = installed;
+                setup = installing;
             }
 
             Paths.Init(root);
@@ -407,10 +411,11 @@ namespace Thornswood
             Discord.Channel = cfg.Channel;
             // The person's launcher choices are kept with their Discord account
             // (#5939), so they come down before the window is drawn in them.
-            // Four seconds at most: the window waits on it.
+            // Four seconds at most: the window waits on it, and a window says
+            // so meanwhile (TakeSettings, #7152, #8483).
             string tookSettings = null;
             Config.Saved = YourSettings.Noted;
-            try { tookSettings = YourSettings.TakeLauncher(cfg, 4000); }
+            try { tookSettings = Pump(TakeSettings(setup, () => YourSettings.TakeLauncher(cfg, 4000), Discord.Linked)); }
             catch (Exception ex) { Swallow.Note("Shell.Run, the launcher's choices from the site", ex); }
 
             win = new MainWindow();
@@ -714,6 +719,9 @@ namespace Thornswood
                 });
             }
             win.Show();
+            // The install window or the start window stayed up until now,
+            // saying what the launcher was doing (#7152, #8483).
+            OwnWindowUp();
             Dispatcher.UIThread.MainLoop(closed.Token);
 
             StopLauncherPoll(); Voice.Stop(); try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); } try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); }

@@ -23,7 +23,17 @@
        thread stops at its first step and writes nothing): focus moves to
        Close, and Esc then closes the window.
     5. A planted success (#5273): the next steps stay visible, Close takes
-       focus, and Enter closes setup and returns the installed folder.
+       focus, and Enter returns the installed folder.
+    6. Then (#7152) the window stays up saying Thornswood is opening, and
+       Esc and its X do not close it. While the launcher fetches the
+       person's settings from a slow stand-in site, off the window's thread,
+       the window says it is fetching them from thornswood.net, with the bar
+       moving. The launcher letting it go closes it.
+    7. An ordinary start with no install (#8483): a linked copy shows the
+       start window, titled Thornswood and saying it is fetching the
+       settings from thornswood.net with the bar moving, while a slow
+       stand-in site answers off the window's thread; it closes once the
+       launcher's own window is up. An unlinked copy shows no window.
 
   No screen is needed, so it runs on Linux and Windows alike.
 
