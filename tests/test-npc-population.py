@@ -1,10 +1,13 @@
 """Population policy against small winning-record tables, without game files."""
+import collections
 import copy
 import importlib.util
 import json
 import pathlib
+import struct
 import sys
 import tempfile
+import types
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -28,6 +31,126 @@ CAST = load_module("population_test_cast", "Build-CastTable.py")
 
 def desc(number):
     return "%x:Skyrim.esm" % number
+
+
+class SanctumPopulationTests(unittest.TestCase):
+    def test_sanctum_reserves_one_regular_draugr_inside_existing_tier_cap(self):
+        population = load_module("sanctum_test_population", "Build-NpcPopulation.py")
+        def enemy(ref, cell, name, keep=True):
+            return {"ref": desc(ref), "cell": desc(cell), "name": name, "keep": keep,
+                    "habitat": "dungeon", "role": "enemy", "location": desc(0x18ee9), "tier": 1}
+
+        rows = [
+            enemy(0x1d219, 0x371de, "Draugr"),
+            enemy(0x29600, 0x9b0e, "Bandit"), enemy(0x29602, 0x9b0e, "Bandit"),
+            enemy(0x29613, 0x9b0d, "Bandit"),
+            *[enemy(ref, 0x371de, "Draugr Wight") for ref in [0x380b3, 0x380b5, 0x380b7, 0x380b8]],
+            enemy(0x38e5d, 0x371dd, "Draugr", keep=False),
+            enemy(0x38e5f, 0x371dd, "Draugr"),
+            enemy(0x9b0f9, 0x371dd, "Restless Draugr"),
+            enemy(0x9bcd6, 0x371dd, "Dragon Priest"),
+        ]
+        reordered = list(reversed(copy.deepcopy(rows)))
+        for fixtures in (rows, reordered):
+            population.assign_caps(fixtures)
+            kept = [row for row in fixtures if row["keep"]]
+            self.assertEqual(len(kept), 8)
+            # The reserved draugr stands in the Sanctum; the rooms share the
+            # rest by size (#8628), so the Sanctum keeps one more beside it.
+            self.assertIn(desc(0x38e5f), [row["ref"] for row in kept if row["cell"] == desc(0x371dd)])
+            self.assertEqual({row["cell"] for row in kept}, {desc(n) for n in (0x9b0d, 0x9b0e, 0x371de, 0x371dd)})
+            self.assertEqual({row["cap"] for row in kept}, {8})
+
+
+class KilkreathPopulationTests(unittest.TestCase):
+    def setUp(self):
+        self.population = load_module("kilkreath_test_population", "Build-NpcPopulation.py")
+
+    def rows(self):
+        # Kilkreath as the Dec 10 catalogue has it: Temple, Ruins and
+        # Catacombs, the Forsworn camp, and the hares and fox outside.
+        def enemy(ref, cell, world=None):
+            return {"ref": desc(ref), "cell": desc(cell), "world": world and desc(world), "keep": True,
+                    "habitat": "dungeon", "role": "enemy", "location": desc(0x19260), "tier": 3,
+                    "pos": [0.0, 0.0, 0.0]}
+
+        def wild(ref, cell, species):
+            return dict(enemy(ref, cell, 0x3c), role="animal", species=species, pos=[-61000.0, 98000.0, 0.0])
+
+        temple, ruins, catacombs, camp = 0x15255, 0x4624f, 0x27d1c, 0x356a3
+        rows = [enemy(ref, temple) for ref in (0x9cba0, 0x9cba2, 0x9cba5, 0x9cba8, 0x9cbab, 0x9cbad, 0x9cbb0)]
+        rows += [enemy(ref, ruins) for ref in (0x9cbb3, 0x9cbb8, 0x9cbbb, 0x9cbbd, 0x9cbc0, 0x9cbc3, 0x9cbc8)]
+        rows += [enemy(ref, catacombs) for ref in (0x29d87, 0x9cbc9, 0x9cbd1, 0x9cbd2, 0x9cbd3)]
+        rows += [enemy(ref, camp, 0x35699) for ref in (0x93a34, 0x93a35, 0x93a3a)]
+        rows += [wild(ref, 0x92a2, "rabbit") for ref in (0x1071a5, 0x1071a6, 0x1071a7)]
+        rows += [wild(0x1071a4, 0x92c4, "fox")]
+        return rows
+
+    def test_every_room_shares_the_tier_cap(self):
+        for rows in (self.rows(), list(reversed(self.rows()))):
+            self.population.assign_caps(rows)
+            kept = collections.Counter(row["cell"] for row in rows if row["keep"] and row["role"] == "enemy")
+            self.assertEqual(sum(kept.values()), 16)
+            # One each, then the other twelve by size: 6, 6, 4 and 2 more
+            # inhabitants share them as 4, 4, 3 and 1.
+            self.assertEqual(kept[desc(0x15255)], 5)
+            self.assertEqual(kept[desc(0x4624f)], 5)
+            self.assertEqual(kept[desc(0x27d1c)], 4)
+            self.assertEqual(kept[desc(0x356a3)], 2)
+            refs = {row["ref"] for row in rows if row["keep"]}
+            self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9, 0x29d87)}, refs)
+
+    def test_wildlife_outside_takes_no_dungeon_slot(self):
+        rows = self.rows()
+        self.population.assign_caps(rows)
+        for row in rows:
+            if row["role"] == "animal":
+                self.assertTrue(row["keep"])
+                self.assertNotIn("encounter", row["populationBucket"])
+
+    def test_skyrims_rabbit_race_is_a_rabbit(self):
+        self.assertEqual(self.population.species_of("HareRace"), "rabbit")
+
+
+class RedbellyPopulationTests(unittest.TestCase):
+    def test_three_ordinary_spiders_remain_at_tier_one(self):
+        population = load_module("redbelly_test_population", "Build-NpcPopulation.py")
+        mine = desc(0x1382e)
+        refs = range(0xd53ff, 0xd5405)
+        rows = [
+            {"ref": desc(ref), "cell": mine, "location": mine, "keep": True,
+             "habitat": "dungeon", "role": "animal", "species": "spider", "tier": 1}
+            for ref in refs
+        ]
+        unrelated = dict(rows[0], cell=desc(0x123), location=desc(0x123))
+        population.assign_caps([*rows, unrelated])
+        kept = [row for row in rows if row["keep"]]
+        self.assertEqual({row["ref"] for row in kept}, {desc(n) for n in (0xd5401, 0xd5403, 0xd5404)})
+        self.assertEqual({row["tier"] for row in kept}, {1})
+        self.assertTrue(unrelated["keep"])
+
+
+class PublishedQuestPopulationTests(unittest.TestCase):
+    def test_two_published_targets_in_one_room_share_the_dungeon_cap(self):
+        population = load_module("quest_test_population", "Build-NpcPopulation.py")
+        location = "460a6:SkyrimSewers.esp"
+        target_room = "3678a:SkyrimSewers.esp"
+        targets = {"3e2b5:SkyrimSewers.esp", "3e2b6:SkyrimSewers.esp"}
+        self.assertLessEqual(targets, population.published_target_kinds().keys())
+        room_refs = [(target_room, ref) for ref in sorted(targets)]
+        room_refs += [(desc(i), desc(0x40000 + i)) for i in range(1, 8)]
+        rows = [{"ref": ref, "cell": cell, "location": location, "keep": True,
+                 "habitat": "sewer", "role": "animal", "species": "mudcrab", "tier": 1}
+                for cell, ref in room_refs]
+        reordered = list(reversed(copy.deepcopy(rows)))
+        for fixture in (rows, reordered):
+            population.assign_caps(fixture, targets)
+            kept = [row for row in fixture if row["keep"]]
+            self.assertLessEqual(targets, {row["ref"] for row in kept})
+            self.assertEqual(len(kept), 8)
+            self.assertEqual(len({row["cell"] for row in kept}), 7)
+        self.assertEqual({row["ref"] for row in rows if row["keep"]},
+                         {row["ref"] for row in reordered if row["keep"]})
 
 
 class Catalogue:
@@ -197,6 +320,26 @@ class PopulationTests(unittest.TestCase):
         self.assertTrue(result["habitat"])
         self.assertIs(result["keep"], keep, (base, location, result))
         return result
+
+    def test_dungeon_cells_lists_every_dungeon_cave_and_sewer_interior(self):
+        # #8614, Patrick, 10 Dec 2026: no claimable storage in any part of
+        # any dungeon. A room with no tier and nobody in it is still listed.
+        cat = self.catalogue
+
+        def interior(number, edid, location):
+            cell = desc(number)
+            cat.tables[b"CELL"][cell] = {"edid": edid, "location": cat.locations[location],
+                "interior": True, "persistent": False, "world": cat.world, "grid": (number, 0)}
+            return cell
+
+        empty_room = interior(0x7f0, "WhiterunCatacombs02", "dungeon")
+        house = interior(0x7f1, "BreezehomeCell", "city")
+        farmhouse = interior(0x7f2, "BattleBornFarmhouse", "farm")
+        interior(0x7f3, "WerewolfPreload", "dungeon")
+        cells = set(self.population.dungeon_cells(CAST.Cast(cat.tables)))
+        self.assertEqual(cells, {cat.cells["dungeon"], cat.cells["sewer"], cat.cells["cave"], empty_room})
+        self.assertNotIn(house, cells)
+        self.assertNotIn(farmhouse, cells)
 
     def test_a_race_that_swims_and_cannot_walk_is_marked_to_keep_to_water(self):
         # RACE DATA flags: 0x40 swims, 0x100 walks (#2067).
@@ -582,6 +725,17 @@ class PopulationTests(unittest.TestCase):
         self.assertTrue(policy["keep"])
         self.assertIn(drawn["base"], {self.catalogue.bases["mudcrab"], self.catalogue.bases["chaurus"]})
 
+    def test_published_target_draw_keeps_its_species_and_role(self):
+        self.leveled("predator", "LvlAnimalForestPredator", ["bear", "wolf"], 0x951)
+        ref, actor = self.catalogue.placement("predator", "wild", 0x3200)
+        context = CAST.Cast(self.catalogue.tables)
+        policy, drawn = self.population.pick_draw(context, ref, actor, ("animal", "wolf"))
+        self.assertTrue(policy["keep"])
+        self.assertEqual(drawn["base"], self.catalogue.bases["wolf"])
+        self.assertEqual(policy["listBase"], self.catalogue.bases["predator"])
+        with self.assertRaisesRegex(ValueError, "Published quest target"):
+            self.population.pick_draw(context, ref, actor, ("animal", "goat"))
+
     def test_each_spot_keeps_one_creature_and_spots_share_the_list_out(self):
         self.leveled("predator", "LvlAnimalForestPredator", ["wolf", "bear"], 0x951)
         picks = {}
@@ -649,6 +803,73 @@ class PopulationTests(unittest.TestCase):
         self.assertEqual({row["ref"] for row in rows if row["keep"]}, expected)
         self.assertEqual({row["ref"] for row in reversed_rows if row["keep"]}, expected)
         self.assertTrue(all(row["reason"] for row in rows if not row["keep"]))
+
+
+class AuthoredCorpsePolicyTests(unittest.TestCase):
+    def test_removes_scenery_but_keeps_live_dependencies(self):
+        last_spec = importlib.util.spec_from_file_location(
+            "last_corpse_fixture", ROOT / "scripts/mods/Build-LastPlugin.py")
+        last = importlib.util.module_from_spec(last_spec)
+        last_spec.loader.exec_module(last)
+        key = lambda number: ("skyrim.esm", number)
+        corpse_reason = "Authored corpse, not a living encounter"
+        catalogue = {"npcs": [{"ref": desc(number), "reason": corpse_reason}
+                               for number in range(10, 17)]}
+        corpus = {}
+        source = types.SimpleNamespace(gid=key, data=lambda entry: corpus[entry.id])
+        win = {}
+
+        def add(tag, number, pairs=()):
+            win[tag, key(number)] = types.SimpleNamespace(pi=0, flags=0, id=number)
+            corpus[number] = last.pack_subrecords(pairs)
+
+        def scripts(name, target=None):
+            props = [{"name": b"body", "type": 1, "status": 1,
+                      "value": {"fid": target, "alias": -1, "unused": 0}}] if target else []
+            return last.vmad_write({"ver": 5, "fmt": 2, "quest": None, "rest": b"",
+                                    "scripts": [{"name": name, "status": 0, "props": props}]})
+
+        for number in range(10, 17):
+            add(b"ACHR", number)
+        add(b"ACHR", 11, [(b"VMAD", scripts(b"CorpseScene"))])
+        add(b"QUST", 30, [(b"ALFR", struct.pack("<I", 12))])
+        add(b"QUST", 31, [(b"ALFR", struct.pack("<I", 13))])
+        add(b"REFR", 32, [(b"XESP", struct.pack("<II", 14, 0))])
+        add(b"REFR", 33, [(b"XLKR", struct.pack("<II", 0, 15))])
+        add(b"ACTI", 34, [(b"VMAD", scripts(b"Activator", 16))])
+
+        def protected(action):
+            return last.protected_authored_corpses(
+                [source], win, catalogue, {"corpses": {"action": action}}, {key(31)})
+
+        self.assertEqual(protected("remove-scenery"), {key(n) for n in (11, 12, 14, 15, 16)})
+        self.assertEqual(protected("keep"), {key(n) for n in range(10, 17)})
+        self.assertEqual(protected("remove-all"), set())
+
+    def test_only_placed_corpse_models_are_removed(self):
+        last = load_module("last_body_models", "../mods/Build-LastPlugin.py")
+        policy = json.loads((ROOT / "game/data/last-plugin-policy.json").read_text(encoding="utf-8"))
+        self.assertEqual(policy["corpses"]["action"], "remove-all")
+        models = [
+            (b"CONT", b"Clutter/Ruins/RuinsDeadDraugr06.nif"),
+            (b"STAT", b"clutter/burntcorpses/CORPSE04.nif"),
+            (b"ACTI", b"Clutter/NightMother/NMBody01.nif"),
+            (b"MSTT", b"Effects/FXSpiderWebKitDinnerHumanGnd.nif"),
+            (b"CONT", b"Clutter/Containers/Chest01/Chest01.nif"),
+            (b"ACTI", b"Traps/DoorDeadBolt/DoorDeadBolt01.nif"),
+            (b"NPC_", b"Clutter/Ruins/RuinsDeadDraugr06.nif"),
+            (b"FLOR", b"Clutter/DeadAnimals/HangingRabbit01.nif"),
+            (b"STAT", b"Clutter/Ruins/RuinsDeadDraugr06.nif.bak"),
+        ]
+        source = types.SimpleNamespace(data=lambda entry: entry.data)
+        win = {}
+        for index, (tag, model) in enumerate(models):
+            data = last.pack_subrecords([(b"EDID", b"DeadBody"), (b"MODL", model + b"\x00")])
+            win[tag, index] = types.SimpleNamespace(pi=0, flags=0, data=data)
+        win[b"CONT", 9] = types.SimpleNamespace(pi=0, flags=last.DELETED, data=win[b"CONT", 0].data)
+        self.assertEqual(set(last.corpse_bases([source], win, policy)), {0, 1, 2, 3})
+        policy["corpses"]["action"] = "remove-scenery"
+        self.assertFalse(last.corpse_bases([source], win, policy))
 
 
 if __name__ == "__main__":

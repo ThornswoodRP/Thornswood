@@ -104,6 +104,14 @@ const api = rig();
 yes('the /tp lookup block runs', api !== null);
 
 if (api && NAME && BYDOOR) {
+  const ruins = api.findPlace("serpent's bluff ruins");
+  const shortBluff = api.findPlace("serpent's bluff");
+  const redoubt = api.findPlace("Serpent’s Bluff Redoubt");
+  yes('S0 Serpent’s Bluff Redoubt and its shorthand use the published Ruins entrance',
+    !!ruins.where && !!redoubt.where && !!shortBluff.where &&
+    JSON.stringify(ruins.where) === JSON.stringify(redoubt.where) &&
+    JSON.stringify(ruins.where) === JSON.stringify(shortBluff.where));
+
   // S1: the towns still work exactly as they did.
   {
     const r = api.findPlace('whiterun');
@@ -295,6 +303,31 @@ if (api && NAME && BYDOOR) {
   yes('the demo cell is not exposed under the principal Bleak Falls name', !api.index()['bleak falls barrow']);
   yes('the same porch is offered for a unique partial Barrow search', api.findPlace('falls barrow').where?.town === 'Bleak Falls Barrow');
   yes('the adjacent Sanctum remains a separately searchable place', !!api.index()['bleak falls sanctum']);
+}
+
+{
+  const marker = [-23556.646484375, 40878.578125, -6417.04052734375];
+  rigCell = '1cdd9:Skyrim.esm';
+  const named = api.findPlace('labyrinthian');
+  yes('Labyrinthian lands at the main gate’s return marker in Tamriel',
+    named.where?.desc === '3c:Skyrim.esm' && JSON.stringify(named.where.pos) === JSON.stringify(marker));
+  yes('only the main Labyrinthian entry is replaced',
+    !api.index().labyrinthian && !!api.index()['labyrinthian thoroughfare']);
+  yes('a partial name still asks which Labyrinthian destination',
+    /Labyrinthian Thoroughfare/.test(api.findPlace('labyrinth').why || ''));
+  rigCell = '3c:Skyrim.esm';
+}
+
+{
+  const marker = [160720.890625, -60713.30859375, 7526.70458984375];
+  const redbelly = api.findPlace('redbelly mine');
+  yes('Redbelly Mine uses the interior exit return marker in Tamriel',
+    redbelly.where?.desc === '3c:Skyrim.esm' && JSON.stringify(redbelly.where.pos) === JSON.stringify(marker) &&
+    Math.abs(redbelly.where.rot[2] - 85.725820386) < 0.00001);
+  yes('both the full and partial Redbelly names resolve to the same marker',
+    JSON.stringify(api.findPlace('redbelly').where) === JSON.stringify(redbelly.where));
+  yes('the exterior door mesh does not appear as a second Redbelly destination',
+    !api.index()['redbelly mine']);
 }
 
 console.log('');

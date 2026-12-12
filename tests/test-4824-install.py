@@ -200,7 +200,7 @@ check('the window holds no colour of its own (#2851)',
 check('Install writes what was accepted before the steps run',
       win.find('InstallAgreements.Record(') != -1 and win.find('InstallAgreements.Record(') < win.find('steps.Run()'))
 check('the steps refuse to install with no note of what was accepted',
-      'Setup found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
+      'Thornswood Setup' in place and '{InstallPlace.SetupName} found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
 check('the install folder is recorded only once it finished',
       re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root, recordFile \?\? InstallPlace\.RecordFile\);', win) is not None)
 check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Everything it said is below, and saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
@@ -489,7 +489,7 @@ else:
               # What the first Play or the made folder builds is said after
               # the steps (#6339), so they are read from "Installed." on.
               'Installed.' in r['lines']
-              and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in the launcher:',
+              and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in Thornswood:',
                                     '  1. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.',
                                     '  2. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.',
                                     '  3. Press Connect Discord at the bottom of the left sidebar.',

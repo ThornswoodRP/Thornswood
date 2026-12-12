@@ -1324,6 +1324,10 @@ function chargenTick() {
 
   // Anyone who has gone offline should not keep a slot in the settle table.
   const here = new Set(online);
+  const character = globalThis.__thornswoodCharacter;
+  if (character && character.skirmishTick) {
+    try { character.skirmishTick(here, now); } catch (e) { log('Riekling sprint check:', e); }
+  }
   for (const id of Array.from(firstSeen.keys())) {
     if (!here.has(id)) {
       firstSeen.delete(id);

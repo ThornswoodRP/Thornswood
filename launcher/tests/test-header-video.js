@@ -245,7 +245,7 @@ for (const f of shellFiles) {
         if (next.trim() === 'headerVideoDecide();') { told = true; break; }
       }
       yes(where + ' tells the video straight after', told);
-    } else if (f === 'Shell.cs' && m[2].trim() === 'Checks.GameRunning()') {
+    } else if (f === 'Shell.cs' && m[2].trim() === 'Checks.GameStillRunning()') {
       // The launcher opened on a game already running. The window is shown by
       // win.Show, and its Opened event is the decide that counts.
       const inRun = runBody.indexOf(line.trim());

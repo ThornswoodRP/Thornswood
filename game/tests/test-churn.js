@@ -201,6 +201,8 @@ function world(opts) {
   const body = "'use strict';\n" + 'function economyGathered() { }\n' +
     // At the thing pressed: test-4795-gather-reach.js holds the reach (#4795).
     'function withinResourceReach() { return true; }\n' +
+    // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
+    'function idOf() { return 0; }\n' +
     [parts.coolBlock, parts.waitLine, parts.churnsLine,
      parts.waitWord, parts.isChurn, parts.churn,
      parts.ownerLists, parts.isWorldProduce, parts.worldProduce].filter(Boolean).join('\n') + '\n' +

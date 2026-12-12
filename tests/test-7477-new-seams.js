@@ -198,6 +198,22 @@ try {
   const key = (s) => s.cell + '|' + s.host + '|' + s.from;
   const kept = before.seams.every(s => after.seams.some(x => key(x) === key(s) && x.id === s.id));
   check(kept, 'I  measured again with its own table, every seam keeps its id');
+
+  const corrected = after.seams.find(s => s.cell === '2000:Test.esm');
+  corrected.pos[0] += 10;
+  corrected.surveyed = true;
+  const surveyedTable = table + '.surveyed';
+  fs.writeFileSync(surveyedTable, JSON.stringify(after));
+  run(surveyedTable);
+  const measured = JSON.parse(fs.readFileSync(table, 'utf8')).seams.find(s => s.id === corrected.id);
+  check(measured?.surveyed === true && JSON.stringify(measured.pos) === JSON.stringify(corrected.pos),
+    'I  measuring again keeps the surveyed position and id');
+  corrected.hostAt[0] += 1;
+  fs.writeFileSync(surveyedTable, JSON.stringify(after));
+  run(surveyedTable);
+  const moved = JSON.parse(fs.readFileSync(table, 'utf8')).seams.find(s => key(s) === key(corrected));
+  check(moved && !moved.surveyed && moved.pos[0] !== corrected.pos[0],
+    'I  a changed host placement clears the old survey');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

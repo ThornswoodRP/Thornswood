@@ -33,7 +33,7 @@ function yes(name, ok) {
 // What the code says today, so a check here cannot outlive the window.
 const win = read('launcher/app/InstallWindow.cs');
 const agree = read('launcher/app/InstallAgreements.cs');
-yes('the setup window is still called Thornswood Setup', /const string Title_ = "Thornswood Setup";/.test(win));
+yes('the setup window is still called Thornswood Setup', /const string Title_ = InstallPlace\.SetupName;/.test(win));
 yes('and still locks Install behind the age box and the three agreement boxes',
   /AgeWords = "I am 18 or over\./.test(agree) && /Terms and Conditions/.test(agree) && /Privacy Policy/.test(agree) && /agree to the Rules/.test(agree));
 yes('and still writes every line to Profile\\setup-log.txt', /"setup-log\.txt"/.test(win));

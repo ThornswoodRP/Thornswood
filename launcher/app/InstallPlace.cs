@@ -20,6 +20,9 @@ namespace Thornswood
     /// </summary>
     static class InstallPlace
     {
+        internal const string SetupName = "Thornswood Setup";
+        internal const string LauncherName = "Thornswood";
+
         /// <summary>
         /// The record: one line, the install folder. In the folder above the
         /// launcher's own, which under Velopack is %LocalAppData%\Thornswood.
@@ -440,7 +443,7 @@ namespace Thornswood
                 colour = "Warn";
                 return "Thornswood needs Skyrim Special Edition from Steam on this PC, and Steam's copy was not found. " +
                        "Copies from GOG, the Microsoft Store, Game Pass or Epic do not work. " +
-                       "Install Skyrim Special Edition in Steam, then open Thornswood again.";
+                       $"Install Skyrim Special Edition in Steam, then open {LauncherName} again.";
             }
             // A path with no drive root to read is not a drive to warn about,
             // but Skyrim's is still worth naming.

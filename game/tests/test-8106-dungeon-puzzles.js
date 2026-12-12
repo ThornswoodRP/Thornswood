@@ -141,6 +141,23 @@ ref(TP[0], 0xaa8ce, { link: BAR });                                   // the bas
 ref(TP[1], 0xaa8ce, { vmad: vmad(pillarScript(1, 3)), link: BAR });
 ref(TP[2], 0xaa8ce, { vmad: vmad(pillarScript(3, 2)), link: BAR });
 ref(TRAPDOOR, 0x68930);
+// Geirmund's Hall uses the activator variants of the lever and pillars.
+const GEIRMUND_LEVER = 0xf13af, GEIRMUND_GATE = 0xa5bfb;
+// Folgunthur's two gates of poles behind the claw keyholes (#8594).
+const CLAW_POLES_A = [0xab791, 0xab793, 0xab7b6], CLAW_POLES_B = [0xab7c2, 0xab7c4, 0xab7e7];
+const GEIRMUND_PILLARS = [[0xa5ce2, 2, 1], [0xa5ce5, 1, 3], [0xa5ce7, 3, 3], [0xa5ce9, 1, 2]];
+base(0xf13ac, 'ACTI', [{ name: 'defaultPillarPuzzleLeverNoFurn', props: [] }]);
+base(0xf13ae, 'ACTI', [{ name: 'defaultPuzzlePillarNoFurn', props: [] }]);
+base(0x23a32, 'ACTI');
+ref(GEIRMUND_LEVER, 0xf13ac, { vmad: vmad([{ name: 'defaultPillarPuzzleLeverNoFurn', props: [
+  ['pillarCount', 3, 3], ['refActOnSuccess01', 1, GEIRMUND_GATE], ['puzzleDoorActivator', 1, GEIRMUND_GATE],
+] }, { name: 'defaultBlockFollowerActivation', props: [] }]) });
+ref(GEIRMUND_GATE, 0x23a32, { vmad: vmad([{ name: 'default2StateActivator', props: [] }]) });
+for (const [refId, start, solution] of GEIRMUND_PILLARS) {
+  ref(refId, 0xf13ae, { vmad: vmad([{ name: 'defaultPuzzlePillarNoFurn', props: [
+    ['initialState', 3, start], ['solveState', 3, solution],
+  ] }]), link: GEIRMUND_LEVER });
+}
 // Kolbjorn Barrow's second puzzle: a pillar another script decides for.
 const KOLB = 0x03020b75;
 ref(KOLB, 0xaa8ce, { vmad: vmad([{ name: 'DLC2dunKolbjornPuzzlePillarScript', props: [['initialState', 3, 1]] },
@@ -150,9 +167,10 @@ const PLAIN = 0x6a9e2, BAD = C(0x200401);
 ref(PLAIN, 0x21513);
 ref(BAD, 0xaa8ce, { vmad: vmad([{ name: 'defaultPuzzlePillarScript', props: [['initialState', 99, 1]] }]), link: LEVER });
 
-function box() {
+function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
   const calls = [], said = [], logs = [], sets = [];
   const packs = {};
+  const timers = [];
   const mp = {
     lookupEspmRecordById(id) {
       const r = records[id >>> 0];
@@ -163,27 +181,52 @@ function box() {
       };
     },
     getDescFromId(id) { return (id >>> 0).toString(16) + ((id >>> 24) === 5 ? ':Thornswood-Content.esp' : ':Skyrim.esm'); },
-    callPapyrusFunction(kind, cls, fn, self, args) { calls.push({ kind, cls, fn, self: self.desc, args }); },
+    callPapyrusFunction(kind, cls, fn, self, args) {
+      calls.push({ kind, cls, fn, self: self.desc, args });
+      if (fn === 'PlayAnimationAndWait') return waitForLever;
+    },
     get(id, key) {
       if (key === 'inventory') { return { entries: packs[id] || [] }; }
-      if (key === 'worldOrCellDesc') { return id === BAR ? 'd74:Skyrim.esm' : '22c001:Thornswood-Content.esp'; }
+      if (key === 'worldOrCellDesc') {
+        if (id === BAR) { return 'd74:Skyrim.esm'; }
+        if (id === GEIRMUND_LEVER) { return 'a5a71:Skyrim.esm'; }
+        if (id === 0xab709 || id === 0xab7eb) { return 'ab531:Skyrim.esm'; }
+        if (id === 0xad654) { return '15280:Skyrim.esm'; }
+        return '22c001:Thornswood-Content.esp';
+      }
       if (key === 'pos') { return [5002, -902, -753]; }
+      if (key === 'private.thornswoodFolgunthurBridge') { return saved[id]; }
+      if (key === 'private.thornswoodFolgunthurClawGate') { return saved['claw' + id]; }
+      if (key === 'private.thornswoodFolgunthurRotating') { return saved['turn' + id]; }
       return undefined;
     },
-    set(id, key, v) { sets.push({ id, key, v }); },
+    set(id, key, v) {
+      sets.push({ id, key, v });
+      if (key === 'private.thornswoodFolgunthurBridge') saved[id] = v;
+      if (key === 'private.thornswoodFolgunthurClawGate') saved['claw' + id] = v;
+      if (key === 'private.thornswoodFolgunthurRotating') saved['turn' + id] = v;
+    },
     getNeighborsByPosition(cell, pos) {
       if (cell === 'd74:Skyrim.esm') { return [BAR, TRAPDOOR].concat(TP); }
+      if (cell === '15280:Skyrim.esm') { return [0xad654, 0xad653, 0xad641, 0xad642, 0xad643, 0xad644, 0xad648, 0xad64e]; }
+      if (cell === 'ab531:Skyrim.esm') { return [0xab709, 0xab7eb, 0xe6d26, 0xe6d27, 0xab7bd, 0xab7ec].concat(CLAW_POLES_A, CLAW_POLES_B, [0xff000777]); }
+      if (cell === 'a5a71:Skyrim.esm') { return [GEIRMUND_LEVER, GEIRMUND_GATE, ...GEIRMUND_PILLARS.map(([refId]) => refId)]; }
       return [LEVER, P1, P2, P3, GATE, DART, BAD, PLAIN, 0xff000123];
     }
   };
-  const g = {};
-  new Function('globalThis', 'mp', 'say', 'console', BLOCK)(g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) });
-  return { g, calls, said, logs, sets, packs, P: g.__thornswoodPuzzles };
+  const g = existingGlobal;
+  new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
+    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'FOLGUNTHUR_ENTRY_PULLS', 'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER', 'idOf', 'setTimeout', BLOCK)(
+    g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
+    [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, [0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653], [0x85643, 0x85644, 0x85646], [0x85d9f, 0x85da0], 0xa5df2,
+    desc => parseInt(desc, 16), (f, ms) => timers.push({f, ms}));
+  return { g, calls, said, logs, sets, packs, timers, P: g.__thornswoodPuzzles };
 }
 const A = 0xff000001, B = 0xff000002;
 function anims(calls, id) {
   const desc = (id >>> 0).toString(16);
-  return calls.filter(c => c.fn === 'PlayAnimation' && c.self.startsWith(desc + ':')).map(c => c.args[0]);
+  return calls.filter(c => c.fn.startsWith('PlayAnimation') && c.self.startsWith(desc + ':')).map(c => c.args[0]);
 }
 
 // ===================================================================== A
@@ -264,10 +307,387 @@ function anims(calls, id) {
 }
 {
   const w = box();
+  const P = w.P;
+  yes('A: Geirmund\'s activator lever discovers all four authored pillars',
+    P.pillars(GEIRMUND_LEVER).join() === GEIRMUND_PILLARS.map(([refId]) => refId).join());
+  yes('A: the first pull leaves Geirmund\'s gate shut and animates its lever',
+    P.pressed(A, GEIRMUND_LEVER) && anims(w.calls, GEIRMUND_GATE).length === 0 &&
+    anims(w.calls, GEIRMUND_LEVER).join() === 'FullPull');
+  P.pressed(A, GEIRMUND_PILLARS[0][0]);
+  P.pressed(A, GEIRMUND_PILLARS[0][0]);
+  P.pressed(A, GEIRMUND_PILLARS[3][0]);
+  yes('A: three right pillars open Geirmund\'s gate, with the fourth left unchanged',
+    P.pressed(B, GEIRMUND_LEVER) && anims(w.calls, GEIRMUND_GATE).join() === 'open' &&
+    anims(w.calls, GEIRMUND_LEVER).join() === 'FullPull,FullPush' &&
+    P.positionOf(GEIRMUND_PILLARS[1][0], P.pieceOf(GEIRMUND_PILLARS[1][0])) === 1);
+  P.pressed(A, GEIRMUND_LEVER);
+  yes('A: Geirmund\'s solved gate only opens once', anims(w.calls, GEIRMUND_GATE).length === 1);
+}
+{
+  const w = box();
   yes('A: a pillar another script decides for is left to it', w.P.pressed(A, KOLB) === false && w.logs.some(l => /dlc2dunkolbjornpuzzlepillarscript also decides/.test(l)));
   yes('A: a placed thing whose script data cannot be read is no piece, and the log says so',
     w.P.pressed(A, BAD) === false && w.logs.some(l => /could not read/.test(l)));
   yes('A: it is read once', w.P.pressed(A, BAD) === false && w.logs.filter(l => /could not read/.test(l)).length === 1);
+}
+
+// Exact Skyrim records from Folgunthur's first gate room.
+{
+  const controller = 0xae74e;
+  const levers = [0xadba3, 0x85659, 0x85658, 0x85657];
+  const gates = [0xadaab, 0xadaac, 0xadaad, 0xadaae];
+  const routes = [[0, 2, 3], [1, 2], [2], [0, 3]];
+  const props = levers.map((id, i) => ['Lever' + (i + 1), 1, id])
+    .concat(gates.map((id, i) => ['Gate' + (i + 1), 1, id]));
+  ref(controller, 0x79986, { vmad: vmad([{ name: 'dunFolgunthurCataLeverPuzzle', props }]) });
+  for (const id of levers) ref(id, 0x21513);
+  for (const id of gates) ref(id, 0x23a32);
+  base(0x23a32, 'ACTI', [{ name: 'default2StateActivator', props: [] }]);
+
+  for (const [index, lever] of levers.entries()) {
+    const w = box();
+    yes('Folgunthur lever ' + (index + 1) + ' opens the gates linked to it',
+      w.P.pressed(A, lever) && gates.every((gate, k) => anims(w.calls, gate).join() === (routes[index].includes(k) ? 'open' : '')));
+    yes('Folgunthur lever ' + (index + 1) + ' closes the same gates for another character',
+      w.P.pressed(B, lever) && gates.every((gate, k) => anims(w.calls, gate).join() === (routes[index].includes(k) ? 'open,close' : '')) &&
+      anims(w.calls, lever).join() === 'FullPush,FullPull');
+  }
+  const w = box();
+  for (const lever of [levers[0], levers[1], levers[2]]) w.P.pressed(A, lever);
+  yes('the first room can be solved with all four gates raised', gates.every(gate => anims(w.calls, gate).at(-1) === 'open'));
+  const distant = box(false);
+  yes('a faraway press cannot operate a Folgunthur lever', distant.P.pressed(A, levers[0]) && distant.calls.length === 0);
+  let finish;
+  const busy = box(true, { then: done => { finish = done; } });
+  busy.P.pressed(A, levers[0]);
+  yes('another character cannot change the room while the first lever moves',
+    busy.P.pressed(B, levers[1]) && anims(busy.calls, levers[1]).length === 0);
+  finish();
+  busy.P.pressed(B, levers[1]);
+  yes('the next lever works after the first completes', anims(busy.calls, levers[1]).join() === 'FullPush');
+  yes('an ordinary lever of the same base is left alone', !w.P.pressed(A, PLAIN));
+}
+
+{
+  const frontChain = 0x10f995, backChain = 0xdbdbd, exit = 0xdbdbc;
+  const animatedBase = 0x23a32, chainBase = 0x98665;
+  ref(frontChain, chainBase);
+  ref(backChain, chainBase);
+  ref(exit, animatedBase);
+  records[exit].fields.push(field('XAPR', u32(frontChain).concat(u32(0))),
+    field('XAPR', u32(backChain).concat(u32(0))));
+
+  const w = box();
+  yes('either Ysgramor chain can raise its shared exit gate',
+    w.P.pressed(A, frontChain) && anims(w.calls, exit).join() === 'open' && anims(w.calls, frontChain).join() === 'Pull');
+  yes('a chain on the other side toggles the same exit gate',
+    w.P.pressed(B, backChain) && anims(w.calls, exit).join() === 'open,close' && anims(w.calls, backChain).join() === 'Pull');
+  const distant = box(false);
+  yes('an out-of-reach exit chain cannot be used', distant.P.pressed(A, frontChain) && distant.calls.length === 0);
+  const wrong = records[exit].fields.pop();
+  const bad = box();
+  try {
+    bad.P.pressed(A, frontChain);
+    yes('both published activation parent links are required', bad.calls.length === 0);
+  } catch (error) {
+    yes('both published activation parent links are required', bad.calls.length === 0 && /activation parents/.test(error.message));
+  }
+  records[exit].fields.push(wrong);
+}
+
+// Geirmund's Hall's way out (#8607): its lever opens a secret cave door for everybody.
+{
+  const lever = 0xa5df2, door = 0xa5ada, leverBase = 0x21513, doorBase = 0x6fd4d;
+  base(doorBase, 'DOOR');
+  ref(lever, leverBase);
+  ref(door, doorBase);
+  records[door].fields.push(field('XAPR', u32(lever).concat(u32(0))));
+  const w = box();
+  const opens = (calls) => calls.filter(c => c.id === door && c.key === 'isOpen').map(c => c.v);
+  w.said.length = 0;
+  yes('G1 the Geirmund lever is the server\'s press', w.P.pressed(A, lever) === true);
+  yes('G1 it opens the secret door for everybody and pulls the lever down',
+    opens(w.sets).join() === 'true' && anims(w.calls, lever).join() === 'FullPull');
+  yes('G1 and tells the presser the way out is open',
+    w.said.length === 1 && w.said[0].id === A && /grinds open on the way out/.test(w.said[0].line));
+  w.P.pressed(B, lever);
+  yes('G2 a second pull pushes the lever back up and leaves the door open, so nobody is shut in',
+    opens(w.sets).join() === 'true,true' && anims(w.calls, lever).join() === 'FullPull,FullPush');
+  const distant = box(false);
+  yes('G3 out of reach, the lever does nothing', distant.P.pressed(A, lever) === true && distant.calls.length === 0 &&
+    !distant.sets.some(c => c.id === door));
+  const busy = box(true, new Promise(() => {}));
+  busy.P.pressed(A, lever); busy.P.pressed(B, lever);
+  yes('G4 while the lever moves another pull is ignored', anims(busy.calls, lever).join() === 'FullPull');
+  const link = records[door].fields.pop();
+  const bad = box();
+  let threw = '';
+  try { bad.P.pressed(A, lever); } catch (error) { threw = error.message; }
+  yes('G5 a door that no longer names the lever as its activate parent is not opened',
+    !bad.sets.some(c => c.id === door) && (threw === '' || /does not match its lever/.test(threw)));
+  records[door].fields.push(link);
+}
+
+// The persistent chain beyond Folgunthur's two rotating doors opens a shaft.
+{
+  const lever = 0x85f8c, pieces = [0x85dd7, 0x85dd8, 0x85dd9], trapdoor = 0x85ddc;
+  const placement = 'defaultPillarPuzzlePullBarNoFurn';
+  base(0xf13b4, 'ACTI');
+  base(0xf13b5, 'ACTI');
+  ref(lever, 0xf13b4, { vmad: vmad([{ name: placement, props: [
+    ['pillarCount', 3, 3], ['refActOnSuccess01', 1, trapdoor], ['puzzleDoorActivator', 1, trapdoor]
+  ] }]) });
+  [[1, 1], [2, 3], [3, 2]].forEach(([start, goal], i) => {
+    ref(pieces[i], 0xf13b5, { link: lever, vmad: vmad([{
+      name: 'defaultPuzzlePillarPullBarNoFurn', props: [['initialState', 3, start], ['solveState', 3, goal]]
+    }]) });
+  });
+  ref(trapdoor, 0x68930);
+  const w = box();
+  yes('the lower Folgunthur chain leaves the shaft closed with unsolved pillars',
+    w.P.pressed(A, lever) && !w.sets.length && w.said.some(row => row.id === A && /do not stand right/.test(row.line)));
+  w.P.pressed(A, pieces[1]);
+  w.P.pressed(B, pieces[2]);
+  w.P.pressed(A, pieces[2]);
+  yes('the lower Folgunthur pillars use their placed starting angles before wrapping',
+    w.P.positionOf(pieces[1], w.P.pieceOf(pieces[1])) === 3 &&
+    w.P.positionOf(pieces[2], w.P.pieceOf(pieces[2])) === 2);
+  yes('a second player can open the same solved shaft trapdoor', w.P.pressed(B, lever) &&
+    w.sets.some(s => s.id === trapdoor && s.key === 'isOpen' && s.v === true) &&
+    w.calls.some(c => c.fn === 'PlayAnimationAndWait' && c.self === '85f8c:Skyrim.esm' && c.args.join() === 'Pull,Reset'));
+  yes('turning a correct pillar can close the open shaft again', w.P.pressed(A, pieces[0]) &&
+    w.sets.at(-1)?.id === trapdoor && w.sets.at(-1)?.v === false);
+  const far = box(false);
+  yes('a distant player cannot change a Folgunthur shaft pillar', far.P.pressed(A, pieces[0]) && !far.calls.length);
+  let finish;
+  const moving = box(true, { then: complete => { finish = complete; } });
+  moving.P.pressed(A, pieces[1]);
+  yes('a moving shaft pillar cannot turn twice or let the chain read a mid-turn position',
+    moving.P.pressed(B, pieces[1]) && moving.P.pressed(B, lever) && moving.calls.length === 1);
+  finish();
+  yes('another player can turn a shaft pillar when it finishes',
+    moving.P.pressed(B, pieces[1]) && moving.calls.length === 2);
+}
+
+{
+  const keyhole = 0xe6cd3, link = 0xe6cd6, bridge = 0xab5a4, claw = 0xab7bb;
+  base(0xabaa5, 'ACTI');
+  base(0x79986, 'ACTI');
+  base(0x42ec6, 'ACTI', [{ name: 'default2StateActivator', props: [
+    ['openAnim', 2, 'raise'], ['startOpenAnim', 2, 'startRaised'], ['closeAnim', 2, 'lower']
+  ] }]);
+  ref(keyhole, 0xabaa5, { vmad: vmad([{ name: 'dunFolgunthurDragonKeyholeActivator', props: [
+    ['myClawObject', 1, claw], ['MainActivationLink', 1, 0x5d5e7], ['InitialActivationLink', 1, 0x5d5e6]
+  ] }]) });
+  records[keyhole].fields.push(field('XLKR', u32(0x5d5e7).concat(u32(bridge))),
+    field('XLKR', u32(0x5d5e6).concat(u32(link))));
+  ref(0xad6ff, 0xabaa5);
+  ref(link, 0x79986);
+  ref(bridge, 0x42ec6, { vmad: vmad([{ name: 'default2StateActivator', props: [['isOpen', 5, true]] }]) });
+
+  const saved = {};
+  const w = box(true, undefined, saved);
+  yes('the bridge starts raised before any character touches the keyhole', anims(w.calls, bridge).join() === 'StartRaised');
+  yes('the original claw is required at the bridge keyhole', w.P.pressed(A, keyhole) && w.timers.length === 0 &&
+    w.said.some(({line}) => /Ivory Dragon Claw/.test(line)));
+  yes('other exact placements of the same keyhole base are left alone', !w.P.pressed(A, 0xad6ff));
+  const far = box(false);
+  far.packs[A] = [{baseId: claw, count: 1}];
+  yes('a distant character cannot use the pedestal even with the claw', far.P.pressed(A, keyhole) && far.timers.length === 0);
+  w.packs[A] = [{baseId: claw, count: 1}];
+  w.packs[B] = [{baseId: claw, count: 1}];
+  yes('the claw first activates its authored linker and animates the pedestal', w.P.pressed(A, keyhole) &&
+    w.calls.some(call => call.fn === 'Activate' && call.self === 'e6cd6:Skyrim.esm') &&
+    anims(w.calls, keyhole).join() === 'Trigger01' && w.timers.length === 1 && w.timers[0]?.ms === 3000 &&
+    anims(w.calls, bridge).join() === 'StartRaised');
+  const reloadMoving = box(true, undefined, saved, w.g);
+  reloadMoving.packs[B] = w.packs[B];
+  yes('a reload preserves the pending pedestal transition against another press', reloadMoving.P.pressed(B, keyhole) &&
+    reloadMoving.timers.length === 0 && anims(reloadMoving.calls, bridge).length === 0);
+  if (w.timers[0]) w.timers[0].f();
+  yes('the server latches the bridge down for everyone, without spending the claw',
+    anims(w.calls, bridge).join() === 'StartRaised,Lower' && saved[bridge] === true && w.packs[A][0].count === 1);
+  const reloadLowered = box(true, undefined, saved, w.g);
+  yes('a hot reload never raises an already lowered bridge', anims(reloadLowered.calls, bridge).length === 0);
+  const restart = box(true, undefined, JSON.parse(JSON.stringify(saved)));
+  yes('a cold restart restores a previously lowered bridge without raising it', anims(restart.calls, bridge).join() === 'Lower');
+  restart.packs[B] = w.packs[B];
+  yes('another character cannot reset or retrigger the lowered bridge', restart.P.pressed(B, keyhole) && restart.timers.length === 0);
+  const unreadable = box(true, undefined, { [bridge]: 'broken' });
+  yes('an invalid saved latch is never interpreted as a raised bridge',
+    anims(unreadable.calls, bridge).length === 0 && unreadable.logs.some(line => /saved.*latch/.test(line)));
+  const authoredLink = records[keyhole].fields.pop();
+  const malformed = box();
+  malformed.packs[A] = w.packs[A];
+  yes('changed authored links fail closed without touching another reference', malformed.P.pressed(A, keyhole) &&
+    malformed.calls.length === 0 && malformed.timers.length === 0);
+  records[keyhole].fields.push(authoredLink);
+}
+
+// ===================================================================== F
+// The claw keyholes past Folgunthur's first room (#8594), as Skyrim.esm has
+// them (read on One on 11 Dec 2026): the claw and the two link keywords are
+// on the keyhole's base, abaa5; each keyhole's LinkCustom02 (5d5e7) is a
+// TrapLinker with defaultActivateActivateLinkedRefOnce, whose plain link is
+// the TrapLinker every pole of its gate names as activate parent. Neither
+// keyhole has a LinkCustom01 (5d5e6).
+{
+  const claw = 0xab7bb;
+  base(0xabaa5, 'ACTI', [{ name: 'dunFolgunthurDragonKeyholeActivator', props: [
+    ['MainActivationLink', 1, 0x5d5e7], ['ActivateWithoutObjMessage', 1, 0xe6d28], ['myClawObject', 1, claw],
+    ['InitialActivationLink', 1, 0x5d5e6]] }]);
+  for (const [keyhole, first, last, poles] of [[0xab7bd, 0xe6d26, 0xab709, CLAW_POLES_A], [0xab7ec, 0xe6d27, 0xab7eb, CLAW_POLES_B]]) {
+    ref(keyhole, 0xabaa5, { vmad: vmad([{ name: 'defaultBlockFollowerActivation', props: [] }]) });
+    records[keyhole].fields.push(field('XLKR', u32(0x5d5e7).concat(u32(first))));
+    ref(first, 0x79986, { vmad: vmad([{ name: 'defaultActivateActivateLinkedRefOnce', props: [] }]), link: last });
+    ref(last, 0x79986);
+    for (const pole of poles) { ref(pole, 0x587ca); records[pole].fields.push(field('XAPR', u32(last).concat(u32(0)))); }
+  }
+  // A pole of the other gate standing nearby must never move with this one.
+  const KA = 0xab7bd, KB = 0xab7ec;
+  const saved = {};
+  const w = box(true, undefined, saved);
+  yes('F1 a claw keyhole is the server\'s press, and without the claw it says what it takes',
+    w.P.pressed(A, KA) === true && w.timers.length === 0 && anims(w.calls, KA).length === 0 &&
+    w.said.some(({ line }) => /takes the Ivory Dragon Claw/.test(line)));
+  w.packs[A] = [{ baseId: claw, count: 1 }];
+  w.P.pressed(A, KA);
+  yes('F2 with the claw it turns, and the poles wait the game\'s three seconds',
+    anims(w.calls, KA).join() === 'Trigger01' && w.timers.length === 1 && w.timers[0].ms === 3000 &&
+    CLAW_POLES_A.every(p => anims(w.calls, p).length === 0));
+  w.P.pressed(A, KA);
+  yes('F3 a press while it turns does nothing more', anims(w.calls, KA).length === 1 && w.timers.length === 1);
+  w.timers[0].f();
+  yes('F4 then every pole of its own gate opens for everybody, and no pole of the other gate',
+    CLAW_POLES_A.every(p => anims(w.calls, p).join() === 'open') && CLAW_POLES_B.every(p => anims(w.calls, p).length === 0));
+  yes('F5 the claw is kept, and the open gate is saved on the keyhole',
+    w.packs[A].length === 1 && saved['claw' + KA] === true && saved['claw' + KB] === undefined);
+  w.P.pressed(B, KA);
+  yes('F6 after that the keyhole moves nothing and says the way stands open',
+    anims(w.calls, KA).length === 1 && w.timers.length === 1 && w.said.some(({ id, line }) => id === B && /stands open/.test(line)));
+  const restart = box(true, undefined, saved);
+  yes('F7 after a restart the opened gate is put back open, and only that one',
+    CLAW_POLES_A.every(p => anims(restart.calls, p).join() === 'open') && CLAW_POLES_B.every(p => anims(restart.calls, p).length === 0));
+  const far = box(false);
+  far.packs[A] = [{ baseId: claw, count: 1 }];
+  yes('F8 out of reach nothing happens', far.P.pressed(A, KB) === true && anims(far.calls, KB).length === 0 && far.timers.length === 0);
+  const plainLink = records[0xe6d27].fields.pop();
+  const broken = box();
+  broken.packs[A] = [{ baseId: claw, count: 1 }];
+  let threw = false;
+  try { broken.P.pressed(A, KB); } catch (e) { threw = /links on to nothing/.test(String(e)); }
+  yes('F9 a linker that no longer links on opens nothing and says why', threw && anims(broken.calls, KB).length === 0 &&
+    broken.timers.length === 0 && CLAW_POLES_B.every(p => anims(broken.calls, p).length === 0));
+  records[0xe6d27].fields.push(plainLink);
+}
+
+// ===================================================================== P
+// Folgunthur's pillar room past the entrance (#8594), as Skyrim.esm has it
+// (read on One on 11 Dec 2026). The keyholes ad647, ad650 and ad653 share
+// the claw keyhole base abaa5 (set up in F). ad647 links to the portcullis
+// ad648, ad653 to the pillar control ad654, ad650 to the secret door ad649.
+// Both portcullises are NorPortcullis (3e726 stands in), authored open;
+// the four pillars stand at their solve state. The secret door's
+// NorPortcullisSCRIPT is on its base, as in the game.
+{
+  const claw = 0xab7bb, G1 = 0xad648, G2 = 0xad64e, DOOR = 0xad649, CTRL = 0xad654;
+  const K1 = 0xad647, K2 = 0xad650, K3 = 0xad653, C1 = 0x85643, C2 = 0x85644, BAR = 0x85646;
+  const PILLARS = [[0xad641, 1], [0xad642, 2], [0xad643, 2], [0xad644, 3]];
+  for (const [k, to] of [[K1, G1], [K2, DOOR], [K3, CTRL]]) {
+    ref(k, 0xabaa5, { vmad: vmad([{ name: 'defaultBlockFollowerActivation', props: [] }]) });
+    records[k].fields.push(field('XLKR', u32(0x5d5e7).concat(u32(to))));
+  }
+  for (const [gate, chain] of [[G1, C1], [G2, C2]]) {
+    ref(gate, 0x3e726, { vmad: vmad([{ name: 'default2StateActivator', props: [['isOpen', 5, true]] }]) });
+    records[gate].fields.push(field('XAPR', u32(chain).concat(u32(0))));
+    ref(chain, 0x98665);
+  }
+  ref(DOOR, 0xad6fe, { vmad: vmad([{ name: 'defaultOnActivateDisableLinkedRef', props: [] }]), link: 0x109dbc });
+  base(0xad6fe, 'ACTI', [{ name: 'NorPortcullisSCRIPT', props: [] }]);
+  records[DOOR].fields.push(field('XAPR', u32(BAR).concat(u32(0))));
+  ref(BAR, 0x21513);
+  ref(CTRL, 0x79986, { vmad: vmad([{ name: 'BFBPuzzle01Control', props: [['pillarCount', 3, 4], ['refActOnSuccess01', 1, G2],
+    ['refActOnFailure01', 1, 0xad724], ['puzzleDoorActivator', 1, G2]] }]) });
+  for (const [pillar, at] of PILLARS) {
+    ref(pillar, 0xad6fd, { vmad: vmad([{ name: 'BFBPuzzle01Pillar', props: [['initialState', 3, at], ['solveState', 3, at]] }]), link: CTRL });
+  }
+  base(0xad6fd, 'ACTI', [{ name: 'dunHalldirPuzzlePillar', props: [] }]);
+  const saved = {};
+  const w = box(true, undefined, saved);
+  yes('P1 at load both portcullises the game places open stand open for everybody',
+    anims(w.calls, G1).join() === 'opened' && anims(w.calls, G2).join() === 'opened' && anims(w.calls, DOOR).length === 0);
+  w.packs[A] = [{ baseId: claw, count: 1 }];
+  yes('P2 the keyhole before a portcullis, and the pillar keyhole, say the way stands open and shut nothing',
+    w.P.pressed(A, K1) && w.P.pressed(A, K3) && w.timers.length === 0 && anims(w.calls, K1).length === 0 &&
+    anims(w.calls, G1).join() === 'opened' && anims(w.calls, G2).join() === 'opened' &&
+    w.said.filter(({ line }) => /stands open/.test(line)).length === 2);
+  w.P.pressed(B, C1);
+  yes('P3 a chain is pulled for everybody, and its portcullis stays open',
+    anims(w.calls, C1).join() === 'Pull' && anims(w.calls, G1).join() === 'opened');
+  w.packs[B] = [];
+  w.P.pressed(B, K2);
+  yes('P4 the secret door\'s keyhole asks for the claw', anims(w.calls, DOOR).length === 0 &&
+    w.said.some(({ id, line }) => id === B && /takes the Ivory Dragon Claw/.test(line)));
+  w.P.pressed(A, K2);
+  yes('P5 with the claw it turns, and three seconds later the secret door opens for everybody',
+    anims(w.calls, K2).join() === 'Trigger01' && w.timers.length === 1 && w.timers[0].ms === 3000 &&
+    (w.timers[0].f(), anims(w.calls, DOOR).join() === 'open') && saved['claw' + K2] === true);
+  w.P.pressed(A, BAR);
+  yes('P6 then its pull bar moves and the door stays as it is', anims(w.calls, BAR).join() === 'Pull' && anims(w.calls, DOOR).join() === 'open');
+  const restart = box(true, undefined, saved);
+  yes('P7 after a restart the secret door is open again', anims(restart.calls, DOOR).join() === 'open');
+  const fresh = {};
+  const byBar = box(true, undefined, fresh);
+  byBar.P.pressed(A, BAR);
+  yes('P8 the pull bar alone opens the secret door, and that is saved too',
+    anims(byBar.calls, DOOR).join() === 'open' && fresh['claw' + K2] === true);
+  records[0xad643].fields[1] = field('VMAD', vmad([{ name: 'BFBPuzzle01Pillar', props: [['initialState', 3, 1], ['solveState', 3, 2]] }]));
+  const wrong = box(true, undefined, {});
+  yes('P9 with a pillar placed wrong the pillar keyhole stands nothing and says why',
+    anims(wrong.calls, G2).length === 0 && anims(wrong.calls, G1).join() === 'opened' &&
+    wrong.logs.some(l => /not a solved puzzle/.test(l)));
+  records[0xad643].fields[1] = field('VMAD', vmad([{ name: 'BFBPuzzle01Pillar', props: [['initialState', 3, 2], ['solveState', 3, 2]] }]));
+}
+
+// ===================================================================== R
+// The rotating doors beside Folgunthur's shaft (#8594), as Skyrim.esm has
+// them (read on One on 11 Dec 2026): the controller 85da1 is a TrapLinker
+// with dunFolgunthurRotatingDoorPuzzle, whose two levers are its activate
+// parents. Door01 85d9d and Door02 85d9e are both NorRotatingDoor (85da2
+// stands in for that base here); the collision marker e6ceb starts off.
+{
+  const CTRL = 0x85da1, L1 = 0x85da0, L2 = 0x85d9f, D1 = 0x85d9d, D2 = 0x85d9e;
+  base(0x85da2, 'ACTI');
+  ref(D1, 0x85da2); ref(D2, 0x85da2);
+  ref(CTRL, 0x79986, { vmad: vmad([{ name: 'dunFolgunthurRotatingDoorPuzzle', props: [
+    ['Lever01', 1, L1], ['Lever02', 1, L2], ['Door02', 1, D2], ['Door01', 1, D1], ['InvisibleCollision', 1, 0xe6ceb]] }]) });
+  records[CTRL].fields.push(field('XAPR', u32(L1).concat(u32(0))), field('XAPR', u32(L2).concat(u32(0))));
+  const saved = {};
+  const w = box(true, undefined, saved);
+  yes('R1 at load Door01 stands open and Door02 shut, as the script\'s OnInit has them',
+    anims(w.calls, D1).join() === 'SnapOpen' && anims(w.calls, D2).join() === 'SnapClosed');
+  yes('R2 a rotating door lever is the server\'s press', w.P.pressed(A, L2) === true);
+  yes('R3 a pull turns both doors the other way and moves both levers, for everybody',
+    anims(w.calls, D1).join() === 'SnapOpen,RotateClosed' && anims(w.calls, D2).join() === 'SnapClosed,RotateOpen' &&
+    anims(w.calls, L1).join() === 'FullPush' &&
+    w.calls.some(c => c.fn === 'PlayAnimationAndWait' && c.self === '85d9f:Skyrim.esm' && c.args.join() === 'FullPush,FullPushedUp'));
+  yes('R4 the way the doors stand is saved on the controller', saved['turn' + CTRL] === true);
+  w.P.pressed(B, L1);
+  yes('R5 the other lever turns them back',
+    anims(w.calls, D1).join() === 'SnapOpen,RotateClosed,RotateOpen' && anims(w.calls, D2).join() === 'SnapClosed,RotateOpen,RotateClosed' &&
+    anims(w.calls, L1).join() === 'FullPush,FullPull' && saved['turn' + CTRL] === false);
+  w.P.pressed(A, L2);
+  const restart = box(true, undefined, saved, {});
+  yes('R6 after a restart the doors stand the way they were left',
+    anims(restart.calls, D1).join() === 'SnapClosed' && anims(restart.calls, D2).join() === 'SnapOpen');
+  const far = box(false, undefined, {});
+  yes('R7 out of reach the doors do not move', far.P.pressed(A, L1) === true &&
+    anims(far.calls, D1).join() === 'SnapOpen' && anims(far.calls, D2).join() === 'SnapClosed');
+  const parent = records[CTRL].fields.pop();
+  const broken = box(true, undefined, {});
+  yes('R8 a controller that no longer names both levers stands nothing and says why',
+    anims(broken.calls, D1).length === 0 && broken.logs.some(l => /rotating doors do not match/.test(l)));
+  records[CTRL].fields.push(parent);
 }
 
 // ===================================================================== B
@@ -295,7 +715,7 @@ function anims(calls, id) {
   // masters on 7 Dec 2026 (issues/8106.md in Ops).
   const MEASURED = ['4e2b2', '4dac6', '4dac7', '4dac8', '4dac9', '4daca', '4dacb', '4dacc', '8cdcc', '95576',
     '4e2ae', '4e2b0', '4e2b1', '50553', '50554', '50555', '5b35b', '5b35c', '5b35d', '66b21', '66b22', '66b23',
-    '7122f', '71231', '71233', '977e6', 'aa8ce'].map(x => x + ':Skyrim.esm').concat(['38d44:Dragonborn.esm']);
+    '7122f', '71231', '71233', '977e6', 'aa8ce', 'f13ae', 'f13ac'].map(x => x + ':Skyrim.esm').concat(['38d44:Dragonborn.esm']);
   yes('C: every measured base is on the list', MEASURED.every(d => list.includes(d)));
   yes('C: and nothing else', list.length === MEASURED.length && new Set(list).size === list.length);
   yes('C: no pull chain, pull bar or lever base, which stand on chains that are no puzzle\'s',

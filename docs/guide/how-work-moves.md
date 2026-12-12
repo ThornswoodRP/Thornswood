@@ -88,7 +88,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   unless it is Patrick's,
   and a Claude session's branch (`claude/...`) is not his for this, though
   GitHub names him as its author: it merges on his Main card in the Hermes
-  app, which Bramble opens (Patrick, 15 Nov 2026). Nobody turns auto-merge
+  app, which Bramble opens (Patrick, 15 Nov 2026). When Bramble cannot post,
+  a session writes down Patrick's own words from his account instead: the
+  head, and what he said on a `Patrick: "..."` line (10 Dec 2026,
+  scripts/dev/Queue-Hold.js). Nobody turns auto-merge
   on for it by hand. One the queue lets go goes back
   on after the next push to main when the queue was cleared, rolled back or
   timed out; let go for a failed check or a conflict, it is its owner's, and

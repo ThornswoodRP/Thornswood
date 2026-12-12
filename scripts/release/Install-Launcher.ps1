@@ -173,12 +173,10 @@ Say ("  icon-$iconHash.ico") 'DarkGray'
 # (2:57 PM that day) instead of the dev build Patrick plays, and a Ship dry
 # run's Play-DevBuild test folder did the same.
 #
-# Both installs are what Where.ps1 InstallDev and Install answer (#3031), so
-# a developer whose launcher is on another drive gets the same shortcuts.
-$devInstall  = [string](& (Join-Path $Here 'Where.ps1') InstallDev)
+# There is only one play install now. A staged launcher is not Velopack's
+# launcher and must not take over its Desktop shortcut (#6207).
 $playInstall = [string](& (Join-Path $Here 'Where.ps1') Install)
-$isDevRoot = $Root.TrimEnd('\') -ieq $devInstall
-$lnkName   = if ($isDevRoot) { 'Thornswood Dev.lnk' } else { 'Thornswood.lnk' }
+$lnkName = 'Thornswood.lnk'
 
 # AND A SCRATCH BUILD TOUCHES THE DESKTOP AT ALL.
 #
@@ -198,8 +196,10 @@ $lnkName   = if ($isDevRoot) { 'Thornswood Dev.lnk' } else { 'Thornswood.lnk' }
 # So a root that is neither of the two real installs gets its shortcut inside
 # its own folder and nowhere else. It still builds and it still gets an icon;
 # nothing outside that folder changes.
-$playRoot  = $Root.TrimEnd('\') -ieq $playInstall
-$isScratch = -not ($isDevRoot -or $playRoot)
+$isScratch = $Root.TrimEnd('\') -ine $playInstall.TrimEnd('\') -or
+    (Test-Path -LiteralPath (Join-Path (& (Join-Path $Here 'Where.ps1') MachineData) 'install-root.txt') -PathType Leaf)
+# Velopack owns the recorded install's shortcuts. A staged copy must never
+# replace them with links to <Root>\Launcher.
 
 # A .lnk is made through Windows' own shell (WScript.Shell), which no other
 # machine has. Off Windows (a cloud Ship, for one) the launcher and its icon
@@ -208,36 +208,16 @@ $canLink = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 $places = if (-not $canLink) { @() } elseif ($isScratch) { @($Root) } else { @([Environment]::GetFolderPath('Desktop'), $Root) }
 if ($canLink) { $ws = New-Object -ComObject WScript.Shell }
 foreach ($dest in $places) {
-    # A dev build that previously wrote the play install's name here left a
-    # shortcut behind pointing at the dev exe. Take it away rather than leave
-    # it lying, but only when it really does point into this dev root: a
-    # correct Thornswood.lnk aimed at the play install is not ours to remove.
-    if ($isDevRoot) {
-        $stale = Join-Path $dest 'Thornswood.lnk'
-        if (Test-Path -LiteralPath $stale) {
-            # A tidy up of a shortcut an older build left: one that cannot be
-            # read or removed is said, and the install goes on.
-            try {
-                $old = $ws.CreateShortcut($stale)
-                if ($old.TargetPath -and $old.TargetPath.StartsWith($Root.TrimEnd('\'), [StringComparison]::OrdinalIgnoreCase)) {
-                    Remove-Item -LiteralPath $stale -Force -ErrorAction Stop
-                    Say "  removed a Thornswood.lnk in $dest that pointed at the dev build" 'Yellow'
-                }
-            } catch { Say "  could not read or remove the Thornswood.lnk in $dest that may point at the dev build: $($_.Exception.Message)" 'Yellow' }
-        }
-    }
-
     $sc = $ws.CreateShortcut((Join-Path $dest $lnkName))
     $sc.TargetPath       = $exe
     $sc.Arguments        = ''
     $sc.WorkingDirectory = $outDir
     $sc.IconLocation     = "$iconFile,0"
-    $sc.Description      = if ($isDevRoot) { 'Thornswood Dev' } else { 'Thornswood' }
+    $sc.Description      = 'Thornswood'
     $sc.Save()
 }
 if ($canLink) { Say ("  $lnkName points at the exe now, no PowerShell in the chain") 'Green' }
 else { Say "  no $lnkName made: a shortcut is made through Windows' shell, which this machine does not have" 'Yellow' }
-if ($isDevRoot) { Say '  the play install''s own Thornswood.lnk is left alone' 'DarkGray' }
 if ($isScratch) { Say '  a throwaway build, so the Desktop is left alone entirely' 'DarkGray' }
 
 # A scratch install asks nothing of Explorer either. The comment above promises

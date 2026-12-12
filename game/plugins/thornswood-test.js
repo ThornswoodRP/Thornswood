@@ -160,6 +160,7 @@ let faceAsked = '';        // what a face step wants stood before
 let faceRef = '';          // the reference it names, "<id>:<plugin>", for a driver or a seat
 let faceOther = false;     // "other": pass over what an earlier face step stood before
 let faceOut = 0, faceSide = 1; // a ref face step's distance and side (#7480)
+let faceStay = false, faceUp = 0; // a ref face step that only turns, and how high above the reference it looks (#7480)
 const facedIds = [];       // every reference a face step has stood before, by form id
 let faceDone = null;       // { ok, note } once the update has done it
 let faceTry = null;        // the bed and the spots beside it still to try
@@ -433,6 +434,30 @@ function faceNamedRef(desc, out, side) {
   pc.setAngle(0, 0, Math.atan2(bx - sx, by - sy) * 180 / Math.PI);
   return { ok: true, note: 'before ' + refName(ref) + ', ' + d + ' units ' + (k > 0 ? 'in front' : 'behind') + ', it was ' + was + ' units off' };
 }
+// Turn the character where it stands to look at the reference the step names,
+// "up" units above its own spot, without moving it (#7480). A move of the
+// character to the Helgen gate on 6 Dec did not land, and a picture of the
+// gate is what is missing: the game holds the gate whole, and no shot has yet
+// had it in view. Papyrus angles are degrees: heading 0 north (+y), turning
+// clockwise, and a positive pitch looks down.
+function turnToRef(desc, up) {
+  const pc = sp.Game.getPlayer();
+  if (!pc || !pc.getParentCell()) { return { ok: false, note: 'not in a cell' }; }
+  const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(String(desc || ''));
+  if (!m) { return { ok: false, note: 'a ref step names its reference as <id>:<plugin>, not ' + JSON.stringify(desc) }; }
+  const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
+  const ref = form ? sp.ObjectReference.from(form) : null;
+  if (!ref) { return { ok: false, note: 'no reference ' + desc + ' in this load order' }; }
+  const wsOf = function (r) { const w = r.getWorldSpace(); return w ? w.getFormID() >>> 0 : 0; };
+  if (!wsOf(ref) || wsOf(ref) !== wsOf(pc)) { return { ok: false, note: refName(ref) + ' is not in the world space the character is in' }; }
+  const sx = pc.getPositionX(), sy = pc.getPositionY(), eye = pc.getPositionZ() + EYE_HEIGHT;
+  const bx = ref.getPositionX(), by = ref.getPositionY(), bz = ref.getPositionZ() + (Number(up) || 0);
+  const flat = Math.hypot(bx - sx, by - sy);
+  const heading = Math.atan2(bx - sx, by - sy) * 180 / Math.PI;
+  const pitch = Math.atan2(eye - bz, flat) * 180 / Math.PI;
+  pc.setAngle(pitch, 0, heading);
+  return { ok: true, note: 'turned to ' + refName(ref) + ', ' + Math.round(flat) + ' units off, heading ' + Math.round((heading + 360) % 360) + ', pitch ' + Math.round(pitch) };
+}
 // What the game holds for each reference a refs step names (#7480): whether
 // it is disabled, its open state (a door's: 0 none, 1 open, 2 opening, 3
 // closed, 4 closing), whether its 3D is loaded, deleted, locked, its base,
@@ -640,7 +665,7 @@ sp.on('update', function () {
   if (faceAsked && !faceDone) {
     try {
       if (faceAsked === 'driver') { faceDone = faceDriver(faceRef); }
-      else if (faceAsked === 'ref') { faceDone = faceNamedRef(faceRef, faceOut, faceSide); }
+      else if (faceAsked === 'ref') { faceDone = faceStay ? turnToRef(faceRef, faceUp) : faceNamedRef(faceRef, faceOut, faceSide); }
       else { faceDone = faceTry ? faceStep() : faceStart(faceAsked); }
     } catch (e) { faceTry = null; faceDone = { ok: false, note: 'facing threw: ' + e }; }
   }
@@ -1258,6 +1283,7 @@ sp.on('tick', function () {
       if (!faceAsked) {
         faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null;
         faceOut = Number(s.out) || 0; faceSide = Number(s.side) || 1;
+        faceStay = s.stay === true; faceUp = Number(s.up) || 0;
         faceForms = Array.isArray(s.forms) ? s.forms.map(String) : [];
         if (faceAsked === 'crop') { facedCrop = 0; }
         return;

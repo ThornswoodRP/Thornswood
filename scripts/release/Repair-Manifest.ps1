@@ -81,13 +81,7 @@ function Die($m) { Write-Host ''; Write-Host "STOP. $m" -ForegroundColor Red; if
 #
 # The install Where.ps1 finds (#3003), the one Publish-Update.ps1 asks for, so
 # the applied.txt settled below is the one the launcher on this machine reads.
-# C:\Thornswood on most machines, or Thornswood on another drive when the
-# launcher is there. Until it looked there it was always C:, so on that
-# machine the repair wrote nothing, the dead pack ids were never marked as
-# seen, and the launcher kept the update card up until the repaired feed came
-# back down. The dev build is the install plus -DevBuild, where the main
-# launcher's Settings page installs it (DevBuild.cs), which Where.ps1
-# InstallDev answers. -AppliedFile still wins.
+# Where.ps1 Install answers for both channels. -AppliedFile still wins.
 
 . (Join-Path $Here 'Feed-Rules.ps1')
 
@@ -173,7 +167,7 @@ foreach ($why in @($split.Drop | ForEach-Object { $_.Why } | Sort-Object -Unique
 # would keep the update card up until the repaired file comes back down.
 $applied = $AppliedFile
 if (-not $applied) {
-    $root = [string](& (Join-Path $Here 'Where.ps1') $(if ($Channel -eq 'dev') { 'InstallDev' } else { 'Install' }))
+    $root = [string](& (Join-Path $Here 'Where.ps1') Install)
     $applied = Join-Path $root 'Profile\applied.txt'
 }
 if ($DryRun) {

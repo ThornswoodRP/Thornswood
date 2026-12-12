@@ -142,9 +142,9 @@ unless it says a pool thread.
 | 10 | `Shell.cs:406 OpenForUninstall` | Only when Windows sent `-uninstall`, which is what Uninstall under Installed apps runs. `ShellUninstall.cs:51 OpenForUninstall()` stops the two second timer before it has ticked, stands down the game folder check, opens on Settings with the Uninstall button in view, and runs the message loop itself. Run returns from here, so no row below this one happens: no update check, no server scan, no client repair, no voice, and the Installed apps entry is not written again. |
 | 11 | `Shell.cs:408 RefreshDiscord` | The Discord card, then `Shell.cs:411 PullDiscordAvatarIfNeeded` and `Shell.cs:412 ShowPage`, which opens on Play. |
 | 12 | `Shell.cs:417 Register.Ensure` | Writes this install's entry under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall` (`Register.cs:78 Ensure()`). |
-| 13 | `Shell.cs:430 Discord.SendPendingLogs` | Pool thread. A session that ended without sending its logs (`Profile\logs-pending.txt` still there) sends them now, before a new game start truncates them. |
+| 13 | `Discord.UseConfig` | Sets the configuration for the readiness checks in the session report. |
 | 14 | `Shell.cs:436 AutoJoin.Ensure` | Makes `Game\Data\Platform\Plugins\skymp5-client-settings.txt` when there is none (`AutoJoin.cs:52 Ensure()`). |
-| 15 | `Shell.cs:445 Checks.GameRunning` | A game still running from before the launcher was restarted is taken over: `Shell.cs:455 Hold.Take` holds our files again and nothing is pulled apart under it. Otherwise `Shell.cs:460 Swap.Restore` takes off any redirect a crash left and `Shell.cs:461 Keep.TakeNote` deletes a stale session note. |
+| 15 | `Checks.GameStillRunning` | A running game keeps its original session ID and start marker. If the game already ended, `Discord.CapturePendingLogs` captures the old files before Play can truncate them. The upload runs in the background. |
 | 16 | `Shell.cs:463 Leaks.Clean` | Deletes the one sign in file a 16 Sep installer shipped, matched by hash, and, in Thornswood's own folder only, each mod menu setting, window layout and note of the machine that ships that the dev records of 28 and 29 Sep handed out, while it is still the bytes they handed out (#1252). A pool thread runs `OwnGame.CleanSteamCopy`, which once the folder is made takes Thornswood's files out of the Steam copy, once, and removes a leftover `Profile\Payload`. Then `Shell.cs:472 ThornIni.Ensure` writes `Game\Data\SKSE\Plugins\Thornswood.ini` from the template if it is missing. Before the folder exists and when no downgrade is needed (`SteamUpdates.LooksAtStart`), `Shell.cs:474 HoldSteamUpdatesOnStart` logs Steam's Updates setting for the Steam copy of Skyrim and sets it when it does not hold the version (see SteamUpdates below). |
 | 17 | `Shell.cs:476 Keep.Unpark` | Puts back plugins a crashed session left parked. Then `Shell.cs:480 Keep.Seed` fills `Profile\Keep` from the records of the files Thornswood wrote for files it has no copy of yet. |
 | 18 | `Shell.cs:489 Display.MatchScreen` | Unless Lock resolution is ticked: the game's resolution follows the screen. |
@@ -1116,10 +1116,10 @@ The first tick that finds no game runs, in order:
 `Shell.cs:2565 Swap.Restore` (Windows' folders back, `swap.json` gone),
 `Shell.cs:2567 Keep.Unpark` (parked plugins home, or into `Profile\Isolated`
 when their launcher has already written a new copy),
-`Shell.cs:2570 Stats.StoppedPlaying`, then on a pool thread
-`Shell.cs:2575 Chars.AddPlaytime` (the character's time, to the site that
-keeps the list), `Shell.cs:2581 Discord.SessionEnd` and `Shell.cs:2588 Discord.SessionLogs`
-(the session's logs up to the site before the next start truncates them),
+`Stats.StoppedPlaying`, `Discord.SessionEndBody` and a background capture
+of that session's log files. Play waits for the capture. On a pool thread,
+`Chars.AddPlaytime` records the character's time, `Discord.SessionEnd`
+records the captured end, and the log upload sends its captured payload,
 `Shell.cs:2618 CrashDump.AfterSession`
 (when a crash log was written this session, a line naming it and the
 snapshot beside it), `Shell.cs:2635 Checks.LastRunFrom` (a

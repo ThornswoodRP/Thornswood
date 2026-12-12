@@ -664,9 +664,8 @@ function worldProduce(actorId, refrId, baseDesc) {
   return NOBODYS_PRODUCE;
 }
 
-/* Shrine -> the ability it grants. These are the Altar*Spell records, which
- * are what the vanilla shrine script adds; the blessing is one ability at a
- * time, so the other eight come off when a new one goes on. */
+/* The altar records are timed self spells. The shrine applies their effects
+ * without adding a learned spell to the character. */
 const SHRINES = {
   'd9883:Skyrim.esm': { spell: 'fb988:Skyrim.esm', who: 'Akatosh' },
   '71854:Skyrim.esm': { spell: 'fb994:Skyrim.esm', who: 'Arkay' },
@@ -678,7 +677,99 @@ const SHRINES = {
   '100780:Skyrim.esm': { spell: 'fb99a:Skyrim.esm', who: 'Talos' },
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
   '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
+  /*
+    THE RAVEN ROCK TEMPLE SHRINES (#8580), Patrick's decision of 10 December:
+    Azura 5% magic resistance, Boethiah 5% one-handed damage, Mephala 5%
+    poison resistance, each for 30 real minutes. They carry no spell. Their
+    original Dragonborn altar scripts are never run (the press is answered
+    here and stops), so Mephala's merchant price blessing never applies and
+    the merchant ledgers keep setting every price. The numbers ride the same
+    effects map as the skill tree (shrineBlessingEffects below), so taking
+    another shrine's blessing or letting this one run out takes them off.
+    OneHandedPowerMod is the engine's name for the value Fortify One-handed
+    raises, "one-handed weapons do X% more damage".
+  */
+  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000 },
+  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000 },
+  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000 },
 };
+
+const SHRINE_SPELLS = new Set(Object.values(SHRINES)
+  .filter(shrine => shrine.spell).map(shrine => shrine.spell.toLowerCase()));
+const SHRINE_BLESSING_PROPERTY = 'thornswoodShrineBlessing';
+const SHRINE_BLESSING_MS = 8 * 60 * 60 * 1000;
+
+function isShrineSpell(desc) {
+  return SHRINE_SPELLS.has(String(desc).toLowerCase());
+}
+
+/** The shrine whose numbers a stored blessing carries, or null. */
+function effectShrineOf(blessing) {
+  if (!blessing || typeof blessing.shrine !== 'string') return null;
+  const shrine = SHRINES[blessing.shrine];
+  return shrine && shrine.effects ? shrine : null;
+}
+
+/** What an active Raven Rock blessing adds to the effects map; {} otherwise. */
+function shrineBlessingEffects(actorId) {
+  let blessing = null;
+  try { blessing = mp.get(actorId, SHRINE_BLESSING_PROPERTY); } catch (e) { return {}; }
+  const shrine = effectShrineOf(blessing);
+  if (!shrine || !(blessing.until > Date.now())) return {};
+  return Object.assign({}, shrine.effects);
+}
+
+/** Redraws the character's effects map the moment a timed blessing ends. */
+function redrawShrineBlessingAt(actorId, until) {
+  const wait = until - Date.now();
+  if (!(wait > 0)) return;
+  setTimeout(function () {
+    const ch = globalThis.__thornswoodCharacter;
+    if (!ch || !ch.writeState || !ch.stateOf) return;
+    try { ch.writeState(actorId, ch.stateOf(actorId), true); }
+    catch (e) { log('shrine: could not take an ended blessing off', actorId, '-', e); }
+  }, wait + 50);
+}
+
+function restoreShrineBlessing(actorId) {
+  const blessing = mp.get(actorId, SHRINE_BLESSING_PROPERTY);
+  const known = blessing && (isShrineSpell(blessing.spell) || effectShrineOf(blessing));
+  if (!known || !(blessing.until > Date.now())) {
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, { spell: '', until: 0 });
+    return;
+  }
+  if (effectShrineOf(blessing)) redrawShrineBlessingAt(actorId, blessing.until);
+}
+
+function updateShrineBlessing(ctx, formOf) {
+  const v = ctx.value;
+  const state = ctx.state;
+  const player = ctx.sp.Game.getPlayer();
+  if (!v || !state || !player) return;
+  const character = ctx.getMyFormIdInServerFormat();
+  if (!character) return;
+  const spellDesc = v.until > Date.now() ? v.spell : '';
+  const old = state.shrineBlessing;
+  if (old && old.character === character && old.model === ctx._model &&
+      old.until === v.until && old.spell === spellDesc) return;
+
+  const spell = spellDesc ? ctx.sp.Spell.from(formOf(ctx.sp, spellDesc)) : null;
+  if (spellDesc && !spell) return;
+  if (old && old.spell) {
+    const previous = ctx.sp.Spell.from(formOf(ctx.sp, old.spell));
+    if (previous) player.dispelSpell(previous);
+  }
+  if (spell) player.doCombatSpellApply(spell, player);
+  state.shrineBlessing = { character, model: ctx._model, spell: spellDesc, until: v.until };
+}
+
+try {
+  mp.makeProperty(SHRINE_BLESSING_PROPERTY, {
+    isVisibleByOwner: true, isVisibleByNeighbors: false,
+    updateOwner: '(' + updateShrineBlessing.toString() + ')(ctx, ' + clientFormOfDesc() + ');',
+    updateNeighbor: ''
+  });
+} catch (e) { log('shrine: could not register the blessing:', String(e)); }
 
 const HARVEST_COOLDOWN_MS = 600000;   // ten minutes, roughly a vanilla reloot
 
@@ -916,17 +1007,7 @@ function isCrop(baseDesc) {
   return Object.prototype.hasOwnProperty.call(CROPS, baseDesc);
 }
 
-/**
- * Add or remove an ability on somebody's character.
- *
- * This is the one Papyrus call from here that is known to reach a client.
- * Debug.Notification and Message.Show find their actor through the Papyrus
- * stack, which is empty when the call starts in this file, so they do nothing.
- * Actor.AddSpell takes its target from `self` instead: the native records the
- * spell on the server and sends the client a snippet to match, and the list
- * comes back on every spawn as learnedSpells. So a blessing survives logging
- * out, which the vanilla one does not.
- */
+/** Add or remove a learned spell on the server and the owning client. */
 function spellOn(actorId, spellDesc, on) {
   try {
     mp.callPapyrusFunction(
@@ -962,10 +1043,24 @@ function bless(actorId, refrId, baseDesc) {
   if (!shrine) return null;
   // The reach first (#4795): a blessing is taken at the shrine.
   if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
-  for (const d in SHRINES) {
-    if (d === baseDesc) continue;
-    spellOn(actorId, SHRINES[d].spell, false);
+  const until = Date.now() + (shrine.ms || SHRINE_BLESSING_MS);
+  try {
+    // One record, so a new blessing always replaces the old one (#8580).
+    mp.set(actorId, SHRINE_BLESSING_PROPERTY, shrine.effects
+      ? { spell: '', shrine: baseDesc, until: until }
+      : { spell: shrine.spell, until: until });
+  } catch (e) {
+    log('shrine: could not record the blessing for', actorId, '-', e);
+    return 'The shrine of ' + shrine.who + ' does not answer.';
   }
+  // The effects map is redrawn now, to add these numbers or take off the
+  // last shrine's, and again when a timed blessing runs out.
+  const ch = globalThis.__thornswoodCharacter;
+  if (ch && ch.writeState && ch.stateOf) {
+    try { ch.writeState(actorId, ch.stateOf(actorId), true); }
+    catch (e) { log('shrine: could not redraw the blessing for', actorId, '-', e); }
+  }
+  if (shrine.effects) redrawShrineBlessingAt(actorId, until);
   /*
     A SHRINE IN A TEMPLE IS ALSO THE TEMPLE RITE (#1383): it clears ordinary
     disease, sets a break and puts a crooked heal right, and the injury and
@@ -976,9 +1071,6 @@ function bless(actorId, refrId, baseDesc) {
     const hurt = globalThis.__thornswoodHurt;
     rite = (hurt && hurt.rite) ? hurt.rite(actorId) : '';
   } catch (e) { log('injury: the temple rite threw:', e); }
-  if (!spellOn(actorId, shrine.spell, true)) {
-    return 'The shrine of ' + shrine.who + ' does not answer.' + (rite ? ' ' + rite : '');
-  }
   return 'You take the blessing of ' + shrine.who + '.' + (rite ? ' ' + rite : '');
 }
 
@@ -2295,8 +2387,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     catch(error){try {log('Mammoth dressing refused:',String(error));}catch(logError){}}
     return false;
   }
-  if(globalThis.__thornswoodQuestRetrievalRefs && globalThis.__thornswoodQuestRetrievalRefs[refrId]) {
-    if(!casterRefrId)return false;
+  const retrievalBase = globalThis.__thornswoodQuestRetrievalRefs && globalThis.__thornswoodQuestRetrievalRefs[refrId];
+  if (retrievalBase && !casterRefrId) return false;
+  if (retrievalBase === true) {
+    // The quest ledger is an activator with no ordinary storage to open.
     try {
       const quests=globalThis.__thornswoodQuests;
       const text=quests && typeof quests.onActivate==='function' ? quests.onActivate(casterRefrId,refrId) : null;
@@ -2336,8 +2430,9 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   try {
     baseDesc = mp.get(refrId, 'baseDesc');
   } catch (e) {
-    return;
+    return retrievalBase ? false : undefined;
   }
+  if (retrievalBase && (baseDesc !== retrievalBase || !kindIsContainer(baseDesc))) return false;
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
 
@@ -2645,18 +2740,33 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
 
-  const quests = globalThis.__thornswoodQuests;
-  if (quests && quests.onActivate) {
-    try {
-      const questLine = quests.onActivate(casterRefrId, refrId, baseDesc);
+  /*
+    THE IVORY DRAGON CLAW ON THE FOLGUNTHUR LEDGE (#8742). A quest press,
+    so it comes after the spoils block like the rest of the quest presses
+    (test-502-jail-rules.js, K6). The pedestal is no container, so the
+    spoils block has nothing to do with it.
+  */
+  if (refrId === idOf('ff2:Thornswood-Last.esp')) {
+    const quests = globalThis.__thornswoodQuests;
+    const inReach = () => withinResourceReach(casterRefrId, refrId);
+    if (inReach() && quests && typeof quests.takeIvoryClaw === 'function') {
+      say(casterRefrId, quests.takeIvoryClaw(casterRefrId, inReach));
+    }
+    return false;
+  }
+
+  try {
+    const quests = globalThis.__thornswoodQuests;
+    if (quests && quests.onActivate) {
+      const questLine = quests.onActivate(casterRefrId, refrId, baseDesc, !!retrievalBase);
       if (questLine) {
         notify(casterRefrId, questLine);
         say(casterRefrId, questLine);
-        return false;
+        if (!retrievalBase) return false;
       }
-    } catch (e) {
-      log('the quest press threw, so the press goes on:', e);
     }
+  } catch (e) {
+    log('the quest press threw, so the press goes on:', e);
   }
 
   /*
@@ -2690,6 +2800,10 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     // passed over inside touchedBench for anything that is not a bench.
     try { prop.touchedBench(casterRefrId, baseDesc, refrId); } catch (e) { }
   }
+
+  // This is a measured container, with access, loot, and storage clocks
+  // accounted for above. Leave the vanilla container activation to the engine.
+  if (retrievalBase) return;
 
   /*
     WHICH BED THEY JUST PRESSED, for /rest bed (#1392). The bed is the one the
@@ -2915,6 +3029,23 @@ function showsPick(refrId) {
   Benches, ordinary doors, plants and trees already wait by their type.
   The hall's hold doors use activators, so they wait by their base.
 */
+// The first Folgunthur room's lever placements share NorLever01 with other puzzles.
+const FOLGUNTHUR_CATA_LEVERS = ['adba3', '85659', '85658', '85657']
+  .map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
+  .map(form => idOf(form + ':Skyrim.esm'));
+const FOLGUNTHUR_SHAFT_CONTROLS = ['85f8c', '85dd7', '85dd8', '85dd9'].map(form => idOf(form + ':Skyrim.esm'));
+const FOLGUNTHUR_BRIDGE_KEYHOLE = idOf('e6cd3:Skyrim.esm');
+// The two levers that turn the rotating doors beside the shaft (#8594).
+const FOLGUNTHUR_ROTATING_LEVERS = ['85d9f', '85da0'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+// Folgunthur's freestanding claw keyholes: two before the gates of poles in
+// the lower halls, three in the pillar room past the entrance (#8594).
+const FOLGUNTHUR_CLAW_GATES = ['ab7bd', 'ab7ec', 'ad647', 'ad650', 'ad653'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+// The pillar room's two chains and its pull bar.
+const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+// The lever in Geirmund's Hall that opens the hidden way out (#8607).
+const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
+
 (function serverFirstBases() {
   const ids = [];
   const seen = {};
@@ -2928,7 +3059,10 @@ function showsPick(refrId) {
     if (Object.prototype.hasOwnProperty.call(ORES_BY_BASE, veinBase)) { add(veinBase); }
   }
   for (const door of Object.values(CHARGEN.hallDoors || {})) { add(door.base); }
-  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids });
+  add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
+  const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
+    references: FOLGUNTHUR_CATA_LEVERS.concat(
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -2991,7 +3125,9 @@ const PUZZLE_BASES = [
   '66b21:Skyrim.esm', '66b22:Skyrim.esm', '66b23:Skyrim.esm',
   '7122f:Skyrim.esm', '71231:Skyrim.esm', '71233:Skyrim.esm', '977e6:Skyrim.esm',
   // pillars
-  'aa8ce:Skyrim.esm'
+  'aa8ce:Skyrim.esm', 'f13ae:Skyrim.esm',
+  // Geirmund's activator lever owns this base, unlike the general levers.
+  'f13ac:Skyrim.esm'
 ];
 
 /*

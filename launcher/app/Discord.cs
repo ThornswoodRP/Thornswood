@@ -805,10 +805,11 @@ namespace Thornswood
         public static string SessionId { get { return session; } }
 
         /// <summary>A fresh id for one session. Made once, as the game starts.</summary>
-        public static string NewSession()
+        public static string NewSession(DateTime startedUtc)
         {
             session = Guid.NewGuid().ToString("N");
             lock (played) played.Clear();
+            MarkPending(session, startedUtc);
             return session;
         }
 
@@ -845,11 +846,9 @@ namespace Thornswood
         }
 
         /// <summary>The game has just been started. Call it from a pool thread.</summary>
-        public static void SessionStart(int profileId)
+        public static void SessionStart(string id, int profileId)
         {
-            if (session.Length == 0) NewSession();
-            MarkPending(session);
-            Send("start", Site + "/api/play/start", Head(profileId) + "}");
+            Send("start", Site + "/api/play/start", Head(id, profileId) + "}");
         }
 
         /// <summary>
@@ -862,21 +861,50 @@ namespace Thornswood
         /// start can send them before anything wipes them.
         /// </summary>
         static string PendingFile { get { return Path.Combine(Folder, "logs-pending.txt"); } }
+        static readonly object pendingLock = new object();
 
-        static void MarkPending(string id)
+        static void MarkPending(string id, DateTime startedUtc)
         {
             try
             {
-                Directory.CreateDirectory(Folder);
-                WholeFile.WriteText(PendingFile, id);
+                lock (pendingLock)
+                {
+                    Directory.CreateDirectory(Folder);
+                    WholeFile.WriteText(PendingFile, id);
+                    File.SetLastWriteTimeUtc(PendingFile, startedUtc);
+                }
             }
             catch (Exception ex) { Swallow.Note("Discord.MarkPending", ex); }
         }
 
-        static void ClearPending()
+        static void ClearPending(string id)
         {
-            try { if (File.Exists(PendingFile)) File.Delete(PendingFile); }
+            try
+            {
+                lock (pendingLock)
+                {
+                    if (PendingSession(PendingFile) == id) File.Delete(PendingFile);
+                }
+            }
             catch (Exception ex) { Swallow.Note("Discord.ClearPending", ex); }
+        }
+
+        static string PendingSession(string file)
+        {
+            try
+            {
+                if (!File.Exists(file)) return "";
+                string id = (File.ReadAllText(file) ?? "").Trim();
+                return Regex.IsMatch(id, @"^[a-fA-F0-9]{32}$") ? id : "";
+            }
+            catch (Exception ex) { Swallow.Note("Discord.PendingSession", ex); return ""; }
+        }
+
+        // A new launcher has taken over this installation's still-running game.
+        // Keep its original marker and start time until the game actually closes.
+        public static void ResumePendingSession()
+        {
+            session = PendingSession(PendingFile);
         }
 
         /// <summary>
@@ -890,48 +918,40 @@ namespace Thornswood
         ///
         /// Call it from a pool thread.
         /// </summary>
-        public static void SendPendingLogs()
+        public static Action CapturePendingLogs()
         {
             try
             {
-                if (!Linked) return;
-                string id = "";
-                try { if (File.Exists(PendingFile)) id = (File.ReadAllText(PendingFile) ?? "").Trim(); }
-                catch { return; }
-                if (id.Length < 8) { ClearPending(); return; }
-
-                string was = session;
-                session = id;
-                try
-                {
-                    Note("The last session ended without sending its logs. Sending them now.");
-                    SessionLogs();
-                }
-                finally { session = was; }
+                if (!Linked) return null;
+                string id = PendingSession(PendingFile);
+                if (id.Length == 0) return null;
+                Note("The last session ended without sending its logs. Sending them now.");
+                return CaptureSessionLogs(id);
             }
-            catch (Exception ex) { Swallow.Note("Discord.SendPendingLogs", ex); }
+            catch (Exception ex) { Swallow.Note("Discord.CapturePendingLogs", ex); return null; }
         }
 
         /// <summary>
         /// The game has closed. minutes is how long it ran; why is "quit" when
         /// the person closed it and "update" when the launcher closed it for a
-        /// release. Call it from a pool thread.
+        /// release. Make the body before either the session or characters change.
         /// </summary>
-        public static void SessionEnd(int profileId, double minutes, string why)
+        public static string SessionEndBody(int profileId, double minutes, string why)
         {
-            // A launcher that took a running session over, or one that was
-            // itself replaced mid session, has no id of its own. It makes one
-            // and sends the end alone; the site records that as a session whose
-            // start was never seen, which is the truth of it. The characters
-            // it saw picked stay on the list.
+            // With no saved ID, record the end on its own, including any
+            // characters this launcher saw.
             if (session.Length == 0) session = Guid.NewGuid().ToString("N");
             double m = minutes;
             if (m < 0 || m > 60 * 24 * 7 || double.IsNaN(m)) m = 0;
             string reason = why == "update" ? "update" : "quit";
-            Send("end", Site + "/api/play/end",
-                 Head(profileId) + PlayedJson() +
-                 ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
-                 ",\"why\":\"" + reason + "\"}");
+            return Head(session, profileId) + PlayedJson() +
+                   ",\"minutes\":" + m.ToString("F1", CultureInfo.InvariantCulture) +
+                   ",\"why\":\"" + reason + "\"}";
+        }
+
+        public static void SessionEnd(string body)
+        {
+            Send("end", Site + "/api/play/end", body);
         }
 
         /// <summary>
@@ -953,14 +973,14 @@ namespace Thornswood
         /// by file on the privacy page (site\data\site\privacy.md, "The logs
         /// sent when a session ends"), and tests\test-session-logs.js fails
         /// when this list names a file that page does not (#3627). Every file
-        /// and every line of the scan goes through Scrub first. Called from a
-        /// pool thread, after SessionEnd so the row it attaches to exists.
+        /// and every line of the scan goes through Scrub first. Capture on a
+        /// pool thread before the next game starts and send after SessionEnd.
         /// </summary>
-        public static void SessionLogs()
+        public static Action CaptureSessionLogs(string id)
         {
             try
             {
-                if (!Linked || session.Length == 0) return;
+                if (!Linked || id.Length == 0) return null;
 
                 // Name, then where it is. The names are the ones the site
                 // accepts; anything else it drops on the floor.
@@ -976,7 +996,7 @@ namespace Thornswood
                     // everyday logs before it loses this one. Sent with a
                     // first line naming it, its size and the snapshot beside
                     // it, so an empty one still arrives (CrashLogText, #2319).
-                    new string[] { "crash.log",                  CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, session)) },
+                    new string[] { "crash.log",                  CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, id)) },
                     new string[] { "thornswood-front.log",       Path.Combine(plat, "thornswood-front.log") },
                     new string[] { "thornswood-voice.log",       Path.Combine(plat, "thornswood-voice.log") },
                     new string[] { "thornswood-emotes.log",      Path.Combine(plat, "thornswood-emotes.log") },
@@ -1001,23 +1021,39 @@ namespace Thornswood
                 // The crash's snapshot is tied to this session here, the one
                 // moment both are known, so a looked-at mark on the sessions
                 // page can reach it (#2319, CrashDump.Remember).
-                CrashDump.Remember(want[1][1], session);
+                CrashDump.Remember(want[1][1], id);
 
+                string ticket = Ticket;
+                var logs = new List<string>();
+                for (int i = 0; i < want.Length; i++)
+                {
+                    string text = Scrub(want[i][0] == "crash.log" ? CrashLogText(want[i][1]) : ReadLogTail(want[i][1]));
+                    if (text.Length > 0) logs.Add("\"" + Escape(want[i][0]) + "\":\"" + Escape(text) + "\"");
+                }
+                if (logs.Count == 0) return null;
+                return () => SendSessionLogs(id, ticket, logs);
+            }
+            catch (Exception ex)
+            {
+                Note("Could not collect this session's logs: " + Failure.Say("Discord, collecting the session's logs", ex, "thornswood.net"));
+                return null;
+            }
+        }
+
+        static void SendSessionLogs(string id, string ticket, List<string> logs)
+        {
+            try
+            {
                 var sb = new StringBuilder();
-                sb.Append("{\"ticket\":\"").Append(Escape(Ticket)).Append("\"");
-                sb.Append(",\"session\":\"").Append(Escape(session)).Append("\"");
+                sb.Append("{\"ticket\":\"").Append(Escape(ticket)).Append("\"");
+                sb.Append(",\"session\":\"").Append(Escape(id)).Append("\"");
                 sb.Append(",\"issues\":").Append(IssuesJson());
                 sb.Append(",\"checks\":").Append(ChecksJson());
                 sb.Append(",\"logs\":{");
                 int n = 0;
-                for (int i = 0; i < want.Length; i++)
+                foreach (string one in logs)
                 {
-                    string text = Scrub(want[i][0] == "crash.log" ? CrashLogText(want[i][1]) : ReadLogTail(want[i][1]));
-                    if (text.Length == 0) continue;
-                    string one = "\"" + Escape(want[i][0]) + "\":\"" + Escape(text) + "\"";
-                    // Past what the site reads it drops the connection, and
-                    // every log in the body with it. The one that would tip it
-                    // over is left out instead, so the rest still arrive.
+                    // Keep the other logs when this one would exceed the upload limit.
                     if (sb.Length + one.Length + 3 > LogBodyMax) continue;
                     if (n > 0) sb.Append(",");
                     sb.Append(one);
@@ -1034,9 +1070,9 @@ namespace Thornswood
                 // 404 means the site has no row for it and never will, so the
                 // marker goes too rather than being retried at every start for
                 // ever. Anything else is worth trying again next time.
-                if (code == 200) { ClearPending(); Note("Sent " + n + " log(s) from this session to thornswood.net."); return; }
-                if (code == 409) { ClearPending(); Note("This session's logs were already sent; the site kept the first set."); return; }
-                if (code == 404) { ClearPending(); Note("The site has no record of that session, so its logs were not kept."); return; }
+                if (code == 200) { ClearPending(id); Note("Sent " + n + " log(s) from this session to thornswood.net."); return; }
+                if (code == 409) { ClearPending(id); Note("This session's logs were already sent; the site kept the first set."); return; }
+                if (code == 404) { ClearPending(id); Note("The site has no record of that session, so its logs were not kept."); return; }
                 Note("Could not send this session's logs: " +
                      (code == 0 ? "the site could not be reached" : "it answered " + code) +
                      ". They will be sent at the next start.");
@@ -1140,6 +1176,11 @@ namespace Thornswood
         const int LogTailBytes = 192 * 1024;
         static string ReadLogTail(string path)
         {
+            return ReadLogEnds(path, 0);
+        }
+
+        static string ReadLogEnds(string path, int keepHeadBytes)
+        {
             try
             {
                 if (!File.Exists(path)) return "";
@@ -1148,7 +1189,17 @@ namespace Thornswood
                 {
                     long len = fs.Length;
                     if (len == 0) return "";
-                    int take = (int)Math.Min(len, LogTailBytes);
+                    bool split = len > LogTailBytes && keepHeadBytes > 0;
+                    string head = "";
+                    if (split)
+                    {
+                        var start = new byte[keepHeadBytes];
+                        int read = fs.Read(start, 0, start.Length);
+                        head = Encoding.UTF8.GetString(start, 0, read);
+                        int nl = head.LastIndexOf('\n');
+                        if (nl >= 0) head = head.Substring(0, nl + 1);
+                    }
+                    int take = (int)Math.Min(len, split ? LogTailBytes - keepHeadBytes : LogTailBytes);
                     fs.Seek(len - take, SeekOrigin.Begin);
                     var buf = new byte[take];
                     int got = fs.Read(buf, 0, take);
@@ -1160,7 +1211,7 @@ namespace Thornswood
                         int nl = s.IndexOf('\n');
                         if (nl >= 0 && nl + 1 < s.Length) s = s.Substring(nl + 1);
                     }
-                    return s;
+                    return split ? head + "\n... middle of crash log omitted ...\n" + s : s;
                 }
             }
             catch { return ""; }
@@ -1227,7 +1278,9 @@ namespace Thornswood
         /// <summary>
         /// This session's crash log as it is sent: a first line from the
         /// launcher naming the log, its size and the full crash snapshot
-        /// beside it, then the log's tail. "" when there is no crash log.
+        /// beside it, then the log. Oversized reports keep the exception and
+        /// first stack frames at the beginning as well as the tail.
+        /// "" when there is no crash log.
         ///
         /// WHY THE FIRST LINE (#2319). A crash that hangs inside the crash
         /// handler leaves Crash Logger's log empty: the game's own logs stop
@@ -1254,8 +1307,7 @@ namespace Thornswood
             }
             catch (Exception ex) { Swallow.Note("Discord.CrashLogText", ex); }
             string head = CrashLogHead(Path.GetFileName(path), bytes, dump == null ? "" : Path.GetFileName(dump), dumpBytes);
-            string tail = bytes > 0 ? ReadLogTail(path) : "";
-            return head + "\n" + tail;
+            return head + "\n" + (bytes > 0 ? ReadLogEnds(path, 32 * 1024) : "");
         }
 
         /// <summary>
@@ -1346,10 +1398,10 @@ namespace Thornswood
         }
 
         /// <summary>Everything both ends send, without the closing brace.</summary>
-        static string Head(int profileId)
+        static string Head(string id, int profileId)
         {
             return "{\"ticket\":\"" + Escape(Ticket) + "\"" +
-                   ",\"session\":\"" + Escape(session) + "\"" +
+                   ",\"session\":\"" + Escape(id) + "\"" +
                    (profileId > 0 ? ",\"profileId\":" + profileId : "") +
                    ",\"channel\":\"" + Escape(string.IsNullOrEmpty(Channel) ? "main" : Channel) + "\"" +
                    ",\"version\":\"" + Escape(Updater.Version) + "\"";

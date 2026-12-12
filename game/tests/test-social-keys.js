@@ -123,6 +123,7 @@ function rig(opts) {
     // Hand over the letter (#1595) answers only Activate on somebody you
     // carry a letter for; test-1595-deliver.js has what it does.
     'function deliverPress() { return false; }\n' +
+    'function robPress() { return false; }\n' +
     'function returnFromHallWalk() { return false; }\n' +
     'function boxPress() { return false; }\n' +
     'function boardPress() { return false; }\n' +
@@ -242,5 +243,53 @@ if (keys !== null && menus !== null) {
 }
 
 console.log('');
+// Native response controls operate on the ID reported by the visible HUD.
+{
+  const begin = "  sp.on('buttonEvent', guard('request answer keys', (e) => {";
+  const bind = between(begin, SHUT);
+  const received = [];
+  const id = 'a'.repeat(32);
+  const shown = { id, ready: true, focused: false, visible: true, claimed: false, manual: false, menu: '', conflict: '' };
+  let press;
+  if (bind) {
+    const sp = {
+      on(event, fn) { press = fn; },
+      browser: { isFocused: () => shown.focused, isVisible: () => shown.visible }
+    };
+    const T = {
+      get ready() { return shown.ready; },
+      js(code) {
+        new Function('window', code)({ thornswoodParty: { answerPrompt(verb, id) { received.push([verb, id]); } } });
+      }
+    };
+    const load = new Function('sp', 'T', 'guard', 'anyClaim', 'busyMenuOpenNow', 'keyRefusal',
+      keyPrelude('') + "let shownPartyRequest = '', manualFocusSince = 0;\n" + bind + SHUT +
+      'return (id, manual) => { shownPartyRequest = id; manualFocusSince = manual; };');
+    const report = load(sp, T, (_, f) => f, () => shown.claimed, () => shown.menu, () => shown.conflict);
+    const hit = (code, settings = {}) => {
+      report(shown.id, shown.manual);
+      press(Object.assign({ code, device: 0, isDown: true, isUp: false }, settings));
+    };
+    hit(KEY.ACCEPT_REQUEST_KEY);
+    shown.id = 'b'.repeat(32);
+    hit(KEY.REFUSE_REQUEST_KEY);
+    yes('native Page up and Page down send the exact displayed IDs without browser focus',
+        JSON.stringify(received) === JSON.stringify([['yes', id], ['no', shown.id]]));
+    received.length = 0;
+    hit(KEY.ACCEPT_REQUEST_KEY, { isHeld: true });
+    hit(KEY.REFUSE_REQUEST_KEY, { isRepeating: true });
+    hit(KEY.ACCEPT_REQUEST_KEY, { isUp: true });
+    hit(KEY.ACCEPT_REQUEST_KEY, { device: 2 });
+    hit(P);
+    yes('repeat, release, gamepad and unrelated events cannot send an answer', received.length === 0);
+    for (const [key, blocked] of Object.entries({ ready: false, visible: false, focused: true, claimed: true,
+      manual: true, menu: 'InventoryMenu', conflict: 'mapped in Skyrim', id: '' })) {
+      const previous = shown[key]; shown[key] = blocked; hit(KEY.ACCEPT_REQUEST_KEY); shown[key] = previous;
+      yes('native answer stays idle while ' + key + ' is blocked', received.length === 0);
+    }
+  }
+  yes('the real plugin installs a native button event for request answers', typeof press === 'function');
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

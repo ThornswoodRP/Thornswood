@@ -244,21 +244,43 @@ namespace Thornswood
 
             // Turned off and not installed at all look identical in a plugin
             // list and need completely different answers, so they are told
-            // apart by looking in Data rather than guessed at.
+            // apart by looking in Data rather than guessed at. Missing files
+            // (whether in the live list or not) are collected first so Vortex's
+            // deployment record is read once to tell which ones Fix can put
+            // back from Vortex and which ones Vortex itself has to deploy.
             string dataDir = Path.Combine(Paths.Game, "Data");
+            var missingOnDisk = new List<string>();
+            foreach (string p in want)
+            {
+                bool onDisk = true;
+                try { onDisk = File.Exists(Path.Combine(dataDir, p)); }
+                catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is on disk", ex); }
+                if (!onDisk) missingOnDisk.Add(p);
+            }
+            HashSet<string> restorable = OwnGame.RestorablePlugins(cfg, missingOnDisk);
+            var missingSet = new HashSet<string>(missingOnDisk, StringComparer.OrdinalIgnoreCase);
+
             foreach (string p in want)
             {
                 if (haveSet.Contains(p)) continue;
                 if (NotMadeYet(p, issues)) continue;
-                bool onDisk = true;
-                try { onDisk = File.Exists(Path.Combine(dataDir, p)); } catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is on disk", ex); }
+                bool onDisk = !missingSet.Contains(p);
+                string fixDoes = null;
+                if (onDisk)
+                    fixDoes = "Fix switches it on from this build's plugin list.";
+                else if (restorable.Contains(p))
+                    fixDoes = "Fix brings it from Vortex's copy.";
+                else if (ServedByServer(cfg, p))
+                    fixDoes = "Fix puts in the release's copy.";
                 Issue off = onDisk
-                    ? Issue.Of(IssueKind.Plugins, p + " is turned off.", "Fix switches it on from this build's plugin list.", Retry, true)
+                    ? Issue.Of(IssueKind.Plugins, p + " is turned off.", fixDoes, Retry, true)
                     // Not in the list and not on disk: Vortex never put it on
                     // this machine, or the Thornswood profile is not the one
-                    // Vortex has on. Fix brings it from Vortex's own copy when
-                    // Vortex has one (OwnGame.RestoreMissingPlugins).
-                    : Issue.Of(IssueKind.Plugins, p + " is not installed.", "Fix brings it from Vortex's copy when Vortex has one.", VortexDeploys, true);
+                    // Vortex has on. Only Fixable when Vortex has a copy to
+                    // bring back or the server serves it; otherwise Scan tells
+                    // the person to deploy in Vortex instead of offering a Fix
+                    // that cannot put it back.
+                    : Issue.Of(IssueKind.Plugins, p + " is not installed.", fixDoes, VortexDeploys, true);
                 off.Absent = !onDisk;
                 // Not on disk either way, so the Mods card counts it with the
                 // rest and names it (Checks.ModsRow). The file check below
@@ -267,6 +289,28 @@ namespace Thornswood
                 off.FileMissing = !onDisk;
                 off.Plugin = p;
                 issues.Add(off);
+            }
+
+            // A plugin the list references but that is not actually on disk.
+            // Checked before the positional order pass: a missing file shifts
+            // every plugin after it in GameOrder/LightOrder, so one problem
+            // reads as one problem instead of also reporting a bogus light or
+            // full order mismatch. Only the ones the live list does name: one
+            // it does not was said above (#4727).
+            foreach (string p in want)
+            {
+                if (!haveSet.Contains(p) || !missingSet.Contains(p)) continue;
+                if (NotMadeYet(p, issues)) continue;
+                string fixDoes = restorable.Contains(p)
+                    ? "Fix puts it back from Vortex's copy."
+                    : ServedByServer(cfg, p)
+                        ? "Fix puts in the release's copy."
+                        : null;
+                var gone = Issue.Of(IssueKind.Plugins, p + " is in the list but the file is not in Data.",
+                                    fixDoes, VortexDeploys, true);
+                gone.FileMissing = true;
+                gone.Plugin = p;
+                issues.Add(gone);
             }
 
             // An Anniversary owner's Creation Club plugins that take no place in
@@ -414,32 +458,6 @@ namespace Thornswood
                         : "so every plugin after it is out of place and the game shows LOAD ORDER ERROR."),
                     "Fix moves it aside into Thornswood's Isolated folder and nothing is deleted.",
                     "Close Skyrim, then press Fix again: a file the game has open cannot be moved.", true));
-            }
-
-            // A plugin the list references but that is not actually on disk.
-            // One per expected plugin, flagged FileMissing so the card can count
-            // them: when it is most of the list, Vortex has not deployed the
-            // collection, and the card says that once instead of once per plugin.
-            // Only the ones the live list does name: one it does not was said
-            // above, as not installed or turned off, and until #4727 it was
-            // said again here as in the list, so Play counted it twice.
-            string data = Path.Combine(Paths.Game, "Data");
-            foreach (string p in want)
-            {
-                if (!haveSet.Contains(p)) continue;
-                try
-                {
-                    if (!File.Exists(Path.Combine(data, p)))
-                    {
-                        if (NotMadeYet(p, issues)) continue;
-                        var gone = Issue.Of(IssueKind.Plugins, p + " is in the list but the file is not in Data.",
-                                            "Fix puts it back from Vortex's copy, or fetches the server's when it is ours.", VortexDeploys, true);
-                        gone.FileMissing = true;
-                        gone.Plugin = p;
-                        issues.Add(gone);
-                    }
-                }
-                catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is missing from Data", ex); }
             }
 
             // Personal mods that carry a plugin will be refused.

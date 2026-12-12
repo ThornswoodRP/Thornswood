@@ -176,6 +176,7 @@ function constLine(src, name) {
       firstNumber.color.slice(0, 3).every(value => value > 0.5 && value < 1));
   const nearSize = firstNumber.size;
   const nearGap = firstNumber.y - 150;
+  yes('at the near size the number sits 26 px below the name, clear of a g or y (#8639)', nearGap === 26);
   sizes.set(6, 0.375);
   frame();
   yes('the number follows the parent size and stays closer below the shrinking name',

@@ -55,7 +55,7 @@ namespace Thornswood
     /// </summary>
     sealed class InstallWindow : Window
     {
-        const string Title_ = "Thornswood Setup";
+        const string Title_ = InstallPlace.SetupName;
 
         readonly TaskCompletionSource<string> done = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -879,7 +879,7 @@ namespace Thornswood
         {
             if (!installing) return;
             Ask.Tell("Thornswood is being installed and cannot be stopped part way, because that would leave it " +
-                     "half moved. The launcher opens by itself when it is done.", Title_, Ask.Icon.Info);
+                     $"half moved. {InstallPlace.LauncherName} opens by itself when it is done.", Title_, Ask.Icon.Info);
             e.Cancel = true;
         }
 
@@ -1023,7 +1023,7 @@ namespace Thornswood
                 // stop never writes over what staff were asked for (#4746).
                 lock (logLock) logFile = InstallLog.Open(profile);
                 written = true;
-                Log("Thornswood Setup, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+                Log($"{InstallPlace.SetupName}, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
                 Log("Install to " + choice.Root + (choice.MakeOwnGame ? ", Thornswood's own Skyrim folder on" : "") +
                     (choice.VortexGame.Length > 0 ? ", Vortex's folder " + choice.VortexGame : "") + ", from " + choice.Package);
 
@@ -1097,7 +1097,7 @@ namespace Thornswood
             bar.IsIndeterminate = false;
             bar.Value = 1000;
             txtLog.IsVisible = true;
-            txtBody.Text = "Installed. Read the next steps below, then press Close to open Thornswood.";
+            txtBody.Text = $"Installed. Read the next steps below, then press Close to open {InstallPlace.LauncherName}.";
             txtStat.Text = "";
             btnClose.IsEnabled = true;
             btnClose.Content = "Close";

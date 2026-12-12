@@ -107,6 +107,7 @@ namespace Thornswood
             // two and a half seconds of nothing drawing otherwise. A throw
             // here is the settings file or the list refusing to be written,
             // and the game is not started on either.
+            await sessionLogCapture;
             string saveNote = null;
             try
             {

@@ -19,6 +19,7 @@
        The sixty guild traders show their trade the same way: in each of the
        ten holds one Smith, Woodworker, Tailor, Enchanter, Cook and Alchemist,
        each named by the server for the roster's role.
+       Passenger transport workers and guild traders survive lethal damage.
     C  Home: a camp bandit's home is its catalogue place, inside its leash.
        A wild horse killed away from home lies its place's return time,
        then stands up at home, the same identity, server-owned, and with no
@@ -121,6 +122,26 @@ yes('B1 nine Coach Drivers, sixteen Ferry Operators and two Ship Captains, each 
 const guild = guildTitles();
 yes('B2 the sixty guild traders each show their trade, ten of each across the ten holds (' + JSON.stringify(guild) + ')',
     everyHoldHasEachTrade(guild));
+const protectedWorkers = PLACED.filter(row => row[6] === 'transport').map(row => w.idOf(row[0]))
+  .concat(ROSTER.map(row => w.idOf(row.reference)));
+for (const worker of protectedWorkers) {
+  w.hurtBy(worker, 1, BRENNA);
+}
+const healthBeforeLethal = protectedWorkers.map(worker => w.row(worker).percentages.health);
+yes('B3 coach drivers, ferry operators and guild traders still take ordinary damage',
+    healthBeforeLethal.every(health => health > 0 && health < 1));
+for (const worker of protectedWorkers) {
+  w.hurtBy(worker, 1000, BRENNA);
+  w.hurtBy(worker, 1000, 0);
+}
+yes('B4 every passenger operator and guild trader survives lethal damage with or without an attacker',
+    protectedWorkers.every((worker, i) => !w.row(worker).isDead &&
+      w.row(worker).percentages.health === healthBeforeLethal[i]));
+const COACH = w.idOf(COACH_ROW[0]);
+w.row(COACH).percentages.health = 0;
+w.hurtBy(COACH, 1000, BRENNA);
+yes('B5 a coach without a positive prior health value is kept alive with positive health',
+    !w.row(COACH).isDead && w.health(COACH) > 0);
 
 // ---------------------------------------------------------------- C. home --
 const BANDIT = w.idOf(BANDIT_ROW[0]);
@@ -157,6 +178,8 @@ yes('E2 the bandit owned at home again', owned(BANDIT) && sameSpot((w.box().__th
 yes('E3 and the coach driver still titled', w.row(w.idOf(COACH_ROW[0])).displayName === 'Coach Driver');
 const guildAgain = guildTitles();
 yes('E4 and every guild trader still shows their trade (' + JSON.stringify(guildAgain) + ')', everyHoldHasEachTrade(guildAgain));
+w.hurtBy(w.idOf(COACH_ROW[0]), 1000, w.idOf(BANDIT_ROW[0]));
+yes('E5 a lethal NPC attack still leaves the coach driver alive after restart', !w.row(w.idOf(COACH_ROW[0])).isDead);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
