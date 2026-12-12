@@ -4074,6 +4074,86 @@
   }
   // End lockpicking combat guard.
 
+  // Skyrim's own skill experience (#8773).
+  /*
+    On every login, a few seconds after arriving, Skyrim showed a quest as
+    completed and then raised every one of its own skills by one level, one
+    notice after another for about a minute ("Light Armor increased to 21").
+    Thornswood has no use for those skills or their levels.
+
+    The client builds its save from the engine's template (assets/template.ess)
+    and swaps in the character's own player record: factions, name, race, face
+    and gender, and nothing else (LoadGame::ModifyPlayerFormNPC). Every skill
+    starts again from the race's value, 15 or 20, while the experience the
+    template's player had stored for each skill stays. The likely cause is
+    that this experience is past the threshold for the reset level, so the
+    game levels each skill up once. That is not measured yet: the lines below
+    measure it.
+
+    So once the save is loaded, each skill's stored experience goes to 0.
+    skymp5-client already turns off every way of gaining more (its
+    DisableSkillAdvanceService), so 0 is where it stays. What each skill held
+    is logged first, and the levels are logged again 10, 30 and 60 seconds
+    later. Those lines tell whether the game had already levelled a skill
+    before this ran.
+  */
+  const VANILLA_SKILLS = ['OneHanded', 'TwoHanded', 'Marksman', 'Block', 'Smithing', 'HeavyArmor',
+    'LightArmor', 'Pickpocket', 'Lockpicking', 'Sneak', 'Alchemy', 'Speechcraft', 'Alteration',
+    'Conjuration', 'Destruction', 'Illusion', 'Restoration', 'Enchanting'];
+  const VANILLA_SKILL_FIRST_ID = 6;   // OneHanded; the eighteen run on to 23
+  const VANILLA_SKILL_LOOKS = [10000, 30000, 60000];
+  let vanillaSkillLooks = [];
+  function vanillaSkillInfo(i) {
+    try { return sp.ActorValueInfo.getActorValueInfoByID(VANILLA_SKILL_FIRST_ID + i); } catch (e) { return null; }
+  }
+  // A value the game would not give is written as the error, in the line.
+  function vanillaSkillRead(fn) {
+    try { return fn(); } catch (e) { return '(' + e + ')'; }
+  }
+  function vanillaSkillLine(pc, withExperience) {
+    const parts = [];
+    for (let i = 0; i < VANILLA_SKILLS.length; i++) {
+      const avi = vanillaSkillInfo(i);
+      if (!avi) { parts.push(VANILLA_SKILLS[i] + ' ?'); continue; }
+      const level = vanillaSkillRead(() => Math.round(Number(avi.getBaseValue(pc))));
+      if (!withExperience) { parts.push(VANILLA_SKILLS[i] + ' ' + level); continue; }
+      const xp = vanillaSkillRead(() => Number(avi.getSkillExperience()).toFixed(1));
+      const next = vanillaSkillRead(() => Number(avi.getExperienceForLevel(Number(level))).toFixed(1));
+      parts.push(VANILLA_SKILLS[i] + ' ' + level + ' (' + xp + ' of ' + next + ')');
+    }
+    return parts.join(', ');
+  }
+  sp.on('loadGame', guard('skill experience cleared', () => {
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    say('skills: at load, level (experience of what the next level takes): ' + vanillaSkillLine(pc, true));
+    let cleared = 0, failed = 0;
+    for (let i = 0; i < VANILLA_SKILLS.length; i++) {
+      const avi = vanillaSkillInfo(i);
+      if (!avi) { failed++; continue; }
+      try {
+        if (Number(avi.getSkillExperience()) !== 0) { avi.setSkillExperience(0); cleared++; }
+      } catch (e) { failed++; }
+    }
+    say('skills: stored experience set to 0 on ' + cleared + ' of ' + VANILLA_SKILLS.length +
+      ' skills' + (failed ? ', ' + failed + ' could not be read or set' : ''));
+    const now = Date.now();
+    vanillaSkillLooks = VANILLA_SKILL_LOOKS.map((ms) => ({ at: now + ms, seconds: ms / 1000 }));
+  }));
+  sp.on('skillIncrease', guard('skill increase seen', (e) => {
+    const id = Number(e && e.actorValue);
+    const name = VANILLA_SKILLS[id - VANILLA_SKILL_FIRST_ID] || ('actor value ' + id);
+    say('skills: the game raised ' + name);
+  }));
+  sp.on('update', guard('skill levels after load', () => {
+    if (!vanillaSkillLooks.length || Date.now() < vanillaSkillLooks[0].at) { return; }
+    const look = vanillaSkillLooks.shift();
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    say('skills: ' + look.seconds + ' s after load: ' + vanillaSkillLine(pc, false));
+  }));
+  // End Skyrim's own skill experience.
+
   /*
     WHAT THE CHARACTER IS LEFT IN AFTER A MINING SPELL (#2244).
 
@@ -8027,7 +8107,17 @@
   const characterNumberTags = {};
   const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
   const CHARACTER_NUMBER_SIZE_RATIO = 0.64;
-  const CHARACTER_NUMBER_GAP_PER_SIZE = 28;
+  /*
+    How far below the name the number's centre sits, per unit of the name's
+    size (#8639). The engine draws a text centred on the box DirectXTK
+    measures for it, and for the Tavern font every one-line text measures
+    67.7 units tall (its line spacing), so the ink sits low in that box:
+    capitals end 52 units down, a g or y 63, and the number's ink starts 15
+    down. At 28 the number touched a name of capitals and ran 6.6 px into one
+    with a g or y, at the near size of 0.5. At 52 there are about 5 px clear
+    under a g or y and 11 under capitals, and the gap shrinks with the name.
+  */
+  const CHARACTER_NUMBER_GAP_PER_SIZE = 52;
   let tagParty = {};          // form id hex -> true: in your party (the server's party list)
   let tagHide = {};           // form id hex -> true: you hid their name (near list or party row h)
 
