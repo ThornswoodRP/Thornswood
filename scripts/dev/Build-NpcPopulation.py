@@ -247,6 +247,9 @@ def species_of(race):
                           ('mammoth', 'mammoth'), ('giant', 'giant'),
                           ('wolf', 'wolf'), ('bear', 'bear'), ('sabre', 'sabre-cat'),
                           ('deer', 'deer'), ('elk', 'deer'), ('rabbit', 'rabbit'),
+                          # Skyrim's rabbit is HareRace: read as anything else
+                          # it was an enemy, and took encounter slots (#8628).
+                          ('hare', 'rabbit'),
                           ('fox', 'fox'), ('horker', 'horker'), ('slaughterfish', 'slaughterfish'),
                           ('mudcrab', 'mudcrab'), ('skeever', 'skeever'), ('netch', 'netch'),
                           ('spider', 'spider'), ('troll', 'troll'), ('chaurus', 'chaurus')]:
@@ -456,39 +459,93 @@ def pick_draw(context, ref, actor, target_kind=None):
     return policy, dict(actor, base=creature)
 
 
+def cap_bucket(row):
+    """The shared cap a kept row counts against, as (key, cap), or (None, None)."""
+    habitat, role, species = row['habitat'], row['role'], row.get('species')
+    place = row.get('location') or row.get('cell')
+    def tile():
+        pos = row['pos']
+        return (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
+    if role == 'animal' and habitat == 'city':
+        return (place, 'city-animals'), 6
+    if role == 'animal' and habitat == 'farm':
+        return (place, 'farm-animals'), 8
+    if habitat == 'giant-camp' and species in {'giant', 'mammoth'}:
+        return (place, species), 2 if species == 'giant' else 4
+    if habitat == 'bandit-camp' and role == 'enemy':
+        return (place, 'bandits'), 7
+    # Wildlife out in the open at a dungeon's door is the wild's, not the
+    # dungeon's: Kilkreath's hares and fox took four of its sixteen (#8628).
+    if habitat in DUNGEON_HABITATS and role == 'animal' and row.get('world'):
+        return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
+    if habitat in DUNGEON_HABITATS and role in {'enemy', 'animal'}:
+        return (place, 'encounter'), TIERS[row.get('tier', 1)]['cap']
+    if habitat == 'wilderness' and role == 'animal':
+        return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
+    if habitat == 'wilderness' and role == 'enemy':
+        return (tile(), 'road-encounter'), 4
+    return None, None
+
+
 def assign_caps(rows):
     counts = collections.Counter()
+    def early(row):
+        return (row.get('location'), row.get('cell'), row['ref']) in EARLY_ENCOUNTER
+    for row in rows:
+        place = row.get('location') or row.get('cell')
+        if row['keep'] and place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
+            row.update(keep=False, reason='Redbelly Mine keeps three ordinary frostbite spiders')
+    # A dungeon's cap is shared out between its rooms: each room keeps one,
+    # and the rest goes to the rooms in proportion to how many each holds
+    # (largest remainder). Taken by reference order alone, the rooms whose
+    # references sort late were left empty: one of seven shades in
+    # Kilkreath's Ruins and two of five in its Catacombs (#8628). Within a
+    # room, reserved places come first, then reference order.
+    rooms = collections.defaultdict(lambda: collections.defaultdict(list))
+    caps = {}
+    for row in rows:
+        if not row['keep']:
+            continue
+        key, cap = cap_bucket(row)
+        if key is not None and key[1] == 'encounter':
+            rooms[json.dumps(key)][row.get('cell') or ''].append(row)
+            caps[json.dumps(key)] = cap
+    chosen = set()
+    for key, by_cell in rooms.items():
+        cells = sorted(by_cell)
+        for cell in cells:
+            by_cell[cell].sort(key=lambda r: (not early(r), r['ref']))
+        cap = caps[key]
+        if len(cells) >= cap:
+            # More rooms than places: the rooms that hold a reserved place,
+            # then the rest by their first inhabitant's reference.
+            order = sorted(cells, key=lambda c: (not early(by_cell[c][0]), by_cell[c][0]['ref']))
+            share = {c: 1 if c in order[:cap] else 0 for c in cells}
+        else:
+            share = {c: 1 for c in cells}
+            spare = cap - len(cells)
+            rest = {c: len(by_cell[c]) - 1 for c in cells}
+            total = sum(rest.values())
+            if total:
+                exact = {c: spare * rest[c] / total for c in cells}
+                for c in cells:
+                    share[c] += min(rest[c], int(exact[c]))
+                left = cap - sum(share.values())
+                for c in sorted(cells, key=lambda c: (-(exact[c] - int(exact[c])), c)):
+                    if left <= 0:
+                        break
+                    if share[c] < len(by_cell[c]):
+                        share[c] += 1
+                        left -= 1
+        for cell in cells:
+            chosen.update(id(r) for r in by_cell[cell][:share[cell]])
     def priority(row):
-        key = (row.get('location'), row.get('cell'), row['ref'])
-        return key not in EARLY_ENCOUNTER, row['ref']
+        return id(row) not in chosen, not early(row), row['ref']
     # Source identity order makes selection reproducible within each priority.
     for row in sorted(rows, key=priority):
         if not row['keep']:
             continue
-        habitat, role, species = row['habitat'], row['role'], row.get('species')
-        place = row.get('location') or row.get('cell')
-        if place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
-            row.update(keep=False, reason='Redbelly Mine keeps three ordinary frostbite spiders')
-            continue
-        cap = None
-        if role == 'animal' and habitat == 'city':
-            key, cap = (place, 'city-animals'), 6
-        elif role == 'animal' and habitat == 'farm':
-            key, cap = (place, 'farm-animals'), 8
-        elif habitat == 'giant-camp' and species in {'giant', 'mammoth'}:
-            key, cap = (place, species), 2 if species == 'giant' else 4
-        elif habitat == 'bandit-camp' and role == 'enemy':
-            key, cap = (place, 'bandits'), 7
-        elif habitat in {'dungeon', 'cave', 'sewer'} and role in {'enemy', 'animal'}:
-            key, cap = (place, 'encounter'), TIERS[row.get('tier', 1)]['cap']
-        elif habitat == 'wilderness' and role == 'animal':
-            pos = row['pos']
-            tile = (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
-            key, cap = (tile, species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
-        elif habitat == 'wilderness' and role == 'enemy':
-            pos = row['pos']
-            tile = (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
-            key, cap = (tile, 'road-encounter'), 4
+        key, cap = cap_bucket(row)
         if cap is not None:
             row['populationBucket'] = json.dumps(key, separators=(',', ':'))
             counts[key] += 1
@@ -888,7 +945,9 @@ def write_catalogues(payload):
         'Bandit camps: at most seven enemies, 45-minute returns. Giant camps: at most two giants',
         'and four mammoths, four-hour returns. Camps have separate type baselines, without location tiers.',
         'Wilderness tiles are 4,096 units: at most four enemies, three wolves, two other large predators',
-        'and six of each other animal species per tile. Cave and dungeon caps are shared across their rooms.',
+        'and six of each other animal species per tile. A cave or dungeon cap is shared across its rooms:',
+        'each room keeps one, and the rest go to the rooms in proportion to how many each holds.',
+        'Wildlife outside a dungeon\'s door counts as wilderness, not against the dungeon\'s cap.',
         'A spot filled from a leveled list keeps one creature, picked once among the ones that belong there.',
         'Falmer, chaurus and Dwemer machines are kept only in caves, dungeons, sewers and worlds under the ground.', '',
         '| Tier | Cave/dungeon cap | Return minutes |', '|---|---:|---:|']
