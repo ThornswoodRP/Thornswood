@@ -1477,7 +1477,9 @@ foreach ($scan in @(1,23,36)) {
   const near = crop(0xbcf48 + 0x100, 300, 'Cabbage'), far = crop(0x2493e + 0x100, 2000, 'Leek');
   const asked = [];
   g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return id; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) {
+  // Skyrim Platform has findClosestReferenceOfType at a point, not Papyrus's
+  // FromRef wrapper (#7090), so the stand-in offers only that.
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function (base, x, y, z, r) {
     asked.push(['near', base.getFormID(), r]);
     return base.getFormID() === 0xbcf48 ? near : base.getFormID() === 0x2493e ? far : null;
   };
@@ -1537,7 +1539,7 @@ foreach ($scan in @(1,23,36)) {
     getAngleZ: function () { return 180; }, getWidth: function () { return 120; }, getLength: function () { return 20; }, getHeight: function () { return 150; } };
   const asked = [];
   g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return 0x0600593b; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) { asked.push([base.getFormID(), r]); return board; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function (base, x, y, z, r) { asked.push([base.getFormID(), r]); return board; };
   const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
   const at = { x: 0, y: 0 };
   g.world.cell = cell;
@@ -1553,7 +1555,7 @@ foreach ($scan in @(1,23,36)) {
 {
   const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
   g.box.skyrimPlatform.Game.getFormFromFile = function () { return { getFormID: function () { return 0x0600593b; } }; };
-  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function () { return null; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfType = function () { return null; };
   const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
   g.world.cell = cell;
   g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; } };

@@ -244,7 +244,7 @@ const FACE_KINDS = {
     let best = null, bestD = Infinity;
     faceForms.forEach(function (desc) {
       const base = formOfDesc(desc);
-      const ref = base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
+      const ref = base ? closestOfType(base, pc, 4000) : null;
       if (!ref || (faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0)) { return; }
       const d = Math.hypot(ref.getPositionX() - pc.getPositionX(), ref.getPositionY() - pc.getPositionY());
       if (d < bestD) { bestD = d; best = ref; }
@@ -253,9 +253,16 @@ const FACE_KINDS = {
   }, standOnRef: false, aim: function (h) { return h * 0.5; } },
   board: { find: function (pc) {
     const base = sp.Game.getFormFromFile(0x593b, 'Thornswood-Content.esp');
-    return base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
+    return base ? closestOfType(base, pc, 4000) : null;
   }, standOnRef: false, aim: function (h) { return h * 0.5; } }
 };
+// The nearest placed reference of a base within a radius of a reference.
+// Papyrus's Game.FindClosestReferenceOfTypeFromRef is not a native, only
+// FindClosestReferenceOfType at the reference's position, so Skyrim Platform
+// has no findClosestReferenceOfTypeFromRef (#7090); this is what it does.
+function closestOfType(base, from, radius) {
+  return sp.Game.findClosestReferenceOfType(base, from.getPositionX(), from.getPositionY(), from.getPositionZ(), radius);
+}
 // A record by plugin, "<id>:<plugin>", or null when this load order has none.
 function formOfDesc(desc) {
   const m = /^([0-9a-f]{1,8}):(.+\.es[mpl])$/i.exec(String(desc || ''));
