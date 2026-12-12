@@ -299,13 +299,14 @@ namespace Thornswood
             JoinPass.Tick(PresenceLog);
 
             int id = 0;
-            try { id = Chars.ReadChoice(); } catch { id = 0; }
+            long pickedAt = 0;
+            try { id = Chars.ReadChoice(out pickedAt); } catch { id = 0; }
             if (id <= 0) return;
             if (!Checks.SkyrimStillRunning()) return;
             if (id == chosenId)
             {
                 // A process lookup that raced the first choice must not lose voice.
-                if (!Voice.Playing) Voice.PlayCharacter(id);
+                if (!Voice.Playing) Voice.PlayCharacter(id, pickedAt);
                 return;
             }
             // Change character (#3128): the one played until now gets its
@@ -315,7 +316,7 @@ namespace Thornswood
             if (chosenId > 0) choseAt = Stopwatch.GetTimestamp();
             chosenId = id;
             JoinPass.For(id, PresenceLog);
-            Voice.PlayCharacter(id);
+            Voice.PlayCharacter(id, pickedAt);
             // Every character this session plays, for its end (#4643).
             Discord.Played(id);
             Log("chose character " + id);

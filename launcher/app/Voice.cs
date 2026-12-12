@@ -136,7 +136,7 @@ namespace Thornswood
         }
 
         /// <summary>Start or retarget native voice after the game chooses a character.</summary>
-        public static void PlayCharacter(int profile)
+        public static void PlayCharacter(int profile, long pickedAt)
         {
             if (profile <= 0 || conf == null) return;
             string host = conf.ServerAddress;
@@ -156,7 +156,7 @@ namespace Thornswood
                         var watch = new VoiceGameProcess(process, EndGameVoice);
                         try
                         {
-                            if (!watch.Watch()) return;
+                            if (!watch.Watch(pickedAt)) return;
                             VoiceSession opened = null;
                             opened = new VoiceSession((kind, text) => OnSessionEvent(opened, kind, text), conf);
                             session = opened;

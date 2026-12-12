@@ -139,7 +139,11 @@ namespace Thornswood
             using var other = Child();
             using var firstWatch = new VoiceGameProcess(first, _ => ended.Set());
             using var otherWatch = new VoiceGameProcess(other, _ => otherEnded.Set());
-            Require(firstWatch.Watch() && otherWatch.Watch(), "both child processes should be running");
+            long firstStart = new DateTimeOffset(first.StartTime).ToUnixTimeMilliseconds();
+            long otherStart = new DateTimeOffset(other.StartTime).ToUnixTimeMilliseconds();
+            Require(!otherWatch.Watch(otherStart - 1), "a choice from before the current process started was accepted");
+            Require(firstWatch.Watch(firstStart) && otherWatch.Watch(otherStart),
+                "both running processes should accept a choice from their own lifetime");
             first.StandardInput.Close();
             Require(ended.Wait(5000), "the tracked process exit did not notify voice");
             Require(!otherEnded.IsSet && !other.HasExited, "another running process inherited the first one's exit");

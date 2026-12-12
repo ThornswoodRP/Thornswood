@@ -16,8 +16,13 @@ namespace Thornswood
             this.ended = ended;
         }
 
-        public bool Watch()
+        public bool Watch(long pickedAt)
         {
+            // The installed game can be restarted before the launcher sees
+            // the old one close. Only a choice made by this lifetime can
+            // let a new native voice session start.
+            long startedAt = new DateTimeOffset(process.StartTime).ToUnixTimeMilliseconds();
+            if (pickedAt < startedAt) return false;
             process.Exited += Exited;
             process.EnableRaisingEvents = true;
             return !process.HasExited;
