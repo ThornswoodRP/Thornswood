@@ -36743,7 +36743,17 @@ module.exports = {
     var now = Date.now();
     var prior=ledger.entries[reference],last=prior ? prior.at : 0;
     var wait = RETURN_MIN[tier] * 60000;
-    if (last && (now - last) < wait) return null;
+    if (last && (now - last) < wait) {
+      // A resting chest says so, so that it is never taken for one that
+      // pays nothing (#8606): its pile went into a pack, not the chest.
+      // Whole minutes, rounded up: what is left is above nothing, so at least 1.
+      var restMins = Math.floor((last + wait - now + 59999) / 60000);
+      try {
+        say(actorId, 'This ' + (cabinReward ? 'cupboard' : 'chest') + ' is empty for now. It fills again in ' +
+          restMins + (restMins === 1 ? ' minute.' : ' minutes.'));
+      } catch (eRest) { /* nothing was paid either way */ }
+      return null;
+    }
     var runPlace = tier === 1 ? placeKey(cell) : '';
     var run = runPlace ? runFor(actorId, runPlace, now, reference) : null;
     if (run && (run.kind === 'spent' || run.kind === 'had')) {
@@ -36763,7 +36773,8 @@ module.exports = {
     try {storage.save(next);} catch(error) {console.log('[dungeon] reservation failed: '+error);return null;}
     ledger=next;
     if (!give(actorId, rolled)) return null;
-    var line = heldLine(rolled, cabinReward ? 'cupboard' : 'chest');
+    // The chest at the end says so, apart from every other chest there (#8606).
+    var line = heldLine(rolled, cabinReward ? 'cupboard' : boss ? 'end chest of this dungeon' : 'chest');
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }

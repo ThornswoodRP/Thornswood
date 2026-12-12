@@ -74,7 +74,10 @@ cooldown with everyone who opens it.
 The same container pays once, to the person who opens it. Everybody
 else shares that pile by handing it over themselves. It pays again
 after the place has rested. The rest is the population rest for that
-tier.
+tier. A chest opened while it rests says it is empty for now and how
+many minutes are left before it fills again (#8606). The boss chest
+says it is the end chest of the dungeon when it pays, so that it is
+never mistaken for an ordinary chest near it.
 
 | Tier | Gold | Rest | Tome | Exclusive | Tomes |
 | --- | --- | --- | --- | --- | --- |
