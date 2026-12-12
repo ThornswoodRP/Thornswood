@@ -36,7 +36,7 @@ namespace Thornswood
             public readonly VoiceSession Session;
             public readonly List<string> Events = new List<string>();
             public readonly List<string> Sent = new List<string>();
-            public readonly Channel<string> Out;
+            public readonly Channel<object> Out;
             public bool Legacy;
 
             public Side(int id)
@@ -55,7 +55,7 @@ namespace Thornswood
                 var socket = Activator.CreateInstance(typeof(VoiceSession).GetNestedType("Sock", BindingFlags.NonPublic), true);
                 Set(socket, "Open", true);
                 Set(Session, "ws", socket);
-                Out = (Channel<string>)Get(socket, "Out");
+                Out = (Channel<object>)Get(socket, "Out");
                 Loop.Drain();
             }
             public object Rec(int id) { return ((IDictionary)Get(Session, "conns"))[id]; }
@@ -139,8 +139,11 @@ namespace Thornswood
                     foreach (var side in Sides)
                     {
                         side.Loop.Drain();
-                        while (side.Out.Reader.TryRead(out string json))
+                        while (side.Out.Reader.TryRead(out object queued))
                         {
+                            // Signalling only: with no forward in this room no
+                            // audio frame (byte[]) is ever queued.
+                            if (!(queued is string json)) continue;
                             side.Sent.Add(json);
                             using var doc = JsonDocument.Parse(json);
                             var root = doc.RootElement;

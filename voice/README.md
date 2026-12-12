@@ -168,9 +168,12 @@ listener who muted the speaker's voice. Nothing goes from a speaker staff
 silenced, or to or from a game page whose launcher holds the audio. Ten at
 once and one each 18 ms per profile; one to a socket that is behind is
 skipped. `/health` gives `voiceForward`: whether it is on and where the
-packets went. With it off a binary frame is read past, as before. Nothing
-sends one until the launcher does, so every service is left without it
-until then. `voice\tests\test-4665-voice-forward.js` covers it.
+packets went. With it off a binary frame is read past, as before. The
+launcher sends and plays them when the roster says so (#7887,
+`tests\test-7887-voice-forward.js`), and opens no connection of its own to
+anybody then. Turning it on for a server is its own step, so every service
+is left without it until then. `voice\tests\test-4665-voice-forward.js`
+covers the service.
 `THORNSWOOD_VOICE_AUTH`, which once let unproven joins in, is not read any
 more. `/health`
 reports
