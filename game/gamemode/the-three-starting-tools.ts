@@ -1535,7 +1535,10 @@ const ORE_TIERS = [
   than falling through to the ordinary deposit, because a seam of twenty ebony
   at every vein in the province is the one thing the plan rules out.
 */
-const ORE_ONE_PLACE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'];
+// Garnet and diamond (#4674) are the gem quest's too: their geodes are
+// Thornswood-Content.esp's, standing only in their one places.
+const ORE_ONE_PLACE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond', 'Stalhrim',
+  'Heart Stone'];
 let ORE_DESC_BY_NAME = null;
 
 /* The ore a name gives, read off the seam table once, so no form id is typed here. */

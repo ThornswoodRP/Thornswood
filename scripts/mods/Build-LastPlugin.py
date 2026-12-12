@@ -221,7 +221,11 @@ WHAT IT PUTS IN THE PLUGIN
       Gloombound Mine's were ore nobody could take. Each such seam is turned
       the same way, master taken as expert. One whose vein no ordinary ore
       has (the Solstheim gems, stalhrim), one a quest or trade table draws
-      from, and one in a place this plugin cannot copy stay shut.
+      from, and one in a place this plugin cannot copy stay shut. A gem
+      geode standing in the one place of a gem that has no geode placed
+      anywhere (garnet and diamond, #4674) becomes that gem's geode of the
+      same shape, which Thornswood-Content.esp makes, so the place has its
+      gem on Bethesda's own rock.
 
   10c. New seams in the caves and mines that have too few (#7477).
       game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
@@ -937,6 +941,21 @@ FIELDS = {
         'array': set(),
         'plain': {b'EDID', b'COCT', b'NAM1', b'CITC', b'CIS1', b'CIS2'},
         'strings': set(),
+        'drop': set(),
+    },
+    # An activator: Dragonborn's gem geodes, which Thornswood-Content.esp
+    # copies into its garnet and diamond geodes with this copier (#4674).
+    # Every field a ruby geode carries, read on One on 7 Dec 2026: EDID,
+    # VMAD, OBND, FULL, MODL, MODT, DEST, DSTD, DMDL, DMDT, DSTF, PNAM (the
+    # marker colour, three bytes and a pad), RNAM (the activate words) and
+    # FNAM (flags). A destruction stage names its explosion and its debris.
+    b'ACTI': {
+        'fid': set(),
+        'array': set(),
+        'structs': {b'DSTD': (20, (8, 12))},
+        'plain': {b'EDID', b'OBND', b'MODL', b'MODT', b'DEST', b'DMDL', b'DMDT', b'DSTF', b'PNAM',
+                  b'FNAM'},
+        'strings': {b'FULL', b'RNAM'},
         'drop': set(),
     },
     # A placed actor kept as it stands, drawing the creature the catalogue
@@ -1782,6 +1801,59 @@ def seam_counterparts(ores, detail):
     return out
 
 
+def gem_counterparts(ores, detail):
+    """{gem geode base gid: {gem name: the base gid of that gem's geode of
+    the same shape}} over game/data/ores.json's rows and their editor ids
+    (#4674). A geode's shape is what follows MineGem<gem> in its editor id:
+    Dragonborn's DLC2MineGemRuby01 and Thornswood-Content.esp's
+    ThornswoodMineGemGarnet01 are both shape 01. Two geodes of one gem and
+    one shape stop the build, since either could be the one meant."""
+    by_shape = {}
+    for desc, row in sorted(ores.items()):
+        edid = (detail.get(desc) or {}).get('editorId', '')
+        word = 'MineGem' + ore_word(row['name'])
+        at = edid.find(word)
+        if at < 0:
+            continue
+        gems = by_shape.setdefault(edid[at + len(word):], {})
+        if row['name'] in gems:
+            raise SystemExit('STOP. two %s geodes have the shape %r (%s and %s). Nothing was written.'
+                             % (row['name'], edid[at + len(word):], gems[row['name']][1], desc))
+        gems[row['name']] = (ref_key(desc), desc)
+    out = {}
+    for gems in by_shape.values():
+        for name, (g, _) in gems.items():
+            others = {n: b for n, (b, _) in gems.items() if n != name}
+            if others:
+                out[g] = others
+    return out
+
+
+def unworked_gem_places(places, standing, counterparts, named):
+    """{cell gid: gem name} for each gem whose one place (places, as
+    one_place_seams gives them) is to take the other gems' geodes standing
+    there (#4674): a gem with a geode in the ore table and none placed
+    anywhere (standing {(hold, ore name): seams}). named is every ore name
+    the ore table gives; a rare seam it does not give stops the build, since
+    its place would hold nothing to work. Two such gems in one place stop it
+    too, since either could be what a geode there becomes."""
+    have = {n for others in counterparts.values() for n in others}
+    out = {}
+    for name in sorted(places):
+        if name not in named:
+            raise SystemExit('STOP. the rare seam %s has no vein in game/data/ores.json. Build the ore table '
+                             '(scripts/dev/Build-OreTable.ps1) over the content plugin first. Nothing was '
+                             'written.' % name)
+        if name not in have or any(o == name and n > 0 for (_, o), n in standing.items()):
+            continue
+        for cell in sorted(places[name]):
+            if cell in out:
+                raise SystemExit('STOP. %s and %s are both gems with no geode of their own placed, and share '
+                                 'the place %s. Nothing was written.' % (out[cell], name, cell))
+            out[cell] = name
+    return out
+
+
 def seam_target(row, choices, ranks, standing, hold, closed):
     """The ordinary ore a closed seam becomes, as (ore name, base gid), or
     None. row is the seam's ores.json row, choices its counterparts, ranks
@@ -2519,6 +2591,7 @@ def build(data_dir, tables_dir=None):
     seam_rows = {ref_key(b): r for b, r in ore_table['ores'].items()}
     seam_ranks = {r['name']: r['rank'] for r in seam_rows.values()}
     seam_others = seam_counterparts(ore_table['ores'], ore_table.get('detail') or {})
+    gem_others = gem_counterparts(ore_table['ores'], ore_table.get('detail') or {})
     rare_places = one_place_seams()
     closed_ores = set(rare_places) | {r['name'] for r in hold_rows if r['kind'] == 'ore'}
     for g, row in seam_rows.items():
@@ -2676,6 +2749,9 @@ def build(data_dir, tables_dir=None):
     # as they are, shut.
     rare_swap = []
     rare_left = collections.Counter()
+    # The places of the gems with no geode placed anywhere (#4674): every
+    # other gem's geode standing in one becomes that gem's.
+    gem_places = unworked_gem_places(rare_places, seam_standing, gem_others, set(seam_ranks))
     for g in sorted(seam_found, key=lambda g: (canon[g[0]].lower(), g[1])):
         e, kind = seam_found[g]
         name = kind[len(SEAM):]
@@ -2685,6 +2761,7 @@ def build(data_dir, tables_dir=None):
         cell = src.gid(e.ctx[1]) if e.ctx[1] is not None else None
         if cell in rare_places[name]:
             continue
+        gem_here = gem_places.get(cell)
         if own_plugins.is_own(canon[g[0]]) or own_plugins.is_own(src.name):
             rare_left['ours'] += 1
             continue
@@ -2703,6 +2780,10 @@ def build(data_dir, tables_dir=None):
         rare_left['already off'] += len(rows['alreadyOff'])
         rare_left['in a place the plugin does not copy'] += len(server)
         for g2, e2, what in closing:
+            gem_base = gem_here and (gem_others.get(seam_base(e2)) or {}).get(gem_here)
+            if gem_base and not e2.flags & DISABLED:
+                rare_swap.append((g2, e2, what, (gem_here, gem_base)))
+                continue
             swap = turned(g2, e2, what)
             if swap:
                 rare_swap.append(swap)

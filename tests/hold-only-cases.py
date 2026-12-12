@@ -276,7 +276,50 @@ yes('5 a rare seam with no place stops the build',
     stops(bl.one_place_seams, quests.replace("Ruby: '3c7f5:Dragonborn.esm'", "Emerald: '1:Dragonborn.esm'")))
 real = bl.one_place_seams()
 yes('5 the committed gamemode gives every rare seam its place (%d)' % len(real),
-    set(real) == {'Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'})
+    set(real) == {'Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond', 'Stalhrim',
+                  'Heart Stone'})
+yes('5 garnet\'s place is Fort Frostmoth and diamond\'s White Ridge Barrow (#4674)',
+    real.get('Garnet') == {('dragonborn.esm', 0x142f8)} and real.get('Diamond') == {('dragonborn.esm', 0x142ed)})
+
+# 5b: the gem places (#4674). A gem with a geode in the ore table and none
+# placed anywhere takes, in its one place, the other gems' geodes there, each
+# that gem's geode of the same shape.
+gores = {'28ea0:Dragonborn.esm': {'name': 'Ruby'}, '28ea1:Dragonborn.esm': {'name': 'Ruby'},
+         '28e94:Dragonborn.esm': {'name': 'Emerald'},
+         '1d000:Thornswood-Content.esp': {'name': 'Garnet'}, '1d001:Thornswood-Content.esp': {'name': 'Garnet'},
+         '1d003:Thornswood-Content.esp': {'name': 'Diamond'}, '10:Skyrim.esm': {'name': 'Iron Ore'}}
+gdetail = {'28ea0:Dragonborn.esm': {'editorId': 'DLC2MineGemRuby01'},
+           '28ea1:Dragonborn.esm': {'editorId': 'DLC2MineGemRuby02'},
+           '28e94:Dragonborn.esm': {'editorId': 'DLC2MineGemEmerald01'},
+           '1d000:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemGarnet01'},
+           '1d001:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemGarnet02'},
+           '1d003:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemDiamond01'},
+           '10:Skyrim.esm': {'editorId': 'MineOreIron01_W'}}
+gc = bl.gem_counterparts(gores, gdetail)
+yes('5b a geode\'s counterparts are the other gems\' geodes of its shape, Dragonborn\'s and the content plugin\'s',
+    gc[('dragonborn.esm', 0x28ea0)] == {'Emerald': ('dragonborn.esm', 0x28e94),
+                                         'Garnet': ('thornswood-content.esp', 0x1d000),
+                                         'Diamond': ('thornswood-content.esp', 0x1d003)} and
+    gc[('dragonborn.esm', 0x28ea1)] == {'Garnet': ('thornswood-content.esp', 0x1d001)})
+yes('5b an ore vein is no geode', ('skyrim.esm', 0x10) not in gc)
+dup = dict(gores, **{'1d009:Thornswood-Content.esp': {'name': 'Garnet'}})
+yes('5b two geodes of one gem and one shape stop the build',
+    stops(bl.gem_counterparts, dup, dict(gdetail, **{'1d009:Thornswood-Content.esp':
+                                                     {'editorId': 'ThornswoodMineGemGarnet01'}})))
+gplaces = {'Ruby': {('dragonborn.esm', 0x3c7f5)}, 'Emerald': {('dragonborn.esm', 0x1)},
+           'Garnet': {('dragonborn.esm', 0x142f8)}, 'Diamond': {('dragonborn.esm', 0x142ed)}}
+gstanding = {('Solstheim', 'Ruby'): 9, ('Solstheim', 'Emerald'): 2}
+gnamed = {'Ruby', 'Emerald', 'Garnet', 'Diamond', 'Iron Ore'}
+yes('5b garnet and diamond, with geodes and none placed, take their places',
+    bl.unworked_gem_places(gplaces, gstanding, gc, gnamed) ==
+    {('dragonborn.esm', 0x142f8): 'Garnet', ('dragonborn.esm', 0x142ed): 'Diamond'})
+yes('5b a gem with a geode of its own placed anywhere takes nothing',
+    bl.unworked_gem_places(gplaces, {**gstanding, ('Solstheim', 'Garnet'): 1}, gc, gnamed) ==
+    {('dragonborn.esm', 0x142ed): 'Diamond'})
+yes('5b a rare seam the ore table does not give stops the build (the table is built over the content plugin first)',
+    'ore table' in stops(bl.unworked_gem_places, gplaces, gstanding, gc, gnamed - {'Diamond'}))
+yes('5b two such gems in one place stop the build',
+    stops(bl.unworked_gem_places, dict(gplaces, Diamond={('dragonborn.esm', 0x142f8)}), gstanding, gc, gnamed))
 
 
 # 6: new seams (#7477, step 10c). Each new seam gets an ordinary ore with a
