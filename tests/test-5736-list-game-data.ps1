@@ -65,7 +65,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         return [pscustomobject]@{ Code = $code; Out = $out; Got = $got }
     }
 
-    foreach ($name in 'ArmourMaterials', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
+    foreach ($name in 'ArmourMaterials', 'CellFlags', 'HuntDrops', 'KillMoveIdles', 'ToolRecords') {
         $r = Run @('-Lister', $name)
         $tool = "scripts/dev/List-$name.py"
         # ArmourMaterials reads the whole load order, so it takes the plugin list too (#4650).
@@ -138,6 +138,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L5 the verb names List-CellRefs.py and the module it loads among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellRefs.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Build-WoodworkingBenches.py')
+    Yes 'L1 the verb names List-HuntDrops.py (#4649) among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-HuntDrops.py')
     Yes 'L1 the verb names List-CellFlags.py (#6712) and the module it loads among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellFlags.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/own_plugins.py')
