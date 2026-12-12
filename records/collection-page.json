@@ -3,7 +3,7 @@
   "issue": 4537,
   "what": "The text of the Thornswood collection's page on Nexus Mods: its summary, its description and its install steps, as New-NexusRevision sends them with every revision (scripts/release/collection-page.js says how). A mod is named [[the words|its Nexus mod id]], and every one has to be a mod records/collection.json installs. notSaid is what the build has made untrue, each with why. revision is the record's revision the page was read against.",
   "collection": "7essxf",
-  "revision": 14,
+  "revision": 15,
   "name": "Thornswood",
   "dev": { "name": "Thornswood Dev", "summary": "Mod list for Thornswood's dev server, where the team checks each change before main gets it. To play on main, use the Thornswood collection instead." },
   "summary": "Mod list for the Thornswood co-op roleplay server on Skyrim Special Edition. Vortex installs it into a profile of its own, and the Thornswood launcher plays it on the build the server runs.",
