@@ -1,0 +1,76 @@
+# WHAT THE HARNESSES NEED, SET UP ONE WAY FOR EVERY JOB THAT RUNS THEM (#8259).
+#
+# Every job that runs harnesses through scripts\dev\Run-Gate.ps1 or
+# scripts\dev\Nightly-Harnesses.ps1 sets them up with this, after its
+# checkout:
+#
+#     - name: Set up what the harnesses need
+#       uses: ./.github/actions/harness-tools
+#
+# It sets up Node 24, Python 3.12 and the .NET 10 SDK, then runs
+# scripts\dev\Install-HarnessTools.ps1, which puts eslint 9.39.5 in
+# THORNSWOOD_ESLINT_CACHE and the bot's libraries in THORNSWOOD_BOT_PYTHON
+# (#7114).
+#
+# The harnesses compile and run launcher code with the .NET 10 SDK
+# (tests\Launcher-Csc.ps1, #4823), pinned as the launcher's publish is.
+# .NET AND NUGET ON THE WORK DRIVE, THE SDK FROM MAIN'S CACHE (12 Nov
+# 2026). On GitHub's Windows runner, writing to C: is slow and D:, where
+# the checkout and RUNNER_TEMP are, is not. setup-dotnet put the SDK in
+# C:\Program Files\dotnet and NuGet its packages under the profile on
+# C:, and one run timed both drives side by side on the same image:
+# the SDK's 300 MB zip took 21.3 s to unpack on C: and 8.3 s on D:,
+# and the launcher's restore 17.4 s and 4.7 s. So both go under
+# RUNNER_TEMP. The SDK as unpacked there comes from the cache
+# dotnet-cache.yml saves on main (244 MB): 5 s to restore, after which
+# setup-dotnet finds that version installed and downloads nothing.
+# Only main saves it; a pull request's cache could be read by that pull
+# request alone, and a cache a harness job saved could hold what a pull
+# request put there. When the cache holds an older SDK than the newest
+# 10.0, or none, setup-dotnet downloads the newest as before.
+# NuGet's packages are not cached: 803 MB took 11 s to restore and saved
+# 3.6 s of restore on D:.
+#
+# Why one action. Until this each job wrote its own steps. The gate's shares
+# had them all, harnesses.yml and the nightly's shares had their own eslint
+# step and nothing else, so a dispatched run had no bot libraries:
+# test-staff-commands.js failed and every harness that runs bot.py through
+# tests\bot-python.js skipped its bot paths (#8259). That hid #8197's cause,
+# which lived on those paths. A harness passes or fails by the tools it finds,
+# so a run anywhere but the gate measured something else.
+# tests\test-8259-harness-tools.ps1 holds every such job to this action.
+name: Set up what the harnesses need
+description: Node 24, Python 3.12, the .NET 10 SDK, eslint and the bot's libraries, as the harnesses look for them.
+runs:
+  using: composite
+  steps:
+    - name: Set up Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '24'
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: '3.12'
+    - name: Put .NET and NuGet's packages on the work drive
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        "DOTNET_INSTALL_DIR=$env:RUNNER_TEMP\dotnet" >> $env:GITHUB_ENV
+        "NUGET_PACKAGES=$env:RUNNER_TEMP\nuget" >> $env:GITHUB_ENV
+    - name: Take the .NET SDK from main's cache
+      if: runner.os == 'Windows'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}\dotnet
+        key: dotnet-${{ runner.os }}-sdk
+        restore-keys: dotnet-${{ runner.os }}-sdk
+    - name: Set up .NET
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+      with:
+        dotnet-version: '10.0.x'
+    - name: Install eslint and the bot's libraries
+      shell: pwsh
+      run: |
+        & (Join-Path $env:GITHUB_WORKSPACE 'scripts/dev/Install-HarnessTools.ps1')
+        exit $LASTEXITCODE

@@ -64,6 +64,10 @@ const FORCE = [
   [/^\.github\/workflows\/(build|build-pr)\.yml$/, 'the workflow that runs the gate, its steps and its environment', 'shape'],
   [/^scripts\/dev\/(Run-Gate\.ps1|Gate-Map\.ps1|Nightly-Harnesses\.ps1|Gate-Harnesses\.ps1|Harness-Files\.ps1|Affected-Harnesses\.js|Trace-HarnessReads\.js)$/, 'the scripts that list, choose and run the harnesses'],
   [/^tests\/gate-excluded\.txt$/, 'the gate list'],
+  // The tools every harness runs with, which every job that runs harnesses
+  // sets up with this action (#8259): until then they were steps in the
+  // gate's part of build.yml and build-pr.yml, which force by their shape.
+  [/^\.github\/actions\/harness-tools\/action\.yml$/, 'the tools every harness runs with'],
   // Belt and braces: a helper is read by the harnesses that use it, so it is
   // in their maps already. The rule costs little (measured) and covers a
   // helper reached in a way no trace sees, such as one only Windows loads.

@@ -86,6 +86,7 @@ on:
     paths:
       - .github/workflows/build.yml
       - .github/workflows/build-pr.yml
+      - .github/actions/harness-tools/action.yml
       - scripts/dev/Run-Gate.ps1
       - scripts/dev/Gate-Map.ps1
       - scripts/dev/Nightly-Harnesses.ps1
@@ -120,6 +121,7 @@ on:
       - scripts/dev/Trace-Gate-Box.ps1
       - scripts/dev/Affected-Harnesses.js
       - scripts/dev/Nightly-Harnesses.ps1
+      - .github/actions/harness-tools/action.yml
 permissions:
   contents: read
 concurrency:
@@ -218,14 +220,10 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
 
       - name: Check the trace sees what it should, on this runner
         shell: pwsh
@@ -416,14 +414,10 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
 
       - name: Run the whole gate, saying what each harness said
         id: gate
