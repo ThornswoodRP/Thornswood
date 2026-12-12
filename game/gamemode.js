@@ -38776,14 +38776,14 @@ module.exports = {
 // ==== end thornswood start poses ====
 // ==== thornswood trade ships ====
 /*
-  TRADE SHIPS ON THE SERVER (#511), SWITCHED OFF BY DEFAULT.
+  TRADE SHIPS ON THE SERVER (#511), ON WHEREVER THE GAMEMODE RUNS (#5558).
 
   The manifest is game\trade-cargo.js, bundled just below so the one file the
   server loads carries it (scripts\dev\Build-TradeCargoGamemode.js writes the
   bundle; game\tests\test-511-trade-cargo.js fails when it is stale). This block is
   the server's side of it: the register on disk, the release of deleted
-  characters, the line the load says and, with the switch on, the dock, the
-  staff panel and the clock (#2700, game\trade-ship-dock.js, bundled below
+  characters, the line the load says, the dock, the staff panel and the
+  clock (#2700, game\trade-ship-dock.js, bundled below
   it). Nothing is placed in the world: a port's dock is a crate already in it.
 
   THE REGISTER is private\trade-cargo.json, beside the other registers that
@@ -38800,14 +38800,13 @@ module.exports = {
   server holds is what a restart reads, and a write that fails changes
   nothing.
 
-  THE SWITCH. "thornswoodTradeShips": true in server-settings.json switches
-  the ships on: this block then puts the register's handle on globalThis as
-  __thornswoodTradeShips, which mp.onActivate asks about a pressed crate and
-  the word /ship from the panel reaches. Off, which is every
-  server today, the register is still read, still let go of deleted
-  characters and still counted in the log, so a list of deleted characters
-  never waits on a switch and staff can see what is aboard before turning
-  anything on; but there is no handle, so nothing can load, sail or hand out.
+  NO SWITCH (#5558). Features ship on: once the register reads, this block
+  puts its handle on globalThis as __thornswoodTradeShips, which mp.onActivate
+  asks about a pressed crate and the word /ship from the panel reaches, and
+  the load says "[ships] ready, on". With no port on the staff list nobody
+  meets a ship, and who may load or sail is the Trading Company's charter
+  (company-terms.ts). A register that does not read gets no handle, so
+  nothing can load, sail or hand out until it is put right.
 
   THE RELEASE (#2351, #2668). As this block loads it asks for the part
   'cargo' through __thornswoodRelease, before anything else acts on the
@@ -40061,9 +40060,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = false;
-  try { var settings = mp.getServerSettings(); on = !!settings && settings.thornswoodTradeShips === true; } catch (e) { on = false; }
-
   // The privDir server-settings.json names, or private when it names none.
   // A settings file that will not read or parse names no folder (#2871): the
   // manifest is not looked for in one guessed for it, where a missing file
@@ -40132,7 +40128,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    slog('ready,', on ? 'on:' : 'off ("thornswoodTradeShips": true in server-settings.json switches it on):',
+    slog('ready, on:',
          n.ports, 'port(s),', n.routes, 'route(s),', n.holds, 'hold(s),', n.sailing, 'at sea,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -40145,8 +40141,8 @@ return module.exports;
     for the carts block below (#3158), which hands goods the same way: who a
     character is on a manifest, the names shown, what a pack offers, the
     debit out of it, the credit into it, and who a load can be for. Published
-    as __thornswoodCargoHands whether or not the ships are on, because the
-    carts have their own switch.
+    as __thornswoodCargoHands whether or not the ship register read, because
+    the carts hand goods with it from their own register.
   */
   function profileOf(actorId) {
     try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
@@ -40511,7 +40507,7 @@ return module.exports;
     settleLoads: function () { loadPacks.settle(); }
   };
 
-  if (on && reg) {
+  if (reg) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -42323,12 +42319,9 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   anybody (#541). No file is a world with no cart stops. A file that is there
   and does not verify is refused whole and nothing is written over it.
 
-  THE SWITCH. "thornswoodTradeCarts": false in server-settings.json switches
-  the carts off. On is the default, unlike the ships, because a cart needs
-  nothing but a stop staff set (a ship's hold waits on the Trading Company's
-  charter, #512): with no stop on the list nobody meets a cart. Off, the
-  register is still read, let go of deleted characters and counted, as the
-  ships' is.
+  NO SWITCH (#5558). Features ship on, so no setting turns the carts off: a
+  cart needs nothing but a stop staff set, and with no stop on the list
+  nobody meets a cart.
 
   THE RELEASE (#2351, #2668). The part 'carts', asked for as this block loads:
   a deleted, reset, wiped or replaced character comes off every line, hand
@@ -42611,9 +42604,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = true;
-  try { var settings = mp.getServerSettings(); on = !(settings && settings.thornswoodTradeCarts === false); } catch (e) { on = true; }
-
   // Where the register is: the privDir server-settings.json names, read the
   // way the ships block reads it (#2871), so a settings file that will not
   // read names no folder and nothing is guessed.
@@ -42679,7 +42669,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    clog('ready,', on ? 'on:' : 'off ("thornswoodTradeCarts": false in server-settings.json switches it off):',
+    clog('ready, on:',
          n.ports, 'stop(s),', n.routes, 'road(s),', n.holds, 'cart(s),', n.sailing, 'on the road,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -42688,10 +42678,10 @@ return module.exports;
   }
 
   var H = g.__thornswoodCargoHands;
-  if (on && reg && !H) {
+  if (reg && !H) {
     clog('the trade ships block did not hand over what goes between a pack and a manifest, so nobody meets a cart at this start');
   }
-  if (on && reg && H) {
+  if (reg && H) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
