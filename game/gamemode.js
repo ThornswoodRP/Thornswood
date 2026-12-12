@@ -6587,13 +6587,19 @@ function killPieces(actorId) {
  * percentages, which only this handler can write. Anything else lets the death
  * go on to mp.onDeath below.
  *
- * Cheat Death answers first (#1385). Going down (#4607, docs/systems/injury.md)
- * is the second answer: a person is kept at the injury block's DOWN.keep and
- * is down until somebody stands them up or the clock lets this death through.
+ * The passenger routes and Merchant's Guild keep their workers alive (#8571).
+ * For characters, Cheat Death answers first (#1385), then going down (#4607,
+ * docs/systems/injury.md). A downed character stays at the injury block's
+ * DOWN.keep until somebody stands them up or the clock lets this death through.
  * Nothing here may ask cheatDeath() about anything but this death: it spends
  * its day when it says yes.
  */
-mp.onDying = guard('onDying', function (actorId, killerId) {
+mp.onDying = guard('onDying', function (actorId, killerId, healthBeforeBlow) {
+  const population = globalThis.__thornswoodNpcPopulation;
+  if (population?.keepsAlive?.(actorId)) {
+    if (!(healthBeforeBlow > 0)) mp.set(actorId, 'dyingHealth', 0.01);
+    return false;
+  }
   const perks = globalThis.__thornswoodPerks;
   if (perks && perks.cheatDeath) {
     const kept = perks.cheatDeath(actorId);
@@ -76565,6 +76571,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   }),returnMinutes:id=>{
     const entry=configured.get(id),rule=entry ? entry.rule : allowed.get(id);
     return rule && rule.row[5];
+  },keepsAlive:id=>{
+    // Only the active placed cast. Both Northern Maiden ports count as ferry service.
+    const row=allowed.get(id)?.row;
+    return row?.[6]==='trader' || row?.[6]==='transport';
   },isTemporary:id=>{
     // A spawn staff did not keep (#2623): removed when it dies.
     const entry=configured.get(id);
