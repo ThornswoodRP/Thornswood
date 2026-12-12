@@ -693,15 +693,20 @@ namespace Thornswood
                 // page: Patrick, 16 Oct 2026 (#2616), asked once at install,
                 // and again "if any changes and only ask about the one that
                 // does change". Off this thread so startup does not wait on
-                // the site. Declining closes the launcher.
+                // the site. Declining closes the launcher. Play waits for its
+                // answer (#4921): the window is up while the site is asked,
+                // up to three eight second fetches, and a press in that gap
+                // started the game before the question that should stop it.
+                termsChecking = true;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
+                    bool ok = true;
                     try
                     {
-                        bool ok = Acceptance.Recheck(Paths.ProfileDir, delegate(bool[] which)
+                        ok = Acceptance.Recheck(Paths.ProfileDir, delegate(bool[] which, string[] days)
                         {
                             bool ticked = false;
-                            Dispatcher.UIThread.Invoke((Action)delegate { ticked = Acceptance.Ask(which, win); });
+                            Dispatcher.UIThread.Invoke((Action)delegate { ticked = Acceptance.Ask(which, days, win); });
                             return ticked;
                         });
                         if (!ok)
@@ -711,6 +716,7 @@ namespace Thornswood
                         }
                     }
                     catch (Exception ex) { Swallow.Note("Shell.Run, terms recheck", ex); }
+                    finally { if (ok) Dispatcher.UIThread.Post(TermsChecked); }
                 });
             }
             win.Show();
@@ -3034,7 +3040,7 @@ namespace Thornswood
             }
 
             bool working = playBar.Active;
-            btnPlay.IsEnabled = all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working;
+            btnPlay.IsEnabled = all && !playing && !updatePending && !collectionBarUp && !ownGameBusy && !working && !termsChecking;
             if (!working) HidePlayFill();
             // Only worth offering while there is something to quit, and it is
             // the one control on this page that stays live during a session.
