@@ -1,5 +1,5 @@
 {
-  "about": "#7480: the Helgen gates, which Patrick sees invisible and solid up close. Joins the world as throne-camera.json does, goes to Helgen with /tp, and reads what the game holds for the two gate doors, the closed-gate statics under them, their marker, the rubble marker and two gateway collision blocks, with the gate model's own nodes: the frame (HelgenGate01) and the two leaves (DoorLeft, DoorRight), where each is and its scale. The 6 Dec run showed the doors enabled, closed and loaded, and from behind only the gate's frame drawn, with no leaves in it; the files are whole, so this reads where the leaves are in the running game. It reads from where /tp puts the character, since the gates' 3D is loaded there and a move of the character is not needed (on 6 Dec the face move to the gate did not land, and a walk opened the keep's door).",
+  "about": "#7480: the Helgen gates, which Patrick sees invisible and solid up close. Joins the world as throne-camera.json does, goes to Helgen with /tp, and reads what the game holds for the two gate doors, the closed-gate statics under them, their marker, the rubble marker and two gateway collision blocks, with the gate model's own nodes: the frame (HelgenGate01) and the two leaves (DoorLeft, DoorRight), where each is and its scale. The 7 Dec run read both gates enabled, closed and loaded, and both leaves there, at full scale, in their places; the model's faces look both ways. No shot of either run had a gate in view, so this one also turns the character where it stands to each gate and takes a picture. It never moves the character (on 6 Dec the face move to the gate did not land, and a walk opened the keep's door).",
   "steps": [
     {
       "do": "page",
@@ -215,6 +215,42 @@
         "DoorRight01"
       ],
       "label": "at the keep, ten seconds on"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "a9d96:Skyrim.esm",
+      "stay": true,
+      "up": 256,
+      "why": "the north gate, turned to where the character stands, looking at the middle of its leaves"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "shot",
+      "name": "north-gate-from-keep"
+    },
+    {
+      "do": "face",
+      "what": "ref",
+      "ref": "aa79f:Skyrim.esm",
+      "stay": true,
+      "up": 256,
+      "why": "the east gate, the same way"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the camera settles behind the character"
+    },
+    {
+      "do": "shot",
+      "name": "east-gate-from-keep"
     },
     {
       "do": "end"

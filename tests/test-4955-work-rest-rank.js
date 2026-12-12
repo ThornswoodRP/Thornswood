@@ -75,7 +75,7 @@ function rig() {
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    NEEDS + '\nreturn globalThis.__thornswoodNeeds;');
+    'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + NEEDS + '\nreturn globalThis.__thornswoodNeeds;');
   const N = fn(g, mp, { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; },
     function () { }, function () { }, Math, Number, String, Object, isFinite);

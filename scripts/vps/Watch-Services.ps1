@@ -664,9 +664,8 @@ function StillStarting($svc) {
 # code: the game server's node died of a native crash, and since scam_native
 # turns Windows Error Reporting back on (the fork's CrashReporting.h) Windows
 # writes its dump into C:\Thornswood-Dumps, which LocalDumps names for
-# node.exe. The newest dump written since the run started is named (any
-# node.exe's, so with two crashes at once it may be the other's), so
-# watch.log and staff read crash and where to look, not only "not answering".
+# node.exe. Both game servers share this folder. The task result identifies
+# the failed task, but supplies no Node process ID to match to a dump.
 $dumps = 'C:\Thornswood-Dumps'
 function HowItEnded($task) {
   $i = Get-ScheduledTaskInfo -TaskName $task -EA SilentlyContinue
@@ -678,19 +677,18 @@ function HowItEnded($task) {
   if (@(0, 267009, 267011) -contains $code) { return '' }
   $hex = '0x' + $code.ToString('X8')
   # 0x00041306 is Task Scheduler saying the task was stopped by request
-  # (#5155). Somebody stopped it on purpose without leaving a hold, so it is
-  # started again like any other, and the words say so.
-  if ($code -eq 267014) { return ('it was stopped on purpose (' + $hex + ') and nobody left a hold, so it is started again as if it had stopped by itself') }
+  # (#5155). Somebody stopped it on purpose without leaving a hold.
+  if ($code -eq 267014) { return ('it was stopped on purpose (' + $hex + ') and nobody left a hold') }
   if ($code -lt 3221225472) { return ('its last run ended with code ' + $code + ' (' + $hex + ')') }
   $names = @{ [int64]3221225477 = 'an access violation'; [int64]3221225725 = 'a stack overflow'; [int64]3221226356 = 'heap corruption'; [int64]3221226505 = 'a fail fast' }
   $what = 'an exception'
   if ($names.ContainsKey($code)) { $what = $names[$code] }
   $say = 'its last run crashed with ' + $hex + ' (' + $what + ')'
-  $dump = Get-ChildItem -LiteralPath $dumps -Filter '*.dmp' -File -EA SilentlyContinue |
-          Where-Object { $_.LastWriteTime -ge $i.LastRunTime } |
-          Sort-Object LastWriteTime -Descending | Select-Object -First 1
-  if ($dump) { return ($say + '; the newest dump since it started is ' + $dump.FullName) }
-  return ($say + '; there is no dump since it started in ' + $dumps)
+  $candidates = @(Get-ChildItem -LiteralPath $dumps -Filter 'node.exe.*.dmp' -File -EA SilentlyContinue |
+                  Where-Object { $_.LastWriteTime -ge $i.LastRunTime })
+  if ($candidates.Count -eq 0) { return ($say + '; there is no Node dump since it started in ' + $dumps) }
+  $noun = if ($candidates.Count -eq 1) { 'candidate' } else { 'candidates' }
+  return ($say + '; ' + $candidates.Count + ' Node dump ' + $noun + ' since it started in ' + $dumps + ' (shared by both game servers)')
 }
 function ServiceProblem($name) {
   $s = @(Get-Service -Name $name -EA SilentlyContinue)
@@ -1101,10 +1099,17 @@ foreach ($c in $checks) {
     }
   }
 
+  # An expired hold's own stop is expected. Otherwise read the task result
+  # before deciding whether the restart budget allows another start.
+  $ended = ''
+  if (-not $held -and $c.ContainsKey('Task')) { $ended = HowItEnded $c.Task }
+  if ($ended) { $why = $why + ', and ' + $ended }
+
   $already = 0
   if ($recent.ContainsKey($c.Name)) { $already = $recent[$c.Name] }
   if ($already -ge 3) {
-    Note ($c.Name + ' is still down after ' + $already + ' restarts this hour. Leaving it. This one needs a look.')
+    $detail = if ($ended) { ': ' + $ended } else { '' }
+    Note ($c.Name + ' is still down after ' + $already + ' restarts this hour' + $detail + '. Leaving it. This one needs a look.')
     Verdict $c $held $why 'gaveup'
     continue
   }
@@ -1125,11 +1130,6 @@ foreach ($c in $checks) {
       continue
     }
   } else {
-    # Stopped by request is what a hold's own stop leaves, so it is not said
-    # once the hold has run out.
-    $ended = ''
-    if (-not $held) { $ended = HowItEnded $c.Task }
-    if ($ended) { $why = $why + ', and ' + $ended }
     if ($alive) { Note ($c.Name + ' is running and not working (' + $why + '). ' + (EndTask $c.Task $c.Port) + '. Starting ' + $c.Task) }
     else { Note ($c.Name + ' is not answering' + $(if ($ended) { ': ' + $ended } else { '' }) + '. Starting ' + $c.Task) }
     $null = & schtasks /run /tn $c.Task 2>&1

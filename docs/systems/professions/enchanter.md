@@ -52,9 +52,8 @@ half places one more.
 The bench gates, the staff list, the staff points, and the unlock
 rules are in the server. Twin Souls is in the menu: a master is
 handed the game's Extra Effect perk, put back on every spawn. The
-enchantments list is in the server, and it is asked once the engine
-says what went on a piece, which it does not yet (see
-[Enchantments](../enchantments.md)). Soul gems and the disenchant
-menu are the game's, and the server does not keep a list of learned
-enchantments beyond the staff spells, because it is never told about
-a disenchant.
+enchantments list is in the server, and it is asked for every piece
+enchanted (see [Enchantments](../enchantments.md)). Soul gems and the
+disenchant menu are the game's. A disenchant is told to the server,
+which keeps what it taught on the character, so a learned enchantment
+stays learned across a relog.

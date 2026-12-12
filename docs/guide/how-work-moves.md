@@ -88,7 +88,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   unless it is Patrick's,
   and a Claude session's branch (`claude/...`) is not his for this, though
   GitHub names him as its author: it merges on his Main card in the Hermes
-  app, which Bramble opens (Patrick, 15 Nov 2026). Nobody turns auto-merge
+  app, which Bramble opens (Patrick, 15 Nov 2026). When Bramble cannot post,
+  a session writes down Patrick's own words from his account instead: the
+  head, and what he said on a `Patrick: "..."` line (10 Dec 2026,
+  scripts/dev/Queue-Hold.js). Nobody turns auto-merge
   on for it by hand. One the queue lets go goes back
   on after the next push to main when the queue was cleared, rolled back or
   timed out; let go for a failed check or a conflict, it is its owner's, and
@@ -244,15 +247,37 @@ The short form of the rules. The same decisions, with the dates they were made, 
   `.github/workflows/build.yml`. build-pr.yml is generated from build.yml:
   change build.yml, then run `node scripts/dev/Build-PrWorkflow.js`
   (`tests\test-1306-pr-workflow.js` fails while the two differ). It builds
-  only; nothing is published. The job "Tree checks", on GitHub's Linux
-  runner, scans for
-  secrets, parses every PowerShell script and game script, checks the
-  writing rules (see Words), the names that must stay out, that the engine is one commit and
-  the high-risk records, runs the voice service's health harness, checks our
-  plugins are clean, that the Python names only what exists (ruff, issue
-  #1343), the count of silent catches (#5292) and that the launcher touches
-  its window only from the UI thread (`scripts\dev\Check-UiThread.py`). The
-  independent job "Bot harnesses" runs every top-level `bot/tests/test-*.py`
+  only; nothing is published. The job "Tree checks", on GitHub's Linux runner, lays the content build the pick
+  laid and runs these steps, by the names they carry in the workflow (the writing
+  rules are under Words, the Python names check is ruff, issue #1343, and the
+  silent catches are #5292; `tests\test-5022-guide-build-steps.js` holds this
+  list to the workflow):
+
+  - Scan the tree for secrets
+  - Parse every PowerShell script
+  - Check the writing rules
+  - Check the old mod's name stays out
+  - Check the other server's name stays out
+  - Check the engine is one commit
+  - Check the high-risk records
+  - Check inactive merchant role data
+  - Check the bot's keeping times
+  - Check every Discord doc has its change line
+  - Check the killmove idle reader
+  - Check the armour material reader
+  - Check the cell flag reader
+  - Check the model node reader
+  - Run the voice service's /health harness
+  - Check NPC population policy
+  - Check our plugins are clean
+  - Check the launcher UI thread
+  - Parse every game script
+  - Check the Python names what exists
+  - Check the steps after a deploy
+  - Count the silent catches in the launcher, the scripts, the site, voice and the bot
+  - Lint (warnings only)
+
+  The independent job "Bot harnesses" runs every top-level `bot/tests/test-*.py`
   on every pull request and merge-queue build, using the same bounded runner
   as nightly (`scripts/dev/Run-BotHarnesses.ps1`, #5958). Its failure, skip or
   cancellation prevents "Build check result" from passing; same-tree reuse
@@ -290,8 +315,8 @@ The short form of the rules. The same decisions, with the dates they were made, 
   says why each one runs. A change that reaches no harness on a platform
   starts no runner there. Main runs the whole gate after a pull request that
   ran less.
-- The checks are **Tree checks**, **Launcher builds** and the shares of the
-  **Gate harnesses** on Windows and on Linux, and on a pull request **Build
+- The checks are **Tree checks**, **Bot harnesses**, **Launcher builds** and the shares of the
+  **Gate harnesses** and the **Gate harnesses on Linux**, and on a pull request **Build
   check result** passes only when all of them did, or, for the gate's
   shares, were skipped because the pick said they had nothing to check
   (#3683, #5292, #5293).

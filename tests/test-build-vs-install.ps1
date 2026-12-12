@@ -501,14 +501,11 @@ try {
         $src -notmatch "if \(-not \`$path -or" -and $src -match "elseif \(Test-GameImageRunning \(Join-Path \`$Root \('Game\\' \+ \`$n \+ '\.exe'\)\)\)")
     Yes 'U5 and matches the root with its backslash, so C:\Thornswood is not C:\Thornswood-DevBuild' ($src.Contains("`$prefix = `$Root.TrimEnd('\') + '\'"))
 
-    # The dev install is asked by its whole name (#2900): a folder whose name
-    # merely ends in -devbuild, such as the dev release folder
-    # local\release-devbuild, is a scratch root and leaves the Desktop alone.
-    # The whole name is what Where.ps1 InstallDev answers (#3031).
+    # A staged launcher is not the Velopack launcher, on either channel.
     $inst = Get-Content -LiteralPath (Join-Path $RepoDir 'scripts\release\Install-Launcher.ps1') -Raw
-    Yes 'V1 the dev install is Where.ps1 InstallDev by its whole name, not any folder ending in -DevBuild' (
-        $inst.Contains("`$devInstall  = [string](& (Join-Path `$Here 'Where.ps1') InstallDev)") -and
-        $inst.Contains("`$isDevRoot = `$Root.TrimEnd('\') -ieq `$devInstall") -and $inst -notmatch "isDevRoot\s*=[^\r\n]*-match")
+    Yes 'V1 staging does not take over the recorded install shortcut' (
+        $inst.Contains("`$Root.TrimEnd('\') -ine `$playInstall.TrimEnd('\') -or") -and
+        $inst.Contains("'install-root.txt'") -and $inst -notmatch '\bInstallDev\b')
 
     # ---- 8. who calls the install ------------------------------------------------
     # By code, not by comment: Build-Launcher.ps1's header names the install

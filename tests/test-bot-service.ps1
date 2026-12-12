@@ -289,7 +289,7 @@ foreach ($c in @(@('py', '-3.9'), @('python'))) {
 }
 
 $fakeBot = @'
-import os, sys, time, subprocess
+import os, sys, time, json, subprocess
 root = os.path.dirname(os.path.abspath(__file__))
 def note(name, text):
     with open(os.path.join(root, name), 'w') as f:
@@ -340,7 +340,10 @@ elif mode == 'spam':
         time.sleep(0.3)
 elif mode == 'pattern':
     if n == 3:
-        time.sleep(3)
+        # One second past what the service counts as quick, read from its
+        # own host.json, so this run lasts by the service's own measure.
+        with open(os.path.join(root, 'service', 'host.json'), encoding='utf-8-sig') as f:
+            time.sleep(json.load(f)['fastSeconds'] + 1)
     print('[thornswood-bot] run %d' % n, flush=True)
     sys.exit(1)
 '@
@@ -406,6 +409,11 @@ function Alive([string]$pidFile) {
     } catch { return $false }
 }
 function Count([string]$text, [string]$rx) { return ([regex]::Matches($text, $rx)).Count }
+# The service's own lines on each run it ended, said under a check of them
+# that fails, so a FAIL shows how long each run took by the service's clock.
+function SayRuns([string]$text) {
+    foreach ($m in [regex]::Matches($text, '\[run\] the bot (exited|stopped)[^\r\n]*')) { Write-Host ('      ' + $m.Value) }
+}
 
 if (-not $r.Ok) {
     Write-Host 'SKIP  the program''s behaviour: it did not build'
@@ -449,23 +457,40 @@ if (-not $r.Ok) {
         (Until { -not (Alive (Join-Path $root 'bot.pid')) -and -not (Alive (Join-Path $root 'child.pid')) } 5))
 
     # -- three quick exits and it stops, with run.ps1's own line ---------------
-    $root = Box 'quick' 'quick'
+    # A run counts as quick when the service measures it ending within
+    # fastSeconds of its start, python's own start included. That start took
+    # up to 1 s on a hosted Windows runner beside eight other harnesses
+    # (7 Dec 2026), and on the gate's Windows share one took 2 s or more, so
+    # with fastSeconds 2 the service counted it as a run that lasted, started
+    # the count again and ran it more than three times (#8265). So this box
+    # counts quick the way the service does when host.json does not say:
+    # within 30 seconds.
+    $root = Box 'quick' 'quick' @{ fastSeconds = 30 }
     $h = StartHost $root
     $ended = $h.P.WaitForExit(30000)
     $log = Log $root
     Yes 'three quick exits in a row and the program stops by itself' ($ended -and $h.P.ExitCode -eq 0)
-    Yes 'after exactly three runs' ((Count $log 'failing on purpose') -eq 3)
-    Yes 'saying so in the line run.ps1 wrote, which the installers look for' ($log -match '\[run\] the bot stopped within 2 seconds three times running, the last time with exit code 3\. Not starting it again\. The reason is in the lines above\.')
+    $runs = Count $log 'failing on purpose'
+    Yes "after exactly three runs ($runs)" ($runs -eq 3)
+    if ($runs -ne 3) { SayRuns $log }
+    Yes 'saying so in the line run.ps1 wrote, which the installers look for' ($log -match '\[run\] the bot stopped within 30 seconds three times running, the last time with exit code 3\. Not starting it again\. The reason is in the lines above\.')
     Yes 'the pause after each quick exit grows: 2 seconds, then 4' ($log -match 'exited with code 3 after \d+ seconds\. Starting it again in 2 seconds' -and $log -match 'Starting it again in 4 seconds')
     $said = ''
     if ($ended) { $said = $h.Out.Result }
-    Yes 'each exit and the give-up are events, for the Windows event log' ((Count $said 'event 2 Warning') -eq 2 -and (Count $said 'event 3 Error') -eq 1)
+    $warned = Count $said 'event 2 Warning'; $gaveUp = Count $said 'event 3 Error'
+    Yes "each exit and the give-up are events, for the Windows event log ($warned warnings, $gaveUp give-ups)" ($warned -eq 2 -and $gaveUp -eq 1)
+    if ($warned -ne 2 -or $gaveUp -ne 1) { foreach ($m in [regex]::Matches($said, 'event \d+ [^\r\n]*')) { Write-Host ('      ' + $m.Value) } }
 
     # -- a run that lasted starts the count again -------------------------------
-    $root = Box 'pattern' 'pattern'
+    # Quick here is within 10 seconds, five times the longest python start
+    # measured beside other harnesses, and the third run lasts one second
+    # past it (#8265).
+    $root = Box 'pattern' 'pattern' @{ fastSeconds = 10 }
     $h = StartHost $root
-    $ended = $h.P.WaitForExit(45000)
-    Yes 'quick, quick, one that lasted, then three quick: six runs before it stops' ($ended -and [int](Get-Content -LiteralPath (Join-Path $root 'runs.txt')) -eq 6)
+    $ended = $h.P.WaitForExit(60000)
+    $runs = 0; if (Test-Path -LiteralPath (Join-Path $root 'runs.txt')) { $runs = [int](Get-Content -LiteralPath (Join-Path $root 'runs.txt')) }
+    Yes "quick, quick, one that lasted, then three quick: six runs before it stops ($runs)" ($ended -and $runs -eq 6)
+    if (-not $ended -or $runs -ne 6) { SayRuns (Log $root) }
     Yes 'and after a run that lasted the pause is back to the first one' ((Log $root) -match '(?s)run 3.*?Starting it again in 1 seconds')
 
     # -- bot.log rolls by size while the bot runs ---------------------------
@@ -537,10 +562,21 @@ if (-not $r.Ok) {
     $root = Box 'badenv' 'env' @{} '{ this is not json'
     $h = StartHost $root
     Yes 'an unreadable bot.env.json: it stops, saying which file and who it runs as' ($h.P.WaitForExit(15000) -and $h.P.ExitCode -eq 1 -and (Log $root) -match '\[run\] cannot read .*bot\.env\.json' -and (Log $root) -match '\[run\] running as ')
-    $root = Box 'nopython' 'env' @{ python = (Join-Path $tmp 'no-such\python.exe') }
+    # Windows can take time to return a failed process launch on a busy
+    # runner. Use the same quick-run threshold as the service and the quick box.
+    $root = Box 'nopython' 'env' @{
+        python = (Join-Path $tmp 'no-such\python.exe')
+        fastSeconds = 30
+    }
     $h = StartHost $root
-    $ended = $h.P.WaitForExit(30000)
-    Yes 'no python where host.json says: three tries, each saying so, then it stops' ($ended -and (Count (Log $root) '\[run\] could not start ') -eq 3 -and (Log $root) -match 'three times running, the last time with exit code -1')
+    $ended = $h.P.WaitForExit(60000)
+    $log = Log $root
+    $attempts = Count $log '\[run\] could not start '
+    $gaveUp = $log -match '\[run\] the bot stopped within 30 seconds three times running, the last time with exit code -1\.'
+    $passed = $ended -and $h.P.ExitCode -eq 0 -and $attempts -eq 3 -and $gaveUp
+    Yes "no python where host.json says: three tries then it stops ($attempts attempts, stopped: $ended, gave up: $gaveUp)" $passed
+    if (-not $passed) { SayRuns $log }
+    if (-not $ended) { $null = StopHost $h }
     $root = Box 'nohostjson' 'env'
     Remove-Item -LiteralPath (Join-Path $root 'service\host.json')
     $h = StartHost $root

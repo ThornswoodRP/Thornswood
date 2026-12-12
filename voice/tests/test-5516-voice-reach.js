@@ -102,7 +102,8 @@ async function service(site, most) {
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: site,
     THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
-    THORNSWOOD_VOICE_MOST: String(most)
+    THORNSWOOD_VOICE_MOST: String(most),
+    THORNSWOOD_VOICE_FORWARD: 'on'
   });
   const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir, env: env });
   const s = { dir: dir, port: 0, proc: srv, log: '' };
@@ -157,10 +158,12 @@ async function page(s, pid, voice = true) {
     const ws = new WebSocket('ws://127.0.0.1:' + s.port + '/', ['thornswood', token]);
     opened.push(ws);
     const me = { pid: pid, ws: ws, open: false, welcomed: false, closed: false, peer: 0,
-                 roster: null, rosters: 0, sdp: [], ice: [], restarts: [], pongs: 0 };
+                 roster: null, rosters: 0, sdp: [], ice: [], restarts: [], pongs: 0, audio: [] };
+    ws.binaryType = 'arraybuffer';
     const late = setTimeout(() => ok(me), BOUND_MS);
     ws.onopen = () => { me.open = true; ws.send(JSON.stringify({ t: 'join', profileId: pid, name: 'Person ' + pid, voice })); };
     ws.onmessage = (ev) => {
+      if (typeof ev.data !== 'string') { me.audio.push(Buffer.from(ev.data)); return; }
       let m = null;
       try { m = JSON.parse(String(ev.data)); } catch (e) { return; }
       if (m.t === 'welcome') { me.welcomed = true; me.peer = m.peer; clearTimeout(late); ok(me); }
@@ -303,6 +306,54 @@ function onRoster(me, other) { return !!me.roster && me.roster.some((r) => r.pee
       await until(() => onRoster(a, b) && onRoster(b, a)));
   send(b, { t: 'sdp', to: a.peer, sdp: { type: 'offer', sdp: 'an offer from b, back in reach' } });
   yes('  and their new offer is relayed', await until(() => heard(a, b.peer) === before + 1), 'heard ' + heard(a, b.peer));
+
+  // #8624: follow roster, signalling and forwarded audio separately.
+  c.ws.close();
+  d.ws.close();
+  textOnly.ws.close();
+  unplaced.ws.close();
+  if (!await until(() => c.closed && d.closed && textOnly.closed && unplaced.closed)) throw new Error('extra sockets did not close');
+  const together = (cell) => inWorld(s, [
+    { pid: 101, pos: [0, 0, 0], cell: 'the inn' },
+    { pid: 102, pos: [50, 0, 0], cell },
+    { pid: 106, pos: [100, 0, 0], cell: 'the inn' }
+  ]);
+  const mutual = (p, q) => onRoster(p, q) && onRoster(q, p);
+  async function signalSeen(target, tag) {
+    send(a, { t: 'sdp', to: target.peer, sdp: { type: 'offer', sdp: tag } });
+    return until(() => target.sdp.some((m) => m.from === a.peer && m.sdp.sdp === tag));
+  }
+  async function heardPacket(seq, wanted, nearby) {
+    const opus = Buffer.from([0xf8, 0xff, 0xfe]); // synthetic Opus silence, no microphone
+    const up = Buffer.concat([Buffer.from([1, 0, seq]), opus]);
+    const down = Buffer.concat([Buffer.from([1]), Buffer.alloc(4), up.subarray(1)]);
+    down.writeUInt32BE(a.peer, 1);
+    a.ws.send(up);
+    await barrier(a); // binary was handled before the speaker's pong
+    const observed = [a, ...nearby];
+    await Promise.all(observed.map(barrier)); // drain earlier writes on each recipient
+    const got = observed.filter((p) => p.audio.some((f) => f.equals(down)));
+    return got.length === wanted.length && wanted.every((p) => got.includes(p));
+  }
+  await together('the inn');
+  yes('8624 before arrival: original pair is in both rosters and signalling reaches the listener',
+      await until(() => mutual(a, b)) && await signalSeen(b, 'before arrival'));
+  yes('8624 before arrival: exactly the original listener receives the speaker frame', await heardPacket(1, [b], [b]));
+  const third = await page(s, 106);
+  yes('8624 after arrival: all three pairs are in both rosters', await until(() => mutual(a, b) && mutual(a, third) && mutual(b, third)));
+  const arrived = await Promise.all([signalSeen(b, 'original listener after arrival'), signalSeen(third, 'new listener after arrival')]);
+  yes('8624 after arrival: the service still relays signalling to the original listener', arrived[0]);
+  yes('8624 after arrival: the service also relays signalling to the third connection', arrived[1]);
+  yes('8624 after arrival: both listeners receive the same speaker frame', await heardPacket(2, [b, third], [b, third]));
+  await together('the mine');
+  yes('8624 through a door: only the pair across cells leaves the speaker roster', await until(() => !onRoster(a, b) && !onRoster(b, a) && mutual(a, third)));
+  yes('8624 through a door: signalling still reaches the listener who stayed', await signalSeen(third, 'third listener during transition'));
+  yes('8624 through a door: only the listener who stayed receives audio', await heardPacket(3, [third], [b, third]));
+  await together('the inn');
+  yes('8624 after return: the original listener is back on the roster and receives signalling',
+      await until(() => mutual(a, b)) && await signalSeen(b, 'original listener after return'));
+  yes('8624 after return: both listeners get audio again without reconnecting the sockets',
+      await heardPacket(4, [b, third], [b, third]) && !a.closed && !b.closed && !third.closed);
 
   // --------------------------------------------- both clients follow the roster
   const overlay = fs.readFileSync(path.join(ROOT, 'game', 'ui', 'thornswood-voice.js'), 'utf8');

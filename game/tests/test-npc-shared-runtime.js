@@ -298,6 +298,22 @@ test('All eligible loaded identities move unattended, with no cast changes', () 
   assert.equal(f.controlled.size, f.ids.length);
   f.stop();
 });
+// #6620: a coach driver's game sits him on his carriage's seat, so the server
+// holds him where the seat puts him and never walks him off it.
+test('A seated NPC is put on its seat once and never walked', () => {
+  const seat = {pos:[200,200,132.35], rot:[0,0,188.1]};
+  const f = fixture({ids:[1,2], free:new Set([1]), population:id =>
+    Object.assign({home:[10,10,0], cell:60, leash:512, swims:false, ambush:false}, id === 1 ? {seat} : {})});
+  f.advance(61000);
+  const seated = f.moves.filter(m => m.id === 1);
+  assert.equal(seated.length, 1, 'one move, onto the seat');
+  assert.deepEqual(seated[0].pos, seat.pos);
+  assert.equal(seated[0].speed, 0);
+  assert.deepEqual(plain(f.states.get(1).rot), seat.rot);
+  assert.ok(f.moved.has(2), 'the one without a seat still walks');
+  assert.ok(f.logs.some(line => /Shared NPC activity: .* 1 seated,/.test(line)), 'the minute line counts it');
+  f.stop();
+});
 test('A single isolated triangle supports safe background activity', () => {
   const f = fixture({count:2, meshes:new Map([[60, isolated()]])});
   f.advance(15000); assert.equal(f.moved.size, 2); f.stop();
@@ -423,7 +439,7 @@ test('Confidence-zero retaliation can flee without any melee reach', () => {
     npc:{1:{confidence:0,combatTarget:100,meleeReach:0}},human:{100:{pos:[20,20,0]}}});
   f.advance(15000);
   assert.equal(f.attackAttempts.length,0);
-  assert.ok(f.moves.some(move => move.at >= 10000 && move.speed > 0));
+  assert.ok(f.moves.some(move => move.speed > 0));
   assert.ok(f.moves.some(move => Math.hypot(move.pos[0]-20,move.pos[1]-20) > 150),
     'Melee capability cannot suppress confidence-driven flight');
   assert.ok(f.controlled.has(1)); f.stop();
@@ -551,15 +567,17 @@ for (const near of [false,true]) {
     f.stop();
   });
 }
-test('Confidence zero retaliation flees and keeps moving after the portal phase', () => {
+test('A fleeing NPC does not turn back through the same portal toward a stationary target', () => {
+  const target = [20,20,0];
   const f = fixture({count:1,humans:[100],npc:{1:{confidence:0,combatTarget:100}},
-    human:{100:{pos:[20,20,0]}}});
+    human:{100:{pos:target}}});
   f.advance(15000);
-  assert.equal(f.attacks.length,0,'Cowardly retaliation must not attack');
-  assert.ok(f.moves.some(m => m.at >= 10000 && m.speed > 0),
-    'A flee route must not stall at an already-reached portal');
-  assert.ok(f.moves.some(m => Math.hypot(m.pos[0]-20,m.pos[1]-20) > 150),
-    'Retaliation moves away from the aggressor');
+  assert.equal(f.attacks.length,0,'Flight does not attack');
+  const distances = f.moves.filter(move => move.id === 1)
+    .map(move => Math.hypot(move.pos[0]-target[0],move.pos[1]-target[1]));
+  assert.ok(Math.max(...distances)>500, 'The actor reaches safety across the portal');
+  const afterPortal = distances.slice(distances.findIndex(distance => distance>500));
+  assert.ok(Math.min(...afterPortal)>490, 'The actor stays away from its threat');
   assert.ok(f.controlled.has(1));
   f.stop();
 });

@@ -94,7 +94,7 @@
   var fs = null, path = null, http = null;
   try { fs = require('fs'); path = require('path'); http = require('http'); } catch (e) { }
 
-  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto',
+  var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
                      '/hurt', '/despawn', '/craftstaff', '/unclaim'];
@@ -390,7 +390,8 @@
     if (/^\d{3,}$/.test(want)) {
       return { actorId: 0, pid: Number(want), name: 'profile ' + want, why: 'Profile ' + want + ' is not in the world.' };
     }
-    return { actorId: 0, pid: 0, why: (hit && hit.why) || 'Nobody here by that name.' };
+    return { actorId: 0, pid: 0, ambiguous: !!(hit && hit.ambiguous),
+             why: (hit && hit.why) || 'Nobody here by that name.' };
   }
 
   /* The longest run of words from the front that names exactly one person,
@@ -806,12 +807,76 @@
       dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
       destName = fp.where.town;
     }
+    return sendStaffPerson(them, dest, destName, pid, me, 'tp');
+  }
+
+  function sendStaffPerson(them, dest, destName, pid, me, word) {
     if (!dest || !dest.desc) { tell(pid, 'The server cannot tell where that is right now. Try again.'); return true; }
     if (!moveStaffPerson(them.actorId, them.pid, dest, pid)) { return true; }
-    tell(pid, 'Sent ' + them.name + ' to ' + destName + '.');
+    tell(pid, (word === 'to' && them.pid === pid ? 'Sent' : 'Sent ' + them.name) + ' to ' + destName + '.');
     if (them.pid !== pid) { tell(them.pid, 'Staff sent you to ' + destName + '.'); }
-    record('tp', pid, me, them.pid, them.name, 'to ' + destName, 0);
+    record(word, pid, me, them.pid, them.name, 'to ' + destName, 0);
     return true;
+  }
+
+  function toDestination(words, look, actorId, allowHere) {
+    var label = words.join(' ');
+    if (allowHere && label.toLowerCase() === 'here') {
+      return { place: placeOf(actorId), name: nameOf(actorId) };
+    }
+    var who = find(label);
+    if (who.ambiguous) { return { ambiguous: true }; }
+    if (who.actorId) { return { place: placeOf(who.actorId), name: who.name }; }
+    if (characterNumberFromToken(words[0]) !== null) { return { why: who.why }; }
+    var place = look.findPlace(label.toLowerCase());
+    return place.where ? { place: place.where, name: place.where.town } : { why: place.why };
+  }
+
+  function toCommand(cmd, words, pid, actorId, look) {
+    var refused = authorizeTool(cmd, pid, actorId, 'staff');
+    if (refused) { tell(pid, refused); return true; }
+    if (!look || !look.findPlace) { tell(pid, 'The server cannot look up places right now.'); return true; }
+    if (!words.length) { tell(pid, 'Use /to <place or person> or /to <person> <place, person or here>.'); return true; }
+
+    var me = { actorId: actorId, pid: pid, name: nameOf(actorId) };
+    var target = toDestination(words, look, actorId, false);
+    var matches = target.name ? [{ who: me, dest: target }] : [];
+    var why = target.why, ambiguous = target.ambiguous;
+    for (var i = 1; i < words.length; i++) {
+      var who = find(words.slice(0, i).join(' '));
+      if (!who.actorId && !who.ambiguous) {
+        if (i === 1 && characterNumberFromToken(words[0]) !== null) { why = who.why; }
+        continue;
+      }
+      var dest = toDestination(words.slice(i), look, actorId, true);
+      if (dest.ambiguous || (who.ambiguous && dest.name)) { ambiguous = true; }
+      if (who.actorId && dest.name) { matches.push({ who: who, dest: dest }); }
+      else if (who.actorId && dest.why) { why = dest.why; }
+    }
+    if (matches.length > 1 || ambiguous) {
+      tell(pid, 'More than one target matches. Use an exact place name or a character number like #123456789.');
+      return true;
+    }
+    if (!matches.length) { tell(pid, why || 'No destination found.'); return true; }
+    var chosen = matches[0];
+    if (chosen.who.pid === pid) {
+      if (state.frozen[pid]) {
+        tell(pid, 'Staff have you frozen in place. Ask another staff member to move or release you.');
+        return true;
+      }
+      var cuffs = g.__thornswoodCuffs, property = g.__thornswoodProperty;
+      if (!cuffs || !cuffs.cuffedBy || !property || !property.lockedJailHere) {
+        tell(pid, 'Movement safeguards are unavailable.');
+        return true;
+      }
+      if (cuffs.cuffedBy(actorId) || property.lockedJailHere(actorId, pid)) {
+        tell(pid, 'You cannot teleport yourself while cuffed or in a locked jail.');
+        return true;
+      }
+    }
+    var destination = chosen.dest.place;
+    if (destination && !destination.rot) { destination = { desc: destination.desc, pos: destination.pos, rot: [0, 0, 0] }; }
+    return sendStaffPerson(chosen.who, destination, chosen.dest.name, pid, me.name, 'to');
   }
 
   // ------------------------------------------------------ bans and notes --
@@ -1210,6 +1275,7 @@
   */
   function command(cmd, word, parts, pid, actorId, isStaff, look) {
     if (!currentRestraints()) { tell(pid, 'The staff module was reloaded. Use the current command again.'); return true; }
+    if (word === '/to') { return toCommand(cmd, parts.slice(1), pid, actorId, look); }
     if (SILENCED_WORDS.indexOf(word) !== -1) {
       var left = silencedFor(pid);
       if (!left) { return false; }

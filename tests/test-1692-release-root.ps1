@@ -87,7 +87,9 @@ try {
     Yes 'ShipRoots is a file in this machine''s own data, not in the repository' (
         (Same $file (Join-Path $env:LOCALAPPDATA 'Thornswood\ship-roots.json')) -and -not $file.StartsWith($repo))
     Yes 'with no file, ShipRoot is the launcher install (C:\Thornswood when no drive has one)' ((Ask 'ShipRoot') -eq (Ask 'Install'))
-    Yes '  and ShipRootDev that with -DevBuild on the end' ((Ask 'ShipRootDev') -eq ((Ask 'Install') + '-DevBuild'))
+    $missingDev = ''
+    try { $null = Ask 'ShipRootDev' } catch { $missingDev = $_.Exception.Message }
+    Yes '  and ShipRootDev requires its own recorded release source' ($missingDev -like 'No dev release folder is recorded*')
     $relDev = Join-Path $T 'Thornswood-Release-DevBuild'
     Put $file (ConvertTo-Json -InputObject ([ordered]@{ dev = $relDev }))
     Yes 'a file naming dev: ShipRootDev is that folder' (Same (Ask 'ShipRootDev') $relDev)

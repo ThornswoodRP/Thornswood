@@ -284,7 +284,7 @@ const MUST_NOT = [
   ['AskOwnGame', 'the offer to make the own game folder'],
   ['MusicDecide', 'the theme playing'],
   ['Register.Ensure', 'the Installed apps entry written again on the way out'],
-  ['Discord.SendPendingLogs', 'the last session\'s logs sent'],
+  ['Discord.CapturePendingLogs', 'the last session\'s logs captured'],
   ['AutoJoin.Ensure', 'the client settings file written'],
   ['Hold.Take', 'the game files held'],
   ['Keep.Seed', 'this build\'s files kept'],
@@ -380,7 +380,7 @@ yes('the uninstall is scrolled into view, not focused', /btnUninstall\s*\.\s*Bri
 const play = walk(shell, false);
 const MUST = ['CheckUpdatesBackground', 'StartPing', 'RunScan', 'HealClientBackground',
               'RefreshDiscord', 'CheckVoice', 'Register.Ensure', 'Voice.Start',
-              'Keep.Seed', 'AutoJoin.Ensure', 'Discord.SendPendingLogs', 'SteamUpdates.Report'];
+              'Keep.Seed', 'AutoJoin.Ensure', 'Discord.CapturePendingLogs', 'SteamUpdates.Report'];
 for (const name of MUST) yes('a normal start still reaches ' + name, play.calls.has(name));
 yes('a normal start still plays the theme', play.calls.has('MenuMusic.Start'));
 yes('a normal start still opens on Play', /\bShowPage\s*\(\s*PagePlay\s*\)/.test(play.text));

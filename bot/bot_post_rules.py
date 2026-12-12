@@ -13,6 +13,7 @@ from bot_github import (GITHUB_API, KNOWN_REPO, TASK_MARK, _github_get,
     github_token, known_repo_now)
 from bot_task_text import CLAUDE_WORDS, FOOTER_LINE, FOOTER_RULE, _all_marked
 from bot_testing import TASK_BODY_ROOM
+from bot_test_filters import bound_filters
 
 
 # The rules every post is checked against before it goes up (Patrick, 22
@@ -124,7 +125,7 @@ DUPLICATE_RULE = re.compile(r'^Duplicates: another issue already has a post '
 
 def post_problems(channel, title, body, *, server=None, issue=None,
                   merged_pr=False, has_task=False, fix_in_main=None,
-                  taken_titles=(), written=True):
+                  taken_titles=(), written=True, require_filters=False):
     """
     The rules the post breaks, in words for the issue comment; empty when
     it may go up. channel is 'dev', 'main' (#test-tasks) or 'known'. body is
@@ -195,6 +196,11 @@ def post_problems(channel, title, body, *, server=None, issue=None,
             out.append('Known issues: the issue has a "Test task:" comment.')
         return out
     want = 'Dev' if channel == 'dev' else 'Main'
+    try:
+        if bound_filters(text) is None and require_filters:
+            out.append('Add Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any, with values for this task.')
+    except ValueError as exc:
+        out.append(str(exc))
     if server != want:
         out.append('Format: the line under "Test task:" must be "Server: %s" '
                    'for this channel.' % want)

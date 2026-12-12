@@ -50,7 +50,8 @@ function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
 // ------------------------------------------------------ A. the reference --
 const cs = read('launcher/app/InstallSteps.cs');
-const closing = cs.slice(cs.indexOf('Say("Next, in the launcher:");'));
+const heading = cs.indexOf('Say($"Next, in {InstallPlace.LauncherName}:");');
+const closing = heading < 0 ? '' : cs.slice(heading);
 const csSteps = (closing.match(/Say\("  " \+ step(?:\+\+)? \+ "\. ([^"]*)"\);/g) || [])
   .map(function (l) { return kind(l); });
 yes('A1 the setup window\'s closing lines are Downgrade, the collection, Connect Discord, Play (got ' +

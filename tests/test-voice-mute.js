@@ -359,8 +359,8 @@ function launcherText() {
       /VoiceSession s = session;\s*if \(s != null\) s\.Muted\(now\);/.test(cs));
   yes('on every pass of the file channel, ahead of push to talk\'s continue',
       /PassMuted\(dirs\);[\s\S]*?string\[\] bits = now\.Split/.test(cs));
-  yes('and again whenever voice is configured from the start, which starts it with nobody muted',
-      /static void Configure\(Action<string> log\)\s*\{\s*\/\/[^\n]*\n\s*mutedSeen = null;/.test(cs));
+  yes('and a new native voice session asks the file channel to replay the mute list',
+      /if \(session == null\)\s*\{[^{}]*new VoiceSession\([^{}]*session = opened;\s*mutedSeen = null;/.test(cs));
 
   const rules = read('scripts/release/Ship-Rules.ps1');
   const machine = /\$ShipMachineFiles = @\(([\s\S]*?)\n\)/.exec(rules);

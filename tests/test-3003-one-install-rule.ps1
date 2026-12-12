@@ -4,8 +4,7 @@
       pwsh -NoProfile -File .\tests\test-3003-one-install-rule.ps1
 
   The rule that finds the launcher install lives in one place, Where.ps1's
-  Find-InstallRoot, and every script asks Where.ps1 Install or InstallDev for
-  it.
+  Find-InstallRoot, and every script asks Where.ps1 Install for it.
 
   WHY THIS EXISTS. Issue #3003. Until 21 October six scripts each carried a
   pasted Find-Root (Publish-Update, Repair-Manifest, Sync-Client, Go,
@@ -45,8 +44,8 @@
        installer\Setup-Thornswood.ps1 had went with it. The box's own
        folders (C:\Thornswood-Server, C:/Thornswood-Docs and the rest) are
        not the install and are not read as one;
-    4. Where.ps1's rule answering wrong on made up drives, or Install and
-       InstallDev not answering as the rule says.
+    4. a script still naming the retired InstallDev place. The resolver's
+       behavior is checked with scratch records in test-where.ps1.
   The readers in 1, 2 and 3 are run over planted scripts first, one per way
   of copying the rule or writing the folder, so a reader that finds nothing
   anywhere cannot pass.
@@ -209,7 +208,7 @@ Yes 'not found: a script that asks Where.ps1 and names the box''s own folders' (
 
 Write-Host ''
 Write-Host 'the scripts that had a copy ask Where.ps1'
-$asks = [regex]"Where\.ps1'\) (Install\b|\`$\(if \(.+\) \{ 'InstallDev' \} else \{ 'Install' \}\))"
+$asks = [regex]"Where\.ps1'\) (Install\b|\`$\(if \(.+\) \{ 'ShipRootDev' \} else \{ 'Install' \}\))"
 foreach ($rel in 'scripts\release\Publish-Update.ps1', 'scripts\release\Repair-Manifest.ps1', 'scripts\release\Sync-Client.ps1',
                  'scripts\release\Go.ps1', 'scripts\deploy\Deploy-Gamemode.ps1', 'scripts\mods\Check-CollectionRules.ps1',
                  'scripts\mods\Check-Editions.ps1', 'scripts\mods\Check-Plugins.ps1') {
@@ -245,58 +244,10 @@ foreach ($rel in @($letOff.Keys)) {
     Yes ("  $rel, let off, is still here") (Test-Path -LiteralPath (Join-Path $Repo $rel))
 }
 
-# ---- 4. the rule itself -------------------------------------------------------
-# Find-InstallRoot is lifted out of Where.ps1 by the parser and driven with
-# Test-Path and Get-PSDrive shadowed, so nothing is read off this machine and
-# the answer does not depend on which drives it has. Join-Path joins with a
-# backslash whatever this machine's separator is, because Join-Path off
-# Windows refuses a path on a drive called C.
-Write-Host ''
-Write-Host 'the rule, on made up drives'
-$fn = @((Parse-File $where).FindAll({ param($n) $n -is $FnAst -and $n.Name -eq 'Find-InstallRoot' }, $true))
-$fnText = $(if ($fn.Count -eq 1) { $fn[0].Extent.Text } else { '' })
-function Run-Rule([string[]]$has, [string[]]$roots) {
-    $head = @'
-param($has, $roots)
-function Test-Path { param([string]$LiteralPath) return ($has -contains $LiteralPath) }
-function Get-PSDrive { param([string]$PSProvider, $ErrorAction) return @($roots | ForEach-Object { [pscustomobject]@{ Root = $_ } }) }
-function Join-Path { param([string]$Path, [string]$ChildPath) return ($Path.TrimEnd('\', '/') + '\' + $ChildPath) }
-'@
-    return [string](& ([scriptblock]::Create($head + "`n" + $fnText + "`nFind-InstallRoot")) $has $roots)
-}
-if ($fnText) {
-    $onC = 'C:\Thornswood'
-    $onD = 'D:\Thornswood'
-    $drives = @('C:\', 'D:\', '/')
-    Yes 'the launcher on C: is found first' ((Run-Rule @($onC + '\Launcher\Thornswood.exe', $onD + '\Launcher\Thornswood.exe') $drives) -eq $onC)
-    Yes 'a launcher on another drive is found when C: has none' ((Run-Rule @($onD + '\Launcher\Thornswood.exe') $drives) -eq $onD)
-    Yes 'no launcher anywhere falls back to C:, so a message names a real place' ((Run-Rule @() $drives) -eq $onC)
-    Yes 'a drive whose root is not a letter is not tried' ((Run-Rule @('\Thornswood\Launcher\Thornswood.exe') @('/')) -eq $onC)
-}
-else { Yes 'Where.ps1 has a Find-InstallRoot to drive' $false }
-
-# Where.ps1 run whole, on this machine: whichever install it finds, InstallDev
-# is that with -DevBuild on the end, and neither stops off Windows.
-$install = ''; $installDev = ''; $threw = ''
-try {
-    $install = [string](& $where Install)
-    $installDev = [string](& $where InstallDev)
-}
-catch { $threw = $_.Exception.Message }
-# A runner off the box names its own (THORNSWOOD_INSTALL, #3860), and the
-# answer is then that and not the rule's.
-if ($env:THORNSWOOD_INSTALL) {
-    Yes 'Where.ps1 Install answers, on this machine too: the runner''s own folder' (-not $threw -and $install -eq $env:THORNSWOOD_INSTALL)
-} else {
-    Yes 'Where.ps1 Install answers, on this machine too' (-not $threw -and $install -match '(?i)^[a-z]:\\Thornswood$')
-}
-if ($threw) { Write-Host "      $threw" }
-$saved = $env:THORNSWOOD_INSTALL
-try {
-    $env:THORNSWOOD_INSTALL = 'X:\Runner\install'
-    Yes 'THORNSWOOD_INSTALL, which an off-box runner''s .env sets, is the answer when it is set (#3860)' (([string](& $where Install)) -eq 'X:\Runner\install' -and ([string](& $where InstallDev)) -eq 'X:\Runner\install-DevBuild')
-} finally { $env:THORNSWOOD_INSTALL = $saved }
-Yes 'Where.ps1 InstallDev is Install with -DevBuild on the end' ($installDev -eq ($install + '-DevBuild'))
+# tests/test-where.ps1 drives the resolver with an isolated install record.
+$obsolete = @($files | Where-Object { [IO.File]::ReadAllText($_.FullName) -match '\bInstallDev\b' })
+Yes 'no script asks for the retired InstallDev place' ($obsolete.Count -eq 0)
+foreach ($f in $obsolete) { Write-Host "      $($f.Name)" }
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)

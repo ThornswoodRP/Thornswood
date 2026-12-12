@@ -438,6 +438,60 @@
     try { return require('fs').readFileSync(p, 'utf8'); } catch (e) { return ''; }
   }
 
+  /*
+    READ OFF THE GAME'S THREAD (#4765).
+
+    Every sp.on('update') handler runs on the game's thread between frames.
+    readText waits there for the disk, and a busy disk (antivirus, a download,
+    the launcher writing beside it) holds the frame with it. That is fine for
+    a read made once at load, and wrong for one made every few seconds for
+    the whole session, which is what the join pass sender and the join token
+    watch did.
+
+    So a handler that reads again and again asks one of these instead.
+    read() starts fs.readFile on each path in turn. Node does the reading on
+    its own thread pool and answers through the libuv loop, which the fork's
+    SkyrimPlatform runs once per update before any handler (JsTick calls
+    JsEngine::Tick, which calls uv_run with UV_RUN_NOWAIT in
+    NodeInstance::Tick), so the texts land a few frames later and take()
+    hands them over once, trimmed, '' for a file that is not there. One read
+    is out at a time: read() while one is out does nothing, and the handler
+    asks again on its next turn, as it always did.
+
+    The voice plugin reads the launcher's status and port files the same way
+    (readChannelAsync in thornswood-voice.js).
+
+    Only update runs the loop. At the main menu SkyrimPlatform fires tick and
+    not update, and nothing there runs uv_run, so a read started from a tick
+    handler would not land until the world was up. The menu's reads stay
+    readText for that reason, until the fork runs the loop on tick (#8344).
+  */
+  function backgroundReader(paths) {
+    let out = false;
+    let landed = null;
+    function readFrom(i, texts) {
+      if (i >= paths.length) { out = false; landed = texts; return; }
+      require('fs').readFile(paths[i], 'utf8', function (err, raw) {
+        texts.push(err ? '' : String(raw).trim());
+        readFrom(i + 1, texts);
+      });
+    }
+    return {
+      read: function () {
+        if (out) { return; }
+        out = true;
+        // A throw here is the call itself refused (no fs, a bad path), which
+        // the handler's guard logs; it leaves nothing out.
+        try { readFrom(0, []); } catch (e) { out = false; throw e; }
+      },
+      take: function () {
+        const texts = landed;
+        landed = null;
+        return texts;
+      }
+    };
+  }
+
   function iniNumber(text, key, fallback) {
     const m = text.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
     return m ? (Number(m[1]) || fallback) : fallback;
@@ -518,6 +572,8 @@
   let JOURNAL_KEY = iniNumber(ini, 'JournalKey', 36);    // J
   let FRIEND_KEY  = iniNumber(ini, 'FriendKey', 21);     // Y, not G: G is the emote wheel (#529)
   let TRADE_KEY   = iniNumber(ini, 'TradeWithKey', 35);  // H
+  let ACCEPT_REQUEST_KEY = iniNumber(ini, 'AcceptRequestKey', 201); // Page up
+  let REFUSE_REQUEST_KEY = iniNumber(ini, 'RefuseRequestKey', 209); // Page down
   /*
     MuteThemKey, NOT MuteKey. MuteKey is already in this same file and is the
     microphone's, once a row on the Controls page with nothing reading it
@@ -695,6 +751,8 @@
     JOURNAL_KEY = iniNumber(ini, 'JournalKey', SETTINGS_KEYS.JournalKey);
     FRIEND_KEY = iniNumber(ini, 'FriendKey', SETTINGS_KEYS.FriendKey);
     TRADE_KEY = iniNumber(ini, 'TradeWithKey', SETTINGS_KEYS.TradeWithKey);
+    ACCEPT_REQUEST_KEY = iniNumber(ini, 'AcceptRequestKey', SETTINGS_KEYS.AcceptRequestKey);
+    REFUSE_REQUEST_KEY = iniNumber(ini, 'RefuseRequestKey', SETTINGS_KEYS.RefuseRequestKey);
     MUTE_KEY = iniNumber(ini, 'MuteThemKey', SETTINGS_KEYS.MuteThemKey);
     MOLD_KEY = iniNumber(ini, 'MoldKey', SETTINGS_KEYS.MoldKey);
     LOCK_KEY = iniNumber(ini, 'LockKey', SETTINGS_KEYS.LockKey);
@@ -785,9 +843,17 @@
     Empty is not an error to report here. The service refuses a handshake
     without one, and says so in its own log.
   */
+  const TOKEN_FILES = ['Data/Platform/voice-token.txt', '../Profile/voice-token.txt'];
+  // The first of the files' texts that is not empty: what the launcher left.
+  function firstToken(texts) {
+    for (const t of texts) { if (t) { return t; } }
+    return '';
+  }
+  // On the game's thread, so only where it is once (an ask, a page load) or
+  // at the menu, where a background read would not land (backgroundReader).
   function joinToken() {
-    for (const d of ['Data/Platform/', '../Profile/']) {
-      const raw = readText(d + 'voice-token.txt').trim();
+    for (const p of TOKEN_FILES) {
+      const raw = readText(p).trim();
       if (raw) { return raw; }
     }
     return '';
@@ -2714,10 +2780,32 @@
   let heldSince = 0;    // when the keyboard was handed over, for the hard cap
   let boxReady = false; // the page has said, once, that it has a chat box
 
+  // Connected play keeps these menus open without pausing the game.
+  // Suppress chat independently of CEF visibility so inventory kit hints still render.
+  const CHAT_GAME_MENUS = ['InventoryMenu', 'ContainerMenu', 'Lockpicking Menu'];
+  let chatGameMenuOpen = false;
+
+  function syncChatGameMenu(force) {
+    const open = CHAT_GAME_MENUS.some(function (name) {
+      try { return sp.Ui.isMenuOpen(name); } catch (e) { return false; }
+    });
+    if (!force && open === chatGameMenuOpen) { return; }
+    chatGameMenuOpen = open;
+    if (open) { wantTyping(false); }
+    T.js('if(window.thornswoodChat){window.thornswoodChat.setGameMenuOpen(' + open + ');}');
+  }
+
+  function chatGameMenuChanged(e) {
+    if (T.ready && e && CHAT_GAME_MENUS.includes(e.name)) { syncChatGameMenu(false); }
+  }
+
+  sp.on('menuOpen', guard('chat game menu open', chatGameMenuChanged));
+  sp.on('menuClose', guard('chat game menu close', chatGameMenuChanged));
+
   // prefill is typed into an empty box as it opens: '/' from the command key.
   function wantTyping(on, prefill) {
     if (on) {
-      if (claims.chat) return;
+      if (claims.chat || chatGameMenuOpen) return;
       const fill = JSON.stringify(String(prefill || ''));
 
       // Once the page has reported a box, the keyboard goes over immediately
@@ -3419,6 +3507,7 @@
 
     // The server already answers for this one, and the client forwards the
     // re-activation too, so asking again is what made every press count twice.
+    if (sp.storage?.thornswoodServerFirstReferences?.has(target)) { return; }
     if (base && serverBases[base]) { return; }
 
     if (lastForced[target] && now - lastForced[target] < 2000) { return; }
@@ -3664,9 +3753,10 @@
     overlay's socket to the voice service, which queues any line starting with
     a slash for the gamemode to collect. It arrives a second or two late.
 
-    A destroyed item is the one with no destination. The shipped bundle reads
-    it the same way in its own drop handler, which is where the shape comes
-    from.
+    A broken pick leaves the local pack during the lockpicking menu with no
+    destination. Inventory reconciliation can also remove one locally with no
+    destination. Count a removal only within the menu's open and close events
+    (#8598), which arrive in the same native queue as the container event.
   */
   const LOCKPICK = 0xa;
   const toServer = [];
@@ -3918,6 +4008,152 @@
     handsLine(name);
   }));
 
+  // Lockpicking combat guard (#8548).
+  // The lockpicking screen can keep the world running. Guard only the local
+  // actor's combat animations, leaving the lockpick controls and world live.
+  const LOCKPICK_MENU = 'Lockpicking Menu';
+  const LOCKPICK_COMBAT = /^(?:weaponDraw|attack(?:Power)?Start|attackRelease|bow(?:Draw|AttackStart)|crossbowAttackStart|bashStart|blockStart|castStart|shoutStart)/i;
+  let lockpicking = false;
+  let lockCombatEvent = '';
+  let lockCombatReported = false;
+  let lockpicksLeft = 0;
+  let closingPickPending = false;
+
+  function localLockpickCount() {
+    try {
+      const player = sp.Game.getPlayer();
+      const pick = sp.Game.getFormEx(LOCKPICK);
+      if (player && pick) { return player.getItemCount(pick); }
+    } catch (e) { /* If the pack cannot be read, there is no last-pick proof. */ }
+    return -1;
+  }
+
+  sp.on('menuOpen', guard('lockpicking opens', (e) => {
+    if (!e || e.name !== LOCKPICK_MENU) { return; }
+    lockpicking = true;
+    lockCombatReported = false;
+    lockpicksLeft = localLockpickCount();
+    closingPickPending = false;
+  }));
+  sp.on('menuClose', guard('lockpicking closes', (e) => {
+    if (!e || e.name !== LOCKPICK_MENU) { return; }
+    // Running out can enqueue the close before the removal itself. Accept
+    // just the observed last pick for the rest of this native event batch.
+    closingPickPending = lockpicking && lockpicksLeft === 1 && localLockpickCount() === 0;
+    lockpicking = false;
+  }));
+  sp.on('loadGame', guard('lockpicking resets', () => {
+    lockpicking = false;
+    lockCombatEvent = '';
+    lockpicksLeft = 0;
+    closingPickPending = false;
+  }));
+  sp.on('update', guard('lockpicking combat receipt', () => {
+    closingPickPending = false;
+    if (!lockCombatEvent) { return; }
+    say('lockpicking: blocked local combat animation ' + lockCombatEvent);
+    lockCombatEvent = '';
+  }));
+
+  try {
+    sp.hooks.sendAnimationEvent.add({
+      enter(ctx) {
+        if (!lockpicking) { return; }
+        const name = String(ctx.animEventName || '');
+        if (!LOCKPICK_COMBAT.test(name)) { return; }
+        ctx.animEventName = '';
+        if (!lockCombatReported) {
+          lockCombatReported = true;
+          lockCombatEvent = name;
+        }
+      },
+      leave() { }
+    }, 0x14, 0x14);
+  } catch (e) {
+    say('could not hold combat during lockpicking: ' + e);
+  }
+  // End lockpicking combat guard.
+
+  // Skyrim's own skill experience (#8773).
+  /*
+    On every login, a few seconds after arriving, Skyrim showed a quest as
+    completed and then raised every one of its own skills by one level, one
+    notice after another for about a minute ("Light Armor increased to 21").
+    Thornswood has no use for those skills or their levels.
+
+    The client builds its save from the engine's template (assets/template.ess)
+    and swaps in the character's own player record: factions, name, race, face
+    and gender, and nothing else (LoadGame::ModifyPlayerFormNPC). Every skill
+    starts again from the race's value, 15 or 20, while the experience the
+    template's player had stored for each skill stays. The likely cause is
+    that this experience is past the threshold for the reset level, so the
+    game levels each skill up once. That is not measured yet: the lines below
+    measure it.
+
+    So once the save is loaded, each skill's stored experience goes to 0.
+    skymp5-client already turns off every way of gaining more (its
+    DisableSkillAdvanceService), so 0 is where it stays. What each skill held
+    is logged first, and the levels are logged again 10, 30 and 60 seconds
+    later. Those lines tell whether the game had already levelled a skill
+    before this ran.
+  */
+  const VANILLA_SKILLS = ['OneHanded', 'TwoHanded', 'Marksman', 'Block', 'Smithing', 'HeavyArmor',
+    'LightArmor', 'Pickpocket', 'Lockpicking', 'Sneak', 'Alchemy', 'Speechcraft', 'Alteration',
+    'Conjuration', 'Destruction', 'Illusion', 'Restoration', 'Enchanting'];
+  const VANILLA_SKILL_FIRST_ID = 6;   // OneHanded; the eighteen run on to 23
+  const VANILLA_SKILL_LOOKS = [10000, 30000, 60000];
+  let vanillaSkillLooks = [];
+  function vanillaSkillInfo(i) {
+    try { return sp.ActorValueInfo.getActorValueInfoByID(VANILLA_SKILL_FIRST_ID + i); } catch (e) { return null; }
+  }
+  // A value the game would not give is written as the error, in the line.
+  function vanillaSkillRead(fn) {
+    try { return fn(); } catch (e) { return '(' + e + ')'; }
+  }
+  function vanillaSkillLine(pc, withExperience) {
+    const parts = [];
+    for (let i = 0; i < VANILLA_SKILLS.length; i++) {
+      const avi = vanillaSkillInfo(i);
+      if (!avi) { parts.push(VANILLA_SKILLS[i] + ' ?'); continue; }
+      const level = vanillaSkillRead(() => Math.round(Number(avi.getBaseValue(pc))));
+      if (!withExperience) { parts.push(VANILLA_SKILLS[i] + ' ' + level); continue; }
+      const xp = vanillaSkillRead(() => Number(avi.getSkillExperience()).toFixed(1));
+      const next = vanillaSkillRead(() => Number(avi.getExperienceForLevel(Number(level))).toFixed(1));
+      parts.push(VANILLA_SKILLS[i] + ' ' + level + ' (' + xp + ' of ' + next + ')');
+    }
+    return parts.join(', ');
+  }
+  sp.on('loadGame', guard('skill experience cleared', () => {
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    say('skills: at load, level (experience of what the next level takes): ' + vanillaSkillLine(pc, true));
+    let cleared = 0, failed = 0;
+    for (let i = 0; i < VANILLA_SKILLS.length; i++) {
+      const avi = vanillaSkillInfo(i);
+      if (!avi) { failed++; continue; }
+      try {
+        if (Number(avi.getSkillExperience()) !== 0) { avi.setSkillExperience(0); cleared++; }
+      } catch (e) { failed++; }
+    }
+    say('skills: stored experience set to 0 on ' + cleared + ' of ' + VANILLA_SKILLS.length +
+      ' skills' + (failed ? ', ' + failed + ' could not be read or set' : ''));
+    const now = Date.now();
+    vanillaSkillLooks = VANILLA_SKILL_LOOKS.map((ms) => ({ at: now + ms, seconds: ms / 1000 }));
+  }));
+  sp.on('skillIncrease', guard('skill increase seen', (e) => {
+    const id = Number(e && e.actorValue);
+    const name = VANILLA_SKILLS[id - VANILLA_SKILL_FIRST_ID] || ('actor value ' + id);
+    say('skills: the game raised ' + name);
+  }));
+  sp.on('update', guard('skill levels after load', () => {
+    if (!vanillaSkillLooks.length || Date.now() < vanillaSkillLooks[0].at) { return; }
+    const look = vanillaSkillLooks.shift();
+    const pc = sp.Game.getPlayer();
+    if (!pc) { return; }
+    say('skills: ' + look.seconds + ' s after load: ' + vanillaSkillLine(pc, false));
+  }));
+  // End Skyrim's own skill experience.
+
   /*
     WHAT THE CHARACTER IS LEFT IN AFTER A MINING SPELL (#2244).
 
@@ -4059,7 +4295,7 @@
     due.forEach((a) => afterLine(a[0]));
   }));
   sp.on('containerChanged', guard('picks', (e) => {
-    if (!e) { return; }
+    if ((!lockpicking && !closingPickPending) || !e) { return; }
 
     let base = 0;
     try { base = e.baseObj ? e.baseObj.getFormID() : 0; } catch (err) { return; }
@@ -4078,11 +4314,18 @@
     if (!mine || from !== mine) { return; }
 
     const n = Math.max(1, Math.min(20, Number(e.numItems) || 1));
+    if (!lockpicking && n !== 1) { return; }
+    closingPickPending = false;
+    // Native inventory may already reflect even later queued breaks. Advance
+    // the opening count by the event delivered here, once for each event.
+    lockpicksLeft = Math.max(0, lockpicksLeft - n);
     say('lockpick broke x' + n + ', asking the server to spend it');
     tellServer('/tspicks ' + n);
   }));
 
   const CONSOLE_MENUS = ['Console Native UI Menu', 'Console'];
+  const consoleBlockedNatively = typeof sp.blockConsoleMenus === 'function' &&
+    sp.blockConsoleMenus();
   let consoleSince = 0;
   /*
     SAY IT ON THE SCREEN, NOT ONLY IN A LOG ON THE VPS.
@@ -4519,6 +4762,8 @@
   }));
 
   sp.on('update', guard('console', () => {
+    // Older native builds still need the menu-close fallback.
+    if (consoleBlockedNatively) { return; }
     let open = '';
     // Every frame, since this is the console's gate: each of its two menus
     // once (#4478 counts them on the frame line).
@@ -5594,6 +5839,35 @@
   // The cell underfoot finished loading after its walk: walk it again (#2590).
   sp.on('cellFullyLoaded', guard('fire cell loaded', fireCellLoaded));
 
+  // Bleak Falls Sanctum's original bat groups. Their Papyrus trigger can be
+  // missed during the multiplayer cell handoff, so cue the local ambience as
+  // the character reaches each group. No actor or projectile is spawned.
+  const SANCTUM_BAT_CELL = 0x371dd;
+  const SANCTUM_BAT_REFS = [0x37b0d, 0x37b0e];
+  const SANCTUM_BAT_RANGE = 750;
+  const sanctumBatsPlayed = new Set();
+  let sanctumBatCheckAt = 0;
+
+  function sanctumBatsTick(now) {
+    if (now < sanctumBatCheckAt) return;
+    sanctumBatCheckAt = now + 300;
+    const player = globalThis.__thornswoodInWorld && sp.Game.getPlayer();
+    const cell = player && player.getParentCell();
+    if (!cell || cell.getFormID() !== SANCTUM_BAT_CELL) {
+      sanctumBatsPlayed.clear();
+      return;
+    }
+    for (const id of SANCTUM_BAT_REFS) {
+      if (sanctumBatsPlayed.has(id)) continue;
+      const bats = sp.ObjectReference.from(sp.Game.getFormEx(id));
+      if (!bats || !bats.is3DLoaded() || player.getDistance(bats) > SANCTUM_BAT_RANGE) continue;
+      if (bats.playAnimation('MothTakeoff')) sanctumBatsPlayed.add(id);
+    }
+  }
+
+  sp.on('update', guard('Bleak Falls bats', () => sanctumBatsTick(Date.now())));
+  sp.on('preLoadGame', guard('Bleak Falls bats before load', () => sanctumBatsPlayed.clear()));
+
   sp.on('update', guard('place', () => {
     if (!globalThis.__thornswoodInWorld) { return; }
     const now = Date.now();
@@ -5964,7 +6238,7 @@
   function drawPrompt(row) {
     const sig = row ? (row.n + '|' + row.f + '|' + row.m + '|' + row.y + '|' + (row.s || 0) + '|' + (row.c || '') +
                        '|' + (row.d || 0) + '|' + (row.a ? JSON.stringify(row.a) : '') + '|' + (row.hd || 0) +
-                       '|' + (row.t || 0)) : '';
+                       '|' + (row.t || 0) + '|' + (row.rb || 0)) : '';
     if (sig === lookingSig) { return; }
     lookingSig = sig;
     if (!row) {
@@ -6005,6 +6279,9 @@
       // Only while you carry a letter for them: the near list's d (#1595).
       // See deliverPress.
       (row.d ? keyRow(deliverName(), 'Hand over the letter', false) : '') +
+      // Only while you sneak within reach and E is not the letter's: rb, which
+      // the crosshair poll adds from the game (#8599). See robPress.
+      (row.rb && !row.d ? keyRow(deliverName(), 'Rob', false) : '') +
       // Only for a Master looking at somebody they could take on: the
       // server's near list says so, with the halves (#1634). See
       // apprenticePress.
@@ -6236,7 +6513,71 @@
       if (cover) { say('look prompt down while ' + cover + ' is open'); }
       lookCover = cover;
     }
-    drawPrompt(cover ? null : row);
+    lookingRob = robReach(ref);
+    drawPrompt(cover ? null : (lookingRob ? Object.assign({}, row, { rb: 1 }) : row));
+  }));
+
+  // Whether the last poll found the person under the crosshair robbable (#8599).
+  let lookingRob = false;
+  // The person a Rob press asked for, activated in the next update.
+  let robAsked = '';
+
+  /*
+    ROB (#8599). Patrick: robbery is called Rob, it is on this panel when you
+    look at another person, and Skyrim's own Pickpocket prompt goes (the
+    fork's PickpocketPrompt now gives no actor that line). The panel offers
+    it on the people the near list names, while you sneak within the reach
+    the server holds a robbery to (MpActor::MayPickpocket: 256 units, the
+    same cell). The press activates them, which the client sends to the
+    server as an activation, and the server measures all of it again before
+    it opens their pack in Skyrim's steal window. A press that comes too late
+    opens nothing.
+  */
+  const ROB_REACH = 256;
+  function robReach(ref) {
+    let pc = null;
+    try { pc = sp.Game.getPlayer(); } catch (e) { pc = null; }
+    if (!pc || !ref) { return false; }
+    try {
+      if (!pc.isSneaking()) { return false; }
+      if (pc.getParentCell() && ref.getParentCell() &&
+          pc.getParentCell().getFormID() !== ref.getParentCell().getFormID()) { return false; }
+      const dx = pc.getPositionX() - ref.getPositionX();
+      const dy = pc.getPositionY() - ref.getPositionY();
+      const dz = pc.getPositionZ() - ref.getPositionZ();
+      return dx * dx + dy * dy + dz * dz <= ROB_REACH * ROB_REACH;
+    } catch (e) { return false; }
+  }
+
+  /* E while the panel offers Rob. Answers whether it was used, so an E on
+     anybody else goes on to the driver or the trader. Nothing is called on
+     the game here: the activation goes out in the next update. */
+  function robPress(e) {
+    if (!e || !lookingAt || !lookingRob) { return false; }
+    if (e.userEventName !== 'Activate') { return false; }
+    if (claims.chat) { return false; }
+    if (busyMenuOpenNow()) { return false; }
+    robAsked = lookingAt;
+    return true;
+  }
+
+  sp.on('update', guard('rob', () => {
+    if (!robAsked) { return; }
+    const want = robAsked;
+    robAsked = '';
+    let ref = null;
+    try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
+    let hex = '';
+    try {
+      const convert = globalThis.thornswoodSocialServerId;
+      const serverId = ref && typeof convert === 'function' ? convert(ref.getFormID() >>> 0) : 0;
+      if (serverId) { hex = (serverId >>> 0).toString(16); }
+    } catch (e) { hex = ''; }
+    if (hex !== want || !robReach(ref)) { say('rob on ' + want + ': no longer in reach, nothing sent'); return; }
+    try {
+      ref.activate(sp.Game.getPlayer(), false);
+      say('rob on ' + want + ': asked the server');
+    } catch (e) { log('rob: could not activate', want + ':', e); }
   }));
 
   /*
@@ -7765,8 +8106,18 @@
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
   const characterNumberTags = {};
   const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
-  const CHARACTER_NUMBER_SIZE = 0.32;
-  const CHARACTER_NUMBER_OFFSET = 14;
+  const CHARACTER_NUMBER_SIZE_RATIO = 0.64;
+  /*
+    How far below the name the number's centre sits, per unit of the name's
+    size (#8639). The engine draws a text centred on the box DirectXTK
+    measures for it, and for the Tavern font every one-line text measures
+    67.7 units tall (its line spacing), so the ink sits low in that box:
+    capitals end 52 units down, a g or y 63, and the number's ink starts 15
+    down. At 28 the number touched a name of capitals and ran 6.6 px into one
+    with a g or y, at the near size of 0.5. At 52 there are about 5 px clear
+    under a g or y and 11 under capitals, and the gap shrinks with the name.
+  */
+  const CHARACTER_NUMBER_GAP_PER_SIZE = 52;
   let tagParty = {};          // form id hex -> true: in your party (the server's party list)
   let tagHide = {};           // form id hex -> true: you hid their name (near list or party row h)
 
@@ -7815,16 +8166,24 @@
     // Use the parent's actual position so the number follows the name through
     // camera motion and uses the same line-of-sight and distance checks.
     const [x, nameY] = sp.getTextPos(textId);
-    if (!Number.isFinite(x) || !Number.isFinite(nameY)) {
+    const nameSize = sp.getTextSize(textId);
+    if (!Number.isFinite(x) || !Number.isFinite(nameY) || !(nameSize > 0)) {
       removeCharacterNumberTag(hex);
       return;
     }
-    const y = nameY + CHARACTER_NUMBER_OFFSET;
+    const size = nameSize * CHARACTER_NUMBER_SIZE_RATIO;
+    const y = nameY + Math.round(nameSize * CHARACTER_NUMBER_GAP_PER_SIZE);
     if (!tag) {
       const id = sp.createText(x, y, '#' + profileId, CHARACTER_NUMBER_COLOUR);
-      characterNumberTags[hex] = { id, parent: textId, profileId, x, y };
-      sp.setTextSize(id, CHARACTER_NUMBER_SIZE);
-    } else if (tag.x !== x || tag.y !== y) {
+      characterNumberTags[hex] = { id, parent: textId, profileId, x, y, size };
+      sp.setTextSize(id, size);
+      return;
+    }
+    if (tag.size !== size) {
+      sp.setTextSize(tag.id, size);
+      tag.size = size;
+    }
+    if (tag.x !== x || tag.y !== y) {
       sp.setTextPos(tag.id, x, y);
       tag.x = x;
       tag.y = y;
@@ -8101,6 +8460,47 @@
       rec.said = '';
     }
   }
+
+  /*
+    NO SNEAK EYE FOR PEOPLE (#8596). Patrick asked for Skyrim's sneak meter
+    to stop answering to other people's characters. On this machine another
+    person is an actor the client placed, so the game counted them like any
+    NPC: the eye opened when one turned towards you, as if they had spotted
+    you. Whether a person noticed you is theirs to roleplay.
+
+    Every two seconds each person the near list names (people online, in
+    your cell, within reach) is marked NotShowOnStealthMeter, the game's own
+    switch for an actor the meter leaves out. Setting it again is cheap and
+    harmless, and doing so every time also catches a character this machine
+    placed again after a loading screen. NPCs are not in the near list, so
+    the eye still answers to them.
+  */
+  const STEALTH_EVERY = 2000;
+  let stealthAt = 0;
+  let stealthMarked = 0;
+  function markPeopleOffStealthMeter(now) {
+    if (now - stealthAt < STEALTH_EVERY) { return 0; }
+    stealthAt = now;
+    const near = nearList();
+    if (!near) { return 0; }
+    let marked = 0;
+    for (const hex in near) {
+      if (!Object.prototype.hasOwnProperty.call(near, hex)) { continue; }
+      const ref = localRef(parseInt(hex, 16));
+      if (!ref) { continue; }
+      let actor = null;
+      try { actor = sp.Actor.from(ref); } catch (e) { actor = null; }
+      if (!actor) { continue; }
+      try { actor.setNotShowOnStealthMeter(true); marked++; }
+      catch (e) { log('stealth meter: could not leave out', hex + ':', e); }
+    }
+    if (marked !== stealthMarked) {
+      say('stealth meter leaves out ' + marked + (marked === 1 ? ' person' : ' people'));
+      stealthMarked = marked;
+    }
+    return marked;
+  }
+  sp.on('update', guard('stealth-people', () => { markPeopleOffStealthMeter(Date.now()); }));
 
   /*
     THE SERVER'S FORM ID IS NOT THIS MACHINE'S (#2474). Words and marks come
@@ -8856,6 +9256,48 @@
     if (e && e.name) { delete pulseMenusUp[e.name]; }
   }));
 
+  // #8574: compare the local engine flag with the tester's compass and music.
+  // Only log changes. A load or an unavailable player leaves the duration unknown.
+  const COMBAT_CUE_SAMPLE_MS = 500;
+  let combatCueSampleAt = null;
+  let combatCueWasActive = null;
+  let combatCueActiveSince = null;
+  function resetCombatCueTrace() {
+    combatCueSampleAt = null;
+    combatCueWasActive = null;
+    combatCueActiveSince = null;
+  }
+  sp.on('loadGame', resetCombatCueTrace);
+  function traceCombatCue(now) {
+    if (!globalThis.__thornswoodInWorld) {
+      if (combatCueSampleAt !== null) { resetCombatCueTrace(); }
+      return;
+    }
+    if (combatCueSampleAt !== null && now < combatCueSampleAt) { resetCombatCueTrace(); }
+    if (combatCueSampleAt !== null && now - combatCueSampleAt < COMBAT_CUE_SAMPLE_MS) { return; }
+    combatCueSampleAt = now;
+
+    let active = null;
+    try {
+      const player = sp.mpClientPlugin.isConnected() && sp.Game.getPlayer();
+      if (player) { active = player.isInCombat(); }
+    } catch (e) { /* The player can be unavailable while the game changes worlds. */ }
+    if (active === combatCueWasActive) { return; }
+
+    if (active === true) {
+      combatCueActiveSince = now;
+      log(combatCueWasActive === null
+        ? 'combat cue: native player combat already active at first sample'
+        : 'combat cue: native player combat entered');
+    } else {
+      if (active === false && combatCueActiveSince !== null) {
+        log('combat cue: native player combat cleared after ' + (now - combatCueActiveSince) + ' ms');
+      }
+      combatCueActiveSince = null;
+    }
+    combatCueWasActive = active;
+  }
+
   sp.on('update', guard('pulse', () => {
     logOwnerOutfitTransition();
     logCleanerRemoval();
@@ -8863,6 +9305,7 @@
     frameWent();
 
     const now = Date.now();
+    traceCombatCue(now);
     if (!lastPulse) { lastPulse = now; return; }
     if (now - lastPulse < 5000) { return; }
     lastPulse = now;
@@ -9908,9 +10351,39 @@
     }
   }));
 
+  let shownPartyRequest = '';
+
+  function requestKeysToPage() {
+    const labels = [
+      keyRefusal('AcceptRequestKey', ACCEPT_REQUEST_KEY) ? '' : keyName(ACCEPT_REQUEST_KEY),
+      keyRefusal('RefuseRequestKey', REFUSE_REQUEST_KEY) ? '' : keyName(REFUSE_REQUEST_KEY)
+    ];
+    T.js('if(window.thornswoodParty&&window.thornswoodParty.setRequestKeys)' +
+         'window.thornswoodParty.setRequestKeys.apply(null,' + JSON.stringify(labels) + ');');
+  }
+
+  sp.on('buttonEvent', guard('request answer keys', (e) => {
+    const id = shownPartyRequest;
+    if (!id || !T.ready || (e.device !== 0 && e.device !== 1) ||
+        !e.isDown || e.isUp || e.isHeld || e.isRepeating) return;
+    const name = e.code === ACCEPT_REQUEST_KEY ? 'AcceptRequestKey' :
+                 e.code === REFUSE_REQUEST_KEY ? 'RefuseRequestKey' : '';
+    if (!name || anyClaim() || manualFocusSince || busyMenuOpenNow() ||
+        sp.browser.isFocused() || !sp.browser.isVisible() || keyRefusal(name, e.code)) return;
+    const verb = name === 'AcceptRequestKey' ? 'yes' : 'no';
+    T.js('if(window.thornswoodParty&&window.thornswoodParty.answerPrompt)' +
+         'window.thornswoodParty.answerPrompt(' + JSON.stringify(verb) + ',' + JSON.stringify(id) + ');');
+  }));
+
   sp.on('buttonEvent', guard('keys', (e) => {
     keysSeen++;
     if (!e.isDown || e.isUp) return;
+
+    // Skyrim's browser sends only left, right and middle mouse clicks.
+    if ((e.code === 259 || e.code === 260) && T.hasFocus('settings')) {
+      T.js('if(window.thornswoodSettings)window.thornswoodSettings.captureThumbButton(' + e.code + ');');
+      return;
+    }
 
     rememberKey(e.code);
     // Any key going down ends J's claim on the next Journal Menu, Escape
@@ -9936,6 +10409,8 @@
     // E on somebody you carry a letter for hands it over (#1595), before the
     // trader's E below takes any press on a person.
     if (deliverPress(e)) return;
+    // E on a person while sneaking within reach robs them (#8599).
+    if (robPress(e)) return;
     if (driverPress(e)) return;
     if (merchantPress(e)) return;
 
@@ -10103,6 +10578,7 @@
   // injected, and when the file was last read for an ask (see tokenWant).
   let lastToken = '';
   let tokenAt = 0;
+  const tokenRead = backgroundReader(TOKEN_FILES);
 
   /*
     BACK IN THE WORLD AFTER LEAVING IT (#4615, #7473).
@@ -10508,7 +10984,8 @@
       when it is about to connect and has none, askToken writes the ask, the
       launcher writes its answer to voice-token.txt, and this hands it over:
       the file is read once a second while an ask is out, and not at all
-      otherwise. setToken sends a try that is waiting on it at once.
+      otherwise, in the background (#4765), and what it says is looked at the
+      update it lands. setToken sends a try that is waiting on it at once.
 
       It used to read the file every five minutes and pass on whatever the
       launcher had renewed there, the same hour long token the launcher's own
@@ -10517,7 +10994,11 @@
     */
     if (tokenWant && now - tokenAt > 1000) {
       tokenAt = now;
-      const tok = joinToken();
+      tokenRead.read();
+    }
+    const tokenTexts = tokenRead.take();
+    if (tokenWant && tokenTexts) {
+      const tok = firstToken(tokenTexts);
       if (tok && tok !== lastToken && tok !== tokenBeforeAsk && tokenProfile(tok) === tokenWant) {
         lastToken = tok;
         tokenWant = 0;
@@ -11027,6 +11508,11 @@
     if (what === 'party:opened' || what === 'journal:opened' || what === 'board:opened') {
       tellServer('/party refresh');
     }
+    if (what.indexOf('party:request ') === 0) {
+      const id = what.slice('party:request '.length);
+      shownPartyRequest = /^[a-f0-9]{32}$/.test(id) ? id : '';
+      return;
+    }
     if (what === 'party:opened') { T.claimFocus('party', true); return; }
     if (what === 'party:closed') { T.claimFocus('party', false); return; }
     if (what === 'journal:opened') { T.claimFocus('journal', true); return; }
@@ -11073,6 +11559,10 @@
     if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
     // Report a problem (#3155): to the game server as /problem, which takes
     // where the character stands itself and sends it on to the site.
+    if (what.indexOf('help:blessing ') === 0) {
+      tellServer('/shrine-blessing ' + what.slice('help:blessing '.length));
+      return;
+    }
     if (what.indexOf('help:prayer ') === 0) {
       tellServer('/shrine-prayer ' + what.slice('help:prayer '.length));
       return;
@@ -11130,6 +11620,7 @@
       if (what === 'party:ready') {
         T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
              JSON.stringify(PARTY_NAME) + ');}catch(e){}');
+        requestKeysToPage();
       }
       // And the J panel on J, wherever the Settings panel has put it (#3126).
       if (what === 'journal:ready') {
@@ -11219,6 +11710,7 @@
     }
 
     if (what === 'typing-on') {
+      if (chatGameMenuOpen) { return; }
       asked = 0;
       beat = Date.now();
       T.claimFocus('chat', true);
@@ -11241,6 +11733,7 @@
 
     if (what === 'chat is up') {
       boxReady = true;
+      syncChatGameMenu(true);
       log('chat box is ready, enter is immediate from here');
       return;
     }
@@ -11277,6 +11770,7 @@
         at = Date.now();
         boxReady = false;
         T.ready = false;
+        shownPartyRequest = '';
         keepCommandKey(false);
         try { T.claimFocus('chat', false); } catch (e) { }
       }
@@ -11673,11 +12167,19 @@
           log('tree: the game had no number for', name + ', leaving it alone');
           continue;
         }
-        const natural = (rec && base === rec.total) ? base - rec.add : base;
+        /* The game keeps an actor value as a 32 bit float (#8572), so a
+           total like 78.45 reads back as 78.44999694824219. Compared exactly,
+           our own fractional change looked like somebody else's and was
+           counted into the natural value, and restoration strain grew on
+           every pass and stayed after it ended. So the readback is ours when
+           it is the float our total became, and the natural value is the one
+           this record kept, not the readback less what we added. */
+        const ours = rec && Math.fround(base) === Math.fround(rec.total);
+        const natural = ours ? (typeof rec.natural === 'number' ? rec.natural : base - rec.add) : base;
         const want = natural + add;
-        if (want !== base) { pc.setActorValue(name, want); }
+        if (Math.fround(want) !== Math.fround(base)) { pc.setActorValue(name, want); }
         if (add) {
-          mine[key] = { name: name, add: add, total: want };
+          mine[key] = { name: name, add: add, total: want, natural: natural };
           said.push(name + ' ' + (add > 0 ? '+' : '') + add + ' (' + want + ')');
         }
       } catch (e) {
@@ -12164,7 +12666,8 @@
      The same list as KEYS in thornswood-settings.js (the harness checks). */
   const SETTINGS_KEYS = {
     ChatKey: 28, CommandKey: 53, HelpKey: 65, SkillsKey: 37, PartyKey: 25, JournalKey: 36,
-    ManeuverKey: 10, FriendKey: 21, TradeWithKey: 35, MuteThemKey: 38, MoldKey: 22, LockKey: 45,
+    ManeuverKey: 10, FriendKey: 21, TradeWithKey: 35, AcceptRequestKey: 201, RefuseRequestKey: 209,
+    MuteThemKey: 38, MoldKey: 22, LockKey: 45,
     WheelKey: 34, PageKey: 15, CloseKey: 1, StopKey: 49,
     PushToTalk: 47, VoiceModeKey: 48, VoiceLockKey: 24, CloseGameKey: 68
   };
@@ -12172,7 +12675,8 @@
     ChatKey: 'Talk in chat', CommandKey: 'Type a command', HelpKey: 'Help',
     SkillsKey: 'the character panel', PartyKey: 'Friends and party', JournalKey: 'Journals',
     ManeuverKey: 'a warrior\'s maneuvers', FriendKey: 'Add or remove a friend',
-    TradeWithKey: 'Offer a trade', MuteThemKey: 'Mute somebody', MoldKey: 'Press a key mold into a lock',
+    TradeWithKey: 'Offer a trade', AcceptRequestKey: 'Accept a request', RefuseRequestKey: 'Refuse a request',
+    MuteThemKey: 'Mute somebody', MoldKey: 'Press a key mold into a lock',
     LockKey: 'Claim, lock or unlock a door', WheelKey: 'the emote wheel', PageKey: 'Search the wheel',
     CloseKey: 'Close the wheel', StopKey: 'Stand up', PushToTalk: 'Hold to talk',
     VoiceModeKey: 'Whisper, talk or yell', VoiceLockKey: 'Keep talking',
@@ -12426,6 +12930,7 @@
     chatSettingsToPage();
     helpToPage();
     maneuversToPage();
+    requestKeysToPage();
     T.js('try{window.thornswoodParty&&window.thornswoodParty.setKey&&window.thornswoodParty.setKey(' +
          JSON.stringify(PARTY_NAME) + ');' +
          'window.thornswoodJournal&&window.thornswoodJournal.setKey&&window.thornswoodJournal.setKey(' +
@@ -12848,15 +13353,25 @@
   let passSent = '';
   let passSentAt = 0;
   let passReadAt = 0;
+  /*
+    Both files every five seconds for the whole session, so read in the
+    background (#4765, backgroundReader): the read starts on one update and
+    what it found is sent on the update it lands, a few frames later.
+  */
+  const passRead = backgroundReader([PASS_FILE, PASS_KEY_FILE]);
   sp.on('update', guard('joinpass', () => {
     const now = Date.now();
-    if (now - passReadAt < PASS_READ_MS) { return; }
-    passReadAt = now;
-    const raw = readText(PASS_FILE).trim();
+    if (now - passReadAt >= PASS_READ_MS) {
+      passReadAt = now;
+      passRead.read();
+    }
+    const texts = passRead.take();
+    if (!texts) { return; }
+    const raw = texts[0];
     if (!/^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(raw)) { return; }
     // The one before's, until the launcher has this character's (#3128).
     if (passProfile(raw) !== PROFILE) { return; }
-    const keyLine = readText(PASS_KEY_FILE).trim().split(' ');
+    const keyLine = texts[1].split(' ');
     if (keyLine.length === 2 && keyLine[0] === raw.split('.')[2] && /^[A-Za-z0-9_-]{16,128}$/.test(keyLine[1])) {
       sp.storage.thornswoodJoinPass = { pass: raw, key: keyLine[1] };
     }

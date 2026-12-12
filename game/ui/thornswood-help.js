@@ -52,6 +52,7 @@
   var prayerView = null;
   var prayerDraft = '';
   var prayerPending = false;
+  var writingPrayer = false;
   var PROBLEM_MAX = 1000;
   var root = null;
   var topic = 'talking';
@@ -297,7 +298,7 @@
     var settings = root.querySelector('#' + ID + '-settings');
     nav.style.display = prayerView ? 'none' : '';
     settings.hidden = !!prayerView;
-    root.querySelector('h2').textContent = prayerView ? 'Prayer to ' + prayerView.deity : 'Help';
+    root.querySelector('h2').textContent = prayerView ? 'Shrine of ' + prayerView.deity : 'Help';
     if (prayerView) {
       drawPrayer(body, foot);
       return;
@@ -369,14 +370,60 @@
   function drawPrayer(body, foot) {
     body.removeAttribute('aria-labelledby');
     var sent = prayerView.result === 'sent';
+    if (prayerView.choice === 'blessing' || sent) {
+      var result = document.createElement('p');
+      result.setAttribute('role', 'status');
+      result.textContent = sent ? 'Your prayer was saved for the Aetherials.' : prayerView.result;
+      body.innerHTML = '';
+      body.appendChild(result);
+      foot.textContent = 'You can choose again when you return.';
+      return;
+    }
+    if (!writingPrayer && prayerView.choice !== 'prayer') {
+      body.innerHTML = '<div class="problem"><div class="row">' +
+        '<button class="go" id="' + ID + '-blessing">Take blessing</button>' +
+        '<button class="go" id="' + ID + '-write-prayer">Write a prayer</button></div>' +
+        '<span role="status"></span></div>';
+      foot.textContent = 'Choose one for this visit.';
+      var take = body.querySelector('#' + ID + '-blessing');
+      var write = body.querySelector('#' + ID + '-write-prayer');
+      var choiceStatus = body.querySelector('[role]');
+      choiceStatus.textContent = prayerView.result || '';
+      take.onclick = function () {
+        if (Date.now() >= prayerView.until) { choiceStatus.textContent = 'Come back to this shrine to make your choice.'; return; }
+        take.disabled = true;
+        write.disabled = true;
+        var visit = prayerView;
+        tell('blessing ' + visit.id);
+        window.setTimeout(function () {
+          if (!shown || prayerView !== visit) return;
+          prayerView.result = 'Still waiting for the shrine. You can try again.';
+          draw();
+        }, 12000);
+      };
+      write.onclick = function () {
+        writingPrayer = true;
+        draw();
+        body.querySelector('textarea').focus();
+      };
+      return;
+    }
     body.innerHTML = '<div class="problem"><p>Your prayer goes privately to the Aetherials.</p>' +
       '<label id="' + ID + '-prayer-label" for="' + ID + '-prayer">Your prayer</label>' +
       '<textarea id="' + ID + '-prayer" aria-labelledby="' + ID + '-prayer-label" maxlength="600"></textarea>' +
       '<div class="row"><button class="go" id="' + ID + '-pray">Send prayer</button>' +
       '<span role="status" id="' + ID + '-prayer-status"></span></div></div>';
+    if (!prayerView.choice && !prayerPending) {
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'go';
+      back.textContent = 'Back to choices';
+      back.onclick = function () { writingPrayer = false; draw(); };
+      body.appendChild(back);
+    }
     foot.textContent = 'You can close this any time.';
     var box = body.querySelector('textarea');
-    var button = body.querySelector('button');
+    var button = body.querySelector('#' + ID + '-pray');
     var status = body.querySelector('#' + ID + '-prayer-status');
     box.value = prayerDraft;
     box.readOnly = sent || prayerPending;
@@ -390,6 +437,7 @@
       prayerPending = true;
       box.readOnly = true;
       button.disabled = true;
+      if (back) back.disabled = true;
       status.textContent = 'Sending your prayer.';
       var sentView = prayerView;
       window.setTimeout(function () {
@@ -405,8 +453,9 @@
   function prayer(view) {
     if (!view || typeof view.id !== 'string' || typeof view.deity !== 'string') { return; }
     if (!prayerView || prayerView.id !== view.id) {
-      if (view.result) { return; }
+      if (view.result && !view.choice) { return; }
       prayerDraft = '';
+      writingPrayer = false;
     }
     prayerView = view;
     prayerPending = false;
@@ -430,6 +479,7 @@
     prayerView = null;
     prayerDraft = '';
     prayerPending = false;
+    writingPrayer = false;
     if (root) { root.className = ''; }
     tell('closed');
   }

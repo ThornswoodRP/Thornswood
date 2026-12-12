@@ -51,6 +51,9 @@
        any signed-in account may only look at the root folder itself and
        nothing below it. Each runner's folder there is its own account's
        (Install-Runner.ps1 locks it), and nothing else is made there.
+       Both locks are read back, and the script stops naming each rule that
+       stayed or is missing: icacls /C exits 0 even when it could not
+       change a path (#4219).
     5. Registers the task Thornswood Runner Drive, at startup as SYSTEM.
        Windows does not attach a disk file again after a restart, so the
        task attaches it and then starts every runner service whose folder
@@ -160,6 +163,35 @@ function Get-ServicesOn([string]$letter) {
     Where-Object { ('' + $_.PathName).Trim().Trim('"') -like ($letter + ':\*') })
 }
 
+# What a lock left, read back (#4219). icacls run with /C says "Failed
+# processing 1 files" and still exits 0, so its exit code cannot say whether
+# the rules took; only the rules read back can. Each rule as one line: its
+# SID, Allow or Deny, its rights, inheritance/propagation, and " inherited"
+# when it is. Measured on a GitHub Windows runner: the folder lock under
+# ProgramData, and the root lock on a new NTFS or ReFS volume, leave exactly
+# $FolderLock and $RootLock (Thornswood-Ops issues/4219.md).
+$FolderLock = @('S-1-5-18 Allow FullControl ContainerInherit, ObjectInherit/None', 'S-1-5-32-544 Allow FullControl ContainerInherit, ObjectInherit/None')
+$RootLock = $FolderLock + @('S-1-5-11 Allow ReadAndExecute, Synchronize None/None')
+function Get-RuleLines($rules) {
+  @(foreach ($r in @($rules)) {
+    $sid = try { $r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } catch { [string]$r.IdentityReference }
+    $sid + ' ' + $r.AccessControlType + ' ' + $r.FileSystemRights + ' ' + $r.InheritanceFlags + '/' + $r.PropagationFlags + $(if ($r.IsInherited) { ' inherited' } else { '' })
+  })
+}
+# Each rule there that the lock does not mean ("stays: ") and each it means
+# that is not there ("missing: "); none when the lock took.
+function Get-LockGaps([string[]]$have, [string[]]$want) {
+  @(@($have | Where-Object { $want -notcontains $_ } | ForEach-Object { 'stays: ' + $_ }) +
+    @($want | Where-Object { $have -notcontains $_ } | ForEach-Object { 'missing: ' + $_ }))
+}
+# The lock on $path checked against $want: the reason it did not take, or ''.
+function Test-Lock([string]$path, [string[]]$want, $said) {
+  $gaps = @()
+  try { $gaps = @(Get-LockGaps (Get-RuleLines (Get-Acl -LiteralPath $path).Access) $want) } catch { $gaps = @('its rules cannot be read back: ' + $_.Exception.Message) }
+  if (-not $gaps.Count) { return '' }
+  return (($gaps -join '; ') + '. icacls said: ' + ((@($said) | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) -join ' '))
+}
+
 function Show-Status {
   Head 'The runner drive'
   if (Test-Path -LiteralPath $File) {
@@ -209,7 +241,8 @@ $others = @(Get-OthersIn $Folder)
 if ($others.Count) { Die ($Folder + ' holds what this script does not make: ' + ($others -join ', ') + '. It locks that folder and -Remove deletes it, so it must be the drive''s alone. Nothing was changed.') }
 $null = New-Item -ItemType Directory -Path $Folder -Force
 $out = & icacls.exe $Folder /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /C /Q 2>&1
-if ($LASTEXITCODE -ne 0) { Die ('icacls could not lock ' + $Folder + ': ' + (($out | ForEach-Object { "$_" }) -join ' ')) }
+$why = Test-Lock $Folder $FolderLock $out
+if ($why) { Die ('icacls could not lock ' + $Folder + ': ' + $why) }
 Say ($Folder + ' is locked: only SYSTEM and Administrators may open it')
 if (-not (Test-Path -LiteralPath $File)) {
   $dp = Join-Path $Folder 'make.txt'
@@ -242,9 +275,10 @@ if ($LASTEXITCODE -ne 0) { Die ('fsutil could not trust ' + $Letter + ': ' + (($
 Say ('trusted ' + $Letter + ':')
 
 # 4. The root: open to look at, closed below.
-$out = & icacls.exe ($Letter + ':\') /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-11:(RX)' /C /Q 2>&1
-if ($LASTEXITCODE -ne 0) { Die ('icacls could not lock ' + $Letter + ':\: ' + (($out | ForEach-Object { "$_" }) -join ' ')) }
-$null = & icacls.exe ($Letter + ':\') /remove:g '*S-1-5-32-545' '*S-1-1-0' '*S-1-3-0' /C /Q 2>&1
+$out = @(& icacls.exe ($Letter + ':\') /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-11:(RX)' /C /Q 2>&1)
+$out += @(& icacls.exe ($Letter + ':\') /remove:g '*S-1-5-32-545' '*S-1-1-0' '*S-1-3-0' /C /Q 2>&1)
+$why = Test-Lock ($Letter + ':\') $RootLock $out
+if ($why) { Die ('icacls could not lock ' + $Letter + ':\: ' + $why) }
 Say ($Letter + ':\ is locked: signed-in accounts may look at the root and nothing below it')
 
 # 5. The startup task.

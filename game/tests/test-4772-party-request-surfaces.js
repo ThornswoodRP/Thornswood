@@ -113,4 +113,36 @@ test('mode changes preserve the existing need for two fresh destructive presses'
   assert.deepEqual(p.sent, ['/party-action-v1 disband '+'a'.repeat(48)+' '+'b'.repeat(48)]);
   assert.equal(p.answers(p.doc).length, 2);
 });
+test('versioned HUD answers only the ID shown before a second request arrived', () => {
+  const p = rig();
+  const old = {...p.state.offer, id:'a'.repeat(32)};
+  const recent = {...old, id:'b'.repeat(32), name:'Corvin'};
+  p.state.offer = old; p.state.offers = [old]; p.feed();
+  p.api.setRequestKeys('Page up', 'Page down');
+  p.state.offer = recent; p.state.offers = [recent, old]; p.feed();
+  assert(p.ask.innerHTML.includes('Brenna'));
+  assert(p.ask.innerHTML.includes('Page up'));
+  p.api.answerPrompt('yes', recent.id);
+  assert.deepEqual(p.sent, []);
+  p.api.answerPrompt('yes', old.id);
+  p.api.answerPrompt('no', old.id);
+  assert.deepEqual(p.sent, ['/request-answer-v1 yes ' + old.id]);
+  p.state.offers = [recent]; p.feed();
+  p.api.answerPrompt('no', old.id);
+  assert.deepEqual(p.sent, ['/request-answer-v1 yes ' + old.id]);
+  assert(p.ask.innerHTML.includes('Corvin'));
+});
+test('P lists concurrent requests and sends exactly the clicked answer', () => {
+  const p = rig();
+  const old = {...p.state.offer, id:'a'.repeat(32)};
+  const recent = {...old, id:'b'.repeat(32), name:'Corvin'};
+  p.state.offer = recent; p.state.offers = [recent, old]; p.feed();
+  p.api.open();
+  assert.equal(p.answers(p.panel).length, 4);
+  p.api.answerPrompt('yes', recent.id);
+  assert.deepEqual(p.sent, []);
+  const oldNo = p.answers(p.panel)[3];
+  p.press(oldNo); p.press(oldNo);
+  assert.deepEqual(p.sent, ['/request-answer-v1 no ' + old.id]);
+});
 console.log(pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;

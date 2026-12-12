@@ -131,16 +131,30 @@ if (block) {
       !!row && !!canonical[name] && row.desc === canonical[name][1]);
   });
   yes('Bleak Falls Temple is tier 1', api.tierOf('371de:Skyrim.esm') === 1);
+  yes('Haemar’s Cavern and Haemar’s Shame share Tier 1',
+      api.tierOf('15268:Skyrim.esm') === 1 && api.tierOf('216bb:Skyrim.esm') === 1);
   yes('the lookup ignores case', api.tierOf('371DE:Skyrim.esm') === 1);
   yes('Temple of Miraak is tier 4', api.tierOf('142f0:Dragonborn.esm') === 4);
   yes('a town temple is not a dungeon', api.tierOf('165a7:Skyrim.esm') === 0);
+  const kilkreath = rig(() => 0);
+  for (const [cell, chest] of [['15255:Skyrim.esm', 0x462ce], ['4624f:Skyrim.esm', 0xc89bb], ['27d1c:Skyrim.esm', 0xc89bd]]) {
+    kilkreath.putActor(1, cell);
+    kilkreath.putChest(chest, 'TreasDraugrChest');
+    const first = kilkreath.onChest(1, chest);
+    yes(cell + ' grants standard Tier 3 rewards', first && first.tier === 3);
+    yes(cell + ' chest cannot pay again during its rest', kilkreath.onChest(1, chest) === null);
+    kilkreath.advance(60 * 60 * 1000);
+    yes(cell + ' chest pays again once the dungeon has rested', !!kilkreath.onChest(1, chest));
+  }
+  kilkreath.putChest(0x47087, 'TreasRuinsUrnLarge02EMPTY');
+  yes('authored empty urns in Kilkreath remain scenery', kilkreath.onChest(1, 0x47087) === null);
   yes('more than a hundred interiors are on the table', (function () {
     const n = (block.match(/': [1-4],/g) || []).length;
     return n > 100;
   })());
 
-  yes('tier 1 tomes are novice only', api.ranksFor(1).join(',') === 'novice');
-  yes('tier 2 tomes are novice only', api.ranksFor(2).join(',') === 'novice');
+  yes('tier 1 has no spell tomes', api.tomesFor(1).length === 0);
+  yes('tier 2 has no spell tomes', api.tomesFor(2).length === 0);
   yes('tier 3 is novice and master', api.ranksFor(3).join(',') === 'novice,master');
   yes('tier 4 reaches master', api.ranksFor(4).indexOf('master') >= 0);
   yes('Raven Rock Mine is tier 4', api.tierOf('142fc:Dragonborn.esm') === 4);
@@ -186,17 +200,8 @@ if (block) {
     && storm.items[0].name === 'Spell Tome: Fire Storm'
     && storm.items[0].rank === 'master');
 
-  let noviceOnly = true;
-  for (let n = 0; n < 80; n++) {
-    const rolled = api.roll(1, Math.random);
-    if (rolled.gold < 5 || rolled.gold > 15) noviceOnly = false;
-    for (let k = 0; k < rolled.items.length; k++) {
-      const it = rolled.items[k];
-      if (it.rank && it.rank !== 'novice') noviceOnly = false;
-      if (it.exclusive && it.name !== 'Ancient Nord Amulet') noviceOnly = false;
-    }
-  }
-  yes('eighty tier 1 rolls stay in the novice band', noviceOnly);
+  yes('no ordinary chest roll in tiers 1 and 2 awards a spell tome', [1, 2].every((tier) =>
+    [0, 0.05, 0.22, 0.4, 0.99].every((draw) => api.roll(tier, () => draw).items.every((item) => !item.rank))));
 
   const actor = 1;
   const chest = 0x1000;
@@ -218,6 +223,12 @@ if (block) {
   const before = api.given.length;
   yes('the same chest does not pay twice inside the rest', api.onChest(actor, chest) === null);
   yes('nothing else was handed over', api.given.length === before);
+  yes('a resting chest says it is empty for now and when it fills again (#8606)',
+    api.said[api.said.length - 1] === 'This chest is empty for now. It fills again in 30 minutes.');
+  api.advance(29 * 60 * 1000 + 30 * 1000);
+  api.onChest(actor, chest);
+  yes('with half a minute left it says one minute', api.said[api.said.length - 1] === 'This chest is empty for now. It fills again in 1 minute.');
+  api.advance(-(29 * 60 * 1000 + 30 * 1000));
 
   api.advance(29 * 60 * 1000);
   yes('twenty nine minutes is still the same rest', api.onChest(actor, chest) === null);
@@ -271,6 +282,9 @@ if (block) {
     !!boss1 && boss1.tier === 2 && boss1.gold === bossRig.GOLD_SPAN[2][0]);
   yes('an ordinary chest in the same place still pays tier 1',
     !!plain1 && plain1.tier === 1 && plain1.gold === bossRig.GOLD_SPAN[1][0]);
+  yes('the boss chest says it is the end chest of the dungeon (#8606)',
+    bossRig.said.some(function (l) { return l.indexOf('The end chest of this dungeon held ') === 0; }) &&
+    bossRig.said.filter(function (l) { return l.indexOf('The chest held ') === 0; }).length === 1);
   yes('the boss chest gold goes into the pack', bossRig.given.some(function (g) {
     return g.desc === 'f:Skyrim.esm' && g.count === bossRig.GOLD_SPAN[2][0];
   }));
@@ -327,13 +341,16 @@ if (block) {
     (rolled ? rolled.items : []).forEach(function (it) { if (it.exclusive) n += it.count; });
     return n;
   };
-  // rng order: gold, goods, goods, tome, exclusive, then the sure pick.
+  // RNG order: gold, goods, goods, tome, exclusive, then the sure burial piece.
   const quiet = bossRig.roll(1, seqRng([0, 0.99, 0.99, 0.99, 0.99, 0.99, 0]), {});
   yes('a boss roll that missed both still holds a burial piece or a tome',
     special(quiet) && quiet.items.length === 1);
-  const quietTome = bossRig.roll(1, seqRng([0, 0.99, 0.99, 0.99, 0.99, 0, 0, 0]), {});
-  yes('and the sure pick can be a novice tome',
+  const quietTome = bossRig.roll(3, seqRng([0, 0.99, 0.99, 0, 0, 0, 0.99]), {});
+  yes('a rare tome roll can succeed from tier 3',
     !!quietTome && quietTome.items.length === 1 && quietTome.items[0].rank === 'novice');
+  const luckyTier2Boss = bossRig.roll(3, seqRng([0, 0.99, 0.99, 0, 0.99, 0]), { placeTier: 2 });
+  yes('a boss in a tier 2 dungeon gives no tome even when its gold rolls at tier 3',
+    special(luckyTier2Boss) && luckyTier2Boss.items.every((item) => !item.rank));
   const plainQuiet = bossRig.roll(1, seqRng([0, 0.99, 0.99, 0.99, 0.99, 0.99, 0]));
   yes('an ordinary roll that missed both holds neither', !!plainQuiet && plainQuiet.items.length === 0);
 
@@ -390,6 +407,9 @@ if (block) {
   const rare = api.rollBody(false, seqRng([0.99, 0.99, 0.99, 0.99, 0, 0]));
   yes('a rare body find can be a master tome',
     rare.items.length === 1 && rare.items[0].name === 'Spell Tome: Fire Storm');
+  const lowBody = api.rollBody(false, seqRng([0.99, 0.99, 0.99, 0.99, 0, 0]), 2);
+  yes('a tier 2 dungeon body replaces its rare tome with a burial piece',
+    lowBody.items.length === 1 && lowBody.items[0].exclusive && !lowBody.items[0].rank);
   yes('body coin stays under the chest minimum',
     api.rollBody(true, seqRng([0, 0.99])).gold <= 6);
 
@@ -415,6 +435,18 @@ if (block) {
   yes('a wild body whose rolls all missed still hands over a common supply (#6715)',
     !!wildTaken && wildTaken.indexOf('You take ') === 0 && wildRig.given.length > 0);
   yes('a second search of it is silence', wildRig.onBody(1, 0x21) === null);
+
+  const oldBook = rare.items[0];
+  const oldBody = { kind: 'body', at: 1000000000000, taken: false, gold: 0, items: [oldBook] };
+  const oldRig = rig(() => 0.99, { version: 1, entries: { '21:Skyrim.esm': oldBody, '20:Skyrim.esm': oldBody } });
+  oldRig.putActor(1, '371de:Skyrim.esm');
+  oldRig.putBody(0x21, 'draugr:Skyrim.esm', dead);
+  oldRig.putBody(0x20, 'bandit:Skyrim.esm', dead);
+  yes('a saved tier 2 dungeon body replaces its sole tome with a common supply',
+    /lockpick/.test(oldRig.onBody(1, 0x21)) && oldRig.ledger().entries['21:Skyrim.esm'].taken &&
+    oldRig.ledger().entries['21:Skyrim.esm'].items.every(item => !item.rank));
+  yes('a saved camp body still pays the tome it rolled',
+    /Fire Storm/.test(oldRig.onBody(1, 0x20)) && oldRig.given.some(item => item.desc === oldBook.desc));
 
   const personRig = rig(function () { return 0; });
   personRig.putActor(1, '371de:Skyrim.esm');

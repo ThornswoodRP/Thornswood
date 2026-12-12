@@ -117,11 +117,12 @@ function rig(startAt, g) {
     set: function (id, key, v) { store[id] = JSON.parse(JSON.stringify(v)); }
   };
   const FakeDate = { now: function () { return clock.now; } };
+  // The load order's worldspaces (#7805): the rig's one cell is out of doors.
   const api = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { named[n] = f; return f; },
-    function () { }, function (id, line) { said.push({ id: id, line: line }); });
+    function () { }, function (id, line) { said.push({ id: id, line: line }); }, new Set(['cell:X.esm']));
   return {
     N: api, g: g, mp: mp, store: store, clock: clock, said: said, redrawn: redrawn, off: off,
     tick: function () { named.needsTick(); },
@@ -377,7 +378,7 @@ const needsG = {};
 const needsStore = {};
 const needsNamed = {};
 const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-  'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+  'guard', 'notify', 'say', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
   needsG, {
     makeProperty: function () { },
     get: function (id, key) {
@@ -388,7 +389,9 @@ const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval',
     set: function (id, key, v) { needsStore[id] = JSON.parse(JSON.stringify(v)); }
   }, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
   function (n, f) { needsNamed[n] = f; return f; }, function () { },
-  function (id, text) { told.push({ id: id, text: text }); });
+  function (id, text) { told.push({ id: id, text: text }); },
+  // The load order's worldspaces (#7805): Tamriel, where the tundra is.
+  new Set([TUNDRA]));
 
 function boot() {
   const mp = {

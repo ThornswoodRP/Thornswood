@@ -30,6 +30,12 @@ namespace Thornswood
         /// <summary>HttpWebRequest's ReadWriteTimeout when nothing set it.</summary>
         public const int DefaultReadMs = 300000;
 
+        // No MaxConnectionsPerServer, on purpose (#4518). The .NET Framework
+        // kept two connections to a host, a request waited for a free one
+        // inside its own timeout, and in October a character's check-in ran
+        // out its 15 seconds in that queue behind the feed watch and the
+        // gallery, so the character was never linked to its owner.
+        // launcher\tests\test-4518-checkin-not-queued.ps1 holds it.
         static readonly HttpClient Client = new HttpClient(new SocketsHttpHandler { UseCookies = false })
         {
             // The waits are the caller's, below; the client's own would be a

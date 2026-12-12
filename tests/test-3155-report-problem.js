@@ -82,7 +82,7 @@ function makeEl(tag) {
   };
   Object.defineProperty(e, 'innerHTML', {
     get() { return this.html; },
-    set(h) { this.html = h; this.kids = parse(h); }
+    set(h) { this.html = h; this.kids = parse(h); this.children = []; }
   });
   return e;
 }
@@ -171,12 +171,22 @@ function key(pg, k) { pg.keys.keydown({ key: k, preventDefault() { } }); }
   yes('1 the page sends the server nothing itself', h.sent.length === 0);
   yes('1 its words are fair', fair(root.querySelector('#ts-help-body').html));
 
-  const prayer = { id: 'abcd'.repeat(8), deity: 'Kyne', until: Date.now() + 10000, result: '' };
+  let prayer = { id: 'abcd'.repeat(8), deity: 'Kyne', until: Date.now() + 10000, result: '' };
   help.prayer(prayer);
   const prayerBox = () => root.querySelector('#ts-help-prayer');
   const pray = () => root.querySelector('#ts-help-pray');
-  yes('the shrine opens an optional prayer form without submitting a prayer',
-    !!prayerBox() && !!pray() && !h.told.some((line) => line.includes('help:prayer')));
+  const blessing = () => root.querySelector('#ts-help-blessing');
+  const write = () => root.querySelector('#ts-help-write-prayer');
+  yes('the shrine offers a blessing and a private prayer without sending either',
+    !!blessing() && !!write() && !prayerBox() && !h.told.some((line) => /help:(?:prayer|blessing) /.test(line)));
+  blessing().onclick();
+  yes('choosing the blessing disables both choices until the server answers',
+    blessing().disabled && write().disabled && h.told.includes('thornswood-front help:blessing ' + prayer.id));
+  help.prayer({ ...prayer, choice: 'blessing', result: 'You take the blessing of Kyne.' });
+  yes('taking the blessing removes action buttons for the visit', !blessing() && !write() && !pray());
+  prayer = { ...prayer, id: 'dcba'.repeat(8) };
+  help.prayer(prayer);
+  write().onclick();
   prayerBox().value = 'Guide my steps.';
   prayerBox().oninput();
   pray().onclick();
@@ -186,7 +196,7 @@ function key(pg, k) { pg.keys.keydown({ key: k, preventDefault() { } }); }
   yes('a failed response leaves the same draft available for retry',
     prayerBox().value === 'Guide my steps.' && !pray().disabled);
   help.prayer({ ...prayer, result: 'sent' });
-  yes('a saved response disables resubmission', pray().disabled);
+  yes('a saved response disables resubmission', !pray() && !blessing());
   key(h, 'Escape');
   yes('the prayer closes with Escape and the normal help page opens again',
     !help.isOpen() && (help.open('help'), !!box() && !prayerBox()));
@@ -231,8 +241,8 @@ const fakeMp = {
 };
 const g = {};
 const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
-const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer) : null;
+const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'setInterval',
+  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer, () => {}) : null;
 const EVERY = [];
 function collector() {
   const s = [];
@@ -386,6 +396,84 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
         inbox()[0].discordId === '' && inbox()[0].session === '');
     r2 = await request(port, 'POST', '/api/report/game', {}, { kind: 'problem', profileId: 11, said: 'x' });
     yes('4 and the route still takes nothing without the key', r2.status === 401);
+
+    const inboxPath = path.join(dir, 'data', 'for-bot', 'inbox.json');
+    const keyed = { 'X-Thornswood-Key': KEY };
+    const post = (route, profileId, kind, said) => request(port, 'POST', route, keyed,
+      { kind, profileId, said, about: 'Somebody' });
+    const mainRoute = '/api/report/game';
+    const devRoute = '/dev/api/report/game';
+    const accepted = new Array(5).fill(200);
+    const statuses = async (limit, fn) => {
+      const out = [];
+      for (let i = 0; i < limit; i++) out.push((await fn(i)).status);
+      return out.join();
+    };
+    yes('Main still shares one five-per-hour allowance for help and problems',
+        await statuses(6, i => post(mainRoute, 41, i % 2 ? 'help' : 'problem', 'Main note ' + i)) ===
+        [...accepted, 429].join());
+    yes('Dev keeps a shared five-per-hour allowance for help and conduct reports',
+        await statuses(6, i => post(devRoute, 43, i % 2 ? 'report' : 'help', 'Staff note ' + i)) ===
+        [...accepted, 429].join());
+    yes('the same Dev profile can file fifteen separate problems after five staff requests',
+        await statuses(16, i => post(devRoute, 43, 'problem', 'Dev note ' + i)) ===
+        [...new Array(15).fill(200), 429].join());
+    yes('a repeat after a lost reply is acknowledged once without using another place',
+        (await post(devRoute, 43, 'problem', '  dEv note 0 ')).status === 200 &&
+        inbox().filter(row => row.profileId === 43 && row.kind === 'problem').length === 15);
+
+    const now = Date.now();
+    const saved = inbox();
+    fs.writeFileSync(inboxPath, JSON.stringify([...saved, ...Array.from({ length: 15 }, (_, i) => ({
+      id: 'persisted-dev-' + i, server: 'dev', kind: 'problem', profileId: 47,
+      title: 'Already saved ' + i, at: now - 1000 * i
+    }))]));
+    yes('persisted Dev entries count without needing this process to have accepted them',
+        (await post(devRoute, 47, 'problem', 'Another note')).status === 429);
+    yes('a persisted entry can be retried without making a new row',
+        (await post(devRoute, 47, 'problem', 'Already saved 3')).status === 200 &&
+        inbox().filter(row => row.profileId === 47).length === 15);
+    fs.writeFileSync(inboxPath, JSON.stringify([...saved, ...Array.from({ length: 20 }, (_, i) => ({
+      id: 'day-dev-' + i, server: 'dev', kind: 'problem', profileId: 49,
+      title: 'Earlier note ' + i, at: now - 2 * 60 * 60 * 1000 - 1000 * i
+    }))]));
+    const daily = await post(devRoute, 49, 'problem', 'One more today');
+    yes('Dev problems retain the twenty-per-day backstop after the hour passes',
+        daily.status === 429 && /last day/.test(daily.j?.error));
+    fs.writeFileSync(inboxPath, JSON.stringify(saved));
+
+    if (branch && ask) {
+      const file = path.join(gameDir, 'server-settings.json');
+      fs.writeFileSync(file, JSON.stringify({ privDir: 'private', thornswoodServer: 'dev' }));
+      g.__thornswoodAskSeen.by = {}; g.__thornswoodAskSeen.all = [];
+      for (let i = 0; i < 5; i++) ask.taken('report', 11, 'previous report ' + i, now);
+      let reply = handleLine('/problem Separate from staff', 11, 0xff000011);
+      await settle(reply.toProfile, 1);
+      yes('the Dev game allows an F7 problem even after five staff requests',
+          /reached the site/.test(reply.toProfile.to(11)[0]));
+      const recent = () => (g.__thornswoodAskSeen.by[11] || []).filter(r => r.kind === 'problem');
+      fs.writeFileSync(inboxPath, 'held incomplete');
+      reply = handleLine('/problem Retry after the disk is available', 11, 0xff000011);
+      await settle(reply.toProfile, 1);
+      yes('a failed Dev write releases the game reservation', recent().length === 1 &&
+          /could not reach the site/.test(reply.toProfile.to(11)[0]));
+      fs.writeFileSync(inboxPath, JSON.stringify(saved));
+      reply = handleLine('/problem Retry after the disk is available', 11, 0xff000011);
+      await settle(reply.toProfile, 1);
+      yes('retrying the same failed request works once the site can save',
+          recent().length === 2 && /reached the site/.test(reply.toProfile.to(11)[0]));
+      for (let i = 2; i < 15; i++) ask.taken('problem', 11, 'seed' + i, now);
+      reply = handleLine('/problem This is the sixteenth', 11, 0xff000011);
+      yes('the Dev game also refuses the sixteenth problem',
+          /15 problem reports/.test(reply.toProfile.to(11)[0]) && recent().length === 15);
+      yes('the separate Dev staff cap still has its own five prior requests',
+          /5 calls to staff/.test(ask.refusal('help', 11, '', now)));
+      g.__thornswoodAskSeen.by = {}; g.__thornswoodAskSeen.all = [];
+      for (let i = 0; i < 30; i++) ask.taken('problem', 100 + i, 'seed', now);
+      reply = handleLine('/problem Try the server limit', 11, 0xff000011);
+      yes('the whole-server limit still applies on Dev',
+          /taking a lot of calls/.test(reply.toProfile.to(11)[0]) && recent().length === 0);
+    }
 
     // --------------------------------------------------------- 5. the bot --
     const botPython = require('./bot-python');

@@ -32,7 +32,9 @@
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
 
-const CELL = '3c:Skyrim.esm';
+// A room (the Bannered Mare): the people here say indoors, which the server
+// takes only from a room's cell since #7805.
+const CELL = '1605e:Skyrim.esm';
 const FLAME = [10000, 10000, 0], HALF = [20000, 10000, 0], FORGE = [30000, 10000, 0];
 const w = standIn.world({
   name: '4722-typed-fire', settings: { thornswoodServer: 'main' },

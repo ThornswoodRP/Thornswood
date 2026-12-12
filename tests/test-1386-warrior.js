@@ -1156,11 +1156,15 @@ later(200000);
   yes('the panel view carries the maneuver rows', /\n      maneuvers: maneuversView\(actorId, s\),\n/.test(gm));
   yes('the character block hands out the map the client applies, for the real most',
     /acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,/.test(gm));
+  const withSkirmish = slice(gm, '  function withSkirmish(actorId, effects) {', '\n  }\n');
   const effectsOf = slice(gm, '  function effectsOf(actorId) {', '\n  }\n');
+  // A Raven Rock shrine blessing is folded in last (#8580).
+  const withShrine = slice(gm, '  function withShrine(actorId, base) {', '\n  }\n');
   const maneuversView = slice(gm, '  function maneuversView(actorId, s) {', '\n  }\n');
   const logged = [];
   const fn = new Function('g', 'P', 'stateOf', 'withNeeds', 'withManeuvers', 'clog', 'withPerks', 'withCollege',
-    effectsOf + '\n' + maneuversView + '\nreturn { effectsOf: effectsOf, maneuversView: maneuversView };');
+    'skirmishing', 'SKIRMISH_SPEED', 'shrineBlessingEffects',
+    withSkirmish + '\n' + withShrine + '\n' + effectsOf + '\n' + maneuversView + '\nreturn { effectsOf: effectsOf, maneuversView: maneuversView };');
   const C = fn({ __thornswoodManeuvers: { view: function (id, s) { if (id === 9) { throw new Error('boom'); } return id === 1 ? [{ key: 'rush' }] : null; } } },
     { treeApplies: function (s) { return { stamina: 10 * s.endurance }; } },
     function (id) { return { endurance: id }; },
@@ -1168,9 +1172,13 @@ later(200000);
     function (id, base) { return base; },
     function () { logged.push(Array.prototype.slice.call(arguments).join(' ')); },
     function (id, base) { return Object.assign({}, base, { DestructionMod: 100 }); },
-    function (id, base) { return base; });
-  yes('the map is the tree, less the needs, with a running perk on top: the same fold forPanel makes',
-    C.effectsOf(3).stamina === 10 && C.effectsOf(3).DestructionMod === 100);
+    function (id, base) { return base; }, new Set([3]), 15,
+    function (id) { return id === 4 ? { MagicResist: 25 } : null; });
+  yes('the effects keep the tree, needs, perks and active skirmish modifiers together',
+    C.effectsOf(3).stamina === 10 && C.effectsOf(3).DestructionMod === 100 &&
+    C.effectsOf(3).speedMult === 15 && C.effectsOf(2).speedMult === undefined);
+  yes('a Raven Rock shrine blessing is added on top, and nobody else gets it (#8580)',
+    C.effectsOf(4).MagicResist === 25 && C.effectsOf(4).stamina === 20 && C.effectsOf(3).MagicResist === undefined);
   yes('and forPanel still folds it that way round, so the two agree',
     gm.indexOf('view.effects = withPerks(actorId, view.effects);') > gm.indexOf('effects: withManeuvers(actorId, withNeeds(actorId, P.treeApplies(s))),'));
   yes('the rows come from the maneuvers block, absent for somebody who holds none',

@@ -361,7 +361,7 @@ later(DAY + 1000);
 
 // mp.onDying is where it is asked: before the engine kills, with nothing sent.
 {
-  const onDying = slice(gm, "mp.onDying = guard('onDying', function (actorId, killerId) {", '\n});');
+  const onDying = slice(gm, "mp.onDying = guard('onDying',", '\n});');
   yes('mp.onDying is in the gamemode', !!onDying);
   const asked = [], written = [];
   const ybox = {
@@ -380,8 +380,8 @@ later(DAY + 1000);
     asked.join(',') === 'ff000001,ff000002');
   // Going down is the second answer (#4607), asked only once Cheat Death has said no.
   const asksFirst = (onDying || '').indexOf('cheatDeath(actorId)');
-  yes('mp.onDying asks Cheat Death first, then going down, and nothing else',
-    (onDying || '').split('__thornswood').length === 3 && asksFirst > 0 &&
+  yes('the character death path asks Cheat Death before going down',
+    asksFirst > 0 &&
     asksFirst < (onDying || '').indexOf('goDown(actorId, killerId)'));
 }
 

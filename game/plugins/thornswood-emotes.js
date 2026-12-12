@@ -544,13 +544,19 @@ const queued = [];
    this character, is the game or a load or a door, and is dropped. */
 let permit = '';
 let inFlight = null;
+let consumeUntil = 0;
 
-function play(event, name) {
+function play(event, name, consumed) {
   if (typeof event !== 'string' || !event.length) { return; }
   // One emote at a time. Holding a key or double clicking should not stack up
   // a dozen idles to fire on consecutive frames.
   if (queued.length) { queued.length = 0; }
-  queued.push({ event, name: name || '', resetDone: false });
+  queued.push({ event, name: name || '', resetDone: false, consumed: !!consumed });
+}
+
+function canPlayAnimation() {
+  return T.ready && !(T.isTyping && T.isTyping()) && !anotherPanelHasInput() &&
+    !gameIsBusy() && !inCreationRoom();
 }
 
 /**
@@ -574,17 +580,17 @@ function drain() {
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
+      if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
       log('played', inFlight.event);
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
-      sp.Debug.notification('That gesture could not start.');
+      if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
     }
     inFlight = null;
     permit = '';
   }
   if (!queued.length) { return; }
-  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput() ||
-      gameIsBusy() || inCreationRoom()) { queued.length = 0; return; }
+  if (!canPlayAnimation()) { queued.length = 0; return; }
   const pc = player();
   if (!pc) { queued.length = 0; log('no character yet, nothing to animate'); return; }
 
@@ -611,7 +617,7 @@ function drain() {
     if (Date.now() < request.sheatheDeadline) { queued.unshift(request); }
     else {
       log('sheathing did not finish, gesture cancelled');
-      sp.Debug.notification('Your gear could not be stowed. Try again once it is lowered.');
+      if (!request.consumed) { sp.Debug.notification('Your gear could not be stowed. Try again once it is lowered.'); }
     }
     return;
   }
@@ -673,10 +679,13 @@ try {
       } catch (e) { }
     },
     leave: (ctx) => {
-      if (ctx.selfId === 0x14 && inFlight &&
-          ctx.storage.get('thornswoodEmoteRequest') === inFlight) {
+      if (ctx.selfId !== 0x14) { return; }
+      if (inFlight && ctx.storage.get('thornswoodEmoteRequest') === inFlight) {
         inFlight.accepted = !!ctx.animationSucceeded;
         permit = '';
+      }
+      if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
+        consumeUntil = 0;
       }
     }
   });
@@ -687,6 +696,20 @@ try {
 // The front closes the wheel for us in a menu, but only for focus. The overlay
 // itself has to be told, or it stays drawn over the inventory.
 sp.on('update', guard('hold', () => {
+  const consumed = sp.storage && sp.storage.thornswoodConsumeAnimation;
+  if (consumed && (!T.ready || Date.now() >= consumed.expires)) {
+    delete sp.storage.thornswoodConsumeAnimation;
+  } else if (consumed && canPlayAnimation()) {
+    delete sp.storage.thornswoodConsumeAnimation;
+    if (consumed.anim === 'IdleDrinkPotion' || consumed.anim === 'idleEatingStandingStart' ||
+        consumed.anim === 'idleDrinkingStandingStart') { play(consumed.anim, '', true); }
+  }
+  if (!T.ready) { consumeUntil = 0; }
+  if (consumeUntil && Date.now() >= consumeUntil && canPlayAnimation()) {
+    consumeUntil = 0;
+    const pc = player();
+    if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
+  }
   drain();
   if (open && gameIsBusy()) { setOpen(false); }
 }));

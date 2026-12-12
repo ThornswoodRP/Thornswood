@@ -106,9 +106,10 @@ namespace Thornswood
         public static int Closes, CloseCalls;
         public static string Stuck = "";
         public static bool GameRunning() { return Running; }
+        public static bool GameStillRunning() { return Running; }
         public static bool OtherSkyrimRunning() { return Other; }
         public static bool GameVisible() { return Visible; }
-        public static int CloseGame() { CloseCalls++; return Closes; }
+        public static int CloseGame() { CloseCalls++; if (string.IsNullOrEmpty(Stuck)) Running = false; return Closes; }
         public static string StuckReport() { return Stuck; }
     }
     static class SkyMp
@@ -124,6 +125,9 @@ namespace Thornswood
     {
         static Config cfg = new Config();
         static string stallDoing;
+        static bool playing;
+        static int finished;
+        static void FinishGameSession() { playing = false; finished++; }
         static bool young;
         static int waits;
         static string stallSeenInside;
@@ -160,6 +164,7 @@ __METHODS__
             Ask.Answer = false; Ask.Asked.Clear();
             Swallow.Noted.Clear();
             logged.Clear(); young = false; waits = 0; stallSeenInside = null; stallDoing = null; gate = null;
+            playing = false; finished = 0;
         }
         static bool LoggedHas(string s) { foreach (string l in logged) if (l.Contains(s)) return true; return false; }
 
@@ -185,6 +190,10 @@ __METHODS__
 
             Reset(); Checks.Running = true; Checks.Closes = 1;
             Yes("windowless leftover: closed without asking", ClearStuckGameNow(true) && Ask.Asked.Count == 0 && LoggedHas("Closed 1 Skyrim process that"));
+            Reset(); Checks.Running = true; Checks.Closes = 1; playing = true;
+            Yes("cleanup finishes the tracked session once before Play goes on", ClearStuckGameNow(true) && !playing && finished == 1 && ClearStuckGameNow(true) && finished == 1);
+            Reset(); playing = true;
+            Yes("an already exited game still finishes its tracked session", ClearStuckGameNow(true) && !playing && finished == 1 && Checks.CloseCalls == 0);
             Reset(); Checks.Running = true; Checks.Stuck = "Still running: SkyrimSE.exe (process 9).";
             Yes("leftover that will not close: stop, and say what is still running", !ClearStuckGameNow(true) && Ask.Asked.Count == 1 && Ask.Asked[0].Contains("SkyrimSE.exe"));
             Reset(); Checks.Running = true; Checks.Stuck = "Still running: x.";

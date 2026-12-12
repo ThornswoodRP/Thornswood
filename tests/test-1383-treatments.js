@@ -620,15 +620,15 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     r.give(me, 'bandage', 3);
     let line = r.H.panel(me, []);
     let v = r.view(me);
-    yes('nothing after /treat opens your own panel: open, for you, with six rows in the page\'s order',
+    yes('a bleeding cut opens the self panel with only its applicable treatment rows',
         line === '' && v && v.open && v.target === 'me' && v.who === '' &&
-        v.rows.map(function (x) { return x.id; }).join() === 'cloth,bandage,splint,poultice,remedy,set' &&
+        v.rows.map(function (x) { return x.id; }).join() === 'cloth,bandage,poultice,remedy' &&
         v.lines.indexOf('Bleeding') !== -1);
     const byId = {};
     v.rows.forEach(function (x) { byId[x.id] = x; });
     yes('each row says whether it can be done and why not, and how many you carry',
-        byId.cloth.can && byId.bandage.can && byId.bandage.count === 3 && !byId.splint.can &&
-        /no broken bone/.test(byId.splint.why) && byId.cloth.count === -1 && !byId.set.can);
+        byId.cloth.can && byId.bandage.can && byId.bandage.count === 3 && !byId.poultice.can &&
+        /no poultice/.test(byId.poultice.why) && byId.cloth.count === -1);
     const at = v.at;
     line = r.H.panel(me, ['me', 'bandage']);
     v = r.view(me);
@@ -646,6 +646,17 @@ if (HURT_SRC && P && WARRIOR_KILL) {
     line = r.H.panel(me, [you.toString(16)]);
     yes('somebody walked away is not opened', /Stand closer/.test(line) && r.view(me).at === before);
     yes('a name nobody answers to is refused', /Nobody here/.test(r.H.panel(me, ['zz'])));
+  }
+  {
+    const r = rig();
+    const me = r.person(0x20, 'Ysolda');
+    const you = r.person(0x21, 'Hulda');
+    r.H.panel(me, [you.toString(16)]);
+    yes('a healthy character has no wound actions for another character', r.view(me).rows.length === 0 && !r.H.careOf(you));
+    r.H.wound(you, 'break', 'arm', r.clock.now);
+    r.H.panel(me, [you.toString(16)]);
+    yes('a broken arm shows only splint and set for somebody else',
+        r.view(me).rows.map((row) => row.id).join() === 'splint,set' && r.H.careOf(you));
   }
   {
     const r = rig();
@@ -751,10 +762,48 @@ yes('the panel is loaded and the two minute cap can close it, and it claims the 
 yes('Tend their wounds is the lock key, X, and Tend your wounds the trade key, H, and neither is a new key',
     /(?:const|let) TREAT_KEY = LOCK_KEY;/.test(front) && /(?:const|let) TREAT_SELF_KEY = TRADE_KEY;/.test(front) &&
     !/iniNumber\(ini, 'Treat/.test(front));
-yes('the look prompt draws the row only for somebody the near list marks t, and the key sends /treat with their id',
-    /\(row\.t \? keyRow\(TREAT_NAME, 'Tend their wounds', false\) : ''\)/.test(front) &&
-    /'\|' \+ \(row\.t \|\| 0\)\) : ''/.test(front) &&
-    /function treatPress\(\) \{[\s\S]*?if \(!row \|\| !row\.t\) \{ return false; \}\s*return lookVerb\('treat'\);/.test(front));
+{
+  const prompt = { style: {}, innerHTML: '' };
+  const document = { getElementById: () => prompt };
+  const sent = [];
+  const window = { thornswoodNet: { say: (line) => sent.push(line) } };
+  const bridge = { ready: true, js: (code) => { new Function('document', 'window', code)(document, window); return true; } };
+  const target = 'ff000021';
+  const other = 'ff000022';
+  const row = { n: 'Hulda', rb: 1 };
+  const near = { [target]: row, [other]: { n: 'Ysolda', t: 1 } };
+  const client = ['drawPrompt', 'lookVerb', 'treatPress'].map((name) =>
+    front.match(new RegExp('^  function ' + name + '\\([^\\n]*\\) \\{[\\s\\S]*?^  \\}', 'm'))?.[0]);
+  yes('the client has a look prompt, a look action dispatcher, and a treatment key handler', client.every(Boolean));
+  if (client.every(Boolean)) {
+    const make = new Function('T', 'lookingAt', 'nearList', `
+      let lookingSig = '';
+      const claims = {};
+      const LOOK_CSS = '';
+      const FRIEND_NAME = 'Y', TRADE_NAME = 'H', MUTE_NAME = 'B', PARTY_NAME = 'P';
+      const CONTRACT_NAME = 'K', TREAT_NAME = 'X';
+      const escapeHtml = (value) => value;
+      const deliverName = () => 'E';
+      const busyMenuOpenNow = () => false;
+      const say = () => {};
+      ${client.join('\n')}
+      return { draw: drawPrompt, press: treatPress };
+    `);
+    const actions = make(bridge, target, () => near);
+    actions.draw(row);
+    yes('a healthy target offers no treatment and pressing X sends nothing',
+        !prompt.innerHTML.includes('Tend their wounds') && actions.press() === false && sent.length === 0);
+    row.t = 1;
+    actions.draw(row);
+    yes('the same target gains the treatment row when wounded and X sends that target’s form ID',
+        prompt.innerHTML.includes('Tend their wounds') && actions.press() === true &&
+        sent.length === 1 && sent[0] === '/treat ' + target);
+    delete row.t;
+    actions.draw(row);
+    yes('the treatment row disappears and X falls through after the wound is treated',
+        !prompt.innerHTML.includes('Tend their wounds') && actions.press() === false && sent.length === 1);
+  }
+}
 yes('the inventory line is up only while there is something to tend, and its key shuts the inventory and asks for /treat',
     /drawTreatSelfLine\(!!T\.ready && hurtCare\(\)\)/.test(front) &&
     /function treatSelfPress\(\) \{[\s\S]*?isMenuOpen\(INVENTORY_MENU\)[\s\S]*?if \(!hurtCare\(\)\)[\s\S]*?closeMenu\(INVENTORY_MENU\)[\s\S]*?tellServer\('\/treat'\)/.test(front));

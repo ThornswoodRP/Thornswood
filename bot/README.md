@@ -199,7 +199,14 @@ on dev has to measure. `#test-tasks` itself only ever holds Main (Patrick,
 #2276). On 12 Oct Patrick gave hand posts the Dev choice back, now that Dev
 has a forum of its own; #2413 had made them Main only.
 
-    /test-task title body [tag]   in Discord: Owner, Dev and Lead Gamemaster; tag is Main (default) or Dev
+    /test-task title body area race profession half character_class hold [tag]
+
+Use Any for a character or location requirement that does not restrict the task.
+The five area tags are Launcher, Installer, Discord, Website and In-Game.
+Run `/test-queue` to combine area, race, profession, profession half, class
+and hold filters. Choosing a specific value includes tasks open to Any.
+Typing Any shows tasks that have no restriction for that field.
+Only roles already allowed to post test tasks can run `/test-task`.
     python bot.py --env-file C:\Thornswood-Bot\bot.env.json --post-task --title "..." --body-file task.txt [--tag Dev]
 
 Who may post is `TEST_TASK_ROLES` in `bot.env.json`, by role id (preferred) or
@@ -229,7 +236,7 @@ once in the log.
   not take a post down (#3140): when any merged pull request that named the
   issue did, a measuring step on the scripts finding, partial fixes and a
   `Refs` written by mistake kept bugs people still meet off the list. Each
-  post taken down says why in the log, `known issues: took #N down:`. Its title and body are the issue's
+  post taken down says why in the log. Its title and body are the issue's
   last comment that starts `Known issue:`: a summary of a few words, whole
   and at most 45 characters, then in plain words what happens, where, how
   to avoid it, and what is being done about it. With no such comment there
@@ -237,9 +244,13 @@ once in the log.
   gets one comment saying what to write (Patrick, 12 Nov, after posts went
   up as the issue title cut mid-sentence over "Known on Main. The team is
   working on it"). No issue number and no link, because testers have no
-  GitHub. The post is deleted the moment the issue is no longer an open
-  finding: fixed and closed, closed any other way, its label taken off,
-  moved to Done, or a test task written on it.
+  GitHub. On the next pass after the issue is no longer an open finding,
+  a close as completed (shipped, with or without a Dev receipt) deletes
+  the post, an archived one too; any other close (not planned, a
+  duplicate), its label taken off, a move to another repository or a
+  deletion archives it with its replies (#8242), and the issue reopened or
+  labelled again brings the same post back. The log says which, `known
+  issues: deleted the post for #N:` or `archived the post for #N:`.
   Its tag says where it was found and stays Dev or Main as before.
 - `#test-tasks`: one post for each issue closed as fixed from the day this
   began, always tagged Main. Its title and body are the issue's last

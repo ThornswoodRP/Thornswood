@@ -27,6 +27,10 @@ It holds:
     held to the bot's rules for known issue posts and to an open finding,
     and every open finding the body names with no test task needs one, or
     "unchanged" (#7080); the engine pin's pull request is not asked.
+  - a closing word before another repository's reference or before a pull
+    request fails the check, in the body, the title and each commit, and a
+    first pull_request event reads no more of GitHub for it (Thornswood-Ops
+    #446, bot/closing_words.py);
   - each open issue named with Refs and not closed says which it is (#8144):
     a test task, "No test task for #N:" or "More to come on #N:", read with
     done-on-merge.yml's pattern; a bare Refs, two of them, one beside Closes
@@ -379,6 +383,8 @@ context_pr = {'number': 8, 'body': 'Refs #202\n',
 
 def context_get(token, path):
     context_calls.append(path)
+    if '/commits?' in path:
+        return []
     if path == 'repos/o/r/pulls/8':
         return context_pr
     if path.startswith('repos/o/r/issues/'):
@@ -510,6 +516,8 @@ refs_pr = {'number': 11, 'body': 'Refs #301\n',
 
 
 def refs_get(token, path):
+    if '/commits?' in path:
+        return []
     if path == 'repos/o/r/pulls/11':
         return refs_pr
     if path.startswith('repos/o/r/issues/'):
@@ -536,6 +544,91 @@ finally:
             os.environ.pop(key, None)
         else:
             os.environ[key] = value
+
+# ---- closing words (Thornswood-Ops #446): a closing word before another
+# repository's reference or before a pull request fails the check, in the
+# body, the title and, read in the merge queue, each commit.
+close_pr = {'number': 12, 'title': 'Seats for the drivers', 'body': 'Refs #301\n\nNo test task for #301: nobody would notice this fix.\n',
+            'base': {'repo': {'full_name': 'o/r'}}, 'head': {'ref': 'some/change', 'repo': {'full_name': 'o/r'}}}
+close_commits = [{'sha': 'a' * 40, 'commit': {'message': 'Seats for the drivers'}}]
+close_calls = []
+
+
+def close_get(token, path):
+    close_calls.append(path)
+    if path == 'repos/o/r/pulls/12':
+        return close_pr
+    if path.startswith('repos/o/r/pulls/12/commits?'):
+        return close_commits
+    if path == 'repos/o/r/issues/301':
+        return {'number': 301, 'state': 'open'}
+    if path == 'repos/o/r/issues/302':
+        return {'number': 302, 'state': 'open', 'pull_request': {}}
+    raise AssertionError('unexpected read: ' + path)
+
+
+saved_close_env = {k: os.environ.get(k) for k in refs_env}
+pr_tasks._get = close_get
+try:
+    for k in refs_env:
+        os.environ.pop(k, None)
+    os.environ.update({'GITHUB_TOKEN': 'fixture-token', 'GITHUB_REPOSITORY': 'o/r', 'PR_NUMBER': '12',
+                       'GITHUB_EVENT_NAME': 'merge_group'})
+    code, out = run_env()
+    yes('main() passes a body, title and commits with no closing word, and reads the commits',
+        code == 0 and 'PASS  no closing word' in out and any('/commits?' in c for c in close_calls))
+    close_pr['body'] = 'Evidence for the fix o/other#8335.\n' + close_pr['body']
+    code, out = run_env()
+    yes('main() fails a body that closes another repository\'s pull request, with exit 1',
+        code == 1 and 'o/other#8335, in another repository' in out)
+    close_pr['body'] = close_pr['body'].replace('Evidence for the fix o/other#8335.\n', 'Fixes #302\n')
+    code, out = run_env()
+    yes('main() fails a body that closes a pull request of its own repository',
+        code == 1 and '#302 is a pull request' in out)
+    close_pr['body'] = close_pr['body'].replace('Fixes #302\n', '')
+    close_commits.append({'sha': 'b' * 40, 'commit': {'message': 'resolves o/other#7'}})
+    code, out = run_env()
+    yes('main() fails a commit that closes another repository, read in the merge queue',
+        code == 1 and 'commit bbbbbbb says "resolves o/other#7"' in out)
+    close_commits.pop()
+    close_pr['title'] = 'Fix: o/other#9, the seats'
+    code, out = run_env()
+    yes('main() fails a title that closes another repository', code == 1 and 'the title says' in out)
+    close_pr['title'] = 'Seats for the drivers'
+    with tempfile.TemporaryDirectory(prefix='tw-pr-close-') as owned:
+        event_path = os.path.join(owned, 'event.json')
+        with open(event_path, 'w', encoding='utf-8') as f:
+            json.dump({'number': 12, 'pull_request': dict(close_pr, title='fixes o/other#9')}, f)
+        os.environ.update({'GITHUB_EVENT_NAME': 'pull_request', 'GITHUB_RUN_ATTEMPT': '1',
+                           'GITHUB_EVENT_PATH': event_path, 'PR_EVENT_BODY': close_pr['body']})
+        close_calls.clear()
+        code, out = run_env()
+        yes('a first pull_request event reads the title from its event and neither the pull request nor its commits (#5900)',
+            code == 1 and 'the title says "fixes o/other#9"' in out
+            and not any(c.startswith('repos/o/r/pulls/12') for c in close_calls))
+finally:
+    pr_tasks._get = real_get
+    for key, value in saved_close_env.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
+from bot_test_filters import bound_filters, matches_filters
+
+requirements = 'Test filters: area=In-Game | race=Argonian, Khajiit | profession=Any | half=Any | class=Any | hold=The Rift'
+task = 'Test task for #1: Check the new look\nServer: Main\n'
+steps = '\n1. Check the character.\nWhat should happen: The new look appears.'
+results, _ = pr_tasks.problems(task + steps, require_filters=True)
+yes('a new task without complete requirements is rejected', any('Add Test filters:' in rule for rule in results[0][1]))
+results, _ = pr_tasks.problems(task + requirements + steps, require_filters=True)
+yes('the authoring gate accepts all six requirements', not results[0][1])
+values = bound_filters(requirements)
+yes('a specific character matches unrestricted fields and exact alternatives',
+    matches_filters(values, ('in-game', 'khajiit', 'woodworker', '', '', 'the rift')))
+yes('Any and a specific hold distinguish restricted tasks',
+    not matches_filters(values, ('', 'any', '', '', '', ''))
+    and not matches_filters(values, ('', '', '', '', '', 'haafingar')))
 
 print()
 if FAIL:

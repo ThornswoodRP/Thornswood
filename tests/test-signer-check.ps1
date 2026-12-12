@@ -62,7 +62,7 @@ param([string]$Signed = '')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Launcher-Csc.ps1')   # the build's SDK and settings, and $OnWindows
 if (-not $OnWindows) { Write-Host 'NOT RUN  Signature.Refusal asks WinVerifyTrust, and the certificates are made in Windows'' own store, which only Windows has'; exit 0 }
-if (-not $Signed) { $Signed = Join-Path ([string](& (Join-Path $PSScriptRoot '..\scripts\release\Where.ps1') InstallDev)) 'Launcher\Thornswood.exe' }
+if (-not $Signed) { $Signed = Join-Path ([string](& (Join-Path $PSScriptRoot '..\scripts\release\Where.ps1') MachineData)) 'current\Thornswood.exe' }
 
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }

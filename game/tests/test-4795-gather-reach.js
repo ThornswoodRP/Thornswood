@@ -52,8 +52,9 @@ for (const name of HANDLERS) {
   const body = topFn(name);
   yes(name + '() asks withinResourceReach', !!body && ASKS.test(body));
 }
-yes('the shrine branch hands bless() the shrine it pressed',
-    /message = bless\(casterRefrId, refrId, baseDesc\);/.test(src));
+yes('the shrine choice retains the pressed shrine for the selected blessing',
+    /offerPrayer\(casterRefrId, refrId, SHRINES\[baseDesc\]\.who, baseDesc\)/.test(src) &&
+    /bless\(actorId, draft\.shrine, draft\.baseDesc\)/.test(src));
 yes('a spell of mining asks the same check on every swing, and no reach of its own',
     /if \(!withinResourceReach\(actorId, refrId\)\) \{\s*stopMining\(actorId\);/.test(topFn('mineOre') || '') &&
     !/\nfunction stillAt\(/.test(src) && !/\nconst MINE_AWAY\b/.test(src));
@@ -68,7 +69,10 @@ const OTHER = '16bdf:Skyrim.esm';
 const values = new Map();
 const mp = {
   get(id, name) { return values.has(id + ':' + name) ? JSON.parse(JSON.stringify(values.get(id + ':' + name))) : undefined; },
-  set(id, name, v) { values.set(id + ':' + name, v); }
+  set(id, name, v) {
+    values.set(id + ':' + name, v);
+    if (name === 'blessing') blessed++;
+  }
 };
 const THING = [1000, 2000, -300];
 function standAt(dx, cell) {
@@ -118,7 +122,7 @@ const ctx = {
   oreExtra: function () { return null; },
   // The shrine.
   SHRINES: { 'shrine:Test.esp': { spell: 'spell:Test.esp', who: 'Mara' } },
-  spellOn: function (a, s, on) { if (on) { blessed++; } return true; },
+  SHRINE_BLESSING_PROPERTY: 'blessing', SHRINE_BLESSING_MS: 28800000,
   // The plants and world produce.
   isCrop: function () { return false; },
   plantAt: function (d) { return d === 'flower:Test.esp' ? { name: 'Lavender', produce: 'lav:Test.esp', rank: 'novice' } : null; },
