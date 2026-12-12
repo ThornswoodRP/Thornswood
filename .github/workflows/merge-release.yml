@@ -206,8 +206,11 @@ jobs:
     outputs:
       found: ${{ steps.find.outputs.found }}
       key: ${{ steps.find.outputs.key }}
-      # The merge every job below checks out and the release names.
-      commit: ${{ steps.built.outputs.commit }}
+      # The merge every job below checks out and the release names: one of
+      # main's own merges, never a pull request's. Its name says so; CodeQL
+      # takes an output named for a head, ref, branch, sha or commit as a pull
+      # request's head and flags every checkout of it (#8380).
+      merge: ${{ steps.built.outputs.merge }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -248,12 +251,12 @@ jobs:
           catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
           Write-Host "this run releases $($r.Commit): $($r.Why)"
           if ($r.Commit -ne $env:GITHUB_SHA) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main moved on during the box's content build, so this run releases **$($r.Commit)**, the merge the box built." }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("commit=" + $r.Commit)
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("merge=" + $r.Commit)
       - name: Check out the merge the box built
-        if: ${{ steps.built.outputs.commit != github.sha }}
+        if: ${{ steps.built.outputs.merge != github.sha }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.built.outputs.commit }}
+          ref: ${{ steps.built.outputs.merge }}
           persist-credentials: false
       - name: Find the build, or ask the box for it
         id: find
@@ -308,7 +311,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           persist-credentials: false
       # Run-Gate checks generated table order before it hands out shares.
       - name: Fetch the content build taken
@@ -353,7 +356,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -429,7 +432,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -517,7 +520,7 @@ jobs:
     # GITHUB_SHA is the run's own and cannot be set, so every step names
     # this one.
     env:
-      RELEASE_SHA: ${{ needs.content.outputs.commit }}
+      RELEASE_SHA: ${{ needs.content.outputs.merge }}
     # The tag it released and its Deployment to Dev, for the board below
     # (THE BOARD). The job succeeds only once the box ran every Deployment.
     outputs:
@@ -529,7 +532,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           persist-credentials: false
 
