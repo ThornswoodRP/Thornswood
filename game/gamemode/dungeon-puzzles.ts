@@ -364,35 +364,82 @@
   catch (error) { plog('Could not restore the Folgunthur bridge:', error); }
 
   /*
-    The two claw keyholes past Folgunthur's first room (#8594), ab7bd and
-    ab7ec, each before a gate of poles. They run the same game script as the
-    bridge pedestal, dunFolgunthurDragonKeyholeActivator: with the Ivory
-    Dragon Claw in the pack (GetItemCount, so the claw is kept) it plays
-    "Trigger01", waits three seconds and activates its MainActivationLink
-    (LinkCustom02). That is a TrapLinker whose
-    defaultActivateActivateLinkedRefOnce activates, once, the TrapLinker
-    linked from it, and that one is the activate parent of every pole of
-    the gate. Neither keyhole names an InitialActivationLink, so the game
-    skips that step. The poles run default2StateActivator, whose "open"
-    lowers them.
+    Folgunthur's freestanding claw keyholes (#8594). Five of them run the
+    same game script as the bridge pedestal, dunFolgunthurDragonKeyholeActivator,
+    which the server does not run: with the Ivory Dragon Claw in the pack
+    (GetItemCount, so the claw is kept) it plays "Trigger01", waits three
+    seconds and activates its MainActivationLink (LinkCustom02). Neither
+    names an InitialActivationLink. What that link is decides what opens:
 
-    The server does it the same way for everybody: the claw, "Trigger01",
-    and three seconds later "open" on every pole whose activate parent is
-    that last linker. The chain is read off the records and checked first.
-    Once open a gate stays open (the "Once"), across restarts too: the
-    latch is saved on the keyhole, and the poles are put back open at load.
+    - ab7bd and ab7ec, in the lower halls: a TrapLinker whose
+      defaultActivateActivateLinkedRefOnce activates, once, the TrapLinker
+      linked from it, the activate parent of every pole of a gate. The
+      poles run default2StateActivator, whose "open" lowers them.
+    - ad650, in the pillar room past the entrance: the small secret door
+      ad649, whose NorPortcullisSCRIPT plays "open" once and stays open. The
+      pull bar 85646, its activate parent, opens it too. (Its script also
+      disables a black plane, a STAT the server does not load.)
+    - ad647 and ad653, in that room: the portcullis ad648, and the pillar
+      puzzle's control ad654, whose BFBPuzzle01Control opens its
+      refActOnSuccess01, the portcullis ad64e, when all four pillars stand
+      right. Both portcullises are authored open (isOpen), and so are all
+      four pillars (initialState is solveState). Each also has a chain,
+      85643 and 85644, as activate parent.
+
+    The game stands a default2StateActivator in its start pose in OnLoad,
+    which the client does not run either, so the two portcullises stood in
+    their model's shut pose. The server stands them open for everybody. As
+    every open gate here, they stay open: their chains and keyholes say so
+    and shut nothing. The pillars do not turn, so they stay right.
+
+    The chain behind each keyhole is read off the records and checked
+    first. A gate or door that opens stays open, across restarts too: the
+    latch is saved on the keyhole, and it is put back open at load.
   */
   var clawGateLatch = 'private.thornswoodFolgunthurClawGate';
   var clawGates = g.__thornswoodFolgunthurClawGates || {};
   g.__thornswoodFolgunthurClawGates = clawGates;
 
+  // A placed thing's scripts, with those on its base first: a script set on
+  // the base runs on every placement, its own properties set on top.
+  function scriptsOf(id) {
+    var res = id && lookup(id);
+    if (!res) { return {}; }
+    var out = {};
+    var base = String(res.record.type) === 'REFR' ? placementBase(res) : 0;
+    var bres = base && lookup(base);
+    var bv = bres && fieldsOf(bres, 'VMAD')[0];
+    var onBase = bv ? readVmad(bres, bv) : {};
+    var ov = fieldsOf(res, 'VMAD')[0];
+    var own = ov ? readVmad(res, ov) : {};
+    Object.keys(onBase).forEach(k => { out[k] = Object.assign({}, onBase[k]); });
+    Object.keys(own).forEach(k => { out[k] = Object.assign(out[k] || {}, own[k]); });
+    return out;
+  }
+
+  function parentsOf(id) {
+    var res = id && lookup(id);
+    return res ? fieldsOf(res, 'XAPR').filter(field => field.length >= 4).map(field => globalOf(res, u32(field, 0))) : [];
+  }
+
+  // A default2StateActivator gate the game places open, and the animation
+  // that stands it so.
+  function authoredOpen(id) {
+    var props = scriptsOf(id).default2stateactivator;
+    return props && props.isopen === true ? String(props.startopenanim || 'opened') : '';
+  }
+
+  function polesOf(linker) {
+    var near = mp.getNeighborsByPosition(mp.get(linker, 'worldOrCellDesc'), mp.get(linker, 'pos')) || [];
+    return near.map(id => Number(id) >>> 0)
+      .filter(id => id < 0xff000000 && !!lookup(id) && parentsOf(id).includes(linker))
+      .sort((a, b) => a - b);
+  }
+
   function resolveClawGate(keyholeId) {
-    if (clawGates[keyholeId] && clawGates[keyholeId].poles) { return clawGates[keyholeId]; }
+    if (clawGates[keyholeId] && clawGates[keyholeId].kind) { return clawGates[keyholeId]; }
     var keyhole = lookup(keyholeId);
-    var base = placementBase(keyhole);
-    var baseRes = base && lookup(base);
-    var vmad = baseRes && fieldsOf(baseRes, 'VMAD')[0];
-    var props = vmad && readVmad(baseRes, vmad).dunfolgunthurdragonkeyholeactivator;
+    var props = scriptsOf(keyholeId).dunfolgunthurdragonkeyholeactivator;
     var claw = idOf('ab7bb:Skyrim.esm');
     if (!props || !claw || props.myclawobject !== claw) {
       throw new Error('keyhole ' + hex(keyholeId) + ' does not ask for the Ivory Dragon Claw');
@@ -400,36 +447,57 @@
     if (props.initialactivationlink && linkedWith(keyhole, props.initialactivationlink)) {
       throw new Error('keyhole ' + hex(keyholeId) + ' names an initial link this does not run');
     }
-    var first = linkedWith(keyhole, props.mainactivationlink);
-    var firstRes = first && lookup(first);
-    var firstVmad = firstRes && fieldsOf(firstRes, 'VMAD')[0];
-    if (!firstVmad || !readVmad(firstRes, firstVmad).defaultactivateactivatelinkedrefonce) {
-      throw new Error('keyhole ' + hex(keyholeId) + ' main link ' + hex(first) + ' is not a once linker');
+    var target = linkedWith(keyhole, props.mainactivationlink);
+    var scripts = target ? scriptsOf(target) : {};
+    var gate = { claw: claw, moving: false };
+    if (scripts.defaultactivateactivatelinkedrefonce) {
+      var plain = fieldsOf(lookup(target), 'XLKR').filter(data => data.length >= 8 && u32(data, 0) === 0);
+      var last = plain.length === 1 ? globalOf(lookup(target), u32(plain[0], 4)) : 0;
+      if (!last || !lookup(last)) { throw new Error('linker ' + hex(target) + ' links on to nothing known'); }
+      var poles = polesOf(last);
+      if (!poles.length) { throw new Error('linker ' + hex(last) + ' has no poles'); }
+      Object.assign(gate, { kind: 'poles', opens: poles });
+    } else if (scripts.norportcullisscript) {
+      Object.assign(gate, { kind: 'door', opens: [target] });
+    } else if (scripts.bfbpuzzle01control) {
+      var control = scripts.bfbpuzzle01control;
+      var success = control.refactonsuccess01;
+      var pillars = (mp.getNeighborsByPosition(mp.get(target, 'worldOrCellDesc'), mp.get(target, 'pos')) || [])
+        .map(id => Number(id) >>> 0).filter(id => {
+          var res = id < 0xff000000 && lookup(id);
+          var link = res && fieldsOf(res, 'XLKR').find(field => field.length >= 8 && u32(field, 0) === 0);
+          return !!link && globalOf(res, u32(link, 4)) === target && !!scriptsOf(id).bfbpuzzle01pillar;
+        });
+      var right = pillars.filter(id => {
+        var p = scriptsOf(id).bfbpuzzle01pillar;
+        return Number(p.initialstate) === Number(p.solvestate);
+      });
+      if (!success || !authoredOpen(success) || pillars.length !== Number(control.pillarcount) || right.length !== pillars.length) {
+        throw new Error('pillar control ' + hex(target) + ' is not a solved puzzle over an open gate');
+      }
+      Object.assign(gate, { kind: 'open', opens: [success] });
+    } else if (target && authoredOpen(target)) {
+      Object.assign(gate, { kind: 'open', opens: [target] });
+    } else {
+      throw new Error('keyhole ' + hex(keyholeId) + ' main link ' + hex(target) + ' is nothing this runs');
     }
-    var plain = fieldsOf(firstRes, 'XLKR').filter(data => data.length >= 8 && u32(data, 0) === 0);
-    var last = plain.length === 1 ? globalOf(firstRes, u32(plain[0], 4)) : 0;
-    if (!last || !lookup(last)) {
-      throw new Error('linker ' + hex(first) + ' links on to nothing known');
-    }
-    var near = mp.getNeighborsByPosition(mp.get(last, 'worldOrCellDesc'), mp.get(last, 'pos')) || [];
-    var poles = near.map(id => Number(id) >>> 0).filter(id => {
-      if (id >= 0xff000000) { return false; }
-      var record = lookup(id);
-      return !!record && fieldsOf(record, 'XAPR').some(field => field.length >= 4 && globalOf(record, u32(field, 0)) === last);
-    }).sort((a, b) => a - b);
-    if (!poles.length) { throw new Error('linker ' + hex(last) + ' has no poles'); }
     var saved = mp.get(keyholeId, clawGateLatch);
     if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved claw gate latch is invalid'); }
-    var gate = clawGates[keyholeId] = { poles: poles, claw: claw, open: saved === true, moving: false };
-    plog('claw keyhole', hex(keyholeId), 'opens', poles.length, 'poles through', hex(first), hex(last));
+    gate.open = gate.kind === 'open' || saved === true;
+    clawGates[keyholeId] = gate;
+    plog('claw keyhole', hex(keyholeId), 'opens', gate.kind, gate.opens.map(hex).join(' '));
     return gate;
+  }
+
+  function openWith(gate) {
+    gate.opens.forEach(id => play(id, 'open'));
   }
 
   function operateClawGate(actorId, keyholeId) {
     if (!withinResourceReach(actorId, keyholeId)) { return; }
     var gate = resolveClawGate(keyholeId);
     if (gate.moving) { return; }
-    if (gate.open) { say(actorId, 'The gate beyond stands open.'); return; }
+    if (gate.open) { say(actorId, 'The way beyond stands open.'); return; }
     if (!hasItem(actorId, gate.claw)) {
       say(actorId, 'The keyhole takes the Ivory Dragon Claw.');
       return;
@@ -440,23 +508,42 @@
       try {
         mp.set(keyholeId, clawGateLatch, true);
         gate.open = true;
-        gate.poles.forEach(id => play(id, 'open'));
-        plog('claw keyhole', hex(keyholeId), 'opened its gate for', hex(actorId));
+        openWith(gate);
+        plog('claw keyhole', hex(keyholeId), 'opened', gate.opens.map(hex).join(' '), 'for', hex(actorId));
       } catch (error) {
-        plog('claw keyhole', hex(keyholeId), 'could not open its gate:', error);
+        plog('claw keyhole', hex(keyholeId), 'could not open:', error);
       } finally {
         gate.moving = false;
       }
     }, 3000);
   }
 
-  // A gate opened before a restart is put back open for everybody.
+  // The chains and the pull bar in the pillar room work the same gates and
+  // door as the keyholes there: the one whose activate parent they are.
+  function operateEntryPull(actorId, pullId) {
+    if (!withinResourceReach(actorId, pullId)) { return; }
+    var keyhole = FOLGUNTHUR_CLAW_GATES.find(id => {
+      var gate = resolveClawGate(id);
+      return gate.kind !== 'poles' && gate.opens.some(target => parentsOf(target).includes(pullId));
+    });
+    if (!keyhole) { throw new Error('pull ' + hex(pullId) + ' is the parent of nothing a keyhole opens'); }
+    var gate = clawGates[keyhole];
+    play(pullId, 'Pull');
+    if (gate.open) { say(actorId, 'The way beyond stands open.'); return; }
+    mp.set(keyhole, clawGateLatch, true);
+    gate.open = true;
+    openWith(gate);
+    plog('pull', hex(pullId), 'opened', gate.opens.map(hex).join(' '), 'for', hex(actorId));
+  }
+
+  // At load, every gate the game places open stands open, and a door or
+  // gate opened before a restart is put back open, for everybody.
   (FOLGUNTHUR_CLAW_GATES || []).forEach(function (keyholeId) {
     try {
-      if (mp.get(keyholeId, clawGateLatch) === true) {
-        resolveClawGate(keyholeId).poles.forEach(id => play(id, 'open'));
-      }
-    } catch (error) { plog('Could not restore claw keyhole', hex(keyholeId) + ':', error); }
+      var gate = resolveClawGate(keyholeId);
+      if (gate.kind === 'open') { gate.opens.forEach(id => play(id, authoredOpen(id))); }
+      else if (gate.open) { openWith(gate); }
+    } catch (error) { plog('Could not stand claw keyhole', hex(keyholeId) + ':', error); }
   });
 
   // The Catacombs controller in Folgunthur toggles a different set of
@@ -655,6 +742,82 @@
   }
 
   /*
+    The rotating doors beside Folgunthur's shaft (#8594). Two levers, 85d9f
+    and 85da0, are the activate parents of the controller 85da1, whose
+    dunFolgunthurRotatingDoorPuzzle names both doors and both levers. Its
+    OnInit stands Door01 open and Door02 shut ("SnapOpen", "SnapClosed").
+    Each pull turns both doors the other way ("RotateClosed",
+    "RotateOpen") and moves both levers, "FullPush" then "FullPull". Its
+    collision marker is only there while the doors turn, and it starts off,
+    so it is left alone.
+
+    The client runs no game scripts, so the doors stood in their model's
+    own pose and the levers moved nothing. The server does the script's
+    part for everybody, saves which way the doors stand on the controller,
+    and stands them that way again after a restart.
+  */
+  var rotatingLatch = 'private.thornswoodFolgunthurRotating';
+  var rotating = g.__thornswoodFolgunthurRotating || null;
+
+  function resolveRotatingDoors() {
+    var controller = idOf('85da1:Skyrim.esm');
+    var record = controller && lookup(controller);
+    var vmad = record && fieldsOf(record, 'VMAD')[0];
+    var props = vmad && readVmad(record, vmad).dunfolgunthurrotatingdoorpuzzle;
+    var parents = record ? fieldsOf(record, 'XAPR').filter(field => field.length >= 4)
+      .map(field => globalOf(record, u32(field, 0))) : [];
+    if (!props || !props.lever01 || !props.lever02 || !props.door01 || !props.door02 ||
+        [props.lever01, props.lever02].sort().join() !== FOLGUNTHUR_ROTATING_LEVERS.slice().sort().join() ||
+        !FOLGUNTHUR_ROTATING_LEVERS.every(id => parents.includes(id)) ||
+        !lookup(props.door01) || placementBase(lookup(props.door01)) !== placementBase(lookup(props.door02))) {
+      throw new Error('Folgunthur rotating doors do not match their controller');
+    }
+    var saved = mp.get(controller, rotatingLatch);
+    if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved rotating door state is invalid'); }
+    rotating = g.__thornswoodFolgunthurRotating = { controller: controller, lever01: props.lever01,
+      lever02: props.lever02, door01: props.door01, door02: props.door02, turned: saved === true, moving: false };
+    return rotating;
+  }
+
+  function standRotatingDoors(r) {
+    play(r.door01, r.turned ? 'SnapClosed' : 'SnapOpen');
+    play(r.door02, r.turned ? 'SnapOpen' : 'SnapClosed');
+  }
+
+  function pullRotatingDoors(actorId, leverId) {
+    if (!withinResourceReach(actorId, leverId)) { return; }
+    var r = rotating || resolveRotatingDoors();
+    if (r.moving) { return; }
+    r.turned = !r.turned;
+    mp.set(r.controller, rotatingLatch, r.turned);
+    play(r.door01, r.turned ? 'RotateClosed' : 'RotateOpen');
+    play(r.door02, r.turned ? 'RotateOpen' : 'RotateClosed');
+    var lever = r.turned ? 'FullPush' : 'FullPull';
+    play(r.lever01, lever);
+    r.moving = true;
+    var completion;
+    try {
+      completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+        { type: 'form', desc: mp.getDescFromId(r.lever02) }, [lever, r.turned ? 'FullPushedUp' : 'FullPulledDown']);
+    } catch (error) {
+      r.moving = false;
+      throw error;
+    }
+    if (completion && typeof completion.then === 'function') {
+      completion.then(() => { r.moving = false; }, error => {
+        r.moving = false;
+        plog('Folgunthur rotating door lever failed:', error);
+      });
+    } else {
+      r.moving = false;
+    }
+    plog('rotating doors', r.turned ? 'turned' : 'turned back', 'by', hex(actorId));
+  }
+
+  try { if (FOLGUNTHUR_ROTATING_LEVERS.length) { standRotatingDoors(rotating || resolveRotatingDoors()); } }
+  catch (error) { plog('Could not stand the Folgunthur rotating doors:', error); }
+
+  /*
     What a lever opens. A gate is an activator the game's default2StateActivator
     script opens with its "open" animation (Bleak Falls Barrow's portcullis,
     Yngol Barrow's, Kolbjorn Barrow's). One puzzle out on the tundra opens a
@@ -805,6 +968,14 @@
     }
     if (refrId && refrId === FOLGUNTHUR_BRIDGE_KEYHOLE) {
       operateFolgunthurBridge(actorId, refrId);
+      return true;
+    }
+    if (refrId && FOLGUNTHUR_ROTATING_LEVERS.includes(refrId)) {
+      pullRotatingDoors(actorId, refrId);
+      return true;
+    }
+    if (refrId && FOLGUNTHUR_ENTRY_PULLS.includes(refrId)) {
+      operateEntryPull(actorId, refrId);
       return true;
     }
     if (refrId && FOLGUNTHUR_CLAW_GATES.includes(refrId)) {

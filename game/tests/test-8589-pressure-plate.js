@@ -128,8 +128,8 @@ function box(opts = {}) {
   };
   const g = {};
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
-    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'GEIRMUND_EXIT_LEVER', 'idOf', 'setTimeout', PUZZLES)(
-    g, mp, () => {}, { log: () => {} }, () => true, [], [], [], 0, [], 0, desc => parseInt(desc, 16), () => {});
+    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'FOLGUNTHUR_ENTRY_PULLS', 'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER', 'idOf', 'setTimeout', PUZZLES)(
+    g, mp, () => {}, { log: () => {} }, () => true, [], [], [], 0, [], [], [], 0, desc => parseInt(desc, 16), () => {});
   // 0x5cf0f stands for every other placed thing near the plate: not an
   // actor, not something the server made, so never counted.
   world.things[0x5cf0f] = { pos: PLATE_AT.slice(), cell: CELL, actor: false };

@@ -240,12 +240,20 @@ gate shuts. A thing dropped counts where it was dropped, at the feet of
 whoever dropped it. So to hold the gate, drop it while standing on the
 plate. After a restart the gate is shut until somebody steps on the plate.
 
-In the lower halls of Folgunthur, two keyholes stand before two gates of
-poles, one on each side (#8594). With the Ivory Dragon Claw in the pack,
-a keyhole turns, and three seconds later the poles of its own gate sink
-for everybody. The claw stays in the pack. Without it, the keyhole says
-what it takes. Once open, the gate stays open, and after a restart it is
-put back open.
+Folgunthur's claw keyholes and controls are run the same way (#8594).
+With the Ivory Dragon Claw in the pack, a keyhole turns, and three seconds
+later it opens what it is wired to, for everybody. The claw stays in the
+pack. Without it, the keyhole says what it takes.
+
+- In the pillar room past the entrance, the two gates stand open, as
+  Skyrim places them. Their chains and keyholes leave them open. One
+  keyhole, or the pull bar beside it, opens the small secret door.
+- In the lower halls, two keyholes each sink the gate of poles beside
+  them.
+- Beside the shaft, either of two levers turns the two rotating doors:
+  the open one shuts and the shut one opens.
+
+What opens stays open, and after a restart it is put back as it was.
 
 ## Where this is
 
