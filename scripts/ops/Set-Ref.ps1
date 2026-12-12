@@ -371,8 +371,8 @@ function Read-Answer([long]$id, [switch]$Started) {
                 exit 2
             }
             if (-not $Started) { Die $a.Text }
-            Say ("GitHub started run $id with it, and the run makes the change. Its answer was not read here: " + $a.Text) 'Yellow'
-            Say ('  its answer: ' + $again + $id) 'DarkGray'
+            Say ("GitHub accepted the dispatch for run $id, but the ref outcome is unconfirmed. The run could not be read: " + $a.Text) 'Yellow'
+            Say ('  read this run: ' + $again + $id) 'DarkGray'
             exit 2
         }
         'stopped' { Die ('the runner stopped: ' + $a.Text + ' (' + $a.Url + ')') }
