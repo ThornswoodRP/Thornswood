@@ -80,8 +80,9 @@ are in the server. The
 lute, the flute, and the drum play only with that instrument in the
 inventory. The server counts the lute, the flute and the drum with the
 instrument in the pack, and Sing, as the bard, and Sit as a seat, from
-the last animation the game sent for the person, which ends when they
-stand up, walk or play anything else. A wheel idle does not start on
+the last animation the game sent for the person. Sit ends when they
+stand up, walk or play anything else. The bard counts while they play
+and for 5 minutes after, as [People beside you](people.md) says. A wheel idle does not start on
 its own on a load or a door. The slots are remembered on the machine. Chop wood on the wheel is not a
 chop. Playing an emote puts its name on the one line above the head,
 the same reach and the same 6 seconds as a plain line. It does not
