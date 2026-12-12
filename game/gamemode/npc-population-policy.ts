@@ -332,6 +332,10 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   }),returnMinutes:id=>{
     const entry=configured.get(id),rule=entry ? entry.rule : allowed.get(id);
     return rule && rule.row[5];
+  },keepsAlive:id=>{
+    // Only the active placed cast. Both Northern Maiden ports count as ferry service.
+    const row=allowed.get(id)?.row;
+    return row?.[6]==='trader' || row?.[6]==='transport';
   },isTemporary:id=>{
     // A spawn staff did not keep (#2623): removed when it dies.
     const entry=configured.get(id);
