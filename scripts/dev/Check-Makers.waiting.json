@@ -524,36 +524,6 @@
       "why": "Patrick, 26 Oct, A: a Mage writes tomes of their own school at the writing desk."
     },
     {
-      "desc": "13985:Skyrim.esm",
-      "name": "hunting bow",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "3b562:Skyrim.esm",
-      "name": "long bow",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "7e647:Skyrim.esm",
-      "name": "Unenchanted Conjuration Staff",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "be11f:Skyrim.esm",
-      "name": "Unenchanted Destruction Staff",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "51b0c:Skyrim.esm",
-      "name": "Unenchanted Restoration Staff",
-      "issue": "#4644",
-      "why": "Woodwright work with no recipe yet"
-    },
-    {
       "desc": "34c5e:Skyrim.esm",
       "name": "ale",
       "issue": "#4648",

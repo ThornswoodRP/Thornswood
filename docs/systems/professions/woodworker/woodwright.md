@@ -8,6 +8,13 @@ The instruments are made at the woodworking bench: the flute, the lute,
 the drum and the war horn. The horn is a horker tusk and a leather strip,
 and the emote wheel's Horn needs one in the pack (#7167).
 
+The hunting bow, the long bow and the three unenchanted staves (Conjuration,
+Destruction and Restoration) are made at the same bench, all novice work. A
+bow is two firewood and leather strips (two for the hunting bow, one for the
+long bow). A staff is two firewood, an iron ingot for its cap and a leather
+strip for its grip. A Bladebinder binds a staff's spell into it with a heart
+stone at the staff enchanter, so every staff they make starts as one of yours.
+
 The [Woodwright recipe list](../../lists/woodworker-woodwright.md)
 gives the counts by rank and shows each recipe's bench, race and whether
 it reaches the server.
