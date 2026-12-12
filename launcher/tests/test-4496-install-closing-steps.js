@@ -11,11 +11,11 @@ const src = fs.readFileSync(path.resolve(__dirname, '../app/InstallSteps.cs'), '
 let failed = 0;
 function yes(name, ok) { console.log((ok ? 'PASS  ' : 'FAIL  ') + name); if (!ok) failed++; }
 const start = src.indexOf('void Checks(long targetExe)');
-const end = src.indexOf('Say("Opening Thornswood now.");', start);
+const end = src.indexOf('Say($"Opening {InstallPlace.LauncherName} now.");', start);
 yes('Checks() and its last line are found', start >= 0 && end > start);
 const tail = src.slice(src.indexOf('if (Bad > 0)', start), end);
 const at = s => tail.indexOf(s);
-const steps = ['Next, in the launcher:', '. Press Downgrade on the front page.', '. Install the collection in Vortex',
+const steps = ['Next, in {InstallPlace.LauncherName}:', '. Press Downgrade on the front page.', '. Install the collection in Vortex',
   '. Press Connect Discord at the bottom of the left sidebar.', '. Press Play.'];
 yes('the closing lines name every launcher step', steps.every(s => at(s) >= 0));
 yes('in the launcher\'s order: Downgrade, the collection, Connect Discord, Play',
