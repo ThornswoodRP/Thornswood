@@ -77,7 +77,7 @@ const fault = { read: null, write: false, noAdd: [], throwAdd: [] };
 const said = [];
 function lastSaid() { return said.length ? said[said.length - 1] : ''; }
 
-function boot(into, source, expanded) {
+function boot(into, source, expanded, beforeStartup) {
   const made = {};
   const logged = [];
   const ctx = into || {
@@ -186,6 +186,7 @@ function boot(into, source, expanded) {
   require('../../tests/quest-eligibility-fixture')(ctx, gm);
   ctx.MERCHANT_TRADING.expandedScenes=vm.runInContext('(function(){return '+JSON.stringify(expanded || [])+';})',ctx);
   if(typeof ctx.__beforeQuestStartup==='function')ctx.__beforeQuestStartup(ctx);
+  if(beforeStartup)beforeStartup(ctx);
   vm.runInContext(source || block || '', ctx);
   return { svc: ctx.__thornswoodQuests, ctx: ctx, logged: logged };
 }

@@ -1,6 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const {createRequire}=require('node:module'),crypto=require('node:crypto');
+const orchardFixture=require('../../tests/quest-orchard-fixture');
+const {createQuestOrchardSources}=require('../quest-resource-sources');
+const {createOrchardPlots}=require('../quest-orchard-plots');
 const author=require('../../game/data/merchant-quests.json'),activation=require('../../game/data/merchant-quest-activation.json');
 const rows=activation.killScenes.map(pin=>{
  const row=author.quests.find(row=>row.id===pin.id);
@@ -19,7 +22,7 @@ for(const [id,hash] of Object.entries(published))assert.equal(activation.killSce
 const mode=require('../../tests/gamemode-tables.js').joined(fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8')),bundleContext={require,Buffer,Uint8Array};
 vm.createContext(bundleContext);
 vm.runInContext(mode.slice(mode.indexOf('// MERCHANT TRADING BUNDLE BEGIN'),mode.indexOf('// MERCHANT TRADING BUNDLE END'))+
- '\nglobalThis.rows=MERCHANT_TRADING.expandedScenes();',bundleContext);
+ '\nglobalThis.rows=MERCHANT_TRADING.expandedScenes();globalThis.orchard=MERCHANT_TRADING.orchardSources();',bundleContext);
 assert.deepEqual(JSON.parse(JSON.stringify(bundleContext.rows)),rows,'the actual hot-reload bundle carries only the reviewed published rows');
 const buildFile=path.join(__dirname,'../../scripts/dev/Build-MerchantTables.js');
 // The builder runs wrapped as node wraps a CommonJS file, so its top-level
@@ -49,9 +52,30 @@ globalThis.fixture={boot,form,clock,fault,npcIds,npcStates,PROP,block,
 const fixture=context.fixture,copy=value=>JSON.parse(JSON.stringify(value));
 const positions=Object.fromEntries(Object.entries(fixture.npcStates).map(([id,row])=>[id,row.pos.slice()]));
 const roster=require('../../game/data/merchant-roster.json').merchants;
+const orchard=bundleContext.orchard;
+const orchardRefs=Array.from(orchard.sources,row=>row.reference).sort();
+function mountOrchard(ctx) {
+ const {mp}=orchardFixture(orchard.sources);
+ const {getIdFromDesc,getDescFromId,get}=ctx.mp;
+ ctx.mp.getIdFromDesc=desc=>mp.getIdFromDesc(desc) ?? getIdFromDesc(desc);
+ ctx.mp.getDescFromId=id=>mp.getDescFromId(id) ?? getDescFromId(id);
+ ctx.mp.get=(id,key)=>mp.get(id,key) ?? get(id,key);
+ ctx.mp.lookupEspmRecordById=mp.lookupEspmRecordById;
+ ctx.mp.getServerSettings=()=>({});
+ ctx.mp.writeFileWhole=()=>{throw new Error('Orchard tests must use the in-memory store');};
+ ctx.require=require;
+ ctx.MERCHANT_TRADING.orchardSources=()=>orchard;
+ ctx.MERCHANT_TRADING.createQuestOrchardSources=createQuestOrchardSources;
+ ctx.MERCHANT_TRADING.orchardPlots={createOrchardPlots,createOrchardStorage:()=>({
+  durable:true,load:()=>({version:1,entries:Object.fromEntries(orchardRefs.map(ref=>[ref,null]))})
+ })};
+}
 function world(reset=true) {
  if(reset){fixture.reset();for(const [id,row] of Object.entries(fixture.npcStates))row.pos=positions[id].slice();}
- const result=fixture.boot(undefined,undefined,rows);
+ const result=fixture.boot(undefined,undefined,rows,mountOrchard);
+ assert.deepEqual(Object.values(result.ctx.__thornswoodQuestOrchardRefs || {}).sort(),orchardRefs,
+  'quest startup registers every laid orchard reference');
+ assert.equal(result.ctx.__thornswoodOrchardPlots?.available(),true,'quest startup loads the orchard plots');
  assert.ok(result.svc,result.logged.join('\n'));
  result.ctx.__questRankRead=()=>({v:1,cls:'miner',prof:'warrior',ranks:{warrior:'master',mage:'master'}});
  result.ctx.__thornswoodMerchantTrade.questRole=id=>roster.find(row=>row.reference===fixture.npcStates[id]?.ref)?.role;
