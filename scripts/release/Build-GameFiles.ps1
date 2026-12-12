@@ -58,8 +58,9 @@
     - every entry of the Release before's own gone list with a sha256 for a
       value and no word in this record, so a launcher that skipped releases
       still takes out what each of them dropped.
-  A path this list ships is never gone. The record's word on a path goes
-  over the Release before's.
+  A path this list ships is never gone, and neither is one the launcher
+  makes or builds on each computer (Ship-Rules' Test-ShipMadeHere, #4798).
+  The record's word on a path goes over the Release before's.
 
   Talks to the site (https) and, through New-FeedRoot and Build-Front, to
   GitHub and the npm registry. Never to the VPS. Writes only under -Root and
@@ -113,6 +114,7 @@ $game = Join-Path $Root 'Game'
 
 . (Join-Path $Here 'Read-JsonFile.ps1')
 . (Join-Path $Here 'Release-Baseline.ps1')
+. (Join-Path $Here 'Ship-Rules.ps1')
 
 $from = ''
 if (-not $SkipStage) {
@@ -135,7 +137,6 @@ if (-not $SkipStage) {
     & (Join-Path $Here 'Go.ps1') -Game $game -SkipServer 6>$null | Out-Null
     if ($LASTEXITCODE -ne 0) { Stop-Build 'Go.ps1 could not find files this repository has (it exits 1 for a tracked file it cannot find); run it alone to see which' }
 
-    . (Join-Path $Here 'Ship-Rules.ps1')
     try {
         $req = @(Ensure-ShipRequiredData $game $RepoDir)
         if ($req.Count) { Say ('  required data placed: ' + ($req -join ', ')) 'DarkGray' }
@@ -218,6 +219,10 @@ foreach ($k in @($recordMap.Keys)) {
     if ($k.StartsWith(':gone:')) { $gone[$k.Substring(6).Replace('\', '/')] = [string]$recordMap[$k] }
 }
 foreach ($e in $arr) { [void]$gone.Remove($e.Path) }
+# What the launcher makes or builds on each computer is never gone (#4798),
+# whichever list named it: the launcher would delete it at the update and make
+# it again at the next Play. Publish-Update.ps1 holds its records to the same.
+foreach ($gp in @($gone.Keys)) { if (Test-ShipMadeHere $gp) { [void]$gone.Remove($gp) } }
 $goneList = New-Object System.Collections.Generic.List[object]
 $gonePaths = [string[]]@($gone.Keys)
 [Array]::Sort($gonePaths, [StringComparer]::Ordinal)
