@@ -40,6 +40,8 @@ function Yes([string]$what, [bool]$cond) {
 # ------------------------------------------------------------------ compile
 $cs = [IO.File]::ReadAllText((Join-Path $app 'Display.cs'))
 $cs = $cs -replace 'namespace Thornswood\b', 'namespace Thornswood5946'
+# Display.Set says why a write failed through Failure (#8268).
+$failureCs = [IO.File]::ReadAllText((Join-Path $app 'Failure.cs')) -replace 'namespace Thornswood\b', 'namespace Thornswood5946'
 $stubs = @'
 namespace Thornswood5946
 {
@@ -55,7 +57,7 @@ namespace Thornswood5946
 }
 '@
 $compiled = $false
-try { $null = Add-LauncherType -Source $cs, $stubs; $compiled = $true }
+try { $null = Add-LauncherType -Source $cs, $failureCs, $stubs; $compiled = $true }
 catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes "Display.cs compiles with the .NET SDK the launcher builds with, C# $LauncherLangVersion" $compiled
 if (-not $compiled) { Write-Host ""; Write-Host "$($script:pass) passed, $($script:fail) failed"; exit 1 }

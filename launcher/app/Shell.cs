@@ -509,8 +509,10 @@ namespace Thornswood
             // as far as pressing anything.
             if (!cfg.LockResolution)
             {
-                string res = Display.MatchScreen();
+                string failed;
+                string res = Display.MatchScreen(out failed);
                 if (res != null) Log("Set the game to " + res + " to match your screen.");
+                if (failed != null) Log(failed);
             }
 
             // The shortcut points at whatever icon file the last build wrote,
@@ -3851,7 +3853,12 @@ namespace Thornswood
 
             string want = m.ToString();
             if (string.Equals(Display.Get("Resolution"), want, StringComparison.OrdinalIgnoreCase)) return;
-            if (!Display.Set("Resolution", want)) return;
+            string why = Display.Set("Resolution", want);
+            if (why != null)
+            {
+                Log("Could not set the display to " + want + " to match your screen: " + why);
+                return;
+            }
 
             BuildDisplay();
             Log("Display set to " + want + " to match your screen"
@@ -3885,9 +3892,10 @@ namespace Thornswood
                 if (mode == current) b.Background = Res("CardHover");
                 b.Click += delegate
                 {
-                    Display.SetMode(captured);
+                    string why = Display.SetMode(captured);
                     BuildDisplay();
-                    Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
+                    if (why != null) Log("Display mode not set to " + captured.ToLowerInvariant() + ": " + why);
+                    else Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
                 };
                 displayModeRow.Children.Add(b);
             }
@@ -4022,16 +4030,34 @@ namespace Thornswood
                 Log("Resolution has to look like 1920x1080, or be left blank.");
                 return;
             }
-            if (res.Length > 0) Display.Set("Resolution", res);
-
+            // Each line in turn, stopping at the first that is not written
+            // (they are all one file, so the next would fail the same way),
+            // and the person told which were and why the rest were not
+            // (#8268): a bare "written" here hid a locked or read-only file.
+            var lines = new List<KeyValuePair<string, string>>();
+            if (res.Length > 0) lines.Add(new KeyValuePair<string, string>("Resolution", res));
             int fps;
             if (int.TryParse(boxFrameLimit.Text.Trim(), out fps) && fps > 0)
             {
-                Display.Set("FramerateLimit", fps.ToString());
-                Display.Set("MaximumRefreshRate", fps.ToString());
+                lines.Add(new KeyValuePair<string, string>("FramerateLimit", fps.ToString()));
+                lines.Add(new KeyValuePair<string, string>("MaximumRefreshRate", fps.ToString()));
             }
-            Display.Set("EnableVSync", chkVSync.IsChecked == true ? "true" : "false");
+            lines.Add(new KeyValuePair<string, string>("EnableVSync", chkVSync.IsChecked == true ? "true" : "false"));
+
+            int written = 0;
+            string why = null;
+            foreach (KeyValuePair<string, string> l in lines)
+            {
+                why = Display.Set(l.Key, l.Value);
+                if (why != null) break;
+                written++;
+            }
             BuildDisplay();
+            if (why != null)
+            {
+                Log((written == 0 ? "Display settings not saved: " : "Only some display settings saved: ") + why);
+                return;
+            }
             Log("Display settings written. They apply next time the game starts.");
         }
 

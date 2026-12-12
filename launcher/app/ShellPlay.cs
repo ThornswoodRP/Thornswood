@@ -370,8 +370,10 @@ namespace Thornswood
                 // monitors and nobody thinks to come back here.
                 if (!cfg.LockResolution)
                 {
-                    string moved = Display.MatchScreen();
+                    string failed;
+                    string moved = Display.MatchScreen(out failed);
                     if (moved != null) Log("Set the game to " + moved + " to match your screen. Tick Lock resolution in Settings to stop that.");
+                    if (failed != null) Log(failed);
                 }
                 // The mode the launcher shows, written where Display Tweaks
                 // reads it, or the game's own bFull Screen decides (#5946).
