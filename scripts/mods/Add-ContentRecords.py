@@ -209,10 +209,12 @@ holds. Until then it was one sentence typed into this script, and nothing held
 it to the plugin: on 21 October it still listed the skill manuals, which left
 on 21 September, and named neither the woodworking bench, the furniture, the
 teas, the well and water buckets nor the burnt and fine meals, all added since.
-Now each kind of record has a row in CONTENTS with the words that name it. A
-row whose records have all left drops out of the description by itself, and a
+Now each kind of record has a row in CONTENTS naming the group it belongs to. A
+group whose records have all left drops out of the description by itself, and a
 record no row names stops the tool, so whoever adds a new kind of record says
-in the same change how the header names it.
+in the same change which group the header names it under. The groups are a
+fixed list that fits the header all together (#8455), so a new kind of record
+never makes the description longer.
 
 If something ever does point at the base record, the tool keeps the base,
 takes only its script off as before, says what points at it, and still takes
@@ -458,63 +460,95 @@ OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 # What the header says the plugin is (SNAM), written by this tool (#400), built
 # from the records the plugin holds (#2993, THE HEADER'S DESCRIPTION at the top).
 # Each row: a pattern on "TAG EditorId", whose records it names, whose they are
-# (Thornswood's own, or Bethesda's records this plugin changes), and the words
-# that name them. A record takes the first row it matches. A record that
-# matches none stops the tool; a row that matches nothing is left out.
+# (Thornswood's own, or Bethesda's records this plugin changes), and the group
+# that names them. A record takes the first row it matches. A record that
+# matches none stops the tool; a group no row of the plugin names is left out.
+#
+# A row names a group of OWN_GROUPS or BETHESDA_GROUPS, never words of its own
+# (#8455). Until then each row carried its own words, so every new kind of
+# record made the description longer, and the format holds 512 bytes: on
+# 7 December main's was 503, and six open pull requests each added a row that
+# fitted alone, so whichever of them landed second could not. The groups are a
+# fixed list, and the description with every group in it fits
+# (longest_description, held by the tool and test-2993), so a new kind of record
+# joins a group and no set of rows can run the description over. A new group
+# is a change to that list, and the same check says whether it fits.
 DESCRIPTION_LEAD = "Thornswood's content: "
 DESCRIPTION_BETHESDA = " Changes to Skyrim's: "
 # The file format gives the header's description 512 bytes at most, its closing
 # zero included (UESP, Skyrim Mod:Mod File Format/TES4, SNAM), which is what the
 # Creation Kit and the mod tools expect to read.
 DESCRIPTION_MOST = 512
+# In the order the description names them.
+OWN_GROUPS = (
+    'crafting stations', 'gathering', 'materials', 'tools and instruments', 'arms', 'keys and deeds',
+    'notice boards and drop boxes', 'furniture', 'food and drink', 'medicine', 'books and letters',
+    'quest items', 'looks', 'emote powers',
+)
+BETHESDA_GROUPS = (
+    'bows, arrows and bolts to the woodworking bench', 'house parts off the forge', 'Dwarven scrap to one recipe',
+)
 CONTENTS = (
-    (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
-    (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
-    (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodworking benches'),
-    (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
-    (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
-    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'well and water buckets'),
-    (r'ACTI ThornswoodActivatorStudyDesk$', 'own', 'study desks'),
+    (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'crafting stations'),
+    (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'crafting stations'),
+    (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'crafting stations'),
+    (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'crafting stations'),
+    (r'FLOR ThornswoodFloraBeehive$', 'own', 'gathering'),
+    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'gathering'),
+    (r'ACTI ThornswoodActivatorStudyDesk$', 'own', 'crafting stations'),
     # The placements, and the cells and worlds they stand in, are the stations
     # above and the quest sites below put in the world (the tool refuses any
-    # other placement), so those rows' words already say them.
+    # other placement), so those rows' groups already say them.
     (r'(REFR|CELL|WRLD) ', 'own', None),
-    (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
-    (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
-    (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$', 'own', 'charcoal'),
+    (r'ACTI Thornswood(MessageBoard|DropBox)$', 'own', 'notice boards and drop boxes'),
+    (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$', 'own', 'materials'),
     (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
      r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
-     'own', 'tools and handles'),
-    (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
-    (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
-    (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
+     'own', 'tools and instruments'),
+    (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'tools and instruments'),
+    (r'BOOK ThornswoodBookDeed$', 'own', 'keys and deeds'),
+    (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and deeds'),
     (r'(MISC ThornswoodMisc(Pole\w+|FishTrap)|FLOR ThornswoodFish\w+|COBJ ThornswoodRecipe(Pole\w+|FishTrap))$',
-     'own', 'fishing'),
-    (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
-    (r'COBJ ThornswoodRecipeLinenWrap$', 'own', 'linen'),
-    # The treatments and the Physicker's potion recipes (#3470) are one word,
-    # because the description has 512 bytes and a row of its own ran over.
+     'own', 'gathering'),
+    (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'tools and instruments'),
+    (r'COBJ ThornswoodRecipeLinenWrap$', 'own', 'materials'),
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
      'own', 'medicine'),
     (r'(MISC ThornswoodFurniture|COBJ ThornswoodRecipeFurniture)\w+$', 'own', 'furniture'),
-    # The teas, the burnt, fine and spoiled food (#3163) and the festival
-    # feasts and brews (#3152) share one row, which keeps the description
-    # under its 512.
     (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned)\w+$'
      r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater)$'
      r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater)Effect$'
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
-    (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'the screen looks'),
-    (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
-    (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
-    (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
+    (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'looks'),
+    (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'looks'),
+    (r'BOOK Thornswood(Passage\w+|Welcome)$', 'own', 'books and letters'),
     (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
      'bows, arrows and bolts to the woodworking bench'),
     (r'COBJ BYOHRecipe(Nails|Hinge|Lock|Fittings)$', 'bethesda', 'house parts off the forge'),
     (r'COBJ RecipeIngotDwarvenScrap\w+$', 'bethesda', 'Dwarven scrap to one recipe'),
 )
+
+
+def description_text(own, theirs):
+    """The description that names these groups, each list in its groups' order."""
+    text = DESCRIPTION_LEAD + ', '.join(own[:-1]) + (', and ' if len(own) > 1 else '') + own[-1] + '.'
+    if theirs:
+        text += DESCRIPTION_BETHESDA + '; '.join(theirs) + '.'
+    return text.encode('ascii')
+
+
+def longest_description():
+    """The description with every group in it: no plugin's is longer (#8455)."""
+    return description_text(list(OWN_GROUPS), list(BETHESDA_GROUPS))
+
+
+def groups_unknown():
+    """The rows of CONTENTS whose group is not one of their list's (#8455)."""
+    lists = {'own': OWN_GROUPS, 'bethesda': BETHESDA_GROUPS}
+    return [(pattern, whose, group) for pattern, whose, group in CONTENTS
+            if group is not None and group not in lists.get(whose, ())]
 
 
 def description_of(keys):
@@ -527,12 +561,10 @@ def description_of(keys):
             unnamed.append(key)
         else:
             used.add(row)
-    own = [words for i, (_, whose, words) in enumerate(CONTENTS) if i in used and whose == 'own' and words]
-    theirs = [words for i, (_, whose, words) in enumerate(CONTENTS) if i in used and whose == 'bethesda']
-    text = DESCRIPTION_LEAD + ', '.join(own[:-1]) + (', and ' if len(own) > 1 else '') + own[-1] + '.'
-    if theirs:
-        text += DESCRIPTION_BETHESDA + '; '.join(theirs) + '.'
-    return text.encode('ascii'), unnamed
+    named = set(CONTENTS[i][2] for i in used)
+    own = [g for g in OWN_GROUPS if g in named]
+    theirs = [g for g in BETHESDA_GROUPS if g in named]
+    return description_text(own, theirs), unnamed
 
 # Thornswood's own records that nothing shows or names any more, by object id
 # in this plugin's own numbering, type and editor id (THE CREATION MENUS, TAKEN
@@ -3185,6 +3217,20 @@ def main():
         return 1
     keys = ['%s %s' % (r.tag.decode(), r.editor_id()) for r in holds]
     keys += ['%s ' % tag.decode() for tag, _ in copies]
+    wrong = groups_unknown()
+    if wrong:
+        print('')
+        print('STOP. %d row(s) of CONTENTS name a group that is not in OWN_GROUPS or BETHESDA_GROUPS (#8455). '
+              'Name one of those groups, or add the group to its list. Nothing was written.' % len(wrong))
+        for pattern, whose, group in wrong:
+            print('  %s %s: %s' % (whose, group, pattern))
+        return 1
+    if len(longest_description()) + 1 > DESCRIPTION_MOST:
+        print('')
+        print('STOP. the header\'s description with every group in it would be %d bytes with its end, and mod '
+              'tools hold %d (#8455). Join two groups or shorten one. Nothing was written.'
+              % (len(longest_description()) + 1, DESCRIPTION_MOST))
+        return 1
     description, unnamed = description_of(keys)
     if unnamed:
         print('')
