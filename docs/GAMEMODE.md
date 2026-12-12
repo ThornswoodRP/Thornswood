@@ -378,7 +378,8 @@ left (#7490).
 
 Never hand edit these. Each script writes its json in `game\data` and then
 its table's file in `game\gamemode-tables`, or, for `STATIONS`, `ITEMS`,
-`CHARGEN` and `STAFF_DATA`, its own line in `game\gamemode.js`. The tables
+`CHARGEN`, its own line in `game\gamemode.js`, and for `STAFF_DATA` its own
+block there, one line for each file it carries. The tables
 the content builders write are listed in `scripts\mods\content-tables.json`.
 Run the Build-Recipe step
 after the ore, harvest, hunt and race tables, and Build-Bench after it,
@@ -393,7 +394,7 @@ because each reads the one before.
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
 | `RACES` | `Build-RaceTable.js` | `races.json` | `Build-RaceTable.js:install` |
-| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it | `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const LINE` |
+| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it | `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
 | `ORES_BY_BASE` | `Build-OreTable.ps1` | `ores.json` | `Build-OreTable.ps1:Write-GamemodeTable 'ORES_BY_BASE'` |
 | `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE` | `Build-HarvestTable.ps1` | `harvests.json` | `Build-HarvestTable.ps1:Write-GamemodeTable 'HARVESTS_BY_BASE'`, one file for each of the four |
 | `HUNTS_BY_BASE` | `Build-HuntTable.ps1` | `hunts.json` | `Build-HuntTable.ps1:Write-GamemodeTable 'HUNTS_BY_BASE'` |

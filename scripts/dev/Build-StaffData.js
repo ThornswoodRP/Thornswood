@@ -3,7 +3,7 @@
 /*
   Build-StaffData.js (#2873)
 
-      node scripts/dev/Build-StaffData.js           write the STAFF_DATA line
+      node scripts/dev/Build-StaffData.js           write the STAFF_DATA block
       node scripts/dev/Build-StaffData.js --check   fail when it is stale
 
   The server runs gamemode.js from a copy in its own temp folder
@@ -15,17 +15,26 @@
   ... Temp\skymp5-serveramfj1k\data\thalmor-patrols.json", and the same for
   property-word.json and furniture.json.
 
-  This carries those staff files inside gamemode.js as one line,
+  This carries those staff files inside gamemode.js, one line for each file,
 
-      const STAFF_DATA = {"furniture.json": {...}, ...};
+      const STAFF_DATA = {
+      "furniture.json": {...},
+      ...
+      };
 
-  the way Build-RaceTable.js carries RACES. Each reader takes its file out of
+  the way Build-RaceTable.js carries RACES. One line for each file and not
+  one line for all of them (#8494): a change to one file then changes only its
+  own line. With one line of about 30 KB, every change to any of them took
+  that whole line out and put it back, about 60 KB of the pull request's
+  gamemode.js diff, and GitHub sent no patch for a diff that size, so CodeQL
+  counted the whole of gamemode.js as changed and failed the pull request on
+  alerts main already had. Each reader takes its file out of
   STAFF_DATA when the line is there, and opens game/data only when it is not
   (a harness that runs one block of the gamemode on its own). The files in
   game/data stay the place staff change them: edit the file, run this, commit
   both, and deploy the gamemode.
 
-  The line must already be in gamemode.js exactly once. It is replaced in
+  The block must already be in gamemode.js exactly once. It is replaced in
   place, never added or moved: a gamemode without it is an error, not a place
   to guess.
 */
@@ -41,25 +50,25 @@ const GAMEMODE = path.join(ROOT, 'game', 'gamemode');
 // only inside MERCHANT_TRADING, for its own install, and first steps reads them
 // at load to find the start town's Cook, so on a server it found nothing.
 const FILES = ['furniture.json', 'merchant-traders.json', 'property-word.json', 'thalmor-patrols.json'];
-const LINE = /^const STAFF_DATA = .*;$/m;
+// The block: its first line, one line for each file, and its last line.
+const BLOCK = /^const STAFF_DATA = \{\n(?:"[^"\n]+":.*\n)*\};$/m;
 
 function read(name) {
   const text = fs.readFileSync(path.join(ROOT, 'game', 'data', name), 'utf8').replace(/^﻿/, '');
   return JSON.parse(text);
 }
 
-function line() {
-  const all = {};
-  for (const name of FILES) all[name] = read(name);
-  return 'const STAFF_DATA = ' + JSON.stringify(all) + ';';
+function block() {
+  const lines = FILES.map((name, i) => JSON.stringify(name) + ':' + JSON.stringify(read(name)) + (i < FILES.length - 1 ? ',' : ''));
+  return 'const STAFF_DATA = {\n' + lines.join('\n') + '\n};';
 }
 
 function build(gamemodeText) {
-  const found = gamemodeText.match(new RegExp(LINE.source, 'gm')) || [];
+  const found = gamemodeText.match(new RegExp(BLOCK.source, 'gm')) || [];
   if (found.length !== 1) {
-    throw new Error('gamemode.js needs exactly one "const STAFF_DATA = ...;" line, found ' + found.length);
+    throw new Error('gamemode.js needs exactly one "const STAFF_DATA = {...};" block, found ' + found.length);
   }
-  return gamemodeText.replace(LINE, line());
+  return gamemodeText.replace(BLOCK, () => block());
 }
 
 if (require.main === module) {
@@ -84,4 +93,4 @@ function cli() {
   console.log('wrote STAFF_DATA into game/gamemode.js');
 }
 
-module.exports = { build, line, FILES };
+module.exports = { build, block, BLOCK, FILES };
