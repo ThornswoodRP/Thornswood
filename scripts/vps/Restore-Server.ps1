@@ -324,6 +324,8 @@ if ($heldPort -and (Get-Command Get-NetUDPEndpoint -EA SilentlyContinue)) {
     $p = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$ep.OwningProcess) -EA SilentlyContinue
     $up = $null
     if ($p) { $up = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$p.ParentProcessId) -EA SilentlyContinue }
+    # Not its parent if it started later: a parent id outlives its process (#8384).
+    if ($up -and $up.CreationDate -gt $p.CreationDate) { $up = $null }
     $lines = @($p, $up) | Where-Object { $_ -and $_.CommandLine } | ForEach-Object { $_.CommandLine }
     if (@($lines | Where-Object { Test-RestoreProcessRoot $_ $Root }).Count) {
       Die "UDP $heldPort is held by this folder's server (pid $($ep.OwningProcess)). Stop it first: it writes world while it runs."
