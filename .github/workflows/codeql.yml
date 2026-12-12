@@ -67,6 +67,42 @@
 # reads as no result. So every pull request reads all four, as every push to
 # main does, at about four CodeQL jobs a pull request.
 #
+# A PULL REQUEST SCANNED BEFORE A LANGUAGE WAS ADDED (#8279). The rule above
+# reads a pull request's results at its head, and CodeQL reads a pull request
+# only when it is pushed. So a pull request whose last push came before main
+# scanned a language has no result for it, and GitHub refuses to merge it
+# ("Code scanning is waiting for results from CodeQL") until somebody pushes
+# to its branch. Measured 7 Dec 2026, after #8213 added the rule: 60 of 128
+# open pull requests had fewer than four results, bot, Codex and Dependabot
+# branches among them, which nobody here may push to. So this workflow scans
+# a pull request without a push: run by hand with pr set, it checks out the
+# pull request's head (refs/pull/N/head, which holds fork heads too) and
+# uploads to that ref at that commit, under the same job and categories a
+# pull request run uses, so code scanning counts it as that pull request's.
+# It saves no overlay database (CODEQL_OVERLAY_DATABASE_MODE none): main's
+# are the ones pull requests read, and a dispatched run's ref is main.
+# Nothing in the pull request is run: every language is read from source
+# with build-mode none, and the checkout keeps no credentials.
+#
+# The sweep finds those pull requests and scans them ONE AT A TIME. It walks
+# a queue of pull request numbers (every open one, when it starts), skips
+# each that is closed or already has a result for every category main has,
+# on refs/pull/N/merge or refs/pull/N/head, and starts the run above for the
+# first that misses one, handing it the rest of the queue. That run, once its
+# scan is done, walks the rest the same way. So a sweep holds at most the
+# four CodeQL jobs of one pull request at a time, never a share of the org's
+# 60 hosted runners large enough to starve the merge queue: measured 7 Dec,
+# a first version that started all 55 scans at once had them waiting 33 to
+# 40 minutes behind 139 queued jobs, and merge queue builds passed their 30
+# minute limit. Every run of the chain and every sweep share one concurrency
+# group, so two sweeps never run side by side; a newer one replaces the
+# older's next step, and starts from every open pull request again.
+#
+# The sweep starts by itself on the push to main that changes this file,
+# after main's own scan, so a language added here reaches every open pull
+# request with no push; and by hand with sweep set. It holds actions: write,
+# which starting a run needs, and checks nothing out.
+#
 # Every action here is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives.
 name: CodeQL
@@ -76,20 +112,35 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      pr:
+        description: Scan this open pull request's head in every language (the header, A PULL REQUEST SCANNED BEFORE A LANGUAGE WAS ADDED)
+        type: number
+        required: false
+      queue:
+        description: Then walk these pull request numbers, one at a time (the sweep fills it)
+        type: string
+        required: false
+      sweep:
+        description: Scan, one at a time, every open pull request that misses a language main has
+        type: boolean
+        default: false
 permissions:
   contents: read
 # A pull request's newer push replaces its older scan, which nobody reads
 # again. A push to main is never cancelled: each saves the overlay database
 # the pull requests read, and on 29 Nov 40 of 54 main scans in 24 hours were
 # cancelled by the next merge, 22 of them mid-run (about 134 job-minutes
-# thrown away), so main's database was seldom the current one.
+# thrown away), so main's database was seldom the current one. The sweep and
+# every scan it starts share one group (the header, A PULL REQUEST SCANNED
+# BEFORE A LANGUAGE WAS ADDED).
 concurrency:
-  group: codeql-${{ github.ref }}
+  group: codeql-${{ (inputs.sweep || inputs.pr) && 'sweep' || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   analyze:
     name: CodeQL (${{ matrix.language }})
-    if: ${{ github.event.repository.private == false }}
+    if: ${{ github.event.repository.private == false && !inputs.sweep }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -104,10 +155,19 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || '' }}
           persist-credentials: false
+
+      # The header, A PULL REQUEST SCANNED BEFORE A LANGUAGE WAS ADDED.
+      - name: Name the pull request's head
+        id: head
+        if: ${{ inputs.pr }}
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up CodeQL
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        env:
+          CODEQL_OVERLAY_DATABASE_MODE: ${{ inputs.pr && 'none' || '' }}
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -118,8 +178,12 @@ jobs:
 
       - name: Analyze with CodeQL
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        env:
+          CODEQL_OVERLAY_DATABASE_MODE: ${{ inputs.pr && 'none' || '' }}
         with:
           category: /language:${{ matrix.language }}
+          ref: ${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || '' }}
+          sha: ${{ steps.head.outputs.sha }}
 
   # The header, ONE OVERLAY DATABASE PER LANGUAGE.
   prune-overlay:
@@ -163,3 +227,67 @@ jobs:
           $odd = @($all | Where-Object { $_.key -notmatch $shape })
           foreach ($c in $odd) { Write-Host "::warning::left alone, its key is not the shape this job knows: $($c.key)" }
           Write-Host ("{0} kept, {1} deleted, {2:N0} MB freed" -f $kept, $gone, ($freed / 1MB))
+
+  # The header, A PULL REQUEST SCANNED BEFORE A LANGUAGE WAS ADDED.
+  sweep:
+    name: Scan the next pull request that misses a language
+    needs: analyze
+    if: ${{ !cancelled() && github.event.repository.private == false && (inputs.sweep || inputs.pr && inputs.queue || github.event_name == 'push' && needs.analyze.result == 'success' && contains(toJSON(github.event.commits.*.modified), '.github/workflows/codeql.yml')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      pull-requests: read
+      security-events: read
+    steps:
+      - name: Start the scan of the next pull request in the queue that misses a language
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          QUEUE: ${{ inputs.queue }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          function Get-Json([string]$path, [string[]]$fields) {
+            $f = @(); foreach ($x in $fields) { $f += '-f'; $f += $x }
+            $json = gh api -X GET $path @f
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::GitHub refused $path $($fields -join ' ') (gh exit $LASTEXITCODE)"; exit 1 }
+            return @($json | ConvertFrom-Json | ForEach-Object { $_ })
+          }
+          # The categories main has a result for are the ones the rule asks a
+          # pull request for (the header, EVERY LANGUAGE ON EVERY PULL REQUEST).
+          $want = @(Get-Json "repos/$env:REPO/code-scanning/analyses" @('ref=refs/heads/main', 'tool_name=CodeQL', 'per_page=100') | ForEach-Object { $_.category } | Sort-Object -Unique)
+          if (-not $want.Count) { Write-Host "::error::main has no CodeQL result, so there is nothing to hold a pull request to"; exit 1 }
+          Write-Host ("main has: {0}" -f ($want -join ', '))
+          # The queue a run of the chain was handed, or every open pull request.
+          $queue = @("$env:QUEUE" -split '\s+' | Where-Object { $_ })
+          if (-not $queue.Count) {
+            $all = New-Object System.Collections.Generic.List[string]
+            for ($page = 1; ; $page++) {
+              $got = @(Get-Json "repos/$env:REPO/pulls" @('state=open', 'per_page=100', "page=$page"))
+              foreach ($x in $got) { $all.Add([string][int]$x.number) }
+              if ($got.Count -lt 100) { break }
+            }
+            $queue = $all.ToArray()
+            Write-Host ("{0} open pull requests to walk" -f $queue.Count)
+          }
+          $bad = @($queue | Where-Object { $_ -notmatch '^[1-9][0-9]*$' })
+          if ($bad.Count) { Write-Host "::error::the queue holds what is not a pull request number: $($bad -join ' ')"; exit 1 }
+          for ($i = 0; $i -lt $queue.Count; $i++) {
+            $n = [int]$queue[$i]
+            $pr = @(Get-Json "repos/$env:REPO/pulls/$n" @())[0]
+            if ($pr.state -ne 'open') { Write-Host "#$n is $($pr.state): passed over"; continue }
+            $have = New-Object System.Collections.Generic.HashSet[string]
+            foreach ($ref in "refs/pull/$n/merge", "refs/pull/$n/head") {
+              foreach ($a in @(Get-Json "repos/$env:REPO/code-scanning/analyses" @("ref=$ref", 'tool_name=CodeQL', 'per_page=100'))) { [void]$have.Add($a.category) }
+            }
+            $missing = @($want | Where-Object { -not $have.Contains($_) })
+            if (-not $missing.Count) { Write-Host "#$n has every result: passed over"; continue }
+            $rest = @($queue | Select-Object -Skip ($i + 1)) -join ' '
+            gh api -X POST "repos/$env:REPO/actions/workflows/codeql.yml/dispatches" -f ref=$env:REF -f "inputs[pr]=$n" -f "inputs[queue]=$rest" | Out-Null
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::GitHub refused to start the scan of #$n (gh exit $LASTEXITCODE)"; exit 1 }
+            Write-Host ("#{0} misses {1}: scan started, {2} left in the queue after it" -f $n, ($missing -join ', '), @($queue | Select-Object -Skip ($i + 1)).Count)
+            exit 0
+          }
+          Write-Host "every pull request in the queue has every result"
