@@ -7,6 +7,7 @@ const worker = app('VoiceDefaultDevices');
 const session = app('VoiceSession');
 const mix = app('VoiceMix');
 const voice = app('Voice');
+const watched = app('VoiceGameProcess');
 const shell = app('Shell');
 const choice = app('ShellChars');
 const chars = app('Chars');
@@ -42,18 +43,18 @@ check('opening the launcher starts its bridge without opening a voice session',
   open.includes('StartPttListener()') && open.includes('StartFileChannel()') &&
   !open.includes('new VoiceSession(') && !open.includes('Configure('));
 check('only a choice during play opens native voice, using the chosen character',
-  /if \(id <= 0 \|\| id == chosenId\) return;[\s\S]*?Voice\.PlayCharacter\(id\)/.test(choice) &&
+  /if \(id <= 0\) return;[\s\S]*?chosenId = id;[\s\S]*?Voice\.PlayCharacter\(id\)/.test(choice) &&
   !chars.includes('Voice.Reconfigure(') &&
   /public static void PlayCharacter\(int profile\)[\s\S]*?new VoiceSession\([\s\S]*?SendConfig\([^\n]*profile/.test(startup));
-check('the game-exit tick tears down native voice and invalidates outstanding config',
+check('game exit silences audio and invalidates outstanding config before teardown',
   /if \(Checks\.GameStillRunning\(\)\)[\s\S]*?PollChoice\(\);[\s\S]*?playing = false;\s*Voice\.GameEnded\(\);/.test(shell) &&
-  /public static void GameEnded\(\)[\s\S]*?configSeq\+\+;[\s\S]*?session = null;[\s\S]*?old\.Dispose\(\)/.test(voice) &&
+  /static void EndGameVoice\(VoiceGameProcess ending\)[\s\S]*?ending != voiceGame[\s\S]*?old\.Silence\(\);[\s\S]*?configSeq\+\+;[\s\S]*?session = null;[\s\S]*?old\.Dispose\(\)/.test(voice) &&
   /if \(session != active \|\| seq != configSeq\) return;[\s\S]*?active\.Configure\(/.test(voice));
-check('orphaned browser helpers cannot open or retain the voice session',
+check('only the verified Skyrim process owns voice, independently of the window tick',
   /if \(!Checks\.SkyrimStillRunning\(\)\) return;[\s\S]*?Voice\.PlayCharacter\(id\)/.test(choice) &&
-  shell.includes('if (Voice.Playing && !Checks.SkyrimStillRunning()) Voice.GameEnded();') &&
-  checks.includes('skyrimForVoice = WatchProcesses(() => GameProcesses(true))') &&
-  /var names = new List<string> \{ "SkyrimSE" \};\s*if \(!skyrimOnly\)/.test(checks));
+  /Checks\.FindVoiceGame\(\);[\s\S]*?new VoiceGameProcess\(process, EndGameVoice\)[\s\S]*?watch\.Watch\(\)[\s\S]*?new VoiceSession\(/.test(voice) &&
+  /public static Process FindVoiceGame\(\)[\s\S]*?Process\.GetProcessesByName\("SkyrimSE"\)[\s\S]*?candidate\.MainModule\?\.FileName,[\s\S]*?expected, StringComparison\.OrdinalIgnoreCase/.test(checks) &&
+  watched.includes('process.Exited += Exited;') && watched.includes('ended(this);'));
 check('a delayed token cannot be delivered into another session or after a character change',
   /if \(session == active && seq == configSeq && seq == tokenConfigSeq\) active\.Token\(token, why\);/.test(voice) &&
   /public void Configure\([\s\S]*?asking = false;\s*cfg =/.test(session));

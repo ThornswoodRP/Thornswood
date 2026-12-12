@@ -39,6 +39,7 @@ namespace Thornswood
     static class Voice
     {
         static volatile VoiceSession session;
+        static VoiceGameProcess voiceGame;
         public static bool Playing => session != null;
         static Action<string> logger = delegate { };
 
@@ -150,10 +151,19 @@ namespace Thornswood
                     if (want == lastConfig && session != null) return;
                     if (session == null)
                     {
-                        VoiceSession opened = null;
-                        opened = new VoiceSession((kind, text) => OnSessionEvent(opened, kind, text), conf);
-                        session = opened;
-                        mutedSeen = null;
+                        var process = Checks.FindVoiceGame();
+                        if (process == null) return;
+                        var watch = new VoiceGameProcess(process, EndGameVoice);
+                        try
+                        {
+                            if (!watch.Watch()) return;
+                            VoiceSession opened = null;
+                            opened = new VoiceSession((kind, text) => OnSessionEvent(opened, kind, text), conf);
+                            session = opened;
+                            voiceGame = watch;
+                            mutedSeen = null;
+                        }
+                        finally { if (voiceGame != watch) watch.Dispose(); }
                     }
                     lastConfig = want;
                     int seq = ++configSeq;
@@ -169,13 +179,19 @@ namespace Thornswood
         }
 
         /// <summary>Leave the voice room and release audio when Skyrim exits.</summary>
-        public static void GameEnded()
+        public static void GameEnded() { EndGameVoice(null); }
+
+        static void EndGameVoice(VoiceGameProcess ending)
         {
             VoiceSession old;
+            VoiceGameProcess game;
             lock (tokenLock)
             {
                 old = session;
-                if (old == null) return;
+                if (old == null || (ending != null && ending != voiceGame)) return;
+                old.Silence();
+                game = voiceGame;
+                voiceGame = null;
                 configSeq++;
                 session = null;
                 lastConfig = "";
@@ -188,6 +204,8 @@ namespace Thornswood
                 WriteChannel("voice-ptt.txt", "0 local");
                 PublishStatus();
             }
+            try { game.Dispose(); }
+            catch (Exception ex) { Swallow.Note("Voice.GameEnded, game watch", ex); }
             try { old.Dispose(); }
             catch (Exception ex) { Swallow.Note("Voice.GameEnded, session", ex); }
         }

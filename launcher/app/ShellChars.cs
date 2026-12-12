@@ -300,8 +300,14 @@ namespace Thornswood
 
             int id = 0;
             try { id = Chars.ReadChoice(); } catch { id = 0; }
-            if (id <= 0 || id == chosenId) return;
+            if (id <= 0) return;
             if (!Checks.SkyrimStillRunning()) return;
+            if (id == chosenId)
+            {
+                // A process lookup that raced the first choice must not lose voice.
+                if (!Voice.Playing) Voice.PlayCharacter(id);
+                return;
+            }
             // Change character (#3128): the one played until now gets its
             // own time, and the count starts again for this one.
             int before = chosenId;

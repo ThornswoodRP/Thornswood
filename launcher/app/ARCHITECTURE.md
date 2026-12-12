@@ -681,7 +681,7 @@ site for this account's character names and keeps them in memory.
 VoiceIce.cs, VoiceStun.cs, VoicePeer.cs, VoiceMix.cs, VoiceHrtf.cs). Proximity voice runs
 in the launcher, not in the game, and since #4823 in the launcher's own code,
 with no browser: until then it was `voice-host.html` in a hidden WebView2.
-`Voice.cs:134 Start()` makes the session at startup (row 23). VoiceSession.cs
+`Voice.Start()` starts the game bridge at startup. VoiceSession.cs
 is that page in C#, on one thread of its own the way the page ran on a
 browser's event loop, talking to the voice service over a WebSocket with the
 same protocol. The microphone and speakers are WASAPI in shared mode
@@ -709,9 +709,11 @@ the game's chat asks by writing `voice-token-ask.txt`, which `PassTokenAsk()`
 answers by writing a token for that character to `voice-token.txt`. Both
 files are emptied when the file channel starts. The join token is only asked
 for over https, because the request carries the Discord ticket; with a voice
-address that is not https there is no token. Voice closes every connection
-and releases the microphone and speakers when Skyrim exits or the launcher
-closes.
+address that is not https there is no token. The voice session watches the
+exact Skyrim process from this installation. Exit silences capture and
+playback before the voice thread closes connections and releases the audio
+devices, independently of the launcher's window timer. Closing the launcher
+also ends voice.
 
 **OwnGame** (OwnGame.cs, OwnGameShare.cs, OwnGameKinds.cs, OwnGameClean.cs and OwnGameLost.cs, with
 ShellOwnGame.cs for its card and offer). `<Root>\Game` itself. `OwnGame.cs:1568 Make()` builds it in

@@ -298,7 +298,7 @@ namespace Thornswood
 
         void OpenMic()
         {
-            if (Closing || audio != null) return;
+            if (Closing || mix.Silent || audio != null) return;
             audio = new VoiceAudio(mix, conf);
             audio.OnEvent = delegate (string kind, string text) { Post(delegate { Host(kind, text); }); };
             audio.OnFrame = Frame;
@@ -313,7 +313,7 @@ namespace Thornswood
         /// </summary>
         void Frame(float[] pcm)
         {
-            if (Closing) return;
+            if (Closing || mix.Silent) return;
             mix.Meter.Capture(pcm, micLive);
             long n = Interlocked.Increment(ref frames);
             if (!micLive) return;
@@ -1341,8 +1341,11 @@ namespace Thornswood
             });
         }
 
+        public void Silence() { mix.Silence(); }
+
         public void Dispose()
         {
+            Silence();
             if (Interlocked.Exchange(ref closing, 1) != 0) return;
             pinger.Dispose();
             // Startup and cleanup are ordered on the same loop. If Windows
