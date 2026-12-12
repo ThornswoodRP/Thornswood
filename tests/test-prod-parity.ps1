@@ -1,5 +1,5 @@
 # tests\test-prod-parity.ps1
-# Issue #2165. Offline: scripts\vps\Check-ProdParity.ps1 against made-up box
+# Issues #2165 and #7710. Offline: scripts\vps\Check-ProdParity.ps1 against made-up box
 # facts, and scripts\vps\Get-ProdFacts.ps1's redaction against stand-in tasks
 # and settings. Nothing reaches the VPS.
 $ErrorActionPreference = 'Stop'
@@ -77,7 +77,9 @@ function Facts { $x = [ordered]@{
     files = [ordered]@{
         'C:\Thornswood-Caddy\Caddyfile' = (RepoSha 'scripts/deploy/Caddyfile'); 'C:\Thornswood-Docs\server.js' = (RepoSha 'site/server.js')
         'C:\Thornswood-Voice\voice-server.js' = (RepoSha 'voice/voice-server.js'); 'C:\Thornswood-Voice-Dev\voice-server.js' = (RepoSha 'voice/voice-server.js') }
-    certs = @(@{ subject = 'CN=thornswood.net'; notAfterUtc = '2026-12-01T00:00:00Z' })
+    certStore = 'C:\Thornswood-Caddy\data'
+    certs = @(@{ subject = 'CN=thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-09-02T00:00:00Z'; notAfterUtc = '2026-12-01T00:00:00Z' },
+              @{ subject = 'CN=www.thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-09-02T00:00:00Z'; notAfterUtc = '2026-12-01T00:00:00Z' })
     versions = [ordered]@{ node = '22.11.0'; caddy = '2.8.4' }
     settings = [ordered]@{ 'C:\Thornswood-Docs\config.json' = [ordered]@{ botKey = 'string'; port = 'number' } }
     machineEnvNames = @()
@@ -125,7 +127,7 @@ try {
     $b.listeners += @{ proto = 'tcp'; address = '0.0.0.0'; port = 8080; process = 'node' }
     ($b.tasks | Where-Object { $_.name -eq 'Thornswood Docs' }).user = 'SYSTEM'
     $b.machineEnvNames = @('THORNSWOOD_DOCS_EXPOSE')
-    $b.certs = @(@{ subject = 'CN=thornswood.net'; notAfterUtc = '2026-10-16T00:00:00Z' })
+    $b.certs[0].notBeforeUtc = '2026-07-18T00:00:00Z'; $b.certs[0].notAfterUtc = '2026-10-16T00:00:00Z'
     $b.files.'C:\Thornswood-Caddy\Caddyfile' = ('0' * 64)
     ($b.services | Where-Object { $_.name -eq 'ThornswoodBot' }).state = 'Stopped'
     $x = Run $b ''
@@ -138,6 +140,50 @@ try {
     T ($x.Out -match 'REVIEW  tls thornswood.net: expected valid, 14\+ days, found 4 days left') 'a certificate close to lapsing is caught'
     T ($x.Out -match 'REVIEW  file C:\\Thornswood-Caddy\\Caddyfile') 'a live Caddyfile that differs is caught'
     T ($x.Out -match 'REVIEW  service ThornswoodBot') 'a stopped bot service is caught'
+
+    # ---- #7710: the certificates Caddy serves, each name, and their renewal
+    # On 6 Dec 2026 the facts held the copy Caddy left in the SYSTEM profile,
+    # not the folder its Caddyfile names, so a renewed certificate read as
+    # one about to lapse.
+    . $collector -Define
+    T ((Get-CaddyStore "{`n`tstorage file_system C:/Thornswood-Caddy/data`n}") -eq 'C:\Thornswood-Caddy\data') 'the collector reads Caddy''s folder from the Caddyfile''s storage line'
+    T ((Get-CaddyStore "{`n  storage file_system {`n    root D:/CaddyStore`n  }`n}") -eq 'D:\CaddyStore') 'and from the block form''s root line'
+    T ((Get-CaddyStore "thornswood.net {`n  reverse_proxy 127.0.0.1:3001`n}") -eq '') 'a Caddyfile with no storage line names no folder'
+    $ccode = (($craw -split "`r?`n") | Where-Object { -not $_.TrimStart().StartsWith('#') }) -join "`n"
+    T ($ccode -notmatch 'systemprofile' -and $ccode -notmatch 'data\\caddy\\certificates') 'the collector no longer reads the folders Caddy does not serve from'
+    T ($craw -match "Join-Path \`$certStore 'certificates'") 'it reads the certificates under the folder the Caddyfile names'
+    $live = (Get-Content (Join-Path $repo 'scripts\deploy\Caddyfile') -Raw)
+    T ((Get-CaddyStore $live) -eq 'C:\Thornswood-Caddy\data') 'the tracked Caddyfile names C:\Thornswood-Caddy\data, the folder Setup-Domain fills'
+
+    $x = Run (Facts) ''
+    T ($x.Report -match '\| tls \| www\.thornswood\.net \|[^\n]*\| ok \|') 'www has a row of its own'
+    T ($x.Report -match '\| renewal \| thornswood\.net \|[^\n]*issued 39 days ago, 56% of its 90 days left \| ok \|') 'a certificate inside its renewal time is ok'
+    T ($x.Report -match '\| tls \| store \|[^\n]*C:\\Thornswood-Caddy\\data \| ok \|') 'the folder read is said'
+
+    $v = Facts; $v.certs[1].notBeforeUtc = '2026-08-01T00:00:00Z'; $v.certs[1].notAfterUtc = '2026-10-30T00:00:00Z'
+    $x = Run $v ''
+    T ($x.Code -eq 1 -and $x.Out -match 'REVIEW  renewal www\.thornswood\.net: expected renewed by Caddy before less than 25% of its life is left, found issued 71 days ago, 21% of its 90 days left') 'a certificate Caddy has failed to renew is caught while it has 18 days left'
+    T ($x.Out -notmatch 'REVIEW  tls www') 'before the days-left row would say anything'
+    T ($x.Out -notmatch 'REVIEW  renewal thornswood\.net') 'and only for the name that failed'
+    $v.certs += @{ subject = 'CN=www.thornswood.net'; ca = 'acme-v02.api.letsencrypt.org-directory'; notBeforeUtc = '2026-10-01T00:00:00Z'; notAfterUtc = '2026-12-30T00:00:00Z' }
+    $x = Run $v ''
+    T ($x.Code -eq 0) 'once renewed, the newest certificate for the name is the one read'
+
+    $v = Facts; $v.certs = @($v.certs[0])
+    $x = Run $v ''
+    T ($x.Out -match 'REVIEW  tls www\.thornswood\.net: expected valid, 14\+ days, found no certificate found') 'a name with no certificate is caught'
+    $v = Facts; $v.certs = @(@{ subject = 'CN=dev-signal.thornswood.net'; notBeforeUtc = '2026-10-01T00:00:00Z'; notAfterUtc = '2026-12-30T00:00:00Z' })
+    $x = Run $v ''
+    T ($x.Out -match 'REVIEW  tls thornswood\.net: expected valid') 'another name''s certificate does not stand in for it'
+    $v = Facts; $v.certStore = ''
+    $x = Run $v ''
+    T ($x.Out -match 'REVIEW  tls store: expected .*found the live Caddyfile names no storage folder') 'a Caddyfile with no storage line is caught'
+    $v = Facts; $v.Remove('certStore'); foreach ($c in $v.certs) { $c.Remove('notBeforeUtc') }
+    $x = Run $v ''
+    T ($x.Out -match 'REVIEW  tls store: expected .*found facts from before #7710' -and $x.Out -match 'REVIEW  renewal thornswood\.net: expected .*found facts from before #7710 carry no start date') 'facts from the old collector are said, not judged ok'
+    foreach ($l in @($x.Out -split "`r?`n" | Where-Object { $_ -match '^REVIEW  (tls|renewal) ' })) {
+        T ($l -match '^REVIEW  (\S+) (.+?): expected (.*?), found (.*)$') ("the deploy agent's row pattern reads: " + $l)
+    }
 
     # #4246: a listener on one of the box's own addresses is as reachable as
     # an any-address one; only loopback, in any form, stays out of the sweep.

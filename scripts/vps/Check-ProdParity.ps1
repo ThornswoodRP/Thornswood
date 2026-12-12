@@ -294,12 +294,44 @@ if ($f.PSObject.Properties.Name -contains 'edgeVersion') {
 } else { Row 'program' 'Microsoft Edge' 'collected' 'facts from before #3896 carry none' $false }
 
 # ---- TLS -------------------------------------------------------------------
-$site = @($f.certs | Where-Object { $_.subject -match 'thornswood\.net' })
-if (-not $site) { Row 'tls' 'thornswood.net' "valid, $($r.certMinDays)+ days" 'no certificate found' $false }
-else {
-    $best = $site | Sort-Object { [datetime]$_.notAfterUtc } -Descending | Select-Object -First 1
-    $days = [math]::Floor(([datetime]$best.notAfterUtc - $Now).TotalDays)
-    Row 'tls' 'thornswood.net' "valid, $($r.certMinDays)+ days" "$days days left" ($days -ge [int]$r.certMinDays)
+# The certificates Caddy serves, read from the folder the live Caddyfile's
+# storage line names (Get-ProdFacts.ps1, #7710). Until then the facts held the
+# copy Caddy left in the SYSTEM profile, so on 6 Dec this said 13 days left
+# while the certificates Caddy serves had been renewed on 13 and 14 Nov.
+#
+# Two rows for each name the record lists, each its own certificate: it is
+# valid for certMinDays more, and Caddy renewed it in time. Caddy renews a
+# certificate once a third of its life is left, so one with less than
+# certRenewBy of its life left is one whose renewal has been failing for
+# days, and the renewal row says so while weeks are still left. The site
+# needs both: cloudflared checks the certificate Caddy sends it, so a lapsed
+# one takes the site down (records/cloudflare-tunnel.json).
+function ConvertTo-Utc($v) { ([datetime]$v).ToUniversalTime() }
+$nowUtc = $Now.ToUniversalTime()
+$haveStore = $f.PSObject.Properties.Name -contains 'certStore'
+Row 'tls' 'store' "Caddy's storage folder, read from the live Caddyfile" $(if (-not $haveStore) { 'facts from before #7710 carry none' } elseif (-not $f.certStore) { 'the live Caddyfile names no storage folder' } else { [string]$f.certStore }) ($haveStore -and [bool]$f.certStore)
+$renewBy = [double]$r.certRenewBy
+foreach ($name in @($r.certNames)) {
+    $cn = '(^|,\s*)CN=' + [regex]::Escape($name) + '(,|$)'
+    $site = @($f.certs | Where-Object { $_.subject -match $cn })
+    if (-not $site) {
+        Row 'tls' $name "valid, $($r.certMinDays)+ days" 'no certificate found' $false
+        continue
+    }
+    $best = $site | Sort-Object { ConvertTo-Utc $_.notAfterUtc } -Descending | Select-Object -First 1
+    $end = ConvertTo-Utc $best.notAfterUtc
+    $days = [math]::Floor(($end - $nowUtc).TotalDays)
+    Row 'tls' $name "valid, $($r.certMinDays)+ days" "$days days left" ($days -ge [int]$r.certMinDays)
+    $want = "renewed by Caddy before less than $([math]::Round($renewBy * 100))% of its life is left"
+    if (-not (($best.PSObject.Properties.Name -contains 'notBeforeUtc') -and $best.notBeforeUtc)) {
+        Row 'renewal' $name $want 'facts from before #7710 carry no start date' $false
+        continue
+    }
+    $start = ConvertTo-Utc $best.notBeforeUtc
+    $life = ($end - $start).TotalDays
+    $leftPart = $(if ($life -gt 0) { ($end - $nowUtc).TotalDays / $life } else { 0 })
+    $said = "issued $([math]::Floor(($nowUtc - $start).TotalDays)) days ago, $([math]::Max(0, [math]::Round($leftPart * 100)))% of its $([math]::Round($life)) days left"
+    Row 'renewal' $name $want $said ($leftPart -ge $renewBy)
 }
 
 # ---- settings and environment (names only) ---------------------------------
