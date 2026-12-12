@@ -1723,18 +1723,24 @@ async function handle(req, res) {
         'one account can. Send more once staff have looked at them.' });
     }
 
-    const asked = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
+    /* Only the kind of file is read off the name it was sent with (#7890).
+       The name itself, such as a phone's IMG_20261130_154212.jpg, says when
+       the picture was taken, and it became the saved file, the public link
+       and the orig on uploads.json. Every picture is shot plus its
+       extension, from the site's form and the launcher alike. */
+    const sentName = (url.searchParams.get('name') || 'shot.png').split(/[\\/]/).pop();
+    const asked = 'shot' + ((/\.[A-Za-z0-9]{1,10}$/.exec(sentName) || [''])[0].toLowerCase());
     const by = (url.searchParams.get('by') || '').slice(0, 40);
     const note = (url.searchParams.get('note') || '').slice(0, 300);
     return receiveUpload(req, res, asked, GALLERY_CAP, GALLERY_ALLOW, (name) => {
       // The uploads.json note too, so this shot reads the same as any other
-      // file in the uploads listing (the orig name, who by, the note). With
-      // the account that sent it (#2351): gallery.json keeps no account for a
-      // shot once it is approved, because /api/public hands that file out, so
-      // this note is how a deletion request finds an approved picture. It is
-      // never in the listing (listUploads names its own fields).
+      // file in the uploads listing (who by, the note; no orig, see above).
+      // With the account that sent it (#2351): gallery.json keeps no account
+      // for a shot once it is approved, because /api/public hands that file
+      // out, so this note is how a deletion request finds an approved
+      // picture. It is never in the listing (listUploads names its own fields).
       const meta = jsonFile(UPMETA, {});
-      meta[name] = { orig: asked, by: by, note: note, alt: alt, at: Date.now() };
+      meta[name] = { by: by, note: note, alt: alt, at: Date.now() };
       if (discordId) meta[name].discordId = discordId;
       // Neither write was looked at (#2736): a queue that could not be
       // written answered ok, and the shot never reached staff. The note that

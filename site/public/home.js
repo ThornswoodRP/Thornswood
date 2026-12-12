@@ -706,7 +706,11 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
           var sent, alt = alts[i];
           preparePicture(list[i++]).then(function (file) {
             sent = file;
-            var q = '/api/gallery/submit?name=' + encodeURIComponent(file.name) +
+            // Only its kind (#7890): the picture's own file name, such as a
+            // phone's IMG_20261130_154212.jpg, says when it was taken, and the
+            // site would put it in the saved file and the public link.
+            var ext = (/\.[A-Za-z0-9]{1,10}$/.exec(file.name || '') || ['.png'])[0].toLowerCase();
+            var q = '/api/gallery/submit?name=' + encodeURIComponent('shot' + ext) +
             '&alt=' + encodeURIComponent(alt) +
             (by ? '&by=' + encodeURIComponent(by) : '') +
             (note ? '&note=' + encodeURIComponent(note) : '');
