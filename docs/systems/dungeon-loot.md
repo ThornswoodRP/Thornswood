@@ -264,6 +264,15 @@ Bridges that Skyrim places raised stay lowered and walkable until their
 levers are run. A gate that one of the puzzles above moves keeps the
 puzzle's state.
 
+Harmugstahl's four levers (#8609) are run by the server too. Each lever
+flips a set of the four gate poles in front of them, as Skyrim's script
+does: the first flips poles one and two, the second one to three, the
+third two to four, and the fourth three and four. With all four open, the
+gate of twelve poles behind them sinks and the invisible wall in front of
+it goes, for everybody. Skyrim keeps that puzzle on a marker the server
+does not load, so before this nothing could take the wall away. Solved, it
+stays solved, across restarts too.
+
 ## Where this is
 
 The roll, the rest, and the pay into the pack are in the server. The

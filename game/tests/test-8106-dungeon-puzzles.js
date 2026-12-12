@@ -167,6 +167,7 @@ const PLAIN = 0x6a9e2, BAD = C(0x200401);
 ref(PLAIN, 0x21513);
 ref(BAD, 0xaa8ce, { vmad: vmad([{ name: 'defaultPuzzlePillarScript', props: [['initialState', 99, 1]] }]), link: LEVER });
 
+let HARM_NEAR = [];
 function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
   const calls = [], said = [], logs = [], sets = [];
   const packs = {};
@@ -192,12 +193,14 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
         if (id === GEIRMUND_LEVER) { return 'a5a71:Skyrim.esm'; }
         if (id === 0xab709 || id === 0xab7eb) { return 'ab531:Skyrim.esm'; }
         if (id === 0xad654) { return '15280:Skyrim.esm'; }
+        if (id === 0x8c3f1) { return '5f536:Skyrim.esm'; }
         return '22c001:Thornswood-Content.esp';
       }
       if (key === 'pos') { return [5002, -902, -753]; }
       if (key === 'private.thornswoodFolgunthurBridge') { return saved[id]; }
       if (key === 'private.thornswoodFolgunthurClawGate') { return saved['claw' + id]; }
       if (key === 'private.thornswoodFolgunthurRotating') { return saved['turn' + id]; }
+      if (key === 'isDisabled') { return saved['disabled:' + id]; }
       return undefined;
     },
     set(id, key, v) {
@@ -205,21 +208,24 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
       if (key === 'private.thornswoodFolgunthurBridge') saved[id] = v;
       if (key === 'private.thornswoodFolgunthurClawGate') saved['claw' + id] = v;
       if (key === 'private.thornswoodFolgunthurRotating') saved['turn' + id] = v;
+      if (key === 'isDisabled') saved['disabled:' + id] = v;
     },
     getNeighborsByPosition(cell, pos) {
       if (cell === 'd74:Skyrim.esm') { return [BAR, TRAPDOOR].concat(TP); }
       if (cell === '15280:Skyrim.esm') { return [0xad654, 0xad653, 0xad641, 0xad642, 0xad643, 0xad644, 0xad648, 0xad64e]; }
       if (cell === 'ab531:Skyrim.esm') { return [0xab709, 0xab7eb, 0xe6d26, 0xe6d27, 0xab7bd, 0xab7ec].concat(CLAW_POLES_A, CLAW_POLES_B, [0xff000777]); }
       if (cell === 'a5a71:Skyrim.esm') { return [GEIRMUND_LEVER, GEIRMUND_GATE, ...GEIRMUND_PILLARS.map(([refId]) => refId)]; }
+      if (cell === '5f536:Skyrim.esm') { return HARM_NEAR; }
       return [LEVER, P1, P2, P3, GATE, DART, BAD, PLAIN, 0xff000123];
     }
   };
   const g = existingGlobal;
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
-    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'FOLGUNTHUR_ENTRY_PULLS', 'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER', 'idOf', 'setTimeout', BLOCK)(
+    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'FOLGUNTHUR_ENTRY_PULLS', 'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER',
+    'HARMUGSTAHL_LEVERS', 'idOf', 'setTimeout', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
     [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
-    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, [0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653], [0x85643, 0x85644, 0x85646], [0x85d9f, 0x85da0], 0xa5df2,
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, [0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653], [0x85643, 0x85644, 0x85646], [0x85d9f, 0x85da0], 0xa5df2, [0x5f86e, 0x5f86f, 0x5f86d, 0x5f86c],
     desc => parseInt(desc, 16), (f, ms) => timers.push({f, ms}));
   return { g, calls, said, logs, sets, packs, timers, P: g.__thornswoodPuzzles };
 }
@@ -720,6 +726,85 @@ function anims(calls, id) {
   yes('C: and nothing else', list.length === MEASURED.length && new Set(list).size === list.length);
   yes('C: no pull chain, pull bar or lever base, which stand on chains that are no puzzle\'s',
     !list.includes('98665:Skyrim.esm') && !list.includes('98668:Skyrim.esm') && !list.includes('21513:Skyrim.esm'));
+}
+
+// ===================================================================== H
+// Harmugstahl's four levers (#8609): the script's toggle sets, run by the server.
+{
+  const L = [0x5f86e, 0x5f86f, 0x5f86d, 0x5f86c];          // lever01..lever04
+  const D = [0x65592, 0x65591, 0x65590, 0x6558f];          // door01..door04
+  const marker = 0x8c3f0, gate = 0x8c3f1, collision = 0xd45e7, gatePoles = [0x8c3ef, 0x8c3f2];
+  const props = [['door01', 1, D[0]], ['door02', 1, D[1]], ['door03', 1, D[2]], ['door04', 1, D[3]],
+    ['door05', 1, gate], ['lever01', 1, L[0]], ['lever02', 1, L[1]], ['lever03', 1, L[2]], ['lever04', 1, L[3]],
+    ['startTrigger', 1, 0x8c407], ['doorStart', 1, 0x70340], ['Collision', 1, collision]];
+  const writeMarker = (p) => {
+    ref(marker, 0x3b, { vmad: vmad([{ name: 'dunHarmugstahlLeverScript', props: p }]) });
+    for (const id of L.concat([0x8c407])) { records[marker].fields.push(field('XAPR', u32(id).concat(u32(0)))); }
+  };
+  writeMarker(props);
+  base(0x8c409, 'ACTI');
+  for (const id of L) { ref(id, 0x21513); }
+  for (const id of D) { ref(id, 0x3e726, { vmad: vmad([{ name: 'default2StateActivator', props: [['isOpen', 5, true]] }]) }); }
+  ref(gate, 0x8c409);
+  for (const id of gatePoles) {
+    ref(id, 0x3e726);
+    records[id].fields.push(field('XAPR', u32(gate).concat(u32(0))));
+  }
+  ref(0x8c3fa, 0x3e726);  // a pole of another gate, beside it
+  records[0x8c3fa].fields.push(field('XAPR', u32(0x70340).concat(u32(0))));
+  HARM_NEAR = [gate, ...gatePoles, 0x8c3fa, 0xff000777];
+  const last = (calls, id) => anims(calls, id).slice(-1)[0];
+  const gateOpen = (w) => w.sets.some(s => s.id === gate && s.key === 'isDisabled' && s.v === true);
+
+  const saved = {};
+  const w = box(true, undefined, saved);
+  yes('H1 at load the four poles and the last gate are shut for everybody, as the puzzle starts',
+    D.every(id => anims(w.calls, id).join() === 'close') && gatePoles.every(id => anims(w.calls, id).join() === 'close') &&
+    anims(w.calls, 0x8c3fa).length === 0);
+  w.said.length = 0;
+  yes('H2 lever01 is the server\'s press, and flips poles 1 and 2 only',
+    w.P.pressed(A, L[0]) === true && last(w.calls, D[0]) === 'open' && last(w.calls, D[1]) === 'open' &&
+    anims(w.calls, D[2]).join() === 'close' && anims(w.calls, D[3]).join() === 'close' &&
+    anims(w.calls, L[0]).join() === 'FullPull' && !gateOpen(w) && w.said.length === 0);
+  w.P.pressed(B, L[3]);
+  yes('H3 lever04 flips poles 3 and 4; all four open lowers the last gate and saves it solved',
+    D.every(id => last(w.calls, id) === 'open') && gatePoles.every(id => last(w.calls, id) === 'open') &&
+    gateOpen(w) && saved['disabled:' + gate] === true);
+  yes('H3 and the one who solved it is told', w.said.length === 1 && w.said[0].id === B && /sinks into the floor/.test(w.said[0].line));
+  const before = w.calls.length;
+  w.P.pressed(A, L[1]);
+  yes('H4 solved, a lever moves nothing and says why', w.calls.length === before &&
+    /no longer moves them/.test(w.said[w.said.length - 1].line));
+
+  const restart = box(true, undefined, saved);
+  yes('H5 after a restart a solved gate comes back open, poles and all',
+    D.every(id => anims(restart.calls, id).join() === 'open') && gatePoles.every(id => anims(restart.calls, id).join() === 'open'));
+
+  const fresh = box();
+  fresh.P.pressed(A, L[1]);
+  const afterTwo = D.map(id => last(fresh.calls, id)).join();
+  fresh.P.pressed(B, L[2]);
+  yes('H6 lever02 flips poles 1, 2 and 3, and lever03 flips 2, 3 and 4, as the script does',
+    afterTwo === 'open,open,open,close' && D.map(id => last(fresh.calls, id)).join() === 'open,close,close,open' &&
+    !gateOpen(fresh));
+  fresh.P.pressed(A, L[1]);
+  yes('H6 a lever pulled again goes back up', anims(fresh.calls, L[1]).join() === 'FullPull,FullPush');
+
+  const far = box(false);
+  const atLoad = far.calls.length;
+  yes('H7 out of reach, a lever does nothing', far.P.pressed(A, L[0]) === true && far.calls.length === atLoad);
+  const busy = box(true, new Promise(() => {}));
+  busy.P.pressed(A, L[0]); busy.P.pressed(B, L[3]);
+  yes('H8 while a lever moves another pull is ignored', anims(busy.calls, L[3]).length === 0 && !gateOpen(busy));
+
+  writeMarker(props.map(([n, t, v]) => n === 'lever01' ? [n, t, L[1]] : [n, t, v]));
+  const bad = box();
+  let threw = '';
+  try { bad.P.pressed(A, L[0]); } catch (error) { threw = error.message; }
+  yes('H9 a marker that names other levers moves nothing',
+    D.every(id => anims(bad.calls, id).length === 0) && !gateOpen(bad) && /four levers/.test(threw) &&
+    bad.logs.some(l => /Could not set the Harmugstahl gates/.test(l)));
+  writeMarker(props);
 }
 
 done();
