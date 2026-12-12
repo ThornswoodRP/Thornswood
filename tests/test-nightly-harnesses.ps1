@@ -39,7 +39,10 @@
        still every one; a harness whose
        header says RUNS ALONE runs after the rest with nothing beside it;
        on Windows each line says the processor time and the processes the
-       harness used, which its job object counted, children included;
+       harness used, which its job object counted, children included; a
+       harness tests\gate-excluded.txt names runs alone after the rest too,
+       as only the gate's have run side by side, and nightly.yml runs its
+       shares side by side this way (#6088);
     8. -StartLog (#3114) adds a line of JSON as each harness starts, with
        its process id and start time, and as it ends, with its exit code and
        whether it said SKIP, for scripts\dev\Trace-Gate-Here.ps1 to read.
@@ -312,6 +315,33 @@ try {
     }
     $r = Run $d @('-Throttle', '0')
     Yes "  a throttle that is not 1 to 16 is refused before anything runs (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
+    # Off the gate, alone (#6088): the nightly runs every harness side by
+    # side, and one tests\gate-excluded.txt names has never run beside
+    # another, so it runs as RUNS ALONE does, whether in tests\ or beside
+    # its product.
+    $x = Join-Path $work 'offgate'
+    foreach ($n in 'a', 'b', 'c') {
+        Put (Join-Path $x "tests\test-$n.js") ($mk + "const me=path.join(dir,'$n');fs.writeFileSync(me,'');" +
+            "setTimeout(()=>{console.log('SAW '+(fs.readdirSync(dir).length-1));fs.unlinkSync(me);process.exitCode = 0;},1500);`n")
+    }
+    # Each off the gate leaves a mark too, and sorts first, so one at a
+    # time from the start it would run beside the gate's.
+    foreach ($p in 'tests\test-0-off.js', 'voice\tests\test-0-off.js') {
+        $mkHere = $(if ($p.StartsWith('voice')) { $mk.Replace("path.join(__dirname,'..','marks')", "path.join(__dirname,'..','..','marks')") } else { $mk })
+        Put (Join-Path $x $p) ($mkHere + "const n=fs.readdirSync(dir).length;const me=path.join(dir,'off-'+path.basename(path.dirname(__dirname)));fs.writeFileSync(me,'');" +
+            "setTimeout(()=>{const m=fs.readdirSync(dir).length-1;fs.unlinkSync(me);console.log('OFF SAW '+(n+m));process.exitCode = n+m?1:0;},700);`n")
+    }
+    Put (Join-Path $x 'tests\gate-excluded.txt') "# name  reason`ntest-0-off.js  a stand-in off the gate`nvoice/tests/test-0-off.js  another, beside its product`n"
+    $r = Run $x @('-Throttle', '3', '-BusyFrom', $busy)
+    $ran = @(Ran $r.Said)
+    $saw = @([regex]::Matches($r.Said, '(?m)^SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
+    $offSaw = @([regex]::Matches($r.Said, '(?m)^OFF SAW (\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
+    Yes ("  harnesses the gate leaves out run alone, after the rest, and green (exit $($r.Code), ran " + ($ran -join ', ') + ')') ($r.Code -eq 0 -and $ran.Count -eq 5 -and
+        ((@($ran | Select-Object -Last 2) | Sort-Object) -join ',') -eq 'test-0-off.js,voice/tests/test-0-off.js' -and $offSaw.Count -eq 2 -and -not @($offSaw | Where-Object { $_ -gt 0 }).Count)
+    Yes ('  while the gate''s still run side by side (saw ' + ($saw -join ' ') + ')') ($saw.Count -eq 3 -and @($saw | Where-Object { $_ -gt 0 }).Count -ge 2)
+    Yes '  and the summary counts them with the ones that run alone' ($r.Said -match '(?m)^3 at a time; 2 run alone, after the rest')
+    $yRun = [regex]::Match($y, "(?m)^\s+\.\\scripts\\dev\\Nightly-Harnesses\.ps1 -Shard .*$").Value
+    Yes '  nightly.yml runs its shares side by side, a core each and up to six (#6088)' ($yRun -match ' -Throttle 6 ' -and $yRun -match ([regex]::Escape('-Share ([Math]::Min(6, [Environment]::ProcessorCount))')))
 
     # ---- 8. the start log (-StartLog, #3114) --------------------------------
     $s = Join-Path $work 'startlog'

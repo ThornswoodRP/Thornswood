@@ -76,6 +76,16 @@
   ("RUNS ALONE: it builds the launcher into the checkout's out folder"), and
   runs after the rest with nothing of this run beside it.
 
+  THE GATE'S SIDE BY SIDE, THE REST ALONE (#6088). The nightly runs every
+  harness, and ran them one at a time until 30 Nov 2026, so its two shares
+  held what one at a time fits in 2400 s and no more: on 29 Nov 2026 (run
+  46288488976) the 1140 that ran took 4251 s of the shares' clocks, the 4
+  cores 35.5% busy, and 481 of the 1621 were not run, out of time. The
+  gate harnesses among them run side by side on every pull request, so the
+  nightly runs them side by side too. A harness tests\gate-excluded.txt
+  names has never been shown to run beside another, so it runs as one whose
+  header says RUNS ALONE does: after the rest, with nothing beside it.
+
   On Windows each harness is in a job object of its own, so the summary also
   says how much processor time the harnesses and all their children used and
   how many processes they started, and the machine's processor is read over
@@ -270,6 +280,20 @@ function Clock-Of($head) {
     if ($m.Success) { [Math]::Min([int]$m.Groups[1].Value, $MAX_CLOCK) } else { $PER_HARNESS }
 }
 function Alone-Of($head) { [regex]::IsMatch($head, '(?im)^[\s#/*<]*RUNS ALONE:\s*\S') }
+# The harnesses the gate leaves out (#6088): tests\gate-excluded.txt, "name
+# reason" a line, as scripts\dev\Gate-Harnesses.ps1 reads it. Only the gate's
+# have run beside others, so these run alone.
+function Read-OffGate([string]$root) {
+    $off = @{}
+    $file = Join-Path $root 'tests/gate-excluded.txt'
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return $off }
+    foreach ($line in [IO.File]::ReadAllLines($file)) {
+        $t = $line.Trim()
+        if (-not $t -or $t.StartsWith('#')) { continue }
+        $off[($t -split '\s+', 2)[0]] = $true
+    }
+    $off
+}
 # -StartLog: one line of JSON a start or an end, added as it happens.
 function Write-StartLog($fields) {
     if (-not $StartLog) { return }
@@ -660,7 +684,9 @@ if ($Only.Trim()) {
 
 # The order they start in: those that share nothing first, in name order
 # (with -Only, in the order asked), as many at once as -Throttle; then each
-# one whose header says RUNS ALONE, with nothing else of this run beside it.
+# one whose header says RUNS ALONE, or that the gate leaves out (#6088), with
+# nothing else of this run beside it.
+$offGate = Read-OffGate $Root
 $order = @(foreach ($t in $mine) {
     $head = Head-Of $t.File.FullName
     $clock = Clock-Of $head; $longer = $false
@@ -668,7 +694,7 @@ $order = @(foreach ($t in $mine) {
         $heavy = [Math]::Min([int]$OFF_BOX_CLOCK[$t.Name], $MAX_CLOCK)
         if ($heavy -gt $clock) { $clock = $heavy; $longer = $true }
     }
-    [pscustomobject]@{ Name = $t.Name; File = $t.File; Clock = $clock; OffBox = $longer; Alone = (Alone-Of $head) }
+    [pscustomobject]@{ Name = $t.Name; File = $t.File; Clock = $clock; OffBox = $longer; Alone = ((Alone-Of $head) -or $offGate.ContainsKey($t.Name)) }
 })
 $order = @(@($order | Where-Object { -not $_.Alone }) + @($order | Where-Object { $_.Alone }))
 if ($Throttle -gt 1) {

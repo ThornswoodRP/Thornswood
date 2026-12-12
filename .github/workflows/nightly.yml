@@ -457,16 +457,22 @@ jobs:
           # Written to be run by hand, and until 25 September never run
           # anywhere else. A harness that reads this machine's game folder
           # says SKIP for the parts it cannot measure on a runner and still
-          # checks the rest. One at a time within the share, each on its
-          # clock, each printed the moment it ends, and the step ends with
-          # the ten slowest and every one that failed: the header of
-          # scripts\dev\Nightly-Harnesses.ps1 says why each of those is so.
+          # checks the rest. Each on its clock, each printed the moment it
+          # ends, and the step ends with the ten slowest and every one that
+          # failed: the header of scripts\dev\Nightly-Harnesses.ps1 says why
+          # each of those is so.
+          # The gate's harnesses side by side, one for each core and up to
+          # six into free cores, as the gate's shares run them (#3114);
+          # those the gate leaves out
+          # (tests\gate-excluded.txt) one at a time after them, alone
+          # (#6088). One at a time, the shares left 481 of 1621 not run for
+          # time on 29 Nov 2026.
           # 2400 of the job's 45 minutes: a harness starts only when its
           # whole clock still fits, so the list of what failed is printed
           # before the job could be cancelled.
           # One report (#5295): each share keeps a test case for every check,
           # and the job "Harness report" merges every share's into one.
-          .\scripts\dev\Nightly-Harnesses.ps1 -Shard ${{ matrix.shard }} -Of ${{ strategy.job-total }} -BudgetSeconds 2400 -Report (Join-Path $env:RUNNER_TEMP 'harness-report\share.xml')
+          .\scripts\dev\Nightly-Harnesses.ps1 -Shard ${{ matrix.shard }} -Of ${{ strategy.job-total }} -BudgetSeconds 2400 -Throttle 6 -Share ([Math]::Min(6, [Environment]::ProcessorCount)) -Report (Join-Path $env:RUNNER_TEMP 'harness-report\share.xml')
 
       - name: Keep this share's report for the harness report
         if: ${{ !cancelled() }}
