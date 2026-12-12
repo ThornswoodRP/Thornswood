@@ -242,7 +242,9 @@ try {
     $N.GetField('Unseal', $flags).SetValue($null, $unplain)
     $srv.ClientId = 'thornswood-test'
     $registered = [string]$N.GetProperty('Back', $flags).GetValue($null)
-    Yes 'N0 the launcher uses the registered loopback address in production' ($registered -ceq 'http://127.0.0.1:53150/nexus') $registered
+    Yes 'N0 the launcher uses the registered loopback address in production' ($registered -ceq 'http://127.0.0.1:18150/nexus') $registered
+    $port = [int]$N.GetField('Port', $flags).GetValue($null)
+    Yes 'N0 and its port is outside Windows'' and Linux''s ephemeral ranges, so no outgoing connection holds it (#6378)' ($port -ge 1024 -and $port -lt 32768) $port
     # A separate callback prefix can share the stand-in's already-bound port.
     # Keep the real loopback callback without competing for the production port.
     $callback = $base + '/nexus'

@@ -11,6 +11,10 @@
      Windows' own words, and the whole exception goes to launcher.log
      (Swallow.Note). The file in use and access denied cases need Windows'
      own file sharing and read-only rules, so they run on Windows alone.
+  3. A port another program holds (#6378): what HttpListener and a socket
+     throw for it is said as the port already in use, naming the port, and
+     never as Windows failing to start a file, which is what Failure said
+     because HttpListenerException and SocketException are Win32Exceptions.
 
   Never starts the launcher.
 #>
@@ -60,6 +64,8 @@ $driver = @'
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
 namespace Thornswood
 {
     static class Swallow
@@ -96,6 +102,21 @@ namespace Thornswood
             string why = Failure.Why("FailureTest", ex);
             Yes(what + ": the reason alone is not Windows' words either (" + why + ")", why.Length > 0 && why.IndexOf(ex.Message, StringComparison.Ordinal) < 0);
         }
+        // What a person reads when a port is held: the port, that another
+        // program has it, a next step, never Windows' words or a file.
+        static void Port(string what, Exception ex, int port)
+        {
+            if (ex == null) { Yes(what + ": the listener refused the held port", false); return; }
+            Swallow.Noted.Clear();
+            string said = Failure.Say("FailureTest", ex, "port " + port);
+            Console.WriteLine("      " + ex.GetType().Name + " " + ex.HResult.ToString("X8") + ": " + ex.Message);
+            Console.WriteLine("      says: " + said);
+            Yes(what + ": says another program has the port", said.StartsWith("another program on this PC is already using port " + port + ".", StringComparison.Ordinal));
+            Yes(what + ": not a file Windows could not start", said.IndexOf("could not start", StringComparison.Ordinal) < 0 && said.IndexOf("file", StringComparison.Ordinal) < 0);
+            Yes(what + ": not Windows' own words", said.IndexOf(ex.Message, StringComparison.Ordinal) < 0);
+            Yes(what + ": says what to do next", said.IndexOf("then try again", StringComparison.Ordinal) >= 0);
+            Yes(what + ": the whole exception goes to launcher.log", Swallow.Noted.Count == 1 && Swallow.Noted[0] == ex);
+        }
         public static int Main(string[] args)
         {
             string dir = args[0];
@@ -120,6 +141,33 @@ namespace Thornswood
             Case("path not found", Caught(delegate { File.ReadAllText(noFolder); }), "plugins.txt", "Press Fix on Diagnostics");
             string noFile = Path.Combine(dir, "no-such-file.json");
             Case("file not found", Caught(delegate { File.ReadAllText(noFile); }), "no-such-file.json", "Press Fix on Diagnostics");
+
+            // A port another program holds (#6378): what the listener throws.
+            var holder = new TcpListener(IPAddress.Loopback, 0);
+            holder.Start();
+            int taken = ((IPEndPoint)holder.LocalEndpoint).Port;
+            try
+            {
+                var http = new HttpListener();
+                http.Prefixes.Add("http://127.0.0.1:" + taken + "/nexus/");
+                Port("an HTTP listener on a held port", Caught(delegate { http.Start(); }), taken);
+                try { http.Close(); } catch (Exception) { }
+                var second = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+                second.ExclusiveAddressUse = OperatingSystem.IsWindows();
+                Port("a socket on a held port", Caught(delegate { second.Bind(new IPEndPoint(IPAddress.Loopback, taken)); }), taken);
+                second.Dispose();
+            }
+            finally { holder.Stop(); }
+            // Planted, so each one listeners throw is held whichever this
+            // machine gives: Windows' two, Linux's and macOS's, and another
+            // listen failure, which names its error and is not a port in use.
+            foreach (int code in new[] { 32, 183, 98, 48 })
+                Yes("HttpListenerException " + code + " is a port in use", Failure.Plain(new HttpListenerException(code), "port 1").StartsWith("another program on this PC is already using port 1", StringComparison.Ordinal));
+            string other = Failure.Plain(new HttpListenerException(87), "port 1");
+            Yes("HttpListenerException 87 is not a port in use, nor a file that did not start, and names its error (" + other + ")",
+                other.IndexOf("already using", StringComparison.Ordinal) < 0 && other.IndexOf("could not start", StringComparison.Ordinal) < 0 &&
+                other.IndexOf("port 1", StringComparison.Ordinal) >= 0 && other.IndexOf("87", StringComparison.Ordinal) >= 0);
+            Yes("a socket that could not reach a server is still offline", Failure.Plain(new SocketException((int)SocketError.ConnectionRefused), "the server").IndexOf("could not be reached", StringComparison.Ordinal) >= 0);
 
             // The launcher's own sentence is already written for a person.
             var own = new Exception("This launcher's copy of records\\ui-gone.json is empty. Update the launcher.");
