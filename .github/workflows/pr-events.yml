@@ -5,9 +5,24 @@
 # reach board.yml. board.yml needs the board App's key, in the board
 # environment, which only main may use; a pull_request run is on the pull
 # request's merge ref and may not use it, and no workflow here runs on
-# pull_request_target (tests/test-1306-pr-workflow.js). So this runs on the
-# pull request with nothing, and board.yml runs when it completes
+# pull_request_target with anything (tests/test-1306-pr-workflow.js). So
+# this runs with nothing, and board.yml runs when it completes
 # (workflow_run), on main, with main's code.
+#
+# ON pull_request_target, THE ONE WORKFLOW THAT DOES (#8339). GitHub starts
+# no pull_request run for a pull request with a merge conflict, the closed
+# event included, so a pull request closed with a conflict never rang the
+# board, and the issues it named stayed In Progress after their fix had
+# merged: #6245 (held by #7602, closed on 6 Dec with a conflict) and #7077
+# (held by #7093) sat open on Main 1.3.180, because close-shipped.yml closes
+# only an issue whose card is in Merged. Of the ten pull requests closed
+# unmerged most recently on 7 Dec 2026, the three that still show a conflict
+# had no run after their close, nor had one whose merge state no longer
+# reads, and the six others had one each. pull_request_target runs on the base branch's
+# workflow whatever the merge state. It is safe here for what the job does
+# not have: no permission at all, no checkout, no action and no secret, so
+# nothing of the pull request runs and there is nothing to take;
+# test-1306-pr-workflow.js holds this file, and only this file, to that.
 #
 # WHAT IT DOES. It checks out nothing, runs no action and has no token. It
 # prints two lines for board.yml to read from its log: the pull request's
@@ -18,10 +33,15 @@
 # only look at those issues again. The marker is put together at run time,
 # so the script's own text, which the log shows first, never holds it.
 #
+# THE RUN'S NAME carries the pull request's number: a pull_request_target
+# run's branch is the base branch, so board.yml keeps one pull request's
+# events in order by this name, not by the branch.
+#
 # WHERE IT RUNS. GitHub's ubuntu-latest, a few seconds a pull request event.
 name: Pull request changed
+run-name: Pull request ${{ github.event.pull_request.number }} changed
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, reopened, edited, closed]
 permissions: {}
 jobs:
