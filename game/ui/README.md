@@ -99,10 +99,11 @@ unpacks the front from `local\thornswood-front.zip` into `Data\Platform\UI` in
 the game folder Where.ps1 finds (or `-Game` to name another folder), copies
 every `.js`, every `.mp3`, every `.webp` (the scroll pictures in front of the
 character choice) and `index.html` from here over it so ours wins, copies the
-site's banner from `site\public` (`banner.webm`, `banner.mp4` and `banner.jpg`
-as `thornswood-menu.webm`, `thornswood-menu.mp4` and `thornswood-menu.jpg`) as
-the menu's painting, and writes the loading screen's hints there from the
-site's `lines.md`. It copies nothing else from this folder.
+site's banner from `site\public` (`banner.webm` and `banner.jpg` as
+`thornswood-menu.webm` and `thornswood-menu.jpg`) as the menu's painting, with
+no `.mp4` because the game's browser has no H.264 (#4732), and writes the
+loading screen's hints there from the site's `lines.md`. It copies nothing else
+from this folder.
 
 The front build, skymp5-front from the pinned fork commit, is built into
 `local\thornswood-front.zip` by `scripts\release\Build-Front.ps1` and checked

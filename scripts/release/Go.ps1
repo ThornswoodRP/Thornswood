@@ -195,6 +195,23 @@ function Remove-RetiredOverlays([string]$UiDir, [string]$UiSrc) {
   return @($out)
 }
 
+# Takes out of Data\Platform\UI every thornswood-menu.* file that is not one
+# of the menu's painting files this run copies in ($Keep), and returns the
+# paths it took out. Like the overlays: a file Go.ps1 stops copying would
+# otherwise stay in the game folder Ship packs from, and every release would
+# keep it on every install. The game's browser has no H.264, so the .mp4 copy
+# of the loop never played and is no longer copied (#4732).
+function Remove-RetiredMenuArt([string]$UiDir, [string[]]$Keep) {
+  $out = New-Object System.Collections.Generic.List[string]
+  if (-not (Test-Path -LiteralPath $UiDir -PathType Container)) { return @($out) }
+  foreach ($s in @(Get-ChildItem -LiteralPath $UiDir -File -Filter 'thornswood-menu.*' -EA SilentlyContinue)) {
+    if ($Keep -contains $s.Name) { continue }
+    Remove-Item -LiteralPath $s.FullName -Force
+    $out.Add($s.FullName)
+  }
+  return @($out)
+}
+
 # Writes the loading screen's hints (#3130) from site\data\site\lines.md, the
 # one copy of Thornswood's hints and lore lines (#3147), into
 # Data\Platform\UI\thornswood-hints.js as window.THORNSWOOD_HINTS, and
@@ -334,8 +351,11 @@ if (Test-Path -LiteralPath $uiSrc) {
   # The painting behind the main menu's character choice: the site's own
   # banner, the loop and its first frame, copied under the page's names so
   # the one file in the repo is the site's. Ours, flat under UI, so it ships.
+  # The loop goes as the .webm alone: the game's browser has no H.264, so
+  # the site's .mp4 never played there (#4732).
   $siteArt = Join-Path $Here '..\..\site\public'
-  foreach ($pair in @(@('banner.webm', 'thornswood-menu.webm'), @('banner.mp4', 'thornswood-menu.mp4'), @('banner.jpg', 'thornswood-menu.jpg'))) {
+  $menuArt = @(@('banner.webm', 'thornswood-menu.webm'), @('banner.jpg', 'thornswood-menu.jpg'))
+  foreach ($pair in $menuArt) {
     $src = Join-Path $siteArt $pair[0]
     if (Test-Path -LiteralPath $src) {
       Copy-ThornswoodShippedFile $src (Join-Path $ui $pair[1])
@@ -344,6 +364,10 @@ if (Test-Path -LiteralPath $uiSrc) {
     } else {
       Gone ('the site''s ' + $pair[0] + ' is not in site\public, so the menu has no painting')
     }
+  }
+  foreach ($r in @(Remove-RetiredMenuArt $ui @($menuArt | ForEach-Object { $_[1] }))) {
+    Bad ('removing a menu painting file Go no longer copies: ' + (Split-Path -Leaf $r))
+    $script:removed.Add($r)
   }
   # The loading screen's hints (#3130), from the site's one copy (#3147).
   $linesMd = Join-Path $Here '..\..\site\data\site\lines.md'
