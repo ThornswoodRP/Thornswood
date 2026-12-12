@@ -89,7 +89,9 @@ namespace Thornswood
                 string setup = Path.Combine(Path.GetTempPath(), "thornswood-move-" + Guid.NewGuid().ToString("N").Substring(0, 12) + "-" + name);
                 Download("https://thornswood.net/file/" + name, setup);
                 string said;
-                string why = Signature.Refusal(setup, ExpectedSigner, out said);
+                Exception unopened;
+                string why = Signature.Refusal(setup, ExpectedSigner, out said, out unopened);
+                if (why.Length > 0 && unopened != null) why = why.TrimEnd('.') + ": " + unopened.Message;
                 if (why.Length > 0)
                 {
                     TryDelete(setup);

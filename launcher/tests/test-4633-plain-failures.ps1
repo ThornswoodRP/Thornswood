@@ -27,13 +27,9 @@ function Yes([string]$name, [bool]$ok) {
 # ---- 1. no catch shows its exception's Message ------------------------------
 # Failure.cs is the one reader. Swallow.cs writes the whole exception to
 # launcher.log, which is where Windows' words belong.
+# Signature.cs is held to it too since #6168: it hands back the exception
+# and the launcher's side (SignatureSaid.cs) has Failure say it.
 $readers = @('Failure.cs', 'Swallow.cs')
-# Compiled outside the launcher too, by the scripts that sign and publish and
-# by the box's deploy agent, so it cannot reach Failure: #6168 holds its fix,
-# which is a change to code that signs. Named here so it is never missed.
-$waits = @{ 'Signature.cs' = '#6168' }
-foreach ($w in $waits.Keys) { Write-Host ('NOTE ' + $w + ' still shows a Message; waits on ' + $waits[$w]) }
-$readers += @($waits.Keys)
 $shown = New-Object System.Collections.Generic.List[string]
 foreach ($f in Get-ChildItem -LiteralPath $app -Filter '*.cs' -File) {
     if ($readers -contains $f.Name) { continue }

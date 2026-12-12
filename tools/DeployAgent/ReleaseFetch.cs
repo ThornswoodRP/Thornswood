@@ -69,7 +69,10 @@ public sealed class WindowsVerifier : IVerifier
     {
         if (!OperatingSystem.IsWindows()) throw new SignatureException("signatures are checked on Windows only");
         if (string.IsNullOrWhiteSpace(signer)) throw new SignatureException("this agent was built with no expected signer, so it trusts nothing");
-        var why = Thornswood.Signature.Refusal(path, signer, out var said);
+        // A file that would not open comes back as the exception (#6168);
+        // the agent's log says Windows' words beside the sentence.
+        var why = Thornswood.Signature.Refusal(path, signer, out var said, out var unopened);
+        if (!string.IsNullOrEmpty(why) && unopened != null) why = why.TrimEnd('.') + ": " + unopened.Message;
         if (!string.IsNullOrEmpty(why)) throw new SignatureException(Path.GetFileName(path) + " " + why);
     }
 

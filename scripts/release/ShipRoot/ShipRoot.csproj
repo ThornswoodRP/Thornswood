@@ -125,6 +125,7 @@
     <Compile Include="$(ThornswoodApp)ReleaseManifest.cs" />
     <Compile Include="$(ThornswoodApp)Secrets.cs" />
     <Compile Include="$(ThornswoodApp)Signature.cs" />
+    <Compile Include="$(ThornswoodApp)SignatureSaid.cs" />
     <Compile Include="$(ThornswoodApp)SkyMp.cs" />
     <Compile Include="$(ThornswoodApp)Steam.cs" />
     <Compile Include="$(ThornswoodApp)Swallow.cs" />
