@@ -1095,7 +1095,11 @@ function sayTargeted(actorId, text) {
         });
         res.on('end', function () {
           var result;
-          try { result = JSON.parse(reply).result; } catch (e) { }
+          try { result = JSON.parse(reply).result; }
+          catch (e) {
+            finish('unconfirmed');
+            return;
+          }
           finish(res.statusCode === 200 &&
             (result === 'accepted' || result === 'send_failed' || result === 'no_matching_connection')
             ? result : 'unconfirmed');

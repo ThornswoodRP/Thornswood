@@ -400,7 +400,7 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
   const mockRelay = http.createServer((req, res) => {
     req.resume();
     req.on('end', () => {
-      if (req.url === endpoint) res.writeHead(200).end('{"result":"unknown"}');
+      if (req.url === endpoint) res.writeHead(200).end('not a JSON reply');
       else res.writeHead(404).end();
     });
   });
