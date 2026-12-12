@@ -149,7 +149,16 @@ namespace Thornswood
                 RequestedThemeVariant = contrast.Light ? ThemeVariant.Light : ThemeVariant.Dark;
             }
             else
+            {
                 Themes.Apply(this, "Forge");
+                // The log is the one control Fluent marks with focus by its
+                // own border, not the white ring round the rest, and Forge
+                // names no colour for it, so Fluent drew it in Windows' accent
+                // colour: whatever the person picked, as dark as the ground if
+                // they picked dark (#6390). Ink is the launcher's focus colour
+                // (#4725). The contrast theme names its own (Themes.Contrast).
+                Resources["TextControlBorderBrushFocused"] = B("Ink");
+            }
 
             steamRoot = Steam.Path_();
             // The drive Thornswood goes on is the one Vortex deploys into,

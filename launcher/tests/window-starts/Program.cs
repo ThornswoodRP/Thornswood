@@ -61,6 +61,17 @@ namespace Thornswood.Tests
                     .SetupWithoutStarting();
                 return SetupLook.Run();
             }
+            // launcher\tests\test-6390-setup-focus.ps1: the install window's
+            // keyboard focus mark, and nothing else. Drawn with Skia, as the
+            // launcher draws it, like setup-look.
+            if (argv.Length > 1 && argv[1] == "setup-focus")
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return SetupFocus.Run();
+            }
             // launcher\tests\test-4754-install-log.ps1: what the install says
             // is in sight while it installs, and nothing else. Its text is
             // shaped by Skia too, for the same reason.
