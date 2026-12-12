@@ -5,7 +5,8 @@
 
   #5179, the plan's part 7, "the version comes from the build". Dot-sourced
   by Ship.ps1, Build-Launcher.ps1, BuildStamp.ps1, Check-ShipReady.ps1,
-  and Nexus.ps1; defines functions and nothing else. ASCII, and
+  and Nexus.ps1; defines functions and the list of sources, which it reads
+  from launcher\app\Thornswood.csproj, and nothing else. ASCII, and
   Windows PowerShell 5.1 as well as 7.
 
   WHY. The number was a line in launcher\app\Updater.cs, so every launcher
@@ -18,13 +19,15 @@
   THE RULE. The launcher's number is the time, in UTC, of the newest commit
   on the checkout's first-parent history that changed anything the launcher
   is built from, written year.monthday.hourminute: 2026.1101.1745 for 5:45
-  PM UTC on 1 Nov 2026. What the launcher is built from is the list
-  Ship.ps1's Get-LauncherInputHash fingerprints (every file under launcher\
-  but the Markdown, its harnesses and the example config.json,
-  records\client-build.json, records\ui-gone.json, records\generated.json
-  and scripts\release\Build-Launcher.ps1), the same
-  list here as $script:LauncherInputPathspec, so the number moves exactly
-  when the fingerprint does on a committed tree.
+  PM UTC on 1 Nov 2026. What the launcher is built from is every file
+  under launcher\ but the Markdown, its harnesses and the example
+  config.json; every file outside launcher\ that launcher\app\Thornswood.csproj
+  compiles in (the records it embeds: client-build.json, skyrim-files.json,
+  ui-gone.json and generated.json today), read from the project file so a
+  record added there counts without a second list to keep (#4821); and
+  scripts\release\Build-Launcher.ps1, which builds it. That is
+  $script:LauncherInputPathspec, so the number moves exactly when one of
+  them changes on a committed tree.
     - The same sources always give the same number, from any commit after
       them, so a main Ship from a later commit that changed nothing in the
       launcher finds the launcher dev tried under the number it expects
@@ -41,13 +44,41 @@
   changed, so it stops and says so rather than guessing.
 #>
 
+# The files outside launcher\ that launcher\app\Thornswood.csproj compiles in,
+# each from the top of the repository with forward slashes: every Include in
+# the project file that leads out of launcher\. Before #4821 these were a list
+# written here by hand, which left out records\skyrim-files.json, so a change
+# to that list alone gave no new launcher number and the merge release carried
+# the old launcher with the old list.
+function Get-LauncherOutsideInputs([string]$Project) {
+    if (-not (Test-Path -LiteralPath $Project)) { throw "$Project is missing, so what the launcher is built from is not known." }
+    $appDir = Split-Path -Parent $Project
+    $sep = [IO.Path]::DirectorySeparatorChar
+    $top = [IO.Path]::GetFullPath([IO.Path]::Combine($appDir, '..', '..')).TrimEnd($sep)
+    $launcherDir = $top + $sep + 'launcher'
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($m in [regex]::Matches([IO.File]::ReadAllText($Project), '\sInclude="([^"]+)"')) {
+        $inc = $m.Groups[1].Value
+        if ($inc.IndexOfAny([char[]]'\/') -lt 0) { continue }   # a package name, not a path
+        $full = [IO.Path]::GetFullPath((Join-Path $appDir ($inc.Replace('\', $sep).Replace('/', $sep))))
+        if ($full.StartsWith($launcherDir + $sep, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        if (-not $full.StartsWith($top + $sep, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "$Project compiles in $inc, which is outside the repository, so the launcher's number could not follow it."
+        }
+        $rel = $full.Substring($top.Length + 1).Replace('\', '/')
+        if (-not $out.Contains($rel)) { $out.Add($rel) }
+    }
+    if ($out.Count -eq 0) { throw "$Project compiles in nothing outside launcher\, which it always has, so it was not read right." }
+    return $out.ToArray()
+}
+
 # The launcher's sources as git pathspecs, from the top of the repository.
-# Ship.ps1's Get-LauncherInputHash reads the same files off the working tree.
 # Not its harnesses in launcher\tests (plan line 42): a change to a check is no
 # new launcher, and would otherwise give every launcher a new number. Nor
 # launcher\config.example.json (#6300): the launcher writes its own config.json,
 # and the example is a page for a developer, built into nothing.
-$script:LauncherInputFiles = @('records/client-build.json', 'records/ui-gone.json', 'records/generated.json', 'scripts/release/Build-Launcher.ps1')
+$script:LauncherProject = [IO.Path]::Combine($PSScriptRoot, '..', '..', 'launcher', 'app', 'Thornswood.csproj')
+$script:LauncherInputFiles = @(Get-LauncherOutsideInputs $script:LauncherProject) + @('scripts/release/Build-Launcher.ps1')
 $script:LauncherInputPathspec = @(':(top)launcher', ':(top,exclude,glob)launcher/**/*.md', ':(top,exclude)launcher/tests', ':(top,exclude)launcher/config.example.json') + @($script:LauncherInputFiles | ForEach-Object { ':(top)' + $_ })
 
 # year.monthday.hourminute of a UTC time, each part a plain number.
