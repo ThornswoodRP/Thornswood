@@ -96,7 +96,7 @@ namespace Thornswood.Tests
                         string log = ((TextBox)Field("txtLog")).Text;
                         if (success)
                         {
-                            Require(body.StartsWith("Installed.", StringComparison.Ordinal) && log.Contains("Next, in the launcher:"), "the next steps are not shown: " + body);
+                            Require(body.StartsWith("Installed.", StringComparison.Ordinal) && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
                             Require(File.ReadAllText(record) == root + "\r\n", "the install record does not name the scratch root");
                             Require(File.Exists(Path.Combine(root, "Profile/accepted.json")), "the agreements were not recorded");
                             Bytes(root, "Profile/applied.txt", "fixture-pack\n");
