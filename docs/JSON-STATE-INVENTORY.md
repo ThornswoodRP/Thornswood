@@ -68,6 +68,7 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `commands-synced.json` | bot | bot | Low | none |
 | `heartbeat.json` (the bot's data folder) | bot | Watch-Services.ps1 (the watchdog) | Medium: a bot that stops beating is said and restarted | none |
 | `report-posts.json`, `moderation-posts.json`, `prayer-posts.json` | bot | bot | Message and channel IDs keyed by source fingerprints, so only linked copies go when their source records go | none |
+| `report-copies-looked.json`, `moderation-copies-looked.json` | bot | bot | Low: which sources have had their staff copies from before #6803 linked or deleted, once (#4308) | an unreadable file is an empty one: the look is safe to run again |
 | `trouble-posts.json`, `news-said.json`, `restarts-said.json`, `staff-notices.json`, `public-notices.json`, `problems-filed.json`, `forum-posts.json` | bot | bot | Low: what it has posted already, so nothing posts twice | none |
 | `channel-setup.json`, `known-issues.json` | bot | bot | Low | none |
 | `rules-carried.json` | bot, when it sends its Member reaction message in `#rules` again under the rules (#6891) | bot | Medium: who reacted to the old message, counted as reacted until they react on the new one or take it off | never read on a guess: an unreadable file leaves Member as it is |
