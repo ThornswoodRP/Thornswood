@@ -363,6 +363,102 @@
   try { initializeFolgunthurBridge(); }
   catch (error) { plog('Could not restore the Folgunthur bridge:', error); }
 
+  /*
+    The two claw keyholes past Folgunthur's first room (#8594), ab7bd and
+    ab7ec, each before a gate of poles. They run the same game script as the
+    bridge pedestal, dunFolgunthurDragonKeyholeActivator: with the Ivory
+    Dragon Claw in the pack (GetItemCount, so the claw is kept) it plays
+    "Trigger01", waits three seconds and activates its MainActivationLink
+    (LinkCustom02). That is a TrapLinker whose
+    defaultActivateActivateLinkedRefOnce activates, once, the TrapLinker
+    linked from it, and that one is the activate parent of every pole of
+    the gate. Neither keyhole names an InitialActivationLink, so the game
+    skips that step. The poles run default2StateActivator, whose "open"
+    lowers them.
+
+    The server does it the same way for everybody: the claw, "Trigger01",
+    and three seconds later "open" on every pole whose activate parent is
+    that last linker. The chain is read off the records and checked first.
+    Once open a gate stays open (the "Once"), across restarts too: the
+    latch is saved on the keyhole, and the poles are put back open at load.
+  */
+  var clawGateLatch = 'private.thornswoodFolgunthurClawGate';
+  var clawGates = g.__thornswoodFolgunthurClawGates || {};
+  g.__thornswoodFolgunthurClawGates = clawGates;
+
+  function resolveClawGate(keyholeId) {
+    if (clawGates[keyholeId] && clawGates[keyholeId].poles) { return clawGates[keyholeId]; }
+    var keyhole = lookup(keyholeId);
+    var base = placementBase(keyhole);
+    var baseRes = base && lookup(base);
+    var vmad = baseRes && fieldsOf(baseRes, 'VMAD')[0];
+    var props = vmad && readVmad(baseRes, vmad).dunfolgunthurdragonkeyholeactivator;
+    var claw = idOf('ab7bb:Skyrim.esm');
+    if (!props || !claw || props.myclawobject !== claw) {
+      throw new Error('keyhole ' + hex(keyholeId) + ' does not ask for the Ivory Dragon Claw');
+    }
+    if (props.initialactivationlink && linkedWith(keyhole, props.initialactivationlink)) {
+      throw new Error('keyhole ' + hex(keyholeId) + ' names an initial link this does not run');
+    }
+    var first = linkedWith(keyhole, props.mainactivationlink);
+    var firstRes = first && lookup(first);
+    var firstVmad = firstRes && fieldsOf(firstRes, 'VMAD')[0];
+    if (!firstVmad || !readVmad(firstRes, firstVmad).defaultactivateactivatelinkedrefonce) {
+      throw new Error('keyhole ' + hex(keyholeId) + ' main link ' + hex(first) + ' is not a once linker');
+    }
+    var plain = fieldsOf(firstRes, 'XLKR').filter(data => data.length >= 8 && u32(data, 0) === 0);
+    var last = plain.length === 1 ? globalOf(firstRes, u32(plain[0], 4)) : 0;
+    if (!last || !lookup(last)) {
+      throw new Error('linker ' + hex(first) + ' links on to nothing known');
+    }
+    var near = mp.getNeighborsByPosition(mp.get(last, 'worldOrCellDesc'), mp.get(last, 'pos')) || [];
+    var poles = near.map(id => Number(id) >>> 0).filter(id => {
+      if (id >= 0xff000000) { return false; }
+      var record = lookup(id);
+      return !!record && fieldsOf(record, 'XAPR').some(field => field.length >= 4 && globalOf(record, u32(field, 0)) === last);
+    }).sort((a, b) => a - b);
+    if (!poles.length) { throw new Error('linker ' + hex(last) + ' has no poles'); }
+    var saved = mp.get(keyholeId, clawGateLatch);
+    if (saved != null && typeof saved !== 'boolean') { throw new Error('the saved claw gate latch is invalid'); }
+    var gate = clawGates[keyholeId] = { poles: poles, claw: claw, open: saved === true, moving: false };
+    plog('claw keyhole', hex(keyholeId), 'opens', poles.length, 'poles through', hex(first), hex(last));
+    return gate;
+  }
+
+  function operateClawGate(actorId, keyholeId) {
+    if (!withinResourceReach(actorId, keyholeId)) { return; }
+    var gate = resolveClawGate(keyholeId);
+    if (gate.moving) { return; }
+    if (gate.open) { say(actorId, 'The gate beyond stands open.'); return; }
+    if (!hasItem(actorId, gate.claw)) {
+      say(actorId, 'The keyhole takes the Ivory Dragon Claw.');
+      return;
+    }
+    gate.moving = true;
+    play(keyholeId, 'Trigger01');
+    setTimeout(() => {
+      try {
+        mp.set(keyholeId, clawGateLatch, true);
+        gate.open = true;
+        gate.poles.forEach(id => play(id, 'open'));
+        plog('claw keyhole', hex(keyholeId), 'opened its gate for', hex(actorId));
+      } catch (error) {
+        plog('claw keyhole', hex(keyholeId), 'could not open its gate:', error);
+      } finally {
+        gate.moving = false;
+      }
+    }, 3000);
+  }
+
+  // A gate opened before a restart is put back open for everybody.
+  (FOLGUNTHUR_CLAW_GATES || []).forEach(function (keyholeId) {
+    try {
+      if (mp.get(keyholeId, clawGateLatch) === true) {
+        resolveClawGate(keyholeId).poles.forEach(id => play(id, 'open'));
+      }
+    } catch (error) { plog('Could not restore claw keyhole', hex(keyholeId) + ':', error); }
+  });
+
   // The Catacombs controller in Folgunthur toggles a different set of
   // portcullises with each press. It has no server Papyrus script.
   var cataGateRoutes = [[0, 2, 3], [1, 2], [2], [0, 3]];
@@ -709,6 +805,10 @@
     }
     if (refrId && refrId === FOLGUNTHUR_BRIDGE_KEYHOLE) {
       operateFolgunthurBridge(actorId, refrId);
+      return true;
+    }
+    if (refrId && FOLGUNTHUR_CLAW_GATES.includes(refrId)) {
+      operateClawGate(actorId, refrId);
       return true;
     }
     if (refrId && refrId === GEIRMUND_EXIT_LEVER) {

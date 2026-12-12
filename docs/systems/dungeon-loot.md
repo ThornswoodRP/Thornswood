@@ -240,6 +240,13 @@ gate shuts. A thing dropped counts where it was dropped, at the feet of
 whoever dropped it. So to hold the gate, drop it while standing on the
 plate. After a restart the gate is shut until somebody steps on the plate.
 
+In the lower halls of Folgunthur, two keyholes stand before two gates of
+poles, one on each side (#8594). With the Ivory Dragon Claw in the pack,
+a keyhole turns, and three seconds later the poles of its own gate sink
+for everybody. The claw stays in the pack. Without it, the keyhole says
+what it takes. Once open, the gate stays open, and after a restart it is
+put back open.
+
 ## Where this is
 
 The roll, the rest, and the pay into the pack are in the server. The

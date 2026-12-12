@@ -143,6 +143,8 @@ ref(TP[2], 0xaa8ce, { vmad: vmad(pillarScript(3, 2)), link: BAR });
 ref(TRAPDOOR, 0x68930);
 // Geirmund's Hall uses the activator variants of the lever and pillars.
 const GEIRMUND_LEVER = 0xf13af, GEIRMUND_GATE = 0xa5bfb;
+// Folgunthur's two gates of poles behind the claw keyholes (#8594).
+const CLAW_POLES_A = [0xab791, 0xab793, 0xab7b6], CLAW_POLES_B = [0xab7c2, 0xab7c4, 0xab7e7];
 const GEIRMUND_PILLARS = [[0xa5ce2, 2, 1], [0xa5ce5, 1, 3], [0xa5ce7, 3, 3], [0xa5ce9, 1, 2]];
 base(0xf13ac, 'ACTI', [{ name: 'defaultPillarPuzzleLeverNoFurn', props: [] }]);
 base(0xf13ae, 'ACTI', [{ name: 'defaultPuzzlePillarNoFurn', props: [] }]);
@@ -188,28 +190,32 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
       if (key === 'worldOrCellDesc') {
         if (id === BAR) { return 'd74:Skyrim.esm'; }
         if (id === GEIRMUND_LEVER) { return 'a5a71:Skyrim.esm'; }
+        if (id === 0xab709 || id === 0xab7eb) { return 'ab531:Skyrim.esm'; }
         return '22c001:Thornswood-Content.esp';
       }
       if (key === 'pos') { return [5002, -902, -753]; }
       if (key === 'private.thornswoodFolgunthurBridge') { return saved[id]; }
+      if (key === 'private.thornswoodFolgunthurClawGate') { return saved['claw' + id]; }
       return undefined;
     },
     set(id, key, v) {
       sets.push({ id, key, v });
       if (key === 'private.thornswoodFolgunthurBridge') saved[id] = v;
+      if (key === 'private.thornswoodFolgunthurClawGate') saved['claw' + id] = v;
     },
     getNeighborsByPosition(cell, pos) {
       if (cell === 'd74:Skyrim.esm') { return [BAR, TRAPDOOR].concat(TP); }
+      if (cell === 'ab531:Skyrim.esm') { return [0xab709, 0xab7eb, 0xe6d26, 0xe6d27, 0xab7bd, 0xab7ec].concat(CLAW_POLES_A, CLAW_POLES_B, [0xff000777]); }
       if (cell === 'a5a71:Skyrim.esm') { return [GEIRMUND_LEVER, GEIRMUND_GATE, ...GEIRMUND_PILLARS.map(([refId]) => refId)]; }
       return [LEVER, P1, P2, P3, GATE, DART, BAD, PLAIN, 0xff000123];
     }
   };
   const g = existingGlobal;
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
-    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'GEIRMUND_EXIT_LEVER', 'idOf', 'setTimeout', BLOCK)(
+    'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'GEIRMUND_EXIT_LEVER', 'idOf', 'setTimeout', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
     [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
-    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, 0xa5df2,
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, [0xab7bd, 0xab7ec], 0xa5df2,
     desc => parseInt(desc, 16), (f, ms) => timers.push({f, ms}));
   return { g, calls, said, logs, sets, packs, timers, P: g.__thornswoodPuzzles };
 }
@@ -512,6 +518,63 @@ function anims(calls, id) {
   yes('changed authored links fail closed without touching another reference', malformed.P.pressed(A, keyhole) &&
     malformed.calls.length === 0 && malformed.timers.length === 0);
   records[keyhole].fields.push(authoredLink);
+}
+
+// ===================================================================== F
+// The claw keyholes past Folgunthur's first room (#8594), as Skyrim.esm has
+// them (read on One on 11 Dec 2026): the claw and the two link keywords are
+// on the keyhole's base, abaa5; each keyhole's LinkCustom02 (5d5e7) is a
+// TrapLinker with defaultActivateActivateLinkedRefOnce, whose plain link is
+// the TrapLinker every pole of its gate names as activate parent. Neither
+// keyhole has a LinkCustom01 (5d5e6).
+{
+  const claw = 0xab7bb;
+  base(0xabaa5, 'ACTI', [{ name: 'dunFolgunthurDragonKeyholeActivator', props: [
+    ['MainActivationLink', 1, 0x5d5e7], ['ActivateWithoutObjMessage', 1, 0xe6d28], ['myClawObject', 1, claw],
+    ['InitialActivationLink', 1, 0x5d5e6]] }]);
+  for (const [keyhole, first, last, poles] of [[0xab7bd, 0xe6d26, 0xab709, CLAW_POLES_A], [0xab7ec, 0xe6d27, 0xab7eb, CLAW_POLES_B]]) {
+    ref(keyhole, 0xabaa5, { vmad: vmad([{ name: 'defaultBlockFollowerActivation', props: [] }]) });
+    records[keyhole].fields.push(field('XLKR', u32(0x5d5e7).concat(u32(first))));
+    ref(first, 0x79986, { vmad: vmad([{ name: 'defaultActivateActivateLinkedRefOnce', props: [] }]), link: last });
+    ref(last, 0x79986);
+    for (const pole of poles) { ref(pole, 0x587ca); records[pole].fields.push(field('XAPR', u32(last).concat(u32(0)))); }
+  }
+  // A pole of the other gate standing nearby must never move with this one.
+  const KA = 0xab7bd, KB = 0xab7ec;
+  const saved = {};
+  const w = box(true, undefined, saved);
+  yes('F1 a claw keyhole is the server\'s press, and without the claw it says what it takes',
+    w.P.pressed(A, KA) === true && w.timers.length === 0 && anims(w.calls, KA).length === 0 &&
+    w.said.some(({ line }) => /takes the Ivory Dragon Claw/.test(line)));
+  w.packs[A] = [{ baseId: claw, count: 1 }];
+  w.P.pressed(A, KA);
+  yes('F2 with the claw it turns, and the poles wait the game\'s three seconds',
+    anims(w.calls, KA).join() === 'Trigger01' && w.timers.length === 1 && w.timers[0].ms === 3000 &&
+    CLAW_POLES_A.every(p => anims(w.calls, p).length === 0));
+  w.P.pressed(A, KA);
+  yes('F3 a press while it turns does nothing more', anims(w.calls, KA).length === 1 && w.timers.length === 1);
+  w.timers[0].f();
+  yes('F4 then every pole of its own gate opens for everybody, and no pole of the other gate',
+    CLAW_POLES_A.every(p => anims(w.calls, p).join() === 'open') && CLAW_POLES_B.every(p => anims(w.calls, p).length === 0));
+  yes('F5 the claw is kept, and the open gate is saved on the keyhole',
+    w.packs[A].length === 1 && saved['claw' + KA] === true && saved['claw' + KB] === undefined);
+  w.P.pressed(B, KA);
+  yes('F6 after that the keyhole moves nothing and says the gate stands open',
+    anims(w.calls, KA).length === 1 && w.timers.length === 1 && w.said.some(({ id, line }) => id === B && /stands open/.test(line)));
+  const restart = box(true, undefined, saved);
+  yes('F7 after a restart the opened gate is put back open, and only that one',
+    CLAW_POLES_A.every(p => anims(restart.calls, p).join() === 'open') && CLAW_POLES_B.every(p => anims(restart.calls, p).length === 0));
+  const far = box(false);
+  far.packs[A] = [{ baseId: claw, count: 1 }];
+  yes('F8 out of reach nothing happens', far.P.pressed(A, KB) === true && anims(far.calls, KB).length === 0 && far.timers.length === 0);
+  const plainLink = records[0xe6d27].fields.pop();
+  const broken = box();
+  broken.packs[A] = [{ baseId: claw, count: 1 }];
+  let threw = false;
+  try { broken.P.pressed(A, KB); } catch (e) { threw = /links on to nothing/.test(String(e)); }
+  yes('F9 a linker that no longer links on opens nothing and says why', threw && anims(broken.calls, KB).length === 0 &&
+    broken.timers.length === 0 && CLAW_POLES_B.every(p => anims(broken.calls, p).length === 0));
+  records[0xe6d27].fields.push(plainLink);
 }
 
 // ===================================================================== B
