@@ -232,6 +232,7 @@ function Get-EnginePinValue($Object, [string]$Name) {
 #   record     the head is built and nothing recorded it: start engine.yml
 #   recording  engine.yml is recording the head
 #   pin        engine.yml recorded the head green: move the pin (Run)
+#   queued     the head is recorded and the rolling pull request is queued
 #   red        engine.yml's newest run for the head ended red
 # Why says it in a sentence. A red is never started again by this: that run
 # is a failure to fix at its cause, and the next fork head starts afresh.
@@ -294,7 +295,7 @@ function Get-EnginePinStale($Ours, [scriptblock]$Get) {
     return ("its {0} at {1} ended {2}" -f $EnginePinCheck, $sha.Substring(0, 12), $run.conclusion)
 }
 
-function Get-EnginePinStep([string]$Pin, [scriptblock]$Get) {
+function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueued) {
     $fork = $ForkEngineRepo
     $branch = & $Get ("repos/{0}/branches/{1}" -f $fork, [uri]::EscapeDataString($ForkEngineBranch))
     $head = ([string](Get-EnginePinValue (Get-EnginePinValue $branch 'commit') 'sha')).ToLowerInvariant()
@@ -362,7 +363,12 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get) {
     if (-not $runs.Count) { return (Done 'record' ("the fork built $($head.Substring(0, 12)) in run $($b.Run.id) and nothing recorded it yet")) }
     $n = $runs[0]; $r.Run = [long]$n.id
     if ([string]$n.status -ne 'completed') { return (Done 'recording' ("engine.yml run $($n.id) ($($n.html_url)) is recording it")) }
-    if ([string]$n.conclusion -eq 'success') { return (Done 'pin' ("engine.yml run $($n.id) ($($n.html_url)) recorded it")) }
+    if ([string]$n.conclusion -eq 'success') {
+        if ($ours -and (& $IsQueued ([int]$ours.number))) {
+            return (Done 'queued' ("engine.yml run $($n.id) recorded it. Pull request #$($ours.number) is in the merge queue. Its branch can be updated after it merges or leaves the queue"))
+        }
+        return (Done 'pin' ("engine.yml run $($n.id) ($($n.html_url)) recorded it"))
+    }
     return (Done 'red' ("engine.yml run $($n.id) ($($n.html_url)) for $($head.Substring(0, 12)) ended $($n.conclusion). It is not started again: fix what it says, then start it by hand for this commit"))
 }
 
