@@ -39,7 +39,10 @@
 // says why (#479).
 //
 // Read only. It opens the plugins of the build and writes
-// game\data\item-stats.json.
+// game\data\item-stats.json. The content build runs it as a step of
+// scripts\mods\content-tables.json, right after Build-ItemSources.js writes
+// the table it reads, so the comparison reads the stats of the build it is
+// part of (#5191: nothing generated is committed).
 //
 // Usage:
 //   node scripts\dev\Build-ItemStats.js

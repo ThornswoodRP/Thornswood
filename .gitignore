@@ -214,6 +214,7 @@ bot/data/
 /game/data/merchant-scarce-geodes.json
 /game/data/merchant-scarce-harvest.json
 /game/data/item-sources.json
+/game/data/item-stats.json
 /game/ui/thornswood-profession-guides.js
 /docs/systems/lists/
 /docs/systems/who-makes-it.md
