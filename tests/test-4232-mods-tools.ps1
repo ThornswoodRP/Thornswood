@@ -21,9 +21,11 @@
     Build-ModMenus.py        a Data folder without the mods' archives, and an
                              archive that is not Skyrim's, stop with exit 1
 
-  Check-FromGame and Build-ModMenus have no case here that passes: they pass
-  only on the game's and the mods' own archives, which no test machine may
-  hold. The launcher code Check-FromGame runs is held on made-up archives by
+  Check-FromGame and Build-ModMenus have no case here that passes: with the
+  recipes that ship they pass only on the game's and the mods' own archives,
+  which no test machine may hold. tests\test-6134-mod-tools-pass.ps1 runs
+  both on a made-up game and its recipes, where each passes, and the
+  launcher code Check-FromGame runs is held on made-up archives by
   tests\test-2827-from-game.ps1. Audit-Mods.ps1 is run by
   tests\test-4259-audit-mods.ps1. Clean-Leftovers.ps1 -Go is changed to
   remove only Thornswood's own leftovers by #4808, whose harness runs it

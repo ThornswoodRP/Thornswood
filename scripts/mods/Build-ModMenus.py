@@ -1081,13 +1081,16 @@ def recipe(made):
     return '\n'.join(L)
 
 
-def main():
+def main(argv=None, menus=None):
+    """argv as on the command line; menus the rows of MENUS to make, all of
+    them when it is not given. tests\\test-6134-mod-tools-pass.ps1 gives the
+    rows whose edits it can meet in a made-up archive (#6134)."""
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', default=DATA)
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--recipe', default=RECIPE)
-    args = ap.parse_args()
-    made = [make(args.data, m) for m in MENUS]
+    args = ap.parse_args(argv)
+    made = [make(args.data, m) for m in (MENUS if menus is None else menus)]
     for m in made:
         print('%-42s %s: %s bytes from %s bytes (sha256 %s), %d edits' % (
             m['path'], m['said'], format(len(m['made']), ','), format(len(m['src']), ','),
