@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
   Fetches the newest map of which gate harnesses a change can reach: the
-  gate-map artifact of main's nightly trace on GitHub's runner (#5183,
-  #4009).
+  gate-map artifact of the merge queue's newest build or of main's nightly
+  trace, whichever is newer (#5961, #5183, #4009).
 
 .DESCRIPTION
       .\scripts\dev\Gate-Map.ps1 -Fetch <dir>      (the token in GATE_MAP_TOKEN)
@@ -10,19 +10,35 @@
   .github\workflows\gate-map.yml traces the whole gate every night on
   GitHub's hosted Windows runner and keeps latest.json, <key>.map.json and
   <key>.tree.gz as an artifact named gate-map, and since #5293
-  <key>.platforms.json, which harnesses its Linux run ran as fully. This reads the newest finished
-  runs of that workflow, newest first, and from the first that is main's own
-  (gate-map.yml on main, from the schedule, a push to main or a run by hand, of this
-  repository) and still holds a gate-map artifact, writes those three files
-  into <dir>, the shape scripts\dev\Run-Gate.ps1 and Check-Change.ps1 read.
-  Exit 0 with a map in <dir>, 1 without, saying why.
+  <key>.platforms.json, which harnesses its Linux run ran as fully. Since
+  #5961 the merge queue's build (build-pr.yml on a merge_group event) keeps
+  the same artifact for the tree it lands: its own traces joined to the map
+  it started from (scripts\dev\Affected-Harnesses.js, compose). This reads
+  the newest finished runs of both, newest first by when each started, and
+  from the first that is main's own (below) and still holds a gate-map
+  artifact, writes those files into <dir>, the shape scripts\dev\Run-Gate.ps1
+  and Check-Change.ps1 read. Exit 0 with a map in <dir>, 1 without, saying
+  why.
 
-  WHY ONLY MAIN'S RUN. A pull request's code runs in its own workflow and
+  WHY THE NEWEST. A pull request's change is measured from the traced tree
+  to its own, so every merge between the two counts as its own change. Until
+  #5961 only the nightly kept a map, main took about four merges an hour,
+  and a pull request that changed two site files ran 1,533 of 1,785 gate
+  harnesses (run 47763933919). The queue's newest map is of the main the
+  pull request was merged onto, or a merge or two from it.
+
+  WHY ONLY MAIN'S RUNS. A pull request's code runs in its own workflow and
   can upload anything; a pull request that changes the trace's own scripts
   runs gate-map.yml too, and keeps gate-map-trial, which this never reads.
   So a map counts only from a run GitHub says is gate-map.yml on main from
-  the schedule, a push to main or workflow_dispatch, read back for each run, and only an
-  artifact named gate-map whose latest.json names that run's own key.
+  the schedule, a push to main or workflow_dispatch, or build-pr.yml on the
+  merge queue's own branch (gh-readonly-queue/main/) from a merge_group
+  event that passed, of this repository, read back for each run; and only an
+  artifact named gate-map whose latest.json names that run's own key. The
+  queue's run is the code main's ruleset already passed for landing, and
+  the build of main trusts it the same way: build.yml's job "tested" skips
+  main's build on its word (scripts\dev\Tested-Tree.js). A queue run that
+  did not pass is never read, so its tree is one that landed on main.
 
   BEFORE #5183. Until #4983 an administrator task on the box traced each
   main build and main's build printed the map into its log (-Hand, gone with
@@ -53,11 +69,17 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-# How many of main's newest finished traces are read before giving up.
+# How many of each workflow's newest finished runs are read before giving up.
 $Look = 8
-$Workflow = 'gate-map.yml'
 $Artifact = 'gate-map'
 function Say([string]$m) { Write-Host $m }
+# Where main's maps come from, and what makes a run one of them.
+$Sources = @(
+    [pscustomobject]@{ Workflow = 'gate-map.yml'; Query = 'branch=main&status=completed'; What = 'main''s gate trace'
+        Events = @('schedule', 'push', 'workflow_dispatch'); Branch = '^main$'; Says = 'gate-map.yml on main from the schedule, a push or by hand' },
+    [pscustomobject]@{ Workflow = 'build-pr.yml'; Query = 'event=merge_group&status=success'; What = 'the merge queue''s build'
+        Events = @('merge_group'); Branch = '^gh-readonly-queue/main/'; Says = 'build-pr.yml on the merge queue''s branch from a merge_group event that passed' }
+)
 
 # A token that may read this repository's Actions runs and artifacts, out of
 # the environment at once (#4079).
@@ -71,19 +93,40 @@ $headers = @{ Authorization = ('Bearer ' + $Token); Accept = 'application/vnd.gi
 $base = $Api.TrimEnd('/') + '/repos/' + $Repository + '/actions'
 $ProgressPreference = 'SilentlyContinue'
 
-try {
-    $list = Invoke-RestMethod -Method Get -Uri ($base + '/workflows/' + $Workflow + '/runs?branch=main&status=completed&per_page=' + $Look) -Headers $headers
-} catch {
-    Say ('GitHub would not list main''s gate traces: ' + $_.Exception.Message)
-    exit 1
+# When a run started, in UTC: PowerShell reads GitHub's time as a date, a
+# stand-in may give the text. A run that gives none sorts last.
+function Get-StartedAt($run) {
+    $t = $run.run_started_at
+    if ($t -is [DateTime]) { return $t.ToUniversalTime() }
+    $o = [DateTimeOffset]::MinValue
+    if ([DateTimeOffset]::TryParse([string]$t, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$o)) { return $o.UtcDateTime }
+    return [DateTime]::MinValue
 }
-$runs = @($list.workflow_runs)
-if (-not $runs.Count) { Say ('GitHub lists no finished ' + $Workflow + ' run on main.'); exit 1 }
-foreach ($run in $runs) {
-    $what = 'main''s gate trace, run ' + $run.id
-    if (@('schedule', 'push', 'workflow_dispatch') -notcontains [string]$run.event -or [string]$run.head_branch -ne 'main' -or
-        [string]$run.path -notmatch ('^\.github/workflows/' + [regex]::Escape($Workflow) + '(@|$)') -or [string]$run.head_repository.full_name -ne $Repository) {
-        Say ('Passed over run ' + $run.id + ': it is ' + $run.path + ' on ' + $run.event + ' to ' + $run.head_branch + ', not ' + $Workflow + ' on main from the schedule, a push or by hand.')
+# Both workflows' newest finished runs, newest first by when each started:
+# a map is of the tree its run started on. One listing GitHub will not give
+# leaves the other's maps, said; neither leaves none.
+$runs = @()
+$listed = 0
+foreach ($src in $Sources) {
+    try {
+        $list = Invoke-RestMethod -Method Get -Uri ($base + '/workflows/' + $src.Workflow + '/runs?' + $src.Query + '&per_page=' + $Look) -Headers $headers
+        $listed++
+    } catch {
+        Say ('GitHub would not list ' + $src.What + 's: ' + $_.Exception.Message)
+        continue
+    }
+    foreach ($run in @($list.workflow_runs)) { $runs += [pscustomobject]@{ Run = $run; Source = $src; At = (Get-StartedAt $run) } }
+}
+if (-not $listed) { exit 1 }
+$runs = @($runs | Sort-Object -Stable -Property @{ Expression = 'At'; Descending = $true })
+if (-not $runs.Count) { Say 'GitHub lists no finished run of gate-map.yml on main, or of the merge queue''s build.'; exit 1 }
+foreach ($entry in $runs) {
+    $run = $entry.Run; $src = $entry.Source
+    $what = $src.What + ', run ' + $run.id
+    if ($src.Events -notcontains [string]$run.event -or [string]$run.head_branch -notmatch $src.Branch -or
+        [string]$run.path -notmatch ('^\.github/workflows/' + [regex]::Escape($src.Workflow) + '(@|$)') -or [string]$run.head_repository.full_name -ne $Repository -or
+        ($src.Workflow -eq 'build-pr.yml' -and [string]$run.conclusion -ne 'success')) {
+        Say ('Passed over run ' + $run.id + ': it is ' + $run.path + ' on ' + $run.event + ' to ' + $run.head_branch + ' (' + $run.conclusion + '), not ' + $src.Says + '.')
         continue
     }
     try {
@@ -124,8 +167,8 @@ foreach ($run in $runs) {
     if (Test-Path -LiteralPath (Join-Path $into $pf)) { Copy-Item -LiteralPath (Join-Path $into $pf) -Destination (Join-Path $Fetch $pf) }
     else { Say ('It holds no ' + $pf + ', so every harness runs on Windows.') }
     Remove-Item -LiteralPath $zip, $into -Recurse -Force -ErrorAction SilentlyContinue
-    Say ('The map of ' + $what + ': the gate traced on main ' + $commit.Substring(0, 8) + ', read ' + $m.read + '.')
+    Say ('The map of ' + $what + ': the gate traced on ' + $commit.Substring(0, 8) + ', read ' + $m.read + '.')
     exit 0
 }
-Say ('None of main''s ' + $runs.Count + ' newest finished gate traces kept a map that could be read.')
+Say ('None of the ' + $runs.Count + ' newest finished runs of gate-map.yml on main and the merge queue''s build kept a map that could be read.')
 exit 1
