@@ -223,6 +223,12 @@ if (block) {
   const before = api.given.length;
   yes('the same chest does not pay twice inside the rest', api.onChest(actor, chest) === null);
   yes('nothing else was handed over', api.given.length === before);
+  yes('a resting chest says it is empty for now and when it fills again (#8606)',
+    api.said[api.said.length - 1] === 'This chest is empty for now. It fills again in 30 minutes.');
+  api.advance(29 * 60 * 1000 + 30 * 1000);
+  api.onChest(actor, chest);
+  yes('with half a minute left it says one minute', api.said[api.said.length - 1] === 'This chest is empty for now. It fills again in 1 minute.');
+  api.advance(-(29 * 60 * 1000 + 30 * 1000));
 
   api.advance(29 * 60 * 1000);
   yes('twenty nine minutes is still the same rest', api.onChest(actor, chest) === null);
@@ -276,6 +282,9 @@ if (block) {
     !!boss1 && boss1.tier === 2 && boss1.gold === bossRig.GOLD_SPAN[2][0]);
   yes('an ordinary chest in the same place still pays tier 1',
     !!plain1 && plain1.tier === 1 && plain1.gold === bossRig.GOLD_SPAN[1][0]);
+  yes('the boss chest says it is the end chest of the dungeon (#8606)',
+    bossRig.said.some(function (l) { return l.indexOf('The end chest of this dungeon held ') === 0; }) &&
+    bossRig.said.filter(function (l) { return l.indexOf('The chest held ') === 0; }).length === 1);
   yes('the boss chest gold goes into the pack', bossRig.given.some(function (g) {
     return g.desc === 'f:Skyrim.esm' && g.count === bossRig.GOLD_SPAN[2][0];
   }));
