@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 
@@ -80,33 +81,60 @@ namespace Thornswood
 
         public static string DikName(int code)
         {
-            if (code < 0) return "not bound";
+            if (code <= 0) return "not bound";   // no key has code 0 or below (#8518)
             string n;
             return DikByCode.TryGetValue(code, out n) ? n : ("code " + code);
         }
 
-        static string ReadIni(string file, string key)
+        /// <summary>
+        /// A whole number out of Thornswood.ini, read the one way every
+        /// reader of the file reads it (#8518): iniNumber in
+        /// game\plugins\thornswood-front.js, -voice.js, -emotes.js and
+        /// -mark.js is the same rule, and tests\test-8518-ini-numbers.ps1
+        /// runs one set of lines through all of them. The line is the first
+        /// one outside a ; or # comment whose name is key, with A to Z in any
+        /// case, which is the line the Settings panel in the game rewrites. Its value is
+        /// a whole number, a minus sign and up to nine digits, with or
+        /// without a ; or # comment after it. A line that does not read that
+        /// way, or no line, gives the fallback. 0 and -1 are kept as written:
+        /// no key has either code, so a key set to one is not bound.
+        /// </summary>
+        internal static int IniNumber(string text, string key, int fallback)
         {
-            try
+            if (text == null) return fallback;
+            if (text.StartsWith("\uFEFF", StringComparison.Ordinal)) text = text.Substring(1);
+            foreach (string line in text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None))
             {
-                if (!File.Exists(file)) return null;
-                var rx = new Regex("^\\s*" + Regex.Escape(key) + "\\s*=\\s*(.*?)\\s*$", RegexOptions.IgnoreCase);
-                foreach (string line in File.ReadAllLines(file))
-                {
-                    string t = line.TrimStart();
-                    if (t.StartsWith(";") || t.StartsWith("#")) continue;
-                    Match m = rx.Match(line);
-                    if (m.Success) return m.Groups[1].Value;
-                }
+                string t = line.Trim(' ', '\t');
+                if (t.StartsWith(";", StringComparison.Ordinal) || t.StartsWith("#", StringComparison.Ordinal)) continue;
+                int at = t.IndexOf('=');
+                if (at < 0 || AsciiLower(t.Substring(0, at).TrimEnd(' ', '\t')) != AsciiLower(key)) continue;
+                Match m = NumberLine.Match(t.Substring(at + 1));
+                return m.Success ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : fallback;
             }
-            catch (Exception ex) { Swallow.Note("Keys.ReadIni", ex); }
-            return null;
+            return fallback;
+        }
+
+        // A to Z alone, as the game's readers do: OrdinalIgnoreCase would
+        // also take a dotless i for an I.
+        static string AsciiLower(string s)
+        {
+            char[] c = s.ToCharArray();
+            for (int i = 0; i < c.Length; i++) if (c[i] >= 'A' && c[i] <= 'Z') c[i] = (char)(c[i] + 32);
+            return new string(c);
+        }
+
+        static readonly Regex NumberLine = new Regex("^[ \\t]*(-?[0-9]{1,9})[ \\t]*(?:[;#][\\s\\S]*)?$", RegexOptions.CultureInvariant);
+
+        static string ReadText(string file)
+        {
+            try { return File.Exists(file) ? File.ReadAllText(file) : null; }
+            catch (Exception ex) { Swallow.Note("Keys.ReadText", ex); return null; }
         }
 
         static Binding Dx(string id, string key, int fallback)
         {
-            string raw = ReadIni(ThornIni, key);
-            return new Binding { Id = id, Key = key, Value = DikName(ParseCode(raw, fallback)) };
+            return new Binding { Id = id, Key = key, Value = DikName(IniNumber(ReadText(ThornIni), key, fallback)) };
         }
 
         /// <summary>
@@ -127,13 +155,6 @@ namespace Thornswood
             l.Add(Dx("journal", "JournalKey", 36));
             l.Add(Dx("ptt", "PushToTalk", 47));
             return l;
-        }
-
-        static int ParseCode(string raw, int fallback)
-        {
-            int n;
-            if (!string.IsNullOrEmpty(raw) && int.TryParse(raw.Trim(), out n)) return n;
-            return fallback;
         }
     }
 }

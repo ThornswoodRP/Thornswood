@@ -492,9 +492,32 @@
     };
   }
 
+  /*
+    A whole number out of Thornswood.ini, read the one way every reader of the
+    file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+    thornswood-emotes.js and thornswood-mark.js carry this function word for
+    word, IniNumber in launcher\app\Keys.cs is the same rule, and
+    tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+    The line is the first one outside a ; or # comment whose name is key, A to
+    Z in any case, which is the line the Settings panel rewrites (iniWith in
+    the front). Its value is a whole number, a minus sign and up to nine
+    digits, with or without a ; or # comment after it. A line that does not
+    read that way, or no line, gives the fallback. 0 and -1 are kept as
+    written: no key has either code, so a key set to one is not bound.
+  */
   function iniNumber(text, key, fallback) {
-    const m = text.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
-    return m ? (Number(m[1]) || fallback) : fallback;
+    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+    const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+    const name = low(String(key));
+    for (let n = 0; n < lines.length; n++) {
+      const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+      if (t[0] === ';' || t[0] === '#') { continue; }
+      const at = t.indexOf('=');
+      if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+      const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+      return m ? Number(m[1]) : fallback;
+    }
+    return fallback;
   }
 
   let ini = readText(INI);
@@ -515,13 +538,12 @@
     are drawn, from the Settings panel in the game (ChatFade and NeedsBars in
     Thornswood.ini, #3126). Both go to the page in window.THORNSWOOD, which is
     where the chat and the bars live, at load and again whenever the panel
-    changes one (chatSettingsToPage). Not iniNumber, because 0 is a real
-    answer here: it is the chat staying up for good, and iniNumber turns 0
-    into its fallback. Anything that is not one of the panel's choices is ten.
+    changes one (chatSettingsToPage). 0 is a real answer here: it is the
+    chat staying up for good, and iniNumber keeps it. Anything that is not
+    one of the panel's choices is ten.
   */
   function chatFadeOf(text) {
-    const m = text.match(/^\s*ChatFade\s*=\s*(\d+)\s*$/im);
-    const v = m ? Number(m[1]) : 10;
+    const v = iniNumber(text, 'ChatFade', 10);
     return CHAT_FADE_CHOICES.indexOf(v) >= 0 ? v : 10;
   }
   function needsBarsOf(text) { return !/^\s*NeedsBars\s*=\s*0\s*$/im.test(text); }
@@ -538,8 +560,7 @@
   */
   const TEXT_SIZE_CHOICES = [100, 115, 130, 150];
   function textSizeOf(text) {
-    const m = text.match(/^\s*TextSize\s*=\s*(\d+)\s*$/im);
-    const v = m ? Number(m[1]) : 100;
+    const v = iniNumber(text, 'TextSize', 100);
     return TEXT_SIZE_CHOICES.indexOf(v) >= 0 ? v : 100;
   }
   let TEXT_SIZE = textSizeOf(ini);

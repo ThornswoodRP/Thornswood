@@ -68,30 +68,45 @@ const T = (globalThis.Thornswood = globalThis.Thornswood || {});
 const INI = 'Data/SKSE/Plugins/Thornswood.ini';
 
 function readIni(path) {
-  const out = {};
   try {
-    const fs = require('fs');
-    const text = fs.readFileSync(path, 'utf8');
-    for (const line of text.split(/\r?\n/)) {
-      const t = line.trim();
-      if (!t || t[0] === ';' || t[0] === '#' || t[0] === '[') { continue; }
-      const at = t.indexOf('=');
-      if (at < 0) { continue; }
-      out[t.slice(0, at).trim().toLowerCase()] = t.slice(at + 1).trim();
-    }
+    return require('fs').readFileSync(path, 'utf8');
   } catch (e) {
     // no file, or unreadable. the defaults below stand.
+    return '';
   }
-  return out;
 }
 
 let ini = readIni(INI);
 
-function key(name, fallback) {
-  const raw = ini[name.toLowerCase()];
-  const n = raw === undefined ? NaN : parseInt(raw, 10);
-  return isNaN(n) ? fallback : n;
+/*
+  A whole number out of Thornswood.ini, read the one way every reader of the
+  file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+  thornswood-emotes.js and thornswood-mark.js carry this function word for
+  word, IniNumber in launcher\app\Keys.cs is the same rule, and
+  tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+  The line is the first one outside a ; or # comment whose name is key, A to
+  Z in any case, which is the line the Settings panel rewrites (iniWith in
+  the front). Its value is a whole number, a minus sign and up to nine
+  digits, with or without a ; or # comment after it. A line that does not
+  read that way, or no line, gives the fallback. 0 and -1 are kept as
+  written: no key has either code, so a key set to one is not bound.
+*/
+function iniNumber(text, key, fallback) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+  const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+  const name = low(String(key));
+  for (let n = 0; n < lines.length; n++) {
+    const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+    if (t[0] === ';' || t[0] === '#') { continue; }
+    const at = t.indexOf('=');
+    if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+    const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+    return m ? Number(m[1]) : fallback;
+  }
+  return fallback;
 }
+
+function key(name, fallback) { return iniNumber(ini, name, fallback); }
 
 let OPEN_KEY  = key('WheelKey', 34);   // G, the template's since 13 Sep
 let PAGE_KEY  = key('PageKey', 15);    // Tab, while the wheel is open
