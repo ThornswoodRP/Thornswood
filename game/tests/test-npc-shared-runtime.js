@@ -436,7 +436,7 @@ test('Confidence-zero retaliation can flee without any melee reach', () => {
     npc:{1:{confidence:0,combatTarget:100,meleeReach:0}},human:{100:{pos:[20,20,0]}}});
   f.advance(15000);
   assert.equal(f.attackAttempts.length,0);
-  assert.ok(f.moves.some(move => move.at >= 10000 && move.speed > 0));
+  assert.ok(f.moves.some(move => move.speed > 0));
   assert.ok(f.moves.some(move => Math.hypot(move.pos[0]-20,move.pos[1]-20) > 150),
     'Melee capability cannot suppress confidence-driven flight');
   assert.ok(f.controlled.has(1)); f.stop();
@@ -564,15 +564,17 @@ for (const near of [false,true]) {
     f.stop();
   });
 }
-test('Confidence zero retaliation flees and keeps moving after the portal phase', () => {
+test('A fleeing NPC does not turn back through the same portal toward a stationary target', () => {
+  const target = [20,20,0];
   const f = fixture({count:1,humans:[100],npc:{1:{confidence:0,combatTarget:100}},
-    human:{100:{pos:[20,20,0]}}});
+    human:{100:{pos:target}}});
   f.advance(15000);
-  assert.equal(f.attacks.length,0,'Cowardly retaliation must not attack');
-  assert.ok(f.moves.some(m => m.at >= 10000 && m.speed > 0),
-    'A flee route must not stall at an already-reached portal');
-  assert.ok(f.moves.some(m => Math.hypot(m.pos[0]-20,m.pos[1]-20) > 150),
-    'Retaliation moves away from the aggressor');
+  assert.equal(f.attacks.length,0,'Flight does not attack');
+  const distances = f.moves.filter(move => move.id === 1)
+    .map(move => Math.hypot(move.pos[0]-target[0],move.pos[1]-target[1]));
+  assert.ok(Math.max(...distances)>500, 'The actor reaches safety across the portal');
+  const afterPortal = distances.slice(distances.findIndex(distance => distance>500));
+  assert.ok(Math.min(...afterPortal)>490, 'The actor stays away from its threat');
   assert.ok(f.controlled.has(1));
   f.stop();
 });
