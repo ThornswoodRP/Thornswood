@@ -3036,6 +3036,13 @@ const YSGRAMOR_EXIT_CHAINS = ['10f995', 'dbdbd']
   .map(form => idOf(form + ':Skyrim.esm'));
 const FOLGUNTHUR_SHAFT_CONTROLS = ['85f8c', '85dd7', '85dd8', '85dd9'].map(form => idOf(form + ':Skyrim.esm'));
 const FOLGUNTHUR_BRIDGE_KEYHOLE = idOf('e6cd3:Skyrim.esm');
+// The two levers that turn the rotating doors beside the shaft (#8594).
+const FOLGUNTHUR_ROTATING_LEVERS = ['85d9f', '85da0'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+// Folgunthur's freestanding claw keyholes: two before the gates of poles in
+// the lower halls, three in the pillar room past the entrance (#8594).
+const FOLGUNTHUR_CLAW_GATES = ['ab7bd', 'ab7ec', 'ad647', 'ad650', 'ad653'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
+// The pillar room's two chains and its pull bar.
+const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
 // The lever in Geirmund's Hall that opens the hidden way out (#8607).
 const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
 
@@ -3055,7 +3062,7 @@ const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, GEIRMUND_EXIT_LEVER).filter(Boolean) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
