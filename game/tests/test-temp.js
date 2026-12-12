@@ -296,8 +296,8 @@ if (block) {
     /*
       #841: night must follow GameHour (what paints the sky), not
       Utility.getCurrentGameTime (GameDaysPassed). SkyMP TimeService writes
-      0x38 and never GameDaysPassed, so the old clock could disagree with
-      what is on screen.
+      0x38, the value that paints the sky; the game makes GameDaysPassed from
+      it and its own whole days (#4661).
     */
     yes('night reads GameHour 0x38 for what is on screen (#841)',
         /GlobalVariable\.from\(sp\.Game\.getFormEx\(0x38\)\)/.test(where) &&
