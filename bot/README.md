@@ -821,6 +821,11 @@ file: `bot\harness_bot.py`'s `whole()` reads a name from the module that has
 it, and a name a harness stands in for (`log`, `client`, a record's path) is
 put in every module that uses it. Harnesses that read the code itself read
 all of it, `harness_bot.source()`, `tests\bot-files.js` or `tests\BotFiles.ps1`.
+A harness that names no data folder (`THORNSWOOD_BOT_DATA`) gets one of its
+own from `whole()`, under the temp folder, so the bot's start never writes
+`roots.pem` into `bot\` in the checkout, where two harnesses at once used to
+replace the same file (#7924). Outside `bot\tests`, a harness loads the bot
+only through `whole()`; `bot\tests\test-7924-bot-data-own.py` holds both.
 
 ## Running the bot's tests
 
