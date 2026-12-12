@@ -124,4 +124,4 @@ e.advance(10000); e.fire('update');
 yes('F a second load starts the looks again', e.said.length === again + 1 && /^skills: 10 s after load/.test(e.said[again]));
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;

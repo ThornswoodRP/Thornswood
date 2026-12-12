@@ -4106,17 +4106,19 @@
   function vanillaSkillInfo(i) {
     try { return sp.ActorValueInfo.getActorValueInfoByID(VANILLA_SKILL_FIRST_ID + i); } catch (e) { return null; }
   }
+  // A value the game would not give is written as the error, in the line.
+  function vanillaSkillRead(fn) {
+    try { return fn(); } catch (e) { return '(' + e + ')'; }
+  }
   function vanillaSkillLine(pc, withExperience) {
     const parts = [];
     for (let i = 0; i < VANILLA_SKILLS.length; i++) {
       const avi = vanillaSkillInfo(i);
       if (!avi) { parts.push(VANILLA_SKILLS[i] + ' ?'); continue; }
-      let level = '?';
-      try { level = Math.round(Number(avi.getBaseValue(pc))); } catch (e) { }
+      const level = vanillaSkillRead(() => Math.round(Number(avi.getBaseValue(pc))));
       if (!withExperience) { parts.push(VANILLA_SKILLS[i] + ' ' + level); continue; }
-      let xp = '?', next = '?';
-      try { xp = Number(avi.getSkillExperience()).toFixed(1); } catch (e) { }
-      try { next = Number(avi.getExperienceForLevel(Number(level))).toFixed(1); } catch (e) { }
+      const xp = vanillaSkillRead(() => Number(avi.getSkillExperience()).toFixed(1));
+      const next = vanillaSkillRead(() => Number(avi.getExperienceForLevel(Number(level))).toFixed(1));
       parts.push(VANILLA_SKILLS[i] + ' ' + level + ' (' + xp + ' of ' + next + ')');
     }
     return parts.join(', ');
