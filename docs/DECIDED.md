@@ -180,6 +180,12 @@ link, and the old line goes.
 - **Records whose author does not allow us to hand them out are rebuilt as
   our own**, so places keep their look. 22 Oct 2026,
   [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6335266988).
+- **Thornswood-Last.esp goes out only as a recipe;** each machine builds
+  the plugin from the plugins it already has, so no other author's records
+  are handed out by us, and the rebuild above has nothing left to cover
+  there. 26 Oct 2026,
+  [#2791](https://github.com/EvilPatrick06/Thornswood/issues/2791#issuecomment-6429350941)
+  (#3721).
 - **Every file we ship from Nexus has its author and terms recorded;** any
   with no permission is rebuilt as ours. 22 Oct 2026,
   [#2793](https://github.com/EvilPatrick06/Thornswood/issues/2793#issuecomment-6335267215).
