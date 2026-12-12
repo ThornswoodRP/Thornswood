@@ -36,7 +36,16 @@
   3. A pair whose network lets no route through: their ICE fails, on both
      sides, again after its restart. Both people are told in words, in
      their chat, that they cannot hear each other, and nobody else is told
-     anything.
+     anything. The log says no relay is set, which on this service is so.
+
+  4. A pair whose network drops three times in a session, as a wifi change,
+     a VPN or sleep drops it (#4783). Each time ICE fails, restarts and
+     connects again, and nobody gives up. Before, a connection had one
+     restart for its life, so the second drop left the pair silent.
+
+  5. A pair with no route, on a service that hands out a TURN relay. Both
+     are told, and the log says not even the relay reaches them, where it
+     used to say a relay was needed whether one was set or not (#4783).
 
   VOICE_SERVER, VOICE_OVERLAY and VOICE_CHAT point it at other copies,
   which is how it is shown to fail on the code before #4639. RUNS sets how
@@ -124,14 +133,18 @@ function listening(srv, port) {
   });
 }
 let PORT = 0, BASE = '', srv = null;
-async function start() {
+const services = [];
+/* A copy of the service; extra is more of its environment. Pages made from
+   then on talk to it. */
+async function start(extra) {
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
       THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1',
       THORNSWOOD_SITE: '', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'), THORNSWOOD_CHAT_RANGE: '',
-    }),
+    }, extra || {}),
   });
+  services.push(srv);
   srv.stdout.on('data', () => { });
   srv.stderr.on('data', () => { });
   PORT = await listening(srv, 0);
@@ -631,7 +644,64 @@ async function partThree() {
   yes('and Vilkas is told the same about Ulfric (' + JSON.stringify(toldB()) + ')', toldB().length === 1);
   yes('in plain words, not a code', toldA().concat(toldB()).every((l) => /hear/i.test(l) && !/\b(ice|turn|stun|peer|webrtc)\b/i.test(l)));
   yes('Ysolda, who hears both, is told nothing', !C.shown.some((l) => /hear/i.test(l)));
+  const logA = A.said.filter((l) => /^thornswood-voice: .*failed again after its restart/.test(l));
+  yes('and the log says no relay is set, which is so (' + JSON.stringify(logA) + ')',
+      logA.length === 1 && /none is set/.test(logA[0]));
   room.forEach(closePage);
+}
+
+/* The network under a connected pair goes, as a wifi change or sleep takes
+   it: ICE on both sides goes disconnected, then failed. */
+function dropNetwork(P, Q) {
+  const l = link(P, Q);
+  if (!l) return false;
+  [l.a, l.b].forEach((pc) => { pc.ice('disconnected'); pc.ice('failed'); });
+  return true;
+}
+
+// ----------------------------------------------------------------- part 4 --
+async function partFour() {
+  console.log('\n4. a pair whose network drops, and drops again later:');
+  const A = gamePage('Ralof', 4001);
+  const B = gamePage('Hadvar', 4002);
+  const both = [A, B];
+  await seat(both.map((g) => g.pid));
+  both.forEach((g) => g.configure(false));
+  await until(() => both.every((g) => g.peer() > 0), 10000);
+  both.forEach((g) => g.open());
+  yes('they connect and hear each other', await until(() => hears(A, B) && hears(B, A), 10000));
+  for (const n of [1, 2, 3]) {
+    yes('the network drops (' + n + ')', dropNetwork(A, B));
+    yes('  and they hear each other again after it', await until(() => hears(A, B) && hears(B, A), 10000));
+  }
+  yes('nobody is told they cannot hear each other', !A.shown.concat(B.shown).some((l) => /hear/i.test(l)));
+  yes('and nobody gave up', !A.said.concat(B.said).some((l) => /failed again after its restart/.test(l)));
+  both.forEach(closePage);
+}
+
+// ----------------------------------------------------------------- part 5 --
+async function partFive() {
+  console.log('\n5. a pair with no route, on a service that hands out a TURN relay:');
+  await start({ THORNSWOOD_TURN_URL: 'turn:127.0.0.1:3478', THORNSWOOD_TURN_USER: 'test', THORNSWOOD_TURN_PASS: 'test' });
+  seatFeed && clearInterval(seatFeed);
+  seatFeed = null;
+  const A = gamePage('Ulfric', 5001);
+  const B = gamePage('Vilkas', 5002);
+  const both = [A, B];
+  blocked.add(pairKey(A.pid, B.pid));
+  await seat(both.map((g) => g.pid));
+  both.forEach((g) => g.configure(false));
+  await until(() => both.every((g) => g.peer() > 0), 10000);
+  yes('the page is handed the relay', await until(() => A.said.some((l) => /relay yes/.test(l)), 5000));
+  both.forEach((g) => g.open());
+  const toldA = () => A.shown.filter((l) => l.indexOf('Vilkas') >= 0 && /hear/.test(l));
+  const toldB = () => B.shown.filter((l) => l.indexOf('Ulfric') >= 0 && /hear/.test(l));
+  await until(() => toldA().length > 0 && toldB().length > 0, 10000);
+  yes('both are told they cannot hear each other', toldA().length === 1 && toldB().length === 1);
+  const logA = A.said.filter((l) => /^thornswood-voice: .*failed again after its restart/.test(l));
+  yes('and the log says not even the relay reaches them, not that one is needed (' + JSON.stringify(logA) + ')',
+      logA.length === 1 && /Not even the TURN relay/.test(logA[0]) && !/needs a TURN relay/.test(logA[0]));
+  both.forEach(closePage);
 }
 
 (async () => {
@@ -639,6 +709,8 @@ async function partThree() {
   await partOne();
   await partTwo();
   await partThree();
+  await partFour();
+  await partFive();
 })().catch((e) => {
   fail++;
   console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
@@ -648,6 +720,8 @@ async function partThree() {
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   const rm = () => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { } };
   process.exitCode = fail ? 1 : 0;
-  if (srv && srv.exitCode === null) { srv.once('exit', rm); srv.kill(); }
-  else { rm(); }
+  const running = services.filter((s) => s.exitCode === null);
+  let left = running.length;
+  if (!left) { rm(); return; }
+  running.forEach((s) => { s.once('exit', () => { if (--left === 0) rm(); }); s.kill(); });
 });
