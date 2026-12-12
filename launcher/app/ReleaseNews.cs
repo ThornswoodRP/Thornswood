@@ -89,7 +89,11 @@ namespace Thornswood
             lock (newsLock)
             {
                 if (newsChannel != channel) { newsHeld = null; newsAsked = DateTime.MinValue; newsChannel = channel; }
+#if THORNSWOOD_SMOKE
+                ask = DateTime.UtcNow - newsAsked >= NewsEvery / 1800;
+#else
                 ask = DateTime.UtcNow - newsAsked >= NewsEvery;
+#endif
                 // Set before the read, so a read that fails is not asked again
                 // on every check until NewsEvery has gone by.
                 if (ask) newsAsked = DateTime.UtcNow;

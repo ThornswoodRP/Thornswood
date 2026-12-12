@@ -30,6 +30,7 @@ namespace Thornswood
         /// <summary>HttpWebRequest's ReadWriteTimeout when nothing set it.</summary>
         public const int DefaultReadMs = 300000;
 
+#if !THORNSWOOD_SMOKE
         // No MaxConnectionsPerServer, on purpose (#4518). The .NET Framework
         // kept two connections to a host, a request waited for a free one
         // inside its own timeout, and in October a character's check-in ran
@@ -43,6 +44,46 @@ namespace Thornswood
             Timeout = Timeout.InfiniteTimeSpan
         };
 
+#endif
+
+#if THORNSWOOD_SMOKE
+        // Compiled only into the scratch executable built by the start check.
+        // Answer at the transport boundary so normal endpoint selection still
+        // runs, but the test cannot fall through to the real feed.
+        static readonly string SmokeFeedDir = Environment.GetEnvironmentVariable("THORNSWOOD_SMOKE_FEED_DIR");
+        static readonly object smokeFeedLog = new object();
+
+        static HttpResponseMessage SmokeAnswer(HttpRequestMessage request)
+        {
+            Uri uri = request.RequestUri;
+            string path = uri.AbsolutePath;
+            bool api = uri.Host == "api.github.com";
+            bool feed = path == "/feed" || path == "/feed-dev" ||
+                path.StartsWith("/feed/", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith("/feed-dev/", StringComparison.OrdinalIgnoreCase);
+            string fixture = null;
+            if (api && request.Method == HttpMethod.Get && path.StartsWith("/repos/", StringComparison.Ordinal))
+            {
+                if (path.EndsWith("/deployments", StringComparison.Ordinal)) fixture = "deployments";
+                if (path.EndsWith("/releases", StringComparison.Ordinal)) fixture = "releases";
+            }
+            if (fixture != null)
+            {
+                byte[] bytes = File.ReadAllBytes(Path.Combine(SmokeFeedDir, fixture + ".json"));
+                SmokeNote("fixture " + (Thread.CurrentThread.Name == "launcher update poll" ? "poll" : "startup") + " " + fixture);
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
+            }
+            if (api || feed) SmokeNote("refused " + request.Method + " " + uri.Host + path);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable);
+        }
+
+        static void SmokeNote(string line)
+        {
+            lock (smokeFeedLog) File.AppendAllText(Path.Combine(SmokeFeedDir, "requests.log"), line + Environment.NewLine);
+        }
+
+#endif
+
         /// <summary>
         /// Sends the request and hands back the answer once its status line
         /// and headers are in, whatever the status. Throws TimeoutException
@@ -51,6 +92,9 @@ namespace Thornswood
         /// </summary>
         public static HttpResponseMessage Send(HttpRequestMessage request, int waitMs)
         {
+#if THORNSWOOD_SMOKE
+            return SmokeAnswer(request);
+#else
             using (var wait = new CancellationTokenSource(waitMs))
             {
                 try { return Client.Send(request, HttpCompletionOption.ResponseHeadersRead, wait.Token); }
@@ -59,6 +103,7 @@ namespace Thornswood
                     throw new TimeoutException("The server did not answer within " + waitMs + " ms.", ex);
                 }
             }
+#endif
         }
 
         /// <summary>
