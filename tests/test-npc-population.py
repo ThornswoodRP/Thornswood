@@ -86,6 +86,32 @@ class KilkreathPopulationTests(unittest.TestCase):
         rows += [wild(0x1071a4, 0x92c4, "fox")]
         return rows
 
+    def test_a_hunted_actor_keeps_its_place_in_a_shared_cap(self):
+        # Whiterun Sewers on 12 Dec: eight places shared between its rooms,
+        # and a Novice hunt names the second mudcrab of a room that got one.
+        # Without it the hunt cannot start and every Dev release stopped.
+        def crab(ref, cell):
+            return {"ref": desc(ref), "cell": desc(cell), "world": None, "keep": True,
+                    "habitat": "sewer", "role": "animal", "species": "mudcrab",
+                    "location": desc(0x460a6), "tier": 1, "pos": [0.0, 0.0, 0.0]}
+        def build():
+            rows = [crab(ref, 0x3678a) for ref in (0x3e2b5, 0x3e2b6)]
+            rows += [crab(0x40000 + n, 0x37000 + n % 4) for n in range(12)]
+            return rows
+        hunted = frozenset({desc(0x3e2b6)})
+        plain = build()
+        self.population.assign_caps(plain)
+        self.assertNotIn(desc(0x3e2b6), {r["ref"] for r in plain if r["keep"]})
+        for rows in (build(), list(reversed(build()))):
+            self.population.assign_caps(rows, hunted)
+            kept = {r["ref"] for r in rows if r["keep"]}
+            self.assertEqual(len(kept), 8)
+            # Its room still gets the one place its size earns, and the
+            # hunted mudcrab takes it; every room keeps somebody.
+            self.assertIn(desc(0x3e2b6), kept)
+            self.assertNotIn(desc(0x3e2b5), kept)
+            self.assertEqual(len({r["cell"] for r in rows if r["keep"]}), 5)
+
     def test_every_room_shares_the_tier_cap(self):
         for rows in (self.rows(), list(reversed(self.rows()))):
             self.population.assign_caps(rows)

@@ -126,6 +126,12 @@ body. Any other dead body rarely carries anything good. See [Dungeon loot](dunge
 Some places have more enemies and stronger ones. Ordinary routes and
 beginner places remain usable; higher tiers are a choice, not the whole map.
 
+A dungeon's population cap is shared between its rooms: each room keeps
+one, and the rest go to the rooms by how many each holds. Two kinds of
+place are kept before the rest: the early encounters, and every creature
+or enemy a guild hunt names. A hunt cannot start without each of its
+targets.
+
 Bandit camps share one bandit-camp baseline. Giant camps share one
 giant-camp baseline. A giant camp can be harder than a bandit camp, but
 neither kind has a ladder of tiers between its camps. Road ambushes have

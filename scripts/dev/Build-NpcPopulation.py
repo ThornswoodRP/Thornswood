@@ -487,10 +487,19 @@ def cap_bucket(row):
     return None, None
 
 
-def assign_caps(rows):
+def assign_caps(rows, hunted=frozenset()):
+    """Cuts each shared cap's rows down to the cap. Reserved places are
+    kept first: the early encounters, and every actor a published guild hunt
+    names (hunted, published_target_kinds), since the hunt cannot start
+    without each of its targets in the kept cast. Sharing a dungeon's cap
+    between its rooms (#8628) cut a mudcrab in Whiterun's and in Solitude's
+    sewers that a Novice hunt needs, and every Dev release stopped at the
+    content checks (12 Dec 2026)."""
     counts = collections.Counter()
     def early(row):
         return (row.get('location'), row.get('cell'), row['ref']) in EARLY_ENCOUNTER
+    def reserved(row):
+        return early(row) or row['ref'] in hunted
     for row in rows:
         place = row.get('location') or row.get('cell')
         if row['keep'] and place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
@@ -514,17 +523,19 @@ def assign_caps(rows):
     for key, by_cell in rooms.items():
         cells = sorted(by_cell)
         for cell in cells:
-            by_cell[cell].sort(key=lambda r: (not early(r), r['ref']))
+            by_cell[cell].sort(key=lambda r: (not reserved(r), r['ref']))
         cap = caps[key]
+        # A room keeps every reserved place it holds, and at least one.
+        need = {c: sum(1 for r in by_cell[c] if reserved(r)) for c in cells}
         if len(cells) >= cap:
             # More rooms than places: the rooms that hold a reserved place,
             # then the rest by their first inhabitant's reference.
-            order = sorted(cells, key=lambda c: (not early(by_cell[c][0]), by_cell[c][0]['ref']))
-            share = {c: 1 if c in order[:cap] else 0 for c in cells}
+            order = sorted(cells, key=lambda c: (not reserved(by_cell[c][0]), by_cell[c][0]['ref']))
+            share = {c: max(need[c], 1 if c in order[:cap] else 0) for c in cells}
         else:
-            share = {c: 1 for c in cells}
-            spare = cap - len(cells)
-            rest = {c: len(by_cell[c]) - 1 for c in cells}
+            share = {c: max(need[c], 1) for c in cells}
+            spare = max(0, cap - sum(share.values()))
+            rest = {c: len(by_cell[c]) - share[c] for c in cells}
             total = sum(rest.values())
             if total:
                 exact = {c: spare * rest[c] / total for c in cells}
@@ -540,7 +551,7 @@ def assign_caps(rows):
         for cell in cells:
             chosen.update(id(r) for r in by_cell[cell][:share[cell]])
     def priority(row):
-        return id(row) not in chosen, not early(row), row['ref']
+        return not reserved(row), id(row) not in chosen, row['ref']
     # Source identity order makes selection reproducible within each priority.
     for row in sorted(rows, key=priority):
         if not row['keep']:
@@ -762,7 +773,7 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
         r['leash'] = 512 if r['habitat'] in {'city', 'farm'} else 2048 if 'camp' in r['habitat'] else 1536
     # Before the caps, so a place nobody reaches takes no share of them.
     cut_unreachable(context, rows)
-    assign_caps(rows)
+    assign_caps(rows, frozenset(targets))
     grouped = collections.defaultdict(list)
     for row in rows:
         if row['keep']:
