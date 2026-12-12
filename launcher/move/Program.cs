@@ -193,11 +193,15 @@ namespace Thornswood
         {
             int me = Process.GetCurrentProcess().Id;
             string bat = Path.Combine(Path.GetTempPath(), "thornswood-move-" + me + ".cmd");
+            // Delayed expansion off whatever the PC sets (#6324), the file
+            // read as UTF-8, and the folder written so cmd reads it back
+            // exactly (#4683): launcher\app\CmdFile.cs says why. This is
+            // rmdir /s /q, and a path cmd read differently is another folder.
             File.WriteAllText(bat,
-                "@echo off\r\nchcp 65001 >nul\r\n:wait\r\n" +
+                CmdFile.Head + ":wait\r\n" +
                 "tasklist /fi \"PID eq " + me + "\" | find \"" + me + "\" >nul 2>&1\r\n" +
                 "if not errorlevel 1 ( ping 127.0.0.1 -n 2 >nul & goto wait )\r\n" +
-                "rmdir /s /q \"" + launcherDir + "\"\r\n" +
+                "rmdir /s /q \"" + CmdFile.Literal(launcherDir) + "\"\r\n" +
                 "del \"%~f0\"\r\n", new UTF8Encoding(false));
             // Started in the temp folder: a cmd whose current folder is the
             // one it removes leaves that folder behind.

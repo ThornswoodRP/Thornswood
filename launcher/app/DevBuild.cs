@@ -122,12 +122,11 @@ namespace Thornswood
             string root = Paths.Root;
             string bat = Path.Combine(Path.GetTempPath(), "thornswood-dev-remove.cmd");
             var sb = new StringBuilder();
-            sb.Append("@echo off\r\n");
-            // cmd reads a .cmd file in the console's OEM code page, not the
-            // UTF-8 this is written in, so a path with any character outside
-            // ASCII would reach rmdir and del as different bytes and the dev
-            // build would still be sitting there afterwards.
-            sb.Append("chcp 65001 >nul\r\n");
+            // Delayed expansion off whatever the PC sets (#6324) and the file
+            // read as UTF-8: CmdFile.Head says why. Every path goes in through
+            // CmdFile.Literal (#4683): this is rmdir /s /q, and a path cmd
+            // read differently is another folder.
+            sb.Append(CmdFile.Head);
             // Until this launcher has really gone, not for a guessed three
             // seconds: while it runs it holds files in the folder (the menu
             // theme in Profile\Music among them), and an rmdir that comes
@@ -137,11 +136,11 @@ namespace Thornswood
             sb.Append(":wait\r\n");
             sb.Append("tasklist /fi \"PID eq " + pid + "\" | find \"" + pid + "\" >nul 2>&1\r\n");
             sb.Append("if not errorlevel 1 ( timeout /t 1 /nobreak >nul & goto wait )\r\n");
-            sb.Append("rmdir /s /q \"" + root + "\"\r\n");
+            sb.Append("rmdir /s /q \"" + CmdFile.Literal(root) + "\"\r\n");
             // Found now, while this exe is still here to match against: every
             // shortcut that runs it, the pinned taskbar copy among them (#3205).
             foreach (string lnk in Icons.ShortcutsTo(Icons.Exe))
-                sb.Append("del /q \"" + lnk + "\" 2>nul\r\n");
+                sb.Append("del /q \"" + CmdFile.Literal(lnk) + "\" 2>nul\r\n");
             sb.Append("del \"%~f0\"\r\n");
             File.WriteAllText(bat, sb.ToString());
             var psi = new ProcessStartInfo(bat);
