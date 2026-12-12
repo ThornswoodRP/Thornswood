@@ -545,7 +545,23 @@ try {
     $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))
     Yes 'merge-release.yml runs on main for the game, the launcher, the records and the bot pass' ($wf -match "(?m)^\s+branches: \[main\]\s*$" -and
         $wf -match "(?m)^\s+- 'game/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'launcher/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'records/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'scripts/bot/Bot-Pass\.js'\s*$")
-    Yes 'a change to the recipe table builder triggers a release' ($wf -match "(?m)^\s+- 'scripts/dev/Build-RecipeTable\.ps1'\s*$")
+    . (Join-Path $Repo 'scripts/mods/ContentPaths.ps1')
+    $content = Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py'
+    $push = [regex]::Match($wf, '(?ms)^  push:\s*\r?\n(?<body>.*?)(?=^  \w+:|\z)').Groups['body'].Value
+    $pushPaths = @([regex]::Matches($push, "(?m)^      - '([^']+)'\r?$") | ForEach-Object { $_.Groups[1].Value })
+    $unwatched = @(foreach ($path in $content.Paths) {
+        $watched = $false
+        foreach ($pattern in $pushPaths) {
+            $prefix = $pattern.TrimStart('!')
+            $recursive = $prefix.EndsWith('/**', [StringComparison]::Ordinal)
+            if ($recursive) { $prefix = $prefix.Substring(0, $prefix.Length - 3) }
+            if ($path -ceq $prefix -or ($recursive -and $path.StartsWith($prefix + '/', [StringComparison]::Ordinal))) {
+                $watched = -not $pattern.StartsWith('!')
+            }
+        }
+        if (-not $watched) { $path }
+    })
+    Yes ('every content build input triggers a release' + $(if ($unwatched) { ' (missing ' + ($unwatched -join ', ') + ')' })) (-not $unwatched)
     $self = @('Build-GameFiles.ps1', 'Build-SetupFiles.ps1', 'Source-Notice.ps1', 'MergeRelease.ps1', 'New-SignedManifest.ps1', 'Build-Launcher.ps1', 'Go.ps1', 'Build-Front.ps1') | Where-Object { $wf -notmatch ("(?m)^\s+- 'scripts/release/" + [regex]::Escape($_) + "'\s*$") }
     Yes ('  and for the scripts it runs that decide what is built' + $(if ($self) { ': not ' + ($self -join ', ') } else { '' })) (-not $self)
     Yes '  and for a new step after a deploy, carried as the part after with the gate''s verbs (#5186)' ($wf -match "(?m)^\s+- 'deploy/after/\*\.json'\s*$" -and
