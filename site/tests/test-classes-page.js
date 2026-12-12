@@ -511,4 +511,15 @@ yes('the page says what happens with no tool, whichever way the gate answers',
 yes('the page gives a tool the uses the gamemode does (' + (usesMatch ? usesMatch[1] : '?') + ')',
     !!usesMatch && (usesMatch[1] === '100' ? /a hundred uses/i.test(text) : text.indexOf(usesMatch[1] + ' uses') >= 0));
 
+
+// Issue #6155. A piece is mended only by the trade that makes it, at the bench
+// it is made at (#6154, docs/systems/durability.md "Using a kit"). The page
+// says so in that page's own words, from its first sentence of the rule to
+// the one that says what happens anywhere else.
+const durability = flat(read(path.join('docs', 'systems', 'durability.md')));
+const mendRule = /A piece is mended by the profession that makes it, at the bench it is made at:[^\n]*?nothing is used\./.exec(durability);
+yes('docs/systems/durability.md says who mends a piece and where', mendRule !== null);
+yes('the page says it in the same words: the trade that makes a piece mends it, at its bench (#6155)',
+    mendRule !== null && text.indexOf(mendRule[0]) >= 0);
+
 done();
