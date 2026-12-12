@@ -96,13 +96,14 @@ for (const [needle, name] of staffDoors) {
   const door = at < 0 ? '' : SERVER.slice(at, at + 400);
   yes(name + ' is there and goes through galleryStaff, the one staff gate',
       at > 0 &&
-      /const gs = await galleryStaff\(url, w\);\s*\n\s*if \(!gs\.ok\) return sendJson\(res, gs\.code, gs\.body\);/.test(door));
+      /const gs = await galleryStaff\(req, url, w\);\s*\n\s*if \(!gs\.ok\) return sendJson\(res, gs\.code, gs\.body\);/.test(door));
 }
-const gate = body(SERVER, 'async function galleryStaff(url, w)');
+const gate = body(SERVER, 'async function galleryStaff(req, url, w)');
 yes('the gate is there', gate.length > 0);
 yes('it takes the hub cookie who(req) reads', /if \(w\.dev\) return \{ ok: true/.test(gate));
-yes('and a launcher ticket out of the query, the way the report door reads one',
-    /readTicket\(url\.searchParams\.get\('ticket'\)\)/.test(gate));
+yes('and a launcher ticket through ticketFrom, the way the report door reads one (#7023)',
+    /const t = ticketFrom\(req, url\);/.test(gate) &&
+    /function ticketFrom\(req, url\) \{\s*\n\s*const h = ticketHeader\(req\);\s*\n\s*return readTicket\(h !== null \? h : url\.searchParams\.get\('ticket'\)\);/.test(SERVER));
 yes('a ticket has to be staff: st.dev, not the st.play the report door asks',
     /if \(!st\.dev\) return \{ ok: false, code: 403/.test(gate) && !/st\.play/.test(gate));
 yes('it re-asks Discord rather than trusting the ticket on its own, inside Play\'s deadline',
