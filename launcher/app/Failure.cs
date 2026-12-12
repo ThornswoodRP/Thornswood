@@ -1,10 +1,13 @@
 using System;
 using System.ComponentModel;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Net.WebSockets;
+#if !NETFRAMEWORK
 using System.Text.Json;
+#endif
 
 namespace Thornswood
 {
@@ -28,6 +31,13 @@ namespace Thornswood
     /// next. Say is the reason and the next step. Both write the exception to
     /// launcher.log, so a caller never notes it a second time.
     /// launcher/tests/test-4633-plain-failures.ps1 holds every catch to this.
+    ///
+    /// The move program (launcher/move, #8399) compiles this same file, so
+    /// the old launcher's last step says a failure in these words too. It is
+    /// .NET Framework 4.8 with nothing beside its exe, which has no
+    /// System.Text.Json: it reads no JSON with it, so a JsonException cannot
+    /// reach it, and that one kind is left out of its build. Its own Swallow
+    /// writes to the same Profile\launcher.log.
     /// </summary>
     static class Failure
     {
@@ -114,10 +124,14 @@ namespace Thornswood
 
         // The exception that says what really happened: not the wrapper a
         // task or a list of tasks puts round it.
+        // WebClient (the move program's download) puts a WebException with
+        // no status round anything that is not the network's, such as the
+        // file it writes being refused: the inner one says what happened.
         static Exception Inner(Exception ex)
         {
             while (ex != null && ex.InnerException != null &&
-                   (ex is AggregateException || ex is System.Reflection.TargetInvocationException || ex is TypeInitializationException))
+                   (ex is AggregateException || ex is System.Reflection.TargetInvocationException || ex is TypeInitializationException ||
+                    (ex is WebException && ((WebException)ex).Status == WebExceptionStatus.UnknownError)))
                 ex = ex.InnerException;
             return ex;
         }
@@ -144,10 +158,13 @@ namespace Thornswood
             if (ex is PathTooLongException) return Kind.TooLong;
             if (ex is FileNotFoundException || ex is DirectoryNotFoundException || ex is DriveNotFoundException ||
                 h == FileNotFound || h == PathNotFound || h == BadNetPath) return Kind.Missing;
-            if (ex is HttpRequestException || ex is SocketException || ex is WebSocketException ||
+            if (ex is HttpRequestException || ex is SocketException || ex is WebSocketException || ex is WebException ||
                 ex is TimeoutException || ex is OperationCanceledException) return Kind.Offline;
             if (ex is Win32Exception) return Kind.NotStarted;
-            if (ex is InvalidDataException || ex is FormatException || ex is JsonException || ex is EndOfStreamException) return Kind.Unreadable;
+            if (ex is InvalidDataException || ex is FormatException || ex is EndOfStreamException) return Kind.Unreadable;
+#if !NETFRAMEWORK
+            if (ex is JsonException) return Kind.Unreadable;
+#endif
             return Kind.Other;
         }
 

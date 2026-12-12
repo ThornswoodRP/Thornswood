@@ -1,10 +1,11 @@
 <#
   #4633: a caught exception never reaches a person in Windows' own words.
 
-  1. Every catch in launcher/app hands its exception to Failure, the one
-     place that turns it into what a person reads: no catch puts its
-     exception's Message into a line, a box or a string it returns. Read
-     from the source on any machine.
+  1. Every catch in launcher/app, and in launcher/move, the old launcher's
+     last step, which compiles Failure.cs in (#8399), hands its exception to
+     Failure, the one place that turns it into what a person reads: no catch
+     puts its exception's Message into a line, a box or a string it returns.
+     Read from the source on any machine.
   2. Failure, compiled with a stand-in Swallow, given the exceptions Windows
      really throws for a file in use, access denied and a path or file not
      there: the sentence names the file and says what to do next, never
@@ -35,8 +36,11 @@ $waits = @{ 'Signature.cs' = '#6168' }
 foreach ($w in $waits.Keys) { Write-Host ('NOTE ' + $w + ' still shows a Message; waits on ' + $waits[$w]) }
 $readers += @($waits.Keys)
 $shown = New-Object System.Collections.Generic.List[string]
-foreach ($f in Get-ChildItem -LiteralPath $app -Filter '*.cs' -File) {
-    if ($readers -contains $f.Name) { continue }
+$scanned = @(Get-ChildItem -LiteralPath $app -Filter '*.cs' -File | Where-Object { $readers -notcontains $_.Name })
+# The move program's own Swallow.cs is its log writer, as launcher/app's is.
+$scanned += @(Get-ChildItem -LiteralPath (Join-Path $root 'launcher/move') -Filter '*.cs' -File | Where-Object { $_.Name -ne 'Swallow.cs' })
+Yes ('launcher/move is read too (' + @($scanned | Where-Object { $_.DirectoryName -like '*move' }).Count + ' files)') (@($scanned | Where-Object { $_.Name -eq 'Program.cs' }).Count -eq 1)
+foreach ($f in $scanned) {
     $text = [IO.File]::ReadAllText($f.FullName)
     $names = @([regex]::Matches($text, 'catch\s*\(\s*[\w.]+\s+(\w+)\s*\)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
     if ($names.Count -eq 0) { continue }
@@ -44,12 +48,12 @@ foreach ($f in Get-ChildItem -LiteralPath $app -Filter '*.cs' -File) {
     $n = 0
     foreach ($line in $text -split "`n") {
         $n++
-        if ($line -match $pattern) { $shown.Add($f.Name + ':' + $n + ': ' + $line.Trim()) }
+        if ($line -match $pattern) { $shown.Add((Split-Path $f.DirectoryName -Leaf) + '/' + $f.Name + ':' + $n + ': ' + $line.Trim()) }
     }
 }
 foreach ($s in ($shown | Select-Object -First 40)) { Write-Host ('      ' + $s) }
 if ($shown.Count -gt 40) { Write-Host ('      and ' + ($shown.Count - 40) + ' more') }
-Yes ('no catch in launcher/app shows its exception''s Message (' + $shown.Count + ' do)') ($shown.Count -eq 0)
+Yes ('no catch in launcher/app or launcher/move shows its exception''s Message (' + $shown.Count + ' do)') ($shown.Count -eq 0)
 
 # ---- 2. what Failure says for what Windows throws -----------------------------
 $failure = Join-Path $app 'Failure.cs'
