@@ -307,20 +307,22 @@ yes('A5 a cut Whiterun guard is among them' + (guard ? ' (' + guard.ref + ')' : 
 const qrecs = Object.keys(recs).filter((k) => k.startsWith('QUST:')).map((k) => recs[k]);
 const stopped = manifest.quests.stopped, kept = manifest.quests.kept, modStopped = manifest.quests.modStopped;
 const propped = manifest.questScriptProperties || [];
-yesR('Q1 every quest in the plugin is one the manifest stops (' + (qrecs.length - propped.length) + '), or one whose ' +
-    'script properties the policy sets (' + propped.length + ', game/tests/test-3101-unbound-start-gear.js)',
-    () => qrecs.length === stopped.length + modStopped.length + propped.length &&
-    stopped.concat(modStopped, propped).every((q) => recs['QUST:' + fidOf(q.quest)]));
-const proppedFids = new Set(propped.map((q) => fidOf(q.quest)));
+const werewolfQuest = 'e46:Skyrim.esm';
+const stoppedQuests = stopped.concat(modStopped);
+const contentQuests = stoppedQuests.concat(propped).map((q) => q.quest).concat(werewolfQuest);
+yesR('Q1 the plugin overrides only stopped quests, quest script properties, and the werewolf voice quest',
+    () => qrecs.length === contentQuests.length &&
+    contentQuests.every((quest) => recs['QUST:' + fidOf(quest)]));
+const stoppedFids = new Set(stoppedQuests.map((q) => fidOf(q.quest)));
 let qbad = [];
-for (const r of qrecs.filter((x) => !proppedFids.has(x.fid))) {
+for (const r of qrecs.filter((x) => stoppedFids.has(x.fid))) {
   const t = r.subs.map((s) => s.t);
   const dnam = r.subs.find((s) => s.t === 'DNAM').b;
   const n = t.indexOf('NEXT');
   if ((dnam.readUInt16LE(0) & 1) || n < 0 || t.lastIndexOf('NEXT') !== n || !r.subs[n + 1] ||
       r.subs[n + 1].t !== 'CTDA' || !r.subs[n + 1].b.equals(NEVER_TRUE)) { qbad.push(r.fid.toString(16)); }
 }
-yesR('Q2 none starts with the game, and the first Story Manager condition of each is never true' +
+yesR('Q2 stopped quests never start with the game and their first Story Manager condition is never true' +
     (qbad.length ? ' (not: ' + qbad.slice(0, 5).join(', ') + ')' : ''), () => qbad.length === 0);
 yes('Q3 the vanilla list holds only vanilla quests', stopped.every((q) => VANILLA.indexOf(q.quest.split(':')[1].toLowerCase()) >= 0));
 const modPolicy = (policy.modQuestsStopped || []).map((q) => q.quest + ' ' + q.edid);
@@ -334,6 +336,11 @@ yes('Q3c Patrick\'s 12 Oct answers: barter, carriages, followers, courier and th
     decided.every((d) => stopped.some((q) => q.quest === d)));
 yes('Q3d ...and the creature voices are the only quests kept',
     kept.length > 0 && kept.every((q) => q.edid.startsWith('CreatureDialogue')));
+yesR('Q3e the werewolf quest keeps its voice fields without vanilla perk stages', () => {
+  const voice = recs['QUST:' + fidOf(werewolfQuest)];
+  return kept.some((q) => q.quest === werewolfQuest) && voice &&
+    voice.subs.map((subrecord) => subrecord.t).join(',') === 'EDID,FULL,DNAM,CTDA,NEXT,ANAM';
+});
 const keptNames = policy.questsKept.map((q) => q.quest);
 yes('Q4 every quest the policy keeps is kept (' + keptNames.length + ' by name)',
     keptNames.every((k) => kept.some((q) => q.quest === k)));

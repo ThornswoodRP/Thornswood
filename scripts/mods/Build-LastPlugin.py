@@ -69,6 +69,8 @@ WHAT IT PUTS IN THE PLUGIN
      is put first among its Story Manager conditions, as an AND, so no Story
      Manager event can start it. Everything else on the quest is the winning
      record's own. The gate, door and arrival talk is in these quests.
+     Creature voices stay. The werewolf voice quest drops only Dawnguard's
+     perk stages and their script (#8825).
 
   3. The mod quests the policy names (modQuestsStopped) are stopped the same
      way: the collection's mods' own gate, door and arrival talk (Patrick,
@@ -383,6 +385,8 @@ import own_plugins  # noqa: E402  (where each plugin of the load order is read f
 PLUGIN = 'Thornswood-Last.esp'
 CONTENT = 'Thornswood-Content.esp'
 VANILLA = ('skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm')
+WEREWOLF_VOICE_QUEST = ('skyrim.esm', 0x000E46)
+WEREWOLF_PERK_SCRIPT = b'DLC1_QF_CreatureDialogueWerew_00000E46'
 DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
@@ -3089,6 +3093,14 @@ def build(data_dir, tables_dir=None):
             pairs = stop_quest(pairs, what)
             out['qust'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(pairs), e))
+        voice = win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+        if voice is None or voice.flags & DELETED or voice in qentries:
+            raise SystemExit('STOP. The retained werewolf voice quest is missing or disabled. Nothing was written.')
+        src = plugins[voice.pi]
+        what = 'CreatureDialogueWerewolf'
+        pairs = copy_record(src, voice, rn, strings, what)
+        out['qust'].append((rn.one(src, voice.fid, what), voice.flags & ~COMPRESSED,
+                            pack_subrecords(werewolf_voice_only(pairs)), voice))
         for e, row in qprops:
             src = plugins[e.pi]
             what = '%s QUST 0x%08X' % (src.name, e.fid)
@@ -3686,6 +3698,27 @@ def stop_quest(pairs, what):
     return out
 
 
+def werewolf_voice_only(pairs):
+    """Drop Dawnguard's eleven perk milestones and retain creature dialogue."""
+    fields = dict(pairs)
+    if fields.get(b'EDID', b'').rstrip(b'\0') != b'CreatureDialogueWerewolf' or sum(tag == b'VMAD' for tag, _ in pairs) != 1:
+        raise SystemExit('STOP. The werewolf voice quest changed. Nothing was written.')
+    tree = vmad_parse(fields[b'VMAD'], True)
+    quest = tree['quest']
+    stages = list(range(10, 111, 10))
+    indices = [value for tag, value in pairs if tag == b'INDX']
+    journal = [value for tag, value in pairs if tag == b'QSDT']
+    if (quest is None or tree['rest'] or quest['aliases'] or quest['file'] != WEREWOLF_PERK_SCRIPT or
+            [script['name'] for script in tree['scripts']] != [WEREWOLF_PERK_SCRIPT] or
+            tree['scripts'][0]['props'] or sorted(frag[0] for frag in quest['frags']) != stages or
+            any(frag[1:5] != (0, bytes(4), 1, WEREWOLF_PERK_SCRIPT) for frag in quest['frags']) or
+            len(indices) != len(stages) or any(len(value) != 4 or value[2] for value in indices) or
+            sorted(struct.unpack_from('<H', value)[0] for value in indices) != stages or
+            journal != [b'\0'] * len(stages) or any(tag in (b'QOBJ', b'CNAM', b'SCHR') for tag in fields)):
+        raise SystemExit('STOP. The werewolf voice quest has different progression records. Nothing was written.')
+    return [(tag, value) for tag, value in pairs if tag not in (b'VMAD', b'INDX', b'QSDT')]
+
+
 def hide_recipe(pairs, what):
     """The recipe with NEVER_TRUE among its conditions, so no bench lists it
     (#4509): after its last condition and the strings that follow that, or
@@ -3938,6 +3971,16 @@ def verify(data_dir, plugin_bytes, manifest):
     perks_off = perk_recipes_copied(policy)
     fails = []
     rn = Renumber(); rn.masters = [name.lower() for name in last.masters]
+    voice_before = source_win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+    voice_after = win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+    if not voice_before or not voice_after or voice_after.pi != last.index:
+        fails.append('The werewolf voice quest has no progression-free Last override')
+    else:
+        source = source_plugins[voice_before.pi]
+        expected = werewolf_voice_only(copy_record(source, voice_before, rn,
+            lambda src, kind: string_table(data_dir, src.name, kind), 'CreatureDialogueWerewolf'))
+        if subrecords(last.data(voice_after)) != expected or voice_after.flags != (voice_before.flags & ~COMPRESSED):
+            fails.append('The werewolf voice quest does not preserve exactly its dialogue data')
     source_races = winners(source_plugins, {b'RACE', b'SPEL'})
     final_races = {(last.gid(race.fid)): race for race in last.walk({b'RACE'})}
     playable = [('skyrim.esm', fid) for fid in character_colors.PLAYABLE_RACES] + list(PLAYABLE_RIEKLING_RACES)

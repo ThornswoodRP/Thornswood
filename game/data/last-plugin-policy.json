@@ -41,7 +41,7 @@
  },
  "questsKept": [],
  "questEditorIdPrefixesKept": {
-  "CreatureDialogue": "creature voices: the growls, barks and calls of the animals and creatures Thornswood keeps (Patrick, 12 Oct 2026, decision 6 on issue 2468)"
+  "CreatureDialogue": "Creature growls, barks and calls stay. The werewolf voice record keeps its audio but drops Dawnguard's perk milestones."
  },
  "modQuestsStopped": [
   {"quest": "48bbc2:aaaGraniteHill.esp", "edid": "aaaGraniteHillDungeonQuest"},
