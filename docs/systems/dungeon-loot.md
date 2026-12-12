@@ -255,6 +255,15 @@ pack. Without it, the keyhole says what it takes.
 
 What opens stays open, and after a restart it is put back as it was.
 
+A gate that Skyrim places open stands open (#8778). In Skyrim, a game
+script stands each gate in its start pose as the room loads, and that
+script never ran here, so these gates stood shut. Among them are gates
+of poles in Saarthal, Mzinchaleft and Japhet's Folly. The first time
+anybody comes near such a gate, the server stands it open for everybody.
+Bridges that Skyrim places raised stay lowered and walkable until their
+levers are run. A gate that one of the puzzles above moves keeps the
+puzzle's state.
+
 ## Where this is
 
 The roll, the rest, and the pay into the pack are in the server. The

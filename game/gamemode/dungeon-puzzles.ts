@@ -275,9 +275,14 @@
     return positionOf(refrId, piece) === Number(piece.props.solvestate);
   }
 
+  // What this block has put in a pose. The start poses block leaves those
+  // alone: a puzzle knows better than the pose Skyrim places it in (#8778).
+  var posed = g.__thornswoodPosed || {};
+  g.__thornswoodPosed = posed;
   function play(refrId, animation) {
     mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimation',
       { type: 'form', desc: mp.getDescFromId(refrId) }, [animation]);
+    posed[Number(refrId) >>> 0] = true;
   }
 
   // The placed bridge at Daynas has a raised start pose. Its original
