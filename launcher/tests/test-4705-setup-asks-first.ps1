@@ -103,6 +103,9 @@ __MOVE__
 }
 '@
 $src = $sky.Replace('using System.ComponentModel;', "using System.ComponentModel;`nusing System.Globalization;`nusing System.IO;") + "`n" + $driver.Replace('__QUESTION__', $question).Replace('__MOVE__', $move)
+# Compile the production names with the lifted block, not fixture copies of them.
+$place = [IO.File]::ReadAllText((Join-Path $app 'InstallPlace.cs')) -replace '(?m)^using [^;]+;\r?\n', ''
+$src = "using System.Text;`n" + $src + "`n" + $place
 $compileError = ''
 try { Add-Type -TypeDefinition $src -Language CSharp }
 catch { $compileError = $_.Exception.Message }
