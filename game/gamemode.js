@@ -10996,6 +10996,7 @@ function onCraftRoll(actorId, roll, s) {
 
 function craftAnswer(actorId, row) {
   const preview = arguments[2] === true;
+  const readCharacter = arguments[3];
   const out = { refusal: null, note: null, credit: null };
 
   /*
@@ -11051,7 +11052,8 @@ function craftAnswer(actorId, row) {
   }
   let s = null;
   try {
-    s = preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId);
+    s = readCharacter ? readCharacter(C) :
+      (preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId));
   } catch (e) {
     log('the craft gate threw reading the character, so it is open:', e);
     return out;
@@ -11617,6 +11619,17 @@ try {
  * row too (craftRow), so it is asked with the rest.
  */
 function recipesRefused(actorId) {
+  // A list answers the same character record for every row. Read it only if a
+  // row gets as far as the character gate, and take a fresh read on each list.
+  let state;
+  let read = false;
+  function readCharacter(C) {
+    if (!read) {
+      state = C.stateOf(actorId);
+      read = true;
+    }
+    return state;
+  }
   var lists = {};
   var tables = [RECIPES_BY_ID, KEPT_SMELT];
   for (var t = 0; t < tables.length; t++) {
@@ -11627,7 +11640,7 @@ function recipesRefused(actorId) {
       if (!row || typeof row !== 'object') { continue; }
       var at = desc.indexOf(':');
       if (at <= 0) { continue; }
-      if (!craftAnswer(actorId, row).refusal) { continue; }
+      if (!craftAnswer(actorId, row, false, readCharacter).refusal) { continue; }
       var file = desc.slice(at + 1);
       (lists[file] = lists[file] || []).push(desc.slice(0, at));
     }
