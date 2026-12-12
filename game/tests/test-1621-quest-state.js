@@ -16,9 +16,7 @@ const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const population = require('../../game/data/npc-population.json');
-const compactPopulation={keep:population.npcs.filter(r=>r.keep).map(r=>
-  [r.ref,r.base,r.world||r.cell,r.pos,r.leash,r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+const compactPopulation = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
 const npcStates={}, npcIds={};
 compactPopulation.keep.forEach((r,i)=>{
   const id=i+5000;npcIds[r[0]]=id;npcStates[id]={ref:r[0],base:r[1],world:r[2],pos:r[3].slice(),
@@ -197,6 +195,33 @@ function restart() {
 }
 
 
+function checkIvoryClaw() {
+  const claw = 'ab7bb:Skyrim.esm';
+  const actor = 85940;
+  const setup = boot();
+  setup.ctx.packCount = have;
+  const service = boot(setup.ctx).svc;
+  const nearby = () => true;
+  forms[actor] = { inv: {}, props: {[PROP]: {v: 1, open: {}, cool: {}, future: {data: 1}}} };
+  yes('a distant character cannot take the claw',
+    service.takeIvoryClaw(actor, () => false) === 'You are too far away to take the claw.' && have(actor, claw) === 0);
+  fault.noAdd.push(claw);
+  yes('a failed pack write leaves the same claw claim available',
+    /Try again/.test(service.takeIvoryClaw(actor, nearby)) && !forms[actor].props[PROP].folgunthurIvoryClaw);
+  fault.noAdd.pop();
+  yes('taking the claw commits the pack and its claim together, preserving unrelated state',
+    service.takeIvoryClaw(actor, nearby) === 'You recover the Ivory Dragon Claw.' && have(actor, claw) === 1 &&
+    forms[actor].props[PROP].folgunthurIvoryClaw === true && forms[actor].props[PROP].future.data === 1);
+  const restarted = restart();
+  restarted.ctx.packCount = have;
+  const afterRestart = boot(restarted.ctx).svc;
+  forms[actor].inv[claw] = 0;
+  yes('reconnect cannot draw another claw even after the original leaves the pack',
+    /already recovered/.test(afterRestart.takeIvoryClaw(actor, nearby)) && have(actor, claw) === 0);
+  yes('a different character can recover their own copy from the same ledge',
+    /recover the Ivory Dragon Claw/.test(afterRestart.takeIvoryClaw(actor + 1, nearby)) && have(actor + 1, claw) === 1);
+}
+
 function checkBakeryOrder() {
   const quest='q-whiterun-novice-dumplings';
   const recipe=require('../data/recipes.json').recipes['117f9:HearthFires.esm'];
@@ -331,6 +356,7 @@ function checkApprenticeLessons() {
 
 let w = boot();
 if (block) {
+checkIvoryClaw();
 checkBakeryOrder();
 checkApprenticeLessons();
 yes('the server starts the quest service', !!w.svc && !!w.svc.mineRare &&

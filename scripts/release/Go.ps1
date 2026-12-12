@@ -406,6 +406,7 @@ $oursMenuFiles = @(
   'Data\music\special\mus_maintheme.xwm',
   'Data\Interface\skyhud\skyhud.txt',
   'Data\SKSE\Plugins\QuickLootIE.json',
+  'Data\SKSE\Plugins\CrashFixCompendium_Custom.ini',
   'Data\SKSE\Plugins\CraftingCategories\Thornswood-Content.json',
   'Data\Interface\Translations\Thornswood-Content_ENGLISH.txt',
   'Data\Platform\Fonts\Barlow-SemiBold.spritefont',

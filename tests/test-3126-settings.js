@@ -375,8 +375,8 @@ attempt('B', function () {
   w.set('CloseKey', 1);
   yes('B3 a key can always go back to its own default, even Escape, which the page does not offer',
       /\r\nCloseKey = 1\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Close the wheel is now Escape.');
-  w.set('MoldKey', 209);
-  yes('B3 a key the file does not have yet is added at the end', /\r\nChatKey = 28\r\nCloseKey = 1\r\nMoldKey = 209\r\n$/.test(w.file));
+  w.set('MoldKey', 207);
+  yes('B3 a key the file does not have yet is added at the end', /\r\nChatKey = 28\r\nCloseKey = 1\r\nMoldKey = 207\r\n$/.test(w.file));
 
   w.set('Fov', 90);
   yes('B4 the field of view is written', /\r\nFov = 90\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Field of view set to 90.');

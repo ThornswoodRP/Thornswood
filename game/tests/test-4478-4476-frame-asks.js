@@ -176,7 +176,7 @@ if (race && raceHandler && consoleHandler && closeLine) {
     'let raceWasOpen = false; let raceAskedAt = 0; let raceToldAt = 0;\n' +
     raceHandler + '\n  }));\n' +
     'let closeLineAt = 0; let closeArmedAt = 0;\n' + closeLine +
-    'let consoleSince = 0;\n' + consoleHandler +
+    'let consoleSince = 0; let consoleBlockedNatively = false;\n' + consoleHandler +
     '\n;globalThis.__asks = function () { return menuAsks; };', box);
   function frames(n) {
     for (let i = 0; i < n; i++) {
@@ -208,6 +208,12 @@ if (race && raceHandler && consoleHandler && closeLine) {
   w.up.Console = true;
   frames(30);
   yes('a console that stays up is still shut after its grace', w.shut.length === 1 && w.shut[0] === 'Console');
+  vm.runInContext('consoleBlockedNatively = true', box);
+  const beforeNative = w.asks.filter(function (a) { return / Console$| Console Native UI Menu$/.test(a); }).length;
+  frames(60);
+  const afterNative = w.asks.filter(function (a) { return / Console$| Console Native UI Menu$/.test(a); }).length;
+  yes('the native console guard does not run the menu polling or close fallback',
+      beforeNative === afterNative && w.shut.length === 1);
 }
 
 console.log('');

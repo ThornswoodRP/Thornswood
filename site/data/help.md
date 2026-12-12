@@ -329,18 +329,35 @@ The launcher's own log, for anything that went wrong before the game started:
 C:\Thornswood\Profile\launcher.log
 ```
 
-Crash logs, if the game closed itself, are in Thornswood's own My Games
-folder:
+Crash logs, if the game closed itself, are in the SKSE folder of the My Games
+folder Skyrim uses. For most installs, where Vortex puts the mods into your
+own Skyrim, that is the one in your Documents:
+
+```
+Documents\My Games\Skyrim Special Edition\SKSE\
+```
+
+If Thornswood installed its own copy of the game, it is Thornswood's own My
+Games folder instead:
 
 ```
 C:\Thornswood\Profile\MyGames\SKSE\
 ```
 
 The easy way to send them: in the launcher open **Diagnostics** and press
-**Build the report**. It makes one zip with the newest crash log, the script
-extender log, your plugin list and the launcher log, and opens the folder it
-is in. Drag that zip into your ticket in the Discord. **Settings**, **Open log**
-opens the launcher log on its own.
+**Build the report**. It finds the right folder itself and makes one zip with:
+
+- the newest crash log
+- the script extender log
+- SSE Display Tweaks' log
+- your plugin list
+- the plugin list this build expects
+- the launcher log
+- your game's settings file (SkyrimPrefs.ini)
+- a short summary
+
+Then it opens the folder the zip is in. Drag that zip into your ticket in the
+Discord. **Settings**, **Open log** opens the launcher log on its own.
 
 You often do not need to: when the game closes, the launcher sends the site
 that session's logs on its own, so staff may already see what went wrong.

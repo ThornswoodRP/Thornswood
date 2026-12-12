@@ -91,6 +91,7 @@ function chatPage() {
       s.readyState = 1; s.onopen(); s.onmessage({ data: JSON.stringify({ t: 'welcome', peer: 3 }) });
     },
     told: function () { return notes.filter(function (n) { return n === QUEUED; }).length; },
+    notices: function () { return notes.slice(); },
     chat: function () {
       const s = sockets[sockets.length - 1];
       return s ? s.sent.filter(function (m) { return m.t === 'chat'; }) : [];
@@ -153,6 +154,17 @@ const fold = (s) => s.replace(/\s+/g, ' ').trim();
     yes('A8 a typed /roll is still rebuilt in its plain form',
         c.net.typed('/roll d20') === true && JSON.stringify(c.chat().pop()) === '{"t":"chat","text":"/roll 20"}');
   }
+}
+
+{
+  const c = chatPage();
+  const line = '/request-answer-v1 yes ' + 'a'.repeat(32);
+  yes('a direct request answer reports the offline send and leaves the prompt usable',
+      c.net.say(line) === false && /The request could not be sent/.test(c.notices()[0] || ''));
+  c.up();
+  yes('connecting later never replays a direct request answer', c.chat().length === 0);
+  yes('pressing an answer once connected sends it once as a gameplay press',
+      c.net.say(line) === true && c.chat().length === 1 && c.chat()[0].text === line && c.chat()[0].press === true);
 }
 
 /* --------------------------------------------------------- B: the panels --- */

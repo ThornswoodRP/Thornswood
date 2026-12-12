@@ -32,6 +32,7 @@ spec.loader.exec_module(cast_module)
 C = cast_module
 
 LAST_PLUGIN = 'Thornswood-Last.esp'
+QUEST_DATA = HERE.parent.parent / 'game' / 'data'
 CITY_WORLDS = {'WhiterunWorld', 'RiftenWorld', 'SolitudeWorld', 'WindhelmWorld', 'MarkarthWorld'}
 DOMESTIC = {'chicken', 'cow', 'goat', 'dog', 'horse'}
 CITY_ANIMALS = {'chicken', 'dog', 'goat'}
@@ -69,6 +70,20 @@ HABITATS = [('sewer', 'LocTypeSewer'), ('bandit-camp', 'LocTypeBanditCamp'),
             ('city', 'LocTypeCity'), ('city', 'LocTypeTown')]
 TIERS = {1: {'cap': 8, 'returnMinutes': 30}, 2: {'cap': 12, 'returnMinutes': 45},
          3: {'cap': 16, 'returnMinutes': 60}, 4: {'cap': 20, 'returnMinutes': 90}}
+# (Location, room, placement). Bleak Falls Sanctum has a regular draugr
+# facing the main chamber. Reserve its place in the dungeon's shared cap
+# before the exterior and Temple fill it by reference order (#8642).
+EARLY_ENCOUNTER = {
+    ('18ee9:Skyrim.esm', '371dd:Skyrim.esm', '38e5f:Skyrim.esm'),
+    # Existing Shades near the Ruins balcony and the Catacombs pedestal (#8635).
+    ('19260:Skyrim.esm', '4624f:Skyrim.esm', '9cbc0:Skyrim.esm'),
+    ('19260:Skyrim.esm', '27d1c:Skyrim.esm', '9cbc9:Skyrim.esm'),
+}
+# Redbelly's entrance, descent and lower chamber each keep one ordinary
+# frostbite spider. The two large spiders and the extra in the lower chamber
+# crowded the route used by novice miners (#8588).
+REDBELLY_MINE = '1382e:Skyrim.esm'
+REDBELLY_REMOVED = {'d53ff:Skyrim.esm', 'd5400:Skyrim.esm', 'd5402:Skyrim.esm'}
 # A name is not evidence of the Unique flag. Named quest bosses and pets often
 # omit it. Keep species and encounter titles, never personal names or aliases.
 GENERIC_NAMES = set('''Albino Spider|Ash Hopper|Ash Spawn|Bandit|Bandit Chief|Bandit Outlaw|
@@ -202,6 +217,29 @@ def habitat_at(context, actor):
     return 'wilderness', location or actor.get('cell')
 
 
+DUNGEON_HABITATS = {'dungeon', 'cave', 'sewer'}
+
+
+def dungeon_cells(context):
+    """Every interior cell the location chain makes part of a dungeon (#8614).
+
+    Patrick, 10 Dec 2026: no claimable storage in any part of any dungeon.
+    The loot tier table names the rooms a dungeon pays from and the keep rows
+    only the rooms that hold somebody, so either one alone leaves rooms out.
+    This asks each interior's own location the same question habitat_at
+    asks for an actor: a dungeon, cave or sewer keyword, or a ruin, den,
+    lair or mine interior, or an authored habitat annotation saying so.
+    """
+    out = []
+    for form, cell in context.cells.items():
+        if not cell.get('interior') or TEST_INTERIORS.search(cell.get('edid', '')):
+            continue
+        habitat, _ = habitat_at(context, {'cell': form})
+        if habitat in DUNGEON_HABITATS:
+            out.append(form)
+    return sorted(out)
+
+
 def species_of(race):
     lower = race.lower()
     for word, species in [('chicken', 'chicken'), ('cow', 'cow'), ('goat', 'goat'),
@@ -209,6 +247,9 @@ def species_of(race):
                           ('mammoth', 'mammoth'), ('giant', 'giant'),
                           ('wolf', 'wolf'), ('bear', 'bear'), ('sabre', 'sabre-cat'),
                           ('deer', 'deer'), ('elk', 'deer'), ('rabbit', 'rabbit'),
+                          # Skyrim's rabbit is HareRace: read as anything else
+                          # it was an enemy, and took encounter slots (#8628).
+                          ('hare', 'rabbit'),
                           ('fox', 'fox'), ('horker', 'horker'), ('slaughterfish', 'slaughterfish'),
                           ('mudcrab', 'mudcrab'), ('skeever', 'skeever'), ('netch', 'netch'),
                           ('spider', 'spider'), ('troll', 'troll'), ('chaurus', 'chaurus')]:
@@ -359,7 +400,17 @@ def list_entries(context, lvl, depth):
     return out
 
 
-def pick_draw(context, ref, actor):
+def published_target_kinds():
+    """The fixed species and role named by each active, published guild hunt."""
+    with open(QUEST_DATA / 'merchant-quest-activation.json', encoding='utf-8') as active:
+        ids = {row['id'] for row in json.load(active)['killScenes']}
+    with open(QUEST_DATA / 'merchant-quests.json', encoding='utf-8') as authored:
+        return {target['ref']: (target['role'], target['species'])
+                for row in json.load(authored)['quests'] if row['id'] in ids
+                for target in row['targets']}
+
+
+def pick_draw(context, ref, actor, target_kind=None):
     """(policy, actor) for one placed actor: classify's own answer, or for a
     spot drawn from a leveled list (list_draws) the creature it draws, picked
     once (#7482, Patrick's B on q-7482-leveled-spots, 6 Dec 2026).
@@ -391,10 +442,12 @@ def pick_draw(context, ref, actor):
     fitting, reasons = [], set()
     for creature in draws:
         policy = classify(context, ref, dict(actor, base=creature))
-        if policy['keep']:
+        if policy['keep'] and (target_kind is None or (policy['role'], policy['species']) == target_kind):
             fitting.append((creature, policy))
         reasons.add(policy['reason'])
     if not fitting:
+        if target_kind is not None:
+            raise ValueError(f'Published quest target {ref} has no allowed {target_kind[1]} draw')
         # One reason for every creature (the place, or cave creatures out in
         # the open) is said as it is; creatures cut for different reasons are
         # said together.
@@ -406,33 +459,93 @@ def pick_draw(context, ref, actor):
     return policy, dict(actor, base=creature)
 
 
+def cap_bucket(row):
+    """The shared cap a kept row counts against, as (key, cap), or (None, None)."""
+    habitat, role, species = row['habitat'], row['role'], row.get('species')
+    place = row.get('location') or row.get('cell')
+    def tile():
+        pos = row['pos']
+        return (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
+    if role == 'animal' and habitat == 'city':
+        return (place, 'city-animals'), 6
+    if role == 'animal' and habitat == 'farm':
+        return (place, 'farm-animals'), 8
+    if habitat == 'giant-camp' and species in {'giant', 'mammoth'}:
+        return (place, species), 2 if species == 'giant' else 4
+    if habitat == 'bandit-camp' and role == 'enemy':
+        return (place, 'bandits'), 7
+    # Wildlife out in the open at a dungeon's door is the wild's, not the
+    # dungeon's: Kilkreath's hares and fox took four of its sixteen (#8628).
+    if habitat in DUNGEON_HABITATS and role == 'animal' and row.get('world'):
+        return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
+    if habitat in DUNGEON_HABITATS and role in {'enemy', 'animal'}:
+        return (place, 'encounter'), TIERS[row.get('tier', 1)]['cap']
+    if habitat == 'wilderness' and role == 'animal':
+        return (tile(), species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
+    if habitat == 'wilderness' and role == 'enemy':
+        return (tile(), 'road-encounter'), 4
+    return None, None
+
+
 def assign_caps(rows):
     counts = collections.Counter()
-    # Source identity order makes selection reproducible across connections/reloads.
-    for row in sorted(rows, key=lambda r: r['ref']):
+    def early(row):
+        return (row.get('location'), row.get('cell'), row['ref']) in EARLY_ENCOUNTER
+    for row in rows:
+        place = row.get('location') or row.get('cell')
+        if row['keep'] and place == REDBELLY_MINE and row.get('cell') == REDBELLY_MINE and row['ref'] in REDBELLY_REMOVED:
+            row.update(keep=False, reason='Redbelly Mine keeps three ordinary frostbite spiders')
+    # A dungeon's cap is shared out between its rooms: each room keeps one,
+    # and the rest goes to the rooms in proportion to how many each holds
+    # (largest remainder). Taken by reference order alone, the rooms whose
+    # references sort late were left empty: one of seven shades in
+    # Kilkreath's Ruins and two of five in its Catacombs (#8628). Within a
+    # room, reserved places come first, then reference order.
+    rooms = collections.defaultdict(lambda: collections.defaultdict(list))
+    caps = {}
+    for row in rows:
         if not row['keep']:
             continue
-        habitat, role, species = row['habitat'], row['role'], row.get('species')
-        place = row.get('location') or row.get('cell')
-        cap = None
-        if role == 'animal' and habitat == 'city':
-            key, cap = (place, 'city-animals'), 6
-        elif role == 'animal' and habitat == 'farm':
-            key, cap = (place, 'farm-animals'), 8
-        elif habitat == 'giant-camp' and species in {'giant', 'mammoth'}:
-            key, cap = (place, species), 2 if species == 'giant' else 4
-        elif habitat == 'bandit-camp' and role == 'enemy':
-            key, cap = (place, 'bandits'), 7
-        elif habitat in {'dungeon', 'cave', 'sewer'} and role in {'enemy', 'animal'}:
-            key, cap = (place, 'encounter'), TIERS[row.get('tier', 1)]['cap']
-        elif habitat == 'wilderness' and role == 'animal':
-            pos = row['pos']
-            tile = (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
-            key, cap = (tile, species), 3 if species == 'wolf' else 2 if species in PREDATORS else 6
-        elif habitat == 'wilderness' and role == 'enemy':
-            pos = row['pos']
-            tile = (row.get('world'), int(pos[0] // 4096), int(pos[1] // 4096))
-            key, cap = (tile, 'road-encounter'), 4
+        key, cap = cap_bucket(row)
+        if key is not None and key[1] == 'encounter':
+            rooms[json.dumps(key)][row.get('cell') or ''].append(row)
+            caps[json.dumps(key)] = cap
+    chosen = set()
+    for key, by_cell in rooms.items():
+        cells = sorted(by_cell)
+        for cell in cells:
+            by_cell[cell].sort(key=lambda r: (not early(r), r['ref']))
+        cap = caps[key]
+        if len(cells) >= cap:
+            # More rooms than places: the rooms that hold a reserved place,
+            # then the rest by their first inhabitant's reference.
+            order = sorted(cells, key=lambda c: (not early(by_cell[c][0]), by_cell[c][0]['ref']))
+            share = {c: 1 if c in order[:cap] else 0 for c in cells}
+        else:
+            share = {c: 1 for c in cells}
+            spare = cap - len(cells)
+            rest = {c: len(by_cell[c]) - 1 for c in cells}
+            total = sum(rest.values())
+            if total:
+                exact = {c: spare * rest[c] / total for c in cells}
+                for c in cells:
+                    share[c] += min(rest[c], int(exact[c]))
+                left = cap - sum(share.values())
+                for c in sorted(cells, key=lambda c: (-(exact[c] - int(exact[c])), c)):
+                    if left <= 0:
+                        break
+                    if share[c] < len(by_cell[c]):
+                        share[c] += 1
+                        left -= 1
+        for cell in cells:
+            chosen.update(id(r) for r in by_cell[cell][:share[cell]])
+    def priority(row):
+        return id(row) not in chosen, not early(row), row['ref']
+    # Source identity order makes selection reproducible within each priority.
+    for row in sorted(rows, key=priority):
+        if not row['keep']:
+            continue
+        key, cap = cap_bucket(row)
         if cap is not None:
             row['populationBucket'] = json.dumps(key, separators=(',', ':'))
             counts[key] += 1
@@ -604,8 +717,9 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     context = C.Cast(tables)
     context.habitat_annotations = read_habitat_annotations(habitat_policy, context)
     rows = []
+    targets = published_target_kinds()
     for ref, actor in sorted(tables[b'ACHR'].items()):
-        policy, actor = pick_draw(context, ref, actor)
+        policy, actor = pick_draw(context, ref, actor, targets.get(ref))
         # Cast's hold resolver expects the XY pair; retain full source XYZ here.
         hold, via = context.place(dict(actor, pos=actor.get('pos', [])[:2]), actor.get('base'))
         cell = context.cells.get(actor.get('cell'), {})
@@ -666,7 +780,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     return {'version': 1, 'builtBy': 'scripts/dev/Build-NpcPopulation.py', 'loadOrder': sources,
             'summary': {'catalogued': len(rows), 'retained': sum(counts.values()),
                         'excluded': sum(not r['keep'] for r in rows), 'retainedByRole': dict(counts)},
-            'tierRules': TIERS, 'npcs': rows, 'locations': locations}
+            'tierRules': TIERS, 'npcs': rows, 'locations': locations,
+            'dungeonCells': dungeon_cells(context)}
 
 
 def activate_guild(payload):
@@ -741,13 +856,18 @@ def write_runtime(payload):
     compact = {'version': 1, 'plugins': [s['name'] for s in payload['loadOrder']],
         'merchantHistory': payload['merchantHistory'], 'merchantRoster': payload['merchantRoster'],
         'merchantRoles': {r['ref']: r['guildRole'] for r in payload['npcs'] if r['keep'] and r['role'] == 'trader'},
+        'leveledBases': {r['ref']: r['listBase'] for r in payload['npcs']
+                         if r['keep'] and r.get('listBase') and r['listBase'] != r['base']},
         'keep': [[r['ref'], r['base'], r['world'] or r['cell'], r['pos'], r['leash'],
                   r['returnMinutes'], r['role'], r['habitat'], r['tier'], r.get('cap'),
                   r.get('populationBucket'),
                   # 1: swims and cannot walk; 2: an ambush placement (#2067).
                   (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0), r['species']] +
                  ([r['displayName']] if 'displayName' in r else [])
-                 for r in payload['npcs'] if r['keep']]}
+                 for r in payload['npcs'] if r['keep']],
+        # Every dungeon interior, for the storage rule (#8614): property.ts
+        # refuses a storage claim in any of them.
+        'dungeonCells': payload.get('dungeonCells', [])}
     # The gamemode reads it as table('NPC_POPULATION_DATA') where it runs (#5191,
     # stage 4): game/gamemode/npc-population-data.ts carries the call, not
     # the catalogue, so a population rebuild changes no gamemode source.
@@ -825,7 +945,9 @@ def write_catalogues(payload):
         'Bandit camps: at most seven enemies, 45-minute returns. Giant camps: at most two giants',
         'and four mammoths, four-hour returns. Camps have separate type baselines, without location tiers.',
         'Wilderness tiles are 4,096 units: at most four enemies, three wolves, two other large predators',
-        'and six of each other animal species per tile. Cave and dungeon caps are shared across their rooms.',
+        'and six of each other animal species per tile. A cave or dungeon cap is shared across its rooms:',
+        'each room keeps one, and the rest go to the rooms in proportion to how many each holds.',
+        'Wildlife outside a dungeon\'s door counts as wilderness, not against the dungeon\'s cap.',
         'A spot filled from a leveled list keeps one creature, picked once among the ones that belong there.',
         'Falmer, chaurus and Dwemer machines are kept only in caves, dungeons, sewers and worlds under the ground.', '',
         '| Tier | Cave/dungeon cap | Return minutes |', '|---|---:|---:|']

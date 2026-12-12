@@ -132,7 +132,8 @@ function world() {
     'putBack', 'isGame', 'game', 'isChickenNest', 'collectEgg', 'isChurn', 'churn', 'isHive',
     'hive', 'isPlant', 'harvest', 'isVein', 'mineOre', 'milk', 'loot',
     'isWorldProduce', 'worldProduce'];
-  const onActivate = new Function(names.join(','), "'use strict';\nreturn " + handler + ';').apply(null, [
+  // No Thornswood-Last.esp in this box: the Ivory Claw pedestal (#8742) is nobody's press.
+  const onActivate = new Function(names.join(','), "'use strict';\nfunction idOf() { return 0; }\nreturn " + handler + ';').apply(null, [
     benchGate,
     function (id, text) { rec.told.push(text); },
     function () { },

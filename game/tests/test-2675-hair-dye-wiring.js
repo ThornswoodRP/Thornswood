@@ -155,6 +155,7 @@ function world() {
   const offers = {};
   g.__thornswoodSocial = {
     SOCIAL: { offerFor: 45000 }, offers: offers,
+    standingOffer(pid) { return offers[pid] || null; },
     profileOf: (a) => (W.profiles || {})[a] || 0,
     nameOfPerson: (a) => (W.names || {})[a] || 'Somebody',
     // Everybody here knows everybody: what a stranger is told is
@@ -459,7 +460,10 @@ const BOWL = idFor(DATA.item);
   yes('M3 takeItem never takes a dye for a bowl', W.ctx.takeItem(A, DATA.item, 2) === false && count(W.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 2);
   yes('M4 takeItemById neither', W.ctx.takeItemById(A, BOWL, 2) === false && W.ctx.takeItemById(A, BOWL, 1) === true &&
       count(W.mp.get(A, 'inventory').entries, BOWL, 'Brown Hair Dye') === 2);
-  yes('M5 addItemsAtomic leaves the dye alone', /entry\.baseId===good\.baseId && !mintedEntry\(entry\)/.test(atomic));
+  W.mp.set(A, 'inventory', { entries: [{ baseId: BOWL, count: 2, name: 'Brown Hair Dye' }] });
+  const paid = W.ctx.addItemsAtomic(A, [{ item: DATA.item, count: 3 }]);
+  e = W.mp.get(A, 'inventory').entries;
+  yes('M5 addItemsAtomic leaves the dye alone', paid && count(e, BOWL, 'Brown Hair Dye') === 2 && count(e, BOWL) === 3);
   yes('M6 a named entry nobody registered is still the plain item (condition in a name, #1719)',
       W.ctx.mintedEntry({ baseId: BOWL, count: 1, name: 'Bowl (worn)' }) === false && W.ctx.mintedEntry({ baseId: BOWL, count: 1, name: 'Brown Hair Dye' }) === true);
   yes('M7 the registry is keyed, so a reload replaces the hair dye\'s test', Object.keys(W.g.__thornswoodMinted).join() === 'hair dye');
@@ -520,7 +524,7 @@ const BOWL = idFor(DATA.item);
       /'\/hairdye offer ' \+ who\.id \+ ' ' \+ d\.id/.test(SK));
   yes('U3 K takes the look prompt\'s person through dyeFor', /dyeFor: function \(who\)/.test(SK) && /dyeTarget = null;   \/\/ and the same/.test(SK));
   yes('U4 P has Dye hair only with dyes, and its words', /dyeButtons\(nr\.id\)/.test(PA) && /verb === 'dye'\) \{ net\('\/hairdye offer '/.test(PA) &&
-      /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA) && /data\.offer\.kind === 'dye' \? 'offers to dye your hair with '/.test(PA));
+      /kind === 'dye'\) \{ return 'offers to dye your hair with '/.test(PA));
   yes('U5 the look prompt offers Dye their hair on hd, and K is Take on\'s first', /row\.hd && !\(Array\.isArray\(row\.a\)/.test(FR) &&
       /'\|' \+ \(row\.hd \|\| 0\) \+/.test(FR) &&
       FR.indexOf('apprenticePress()) { return; }') < FR.indexOf('hairDyePress()) { return; }') && /(?:const|let) HAIR_DYE_KEY = SKILLS_KEY;/.test(FR));

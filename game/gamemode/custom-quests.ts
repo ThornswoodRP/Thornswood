@@ -286,6 +286,10 @@
         out.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
+      if (own(raw, 'folgunthurIvoryClaw')) {
+        out.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
+        out.before.folgunthurIvoryClaw = raw.folgunthurIvoryClaw;
+      }
       return out;
     }
     /*
@@ -355,7 +359,7 @@
       try {
         if (!active || deps.available && !deps.available() || deps.identity(actor)!==b.owner) return false;
         var after={open:b.open,cool:b.cool,lessons:b.lessons};
-        ['killHistory','killUncertain','sceneBudget'].forEach(function(key){if(own(b,key))after[key]=b[key];});
+        ['killHistory','killUncertain','sceneBudget','folgunthurIvoryClaw'].forEach(function(key){if(own(b,key))after[key]=b[key];});
         var next = recordEdits(b.expected || {v:1,open:{},cool:{}}, b.before, after);
         next.v = 1;
         if(Buffer.byteLength(JSON.stringify(next),'utf8')>16384)return false;
@@ -845,15 +849,15 @@
       if(!credited.ok)return credited;
       return keep(killer,b,[]) ? {ok:true} : {ok:false,why:'unwritten'};
     }
-    function noteContainer(actor, ref, cell, held) {
+    function noteContainer(actor, ref, cell, held, allowStorage) {
       var selected=retrievalRows.find(function(source){return source.reference===descOf(ref);});
       if(selected) {
         if(!active || !deps.retrievalSources)return 'This retrieval source is unavailable for now.';
         held=held || questsOf(actor);
         if(!held)return UNREAD;
         var row=byId[selected.quest],open=held.open[selected.quest];
-        if(!open)return 'Take this retrieval work from its appointed specialist first.';
-        if(open.drawn)return 'You already have this quest item.';
+        if(!open)return allowStorage ? null : 'Take this retrieval work from its appointed specialist first.';
+        if(open.drawn)return allowStorage ? null : 'You already have this quest item.';
         var eligible=function(atCommit){return deps.retrievalSources.verify(actor,ref) && qualify(actor,row,held,atCommit).ok;};
         if(!eligible(false))return 'This retrieval needs a closer approach to its original source.';
         open.drawn=1;open.itemDesc=selected.item;
@@ -1010,8 +1014,26 @@
       if (!isTrader(refrId)) return null;
       return describe(actor,refrId);
     }
-    function onActivate(actor, refrId) {
-      if(deps.retrievalData)return noteContainer(actor,refrId);
+    function takeIvoryClaw(actor, stillInReach) {
+      var held = questsOf(actor);
+      var claw = 'ab7bb:Skyrim.esm';
+      if (!held) { return 'You cannot take the claw right now. Try again in a moment.'; }
+      if (own(held, 'folgunthurIvoryClaw') || deps.countGoods(actor, claw) > 0) {
+        return 'You have already recovered the Ivory Dragon Claw.';
+      }
+      if (typeof stillInReach !== 'function' || !admitted(stillInReach)) {
+        return 'You are too far away to take the claw.';
+      }
+      held.folgunthurIvoryClaw = true;
+      held.admission = stillInReach;
+      if (!keep(actor, held, [{ item: claw, count: 1 }], function () { return deps.countGoods(actor, claw) === 0; })) {
+        return 'You cannot take the claw right now. Try again in a moment.';
+      }
+      return 'You recover the Ivory Dragon Claw.';
+    }
+
+    function onActivate(actor, refrId, baseDesc, allowStorage) {
+      if(deps.retrievalData)return noteContainer(actor,refrId,undefined,undefined,allowStorage);
       var held = questsOf(actor);
       if (!held) return null;
       var retrieval = false;
@@ -1026,7 +1048,7 @@
       lineup: lineup, offer: offer, bindPlace: bindPlace, walkAway: walkAway,
       turnIn: turnIn, noteKill: noteKill, noteContainer: noteContainer,
       mineRare: mineRare, dressMammoth:dressMammoth, isRareSeam: function (seam) { return !!RARE[seam && seam.name]; },
-      onActivate: onActivate, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
+      onActivate: onActivate, takeIvoryClaw: takeIvoryClaw, speak: speak, describe: describe, act: act, capture: questsOf, fishScarce:fishScarce, longfinScarce:longfinScarce, sowOrchard:function(actor,ref,base){return harvestOrchard(actor,ref,base,true);},harvestOrchard:harvestOrchard,harvestScarce:harvestScarce, geodeScarce:geodeScarce,
       shutdown: function () { active = false; }
     };
   }
@@ -1062,7 +1084,7 @@
           var ref=mp.getIdFromDesc(source.reference);
           if(!Number.isInteger(ref)||ref<=0||ref>=0xff000000||mp.getDescFromId(ref)!==source.reference||retrievalRefs[ref])
             throw new Error('The retrieval reference register cannot be resolved.');
-          retrievalRefs[ref]=source.reference;
+          retrievalRefs[ref]=source.baseType === 'CONT' ? source.base : true;
         });
         Object.freeze(retrievalRefs);
         try {retrievalSources=MERCHANT_TRADING.createQuestRetrievalSources(mp,retrievalData.sources);}
