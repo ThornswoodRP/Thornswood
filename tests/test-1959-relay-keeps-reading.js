@@ -180,7 +180,8 @@ const pageTimers = {
 function gamePage(pid) {
   const page = { said: [], wire: [], pcs: [], track: null };
   function PC() { this.signalingState = 'stable'; page.pcs.push(this); }
-  PC.prototype.addTrack = function () { return {}; };
+  // A sender, as the page uses one (push to talk, #4638).
+  PC.prototype.addTrack = function (t) { return { track: t, replaceTrack: function (x) { this.track = x; return Promise.resolve(); } }; };
   PC.prototype.addTransceiver = function () { return {}; };
   PC.prototype.getReceivers = function () { return []; };
   PC.prototype.close = function () { this.closed = true; };
