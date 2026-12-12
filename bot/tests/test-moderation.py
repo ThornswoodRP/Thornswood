@@ -378,6 +378,37 @@ try:
     yes('M15 nothing in it pings anybody',
         '@everyone' not in gold_ping and '<@&111111111111111111>' not in gold_ping)
 
+    # M17: somebody refused a tester tool (#8232) says the server, the
+    # person, the tool and whether the chat line was proved, and pings nobody.
+    refused = bot.moderation_text('live', {
+        'did': 'refusedtool', 'by': 2002, 'byName': 'Bjorn', 'who': 2002, 'whoName': 'Bjorn',
+        'why': '/give is a staff and named tester tool, and this profile is on neither list',
+        'tool': '/give', 'proven': True})
+    yes('M17 a refused tester tool says the server, the person, the tool and that the line was proved',
+        refused == '**Tester tool refused on the live server:** Bjorn (profile 2002) tried /give, which is '
+                   'for staff and named testers only. The line was proved to be theirs.')
+    unproved = bot.moderation_text('dev', {
+        'did': 'refusedtool', 'by': 2002, 'byName': 'Bjorn', 'who': 2002, 'whoName': 'Bjorn',
+        'tool': '/tp', 'proven': False})
+    yes('M17 one whose line was not proved says it may name somebody who never typed it',
+        unproved == '**Tester tool refused on the dev server:** Bjorn (profile 2002) tried /tp, which is '
+                    'for staff and named testers only. The line was not proved to be theirs, so it may '
+                    'name somebody who never typed it.')
+    for odd in (None, 'true', 1, 'yes'):
+        row17 = {'did': 'refusedtool', 'by': 2002, 'byName': 'Bjorn', 'tool': '/where'}
+        if odd is not None:
+            row17['proven'] = odd
+        yes('M17 a proven of %r is not proved' % (odd,),
+            'was not proved' in bot.moderation_text('live', row17))
+    pinged17 = bot.moderation_text('live', {'did': 'refusedtool', 'by': 5, 'byName': '@everyone',
+                                            'tool': '<@&111111111111111111>', 'proven': True})
+    yes('M17 nothing in it pings anybody',
+        '@everyone' not in pinged17 and '<@&111111111111111111>' not in pinged17)
+    yes('M17 a row with no tool still says what was refused',
+        'tried a tester tool,' in bot.moderation_text('dev', {'did': 'refusedtool', 'by': 3, 'byName': 'Aela'}))
+    yes('M17 no em dash and never the forbidden word',
+        all(chr(0x2014) not in t and ('pla' + 'yer') not in t.lower() for t in (refused, unproved)))
+
     # M16: an admin taking gold back from the hub (#6271), done by the game
     # server and written by the site.
     tb = bot.moderation_text('site', {
