@@ -147,7 +147,7 @@ function downloadsFacts() {
     open: cfg.open === true,
     invite: cfg.discord.invite || '',
     launcher: feed.launcher || '',
-    collection: base && revision > 0 ? base + '/revisions/' + revision : base,
+    collection: base && revision > 0 ? base + '/revisions/' + revision : '',
     collectionRevision: revision,
     files: listFiles()
   };
@@ -345,23 +345,18 @@ function downloadsBody(d) {
            // The link opens the revision the server was built against, not
            // the collection's page, which Nexus always shows at its newest
            // (#4115): a newer revision than the server's keeps Play shut.
-           // The number is the main feed's, which a main Ship sets from the
-           // record, so it moves to a new revision by itself the moment the
-           // server is released on it, and not before.
+           // The number comes from Main's Release manifest. Until that
+           // revision is known, there is no link.
            // The link is for a first install only: a collection that comes
            // in by a Nexus link is installed beside the one already there,
            // and only Vortex's own Update replaces it (#5546).
            (d.collection
              ? '<div class="grab"><a class="btn first" href="' + esc(d.collection) +
                '" target="_blank" rel="noopener">' +
-               (d.collectionRevision > 0 ? 'Open revision ' + esc(String(d.collectionRevision)) : 'Open the collection') +
-               '</a>' +
-               '<p class="also faintly">' +
-               (d.collectionRevision > 0
-                 ? 'Opens revision ' + esc(String(d.collectionRevision)) + ' on Nexus, the one the ' +
-                   'server was built against. Install that one in Vortex, not a newer one ' +
-                   'Nexus may show first.'
-                 : 'Opens on Nexus. Press Add to Vortex there.') +
+               'Open revision ' + esc(String(d.collectionRevision)) + '</a>' +
+               '<p class="also faintly">Opens revision ' + esc(String(d.collectionRevision)) +
+               ' on Nexus, the one the server was built against. Install that one in Vortex, not a newer one ' +
+               'Nexus may show first.' +
                ' Already have the collection? Do not use this link: open Collections in ' +
                'Vortex and press Update on the Thornswood collection. Installing it again ' +
                'from Nexus adds a second copy beside the first.' +
