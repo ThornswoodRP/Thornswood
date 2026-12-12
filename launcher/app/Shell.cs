@@ -4577,24 +4577,54 @@ namespace Thornswood
                 return;
             }
 
-            // The folders go while this launcher still holds the install's
-            // mutex, so one opened meanwhile cannot start on a half deleted
-            // install (Uninstall.RemoveNow). Off the window's thread: a Game
-            // folder is tens of thousands of files.
+            Begin(RemoveAndQuit(rest, dropMods));
+        }
+
+        /// <summary>
+        /// Set once the uninstall starts deleting the install. From then on
+        /// nothing the launcher runs by itself may start work in it (#5599).
+        /// </summary>
+        static bool removing;
+
+        /// <summary>
+        /// The delete, then the handover and the quit.
+        ///
+        /// The folders go while this launcher still holds the install's
+        /// mutex, so one opened meanwhile cannot start on a half deleted
+        /// install (Uninstall.RemoveNow). Off the window's thread, because a
+        /// Game folder is tens of thousands of files, and as a wait like any
+        /// other (OffThread), so the window's controls are off until the
+        /// launcher closes. Until #5599 only Uninstall was turned off: Play,
+        /// Scan and Fix, Make own folder and Install now stayed live for the
+        /// minutes the delete takes, the two second timer kept watching Steam
+        /// and Vortex, and the half hourly check could take an update, each
+        /// writing into the install being removed, the same kind of write
+        /// that rebuilt Root\Game on 8 Nov (#5538). The timer and the check
+        /// stop here, and an answer already on its way is dropped
+        /// (CheckUpdatesBackground). Closing the window waits for the
+        /// delete, as it waits for any other (win.Closing).
+        /// </summary>
+        static async System.Threading.Tasks.Task RemoveAndQuit(string[] rest, bool dropMods)
+        {
+            removing = true;
+            if (timer != null) timer.Stop();
+            StopLauncherPoll();
             Log("Removing Thornswood's folders. The launcher closes when they are gone...");
             string runningFrom = Path.GetDirectoryName(Environment.ProcessPath);
-            System.Threading.Tasks.Task.Run(delegate
+            string[] later = rest;
+            stallDoing = "removing Thornswood's folders";
+            try
             {
-                string[] later = rest;
-                try { later = Uninstall.RemoveNow(rest, runningFrom); }
-                catch (Exception ex) { Swallow.Note("Shell.DoUninstall, removing", ex); }
-                Dispatcher.UIThread.Post(new Action(delegate
+                await OffThread(delegate
                 {
-                    try { Uninstall.Finish(later, dropMods); }
-                    catch (Exception ex) { Swallow.Note("Shell.DoUninstall, handing over", ex); }
-                    Quit();
-                }));
-            });
+                    try { later = Uninstall.RemoveNow(rest, runningFrom); }
+                    catch (Exception ex) { Swallow.Note("Shell.DoUninstall, removing", ex); }
+                });
+            }
+            finally { stallDoing = null; }
+            try { Uninstall.Finish(later, dropMods); }
+            catch (Exception ex) { Swallow.Note("Shell.DoUninstall, handing over", ex); }
+            Quit();
         }
 
         // ------------------------------------------------------------- updates

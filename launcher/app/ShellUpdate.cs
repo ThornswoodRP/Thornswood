@@ -115,6 +115,9 @@ namespace Thornswood
             string launcherNote = Updater.LastLauncherCheck;
             Dispatcher.UIThread.Post(delegate
             {
+                // The uninstall is deleting the install: an answer that was
+                // on its way takes no update and starts no Fix in it (#5599).
+                if (removing) return;
                 LauncherAnswer(asked, launcher, launcherNote, launcherWhy, loud);
                 UpdateBySelf();
                 FixAfterVortex();
