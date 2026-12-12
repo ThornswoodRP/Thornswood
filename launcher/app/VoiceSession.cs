@@ -710,7 +710,12 @@ namespace Thornswood
             catch (Exception e)
             {
                 s.WriteError = e is WebSocketException we ? we.WebSocketErrorCode.ToString() : e.GetType().Name;
-                if (ws == s) Quiet("could not write to the voice server (" + Failure.Plain(e, "the voice server") + ")");
+                if (ws != s) return;
+                Quiet("could not write to the voice server (" + Failure.Plain(e, "the voice server") + ")");
+                // The reader can still receive while no writer is left to send a retry.
+                ws = null;
+                Close(s, "send");
+                Lost();
             }
         }
 
