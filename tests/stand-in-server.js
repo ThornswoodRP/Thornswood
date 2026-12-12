@@ -128,7 +128,7 @@ const BUILT_IN = ['actorNeighbors', 'angle', 'appearance', 'baseDesc', 'craftOut
   'dyingHealth', 'eatItemScale', 'equipment', 'inventory', 'isDead', 'isGodMode', 'isDisabled', 'isOnline', 'isOpen',
   'locationalData', 'neighbors', 'onlinePlayers', 'percentages', 'pos', 'profileId', 'spawnPoint',
   'spellCastDurationMult', 'type', 'worldOrCellDesc', 'idx', 'consoleCommandsAllowed', 'spawnDelay',
-  'templateChain', 'lastAnimEvent', 'respawnPercentages'];
+  'templateChain', 'lastAnimEvent', 'respawnPercentages', 'valueAdds'];
 const PRIVATE = 'private.';
 
 const CONTAINER_REACH = 512, BENCH_REACH = 256, WORK_REACH = 512;
@@ -651,6 +651,8 @@ function world(opts) {
         case 'craftOutput': return craftOutputFor && craftOutputFor.actor === id ? copy(craftOutputFor.out) : undefined;
         case 'eatItemScale': return eatScaleFor && eatScaleFor.actor === id ? eatScaleFor.scale : 1;
         case 'type': return row.type === 'NPC_' ? 'MpActor' : 'MpObjectReference';
+        // ValueAddsBinding (#8416): what was written, {} for none.
+        case 'valueAdds': return copy(row.valueAdds || {});
         case 'neighbors': case 'actorNeighbors': return online.filter(function (a) { return a !== id && near(a, id, 8192); });
         default: return copy(row[k]);
       }
@@ -691,6 +693,23 @@ function world(opts) {
           if (!eatScaleFor || eatScaleFor.actor !== id) { fault('eatItemScale set on ' + id.toString(16) + ' outside its own onEatItem'); return; }
           if (typeof v !== 'number') { throw new Error('eatItemScale'); }
           eatScaleFor.scale = isNaN(v) || v < 0 ? 0 : (v > 1 ? 1 : v);   // EatItemEvent::SetEffectScale
+          return;
+        }
+        case 'valueAdds': {
+          // ValueAddsBinding::Set (#8416): an object of value names to
+          // finite numbers, written whole; a name the engine does not have
+          // (ActorCombatValues::FromName) or a number that is not finite is
+          // refused with a throw and nothing is taken; a 0 is left out.
+          if (!v || typeof v !== 'object' || Array.isArray(v)) { throw new Error('valueAdds must be an object'); }
+          const out = {};
+          const refused = [];
+          for (const name of Object.keys(v)) {
+            const n = v[name];
+            if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name) || /^none$/i.test(name) || typeof n !== 'number' || !isFinite(n)) { refused.push(name); continue; }
+            if (n !== 0) { out[name] = n; }
+          }
+          if (refused.length) { throw new Error('valueAdds: not a value the engine has, or not a finite number: ' + refused.join(', ')); }
+          row.valueAdds = out;
           return;
         }
         case 'isOpen': case 'isOnline': case 'onlinePlayers': case 'type': case 'neighbors': case 'actorNeighbors':
@@ -1287,7 +1306,8 @@ function world(opts) {
   /* The server stopped and started: a new process, the change forms through JSON. */
   w.restart = function () {
     store = new Map(JSON.parse(JSON.stringify(Array.from(store.entries()))));
-    for (const row of store.values()) { row.isOpen = false; }
+    // valueAdds is kept in the server's memory only (#8416).
+    for (const row of store.values()) { row.isOpen = false; delete row.valueAdds; }
     const was = online.slice();
     online = [];
     boot();
