@@ -1450,13 +1450,13 @@ class Sock {
 
   /* Where what socket.write says is heard. See the note over QUEUE_CEILING.
      Corked for the rest of this turn: see the note over corked. */
-  write(buf) {
+  write(buf, done) {
     if (!corked.has(this)) {
       corked.add(this);
       this.socket.cork();
       if (!uncorkDue) { uncorkDue = true; setImmediate(uncorkAll); }
     }
-    if (this.socket.write(buf) === false) { this.backed = true; this.uncork(); }
+    if (this.socket.write(buf, done) === false) { this.backed = true; this.uncork(); }
     this.txAt = performance.now(); this.txBytes += buf.length;
     const queued = this.socket.writableLength;
     if (queued > QUEUE_CEILING) {
@@ -1467,19 +1467,28 @@ class Sock {
     }
   }
 
-  send(obj) {
-    if (this.closed) return;
+  send(obj, done) {
+    const finish = done && ((sent) => {
+      if (!done) return;
+      const callback = done;
+      done = undefined;
+      callback(sent);
+    });
+    if (this.closed) { if (finish) finish(false); return; }
     // A roster held back while this socket was backed goes out first, so
     // every message still arrives after the roster that was current when it
     // was sent, as it did before rosters were held back. Counted, so a
     // harness can tell this from a drain having sent it already.
     if (this.latest) rostersAhead++;
     this.flushLatest();
-    if (this.closed) return;
+    if (this.closed) { if (finish) finish(false); return; }
     try {
       if (obj.t === 'pong') this.appPongTx++;
-      this.write(frame(JSON.stringify(obj)));
-    } catch (e) { this.close('write'); }
+      this.write(frame(JSON.stringify(obj)), finish && ((err) => finish(!err)));
+    } catch (e) {
+      this.close('write');
+      if (finish) finish(false);
+    }
   }
 
   /* For audio only (#4665): skipped while backed, and counted. A voice
@@ -2303,7 +2312,7 @@ const movedTimer = setInterval(() => {
   THIS MACHINE, AND NOT SOMETHING CADDY CARRIED IN (#1797).
 
   The gamemode's routes (/positions, /commands, /commands/ack, /silenced,
-  /textmute, /say) are kept to the gamemode by asking whether the socket
+  /textmute, /say, /say-targeted) are kept to the gamemode by asking whether the socket
   came from loopback. Caddy carries https://thornswood.net/voice/ and
   /voice-dev/ to this service from 127.0.0.1, so everything it forwarded
   passed that test too: on 5 Oct a POST from outside to
@@ -3058,6 +3067,46 @@ const server = http.createServer((req, res) => {
         }
       }
       res.writeHead(204).end();
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && route === '/say-targeted') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    readBody(req, res, 4000, (doc) => {
+      const profileId = doc.profileId;
+      if (!Number.isSafeInteger(profileId) || profileId <= 0 ||
+          typeof doc.text !== 'string' || !doc.text.length) {
+        res.writeHead(400).end('need profile and text');
+        return;
+      }
+      const sockets = [];
+      for (const [, p] of peers) {
+        if (Number(p.profileId) === profileId) sockets.push(p.ws);
+      }
+      function answer(result) {
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ result }));
+      }
+      if (!sockets.length) { answer('no_matching_connection'); return; }
+
+      const out = {
+        t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
+        text: doc.text.slice(0, 400), at: Date.now()
+      };
+      let left = sockets.length;
+      let accepted = false;
+      for (const ws of sockets) {
+        ws.send(out, (sent) => {
+          left--;
+          if (accepted) return;
+          if (sent) {
+            accepted = true;
+            answer('accepted');
+          } else if (!left) {
+            answer('send_failed');
+          }
+        });
+      }
     });
     return;
   }

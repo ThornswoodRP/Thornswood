@@ -1060,6 +1060,53 @@ function say(actorId, text) {
   req.end(body);
 }
 
+// The result describes the relay's socket write. A missing or malformed HTTP
+// answer leaves the result unconfirmed, so a caller can protect its cursor.
+function sayTargeted(actorId, text) {
+  var pid;
+  try { pid = Number(mp.get(actorId, 'profileId')); }
+  catch (e) { return Promise.resolve('unconfirmed'); }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return Promise.resolve('no_matching_connection');
+
+  return new Promise(function (resolve) {
+    var req;
+    var timer = setTimeout(function () {
+      if (req) req.destroy();
+      resolve('unconfirmed');
+    }, 2000);
+    function finish(result) {
+      clearTimeout(timer);
+      resolve(result);
+    }
+    try {
+      var body = JSON.stringify({ profileId: pid, text: text });
+      req = require('http').request({
+        host: '127.0.0.1', port: voicePort(), path: '/say-targeted', method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
+      }, function (res) {
+        var reply = '';
+        res.on('error', function () { finish('unconfirmed'); });
+        res.on('data', function (chunk) {
+          reply += chunk;
+          if (reply.length > 256) {
+            finish('unconfirmed');
+            req.destroy();
+          }
+        });
+        res.on('end', function () {
+          var result;
+          try { result = JSON.parse(reply).result; } catch (e) { }
+          finish(res.statusCode === 200 &&
+            (result === 'accepted' || result === 'send_failed' || result === 'no_matching_connection')
+            ? result : 'unconfirmed');
+        });
+      });
+      req.on('error', function () { finish('unconfirmed'); });
+      req.end(body);
+    } catch (e) { finish('unconfirmed'); }
+  });
+}
+
 function dist2(ax, ay, bx, by) {
   const dx = ax - bx;
   const dy = ay - by;

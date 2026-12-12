@@ -50,6 +50,15 @@ fs.copyFileSync(path.join(__dirname, '..', 'headlines.js'), path.join(dir, 'head
 fs.writeFileSync(path.join(dir, 'clock.js'), [
   'let now = Date.now();',
   'Date.now = () => now;',
+  'const Socket = require("node:net").Socket;',
+  'const write = Socket.prototype.write;',
+  'Socket.prototype.write = function (chunk, encoding, callback) {',
+  '  if (Buffer.isBuffer(chunk) && chunk.includes("receipt fixture write failure") && typeof encoding === "function") {',
+  '    queueMicrotask(() => encoding(new Error("simulated socket write error")));',
+  '    return true;',
+  '  }',
+  '  return write.apply(this, arguments);',
+  '};',
   'process.on("message", milliseconds => {',
   '  now += milliseconds;',
   '  process.send(now);',
@@ -352,6 +361,66 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
   yes('a /me is still speech, and keeps no more than the 400 a said line keeps',
       me.length === 1 && me[0].kind === 'me' && me[0].text.length <= 400 - '/me '.length);
 
+  async function privateNotice(route, body, extraHeaders = {}) {
+    return fetch('http://127.0.0.1:' + PORT + route, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...extraHeaders },
+      body: JSON.stringify(body)
+    });
+  }
+  const offline = await privateNotice('/say', { profileId: 99, text: 'legacy fixture' });
+  yes('legacy say returns 204 even without a recipient', offline.status === 204);
+  const endpoint = '/say-targeted';
+  const invalid = await privateNotice(endpoint, { profileId: 0, text: 'never broadcast a targeted notice' });
+  yes('targeted notices require a concrete recipient', invalid.status === 400);
+  const proxied = await privateNotice(endpoint, { profileId: 11, text: 'never forward a targeted notice' },
+    { 'x-forwarded-for': '127.0.0.1' });
+  yes('targeted notices apply the game relay access check', proxied.status === 403);
+  const missing = await privateNotice(endpoint, { profileId: 99, text: 'receipt fixture missing' });
+  yes('a missing recipient is explicit',
+      missing.status === 200 && (await missing.json()).result === 'no_matching_connection');
+  const failed = await privateNotice(endpoint, { profileId: 11, text: 'receipt fixture write failure' });
+  yes('a matching socket write failure is explicit',
+      failed.status === 200 && (await failed.json()).result === 'send_failed');
+  const accepted = await privateNotice(endpoint, { profileId: 12, text: 'receipt fixture accepted' });
+  yes('a completed socket write is accepted',
+      accepted.status === 200 && (await accepted.json()).result === 'accepted');
+  const gameSource = fs.readFileSync(path.join(__dirname, '..', '..', 'game', 'gamemode.js'), 'utf8');
+  const targetedHelper = /^function sayTargeted\(actorId, text\) \{[\s\S]*?^\}/m.exec(gameSource);
+  const fakeGame = { get: (actorId, field) => field === 'profileId' ? actorId : 0 };
+  const makeSender = new Function('mp', 'voicePort', 'require',
+    targetedHelper[0] + '\nreturn sayTargeted;');
+  const gameSender = makeSender(fakeGame, () => PORT, require);
+  yes('the game receives a confirmed missing result from the relay',
+      await gameSender(99, 'game fixture offline') === 'no_matching_connection');
+  yes('the game receives a confirmed write failure from the relay',
+      await gameSender(11, 'receipt fixture write failure') === 'send_failed');
+  yes('the game receives successful handoff from the relay',
+      await gameSender(12, 'game fixture received') === 'accepted');
+  const mockRelay = http.createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      if (req.url === endpoint) res.writeHead(200).end('{"result":"unknown"}');
+      else res.writeHead(404).end();
+    });
+  });
+  await new Promise((ok) => mockRelay.listen(0, '127.0.0.1', ok));
+  try {
+    const gameSenderWithInvalidResponse = makeSender(fakeGame, () => mockRelay.address().port, require);
+    yes('an invalid relay reply leaves handoff unconfirmed',
+        await gameSenderWithInvalidResponse(12, 'game fixture invalid receipt') === 'unconfirmed');
+  } finally {
+    await new Promise((ok) => mockRelay.close(ok));
+  }
+  await settle(loud);
+  await settle(quiet);
+  const targetedMessages = (peer) => notices(peer).map((line) => line.text)
+    .filter((line) => /fixture|never (broadcast|forward)/.test(line));
+  const forLoud = targetedMessages(loud);
+  const forQuiet = targetedMessages(quiet);
+  yes('targeted messages go only to the matching profile (' + JSON.stringify({ forLoud, forQuiet }) + ')',
+      forLoud.length === 0 && forQuiet.join() === 'receipt fixture accepted,game fixture received');
+
   // Once the service has answered both closes, not 200 ms after them.
   await shut(loud);
   await shut(quiet);
@@ -366,6 +435,8 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
   */
   srv.kill();
   await srvClosed;
+  yes('loss of the relay leaves handoff unconfirmed',
+      await gameSender(11, 'game fixture relay unavailable') === 'unconfirmed');
   yes('the service log says who was slowed, once each time (' + (log.match(/slowed peer/g) || []).length + ')',
       (log.match(/slowed peer/g) || []).length === 2);
 
