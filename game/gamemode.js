@@ -77080,6 +77080,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let i=due.length;due.push(null);
     while(i>0) { const p=(i-1)>>1; if(due[p].at<=at) break; due[i]=due[p];i=p; }
     due[i]={a,at};
+    armBackground(at);
   }
   function unqueue() {
     const top=due[0],last=due.pop();
@@ -77111,6 +77112,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let handle;
     try {handle = timers.setTimeout(callback,delay);} catch(error) {stop();throw error;}
     handles.add(handle);
+    return handle;
   }
   // meshTick, searchTick, prepareTick and nearTick run only while they have
   // work, and wake() starts whichever of them has some again (#3181). Each
@@ -77125,6 +77127,37 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function arm(fn,delay) {
     if(armed.has(fn)) return;
     armed.add(fn);schedule(fn,delay);
+  }
+  /*
+    backgroundTick keeps its beat of 20 ms after each pass ends, and now runs
+    on a beat only when the first NPC in due is due by it, or the minute
+    report is (#7738). Until then it ran on every beat whatever due held, so
+    with every NPC stationary and nothing due it still ran 3,000 times a
+    minute: 85 ms a minute of a server with nobody near, and 8.6 million
+    runs in the two days the spoilage and gold scenarios play, about 240 s
+    of their time. An NPC is still stepped on the first beat at or after its
+    turn, as it always was. queue() moves the turn to an earlier beat when
+    it adds an NPC due before it, except during a pass, which sets its next
+    turn as it ends. The turn armed last is the only one that runs, and one
+    replaced is cleared.
+  */
+  let backgroundHandle=null,backgroundAt=Infinity,backgroundLast=now(),backgroundTurn=0,inBackground=false;
+  function armBackground(at) {
+    if(stopped || inBackground) return;
+    at=backgroundLast+20*Math.max(1,Math.ceil((at-backgroundLast)/20));
+    if(backgroundHandle!==null) {
+      if(backgroundAt<=at) return;
+      handles.delete(backgroundHandle);
+      try {timers.clearTimeout(backgroundHandle);} catch(error) {stop();throw error;}
+      backgroundHandle=null;
+    }
+    const turn=++backgroundTurn;
+    backgroundAt=at;
+    backgroundHandle=schedule(function backgroundTick() {
+      if(turn!==backgroundTurn) return;
+      backgroundHandle=null;backgroundAt=Infinity;
+      backgroundPass();
+    },Math.max(0,at-now()))||null;
   }
   function wake() {
     if(navigation.pending()) arm(meshTick,2);
@@ -77711,7 +77744,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       largest.slice(0,12).map(a=>a.id.toString(16)+' '+Math.round(a.found)+' in '+a.cell.toString(16)).join(', ');
     if(line!==heightsLine) {report(line);heightsLine=line;}
   }
-  function backgroundTick() {
+  function backgroundPass() {
+    inBackground=true;
+    try {backgroundSteps();} finally {inBackground=false;backgroundLast=now();}
+    armBackground(Math.min(due.length ? due[0].at : Infinity,lastReport+60000));
+  }
+  function backgroundSteps() {
     const begin=now();let taken=0,moves=0;
     while(due.length && taken<256 && moves<64) {
       const at=now();
@@ -77736,7 +77774,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       moved=0;background=0;attacks=0;lastReport=now();
       heightsReport();
     }
-    schedule(backgroundTick,20);
   }
   function nearTick() {
     armed.delete(nearTick);
@@ -77784,7 +77821,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   if(!carry || cursor<total || total===0) schedule(preload,0);
   arm(prepareTick,10);arm(meshTick,10);
-  schedule(humanTick,0);schedule(backgroundTick,20);arm(nearTick,100);arm(searchTick,10);
+  schedule(humanTick,0);armBackground(now()+20);arm(nearTick,100);arm(searchTick,10);
   if(resuming.length) schedule(resumeTick,0);
   if(population) schedule(discover,5000);
   /*
