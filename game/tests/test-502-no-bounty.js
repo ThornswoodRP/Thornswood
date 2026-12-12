@@ -87,7 +87,7 @@ if (fs.existsSync(data) && fs.existsSync(plugins)) {
         }));
   }
 } else {
-  console.log('      no load order on this machine (' + data + '), so the committed reading is what is checked');
+  console.log('SKIP  the factions and scripts read again from the load order: none on this machine (' + data + '), so only the committed reading is checked');
 }
 
 /* -------------------------------------------- the json and the client table */
