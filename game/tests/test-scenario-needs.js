@@ -73,6 +73,15 @@ const ALL = [BRENNA, ALDIS, CORVIN];
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
 ALL.forEach(w.arrive);
+/*
+  Brenna and Aldis go indoors, to the Temple of Talos, so the cold costs
+  them nothing the clocks are measured against: the server takes a room
+  from the cell somebody is in (#7805), never from the client's word, so
+  saying indoors in the street would leave them out in it. Brenna comes back
+  out to the well for C.
+*/
+const ROOM = '16785:Skyrim.esm';
+[BRENNA, ALDIS].forEach(function (a) { w.moveTo(a, ROOM, w.row(a).pos.slice()); });
 ALL.forEach(function (a) { w.say(a, '/place indoors - 0 1 0 -'); });
 w.run(30000);
 const N = () => w.box().__thornswoodNeeds;
@@ -118,6 +127,9 @@ const none = w.eat(ALDIS, id(BREAD));
 yes('B4 Aldis has no bread: the engine sends nothing', !none.sent);
 
 // ------------------------------------------------------------ C. a well --
+w.moveTo(BRENNA, CITY, [2050, 0, 0]);
+w.say(BRENNA, '/place outdoors - 0 0 0 -');
+w.run(300);
 heardAt = w.heard(BRENNA).length;
 const c1 = w.activate(WELL, BRENNA);
 yes('C1 the well bucket: an empty bottle becomes a full one (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
