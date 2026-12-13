@@ -35,6 +35,7 @@ namespace Thornswood
         /// rest of what the old payload carried (InstallSteps.PackageGame).
         /// </summary>
         public string Package = "";
+        internal Func<string, long> AvailableSpace;
     }
 
     /// <summary>
@@ -157,6 +158,19 @@ namespace Thornswood
         static InstallStop Die(string m) { return new InstallStop(m); }
 
         /// <summary>
+        /// The name an old Game folder is moved aside under: Game-old- and
+        /// the minute it was moved. Uninstall.Parked finds them by this shape,
+        /// so the uninstall knows them as Thornswood's (#5821).
+        /// </summary>
+        internal const string ParkedPrefix = "Game-old-";
+        internal const string ParkedStamp = "yyyyMMdd-HHmm";
+
+        public static string ParkedName(DateTime when)
+        {
+            return ParkedPrefix + when.ToString(ParkedStamp, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
         /// The question before an old Game folder is moved: where it is,
         /// where it goes, why, and what each answer does.
         /// </summary>
@@ -204,11 +218,10 @@ namespace Thornswood
             string payload = PackageGame(choice.Package);
 
             Say("");
-            Say("  THORNSWOOD");
-            Say("  Setup");
+            Say($"  {InstallPlace.SetupName}");
 
             if (!Directory.Exists(payload))
-                throw Die("Thornswood's own game files are not beside the launcher in " + payload + ". Run Thornswood's setup again to put them back.");
+                throw Die($"Thornswood's own game files are not beside {InstallPlace.LauncherName} in {payload}. Run {InstallPlace.SetupName} again to put them back.");
 
             // ------------------------------------------------- agreements
             // The window locks Install until the age box and the three
@@ -218,8 +231,8 @@ namespace Thornswood
             // closed.
             string accepted = Path.Combine(ProfileDir, InstallAgreements.AcceptedFile);
             if (!File.Exists(accepted))
-                throw Die("Setup found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed. " +
-                          "Close Thornswood and open it again to answer them.");
+                throw Die($"{InstallPlace.SetupName} found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed. " +
+                          $"Close and reopen {InstallPlace.SetupName} to answer them.");
 
             // ------------------------------------------------- find steam
             Head("Finding Skyrim");
@@ -297,7 +310,7 @@ namespace Thornswood
             // whole, nothing in it changed.
             if (!madeOwn && Directory.Exists(ownGame))
             {
-                string parked = Path.Combine(Root, "Game-old-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture));
+                string parked = Path.Combine(Root, ParkedName(DateTime.Now));
                 Say("");
                 Say("  There is an old Game folder here from a previous install.");
                 Say("  The launcher reads that one instead of your Steam copy, so it has to");
@@ -317,7 +330,7 @@ namespace Thornswood
                     Say("");
                     Say("  It would not move: " + Failure.Say("InstallSteps, moving it aside", e));
                     Say("  Close Skyrim, Vortex and the launcher, then run this again.");
-                    throw Die("The old Game folder is in the way and the launcher will read it instead.");
+                    throw Die($"The old Game folder is in the way and {InstallPlace.LauncherName} will read it instead.");
                 }
                 Say("  moved to " + parked);
                 Say("  Delete that yourself once Thornswood starts properly.");
@@ -333,7 +346,7 @@ namespace Thornswood
             {
                 Say("");
                 Say("  This Skyrim is not build 1.6.1170, which is the one the server runs.");
-                Say("  Thornswood installs anyway. Open the launcher and press Downgrade:");
+                Say($"  Thornswood installs anyway. Open {InstallPlace.LauncherName} and press Downgrade:");
                 Say("  Steam downloads 1.6.1170's files and Thornswood makes its own game");
                 Say("  folder from them. Your Steam copy stays on the build it is on.");
                 Say("");
@@ -348,13 +361,13 @@ namespace Thornswood
             // what the window let through (#4681). An unreadable drive stops
             // here with its reason, since this is about to write to it.
             List<InstallPlace.Room> rooms = InstallPlace.Rooms(InstallPlace.DriveOf(Root), InstallPlace.DriveOf(steamGame), !ownFirst && !madeOwn, InstallPlace.Leftover(Root));
-            Func<string, long> freeOn = d => new DriveInfo(d).AvailableFreeSpace;
+            Func<string, long> freeOn = choice.AvailableSpace ?? (d => new DriveInfo(d).AvailableFreeSpace);
             Say("  Installing to " + Root);
             foreach (InstallPlace.Room r in rooms)
                 Say("  " + InstallPlace.Gb(freeOn(r.Drive)) + " free on " + InstallPlace.Letter(r.Drive) + (r.Steam ? ", where Steam keeps Skyrim" : ""));
             InstallPlace.Room shortOn;
             string refused = InstallPlace.Short(rooms, freeOn, out shortOn);
-            if (refused != null) throw Die(refused + " Close this and open Thornswood again to choose again.");
+            if (refused != null) throw Die(refused + $" Close and reopen {InstallPlace.SetupName} to choose the install location again.");
 
             // ------------------------------------------------- the base game
             // Copying Bethesda's files into the Steam folder they are already
@@ -617,8 +630,8 @@ namespace Thornswood
                 {
                     string dest = Path.Combine(to, rel);
                     if (!owned.Contains(rel) && (File.Exists(dest) || Directory.Exists(dest)))
-                        throw Die("Setup will not replace " + dest + " because Thornswood did not install it. " +
-                                  "Choose Thornswood's own folder in setup to leave this Skyrim file in place.");
+                        throw Die($"{InstallPlace.SetupName} will not replace {dest} because Thornswood did not install it. " +
+                                  $"Choose Thornswood's own folder in {InstallPlace.SetupName} to leave this Skyrim file in place.");
                 }
 
             long total = 0;
@@ -1121,7 +1134,7 @@ namespace Thornswood
             // step, never "the collection is next".
             bool downgrade = !checks[0].Value;   // "Game 1.6.1170", read above
             int step = 1;
-            Say("Next, in the launcher:");
+            Say($"Next, in {InstallPlace.LauncherName}:");
             if (downgrade)
                 Say("  " + step++ + ". Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.");
             Say("  " + step++ + ". Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.");
@@ -1153,7 +1166,7 @@ namespace Thornswood
             if (ownFirst || madeOwn) Say("Nothing was written into your Steam copy of Skyrim.");
             if (madeOwn) Say("Thornswood's own folder was updated in place.");
             Say("");
-            Say("Opening Thornswood now.");
+            Say($"Opening {InstallPlace.LauncherName} now.");
         }
 
         // ---------------------------------------------------------------- helpers

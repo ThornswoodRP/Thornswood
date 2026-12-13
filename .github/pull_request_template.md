@@ -50,6 +50,7 @@ normal game (even if a dev command would be quicker); plain words, no numbers,
 links, code or "dev":
 Test task for #N: <title, at most 45 characters>
 Server: Main
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
 1. Plain steps.
 What should happen: what the tester sees.
 Dev only if it needs staff or dev commands, the dev server, logs, the box or a
@@ -57,6 +58,7 @@ setup testers cannot make; developer terms, posted for staff as soon as a build
 carries it, and it stays while the fix is on main:
 Test task for #N: <title, at most 45 characters>
 Server: Dev
+Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any
 Build: <the dev release or commit it needs>
 1. Steps with the files, commands and log lines.
 What should happen: what each prints or shows.
