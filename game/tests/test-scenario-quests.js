@@ -52,7 +52,8 @@ function placedTrader(hold, role) {
 const SMITH_AT = placedTrader('whiterun', 'Smith');
 const TAILOR_AT = placedTrader('whiterun', 'Tailor');
 // The races of the placed people the camp names (Skyrim.esm's playable races).
-const RACES = { imperial: '13744:Skyrim.esm', breton: '13741:Skyrim.esm' };
+const RACES = { imperial: '13744:Skyrim.esm', breton: '13741:Skyrim.esm',
+  nord: '13746:Skyrim.esm', woodelf: '13749:Skyrim.esm' };
 const CAMP = ['50533:Skyrim.esm', '50549:Skyrim.esm', '5054a:Skyrim.esm', '5054e:Skyrim.esm'];
 const AT_CAMP = { cell: '3c:Skyrim.esm', pos: [15600, 20000, -4300] };   // Tamriel, among the camp's tents
 const GOLD = 0xf;
