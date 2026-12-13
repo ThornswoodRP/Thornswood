@@ -14,6 +14,12 @@ the list, then click the name. The eight are remembered on the
 machine. A fresh install starts as Wave, Bow, Laugh, Point, Pray,
 Dance, Lute, Drink.
 
+Wave is also a lesser power that every character holds, so it can go
+on the Q menu like any power and on one of those favourites keys.
+Casting it plays Wave the way the wheel does, and it does nothing
+else. Which other emotes become powers is each person's pick, once
+this one has been seen in the game (Patrick, 22 Oct).
+
 On the right is every emote, in alphabetical order, and a search.
 Tab moves to the search, then through the slot buttons and the names;
 Shift Tab goes back. Left and right move between slot buttons, and up

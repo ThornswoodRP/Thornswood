@@ -119,6 +119,8 @@ for (const server of ['dev', 'main']) {
   w.record(blessing, 'SPEL', { fields: [{ type: 'SPIT', data: blessingBytes }] });
   const spellId = name => w.idOf(P.SPELL_IDS[name]);
   const state = () => w.prop(actor, 'thornswoodCharacter');
+  // The emote powers (#4577) are on every character the atomic write touches.
+  const emotePowers = () => (C.EMOTE_POWERS || []).map(w.idOf);
   const snapshot = () => JSON.stringify([state(), w.spellsOf(actor)]);
   function seed(prof, choice, names, staff) {
     let s = P.pickClass(P.fresh(), 'miner').state;
@@ -136,7 +138,9 @@ for (const server of ['dev', 'main']) {
   yes(server + ': changing away preserves the whole learned book as history',
     state().spellHistory.spells.length === 4 && state().spellHistory.spells.includes('Firebolt'));
   yes(server + ': unavailable book spells leave the active book and engine together',
-    state().spells.known.length === 0 && JSON.stringify(w.spellsOf(actor)) === JSON.stringify([w.idOf(blessing)]));
+    state().spells.known.length === 0 &&
+    JSON.stringify(w.spellsOf(actor).slice().sort((a, b) => a - b)) ===
+    JSON.stringify([w.idOf(blessing)].concat(emotePowers()).sort((a, b) => a - b)));
   w.say(actor, '/setprofession mage destruction,restoration');
   yes(server + ': switching back restores only eligible novice historical spells',
     state().spells.known.includes('Flames') && state().spells.known.includes('Healing') &&
