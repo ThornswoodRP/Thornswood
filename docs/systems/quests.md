@@ -155,6 +155,26 @@ is finished on the account, and the door of Bleak Falls Barrow refuses
 tier 4 until then, saying which work comes first. The carving is the way
 in.
 
+### The Golden Claw
+
+The claw door before the sanctum of Bleak Falls Barrow opens only for
+somebody carrying the Golden Claw ([Dungeon loot](dungeon-loot.md)), at
+every tier. In Skyrim the claw came from Arvel the Swift, who is cut
+here. Patrick, 10 December 2026: "have it be one of the Merchant's Guild
+Quests ... one of the warrior quests, and you can only get one claw per
+character, and then non-warriors could buy it so they can do that dungeon
+as well". So Adrianne, the Whiterun Smith at Warmaiden's, gives it two
+ways, and each character can have it once, by either:
+
+| Work | Who | What it asks | Pays |
+| --- | --- | --- | --- |
+| The Golden Claw | Novice Warrior and up | Defeat three of anything in Bleak Falls Barrow's halls above the sanctum, at any tier | 20 gold and the Golden Claw |
+| Buy the Golden Claw | Anyone but a Warrior | 150 gold, paid at the turn-in | The Golden Claw |
+
+Unlike the other lessons, these are once per character, not once per
+account. A character that has had either, holds either open, or carries
+a claw is offered neither.
+
 ## Who may take one
 
 The quest names the gates. It may require a class, a profession or

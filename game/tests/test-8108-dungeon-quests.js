@@ -19,6 +19,10 @@
 // C. The jobs are the guild's: the Whiterun Enchanter's, from the roster.
 //    test-1621-quest-state.js runs them through the custom quests block.
 // D. The words.
+// E. The Golden Claw (Patrick 10 Dec 2026): the warrior's kill work is bound
+//    to the halls above the sanctum at every tier, and slainIn names it for
+//    a body lying in any of them and nothing else; the purchase has no
+//    delve; both are the Whiterun Smith's, once per character.
 //
 // Read only.
 'use strict';
@@ -53,9 +57,13 @@ function jobsOf(src) {
   const a = src.indexOf("{id:'q-bleak-falls-carving'"), b = src.indexOf('\n  ];', a);
   return a < 0 || b < 0 ? [] : new Function('return [' + src.slice(a, b) + '];')();
 }
-const JOBS = jobsOf(SOURCE);
+const ALL = jobsOf(SOURCE);
+const JOBS = ALL.filter(j => !j.claw);
+const CLAWS = ALL.filter(j => !!j.claw);
 yes('the custom quests block holds the two barrow jobs, each a lesson with a delve',
   JOBS.length === 2 && JOBS.every(j => j.kind === 'lesson' && j.delve && j.delve.place === 'Bleak Falls Barrow'));
+yes('and the two Golden Claw rows, once per character',
+  CLAWS.length === 2 && CLAWS.every(j => j.kind === 'lesson' && j.perCharacter === true && j.claw === '39647:Skyrim.esm'));
 const TIERS = JSON.parse(read('game/data/dungeon-tiers.json'));
 
 const A = 0xff000001, B = 0xff000002;
@@ -140,16 +148,51 @@ function box(jobs) {
     !!trader && trader.role === 'Enchanter' && trader.hold === 'Whiterun' &&
     JOBS.every(j => j.merchantRef === trader.reference && j.role === trader.role));
   yes('C: the merchant panel words what the server answers', /'delve-progress':/.test(read('game/merchant-trading.js')) &&
-    /'delve-before':/.test(read('game/merchant-trading.js')) && /quest\.delve\?'Expedition underway\.'/.test(read('game/ui/thornswood-merchant.js')));
+    /'delve-before':/.test(read('game/merchant-trading.js')) && /quest\.delve\?\(quest\.count\?'Defeated '\+quest\.kills\+' of '\+quest\.count:'Expedition underway\.'\)/.test(read('game/ui/thornswood-merchant.js')));
 }
 
 // ===================================================================== D
 {
   const EM = String.fromCharCode(0x2014);
   const BANNED = new RegExp('pla' + 'yer', 'i');
-  const words = [read('game/gamemode/dungeon-quests.ts'), JSON.stringify(JOBS),
+  const words = [read('game/gamemode/dungeon-quests.ts'), JSON.stringify(ALL),
     slice(read('docs/systems/quests.md'), '## Dungeon work', '## Who may take one')];
   yes('D: no em dash and never the banned word', words.every(t => !!t && t.indexOf(EM) < 0 && !BANNED.test(t)));
+}
+
+// ===================================================================== E
+{
+  const w = box(ALL.filter(j => !!j.delve));
+  const Q = w.Q, rows = Q.rows();
+  const bfb = TIERS.places.find(p => p.name === 'Bleak Falls Barrow');
+  const halls = ['371de:Skyrim.esm'].concat([2, 3, 4].map(t => bfb.copies[t].cells['371de:Skyrim.esm'])).map(c => c.toLowerCase());
+  const claw = rows['q-bleak-falls-claw'];
+  yes('E: the warrior\'s claw work is bound to the halls above the sanctum and each tier copy of them',
+    !!claw && claw.kills === 3 && claw.rooms.join() === halls.join() && Q.bound('q-bleak-falls-claw'));
+  const body = 0xff0000aa;
+  w.props[body] = { worldOrCellDesc: bfb.copies[3].cells['371de:Skyrim.esm'] };
+  yes('E: a body in a tier copy of the halls names the work', Q.slainIn(body).join() === 'q-bleak-falls-claw');
+  w.props[body] = { worldOrCellDesc: '371dd:Skyrim.esm' };
+  yes('E: a body in the sanctum, or anywhere else, names nothing', Q.slainIn(body).length === 0);
+  yes('E: the claw work marks nothing at an end chest', Q.endChest(A, '371de:Skyrim.esm').length === 0);
+  const plain = box(JOBS);
+  w.props[body] = { worldOrCellDesc: '371de:Skyrim.esm' };
+  yes('E: with no kill work, a death reads nothing', plain.Q.slainIn(body).length === 0);
+  const buy = CLAWS.find(j => j.id === 'q-bleak-falls-claw-bought');
+  yes('E: the purchase has no delve, a cost of 150 gold, and is not sold to Warriors',
+    !!buy && !buy.delve && buy.cost === 150 && buy.notProfession === 'warrior' && buy.gate.open === true);
+  const earn = CLAWS.find(j => j.id === 'q-bleak-falls-claw');
+  yes('E: the warrior\'s work asks a Novice Warrior', !!earn && earn.gate.profession === 'warrior' && earn.gate.rank === 'novice');
+  const roster = JSON.parse(read('game/data/merchant-roster.json')).merchants;
+  const smith = roster.find(m => m.reference === '1a67c:Skyrim.esm');
+  yes('E: both are the Whiterun Smith\'s, a guild trader on the roster',
+    !!smith && smith.role === 'Smith' && smith.hold === 'Whiterun' &&
+    CLAWS.every(j => j.merchantRef === smith.reference && j.role === smith.role));
+  const TRADE = read('game/merchant-trading.js');
+  yes('E: the merchant panel words the claw answers',
+    /'delve-kills':/.test(TRADE) && /'claw-had':/.test(TRADE) && /'gold-short':/.test(TRADE));
+  const HOOK = read('game/gamemode/event-handlers.ts');
+  yes('E: the custom quests block hears every NPC a person kills', /questKill\.noteKill\(killerId, actorId\)/.test(HOOK));
 }
 
 done();

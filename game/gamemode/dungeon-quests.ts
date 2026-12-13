@@ -18,6 +18,12 @@
     while holding it. From tier 2 up the end chest stays shut until the room's
     boss is beaten (#8105), so opening it is beating the place. The dungeon
     loot block asks endChest at each end chest press it lets through.
+  - KILLS. A delve with kills instead of a tier (the Golden Claw's warrior
+    work) is done by defeating that many of anything in the named room, at
+    any of the place's tiers: the room itself and each of its copies. The
+    custom quests block counts them on the held work as each death is noted
+    (noteKill there), and asks slainIn for the victim's room only when the
+    killer holds such work.
   - THE DOOR. A delve with after (work that must be finished first) shuts its
     tier at the place's door until the account has finished that work
     (doorRefusal, asked by the dungeon entry block's Enter), and says who to
@@ -47,6 +53,8 @@
   */
   var ROWS = {};
   var BY_ROOM = {};
+  var KILL_ROOMS = {};
+  var KILL_ANY = false;
   (function () {
     var quests = g.__thornswoodQuests;
     var loot = g.__thornswoodDungeonLoot;
@@ -56,6 +64,24 @@
       var row = rows[i], d = row.delve, place = null;
       for (var j = 0; j < places.length; j++) { if (places[j] && places[j].name === d.place) { place = places[j]; break; } }
       var room = '';
+      if (d.kills) {
+        var rooms = [];
+        if (place && (place.cells || []).some(function (c) { return lower(c) === lower(d.room); })) {
+          rooms.push(lower(d.room));
+          for (var t in (place.copies || {})) {
+            if (!Object.prototype.hasOwnProperty.call(place.copies, t)) { continue; }
+            var tierCells = (place.copies[t] && place.copies[t].cells) || {};
+            for (var k in tierCells) {
+              if (Object.prototype.hasOwnProperty.call(tierCells, k) && lower(k) === lower(d.room)) { rooms.push(lower(tierCells[k])); }
+            }
+          }
+        }
+        if (!rooms.length) { qlog('no room', d.room, 'at', d.place, 'for', row.id + '; it is not offered'); continue; }
+        ROWS[row.id] = { id: row.id, name: row.name, place: d.place, tier: 0, room: rooms[0], rooms: rooms, kills: d.kills, after: d.after || '' };
+        for (var r = 0; r < rooms.length; r++) { (KILL_ROOMS[rooms[r]] = KILL_ROOMS[rooms[r]] || []).push(row.id); }
+        KILL_ANY = true;
+        continue;
+      }
       if (place && Array.isArray(place.tiers) && place.tiers.indexOf(d.tier) >= 0) {
         if (Number(place.tiers[0]) === d.tier) {
           room = (place.cells || []).some(function (c) { return lower(c) === lower(d.room); }) ? lower(d.room) : '';
@@ -125,6 +151,19 @@
   }
 
   /*
+    The kill delves whose room this dead NPC lies in (asked by the custom
+    quests block only for a killer who holds such work). One read of where
+    the body is.
+  */
+  function slainIn(victimId) {
+    if (!KILL_ANY) { return []; }
+    var cell = '';
+    try { cell = lower(mp.get(victimId, 'worldOrCellDesc')); }
+    catch (e) { qlog('could not read where', Number(victimId).toString(16), 'died:', e); return []; }
+    return (KILL_ROOMS[cell] || []).slice();
+  }
+
+  /*
     The dungeon entry block's Enter asks this for a place and tier: '' when
     the door lets this character in, or the line that says why not.
   */
@@ -155,7 +194,7 @@
   }
 
   g.__thornswoodDungeonQuests = {
-    done: done, bound: bound, endChest: endChest, doorRefusal: doorRefusal,
+    done: done, bound: bound, endChest: endChest, doorRefusal: doorRefusal, slainIn: slainIn,
     rows: function () { return JSON.parse(JSON.stringify(ROWS)); },
     DELVE_PROPERTY: DELVE_PROPERTY
   };
