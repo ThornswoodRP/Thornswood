@@ -157,12 +157,12 @@
     ],
     "privacy": [
       {
-        "sha256": "07bce9414342d75661ebdcdaa63d2a7e3b7351f5a2b3f2a5fe710580218ad0a1",
-        "changed": "2026-12-07"
+        "sha256": "28faa533ded0aff6ae3e4cf1b8b130bea2a4173e53395708eadc5ff442a6fe12",
+        "changed": "2026-12-13"
       },
       {
-        "sha256": "107de9eb2eaffbd98260a640e562fc450cffcf6e35fd3eb805e0c466d0a9b6e9",
-        "changed": "2026-12-07"
+        "sha256": "f9b66a74590a2ad831427934936884eb6c8886191a95506492ce27faa0313a5a",
+        "changed": "2026-12-13"
       },
       {
         "sha256": "264f8a3767b70ac3e5161bc89d695ae715df3f0fecd221c2e86ae8e9084c5769",
