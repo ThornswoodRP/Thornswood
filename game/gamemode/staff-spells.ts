@@ -839,7 +839,6 @@ function thornswoodBooks(env) {
     if (!hit.pid) { return hit.why || 'Nobody here by that name.'; }
     if (Number(hit.pid) === Number(pid)) { return 'That is you.'; }
     if (memberOf(taken.book, hit.pid)) { return 'They are already in it.'; }
-    pending[hit.pid] = { bookId: taken.book.id, from: Number(pid), at: now() };
     // The P prompt says which book it is, "the business The Bee" (#1591).
     var about = 'the ' + taken.book.kind + ' ' + taken.book.name;
     var asked = '';
@@ -848,7 +847,8 @@ function thornswoodBooks(env) {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (soc && soc.offer && hit.actorId) { asked = soc.offer('book', actorId, hit.actorId, about) || ''; }
     }
-    if (asked) { delete pending[hit.pid]; return asked; }
+    if (asked) { return asked; }
+    pending[hit.pid] = { bookId: taken.book.id, from: Number(pid), at: now() };
     refresh();
     return 'You asked ' + (hit.name || 'them') + '. They have 45 seconds.';
   }

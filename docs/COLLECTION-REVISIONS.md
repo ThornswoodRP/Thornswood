@@ -1,6 +1,6 @@
 # Collection revisions
 
-The collection is on revision 14 in the repository and revision 2 on the Dev collection page, as
+The collection is on revision 15 in the repository and revision 3 on the Dev collection page, as
 `records/collection-plugins.json` records it, every plugin with its size and
 sha256. `tests/test-4533-collection-revision-docs.js` holds this page and
 every other page to that record, so a page that names an older revision as the
@@ -45,6 +45,15 @@ Vortex offers it only to Dev's testers until main runs it. The records keep
 7essxf's numbers: Dev's revision is the records' revision less the `dev`
 offset in `records/collection.json`. [COLLECTION-CHANGES.md](COLLECTION-CHANGES.md#main-and-dev-have-a-collection-each)
 says how the two move.
+
+## Revision 15
+
+The Dev collection published this revision on 12 December 2026 through the
+[collection record workflow](https://github.com/ThornswoodRP/Thornswood/actions/runs/48958761152).
+It adds Crash Fix Compendium 1.16.0. Thornswood enables its detection listener fix
+for Skyrim crashes during NPC combat detection. The server order and hashes of
+the 104 recorded plugins stay the same. The signed Dev release and a check in
+game are tracked on #8791 and #8721.
 
 ## Revision 14
 

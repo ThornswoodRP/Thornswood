@@ -248,6 +248,11 @@ try {
   p.run(last);
   yes('run in a page, it leaves one strip with three lines',
     !!p.nodes['ts-map-calendar'] && (p.nodes['ts-map-calendar'].innerHTML.match(/<div>/g) || []).length === 3);
+  const stripStyle = p.nodes['ts-map-calendar'] ? p.nodes['ts-map-calendar'].style.cssText : '';
+  yes('the map strip leaves the centered local-map title clear',
+    stripStyle.includes('right:calc(30 * var(--ts))') && !stripStyle.includes('left:50vw'));
+  yes('a long calendar or clock line wraps before reaching the map title',
+    stripStyle.includes('max-width:calc(280 * var(--ts))') && !stripStyle.includes('white-space:nowrap'));
 
   const before = written.length;
   clockAt = t0 + 3000; fire('update');
