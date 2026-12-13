@@ -49,9 +49,12 @@ function Yes([string]$what, [bool]$cond) {
 }
 
 $app = Join-Path (Join-Path $repo 'launcher') 'app'
-$shell = Get-Content -Raw -LiteralPath (Join-Path $app 'Shell.cs')
-$play = Get-Content -Raw -LiteralPath (Join-Path $app 'ShellPlay.cs')
-$reach = Get-Content -Raw -LiteralPath (Join-Path $app 'ServerReach.cs')
+# Read with LF line ends: a Windows checkout holds these files CRLF, and the
+# method bodies below are cut at a newline and the closing brace.
+function Source([string]$name) { (Get-Content -Raw -LiteralPath (Join-Path $app $name)) -replace "`r`n", "`n" }
+$shell = Source 'Shell.cs'
+$play = Source 'ShellPlay.cs'
+$reach = Source 'ServerReach.cs'
 
 # 5. The callers, read from the source.
 $ping = [regex]::Match($shell, '(?s)static void StartPing\(\).*?\n        \}\n').Value
@@ -62,7 +65,7 @@ Yes 'the ping''s own one step lookup and connect (TcpMs) is gone' ($shell -notma
 Yes 'the ping writes what it found to launcher.log through SayReach' ($ping -match 'SayReach\(ServerReach\.Key\(look, asked\), ServerReach\.Said\(look, asked\)\)')
 Yes 'the Play page word for a miss comes from ServerReach.Short' ($ping -match 'string missed = ServerReach\.Short\(look\)' -and $ping -notmatch '[?:]\s*"no reply"')
 $ensure = [regex]::Match($play, '(?s)static async Task<bool> EnsureServer\(\).*?\n        \}\n').Value
-$skymp = Get-Content -Raw -LiteralPath (Join-Path $app 'SkyMp.cs')
+$skymp = Source 'SkyMp.cs'
 $upOut = [regex]::Match($skymp, '(?s)public static bool Up\(Config cfg, out ServerReach\.Look look\).*?\n        \}\n').Value
 Yes 'SkyMp.Up looks the name up through ServerReach and asks the port at the address it gave' ($upOut -match 'ServerReach\.Lookup\(cfg\.ServerAddress' -and $upOut -match 'ServerReach\.Connect\(look, ResourcePortFor\(cfg\)' -and $skymp -notmatch 'BeginConnect')
 Yes 'ShellPlay.EnsureServer asks SkyMp.Up off the window''s thread, keeping what the lookup gave' ($ensure -match 'await OffThread\(delegate \{ up = SkyMp\.Up\(cfg, out look\); \}\);' -and $ensure -notmatch 'SkyMp\.Up\(cfg\)\)')
