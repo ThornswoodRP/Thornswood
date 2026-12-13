@@ -37,7 +37,7 @@ Somebody with goods of their own on a cart may drive it. Drive, beside a
 road on the stop's panel, sends it off with you. One person drives one cart
 at a time.
 
-The cart then goes where you go. Walk or ride the road; there is nothing to
+The cart then goes where you go. Walk the road; there is nothing to
 steer. At the far stop, press its crate: the cart is on its way there, and
 Pull in brings it in. Each road has a least time a loaded cart takes on it,
 which staff set. A carriage ride or anything else that moves you faster does
