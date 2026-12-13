@@ -147,6 +147,8 @@ namespace Thornswood
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
+                // The wait ran out, or the other resolver answered first:
+                // that is the whole of it, said in words.
                 return new Answer { Why = "this PC's own lookup (DNS) gave no answer in " + Seconds(waitMs) };
             }
             catch (Exception ex) { return new Answer { Why = Words(ex) }; }
@@ -171,6 +173,7 @@ namespace Thornswood
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
             {
+                // As above: the wait ran out, or this PC answered first.
                 return new Answer { Why = "Cloudflare's resolver gave no answer in " + Seconds(waitMs) };
             }
             catch (Exception ex)
