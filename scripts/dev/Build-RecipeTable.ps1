@@ -187,13 +187,15 @@
   RECIPE_OWNER. They are the Physicker's only rows. The Blightbrewer still has
   none.
 
-  There are no enchanting recipes either, with one exception. The only
-  enchanting keyword any COBJ uses is 17738:Dragonborn.esm, DLC2StaffEnchanter,
-  and its 160 recipes all output a staff. Enchanting a sword or a cuirass is
-  the enchanting menu, not a record.
+  There are no enchanting recipes either, with two exceptions. The Dragonborn
+  staff enchanter's keyword, 17738:Dragonborn.esm, DLC2StaffEnchanter, carries
+  160 recipes that all output a staff. Enchanting a sword or a cuirass is the
+  enchanting menu, not a record. And since #4673 the Wardweaver makes soul
+  gems, a size up by rank, at Thornswood-Content.esp's soul gem bench
+  (ThornswoodCraftingSoulGem), which stands beside each hold capital's arcane
+  enchanter because the arcane enchanter's own menu lists no recipe.
 
-  So COBJ cannot carry the Alchemist at all, and it carries only the staff half
-  of the Enchanter. Those halves are named in HALVES_WITH_NO_RECIPES below,
+  So COBJ cannot carry the Alchemist at all. Those halves are named in HALVES_WITH_NO_RECIPES below,
   with the reason, and each of them goes into the json's "halves" map with its
   own count and a craftsAtAll flag. Every other half must come out with recipes
   or this build fails.
@@ -519,7 +521,6 @@ $HALVES_WITH_NO_RECIPES = [ordered]@{
     'Warrior/Bulwark'      = @{ Crafts = $false; Why = 'warriors do not craft. Bulwark and Berserker are halves of how somebody fights, and classes.md gives them combat maneuvers rather than recipes. There is nothing in the records to find.' }
     'Warrior/Berserker'    = @{ Crafts = $false; Why = 'the same. Warrior is the one profession whose halves are not about making anything.' }
     'Alchemist/Blightbrewer' = @{ Crafts = $true; Why = 'Skyrim has no alchemy recipes. Not one COBJ record in the whole load order names an alchemy bench keyword: potions are worked out from the effects that the ingredients share, in the alchemy menu, and no record is involved. The poison bit that would split this half from the Physicker is proved and ready in the code above, so the moment a mod adds an alchemy bench recipe it lands here by itself. The Physicker''s poultice and remedy (#1383) are named recipes in RECIPE_OWNER, not brews, so they are not this half''s.' }
-    'Enchanter/Wardweaver' = @{ Crafts = $true; Why = 'the only enchanting recipes in the build are the staff recipes on the Dragonborn staff enchanter, and a staff is a weapon, so they all land on the Bladebinder. Enchanting a cuirass or a robe is the enchanting menu and not a record, so the Wardweaver has nothing to own here.' }
 }
 
 # WHAT THE ENGINE NEVER ASKS ABOUT. CraftService::RecipeItemsMatch throws
@@ -2044,6 +2045,7 @@ $BENCH_OWNER = [ordered]@{
     'ThornswoodCraftingWoodworking' = @{ Owner = 'Woodworker'; Half = 'Woodwright'; Why = 'the woodworking bench Thornswood-Content.esp ships for #516. Bows, arrows, instruments and poles are made here; classes.md gives them to the Woodwright.' }
     'MCE_CraftingLoom'        = @{ Owner = 'Tailor';     Why = 'a loom, from MoreCraftableEquipment' }
     'DLC2StaffEnchanter'      = @{ Owner = 'Enchanter';  Half = 'Bladebinder'; Why = 'the Dragonborn staff enchanter. Every one of its recipes outputs a staff, and a staff is a weapon, so it is the Bladebinder''s by the same rule that gives him swords.' }
+    'ThornswoodCraftingSoulGem' = @{ Owner = 'Enchanter'; Half = 'Wardweaver'; Why = 'the soul gem bench Thornswood-Content.esp stands beside each hold capital''s arcane enchanter (#4673). The arcane enchanter''s own menu lists no recipe, so the gems are made here. Patrick, 26 October, A: the Wardweaver makes soul gems, a size up by rank.' }
     'CraftingSmelter'         = @{ Owner = '';           Why = 'a smelter makes ingots, which are stock rather than a finished good. Both halves of the Smith need them, and a Miner who could not smelt his own ore would have nothing to sell. Left open to everybody on purpose.' }
 }
 
@@ -2096,7 +2098,7 @@ $TRADE_BENCHES = [ordered]@{
     'Tailor'     = @{ Home = 'MCE_CraftingLoom'; Benches = @('MCE_CraftingLoom', 'CraftingTanningRack') }
     'Woodworker' = @{ Home = 'ThornswoodCraftingWoodworking'
                       Benches = @('ThornswoodCraftingWoodworking', 'ThornswoodCraftingCharcoalKiln', 'DLC1CraftingDawnguard') }
-    'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'DLC1LD_CraftingForgeAetherium') }
+    'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'ThornswoodCraftingSoulGem', 'DLC1LD_CraftingForgeAetherium') }
     'Cook'       = @{ Home = 'CraftingCookpot'; Benches = @('CraftingCookpot', 'BYOHCraftingOven', 'isGrainMill') }
     'Alchemist'  = @{ Home = 'ThornswoodCraftingAlchemy'; Benches = @('ThornswoodCraftingAlchemy') }
 }

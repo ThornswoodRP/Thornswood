@@ -137,7 +137,7 @@ See [Enchanter](professions/enchanter.md).
 | Hearthcook or Confectioner | The novice meals of that half. |
 | Platewright or Edgewright | The novice pieces of that half. |
 | Bladebinder | Novice staves, and two staff spells from the tome if the student is not an enchanter. |
-| Wardweaver | Novice enchanting of armour and clothing. No recipe rows. |
+| Wardweaver | Novice enchanting of armour and clothing, and the novice soul gem, a lesser from two petty. |
 | Haberdasher or Liverywright | The novice garments of that half. |
 | Charburner or Woodwright | The novice kiln goods, or the novice woodwork, of that half. |
 

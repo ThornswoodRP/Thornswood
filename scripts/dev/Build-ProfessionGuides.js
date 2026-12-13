@@ -73,6 +73,7 @@ const BENCH_WORDS = {
   'the alchemy lab': 'Alchemy lab',
   'the arcane enchanter': 'Arcane enchanter',
   DLC2StaffEnchanter: 'Staff enchanter',
+  ThornswoodCraftingSoulGem: 'Soul gem bench',
   CraftingSmithingSkyforge: 'Skyforge',
   DLC1CraftingDawnguard: 'Dawnguard bench',
   CraftingSmithingForge: 'Forge',

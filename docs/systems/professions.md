@@ -208,6 +208,7 @@ are made by whoever the bench opens for.
 | Alchemy lab | Blightbrewer or Physicker, from novice |
 | Arcane enchanter | Bladebinder or Wardweaver, from novice |
 | Staff enchanter | Bladebinder or Wardweaver, from novice |
+| Soul gem bench | Wardweaver or Bladebinder, from novice |
 | Sharpening wheel | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Skyforge | Platewright, at advanced |
 | Dawnguard bench | Woodwright, at advanced |

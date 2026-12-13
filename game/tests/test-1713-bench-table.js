@@ -101,7 +101,7 @@ const PAGE = {
   "Dawnguard bench": "DLC1CraftingDawnguard", "Forge": "CraftingSmithingForge",
   "Tanning rack": "CraftingTanningRack", "Loom": "MCE_CraftingLoom",
   "Armour table": "CraftingSmithingArmorTable", "Aetherium forge": "DLC1LD_CraftingForgeAetherium",
-  "Smelter": "CraftingSmelter"
+  "Smelter": "CraftingSmelter", "Soul gem bench": "ThornswoodCraftingSoulGem"
 };
 yes("every bench on the page is named here", Object.keys(rows).length === Object.keys(PAGE).length &&
   Object.keys(rows).every(function (p) { return !!PAGE[p]; }));

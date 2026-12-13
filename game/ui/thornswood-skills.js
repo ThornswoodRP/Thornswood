@@ -601,7 +601,7 @@
     enchanter: {
       craft: true,
       makes: {
-        wardweaver: 'Enchantments on armour and clothing, at the arcane enchanter. Learn one by breaking an item down, then put it on a piece. There are no recipe rows to count.'
+        wardweaver: 'Enchantments on armour and clothing, at the arcane enchanter. Learn one by breaking an item down, then put it on a piece. Soul gems too, at the soul gem bench beside a capital\'s arcane enchanter: two of one size make the next, lesser at Novice up to grand and black at Master.'
       },
       climb: 'Every staff made, and every enchantment put on a piece at the arcane enchanter, is one piece of work. Staff spells are unlocked on the Staff spells page, with the points each Bladebinder rank hands you.',
       where: 'A soul gem holds the soul an enchantment is made from. A Miner brings the heart stone a staff is bound around.'

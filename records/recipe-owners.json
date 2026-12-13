@@ -88,6 +88,11 @@
   "ThornswoodRecipePotionMinorStamina": {"Rank":"novice","Why":"Potion of Minor Stamina: the weakest strength, novice (#3470)."},
   "ThornswoodRecipePotionStamina": {"Rank":"advanced","Why":"Potion of Stamina: one step up, advanced (#3470)."},
   "ThornswoodRecipePotionResistFire": {"Rank":"expert","Why":"Potion of Resist Fire: expert, its effect's rank in docs/systems/mixtures.md (#3470)."},
-  "ThornswoodRecipePotionResistShock": {"Rank":"expert","Why":"Potion of Resist Shock: expert, its effect's rank in docs/systems/mixtures.md (#3470)."}
+  "ThornswoodRecipePotionResistShock": {"Rank":"expert","Why":"Potion of Resist Shock: expert, its effect's rank in docs/systems/mixtures.md (#3470)."},
+  "ThornswoodRecipeSoulGemLesser": {"Rank":"novice","Why":"a lesser soul gem from two petty ones, novice. Patrick, 26 October (#3132, #4673): the Wardweaver makes soul gems, a size up by rank: lesser at novice, common at advanced, greater at expert, grand and black at master."},
+  "ThornswoodRecipeSoulGemCommon": {"Rank":"advanced","Why":"a common soul gem from two lesser, advanced. Patrick, 26 October (#3132, #4673): the Wardweaver makes soul gems, a size up by rank: lesser at novice, common at advanced, greater at expert, grand and black at master."},
+  "ThornswoodRecipeSoulGemGreater": {"Rank":"expert","Why":"a greater soul gem from two common, expert. Patrick, 26 October (#3132, #4673): the Wardweaver makes soul gems, a size up by rank: lesser at novice, common at advanced, greater at expert, grand and black at master."},
+  "ThornswoodRecipeSoulGemGrand": {"Rank":"master","Why":"a grand soul gem from two greater, master. Patrick, 26 October (#3132, #4673): the Wardweaver makes soul gems, a size up by rank: lesser at novice, common at advanced, greater at expert, grand and black at master."},
+  "ThornswoodRecipeSoulGemBlack": {"Rank":"master","Why":"a black soul gem from two grand, master. Patrick, 26 October (#3132, #4673): the Wardweaver makes soul gems, a size up by rank: lesser at novice, common at advanced, greater at expert, grand and black at master."}
  }
 }
