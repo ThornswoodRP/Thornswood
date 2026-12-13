@@ -365,7 +365,48 @@ if (Test-Under $Cache $Game) { Die ('The cache ' + $Cache + ' is inside -Game.')
 if (Test-Under $Cache $Record) { Die ('The cache ' + $Cache + ' is inside -Record.') }
 $skyrimRecord = Join-Path (Join-Path $Repo 'records') 'skyrim-files.json'
 if (-not (Test-Path -LiteralPath $skyrimRecord)) { Die ('records\skyrim-files.json is not in this checkout (' + $skyrimRecord + '), and it is what a FOMOD''s questions about the game are answered from.') }
-Step { Add-Type -LiteralPath @((Join-Path $Here 'NexusLayout.cs'), (Join-Path $Here 'WabbajackModlist.cs'), (Join-Path $Repo 'launcher\app\XxHash64.cs')) } | Out-Null
+# The layout's own types (NexusLayout.cs, WabbajackModlist.cs and the
+# launcher's XxHash64.cs) are compiled once for each version of those files
+# and of PowerShell, into the scratch folder, and every later run loads what
+# that compile made (#8976). Compiled afresh, they took about a second of
+# processor on every run, more than the rest of a run that stops early, and
+# test-2754-revision-layout starts this script over 40 times on one share of
+# the gate. A compile writes under a name of its own and is then moved into
+# place, so two runs compiling at once never load half a file; the copies
+# for older versions of the files go when a new one is made.
+function Add-LayoutTypes {
+  $sources = @((Join-Path $Here 'NexusLayout.cs'), (Join-Path $Here 'WabbajackModlist.cs'), (Join-Path $Repo 'launcher\app\XxHash64.cs'))
+  $what = New-Object System.Collections.Generic.List[byte]
+  $what.AddRange([Text.Encoding]::UTF8.GetBytes(([string]$PSVersionTable.PSVersion) + '|' + [Environment]::Version + '|'))
+  foreach ($f in $sources) {
+    $b = [IO.File]::ReadAllBytes($f)
+    $what.AddRange([Text.Encoding]::UTF8.GetBytes((Split-Path -Leaf $f) + '|' + $b.Length + '|'))
+    $what.AddRange($b)
+  }
+  $key = ((([Security.Cryptography.SHA256]::Create()).ComputeHash($what.ToArray()) | Select-Object -First 12 | ForEach-Object { $_.ToString('x2') }) -join '')
+  $dir = & (Join-Path $Here 'Get-ScratchDir.ps1') 'nexus-layout-types'
+  New-Item -ItemType Directory -Force -Path $dir | Out-Null
+  $dll = Join-Path $dir ('NexusLayout-' + $key + '.dll')
+  if (-not (Test-Path -LiteralPath $dll)) {
+    $made = Join-Path $dir ('making-' + $key + '-' + [Guid]::NewGuid().ToString('N') + '.dll')
+    Add-Type -LiteralPath $sources -OutputAssembly $made
+    try { [IO.File]::Move($made, $dll) }
+    catch [IO.IOException] {
+      # Another run moved the same compile into place first; that one is used.
+      if (-not (Test-Path -LiteralPath $dll)) { throw }
+    }
+    finally { if (Test-Path -LiteralPath $made) { [IO.File]::Delete($made) } }
+    foreach ($old in @(Get-ChildItem -LiteralPath $dir -Filter 'NexusLayout-*.dll' -File | Where-Object { $_.FullName -ne $dll })) {
+      try { [IO.File]::Delete($old.FullName) }
+      catch [UnauthorizedAccessException] {
+        # Windows holds an assembly a running script has loaded; a later new
+        # compile takes it.
+      }
+    }
+  }
+  Add-Type -LiteralPath $dll
+}
+Step { Add-LayoutTypes } | Out-Null
 . (Join-Path $Here 'HashStamps.ps1')
 . (Join-Path $Here 'SliderSets.ps1')
 if ($Modlist) {

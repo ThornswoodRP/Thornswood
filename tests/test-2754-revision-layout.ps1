@@ -72,6 +72,9 @@
        mod's Data\Scripts too, with its file id and sha256, and nothing of
        the script itself.
 
+   11. the layout's own types are compiled once, by the first run that
+       needs them, and every later run loads that compile (#8976).
+
   OFF WINDOWS (#2969) every run writes only the record (-Record), because a
   game folder is laid out on Windows, and the same layout is held through
   files.txt: part 1 holds the refusals of -Game and -Record there instead,
@@ -171,6 +174,9 @@ function Run([string[]]$arguments) {
     $pr.WaitForExit()
     $text = $o + $e.Result
     $script:outs.Add($text)
+    # The first run that compiles the layout's types (#8976), and how many run after it.
+    if ($script:typesMade) { $script:typesAfter++ }
+    else { $script:typesMade = @(Get-ChildItem -LiteralPath (P $T 'scratch\nexus-layout-types') -Filter 'NexusLayout-*.dll' -File -ErrorAction Ignore) | Select-Object -First 1 }
     return [pscustomobject]@{ Code = $pr.ExitCode; Out = $text }
 }
 function Show($r) { Write-Host (($r.Out -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 16) -join "`n") -ForegroundColor DarkGray }
@@ -867,6 +873,13 @@ $sc = if (Test-Path -LiteralPath (P $scRec 'scripts.json')) { [IO.File]::ReadAll
 $dp = if ($sc) { @($sc.scripts | Where-Object { $_.path -eq 'Data\Scripts\delta.pex' }) } else { @() }
 Yes 'Delta''s Data\Scripts\delta.pex, from a dinput mod, is a row with its file id, sha256 and why it would not read' ($dp.Count -eq 1 -and $dp[0].fileId -eq 900004 -and $dp[0].mod -eq 'Delta' -and $dp[0].sha256 -eq (Sha (P $T 'src\Delta\delta_1\Data\Scripts\delta.pex')) -and $dp[0].error -match 'not a compiled Papyrus script')
 Yes '  and nothing of the script is in the record' ($null -ne $sc -and -not ([IO.File]::ReadAllText((P $scRec 'scripts.json'))).Contains('"script"'))
+
+# ---- the layout's types, compiled once (#8976) -----------------------------------
+# Every run used to compile NexusLayout.cs, WabbajackModlist.cs and
+# XxHash64.cs afresh, about a second of processor each, which took this
+# harness past its clock on a busy share of the gate.
+$made = @(Get-ChildItem -LiteralPath (P $T 'scratch\nexus-layout-types') -File -ErrorAction Ignore)
+Yes ('the layout''s types were compiled once, by the first run that needed them, and left as they were by the ' + $script:typesAfter + ' runs after it') ($null -ne $script:typesMade -and $script:typesAfter -gt 30 -and $made.Count -eq 1 -and $made[0].Name -eq $script:typesMade.Name -and $made[0].LastWriteTimeUtc -eq $script:typesMade.LastWriteTimeUtc)
 
 # ---- the key, across every run ---------------------------------------------------
 Yes ('no run printed the key, in ' + $script:outs.Count + ' runs') (@($script:outs | Where-Object { $_.Contains($KEY) }).Count -eq 0)
