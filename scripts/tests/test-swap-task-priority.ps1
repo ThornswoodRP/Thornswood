@@ -69,6 +69,7 @@ Yes ('every start of the task comes straight after TaskShape (' + $starts.Count 
 if ($fn.Count -ne 1) { Done }
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')
 if (-not $OnWindows) { Write-Host 'SKIP  the task part needs Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -81,20 +82,22 @@ try {
     $a = New-ScheduledTaskAction -Execute (Get-WindowsPath 'System32\cmd.exe') -Argument '/c exit 0' -WorkingDirectory ([IO.Path]::GetTempPath())
     $p = New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive
     Register-ScheduledTask -TaskName $Task -Action $a -Principal $p -Settings (New-ScheduledTaskSettingsSet -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)) | Out-Null
-    $before = Get-ScheduledTask -TaskName $Task
+    # Read this scratch task by name. Get-ScheduledTask enumerates other
+    # tasks, which may be deleted by another Windows harness mid-read.
+    $before = (Get-ScratchTaskFolder).GetTask($Task).Definition
     Yes ('a task registered with no -Priority has Task Scheduler''s default, 7 (' + $before.Settings.Priority + ')') ($before.Settings.Priority -eq 7)
 
     $said = @(& $run | ForEach-Object { "$_" })
     $said | ForEach-Object { Write-Host ('      ' + $_) }
-    $after = Get-ScheduledTask -TaskName $Task
+    $after = (Get-ScratchTaskFolder).GetTask($Task).Definition
     Yes 'TaskShape says the task is not the installer''s, and why' (
         ($said -join ' ') -match 'not the one the installer makes' -and ($said -join ' ') -match 'priority is 7, not 1' -and ($said -join ' ') -match 'start /high')
     Yes '  and names the command that registers it again, for the dev server here' (($said -join ' ') -match 'Publish-Server\.ps1 -TaskOnly -Channel dev')
     Yes '  and changes nothing: the priority and the action are as they were' (
-        $after.Settings.Priority -eq 7 -and $after.Actions[0].Arguments -eq $before.Actions[0].Arguments -and $after.Settings.RestartCount -eq 999)
+        $after.Settings.Priority -eq 7 -and $after.Actions.Item(1).Arguments -eq $before.Actions.Item(1).Arguments -and $after.Settings.RestartCount -eq 999)
 
     # The installer's shape: priority 1 and node through start /high.
-    Unregister-ScheduledTask -TaskName $Task -Confirm:$false
+    Remove-ScratchTask $Task
     $a = New-ScheduledTaskAction -Execute (Get-WindowsPath 'System32\cmd.exe') -Argument '/c "start "" /b /wait /high "node.exe" dist_back/skymp5-server.js >> "server.log" 2>&1 & call exit %^errorlevel%"' -WorkingDirectory ([IO.Path]::GetTempPath())
     # Priority 1 is above what an account that is not elevated may give a
     # task: a VPS runner is refused here (#1273), the way
@@ -109,13 +112,13 @@ try {
     } else {
         $again = @(& $run | ForEach-Object { "$_" })
         Yes ('on the installer''s task, priority 1 and start /high, it says nothing (' + ($again -join ' | ') + ')') ($again.Count -eq 0)
-        Yes '  and the task is still at 1' ((Get-ScheduledTask -TaskName $Task).Settings.Priority -eq 1)
+        Yes '  and the task is still at 1' ((Get-ScratchTaskFolder).GetTask($Task).Definition.Settings.Priority -eq 1)
     }
 }
 catch {
     Yes ('the harness ran to the end without an error: ' + $_.Exception.Message) $false
 }
 finally {
-    Unregister-ScheduledTask -TaskName $Task -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-ScratchTask $Task
 }
 Done

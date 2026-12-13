@@ -41,10 +41,10 @@
             (the row's on, below): it blanks staggerStart for your own
             character, the same hook skymp5-client's deathService uses to
             keep staggers off other people's characters.
-    Cover   20% less damage for one person while you block. Applied here, by
-            giving back a fifth of what each hit took. The block is read from
-            the animation events the engine is sent (blockStart, blockStop),
-            sampled ten times a second.
+    Cover   20% less damage for one person in your party while you block.
+            Applied here, by giving back a fifth of what each hit took. The
+            block is read from the animation events the engine is sent
+            (blockStart, blockStop), sampled ten times a second.
     Wall    20% less damage for you and your party within 3 metres. Applied
             here, the same way.
     Rush    +4 speed for 5 seconds. Sent through the map the client's skill
@@ -375,7 +375,15 @@
     return true;
   }
 
-  /* The one person Cover is for: the nearest within 3 metres, not yourself. */
+  /*
+    THE ONE PERSON COVER IS FOR (#4840): the nearest member of your own party
+    within 3 metres, never yourself. It used to be the nearest living person
+    of any side, so in a close fight, where the nearest person is often the
+    one swinging at you, Cover made your attacker harder to hurt and did
+    nothing for the friend beside you. Your party is your side, the one Wall
+    already counts (samePartyNear), so the two rows agree on who they guard.
+    0 when nobody in your party is that near.
+  */
   function coverWho(actorId) {
     var online = [];
     try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return 0; }
@@ -384,7 +392,7 @@
     try { mine = mp.get(actorId, 'pos'); } catch (e) { return 0; }
     for (var i = 0; i < online.length; i++) {
       var id = online[i];
-      if (id === actorId || deadOf(id) || !near(actorId, id, MANEUVERS.cover.metres)) { continue; }
+      if (id === actorId || deadOf(id) || !samePartyNear(actorId, id, MANEUVERS.cover.metres)) { continue; }
       var q = null;
       try { q = mp.get(id, 'pos'); } catch (e) { continue; }
       var d = (q[0] - mine[0]) * (q[0] - mine[0]) + (q[1] - mine[1]) * (q[1] - mine[1]) + (q[2] - mine[2]) * (q[2] - mine[2]);
@@ -479,7 +487,7 @@
   function use(actorId, word) {
     var key = String(word || '').trim().toLowerCase();
     var ch = g.__thornswoodCharacter;
-    if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Say so in the dev channel.'; }
+    if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Tell staff with /helpme.'; }
     var s = ch.stateOf(actorId);
     var mine = held(s, takenOn(s, actorId));
     if (!key || key === 'list') { return listLine(actorId, mine); }
@@ -494,12 +502,15 @@
     if (ready > t) { return m.name + ' is ready again in ' + seconds(ready - t) + '.'; }
     var who = 0;
     if (key === 'cover') {
+      if (!partyOfActor(actorId)) {
+        return 'Cover is for somebody in your party, and you are not in one. Nothing happens.';
+      }
       who = coverWho(actorId);
-      if (!who) { return 'Cover is for one person within 3 metres of you, and nobody is.'; }
+      if (!who) { return 'Cover is for somebody in your party within 3 metres of you, and nobody is. Nothing happens.'; }
     }
     var paid = spend(actorId, m.stamina);
     if (paid === null) {
-      return 'Your stamina could not be read just now, so ' + m.name + ' did not start. Say so in the dev channel.';
+      return 'Your stamina could not be read just now, so ' + m.name + ' did not start. Tell staff with /helpme.';
     }
     if (!paid) {
       return m.name + ' takes ' + m.stamina + ' stamina, and you do not have it. Nothing happens.';
@@ -512,7 +523,7 @@
       ST.block[actorId] = false;
       mlog(actorId.toString(16), 'Cover on', who.toString(16));
       push(actorId);
-      return 'Cover on ' + nameOf(who) + ', for 8 seconds. While you block within 3 metres of them, they take 20% less damage.';
+      return 'Cover on ' + nameOf(who) + ', of your party, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.';
     }
     rec[key] = t + m.seconds * 1000;
     mlog(actorId.toString(16), m.name);
@@ -565,15 +576,25 @@
     return !!ST.block[holder];
   }
 
-  function samePartyNear(holder, target) {
+  /* The party this person is in, from the social block, or null. */
+  function partyOfActor(holder) {
     var soc = g.__thornswoodSocial;
-    if (!soc || !soc.partyOf || !soc.profileOf) { return false; }
+    if (!soc || !soc.partyOf || !soc.profileOf) { return null; }
     var mine = soc.profileOf(holder);
-    var theirs = soc.profileOf(target);
-    if (!mine || !theirs) { return false; }
+    if (!mine) { return null; }
     var p = soc.partyOf(mine);
-    if (!p || !p.members || p.members.indexOf(theirs) === -1) { return false; }
-    return near(holder, target, MANEUVERS.wall.metres);
+    return (p && p.members) ? p : null;
+  }
+
+  /* Whether target is in holder's party and within that many metres: the
+     side Wall and Cover both guard (#4840). */
+  function samePartyNear(holder, target, metres) {
+    var soc = g.__thornswoodSocial;
+    var p = partyOfActor(holder);
+    if (!p) { return false; }
+    var theirs = soc.profileOf(target);
+    if (!theirs || p.members.indexOf(theirs) === -1) { return false; }
+    return near(holder, target, metres);
   }
 
   /* 20% less for this target, from a Wall or a Cover. Two of them on one
@@ -584,10 +605,12 @@
       var holder = Number(k);
       var rec = ST.on[k];
       if (rec.wall && rec.wall > t && !deadOf(holder)) {
-        if (holder === target || samePartyNear(holder, target)) { return MANEUVERS.wall.less; }
+        if (holder === target || samePartyNear(holder, target, MANEUVERS.wall.metres)) { return MANEUVERS.wall.less; }
       }
+      // Asked at every hit, the way Wall is: somebody who leaves your party
+      // while Cover runs is no longer on your side, and gets nothing (#4840).
       if (rec.cover && rec.cover.until > t && rec.cover.who === target && !deadOf(holder) &&
-          blocking(holder) && near(holder, target, MANEUVERS.cover.metres)) {
+          blocking(holder) && samePartyNear(holder, target, MANEUVERS.cover.metres)) {
         return MANEUVERS.cover.less;
       }
     }
@@ -608,9 +631,9 @@
     beside mp.onCraft), the way the weather half writes NEEDS.wear.woven.mark.
     The two marks differ, so a garment carries one half and never both: the
     needs block reads only its own. One worn is enough and two do not give
-    back 20%. A piece with an enchantment on it is not one, for the reason
-    the needs block gives: anybody can name a piece at the enchanting table,
-    and the engine only enchants a plain one, which a woven garment is not.
+    back 20%. A name typed at the enchanting table never makes one, for the
+    reason the needs block gives (the engine names what is worn as the pack
+    names it, #4707), so an enchanted lined garment is still lined.
     Only a person's clothes count, the way only a person's gear wears.
   */
   var WOVEN = { mark: 'Master-Lined ', less: 0.1 };
@@ -632,7 +655,7 @@
     var worn = wornBy(target);
     for (var i = 0; i < worn.length; i++) {
       var e = worn[i];
-      if (!e || !e.worn || e.enchantmentId) { continue; }
+      if (!e || !e.worn) { continue; }
       if (typeof e.name === 'string' && e.name.indexOf(WOVEN.mark) === 0) { return WOVEN.less; }
     }
     return 0;

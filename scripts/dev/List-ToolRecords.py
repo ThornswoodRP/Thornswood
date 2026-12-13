@@ -32,6 +32,15 @@ charcoal. Each has to wear a model Skyrim's own archives hold (the fishing
 mod's pole asks for its author's permission, which nobody has), and a pole
 may be a mesh no record wears, so the archives' meshes that name fishing gear
 are listed on every run, --models or not.
+
+What the archives hold is not yet whether a mesh will do for something carried
+(#7680, second read). Skyrim's own pole, clutter/common/fishingpole.nif, is
+worn by no record, so no record gives its bounds, and a mesh made to stand in
+a rack may have no collision a dropped item can fall with or be picked up by.
+So every run also reads the meshes LOOK names out of the archives and prints,
+for each, its block types, its BSXFlags, the layer of each rigid body, and the
+box its shapes fill: the record's bounds are that box, and an item's mesh wants
+a body on the clutter layer, as the charcoal stick it replaces has.
 """
 
 import argparse
@@ -65,6 +74,131 @@ NOT = re.compile(r'warhammer|war ?axe|battleaxe|dagger|key|note|book|letter|jour
 TOPS = (b'MISC', b'STAT', b'ANIO')
 # Meshes no item could wear: faces, bodies and the distant copies of buildings.
 FACES = re.compile(r'facegen|[\\/]actors[\\/]|[\\/]lod[\\/]|_lod|_far\.nif', re.I)
+
+
+# The meshes read whole on every run (#7680): Skyrim's own fishing pole and
+# its rack, the baskets a fish trap could be, and the charcoal stick the four
+# fishing items wear now, to compare with.
+LOOK = (
+    'meshes\\clutter\\common\\fishingpole.nif',
+    'meshes\\clutter\\common\\fishingpolecollection01.nif',
+    'meshes\\clutter\\basket01.nif',
+    'meshes\\clutter\\basket02.nif',
+    'meshes\\clutter\\basket03.nif',
+    'meshes\\clutter\\basket04.nif',
+    'meshes\\clutter\\basket05.nif',
+    'meshes\\clutter\\basket06.nif',
+    'meshes\\clutter\\basketclosed01.nif',
+    'meshes\\clutter\\quest\\tg06charcoalstick.nif',
+)
+# The Havok layers a rigid body's filter names (Skyrim's collision layers).
+LAYERS = {1: 'STATIC', 2: 'ANIMSTATIC', 3: 'TRANSPARENT', 4: 'CLUTTER', 5: 'WEAPON', 6: 'PROJECTILE',
+          7: 'SPELL', 8: 'BIPED', 9: 'TREES', 10: 'PROPS', 11: 'WATER', 13: 'TERRAIN', 14: 'TRAP',
+          15: 'NONCOLLIDABLE', 17: 'GROUND', 19: 'DEBRIS_SMALL', 20: 'DEBRIS_LARGE',
+          24: 'CLUTTER_LARGE'}
+RIGID = ('bhkRigidBody', 'bhkRigidBodyT')
+
+
+def _mul(a, b):
+    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+
+def _apply(m, v):
+    return [sum(m[i][k] * v[k] for k in range(3)) for i in range(3)]
+
+
+def mesh_facts(data):
+    """What a Skyrim SE NIF holds that says whether it will do as a carried
+    item's mesh: its block types, its BSXFlags, each rigid body's layer, and
+    the box its shapes' vertices fill once placed by the node tree. Read only,
+    from the bytes; nothing is written."""
+    o = data.index(b'\n') + 1
+    version, _endian, user, count, bsver = struct.unpack_from('<IBIII', data, o)
+    o += 17
+    if (version, user, bsver) != (0x14020007, 12, 100):
+        return 'not a Skyrim SE NIF (version %x, user %d, bs %d)' % (version, user, bsver)
+    for _ in range(3):
+        o += 1 + data[o]
+    ntypes = struct.unpack_from('<H', data, o)[0]
+    o += 2
+    types = []
+    for _ in range(ntypes):
+        n = struct.unpack_from('<I', data, o)[0]
+        types.append(data[o + 4:o + 4 + n].decode('ascii', 'replace'))
+        o += 4 + n
+    kinds = [types[k & 0x7FFF] for k in struct.unpack_from('<%dH' % count, data, o)]
+    o += 2 * count
+    sizes = struct.unpack_from('<%dI' % count, data, o)
+    o += 4 * count
+    nstr = struct.unpack_from('<I', data, o)[0]
+    o += 8
+    for _ in range(nstr):
+        o += 4 + struct.unpack_from('<I', data, o)[0]
+    o += 4 + 4 * struct.unpack_from('<I', data, o)[0]
+    starts = []
+    for size in sizes:
+        starts.append(o)
+        o += size
+
+    bsx, layers = None, []
+    for k, at in zip(kinds, starts):
+        if k == 'BSXFlags':
+            bsx = struct.unpack_from('<I', data, at + 4)[0]
+        elif k in RIGID:
+            layer = data[at + 4]
+            layers.append('%s %s' % (k, LAYERS.get(layer, 'layer %d' % layer)))
+
+    lo, hi = [1e30] * 3, [-1e30] * 3
+
+    def av(at):
+        extra = struct.unpack_from('<I', data, at + 4)[0]
+        q = at + 8 + 4 * extra + 4
+        flags = struct.unpack_from('<I', data, q)[0]
+        tr = list(struct.unpack_from('<3f', data, q + 4))
+        rot = struct.unpack_from('<9f', data, q + 16)
+        sc = struct.unpack_from('<f', data, q + 52)[0]
+        rot_t = [[rot[j * 3 + i] for j in range(3)] for i in range(3)]
+        return flags, tr, rot_t, sc, q + 60
+
+    def place(i, m, t, s, depth):
+        if depth > 64:
+            return
+        k, at = kinds[i], starts[i]
+        if k.endswith('Node'):
+            flags, tr, rot_t, sc, q = av(at)
+            if flags & 1:
+                return
+            m2 = _mul(m, rot_t)
+            t2 = [t[j] + s * _apply(m, tr)[j] for j in range(3)]
+            for c in struct.unpack_from('<%di' % struct.unpack_from('<I', data, q)[0], data, q + 4):
+                if 0 <= c < count:
+                    place(c, m2, t2, s * sc, depth + 1)
+        elif k == 'BSTriShape':
+            flags, tr, rot_t, sc, q = av(at)
+            if flags & 1:
+                return
+            m2 = _mul(m, rot_t)
+            t2 = [t[j] + s * _apply(m, tr)[j] for j in range(3)]
+            q += 16 + 12
+            desc = struct.unpack_from('<Q', data, q)[0]
+            _ntri, nv, _size = struct.unpack_from('<HHI', data, q + 8)
+            q += 16
+            vsize = (desc & 0xF) * 4
+            for v in range(nv):
+                # Skyrim SE keeps every position as three full floats.
+                pos = struct.unpack_from('<3f', data, q + v * vsize)
+                w = _apply(m2, pos)
+                for j in range(3):
+                    x = t2[j] + s * sc * w[j]
+                    lo[j], hi[j] = min(lo[j], x), max(hi[j], x)
+
+    ident = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
+    place(0, ident, [0.0, 0.0, 0.0], 1.0, 0)
+    box = 'no shape' if lo[0] > hi[0] else '(%d, %d, %d, %d, %d, %d)' % tuple(
+        int(v // 1) if n < 3 else -int(-v // 1) for n, v in enumerate(lo + hi))
+    return 'BSXFlags %s; bodies %s; box %s; blocks %s' % (
+        'none' if bsx is None else '0x%x' % bsx, ', '.join(layers) or 'none', box,
+        ' '.join(sorted(set(kinds))))
 
 
 def walk(pl, out):
@@ -150,6 +284,27 @@ def main():
                 print('FISHING NIF %s %s' % (archive, n))
             elif args.models and WORDS.search(n):
                 print('NIF %s %s' % (archive, n))
+
+    for mesh in LOOK:
+        folder, name = mesh.rsplit('\\', 1)
+        found = None
+        for archive in ('Skyrim - Meshes0.bsa', 'Skyrim - Meshes1.bsa'):
+            path = os.path.join(args.data, archive)
+            if not os.path.isfile(path):
+                continue
+            try:
+                found = bsa.read(path, folder).get(mesh.replace('\\', '/'))
+            except Exception as e:  # a read that fails is said, not hidden
+                print('LOOK %s could not be read from %s: %s' % (mesh, archive, e))
+            if found is not None:
+                break
+        if found is None:
+            print('LOOK %s is in neither mesh archive' % mesh)
+            continue
+        try:
+            print('LOOK %s %d bytes: %s' % (mesh, len(found), mesh_facts(bytes(found))))
+        except Exception as e:  # a mesh this cannot follow is said, not hidden
+            print('LOOK %s %d bytes: could not be followed: %s' % (mesh, len(found), e))
     return 0
 
 

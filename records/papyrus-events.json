@@ -1,6 +1,6 @@
 {
-  "_note": "The fork's Papyrus event list, both halves, read out of the fork's source at readAt by scripts\\dev\\PapyrusEventList.js (issue #503). A game script fires only where both halves let it. client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each person's machine, where a script that runs is seen by that one machine only. server: the event names the server's own Papyrus machine is sent, and which scripts it can load and attach (only to placed references). loads.archives is not the fork's: it is the \"archives\" setting Thornswood writes, which no deploy script writes today. The fingerprints hold the code too intricate to read as a list. tests\\test-papyrus-event-list.js holds this to the fork at the pin; when the fork changes the list, run node scripts\\dev\\PapyrusEventList.js --write and commit what it writes.",
-  "readAt": "1afaf2ef01aa19b667c7b20c8a7b65b87e05921a",
+  "_note": "The fork's Papyrus event list, both halves, read out of the fork's source at readAt by scripts\\dev\\PapyrusEventList.js (issue #503). A game script fires only where both halves let it. client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each person's machine, where a script that runs is seen by that one machine only. server: the event names the server's own Papyrus machine is sent, and which scripts it can load and attach (only to placed references). loads.foldersSetting says whether the fork reads the \"scriptFolders\" setting (folders of loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork's: they are the \"archives\" and \"scriptFolders\" settings Thornswood writes. exterior.on false with nothing else: the fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. game\\tests\\test-papyrus-event-list.js holds this to the fork at the pin; when the fork changes the list, run node scripts\\dev\\PapyrusEventList.js --write and commit what it writes.",
+  "readAt": "2b3c813625fcf7662d34aa6e6b205cae21397b97",
   "client": {
     "blockerOn": true,
     "letsThrough": [
@@ -183,7 +183,9 @@
       "dataScripts": [
         "ActiveMagicEffect"
       ],
-      "archives": []
+      "foldersSetting": false,
+      "archives": [],
+      "scriptFolders": []
     },
     "storageFingerprint": "d16c9ec8a494a705883e6170bfa2ab11fef6d2ffb206515985c0546fb28fde91",
     "attachFingerprint": "fbdd3a38c42cbeaa6fb24e2613d726f3c4296da038a9926bc52af6ce2e70fc11"

@@ -51,6 +51,7 @@ function slice(from, to) {
 }
 const COMMANDS = slice('const WORDS = [', '// ==== end thornswood chat commands ====');
 const STAFF = slice('// ==== thornswood staff ====', '// ==== end thornswood staff ====');
+const CHARACTER_NUMBER = require('./fixtures/character-number-source')(src);
 yes('the chat command block is in gamemode.js', !!COMMANDS);
 yes('the staff block is in gamemode.js', !!STAFF);
 // From serverRunId, which placeActors asks for the run a temporary spawn
@@ -203,7 +204,7 @@ function load(w) {
   // The real placeActors, which /spawn and /spawnat share (#959).
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
-                  '\n' + STAFF, box, { filename: 'gamemode.js (commands and staff)' });
+                  '\n' + (CHARACTER_NUMBER || '') + '\n' + STAFF, box, { filename: 'gamemode.js (commands and staff)' });
   w.box = box;
   w.tick = w.timers.filter(function (t) { return t.ms === 1500; })[0];
   w.freeze = w.timers.filter(function (t) { return t.ms === 1000; })[0];
@@ -227,6 +228,46 @@ if (COMMANDS && STAFF) {
   yes('the staff block is on globalThis', !!w.box.__thornswoodStaff);
   pass10(w, STAFFER);
   pass10(w, NOBODY);
+
+  const ids = load(world());
+  pass10(ids, STAFFER);
+  pass10(ids, NOBODY);
+  ids.name[A_BJORN] = ids.name[A_SERA] = 'Same Name';
+  ids.name[A_NOBODY] = '#9999';
+  const warn = run(ids, STAFFER, '/warn #2002 Keep the way clear');
+  yes('an explicit number identifies one character with a shared name and leaves the reason',
+      to(warn, BJORN).some((line) => line.includes('Keep the way clear')) && to(warn, SERA).length === 0);
+  run(ids, STAFFER, '/give #2002 iron ore 2');
+  yes('a number targets an item grant at that character', ids.given.length === 1 && ids.given[0].actorId === A_BJORN);
+  run(ids, STAFFER, '/tp #2002 #4004');
+  yes('two numbers select the teleport subject and destination', ids.where[A_BJORN].desc === ids.where[A_SERA].desc);
+  ids.name[A_BJORN] = 'Bjorn Iron-Hand';
+  ids.name[A_SERA] = 'Bjorn Iron-Hand #3003';
+  const byName = ids.box.__thornswoodSocial.findPerson;
+  ids.box.__thornswoodSocial.findPerson = (name) => {
+    const actorId = ids.online.find((actor) => ids.name[actor] === name);
+    return actorId ? { actorId } : byName(name);
+  };
+  run(ids, STAFFER, '/tp Bjorn Iron-Hand #3003');
+  yes('a numbered destination is separated from the subject name',
+      ids.where[A_BJORN].desc === ids.where[A_NOBODY].desc && ids.where[A_SERA].desc !== ids.where[A_NOBODY].desc);
+  run(ids, STAFFER, '/goto #4004');
+  yes('goto accepts the character number as its destination', ids.where[A_STAFF].desc === ids.where[A_SERA].desc);
+  ids.box.__thornswoodAccountOf = (pid) => pid === 6789 ? 'account-6789' : '';
+  run(ids, STAFFER, '/silence #6789 10m repeated disruption');
+  yes('a confirmed offline number works for a staff command that accepts offline characters',
+      !!ids.box.__thornswoodStaff.state.silenced[6789] && ids.records.some((row) => JSON.parse(row.text).who === 6789));
+  const before = [ids.given.length, ids.placed.length, ids.set.length, ids.records.length];
+  run(ids, STAFFER, '/give #9999 iron ore');
+  run(ids, STAFFER, '/spawn troll on #9999');
+  run(ids, STAFFER, '/tp #2002 #9999');
+  run(ids, STAFFER, '/goto #0');
+  run(ids, STAFFER, '/warn #9007199254740992 Keep the way clear');
+  run(ids, STAFFER, '/silence #9999 10m repeated disruption');
+  run(ids, NOBODY, '/give #2002 iron ore');
+  run(ids, STAFFER, '/give #2002 iron ore', false);
+  yes('invalid and missing numbers never fall back to names, self actions or places and permissions still apply',
+      String(before) === String([ids.given.length, ids.placed.length, ids.set.length, ids.records.length]));
 
   console.log('\nsomebody who is not staff:');
   const words = ['/kick Bjorn', '/freeze Bjorn', '/unfreeze Bjorn', '/bring Bjorn',
@@ -501,7 +542,8 @@ fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, '
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -513,10 +555,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -607,7 +646,8 @@ function python(args) {
   const py = require('./bot-python').find();
   if (!py.cmd) { return { missing: py.why }; }
   return spawnSync(py.cmd, py.args.concat(args), { encoding: 'utf8', cwd: path.join(ROOT, 'bot'),
-    env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONIOENCODING: 'utf-8' }) });
+    env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONIOENCODING: 'utf-8',
+                                          THORNSWOOD_BOT_DATA: require('./bot-python').dataFolder() }) });
 }
 
 (async () => {

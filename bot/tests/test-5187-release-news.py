@@ -27,7 +27,11 @@ It holds:
   - a post that fails is tried again next pass and the releases after it in
     that channel wait; the other channel goes on;
   - the record is saved after each one and keeps the newest 200 a channel;
-  - the loop is started with the others, and the channel ids are by id.
+  - the loop is started with the others, and the channel ids are by id;
+  - a Release whose notes are edited after its news went out has its post
+    brought to them (#7040): each post records the notes it shows, the
+    Releases of the last seven days are read again every ten minutes, and a
+    post whose Release's notes changed is edited, its footer and time kept.
 
 The real bot module is imported. Never connects to anything.
 """
@@ -162,6 +166,43 @@ long = '\n'.join('- line %d of the notes' % i for i in range(400))
 p = bot.news_post_parts('dev', doc('dev', 'build-6', body=long))
 yes('long notes are cut at a line, under Discord\'s 4096', len(p['description']) <= 4004
     and p['description'].endswith('\n...') and '\n- line' in p['description'])
+
+# A Main promotion can skip several releases issued to Dev.
+promoted = doc('main', 'build-1.3.171', body='Current work\n- The latest change.')
+history = {'previous': 'build-1.3.150', 'kind': 'forward', 'releases': [
+    {'tag_name': 'build-1.3.160', 'body': 'Earlier work\n- An earlier change.'},
+    {'tag_name': 'build-1.3.171', 'body': promoted['body']},
+]}
+
+
+async def have_history(_doc):
+    return history
+
+
+async def missing_history(_doc):
+    return None
+
+
+state, w = {}, World()
+done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, main_range=missing_history))
+yes('Main waits for verified release notes before recording a news receipt', not done and not w.posts and w.saves == 0)
+done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, main_range=have_history))
+all_notes = w.posts[0][1]['description'] + w.posts[0][1].get('full_notes', '')
+yes('one Main post covers all builds since the previous Main promotion',
+    len(w.posts) == 1 and done == [('main', promoted['tag'], 'post')]
+    and '1.3.150' in all_notes and 'An earlier change.' in all_notes and 'The latest change.' in all_notes)
+
+
+large = {'previous': history['previous'], 'kind': 'forward', 'releases': [
+    {'tag_name': 'build-1.3.160', 'body': 'Earlier work\n' + '\n'.join(
+        '- Earlier change %d with a full description.' % n for n in range(150))},
+    {'tag_name': 'build-1.3.171', 'body': promoted['body']},
+]}
+parts = bot.main_news_parts(promoted, large)
+yes('a long promotion has one short embed and complete notes in an attachment',
+    len(parts['description']) < 4096 and 'attached file' in parts['description']
+    and 'Earlier change 149' in parts['full_notes'] and 'The latest change.' in parts['full_notes'])
+
 
 # ---- what a Release carries, from GitHub (release_about) --------------------
 API = bot.GITHUB_API + '/repos/' + bot.KNOWN_REPO
@@ -329,6 +370,7 @@ class NewsPictureChannel:
     guild = None
     async def send(self, **kwargs):
         self.sent = kwargs
+        self.attachment = kwargs['file'].fp.read().decode('utf-8') if kwargs.get('file') else None
         return object()
 ch = NewsPictureChannel()
 before_channel = bot.client.get_channel
@@ -350,6 +392,11 @@ try:
         return False
     bot._news_picture_ready = picture_missing
     yes('Discord waits rather than posting a missing screenshot', asyncio.run(bot._news_send('dev', parts, set())) is None and ch.sent is None)
+    large_parts = bot.main_news_parts(promoted, large)
+    asyncio.run(bot._news_send('main', large_parts, set()))
+    yes('Discord sends the long notes in the same message as the Main embed',
+        ch.attachment == large_parts['full_notes']
+        and ch.sent['file'].filename == 'main-1.3.171-notes.txt')
 finally:
     bot.client.get_channel = before_channel
     bot._news_picture_ready = before_picture_ready
@@ -461,5 +508,130 @@ finally:
     bot.client.get_channel = before_channel
     bot._news_picture_ready = before_picture_ready
     bot.asyncio.wait_for = before_wait_for
+
+# ---- a Release's notes edited after its news went out (#7040) -------------
+state, w = {}, World()
+run(state, w, [doc('dev', 'build-1.3.132', body='The character screen responds sooner\n- Two seconds sooner.', at=NOW - 60)])
+rec = state['said']['dev']['build-1.3.132']
+yes('a post records the hash of the notes it shows',
+    rec.get('notes') == bot.notes_said('build-1.3.132', 'The character screen responds sooner\n- Two seconds sooner.'))
+state['said']['dev']['build-1.3.100'] = {'at': NOW - 8 * 86400, 'how': 'post', 'message': 9}
+state['said']['dev']['build-1.3.101'] = {'at': NOW - 3600, 'how': 'old'}
+state['said'].setdefault('main', {})['build-1.3.130'] = {'at': NOW - 2 * 86400, 'how': 'post', 'message': 7}
+yes('the posts checked are those with a message from the last seven days, newest first',
+    [(c, t) for c, t, _r in bot.news_to_check(state, NOW)] == [('dev', 'build-1.3.132'), ('main', 'build-1.3.130')])
+
+asked = []
+def releases(url):
+    asked.append(url)
+    page = int(re.search(r'[?&]page=(\d+)', url).group(1))
+    if page == 1:
+        return [{'tag_name': 'build-2.%d' % (200 - i), 'name': 'n', 'body': 'b%d' % i,
+                 'published_at': stamp(NOW - i * 600)} for i in range(99)] + [
+                {'tag_name': 'build-1.3.132', 'name': 'Release build-1.3.132', 'body': 'Fixed notes',
+                 'published_at': stamp(NOW - 86400)}]
+    if page == 2:
+        return [{'tag_name': 'old-%d' % i, 'name': '', 'body': '', 'published_at': stamp(NOW - 30 * 86400)} for i in range(100)]
+    return [{'tag_name': 'build-1.3.130', 'name': '', 'body': '', 'published_at': stamp(NOW - 40 * 86400)}]
+got = bot.release_notes(['build-1.3.132', 'build-1.3.130'], NOW, get=releases)
+yes('the notes are read from the Releases list, page by page',
+    got == {'build-1.3.132': {'name': 'Release build-1.3.132', 'body': 'Fixed notes'}} and
+    all('/releases?per_page=100&page=' in u for u in asked))
+yes('  and it stops at a page of Releases all older than the window', len(asked) == 2)
+asked.clear()
+bot.release_notes(['build-2.199'], NOW, get=releases)
+yes('  and as soon as every tag asked for is found', len(asked) == 1)
+
+class Bring:
+    def __init__(self, answer):
+        self.answer, self.seen = answer, []
+    async def __call__(self, channel, message, parts):
+        self.seen.append((channel, message, parts))
+        return self.answer
+
+def edits(state, notes, bring):
+    saves = []
+    done = asyncio.run(bot.news_edits(state, notes, bring, lambda s: saves.append(1), now=NOW))
+    return done, saves
+
+same = {'build-1.3.132': {'name': 'build-1.3.132', 'body': 'The character screen responds sooner\n- Two seconds sooner.'}}
+b = Bring('edited')
+done, saves = edits(state, same, b)
+yes('notes that are what the post shows ask nothing of Discord', done == [] and b.seen == [] and saves == [])
+
+fixed = {'build-1.3.132': {'name': 'build-1.3.132', 'body': 'Various bug fixes and improvements'}}
+b = Bring(None)
+done, saves = edits(state, fixed, b)
+yes('edited notes are brought to the post, built the way a post is built',
+    len(b.seen) == 1 and b.seen[0][0] == 'dev' and b.seen[0][1] == 501 and
+    b.seen[0][2]['title'] == 'Various bug fixes and improvements' and b.seen[0][2]['description'] == '')
+yes('  one that could not be brought is left for the next check', done == [] and saves == [] and
+    state['said']['dev']['build-1.3.132']['notes'] != bot.notes_said('build-1.3.132', 'Various bug fixes and improvements'))
+b = Bring('edited')
+done, saves = edits(state, fixed, b)
+yes('  one that was is written down with the notes it shows now, and saved',
+    done == [('dev', 'build-1.3.132', 'edited')] and saves == [1] and
+    state['said']['dev']['build-1.3.132']['notes'] == bot.notes_said('build-1.3.132', 'Various bug fixes and improvements'))
+b = Bring('edited')
+yes('  and not asked again', edits(state, fixed, b) == ([], []) and b.seen == [])
+b = Bring('shown')
+done, _ = edits(state, {'build-1.3.130': {'name': '', 'body': 'x'}}, b)
+yes('a post with no record of its notes is compared once, and written down',
+    len(b.seen) == 1 and done == [('main', 'build-1.3.130', 'shown')] and state['said']['main']['build-1.3.130']['notes'])
+b = Bring('edited')
+yes('a Release GitHub did not list is left alone', edits(state, {}, b) == ([], []) and b.seen == [])
+
+# The Discord side: compare, then edit in place, footer and time kept.
+class Found:
+    def __init__(self, embed):
+        self.embeds, self.edited = [embed], None
+    async def edit(self, **kw):
+        self.edited = kw
+
+class Shelf:
+    def __init__(self, msg):
+        self.msg = msg
+    async def fetch_message(self, i):
+        if self.msg is None:
+            class R:
+                status, reason = 404, 'Not Found'
+            raise bot.discord.NotFound(R(), 'Unknown Message')
+        return self.msg
+
+was = bot.news_post_parts('dev', doc('dev', 'build-1.3.132', body='The character screen responds sooner\n- Two seconds sooner.'),
+                          ['game'])
+now_parts = bot.news_post_parts('dev', {'tag': 'build-1.3.132', 'name': '', 'body': 'Various bug fixes and improvements'})
+before_channel = bot.client.get_channel
+try:
+    m = Found(bot._news_embed(was))
+    bot.client.get_channel = lambda cid: Shelf(m)
+    how = asyncio.run(bot._news_bring('dev', 501, now_parts, set()))
+    e = m.edited['embed'] if m.edited else None
+    yes('a post that shows other notes is edited to the new title and text',
+        how == 'edited' and e is not None and e.title == 'Various bug fixes and improvements' and (e.description or '') == '')
+    yes('  keeping the footer it went out with (where, what, which build) and its time',
+        e is not None and e.footer.text == was['footer'] and e.timestamp is not None and
+        int(e.timestamp.timestamp()) == int(was['at']))
+    yes('  and with no ping: an edit sends no content', m.edited is not None and set(m.edited) == {'embed'})
+    m = Found(bot._news_embed(dict(now_parts, footer=was['footer'])))
+    bot.client.get_channel = lambda cid: Shelf(m)
+    yes('a post that already shows them is not edited',
+        asyncio.run(bot._news_bring('dev', 501, now_parts, set())) == 'shown' and m.edited is None)
+    bot.client.get_channel = lambda cid: Shelf(None)
+    yes('a deleted post is gone, not tried again',
+        asyncio.run(bot._news_bring('dev', 501, now_parts, set())) == 'gone')
+    bot.client.get_channel = lambda cid: None
+    yes('a channel the bot cannot see is tried again next check',
+        asyncio.run(bot._news_bring('dev', 501, now_parts, set())) is None)
+finally:
+    bot.client.get_channel = before_channel
+
+with open(os.path.join(HERE, 'bot_news.py'), encoding='utf-8') as f:
+    src = f.read()
+loop = src[src.index('async def watch_release_news'):]
+yes('the news loop checks the notes every NEWS_EDIT_EVERY seconds, through release_notes and news_edits',
+    'time.time() - edits_at >= NEWS_EDIT_EVERY' in loop and 'release_notes' in loop and 'news_edits(' in loop
+    and bot.NEWS_EDIT_EVERY == 600 and bot.NEWS_EDIT_DAYS == 7)
+
 print('%d failed' % len(FAIL) if FAIL else 'all passed')
 sys.exit(1 if FAIL else 0)

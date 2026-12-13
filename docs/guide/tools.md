@@ -543,7 +543,7 @@ The public page and the hub go out with the site deploy in [F. Website](#f-websi
 .\scripts\release\Go.ps1 -SkipServer
 ```
 
-That copies `index.html` and the overlay scripts from `game\ui` into the game folder. `-SkipServer` matters: without it, the same script also copies the voice service onto the live one and restarts it. The notes for that folder are [game/ui/README.md](../../game/ui/README.md).
+That copies `index.html` and the overlay scripts from `game\ui` into the game folder. `-SkipServer` leaves out the check that the live server and voice answer; that check changes nothing on the box. The notes for that folder are [game/ui/README.md](../../game/ui/README.md).
 
 ### CSS
 

@@ -261,12 +261,14 @@ if (!shell.Run || !shell.Wire || !shell.DoUninstall) {
 yes('Run still reads -uninstall off the command line into askedToUninstall',
     /"-uninstall"/.test(shell.Run.raw) && /askedToUninstall\s*=\s*true/.test(shell.Run.code));
 
-const branch = /if\s*\(\s*askedToUninstall\s*\)\s*\{\s*OpenForUninstall\s*\(\s*\)\s*;\s*return\s*;\s*\}/.exec(shell.Run.code);
-yes('Run turns off into OpenForUninstall and returns, rather than going on to start up', !!branch);
+const branch = shell.RunLauncher &&
+  /if\s*\(\s*askedToUninstall\s*\)\s*\{\s*OpenForUninstall\s*\(\s*\)\s*;\s*return\s*;\s*\}/.exec(shell.RunLauncher.code);
 yes('OpenForUninstall exists in the Shell partial class', !!shell.OpenForUninstall);
 
 // ---- what a launcher opened to uninstall can reach ---------------------------
 const un = walk(shell, true);
+yes('Run reaches RunLauncher, which turns off into OpenForUninstall and returns',
+    !!branch && un.seen.has('RunLauncher') && un.seen.has('OpenForUninstall'));
 
 // Named by what they do, because the list is the argument.
 const MUST_NOT = [
@@ -284,7 +286,7 @@ const MUST_NOT = [
   ['AskOwnGame', 'the offer to make the own game folder'],
   ['MusicDecide', 'the theme playing'],
   ['Register.Ensure', 'the Installed apps entry written again on the way out'],
-  ['Discord.SendPendingLogs', 'the last session\'s logs sent'],
+  ['Discord.CapturePendingLogs', 'the last session\'s logs captured'],
   ['AutoJoin.Ensure', 'the client settings file written'],
   ['Hold.Take', 'the game files held'],
   ['Keep.Seed', 'this build\'s files kept'],
@@ -324,8 +326,14 @@ yes('the buttons are still wired, so Uninstall does something', un.calls.has('Wi
 yes('the Settings page still draws its folder rows', un.calls.has('BuildPathRows'));
 yes('it lands on the Settings page', un.calls.has('ShowSettingsPage'));
 yes('and no other page, which would draw that page\'s work', !un.calls.has('ShowPage'));
-yes('ShowPage draws nothing for the Settings page, which is why landing there is cheap',
-    shell.ShowPage && !/\bPageSettings\b/.test(shell.ShowPage.code));
+// Since #6586 (19 Nov) ShowPage fills the Settings page's microphone and
+// output lists as it lands there. Those read Windows' device lists and start
+// nothing: no voice, no update check, no server test. So landing there is
+// still cheap as long as that is all its Settings branch does.
+const settingsBranch = shell.ShowPage &&
+  /else if \(i == PageSettings\)\s*\{([^}]*)\}/.exec(shell.ShowPage.code);
+yes('ShowPage only fills the device lists for the Settings page, which is why landing there is cheap',
+    !!settingsBranch && settingsBranch[1].replace(/\s+/g, '') === 'BuildMicrophoneSettings();BuildOutputSettings();');
 yes('it says in the log why it opened, which is the line a person reads back', un.calls.has('Log') &&
     !!shell.OpenForUninstall && /Log\s*\(\s*"[^"]*uninstall/i.test(shell.OpenForUninstall.raw));
 
@@ -374,7 +382,7 @@ yes('the uninstall is scrolled into view, not focused', /btnUninstall\s*\.\s*Bri
 const play = walk(shell, false);
 const MUST = ['CheckUpdatesBackground', 'StartPing', 'RunScan', 'HealClientBackground',
               'RefreshDiscord', 'CheckVoice', 'Register.Ensure', 'Voice.Start',
-              'Keep.Seed', 'AutoJoin.Ensure', 'Discord.SendPendingLogs', 'SteamUpdates.Report'];
+              'Keep.Seed', 'AutoJoin.Ensure', 'Discord.CapturePendingLogs', 'SteamUpdates.Report'];
 for (const name of MUST) yes('a normal start still reaches ' + name, play.calls.has(name));
 yes('a normal start still plays the theme', play.calls.has('MenuMusic.Start'));
 yes('a normal start still opens on Play', /\bShowPage\s*\(\s*PagePlay\s*\)/.test(play.text));
@@ -410,8 +418,8 @@ yes('the Uninstall button still runs DoUninstall on the main build',
   yes('Uninstall.DropShortcuts deletes every shortcut that runs this launcher (Icons.Drop), not one name',
       /Icons\s*\.\s*Drop\s*\(\s*Icons\s*\.\s*Exe\s*\)/.test(ds) && !/"Thornswood\.lnk"/.test(ds));
   const dev = read('DevBuild.cs') || '';
-  yes('removing the dev build does the same, from the main build and from inside it',
-      /Icons\s*\.\s*Drop\s*\(\s*Exe\s*\)/.test(dev) && /Icons\s*\.\s*ShortcutsTo\s*\(\s*Icons\s*\.\s*Exe\s*\)/.test(dev) &&
+  yes('removing the old dev copy does the same, from inside it (RemoveSelf; the main build\'s Remove went with #4818)',
+      /Icons\s*\.\s*ShortcutsTo\s*\(\s*Icons\s*\.\s*Exe\s*\)/.test(dev) &&
       !/ShortcutPaths/.test(dev));
 })();
 

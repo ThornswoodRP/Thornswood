@@ -26,6 +26,13 @@
   started after each merge to main held a ping or a log read for its whole
   six minutes, and Box-Run was refused after this file's 20 seconds.
 
+  TURNS (#6242). That second pipe takes every caller as it comes and runs
+  them in the order they came (GateBroker.ps1, TURNS), so a verb asked
+  while another runs waits its turn here and then runs, saying first what
+  it waits for. Until then it took one caller at a time, and a verb asked
+  during a content build was refused after this file's 20 seconds. Those
+  20 seconds now pass only when the broker takes no callers at all.
+
   What it prints is the broker's answer as it comes, line by line:
       | <text>             a line the verb printed
       @FILE <name> <b64>   part of a file the verb wrote (Get-Logs)
@@ -33,6 +40,7 @@
       @END <code>          the verb's exit code, and this one's
       @CHANGE <what runs>  the read lane hands the line to the other pipe;
                            this is never printed
+      | waits its turn: ...  the other pipe runs another verb first
   Exit codes: the verb's own, 64 refused, 65 the broker is not there, did
   not take the line, or went away before it said @END, and 66 main cannot be
   read (GitHub did not answer for main on a ping, or main could not be read
@@ -84,5 +92,4 @@ function Ask([string]$Pipe, [string]$Refused) {
 
 $code = Ask 'thornswood-gate-read' 'the gate broker did not answer in 20 seconds: either the task Thornswood Gate is not running, or its read lane is running another read'
 if ($code -is [int]) { exit $code }
-$holds = if ($code.Holds) { 'it is running ' + $code.Holds } else { 'it said it was running nothing a moment ago' }
-exit (Ask 'thornswood-gate' ('the gate did not take this verb within 20 seconds: it runs one verb that changes the box at a time, and ' + $holds))
+exit (Ask 'thornswood-gate' 'the gate broker took no caller in 20 seconds on its pipe for verbs that change the box, though its read lane answered: it is handing over to new files of its own, or its task is starting it again')

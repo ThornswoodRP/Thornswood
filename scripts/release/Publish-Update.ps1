@@ -98,8 +98,12 @@ Assert-FreshCheckout -RepoDir $freshRepo -What 'Publish-Update' -AnyBranch:(Test
 
 Set-StrictMode -Version Latest
 
-function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
-function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
+function Say($m, $c = 'Gray') {
+    # Hosted Windows jobs can pipe the output without a console buffer.
+    if ([Console]::IsOutputRedirected) { Write-Information $m -InformationAction Continue }
+    else { Write-Host $m -ForegroundColor $c }
+}
+function Head($m) { Say ''; Say $m 'Cyan'; Say ('-' * $m.Length) 'DarkGray' }
 function Die($m) { Write-Host ''; Write-Host "STOP. $m" -ForegroundColor Red; Write-Host ''; if (-not $NoPause) { [void](Read-Host 'Enter to exit') }; exit 1 }
 
 $Here = $PSScriptRoot
@@ -109,20 +113,12 @@ $Dev = ($Channel -eq 'dev')
 
 # ---- where the launcher is installed ----------------------------------------
 #
-# The install Where.ps1 finds (#3003): C:\Thornswood on most machines, or
-# Thornswood on another drive when the launcher is there. The dev launcher
-# lives beside the main one, the install plus -DevBuild, where the main
-# launcher's Settings page installs it (DevBuild.cs), and Where.ps1 InstallDev
-# answers that. Its config.json carries the dev ports. -Root still wins.
+# Keep the release source separate from the channel of the play install.
+# Ship passes -Root. A direct dev publish without -Root needs a recorded
+# release folder, not an inferred second play install.
 if (-not $PSBoundParameters.ContainsKey('Root')) {
-    $Root = [string](& (Join-Path $Here 'Where.ps1') $(if ($Dev) { 'InstallDev' } else { 'Install' }))
-}
-# Only the folder worked out here is asked for a Launcher folder (#2662): no
-# Launcher folder in <install>-DevBuild means the dev build was never
-# installed. A folder named by -Root is not: Ship always passes one, and the
-# ship root Update-ShipRoot.ps1 makes has no Launcher folder.
-if ($Dev -and -not $PSBoundParameters.ContainsKey('Root') -and -not (Test-Path (Join-Path $Root 'Launcher'))) {
-    Die "No dev build at $Root. Name the folder with -Root, or record it with Setup-ShipMachine.ps1 -Channel dev -Root <folder> (the launcher installs no second copy for dev since #5608)."
+    try { $Root = [string](& (Join-Path $Here 'Where.ps1') $(if ($Dev) { 'ShipRootDev' } else { 'Install' })) }
+    catch { Die $_.Exception.Message }
 }
 
 # ------------------------------------------------------------ the feed store
@@ -943,6 +939,7 @@ $profileChanged = @($changed | Where-Object { $_ -like ':profile:*' })
 # arrived has nothing to compare, and saying "start over" then would be the
 # same false alarm this exists to stop. See Get-ActiveOrderKey.
 $orderMoved     = $prev.ContainsKey(':order:shippedPlugins') -and $now.ContainsKey(':order:shippedPlugins') -and ($prev[':order:shippedPlugins'] -ne $now[':order:shippedPlugins'])
+if ($orderMoved) { Say 'The enabled plugin order changed.' 'DarkGray' }
 # Every key that starts with ':' is about the release, not a file in the game
 # folder: the plugin list, the launcher's source until #4825, and since #1050 what the
 # record says about itself (:record:), the plugin list as shipped (:golden:)
@@ -2234,7 +2231,6 @@ if ($changed.Count) {
     $details += ('{0:n0} file{1} to download, {2:n1} MB' -f $changed.Count, $(if ($changed.Count -eq 1) { '' } else { 's' }), ($changedBytes / 1MB))
 }
 else { $details += 'Nothing to download, this one is bookkeeping' }
-if ($orderMoved) { $details += 'The load order moved, so start a new character or expect the old save to complain' }
 
 # One line once. The 1.1.101 note read "Launcher 1.1.101" twice, because the
 # notes carried it and a line this added said it too. First one kept, in order.

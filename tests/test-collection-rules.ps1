@@ -202,18 +202,24 @@ function Run([string[]]$argList) {
     $out = & $shell @all 2>&1 | Out-String
     return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
 }
-# Hide all documented 7-Zip locations from this child only. Run uses the
-# absolute shell path, so clearing the search path cannot prevent it starting.
-function RunWithoutSevenZip([string[]]$argList) {
-    $saved = @{}
-    $names = 'PATH', 'ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA', 'XDG_DATA_HOME'
-    foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
-    try {
-        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $root) }
-        Run $argList
-    } finally {
-        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
-    }
+# Set the lookup roots after PowerShell starts. A Windows child restores
+# ProgramFiles during startup, even when its parent supplies another path.
+function RunWithoutSevenZip([hashtable]$parameters) {
+    $fixture = @{ root = $root; check = $CheckPath; args = $parameters } | ConvertTo-Json -Compress
+    $payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($fixture))
+    $command = @'
+$fixture = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__PAYLOAD__')) | ConvertFrom-Json -AsHashtable
+foreach ($name in 'PATH', 'ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA', 'XDG_DATA_HOME') {
+    [Environment]::SetEnvironmentVariable($name, [string]$fixture.root)
+}
+$words = $fixture.args
+& $fixture.check @words
+exit $LASTEXITCODE
+'@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command.Replace('__PAYLOAD__', $payload)))
+    $ErrorActionPreference = 'Continue'
+    $out = & $shell -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded 2>&1 | Out-String
+    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = $out }
 }
 function Has([string]$text, [string]$part) { return ($text.IndexOf($part, [StringComparison]::Ordinal) -ge 0) }
 
@@ -449,8 +455,10 @@ try {
     Yes 'a UTF-8 BOM before collection JSON still gives a held order' ($r.Code -eq 0 -and (Has $r.Out 'HELD. A clean install'))
     $r = Run @('-Root', $root, '-Collection', $badJson, '-List', $ab, '-Data', $data)
     Yes 'invalid collection JSON stops with its path and a parse reason' ($r.Code -eq 1 -and (Has $r.Out "STOP. $badJson is not JSON:"))
-    $r = RunWithoutSevenZip @('-Root', $root, '-Collection', $noReader, '-List', $ab, '-Data', $data)
-    Yes 'a .7z-only collection stops with the missing 7-Zip reason' ($r.Code -eq 1 -and (Has $r.Out 'collection_0.7z: reading a .7z needs 7-Zip and this machine has none'))
+    $r = RunWithoutSevenZip @{ Root = $root; Collection = $noReader; List = $ab; Data = $data }
+    $noSevenZip = $r.Code -eq 1 -and (Has $r.Out 'collection_0.7z: reading a .7z needs 7-Zip and this machine has none')
+    Yes 'a .7z-only collection stops with the missing 7-Zip reason' $noSevenZip
+    if (-not $noSevenZip) { Write-Host $r.Out }
     $r = Run @('-Root', $root, '-Collection', $blankRule, '-List', $ab, '-Data', $data)
     Yes 'a blank rule name does not name a third plugin' ($r.Code -eq 0 -and (Has $r.Out '2 rules naming 2 plugins') -and (Has $r.Out 'HELD. A clean install'))
     $r = Run @('-Root', $root, '-Collection', $beforeCol, '-List', $duplicate, '-Data', $data)

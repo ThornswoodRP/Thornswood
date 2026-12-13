@@ -70,13 +70,14 @@ yes('a "Build check result" job needs the pick, the tree checks, the build and t
 yes('  runs unless cancelled', /\n    if: \$\{\{ !cancelled\(\) \}\}\n/.test(rj));
 yes('  on GitHub\'s ubuntu-latest, never the box', /\n    runs-on: ubuntu-latest\n/.test(rj) && !/self-hosted|thornswood/.test(rj));
 // On the queue's run it also reads whether the pull request was held after
-// it entered the queue (#7111): one checkout of that one script, and nothing
-// else it brings in.
+// it entered the queue (#7111), and whether a Claude branch that changes the
+// box has its Main card (#6392): one checkout, at the queue's base, of that
+// script, Auto-Merge.js and the files that say what is the box's.
 const rjSteps = rj.split(/\n(?=      - name: )/).map((st) => st + '\n');
 const hold = rjSteps.filter((st) => /^      - name: /.test(st) && /checkout|Queue-Hold/.test(st));
-yes('  on the queue\'s run only, it checks out scripts/dev/Queue-Hold.js alone, keeps no credential, and runs it with the run\'s own token (#7111)',
+yes('  on the queue\'s run only, it checks out Queue-Hold.js, Auto-Merge.js, the verb lists and the remote-command record at the queue\'s base, keeps no credential, and runs it with the run\'s own token (#7111, #6392)',
   hold.length === 2 && hold.every((st) => /\n        if: \$\{\{ github\.event_name == 'merge_group' \}\}\n/.test(st)) &&
-  /\n        uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n        with:\n          persist-credentials: false\n          sparse-checkout: scripts\/dev\/Queue-Hold\.js\n          sparse-checkout-cone-mode: false\n/.test(hold[0]) &&
+  /\n        uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n        with:\n          ref: \$\{\{ github\.event\.merge_group\.base_sha \}\}\n          persist-credentials: false\n          sparse-checkout: \|\n            scripts\/dev\/Queue-Hold\.js\n            scripts\/ops\/Auto-Merge\.js\n            scripts\/vps\/gate\/verbs\.json\n            scripts\/release\/nexus-verbs\.json\n            records\/remote-commands\.json\n          sparse-checkout-cone-mode: false\n/.test(hold[0]) &&
   /\n          GH_TOKEN: \$\{\{ github\.token \}\}\n/.test(hold[1]) && /\n        run: node scripts\/dev\/Queue-Hold\.js\n/.test(hold[1]) &&
   /\n    permissions:\n      contents: read\n      pull-requests: read\n      issues: read\n/.test(rj) && !/: write/.test(rj));
 const rjRest = rjSteps.filter((st) => hold.indexOf(st) < 0).join('');

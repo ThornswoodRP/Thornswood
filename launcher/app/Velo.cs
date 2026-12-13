@@ -7,7 +7,7 @@ namespace Thornswood
 {
     /// <summary>
     /// VELOPACK INSTALLS AND UPDATES THE LAUNCHER (#4825). Decided by Patrick
-    /// on 27 Oct 2026 (docs/studies/launcher-stack/README.md, Decided 4 and 5):
+    /// on 27 Oct 2026 (docs/studies/launcher-stack.md, Decided 4 and 5):
     /// the install is Velopack's Setup, and the launcher updates through
     /// Velopack reading this repository's GitHub Releases directly. Every merge
     /// that changes the launcher or the game files publishes one Velopack

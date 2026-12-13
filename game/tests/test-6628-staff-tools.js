@@ -5,7 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../gamemode/staff-tools.ts'), 'utf8');
-const staffSource = fs.readFileSync(path.join(__dirname, '../gamemode/staff.ts'), 'utf8');
+const parseNumber = require('../../tests/fixtures/character-number-source')(fs.readFileSync(path.join(__dirname, '../gamemode/small-helpers.ts'), 'utf8'));
+const staffSource = parseNumber + '\n' + fs.readFileSync(path.join(__dirname, '../gamemode/staff.ts'), 'utf8');
 const catalogSource = fs.readFileSync(path.join(__dirname, '../gamemode/command-tools.ts'), 'utf8');
 let checks = 0;
 function test(name, run) { run(); checks++; console.log('PASS  ' + name); }
@@ -23,7 +24,7 @@ function setup() {
     __thornswoodCommandRoles:{playtester:()=>tester,staff:()=>staff,admin:()=>admin},
     __thornswoodCuffs: {cuffedBy: () => cuffed},
     __thornswoodProperty: {lockedJailHere: () => jailed},
-    __thornswoodNeeds: {clearIntoxication: () => { clearCount++; },settle:()=>{},godmodeChanged:()=>{}},
+    __thornswoodNeeds: {clearIntoxication: () => { clearCount++; },settle:()=>{},godmodeChanged:()=>{},refreshEffects:()=>{}},
     __thornswoodNpcPopulation: {staffKillable: () => true},
     __thornswoodStuck: {teleported:(pid,actor)=>teleports.push([pid,actor])},
     __thornswoodStaff: {
@@ -82,6 +83,32 @@ test('god mode changes the native server protection before publishing the owner 
   assert.equal(w.rows.get(10).thornswoodStaffTools.godmode, true);
   assert.equal(w.rows.get(10).thornswoodStaffTools.fly, true);
   w.run('/godmode', ['off']); assert.equal(w.rows.get(10).isGodMode, false);
+});
+test('god mode speed is opt-in and ends when god mode, authority, or free movement ends', () => {
+  const w = setup();
+  w.run('/godmode', ['speed', 'on']);
+  assert.equal(w.writes.length, 0);
+  w.run('/godmode', ['on']);
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.run('/godmode', ['speed', 'on']);
+  assert.equal(w.tools.speedBonus(10), 50);
+  w.cuffs(true);
+  w.tools.tick();
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.cuffs(false);
+  w.tools.tick();
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.run('/godmode', ['speed', 'on']);
+  w.run('/godmode', ['speed', 'off']);
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.run('/godmode', ['speed', 'on']);
+  w.run('/godmode', ['off']);
+  assert.equal(w.tools.speedBonus(10), 0);
+  w.run('/godmode', ['on']);
+  w.run('/godmode', ['speed', 'on']);
+  w.tester(false);
+  w.tools.tick();
+  assert.equal(w.tools.speedBonus(10), 0);
 });
 test('god mode refuses a missing native binding and never revives the dead', () => {
   const w = setup(); delete w.rows.get(10).isGodMode;
