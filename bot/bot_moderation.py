@@ -104,6 +104,14 @@ _MOD_DID = {
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
+    # Staff on Who is down, the Office page of K (#6409): the why says where
+    # the person lay, and for a held or run clock the time it had; the
+    # downed minutes name nobody, and the why says from what to what.
+    'downup': 'stood up %s, who was down',
+    'downwake': 'let the wake happen for %s, who was down',
+    'downhold': 'held the downed clock of %s',
+    'downrun': 'let the downed clock of %s run again',
+    'downminutes': 'changed the downed clock',
     # Playtest scene commands identify the acting character. Changes made to
     # a character's equipment or progression also name the target.
     'fly': 'changed their flight mode',

@@ -274,6 +274,7 @@ function client(opt) {
     // Hand over the letter (#1595), Activate on somebody you carry a letter
     // for, asked first. test-1595-deliver.js has what it does.
     'function deliverPress() { return false; }',
+    'function robPress() { return false; }',
     'function boxPress() { return false; }',
     'function boardPress() { return false; }',
     'function driverPress() { return false; }',
@@ -724,6 +725,7 @@ function boot(E, claims, smiths) {
     // A house the hold table does not name, so its labels are its name alone (#3899).
     'var BUILDING_HOLD = {}; var HOLD_TOWN = {}; var LABEL_NO = {};',
     'function lapseDays() { return 14; }',
+    'function isPublicDungeon() { return false; }',
     'function save() {}',
     'function pushAll() {}',
     'function plog() {}',

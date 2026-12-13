@@ -519,6 +519,14 @@
       {
         "sha256": "a20000cacd3acc75652b8fb35ede6193249235711907bfa299e34f34a969630b",
         "changed": "2026-11-29"
+      },
+      {
+        "sha256": "71ab8cd6f6217922e524f5dbffd91d518474140dcafb4a9b0299714c39d1b181",
+        "changed": "2026-12-07"
+      },
+      {
+        "sha256": "7d49bbdf0e89d6cc7395fdb119685de68421e11c119bc1ce5a7318ad1e2a643d",
+        "changed": "2026-12-07"
       }
     ],
     "rules": [
