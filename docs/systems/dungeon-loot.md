@@ -150,20 +150,45 @@ many minutes are left before it fills again (#8606). The boss chest
 says it is the end chest of the dungeon when it pays, so that it is
 never mistaken for an ordinary chest near it.
 
-| Tier | Gold | Rest | Tome | Exclusive | Tomes |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 5 to 15 | 30 minutes | None | 5 in 100 | None |
-| 2 | 12 to 35 | 45 minutes | None | 9 in 100 | None |
-| 3 | 25 to 70 | 60 minutes | 8 in 100 | 14 in 100 | novice, rarely master |
-| 4 | 50 to 120 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
-| 5 | 100 to 250 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
+Tiers 1 to 4 pay the designer's piles, from the Bleak Falls Barrow
+tables Patrick took as the baseline for every place on 10 December 2026
+(#8854). Each has three: an urn, an ordinary chest, and the end chest.
 
-The boss chest at the end of a dungeon uses the next reward tier for gold,
-goods and exclusives. It rolls for tomes using that same reward tier in
-Tier 3 and higher dungeons. In Tier 5, it keeps the Tier 5 rewards and
-makes a second exclusive roll. Every boss chest awards a dungeon exclusive
-if its rolls produce neither a tome nor an exclusive. A boss chest uses the
-dungeon's own rest timer, just like every other chest there.
+| Tier | Urn gold | Chest gold | Chest goods | End chest gold | End chest gear |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 to 2 | 2 to 5 | 1 to 3 | 5 to 10 | low quality |
+| 2 | 2 to 3 | 3 to 6 | 2 to 3 | 10 to 20 | low quality |
+| 3 | 4 to 6 | 5 to 10 | 3 to 5 | 20 to 40 | low quality |
+| 4 | 4 to 10 | 10 to 20 | 4 to 6 | 50 to 100 | medium quality |
+
+- An urn holds 1 or 2 alchemy ingredients (1 to 3 at tier 4), mostly
+  bone meal.
+- An ordinary chest holds small goods from the place's theme: food,
+  drink, ore, gems, ingredients and supplies, but no weapons or armour.
+- The end chest holds its own tier's pile, not the tier above's: 1 or 2
+  goods (2 or 3 from tier 3), and one piece of gear. Low quality is an
+  iron weapon, a hunting bow, or hide or fur armour; medium adds steel
+  weapons and armour and leather armour. The gear is the same in every
+  theme, so a barrow's end chest holds an iron weapon, as the designer's
+  table says.
+
+Tier 5 has no table from the designer and keeps its own: 100 to 250
+gold and two draws of goods, and its end chest rolls the burial piece a
+second time.
+
+| Tier | Rest | Tome | Exclusive | Tomes |
+| --- | --- | --- | --- | --- |
+| 1 | 30 minutes | None | 5 in 100 | None |
+| 2 | 45 minutes | None | 9 in 100 | None |
+| 3 | 60 minutes | 8 in 100 | 14 in 100 | novice, rarely master |
+| 4 | 90 minutes | 13 in 100 | 22 in 100 | novice or master |
+| 5 | 120 minutes | 20 in 100 | 30 in 100 | novice or master, half each |
+
+Every container rolls for a tome and a dungeon exclusive at its tier's
+chances, and every end chest awards a dungeon exclusive if its rolls
+produce neither, which already gives tier 4 more than the designer's 1
+in 5 chance of a rare piece. An end chest uses the dungeon's own rest
+timer, just like every other chest there.
 
 From tier 2 up, the boss chest is the end chest, and it stays shut
 until the boss of its room is beaten. Whoever opens it is told so, and
@@ -176,17 +201,18 @@ does not hold, such as one a quest would have switched on, does not
 guard its chest. Tier 1 is for scavenging, so its end chest opens for
 whoever reaches it. Decided by Patrick on 6 December 2026 (#8105).
 
-Gold is always in the chest pile, inside those spans. Two draws are
-made for ordinary goods. The pile is food, drink, ore, gems,
-ingredients, soul gems, and ordinary weapons and armour. Lower tiers
-are mostly the common supplies and iron or hide. Higher tiers keep
-those and add steel, silver, better gems, more of the healing
-ingredients, and, at the top, ebony, glass, and a grand soul gem. The
-richer goods are the rarer ones.
+Gold is always in the pile, inside those spans. The goods are food,
+drink, ore, gems, ingredients and soul gems. Lower tiers are mostly the
+common supplies. Higher tiers keep those and add silver, better gems,
+more of the healing ingredients, and, at the top, ebony and a grand
+soul gem. The richer goods are the rarer ones. Tier 5 also draws
+weapons and armour.
 
 The pile is themed by the place. Every chest keeps the common supplies,
 the soul gems, and the food and ingredients, so tier 1 still pays plenty
-of both. What else it holds is the place's own:
+of both. What else it holds is the place's own (the weapons, armour,
+robes and jewellery below only at tier 5, since an end chest's gear
+below that is the designer's):
 
 - A draugr crypt or a dragon priest's lair: silver and gold rings and
   necklaces, gems, burial salts, and Nordic weapons and carved armour
