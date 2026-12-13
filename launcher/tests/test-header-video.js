@@ -220,7 +220,7 @@ const shellFiles = fs.readdirSync(APP).filter(function (f) {
 });
 yes('the Shell class is found in more than one file, and all of them are read', shellFiles.length > 1);
 
-const runBody = method(SHELL, 'static void Run(string[] args)');
+const runBody = method(SHELL, 'static void RunLauncher(string root)');
 const shown = runBody.indexOf('win.Show();');
 let assignments = 0;
 for (const f of shellFiles) {

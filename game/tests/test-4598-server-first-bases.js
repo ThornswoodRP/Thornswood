@@ -77,6 +77,7 @@ if (firstBlock && blocksLine) {
     cut('const FOLGUNTHUR_CLAW_GATES =', ';') + '\n' +
     cut('const FOLGUNTHUR_ENTRY_PULLS =', ';') + '\n' +
     cut('const GEIRMUND_EXIT_LEVER =', ';') + '\n' +
+    cut('const HARMUGSTAHL_LEVERS =', ';') + '\n' +
     firstBlock + '\nreturn globalThis.__thornswoodServerFirst;');
   const api = run(mp, idOf, BLOCKS, ORES, CHARGEN, function (n, f) { return f; }, function () { }, G,
     function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { });
@@ -89,9 +90,10 @@ if (firstBlock && blocksLine) {
   yes('S3 a connection is sent the packet the client reads (skymp#166)', sent.length === 1 && sent[0].u === 7 &&
       sent[0].packet.customPacketType === 'serverFirstBases' && Array.isArray(sent[0].packet.bases) &&
       sent[0].packet.bases.length === want.length);
-  yes('S3 Folgunthur controls, claw keyholes and rotating door levers, Ysgramor chains and Geirmund\'s exit lever use placed IDs only',
+  yes('S3 Folgunthur controls, claw keyholes and rotating door levers, Ysgramor chains, Geirmund\'s exit lever and Harmugstahl\'s levers use placed IDs only',
       sent[0].packet.references.join() ===
-        [0xadba3, 0x85659, 0x85658, 0x85657, 0x10f995, 0xdbdbd, 0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9, 0xe6cd3, 0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653, 0x85643, 0x85644, 0x85646, 0x85d9f, 0x85da0, 0xa5df2].join() &&
+        [0xadba3, 0x85659, 0x85658, 0x85657, 0x10f995, 0xdbdbd, 0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9, 0xe6cd3, 0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653, 0x85643, 0x85644, 0x85646, 0x85d9f, 0x85da0, 0xa5df2,
+          0x5f86e, 0x5f86f, 0x5f86d, 0x5f86c].join() &&
       [0x21513, 0x98665, 0xf13b4, 0xf13b5, 0xabaa5].every(id => !sent[0].packet.bases.includes(id)));
   timers[0].f(); timers[0].f();
   yes('S4 once: the same connection is not sent it again', sent.length === 1);

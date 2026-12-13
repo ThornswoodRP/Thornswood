@@ -674,6 +674,113 @@
     if (!wasOpen) { say(actorId, 'The lever drops, and the cave wall beside it grinds open on the way out.'); }
   }
 
+  /*
+    HARMUGSTAHL'S FOUR LEVERS (#8609). Past the first gate, four levers
+    stand before four gate poles, with a gate of twelve poles behind them
+    and an invisible collision box in front of that gate. In Skyrim the
+    puzzle is a script on an XMarker (8c3f0) that the four levers are the
+    activate parents of: each lever flips a set of the four poles, and when
+    all four stand open the script lowers the last gate and disables the
+    collision box. The server loads no statics, so it never loads that
+    marker, never runs its script, and nothing ever took the box away: the
+    December 9 tester needed staff movement to get past it.
+
+    The server runs the puzzle now. Which lever and which pole is which is
+    read from the marker's own script properties; the sets each lever flips
+    are the script's code, written here. Solved, the server disables the
+    last gate's activator (8c3f1). The Last plugin makes that activator the
+    collision box's enable parent, so the box goes with it for everybody.
+    That change is saved, so a solved gate stays open across restarts.
+  */
+  var HARMUGSTAHL_ROUTES = [[0, 1], [0, 1, 2], [1, 2, 3], [2, 3]];
+  var harmugstahl = null;
+  var harmugstahlOpen = [false, false, false, false];
+  var harmugstahlLeverUp = new Set();
+  var harmugstahlLeverMoving = false;
+
+  function resolveHarmugstahl() {
+    if (harmugstahl) { return harmugstahl; }
+    var marker = lookup(idOf('8c3f0:Skyrim.esm'));
+    if (!marker) { return null; }
+    var vmad = fieldsOf(marker, 'VMAD')[0];
+    var props = vmad && readVmad(marker, vmad).dunharmugstahlleverscript;
+    var parents = fieldsOf(marker, 'XAPR').filter(field => field.length >= 4)
+      .map(field => globalOf(marker, u32(field, 0)));
+    if (!props || HARMUGSTAHL_LEVERS.length !== 4 ||
+        !HARMUGSTAHL_LEVERS.every((id, i) => id > 0 && props['lever0' + (i + 1)] === id && parents.includes(id))) {
+      throw new Error('The Harmugstahl lever puzzle does not match its four levers');
+    }
+    var poles = [props.door01, props.door02, props.door03, props.door04];
+    if (new Set(poles).size !== 4 || !poles.every(id => id > 0 && lookup(id))) {
+      throw new Error('The Harmugstahl lever puzzle does not name four known gate poles');
+    }
+    var gate = props.door05;
+    var collision = idOf('d45e7:Skyrim.esm');
+    if (!gate || !lookup(gate) || !collision || props.collision !== collision) {
+      throw new Error('The Harmugstahl lever puzzle does not name its last gate and collision box');
+    }
+    // The last gate's poles: every placed thing near it that names it as its
+    // activate parent.
+    var near = mp.getNeighborsByPosition(mp.get(gate, 'worldOrCellDesc'), mp.get(gate, 'pos')) || [];
+    var gatePoles = near.map(id => Number(id) >>> 0).filter(id => {
+      if (!id || id >= 0xff000000 || id === gate) { return false; }
+      var record = lookup(id);
+      return !!record && fieldsOf(record, 'XAPR').some(field => field.length >= 4 && globalOf(record, u32(field, 0)) === gate);
+    }).sort((a, b) => a - b);
+    if (!gatePoles.length) { throw new Error('The last Harmugstahl gate has no poles'); }
+    harmugstahl = { poles: poles, gate: gate, gatePoles: gatePoles };
+    return harmugstahl;
+  }
+
+  function harmugstahlSolved(h) {
+    return mp.get(h.gate, 'isDisabled') === true;
+  }
+
+  // Put the gates as the puzzle stands: SkyMP replays each reference's latest
+  // animation to whoever streams it in later.
+  function showHarmugstahl() {
+    var h = resolveHarmugstahl();
+    if (!h) { return; }
+    var solved = harmugstahlSolved(h);
+    if (solved) { harmugstahlOpen = [true, true, true, true]; }
+    h.poles.forEach((id, i) => play(id, harmugstahlOpen[i] ? 'open' : 'close'));
+    h.gatePoles.forEach(id => play(id, solved ? 'open' : 'close'));
+  }
+
+  function pullHarmugstahlLever(actorId, leverId, index) {
+    if (harmugstahlLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
+    var h = resolveHarmugstahl();
+    if (!h) { throw new Error('The Harmugstahl lever puzzle is not in the records'); }
+    if (harmugstahlSolved(h)) {
+      say(actorId, 'The gates stand open, and the lever no longer moves them.');
+      return;
+    }
+    HARMUGSTAHL_ROUTES[index].forEach(i => {
+      harmugstahlOpen[i] = !harmugstahlOpen[i];
+      play(h.poles[i], harmugstahlOpen[i] ? 'open' : 'close');
+    });
+    var up = harmugstahlLeverUp.has(leverId);
+    if (up) { harmugstahlLeverUp.delete(leverId); } else { harmugstahlLeverUp.add(leverId); }
+    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+      { type: 'form', desc: mp.getDescFromId(leverId) },
+      up ? ['FullPush', 'FullPushedUp'] : ['FullPull', 'FullPulledDown']);
+    if (completion && typeof completion.then === 'function') {
+      harmugstahlLeverMoving = true;
+      completion.then(() => { harmugstahlLeverMoving = false; }, error => {
+        harmugstahlLeverMoving = false;
+        plog('Harmugstahl lever animation failed:', error);
+      });
+    }
+    if (harmugstahlOpen.every(Boolean)) {
+      mp.set(h.gate, 'isDisabled', true);
+      h.gatePoles.forEach(id => play(id, 'open'));
+      say(actorId, 'The four poles stand open, and the gate beyond them sinks into the floor.');
+    }
+  }
+
+  try { showHarmugstahl(); }
+  catch (error) { plog('Could not set the Harmugstahl gates:', error); }
+
   var shaftPillarMoving = new Set();
   var shaftLeverMoving = false;
   var shaftRoom;
@@ -989,6 +1096,11 @@
     }
     if (refrId && refrId === GEIRMUND_EXIT_LEVER) {
       pullGeirmundExit(actorId, refrId);
+      return true;
+    }
+    var harmugstahlLever = refrId ? HARMUGSTAHL_LEVERS.indexOf(refrId) : -1;
+    if (harmugstahlLever >= 0) {
+      pullHarmugstahlLever(actorId, refrId, harmugstahlLever);
       return true;
     }
     var piece = pieceOf(refrId);

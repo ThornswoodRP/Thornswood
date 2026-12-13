@@ -373,13 +373,24 @@ namespace Thornswood
             if (recorded != null) root = recorded;
             else if (root == null && Velo.Installed && !askedToUninstall)
             {
-                var installing = new InstallWindow();
-                installing.Show();
-                string installed = Pump(installing.Done);
-                if (installed == null) return;
-                root = installed;
+                RunSetup(new InstallWindow(), RunLauncher);
+                return;
             }
 
+            RunLauncher(root);
+        }
+
+        // First startup has no launcher loop yet. Wait for Close and only
+        // hand off when setup returned an installed root.
+        static void RunSetup(InstallWindow installing, Action<string> openLauncher)
+        {
+            installing.Show();
+            string installed = Pump(installing.Done);
+            if (installed != null) openLauncher(installed);
+        }
+
+        static void RunLauncher(string root)
+        {
             Paths.Init(root);
             // Discord.cs keeps the ticket beside launcher.log rather than in
             // config.json, so a config that gets copied between machines does
@@ -2671,7 +2682,6 @@ namespace Thornswood
                 // (#978). Same answer as GameRunning, on the same tick.
                 if (Checks.GameStillRunning())
                 {
-                    if (Voice.Playing && !Checks.SkyrimStillRunning()) Voice.GameEnded();
                     // Who was picked at the game's menu, every tick. One file
                     // read, and nothing when the file says what it said last.
                     PollChoice();

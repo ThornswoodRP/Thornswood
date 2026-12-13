@@ -261,12 +261,14 @@ if (!shell.Run || !shell.Wire || !shell.DoUninstall) {
 yes('Run still reads -uninstall off the command line into askedToUninstall',
     /"-uninstall"/.test(shell.Run.raw) && /askedToUninstall\s*=\s*true/.test(shell.Run.code));
 
-const branch = /if\s*\(\s*askedToUninstall\s*\)\s*\{\s*OpenForUninstall\s*\(\s*\)\s*;\s*return\s*;\s*\}/.exec(shell.Run.code);
-yes('Run turns off into OpenForUninstall and returns, rather than going on to start up', !!branch);
+const branch = shell.RunLauncher &&
+  /if\s*\(\s*askedToUninstall\s*\)\s*\{\s*OpenForUninstall\s*\(\s*\)\s*;\s*return\s*;\s*\}/.exec(shell.RunLauncher.code);
 yes('OpenForUninstall exists in the Shell partial class', !!shell.OpenForUninstall);
 
 // ---- what a launcher opened to uninstall can reach ---------------------------
 const un = walk(shell, true);
+yes('Run reaches RunLauncher, which turns off into OpenForUninstall and returns',
+    !!branch && un.seen.has('RunLauncher') && un.seen.has('OpenForUninstall'));
 
 // Named by what they do, because the list is the argument.
 const MUST_NOT = [

@@ -11903,12 +11903,13 @@
   /*
     The strip, in the needs HUD's own pixels (--ts, gamemode.js hudScript):
     the screen's height over 720 or its width over 1280, whichever is smaller,
-    so it sits in the same place at every screen size. Centred at the top,
-    where the map has nothing of its own.
+    so it sits in the same place at every screen size. Both map views use
+    MapMenu, and the local map's title is centered, so keep the strip to the
+    upper right in both views.
   */
   const MAP_CAL_CSS = '--ts:min(0.078125vw,0.1388889vh);' +
-    'position:fixed;left:50vw;top:calc(50vh - 350 * var(--ts));transform:translateX(-50%);' +
-    'z-index:2147483500;pointer-events:none;text-align:center;white-space:nowrap;' +
+    'position:fixed;top:calc(10 * var(--ts));right:calc(30 * var(--ts));max-width:calc(280 * var(--ts));' +
+    'z-index:2147483500;pointer-events:none;text-align:center;' +
     'font-family:Georgia,serif;font-size:calc(11 * var(--ts));line-height:1.35;color:#efe4cc;' +
     'background:rgba(12,10,8,.62);border:calc(1 * var(--ts)) solid rgba(0,0,0,.65);' +
     'border-radius:calc(4 * var(--ts));padding:calc(4 * var(--ts)) calc(10 * var(--ts));' +

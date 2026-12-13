@@ -69,6 +69,8 @@ WHAT IT PUTS IN THE PLUGIN
      is put first among its Story Manager conditions, as an AND, so no Story
      Manager event can start it. Everything else on the quest is the winning
      record's own. The gate, door and arrival talk is in these quests.
+     Creature voices stay. The werewolf voice quest drops only Dawnguard's
+     perk stages and their script (#8825).
 
   3. The mod quests the policy names (modQuestsStopped) are stopped the same
      way: the collection's mods' own gate, door and arrival talk (Patrick,
@@ -383,6 +385,8 @@ import own_plugins  # noqa: E402  (where each plugin of the load order is read f
 PLUGIN = 'Thornswood-Last.esp'
 CONTENT = 'Thornswood-Content.esp'
 VANILLA = ('skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'dragonborn.esm')
+WEREWOLF_VOICE_QUEST = ('skyrim.esm', 0x000E46)
+WEREWOLF_PERK_SCRIPT = b'DLC1_QF_CreatureDialogueWerew_00000E46'
 DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
@@ -394,6 +398,12 @@ HARMUGSTAHL_CHEST = ('skyrim.esm', 0x0C89B6)
 HARMUGSTAHL_CHEST_BASE = ('skyrim.esm', 0x02065D)
 HARMUGSTAHL_CHEST_LIGHT = ('skyrim.esm', 0x0668F2)  # DefaultCandleLight01_Desat
 HARMUGSTAHL_CHEST_LIGHT_ID = 0xFF0
+# The collision box before Harmugstahl's last gate, and the gate's activator
+# the server disables when the four-lever puzzle is solved (#8609).
+HARMUGSTAHL_COLLISION = ('skyrim.esm', 0x0D45E7)
+HARMUGSTAHL_COLLISION_BASE = ('skyrim.esm', 0x000021)  # CollisionMarker
+HARMUGSTAHL_LAST_GATE = ('skyrim.esm', 0x08C3F1)
+HARMUGSTAHL_LAST_GATE_BASE = ('skyrim.esm', 0x079986)  # TrapLinker
 FOLGUNTHUR = ('skyrim.esm', 0x015280)
 DAYNAS_BODY = ('skyrim.esm', 0x0861A1)
 DAYNAS_BASE = ('skyrim.esm', 0x04CEDF)
@@ -2202,6 +2212,33 @@ def harmugstahl_light_ref(base, pos):
                             (b'DATA', struct.pack('<6f', *pos, 0, 0, 0))])
 
 
+def harmugstahl_collision_source(plugins, win):
+    """The collision box in front of Harmugstahl's last gate (#8609). In Skyrim
+    the four-lever puzzle's script disables it. That script sits on a static
+    marker the server never loads, so here the box takes the gate's activator
+    as its enable parent, and the server disables that activator instead."""
+    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
+    gate = win.get((b'REFR', HARMUGSTAHL_LAST_GATE))
+    for e, base, digest in ((box, HARMUGSTAHL_COLLISION_BASE,
+                             '8ac10187156a9850574009f9ccf39d2fe82b40ef71a4d195e05aa6fd1791413f'),
+                            (gate, HARMUGSTAHL_LAST_GATE_BASE,
+                             '19dc428cd87e0cee7f20446ba13002435dedce9d06de3d8f947cefb54d662d94')):
+        source = plugins[e.pi] if e else None
+        if (not e or source.name.lower() != 'skyrim.esm' or e.flags & ~COMPRESSED != 0x400 or
+                e.ctx[0] is not None or not e.ctx[1] or source.gid(e.ctx[1]) != HARMUGSTAHL or e.ctx[2] != 8 or
+                source.gid(struct.unpack('<I', dict(subrecords(source.data(e)))[b'NAME'])[0]) != base or
+                hashlib.sha256(source.data(e)).hexdigest() != digest):
+            raise SystemExit('STOP. Harmugstahl’s last gate or its collision box has changed. Nothing was written.')
+    return box
+
+
+def harmugstahl_collision_data(source, box, gate):
+    fields = list(subrecords(source.data(box)))
+    if [tag for tag, _ in fields] != [b'NAME', b'XPRM', b'DATA']:
+        raise SystemExit('STOP. Harmugstahl’s collision box has changed. Nothing was written.')
+    return pack_subrecords([fields[0], fields[1], (b'XESP', struct.pack('<II', gate, 0)), fields[2]])
+
+
 def ivory_claw_source(plugins, win):
     body = win.get((b'ACHR', DAYNAS_BODY))
     cell = win.get((b'CELL', FOLGUNTHUR))
@@ -2318,6 +2355,7 @@ def build(data_dir, tables_dir=None):
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
     throne = windhelm_throne_source(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
+    harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
     # 2. The quests.
     kept_ids = {ref_key(q['quest']): q for q in policy['questsKept']}
@@ -2803,6 +2841,7 @@ def build(data_dir, tables_dir=None):
         pick_rows.append({'ref': row['ref'], 'list': row['listBase'], 'draws': row['base']})
     placed_overrides = actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries
     placed_overrides.append(ysgramor_gate)
+    placed_overrides.append(harmugstahl_box)
     for e in placed_overrides:
         stand(e)
     if body_bases:
@@ -2971,6 +3010,10 @@ def build(data_dir, tables_dir=None):
         gate_flags = (ysgramor_gate.flags & ~COMPRESSED) | DISABLED
         gate_data = ysgramor_entrance_data(source, ysgramor_gate, rn.gid(YSGRAMOR_ENTRANCE_BASE))
         out['refr'].append((rn.gid(YSGRAMOR_ENTRANCE_GATE), gate_flags, gate_data, ysgramor_gate))
+        box_data = harmugstahl_collision_data(plugins[harmugstahl_box.pi], harmugstahl_box,
+                                              rn.gid(HARMUGSTAHL_LAST_GATE))
+        out['refr'].append((rn.gid(HARMUGSTAHL_COLLISION), harmugstahl_box.flags & ~COMPRESSED, box_data,
+                            harmugstahl_box))
         for e, kind in riftweald_copies:
             src = plugins[e.pi]
             pairs = riftweald.copy_pairs(src, subrecords(src.data(e)), rn, kind)
@@ -3089,6 +3132,14 @@ def build(data_dir, tables_dir=None):
             pairs = stop_quest(pairs, what)
             out['qust'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(pairs), e))
+        voice = win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+        if voice is None or voice.flags & DELETED or voice in qentries:
+            raise SystemExit('STOP. The retained werewolf voice quest is missing or disabled. Nothing was written.')
+        src = plugins[voice.pi]
+        what = 'CreatureDialogueWerewolf'
+        pairs = copy_record(src, voice, rn, strings, what)
+        out['qust'].append((rn.one(src, voice.fid, what), voice.flags & ~COMPRESSED,
+                            pack_subrecords(werewolf_voice_only(pairs)), voice))
         for e, row in qprops:
             src = plugins[e.pi]
             what = '%s QUST 0x%08X' % (src.name, e.fid)
@@ -3302,6 +3353,10 @@ def build(data_dir, tables_dir=None):
         'ref': '%x:%s' % (HARMUGSTAHL_CHEST_LIGHT_ID, PLUGIN),
         'chest': desc_of(HARMUGSTAHL_CHEST, canon),
         'pos': list(chest_light_pos),
+    }
+    manifest['harmugstahlCollision'] = {
+        'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
+        'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon),
     }
     manifest['folgunthurIvoryClaw'] = {
         'base': '%x:%s' % (IVORY_CLAW_SOURCE_BASE, PLUGIN),
@@ -3686,6 +3741,27 @@ def stop_quest(pairs, what):
     return out
 
 
+def werewolf_voice_only(pairs):
+    """Drop Dawnguard's eleven perk milestones and retain creature dialogue."""
+    fields = dict(pairs)
+    if fields.get(b'EDID', b'').rstrip(b'\0') != b'CreatureDialogueWerewolf' or sum(tag == b'VMAD' for tag, _ in pairs) != 1:
+        raise SystemExit('STOP. The werewolf voice quest changed. Nothing was written.')
+    tree = vmad_parse(fields[b'VMAD'], True)
+    quest = tree['quest']
+    stages = list(range(10, 111, 10))
+    indices = [value for tag, value in pairs if tag == b'INDX']
+    journal = [value for tag, value in pairs if tag == b'QSDT']
+    if (quest is None or tree['rest'] or quest['aliases'] or quest['file'] != WEREWOLF_PERK_SCRIPT or
+            [script['name'] for script in tree['scripts']] != [WEREWOLF_PERK_SCRIPT] or
+            tree['scripts'][0]['props'] or sorted(frag[0] for frag in quest['frags']) != stages or
+            any(frag[1:5] != (0, bytes(4), 1, WEREWOLF_PERK_SCRIPT) for frag in quest['frags']) or
+            len(indices) != len(stages) or any(len(value) != 4 or value[2] for value in indices) or
+            sorted(struct.unpack_from('<H', value)[0] for value in indices) != stages or
+            journal != [b'\0'] * len(stages) or any(tag in (b'QOBJ', b'CNAM', b'SCHR') for tag in fields)):
+        raise SystemExit('STOP. The werewolf voice quest has different progression records. Nothing was written.')
+    return [(tag, value) for tag, value in pairs if tag not in (b'VMAD', b'INDX', b'QSDT')]
+
+
 def hide_recipe(pairs, what):
     """The recipe with NEVER_TRUE among its conditions, so no bench lists it
     (#4509): after its last condition and the strings that follow that, or
@@ -3938,6 +4014,16 @@ def verify(data_dir, plugin_bytes, manifest):
     perks_off = perk_recipes_copied(policy)
     fails = []
     rn = Renumber(); rn.masters = [name.lower() for name in last.masters]
+    voice_before = source_win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+    voice_after = win.get((b'QUST', WEREWOLF_VOICE_QUEST))
+    if not voice_before or not voice_after or voice_after.pi != last.index:
+        fails.append('The werewolf voice quest has no progression-free Last override')
+    else:
+        source = source_plugins[voice_before.pi]
+        expected = werewolf_voice_only(copy_record(source, voice_before, rn,
+            lambda src, kind: string_table(data_dir, src.name, kind), 'CreatureDialogueWerewolf'))
+        if subrecords(last.data(voice_after)) != expected or voice_after.flags != (voice_before.flags & ~COMPRESSED):
+            fails.append('The werewolf voice quest does not preserve exactly its dialogue data')
     source_races = winners(source_plugins, {b'RACE', b'SPEL'})
     final_races = {(last.gid(race.fid)): race for race in last.walk({b'RACE'})}
     playable = [('skyrim.esm', fid) for fid in character_colors.PLAYABLE_RACES] + list(PLAYABLE_RIEKLING_RACES)
@@ -4045,6 +4131,15 @@ def verify(data_dir, plugin_bytes, manifest):
             not gate.ctx[1] or last.gid(gate.ctx[1]) != YSGRAMOR_TOMB or gate.ctx[2] != 8 or
             last.data(gate) != gate_data):
         fails.append('Ysgramor’s entrance gate must stay disabled in its original chamber without the quest script')
+    source_box = harmugstahl_collision_source(source_plugins, source_win)
+    box = win.get((b'REFR', HARMUGSTAHL_COLLISION))
+    box_data = harmugstahl_collision_data(source_plugins[source_box.pi], source_box, rn.gid(HARMUGSTAHL_LAST_GATE))
+    if (manifest.get('harmugstahlCollision') != {'ref': desc_of(HARMUGSTAHL_COLLISION, canon),
+                                                 'enableParent': desc_of(HARMUGSTAHL_LAST_GATE, canon)} or
+            not box or box.pi != last.index or box.flags != source_box.flags & ~COMPRESSED or
+            box.ctx[0] is not None or not box.ctx[1] or last.gid(box.ctx[1]) != HARMUGSTAHL or box.ctx[2] != 8 or
+            last.data(box) != box_data):
+        fails.append('Harmugstahl’s collision box must stand where it was, enabled by its last gate')
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,

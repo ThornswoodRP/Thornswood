@@ -298,7 +298,7 @@ namespace Thornswood
 
         void OpenMic()
         {
-            if (Closing || audio != null) return;
+            if (Closing || mix.Silent || audio != null) return;
             audio = new VoiceAudio(mix, conf);
             audio.OnEvent = delegate (string kind, string text) { Post(delegate { Host(kind, text); }); };
             audio.OnFrame = Frame;
@@ -313,7 +313,7 @@ namespace Thornswood
         /// </summary>
         void Frame(float[] pcm)
         {
-            if (Closing) return;
+            if (Closing || mix.Silent) return;
             mix.Meter.Capture(pcm, micLive);
             long n = Interlocked.Increment(ref frames);
             if (!micLive) return;
@@ -710,7 +710,12 @@ namespace Thornswood
             catch (Exception e)
             {
                 s.WriteError = e is WebSocketException we ? we.WebSocketErrorCode.ToString() : e.GetType().Name;
-                if (ws == s) Quiet("could not write to the voice server (" + Failure.Plain(e, "the voice server") + ")");
+                if (ws != s) return;
+                Quiet("could not write to the voice server (" + Failure.Plain(e, "the voice server") + ")");
+                // The reader can still receive while no writer is left to send a retry.
+                ws = null;
+                Close(s, "send");
+                Lost();
             }
         }
 
@@ -1341,8 +1346,11 @@ namespace Thornswood
             });
         }
 
+        public void Silence() { mix.Silence(); }
+
         public void Dispose()
         {
+            Silence();
             if (Interlocked.Exchange(ref closing, 1) != 0) return;
             pinger.Dispose();
             // Startup and cleanup are ordered on the same loop. If Windows

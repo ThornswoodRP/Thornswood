@@ -355,10 +355,14 @@ function world(opts) {
   let npcExcluded = new Set();
   let runtimeIds = new Map(), nextRuntime = 1;
   function runtimeIdentity(id) { if (!runtimeIds.has(id)) { runtimeIds.set(id, nextRuntime++); } return runtimeIds.get(id); }
+  let placedActorIds = null;
   function placedCast() {
-    const ids = [];
-    for (const [id, r] of records) { if (r.type === 'ACHR') { ids.push(id); } }
-    return ids.sort(function (a, b) { return a - b; });
+    if (placedActorIds === null) {
+      placedActorIds = [];
+      for (const [id, r] of records) { if (r.type === 'ACHR') placedActorIds.push(id); }
+      placedActorIds.sort(function (a, b) { return a - b; });
+    }
+    return placedActorIds;
   }
   function baseOf(row) { try { return w.idOf(row.baseDesc); } catch (e) { return 0; } }
   // MpActor::GetServerMovementSpeeds: the race's movement types, or the
@@ -515,7 +519,12 @@ function world(opts) {
   let craftOutputFor = null;
   let eatScaleFor = null;        // the actor inside its own onEatItem
 
-  w.record = function (desc, type, extra) { records.set(w.idOf(desc) >>> 0, Object.assign({ type: type }, extra || {})); };
+  w.record = function (desc, type, extra) {
+    const id = w.idOf(desc) >>> 0;
+    const previous = records.get(id);
+    if ((type === 'ACHR') !== (previous?.type === 'ACHR')) placedActorIds = null;
+    records.set(id, Object.assign({ type: type }, extra || {}));
+  };
   let castDeclared = false;
   function declareCast(catalogue, races, record) {
     races = races || {};
@@ -1104,6 +1113,9 @@ function world(opts) {
     ENGINE_METHODS.forEach(function (m) {
       mp[m] = impl[m] ? impl[m] : function () { unmodeled('mp.' + m); return undefined; };
     });
+    // ScampServer returns the same parsed settings object until the process restarts.
+    let settings;
+    mp.getServerSettings = function () { return settings || (settings = impl.getServerSettings()); };
     return new Proxy(mp, {
       get: function (o, k) {
         if (typeof k === 'string' && !(k in o) && !/^on[A-Z:]/.test(k)) { w.missing[k] = (w.missing[k] || 0) + 1; }

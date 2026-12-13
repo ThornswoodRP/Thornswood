@@ -9981,6 +9981,8 @@ const FOLGUNTHUR_CLAW_GATES = ['ab7bd', 'ab7ec', 'ad647', 'ad650', 'ad653'].map(
 const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form + ':Skyrim.esm')).filter(Boolean);
 // The lever in Geirmund's Hall that opens the hidden way out (#8607).
 const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
+// Harmugstahl's four gate levers, in the order its puzzle script names them (#8609).
+const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf(form + ':Skyrim.esm'));
 
 (function serverFirstBases() {
   const ids = [];
@@ -9998,7 +10000,7 @@ const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER).filter(Boolean) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -10996,6 +10998,7 @@ function onCraftRoll(actorId, roll, s) {
 
 function craftAnswer(actorId, row) {
   const preview = arguments[2] === true;
+  const readCharacter = arguments[3];
   const out = { refusal: null, note: null, credit: null };
 
   /*
@@ -11051,7 +11054,8 @@ function craftAnswer(actorId, row) {
   }
   let s = null;
   try {
-    s = preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId);
+    s = readCharacter ? readCharacter(C) :
+      (preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId));
   } catch (e) {
     log('the craft gate threw reading the character, so it is open:', e);
     return out;
@@ -11617,6 +11621,17 @@ try {
  * row too (craftRow), so it is asked with the rest.
  */
 function recipesRefused(actorId) {
+  // A list answers the same character record for every row. Read it only if a
+  // row gets as far as the character gate, and take a fresh read on each list.
+  let state;
+  let read = false;
+  function readCharacter(C) {
+    if (!read) {
+      state = C.stateOf(actorId);
+      read = true;
+    }
+    return state;
+  }
   var lists = {};
   var tables = [RECIPES_BY_ID, KEPT_SMELT];
   for (var t = 0; t < tables.length; t++) {
@@ -11627,7 +11642,7 @@ function recipesRefused(actorId) {
       if (!row || typeof row !== 'object') { continue; }
       var at = desc.indexOf(':');
       if (at <= 0) { continue; }
-      if (!craftAnswer(actorId, row).refusal) { continue; }
+      if (!craftAnswer(actorId, row, false, readCharacter).refusal) { continue; }
       var file = desc.slice(at + 1);
       (lists[file] = lists[file] || []).push(desc.slice(0, at));
     }
@@ -38147,6 +38162,113 @@ module.exports = {
     if (!wasOpen) { say(actorId, 'The lever drops, and the cave wall beside it grinds open on the way out.'); }
   }
 
+  /*
+    HARMUGSTAHL'S FOUR LEVERS (#8609). Past the first gate, four levers
+    stand before four gate poles, with a gate of twelve poles behind them
+    and an invisible collision box in front of that gate. In Skyrim the
+    puzzle is a script on an XMarker (8c3f0) that the four levers are the
+    activate parents of: each lever flips a set of the four poles, and when
+    all four stand open the script lowers the last gate and disables the
+    collision box. The server loads no statics, so it never loads that
+    marker, never runs its script, and nothing ever took the box away: the
+    December 9 tester needed staff movement to get past it.
+
+    The server runs the puzzle now. Which lever and which pole is which is
+    read from the marker's own script properties; the sets each lever flips
+    are the script's code, written here. Solved, the server disables the
+    last gate's activator (8c3f1). The Last plugin makes that activator the
+    collision box's enable parent, so the box goes with it for everybody.
+    That change is saved, so a solved gate stays open across restarts.
+  */
+  var HARMUGSTAHL_ROUTES = [[0, 1], [0, 1, 2], [1, 2, 3], [2, 3]];
+  var harmugstahl = null;
+  var harmugstahlOpen = [false, false, false, false];
+  var harmugstahlLeverUp = new Set();
+  var harmugstahlLeverMoving = false;
+
+  function resolveHarmugstahl() {
+    if (harmugstahl) { return harmugstahl; }
+    var marker = lookup(idOf('8c3f0:Skyrim.esm'));
+    if (!marker) { return null; }
+    var vmad = fieldsOf(marker, 'VMAD')[0];
+    var props = vmad && readVmad(marker, vmad).dunharmugstahlleverscript;
+    var parents = fieldsOf(marker, 'XAPR').filter(field => field.length >= 4)
+      .map(field => globalOf(marker, u32(field, 0)));
+    if (!props || HARMUGSTAHL_LEVERS.length !== 4 ||
+        !HARMUGSTAHL_LEVERS.every((id, i) => id > 0 && props['lever0' + (i + 1)] === id && parents.includes(id))) {
+      throw new Error('The Harmugstahl lever puzzle does not match its four levers');
+    }
+    var poles = [props.door01, props.door02, props.door03, props.door04];
+    if (new Set(poles).size !== 4 || !poles.every(id => id > 0 && lookup(id))) {
+      throw new Error('The Harmugstahl lever puzzle does not name four known gate poles');
+    }
+    var gate = props.door05;
+    var collision = idOf('d45e7:Skyrim.esm');
+    if (!gate || !lookup(gate) || !collision || props.collision !== collision) {
+      throw new Error('The Harmugstahl lever puzzle does not name its last gate and collision box');
+    }
+    // The last gate's poles: every placed thing near it that names it as its
+    // activate parent.
+    var near = mp.getNeighborsByPosition(mp.get(gate, 'worldOrCellDesc'), mp.get(gate, 'pos')) || [];
+    var gatePoles = near.map(id => Number(id) >>> 0).filter(id => {
+      if (!id || id >= 0xff000000 || id === gate) { return false; }
+      var record = lookup(id);
+      return !!record && fieldsOf(record, 'XAPR').some(field => field.length >= 4 && globalOf(record, u32(field, 0)) === gate);
+    }).sort((a, b) => a - b);
+    if (!gatePoles.length) { throw new Error('The last Harmugstahl gate has no poles'); }
+    harmugstahl = { poles: poles, gate: gate, gatePoles: gatePoles };
+    return harmugstahl;
+  }
+
+  function harmugstahlSolved(h) {
+    return mp.get(h.gate, 'isDisabled') === true;
+  }
+
+  // Put the gates as the puzzle stands: SkyMP replays each reference's latest
+  // animation to whoever streams it in later.
+  function showHarmugstahl() {
+    var h = resolveHarmugstahl();
+    if (!h) { return; }
+    var solved = harmugstahlSolved(h);
+    if (solved) { harmugstahlOpen = [true, true, true, true]; }
+    h.poles.forEach((id, i) => play(id, harmugstahlOpen[i] ? 'open' : 'close'));
+    h.gatePoles.forEach(id => play(id, solved ? 'open' : 'close'));
+  }
+
+  function pullHarmugstahlLever(actorId, leverId, index) {
+    if (harmugstahlLeverMoving || !withinResourceReach(actorId, leverId)) { return; }
+    var h = resolveHarmugstahl();
+    if (!h) { throw new Error('The Harmugstahl lever puzzle is not in the records'); }
+    if (harmugstahlSolved(h)) {
+      say(actorId, 'The gates stand open, and the lever no longer moves them.');
+      return;
+    }
+    HARMUGSTAHL_ROUTES[index].forEach(i => {
+      harmugstahlOpen[i] = !harmugstahlOpen[i];
+      play(h.poles[i], harmugstahlOpen[i] ? 'open' : 'close');
+    });
+    var up = harmugstahlLeverUp.has(leverId);
+    if (up) { harmugstahlLeverUp.delete(leverId); } else { harmugstahlLeverUp.add(leverId); }
+    var completion = mp.callPapyrusFunction('method', 'ObjectReference', 'PlayAnimationAndWait',
+      { type: 'form', desc: mp.getDescFromId(leverId) },
+      up ? ['FullPush', 'FullPushedUp'] : ['FullPull', 'FullPulledDown']);
+    if (completion && typeof completion.then === 'function') {
+      harmugstahlLeverMoving = true;
+      completion.then(() => { harmugstahlLeverMoving = false; }, error => {
+        harmugstahlLeverMoving = false;
+        plog('Harmugstahl lever animation failed:', error);
+      });
+    }
+    if (harmugstahlOpen.every(Boolean)) {
+      mp.set(h.gate, 'isDisabled', true);
+      h.gatePoles.forEach(id => play(id, 'open'));
+      say(actorId, 'The four poles stand open, and the gate beyond them sinks into the floor.');
+    }
+  }
+
+  try { showHarmugstahl(); }
+  catch (error) { plog('Could not set the Harmugstahl gates:', error); }
+
   var shaftPillarMoving = new Set();
   var shaftLeverMoving = false;
   var shaftRoom;
@@ -38462,6 +38584,11 @@ module.exports = {
     }
     if (refrId && refrId === GEIRMUND_EXIT_LEVER) {
       pullGeirmundExit(actorId, refrId);
+      return true;
+    }
+    var harmugstahlLever = refrId ? HARMUGSTAHL_LEVERS.indexOf(refrId) : -1;
+    if (harmugstahlLever >= 0) {
+      pullHarmugstahlLever(actorId, refrId, harmugstahlLever);
       return true;
     }
     var piece = pieceOf(refrId);
@@ -77080,6 +77207,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let i=due.length;due.push(null);
     while(i>0) { const p=(i-1)>>1; if(due[p].at<=at) break; due[i]=due[p];i=p; }
     due[i]={a,at};
+    armBackground(at);
   }
   function unqueue() {
     const top=due[0],last=due.pop();
@@ -77111,6 +77239,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let handle;
     try {handle = timers.setTimeout(callback,delay);} catch(error) {stop();throw error;}
     handles.add(handle);
+    return handle;
   }
   // meshTick, searchTick, prepareTick and nearTick run only while they have
   // work, and wake() starts whichever of them has some again (#3181). Each
@@ -77125,6 +77254,37 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function arm(fn,delay) {
     if(armed.has(fn)) return;
     armed.add(fn);schedule(fn,delay);
+  }
+  /*
+    backgroundTick keeps its beat of 20 ms after each pass ends, and now runs
+    on a beat only when the first NPC in due is due by it, or the minute
+    report is (#7738). Until then it ran on every beat whatever due held, so
+    with every NPC stationary and nothing due it still ran 3,000 times a
+    minute: 85 ms a minute of a server with nobody near, and 8.6 million
+    runs in the two days the spoilage and gold scenarios play, about 240 s
+    of their time. An NPC is still stepped on the first beat at or after its
+    turn, as it always was. queue() moves the turn to an earlier beat when
+    it adds an NPC due before it, except during a pass, which sets its next
+    turn as it ends. The turn armed last is the only one that runs, and one
+    replaced is cleared.
+  */
+  let backgroundHandle=null,backgroundAt=Infinity,backgroundLast=now(),backgroundTurn=0,inBackground=false;
+  function armBackground(at) {
+    if(stopped || inBackground) return;
+    at=backgroundLast+20*Math.max(1,Math.ceil((at-backgroundLast)/20));
+    if(backgroundHandle!==null) {
+      if(backgroundAt<=at) return;
+      handles.delete(backgroundHandle);
+      try {timers.clearTimeout(backgroundHandle);} catch(error) {stop();throw error;}
+      backgroundHandle=null;
+    }
+    const turn=++backgroundTurn;
+    backgroundAt=at;
+    backgroundHandle=schedule(function backgroundTick() {
+      if(turn!==backgroundTurn) return;
+      backgroundHandle=null;backgroundAt=Infinity;
+      backgroundPass();
+    },Math.max(0,at-now()))||null;
   }
   function wake() {
     if(navigation.pending()) arm(meshTick,2);
@@ -77711,7 +77871,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       largest.slice(0,12).map(a=>a.id.toString(16)+' '+Math.round(a.found)+' in '+a.cell.toString(16)).join(', ');
     if(line!==heightsLine) {report(line);heightsLine=line;}
   }
-  function backgroundTick() {
+  function backgroundPass() {
+    inBackground=true;
+    try {backgroundSteps();} finally {inBackground=false;backgroundLast=now();}
+    armBackground(Math.min(due.length ? due[0].at : Infinity,lastReport+60000));
+  }
+  function backgroundSteps() {
     const begin=now();let taken=0,moves=0;
     while(due.length && taken<256 && moves<64) {
       const at=now();
@@ -77736,7 +77901,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       moved=0;background=0;attacks=0;lastReport=now();
       heightsReport();
     }
-    schedule(backgroundTick,20);
   }
   function nearTick() {
     armed.delete(nearTick);
@@ -77784,7 +77948,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   if(!carry || cursor<total || total===0) schedule(preload,0);
   arm(prepareTick,10);arm(meshTick,10);
-  schedule(humanTick,0);schedule(backgroundTick,20);arm(nearTick,100);arm(searchTick,10);
+  schedule(humanTick,0);armBackground(now()+20);arm(nearTick,100);arm(searchTick,10);
   if(resuming.length) schedule(resumeTick,0);
   if(population) schedule(discover,5000);
   /*

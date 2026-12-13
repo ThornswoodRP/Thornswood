@@ -1262,6 +1262,39 @@ namespace Thornswood
             return skyrimForVoice.Any();
         }
 
+        // Voice needs the actual Skyrim process from this installation. The
+        // broader file-lock checks also recognize games that can block Play.
+        public static Process FindVoiceGame()
+        {
+            if (string.IsNullOrEmpty(Paths.Game)) return null;
+            var expected = Path.GetFullPath(Path.Combine(Paths.Game, "SkyrimSE.exe"));
+            Process owned = null;
+            Process[] candidates = Process.GetProcessesByName("SkyrimSE");
+            try
+            {
+                foreach (Process candidate in candidates)
+                {
+                    try
+                    {
+                        if (candidate.HasExited || !string.Equals(candidate.MainModule?.FileName,
+                            expected, StringComparison.OrdinalIgnoreCase)) continue;
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
+                    {
+                        continue; // No verified path for this process.
+                    }
+                    if (owned != null) { owned = null; return null; }
+                    owned = candidate;
+                }
+                return owned;
+            }
+            finally
+            {
+                foreach (Process candidate in candidates)
+                    if (candidate != owned) candidate.Dispose();
+            }
+        }
+
         static bool stillAskRefused;
         static Process watchedSkyrim;
         static string skyrimExceptionExit = "";
