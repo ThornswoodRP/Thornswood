@@ -36,8 +36,6 @@ try {
   finished = true;
 } catch (e) {
   yes('the harness ran through', false, (e && e.stack) || e);
-} finally {
-  if (w && w.close) { w.close(); }
 }
 if (!finished) { yes('finished', false); }
-process.exit(t.done());
+t.done(w);
