@@ -91,9 +91,9 @@ In the server: the trade carts block of `game/gamemode.js`, with
 `game/trade-carts.js` (the stop, the road and the raid) and
 `game/trade-cargo.js` (the manifest, created driven). The register is
 `private/trade-carts.json` on each server, which names characters by form
-id and profile and never by name. `"thornswoodTradeCarts": false` in
-`server-settings.json` switches the carts off; they are on otherwise, and
-with no cart stop on the list nobody meets one. The panel is the trade
+id and profile and never by name. The carts are on wherever the gamemode
+runs, with no setting to switch them off (#5558), and with no cart stop on
+the list nobody meets one. The panel is the trade
 ships' panel, `game/ui/thornswood-ship.js`. Raid cart is on P, and Cart
 stops and roads on the Office page of K for staff.
 
