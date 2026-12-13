@@ -43,6 +43,7 @@ namespace Thornswood.Tests
             }
         }
 
+        [STAThread]
         static int Main()
         {
             string[] argv = Environment.GetCommandLineArgs();
@@ -94,6 +95,11 @@ namespace Thornswood.Tests
             // launcher\tests\test-4459-setup-keys.ps1: the install window
             // worked from the keyboard, and nothing else.
             if (argv.Length > 1 && argv[1] == "setup-keys") return SetupKeys.Run();
+            if (argv.Length > 1 && argv[1] == "setup-handoff")
+            {
+                SetupHandoff.Run(Check);
+                return fails == 0 ? 0 : 1;
+            }
             // launcher\tests\test-4550-play-after-quit.ps1: a key as the game
             // closes does not press Play, and nothing else. The repository is
             // the third argument, for the source the harness also reads.
