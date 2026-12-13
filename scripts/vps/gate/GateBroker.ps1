@@ -242,6 +242,7 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
             Send ('| the gate ended it: it ran past its ' + $Minutes + ' minutes')
             Invoke-Short "$env:SystemRoot\System32\taskkill.exe" @('/T', '/F', '/PID', [string]$p.Id) | Out-Null
             $p.WaitForExit(30000) | Out-Null
+            Log ('STEP ' + (Get-ThornswoodGateStepName $File $Words) + ' ended -1, past its ' + $Minutes + ' minutes, after ' + $clock.ElapsedMilliseconds + ' ms')
             return -1
         }
         if ($next.Wait(1000)) {
