@@ -24,7 +24,7 @@
   every call asked GitHub's token service for a new token, fetched the
   signing client from nuget.org again, and every signtool call traded the
   token with Microsoft's sign in service again: nine asks of GitHub, nine
-  downloads and thirteen sign ins for one release. On 10 Nov the third ask of
+  downloads and twelve sign ins for one release. On 10 Nov the third ask of
   run 42866183644 got "upstream connect error or disconnect/reset before
   headers ... connection timeout" from GitHub's own front, 13 seconds after
   the second had been answered, and the release stopped. The token service
