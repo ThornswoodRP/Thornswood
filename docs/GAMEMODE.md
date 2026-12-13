@@ -153,18 +153,20 @@ Settings come from `server-settings.json` in the server's own folder, the
 working directory (`gamemode.js:logPath`). The gamemode reads `dataDir`
 (`gamemode.js:dataDir`), `privDir` (`gamemode.js:privDir`), `thornswoodVoicePort`
 (`gamemode.js:voicePort`), `thornswoodChargen` (`gamemode.js:s.thornswoodChargen === false`),
-`thornswoodAdmins` (`gamemode.js:cfg.thornswoodAdmins`), `thornswoodTradeShips`
-(`gamemode.js:settings.thornswoodTradeShips === true`, off unless it is true: the trade ships of
-issue #511, whose register is still read and counted while off; on, a port's crate opens the dock and staff
-keep the ports and routes from the Office page of K, issue #2700; at a docked hold anybody may take what is aboard,
-written on the manifest as taken by their character and shown to staff, a hold at sea opens for nobody, and what nobody
-collects goes into that port's hold drop box under the recipient's name once the staff list's `uncollectedDays` have
-passed since it landed, 7 unless staff set it (`gamemode.js:function uncollectedNow`), freeing its line, issue #511),
-`thornswoodTradeCarts`
-(`gamemode.js:settings.thornswoodTradeCarts === false`, on unless it is false: the trade carts of issue #3158,
-a cart stop's crate opens the stop and staff keep the stops and roads from the Office page of K) and `loadOrder`
+`thornswoodAdmins` (`gamemode.js:cfg.thornswoodAdmins`) and `loadOrder`
 (`gamemode.js:Array.isArray(doc.loadOrder)`). `Deploy-Gamemode.ps1` writes that file on every deploy
 (`scripts\deploy\Deploy-Gamemode.ps1:-NotePropertyName dataDir -NotePropertyValue 'data'`).
+
+The trade ships (issue #511) and the trade carts (issue #3158) are on wherever the
+gamemode runs, with no setting to switch them (issue #5558); the load says
+`[ships] ready, on:` and `[carts] ready, on:` with their counts. A port's crate opens the
+dock and staff keep the ports and routes from the Office page of K (issue #2700); who may
+load or sail is the Trading Company's charter. At a docked hold anybody may take what is
+aboard, written on the manifest as taken by their character and shown to staff; a hold at
+sea opens for nobody; and what nobody collects goes into that port's hold drop box under
+the recipient's name once the staff list's `uncollectedDays` have passed since it landed,
+7 unless staff set it (`gamemode.js:function uncollectedNow`), freeing its line. A cart
+stop's crate opens the stop and staff keep the stops and roads from the same page.
 
 ## Character creation
 
