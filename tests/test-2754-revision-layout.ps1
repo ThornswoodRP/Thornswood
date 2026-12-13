@@ -163,6 +163,8 @@ $env:THORNSWOOD_NEXUS_STANDIN_KEY = $KEY
 $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $script:outs = New-Object System.Collections.Generic.List[string]
+$script:typesMade = $null
+$script:typesAfter = 0
 function Run([string[]]$arguments) {
     $p = New-Object Diagnostics.ProcessStartInfo
     $p.FileName = $pwsh
