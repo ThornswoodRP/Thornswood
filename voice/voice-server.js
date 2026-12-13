@@ -476,6 +476,112 @@ function chatDay(at) {
    typed (#2251): the lock key's /lock used to sit in the log looking typed.
    It is the client's own word, so it labels the line and nothing else: the
    command is logged either way, and run either way. */
+/*
+  A PRIVATE GAME NOTICE, HANDED TO ONE PERSON'S CHAT (/say-targeted, #8797).
+
+  handOff writes the line to every chat connection of the profile and
+  answers how that went: accepted once one write completes, send_failed if
+  connections matched and none completed, no_matching_connection if none
+  matched. Accepted is the socket write, not a line seen on a screen.
+
+  A caller that keeps a cursor (the cart driver told what was taken, #8172)
+  moves it only on accepted, so a reply lost after the write left it unsure,
+  and its next pass asked again and the line arrived twice. So a notice can
+  carry its place in the caller's own record, { stream, seq }: seq numbers
+  the notices of one stream (a cart) in the order the caller makes them, and
+  the notice at seq says everything up to seq. The relay keeps, per profile
+  and stream, the newest seq a write was accepted for, and answers accepted
+  for that seq or an older one without writing it again. The same notice
+  asked again while its first write is still out waits for that write's
+  answer rather than starting a second.
+
+  The record is kept in the chat folder, which the service may write, so a
+  restart between the write and the caller's next pass does not send it
+  again. One number per profile and stream: it never grows with the notices.
+*/
+const NOTICE_FILE = process.env.THORNSWOOD_NOTICE_FILE || path.join(CHAT_DIR, 'notices-told.json');
+const noticesTold = (function () {
+  try {
+    const doc = JSON.parse(fs.readFileSync(NOTICE_FILE, 'utf8'));
+    if (doc && typeof doc === 'object' && !Array.isArray(doc)) return doc;
+  } catch (e) {
+    if (e && e.code !== 'ENOENT') console.log('[voice] could not read ' + NOTICE_FILE + ': ' + e.message);
+  }
+  return {};
+})();
+const noticesOut = new Map();
+
+function noticeOf(n) {
+  if (!n || typeof n !== 'object' || Array.isArray(n)) return null;
+  if (typeof n.stream !== 'string' || !n.stream.length || n.stream.length > 100) return null;
+  if (!Number.isSafeInteger(n.seq) || n.seq < 0) return null;
+  return { stream: n.stream, seq: n.seq };
+}
+
+function toldUpTo(profileId, stream) {
+  const mine = Object.prototype.hasOwnProperty.call(noticesTold, String(profileId)) ? noticesTold[String(profileId)] : null;
+  if (!mine || !Object.prototype.hasOwnProperty.call(mine, stream)) return -1;
+  return Number.isSafeInteger(mine[stream]) ? mine[stream] : -1;
+}
+
+function markTold(profileId, stream, seq) {
+  if (toldUpTo(profileId, stream) >= seq) return;
+  const key = String(profileId);
+  if (!Object.prototype.hasOwnProperty.call(noticesTold, key)) noticesTold[key] = {};
+  noticesTold[key][stream] = seq;
+  try {
+    if (!fs.existsSync(path.dirname(NOTICE_FILE))) fs.mkdirSync(path.dirname(NOTICE_FILE), { recursive: true });
+    const part = NOTICE_FILE + '.part';
+    fs.writeFileSync(part, JSON.stringify(noticesTold));
+    fs.renameSync(part, NOTICE_FILE);
+  } catch (e) {
+    // The write was accepted and this process still knows it; only a restart
+    // before the caller's next pass would send it again.
+    console.log('[voice] could not write ' + NOTICE_FILE + ': ' + (e && e.message));
+  }
+}
+
+function handOff(profileId, text) {
+  const sockets = [];
+  for (const [, p] of peers) {
+    if (Number(p.profileId) === profileId) sockets.push(p.ws);
+  }
+  if (!sockets.length) return Promise.resolve('no_matching_connection');
+  const out = {
+    t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
+    text: text.slice(0, 400), at: Date.now()
+  };
+  return new Promise((resolve) => {
+    let left = sockets.length;
+    let accepted = false;
+    for (const ws of sockets) {
+      ws.send(out, (sent) => {
+        left--;
+        if (accepted) return;
+        if (sent) {
+          accepted = true;
+          resolve('accepted');
+        } else if (!left) {
+          resolve('send_failed');
+        }
+      });
+    }
+  });
+}
+
+function noticeHandOff(profileId, notice, text) {
+  if (toldUpTo(profileId, notice.stream) >= notice.seq) return Promise.resolve('accepted');
+  const key = profileId + '\n' + notice.stream + '\n' + notice.seq;
+  if (noticesOut.has(key)) return noticesOut.get(key);
+  const going = handOff(profileId, text).then((result) => {
+    noticesOut.delete(key);
+    if (result === 'accepted') markTold(profileId, notice.stream, notice.seq);
+    return result;
+  });
+  noticesOut.set(key, going);
+  return going;
+}
+
 function chatWrite(kind, peerId, me, text, via) {
   try {
     if (!fs.existsSync(CHAT_DIR)) fs.mkdirSync(CHAT_DIR, { recursive: true });
@@ -3080,33 +3186,16 @@ const server = http.createServer((req, res) => {
         res.writeHead(400).end('need profile and text');
         return;
       }
-      const sockets = [];
-      for (const [, p] of peers) {
-        if (Number(p.profileId) === profileId) sockets.push(p.ws);
+      const notice = doc.notice == null ? null : noticeOf(doc.notice);
+      if (doc.notice != null && !notice) {
+        res.writeHead(400).end('a notice is { stream, seq }');
+        return;
       }
       function answer(result) {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ result }));
       }
-      if (!sockets.length) { answer('no_matching_connection'); return; }
-
-      const out = {
-        t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
-        text: doc.text.slice(0, 400), at: Date.now()
-      };
-      let left = sockets.length;
-      let accepted = false;
-      for (const ws of sockets) {
-        ws.send(out, (sent) => {
-          left--;
-          if (accepted) return;
-          if (sent) {
-            accepted = true;
-            answer('accepted');
-          } else if (!left) {
-            answer('send_failed');
-          }
-        });
-      }
+      if (!notice) { handOff(profileId, doc.text).then(answer); return; }
+      noticeHandOff(profileId, notice, doc.text).then(answer);
     });
     return;
   }
