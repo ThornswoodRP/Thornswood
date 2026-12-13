@@ -237,12 +237,21 @@ namespace Thornswood
             }
         }
 
-        /// <summary>A process's name, or that it has none to give: one that has ended has no name.</summary>
+        /// <summary>
+        /// A process's name, from one read of Windows' list of running
+        /// processes: the name comes with each entry, so reading it throws
+        /// nothing. A holder that ended after NtQueryInformationFile listed it
+        /// is not on that list, and is said so in the launcher's words.
+        /// </summary>
         static string ProcessName(long id)
         {
-            try { using (var p = System.Diagnostics.Process.GetProcessById((int)id)) return p.ProcessName; }
-            catch (ArgumentException) { /* GetProcessById's own answer for an id no running process has: it ended after Windows listed it. */ return "(ended before it was named)"; }
-            catch (InvalidOperationException) { /* ProcessName's own answer for a process that has exited since it was found. */ return "(ended before it was named)"; }
+            string name = null;
+            foreach (var p in System.Diagnostics.Process.GetProcesses())
+            {
+                if (p.Id == id) name = p.ProcessName;
+                p.Dispose();
+            }
+            return name ?? "(ended before it could be named)";
         }
 
         [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]

@@ -64,6 +64,13 @@ $holders = [regex]::Match($og, '(?s)\n        internal static string Holders\(st
 Yes 'Holders asks Windows''s own list for the file (class 47) through a handle that shares everything' (
     $holders.Success -and $holders.Value -match 'NtQueryInformationFile\(h, io, buf, len, 47\)' -and $holders.Value -match 'CreateFileW\(path, 0x80, 7,')
 Yes '  and names each process by id and name, this one marked' ($holders.Success -and $holders.Value -match '"pid " \+ id \+ " " \+ ProcessName\(id\)' -and $holders.Value -match '\(this process\)')
+# A holder that ended before it is named is said in the launcher's words, with
+# no exception caught: Windows' list of processes carries each name, so a catch
+# that turns Windows' message into the name is never needed (#4633).
+$named = [regex]::Match($og, '(?s)\n        static string ProcessName\(long id\)\n        \{\n(.*?)\n        \}\n')
+Yes '  and a holder''s name comes from Windows'' list of processes, with no catch and no exception''s words' (
+    $named.Success -and $named.Groups[1].Value -match 'Process\.GetProcesses\(\)' -and $named.Groups[1].Value -notmatch '\bcatch\b' -and
+    $named.Groups[1].Value -notmatch '\.Message\b' -and $named.Groups[1].Value -match '"\(ended before it could be named\)"')
 
 # ---- 2: WriteRecord, with Holders, compiled ---------------------------------------
 $m = [regex]::Match($og, '(?s)\n(        (?:internal )?static void WriteRecord\(string path, IEnumerable<string> lines\)\n        \{\n.*?\n        \}\n.*?private static partial bool MoveFileEx\([^)]*\);\n)')
