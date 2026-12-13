@@ -118,10 +118,11 @@ function tradeWorld(company) {
     }
   };
   const said = [];
+  const logged = [];
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
     require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + TRADE)(
-    require, g, mp, { log: function () { } }, function () { return 1; }, function () { },
+    require, g, mp, { log: function (line) { logged.push(String(line)); } }, function () { return 1; }, function () { },
     function (n, f) { return f; }, function (id, line) { said.push([id, line]); }, function () { });
   const tr = g.__thornswoodTrade;
   return {
@@ -129,6 +130,7 @@ function tradeWorld(company) {
     store: store,
     writes: writes,
     said: said,
+    logged: logged,
     person: function (id, pack, pid) {
       store[id] = { worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0], profileId: pid || 0,
                     inventory: asEngineKeeps({ entries: pack }) };
@@ -189,9 +191,9 @@ attempt('one of two differently named keys of the same record is offered', funct
   yes('and the Breezehome key did not', !w.pack(B).some(function (e) { return e.name === 'Key to Breezehome'; }));
   yes('the giver still holds the Breezehome key, and only it',
       !!entry(w.pack(A), BREEZEHOME) && w.pack(A).filter(function (e) { return e.baseId === KEY; }).length === 1);
-  yes('both are told the house that moved',
-      w.said.some(function (s) { return s[0] === A && /You gave Key to Honeyside and got 50 gold/.test(s[1]); }) &&
-      w.said.some(function (s) { return s[0] === B && /You gave 50 gold and got Key to Honeyside/.test(s[1]); }));
+  yes('the server log names the house that moved, and chat stays quiet',
+      !w.said.some(function (s) { return /^Traded\./.test(s[1]); }) &&
+      w.logged.some(function (line) { return /traded: .*Key to Honeyside.*for.*50 gold/i.test(line); }));
 });
 
 // ------------------------------------- 2. condition and enchantment show --

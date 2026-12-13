@@ -421,12 +421,12 @@ tester confused by a list that no longer matches.
 | 19 | `Installing. You can follow the progress below.` | `launcher\app\InstallWindow.cs` |
 | 20 | `Thornswood installs into this copy.` | `launcher\app\InstallSteps.cs` |
 | 20 | `This Skyrim is not build 1.6.1170, which is the one the server runs.` | `launcher\app\InstallSteps.cs` |
-| 20 | `Thornswood installs anyway. Open the launcher and press Downgrade:` | `launcher\app\InstallSteps.cs` |
+| 20 | `Thornswood installs anyway. Open Thornswood and press Downgrade:` | `launcher\app\InstallSteps.cs` |
 | 20 | `Your Steam copy stays on the build it is on.` | `launcher\app\InstallSteps.cs` |
 | 21 | `the collection installs this` | `launcher\app\InstallSteps.cs` |
 | 22 | `failed. Send staff a screenshot of this window in the Discord.` | `launcher\app\InstallSteps.cs` |
 | 22 | `Opening Thornswood now.` | `launcher\app\InstallSteps.cs` |
-| 22 | `Next, in the launcher:` | `launcher\app\InstallSteps.cs` |
+| 22 | `Next, in Thornswood:` | `launcher\app\InstallSteps.cs` |
 | 22 | `. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.` | `launcher\app\InstallSteps.cs` |
 | 22 | `. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.` | `launcher\app\InstallSteps.cs` |
 | 23 | `DOWNGRADE FIRST` | `launcher\app\Shell.cs` |

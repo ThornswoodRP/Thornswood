@@ -1179,14 +1179,19 @@ const BOT_FILE = 'github-token.json';
    App already holds, every BOT_EVERY seconds for the hour GitHub gives it,
    into FOR_SITE, which only SYSTEM, Administrators, this task and the site's
    own task may read (Install-AdminService.ps1). site\lib\feed.js reads it at
-   each call. */
-const SITE_PERMISSIONS = { contents: 'read' };
+   each call. Deployments read too (#8474): the Downloads page hands out each
+   channel's setup program only from a Release that channel's server runs,
+   which the newest successful Deployment to Dev or Main says, as the
+   launcher's update check reads it (#6210). Those Deployments are public on
+   this repository already; the App holds Deployments write for the deploy
+   agent, so read asks nothing new of the installation. */
+const SITE_PERMISSIONS = { contents: 'read', deployments: 'read' };
 
 // What each token is for: its folder, its permissions and what the log and
 // a refusal call it.
 const TOKENS = {
   bot: { dir: () => FOR_BOT, permissions: BOT_PERMISSIONS, what: 'issues', grant: 'Issues write', said: '' },
-  site: { dir: () => FOR_SITE, permissions: SITE_PERMISSIONS, what: 'contents', grant: 'Contents read', said: '' }
+  site: { dir: () => FOR_SITE, permissions: SITE_PERMISSIONS, what: 'contents and deployments', grant: 'Contents read and Deployments read', said: '' }
 };
 
 function tokenLog(kind, line) {
