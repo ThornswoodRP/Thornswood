@@ -110,7 +110,11 @@ function Yes([string]$what, [bool]$cond) {
 function Skip([string]$what) { Write-Host "SKIP  $what" }
 $script:standin = $null
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-2754-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
+function Cpu($x) { try { $c = $x.TotalProcessorTime; if ($c) { return $c.TotalSeconds } } catch { }; return -1 }
+$script:timing = New-Object System.Collections.Generic.List[string]
 function Done {
+    Write-Host ('MEASURE runs ' + $script:timing.Count)
+    foreach ($x in $script:timing) { Write-Host ('MEASURE ' + $x) }
     if ($script:standin -and -not $script:standin.HasExited) { $script:standin.Kill() }
     if (Test-Path -LiteralPath $T) { [IO.Directory]::Delete($T, $true) }
     Write-Host ''
@@ -158,6 +162,10 @@ function Since([int]$n) { $all = @((State).requests); if ($all.Count -le $n) { r
 function Count { return @((State).requests).Count }
 function Cdn($reqs, [string]$id = '') { return , @($reqs | Where-Object { $_.path -like ('/cdn/file/' + $id + '*') }) }
 
+foreach ($m in @(@('-NoProfile', '-Command', 'exit 0'), @('-NoProfile', '-Command', ("Add-Type -LiteralPath @('" + (P $repo 'scripts\release\NexusLayout.cs') + "','" + (P $repo 'scripts\release\WabbajackModlist.cs') + "','" + (P $repo 'launcher\app\XxHash64.cs') + "')")))) {
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $q = Start-Process -FilePath $pwsh -ArgumentList $m -NoNewWindow -Wait -PassThru
+    $script:timing.Add(('{0:N2}s cpu {1:N2}s bare pwsh {2}' -f $sw.Elapsed.TotalSeconds, (Cpu $q), $m[-1].Substring(0, [Math]::Min(20, $m[-1].Length))))
+}
 $env:THORNSWOOD_NEXUS_STANDIN = $base
 $env:THORNSWOOD_NEXUS_STANDIN_KEY = $KEY
 $env:THORNSWOOD_NEXUS_API_KEY = $null
@@ -170,11 +178,13 @@ function Run([string[]]$arguments) {
     $p.FileName = $pwsh
     foreach ($a in @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script_) + $arguments + @('-NoPause')) { [void]$p.ArgumentList.Add($a) }
     $p.UseShellExecute = $false; $p.CreateNoWindow = $true; $p.RedirectStandardOutput = $true; $p.RedirectStandardError = $true
+    $sw = [Diagnostics.Stopwatch]::StartNew()
     $pr = [Diagnostics.Process]::Start($p)
     $e = $pr.StandardError.ReadToEndAsync()
     $o = $pr.StandardOutput.ReadToEnd()
     $pr.WaitForExit()
     $text = $o + $e.Result
+    $script:timing.Add(('{0:N2}s cpu {1:N2}s {2}' -f $sw.Elapsed.TotalSeconds, (Cpu $pr), (($arguments | ForEach-Object { Split-Path -Leaf $_ }) -join ' ')))
     $script:outs.Add($text)
     # The first run that compiles the layout's types (#8976), and how many run after it.
     if ($script:typesMade) { $script:typesAfter++ }
