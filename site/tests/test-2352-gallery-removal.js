@@ -273,7 +273,13 @@ function blockDelete(name) {
         !!r.json && r.json.fileKept === true && typeof r.json.code === 'string' && r.json.code.length > 0 &&
         /could not be deleted/.test(String(r.json.error || '')));
     yes('  the entry is still off the queue', !pending().some((x) => x.name === d));
-    const line = out.slice(logFrom).split('\n').find((l) => l.indexOf('gallery-retention') >= 0) || '';
+    // The site writes this line to stderr before it answers, but stderr is a
+    // pipe of its own that can reach here after the answer (#8437), so wait
+    // for the whole line, as the first sweep's check does; a site that never
+    // writes it is stopped by the harness clock, with what it printed.
+    const failed = () => out.slice(logFrom).split('\n').slice(0, -1).find((l) => l.indexOf('gallery-retention') >= 0);
+    if (!failed()) { await siteFiles.saying(srv, () => !!failed(), 'saying the failed delete'); }
+    const line = failed() || '';
     let doc = null;
     try { doc = JSON.parse(line.slice(line.indexOf('{'))); } catch (e) { }
     yes('  the site\'s log says which file and the code, and nothing it holds (' + line.trim() + ')',

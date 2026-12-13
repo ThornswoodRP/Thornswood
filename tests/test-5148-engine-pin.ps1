@@ -151,7 +151,7 @@ try {
 # ---- 3. the step, over stand-in answers --------------------------------------
 $H = '1111111111111111111111111111111111111111'
 $P = '2222222222222222222222222222222222222222'
-function New-World { return @{ head = $H; prs = @(); files = @{}; branchPin = $null; pinBehind = 0; pinCheck = $null; pinMergeable = $null; forkRuns = @(); arts = @{}; engineRuns = @(); compare = @{} } }
+function New-World { return @{ head = $H; prs = @(); files = @{}; branchPin = $null; pinBehind = 0; pinCheck = $null; pinMergeable = $null; queuedPr = $null; forkRuns = @(); arts = @{}; engineRuns = @(); compare = @{} } }
 function Get-Answer($w) {
     $PinHead = '6666666666666666666666666666666666666666'
     return {
@@ -174,7 +174,10 @@ function Get-Answer($w) {
         throw "the stand-in has no answer for $path"
     }.GetNewClosure()
 }
-function Step($w, [string]$pin = $P) { return (Get-EnginePinStep $pin (Get-Answer $w)) }
+function Step($w, [string]$pin = $P) {
+    $queued = { param([int]$number) return ($number -eq $w.queuedPr) }.GetNewClosure()
+    return (Get-EnginePinStep $pin (Get-Answer $w) $queued)
+}
 $green = [pscustomobject]@{ id = 7; status = 'completed'; conclusion = 'success'; head_sha = $H; head_branch = 'thornswood/engine-changes'; event = 'push'; html_url = 'https://example/7'; repository = [pscustomobject]@{ id = 1375283516; full_name = 'ThornswoodRP/skymp' }; head_repository = [pscustomobject]@{ id = 1375283516; full_name = 'ThornswoodRP/skymp' } }
 $art = [pscustomobject]@{ name = "thornswood-engine-$H"; expired = $false }
 
@@ -228,6 +231,18 @@ $s = Step $w
 Yes '  behind main and conflicting goes to pin, and says why' ($s.Step -eq 'pin' -and $s.Why -match 'conflicts with main')
 $w = New-Behind; $w.pinCheck = Check-Run 307 'completed' 'failure'; $w.pinBehind = 0
 Yes '  red but not behind main stays ready: a remake would change nothing' ((Step $w).Step -eq 'ready')
+
+# #8796: record the newer fork build while the old pin is queued. Once
+# the record is ready, leave the queued branch for its merge or dequeue.
+$w = New-Behind; $w.branchPin = $P; $w.pinBehind = 0; $w.queuedPr = 42
+$recorded = $w.engineRuns
+$w.engineRuns = @()
+Yes 'record: the fork can be recorded while the older pin is queued' ((Step $w).Step -eq 'record')
+$w.engineRuns = $recorded
+$s = Step $w
+Yes 'queued: the newer record is ready but the older pull request keeps its branch' ($s.Step -eq 'queued' -and $s.Pr -eq 42 -and $s.Run -eq 95 -and $s.Head -eq $H)
+$w.queuedPr = $null
+Yes 'pin: once the previous pull request leaves the queue, the recorded head can be pushed' ((Step $w).Step -eq 'pin')
 
 $w = New-World
 $w.forkRuns = @([pscustomobject]@{ id = 8; status = 'in_progress'; conclusion = $null; head_sha = $H; head_branch = 'thornswood/engine-changes'; event = 'push'; html_url = 'https://example/8'; repository = [pscustomobject]@{ id = 1375283516; full_name = 'ThornswoodRP/skymp' }; head_repository = [pscustomobject]@{ id = 1375283516; full_name = 'ThornswoodRP/skymp' } })
@@ -330,6 +345,23 @@ $n = Get-EnginePinNotes $P $H $fake
 Yes '  two notes join into one, the second headline as a line under the first' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- An equipped form stays on`n- A worn piece is never drunk by mistake.")
 $pin = [IO.File]::ReadAllText((Join-Path $root 'scripts/release/Update-EnginePin.ps1'))
 
+# #8317: GitHub's own cross-repository form and the issue's address name an
+# issue too, and so does a block headed that way; a bare "#N" is the fork's
+# own number, and another repository called Thornswood-something is not ours.
+$script:body81 = @'
+Refs ThornswoodRP/Thornswood#7689 and EvilPatrick06/Thornswood#4890.
+See https://github.com/ThornswoodRP/Thornswood/issues/6621 for the report.
+Not ThornswoodRP/Thornswood-Ops#12, ThornswoodRP/skymp#180, MyThornswood #5 or #42.
+
+Test task for ThornswoodRP/Thornswood#6796: Sit once and stay seated
+Server: Main
+1. Sit on a bench.
+What should happen: You stay seated.
+'@
+$cross = Get-EnginePinNotes $P $H $fake
+Yes 'the cross-repository form and the address name issues, and nothing else does' ((@($cross.Issues) -join ',') -eq '3130,4890,6621,6796,7689')
+Yes 'a test task headed with the cross-repository form comes over as done-on-merge.yml reads it' ($cross.TestTasks.Count -eq 2 -and $cross.TestTasks[1] -ceq "Test task for #6796: Sit once and stay seated`nServer: Main`n1. Sit on a bench.`nWhat should happen: You stay seated.")
+
 # Explicit fork-authored known issues travel beside test tasks. A reference
 # alone must never invent an unchanged declaration for the author.
 $script:body81 = @'
@@ -396,8 +428,11 @@ $eng0 = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/engine.yml'))
 Yes '  engine.yml starts a look when a record run on main ends (plan part 8)' ($eng0 -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
 $asideWf = [IO.File]::ReadAllText((Join-Path $root '.github/workflows/engine-pin-aside.yml')).Replace("`r`n", "`n")
 $aside = (@($asideWf -split "`n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n")
-Yes '  a pull request that moves engine/skymp closed unmerged starts a look (engine-pin-aside.yml)' ($aside -match '(?m)^on:\n  pull_request:\n    types: \[closed\]\n    branches: \[main\]\n    paths: \[engine/skymp\]\n(?!    )' -and $aside -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
-Yes '    only one not merged, from this repository, and never engine-pin/next''s own' ($aside -match "(?m)^    if: github\.event\.pull_request\.merged == false && github\.event\.pull_request\.head\.ref != 'engine-pin/next' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository$")
+Yes '  a pull request that moves engine/skymp closed or dequeued starts a filtered wake (engine-pin-aside.yml)' ($aside -match '(?m)^on:\n  pull_request:\n    types: \[closed, dequeued\]\n    branches: \[main\]\n    paths: \[engine/skymp\]\n(?!    )' -and $aside -match 'gh workflow run engine-pin\.yml --repo \$env:GITHUB_REPOSITORY --ref main')
+Yes '    the wake reads own-repo closes of another pull request and open dequeues of the rolling pin' (
+    $aside.Contains('github.event.pull_request.head.repo.full_name == github.repository') -and
+    $aside.Contains("github.event.action == 'closed' && github.event.pull_request.merged == false && github.event.pull_request.head.ref != 'engine-pin/next'") -and
+    $aside.Contains("github.event.action == 'dequeued' && github.event.pull_request.state == 'open' && github.event.pull_request.head.ref == 'engine-pin/next'"))
 Yes '    it checks out and runs nothing from the pull request, and its token may only start a workflow' ($aside -notmatch 'actions/checkout|github\.event\.pull_request\.(head\.sha|title|body)' -and $aside -match '(?m)^permissions: \{\}$' -and $aside -match '(?m)^    permissions:\n      actions: write\n(?!      )')
 Yes '  one look at a time, never cancelling the one before' ($code -match '(?m)^  group: engine-pin\n  cancel-in-progress: false')
 Yes '  the workflow''s own token reads only' ($code -match '(?m)^permissions:\n  contents: read\n(?!  )')
@@ -422,6 +457,13 @@ Yes '  push refuses a Main base that is no longer on main before minting its wri
 Yes '  and a base only behind main is pushed, not refused (#7239)' ($push -notmatch 'git/ref/heads/main' -and $push -notmatch 'currentMain')
 Yes '  push holds the pin to one commit on main with only a pin''s paths before it pushes' ($push -match 'is not one commit on main' -and $push -match 'changes more than a pin' -and $push.IndexOf('changes more than a pin') -lt $push.IndexOf('push --force'))
 Yes '  push pushes the branch, then opens or updates the pull request' ($push.IndexOf('push --force') -ge 0 -and $push.IndexOf('push --force') -lt $push.IndexOf('Open-EnginePinPr.ps1'))
+Yes '  look reads the actual queue without write permission' (
+    $look.Contains('pullRequest(number:$number){isInMergeQueue}') -and
+    $look.Contains('Get-EnginePinStep $pin $get $isQueued') -and
+    $look -notmatch '(?m)^      pull-requests: write')
+Yes '  a queue rejection during push skips updating the pull request and other failures still stop it' (
+    $push.Contains('A pull request for this branch has been added to a merge queue') -and
+    $push -match '(?s)has been added to a merge queue.+exit 0.+could not be pushed.+exit 1.+Open-EnginePinPr\.ps1')
 # #5256: the robot's own App token pushes and opens, so the pull request
 # checks start by themselves and nobody approves them.
 $appStep = "(?m)^      - name: The pin robot's token\n        id: app\n        uses: actions/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.PIN_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.PIN_APP_KEY \}\}\n          permission-contents: write\n          permission-pull-requests: write\n"
