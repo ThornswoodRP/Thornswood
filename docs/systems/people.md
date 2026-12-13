@@ -38,6 +38,12 @@ P, for a friend or anybody near you. Hide every name, on P, hides
 every name. A staff silence is everybody's,
 and the person cannot lift it.
 
+Skyrim's sneak eye does not answer to other people (#8596). It opens
+for an NPC that has spotted you, never for a person turning your way.
+Whether somebody noticed you sneaking is theirs to play. Each person near
+you is left off the meter, and it is set again every two seconds, so a
+character placed again after a loading screen is left off too.
+
 ## Bard
 
 Play the lute, the flute or the drum on the [emote wheel](emotes.md),

@@ -218,10 +218,13 @@ function needsRig() {
     }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+  // The load order's worldspaces (#7805): the tundra and the road are out
+  // of doors, and the inn is a room.
   const api = fn(g, fake, FakeDate, { log: function () { } },
                  function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { },
-                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS);
+                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS,
+                 new Set(['tundra:X.esm', 'road:X.esm']));
   // Who is together is the social block's (#5046, tests/test-5046-together-nearby.js
   // runs the real one). Here everybody is indoors, where together is the same cell.
   g.__thornswoodSocial = {

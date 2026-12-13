@@ -147,10 +147,10 @@ try {
         $sInst.Contains("`$oldRoller = Join-Path `$Root 'roll-log.ps1'") -and $sInst.Contains('if (Test-Path -LiteralPath $oldRoller) { Remove-Item -LiteralPath $oldRoller -Force'))
     # On the box, when this install registers its own task: not on the way
     # back, which puts the task before it back as it was.
-    $vNew = $vInst.IndexOf('RemoveStrayTasks' + "`n" + '            # A root that had the old roller')
-    if ($vNew -lt 0) { $vNew = $vInst.Replace("`r`n", "`n").IndexOf('RemoveStrayTasks' + "`n" + '            # A root that had the old roller') }
+    $vText = $vInst.Replace("`r`n", "`n")
+    $vNew = $vText -match '(?ms)^function StartIt \{.*?^        if \(`\$Rolling\) \{.*?^        \} else \{.*?Register-ScheduledTask.*?\bRemoveStrayTasks\b.*?^            `\$oldRoller = Join-Path.*?^        \}'
     Yes 'and so does voice''s, once its own task is registered' (
-        $vNew -gt 0 -and $vInst.Contains("```$oldRoller = Join-Path '`$Root' 'roll-log.ps1'") -and
+        $vNew -and $vInst.Contains("```$oldRoller = Join-Path '`$Root' 'roll-log.ps1'") -and
         $vInst.Contains('if (Test-Path -LiteralPath `$oldRoller) { Remove-Item -LiteralPath `$oldRoller -Force;'))
 
     # ======================================================= the game server task
