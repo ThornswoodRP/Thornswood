@@ -114,14 +114,13 @@ param(
                        applied when this file says nothing, which is what it
                        has always said. Nobody chose that doubling. 1 is the
                        blow the weapon is actually worth.
-      -HitsOnNpcs      a person hitting an NPC. This direction was never
-                       multiplied at all, and the formula under it reads the
-                       weapon's base damage, the target's armour and the power,
-                       block and sneak flags, and NOTHING about the person
-                       swinging: no skill, no perks, no attackDamageMult. So a
-                       giant keeps its full vanilla health and takes the number
-                       printed on the sword, over and over. 2 is a starting
-                       point and it is one number to turn.
+      -HitsOnNpcs      a person hitting an NPC. 1, the blow the weapon is
+                       worth. It stood at 2 while the formula under it read
+                       nothing about the person swinging (#8416). The fork
+                       now reads the swinger's weapon skill, race boosts,
+                       perks, attackDamageMult and the target's resists the
+                       way the game does (#8416, #8432), so a doubling on top
+                       would count the swinger twice.
 
       Both are read separately by the fork, so setting one does not discard the
       other. They are in server-settings.json, so they reach the dev server
@@ -129,7 +128,7 @@ param(
       Deploy-Server, and neither needs a rebuild once the fork is built.
     #>
     [double]$HitsOnPeople = 1.0,
-    [double]$HitsOnNpcs   = 2.0,
+    [double]$HitsOnNpcs   = 1.0,
 
     <#
       Who may run /tp, /goto, /restart and the rest, and whether a session is
