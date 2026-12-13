@@ -30034,10 +30034,15 @@ module.exports = {
   }
 
   /** The nearest board within reach of a click, or null. */
-  function nearestBoard(actorId, within) {
+  // at is where the caller already has them ({ cell, pos }), so the P panel's
+  // pass does not read it from the engine a second time (#5283).
+  function nearestBoard(actorId, within, at) {
     var cell = null, pos = null;
-    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
-    try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    if (at) { cell = at.cell; pos = at.pos; }
+    else {
+      try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
+      try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    }
     if (!cell || !pos) { return null; }
     var best = null;
     var bestD = within;
@@ -30152,8 +30157,8 @@ module.exports = {
   }
 
   /** What the board panel draws. Null until they are near one. */
-  function boardPanel(actorId, profileId) {
-    var near = nearestBoard(actorId, 1500);
+  function boardPanel(actorId, profileId, at) {
+    var near = nearestBoard(actorId, 1500, at);
     if (!near) { return null; }
     var hold = near.hold;
     var b = near.board;
@@ -43244,6 +43249,17 @@ return module.exports;
       // profile id the near list holds, so it reads nothing of the engine (#5431).
       driving: function (actorId, profileId) {
         return !!TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
+      },
+      // Everybody driving a cart now, as "actor:profile" -> true, worked out
+      // once a pass for every Near you list instead of once a pair (#5283).
+      drivers: function () {
+        var out = {}, holds = (reg.state && reg.state.holds) || {};
+        for (var id in holds) {
+          if (!Object.prototype.hasOwnProperty.call(holds, id)) { continue; }
+          var d = holds[id] && holds[id].sailing && holds[id].sailing.driver;
+          if (d && d.actor && d.profile) { out[(Number(d.actor) >>> 0) + ':' + Number(d.profile)] = true; }
+        }
+        return out;
       },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),
@@ -67803,6 +67819,15 @@ module.exports = {
   }
   function careOf(actorId) { return !deadNow(actorId) && (needsCare(read(actorId)) || hungOver(actorId)); }
   /*
+    What the look prompt shows of somebody (social block, every pass): the
+    scar they agreed to and whether they have something to tend, off one
+    read of the record, where scarOf and careOf read it once each (#5283).
+  */
+  function lookOf(actorId) {
+    var rec = read(actorId);
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+  }
+  /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
     (docs/systems/drink.md), and the remedy is given from this panel, so the
     inventory's line and the look prompt's row are offered for it too. The
@@ -68528,7 +68553,7 @@ module.exports = {
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
-    needsCare: needsCare, careOf: careOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
+    needsCare: needsCare, careOf: careOf, lookOf: lookOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
   };
 
   hlog('ready: wounds and the five diseases, every', TICK_MS / 1000, 'seconds, and the bleed every second');
@@ -68915,24 +68940,26 @@ module.exports = {
     var all = online();
     if (!all.length) { return; }
 
-    // Position and cell once per person per tick, rather than once per pair.
+    // Position and cell once per person per tick, rather than once per pair,
+    // and the same read the party list and together() use this pass (#5283).
     var at = [];
     for (var i = 0; i < all.length; i++) {
       var id = all[i];
-      var pos = null, cell = '';
-      try { pos = mp.get(id, 'pos'); cell = String(mp.get(id, 'worldOrCellDesc') || ''); }
-      catch (e) { continue; }
+      var spot = whereIs(id);
+      var pos = spot.pos, cell = spot.cell;
       if (!pos || !cell) { continue; }
       /*
         And the scar they agreed to (#1383): injury.md, a line other people
         are told when they look at you. The look prompt draws it.
       */
-      var scar = '';
-      try { scar = (g.__thornswoodHurt && g.__thornswoodHurt.scarOf) ? g.__thornswoodHurt.scarOf(id) : ''; } catch (eScar) { scar = ''; }
       // And whether they have a wound somebody could tend (#1383): the look
-      // prompt's Tend their wounds.
-      var care = false;
-      try { care = !!(g.__thornswoodHurt && g.__thornswoodHurt.careOf && g.__thornswoodHurt.careOf(id)); } catch (eCare) { care = false; }
+      // prompt's Tend their wounds. Both off one read of their injury record
+      // (lookOf), not one each (#5283).
+      var scar = '', care = false;
+      try {
+        var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
+        if (look) { scar = look.scar; care = !!look.care; }
+      } catch (eLook) { scar = ''; care = false; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
       at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, invisible: invisible });
@@ -69064,16 +69091,19 @@ module.exports = {
     var all = online();
     if (!all.length) { return; }
 
-    // Read every position once, rather than once per member per member.
+    // Read every position once, rather than once per member per member: the
+    // read the Near you list already made this pass (whereIs, #5283).
     var at = {};
     for (var i = 0; i < all.length; i++) {
       var id = all[i];
       try {
+        var spot = whereIs(id);
+        if (spot.failed) { continue; }
         at[profileOf(id)] = {
           a: id.toString(16),
           n: nameOfPerson(id),
-          p: mp.get(id, 'pos') || [0, 0, 0],
-          c: String(mp.get(id, 'worldOrCellDesc') || '')
+          p: spot.pos || [0, 0, 0],
+          c: spot.cell
         };
         var tools = g.__thornswoodStaffTools;
         at[profileOf(id)].invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
@@ -69645,7 +69675,7 @@ module.exports = {
     return memo('w' + actorId, function () {
       try {
         return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
-      } catch (e) { return { cell: '', pos: null }; }
+      } catch (e) { return { cell: '', pos: null, failed: true }; }
     });
   }
   function together(a, b) {
@@ -70014,8 +70044,12 @@ module.exports = {
     // Who is driving a trade cart, for Raid cart beside them (#3158). Asked
     // with the profile id the near list already carries: asked by actor alone
     // it read the profile again for every pair, 228 of this tick's 248 profile
-    // reads with 20 people together (#5431).
+    // reads with 20 people together (#5431). Who drives is worked out once a
+    // pass for everybody's list, not once for every pair near each other (#5283).
     var cartsNear = g.__thornswoodTradeCarts;
+    var drivers = memo('drivers', function () {
+      try { return (cartsNear && cartsNear.drivers) ? cartsNear.drivers() : {}; } catch (eCart) { return {}; }
+    });
     try { nearNow = mp.get(actorId, NEAR_PROPERTY); } catch (e) { nearNow = null; }
     var nearW = (nearNow && nearNow.w) || {};
     for (var hex in nearW) {
@@ -70030,9 +70064,7 @@ module.exports = {
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
-        cart: (function () {
-          try { return !!(cartsNear && cartsNear.driving && cartsNear.driving(parseInt(hex, 16), np)); } catch (eCart) { return false; }
-        })()
+        cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
     near.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -70098,7 +70130,8 @@ module.exports = {
         try {
           var prop = g.__thornswoodProperty;
           if (!prop || !prop.boardPanel) { return null; }
-          return prop.boardPanel(actorId, mine);
+          // Where they stand, the read this pass already made (#5283).
+          return prop.boardPanel(actorId, mine, whereIs(actorId));
         } catch (eBoard) { return null; }
       })(),
       boardSubmissions: (function () {
