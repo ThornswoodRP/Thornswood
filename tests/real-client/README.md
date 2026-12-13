@@ -57,6 +57,15 @@ newest Dev Deployment that links it. A build's own Release cannot take it,
 because Releases here are immutable once published. A draft makes no tag and
 only the team sees it, and the ten newest runs are kept. It ends 0 only when every step passed.
 
+A game that has not taken the run file `-StallMinutes` (3) after it came up
+is stuck before its steps (#8888: on 13 Dec its main thread waited before
+the data load for four minutes, and its logs could not say on what). The run
+then looks at it from outside before closing it: every thread's call stack
+and Windows' wait chain go into `game-stacks.txt` with the run, main thread
+first, and a dump of its stacks, threads and handles goes beside the run
+folder, `temp\real-client\<run>-dump\`, which stays on the PC. The result
+is `stalled`.
+
 The game runs the build's own plugin. The launcher keeps its build's
 `Data\Platform` files and puts them back before every Play, so a copy laid
 in by hand never reaches the game (26 Nov: such a copy was put back, and the
