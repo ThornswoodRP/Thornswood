@@ -923,8 +923,9 @@ namespace Thornswood
         // ---------------------------------------------------------------- keys
         //
         // Issue #4459. Enter and Esc work the window the way Windows' own
-        // dialogs do. Esc is Not now, or Close once an install has stopped,
-        // and does nothing while Close is off. Enter is Install, once every
+        // dialogs do. Esc is Not now, Stop while it installs (OnClosing turns
+        // the close into the stop, #5272), or Close once an install has
+        // stopped, and does nothing while the button is off (Stopping). Enter is Install, once every
         // box is ticked, unless focus is on another button: that button does
         // its own thing on Enter, as it always has. A tick box is not such a
         // button: Space ticks it, and Enter on it is Install, not a tick.
