@@ -1332,6 +1332,14 @@
     try { g.__thornswoodDurability.loading(actorId); } catch (e) {
       log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
     }
+    // A session that ended in staff flight loads where the flight took off
+    // (#8935), before the sky below is written for where the character stands.
+    try {
+      var staffTools = g.__thornswoodStaffTools;
+      if (staffTools && typeof staffTools.loading === 'function') { staffTools.loading(actorId); }
+    } catch (e1) {
+      log('staff tools: could not set down', Number(actorId).toString(16), 'where its flight took off:', e1);
+    }
     // And the sky the owner's game loads with: today's roll for where the
     // character stands, not the one stored when they logged out (#6487).
     try {
