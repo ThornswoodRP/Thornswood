@@ -21,6 +21,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 - [How many go in](#how-many-go-in)
 - [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
+- [Champions of a tier 5 place](#champions-of-a-tier-5-place)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
 - [One of a kind](#one-of-a-kind)
