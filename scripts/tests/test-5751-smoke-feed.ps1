@@ -31,9 +31,12 @@ Check 'startup alone is not proof of the poll' (Get-SmokeFeedProblem @($start)) 
 Check 'poll alone is not proof of startup' (Get-SmokeFeedProblem @($poll)) 'no startup read from the smoke feed'
 Check 'a production feed request fails even with both fixture reads' (Get-SmokeFeedProblem @($start, 'refused GET thornswood.net/feed/version.json', $poll)) 'unexpected update request: refused GET thornswood.net/feed/version.json'
 Check 'a production watch request fails even with both fixture reads' (Get-SmokeFeedProblem @($start, $poll, 'refused GET thornswood.net/feed-dev/watch')) 'unexpected update request: refused GET thornswood.net/feed-dev/watch'
-Check 'an unhandled release request fails even with both fixture reads' (Get-SmokeFeedProblem @($start, $poll, 'refused GET api.github.com/repos/example/project/releases/assets/1')) 'unexpected update request: refused GET api.github.com/repos/example/project/releases/assets/1'
+Check 'an unhandled release request fails even with both fixture reads' (Get-SmokeFeedProblem @($start, $poll, 'refused GET api.github.com/repos/ThornswoodRP/Thornswood/releases/assets/1')) 'unexpected update request: refused GET api.github.com/repos/ThornswoodRP/Thornswood/releases/assets/1'
 
-$repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$http = Get-Content -LiteralPath (Join-Path $app 'Http.cs') -Raw
+Check 'fixture matching does not accept path suffixes' ($http -notmatch 'path\.EndsWith\("/(deployments|releases)"') $true
+Check 'a request not handled by the fixture reaches the shared client' ($http -match '(?s)SmokeAnswer\(request\);\s*if \(fixture != null\) return fixture;\s*#endif\s*using .*?Client\.Send\(request,') $true
+
 . (Join-Path (Join-Path $repo 'tests') 'Launcher-Csc.ps1')
 if (Test-Path -LiteralPath $LauncherDotnet) {
     # Call the transport fixture directly so even a broken test cannot send
@@ -45,6 +48,7 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
     try {
         [void][IO.Directory]::CreateDirectory($work)
         [IO.File]::WriteAllText((Join-Path $work 'deployments.json'), '[]')
+        [IO.File]::WriteAllText((Join-Path $work 'releases.json'), '[{}]')
         $env:THORNSWOOD_SMOKE_FEED_DIR = $work
         $httpPath = Join-Path $app 'Http.cs'
         $ordinaryAsm = Add-LauncherType -Source $stub -File $httpPath
@@ -56,21 +60,36 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
         $asm = Add-LauncherType -Source @($stub, $source)
         $answer = $asm.GetType('Thornswood.Http', $true).GetMethod('SmokeAnswer', $flags)
         foreach ($row in @(
-            @{ Url = 'https://api.github.com/repos/example/project/deployments'; Status = 200 },
+            @{ Url = 'https://api.github.com/repos/ThornswoodRP/Thornswood/deployments?environment=main&per_page=20'; Status = 200; Body = '[]' },
+            @{ Url = 'https://api.github.com/repos/ThornswoodRP/Thornswood/releases?per_page=100&page=1'; Status = 200; Body = '[{}]' },
+            @{ Url = 'https://api.github.com/repos/example/project/deployments'; Status = $null },
+            @{ Url = 'https://api.github.com/repos/ThornswoodRP/Thornswood-other/releases'; Status = $null },
+            @{ Url = 'https://api.github.com/repos/ThornswoodRP/Thornswood/contents/releases'; Status = $null },
+            @{ Url = 'https://example.invalid/feed/version.json'; Status = $null },
+            @{ Url = 'https://thornswood.net/terms'; Status = $null },
+            @{ Url = 'https://api.github.com/repos/ThornswoodRP/Thornswood/releases/assets/1'; Status = 503 },
+            @{ Url = 'https://api.github.com/repos/ThornswoodRP/Thornswood/deployments'; Method = 'POST'; Status = 503 },
             @{ Url = 'https://thornswood.net/feed/version.json'; Status = 503 },
             @{ Url = 'https://thornswood.net/feed-dev/watch'; Status = 503 }
         )) {
-            $request = [Net.Http.HttpRequestMessage]::new([Net.Http.HttpMethod]::Get, $row.Url)
+            $method = if ($row.Method) { [Net.Http.HttpMethod]::new($row.Method) } else { [Net.Http.HttpMethod]::Get }
+            $request = [Net.Http.HttpRequestMessage]::new($method, $row.Url)
             try {
                 $response = $answer.Invoke($null, [object[]]@($request))
                 try {
-                    Check ('the fixture answers ' + $row.Url) ([int]$response.StatusCode) $row.Status
-                    if ($row.Status -eq 200) { Check 'the fixture returns the local bytes' $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() '[]' }
-                } finally { $response.Dispose() }
+                    $status = if ($null -ne $response) { [int]$response.StatusCode }
+                    Check ("fixture decision for $method " + $row.Url) $status $row.Status
+                    if ($row.Body -and $status -eq 200) { Check 'the fixture returns the expected local bytes' $response.Content.ReadAsStringAsync().GetAwaiter().GetResult() $row.Body }
+                } finally { if ($null -ne $response) { $response.Dispose() } }
             } finally { $request.Dispose() }
         }
         $observed = @(Get-Content -LiteralPath (Join-Path $work 'requests.log'))
-        Check 'the real fixture logs each refused feed and watch request' (Get-SmokeFeedProblem ($observed + $poll)) 'unexpected update request: refused GET thornswood.net/feed/version.json; refused GET thornswood.net/feed-dev/watch'
+        Check 'only the expected fixture hits and refusals are logged' ($observed -join '|') (@(
+            $start, 'fixture startup releases',
+            'refused GET api.github.com/repos/ThornswoodRP/Thornswood/releases/assets/1',
+            'refused POST api.github.com/repos/ThornswoodRP/Thornswood/deployments',
+            'refused GET thornswood.net/feed/version.json', 'refused GET thornswood.net/feed-dev/watch'
+        ) -join '|')
     } finally {
         $env:THORNSWOOD_SMOKE_FEED_DIR = $saved
         Remove-Item -LiteralPath $work -Recurse -Force

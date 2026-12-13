@@ -30,7 +30,6 @@ namespace Thornswood
         /// <summary>HttpWebRequest's ReadWriteTimeout when nothing set it.</summary>
         public const int DefaultReadMs = 300000;
 
-#if !THORNSWOOD_SMOKE
         // No MaxConnectionsPerServer, on purpose (#4518). The .NET Framework
         // kept two connections to a host, a request waited for a free one
         // inside its own timeout, and in October a character's check-in ran
@@ -44,8 +43,6 @@ namespace Thornswood
             Timeout = Timeout.InfiniteTimeSpan
         };
 
-#endif
-
 #if THORNSWOOD_SMOKE
         // Compiled only into the scratch executable built by the start check.
         // Answer at the transport boundary so normal endpoint selection still
@@ -57,15 +54,26 @@ namespace Thornswood
         {
             Uri uri = request.RequestUri;
             string path = uri.AbsolutePath;
+            // Pin the expected repository independently of the caller so a
+            // change to the launcher's repository cannot also move the fixture.
+            const string repo = "/repos/ThornswoodRP/Thornswood";
+            const string deployments = repo + "/deployments";
+            const string releases = repo + "/releases";
             bool api = uri.Host == "api.github.com";
-            bool feed = path == "/feed" || path == "/feed-dev" ||
-                path.StartsWith("/feed/", StringComparison.OrdinalIgnoreCase) ||
-                path.StartsWith("/feed-dev/", StringComparison.OrdinalIgnoreCase);
+            bool update = api && (path.Equals(deployments, StringComparison.OrdinalIgnoreCase) ||
+                path.Equals(releases, StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith(deployments + "/", StringComparison.OrdinalIgnoreCase) ||
+                path.StartsWith(releases + "/", StringComparison.OrdinalIgnoreCase));
+            bool feed = uri.Host == "thornswood.net" &&
+                (path.Equals("/feed", StringComparison.OrdinalIgnoreCase) ||
+                 path.Equals("/feed-dev", StringComparison.OrdinalIgnoreCase) ||
+                 path.StartsWith("/feed/", StringComparison.OrdinalIgnoreCase) ||
+                 path.StartsWith("/feed-dev/", StringComparison.OrdinalIgnoreCase));
             string fixture = null;
-            if (api && request.Method == HttpMethod.Get && path.StartsWith("/repos/", StringComparison.Ordinal))
+            if (api && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && request.Method == HttpMethod.Get)
             {
-                if (path.EndsWith("/deployments", StringComparison.Ordinal)) fixture = "deployments";
-                if (path.EndsWith("/releases", StringComparison.Ordinal)) fixture = "releases";
+                if (path == deployments) fixture = "deployments";
+                if (path == releases) fixture = "releases";
             }
             if (fixture != null)
             {
@@ -73,7 +81,8 @@ namespace Thornswood
                 SmokeNote("fixture " + (Thread.CurrentThread.Name == "launcher update poll" ? "poll" : "startup") + " " + fixture);
                 return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
             }
-            if (api || feed) SmokeNote("refused " + request.Method + " " + uri.Host + path);
+            if (!update && !feed) return null;
+            SmokeNote("refused " + request.Method + " " + uri.Host + path);
             return new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable);
         }
 
@@ -93,8 +102,9 @@ namespace Thornswood
         public static HttpResponseMessage Send(HttpRequestMessage request, int waitMs)
         {
 #if THORNSWOOD_SMOKE
-            return SmokeAnswer(request);
-#else
+            HttpResponseMessage fixture = SmokeAnswer(request);
+            if (fixture != null) return fixture;
+#endif
             using (var wait = new CancellationTokenSource(waitMs))
             {
                 try { return Client.Send(request, HttpCompletionOption.ResponseHeadersRead, wait.Token); }
@@ -103,7 +113,6 @@ namespace Thornswood
                     throw new TimeoutException("The server did not answer within " + waitMs + " ms.", ex);
                 }
             }
-#endif
         }
 
         /// <summary>
