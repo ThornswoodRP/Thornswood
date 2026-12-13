@@ -55425,7 +55425,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   body. It is written on the character, so it lasts through a logout, a
   restart and a death, until a guard frees them (A). The server half, which
   trusts no client: a bound person cannot drop the cuffs or put them in a
-  container (mayLetGo, from mp.onDropItem and mp.onPutItem), and with the
+  container (mayLetGo, from mp.onDropItem and mp.onPutItem; the engine sends
+  their pack back on the refusal, so the pair stays on their screen too,
+  #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
   FREEING. A guard facing the cuffed person puts a pair on the same way: the
@@ -55970,7 +55972,16 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   the end.
 */
 mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused put into an allowed one. The engine
+    // sends the pack back itself (#4916, #8300).
+    try {
+      say(actorId, 'This item cannot be put away. It stays in your pack.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item put notice:', error);
+    }
+    return false;
+  }
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -56306,7 +56317,16 @@ function auditCell(actorId) {
 }
 
 mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused take into an allowed one. The engine
+    // sends the pack back itself (#4916, #8300).
+    try {
+      say(actorId, 'This item cannot be taken. It stays where it is.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item take notice:', error);
+    }
+    return false;
+  }
   var limit = globalThis.__thornswoodTakeLimit;
   var no = null;
   try { no = (limit && limit.take) ? limit.take(sourceRefrId, actorId, baseId, count) : null; }
@@ -56552,10 +56572,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   is const). A handler can only say yes or no. So the taker is told in chat how
   many of that stack they may take, and takes again.
 
-  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts), so on a
-  refusal the taker's own pack is sent back to them as the server has it, the
-  same message every successful take sends, and the thing leaves their pack
-  again. It is still in the body or container, and opening it again shows it.
+  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts). On a
+  refusal the engine sends the taker their pack as the server has it
+  (ActionListener's AnswerMove, skymp #273 then #290, Thornswood #8300), the same
+  message every successful take sends, and the thing leaves their pack again.
+  It is still in the body or container, and opening it again shows it. The
+  gamemode only says why; it sends no pack of its own.
 
   THE COUNTS SURVIVE A RESTART, in the private folder as take-limit.json,
   written to a temp copy and renamed like characters.json. A deploy restarts
@@ -56704,14 +56726,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return out;
   }
 
-  /* Send the taker their pack as the server has it, so a refused item leaves it. */
-  function packAsServerHasIt(actorId) {
-    try { mp.set(actorId, 'inventory', mp.get(actorId, 'inventory')); } catch (e) { }
-  }
-
+  // The engine sends the refused taker their pack back (#8300).
   function refuse(actorId, text, why) {
     say(actorId, text);
-    packAsServerHasIt(actorId);
     return why;
   }
 
