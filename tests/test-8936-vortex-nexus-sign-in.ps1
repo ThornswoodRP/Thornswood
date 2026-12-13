@@ -29,7 +29,9 @@
        account with no sign-in, and no state at all;
     2. which Vortex versions lose the account;
     3. that every way the button hands Vortex the collection asks the sign-in
-       first, and the words say how to sign in.
+       first, that a Vortex older than 2.7 is sent to its download page
+       first, and the words say how to sign in. Patrick's own Vortex on
+       13 Dec was 2.12.0, the newest stable release, and the tester's 2.6.3.
 
   Read only apart from files under its own temp folder.
 #>
@@ -138,7 +140,11 @@ try {
   $coll = Get-Content -Raw (Join-Path $repo 'launcher\app\ShellCollection.cs')
   Yes 'the box names Vortex''s own words, so the tester knows it is the same thing' ($coll -match 'You have to be logged in with Nexus Mods to install collections')
   Yes 'it says where to sign in: Log in at the top right of Vortex' ($coll -match 'Log in at the top right of Vortex')
-  Yes 'it says to update a Vortex older than 2.7 from its page on Nexus Mods' ($coll -match 'Update Vortex to 2\.7 or later' -and $coll -match 'nexusmods\.com/site/mods/1')
+  Yes 'a Vortex older than 2.7 is sent to Vortex''s download page, the address site/mods/1 moved to' ($coll -match 'const string VortexPage = "https://www\.nexusmods\.com/vortex";')
+  Yes 'and told why it did not update itself: Check now shows nothing on it' ($coll -match 'its Check now button shows nothing')
+  $old = $body.IndexOf('OldVortexBox(signIn, vortexVersion)')
+  Yes 'the update box comes before anything is handed over, and choosing the page hands nothing over' (
+    $old -gt $read -and $old -lt $nxm -and $old -lt $exe -and $body.Contains('if (OldVortexBox(signIn, vortexVersion)) return;'))
   Yes 'a signed-out Vortex handed the link gets no box: Vortex asks to log in itself' ($coll -match 'NexusSignIn\.SignedOut && !handsLink')
   Yes 'no token or key is written to the log' (-not ($body -match 'OAuthCredentials|APIKey'))
 }

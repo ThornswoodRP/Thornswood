@@ -4927,12 +4927,15 @@ namespace Thornswood
                     (vortexVersion.Length > 0 ? ", Vortex " + vortexVersion : "") + ".");
             try
             {
+                // A Vortex too old to keep the account goes first: the
+                // person may update it before anything is handed over.
+                if (OldVortexBox(signIn, vortexVersion)) return;
                 if (mine > 0 || Checks.CollectionStateLocked)
                 {
                     VortexSignInBox(signIn, vortexOpen, vortexVersion, false);
-                    Log((Checks.CollectionStateLocked
+                    Log(Checks.CollectionStateLocked
                         ? "Vortex is open, so finish the Thornswood collection there. The launcher reads it again by itself once Vortex closes."
-                        : UpdateInVortexLine(mine)) + OldVortexLine(signIn, vortexVersion));
+                        : UpdateInVortexLine(mine));
                     string exe = Checks.VortexExe(command);
                     if (exe.Length > 0) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
                     else LogOnly("Vortex does not answer Nexus links on this machine, so the launcher does not know where it is; open it yourself.");
@@ -4948,7 +4951,7 @@ namespace Thornswood
                         (signIn == VortexProfileState.NexusSignIn.SignedOut
                             ? "Vortex is not signed in to Nexus Mods, so it asks you to log in first: press Log in, finish on the Nexus Mods page it opens in your browser, and it goes on with the collection; "
                             : "Install it there; ") +
-                        "the launcher scans and fixes by itself when Vortex is done." + OldVortexLine(signIn, vortexVersion));
+                        "the launcher scans and fixes by itself when Vortex is done.");
                     Process.Start(new ProcessStartInfo(nxm) { UseShellExecute = true });
                     return;
                 }

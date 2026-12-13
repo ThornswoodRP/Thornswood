@@ -119,8 +119,59 @@ namespace Thornswood
             return card;
         }
 
-        /// <summary>Vortex's own page on Nexus Mods, where Vortex is downloaded.</summary>
-        const string VortexPage = "https://www.nexusmods.com/site/mods/1";
+        /// <summary>
+        /// Vortex's download page on Nexus Mods. The older address,
+        /// nexusmods.com/site/mods/1, answers 301 to this one (measured 13 Dec).
+        /// </summary>
+        const string VortexPage = "https://www.nexusmods.com/vortex";
+
+        /// <summary>
+        /// A Vortex older than 2.7 is asked to be updated before the
+        /// collection buttons hand it anything (#8936), because it loses the
+        /// Nexus Mods account every time it starts without reaching Nexus
+        /// Mods and then refuses every collection (VortexProfileState.Nexus).
+        /// The tester who met "Not logged in" on 13 Dec runs 2.6.3.
+        ///
+        /// Such a Vortex does not update itself, so the box says how. Read in
+        /// Vortex 2.6.3's source (src/main/src/extensions/autoupdater.ts and
+        /// src/renderer/src/extensions/updater): it downloads a patch release
+        /// by itself (2.6.x) but a minor or major one only when the
+        /// "Vortex ... is available" notice's Install is pressed, and that
+        /// notice is raised once, 15 seconds after Vortex starts, from a check
+        /// made 5 seconds after it starts, so a check that could not reach
+        /// GitHub then, or a notice closed, leaves it as it is. Its Settings,
+        /// Vortex, Update, Check now checks again and shows nothing. 2.7.0
+        /// reworked that (Nexus-Mods/Vortex 23994). Vortex's installer from
+        /// its page installs over the old one; Vortex's state is in
+        /// %APPDATA%\Vortex, which the installer leaves alone.
+        ///
+        /// True when the person chose to open the download page, so the
+        /// button does not also hand the old Vortex the collection.
+        /// </summary>
+        static bool OldVortexBox(VortexProfileState.NexusSignIn signIn, string version)
+        {
+            string text = OldVortexWords(signIn, version);
+            if (text.Length == 0) return false;
+            LogOnly(text.Replace("\n\n", " "));
+            if (!Ask.YesNo(text, "Update Vortex", Ask.Icon.Warning)) return false;
+            try { Process.Start(new ProcessStartInfo(VortexPage) { UseShellExecute = true }); }
+            catch (Exception ex) { Log("Could not open " + VortexPage + ": " + Failure.Say("Shell.OldVortexBox, opening the page", ex)); return false; }
+            Log("Opened Vortex's download page. Run what it downloads, then press this button again.");
+            return true;
+        }
+
+        /// <summary>The update box's words, or "" when Vortex is 2.7 or later or not known (OldVortexBox).</summary>
+        internal static string OldVortexWords(VortexProfileState.NexusSignIn signIn, string version)
+        {
+            if (signIn == VortexProfileState.NexusSignIn.Unknown || !VortexProfileState.DropsAccountOffline(version)) return "";
+            return "This Vortex is version " + version + ". Vortex before 2.7 forgets your Nexus Mods account every time it starts " +
+                   "without reaching Nexus Mods, and then says \"You have to be logged in with Nexus Mods to install collections\" " +
+                   "with no way to log in again. Vortex 2.7 and later keep the account.\n\n" +
+                   "This Vortex will not update itself to a new version on its own: it offers one only in a notice shortly after it starts, " +
+                   "and its Check now button shows nothing. Download the newest Vortex from " + VortexPage + " and run it. " +
+                   "It installs over this one and keeps your mods, profiles and sign-in.\n\n" +
+                   "Open that page now? No carries on with this Vortex.";
+        }
 
         /// <summary>
         /// Says how to sign Vortex in to Nexus Mods before the collection
@@ -142,8 +193,8 @@ namespace Thornswood
         ///   A sign-in with no account: Vortex counts itself logged in, shows
         ///   no Log in button, and still refuses every collection. Vortex up
         ///   to 2.6.3 leaves itself like that each time it starts without
-        ///   reaching Nexus Mods; it reads the account again the next time it
-        ///   starts and can reach it.
+        ///   reaching Nexus Mods (OldVortexBox says to update it first); it
+        ///   reads the account again the next time it starts and can reach it.
         ///
         /// Vortex open: its state reads as it was when it opened, so the box
         /// says that, since a sign-in made in Vortex since is not readable yet.
@@ -168,31 +219,12 @@ namespace Thornswood
                        (open ? "If it still is not signed in, press Log in at the top right of Vortex " : "Press Log in at the top right of Vortex ") +
                        "and finish on the Nexus Mods page it opens in your browser. Then do the Thornswood collection in Vortex.";
             if (signIn == VortexProfileState.NexusSignIn.NoAccount)
-            {
-                bool old = VortexProfileState.DropsAccountOffline(version);
-                return "Vortex holds your Nexus Mods sign-in but has lost the account it belongs to, which happens when Vortex starts and cannot reach Nexus Mods" +
-                       (old ? ". Vortex " + version + " does that every time; Vortex 2.7 and later keep the account" : "") + ". " +
-                       "It then shows no account and no Log in button. " + Refuses + "\n\n" +
-                       (old ? "Update Vortex to 2.7 or later from its page on Nexus Mods, " + VortexPage + ". " : "") +
+                return "Vortex holds your Nexus Mods sign-in but has lost the account it belongs to, which happens when Vortex " +
+                       (VortexProfileState.DropsAccountOffline(version) ? version + " " : "") +
+                       "starts and cannot reach Nexus Mods. It then shows no account and no Log in button. " + Refuses + "\n\n" +
                        "Vortex reads the account again when it starts and can reach Nexus Mods, so check that https://www.nexusmods.com opens in your browser, then " +
                        (open ? "close Vortex and press this button again." : "press OK and Vortex opens.");
-            }
             return "";
-        }
-
-        /// <summary>
-        /// A sentence for the status line when Vortex is signed in but is a
-        /// version that loses the account each time it starts without
-        /// reaching Nexus Mods (VortexProfileState.DropsAccountOffline), so
-        /// the next start like that does not end at "Not logged in" with no
-        /// warning. "" otherwise, and for every other answer, which
-        /// VortexSignInBox has said already.
-        /// </summary>
-        internal static string OldVortexLine(VortexProfileState.NexusSignIn signIn, string version)
-        {
-            if (signIn != VortexProfileState.NexusSignIn.SignedIn || !VortexProfileState.DropsAccountOffline(version)) return "";
-            return " Vortex " + version + " forgets your Nexus Mods account whenever it starts without reaching Nexus Mods and then refuses collections; " +
-                   "Vortex 2.7 and later do not, so update it from " + VortexPage + ".";
         }
     }
 }
