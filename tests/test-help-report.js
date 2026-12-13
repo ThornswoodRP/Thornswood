@@ -116,10 +116,14 @@ const g = {};
 function loadBlock() {
   if (!block) return null;
   const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
-  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach',
+  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach', 'bless', 'setInterval',
     characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;');
-  return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach);
+  return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach,
+    () => { shrineBlessings++; return 'You take the blessing of Kyne.'; },
+    (visitSweep) => { leaveShrineVisit = visitSweep; });
 }
+let shrineBlessings = 0;
+let leaveShrineVisit;
 const ask = loadBlock();
 yes('the block hands handle() its ask', !!(ask && typeof ask.ask === 'function'));
 
@@ -413,7 +417,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     const actor = 0xff000014;
     const toProfile = collector();
     const prayerFile = path.join(dir, 'data', 'for-bot', 'prayers.json');
-    ask.offerPrayer(actor, 22, 'Kyne');
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
     let draft = prayerViews.get(actor);
     yes('a shrine offers a prayer only to the character who touched it', !!draft && prayerViews.size === 1);
     {
@@ -427,10 +431,12 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       };
       if (script) { for (let i = 0; i < 120; i++) { frame(); } }
       yes('the shrine\'s panel is drawn once for its write, not once a frame (' + drawn + ' in 120 frames)', drawn === 1);
-      ask.offerPrayer(actor, 22, 'Kyne');
+      const firstId = draft.id;
+      ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
       if (script) { for (let i = 0; i < 120; i++) { frame(); } }
       yes('and the next write is drawn once more', drawn === 2);
       draft = prayerViews.get(actor);
+      yes('reopening the shrine preserves its visit', draft.id === firstId);
     }
     ask.submitPrayer(actor, 14, 'different', 'Guide my steps.', toProfile);
     yes('a mismatched draft does not write a prayer', !fs.existsSync(prayerFile) &&
@@ -439,7 +445,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
     yes('walking away from a shrine prevents a submission', !fs.existsSync(prayerFile));
     shrineInReach = true;
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    draft = prayerViews.get(actor);
     ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('a prayer in flight excludes the blessing', shrineBlessings === 0);
     for (let i = 0; i < 50 && prayerViews.get(actor).result !== 'sent'; i++) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
@@ -453,6 +463,21 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       { id: draft.id, deity: 'Kyne', profileId: 14, name: 'Lydia Stormblade', said: 'Guide my steps.' });
     yes('repeating a saved request is safe and keeps one record',
       retry.status === 200 && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('reopening a settled visit still excludes the blessing', shrineBlessings === 0);
+    shrineInReach = false;
+    leaveShrineVisit();
+    shrineInReach = true;
+    ask.offerPrayer(actor, 22, 'Kyne', 'shrine:Test.esp');
+    const newVisit = prayerViews.get(actor);
+    ask.takeShrineBlessing(actor, 14, draft.id, toProfile);
+    yes('a stale prayer ticket cannot claim a blessing on a new visit', shrineBlessings === 0);
+    ask.takeShrineBlessing(actor, 14, newVisit.id, toProfile);
+    ask.takeShrineBlessing(actor, 14, newVisit.id, toProfile);
+    ask.submitPrayer(actor, 14, newVisit.id, 'A second prayer.', toProfile);
+    yes('the new visit grants the blessing only once and sends no prayer', shrineBlessings === 1 &&
+      prayerViews.get(actor).choice === 'blessing' && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
     const denied = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': 'wrong' }, {});
     yes('the prayer endpoint requires the game server key', denied.status === 401);
   } catch (e) {

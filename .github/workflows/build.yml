@@ -422,6 +422,14 @@ jobs:
 
       - name: Run the gate harnesses
         id: gate
+        # Issue #8485. Its own limit, under the job's 30 minutes: a share that
+        # runs past its budget then ends here, and GitHub keeps this step's
+        # log and still runs the report step after it. Ended by the job's
+        # limit instead, it keeps no log of the step that was running, so
+        # share 3 of 4 on 7 Dec left nothing to say what held it. The 1200 s
+        # budget, which every harness's clock fits inside, and the summary fit
+        # in 25, and the steps before it take about a minute.
+        timeout-minutes: 25
         shell: pwsh
         env:
           SHARD: ${{ matrix.shard }}
@@ -556,6 +564,14 @@ jobs:
 
       - name: Run the gate harnesses
         id: gate
+        # Issue #8485. Its own limit, under the job's 30 minutes: a share that
+        # runs past its budget then ends here, and GitHub keeps this step's
+        # log and still runs the report step after it. Ended by the job's
+        # limit instead, it keeps no log of the step that was running, so
+        # share 3 of 4 on 7 Dec left nothing to say what held it. The 1200 s
+        # budget, which every harness's clock fits inside, and the summary fit
+        # in 25, and the steps before it take about a minute.
+        timeout-minutes: 25
         shell: pwsh
         env:
           SHARD: ${{ matrix.shard }}
