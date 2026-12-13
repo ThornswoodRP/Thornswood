@@ -266,8 +266,12 @@
 
   // ------------------------------------------------------------- reporting --
   var lastReport = '';
+  /* One report is one line, in the plugin's log and in the console. Names
+     and errors in it come from the network, so a line break one carries is
+     taken out, and nothing from outside can start a line that reads as
+     this page's own (#6006). */
   function report(stage, detail) {
-    var line = stage + ' | ' + detail;
+    var line = String(stage + ' | ' + detail).replace(/\r/g, '').replace(/\n/g, '');
     if (line === lastReport) return;
     lastReport = line;
     try { window.skyrimPlatform.sendMessage('thornswood-voice', line); } catch (e) { }
@@ -1204,18 +1208,22 @@
      fields that changed (#5358; a row new to this person comes whole), and
      the ids in gone are nobody this person can hear any more. A copy is
      made, never the held row changed in place, since the chat's kept view
-     may hold the same object. */
+     may hold the same object.
+     The table is keyed by profile id (viewsOf in voice/voice-server.js), so
+     each key is read as that number and a key that is not one names nobody.
+     The copy has no prototype, so a field the message names __proto__ is
+     only a field on it. A name from the message is never written onto the
+     table (#6006). */
   function applyMoved(table, m) {
     var who = m.who || {};
     for (var k in who) {
       if (!Object.prototype.hasOwnProperty.call(who, k)) { continue; }
-      var was = table[k], row = {}, f;
-      if (was) { for (f in was) { if (Object.prototype.hasOwnProperty.call(was, f)) { row[f] = was[f]; } } }
-      for (f in who[k]) { if (Object.prototype.hasOwnProperty.call(who[k], f)) { row[f] = who[k][f]; } }
-      table[k] = row;
+      var id = Number(k);
+      if (!id) { continue; }
+      table[id] = Object.assign(Object.create(null), table[id], who[k]);
     }
     var gone = m.gone || [];
-    for (var i = 0; i < gone.length; i++) { delete table[gone[i]]; }
+    for (var i = 0; i < gone.length; i++) { delete table[Number(gone[i])]; }
   }
 
   /*
