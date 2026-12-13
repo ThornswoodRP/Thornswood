@@ -48,9 +48,11 @@ if ($have) {
     $names = @($ini.Sections | ForEach-Object { $_.Name })
     Yes 'P2 sections in file order, with the keys before any section under none' (($names -join '|') -eq '|General|Widgets')
     $gen = @($ini.Sections | Where-Object { $_.Name -eq 'General' })[0]
-    $keys = @($gen.Keys | ForEach-Object { $_.Key + '=' + $_.Value })
+    $keys = @($gen.Entries | ForEach-Object { $_.Setting + '=' + $_.Text })
     Yes 'P3 keys and values trimmed, in order, and a value keeps everything after the first =' (($keys -join '|') -eq 'bEnabled=1|fScale=0.75|sUrl=a=b;c')
-    Yes 'P4 the byte order mark is not part of the first key' (@($ini.Sections[0].Keys)[0].Key -eq 'top')
+    $none = @($ini.Sections | Where-Object { $_.Name -eq '' })[0]
+    $first = @($none.Entries | ForEach-Object { $_.Setting })
+    Yes 'P4 the byte order mark is not part of the first key' (($first -join '|') -eq 'top')
     Yes 'P5 a line that is neither a section nor a key is left out and counted' ($ini.Skipped -eq 1)
     $lines = @(Format-ShippedIni 'MCM\Config\T\settings.ini' $ini)
     $all = $lines -join "`n"
@@ -60,7 +62,11 @@ if ($have) {
     Yes 'F4 and says how many lines it left out' ($all -match '1 line\(s\) that are neither a section nor a key')
 }
 
-$script = Get-Content -Raw -LiteralPath (Join-Path $Repo 'scripts/release/Read-NexusFile.ps1')
+$scriptPath = Join-Path $Repo 'scripts/release/Read-NexusFile.ps1'
+$parseErrors = $null
+[void][Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$null, [ref]$parseErrors)
+Yes 'V0 Read-NexusFile.ps1 parses' (@($parseErrors).Count -eq 0)
+$script = Get-Content -Raw -LiteralPath $scriptPath
 Yes 'V1 Read-NexusFile.ps1 takes -Ini' ($script -match '\[string\]\$Ini\b')
 $verbs = Get-Content -Raw -LiteralPath (Join-Path $Repo 'scripts/release/nexus-verbs.json') | ConvertFrom-Json
 $rule = [string]$verbs.verbs.'Read-NexusFile'.params.Ini
