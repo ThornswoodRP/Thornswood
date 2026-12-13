@@ -21,8 +21,8 @@
 //      and the target is not the room's.
 //   2. The server still rolls a sky for them, which a claimed room stopped.
 //   3. In a room, a client that says it is out of doors is indoors, under a
-//      roof, at the room's target; and the water it says it is in (a flooded
-//      cave) still counts there.
+//      roof, at the room's target; and so is one that says it is in the
+//      water, in a room with none (#8318: the water is measured too).
 //   4. A word the meter has no number for (the old "fire", or none at all)
 //      is never comfortable out of doors: "fire" is refused, and a bare
 //      /place is the open air.
@@ -79,7 +79,10 @@ if (w.loaded()) {
   yes('3b under a roof, with nothing blowing on them', raw('dan').roof === true && view('dan').exposure === 0);
   yes('3c at the room\'s target', view('dan').tempTarget === room);
   say('dan', '/place water - 0 0 0 -');
-  yes('3d and the water it says it is in still counts in a room', raw('dan').place === 'water' && view('dan').tempTarget < room);
+  // Since #8318 the water is the server's measure too: the Bannered Mare
+  // has none, so a room's word for it is the room.
+  yes('3d and the water it says it is in, in a room with none, is the room (' + raw('dan').place + ')',
+    raw('dan').place === 'indoors' && view('dan').tempTarget === room);
   say('dan', '/place indoors - 0 1 0 -');
 
   // 4
