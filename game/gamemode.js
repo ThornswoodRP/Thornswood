@@ -35280,7 +35280,7 @@ module.exports = {
 
   THE STOPS NOBODY DRIVES FROM (11 Oct). The mod puts people down at
   villages, the Hearthfire homes, the Thalmor Embassy and the small ferry
-  landings, where no driver stands. Each lands on the mod's own marker, read
+  landings, where no driver stands (the homes are left out, below). Each lands on the mod's own marker, read
   out of CFTO.esp: a carriage destination topic sets KmodCarriageDestination
   and lands on KmodCarriage<place>Marker, and a ferry topic's script names
   its DestinationMarker. The hold of a carriage stop is the mod's own: its
@@ -35291,6 +35291,17 @@ module.exports = {
   Topic04). Icewater Jetty is not here: the mod sends a ferry there only by a
   persuasion line to Castle Volkihar. Nobody rides from these stops, because
   no driver stands at them; a ride back starts at a driver.
+
+  NO HEARTHFIRE HOME IS A STOP (#8983). The mod also lists the three
+  Hearthfire homes, Windstad Manor (by carriage and on the North Coast),
+  Lakeview Manor (by carriage and on Lake Ilinalta) and Heljarchen Hall.
+  Each is an empty plot until a character builds the house there, and
+  nobody builds one on this server: a house is a place already standing
+  (docs/systems/cut-items.md), and the 487 building recipes are never
+  handed out. So a ride there put people down on bare ground under a
+  manor's name, which a tester took on 13 Dec 2026 ("boat man offers to
+  take to winstad manor, but i didnt see it when i arrived"). The five
+  rows are gone, and the panel offers only places that stand for everyone.
 
   THE HOLD IS THE STOP'S, written on the row. It is never worked out from
   where the person came from, so Solitude's carriage is Solitude's whoever
@@ -35471,34 +35482,19 @@ module.exports = {
     { key: 'carriage:nightgateinn', line: 'carriage', name: 'Nightgate Inn', hold: 'dawnstar',
       marker: 'b6e59:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [72671.6, 49446.2, -6221.8], rot: 149.0 },
-    { key: 'carriage:heljarchenhall', line: 'carriage', name: 'Heljarchen Hall', hold: 'dawnstar',
-      marker: 'cb328:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [31136.9, 36138.5, -6951.1], rot: 0.0 },
     { key: 'carriage:stonehills', line: 'carriage', name: 'Stonehills', hold: 'morthal',
       marker: 'b6e5a:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [-8570.0, 64733.7, -11604.0], rot: 114.6 },
-    { key: 'carriage:windstadmanor', line: 'carriage', name: 'Windstad Manor', hold: 'morthal',
-      marker: 'cb327:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-25235.4, 97694.7, -13407.7], rot: 34.4 },
     { key: 'carriage:halfmoonmill', line: 'carriage', name: 'Half-Moon Mill', hold: 'falkreath',
       marker: 'b6e4f:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [-42393.2, -60582.3, 877.0], rot: 314.2 },
-    { key: 'carriage:lakeviewmanor', line: 'carriage', name: 'Lakeview Manor', hold: 'falkreath',
-      marker: 'cb326:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-9304.6, -71435.0, 2435.8], rot: 348.0 },
     // Where a ferry puts you down and nobody drives from (#1394).
-    { key: 'coast:windstadmanor', line: 'coast', name: 'Windstad Manor', hold: 'morthal',
-      marker: '14c86:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-28018.0, 101617.9, -13969.5], rot: 193.8 },
     { key: 'coast:frostflowlighthouse', line: 'coast', name: 'Frostflow Lighthouse', hold: 'winterhold',
       marker: '38411:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [56529.5, 102638.0, -13949.2], rot: 159.5 },
     { key: 'honrich:honeyside', line: 'honrich', name: 'Honeyside', hold: 'riften',
       marker: '14c8e:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [171196.3, -93246.3, 10688.0], rot: 97.4 },
-    { key: 'ilinalta:lakeviewmanor', line: 'ilinalta', name: 'Lakeview Manor', hold: 'falkreath',
-      marker: '14c7e:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-11349.3, -62756.7, 633.4], rot: 154.7 },
     { key: 'ilinalta:ilinaltasdeep', line: 'ilinalta', name: "Ilinalta's Deep", hold: 'falkreath',
       marker: '3840e:CFTO.esp', world: '3c:Skyrim.esm',
       pos: [-31504.5, -48740.8, 662.0], rot: 68.8 },
