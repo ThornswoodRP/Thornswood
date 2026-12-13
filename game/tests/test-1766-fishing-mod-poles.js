@@ -87,6 +87,7 @@ try {
   fs.mkdirSync(path.join(tmp, "game", "data"), { recursive: true });
   fs.mkdirSync(path.join(tmp, "docs", "systems"), { recursive: true });
   fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "Write-CutItems.js"), path.join(tmp, "scripts", "dev", "Write-CutItems.js"));
+  fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "DocSections.js"), path.join(tmp, "scripts", "dev", "DocSections.js"));
   fs.copyFileSync(path.join(REPO_DIR, "game", "data", "recipes.json"), path.join(tmp, "game", "data", "recipes.json"));
   // The cut file as it was before #1766: the three poles not in it, and the
   // first pass's kept count.

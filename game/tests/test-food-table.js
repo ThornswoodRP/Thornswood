@@ -309,7 +309,7 @@ function rig() {
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'FOODS',
-    idOfSrc + '\n' + block + '\nreturn globalThis.__thornswoodNeeds;');
+    idOfSrc + '\n' + 'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { },

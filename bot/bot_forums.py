@@ -6,6 +6,7 @@ Part of the bot: bot.py loads it (#5357).
 """
 import asyncio
 import datetime
+import hashlib
 import re
 import urllib.error
 import uuid
@@ -13,7 +14,9 @@ import uuid
 import discord
 
 from bot_core import _state_read, _state_write, log
-from bot_testing import KNOWN_STATE, _utc_stamp, task_tag_of
+from bot_testing import (DEV_TASKS_NAME, KNOWN_STATE, TASKS_NAME, TASK_BODY_ROOM, TEST_REQUIREMENTS_CACHE,
+    _utc_stamp, ensure_test_area_tags, task_tag_of)
+from bot_test_filters import TEST_AREAS, FIELDS, HEAD, filter_line, filter_values, message_filters
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     TASK_TAG, finding_gone, github_changed_since, github_closed_since,
     github_comments, github_issue, github_open_findings, github_timeline,
@@ -21,9 +24,21 @@ from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     MERGE_FOOTER, fix_commits_said, _github_get)
 from bot_task_text import (_all_marked, _marked, checked_since, dev_chunks, dev_render,
     dev_task_of, fix_refs, issue_tags, main_task_of, strip_footer,
-    test_task_of)
+    task_filters, test_task_of)
 from bot_post_rules import (DUPLICATE_RULE, NOT_IN_MAIN, fix_in_main,
     latest_main_release, post_problems, refuse_off_loop, task_server_line)
+
+TEST_FILTERS_FROM = '2026-12-10T09:00:00Z'
+
+
+def _new_handwritten_task(task, comments):
+    # Workflow comments carry the PR template's metadata or its grandfathered
+    # task body. Direct comments use their own creation time instead.
+    if task[3] < TEST_FILTERS_FROM or not task[4]:
+        return False
+    return any(comment.get('html_url') == task[4]
+               and (comment.get('user') or {}).get('login') != DONE_ON_MERGE_BY
+               for comment in comments)
 
 
 # How often #dev-test-tasks asks whether each post's issue is still there.
@@ -115,7 +130,9 @@ def task_post_of(issue, comments, dev_since=None):
         return None
     if checked_since(comments, task[3]):
         return None     # checked and passed: nothing left for testers
-    return task[0], strip_footer(task[1]), [TASK_TAG]
+    body = strip_footer(task[1])
+    values = task_filters(body)
+    return task[0], body, [TASK_TAG, values[0]] if values else [TASK_TAG]
 
 
 async def _forum_thread(forum, tid):
@@ -200,6 +217,11 @@ class _BotTitles(object):
 # deletion as it happens (on_raw_thread_delete, bot_roadmap.py), and the
 # next pass over that forum asks whether a record still points at one.
 _DELETED = {}
+
+# The known issues whose post could not be archived this process, said once
+# each so the log is not the same line every pass.
+_UNSURE_SAID = set()
+
 # The forums whose records this process has checked against Discord's own
 # list of the bot's posts. Once per forum per start, since a deletion made
 # while the bot was down was never heard.
@@ -255,6 +277,9 @@ async def _forum_post(forum, title, body, tags, me_id=None, titles=None):
 
 async def _create_forum_post(forum, title, body, tags, **kwargs):
     applied = [t for t in (task_tag_of(forum, x) for x in tags) if t is not None]
+    if any(tag in TEST_AREAS and task_tag_of(forum, tag) is None for tag in tags):
+        forum = await ensure_test_area_tags(forum)
+        applied = [t for t in (task_tag_of(forum, x) for x in tags) if t is not None]
     return await forum.create_thread(name=title, content=body, applied_tags=applied,
                                      allowed_mentions=discord.AllowedMentions.none(),
                                      reason='Thornswood known issues and test tasks',
@@ -319,20 +344,58 @@ async def _main_task_archive_state(forum, thread, archived):
 
 
 def _matches_main_revision(forum, thread, attempt, me_id, assigned):
+    tags = attempt['post'][2] + [attempt['filters'][0]] if attempt.get('filters') else attempt['post'][2]
     return (thread.id not in assigned and thread.parent_id == forum.id
             and thread.owner_id == me_id and thread.name == attempt['post'][0]
-            and sorted(t.name for t in thread.applied_tags) == sorted(attempt['post'][2]))
+            and sorted(t.name for t in thread.applied_tags) == sorted(tags))
 
 
 def _matches_main_revision_message(message, thread, key, attempt, me_id):
     return (message.id == thread.id and message.author.id == me_id
             and message.content == attempt['post'][1]
             and any(embed.footer.text == _main_revision_marker(key, attempt)
+                    and (not attempt.get('filters')
+                         or embed.description == filter_line(attempt['filters']))
                     for embed in message.embeds))
 
 
 def _main_revision_marker(key, attempt):
     return 'Main test task #%s · %s' % (key, attempt['token'])
+
+
+class _TaskRequirementsError(ValueError):
+    pass
+
+
+def _task_edit_text(body, msg, requirements):
+    embeds = list(msg.embeds)
+    kept = []
+    for embed in embeds:
+        if not (embed.description or '').startswith(HEAD):
+            kept.append(embed)
+        elif embed.footer.text:
+            receipt = embed.copy()
+            receipt.description = None
+            kept.append(receipt)
+    embedded = any((embed.description or '').startswith(HEAD) for embed in embeds)
+    values = task_filters(body)
+    if not values and not requirements:
+        try:
+            previous = message_filters(msg)
+        except ValueError as e:
+            log('test tasks: post %s has invalid existing filters: %s' % (msg.id, e))
+            previous = None
+        if not previous:
+            return body, {}
+        line = filter_line(previous)
+        if not embedded and len(line) + 2 + len(body) <= TASK_BODY_ROOM:
+            return line + '\n\n' + body, {}
+        requirements = line
+    if requirements and not values:
+        if len(kept) >= 10:
+            raise _TaskRequirementsError('There is no space for a requirements embed.')
+        return body, {'embeds': kept + [discord.Embed(description=requirements)]}
+    return body, {'embeds': kept} if embedded else {}
 
 
 async def _find_main_revision(forum, key, attempt, me_id, assigned):
@@ -358,7 +421,7 @@ async def _find_main_revision(forum, key, attempt, me_id, assigned):
     return None
 
 
-async def _forum_edit(forum, tid, title, body, tags, then=None):
+async def _forum_edit(forum, tid, title, body, tags, then=None, requirements=None):
     """Brings an existing post to this title, body and tags. False when the
        post is gone (deleted by hand), so the caller can make it again.
 
@@ -371,7 +434,12 @@ async def _forum_edit(forum, tid, title, body, tags, then=None):
     th = await _forum_thread(forum, tid)
     if th is None:
         return False
+    if any(tag in TEST_AREAS and task_tag_of(forum, tag) is None for tag in tags):
+        forum = await ensure_test_area_tags(forum)
     applied = [x for x in (task_tag_of(forum, n) for n in tags) if x is not None]
+    task_forum = bool(set(tags) & {'Main', 'Dev'}) and forum.name in (TASKS_NAME, DEV_TASKS_NAME)
+    if task_forum and not any(tag in TEST_AREAS for tag in tags):
+        applied += [tag for tag in getattr(th, 'applied_tags', ()) if tag.name in TEST_AREAS]
     was_archived = bool(getattr(th, 'archived', False))
     opened = False
     step = 'unarchive'
@@ -379,18 +447,26 @@ async def _forum_edit(forum, tid, title, body, tags, then=None):
         if was_archived:
             await th.edit(archived=False)
             opened = True
-        step = 'edit'
-        await th.edit(name=title, applied_tags=applied)
         msg = getattr(th, 'starter_message', None)
         if msg is None:
             try:
                 msg = await th.fetch_message(th.id)
             except discord.NotFound:
                 msg = None
+        edits = {}
+        if msg is not None and task_forum:
+            body, edits = _task_edit_text(body, msg, requirements)
+        step = 'edit'
+        await th.edit(name=title, applied_tags=applied)
         if msg is not None:
-            await msg.edit(content=body, allowed_mentions=discord.AllowedMentions.none())
+            await msg.edit(content=body, allowed_mentions=discord.AllowedMentions.none(), **edits)
+            if task_forum:
+                TEST_REQUIREMENTS_CACHE.pop(th.id, None)
         if then is not None:
             await then(th)
+    except _TaskRequirementsError as e:
+        log('test tasks: refused to edit post %s: %s' % (tid, e))
+        raise
     except discord.HTTPException as e:
         log(_refusal(step, forum, th, e))
         raise
@@ -402,6 +478,62 @@ async def _forum_edit(forum, tid, title, body, tags, then=None):
                 log(_refusal('archive again', forum, th, e))
                 raise
     return True
+
+
+async def backfill_test_filters(forum, rows, me_id, apply=False):
+    """Edit only the planned starters, in place, retaining their thread state."""
+    if apply:
+        forum = await ensure_test_area_tags(forum)
+    threads = {thread.id: thread for thread in await _bot_threads(forum, me_id)}
+    reports = []
+    for row in rows:
+        tid = int(row['thread_id'])
+        thread = threads.get(tid)
+        if thread is None or thread.name != row['title']:
+            reports.append((tid, 'missing or renamed'))
+            continue
+        try:
+            starter = await thread.fetch_message(tid)
+            values = filter_values([row[key] for key in FIELDS])
+            existing = message_filters(starter)
+            if starter.author.id != me_id:
+                reports.append((tid, 'starter has a different author'))
+                continue
+            area = values[0]
+            if existing and existing != values:
+                reports.append((tid, 'different requirements already present'))
+                continue
+            if not existing and hashlib.sha256(starter.content.encode('utf-8')).hexdigest() != row['starter_sha256']:
+                reports.append((tid, 'starter changed since the plan'))
+                continue
+            body = starter.content if existing else filter_line(values) + '\n\n' + starter.content
+            requirements = None
+            if len(body) > TASK_BODY_ROOM and not existing and len(starter.embeds) < 10:
+                body = starter.content
+                requirements = filter_line(values)
+            old_names = [tag.name for tag in thread.applied_tags]
+            desired = [name for name in old_names if name not in TEST_AREAS] + [area]
+            if len(body) > TASK_BODY_ROOM or len(desired) > 5:
+                reports.append((tid, 'exceeds Discord post limits'))
+                continue
+            if set(old_names) == set(desired) and existing:
+                reports.append((tid, 'already tagged'))
+                continue
+            if apply:
+                original_state = thread.archived, thread.locked
+                if not await _forum_edit(forum, tid, thread.name, body, desired, requirements=requirements):
+                    reports.append((tid, 'missing or renamed'))
+                    continue
+                updated = await forum.guild.fetch_channel(tid)
+                if ((updated.archived, updated.locked) != original_state
+                        or {tag.name for tag in updated.applied_tags} != set(desired)
+                        or message_filters(await updated.fetch_message(tid)) != values):
+                    reports.append((tid, 'update could not be verified'))
+                    continue
+            reports.append((tid, 'updated' if apply else 'ready'))
+        except (discord.HTTPException, ValueError, KeyError) as exc:
+            reports.append((tid, str(exc)))
+    return reports
 
 
 async def _thread_more(th, me_id):
@@ -475,12 +607,14 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
     known-issues.json, changed in place; the caller writes it. Returns the
     issue numbers posted, edited and removed.
 
-    The post stays until Dev runs the issue's fix and the Main task is
-    ready. The release workflow writes this receipt on the issue. Archived
-    threads keep their replies and can return when the finding recurs.
-    An issue the label lists leave out is read itself first, and its post
-    stays unless that read says it is closed, unlabelled, moved or deleted
-    (finding_gone, #3438).
+    The post of an open issue stays until Dev runs the issue's fix and the
+    Main task is ready. The release workflow writes this receipt on the
+    issue. A post whose issue closes as completed is deleted on the next
+    pass, archived or not; one closed any other way, unlabelled, moved or
+    deleted is archived (#8242). Archived threads keep their replies and can
+    return when the finding recurs. An issue the label lists leave out is read itself first, and its
+    post stays unless that read says it is closed, unlabelled, moved or
+    deleted (finding_gone, #3438).
 
     Comments are read only for an issue GitHub says changed since the last
     pass (its updated_at), or whose record was made with an older form of
@@ -508,12 +642,17 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
             read[key] = mark
             state['_dirty'] = True
 
-    async def archive(key, have, fix):
+    async def archive(key, have, fix, closed=False, thread=None):
+        # closed: the issue is off the list (closed, unlabelled, moved or
+        # deleted), so its coming back is a reopen and revives this post.
         if have:
-            thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
+            if thread is None:
+                thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
             if thread is None or (thread and not thread.archived and not await _main_task_archive_state(forum, thread, True)):
                 return False
             retired[key] = dict(have, fix=fix)
+            if closed:
+                retired[key]['closed'] = True
             rec.pop(key)
             removed.append(int(key))
             state['_dirty'] = True
@@ -525,6 +664,32 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
                     retired.pop(key, None)
                     raise
         return True
+    async def _delete_known(key, records, why, thread=None):
+        # A shipped finding's post is deleted, open or archived (#8242). Only
+        # a post plainly the bot's own: one that is not stays, said once.
+        if thread is None:
+            thread = await _recorded_forum_thread(forum, records, key, me_id, allow_missing=True)
+        if thread is None:
+            if key not in _UNSURE_SAID:
+                _UNSURE_SAID.add(key)
+                log('known issues: the post for #%s is not plainly the bot\'s own '
+                    'post, or Discord did not answer, so it is not deleted yet '
+                    '(%s); it is tried again every pass' % (key, why))
+            return False
+        if thread:
+            try:
+                await _forum_drop(forum, thread.id, titles)
+            except discord.HTTPException:
+                return False
+        records.pop(key, None)
+        _UNSURE_SAID.discard(key)
+        removed.append(int(key))
+        state['_dirty'] = True
+        if save:
+            save(state)
+        log('known issues: deleted the post for #%s: %s' % (key, why))
+        return True
+
     # Records from before #known-issues was a forum point at messages in a
     # channel that is gone: they are forgotten, not deleted again.
     for key, have in list(rec.items()):
@@ -543,16 +708,31 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
     if state.pop('known_changed', None) is not None:
         state['_dirty'] = True      # the merged pull requests the old rule kept
 
-    # Remember a completed closure. If testers later reopen the finding or a
-    # new Known issue comment supersedes the fix, restore its own thread.
-    for key, have in list(retired.items()):
-        if int(key) not in issues and not have.get('closed'):
-            gone = await loop.run_in_executor(None, finding_gone, int(key), get)
-            if gone == 'it is closed':
-                have['closed'] = True
-                read.pop(key, None)
-                state['_dirty'] = True
     posted, edited, removed, listed = [], [], [], set()
+    # An archived post whose issue then closes as completed (shipped) is
+    # deleted: a shipped finding is no known issue, and an archived post
+    # still shows in the forum's list (Patrick, 7 Dec, #8242). Any other
+    # close is remembered, so a reopen restores the same post. A record from
+    # before 7 Dec whose close was remembered without how it closed is read
+    # once for that.
+    for key, have in list(retired.items()):
+        if int(key) in issues or have.get('how'):
+            continue
+        if not have.get('closed'):
+            gone = await loop.run_in_executor(None, finding_gone, int(key), get)
+            if gone != 'it is closed':
+                continue
+        issue = await loop.run_in_executor(None, github_issue, int(key), get)
+        how = issue.get('state_reason') or 'completed'
+        if issue.get('state') == 'closed' and how == 'completed':
+            if await _delete_known(key, retired, 'its issue closed as completed'):
+                read.pop(key, None)
+            continue
+        have['closed'] = True
+        if issue.get('state') == 'closed':
+            have['how'] = how
+        read.pop(key, None)
+        state['_dirty'] = True
     # Why each issue that is not listed is not, said when its post comes
     # down. Ten posts came down and went back up as a set several times
     # before 26 Oct with no line saying why (#3140).
@@ -663,30 +843,44 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
             listed.add(int(key))
         else:
             why[key] = gone
+    # A post whose issue closed as completed (shipped) is deleted at once,
+    # receipt or none: Close-ShippedIssues.ps1 writes the Dev receipt only on
+    # an open issue, so a closed one never gets one, and until 7 Dec such a
+    # post waited for it for good (#8242). Every other way off the list (a
+    # close that is not completed, a label taken off, a move, a deletion)
+    # archives the post, so its replies stay and the issue coming back
+    # brings the same post back; until 7 Dec those deleted it too (the
+    # Whiterun market post, 6 Dec).
     for key, have in list(rec.items()):
         if int(key) in listed:
             continue
-        if why.get(key) == 'it is closed':
-            issue = await loop.run_in_executor(None, github_issue, int(key), get)
-            if issue.get('state_reason') in ('completed', None):
-                mark = '%s|%s|closed' % (issue.get('updated_at'), KNOWN_FORM)
-                if read.get(key) != mark:
-                    comments = await loop.run_in_executor(None, github_comments, int(key), get)
-                    fix = prepared_main_task(issue, comments)
-                    if not fix or await archive(key, have, fix):
-                        unposted(key, mark)
-                    if fix and key in retired:
-                        retired[key]['closed'] = True
-                continue
-        try:
-            await _forum_drop(forum, have['thread_id'], titles)
-        except discord.HTTPException:
+        reason = why.get(key, 'no reason was recorded')
+        thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
+        if thread is None:
+            if key not in _UNSURE_SAID:
+                _UNSURE_SAID.add(key)
+                log('known issues: the post for #%s is not plainly the bot\'s own '
+                    'post, or Discord did not answer, so it is not archived yet '
+                    '(%s); it is tried again every pass' % (key, reason))
             continue
-        rec.pop(key, None)
-        state['_dirty'] = True
-        removed.append(int(key))
-        log('known issues: took #%s down: %s'
-            % (key, why.get(key, 'no reason was recorded')))
+        fix = how = None
+        if reason == 'it is closed':
+            issue = await loop.run_in_executor(None, github_issue, int(key), get)
+            how = issue.get('state_reason') or 'completed'
+            if how == 'completed':
+                if await _delete_known(key, rec, 'its issue closed as completed', thread):
+                    read.pop(key, None)
+                continue
+            reason = 'it was closed as %s' % how.replace('_', ' ')
+            comments = await loop.run_in_executor(None, github_comments, int(key), get)
+            fix = prepared_main_task(issue, comments)
+        if not await archive(key, have, fix, closed=True, thread=thread):
+            continue
+        if how:
+            retired[key]['how'] = how
+        _UNSURE_SAID.discard(key)
+        read.pop(key, None)
+        log('known issues: archived the post for #%s: %s' % (key, reason))
     return posted, edited, removed
 
 
@@ -783,7 +977,8 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         return await refuse_off_loop(state, 'main', num, post_problems(
             'main', post[0], post[1],
             server=task_server_line(issue, comments, task[4]),
-            fix_in_main=inmain, taken_titles=taken_titles(str(num))), say)
+            fix_in_main=inmain, taken_titles=taken_titles(str(num)),
+            require_filters=_new_handwritten_task(task, comments)), say)
 
     closed = await loop.run_in_executor(None, github_closed_since, since, get)
     # Each closed issue read at its update time and left with no post (or
@@ -851,17 +1046,23 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         if th is not None:
             record_revision(key, th, attempt)
 
-    async def post_revision(key, issue, post):
+    async def post_revision(key, issue, post, filters):
         if task_tag_of(forum, TASK_TAG) is None:
             return
         have = rec[key]
         previous = have.copy()
         attempt = {'token': uuid.uuid4().hex, 'post': post, 'updated': issue.get('updated_at')}
+        if filters:
+            attempt['filters'] = list(filters)
         have['revision'] = attempt
         save_transition(have, previous)
-        embed = discord.Embed().set_footer(text=_main_revision_marker(key, attempt))
+        embed = discord.Embed(description=filter_line(filters) if filters else None)
+        embed.set_footer(text=_main_revision_marker(key, attempt))
+        title, body, tags = post
+        if filters:
+            tags = tags + [filters[0]]
         try:
-            made = await _create_forum_post(forum, *post, embed=embed)
+            made = await _create_forum_post(forum, title, body, tags, embed=embed)
         except (discord.HTTPException, OSError, asyncio.TimeoutError):
             log('test tasks: revised post for #%s awaits Discord confirmation' % key)
             return
@@ -914,9 +1115,17 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         if _sig(*post) != have['sig']:
             # Revised instructions need a new active post. Keep every earlier
             # archived discussion intact, including versions with this title.
+            filters = None
+            if not task_filters(post[1]):
+                try:
+                    filters = message_filters(await thread.fetch_message(thread.id))
+                except ValueError as e:
+                    log('test tasks: post %s has invalid existing filters: %s' % (thread.id, e))
+                except discord.HTTPException:
+                    return
             if not thread.archived and not await _main_task_archive_state(forum, thread, True):
                 return
-            await post_revision(key, issue, post)
+            await post_revision(key, issue, post, filters)
             return
         was_archived = thread.archived
         if was_archived and not await _main_task_archive_state(forum, thread, False):
@@ -988,7 +1197,7 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
                         rec.pop(key, None)     # deleted by hand: confirmed
                         state['_dirty'] = True
                         continue
-                except discord.HTTPException:
+                except (discord.HTTPException, _TaskRequirementsError):
                     continue
             have.update(sig=sig, updated=issue.get('updated_at'), form=TASK_FORM)
             state['_dirty'] = True
@@ -1052,7 +1261,7 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
                 try:
                     if await _forum_edit(forum, have['thread_id'], *post):
                         edited.append(int(key))
-                except discord.HTTPException:
+                except (discord.HTTPException, _TaskRequirementsError):
                     continue
             have['sig'] = sig
             have['updated'] = issue.get('updated_at')
@@ -1125,7 +1334,7 @@ async def dev_tasks_once(forum, state, get=None, save=None, me_id=None, now=None
             taken = [v.get('sig', '').split('\n')[0] for k, v in rec.items() if k != key]
             held, settled = await refuse_off_loop(state, 'dev', num, post_problems(
                     'dev', task[0], task[1], server=task[2],
-                    taken_titles=taken), say)
+                    taken_titles=taken, require_filters=_new_handwritten_task(task, comments)), say)
             if held:
                 if settled:
                     read[key] = upd     # the post already up, if any, keeps its text
@@ -1170,7 +1379,7 @@ async def dev_tasks_once(forum, state, get=None, save=None, me_id=None, now=None
                     if save:
                         save(state)    # straight away, so a crash cannot double it
                     posted.append(num)
-        except discord.HTTPException:
+        except (discord.HTTPException, _TaskRequirementsError):
             refused.append(upd)
             continue
         read[key] = upd
