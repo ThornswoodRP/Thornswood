@@ -119,9 +119,12 @@ for (let i = 0; i < MADE.length; i++) {
   const key = fids[i] !== undefined ? (fids[i] & 0xFFFFFF).toString(16) + ':Thornswood-Content.esp' : '';
   const row = rows[key];
   yes('T1 the recipe table has ' + m.edid + ' as a novice Woodwright recipe at the woodworking bench, in the open book, making ' + m.name,
-    !!row && row.editorId === m.edid && row.out === desc(m.out) && row.makes === 1 &&
+    !!row && row.editorId === m.edid && row.plugin === 'Thornswood-Content.esp' && row.type === 'WEAP' &&
+    row.out === desc(m.out) && row.makes === 1 && !row.movedFrom &&
     row.benchName === 'ThornswoodCraftingWoodworking' && row.owner === 'Woodworker' && row.half === 'Woodwright' &&
-    row.rank === 'novice' && row.book !== 'cut' && row.fires === true && row.inputsWithNoProducer === 0);
+    row.rank === 'novice' && row.book !== 'cut' && row.fires === true && row.inputsWithNoProducer === 0 &&
+    JSON.stringify((row.inputItems || []).map((x) => [x.item, x.count]).sort()) ===
+      JSON.stringify(m.inputs.map(([id, n]) => [desc(id), n]).sort()));
 }
 const blanks = MADE.filter((m) => /Staff/.test(m.edid)).map((m) => desc(m.out));
 const kept = Object.keys(rows).filter((k) => rows[k].half === 'Bladebinder' && rows[k].book !== 'cut' &&
