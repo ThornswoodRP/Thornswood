@@ -46,7 +46,6 @@ test-feed-serve.js  fails on main: the launcher assertions look for conditional 
 test-old-name-gone.js  own step in build.yml, "Check the old mod's name stays out"
 test-one-engine.js  own step in build.yml, "Check the engine is one commit"
 test-publish-server-channel.ps1  fails on main: the fixture asks git for generated gamemode tables that are no longer tracked (#6507)
-test-release-name.ps1  fails on main on Windows: its release record does not name a clean checkout of the commit it was built from (#5789)
 test-ship-check-words.ps1  own step in build.yml, "Check the writing rules"
 test-ship-launcher-temps.ps1  fails on main: Ship.ps1 no longer takes its launcher build folders from Get-ScratchDir.ps1 (#5761)
 voice/tests/test-turn-key.js  own step in build.yml, "Run the voice service's /health harness"
