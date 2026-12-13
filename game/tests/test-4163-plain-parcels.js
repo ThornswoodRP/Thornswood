@@ -160,4 +160,4 @@ check('8. the panel shows retired work with Leave work and no payment or Turn in
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
