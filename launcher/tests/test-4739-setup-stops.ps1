@@ -76,7 +76,7 @@ function Stops([string]$code) {
         $code.Substring($start, $i - 1 - $start)
     }
 }
-$next = '(?i)\b(run this again|setup again|try again|open it again|open Thornswood again|restart your PC|send staff|move or delete|choose Thornswood)'
+$next = '(?i)\b(run this again|run \S+ again|setup again|try again|open it again|open Thornswood again|close and reopen|restart your PC|send staff|move or delete|choose Thornswood)'
 $checked = 0
 $bad = @()
 foreach ($f in 'InstallSteps.cs', 'InstallWindow.cs', 'InstallAgreements.cs', 'InstallSkyrim.cs') {

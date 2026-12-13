@@ -97,6 +97,13 @@ function atStop(a, s) {
 }
 
 // ------------------------------------------------------- A. the panel --
+const driverPosition = w.row(BJORLAM).pos;
+function reportedDistance() {
+  const pos = w.row(BRENNA).pos;
+  return Math.round(Math.hypot(...pos.map((coordinate, axis) => coordinate - driverPosition[axis])));
+}
+w.moveTo(BRENNA, WHITERUN.world, [driverPosition[0] + 900, driverPosition[1], driverPosition[2]]);
+const farDistance = reportedDistance();
 let v = press(BRENNA, BJORLAM);
 yes('A1 E on Bjorlam from across the yard: walk up first, and no panel (' + last(BRENNA) + ')',
     last(BRENNA) === 'Walk up to Bjorlam first.' && !w.prop(BRENNA, 'thornswoodRideView'));
@@ -104,11 +111,12 @@ yes('A1 E on Bjorlam from across the yard: walk up first, and no panel (' + last
 const pressLine = (who, what) => new RegExp('^\\[carriages\\] E on ' + (BJORLAM >>> 0).toString(16) + ' by ' + (who >>> 0).toString(16) + ': ' + what);
 yes('A1 the server says he was out of reach, and where both stood (' + w.logged(/E on /).slice(-1)[0] + ')',
     w.logged(pressLine(BRENNA, 'Bjorlam at carriage:whiterun is out of reach: the person at 3c:Skyrim\\.esm [-0-9,]+, ' +
-                       'the driver at 3c:Skyrim\\.esm [-0-9,]+, 900 apart$')).length === 1);
-w.moveTo(BRENNA, WHITERUN.world, by(WHITERUN, 80));
+                       'the driver at 3c:Skyrim\\.esm [-0-9,]+, ' + farDistance + ' apart$')).length === 1);
+w.moveTo(BRENNA, WHITERUN.world, [driverPosition[0] + 80, driverPosition[1], driverPosition[2]]);
+const nearDistance = reportedDistance();
 v = press(BRENNA, BJORLAM);
 yes('A2 the server says his panel was sent (' + w.logged(/E on /).slice(-1)[0] + ')',
-    w.logged(pressLine(BRENNA, 'Bjorlam at carriage:whiterun, 80 apart: the panel is sent$')).length === 1);
+    w.logged(pressLine(BRENNA, 'Bjorlam at carriage:whiterun, ' + nearDistance + ' apart: the panel is sent$')).length === 1);
 const NOBODY = w.ref(0xff300009, { base: '13698:Skyrim.esm', type: 'NPC_', cell: TAMRIEL, pos: by(WHITERUN, 40) });
 const heardBefore = w.heard(BRENNA).length;
 w.say(BRENNA, '/ride e ' + (NOBODY >>> 0).toString(16));

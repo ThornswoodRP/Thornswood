@@ -1,5 +1,5 @@
-# Wakes the engine pin when another pull request that moves engine/skymp is
-# closed without merging (plan part 8, #5219).
+# Wakes the engine pin when another engine change is closed without merging
+# or the rolling pin pull request leaves the merge queue (#5219, #8796).
 #
 # WHY. engine-pin.yml stands aside while another open pull request moves
 # engine/skymp (a pin made by hand, or a change that needs the pin with it),
@@ -8,8 +8,9 @@
 # close without a merge moved nothing on main, so without this the pin would
 # wait for the next fork build.
 #
-# NOT FOR engine-pin/next. Its own pull request closed unmerged means a
-# person said "not this pin"; looking again would open it once more.
+# A DEQUEUE frees the rolling pin branch for the next recorded revision.
+# A CLOSE of engine-pin/next without a merge still means a person said
+# "not this pin"; looking again would open it once more.
 #
 # ON pull_request, NEVER pull_request_target, which no workflow here runs on
 # (tests\test-1306-pr-workflow.js). It checks out nothing: one gh line that
@@ -21,14 +22,17 @@
 name: Engine pin, a pull request stood aside for closed
 on:
   pull_request:
-    types: [closed]
+    types: [closed, dequeued]
     branches: [main]
     paths: [engine/skymp]
 permissions: {}
 jobs:
   wake:
     name: Wake the engine pin
-    if: github.event.pull_request.merged == false && github.event.pull_request.head.ref != 'engine-pin/next' && github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.action == 'closed' && github.event.pull_request.merged == false && github.event.pull_request.head.ref != 'engine-pin/next') ||
+      (github.event.action == 'dequeued' && github.event.pull_request.state == 'open' && github.event.pull_request.head.ref == 'engine-pin/next'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -41,4 +45,4 @@ jobs:
         run: |
           gh workflow run engine-pin.yml --repo $env:GITHUB_REPOSITORY --ref main
           if ($LASTEXITCODE -ne 0) { Write-Host '::error::engine-pin.yml could not be started, so the pin waits for the next fork build or pin merge; gh says why above'; exit 1 }
-          Write-Host 'engine-pin.yml started: the look that stood aside for this pull request moves on'
+          Write-Host 'engine-pin.yml started to check whether a revision is ready to pin'

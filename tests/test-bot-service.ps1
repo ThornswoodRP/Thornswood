@@ -562,10 +562,21 @@ if (-not $r.Ok) {
     $root = Box 'badenv' 'env' @{} '{ this is not json'
     $h = StartHost $root
     Yes 'an unreadable bot.env.json: it stops, saying which file and who it runs as' ($h.P.WaitForExit(15000) -and $h.P.ExitCode -eq 1 -and (Log $root) -match '\[run\] cannot read .*bot\.env\.json' -and (Log $root) -match '\[run\] running as ')
-    $root = Box 'nopython' 'env' @{ python = (Join-Path $tmp 'no-such\python.exe') }
+    # Windows can take time to return a failed process launch on a busy
+    # runner. Use the same quick-run threshold as the service and the quick box.
+    $root = Box 'nopython' 'env' @{
+        python = (Join-Path $tmp 'no-such\python.exe')
+        fastSeconds = 30
+    }
     $h = StartHost $root
-    $ended = $h.P.WaitForExit(30000)
-    Yes 'no python where host.json says: three tries, each saying so, then it stops' ($ended -and (Count (Log $root) '\[run\] could not start ') -eq 3 -and (Log $root) -match 'three times running, the last time with exit code -1')
+    $ended = $h.P.WaitForExit(60000)
+    $log = Log $root
+    $attempts = Count $log '\[run\] could not start '
+    $gaveUp = $log -match '\[run\] the bot stopped within 30 seconds three times running, the last time with exit code -1\.'
+    $passed = $ended -and $h.P.ExitCode -eq 0 -and $attempts -eq 3 -and $gaveUp
+    Yes "no python where host.json says: three tries then it stops ($attempts attempts, stopped: $ended, gave up: $gaveUp)" $passed
+    if (-not $passed) { SayRuns $log }
+    if (-not $ended) { $null = StopHost $h }
     $root = Box 'nohostjson' 'env'
     Remove-Item -LiteralPath (Join-Path $root 'service\host.json')
     $h = StartHost $root

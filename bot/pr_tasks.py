@@ -149,6 +149,9 @@ FINDINGS = ('Dev Findings', 'Main Findings')
 # The engine pin's branch: its body carries the fork's pull requests, whose
 # changes are the fork's, and engine-pin.yml writes it.
 PIN_HEAD = 'engine-pin/'
+# Earlier pull requests already have task copy in circulation. Require the
+# fields on newly filed work while allowing that existing queue to drain.
+TEST_FILTERS_FIRST_PR = 8551
 # Every issue a "Refs" line names (#8144): Refs alone does not say whether the
 # pull request finishes the issue, so each open one it names says which of
 # three it is, a test task block or one of the two lines below
@@ -397,7 +400,7 @@ def _bot():
                                  TASK_BODY_ROOM=TASK_BODY_ROOM)
 
 
-def problems(body, read_issue=None, bot=None):
+def problems(body, read_issue=None, bot=None, require_filters=False):
     """[(block, [rule broken, ...]), ...] for every block in body, and a list
        of what was not checked. read_issue(n) returns the issue's JSON as
        GitHub gives it, or None when there is no such issue; None skips the
@@ -416,7 +419,7 @@ def problems(body, read_issue=None, bot=None):
             issue_stub, [{'body': comment_of(b)}], bot.TASK_MARK)[0]
         channel = 'dev' if b['kind'] == 'Dev' else 'main'
         rules = list(bot.post_problems(channel, b['title'], text, server=server,
-                                       fix_in_main=None))
+                                       fix_in_main=None, require_filters=require_filters))
         key = (b['issue'], b['kind'])
         if key in seen:
             rules.append('Duplicates: this pull request has another %s test task for '
@@ -669,7 +672,10 @@ def main(argv):
         closing = closing_report(body, repo, token, '', _event_title(number))
     else:
         closing = closing_report(body, repo, token, pr_number, title)
-    code = _report(body, github_reader(repo, token) if token and repo else None, verified_head)
+    task_pr_number = number or pr_number
+    require_filters = task_pr_number.isdecimal() and int(task_pr_number) >= TEST_FILTERS_FIRST_PR
+    code = _report(body, github_reader(repo, token) if token and repo else None,
+                   verified_head, require_filters=require_filters)
     return 1 if (closing or code) else 0
 
 
@@ -751,10 +757,10 @@ def closing_report(body, repo, token, number, title=None):
     return len(found)
 
 
-def _report(body, reader, verified_head):
+def _report(body, reader, verified_head, require_filters=False):
     """The test task, known issue and Refs rules; the exit code they give."""
     try:
-        results, skipped = problems(body, reader)
+        results, skipped = problems(body, reader, require_filters=require_filters)
         known, kskipped = known_problems(body, reader, head_ref=verified_head)
         named_refs, rskipped = refs_problems(body, reader, head_ref=verified_head)
     except (urllib.error.URLError, OSError, ValueError) as e:
