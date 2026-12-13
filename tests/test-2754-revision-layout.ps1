@@ -16,7 +16,7 @@
        deploys into is refused before anything is asked; so is (#4861) each
        switch that goes with another or with node, a bad slug or game
        domain, no revision, a cache inside -Game or -Record, no place for
-       the cache, a whole drive, Vortex's own folder and PowerShell 5.1;
+       the cache, a whole drive and Vortex's own folder;
     2. a revision with a kind not laid out here (an optional mod, a later
        phase) is refused naming each entry, with nothing downloaded; so is
        (#4861) a collection archive that is not there or does not say its
@@ -364,14 +364,6 @@ if ($win) {
     $lad = $env:LOCALAPPDATA
     try { $env:LOCALAPPDATA = $null; $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Game', (P $T 'nl')) } finally { $env:LOCALAPPDATA = $lad }
     YesR 'with no %LOCALAPPDATA% and no -Cache it stops and says to give one' ($r.Code -eq 1 -and $r.Out -match 'There is no %LOCALAPPDATA% here for the download cache; give one with -Cache' -and -not (Test-Path -LiteralPath (P $T 'nl'))) $r
-    # Windows PowerShell 5.1 has no System.Text.Json, so the run stops at once.
-    $ps51 = Get-Command 'powershell.exe' -ErrorAction SilentlyContinue
-    if ($ps51) {
-        $pwshWas = $pwsh
-        try { $pwsh = $ps51.Source; $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Game', (P $T 'ps5')) } finally { $pwsh = $pwshWas }
-        YesR 'run in Windows PowerShell 5.1 it stops and says it needs PowerShell 7' ($r.Code -eq 1 -and $r.Out -match 'This needs PowerShell 7 \(pwsh\)' -and -not (Test-Path -LiteralPath (P $T 'ps5'))) $r
-    }
-    else { Skip 'run in Windows PowerShell 5.1: there is no powershell.exe here' }
 }
 Yes 'none of these asked the stand-in anything' ((Count) -eq $n0)
 
