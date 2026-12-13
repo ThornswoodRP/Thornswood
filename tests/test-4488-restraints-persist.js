@@ -402,7 +402,8 @@ try {
     assert.equal(w.moves.length, 0);
   });
   function releaseRequest(w, extra) {
-    const done = Object.fromEntries(['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'merchants'].map(k => [k, w.now]));
+    // Every part but this one done, from the one list server-log.js holds (test-2758 holds it to the gamemode's).
+    const done = Object.fromEntries(require('../scripts/vps/Server-Log.js').RELEASE_PARTS.filter(k => k !== 'restraints').map(k => [k, w.now]));
     fs.writeFileSync(path.join(w.dir, 'deleted-characters.json'), JSON.stringify({ profiles: [], actors: [], done, ...extra }));
   }
   test('ordinary actor reset keeps profile controls, while person deletion clears only its target', () => {

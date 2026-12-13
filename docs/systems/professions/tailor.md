@@ -45,8 +45,9 @@ Like the Wall, a blow that kills outright is not softened, because
 the engine applies it before anything can be given back.
 
 The mark is the start of the garment's name, so a garment keeps it in
-a trade and at any condition. A piece named that at the enchanting
-table is not woven. A drop loses it for now: the engine places a
+a trade, at any condition and through enchanting. A name typed at the
+enchanting table is not a mark: the server names what is worn as it
+named it, never as typed, so a piece named that there is not woven. A drop loses it for now: the engine places a
 dropped piece without its name (#1719), and the garment comes back
 without its mark until that is fixed in the fork.
 
