@@ -58,6 +58,11 @@
   the summary is always printed. The cure for that line is another share in
   nightly.yml, not a longer budget.
 
+  WHAT WAS RUNNING (#8485). A harness's output is printed when it ends, so
+  each one also says when it starts: "started <name>, on a <n> s clock". A
+  step that is stopped part way then still names, in what it printed, every
+  harness that started and never reached its "---" line.
+
   SIDE BY SIDE WHEN ASKED (#3114). -Throttle N runs up to N harnesses at
   once, each still a process of its own with its output in files of its own
   and printed the moment it ends, so no pipe is shared and nothing one leaves
@@ -437,12 +442,18 @@ function Undo-GitSetting($was) {
 # Start-Process joins -ArgumentList with spaces and quotes nothing, so a path
 # is quoted here. $p.Handle is read at once because without it ExitCode comes
 # back empty once the process is gone.
+# Off Windows, Start-Process -RedirectStandardInput does not hand the harness
+# the file: it starts it on a pipe and then writes the file into that pipe,
+# a newline even for an empty file, so a harness that has already ended
+# makes the write, and Start-Process, fail with "Broken pipe" (#8275). There
+# sh opens the three files as the harness's input, output and errors and
+# execs the harness in its own place, so the process started is the harness.
 function Start-One($t) {
     $file = $t.Name -replace '[\\/]', '_'
     $o = Join-Path $OutDir ($file + '.out'); $e = Join-Path $OutDir ($file + '.err')
     $mark = [Guid]::NewGuid().ToString('N')
-    if ($t.File.Extension -eq '.js') { $exe = 'node'; $argList = @('"' + $t.File.FullName + '"') }
-    else { $exe = 'pwsh'; $argList = @('-NoProfile', '-File', ('"' + $t.File.FullName + '"')) }
+    if ($t.File.Extension -eq '.js') { $exe = 'node'; $plain = @($t.File.FullName) }
+    else { $exe = 'pwsh'; $plain = @('-NoProfile', '-File', $t.File.FullName) }
     if (-not $onWindows) { $env:THORNSWOOD_NIGHTLY_RUN = $mark }
     # Git's auto maintenance off for the harness and all it starts (#3835).
     # A commit, fetch, merge or pull starts `git maintenance run --auto`
@@ -456,8 +467,17 @@ function Start-One($t) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $before = [DateTime]::UtcNow
     try {
-        $p = Start-Process -FilePath $exe -ArgumentList $argList -NoNewWindow -PassThru -WorkingDirectory $Root `
-               -RedirectStandardInput $nothing -RedirectStandardOutput $o -RedirectStandardError $e
+        if ($onWindows) {
+            $argList = @($plain | ForEach-Object { if ($_ -eq $t.File.FullName) { '"' + $_ + '"' } else { $_ } })
+            $p = Start-Process -FilePath $exe -ArgumentList $argList -NoNewWindow -PassThru -WorkingDirectory $Root `
+                   -RedirectStandardInput $nothing -RedirectStandardOutput $o -RedirectStandardError $e
+        } else {
+            $psi = [Diagnostics.ProcessStartInfo]::new('/bin/sh')
+            foreach ($a in @('-c', 'i=$1; o=$2; e=$3; shift 3; exec "$@" <"$i" >"$o" 2>"$e"', 'sh', $nothing, $o, $e, $exe) + $plain) { $psi.ArgumentList.Add($a) }
+            $psi.UseShellExecute = $false
+            $psi.WorkingDirectory = $Root
+            $p = [Diagnostics.Process]::Start($psi)
+        }
     } finally {
         Remove-Item Env:\THORNSWOOD_NIGHTLY_RUN -ErrorAction SilentlyContinue
         Undo-GitSetting $gitWas
@@ -485,6 +505,7 @@ function Start-One($t) {
     $began = $before
     if ($onWindows) { $began = $p.StartTime.ToUniversalTime() }
     Write-StartLog ([ordered]@{ name = $t.Name; pid = $p.Id; start = $began.ToString('o') })
+    Write-Host ("started {0}, on a {1} s clock" -f $t.Name, $t.Clock)
     [pscustomobject]@{ T = $t; P = $p; Job = $job; Mark = $mark; Sw = $sw; Out = $o; Err = $e; Ended = $p.WaitForExitAsync() }
 }
 

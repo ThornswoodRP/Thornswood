@@ -448,7 +448,7 @@ if ($List) {
 
 # ------------------------------------------------------------- the name ----
 if ($Name -notmatch '^[a-z0-9][a-z0-9-]{0,31}$') { Die 'The name is one word, lower case letters, digits and hyphens, the way the bridge logs it: djinn, one, cloud. Nothing was changed.' }
-if ($MakeKey -and -not $NoticesOnly -and $Name -ne 'cloud') { Say "  -MakeKey makes a key here, for the cloud environment; it is named $Name." 'Yellow' }
+if ($MakeKey -and -not $NoticesOnly -and -not $Deploy -and $Name -ne 'cloud') { Say "  -MakeKey makes a key here, for the cloud environment; it is named $Name." 'Yellow' }
 
 $node = Get-Command node -ErrorAction SilentlyContinue
 if (($ThisMachine -or $MakeKey) -and -not $node) { Die 'node is not on PATH, and the bridge client is node. Nothing was changed.' }

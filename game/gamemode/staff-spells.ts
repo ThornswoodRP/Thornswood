@@ -839,7 +839,6 @@ function thornswoodBooks(env) {
     if (!hit.pid) { return hit.why || 'Nobody here by that name.'; }
     if (Number(hit.pid) === Number(pid)) { return 'That is you.'; }
     if (memberOf(taken.book, hit.pid)) { return 'They are already in it.'; }
-    pending[hit.pid] = { bookId: taken.book.id, from: Number(pid), at: now() };
     // The P prompt says which book it is, "the business The Bee" (#1591).
     var about = 'the ' + taken.book.kind + ' ' + taken.book.name;
     var asked = '';
@@ -848,7 +847,8 @@ function thornswoodBooks(env) {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (soc && soc.offer && hit.actorId) { asked = soc.offer('book', actorId, hit.actorId, about) || ''; }
     }
-    if (asked) { delete pending[hit.pid]; return asked; }
+    if (asked) { return asked; }
+    pending[hit.pid] = { bookId: taken.book.id, from: Number(pid), at: now() };
     refresh();
     return 'You asked ' + (hit.name || 'them') + '. They have 45 seconds.';
   }
@@ -1059,8 +1059,17 @@ function thornswoodBooks(env) {
     var who = memberByName(book, pipes(rest).join(' '), true);
     if (!who.member) { return who.why; }
     if (Number(who.member.pid) === Number(book.owner)) { return 'They already own it.'; }
+    // One business to a Discord account, as founding holds it (#4889): a
+    // hand-on to an account that already owns another business is refused.
+    // Another character on the owner's own account still owns just this one.
+    var toAccount = rolesOf(who.member.pid).account;
+    var already = book.kind === 'business' ? ownsKind(toAccount, 'business') : null;
+    if (already && already !== book) {
+      return who.member.name + '\'s Discord account already has a business, ' + already.name +
+             ', and an account has one. It stays with its owner.';
+    }
     book.owner = Number(who.member.pid);
-    book.account = rolesOf(book.owner).account;
+    book.account = toAccount;
     save();
     refresh();
     return who.member.name + ' owns ' + book.name + ' now.';

@@ -21,7 +21,7 @@ yes('every craft row in fires.json is marked craft in FIRE_BASES (' + want.lengt
 yes('the forge Whiterun uses (CraftingBlackSmithForgeWR) is one of them', marked.indexOf('skyrim.esm:' + 0xbf9e1) >= 0);
 
 // 2. The catch reads the nearest non-station fire, not the nearest fire.
-yes('the catch check reads fireFlame', /if \(fireFlame >= 0 && fireFlame <= FIRE_INSIDE\)/.test(FRONT));
+yes('the catch check reads fireFlame, freshly measured', /if \(fireDue && fireFlame >= 0 && fireFlame <= FIRE_INSIDE\)/.test(FRONT));
 yes('and not the warmth distance', !/if \(fire >= 0 && fire <= FIRE_INSIDE\)/.test(FRONT));
 
 // 3. Run fireNearest itself.
