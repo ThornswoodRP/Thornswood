@@ -277,6 +277,11 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Count the silent catches in the launcher, the scripts, the site, voice and the bot
   - Lint (warnings only)
 
+  On a merge queue build every job, this one too, first checks that the queue
+  still holds its group ("The merge queue still holds this group"), and stops
+  when the queue has let the group go, so a dropped group's build stops holding
+  runners (#8906).
+
   The independent job "Bot harnesses" runs every top-level `bot/tests/test-*.py`
   on every pull request and merge-queue build, using the same bounded runner
   as nightly (`scripts/dev/Run-BotHarnesses.ps1`, #5958). Its failure, skip or
