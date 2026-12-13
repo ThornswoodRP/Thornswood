@@ -172,7 +172,8 @@ function standingWith(open, roleIds) {
   yes('home: no mode marker left in either', !/<!-- \/?(?:alpha|open) -->/.test(home.off + home.on));
   yes('the site serves home.html through the switch',
       /let html = forMode\(fs\.readFileSync\(path\.join\(PUBLIC, 'home\.html'\), 'utf8'\), cfg\.open\);/.test(src));
-  yes('and every written page', /return forMode\(fs\.readFileSync\(file, 'utf8'\), cfg\.open\);/.test(src));
+  // The world page carries the lore timeline (#8112), so the file is read into md first.
+  yes('and every written page', /md = fs\.readFileSync\(file, 'utf8'\);[\s\S]{0,200}return forMode\(md, cfg\.open\);/.test(src));
   // Their script moved out of home.html into home.js in #1479 (no inline
   // script under the content security policy), and the Downloads page into
   // the site in #4330 (site/lib/downloads.js).

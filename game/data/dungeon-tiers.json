@@ -1,0 +1,615 @@
+{
+  "issue": 8100,
+  "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy. waysIn is every door from outside a place with copies into its rooms: the door, the room it opens into, and where it puts you there (pos, and rot in radians), as that door's teleport in the masters has it; the build stops when the masters say otherwise. A higher tier is entered at the same spot in its copy of that room (#8101).",
+  "copyIds": {
+    "first": "200000",
+    "step": "4000"
+  },
+  "places": [
+    {
+      "name": "Redbelly Mine",
+      "hold": "the Rift",
+      "location": "1382e:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "1382e:Skyrim.esm"
+      ],
+      "waysIn": {
+        "60c5f:Skyrim.esm": {
+          "room": "1382e:Skyrim.esm",
+          "pos": [
+            1521.3955078125,
+            -340.5740966796875,
+            217.80494689941406
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.5707963705062866
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "200000",
+          "cells": {
+            "1382e:Skyrim.esm": "200000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Pinewatch",
+      "hold": "Falkreath",
+      "location": "1928a:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "1522f:Skyrim.esm",
+        "1f359:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e65:Skyrim.esm": {
+          "room": "1522f:Skyrim.esm",
+          "pos": [
+            -1542.009521484375,
+            -445.98187255859375,
+            624.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            -1.570786952972412
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "204000",
+          "cells": {
+            "1522f:Skyrim.esm": "204000:Thornswood-Content.esp",
+            "1f359:Skyrim.esm": "204001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Folgunthur",
+      "hold": "Hjaalmarch",
+      "location": "19179:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "15280:Skyrim.esm",
+        "ab531:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15dc9:Skyrim.esm": {
+          "room": "15280:Skyrim.esm",
+          "pos": [
+            10830.5986328125,
+            5827.40185546875,
+            1296.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.7853981852531433
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "208000",
+          "cells": {
+            "15280:Skyrim.esm": "208000:Thornswood-Content.esp",
+            "ab531:Skyrim.esm": "208001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Chillwind Depths",
+      "hold": "Hjaalmarch",
+      "location": "19154:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "3e908:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15d7d:Skyrim.esm": {
+          "room": "3e908:Skyrim.esm",
+          "pos": [
+            2216.749267578125,
+            4959.0771484375,
+            6305.5869140625
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.9499927759170532
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "20c000",
+          "cells": {
+            "3e908:Skyrim.esm": "20c000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Harmugstahl",
+      "hold": "the Reach",
+      "location": "19194:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "5f536:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15e01:Skyrim.esm": {
+          "room": "5f536:Skyrim.esm",
+          "pos": [
+            3022.411865234375,
+            3143.60986328125,
+            50.54911804199219
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -3.1415927410125732
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "210000",
+          "cells": {
+            "5f536:Skyrim.esm": "210000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Serpent's Bluff Redoubt",
+      "hold": "Whiterun",
+      "location": "192c4:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "151fa:Skyrim.esm"
+      ],
+      "waysIn": {
+        "54b68:Skyrim.esm": {
+          "room": "151fa:Skyrim.esm",
+          "pos": [
+            944.0,
+            1408.0,
+            477.987548828125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.408996820449829
+          ]
+        },
+        "5ce60:Skyrim.esm": {
+          "room": "151fa:Skyrim.esm",
+          "pos": [
+            1976.0,
+            -1536.0,
+            832.0
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.5707963705062866
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "214000",
+          "cells": {
+            "151fa:Skyrim.esm": "214000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Haemar's Shame",
+      "hold": "Falkreath",
+      "location": "1918f:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "216bb:Skyrim.esm",
+        "15268:Skyrim.esm"
+      ],
+      "waysIn": {
+        "52537:Skyrim.esm": {
+          "room": "15268:Skyrim.esm",
+          "pos": [
+            4833.59375,
+            1912.4342041015625,
+            -197.6555633544922
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -1.5291998386383057
+          ]
+        },
+        "5253e:Skyrim.esm": {
+          "room": "216bb:Skyrim.esm",
+          "pos": [
+            1635.6455078125,
+            -5952.63623046875,
+            7167.77001953125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            -0.10000025480985641
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "218000",
+          "cells": {
+            "216bb:Skyrim.esm": "218000:Thornswood-Content.esp",
+            "15268:Skyrim.esm": "218001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Geirmund's Hall",
+      "hold": "the Rift",
+      "location": "19188:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "a5a71:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15de7:Skyrim.esm": {
+          "room": "a5a71:Skyrim.esm",
+          "pos": [
+            -559.4869384765625,
+            -368.5782165527344,
+            469.62225341796875
+          ],
+          "rot": [
+            -2.3841860183893004e-06,
+            8.742288315488622e-08,
+            1.4305115882962127e-06
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "21c000",
+          "cells": {
+            "a5a71:Skyrim.esm": "21c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "220000",
+          "cells": {
+            "a5a71:Skyrim.esm": "220000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Kilkreath Ruins",
+      "hold": "Haafingar",
+      "location": "19260:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "4624f:Skyrim.esm",
+        "27d1c:Skyrim.esm"
+      ],
+      "waysIn": {
+        "465a1:Skyrim.esm": {
+          "room": "4624f:Skyrim.esm",
+          "pos": [
+            1311.9696044921875,
+            -2848.054443359375,
+            896.0
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "224000",
+          "cells": {
+            "4624f:Skyrim.esm": "224000:Thornswood-Content.esp",
+            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "228000",
+          "cells": {
+            "4624f:Skyrim.esm": "228000:Thornswood-Content.esp",
+            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Bleak Falls Barrow",
+      "hold": "Falkreath",
+      "location": "18ee9:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "371dd:Skyrim.esm",
+        "371de:Skyrim.esm"
+      ],
+      "waysIn": {
+        "15da5:Skyrim.esm": {
+          "room": "371de:Skyrim.esm",
+          "pos": [
+            -7329.4384765625,
+            978.8897705078125,
+            573.1339111328125
+          ],
+          "rot": [
+            0.0,
+            -0.0,
+            1.5707985162734985
+          ]
+        },
+        "2893f:Skyrim.esm": {
+          "room": "371dd:Skyrim.esm",
+          "pos": [
+            -13484.37890625,
+            -469.65704345703125,
+            1688.04541015625
+          ],
+          "rot": [
+            0.0,
+            0.0,
+            1.5707980394363403
+          ]
+        }
+      },
+      "copies": {
+        "2": {
+          "first": "22c000",
+          "cells": {
+            "371dd:Skyrim.esm": "22c000:Thornswood-Content.esp",
+            "371de:Skyrim.esm": "22c001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "230000",
+          "cells": {
+            "371dd:Skyrim.esm": "230000:Thornswood-Content.esp",
+            "371de:Skyrim.esm": "230001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "234000",
+          "cells": {
+            "371dd:Skyrim.esm": "234000:Thornswood-Content.esp",
+            "371de:Skyrim.esm": "234001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Labyrinthian",
+      "hold": "Hjaalmarch",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "83559:Skyrim.esm",
+        "91872:Skyrim.esm",
+        "f2cab:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Ysgramor's Tomb",
+      "hold": "Winterhold",
+      "location": "19265:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15254:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Snow Veil Sanctum",
+      "hold": "Winterhold",
+      "location": "192af:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15208:Skyrim.esm",
+        "25e24:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Raldbthar",
+      "hold": "the Pale",
+      "location": "90576:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15257:Skyrim.esm",
+        "78124:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Mzinchaleft",
+      "hold": "Hjaalmarch",
+      "location": "19280:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1523d:Skyrim.esm",
+        "be46a:Skyrim.esm",
+        "58663:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dead Men's Respite",
+      "hold": "Hjaalmarch",
+      "location": "19161:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1529d:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dimhollow Crypt",
+      "hold": "the Pale",
+      "location": "4ee8:Dawnguard.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "eb8:Dawnguard.esm",
+        "eb7:Dawnguard.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Nightcaller Temple",
+      "hold": "the Pale",
+      "location": "192b9:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "9aa4a:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Volkihar Ruins",
+      "hold": "Haafingar",
+      "location": "285a:Dawnguard.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "285a:Dawnguard.esm"
+      ],
+      "factions": [
+        "Volkihar Clan",
+        "Dawnguard"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Dustman's Cairn",
+      "hold": "the Reach",
+      "location": "19173:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1528c:Skyrim.esm",
+        "2a03a:Skyrim.esm"
+      ],
+      "factions": [
+        "Companions",
+        "Silver Hand"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Morvunskar",
+      "hold": "Eastmarch",
+      "location": "1927d:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15239:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Hob's Fall Cave",
+      "hold": "Winterhold",
+      "location": "19198:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "1525f:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Korvanjund",
+      "hold": "the Pale",
+      "location": "19261:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "152a1:Skyrim.esm",
+        "2954c:Skyrim.esm",
+        "2954d:Skyrim.esm"
+      ],
+      "copies": {}
+    }
+  ]
+}
