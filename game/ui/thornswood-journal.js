@@ -701,6 +701,11 @@
                (when ? ', ' + esc(when) : '') + '</div>';
       }
       out += '<b>Prices</b>';
+      if (book.frozen) {
+        out += '<div class="none">Frozen: the owner\'s Discord account no longer holds Business Owner. ' +
+               'Its prices cannot be set or submitted, and its lists in the holds\' boxes do not count ' +
+               'until the role is back.</div>';
+      }
       if (book.submitted && book.submitted.length) {
         out += '<div class="none">Submitted to ' + esc(book.submitted.join(', ')) + '.</div>';
       }

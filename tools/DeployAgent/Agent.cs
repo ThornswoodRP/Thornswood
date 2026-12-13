@@ -640,7 +640,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                         // wholly in, load order and all, before it is said.
                         if (outc.State == "success" && after.Count > 0)
                         {
-                            steps.AddRange(await new StepRunner(Path.Combine(cfg.Home, "state"), Gate!, StepWait).Run(env, after, $"deployment-{d.Id}", Redacted(Logf), ct));
+                            steps.AddRange(await new StepRunner(Path.Combine(cfg.Home, "state"), Gate!, StepWait).Run(env, after, $"deployment-{d.Id}", d.Sha, Redacted(Logf), ct));
                             var (lead, tail) = StepRunner.Summary(steps);
                             outc = outc with { Summary = lead + outc.Summary + tail };
                         }

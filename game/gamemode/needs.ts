@@ -658,16 +658,30 @@
       ordinary until the drug effect lands. FOOD_GROUPS (game/data/
       food-groups.json) says which record is in which group, by record, never
       by name. Burnt is a quality level a cook can come out at, not a group.
+
+      ONLY A PROPERLY COOKED MEAL RESTORES HEALTH AND STAMINA (#8082).
+      Patrick, 5 December 2026: basic food and a burnt meal still count as
+      food, but they restore neither; a dish a Cook makes at the pot or the
+      oven, plain or fine, does (bought or found, it is the same record, so
+      it does too). restore is the share of each bar a meal puts
+      back the moment it goes down (0.1 is a tenth of the bar), given by the
+      server, so a fine dish (a record of its own, which carries none of the
+      plain dish's magic) restores what its plain dish does. A feast restores
+      twice as much, as its help is twice as strong. Raw food, ingredients,
+      prepared food (bread, cheese, sweets) and the drugs have no restore,
+      and the Burnt Meal is not a group, so it never reaches this row. The
+      dish's own vanilla magic stays taken away (FOOD_GROUPS.strip), so the
+      restore here is the only one, and a potion still does the real healing.
     */
     foodGroup: {
       raw: { food: 8, sick: 'raw' },
-      cooked: { food: 25 },
-      soup: { food: 25, drink: 10 },
+      cooked: { food: 25, restore: { health: 0.1, stamina: 0.1 } },
+      soup: { food: 25, drink: 10, restore: { health: 0.1, stamina: 0.1 } },
       ingredient: { food: 15 },
       prepared: { food: 15 },
       drugs: { food: 15, drug: true },
       // A festival dish (#3152) is food.md's feast: 40.
-      feast: { food: 40 }
+      feast: { food: 40, restore: { health: 0.2, stamina: 0.2 } }
     },
     /*
       A COOKED MEAL'S HELP (#2682). Patrick, 18 October 2026: a cooked meal
@@ -2061,7 +2075,7 @@
         }
       }
     }
-    return groupIndex[baseId] || '';
+    return groupIndex[quality().ordinaryDishOf[baseId] || baseId] || '';
   }
 
   // One key of FOOD_GROUPS, or null.
@@ -2132,7 +2146,8 @@
         if (id) { seasonIndex[id] = help; }
       }
     }
-    if (baseId && seasonIndex[baseId]) { return seasonIndex[baseId]; }
+    var dish = quality().ordinaryDishOf[baseId] || baseId;
+    if (dish && seasonIndex[dish]) { return seasonIndex[dish]; }
     if (group === 'feast') { return feastHelpOf(baseId); }
     var plain = (s && s.plain && typeof s.plain === 'object') ? s.plain : {};
     var byGroup = Object.prototype.hasOwnProperty.call(plain, group) ? plain[group] : '';
@@ -2156,7 +2171,7 @@
         if (id) { feastIndex[id] = f[d]; }
       }
     }
-    var plainId = quality().plainOf[baseId] || baseId;
+    var plainId = plainDishOf(baseId) || baseId;
     return feastIndex[plainId] || '';
   }
 
@@ -2166,17 +2181,15 @@
   }
 
   /*
-    THE QUALITY RECORDS (#2906), out of FOOD_GROUPS.quality: the burnt meal,
-    and each dish's fine record by the plain dish it is a fine one of. A fine
-    record is in its plain dish's group in FOOD_GROUPS.items, so it is worth
-    what the dish is and its own magic goes the same way; only its help lasts
-    longer. Built once, by id.
+    Quality records pair every ordinary and fine Cook output with its base
+    dish. Both retain the dish's food group and may restore health and
+    stamina. A fine dish's meal help lasts longer. Built once, by id.
   */
   var qualityIndex = null;
 
   function quality() {
     if (!qualityIndex) {
-      qualityIndex = { burnt: 0, fineOf: {}, plainOf: {} };
+      qualityIndex = { burnt: 0, fineOf: {}, fineDishOf: {}, cookedOf: {}, ordinaryDishOf: {} };
       var q = foodGroupsKey('quality');
       if (q) {
         try { qualityIndex.burnt = q.burnt ? (idOf(q.burnt) || 0) : 0; } catch (e) { qualityIndex.burnt = 0; }
@@ -2185,7 +2198,17 @@
           if (!Object.prototype.hasOwnProperty.call(fine, d)) { continue; }
           var plain = 0, made = 0;
           try { plain = idOf(d); made = idOf(fine[d]); } catch (e) { plain = 0; made = 0; }
-          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.plainOf[made] = plain; }
+          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.fineDishOf[made] = plain; }
+        }
+        var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+        for (var dish in cooked) {
+          if (!Object.prototype.hasOwnProperty.call(cooked, dish)) { continue; }
+          var original = 0, cookedId = 0;
+          try { original = idOf(dish); cookedId = idOf(cooked[dish].toString(16) + ':Thornswood-Content.esp'); } catch (e) { original = 0; cookedId = 0; }
+          if (original && cookedId && original !== cookedId) {
+            qualityIndex.cookedOf[original] = cookedId;
+            qualityIndex.ordinaryDishOf[cookedId] = original;
+          }
         }
       }
     }
@@ -2211,7 +2234,12 @@
   /** The fine record of a plain dish, or 0 when the dish has none. */
   function fineOf(baseId) { return quality().fineOf[baseId] || 0; }
   /** True for a fine dish. */
-  function isFine(baseId) { return !!quality().plainOf[baseId]; }
+  function isFine(baseId) { return !!quality().fineDishOf[baseId]; }
+
+  function plainDishOf(baseId) {
+    var q = quality();
+    return q.ordinaryDishOf[baseId] || q.fineDishOf[baseId] || 0;
+  }
 
   /*
     WHAT A COOK OF THIS DISH COMES OUT AS (#2906): the id the craft gives, by
@@ -2226,7 +2254,7 @@
     var odds = NEEDS.cookQuality.odds[rank] || NEEDS.cookQuality.odds.novice;
     if (roll < odds.burnt) { return { baseId: burnt, quality: 'burnt' }; }
     if (roll < odds.burnt + odds.fine) { return { baseId: fine, quality: 'fine' }; }
-    return { baseId: plainId, quality: 'plain' };
+    return { baseId: quality().cookedOf[plainId] || plainId, quality: 'plain' };
   }
 
   /*
@@ -2313,6 +2341,15 @@
     return foodKind(baseId) === 'potion';
   }
 
+  function consumeAnimation(baseId) {
+    var kind = foodKind(baseId);
+    if (kind === 'poison') { return ''; }
+    if (isPotion(baseId)) { return 'IdleDrinkPotion'; }
+    if (isWaterItem(baseId) || kind === 'drink' || kind === 'ale' ||
+        foodGroup(baseId) === 'tea') { return 'idleDrinkingStandingStart'; }
+    return kind === 'food' ? 'idleEatingStandingStart' : '';
+  }
+
   function potionScale(actorId, baseId) {
     if (!isPotion(baseId)) { return 1; }
     var now = Date.now();
@@ -2335,6 +2372,40 @@
   function effectScale(actorId, baseId) {
     if (stripped(baseId)) { return 0; }
     return potionScale(actorId, baseId);
+  }
+
+  /*
+    A PROPERLY COOKED MEAL PUTS BACK SOME HEALTH AND STAMINA (#8082): the
+    row's restore, a share of each bar, added to what the bars read now and
+    never past full. Magicka is left as it is. Nobody who is dead or down is
+    touched: a meal does not stand anybody up, a healing potion does (the
+    injury block's swallowed). Answers whether a bar moved.
+  */
+  function mealRestored(actorId, restore) {
+    var hurt = g.__thornswoodHurt;
+    try {
+      if (hurt && hurt.read) {
+        var wounds = hurt.read(actorId);
+        if (wounds && wounds.down) { return false; }
+      }
+      if (mp.get(actorId, 'isDead') === true) { return false; }
+    } catch (e) { nlog('a meal\'s restore could not read the body:', e); return false; }
+    var now = null;
+    try { now = mp.get(actorId, 'percentages'); } catch (e) { now = null; }
+    var bars = ['health', 'magicka', 'stamina'];
+    if (!now || bars.some(function (k) { return typeof now[k] !== 'number' || !isFinite(now[k]); })) {
+      nlog('a meal\'s restore found no bars to read for ' + actorId.toString(16));
+      return false;
+    }
+    var next = {
+      health: Math.min(1, now.health + Math.max(0, Number(restore.health) || 0)),
+      magicka: now.magicka,
+      stamina: Math.min(1, now.stamina + Math.max(0, Number(restore.stamina) || 0))
+    };
+    if (next.health === now.health && next.stamina === now.stamina) { return false; }
+    try { mp.set(actorId, 'percentages', next); }
+    catch (e) { nlog('a meal\'s restore could not be written for ' + actorId.toString(16) + ':', e); return false; }
+    return true;
   }
 
   function consumed(actorId, baseId) {
@@ -2394,6 +2465,8 @@
       // A cooked meal's help (#2682), only for a meal that went down: not
       // inside the 8 seconds, and not on a full stomach, where it sits badly.
       if (ate1.taken && !ate1.full) {
+        // And a properly cooked meal's restore (#8082), on the same terms.
+        if (row.restore && plainDishOf(baseId)) { mealRestored(actorId, row.restore); }
         if (group === 'cooked' || group === 'soup' || group === 'feast') {
           var college = g.__thornswoodCollege;
           if (college && college.cookedMeal) { college.cookedMeal(actorId); }
@@ -2609,16 +2682,18 @@
 
     A woven garment is one whose name starts with NEEDS.wear.woven.mark, which
     the craft writes on it (wovenOutput, beside mp.onCraft). One worn is enough
-    and two do not ignore 8. A piece with an enchantment on it is not one: the
-    enchanting table lets anybody name a piece, and the engine only enchants a
-    plain one, which a woven garment is not.
+    and two do not ignore 8. A name typed at the enchanting table never makes
+    one: the engine names what is worn as the pack names it, never as the game
+    reported it (Equipment::TakeNamesFromPack, #4707), and only the server
+    writes the mark. So an enchanted woven garment, which keeps its name
+    through enchanting (#4608), is still woven.
   */
   function wovenWorn(actorId) {
     var mark = NEEDS.wear.woven.mark;
     var entries = wornEntries(actorId);
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
-      if (!e || !e.worn || e.enchantmentId) { continue; }
+      if (!e || !e.worn) { continue; }
       if (typeof e.name === 'string' && e.name.indexOf(mark) === 0) { return true; }
     }
     return false;
@@ -2859,7 +2934,11 @@
   */
   function effects(actorId, n) {
     var out = {};
-    if (ignoresNeeds(actorId)) { return out; }
+    if (ignoresNeeds(actorId)) {
+      var tools = g.__thornswoodStaffTools;
+      var speed = tools && tools.speedBonus ? tools.speedBonus(actorId) : 0;
+      return speed ? { speedMult: speed } : out;
+    }
     if (!n) { return out; }
     function add(cost) {
       for (var av in cost) {
@@ -3085,6 +3164,8 @@
   */
   function whereNow(actorId) {
     try {
+      var at = mp.get(actorId, 'locationalData');
+      if (at && Array.isArray(at.pos)) return { cell: String(at.cellOrWorldDesc || ''), pos: at.pos };
       return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
     } catch (e) { return { cell: '', pos: null }; }
   }
@@ -3191,12 +3272,9 @@
            lz >= b[2] - NEEDS.tent.feet / t.scale && lz <= b[5];
   }
 
-  function tentHere(actorId) {
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return false; }
+  function tentHere(actorId, at) {
+    at = at || whereNow(actorId);
+    var where = at.cell, pos = at.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return false; }
     var list = tentSquaresOf(where)[Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE)] || [];
     for (var i = 0; i < list.length; i++) {
@@ -3205,12 +3283,9 @@
     return false;
   }
 
-  function fireSquareKey(actorId) {
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return ''; }
+  function fireSquareKey(actorId, at) {
+    at = at || whereNow(actorId);
+    var where = at.cell, pos = at.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return ''; }
     return where + '|' + Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE);
   }
@@ -3347,7 +3422,7 @@
     kind = placeIn(kind, hasRoof);
     var high = heightHere(at);
     var away = fireHere(actorId, at).away;
-    var tent = tentHere(actorId);
+    var tent = tentHere(actorId, at);
     try {
       var Ssn = g.__thornswoodSeason;
       if (Ssn && Ssn.skyAdjust) {
@@ -4229,14 +4304,10 @@
     second ago and now (NEEDS.activity). Keeps movedOf's place and still
     clock; the band itself is moved by fireTick, after it settles.
   */
-  function movedBand(actorId, n) {
+  function movedBand(actorId, n, at) {
     var A = NEEDS.activity, now = Date.now();
     var working = !!(n && n.worked && (now - n.worked) < NEEDS.workFor);
-    var pos = null, cell = '';
-    try {
-      pos = mp.get(actorId, 'pos');
-      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
-    } catch (e) { return working ? 'work' : ''; }
+    var pos = at.pos, cell = at.cell;
     var m = movedOf[actorId];
     if (!Array.isArray(pos) || !isFinite(pos[0])) { return working ? 'work' : (m ? m.band : ''); }
     if (!m || m.cell !== cell) {
@@ -4264,20 +4335,21 @@
       try {
         var before = read(who);
         if (!before) { continue; }
-        var moved = fireMoved(before.fire, fireHere(who).away);
+        var at = whereNow(who);
+        var moved = fireMoved(before.fire, fireHere(who, at).away);
         // Into another square or cell: the HUD needs the fires around it.
-        var square = fireSquareKey(who) !== fireSquareOf[who];
+        var square = fireSquareKey(who, at) !== fireSquareOf[who];
         // Moving, working or standing still: settled in the old band first.
-        var band = movedBand(who, before);
+        var band = movedBand(who, before, at);
         var banded = band !== activityBand(who, before);
         // Into a tent or out of one (NEEDS.tent).
-        var tent = tentHere(who);
+        var tent = tentHere(who, at);
         var tented = tent !== !!before.tent;
         if (!moved && !square && !banded && !tented) { continue; }
         var n = settle(who);
         if (banded) { movedOf[who].band = band; }
         if (tented) { moveTo(who, n, n.place, n.sky, tent); }
-        if (measureFire(who, n)) { boilSay(who, n); }
+        if (measureFire(who, n, at)) { boilSay(who, n); }
         else if (square || banded || tented) { write(who, n); }
       } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
     }
@@ -4994,6 +5066,7 @@
   g.__thornswoodNeeds = {
     NEEDS: NEEDS, COST: COST, TEMP_COST: TEMP_COST, CRAFT_REST: CRAFT_REST,
     bandOf: bandOf, tempBand: tempBand, consumed: consumed, kindOf: foodKind, groupOf: foodGroup,
+    consumeAnimation: consumeAnimation,
     // A swallow the engine saw, from mp.onEatItem (#3136).
     eaten: eaten,
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
@@ -5006,7 +5079,7 @@
     // magic is taken away (#2682), else the potion window's scale.
     effectScale: effectScale, stripped: stripped, mealHelpOf: mealHelpOf,
     // How a cook comes out, and the records it can come out as (#2906).
-    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, burntMeal: burntMeal,
+    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, plainDishOf: plainDishOf, burntMeal: burntMeal,
     settle: settle, view: view, effects: effects,
     // Stage a needs snapshot; saving and delivery remain the caller's job.
     project: projectNeeds,
@@ -5028,7 +5101,7 @@
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
-    ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged,
+    ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords
   };
