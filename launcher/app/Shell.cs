@@ -697,7 +697,9 @@ namespace Thornswood
                 termsChecking = true;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    bool ok = true;
+                    // Accepted only on Recheck's own true. A throw is no
+                    // answer, so Play stays held and says so (TermsFailed).
+                    bool ok = false, answered = false;
                     try
                     {
                         ok = Acceptance.Recheck(Paths.ProfileDir, delegate(bool[] which, string[] days)
@@ -706,6 +708,7 @@ namespace Thornswood
                             Dispatcher.UIThread.Invoke((Action)delegate { ticked = Acceptance.Ask(which, days, win); });
                             return ticked;
                         });
+                        answered = true;
                         if (!ok)
                         {
                             try { Dispatcher.UIThread.Invoke((Action)Quit); }
@@ -713,7 +716,11 @@ namespace Thornswood
                         }
                     }
                     catch (Exception ex) { Swallow.Note("Shell.Run, terms recheck", ex); }
-                    finally { if (ok) Dispatcher.UIThread.Post(TermsChecked); }
+                    finally
+                    {
+                        if (ok) Dispatcher.UIThread.Post(TermsChecked);
+                        else if (!answered) Dispatcher.UIThread.Post(TermsFailed);
+                    }
                 });
             }
             win.Show();

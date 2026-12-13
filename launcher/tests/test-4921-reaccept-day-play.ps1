@@ -61,8 +61,17 @@ $queueAt = $run.IndexOf('ThreadPool.QueueUserWorkItem', [Math]::Max(0, $setAt))
 $showAt = $run.IndexOf('win.Show();')
 Yes '2 the hold is set before the recheck is started, and before the window shows' ($setAt -gt 0 -and $queueAt -gt $setAt -and $showAt -gt $setAt)
 Yes '2 it is let go only with the recheck''s answer, and not after a decline' (
-    $run -match 'finally \{ if \(ok\) Dispatcher\.UIThread\.Post\(TermsChecked\); \}' -and
+    $run -match 'if \(ok\) Dispatcher\.UIThread\.Post\(TermsChecked\);' -and
     $run -match 'ok = Acceptance\.Recheck\(' -and $run -match 'if \(!ok\)\s*\{\s*try \{ Dispatcher\.UIThread\.Invoke\(\(Action\)Quit\); \}')
+$runCode = [regex]::Replace($run, '(?m)//.*$', '')
+Yes '2 a recheck that throws is no answer: ok starts false, so the finally does not let Play go' (
+    $runCode -match 'bool ok = false, answered = false;' -and $runCode -notmatch 'bool ok = true;')
+Yes '2 answered is set only once Recheck has returned' ($runCode -match '(?s)ok = Acceptance\.Recheck\(.*?\}\);\s*answered = true;')
+Yes '2 the throw is told to the window, which keeps the hold' ($runCode -match 'else if \(!answered\) Dispatcher\.UIThread\.Post\(TermsFailed\);')
+$failed = Body $terms 'static void TermsFailed()'
+Yes '2 TermsFailed keeps Play held, says why in the log, and draws Play' (
+    $failed -match 'termsCheckFailed = true;\s*Log\(TermsHeldLine\);\s*DrawStatus\(\);' -and $failed -notmatch 'termsChecking = false')
+Yes '2 after a failure the held line says Play stays off, not that it comes back' ($terms -match '(?s)TermsHeldLine => termsCheckFailed\s*\?\s*"The launcher could not finish checking[^"]*Play stays off')
 $checked = Body $terms 'static void TermsChecked()'
 Yes '2 TermsChecked clears the hold and draws Play again' ($checked -match 'termsChecking = false;\s*DrawStatus\(\);')
 $termsCode = [regex]::Replace($terms, '(?m)//.*$', '')
