@@ -225,9 +225,10 @@ function doorIds(row, srv) {
 /*
   The ids one server's list has forgotten (#4670). Never let in and never
   minted again, but each is a character that still stands in that server's
-  world with what it was handed, so the game reads them to pay the starting
-  purse once per account: forgetting a character and making the next one
-  does not pay it again.
+  world with what it was handed, so the game counts them for the starting
+  purse, paid to as many of an account's characters as it has slots
+  (#8982): forgetting a character and making the next one does not pay it
+  again.
 */
 function retiredIds(row, srv) {
   const r = (row && typeof row === 'object') ? row : {};

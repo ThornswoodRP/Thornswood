@@ -3031,9 +3031,11 @@ async function handle(req, res) {
       if (st.front) {
         for (const n of profiles) if (!seenFront.has(n)) { seenFront.add(n); out.frontProfiles.push(n); }
       }
-      // retired: the characters this server's list forgot, which the game
-      // reads for the starting purse paid once per account (#4670).
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv) });
+      // retired: the characters this server's list forgot, and slots: how
+      // many characters the account may have, which the game reads for the
+      // starting purse, paid to as many of the account's characters as it has
+      // slots, forgotten ones counted (#4670, #8982).
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st) });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through
