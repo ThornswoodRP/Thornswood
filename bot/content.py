@@ -685,6 +685,7 @@ CHANGES = {
         ('2026-11-29', 'Step 4 now says, for anyone without Vortex yet, where to download it, to log it in to the same Nexus Mods account, and to press Add to Vortex on the collection\'s page.', 'a7522651c84d'),
         ('2026-12-04', 'Your first character starts in 4E 205. The guide explains how to write a backstory after the Civil War and the Dragon Crisis.', '7afbcd127d78'),
         ('2026-12-12', 'Crash Fix Compendium joins the collection to repair a crash when an NPC detects you or starts combat, bringing it to 120 files from 112 mods.', '6c88a0654654'),
+        ('2026-12-13', 'Crash Logger\'s old symbol file, which Nexus has archived, leaves the collection on the way to Crash Logger\'s newest version, bringing it to 119 files from 112 mods.', '6e140838ca84'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),

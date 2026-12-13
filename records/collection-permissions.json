@@ -2064,11 +2064,6 @@
           "fileId": 792670,
           "name": "CrashLogger",
           "version": "1.25.0"
-        },
-        {
-          "fileId": 794129,
-          "name": "Crash Logger SSE AE VR - PDB support - Skyrim PDBs",
-          "version": "2026.08.23"
         }
       ],
       "plugins": [],
