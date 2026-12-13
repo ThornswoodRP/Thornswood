@@ -266,6 +266,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the killmove idle reader
   - Check the armour material reader
   - Check the cell flag reader
+  - Check the hunt drop reader
   - Check the model node reader
   - Run the voice service's /health harness
   - Check NPC population policy
