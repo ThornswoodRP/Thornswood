@@ -1115,6 +1115,12 @@ foreach ($scan in @(1,23,36)) {
   yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
   const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
   yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space the character is in/.test(away.st[0].note));
+  const turn = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', stay: true, up: 215 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
+  yes('face ref with stay turns to it where the character stands and does not move it',
+      !!turn.st[0] && turn.st[0].ok && turn.at.x === 0 && turn.at.y === 0 && turn.at.z === 0 && /turned to a9d96 "Gate", 2236 units off/.test(turn.st[0].note));
+  yes('  heading to it and looking at "up" above its spot', !!turn.at.angle && Math.round(turn.at.angle[2]) === 27 && Math.round(turn.at.angle[0] * 10) === -51 && turn.at.angle[1] === 0);
+  const turnAway = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', stay: true }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
+  yes('  and fails, saying so, for a reference in another world space', !!turnAway.st[0] && turnAway.st[0].ok === false && /not in the world space/.test(turnAway.st[0].note));
   const bad = run([{ do: 'face', what: 'ref', ref: 'gate' }, { do: 'end' }], {});
   yes('a ref face without <id>:<plugin> fails and says so', !!bad.st[0] && bad.st[0].ok === false && /names its reference as <id>:<plugin>/.test(bad.st[0].note));
 
@@ -1169,7 +1175,11 @@ foreach ($scan in @(1,23,36)) {
   yes('helgen-gate.json reads both gates and the leaves of both gate models, twice, and never moves or walks the character',
       reads.length === 2 && reads.every(function (r) { return r.refs.indexOf('a9d96:Skyrim.esm') >= 0 && r.refs.indexOf('aa79f:Skyrim.esm') >= 0 &&
         ['DoorLeft', 'DoorRight', 'DoorLeft01', 'DoorRight01'].every(function (n) { return r.nodes.indexOf(n) >= 0; }); }) &&
-      !list.some(function (x) { return x.do === 'face' || (x.do === 'key' && Number(x.code) === 17); }));
+      !list.some(function (x) { return (x.do === 'face' && x.stay !== true) || (x.do === 'key' && Number(x.code) === 17); }));
+  const turns = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'face'; });
+  yes('  and turns to each gate where it stands, with a shot of each after the turn',
+      turns.length === 2 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
+      turns.every(function (o) { return o.x.what === 'ref' && o.x.stay === true && list.slice(o.k + 1, o.k + 3).some(function (y) { return y.do === 'shot'; }); }));
 }
 {
   let list = [];
