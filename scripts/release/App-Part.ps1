@@ -17,7 +17,9 @@
 
     site     server.js, lib\*, public\*, data\site\*   (C:\Thornswood-Docs)
              What Deploy-Docs.ps1 sends as the app, and the public pages
-             (-Site), which nobody edits in the browser. The documents, the
+             (-Site), which nobody edits in the browser. The privacy page
+             and public\page-versions.json go with the day its wording
+             reached main put in (#8195). The documents, the
              boards and everything the site writes are the site's own and
              never ride a Release.
     discord  bot.py, _pyguard.py, trust.py, card.py, the bot's modules
@@ -72,11 +74,14 @@ $Fixed = [DateTimeOffset]::new(2026, 11, 1, 0, 0, 0, [TimeSpan]::Zero)
 function Stop-Part([string]$why) {
   [Console]::Error.WriteLine("App-Part.ps1 -Part ${Part}: $why")
   if ($Out -and (Test-Path -LiteralPath $Out)) { Remove-Item -LiteralPath $Out -Force -ErrorAction SilentlyContinue }
+  if ($script:stamped) { Remove-Item -LiteralPath $script:stamped -Recurse -Force -ErrorAction SilentlyContinue }
   exit 1
 }
 
-# The entries, as path in the zip => file in the repository.
+# The entries, as path in the zip => file in the repository, or for the
+# privacy page and its rows, in the folder they are stamped into ($stamped).
 $entries = [ordered]@{}
+$stamped = ''
 function Add-One([string]$rel, [string]$src) {
   $full = Join-Path $RepoDir $src
   if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { Stop-Part "there is no $src in the repository" }
@@ -99,6 +104,15 @@ switch ($Part) {
     Add-Tree 'site/lib' 'lib'
     Add-Tree 'site/public' 'public'
     Add-Tree 'site/data/site' 'data/site'
+    # The privacy page in the tree says no day (#8195): the day its wording
+    # reached main is only known once it has landed, so it is put in here,
+    # from the history the release checks out, with the rows an installer's
+    # hash is read back by (scripts/dev/Check-PrivacyDay.js).
+    $stamped = Join-Path ([IO.Path]::GetTempPath()) ('ts-privacy-' + [Guid]::NewGuid().ToString('N'))
+    $said = & node (Join-Path $PSScriptRoot '../dev/Check-PrivacyDay.js') --repo $RepoDir --out $stamped 2>&1
+    if ($LASTEXITCODE -ne 0) { Stop-Part ("the privacy page's day could not be put in: " + (($said | ForEach-Object { "$_" }) -join ' ')) }
+    $entries['data/site/privacy.md'] = Join-Path $stamped 'privacy.md'
+    $entries['public/page-versions.json'] = Join-Path $stamped 'page-versions.json'
   }
   'discord' {
     # bot.py and the modules it imports (#5357), the list Install-Bot.ps1 sends.
@@ -162,6 +176,7 @@ try {
 } catch {
   Stop-Part ("the zip could not be written: " + $_.Exception.Message)
 }
+if ($stamped) { Remove-Item -LiteralPath $stamped -Recurse -Force -ErrorAction SilentlyContinue }
 
 $sum = (Get-FileHash -LiteralPath $outFull -Algorithm SHA256).Hash.ToLowerInvariant()
 Write-Host ("{0}: {1} ({2} entries, sha256 {3})" -f $Part, $outFull, $names.Count, $sum)
