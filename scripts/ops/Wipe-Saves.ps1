@@ -264,7 +264,9 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
 # $Moves, so a fresh start has nothing of anybody's in them: the new release
 # list marks them done and only 'merchants', the ledger a wipe keeps, waits.
 # Not 'saves': mod-settings.json stays (Release-List.ps1 marks it done for a
-# list that names no profile, the only thing that part acts on).
+# list that names no profile, the only thing that part acts on). Nor
+# 'social' (#7835): it keeps no register file, its records are on the
+# characters in 'world', and on the fresh world it runs and finds nothing.
 $WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books')
 # Both lists go across as literals. A single quote inside either would end the
 # string early on the far side, so it is doubled first.

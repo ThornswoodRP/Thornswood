@@ -49,10 +49,15 @@ $pass = 0; $fail = 0
 function Check([string]$What, [bool]$Ok) {
     if ($Ok) { $script:pass++; Write-Host "PASS  $What" } else { $script:fail++; Write-Host "FAIL  $What" }
 }
+# git in Dir, its output whole, so a single line is the list's first entry
+# and not its first letter. A git step that fails stops the harness there
+# with a FAIL naming the step, its folder, how it ended and what git said
+# (#8700): the scratch tree after a failed clone or checkout is not this
+# commit, and every check after it would be about something else.
 function TGit([string]$Dir, [string[]]$Words) {
     $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { $o = @(& git -C $Dir @Words 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $was }
-    # Whole, so a single line is the list's first entry and not its first letter.
+    try { $o = @(& git -C $Dir @Words 2>&1 | ForEach-Object { "$_" }); $c = $LASTEXITCODE } finally { $ErrorActionPreference = $was }
+    if ($c -ne 0) { throw ('git ' + ($Words -join ' ') + ' in ' + $Dir + ' ended ' + $c + ': ' + (($o | Where-Object { $_ }) -join ' / ')) }
     return , $o
 }
 function Sha([byte[]]$B) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
@@ -64,6 +69,11 @@ function Run([string[]]$Words) {
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-5191-take-' + [Guid]::NewGuid().ToString('n').Substring(0, 10))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
+    # A git step that fails says so where it happens (#8700).
+    $why = ''
+    try { TGit $tmp @('rev-parse', '--verify', '--quiet', 'no-such-revision-8700') | Out-Null } catch { $why = $_.Exception.Message }
+    Check '0 a git step that fails stops with the step, its folder and how it ended' ($why -like "git rev-parse --verify --quiet no-such-revision-8700 in $tmp ended *")
+
     # A copy of this checkout's commit, with a working tree to write over.
     $repo = Join-Path $tmp 'repo'
     TGit $tmp @('clone', '--quiet', '--shared', '--no-checkout', $root, $repo) | Out-Null
@@ -367,6 +377,7 @@ try {
     Check '5 one release at a time on the release job, not the whole workflow, so a run a Deployment''s status starts holds no merge back (#6008)' (
         $wf -notmatch '(?m)^concurrency:' -and $job -match '(?s)concurrency:\s+group: merge-release\s+cancel-in-progress: false')
 }
+catch { $fail++; Write-Host "FAIL  stopped: $($_.Exception.Message)" }
 finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 
 Write-Host ''

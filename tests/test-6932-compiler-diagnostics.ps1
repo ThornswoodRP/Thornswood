@@ -27,6 +27,19 @@ $project = [xml][IO.File]::ReadAllText($args[1])
 $bin = $args[[Array]::IndexOf($args, '-o') + 1]
 $sourceFile = Join-Path (Split-Path -Parent $args[1]) 'source0.cs'
 $source = if (Test-Path -LiteralPath $sourceFile) { [IO.File]::ReadAllText($sourceFile) } else { '' }
+if ($source -eq 'reject-nuget') {
+    $path = Join-Path $env:NUGET_PACKAGES 'example.package/1.2.3/1mpyh5zi.cpo'
+    $line = "NuGet.targets(198,5): error : The process cannot access the file '$path' because it is being used by another process."
+    if ($OnWindows) {
+        $denied = $false
+        try { [IO.File]::OpenRead($path).Dispose() }
+        catch [IO.IOException] { if (($_.Exception.GetBaseException().HResult -band 0xffff) -ne 32) { throw }; $denied = $true }
+        if (-not $denied) { throw 'The planted handle did not cause a sharing violation.' }
+    }
+    Write-Output $line
+    $global:LASTEXITCODE = 9
+    return
+}
 if ($source -eq 'reject-private-source') {
     Write-Output 'compiler stdout refusal'
     Write-Error 'compiler stderr refusal' -ErrorAction Continue
@@ -70,6 +83,57 @@ $global:LASTEXITCODE = 0
     if ($rejectMarkers.Count -eq 2 -and $markers.Count -eq 2) {
         Yes 'different version options and sources have different invocation keys' ($rejectMarkers[0].key -ne $markers[0].key -and $rejectMarkers[0].options.GenerateAssemblyInfo -eq 'SDK default')
     }
+    $savedPackages = $env:NUGET_PACKAGES
+    try {
+        $env:NUGET_PACKAGES = Join-Path $area 'nuget'
+        $package = Join-Path $env:NUGET_PACKAGES 'example.package/1.2.3'
+        [void][IO.Directory]::CreateDirectory($package)
+        $locked = Join-Path $package '1mpyh5zi.cpo'
+        [IO.File]::WriteAllText($locked, 'isolated fixture')
+        $sample = "NuGet.targets(198,5): error : The process cannot access the file '$locked' because it is being used by another process."
+        $matcher = Get-Command Get-LauncherNuGetSharingPath -ErrorAction Ignore
+        Yes 'NuGet sharing diagnostic recognizes only an extraction file under the job package root' (
+            $null -ne $matcher -and (Get-LauncherNuGetSharingPath $sample $env:NUGET_PACKAGES) -eq $locked -and
+            -not (Get-LauncherNuGetSharingPath $sample (Join-Path $area 'other')) -and
+            -not (Get-LauncherNuGetSharingPath ($sample.Replace('being used by another process', 'missing')) $env:NUGET_PACKAGES))
+        $holder = $null
+        try {
+            if ($OnWindows) {
+                $holderScript = Join-Path $area 'hold.ps1'
+                [IO.File]::WriteAllText($holderScript, @'
+param([string]$Path)
+$ErrorActionPreference = 'Stop'
+$held = [IO.File]::Open($Path, 'Open', 'ReadWrite', 'None')
+try {
+    [Console]::WriteLine('held')
+    [Console]::Out.Flush()
+    [void][Console]::ReadLine()
+} finally { $held.Dispose() }
+'@)
+                $start = [Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'))
+                $start.UseShellExecute = $false
+                $start.RedirectStandardInput = $true
+                $start.RedirectStandardOutput = $true
+                foreach ($arg in '-NoProfile', '-NonInteractive', '-File', $holderScript, $locked) { $start.ArgumentList.Add($arg) }
+                $holder = [Diagnostics.Process]::Start($start)
+                if ($holder.StandardOutput.ReadLineAsync().WaitAsync([TimeSpan]::FromSeconds(15)).GetAwaiter().GetResult() -ne 'held') { throw 'The fixture did not open the package file.' }
+            }
+            $refusal = ''
+            $lockedBuild = @(& { try { Build-LauncherCode -Source 'reject-nuget' } catch { $script:refusal = $_.Exception.Message } } 6>&1)
+            Yes 'NuGet sharing refusal preserves the original SDK error' ($refusal.Contains($sample) -and $refusal.Contains('SDK refused'))
+            if ($OnWindows) {
+                $holderLog = @($lockedBuild | Where-Object { $_.ToString() -like 'LAUNCHER_NUGET_HOLDER *' })
+                Yes 'the failure stream names the process holding the exclusive fixture handle' (
+                    $holderLog.Count -eq 1 -and $holderLog[0].ToString() -match "\bpid $($holder.Id)\b")
+            } else { Write-Host 'SKIP  the real file-holder query needs Windows' }
+        } finally {
+            if ($holder) {
+                $holder.StandardInput.Close()
+                if (-not $holder.WaitForExit(15000)) { $holder.Kill(); throw 'The fixture did not release its handle on input close.' }
+                $holder.Dispose()
+            }
+        }
+    } finally { $env:NUGET_PACKAGES = $savedPackages }
     $projectRecords = @(& { Build-LauncherProject } 6>&1)
     $projectMarkers = @($projectRecords | Where-Object { $_ -is [Management.Automation.InformationRecord] -and $_.ToString().StartsWith('LAUNCHER_BUILD ') } | ForEach-Object { $_.ToString().Substring(15) | ConvertFrom-Json })
     $projectValues = @($projectRecords | Where-Object { $_ -isnot [Management.Automation.InformationRecord] })
