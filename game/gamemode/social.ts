@@ -73,6 +73,7 @@
     nearEvery: 1500,
     // How long a friend request, a party invite or a trade offer stands.
     offerFor: 45000,
+    mostOffers: 8,
     // The most friends one character can hold. Not a rule anybody asked for,
     // it is a size limit on a property that has to be sent to a client.
     mostFriends: 120,
@@ -103,8 +104,9 @@
     name, profile id and journals: at twenty people that was about 1,270
     engine reads a second, an appearance parsed 547 times a second, all to
     learn the same twenty names. While a tick runs, tickMemo holds what was
-    read, so each fact is read once; outside a tick it is null and nothing is
-    held, so a command always reads fresh. tests\test-server-tick-cost.js.
+    read, so each fact is read once; outside a tick it is null, so a command
+    always reads fresh. Only the social record is kept past a pass (held,
+    below). tests\test-server-tick-cost.js.
   */
   var tickMemo = null;
 
@@ -114,8 +116,31 @@
     return (tickMemo[key] = get());
   }
 
+  /*
+    THE RECORD IS HELD WHILE ITS OWNER IS ON, issue #8152. The engine hands a
+    property back as a new copy on every read, journals and all, so reading
+    each person's record once a pass still cost 186 ms a pass with twenty
+    people and full journals, nearly all of it the copies. Nothing but write()
+    below sets this property on this server (no other file sets it, and the
+    harness holds that), so the record the last write() set, or the last read
+    found, is the record the engine holds. The tick reads it from here and
+    asks the engine only for somebody it has not read since they came on, or
+    whose write failed (a failed set may or may not have been applied). It is
+    let go when they are not online at a pass, and a command still reads
+    fresh, outside a tick, as #385 says.
+  */
+  var held = {};
+
   function read(actorId) {
-    return memo('s' + actorId, function () { return readNow(actorId); });
+    if (!tickMemo) { return readNow(actorId); }
+    return memo('s' + actorId, function () {
+      var pid = profileOf(actorId);
+      var h = held[actorId];
+      if (h && h.pid === pid) { return h.s; }
+      var s = readNow(actorId);
+      if (s) { held[actorId] = { pid: pid, s: s }; } else { delete held[actorId]; }
+      return s;
+    });
   }
 
   function readNow(actorId) {
@@ -142,11 +167,22 @@
   // How many writes each actor's record has had on this load, so two writes
   // inside one millisecond still mark it as changed (journalMark).
   var wrote = {};
+  // What is handed to write() is this person's record from then on: the
+  // tick reads it until the next write (held, #8152), so a caller does not
+  // change it after.
   function write(actorId, s) {
     s.at = Date.now();
     wrote[actorId] = (wrote[actorId] || 0) + 1;
-    try { mp.set(actorId, SOCIAL_PROPERTY, s); if (tickMemo) { tickMemo['s' + actorId] = s; } return true; }
-    catch (e) { return false; }
+    try {
+      mp.set(actorId, SOCIAL_PROPERTY, s);
+      if (tickMemo) { tickMemo['s' + actorId] = s; }
+      held[actorId] = { pid: profileOf(actorId), s: s };
+      return true;
+    } catch (e) {
+      if (tickMemo) { delete tickMemo['s' + actorId]; }
+      delete held[actorId];
+      return false;
+    }
   }
 
   function stateOf(actorId) {
@@ -291,7 +327,7 @@
     var hit = exact.length ? exact : part;
     if (hit.length === 1) { return { actorId: hit[0], why: '' }; }
     if (hit.length > 1) {
-      return { actorId: 0, why: 'More than one person here answers to that. Look at them and press the key instead.' };
+      return { actorId: 0, ambiguous: true, why: 'More than one person here answers to that. Look at them and press the key instead.' };
     }
     return { actorId: 0, why: 'Nobody here by that name.' };
   }
@@ -554,7 +590,7 @@
     In memory rather than on the character, because an offer that survived a
     restart would be a request from somebody who is not here any more.
   */
-  var offers = {};   // toProfileId -> { kind, from, fromName, at, about }
+  var offers = {};   // toProfileId -> requests, newest first
 
   // about: what a book invite is into, for the P prompt (#1591).
   function offer(kind, fromActor, toActor, about) {
@@ -562,19 +598,44 @@
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
-    // fromName is what the one asked is told: a friend request introduces
-    // the asker, and every other offer names them only if they already know
-    // them (#7476).
-    offers[toPid] = { kind: kind, from: fromPid,
+    // The books service stores one pending invite per recipient. Supersede it
+    // here too so an old prompt cannot answer on behalf of a different book.
+    var pending = standingOffers(toPid).filter(function (o) {
+      return o.kind !== kind || (kind !== 'book' && o.from !== fromPid);
+    });
+    if (pending.length >= SOCIAL.mostOffers) { return 'That person already has too many requests waiting.'; }
+    var id;
+    try { id = require('crypto').randomBytes(16).toString('hex'); }
+    catch (e) { slog('a social request ID could not be generated'); return 'Requests are unavailable right now.'; }
+    // A friend request introduces the asker. Other requests use the name the
+    // recipient already knows (#7476).
+    pending.unshift({ id: id, kind: kind, from: fromPid,
                       fromName: kind === 'friend' ? nameOfPerson(fromActor) : nameSeenBy(toActor, fromActor),
-                      at: Date.now(), about: about ? String(about) : '' };
+                      at: Date.now(), about: about ? String(about) : '' });
+    offers[toPid] = pending;
     return '';
   }
 
+  function standingOffers(toPid, now) {
+    var pending = offers[toPid];
+    if (!pending) { return []; }
+    if (now === undefined) { now = Date.now(); }
+    var live = pending.filter(function (o) { return now - o.at <= SOCIAL.offerFor; });
+    if (live.length) { offers[toPid] = live; }
+    else { delete offers[toPid]; }
+    return live;
+  }
+
   function standingOffer(toPid) {
-    var o = offers[toPid];
-    if (!o) { return null; }
-    if (Date.now() - o.at > SOCIAL.offerFor) { delete offers[toPid]; return null; }
+    return standingOffers(toPid)[0] || null;
+  }
+
+  function takeOffer(toPid, id) {
+    var pending = standingOffers(toPid);
+    var at = id ? pending.findIndex(function (o) { return o.id === id; }) : 0;
+    if (at < 0 || at >= pending.length) { return null; }
+    var o = pending.splice(at, 1)[0];
+    if (!pending.length) { delete offers[toPid]; }
     return o;
   }
 
@@ -629,16 +690,28 @@
     var s = stateOf(actorId);
     if (!s.friends[pid]) { return false; }
     delete s.friends[pid];
-    for (var i = 0; i < s.journals.length; i++) {
-      var book = s.journals[i];
-      if (book.shared) { delete book.shared[pid]; }
-      for (var p = 0; p < book.pages.length; p++) {
-        if (book.pages[p].shared) { delete book.pages[p].shared[pid]; }
-      }
-    }
+    endShares(s, function (k) { return String(k) === String(pid); });
     write(actorId, s);
     knownPass();
     return true;
+  }
+
+  // Ends each share of this record's journals, of a whole journal or of one
+  // page, with a profile that gone(pid) answers true for; answers how many.
+  function endShares(s, gone) {
+    var n = 0;
+    for (var i = 0; i < s.journals.length; i++) {
+      var book = s.journals[i];
+      var flags = [book.shared];
+      for (var p = 0; p < (book.pages || []).length; p++) { flags.push(book.pages[p].shared); }
+      for (var f = 0; f < flags.length; f++) {
+        if (!flags[f] || typeof flags[f] !== 'object') { continue; }
+        for (var k in flags[f]) {
+          if (Object.prototype.hasOwnProperty.call(flags[f], k) && gone(k)) { delete flags[f][k]; n++; }
+        }
+      }
+    }
+    return n;
   }
 
   function isFriend(actorId, pid) {
@@ -1165,7 +1238,6 @@
       if (JSON.stringify(s) === previous && (!digest || resultState.confirmedDigest !== digest)) status = 'uncertain';
     }
     if (!ok) {
-      if (tickMemo) delete tickMemo['s' + actorId];
       // The native setter may apply before RequestSave/publication throws.
       // Readback only classifies live state, never proves queued persistence.
       try { if (JSON.stringify(mp.get(actorId, SOCIAL_PROPERTY)) !== previous) status = 'uncertain'; }
@@ -1200,6 +1272,7 @@
     var current = readNow(actorId);
     if (!current) return;
     if (tickMemo) tickMemo['s' + actorId] = current;
+    held[actorId] = { pid: profileOf(actorId), s: current };
     push(actorId);
   }
 
@@ -1454,7 +1527,9 @@
       return a.name < b.name ? -1 : 1;
     });
 
-    var offerNow = standingOffer(mine);
+    var incomingOffers = standingOffers(mine).map(function (o) {
+      return { id: o.id, kind: o.kind, from: o.from, name: o.fromName, about: o.about || '' };
+    });
     return {
       me: mine,
       friends: friends,
@@ -1465,8 +1540,8 @@
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
       namesAll: !!s.namesAll,
-      offer: offerNow ? { kind: offerNow.kind, from: offerNow.from, name: offerNow.fromName,
-                          about: offerNow.about || '' } : null,
+      offer: incomingOffers[0] || null, // Older clients display the newest request.
+      offers: incomingOffers,
       // The hair dyes carried, for Dye hair under Near you (#2675).
       dyes: (function () {
         try {
@@ -1612,6 +1687,10 @@
     if (Array.isArray(saveOnline)) for (var savedActor in journalSaves) {
       if (saveOnline.indexOf(Number(savedActor)) < 0) delete journalSaves[savedActor];
     }
+    // Somebody not on at this pass is read fresh when they come back (#8152).
+    if (Array.isArray(saveOnline)) for (var heldActor in held) {
+      if (saveOnline.indexOf(Number(heldActor)) < 0) delete held[heldActor];
+    }
     for (var i = 0; i < all.length; i++) {
       try { push(all[i]); } catch (e) { }
     }
@@ -1619,7 +1698,7 @@
     var now = Date.now();
     for (var pid in offers) {
       if (!Object.prototype.hasOwnProperty.call(offers, pid)) { continue; }
-      if (now - offers[pid].at > SOCIAL.offerFor) { delete offers[pid]; }
+      standingOffers(pid, now);
     }
     // Anybody who logged out leaves their party.
     var herePids = {};
@@ -1668,6 +1747,54 @@
   } catch (e) { /* already made by a previous load */ }
 
   /*
+    A DELETED PERSON COMES OFF EVERYBODY'S LISTS (#7835). Friends, mutes,
+    hidden chat and hidden names are kept on each character's own record, by
+    the other person's profile id, and the friends list and the mutes keep
+    their name too (addFriend, toggleMute). A deletion takes the deleted
+    person's own characters away (the saves part, before the engine starts),
+    and that is all it took: every other character's record still held their
+    profile id and name, and a friend's P panel still showed it. So this block
+    asks for its part of the release (release-of-deleted-characters.ts) as it
+    loads, before the first tick reads a record: every character the world
+    holds is read, and each deleted profile comes off its friends, muted,
+    textOff and namesOff, and off every journal share with them, the same as
+    dropFriend does for one friend. The world's own forms are the characters
+    (0xff, the forms the server made), and all of them are loaded by the time
+    the gamemode is (the release block's #5036 note). A record whose write
+    does not take leaves the part waiting for the next start, where it runs
+    again and finds only what is left.
+  */
+  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff'];
+  function releaseDeleted(who) {
+    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, shares: 0 };
+    var forms = mp.getAllForms(0xff);
+    for (var i = 0; i < forms.length; i++) {
+      var id = forms[i];
+      if (!(profileOf(id) > 0)) { continue; }
+      var s = readNow(id);
+      if (!s) { continue; }
+      var took = 0;
+      for (var l = 0; l < SOCIAL_LISTS.length; l++) {
+        var list = s[SOCIAL_LISTS[l]];
+        for (var pid in list) {
+          if (Object.prototype.hasOwnProperty.call(list, pid) && who.profile(pid)) {
+            delete list[pid];
+            counts[SOCIAL_LISTS[l]]++;
+            took++;
+          }
+        }
+      }
+      var ended = endShares(s, who.profile);
+      counts.shares += ended;
+      if (!took && !ended) { continue; }
+      if (!write(id, s)) { return { saved: false }; }
+      counts.characters++;
+    }
+    return { saved: true, counts: counts };
+  }
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('social', releaseDeleted); }
+
+  /*
     Every name a stranger's game is told is Stranger, from before anybody
     joins (#7476). The engine holds it across a reload of this file.
   */
@@ -1689,7 +1816,7 @@
     STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
     knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
-    offer: offer, standingOffer: standingOffer, offers: offers,
+    offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
     toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,

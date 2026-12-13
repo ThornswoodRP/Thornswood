@@ -83,17 +83,17 @@
     ]
    },
    "start": {
-    "cell": "RiftenPlankside03",
+    "cell": "cell bcf1, outside Riften's main gate",
     "desc": "3c:Skyrim.esm",
     "pos": [
-     166478.2,
-     -95072.9,
-     10735.1
+     172220,
+     -100514,
+     11136
     ],
     "rot": [
      0,
      0,
-     89.2
+     180
     ]
    }
   },
