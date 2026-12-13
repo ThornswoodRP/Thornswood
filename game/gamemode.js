@@ -20245,11 +20245,39 @@ log('gamemode loaded:',
     one place the forced weather is let go, and the next place it is forced
     again is a different climate, which is meant to look different.
   */
+  /*
+    EVERY SKY CHANGE IS A LINE IN THE SERVER LOG (#8984). On 13 Dec 2026 a
+    tester saw the weather change "like 5 times in the span of a few
+    seconds" near Windstad Manor, and nothing could say why: the client's
+    log kept on the box began three minutes later, and the server wrote
+    nothing when it forced a new sky on somebody. Now each change says who,
+    the climate and sky it was and is, and where they stood, by the cell and
+    the point the climate was read from, so the next report of a jumping
+    sky is read off the log instead of guessed at.
+  */
+  function skyLine(actorId, was, key) {
+    var cell = '';
+    var pos = null;
+    try {
+      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { cell = ''; }
+    var at = (pos && typeof pos.length === 'number')
+      ? Math.round(pos[0]) + ',' + Math.round(pos[1]) + ',' + Math.round(pos[2]) : 'unknown';
+    function said(k) {
+      var bar = k.indexOf('|');
+      return k.slice(0, bar) + ' (' + (k.slice(bar + 1) || 'no sky forced') + ')';
+    }
+    slog('sky for 0x' + Number(actorId).toString(16) + ': ' + (was ? said(was) : 'none') +
+         ' -> ' + said(key) + ' in ' + (cell || 'unknown') + ' at ' + at);
+  }
+
   function pushSky(actorId, desc, climate) {
     desc = String(desc || '');
     climate = String(climate || '');
     var key = climate + '|' + desc;
     if (pushed[actorId] === key) { return; }
+    var was = pushed[actorId];
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
     try { mp.set(actorId, SKY_PROPERTY, { desc: desc, climate: climate, at: Date.now() }); }
@@ -20259,6 +20287,7 @@ log('gamemode loaded:',
       return;
     }
     pushed[actorId] = key;
+    skyLine(actorId, was, key);
   }
 
   /*
