@@ -9,10 +9,10 @@
   WHY THIS EXISTS. On 13 Dec 2026 a tester's Play page said "no reply" on
   Main and Dev and the game never got in, while Patrick and another tester
   joined both. The tester's launcher.log showed this PC's own name lookups
-  failing at times ("No such host is known" for play.thornswood.net, and in
+  failing at times ("No such host is known" for the game server's name, and in
   the same bouts for GitHub, Discord and Google), and the game's own log on
   the box showed its server info read timing out and its connection to
-  play.thornswood.net:7777 failing. The launcher's ping looked the name up
+  the game port failing. The launcher's ping looked the name up
   and connected in one step on one two second wait, so a failed lookup read
   as a server that was down, and nothing in the log said which. Testers then
   changed things in Vortex until it worked.
@@ -27,7 +27,8 @@
        one server while the other answered, or that everything answers;
     4. the key the ping writes a line on changes with the step, not with the
        times, so the log gets one line per change and not one per ping;
-    5. Shell.StartPing and ShellPlay.EnsureServer go through ServerReach, the
+    5. Shell.StartPing and SkyMp.Up (which ShellPlay.EnsureServer asks off
+       the window's thread) go through ServerReach, the
        ping's own one step lookup and connect is gone, and ServerReach looks
        a name up only through Windows and never asks twice.
 
@@ -61,7 +62,10 @@ Yes 'the ping''s own one step lookup and connect (TcpMs) is gone' ($shell -notma
 Yes 'the ping writes what it found to launcher.log through SayReach' ($ping -match 'SayReach\(ServerReach\.Key\(look, asked\), ServerReach\.Said\(look, asked\)\)')
 Yes 'the Play page word for a miss comes from ServerReach.Short' ($ping -match 'string missed = ServerReach\.Short\(look\)' -and $ping -notmatch '[?:]\s*"no reply"')
 $ensure = [regex]::Match($play, '(?s)static async Task<bool> EnsureServer\(\).*?\n        \}\n').Value
-Yes 'ShellPlay.EnsureServer asks through ServerReach, off the window''s thread' ($ensure -match '(?s)await OffThread\(delegate\s*\{\s*look = ServerReach\.Lookup\(cfg\.ServerAddress' -and $ensure -notmatch 'SkyMp\.Up\(')
+$skymp = Get-Content -Raw -LiteralPath (Join-Path $app 'SkyMp.cs')
+$upOut = [regex]::Match($skymp, '(?s)public static bool Up\(Config cfg, out ServerReach\.Look look\).*?\n        \}\n').Value
+Yes 'SkyMp.Up looks the name up through ServerReach and asks the port at the address it gave' ($upOut -match 'ServerReach\.Lookup\(cfg\.ServerAddress' -and $upOut -match 'ServerReach\.Connect\(look, ResourcePortFor\(cfg\)' -and $skymp -notmatch 'BeginConnect')
+Yes 'ShellPlay.EnsureServer asks SkyMp.Up off the window''s thread, keeping what the lookup gave' ($ensure -match 'await OffThread\(delegate \{ up = SkyMp\.Up\(cfg, out look\); \}\);' -and $ensure -notmatch 'SkyMp\.Up\(cfg\)\)')
 Yes 'ShellPlay.EnsureServer says which step failed before starting anyway' ($ensure -match 'ServerReach\.Said\(look' -and $ensure -match 'This PC could not look up the server''s name\.')
 Yes 'ServerReach looks names up only through Windows (Dns.GetHostAddressesAsync), once' (([regex]::Matches($reach, 'Dns\.')).Count -eq 1 -and $reach -match 'Dns\.GetHostAddressesAsync\(look\.Host\)')
 Yes 'ServerReach has no loop that asks again' ($reach -notmatch '\bwhile\s*\(' -and $reach -notmatch '\bfor\s*\(\s*int')

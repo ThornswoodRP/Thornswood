@@ -14,10 +14,10 @@ namespace Thornswood
     /// on Main and Dev and the game never got in, while Patrick and another
     /// tester joined both. Their launcher.log from 15 Nov to 13 Dec shows the
     /// PC's own name lookups failing at times: "No such host is known" for
-    /// play.thornswood.net (19 and 27 Nov), and in the same bouts for
+    /// the game server's name (19 and 27 Nov), and in the same bouts for
     /// api.github.com, cdn.discordapp.com and stun.l.google.com, none of them
     /// ours. Every read of the game server here, and the game's own
-    /// connection, goes to play.thornswood.net by name, so a lookup that fails
+    /// connection, goes there by that name (Config.ServerAddress), so a lookup that fails
     /// stops all of it, while thornswood.net, another name the launcher
     /// already holds a connection to, keeps answering. The ping looked the
     /// name up and connected in one step with one two second wait, so a
@@ -65,25 +65,24 @@ namespace Thornswood
             }
             var sw = Stopwatch.StartNew();
             Task<IPAddress[]> ask = null;
-            try
+            try { ask = Dns.GetHostAddressesAsync(look.Host); }
+            catch (Exception ex) { look.Why = Failure.Why("ServerReach.Lookup", ex, look.Host); }
+            if (ask != null)
             {
-                ask = Dns.GetHostAddressesAsync(look.Host);
-                if (ask.Wait(waitMs)) look.Addresses = ask.Result ?? new IPAddress[0];
-                else look.Why = "this PC's name lookup (DNS) gave no answer in " + Seconds(waitMs);
-            }
-            catch (AggregateException ex)
-            {
-                look.Why = Words(ex.InnerException ?? ex);
-            }
-            catch (Exception ex)
-            {
-                look.Why = Words(ex);
+                // Waits for the lookup or the time, whichever is first, and
+                // reads how the lookup ended without throwing it.
+                Task.WhenAny(ask, Task.Delay(waitMs)).Wait();
+                if (ask.Status == TaskStatus.RanToCompletion) look.Addresses = ask.Result ?? new IPAddress[0];
+                else if (ask.IsFaulted) look.Why = Words(ask.Exception.InnerException ?? ask.Exception);
+                else
+                {
+                    look.Why = "this PC's name lookup (DNS) gave no answer in " + Seconds(waitMs);
+                    // It ends on its own later; how it ended is read then, so a
+                    // failure is not raised unobserved.
+                    ask.ContinueWith(t => Swallow.Note("ServerReach.Lookup, after its wait", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
+                }
             }
             look.Ms = sw.ElapsedMilliseconds;
-            // A lookup still running when the wait ran out ends on its own;
-            // its failure is read here so it is not raised unobserved.
-            if (ask != null && !ask.IsCompleted)
-                ask.ContinueWith(t => { var seen = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
             if (look.Addresses.Length == 0 && look.Why.Length == 0)
                 look.Why = "this PC's name lookup (DNS) gave no address for it";
             return look;
@@ -105,12 +104,13 @@ namespace Thornswood
                 using (var s = new Socket(SocketType.Stream, ProtocolType.Tcp))
                 {
                     Task connect = s.ConnectAsync(look.Addresses, port);
-                    bool done = false;
-                    try { done = connect.Wait(waitMs) && s.Connected; }
-                    catch (AggregateException) { done = false; }
+                    Task.WhenAny(connect, Task.Delay(waitMs)).Wait();
+                    if (connect.Status == TaskStatus.RanToCompletion && s.Connected) return sw.ElapsedMilliseconds;
+                    // A refused or unreachable port is the answer here, not a
+                    // fault of this code: it is the -1 the caller says in words.
                     if (!connect.IsCompleted)
                         connect.ContinueWith(t => { var seen = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
-                    if (done) return sw.ElapsedMilliseconds;
+                    else if (connect.IsFaulted) { var seen = connect.Exception; }
                 }
             }
             catch (Exception ex) { Swallow.Note("ServerReach.Connect", ex); }
@@ -203,9 +203,8 @@ namespace Thornswood
                     case SocketError.NoRecovery:
                         return "this PC's name lookup (DNS) failed";
                 }
-                return "this PC's name lookup (DNS) failed: " + se.Message;
             }
-            return "this PC's name lookup failed: " + ex.Message;
+            return "this PC's name lookup (DNS) failed: " + Failure.Why("ServerReach.Lookup", ex);
         }
 
         static string Seconds(int ms)

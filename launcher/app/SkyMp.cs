@@ -73,19 +73,21 @@ namespace Thornswood
         /// <summary>True when something is answering on the resources port.</summary>
         public static bool Up(Config cfg)
         {
-            string ip = (cfg.ServerAddress == null ? "" : cfg.ServerAddress.Trim());
-            if (ip.Length == 0) return false;
-            try
-            {
-                using (var c = new TcpClient())
-                {
-                    IAsyncResult ar = c.BeginConnect(ip, ResourcePortFor(cfg), null, null);
-                    if (!ar.AsyncWaitHandle.WaitOne(700)) return false;
-                    c.EndConnect(ar);
-                    return c.Connected;
-                }
-            }
-            catch { return false; }
+            ServerReach.Look look;
+            return Up(cfg, out look);
+        }
+
+        /// <summary>
+        /// True when something is answering on the resources port, with what
+        /// the name lookup gave, so a caller can say which step failed
+        /// (#8908): the name is looked up on its own wait and the port asked
+        /// at the address it gave. It waits on the network, so it is never
+        /// called on the window's thread.
+        /// </summary>
+        public static bool Up(Config cfg, out ServerReach.Look look)
+        {
+            look = ServerReach.Lookup(cfg.ServerAddress, ServerReach.LookupWaitMs);
+            return ServerReach.Connect(look, ResourcePortFor(cfg), ServerReach.PingWaitMs) >= 0;
         }
 
         /// <summary>The server this launcher started, if it is still running.</summary>

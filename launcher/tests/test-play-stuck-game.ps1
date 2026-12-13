@@ -83,7 +83,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 namespace Thornswood
 {
-    class Config { }
+    class Config { public bool IsDev; }
     static class Swallow
     {
         public static List<string> Noted = new List<string>();
@@ -114,10 +114,20 @@ namespace Thornswood
     }
     static class SkyMp
     {
-        public static bool IsUp, Local, Throw;
+        public static bool IsUp, Local, Throw, NoName;
         public static string StartSays;
         public static int Starts;
         public static bool Up(Config c) { if (Throw) throw new InvalidOperationException("boom"); return IsUp; }
+        // The real one looks the name up through ServerReach (#8908); this one
+        // says the name looked up, or with NoName that it did not.
+        public static bool Up(Config c, out ServerReach.Look look)
+        {
+            look = new ServerReach.Look { Host = "the-server" };
+            if (NoName) look.Why = "this PC's name lookup (DNS) said there is no such name";
+            else look.Addresses = new[] { System.Net.IPAddress.Loopback };
+            return Up(c);
+        }
+        public static int ResourcePortFor(Config c) { return 3000; }
         public static bool IsLocal(Config c) { return Local; }
         public static string Start(Config c, Action<string> say) { Starts++; return StartSays; }
     }
@@ -160,7 +170,7 @@ __METHODS__
         {
             Checks.Running = Checks.Other = Checks.Visible = false;
             Checks.Closes = 0; Checks.CloseCalls = 0; Checks.Stuck = "";
-            SkyMp.IsUp = SkyMp.Local = SkyMp.Throw = false; SkyMp.StartSays = null; SkyMp.Starts = 0;
+            SkyMp.IsUp = SkyMp.Local = SkyMp.Throw = SkyMp.NoName = false; SkyMp.StartSays = null; SkyMp.Starts = 0;
             Ask.Answer = false; Ask.Asked.Clear();
             Swallow.Noted.Clear();
             logged.Clear(); young = false; waits = 0; stallSeenInside = null; stallDoing = null; gate = null;
@@ -234,8 +244,15 @@ __METHODS__
             Yes("remote server silent, refused: do not start", !EnsureServerNow() && Ask.Asked.Count == 1 && SkyMp.Starts == 0);
             Reset(); Ask.Answer = true;
             Yes("remote server silent, accepted: start anyway, never start a server", EnsureServerNow() && SkyMp.Starts == 0);
+            Yes("and the question says the address did not answer", Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("The server is not answering.") && Ask.Asked[0].Contains("did not answer for Main (port 3000)"));
+            Reset(); SkyMp.NoName = true; Ask.Answer = true;
+            Yes("remote name not looked up: the question says so, not that the server is silent (#8908)",
+                EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("This PC could not look up the server's name.") &&
+                LoggedHas("This PC could not look up the-server") && LoggedHas("Starting anyway. This PC could not look up the server's name."));
+            Reset();
+            Yes("the check waits on the network off the window's thread", EnsureServerNow() == false && waits == 1);
             Reset(); SkyMp.Local = true;
-            Yes("local server down and comes up: started inside OffThread, go", EnsureServerNow() && SkyMp.Starts == 1 && waits == 1 && LoggedHas("The server is up."));
+            Yes("local server down and comes up: started inside OffThread, go", EnsureServerNow() && SkyMp.Starts == 1 && waits == 2 && LoggedHas("The server is up."));
             Reset(); SkyMp.Local = true; SkyMp.StartSays = "Node is missing.";
             Yes("local server will not start: stop and show why", !EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0] == "Node is missing.");
             Reset(); SkyMp.Throw = true;
@@ -260,7 +277,7 @@ __METHODS__
 $driver = $driver.Replace('__METHODS__', ($bodies -join "`r`n`r`n"))
 
 $exe = $null
-try { $exe = Build-LauncherCode -Source $driver -File (Join-Path $AppDir 'Failure.cs') -Exe } catch { Write-Host ('      ' + $_.Exception.Message) }
+try { $exe = Build-LauncherCode -Source $driver -File (Join-Path $AppDir 'Failure.cs'), (Join-Path $AppDir 'ServerReach.cs') -Exe } catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes 'the lifted guards build the way the project builds them' ($null -ne $exe)
 if (-not $exe) { Done }
 $lines = Invoke-LauncherExe $exe

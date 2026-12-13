@@ -132,24 +132,19 @@ namespace Thornswood
         {
             try
             {
-                // The name is looked up on its own wait and the resources port
-                // asked at the address it gave, off the window's thread (#8908):
-                // the game connects by the same name, so a name this PC cannot
-                // look up stops the game too, and that is said, not "the server
-                // is not answering".
+                // Off the window's thread, since the name is looked up on its
+                // own wait first (#8908): the game connects by the same name, so
+                // a name this PC cannot look up stops the game too, and that is
+                // said, not "the server is not answering".
                 ServerReach.Look look = null;
-                long answered = -1;
-                await OffThread(delegate
-                {
-                    look = ServerReach.Lookup(cfg.ServerAddress, ServerReach.LookupWaitMs);
-                    answered = ServerReach.Connect(look, SkyMp.ResourcePortFor(cfg), ServerReach.PingWaitMs);
-                });
-                if (answered >= 0) return true;
+                bool up = false;
+                await OffThread(delegate { up = SkyMp.Up(cfg, out look); });
+                if (up) return true;
 
                 if (!SkyMp.IsLocal(cfg))
                 {
                     string what = look.Found ? "The server is not answering." : "This PC could not look up the server's name.";
-                    string said = ServerReach.Said(look, Tuple.Create(cfg.IsDev ? "Dev" : "Main", SkyMp.ResourcePortFor(cfg), answered));
+                    string said = ServerReach.Said(look, Tuple.Create(cfg.IsDev ? "Dev" : "Main", SkyMp.ResourcePortFor(cfg), -1L));
                     bool anyway = Ask.YesNo(
                         what + "\n\n" + said + "\n\n" +
                         "Starting anyway gives you a long wait, a black screen and then Skyrim on your own: " +
