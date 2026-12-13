@@ -18,9 +18,12 @@
 // say() in onStrike into a note() would have looked right, passed a parse, and
 // still put nothing on anybody's screen.
 //
-// A probe that never answers is the other way the outage is noticed: once it
-// is past PROBE_DEADLINE_MS, checkServer counts it from the update tick. S7
-// holds that path to the same message and countdown.
+// Since #8956 the outage is read from the game connection
+// (sp.mpClientPlugin.isConnected()), in the update tick, and the read of
+// online.json only says whether a restart was announced. S7 holds that a
+// server whose online.json never answers, while the game stays connected,
+// puts nobody out, and that a lost game connection still gets the same
+// message and countdown when no read answers either.
 //
 // So this runs the real code, lifted out of thornswood-front.js, against a
 // SkyrimPlatform that refuses game calls outside update exactly the way the
@@ -64,7 +67,7 @@ const noteFn = lift('  function note(text) {');
 const titleFn = lift('  function returnedToTitle() {');
 const titleState = between('  let outageTitlePending = ', '  function returnedToTitle() {') || '';
 const consts = between('  const PROBE_MS = ', '  let probe = null;');
-const server = between('  let strikes = 0;', "  sp.on('browserMessage'");
+const server = between('  let downSince = 0;', "  sp.on('browserMessage'");
 // The tick's own order: the probe is asked, then the quit is considered.
 const tick = between('    checkServer(now);', '\n    // The name is a guess');
 
@@ -72,7 +75,7 @@ yes('say() is in the plugin', sayFn !== null);
 yes('note() is in the plugin', noteFn !== null);
 yes('the native title handler is in the plugin', titleFn !== null);
 yes('the probe settings are in the plugin', consts !== null);
-yes('checkServer and onStrike are in the plugin', server !== null);
+yes('checkServer and its state are in the plugin', server !== null);
 yes('the quit in the update tick is in the plugin', tick !== null);
 
 const ready = sayFn && noteFn && titleFn && consts && server && tick;
@@ -96,6 +99,8 @@ function harness(opts) {
   const choices = [];
   const tagsRemoved = [];
   const world = { __thornswoodInWorld: true };
+  /* The game connection, as the engine reports it. */
+  const conn = { up: true };
   let pending = null;
 
   function refuse(name) {
@@ -119,7 +124,9 @@ function harness(opts) {
     mpClientPlugin: {
       destroyClient: function () {
         closed.push(clock.t);
-      }
+        conn.up = false;
+      },
+      isConnected: function () { return conn.up; }
     },
     storage: { idTextNickname: { 42: 19 } },
     destroyText: function (id) { tagsRemoved.push(id); }
@@ -132,7 +139,7 @@ function harness(opts) {
     'askServerBases', 'chooseAtMenu', 'PROFILE', 'backToChoice', 'nameTags', 'clearOverhead', 'T',
     sayFn + '\n' + noteFn + '\n' + consts + '\n' + server + '\n' + titleState + titleFn +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
-    'return { frame: frame, nativeTitle: returnedToTitle, strikesToLeave: PROBE_STRIKES, every: PROBE_MS,' +
+    'return { frame: frame, nativeTitle: returnedToTitle, downFor: DOWN_MS, every: PROBE_MS,' +
     '  grace: RESTART_GRACE_MS,' +
     // typeof, so FRONT can point at a plugin from before the deadline and S7
     // fails there rather than the whole file throwing.
@@ -143,10 +150,15 @@ function harness(opts) {
   const h = {
     clock: clock, screen: screen, refused: refused, logs: logs, quits: quits,
     closed: closed, choices: choices, tagsRemoved: tagsRemoved,
-    world: world, strikesToLeave: api.strikesToLeave, every: api.every,
+    world: world, downFor: api.downFor, every: api.every, conn: conn,
     grace: api.grace, deadline: api.deadline,
-    /* How the server answers the next probe. Up until a scenario says not. */
+    /* How the server answers the next read. Up until a scenario says not. */
     answer: function () { return { status: 200, body: '{"online":3}' }; },
+    /* The server as a whole: its game connection and its online.json. */
+    set: function (state) {
+      h.answer = state;
+      conn.up = state !== DOWN;
+    },
     /* True: every probe is lost and its callback never comes. */
     silent: false,
     /* How many probes went out, answered or not. */
@@ -165,16 +177,17 @@ function harness(opts) {
       while (clock.t < until) {
         clock.t += step;
         ctx.where = 'update';
+        // The frame that calls the outage can be followed by a slow one.
+        const wasLeaving = h.left();
         api.frame(clock.t);
+        if (!wasLeaving && h.left() && h.stall) { clock.t += h.stall; }
         if (pending) {
           const cb = pending;
           pending = null;
           h.asked++;
           if (h.silent) { continue; }
-          const wasLeaving = h.left();
           ctx.where = 'tick';
           try { cb(h.answer()); } finally { ctx.where = 'update'; }
-          if (!wasLeaving && h.left() && h.stall) { clock.t += h.stall; }
         }
       }
     }
@@ -193,8 +206,8 @@ if (ready) {
   {
     const h = harness();
     h.run(30000);
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave + 1) + 6000);
+    h.set(DOWN);
+    h.run(h.downFor + h.every + 6000);
 
     yes('S1 the probe did call the outage', h.left());
     yes('S1 and it went back to the main menu exactly once',
@@ -263,12 +276,12 @@ if (ready) {
   // S2: a server that misses a few probes and comes back is not an outage.
   {
     const h = harness();
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave - 2));
-    h.answer = UP;
+    h.set(DOWN);
+    h.run(h.downFor - 2 * h.every);
+    h.set(UP);
     h.run(h.every * 3);
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave - 2));
+    h.set(DOWN);
+    h.run(h.downFor - 2 * h.every);
     yes('S2 a few missed probes draw nothing', h.screen.length === 0);
     yes('S2 and put nobody back at the menu', h.quits.length === 0);
   }
@@ -277,9 +290,9 @@ if (ready) {
   //     many probes it misses, until the grace runs out.
   {
     const h = harness();
-    h.answer = RESTARTING;
+    h.set(RESTARTING);
     h.run(h.every * 2);
-    h.answer = DOWN;
+    h.set(DOWN);
     h.run(h.grace - h.every * 4, 50);
     yes('S3 a restart the server announced draws nothing', h.screen.length === 0);
     yes('S3 and puts nobody back at the menu', h.quits.length === 0);
@@ -293,8 +306,8 @@ if (ready) {
   //     standing in a world with no server, so it has to be on screen.
   {
     const h = harness({ quitThrows: true });
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave + 1) + 6000);
+    h.set(DOWN);
+    h.run(h.downFor + h.every + 6000);
     const last = h.screen.length ? h.screen[h.screen.length - 1].text : '';
     yes('S4 the quit was tried', h.quits.length === 1);
     yes('S4 THE BUG: a failed quit tells them on screen to close the game',
@@ -308,18 +321,20 @@ if (ready) {
         h.choices.length === 0 && h.tagsRemoved.length === 0);
   }
 
-  // S5: a slow first frame after the outage is called. The line that lands
-  //     first still says why, rather than a bare number.
+  // S5: a slow frame right after the outage is called. The outage is called
+  //     in the update tick, so its frame draws the first line, which says
+  //     why; the count after the stall picks up where the clock is.
   {
     const h = harness();
     h.stall = 1500;
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave + 1) + 6000);
-    yes('S5 the first line after a stall still says the connection was lost',
+    h.set(DOWN);
+    h.run(h.downFor + h.every + 6000);
+    yes('S5 the first line still says the connection was lost',
         h.screen.length > 0 &&
         h.screen[0].text.indexOf('connection to the server was lost') !== -1);
-    yes('S5 and picks the count up where the clock is',
-        h.screen.length > 0 && /in 4$/.test(h.screen[0].text));
+    yes('S5 and the line after the stall picks the count up where the clock is',
+        h.screen.length > 1 && /in 5$/.test(h.screen[0].text) && /in 4$/.test(h.screen[1].text) &&
+        h.screen[1].at - h.screen[0].at >= 1500);
     yes('S5 and the quit still comes at five seconds, once',
         h.quits.length === 1);
   }
@@ -327,35 +342,38 @@ if (ready) {
   // S6: a fast machine draws no more lines than a slow one.
   {
     const h = harness();
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave + 1) + 6000, 4);
+    h.set(DOWN);
+    h.run(h.downFor + h.every + 6000, 4);
     yes('S6 at two hundred and fifty frames a second it is still five lines',
         h.screen.length === 5);
   }
 
-  // S7: a server that takes the connection and never answers. No callback
-  //     comes, so every strike is a deadline counted in the update tick, and
-  //     the person still gets the same line and the same countdown.
+  // S7 (#8956): online.json never answers. No callback comes. While the game
+  //     connection stays up that is nobody's outage: on 13 Dec 2026 twelve
+  //     such reads put a tester with a whole game connection back at the
+  //     menu twice. Once the game connection goes too, the person gets the
+  //     same line and the same countdown as ever, from the update tick.
   {
     const h = harness();
     h.run(30000);
     const before = h.asked;
-    const quiet = h.clock.t;
     h.silent = true;
-    h.run(h.deadline * (h.strikesToLeave + 1) + 6000);
-    const lost = h.asked - before;
-    yes('S7 a server that never answers is left', h.left());
-    yes('S7 after twelve lost asks, and not one more', lost === h.strikesToLeave);
-    yes('S7 each one counted by its deadline',
-        h.logs.filter(function (l) {
-          return l.indexOf('has not answered in') !== -1;
-        }).length === h.strikesToLeave);
-    yes('S7 and it went back to the main menu exactly once',
-        h.quits.length === 1);
-    yes('S7 within twelve deadlines of the silence, plus the five seconds',
-        h.quits.length === 1 &&
-        h.quits[0] - quiet <= h.every +
-          h.strikesToLeave * (h.deadline + 16) + 5100);
+    h.run(600000, 50);
+    yes('S7 THE BUG: ten minutes of unanswered reads with the game connected put nobody out',
+        h.quits.length === 0 && h.screen.length === 0 && !h.left());
+    yes('S7 and the reads kept going, one after each deadline',
+        h.asked - before >= Math.floor(600000 / (h.deadline + 50)) - 1);
+    yes('S7 and the log says once that online.json could not be read, not once a read',
+        h.logs.filter(function (l) { return l.indexOf('could not be read') !== -1; }).length === 1);
+    const quiet = h.clock.t;
+    h.conn.up = false;
+    h.run(h.downFor + 6000 + 1000);
+    yes('S7 the game connection going as well is an outage', h.left());
+    yes('S7 and it went back to the main menu exactly once', h.quits.length === 1);
+    yes('S7 not before the connection was down for the whole wait',
+        h.quits.length === 1 && h.quits[0] - quiet >= h.downFor);
+    yes('S7 and not long after it, plus the five seconds',
+        h.quits.length === 1 && h.quits[0] - quiet <= h.downFor + 5100 + 32);
     const counts = h.screen.map(function (s) {
       const m = s.text.match(/in (\d+)$/);
       return m ? Number(m[1]) : -1;
@@ -374,29 +392,29 @@ if (ready) {
   {
     const h = harness();
     h.run(30000);
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave + 1) + 6000);
+    h.set(DOWN);
+    h.run(h.downFor + h.every + 6000);
     yes('S8 the outage quit once', h.quits.length === 1);
     const n = h.screen.length;
     // Past the old hour, at the menu, with the server down and then up.
     h.run(3700000, 100);
-    h.answer = UP;
+    h.set(UP);
     h.run(60000, 100);
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave + 1) + 6000, 100);
+    h.set(DOWN);
+    h.run(h.downFor + h.every + 6000, 100);
     yes('S8 THE BUG: an hour later at the menu it does not quit again',
         h.quits.length === 1);
     yes('S8 and draws no second countdown', h.screen.length === n);
     // In a world again: the check is back, and a new outage is its own.
     h.world.__thornswoodInWorld = true;
-    h.answer = UP;
+    h.set(UP);
     h.run(60000);
     yes('S8 back in a world, the server is watched again',
         h.logs.join('\n').indexOf('watching the server again') !== -1);
     yes('S8 and a server that answers puts nobody out', h.quits.length === 1);
     const before = h.screen.length;
-    h.answer = DOWN;
-    h.run(h.every * (h.strikesToLeave + 1) + 6000);
+    h.set(DOWN);
+    h.run(h.downFor + h.every + 6000);
     yes('S8 a new outage in the new world quits once more', h.quits.length === 2);
     const again = h.screen.slice(before).map(function (s) {
       const m = s.text.match(/in (\d+)$/);
