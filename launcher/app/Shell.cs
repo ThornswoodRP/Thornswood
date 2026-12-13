@@ -4082,34 +4082,47 @@ namespace Thornswood
 
             ThreadPool.QueueUserWorkItem(delegate
             {
-                long icmp = -1;
-                try
-                {
-                    using (var ping = new Ping())
-                    {
-                        PingReply r = ping.Send(host, 2000);
-                        if (r != null && r.Status == IPStatus.Success) icmp = r.RoundtripTime;
-                    }
-                }
-                catch (Exception ex) { Swallow.Note("Shell.StartPing", ex); }
+                // The name is looked up once, on its own wait, and the ping and
+                // each port go to the address it gave, so a lookup that fails is
+                // told apart from a server that does not answer (#8908).
+                ServerReach.Look look = ServerReach.Lookup(host, ServerReach.LookupWaitMs);
 
-                long tcpMain = TcpMs(host, mainPort);
-                long tcpDev = TcpMs(host, devPort);
-                long tcpMine = TcpMs(host, minePort);
+                long icmp = -1;
+                if (look.Found)
+                {
+                    try
+                    {
+                        using (var ping = new Ping())
+                        {
+                            PingReply r = ping.Send(look.Addresses[0], 2000);
+                            if (r != null && r.Status == IPStatus.Success) icmp = r.RoundtripTime;
+                        }
+                    }
+                    catch (Exception ex) { Swallow.Note("Shell.StartPing", ex); }
+                }
+
+                long tcpMain = ServerReach.Connect(look, mainPort, ServerReach.PingWaitMs);
+                long tcpDev = ServerReach.Connect(look, devPort, ServerReach.PingWaitMs);
+                long tcpMine = minePort == mainPort ? tcpMain : minePort == devPort ? tcpDev
+                    : ServerReach.Connect(look, minePort, ServerReach.PingWaitMs);
 
                 bool up = tcpMine >= 0 || icmp >= 0;
                 long ms = icmp >= 0 ? icmp : tcpMine;
                 bool serving = tcpMine >= 0;
 
-                // Prefer ICMP for latency when that port answers; "no reply" when TCP missed.
-                string mainNow = tcpMain < 0 ? "no reply" : (icmp >= 0 ? icmp + " ms" : tcpMain + " ms");
-                string devNow = tcpDev < 0 ? "no reply" : (icmp >= 0 ? icmp + " ms" : tcpDev + " ms");
+                // Prefer ICMP for latency when that port answers; "lookup failed"
+                // when the name did not look up, "no reply" when TCP missed.
+                string missed = ServerReach.Short(look);
+                string mainNow = tcpMain < 0 ? missed : (icmp >= 0 ? icmp + " ms" : tcpMain + " ms");
+                string devNow = tcpDev < 0 ? missed : (icmp >= 0 ? icmp + " ms" : tcpDev + " ms");
                 string mainKey = tcpMain >= 0 ? "Ok" : "Warn";
                 string devKey = tcpDev >= 0 ? "Ok" : "Warn";
+                var asked = new[] { Tuple.Create("Main", mainPort, tcpMain), Tuple.Create("Dev", devPort, tcpDev) };
+                SayReach(ServerReach.Key(look, asked), ServerReach.Said(look, asked));
 
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
-                    string now = up ? ms + " ms" : "no reply";
+                    string now = up ? ms + " ms" : missed;
                     pingMsText = now;
                     pingMainText = mainNow;
                     pingDevText = devNow;
@@ -4130,26 +4143,25 @@ namespace Thornswood
             });
         }
 
-        /// <summary>TCP connect time to a resources port, or -1 when it does not answer.</summary>
-        static long TcpMs(string host, int port)
+        /// <summary>
+        /// What launcher.log last said about this PC's way to the game
+        /// servers, so the ping, every thirty seconds, writes a line only when
+        /// it changes: the first time something does not answer, when it
+        /// answers again, and when it fails another way (#8908).
+        /// </summary>
+        static string reachKey = "";
+
+        static void SayReach(string key, string line)
         {
-            if (string.IsNullOrEmpty(host) || port <= 0) return -1;
-            try
-            {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                using (var c = new System.Net.Sockets.TcpClient())
-                {
-                    IAsyncResult ar = c.BeginConnect(host, port, null, null);
-                    if (ar.AsyncWaitHandle.WaitOne(2000) && c.Connected)
-                    {
-                        c.EndConnect(ar);
-                        return sw.ElapsedMilliseconds;
-                    }
-                }
-            }
-            catch (Exception ex) { Swallow.Note("Shell.TcpMs", ex); }
-            return -1;
+            if (key == reachKey) return;
+            bool first = reachKey.Length == 0;
+            reachKey = key;
+            // Everything answering from the start is the normal case and
+            // needs no line; answering again after a failure does.
+            if (first && key == ServerReach.AllAnswer) return;
+            SafeLog(line);
         }
+
         // ------------------------------------------------------------- play
         /// <summary>
         /// Whether the voice service on the server answers, for its reading on

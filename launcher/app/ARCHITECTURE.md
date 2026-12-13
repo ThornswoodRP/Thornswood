@@ -265,7 +265,7 @@ The thirty-two keys in `config.json` and what reads each:
 
 | Key | Default | What reads it | Set by Settings |
 |---|---|---|---|
-| `ServerAddress` | `"play.thornswood.net"` | `Config.VoiceSocket()`, `Shell.cs` ping and status checks, `Checks.cs`, `SkyMp.cs`, `AutoJoin.cs` | No |
+| `ServerAddress` | `"play.thornswood.net"` | `Config.VoiceSocket()`, `Shell.cs` ping and status checks (through `ServerReach.cs`), `Checks.cs`, `SkyMp.cs`, `AutoJoin.cs` | No |
 | `ServerPort` | `"7777"` | `Config.VoiceSocket()`, `AutoJoin.cs`, `Shell.cs` ping checks, `SkyMp.cs` | No |
 | `CollectionUrl` | `Config.Collection` | `ShellCollection.cs` (opens the collection link in browser) | No |
 | `ServerFolder` | `""` | `SkyMp.cs` (where it looks for a local server) | No |
@@ -866,6 +866,13 @@ one anywhere.
 connect to the resources port), and on a machine whose address is this
 machine, starting the server (`Profile\server.pid`, `Profile\server.log`).
 
+**ServerReach** (ServerReach.cs). Which step of reaching the game server
+failed (#8908): this PC looking up the server's name (`ServerReach.cs:56
+Lookup()`, through Windows, on its own four second wait), or the address it
+gave not answering (`ServerReach.cs:97 Connect()`). The Play page's server
+line says "lookup failed" or "no reply" from it, and the ping writes a line
+to launcher.log each time the answer changes (`Shell.cs SayReach`). No files.
+
 **Presence** (Presence.cs). "Playing Thornswood" on the person's Discord
 profile, over the Discord app's local pipe. No files.
 
@@ -1037,7 +1044,7 @@ cleared at once.
 | 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
 | 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
 | 18a | `ShellPlay.cs:428 GeneratedHere.Ensure` | Off the window's thread, awaited. The behavior files and the covered bodies (#3715), built with the collection's own Pandora and BodySlide only when `generated.txt` is missing or stale: the mod list, the files the tools read, the build list compiled into the launcher, or a built file changed. A build that stops, or any body in the folder that is nude, stops Play with a message box saying why (#405). | when it builds: `Game\Data\meshes\actors\*\behaviors`, `characters`, `animationdatasinglefile.txt` and `animationsetdatasinglefile.txt`, the six bodies in `character assets`, BodySlide's own copies of its settings, presets and groups, and `Profile\OwnGame\generated.txt`; `Profile\OwnGame\build-generated` while it runs |
-| 19 | `ShellPlay.cs:444 EnsureServer` | `ShellPlay.cs:129 EnsureServer()`: `SkyMp.Up` connects to the resources port. A server elsewhere that does not answer is asked about; one on this machine is started. | `Profile\server.pid` and `server.log`, local server only |
+| 19 | `ShellPlay.cs:444 EnsureServer` | `ShellPlay.cs:129 EnsureServer()`: `ServerReach.Lookup` looks the server's name up, then `ServerReach.Connect` connects to the resources port at the address it gave (#8908). A server elsewhere that does not answer is asked about, saying whether the name did not look up or the address did not answer; one on this machine is started. | `Profile\server.pid` and `server.log`, local server only |
 | 20 | `ShellPlay.cs:462 Keep.Restore` | Last thing before the game that can still say no, so nothing is left parked by a refusal. Our Data\Platform files back from `Profile\Keep`; other servers' plugins parked. | changed files in `Game\Data\Platform`; `Profile\Parked\*` and `parked.txt` |
 | 21 | `ShellPlay.cs:463 Keep.LeaveNote` | The note that says this session is ours. The plugins idle without it. | `Game\Data\Platform\thornswood-session.txt` |
 | 22 | `ShellPlay.cs:470 Hold.Take` | Read only handles on every kept file and the client settings, and an empty held stand-in where each parked plugin was. | locks, and the stand-ins |

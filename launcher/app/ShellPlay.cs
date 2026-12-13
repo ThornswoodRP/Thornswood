@@ -132,17 +132,32 @@ namespace Thornswood
         {
             try
             {
-                if (SkyMp.Up(cfg)) return true;
+                // The name is looked up on its own wait and the resources port
+                // asked at the address it gave, off the window's thread (#8908):
+                // the game connects by the same name, so a name this PC cannot
+                // look up stops the game too, and that is said, not "the server
+                // is not answering".
+                ServerReach.Look look = null;
+                long answered = -1;
+                await OffThread(delegate
+                {
+                    look = ServerReach.Lookup(cfg.ServerAddress, ServerReach.LookupWaitMs);
+                    answered = ServerReach.Connect(look, SkyMp.ResourcePortFor(cfg), ServerReach.PingWaitMs);
+                });
+                if (answered >= 0) return true;
 
                 if (!SkyMp.IsLocal(cfg))
                 {
+                    string what = look.Found ? "The server is not answering." : "This PC could not look up the server's name.";
+                    string said = ServerReach.Said(look, Tuple.Create(cfg.IsDev ? "Dev" : "Main", SkyMp.ResourcePortFor(cfg), answered));
                     bool anyway = Ask.YesNo(
-                        "The server is not answering.\n\n" +
+                        what + "\n\n" + said + "\n\n" +
                         "Starting anyway gives you a long wait, a black screen and then Skyrim on your own: " +
                         "no character creation, and nothing anyone else can see.\n\nStart the game anyway?",
                         "Thornswood", Ask.Icon.Warning);
-                    if (!anyway) { Log("Not starting. The server is not answering."); return false; }
-                    Log("Starting anyway. The server is not answering.");
+                    Log(said);
+                    if (!anyway) { Log("Not starting. " + what); return false; }
+                    Log("Starting anyway. " + what);
                     return true;
                 }
 
