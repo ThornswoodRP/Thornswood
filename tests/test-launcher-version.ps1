@@ -45,6 +45,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $Repo = Split-Path -Parent $Here
+. (Join-Path $Here 'Windows.ps1')
 
 $script:pass = 0
 $script:fail = 0
@@ -132,7 +133,7 @@ try {
         'try { . (Join-Path $PSScriptRoot ''scripts\release\LauncherVersion.ps1''); ''LOADED'' } catch { ''LOAD STOPPED: '' + $_.Exception.Message; exit 0 }',
         'try { $null = Get-LauncherInputPathspec; ''READ'' } catch { ''ASKED STOPPED: '' + $_.Exception.Message }') -join "`n"))
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $said = @(& (Join-Path $PSHOME $(if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'pwsh.exe' } else { 'pwsh' })) -NoProfile -NonInteractive -File $probe 2>&1 | ForEach-Object { "$_" })
+    $said = @(& (Get-BoxPowerShell) -NoProfile -NonInteractive -File $probe 2>&1 | ForEach-Object { "$_" })
     $ErrorActionPreference = $old
     Yes ('dot-sourced in a checkout with no launcher project, it loads and reads nothing: ' + ($said -join ' | ')) ($said -contains 'LOADED')
     Yes '  and only asking for the launcher''s sources stops, naming the project' (@($said | Where-Object { $_ -like 'ASKED STOPPED:*Thornswood.csproj is missing*' }).Count -eq 1)
