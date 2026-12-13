@@ -739,14 +739,12 @@ if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'bones'
   try {
     sp.hooks.sendAnimationEvent.add({
       enter: function (ctx) {
-        try {
-          const id = ctx.selfId >>> 0;
-          const name = String(ctx.animEventName || '');
-          if (!name || id === 0x14) { return; }
-          const list = animSeen[id] || (animSeen[id] = []);
-          list.push(Date.now() + ' ' + name);
-          if (list.length > 12) { list.shift(); }
-        } catch (e) { }
+        const id = ctx.selfId >>> 0;
+        const name = String(ctx.animEventName || '');
+        if (!name || id === 0x14) { return; }
+        const list = animSeen[id] || (animSeen[id] = []);
+        list.push(Date.now() + ' ' + name);
+        if (list.length > 12) { list.shift(); }
       },
       leave: function () { }
     }, 0, 0xffffffff);
