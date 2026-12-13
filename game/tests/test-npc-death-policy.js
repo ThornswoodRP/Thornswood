@@ -45,6 +45,8 @@ function fixture(options = {}) {
   creditWork(id,half) { credits.push({id,half});return 'Warrior rank increased'; },
   // How many pieces a kill is (#1386); its own harness is test-1386-warrior.js.
   killPieces() { return 1; },
+  // A Dwemer machine's scrap for the Warrior (#8415); its own harness is test-8415-dwemer-scrap.js.
+  warriorSpoilsFor() { return ''; },
   notify(id,message) { notices.push({id,message}); },
   say() {},log(...args) { logs.push(args); },
   cameInOf() { return null; },

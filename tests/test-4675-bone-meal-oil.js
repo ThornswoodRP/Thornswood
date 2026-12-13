@@ -20,8 +20,8 @@
 //      Build-RecipeTable.ps1 reads that "class" map into classWork and into
 //      RECIPES_BY_ID rows that carry "cls".
 //   W  Check-Makers.waiting.json no longer lists bone meal or dwarven oil as
-//      waiting for a maker, and lists the Dwemer scrap, which nothing hands
-//      out yet, under its own issue.
+//      waiting for a maker, nor the Dwemer scrap, which a Warrior and a
+//      Miner gather since #8415.
 //   G  craftAnswer in game/gamemode.js, on a class row: a Hunter makes it and
 //      the work counts on the hunter ladder; a Hunter with no profession yet
 //      makes it; a Miner who is a master Smith does not; a rank above the
@@ -128,8 +128,8 @@ yes('O3 Build-RecipeTable.ps1 reads the "class" map before the bench rules and w
 const waiting = JSON.parse(read('scripts/dev/Check-Makers.waiting.json')).items;
 yes('W1 bone meal and dwarven oil no longer wait for a maker',
   !waiting.some((r) => r.desc === '34cdd:Skyrim.esm' || r.desc === 'f11c0:Skyrim.esm'));
-yes('W2 the Dwemer scrap waits under its own issue, #8415',
-  waiting.some((r) => r.desc === 'c8864:Skyrim.esm' && r.issue === '#8415'));
+yes('W2 the Dwemer scrap no longer waits: a Warrior and a Miner gather it (#8415)',
+  !waiting.some((r) => r.desc === 'c8864:Skyrim.esm'));
 
 // ---------------------------------------------------------------- G. the gate
 const gm = require('./gamemode-tables.js').joined(read('game/gamemode.js')).split(CR).join('');

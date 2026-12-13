@@ -367,6 +367,12 @@ function main() {
       add(part.item, { kind: 'gathered', by: 'hunter', rank: h.rank || '', table: 'hunts.json', records: 1 });
     });
   });
+  // A Warrior's spoils: the scrap a Dwemer machine gives the Warrior who
+  // brings it down (WARRIOR_SPOILS in game/gamemode.js, #8415), at any rank.
+  const spoils = literalAfter('const WARRIOR_SPOILS = ');
+  if (!spoils.item || !Object.keys(spoils.byRace || {}).length) { die('game/gamemode.js WARRIOR_SPOILS names no item or no race'); }
+  note(spoils.item, spoils.name);
+  add(spoils.item, { kind: 'gathered', by: 'warrior', rank: '', table: 'game/gamemode.js WARRIOR_SPOILS, off a Dwemer machine a Warrior destroys' });
   Object.keys(ores.ores || {}).sort().forEach(function (ref) {
     const o = ores.ores[ref];
     note(o.ore, o.name);

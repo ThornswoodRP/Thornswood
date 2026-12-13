@@ -5968,6 +5968,11 @@ foreach ($desc in $refusedRows.Keys) {
              ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
 }
 $doc.Add('  },')
+# An open row carries its inputs as an owned row does (#8415): anybody may
+# make it, so whatever it asks for has to come from somewhere, and
+# scripts/dev/Build-ItemSources.js asks for each one. Without them the makers
+# check never saw that the open ingot smelt wants Dwemer scrap nothing hands
+# out.
 $doc.Add('  "unowned": {')
 $n = 0
 foreach ($desc in $unowned.Keys) {
@@ -5978,7 +5983,7 @@ foreach ($desc in $unowned.Keys) {
     $doc.Add('    ' + (JsonStr $desc) + ': { "editorId": ' + (JsonStr $u.Edid) +
              ', "out": ' + (JsonStr $u.OutDesc) + ', "name": ' + (JsonStr $u.OutName) +
              ', "type": ' + (JsonStr $u.OutType) + ', "benchName": ' + (JsonStr $u.BenchName) +
-             $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) } else { '' }) +
+             $(if ($recipes.Contains($desc)) { ', "wonBy": ' + (JsonStr $recipes[$desc].SeenIn) + ', "inputItems": ' + (InputsJson $recipes[$desc]) } else { '' }) +
              ', "why": ' + (JsonStr $u.Why) + ' }' + $comma)
 }
 $doc.Add('  },')
