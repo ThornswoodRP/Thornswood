@@ -21,7 +21,8 @@
        the goods go into his pack, not the chest, and he is told what it
        held. The ledger holds the return.
     B  It pays once: Aldis opening it gets nothing, and neither does Bob
-       again. After the tier's 30 minutes of rest it pays again.
+       again; each is told when it fills again (#8606). After the tier's
+       30 minutes of rest it pays again.
     C  What does not pay: a barrel, a burnt body, a chest in a city, a chest
        somebody placed, and a chest opened from more than 400 units away.
     D  A tier 3 chest can hold a novice tome and a dungeon exclusive. The
@@ -34,6 +35,14 @@
        (#6715) and says so once. Standing back up clears it, and the next
        life is a new roll. A person's body is not searched.
     F  A restart: the chest's rest and the searched body are as they were.
+    G  Three tier 1 runs (#8103). Cara's first chest in the cave starts a
+       run and a second chest there keeps it. The first chest, full again,
+       does not pay her twice on that run. Two more visits, each after
+       the cave's 30 minutes, are runs two and three. The fourth pays her
+       nothing, says why, and leaves the chest for Aldis, who is paid. A
+       tier 1 body is nothing for her too, and stays for Aldis. The door
+       panel says how many runs are left. Tier 2 still pays her, and a
+       restart does not give a run back.
     Z  No handler threw, no engine call the engine does not have was made,
        and no timer threw.
 
@@ -66,6 +75,7 @@ const T3 = '151fc:Skyrim.esm';             // tier 3
 const T4 = '142ed:Dragonborn.esm';         // tier 4
 const CITY = '1a26f:Skyrim.esm';
 const C1 = w.ref(w.idOf('3a100:Skyrim.esm'), { base: CHEST, cell: CAVE, pos: [0, 0, 0] });
+const C1B = w.ref(w.idOf('3a108:Skyrim.esm'), { base: CHEST, cell: CAVE, pos: [0, -80, 0] });
 const BAR = w.ref(w.idOf('3a101:Skyrim.esm'), { base: BARREL, cell: CAVE, pos: [60, 0, 0] });
 const URN = w.ref(w.idOf('3a102:Skyrim.esm'), { base: BURNT, cell: CAVE, pos: [120, 0, 0] });
 const FAR = w.ref(w.idOf('3a103:Skyrim.esm'), { base: CHEST, cell: CAVE, pos: [1000, 0, 0] });
@@ -74,6 +84,10 @@ const C3 = w.ref(w.idOf('3a104:Skyrim.esm'), { base: CHEST, cell: T3, pos: [0, 0
 const B2 = w.ref(w.idOf('3a105:Skyrim.esm'), { base: BOSS, cell: T2, pos: [0, 0, 0] });
 const B4 = w.ref(w.idOf('3a106:Skyrim.esm'), { base: BOSS, cell: T4, pos: [0, 0, 0] });
 const CC = w.ref(w.idOf('3a107:Skyrim.esm'), { base: CHEST, cell: CITY, pos: [20000, -8000, -3500] });
+const PINEWATCH = '1522f:Skyrim.esm';
+const CABIN_CUPBOARD = w.ref(w.idOf('7861a:Skyrim.esm'), {
+  base: cont('24ca4:Skyrim.esm', 'Cupboard01'), cell: PINEWATCH, pos: [-1993, -446, 384]
+});
 
 // A camp bandit (the population catalogue names this one at a bandit camp) and a cave draugr.
 const BANDIT_BASE = 'b623b:Skyrim.esm', DRAUGR_BASE = '567c8:Skyrim.esm';
@@ -81,11 +95,13 @@ w.record(BANDIT_BASE, 'NPC_');
 w.record(DRAUGR_BASE, 'NPC_');
 const BANDIT = w.ref(w.idOf('15a56:Skyrim.esm'), { base: BANDIT_BASE, type: 'NPC_', cell: CAVE, pos: [0, 200, 0] });
 const DRAUGR = w.ref(w.idOf('1006ac:Skyrim.esm'), { base: DRAUGR_BASE, type: 'NPC_', cell: CAVE, pos: [0, 260, 0] });
-[BANDIT, DRAUGR].forEach(function (n) { Object.assign(w.row(n), { profileId: -1, percentages: { health: 1, magicka: 1, stamina: 1 } }); });
+const CABIN_BANDIT = w.ref(w.idOf('10de80:Skyrim.esm'), { base: BANDIT_BASE, type: 'NPC_', cell: PINEWATCH, pos: [-1739, -426, 385] });
+[BANDIT, DRAUGR, CABIN_BANDIT].forEach(function (n) { Object.assign(w.row(n), { profileId: -1, percentages: { health: 1, magicka: 1, stamina: 1 } }); });
 
 const BOB = w.person(0xff001500, { profileId: 1000, name: 'Bob', cell: CAVE, pos: [40, 0, 0], inventory: { entries: [] } });
 const ALDIS = w.person(0xff001501, { profileId: 1001, name: 'Aldis', cell: CAVE, pos: [40, 40, 0], inventory: { entries: [] } });
-const ALL = [BOB, ALDIS];
+const CARA = w.person(0xff001502, { profileId: 1002, name: 'Cara', cell: CAVE, pos: [40, -40, 0], inventory: { entries: [] } });
+const ALL = [BOB, ALDIS, CARA];
 ALL.forEach(function (a) { w.row(a).thornswoodNeeds = { food: 90, drink: 90, rest: 90, temp: 50, at: w.now() }; });
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
@@ -120,14 +136,28 @@ yes('A2 the ledger holds the return: its time, tier, gold and goods (' + JSON.st
 
 // ----------------------------------------------------------- B. it rests --
 const b1 = open(C1, ALDIS);
-yes('B1 Aldis opening it gets nothing (' + b1.line + ')', b1.got === 0 && b1.line === '');
+yes('B1 Aldis opening it gets nothing, and is told it fills again in 30 minutes (#8606) (' + b1.line + ')',
+    b1.got === 0 && b1.line === 'This chest is empty for now. It fills again in 30 minutes.');
 const b2 = open(C1, BOB);
-yes('B1 nor Bob again', b2.got === 0 && b2.line === '');
+yes('B1 nor Bob again, told the same (' + b2.line + ')', b2.got === 0 && /^This chest is empty for now\. It fills again in 30 minutes\.$/.test(b2.line));
 w.run(29 * 60 * 1000);
 yes('B2 at 29 minutes it still rests', open(C1, ALDIS).got === 0);
 w.run(60 * 1000 + 1000);
 const b3 = open(C1, ALDIS);
 yes('B2 after the tier\'s 30 minutes it pays again, to whoever opens it (' + b3.line + ')', b3.gold === 10 && /^The chest held/.test(b3.line));
+
+stand(BOB, PINEWATCH, [-1900, -446, 384]);
+stand(ALDIS, PINEWATCH, [-1920, -446, 384]);
+yes('Pinewatch cupboard gives nothing while the cabin bandit lives', open(CABIN_CUPBOARD, BOB).got === 0);
+w.row(CABIN_BANDIT).isDead = true;
+const pinewatchReward = open(CABIN_CUPBOARD, BOB);
+yes('after the cabin encounter, the cupboard gives five gold and one bread',
+    pinewatchReward.gold === 5 && pinewatchReward.got === 6 &&
+    /cupboard held 5 gold and .*bread/i.test(pinewatchReward.line));
+yes('reopening the cupboard cannot give somebody else the same reward',
+    open(CABIN_CUPBOARD, ALDIS).got === 0 && !!ledger().entries['7861a:Skyrim.esm']);
+stand(BOB, CAVE, [40, 0, 0]);
+stand(ALDIS, CAVE, [40, 40, 0]);
 
 // ------------------------------------------------------ C. what does not pay --
 w.run(31 * 60 * 1000);
@@ -213,6 +243,68 @@ yes('F2 the chest still rests', open(C1, BOB).got === 0);
 m = w.heard(ALDIS).length;
 w.activate(BANDIT, ALDIS);
 yes('F3 the searched bandit is still searched', w.heardSince(ALDIS, m).length === 0);
+
+// ------------------------------------------------- G. three tier 1 runs --
+const E8103 = w.box().__thornswoodDungeonEntry;
+const runsOf = function (a) { const r = ledger().entries['runs:' + (a >>> 0).toString(16)]; return r ? r.runs : []; };
+stand(CARA, CAVE, [40, -40, 0]);
+yes('G0 the door says a new character has all three runs (' + E8103.view(CAVE, CARA, '').note + ')',
+    /^You have 3 of 3 tier 1 runs left\./.test(E8103.view(CAVE, CARA, '').note));
+w.run(31 * 60 * 1000);
+w.dice(0.5);
+const g1 = open(C1, CARA);
+w.run(20 * 60 * 1000);
+const g1b = open(C1B, CARA);
+yes('G1 her first cave chest pays and starts a run, and a second chest there 20 minutes later keeps it (' + JSON.stringify(runsOf(CARA)) + ')',
+    g1.gold === 10 && g1b.gold === 10 && runsOf(CARA).length === 1 && runsOf(CARA)[0].chests.length === 2);
+yes('G1 the door says her run is still going', /^Your run here is still going for 30 minutes .* 2 of 3 tier 1 runs left after it\./.test(E8103.view(CAVE, CARA, '').note));
+w.run(11 * 60 * 1000);
+const g1c = open(C1, CARA);
+yes('G1 the first chest, full again 31 minutes on, does not pay her twice on one run (' + g1c.line + ')',
+    g1c.got === 0 && g1c.line === 'This chest already paid you on this run.' && runsOf(CARA).length === 1);
+w.run(31 * 60 * 1000);
+const g2 = open(C1, CARA);
+w.run(31 * 60 * 1000);
+const g3 = open(C1, CARA);
+yes('G2 two more visits after the cave\'s 30 minutes are runs two and three', g2.gold === 10 && g3.gold === 10 && runsOf(CARA).length === 3);
+w.run(31 * 60 * 1000);
+const restBefore = ledger().entries['3a100:Skyrim.esm'].at;
+const g4 = open(C1, CARA);
+yes('G3 the fourth pays her nothing and says why (' + g4.line + ')',
+    g4.got === 0 && /used your three tier 1 runs/.test(g4.line) && runsOf(CARA).length === 3);
+yes('G3 and the chest is left as it was', ledger().entries['3a100:Skyrim.esm'].at === restBefore);
+stand(ALDIS, CAVE, [40, 40, 0]);
+const g5 = open(C1, ALDIS);
+yes('G4 Aldis, who has runs left, is paid by it', g5.gold === 10);
+yes('G5 the door tells her they are used (' + E8103.view(CAVE, CARA, '').note + ')',
+    /used your three tier 1 runs/.test(E8103.view(CAVE, CARA, '').note) && E8103.view(T2, CARA, '').note === '');
+w.respawn(DRAUGR);
+w.moveTo(DRAUGR, CAVE, [0, 260, 0]);
+w.dice(0.01);
+w.die(DRAUGR, BOB, null);
+w.dice(null);
+stand(CARA, CAVE, [40, 220, 0]);
+m = w.heard(CARA).length;
+gold = w.count(CARA, GOLD);
+w.activate(DRAUGR, CARA);
+yes('G6 a tier 1 body is nothing for her too (' + w.heardSince(CARA, m).join(' | ') + ')',
+    w.count(CARA, GOLD) === gold && /used your three tier 1 runs/.test(w.heardSince(CARA, m).join(' ')) &&
+    ledger().entries['1006ac:Skyrim.esm'].taken === false);
+gold = w.count(ALDIS, GOLD);
+stand(ALDIS, CAVE, [40, 240, 0]);
+w.activate(DRAUGR, ALDIS);
+yes('G6 and stays for Aldis, who has runs left', w.count(ALDIS, GOLD) - gold === 1 && ledger().entries['1006ac:Skyrim.esm'].taken === true);
+w.dice(0.99);
+stand(CARA, T2, [40, 0, 0]);
+const g7 = open(B2, CARA);
+yes('G7 a tier 2 chest still pays her (' + g7.line + ')', g7.gold === 70);
+w.dice(null);
+w.restart();
+ALL.forEach(w.arrive);
+w.run(30000);
+stand(CARA, CAVE, [40, -40, 0]);
+w.run(31 * 60 * 1000);
+yes('G8 a restart does not give a run back', open(C1B, CARA).got === 0 && runsOf(CARA).length === 3);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);

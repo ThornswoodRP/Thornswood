@@ -124,6 +124,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Character | Stores the answer as `thornswoodCharacter` and pushes the panel; `gate`, `gateHalf`, `credit`, `/pick` and `/spend` in `command`. |
 | Chat commands | See "Chat and commands". |
 | Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
+| Robbery alert | The server calls `mp.onRobberyCompleted` after moving the items. The victim gets a private alert. |
 | Needs | See "Needs". |
 | Social | Friends, parties, mutes, journals, the panel, `thornswoodNear`. |
 | Trade | Two people, two offers, both confirm: `begin`, `gold`, `confirm`, `swap`. |
@@ -387,6 +388,7 @@ because each reads the one before.
 |---|---|---|---|
 | `WATERS` | `Build-WaterTable.js` | `waters.json` | `Build-WaterTable.js:install` |
 | `FIRE_SPOTS` | `Build-FireTable.js`: every placed reference of a lit fire base, by the cell or worldspace it stands in (#4940) | `fires.json` | `Build-FireTable.js:TABLES.write('FIRE_SPOTS'` |
+| `TENT_SPOTS` | `Build-TentTable.js`: every placed tent, by the cell or worldspace it stands in, turned and scaled, with the box its model fills (#6479) | `tents.json` | `Build-TentTable.js:TABLES.write('TENT_SPOTS'` |
 | `WEATHER` | `Build-WeatherTable.js` | `weather.json` | `Build-WeatherTable.js:install` |
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |

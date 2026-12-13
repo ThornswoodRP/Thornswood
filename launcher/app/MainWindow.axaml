@@ -42,8 +42,8 @@
     <SolidColorBrush x:Key="Ink"        Color="#EDE5D8"/>
     <SolidColorBrush x:Key="Muted"      Color="#A79A88"/>
     <SolidColorBrush x:Key="Faint"      Color="#998772"/>
-    <SolidColorBrush x:Key="Accent"     Color="#C8763A"/>
-    <SolidColorBrush x:Key="AccentSoft" Color="#3CC8763A"/>
+    <SolidColorBrush x:Key="Accent"     Color="#D9892A"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#3CD9892A"/>
     <SolidColorBrush x:Key="AccentInk"  Color="#1B1205"/>
     <SolidColorBrush x:Key="Ok"         Color="#7A9A55"/>
     <SolidColorBrush x:Key="Warn"       Color="#C79A3E"/>
@@ -863,7 +863,7 @@
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
-                  <TextBlock x:Name="TxtUpdateTitle" Theme="{StaticResource H2}" Text="Update available"/>
+                  <TextBlock x:Name="TxtUpdateTitle" Theme="{StaticResource H2}" Text="Update available" AutomationProperties.LiveSetting="Polite"/>
                   <TextBlock x:Name="TxtUpdateNote" Theme="{StaticResource Small}" Margin="0,2,0,0"/>
                 </StackPanel>
                 <Button x:Name="BtnUpdate" Grid.Column="1" Theme="{StaticResource Solid}" Content="Install now" VerticalAlignment="Center" Margin="18,0,0,0"/>

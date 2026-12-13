@@ -71,6 +71,24 @@
 # 26 Nov 2026 five of the sixteen open findings had no post at all and three
 # said what was true two weeks before.
 #
+# A FIX NOBODY WOULD NOTICE, NAMED WITH REFS (#8144). Refs alone says
+# nothing about whether the pull request finishes the issue, so test-tasks.yml
+# asks every pull request that names an open issue with Refs to say which it
+# is (bot/pr_tasks.py, refs_problems): a test task block, "More to come on
+# #N: <what is left>", which leaves the issue as it is, or a line
+# "No test task for #N: <why>". For that last one the merge writes on the
+# issue the line a person writes for a fix moved on by hand (#3411):
+#
+#     Fixed by <merge commit, 12 characters> (pull request #N).
+#
+#     No test task: nobody would notice this fix.
+#
+# and the main release that carries the merge closes the issue with no
+# comment (scripts/release/Close-ShippedIssues.ps1 finds it by its Fixed by
+# line). Seven pull requests merged 27 to 30 Nov 2026 said Refs with nothing
+# done-on-merge reads, and their issues stayed open for good. A line inside
+# an HTML comment or a fenced block is not read, as pr_tasks.py reads it.
+#
 # THE TOKEN. The run's own, for the reads and the comment. It has no secret
 # and no environment since #5185.
 #
@@ -198,6 +216,32 @@ jobs:
               if ($said) { Write-Host ("#{0}: the known issue of #{1} already says this; passed over" -f $num, $t.issue); continue }
               Invoke-RestMethod -Method Post -Uri ("$api/issues/" + $t.issue + '/comments') -Headers $h -Body (@{ body = $kbody } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
               Write-Host ("#{0} updates the known issue of #{1}" -f $num, $t.issue)
+            }
+            # Each "No test task for #N:" line (header, A FIX NOBODY WOULD
+            # NOTICE), outside HTML comments and fenced blocks.
+            $plain = [regex]::Replace((([string]$p.body) -replace "`r`n", "`n"), '(?s)<!--.*?(-->|$)', { param($c) "`n" * ([regex]::Matches($c.Value, "`n").Count) })
+            $fenced = $false
+            $noTask = New-Object System.Collections.Generic.List[int]
+            foreach ($l in @($plain -split "`n")) {
+              if ($l -match '^\s*(```|~~~)') { $fenced = -not $fenced; continue }
+              if ($fenced) { continue }
+              $m = [regex]::Match($l, '(?i)^\s*No test task for #(\d+)\s*:')
+              if ($m.Success -and -not $noTask.Contains([int]$m.Groups[1].Value)) { $noTask.Add([int]$m.Groups[1].Value) }
+            }
+            foreach ($n in $noTask) {
+              $i = Invoke-RestMethod -Method Get -Uri ("$api/issues/" + $n) -Headers $h
+              if ((Has $i 'pull_request') -or [string]$i.state -ne 'open') { Write-Host ("#{0} says #{1} needs no test task, which is no open issue; passed over" -f $num, $n); continue }
+              $fixed = 'Fixed by {0} (pull request #{1}).' -f ([string]$p.merge_commit_sha).Substring(0, 12), $num
+              $said = $false
+              for ($pg = 1; -not $said; $pg++) {
+                $page = @(Invoke-RestMethod -Method Get -Uri ("$api/issues/" + $n + "/comments?per_page=100&page=$pg") -Headers $h | ForEach-Object { $_ })
+                foreach ($c in $page) { if ((Has $c 'user') -and [string]$c.user.login -eq 'github-actions[bot]' -and ([string]$c.body).StartsWith($fixed)) { $said = $true } }
+                if ($page.Count -lt 100) { break }
+              }
+              if ($said) { Write-Host ("#{0}: #{1} already holds its Fixed by line; passed over" -f $num, $n); continue }
+              $body = $fixed + "`n`n" + 'No test task: nobody would notice this fix.' + "`n`n" + 'The main release that carries this merge closes the issue (close-shipped.yml, scripts/release/Close-ShippedIssues.ps1).' + "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
+              Invoke-RestMethod -Method Post -Uri ("$api/issues/" + $n + '/comments') -Headers $h -Body (@{ body = $body } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
+              Write-Host ("#{0} finishes #{1} with no test task: Fixed by line written on the issue" -f $num, $n)
             }
             if ($tasks.Count -eq 0) { Write-Host ("#{0}: no test task in the body, nothing to move" -f $num); continue }
             foreach ($t in $tasks) {

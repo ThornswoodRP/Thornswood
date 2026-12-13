@@ -73,9 +73,9 @@ const burnBad = burnRow ? Number(burnRow[1]) : NaN, burnWarmth = burnRow ? Numbe
 yes('2 the injury block halves what is worn after a bad burn (' + burnBad + ' health, ' + burnWarmth + ')',
   burnWarmth === 0.5 &&
   /if \(w\.k === 'burn' && w\.dealt >= HURT\.burn\.bad\) \{ return \{ all: true, counts: HURT\.burn\.warmth \}; \}/.test(hurt));
-yes('2 and the needs block\'s insulation reads it',
+yes('2 and the needs block\'s clothing warmth reads it',
   /burnt = \(H && H\.burntWear\) \? H\.burntWear\(actorId\) : null;/.test(needs) &&
-  /if \(w && burnt && \(burnt\.all \|\| burnt\[parts\[p\]\]\)\) \{ w = w \* burnt\.counts; \}/.test(needs));
+  /if \(burnt && \(burnt\.all \|\| burnt\[parts\[p\]\.part\]\)\) \{ w = w \* burnt\.counts; \}/.test(needs));
 const clothing = flat(section(temp, 'Clothing'));
 yes('2 temperature.md\'s Clothing says a bad burn of ' + burnBad + ' health halves everything worn',
   new RegExp('bad burn[\\s\\S]{0,80}?' + burnBad + ' health').test(clothing) && /everything (?:you wear|worn)[^.]*at half/.test(clothing));

@@ -14,8 +14,10 @@
     2. a harness that passes, one that fails, one past its clock (named in
        its header) and one that leaves a process running are each printed
        as they end, what was left running is ended, and the summary names the two that failed, the one that
-       timed out as such, the slowest, and exits 1. A lasting change at the
-       checkout's root fails the share and keeps the evidence;
+       timed out as such, the slowest, and exits 1. Each also says when it
+       starts, with its clock, before the line it ends with (#8485). A
+       lasting change at the checkout's root fails the share and keeps the
+       evidence;
     3. a harness whose clock would not fit in what is left of the budget is
        not started, is named "not run, out of time", turns the share red,
        and the summary is still printed;
@@ -55,6 +57,10 @@
        scratch folder; Windows' pwsh keeps it under the account's own
        LOCALAPPDATA whatever the process is given, so there that half says
        SKIP).
+   11. off Windows each harness has the empty input file itself as its
+       input, not a pipe Start-Process writes into after the start, which
+       fails with "Broken pipe" when the harness has already ended (#8275),
+       and the process the start log names is the harness.
 
   Every part runs on every machine (#4904). Nightly-Harnesses.ps1 finds what
   a harness leaves running through a job object on Windows and, elsewhere,
@@ -132,6 +138,15 @@ try {
     $r = Run $b @()
     Yes "a share with a failure is red (exit $($r.Code))" ($r.Code -eq 1)
     Yes '  every harness is printed with its time and what it said' ($r.Said -match '(?m)^--- test-1-pass\.js  \([0-9.]+s[,)]' -and $r.Said -match 'PASS  one thing' -and $r.Said -match 'FAIL  one thing')
+    # #8485: each also says when it starts, before its "---" line, so a step
+    # stopped part way still names what was running.
+    $startsFirst = $true
+    foreach ($n in 'test-1-pass.js', 'test-2-fail.ps1', 'test-3-hang.js', 'test-4-leaves.js') {
+        $st = [regex]::Match($r.Said, '(?m)^started ' + [regex]::Escape($n) + ', on a \d+ s clock\s*$')
+        $end = [regex]::Match($r.Said, '(?m)^--- ' + [regex]::Escape($n) + '  \(')
+        if (-not $st.Success -or -not $end.Success -or $st.Index -gt $end.Index) { $startsFirst = $false }
+    }
+    Yes '  each says when it starts, with its clock, before the line it ends with (#8485)' ($startsFirst -and $r.Said -match '(?m)^started test-3-hang\.js, on a 3 s clock\s*$')
     Yes '  the failed one is named where it failed' ($r.Said -match '::error file=.*?test-2-fail\.ps1::harness failed \(exit 1\)')
     Yes '  the one past its clock is killed and named, on the clock its header gives' ($r.Said -match '::error file=.*?test-3-hang\.js::harness timed out after 3s and was killed' -and $r.Said -match '--- test-3-hang\.js  \([0-9.]+s, on a 3 s clock it names[,)]')
     Yes '  what one left running is killed and named' ($r.Said -match '::warning file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
@@ -142,7 +157,9 @@ try {
     if (-not $OnWindows -and $left) { try { $st = [IO.File]::ReadAllText('/proc/' + $left + '/stat'); $state = ($st.Substring($st.LastIndexOf(')') + 2) -split ' ')[0] } catch { $state = '' } }
     $still = $left -and (Get-Process -Id $left -ErrorAction SilentlyContinue) -and $state -ne 'Z'
     Yes ("  and it is ended once the run ends (process $left" + $(if ($state) { ', state ' + $state } else { '' }) + ')') ($left -gt 0 -and -not $still)
-    if ($still) { Stop-Process -Id $left -Force -ErrorAction SilentlyContinue }
+    # Nothing is stopped here by that number: once the run has ended it, the
+    # number may be another harness's process (#7922). What this harness
+    # leaves running the gate ends at its end, by its own job or mark.
     Yes '  the summary names both that failed, the one that timed out as such' ($r.Said -match '(?m)^2 harness\(es\) failed: test-2-fail\.ps1, test-3-hang\.js \(timed out\)\s*$')
     # Which ran longest is the machine's to say: on a busy runner the
     # PowerShell one can take longer than the 3 s clock the hang is
@@ -382,6 +399,30 @@ try {
         [IO.File]::WriteAllBytes((Join-Path $seed 'StartupProfileData-NonInteractive'), [byte[]]$wrote)
         $left = @(& $profileAfter $with '1')
         Yes ('  a pwsh started with it leaves the profile it read as it was ({0} bytes before, {1} after)' -f $wrote.Count, $left.Count) ($left.Count -eq $wrote.Count -and [Convert]::ToBase64String([byte[]]$left) -eq [Convert]::ToBase64String([byte[]]$wrote))
+    }
+
+    # 11. What a harness is given as its input (#8275). Off Windows,
+    # Start-Process -RedirectStandardInput feeds the file through a pipe after
+    # the start, a newline even for an empty file, and fails with "Broken pipe"
+    # when the harness has already ended. Each harness must have the empty
+    # file itself as its input, and be the process the start log names.
+    if ($OnWindows) {
+        Write-Host 'SKIP  a harness has the empty file itself as its input: /proc, which shows what a process reads, is off Windows only, and on Windows Start-Process hands the file to the process itself'
+    } else {
+        $c = Join-Path $work 'input'
+        Put (Join-Path $c 'tests\test-in.js') ("const fs = require('fs');`n" +
+            "console.log('reads ' + fs.readlinkSync('/proc/self/fd/0'));`n" +
+            "console.log('bytes ' + fs.readFileSync(0).length);`n" +
+            "console.log('pid ' + process.pid);`nprocess.exitCode = 0;`n")
+        Put (Join-Path $c 'tests\test-in.ps1') ("Write-Host ('reads ' + (Get-Item -LiteralPath '/proc/self/fd/0').LinkTarget)`nexit 0`n")
+        $log = Join-Path $work 'input-start.log'
+        $r = Run $c @('-StartLog', $log)
+        $reads = @([regex]::Matches($r.Said, '(?m)^reads (.*)$') | ForEach-Object { $_.Groups[1].Value.Trim() })
+        Yes ('a harness, node or pwsh, has the empty file itself as its input, not a pipe (' + ($reads -join ', ') + ')') ($r.Code -eq 0 -and $reads.Count -eq 2 -and -not @($reads | Where-Object { $_ -notmatch 'stdin\.empty$' }).Count)
+        Yes '  and reads nothing from it' ($r.Said -match '(?m)^bytes 0$')
+        $said = [regex]::Match($r.Said, '(?m)^pid (\d+)').Groups[1].Value
+        $starts = @(Get-Content -LiteralPath $log | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.name -eq 'test-in.js' -and $_.pid })
+        Yes ('  the process the start log names is the harness itself (' + $said + ' and ' + (@($starts.pid) -join ',') + ')') ($said -and $starts.Count -eq 1 -and [string]$starts[0].pid -eq $said)
     }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

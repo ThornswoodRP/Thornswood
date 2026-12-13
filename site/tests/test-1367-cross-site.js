@@ -289,7 +289,7 @@ const refused = (r) => r.status === 403 && r.j.why === 'cross-site' && fair(r.j.
     yes('the game server\'s keyed /helpme still lands (' + r.status + ')', r.status === 200 && r.j.ok === true);
     r = await request(port, 'POST', '/api/play/who', json, {});
     yes('the launcher\'s ticket door still answers its own 401 link, not cross-site', r.status === 401 && r.j.why === 'link');
-    r = await request(port, 'POST', '/api/ticket', json, { key: KEY, title: 'a ticket from the bot', by: 'Bjorn' });
+    r = await request(port, 'POST', '/api/ticket', Object.assign({ 'x-thornswood-key': KEY }, json), { key: KEY, title: 'a ticket from the bot', by: 'Bjorn' });
     yes('the bot\'s ticket still lands', r.status === 200 && r.j.ok === true);
     r = await request(port, 'POST', '/api/report', Object.assign({ 'x-forwarded-for': '10.13.67.1' }, json), { kind: 'bug', title: 'from a script' });
     yes('a problem sent with no cookie and no page named still lands', r.status === 200 && r.j.ok === true);

@@ -351,7 +351,7 @@ def arrival_number(guild, member):
             'member count, %s, which can repeat a number:\n%s'
             % (JOINS, count, traceback.format_exc()))
         return count
-    log('join: %s %s' % (member, said))
+    log('join: Discord id %s %s' % (member.id, said))
     return n
 
 
@@ -368,10 +368,10 @@ def welcome_file(png, name, number=None, alt=None):
 async def on_member_join(member):
     # First line in, before anything can go wrong, so the log can tell a join
     # that never reached the bot apart from one that reached it and failed.
-    log('join: %s arrived in "%s"' % (member, member.guild.name))
+    log('join: Discord id %s arrived in "%s"' % (member.id, member.guild.name))
 
     if getattr(member, 'bot', False):
-        log('join: %s is a bot, so no welcome card and no join number' % member)
+        log('join: Discord id %s is a bot, so no welcome card and no join number' % member.id)
         return
 
     ch = by_name(member.guild, [WELCOME])
