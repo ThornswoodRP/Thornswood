@@ -350,10 +350,9 @@ catch { ($_.Exception.Message -split "`r?`n") | Where-Object { $_ -match 'error'
 Yes 'the whole launcher and the driver build the way the project does' ($null -ne $dll)
 if ($null -eq $dll) { Done }
 
-# The signed launcher for the passing package: the dev install's, as
-# tests\test-signer-check.ps1 takes it, unless one is given.
+# Use the Velopack launcher for the passing package unless -Signed was given.
 if (-not $Signed -and $OnWindows) {
-    try { $Signed = Join-Path ([string](& (Join-Path $Repo 'scripts\release\Where.ps1') InstallDev)) 'Launcher\Thornswood.exe' }
+    try { $Signed = Join-Path ([string](& (Join-Path $Repo 'scripts\release\Where.ps1') MachineData)) 'current\Thornswood.exe' }
     catch { $Signed = '' }
 }
 

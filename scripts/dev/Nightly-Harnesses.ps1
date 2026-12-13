@@ -58,6 +58,11 @@
   the summary is always printed. The cure for that line is another share in
   nightly.yml, not a longer budget.
 
+  WHAT WAS RUNNING (#8485). A harness's output is printed when it ends, so
+  each one also says when it starts: "started <name>, on a <n> s clock". A
+  step that is stopped part way then still names, in what it printed, every
+  harness that started and never reached its "---" line.
+
   SIDE BY SIDE WHEN ASKED (#3114). -Throttle N runs up to N harnesses at
   once, each still a process of its own with its output in files of its own
   and printed the moment it ends, so no pipe is shared and nothing one leaves
@@ -500,6 +505,7 @@ function Start-One($t) {
     $began = $before
     if ($onWindows) { $began = $p.StartTime.ToUniversalTime() }
     Write-StartLog ([ordered]@{ name = $t.Name; pid = $p.Id; start = $began.ToString('o') })
+    Write-Host ("started {0}, on a {1} s clock" -f $t.Name, $t.Clock)
     [pscustomobject]@{ T = $t; P = $p; Job = $job; Mark = $mark; Sw = $sw; Out = $o; Err = $e; Ended = $p.WaitForExitAsync() }
 }
 
