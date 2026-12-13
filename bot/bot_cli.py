@@ -3,7 +3,9 @@ The by-hand jobs: python bot.py --setup-channels and the rest.
 
 Part of the bot: bot.py loads it (#5357).
 """
+import json
 import traceback
+from collections import Counter
 
 import discord
 
@@ -12,7 +14,7 @@ from bot_core import TOKEN, _state_read
 from bot_testing import (HAND_TAGS, KNOWN_NAME, KNOWN_STATE, TASKS_NAME,
     TASK_POST_TAG, _channel_named, channel_setup, dev_tasks_forum,
     post_test_task)
-from bot_forums import adopt_task, forum_check, forum_records
+from bot_forums import adopt_task, backfill_test_filters, forum_check, forum_records
 
 
 def run_cli(argv):
@@ -44,7 +46,13 @@ def run_cli(argv):
     ap.add_argument('--issue', type=int)
     ap.add_argument('--thread', type=int)
     ap.add_argument('--forum-check', action='store_true')
+    ap.add_argument('--backfill-test-filters', metavar='PLAN')
     a = ap.parse_args(argv)
+    if a.backfill_test_filters:
+        if not a.guild:
+            ap.error('--backfill-test-filters needs --guild')
+        with open(a.backfill_test_filters, encoding='utf-8-sig') as f:
+            plan = json.load(f)
     if a.adopt_task:
         if not a.issue or not a.thread:
             ap.error('--adopt-task needs --issue and --thread')
@@ -93,6 +101,19 @@ def run_cli(argv):
                             print('  ' + line)
                     if not a.apply:
                         print('  (preview only; add --apply to delete the duplicates)')
+                elif a.backfill_test_filters:
+                    forums = (_channel_named(g, TASKS_NAME, ('forum',)), dev_tasks_forum(g))
+                    for forum in forums:
+                        if forum is None:
+                            out['code'] = 1
+                            continue
+                        rows = plan.get(str(forum.id), [])
+                        results = await backfill_test_filters(forum, rows, cli.user.id, a.apply)
+                        print('  #%s: %s' % (forum.name, dict(Counter(status for _, status in results))))
+                        for tid, status in results:
+                            if status not in ('ready', 'updated', 'already tagged'):
+                                print('  %s: %s' % (tid, status))
+                                out['code'] = 1
                 else:
                     thread, said = await post_test_task(g, a.title, body, a.tag)
                     print('  ' + said)

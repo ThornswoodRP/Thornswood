@@ -253,7 +253,9 @@ function jobPart() {
         if (alive && left < 50) return;
         clearInterval(gone);
         yes('killing the writer ends the server too', !alive);
-        if (alive) { try { process.kill(pid); } catch (e) { } }
+        // Nothing is stopped here by that number: once the writer's job has
+        // ended the server, the number may be another harness's process
+        // (#7922). A server left running the gate ends by its own job.
         finish();
       }, 100);
     }, 100);

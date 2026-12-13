@@ -240,10 +240,14 @@
     return line;
   }
 
-  function choice(tier, who) {
+  /* One tier's words on the panel. Tier 1 also says how many of the
+     character's runs are left (#8103), read in the tier's first room. */
+  function choice(tier, who, actorId, room) {
+    var l = loot();
+    var runs = tier === 1 && room && l && typeof l.runsLine === 'function' ? l.runsLine(actorId, room) : '';
     return {
       tier: tier, tierWord: TIER_WORD[tier], enemies: ENEMIES[tier], chests: chestLine(tier),
-      inside: insideLine(who), people: who.people, party: who.party
+      inside: insideLine(who), people: who.people, party: who.party, runs: runs || ''
     };
   }
 
@@ -259,16 +263,17 @@
     if (found) {
       for (var i = 0; i < found.place.tiers.length; i++) {
         var t = Number(found.place.tiers[i]);
-        choices.push(choice(t, inside(roomsOfTier(found.place, t), actorId)));
+        var rooms = roomsOfTier(found.place, t);
+        choices.push(choice(t, inside(rooms, actorId), actorId, Object.keys(rooms)[0]));
       }
     } else {
-      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId)));
+      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId), actorId, cell));
     }
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
       enemies: first.enemies, chests: first.chests, inside: first.inside,
-      people: first.people, party: first.party, choices: choices, note: note || ''
+      people: first.people, party: first.party, runs: first.runs, choices: choices, note: note || first.runs || ''
     };
   }
 
