@@ -104,14 +104,17 @@ function server(t) {
   let clock = t;
   const timers = [];
   const said = [];
+  const nativeValues = {};
   const mp = {
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(clients).map(Number); }
+      if (key === 'valueAdds') { return Object.assign({}, nativeValues[id]); }
       const p = store[id] || {};
       return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined;
     },
     set: function (id, key, value) {
+      if (key === 'valueAdds') { nativeValues[id] = Object.assign({}, value); return; }
       (store[id] = store[id] || {})[key] = JSON.stringify(value);
       if (key === charProp && clients[id]) { clients[id].frame(); }
     },
@@ -155,6 +158,8 @@ function server(t) {
   return {
     ctx: ctx, C: C, P: ctx.__thornswoodProgression, PK: ctx.__thornswoodPerks,
     M: ctx.__thornswoodManeuvers, CO: ctx.__thornswoodCollege, said: said,
+    nativeValues: function (id) { return mp.get(id, 'valueAdds'); },
+    setNativeValues: function (id, values) { mp.set(id, 'valueAdds', values); },
     now: function () { return clock; },
     /* Time passes on this server, and every timer due by then runs. */
     run: function (ms) {
@@ -274,6 +279,7 @@ const W = 0xff000011, F = 0xff000012, R = 0xff000013, MAKING = 0xff000014;
 // ---------------------------------- A. a restart, the game still connected --
 let srv = server(T0);
 person(srv, W, 11);
+srv.setNativeValues(W, { DamageResist: 17 });
 const w = client(W, true);
 yes('A1 the client draws the view and sets the tree: speed is the tree\'s, no school is free',
   w.drawn.length >= 1 && w.value('speedMult') === 100 + treeOnly(srv, W, 'speedMult') &&
@@ -293,6 +299,23 @@ yes('A3 and every school\'s cost value 100 more, restoration also shut by the st
 yes('A3 and stamina and health come back 20 slower',
   w.value('staminaRateMult') === 100 + treeOnly(srv, W, 'staminaRateMult') - 20 &&
   w.value('healRateMult') === 100 + treeOnly(srv, W, 'healRateMult') - 20);
+yes('A3 the native engine has the same restoration price including strain',
+  srv.nativeValues(W).RestorationMod === w.value('RestorationMod') &&
+  srv.nativeValues(W).DamageResist === 17);
+
+const S = 0xff000015;
+person(srv, S, 15);
+for (let i = 0; i < 4; i++) { srv.CO.cast(S, { desc: HEALING }); }
+yes('A3 a second actor gets their own refusal on the native engine',
+  srv.nativeValues(S).RestorationMod < -100000);
+const expiry = server(T0);
+person(expiry, 0xff000016, 16);
+expiry.setNativeValues(0xff000016, { DamageResist: 22 });
+for (let i = 0; i < 4; i++) { expiry.CO.cast(0xff000016, { desc: HEALING }); }
+expiry.run(20050);
+yes('A3 the refusal expires on the native engine without removing other values',
+  (expiry.nativeValues(0xff000016).RestorationMod || 0) === treeOnly(expiry, 0xff000016, 'RestorationMod') &&
+  expiry.nativeValues(0xff000016).DamageResist === 22);
 
 // Two seconds in, the server restarts. Its timers go with it.
 srv.run(2000);
@@ -314,6 +337,8 @@ yes('A6 arrival sends the view worked out now, and the client draws it', w.drawn
 yes('A6 the speed is the tree\'s again', w.value('speedMult') === 100 + treeOnly(srv, W, 'speedMult'));
 yes('A6 no school is free and restoration is not shut',
   SCHOOLS.every(function (k) { return w.value(k) === treeOnly(srv, W, k); }));
+yes('A6 the native engine has the restored baseline after arrival',
+  (srv.nativeValues(W).RestorationMod || 0) === w.value('RestorationMod'));
 yes('A6 stamina and health come back at the usual rate',
   w.value('staminaRateMult') === 100 + treeOnly(srv, W, 'staminaRateMult') &&
   w.value('healRateMult') === 100 + treeOnly(srv, W, 'healRateMult'));
@@ -399,6 +424,52 @@ delete srv.ctx.__thornswoodChargen;
   yes('E1 Set, Plant, Cover, Wall, Heavy, Break and Wreck put nothing on the client\'s map: the server applies them ' +
       'at the hit, so a restart that clears them leaves nothing on anybody', srv.M.effects(R) === null);
   delete srv.M.state.on[R];
+}
+
+// ------------------------- G. a game that keeps values as 32 bit floats --
+/*
+  #8572: magicka stayed empty after restoration strain. The game stores an
+  actor value as a float, so a fractional strain total reads back a hair off
+  what was set, and the hand once took its own change for the natural value
+  and added the strain again on every pass. This character rounds what it is
+  given the way the game does.
+*/
+{
+  const base = { restorationmod: 0, speedmult: 100 };
+  const pc = {
+    getBaseActorValue: function (name) { const k = String(name).toLowerCase(); return k in base ? base[k] : 0; },
+    setActorValue: function (name, v) { base[String(name).toLowerCase()] = Math.fround(v); }
+  };
+  let update = null;
+  const hand = {
+    console: { log: function () { } }, T: { js: function () { } }, log: function () { },
+    guard: function (name, fn) { return fn; },
+    sp: { on: function (ev, fn) { if (ev === 'update') { update = fn; } }, Game: { getPlayer: function () { return pc; } } }
+  };
+  hand.globalThis = hand;
+  hand.__thornswoodInWorld = true;
+  vm.createContext(hand);
+  vm.runInContext(TREE, hand, { filename: 'thornswood-front.js tree apply' });
+  function send(map) { hand.treeFromMap(JSON.stringify(map)); update(); }
+  function near(a, b) { return Math.abs(a - b) < 1e-3; }
+  const steps = [-21.55, -47.21, -77.31, -112.55];
+  let ok = true;
+  for (let i = 0; i < steps.length; i++) {
+    send({ RestorationMod: steps[i], speedMult: 4 });
+    if (!near(base.restorationmod, steps[i]) || !near(base.speedmult, 104)) { ok = false; }
+    // The same view again, and a view that only moves another value.
+    send({ RestorationMod: steps[i], speedMult: 5 });
+    if (!near(base.restorationmod, steps[i]) || !near(base.speedmult, 105)) { ok = false; }
+  }
+  yes('G1 each rising strain total lands on the character as sent, not added to the last (' + base.restorationmod + ')', ok);
+  send({ speedMult: 5 });
+  yes('G2 the strain ends and restoration is back to its natural value (' + base.restorationmod + ')',
+    near(base.restorationmod, 0));
+  base.restorationmod = Math.fround(12.7);
+  send({ RestorationMod: -21.55, speedMult: 5 });
+  send({ speedMult: 5 });
+  yes('G3 a value the game moved itself is still the natural one under a fractional strain (' + base.restorationmod + ')',
+    near(base.restorationmod, 12.7));
 }
 
 // ------------------------------------------------------------ the wiring --

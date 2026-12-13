@@ -217,6 +217,13 @@ Honesty about the things a page does by existing:
 
 - **Discord** is where sign-in happens, so signing in tells Discord that you
   signed in here.
+- **Thornswood's issue board on GitHub** is public, so anybody can read what
+  goes on it. Report a problem, in the game or in the Discord, puts what you
+  wrote there, with the server and the time; who sent it stays with staff.
+  Marking a test task passed or failed in the Discord puts your Discord name
+  there, with your role, the time and the server, and a failed mark also puts
+  what was written in that test task's post, each reply with its writer's
+  Discord name.
 - **Launcher updates and the installer** are asked for at Thornswood's own
   site. Since the code went public on 30 October 2026, every file of a
   release is also published on GitHub, where Thornswood's code is kept, and

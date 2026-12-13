@@ -204,8 +204,8 @@ function lookedAtFor(rows, who, asked) {
   row is marked kept is never pruned at all.
 
   CHAT is kept elsewhere: the voice service writes one JSON line per message
-  under its chat folder and ages whole days past THORNSWOOD_CHAT_DAYS
-  (default 365). This block is only the launcher session logs. A session
+  under its chat folder and ages whole days past its CHAT_DAYS, the same
+  365 days and no setting (#5845). This block is only the launcher session logs. A session
   marked kept never loses its logs to the age prune; its chat lines still
   live in the voice folder and age with that window unless copied first.
 
