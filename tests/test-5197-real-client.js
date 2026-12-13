@@ -19,6 +19,9 @@
 //     answered with its skipIf word), which passes
 //     over the steps that deal with what it waited for (creation, for a
 //     character the server has not got);
+//   - a watch of bones (#8603) reads only creatures of the race it names,
+//     writes an event with their animation state when a node rises or jumps,
+//     asks no more pictures than it is allowed, and passes either way;
 //   - every step in tests/real-client/*.json is one the plugin knows, every
 //     K panel tab, button and call a page step uses is one the panel has, and
 //     the runner names the same three files the plugin does;
@@ -107,6 +110,7 @@ function game(opts) {
     console: console, Date: FakeDate, JSON: JSON, Number: Number, String: String,
     Math: Math, Array: Array, Object: Object, RegExp: RegExp, isFinite: isFinite
   };
+  if (typeof opts.before === 'function') { opts.before(sp); }
   vm.createContext(sandbox);
   pluginPass.load(sandbox, PLUGIN, { filename: 'thornswood-test.js' });
   function fire(name, ev) { (handlers[name] || []).forEach(function (fn) { fn(ev); }); }
@@ -1183,6 +1187,109 @@ foreach ($scan in @(1,23,36)) {
   yes('  and turns to each gate where it stands, with a shot of each after the turn',
       turns.length === 2 && turns[0].x.ref === 'a9d96:Skyrim.esm' && turns[1].x.ref === 'aa79f:Skyrim.esm' &&
       turns.every(function (o) { return o.x.what === 'ref' && o.x.stay === true && list.slice(o.k + 1, o.k + 3).some(function (y) { return y.do === 'shot'; }); }));
+}
+
+// A watch of creatures' bones (#8603: Falmer skirts that go up during a
+// fight). Every update reads each named node of every creature of the race
+// in the character's cell against the pelvis, in the creature's heading;
+// a node that rises above "above" or jumps writes an event line with the
+// creature's animation state and its last animation events, the first
+// "shots" events ask for a picture, and the step passes either way with a
+// line a creature at the end.
+{
+  let tipZ = -40;
+  const nodeZ = { 'NPC Pelvis [Pelv]': 100, 'NPC LoinCloth_F_04': function () { return 100 + tipZ; }, 'NPC LoinCloth_B_04': function () { return 70; } };
+  const NI = {
+    hasNode: function (r, n) { return Object.prototype.hasOwnProperty.call(nodeZ, n); },
+    getNodeWorldPositionX: function (r) { return r.x; },
+    getNodeWorldPositionY: function (r, n) { return r.y + (n === 'NPC LoinCloth_F_04' ? 10 : n === 'NPC LoinCloth_B_04' ? -10 : 0); },
+    getNodeWorldPositionZ: function (r, n) { const v = nodeZ[n]; return typeof v === 'function' ? v() : v; }
+  };
+  function creature(id, raceName, x, y) {
+    return {
+      x: x, y: y,
+      getFormID: function () { return id; }, is3DLoaded: function () { return true; },
+      getRace: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x131f0; } }; },
+      getBaseObject: function () { return { getName: function () { return raceName; }, getFormID: function () { return 0x23aaa; } }; },
+      getAngleZ: function () { return 0; }, getScale: function () { return 1; }, getDistance: function () { return 300; },
+      getAnimationVariableBool: function (n) { return n === 'IsAttacking'; }, getAnimationVariableInt: function () { return 0; },
+      getAnimationVariableFloat: function () { return 120; }, isInCombat: function () { return true; },
+      isWeaponDrawn: function () { return true; }, isDead: function () { return false; }, isAIEnabled: function () { return true; },
+      getSitState: function () { return 0; }
+    };
+  }
+  const falmer = creature(0xff000a01, 'Falmer', 500, 500);
+  const spider = creature(0xff000a02, 'Frostbite Spider', 0, 0);
+  const pcRef = creature(0x14, 'Nord', 0, 0);
+  const cave = { getNumRefs: function (t) { return t === 62 ? 3 : 0; }, getNthRef: function (i) { return [pcRef, spider, falmer][i]; }, getName: function () { return 'Chillwind Depths'; } };
+  const g = game({ steps: [
+    { do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04', 'NPC LoinCloth_B_04', 'NPC Nope'], above: -10, jump: 15, every: 1000, shots: 1, ms: 5000, label: 'fight' },
+    { do: 'shot', name: 'after' },
+    { do: 'end' }
+  ] });
+  const g2box = g.box.skyrimPlatform;
+  g2box.Actor = { from: function (r) { return r; } };
+  g2box.NetImmerse = NI;
+  g.world.cell = cave;
+  g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return cave; },
+    getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; } };
+  for (let k = 0; k < 4; k++) { g.frame(16); }
+  tipZ = 5;                    // the front of the skirt goes up past the pelvis
+  for (let k = 0; k < 3; k++) { g.frame(16); }
+  tipZ = -40;
+  for (let k = 0; k < 2; k++) { g.frame(16); }
+  tipZ = 8;                    // up again: a second event, two seconds apart for the picture rule
+  g.frame(16);
+  tipZ = -40;
+  for (let k = 0; k < 400; k++) { g.frame(16); }
+  g.ack();
+  for (let k = 0; k < 10; k++) { g.frame(300); }
+  const L = g.lines();
+  const actors = L.filter(function (l) { return l.t === 'bones-actor'; });
+  yes('a bones watch reads only creatures of the race it names, never the character',
+      actors.length === 1 && actors[0].id === 'ff000a01' && actors[0].raceName === 'Falmer');
+  const ev = L.filter(function (l) { return l.t === 'bones-event'; });
+  yes('  a skirt bone that rises above the line writes an event, with where each node is in the creature\'s heading',
+      ev.length >= 1 && ev[0].rose.indexOf('NPC LoinCloth_F_04') >= 0 && ev[0].nodes['NPC LoinCloth_F_04'].up === 5 &&
+      ev[0].nodes['NPC LoinCloth_F_04'].fwd === 10 && ev[0].nodes['NPC LoinCloth_B_04'].fwd === -10 && ev[0].nodes['NPC Nope'] === null);
+  yes('  with the creature\'s animation state', ev.length >= 1 && ev[0].state.IsAttacking === 1 && ev[0].state.combat === 1 && ev[0].state.Speed === 120 && ev[0].state.dist === 300);
+  yes('  and one event a rise or a fall past the jump, not one a frame while it stays up', ev.filter(function (e) { return e.rose.length; }).length === 2 && ev.length === 4 && ev[1].jumped.indexOf('NPC LoinCloth_F_04') >= 0);
+  const shotAsks = L.filter(function (l) { return l.t === 'ask' && l.do === 'shot'; });
+  yes('  the first event asks for a picture named after the creature, and no more than "shots" of them',
+      ev[0].shot === 'bones-ff000a01-1' && shotAsks.length >= 1 && shotAsks[0].arg === 'bones-ff000a01-1' && !ev[1].shot);
+  const samples = L.filter(function (l) { return l.t === 'bones-sample'; });
+  yes('  a sample a second of each creature', samples.length >= 5 && samples.length <= 8 && samples.every(function (x) { return x.id === 'ff000a01'; }));
+  const sum = L.filter(function (l) { return l.t === 'bones'; });
+  yes('  at the end one line a creature with the lowest and highest height of each node',
+      sum.length === 1 && sum[0].nodes['NPC LoinCloth_F_04'].lo === -40 && sum[0].nodes['NPC LoinCloth_F_04'].hi === 8 && sum[0].frames > 300);
+  const st = L.filter(function (l) { return l.t === 'step'; });
+  yes('  and the step passes, a measurement, naming how many it watched and the highest',
+      st.length >= 1 && st[0].ok === true && /^fight: 1 Falmer\(s\) watched, 4 event\(s\), 1 picture\(s\); highest: NPC LoinCloth_F_04 8, NPC LoinCloth_B_04 -30$/.test(st[0].note));
+  yes('  and the shot after it still gets its own answer', st.length >= 2 && st[1].do === 'shot' && st[1].ok === true);
+}
+{
+  // The hook for the animation events, only in a run with a bones watch.
+  const added = [];
+  game({ steps: [{ do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04'], ms: 1000 }, { do: 'end' }],
+    before: function (sp) { sp.hooks = { sendAnimationEvent: { add: function (h, lo, hi) { added.push({ h: h, lo: lo, hi: hi }); } } }; } });
+  yes('a run with a bones watch hooks every actor\'s animation events but the character\'s own',
+      added.length === 1 && added[0].lo === 0 && added[0].hi === 0xffffffff);
+  const none = [];
+  game({ steps: [{ do: 'end' }], before: function (sp) { sp.hooks = { sendAnimationEvent: { add: function () { none.push(1); } } }; } });
+  yes('  and a run without one hooks none', none.length === 0);
+}
+{
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'falmer-skirts.json')) || '{}').steps || []; } catch (e) { list = []; }
+  const ws = list.filter(function (x) { return x.do === 'watch' && x.what === 'bones'; });
+  yes('falmer-skirts.json goes into Chillwind Depths through its door and the dungeon panel, and watches the Falmer\'s skirt bones there twice',
+      list.some(function (x) { return x.do === 'page' && /\/tp chillwind depths/.test(x.js); }) &&
+      list.some(function (x) { return x.do === 'page' && /ts-dungeon/.test(x.js) && /data-do=\\?"enter/.test(x.js); }) &&
+      list.some(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Chillwind' && x.in !== false; }) &&
+      ws.length === 2 && ws.every(function (w) { return w.race === 'Falmer' && w.nodes.indexOf('NPC LoinCloth_F_04') >= 0 && w.nodes.indexOf('NPC LoinCloth_B_04') >= 0 && w.timeout > w.ms; }));
+  const sp = list.map(function (x, k) { return { x: x, k: k }; }).filter(function (o) { return o.x.do === 'page' && /\/spawn falmer/.test(o.x.js); });
+  yes('  the fight watch comes after one Falmer is spawned beside the character', sp.length === 1 && list.indexOf(ws[1]) > sp[0].k && list.indexOf(ws[0]) < sp[0].k);
 }
 {
   let list = [];
