@@ -77,6 +77,24 @@
   Taking from a cart on the road, the raid, is begin() with how 'taken',
   which this file already allows at sea. Who may raid, and where, is the
   caller's rule (game\trade-carts.js).
+
+  WHAT ITS DRIVER HAS BEEN TOLD (#4677). Patrick, 26 Oct 2026: a cart stays
+  where its driver left it, and anybody there can raid it until the driver
+  comes back. A driver in the world is told of a take as it happens; one who
+  is away is told when they are back. sailing.told is the seq of the last
+  take the driver has been told of, the manifest's seq when the cart left,
+  so untold() is every take since, and told() moves it on.
+
+  WHEN THE JOURNEY ENDS BEFORE THEY ARE TOLD (#8173). Staff can bring in a
+  cart whose driver is away, and a driver back at the far stop can pull in
+  before the pass that tells them has run. Either way the journey ends, and
+  sailing.told with it, so what they were not told of is kept on the cart as
+  owed: [{ driver, at, staff, takes: [{ count, entry }] }], one for each
+  journey that ended with takes untold, at the stop key it came in at and
+  staff true when staff brought it in. owedTo() lists a driver's, toldOwed()
+  takes them off once said, and release() drops those of a driver who is
+  gone, since there is nobody left to tell, counting them as owed. A hold with nothing owed has no
+  owed, and a ship never has one.
 */
 
 var GOLD_BASE = 15;
@@ -188,6 +206,14 @@ function createTradeCargo(opts) {
       used[r] = true;
     }
     function named(p) { return p === null || party(p); }
+    function owedOk(n) {
+      return isObj(n) && Object.keys(n).length === 4 && party(n.driver) && typeof n.at === 'string' && ID_RE.test(n.at) &&
+        typeof n.staff === 'boolean' && Array.isArray(n.takes) && n.takes.length > 0 &&
+        n.takes.every(function (t) {
+          if (!isObj(t) || Object.keys(t).length !== 2 || !count(t.count) || !isObj(t.entry) || t.entry.count !== t.count) { return false; }
+          try { entryOf(t.entry); return true; } catch (e) { return false; }
+        });
+    }
     Object.keys(state.holds).forEach(function (id) {
       var h = state.holds[id];
       if (!ID_RE.test(id) || !isObj(h) || !ports[h.port] || !isObj(h.lines) || !Array.isArray(h.outs)) {
@@ -197,7 +223,8 @@ function createTradeCargo(opts) {
       if (h.sailing !== null) {
         var s = h.sailing;
         if (!isObj(s) || s.from !== h.port || !ports[s.to] || s.to === s.from || !time(s.at) || !time(s.arriveAt) || s.arriveAt <= s.at ||
-            (driven ? !has(s, 'driver') || !named(s.driver) : has(s, 'driver'))) {
+            (driven ? !has(s, 'driver') || !named(s.driver) : has(s, 'driver')) ||
+            (driven ? !Number.isInteger(s.told) || s.told < 0 || s.told > state.seq : has(s, 'told'))) {
           throw new Error('Hold ' + id + '\'s voyage cannot be verified.');
         }
         sailing++;
@@ -206,6 +233,10 @@ function createTradeCargo(opts) {
       // voyage); a cart never does.
       if (driven ? has(h, 'landed') : !has(h, 'landed') || (h.landed !== null && (!time(h.landed) || h.sailing !== null))) {
         throw new Error('Hold ' + id + '\'s landing cannot be verified.');
+      }
+      // What a driver of an ended journey is still to be told (#8173).
+      if (has(h, 'owed') && (!driven || !Array.isArray(h.owed) || !h.owed.length || !h.owed.every(owedOk))) {
+        throw new Error('What hold ' + id + ' owes its drivers cannot be verified.');
       }
       var left = {};
       var lines = Object.keys(h.lines);
@@ -301,7 +332,7 @@ function createTradeCargo(opts) {
       if (!carrying) { throw new Error('The hold is empty.'); }
       if (h.outs.some(function (o) { return o.receipt === null; })) { throw new Error('Something is still being handed out.'); }
       h.sailing = { from: h.port, to: to, at: at, arriveAt: arriveAt };
-      if (driven) { h.sailing.driver = who; } else { h.landed = null; }
+      if (driven) { h.sailing.driver = who; h.sailing.told = s.seq; } else { h.landed = null; }
       return h.sailing;
     });
   }
@@ -382,6 +413,15 @@ function createTradeCargo(opts) {
         var me = partyOf(who, 'Who brings it in');
         if (!same(me, h.sailing.driver)) { throw new Error('Only its driver brings a cart in.'); }
         if (now < h.sailing.arriveAt) { throw new Error('The road is not done yet.'); }
+      }
+      // The journey and its told go; what its driver was not told of stays
+      // owed to them (#8173). A driver released has nobody to tell.
+      var untold = untoldOf(h);
+      if (h.sailing.driver !== null && untold.length) {
+        h.owed = (h.owed || []).concat([{
+          driver: copy(h.sailing.driver), at: h.sailing.to, staff: who === null,
+          takes: untold.map(function (u) { return { count: u.count, entry: u.entry }; })
+        }]);
       }
       h.port = h.sailing.to;
       h.sailing = null;
@@ -517,7 +557,7 @@ function createTradeCargo(opts) {
     function gone(p) { return !!p && (who.actor(p.actor) === true || (p.profile > 0 && who.profile(p.profile) === true)); }
     return change(state, function (s) {
       var c = { loaders: 0, recipients: 0, receivers: 0 };
-      if (driven) { c.drivers = 0; }
+      if (driven) { c.drivers = 0; c.owed = 0; }
       Object.keys(s.holds).forEach(function (id) {
         var h = s.holds[id];
         Object.keys(h.lines).forEach(function (k) {
@@ -527,6 +567,11 @@ function createTradeCargo(opts) {
         });
         h.outs.forEach(function (o) { if (gone(o.who)) { o.who = null; c.receivers++; } });
         if (driven && h.sailing && gone(h.sailing.driver)) { h.sailing.driver = null; c.drivers++; }
+        if (driven && h.owed) {
+          var kept = h.owed.filter(function (n) { return !gone(n.driver); });
+          c.owed += h.owed.length - kept.length;
+          if (kept.length) { h.owed = kept; } else { delete h.owed; }
+        }
       });
       return c;
     });
@@ -579,6 +624,68 @@ function createTradeCargo(opts) {
     });
   }
 
+  /*
+    The takes from a cart on the road its driver has not been told of
+    (#4677), oldest first: [{ seq, count, entry }], entry the piece with
+    count as taken. Only finished takes: one still being handed out is not
+    taken yet. A hold not on the road, or a ship, has none.
+  */
+  function untold(state, id) {
+    return untoldOf(holdOf(state, id));
+  }
+  function untoldOf(h) {
+    if (!driven || !h.sailing) { return []; }
+    return h.outs.filter(function (o) { return o.how === 'taken' && o.receipt !== null && o.seq > h.sailing.told; })
+      .sort(function (a, b) { return a.seq - b.seq; })
+      .map(function (o) {
+        var e = copy(h.lines[String(o.line)].entry); e.count = o.count;
+        return { seq: o.seq, count: o.count, entry: e };
+      });
+  }
+
+  /*
+    What carts owe this character from journeys that ended before they were
+    told (#8173), cart by cart in name order and oldest first on each:
+    [{ cart, at, staff, takes: [{ count, entry }] }].
+  */
+  function owedTo(state, who) {
+    var me = partyOf(who, 'Who is told');
+    var out = [];
+    Object.keys(state.holds).sort().forEach(function (id) {
+      (state.holds[id].owed || []).forEach(function (n) {
+        if (same(n.driver, me)) { out.push({ cart: id, at: n.at, staff: n.staff, takes: copy(n.takes) }); }
+      });
+    });
+    return out;
+  }
+
+  /* This character has been told all a cart owes them (#8173). Answers how many were. */
+  function toldOwed(state, who) {
+    var me = partyOf(who, 'Who is told');
+    return change(state, function (s) {
+      var n = 0;
+      Object.keys(s.holds).forEach(function (id) {
+        var h = s.holds[id];
+        if (!h.owed) { return; }
+        var kept = h.owed.filter(function (o) { return !same(o.driver, me); });
+        n += h.owed.length - kept.length;
+        if (kept.length) { h.owed = kept; } else { delete h.owed; }
+      });
+      return n;
+    });
+  }
+
+  /* Its driver has been told of every take up to seq (#4677). Never back. */
+  function told(state, id, seq) {
+    return change(state, function (s) {
+      var h = holdOf(s, id);
+      if (!driven || !h.sailing) { throw new Error('The cart is not on the road.'); }
+      if (!Number.isInteger(seq) || seq < h.sailing.told || seq > s.seq) { throw new Error('What the driver was told cannot be verified.'); }
+      h.sailing.told = seq;
+      return seq;
+    });
+  }
+
   /* What is aboard a hold now, line by line, for a panel. */
   function aboard(state, id) {
     var h = holdOf(state, id);
@@ -611,7 +718,7 @@ function createTradeCargo(opts) {
   return {
     empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, move: move, arrive: arrive, pullIn: pullIn,
     begin: begin, finish: finish, undo: undo, release: release, aboard: aboard, save: save, parse: load_,
-    forget: forget,
+    forget: forget, untold: untold, told: told, owedTo: owedTo, toldOwed: toldOwed,
     uncollected: uncollected, nextUncollected: nextUncollected,
     used: function (state, id) { return inUse(holdOf(state, id)); },
     PORTS: Object.keys(ports), MAX_LINES: maxLines, DRIVEN: driven
@@ -761,8 +868,24 @@ function proposeRoutes(current, next, state) {
 */
 function registerOf(routes, state, driven) {
   var ships = createTradeCargo({ ports: routes.ports.map(function (p) { return p.key; }), routes: routes.routes, driven: driven === true });
+  if (driven === true) { toldBefore4677(state); }
   ships.audit(state);
   return { routes: routes, ships: ships, state: state };
+}
+
+/*
+  A carts' register written before #4677 has no sailing.told. Until then a
+  raid needed the driver in the world beside the raider, and the driver was
+  told of it as it happened, so every take on such a journey has been told:
+  told is the manifest's seq. Only a journey with no told at all is given
+  one; anything else is for the audit to judge.
+*/
+function toldBefore4677(state) {
+  if (!isObj(state) || !isObj(state.holds) || !Number.isInteger(state.seq)) { return; }
+  Object.keys(state.holds).forEach(function (id) {
+    var s = isObj(state.holds[id]) ? state.holds[id].sailing : null;
+    if (isObj(s) && !has(s, 'told')) { s.told = state.seq; }
+  });
 }
 
 function openRegister(textIn, opts) {

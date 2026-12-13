@@ -369,7 +369,10 @@ try {
   yes('W14 nobody raids a person who drives no cart', /not driving a cart/.test(w.say(ACT.a, '/cart raid ' + ACT.b.toString(16))));
   const wOff = start(server('driver-away', fs.readFileSync(path.join(d1, 'private', 'trade-carts.json'), 'utf8')), { online: [ACT.b] });
   wOff.at(ACT.b, [5300, 0, 0]);
-  yes('W15 a driver not in the world is not raided', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  yes('W15 a cart whose driver left the world is not raided from afar', /Get closer/.test(wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16))));
+  wOff.at(ACT.b, [200, 0, 0]);
+  wOff.say(ACT.b, '/cart raid ' + ACT.a.toString(16));
+  yes('W15a but is raided where its driver left it (#4677)', !!wOff.view(ACT.b) && wOff.view(ACT.b).open === true && wOff.view(ACT.b).mode === 'raid');
 
   // In at the far stop.
   w.at(ACT.a, [50010, 0, 0]);
