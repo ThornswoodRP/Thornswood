@@ -79,6 +79,19 @@ jobs:
       left: ${{ steps.pick.outputs.left }}
       launcher: ${{ steps.reach.outputs.launcher }}
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -154,6 +167,19 @@ jobs:
     permissions:
       contents: read
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -197,6 +223,19 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.pick.outputs.shares) }}
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       # Every commit and tree, no old file contents (about a second more than
       # a shallow one, measured 1 Nov 2026): the harnesses run the release
       # scripts on this checkout, and they work out the launcher's number
@@ -326,6 +365,19 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.pick.outputs.linux_shares) }}
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       # A full history for the same reason as the Windows shares.
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -403,6 +455,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the merge script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -449,6 +514,19 @@ jobs:
       contents: read
     timeout-minutes: 15
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -894,6 +972,19 @@ jobs:
     # for something seriously wrong.
     timeout-minutes: 20
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Say why there is nothing to build
         if: env.REACHES == 'false'
         run: |
@@ -1070,6 +1161,19 @@ jobs:
       pull-requests: read
       issues: read
     steps:
+      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).
+      - name: The merge queue still holds this group
+        if: ${{ github.event_name == 'merge_group' }}
+        shell: bash
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          set +e
+          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null
+          code=$?
+          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi
+          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi
+          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"
       - name: Check out the queue hold
         if: ${{ github.event_name == 'merge_group' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
