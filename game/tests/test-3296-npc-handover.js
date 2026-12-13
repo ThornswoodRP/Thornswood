@@ -80,6 +80,7 @@ function engine(count, options = {}) {
     '3c:Skyrim.esm', home(id), 2048, 45, 'animal', 'farm', null, 1000, 'farm', options.ambush && options.ambush.includes(id) ? 2 : 0])};
   const native = {
     makeProperty() {},
+    setServerMadeNpcPlacements() {},
     getIdFromDesc: desc => parseInt(desc.split(':')[0], 16),
     getDescFromId: id => id.toString(16) + ':Skyrim.esm',
     loadNpcBatch(cursor, limit) {

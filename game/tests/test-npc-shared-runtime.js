@@ -109,6 +109,7 @@ function fixture(options = {}) {
         actorIds:ids.slice(cursor, cursor + limit)};
     },
     makeProperty() {},
+    setServerMadeNpcPlacements() {},
     setNpcPlacementExclusions() {},
     getNpcAIState(id) {
       if (options.badState === id) throw new Error('one malformed actor');
