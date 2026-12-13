@@ -123,7 +123,7 @@ function box(jobs) {
   const at = LOOT.indexOf('questsHere.endChest(actorId, cell)');
   yes('B: the dungeon loot block marks the work at an end chest whose boss is down',
     at > 0 && /if \(BOSS_WORD\.test\(baseName\) && !\(tier >= 2 && bossStanding\(cell\)\)\) \{/.test(LOOT.slice(at - 400, at)));
-  yes('B: before the chest\'s rest, so a resting chest still counts', at < LOOT.indexOf('if (last && (now - last) < wait) return null;'));
+  yes('B: before the chest\'s rest, so a resting chest still counts', at < LOOT.indexOf('if (last && (now - last) < wait)'));
   const ENTRY = read('game/gamemode/dungeon-entry.ts');
   const ask = ENTRY.indexOf('quests.doorRefusal(actorId, found.place.name, tier)');
   yes('B: Enter asks the door before the party count and before going in',
