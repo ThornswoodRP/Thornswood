@@ -19,6 +19,9 @@ import urllib.request
 #                           joins.json-before-restore-<stamp> copies a
 #                           restore sets aside, which it deletes at 30 days
 #   welcome-posts.json      message links for welcome posts, keyed by message ID
+#   legacy-welcome-deletions.json  account IDs from deletion requests, each
+#                           with the cutoff for the ready-time search for a
+#                           welcome card that has no saved link (#5014)
 #   open-tickets.json       which thread is each person's open ticket
 #   commands-synced.json    the slash commands it last registered
 #   trouble-posts.json      which message is which row of the site's trouble
