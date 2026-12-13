@@ -137,8 +137,8 @@ try:
     # 1
     want = ['ThornswoodMineGem%s0%d' % (g, n) for g in ('Garnet', 'Diamond') for n in (1, 2, 3)]
     yes('1 six geodes, a garnet and a diamond of each shape', sorted(by) == sorted(want) and len(made) == 6)
-    yes('1 under form ids 0x501D000 to 0x501D005, ACTI, in the content plugin\'s own index',
-        [r.fid for r in made] == list(range(0x501D000, 0x501D006)) and all(r.tag == b'ACTI' for r in made)
+    yes('1 under form ids 0x501E000 to 0x501E005, ACTI, in the content plugin\'s own index',
+        [r.fid for r in made] == list(range(0x501E000, 0x501E006)) and all(r.tag == b'ACTI' for r in made)
         and all(r.fid >> 24 == len(masters) for r in made))
     yes('1 named Garnet Geode and Diamond Geode',
         all(dict(acr.subrecords(by[e].data))[b'FULL'] == z(e[17:-2] + ' Geode') for e in want))
