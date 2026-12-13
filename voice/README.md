@@ -157,6 +157,12 @@ voice reach; a number of units caps it, never past the voice reach) tune it
 without a release. Nothing sends one yet (#4605 has the launcher and game
 halves), so every service is left without it until they land.
 `voice\tests\test-2475-voice-captions.js` covers it.
+Every connection of a person is told their choices as `{ t: 'captions',
+share, see, on }`, with `on` whether `THORNSWOOD_CAPTIONS` is on here, when
+one of them joins and whenever the choices change (#7843). The switches come
+on the game's connection, and the launcher's voice connection, which holds
+the microphone, reads them from this to know whether to make words at all
+(#4605). `voice\tests\test-7843-caption-choices.js` covers it.
 `THORNSWOOD_VOICE_FORWARD` (off when unset) is the audio coming through
 here (#4665, option V3). With it `on`, the roster says `forward: true`, and
 a launcher sends each 20 ms Opus packet on its socket as one binary frame,
