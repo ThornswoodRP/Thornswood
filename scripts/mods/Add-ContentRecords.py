@@ -484,7 +484,7 @@ CONTENTS = (
     (r'(REFR|CELL|WRLD) ', 'own', None),
     (r'ACTI ThornswoodMessageBoard$', 'own', 'notice boards'),
     (r'ACTI ThornswoodDropBox$', 'own', 'drop boxes'),
-    (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$', 'own', 'charcoal'),
+    (r'(MISC ThornswoodCharcoalTier|COBJ ThornswoodRecipeCharcoalTier)\d$|COBJ ThornswoodRecipeInkwell$', 'own', 'charcoal'),
     (r'(MISC ThornswoodMiscTool(Handle|Shears|Alembic|RuneKnife)|'
      r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
      'own', 'tools and handles'),
@@ -494,7 +494,7 @@ CONTENTS = (
     (r'(MISC ThornswoodMisc(Pole\w+|FishTrap)|FLOR ThornswoodFish\w+|COBJ ThornswoodRecipe(Pole\w+|FishTrap))$',
      'own', 'fishing'),
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
-    (r'COBJ ThornswoodRecipeLinenWrap$', 'own', 'linen'),
+    (r'COBJ ThornswoodRecipe(LinenWrap|RollOfPaper)$', 'own', 'linen'),
     # The treatments and the Physicker's potion recipes (#3470) are one word,
     # because the description has 512 bytes and a row of its own ran over.
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
@@ -1274,6 +1274,16 @@ WRITING_DESK_FLAGS = 0x0002
 IS_WRITING_TABLE = 0x000EA33C   # isWritingTable, Skyrim's writing table's
 PAPER = 0x00033761              # Skyrim's Roll of Paper (PaperRoll)
 INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
+# PAPER AND INK (#8423). Patrick, 7 December 2026, A on #8423: a Haberdasher
+# makes a Roll of Paper from linen wrap at the loom (rag paper), and a
+# Charburner makes an Inkwell from charcoal at the charcoal kiln (lamp-black
+# ink). Until then nothing in the world made either, so no tome above could be
+# written. One of each makes one, as the loom's other cotton recipes do; both
+# are novice work (records\recipe-owners.json names the half, since a MISC
+# output names no profession). game\tests\test-8423-paper-and-ink.js holds
+# them. After the tomes, in the same range.
+RECIPE_ROLL_OF_PAPER = 0x5024050
+RECIPE_INKWELL = 0x5024051
 TOME_SOUL_GEM = {
     'novice': 0x0002E4E2,       # Petty Soul Gem
     'advanced': 0x0002E4E4,     # Lesser Soul Gem
@@ -1716,6 +1726,14 @@ def writing_desk_records():
         out.append(cobj(fid, edid, [(PAPER, 1), (INKWELL, 1), (TOME_SOUL_GEM[rank], 1)], tome,
                         WRITING_DESK_KEYWORD))
     return out
+
+
+def paper_and_ink_records():
+    """The paper and ink a tome is written with (#8423, PAPER AND INK above)."""
+    return [
+        cobj(RECIPE_ROLL_OF_PAPER, 'ThornswoodRecipeRollOfPaper', [(LINEN_WRAP, 1)], PAPER, LOOM_KEYWORD),
+        cobj(RECIPE_INKWELL, 'ThornswoodRecipeInkwell', [(SKYRIM_CHARCOAL, 1)], INKWELL, KILN_KEYWORD),
+    ]
 
 
 def look_imad(fid, edid, look):
@@ -2339,6 +2357,7 @@ def thornswood_records(clam, scrap):
     out += quest_records()
     # The writing desk and the spell tomes (#4672).
     out += writing_desk_records()
+    out += paper_and_ink_records()
     return out
 
 
