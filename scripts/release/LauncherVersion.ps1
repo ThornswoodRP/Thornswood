@@ -26,7 +26,7 @@
   ui-gone.json and generated.json today), read from the project file so a
   record added there counts without a second list to keep (#4821); and
   scripts\release\Build-Launcher.ps1, which builds it. That is
-  $script:LauncherInputPathspec, so the number moves exactly when one of
+  Get-LauncherInputPathspec, so the number moves exactly when one of
   them changes on a committed tree.
     - The same sources always give the same number, from any commit after
       them, so a main Ship from a later commit that changed nothing in the
@@ -77,9 +77,18 @@ function Get-LauncherOutsideInputs([string]$Project) {
 # new launcher, and would otherwise give every launcher a new number. Nor
 # launcher\config.example.json (#6300): the launcher writes its own config.json,
 # and the example is a page for a developer, built into nothing.
+# The project file is read when the sources are asked for, not when this file
+# is dot-sourced: BuildStamp.ps1 dot-sources it to stamp a gamemode as well,
+# and a checkout with no launcher project (Deploy-Server's scratch repository
+# in tests\test-deploy-server-swap.ps1) then gets no launcher number instead
+# of stopping before it has done anything.
 $script:LauncherProject = [IO.Path]::Combine($PSScriptRoot, '..', '..', 'launcher', 'app', 'Thornswood.csproj')
-$script:LauncherInputFiles = @(Get-LauncherOutsideInputs $script:LauncherProject) + @('scripts/release/Build-Launcher.ps1')
-$script:LauncherInputPathspec = @(':(top)launcher', ':(top,exclude,glob)launcher/**/*.md', ':(top,exclude)launcher/tests', ':(top,exclude)launcher/config.example.json') + @($script:LauncherInputFiles | ForEach-Object { ':(top)' + $_ })
+function Get-LauncherInputFiles {
+    return @(@(Get-LauncherOutsideInputs $script:LauncherProject) + @('scripts/release/Build-Launcher.ps1'))
+}
+function Get-LauncherInputPathspec {
+    return @(@(':(top)launcher', ':(top,exclude,glob)launcher/**/*.md', ':(top,exclude)launcher/tests', ':(top,exclude)launcher/config.example.json') + @(Get-LauncherInputFiles | ForEach-Object { ':(top)' + $_ }))
+}
 
 # year.monthday.hourminute of a UTC time, each part a plain number.
 function Format-LauncherVersion([DateTime]$utc) {
@@ -99,7 +108,8 @@ function Get-LauncherChanges([string]$RepoDir, [string]$Commit = 'HEAD') {
             throw ("$RepoDir is a shallow checkout, so when the launcher last changed is not known and neither is its number. " +
                    'Fetch the history first (git fetch --unshallow, or actions/checkout with fetch-depth: 0).')
         }
-        $lines = @(& git -C $RepoDir log --first-parent --format='%H %ct' $Commit -- @($script:LauncherInputPathspec) 2>$null)
+        $pathspec = @(Get-LauncherInputPathspec)
+        $lines = @(& git -C $RepoDir log --first-parent --format='%H %ct' $Commit -- $pathspec 2>$null)
         if ($LASTEXITCODE -ne 0) { throw "git log of the launcher's sources at $Commit stopped with exit $LASTEXITCODE, so the launcher's number is not known." }
     }
     finally { $ErrorActionPreference = $old }

@@ -87,9 +87,10 @@ $projPath = Join-Path $Repo 'launcher\app\Thornswood.csproj'
 $fromProj = @($projXml.SelectNodes('//*[@Include]') | ForEach-Object { $_.GetAttribute('Include') } |
     Where-Object { $_ -like '..\..\*' } | ForEach-Object { $_.Substring(6).Replace('\', '/') })
 $want = @($fromProj) + @('scripts/release/Build-Launcher.ps1')
-Yes ('the list is every file the project compiles in from outside launcher\, and Build-Launcher.ps1: ' + ($script:LauncherInputFiles -join ', ')) (
-    ($script:LauncherInputFiles -join '|') -eq ($want -join '|'))
-Yes '  records\skyrim-files.json, which the launcher compiles in, is on it (#4821)' ($script:LauncherInputFiles -contains 'records/skyrim-files.json')
+$inputFiles = @(Get-LauncherInputFiles)
+Yes ('the list is every file the project compiles in from outside launcher\, and Build-Launcher.ps1: ' + ($inputFiles -join ', ')) (
+    ($inputFiles -join '|') -eq ($want -join '|'))
+Yes '  records\skyrim-files.json, which the launcher compiles in, is on it (#4821)' ($inputFiles -contains 'records/skyrim-files.json')
 $fake = Join-Path ([IO.Path]::GetTempPath()) ('ts-launcher-proj-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 try {
     $fakeApp = [IO.Path]::Combine($fake, 'launcher', 'app')
@@ -115,6 +116,28 @@ try {
     Yes "a project with nothing from outside launcher\ stops rather than count nothing: $why" ($why -match 'not read right')
 }
 finally { try { Remove-Item -LiteralPath $fake -Recurse -Force -ErrorAction Stop } catch { } }
+# A checkout with no launcher project, as Deploy-Server's scratch repository in
+# test-deploy-server-swap.ps1 is: dot-sourcing LauncherVersion.ps1 there (as
+# BuildStamp.ps1 does to stamp a gamemode) defines its functions and reads
+# nothing, and only asking for the launcher's number stops, naming the project.
+# In a process of its own, so its $script: values do not land in this one.
+$bare = Join-Path ([IO.Path]::GetTempPath()) ('ts-launcher-bare-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+try {
+    $bareRel = [IO.Path]::Combine($bare, 'scripts', 'release')
+    New-Item -ItemType Directory -Force -Path $bareRel | Out-Null
+    Copy-Item -LiteralPath $lib -Destination (Join-Path $bareRel 'LauncherVersion.ps1')
+    $probe = Join-Path $bare 'probe.ps1'
+    [IO.File]::WriteAllText($probe, (@(
+        '$ErrorActionPreference = ''Stop''',
+        'try { . (Join-Path $PSScriptRoot ''scripts\release\LauncherVersion.ps1''); ''LOADED'' } catch { ''LOAD STOPPED: '' + $_.Exception.Message; exit 0 }',
+        'try { $null = Get-LauncherInputPathspec; ''READ'' } catch { ''ASKED STOPPED: '' + $_.Exception.Message }') -join "`n"))
+    $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $said = @(& (Join-Path $PSHOME $(if ($IsWindows -or $env:OS -eq 'Windows_NT') { 'pwsh.exe' } else { 'pwsh' })) -NoProfile -NonInteractive -File $probe 2>&1 | ForEach-Object { "$_" })
+    $ErrorActionPreference = $old
+    Yes ('dot-sourced in a checkout with no launcher project, it loads and reads nothing: ' + ($said -join ' | ')) ($said -contains 'LOADED')
+    Yes '  and only asking for the launcher''s sources stops, naming the project' (@($said | Where-Object { $_ -like 'ASKED STOPPED:*Thornswood.csproj is missing*' }).Count -eq 1)
+}
+finally { try { Remove-Item -LiteralPath $bare -Recurse -Force -ErrorAction Stop } catch { } }
 
 # ---- 7. the parts fit a file version ------------------------------------------
 $last = Format-LauncherVersion ([DateTime]::new(2099, 12, 31, 23, 59, 0, [DateTimeKind]::Utc))
