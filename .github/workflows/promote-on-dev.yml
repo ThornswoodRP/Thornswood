@@ -73,6 +73,39 @@ jobs:
             if ($null -eq $p -or -not $p.PSObject.Properties['release']) { return '' }
             return [string]$p.release
           }
+          function Deployment-Status($deployment) {
+            $raw = gh api "repos/$repo/deployments/$($deployment.id)/statuses?per_page=1"
+            if ($LASTEXITCODE -ne 0) { Stop-Start "the statuses of Deployment $($deployment.id) could not be read" }
+            return @(($raw -join "`n") | ConvertFrom-Json) | Select-Object -First 1
+          }
+          function Waits-For-MainApproval($run, $deployments) {
+            $raw = gh api "repos/$repo/actions/runs/$($run.id)/jobs?per_page=100"
+            if ($LASTEXITCODE -ne 0) { Stop-Start "the jobs of promotion run $($run.id) could not be read" }
+            $answer = ($raw -join "`n") | ConvertFrom-Json
+            $jobs = @($answer.jobs)
+            if ($answer.total_count -ne $jobs.Count) { return $false }
+            $check = @($jobs | Where-Object name -eq 'Hold the tag to a Release dev ran')
+            $approval = @($jobs | Where-Object name -eq "Wait for Patrick's approval")
+            if ($check.Count -ne 1 -or $check[0].status -ne 'completed' -or $check[0].conclusion -ne 'success' -or
+                $approval.Count -ne 1 -or -not $approval[0].id -or $approval[0].status -notin 'waiting', 'queued' -or
+                $approval[0].conclusion) { return $false }
+            $other = @($jobs | Where-Object {
+              $_.id -notin $check[0].id, $approval[0].id -and
+              ($_.name -ne 'Say on the board that it waits for Patrick' -or $_.status -ne 'completed')
+            })
+            if ($other.Count -ne 0) { return $false }
+
+            # A queued run can already be at its approval gate. Match the
+            # latest Main status to the approval job, since concurrent runs
+            # can share the same workflow commit.
+            $jobUrl = "$($run.html_url)/job/$($approval[0].id)"
+            foreach ($d in $deployments) {
+              if ($d.ref -ne 'main' -or $d.sha -ne $run.head_sha -or (Release-Of $d)) { continue }
+              $latest = Deployment-Status $d
+              if ($latest.log_url -ceq $jobUrl) { return $latest.state -eq 'waiting' }
+            }
+            return $false
+          }
           $repo = $env:GITHUB_REPOSITORY
 
           # The Release's tag, from the Deployment in the event file, never
@@ -85,13 +118,11 @@ jobs:
           # What Main runs: its newest Deployment of a Release that ended in success.
           $raw = gh api "repos/$repo/deployments?environment=Main&per_page=30"
           if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Main could not be read' }
-          foreach ($d in @(($raw -join "`n") | ConvertFrom-Json)) {
+          $mainDeployments = @(($raw -join "`n") | ConvertFrom-Json)
+          foreach ($d in $mainDeployments) {
             $main = Release-Of $d
             if (-not $main) { continue }
-            $st = gh api "repos/$repo/deployments/$($d.id)/statuses?per_page=1"
-            if ($LASTEXITCODE -ne 0) { Stop-Start "the statuses of Deployment $($d.id) could not be read" }
-            $last = @(($st -join "`n") | ConvertFrom-Json)
-            if ($last.Count -eq 0 -or $last[0].state -ne 'success') { continue }
+            if ((Deployment-Status $d).state -ne 'success') { continue }
             $mv = Version-Of $main
             if ($null -ne $mv -and $mv -ge $version) { Leave "Main runs $main already, so $tag is not promoted." }
             break
@@ -108,10 +139,13 @@ jobs:
             if ($r.status -eq 'completed') { continue }
             $rv = Version-Of $rtag
             if ($null -ne $rv -and $rv -gt $version) { Leave "A promotion of the newer $rtag is $($r.status) (run $($r.id)), so $tag is not promoted." }
-            if ($r.status -eq 'waiting' -and $r.triggering_actor.login -eq 'github-actions[bot]') { $older += $r }
+            if ($null -ne $rv -and $rv -lt $version -and $rtag -match '^build-1\.3\.\d{1,5}$' -and
+                $r.status -in 'waiting', 'queued' -and $r.event -eq 'workflow_dispatch' -and $r.head_branch -eq 'main' -and
+                $r.actor.login -eq 'github-actions[bot]' -and $r.triggering_actor.login -eq 'github-actions[bot]') { $older += $r }
           }
 
           foreach ($r in $older) {
+            if (-not (Waits-For-MainApproval $r $mainDeployments)) { continue }
             gh api -X POST "repos/$repo/actions/runs/$($r.id)/cancel" | Out-Null
             if ($LASTEXITCODE -ne 0) { Stop-Start "the waiting promotion run $($r.id) could not be cancelled" }
             Write-Host "Cancelled run $($r.id), $($r.display_title), which waited for approval: $tag is newer."
