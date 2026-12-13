@@ -111,6 +111,10 @@ function misses(files) {
   yes('getActorBase, the one that threw in the game, is not a platform call', !platform.has('getActorBase'));
   yes('closeMenu (a .psc native), getBackend (set by the C++) and getNthFormView (the WorldView) are',
       platform.has('closeMenu') && platform.has('getBackend') && platform.has('getNthFormView'));
+  // DevApi.h, not a .cpp, sets blockConsoleMenus, right after
+  // setMenuOpenKeyBlocked, whose look ahead once swallowed it.
+  yes('blockConsoleMenus, set in a header right after another .Set, is too',
+      platform.has('blockConsoleMenus') && Object.keys(pc.sources || {}).some((f) => /skyrim_platform\/DevApi\.h$/.test(f)));
 }
 
 // This tree.

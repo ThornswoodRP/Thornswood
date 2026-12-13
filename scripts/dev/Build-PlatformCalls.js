@@ -12,9 +12,11 @@
 //   - the .psc files Skyrim Platform ships, every native Function, with its
 //     first letter made small the way the platform exposes it
 //     (TESModPlatform.CloseMenu is sp.TESModPlatform.closeMenu);
-//   - skyrim_platform/*.cpp, every name the platform's C++ sets as a
-//     function on an object it hands to JavaScript (.Set("getBackend",
-//     Napi::Function::New(...))), which the typings leave out;
+//   - skyrim_platform/*.cpp and *.h, every name the platform's C++ sets as
+//     a function on an object it hands to JavaScript (.Set("getBackend",
+//     Napi::Function::New(...))), which the typings leave out. The Api
+//     headers register functions too (DevApi.h sets blockConsoleMenus), so
+//     reading only the .cpp files misses them;
 //   - skymp5-client/src/view/*.ts, the methods of the client's WorldView,
 //     which reaches the plugins as sp.storage.view.
 //
@@ -63,9 +65,11 @@ function platformCalls(fork, commit) {
       if (m) { names.add(m[1][0].toLowerCase() + m[1].slice(1)); }
     }
   }
-  for (const f of files.filter((f) => /\/skyrim_platform\/[^/]+\.cpp$/.test(f))) {
+  for (const f of files.filter((f) => /\/skyrim_platform\/[^/]+\.(?:cpp|h)$/.test(f))) {
     const src = read(f);
-    const re = new RegExp('\\.Set\\(\\s*"(' + ID + ')"\\s*,([\\s\\S]{0,200})', 'g');
+    // The value is looked at ahead, not taken, so a short .Set whose next
+    // 200 characters hold the next .Set does not swallow it.
+    const re = new RegExp('\\.Set\\(\\s*"(' + ID + ')"\\s*,(?=([\\s\\S]{0,200}))', 'g');
     let m;
     while ((m = re.exec(src))) {
       const value = m[2].split(/\)\s*;/)[0];
