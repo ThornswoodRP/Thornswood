@@ -16,6 +16,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 ## Contents
 
 - [The door asks first](#the-door-asks-first)
+- [A pick of tiers](#a-pick-of-tiers)
 - [Three tier 1 runs](#three-tier-1-runs)
 - [What opens](#what-opens)
 - [Spell tomes](#spell-tomes)
