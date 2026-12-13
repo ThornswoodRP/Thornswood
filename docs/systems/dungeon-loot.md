@@ -132,6 +132,14 @@ traders'.
 
 ## What opens
 
+A container pays by the room it belongs to: the room of the person who
+opens it, save a place's chest that Skyrim stands outside, out in the
+world. Kilkreath's end chest is on the balcony in Tamriel, reached through
+Kilkreath Temple's second door, and pays as the Temple, its tier and its
+rest the Temple's, whoever opens it (#8628). It paid nothing before,
+because Tamriel has no tier. Another chest of the same kind out in the
+world still pays nothing.
+
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
 safe, or a knapsack. A barrel, a sack, a cupboard, a dresser, a
 shelf, or a crate does not pay. A burnt body left in the world is a

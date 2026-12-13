@@ -186,6 +186,18 @@
   */
   var BOSS_WORD = new RegExp('boss', 'i');
   var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
+  /*
+    A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
+    to, which is the room of the person who opens it, save where Skyrim
+    stands a place's chest out in a worldspace: Kilkreath's end chest
+    (f8b48, a TreasDraugrChestBoss) is on the balcony in Tamriel, reached
+    through Kilkreath Temple's second door (27eee to 27eef), so it took
+    Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec). Each such
+    chest names its room here, and pays that room's tier and its rest like
+    any chest inside it; another chest of the same base out in the world
+    still pays nothing.
+  */
+  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '15255:skyrim.esm' };
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -1113,8 +1125,13 @@
       if(!actorState || (!actorState.isHuman && !(actorState.profileId>0)) || actorState.isDead ||
         actorState.isDisabled || !withinResourceReach(actorId,refrId)) return null;
     } catch(error) {return null;}
+    var reference='';
+    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
+    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cell = '';
     try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    // A chest that stands outside its rooms pays as its room (#8628).
+    if (Object.prototype.hasOwnProperty.call(CHEST_ROOMS, reference.toLowerCase())) cell = CHEST_ROOMS[reference.toLowerCase()];
     var tier = tierOf(cell);
     if (!tier) return null;
     var baseDesc = '';
@@ -1122,9 +1139,6 @@
     var baseId = 0;
     try { baseId = idOf(baseDesc); } catch (e3) { return null; }
     if (!baseId) return null;
-    var reference='';
-    try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
-    if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     var baseName = edidOf(baseId);
     if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
@@ -1580,6 +1594,7 @@
     heldLine: heldLine,
     RETURN_MIN: RETURN_MIN,
     PILES: PILES,
+    CHEST_ROOMS: CHEST_ROOMS,
     rollPile: rollPile,
     pileKind: pileKind,
     rollDrop: rollDrop,

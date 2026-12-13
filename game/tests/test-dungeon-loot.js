@@ -182,6 +182,33 @@ if (block) {
     kilkreath.advance(60 * 60 * 1000);
     yes(cell + ' chest pays again once the dungeon has rested', !!kilkreath.onChest(who, chest));
   }
+  // #8628: Kilkreath's end chest stands on the balcony, out in Tamriel, and
+  // pays as the Temple room it belongs to (the Codex lane's harness, with
+  // the gold the designer's tier 3 end pile now gives).
+  const balcony = rig(() => 0);
+  const balconyChest = 0xf8b48;
+  balcony.putActor(1, '3c:Skyrim.esm');
+  balcony.putActor(2, '3c:Skyrim.esm');
+  balcony.putChest(balconyChest, 'TreasDraugrChestBoss');
+  balcony.putChest(0xf8b49, 'TreasDraugrChestBoss');
+  yes('Tamriel stays outside the dungeon tier table', balcony.tierOf('3c:Skyrim.esm') === 0);
+  yes('an unrelated wilderness chest with the same base earns no loot',
+      balcony.onChest(1, 0xf8b49) === null && balcony.given.length === 0);
+  const balconyFirst = balcony.onChest(1, balconyChest);
+  yes('the Kilkreath balcony chest earns the Temple\'s Tier 3 end pile',
+      balconyFirst && balconyFirst.tier === 3 && balconyFirst.gold === balcony.PILES[3].end.gold[0] &&
+      balcony.said[0].startsWith('The end chest of this dungeon held '));
+  yes('the balcony chest has one shared rest, including for a different character',
+      balcony.onChest(2, balconyChest) === null);
+  balcony.advance(60 * 60 * 1000 - 1);
+  yes('the chest waits for a full Tier 3 hour', balcony.onChest(2, balconyChest) === null);
+  balcony.advance(1);
+  const balconyNext = balcony.onChest(2, balconyChest);
+  yes('the balcony chest pays again after just the normal Tier 3 hour',
+      balconyNext && balconyNext.tier === 3);
+  yes('every chest outside its rooms names a room with a tier', Object.keys(balcony.CHEST_ROOMS).every(function (k) {
+    return balcony.tierOf(balcony.CHEST_ROOMS[k]) > 0;
+  }));
   kilkreath.putChest(0x47087, 'TreasRuinsUrnLarge02EMPTY');
   yes('authored empty urns in Kilkreath remain scenery', kilkreath.onChest(1, 0x47087) === null);
   yes('more than a hundred interiors are on the table', (function () {
