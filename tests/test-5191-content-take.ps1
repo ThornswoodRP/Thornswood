@@ -29,6 +29,8 @@
        holds it to a key;
     3d. -Newest -Find names the newest build for actions/download-artifact,
        and in a workflow the script never downloads a build itself (#6359);
+    3f. it takes only a build whose run's commit this checkout holds, asking
+       GitHub in a shallow checkout, and stops when none is (#7799);
     7. every workflow lays the build with .github/actions/lay-content, which
        has GitHub's download step take it, and none downloads it itself;
     6. the merge release runs the content checks over the build it took, in
@@ -238,8 +240,9 @@ try {
     # The runs GitHub answers for them (#6420): each kept by merge-release.yml
     # of this repository on main.
     $runs = Join-Path $tmp 'runs.json'
-    function MergeRun([long]$Id, [string]$Path = '.github/workflows/merge-release.yml', [string]$Event = 'push', [string]$Branch = 'main', [string]$Head = 'ThornswoodRP/Thornswood') {
-        return @{ id = $Id; path = $Path; event = $Event; head_branch = $Branch; repository = @{ full_name = 'ThornswoodRP/Thornswood' }; head_repository = @{ full_name = $Head } }
+    $checkoutSha = $head  # MergeRun's -Head names a repository, and PowerShell names are not case-sensitive
+    function MergeRun([long]$Id, [string]$Path = '.github/workflows/merge-release.yml', [string]$Event = 'push', [string]$Branch = 'main', [string]$Head = 'ThornswoodRP/Thornswood', [string]$Sha = $checkoutSha) {
+        return @{ id = $Id; path = $Path; event = $Event; head_branch = $Branch; head_sha = $Sha; repository = @{ full_name = 'ThornswoodRP/Thornswood' }; head_repository = @{ full_name = $Head } }
     }
     ConvertTo-Json -Depth 5 -InputObject @((MergeRun 70), (MergeRun 80), (MergeRun 60 -Event 'deployment_status')) | Set-Content -LiteralPath $runs
     $out = Join-Path $tmp 'find-output.txt'
@@ -289,6 +292,55 @@ try {
     Check '3e with none kept by a merge release of this repository, it names none and stops' (
         $r.Code -eq 1 -and $r.Text -match 'no content-dev build on main was kept by \.github/workflows/merge-release\.yml of ThornswoodRP/Thornswood' -and
         $r.Text -match 'run 940: it ran on main-copy, not main' -and -not (Test-Path -LiteralPath $out))
+
+    # 3f. In this checkout's history (#7799): a build is read with the
+    # checkout, so one whose run's commit the checkout does not hold (a
+    # re-run of an older merge, a branch cut before main's newest build) is
+    # passed over for the newest one it does hold.
+    $parent = (TGit $repo @('rev-parse', 'HEAD~1'))[0]
+    TGit $repo @('commit', '--quiet', '--allow-empty', '-m', 'main moves on after this branch') | Out-Null
+    $later = (TGit $repo @('rev-parse', 'HEAD'))[0]
+    TGit $repo @('checkout', '--quiet', '--detach', $head) | Out-Null
+    @{ artifacts = @(
+            @{ id = 21; expired = $false; created_at = '2026-11-30T03:18:00Z'; workflow_run = @{ id = 210; head_branch = 'main' } },
+            @{ id = 20; expired = $false; created_at = '2026-11-29T20:45:00Z'; workflow_run = @{ id = 200; head_branch = 'main' } },
+            @{ id = 19; expired = $false; created_at = '2026-11-29T10:00:00Z'; workflow_run = @{ id = 190; head_branch = 'main' } }) } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $arts
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 210 -Sha $later), (MergeRun 200 -Sha $parent), (MergeRun 190 -Sha $parent)) | Set-Content -LiteralPath $runs
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
+    $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out) } else { @() }
+    Check '3f -Newest passes over a newer build of a commit this checkout does not hold, and takes the newest it holds' (
+        $r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 20 of run 200' -and $said -ccontains 'artifact=20' -and
+        $r.Text -match ('Passed over artifact 21 of run 210: its commit ' + $later.Substring(0, 10) + ' is not in the history of this checkout''s ' + $head.Substring(0, 10)))
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 210 -Sha $later), (MergeRun 200 -Sha $head), (MergeRun 190 -Sha $parent)) | Set-Content -LiteralPath $runs
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
+    Check '3f a build of the checkout''s own commit is in its history' ($r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 20 of run 200')
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 210 -Sha $later), (MergeRun 200 -Sha $later), (MergeRun 190 -Sha ('0' * 39))) | Set-Content -LiteralPath $runs
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
+    Check '3f with none it holds, it stops, names none and says to merge main in' (
+        $r.Code -eq 1 -and $r.Text -match 'every content-dev build a merge release kept is of a commit this checkout''s \w{10} does not hold \(2 passed over for that\).*merge main into the branch' -and
+        $r.Text -match 'run 190: GitHub names no commit for its run' -and -not (Test-Path -LiteralPath $out))
+    # A shallow checkout (the gate's pick) holds neither commit, so GitHub
+    # compares them; a test hands its answers by commit.
+    $shallow = Join-Path $tmp 'shallow'
+    TGit $tmp @('clone', '--quiet', '--depth', '1', '--no-checkout', ('file://' + $repo.Replace('\', '/')), $shallow) | Out-Null
+    TGit $shallow @('fetch', '--quiet', '--depth', '1', 'origin', $head) | Out-Null
+    TGit $shallow @('checkout', '--quiet', '--detach', $head) | Out-Null
+    $cmp = Join-Path $tmp 'compare.json'
+    @{ $later = 'behind'; $parent = 'ahead' } | ConvertTo-Json | Set-Content -LiteralPath $cmp
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 210 -Sha $later), (MergeRun 200 -Sha $parent), (MergeRun 190 -Sha $parent)) | Set-Content -LiteralPath $runs
+    $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-CompareFile', $cmp, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
+    Check '3f in a shallow checkout GitHub''s comparison decides: behind is passed over, ahead is taken' (
+        (TGit $shallow @('rev-parse', '--is-shallow-repository'))[0] -ceq 'true' -and
+        $r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 20 of run 200' -and $r.Text -match 'Passed over artifact 21 of run 210: .*\(GitHub compares them: behind\)')
+    @{ $later = 'diverged'; $parent = 'identical' } | ConvertTo-Json | Set-Content -LiteralPath $cmp
+    $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-CompareFile', $cmp, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
+    Check '3f and so are diverged and identical' ($r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 20 of run 200' -and $r.Text -match 'run 210: .*\(GitHub compares them: diverged\)')
+    Remove-Item -LiteralPath $shallow -Recurse -Force -ErrorAction SilentlyContinue
+    $role = [IO.File]::ReadAllText((Join-Path $root 'scripts\dev\Check-MerchantRoleCandidate.py'))
+    Check '3f the role check that reads the build''s commit against the checkout still asks git that it holds it' ($role -match "git\('merge-base', '--is-ancestor', commit, 'HEAD'\)")
 
     # ------------------------------------------------------- 4. refusals
     # The plugin is built, never committed (#5191): a checkout has none until
