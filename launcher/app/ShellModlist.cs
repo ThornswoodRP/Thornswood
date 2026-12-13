@@ -173,14 +173,19 @@ namespace Thornswood
 
         /// <summary>
         /// The Nexus account the install downloads with, under the card, once
-        /// this launcher is registered with Nexus (Nexus.ClientId). Until then
-        /// there is nothing to sign in to, and every file is downloaded by hand.
+        /// this launcher is registered with Nexus (Nexus.ClientId), or in the
+        /// Nexus review build, which also takes a personal API key
+        /// (Nexus.ReviewBuild). Otherwise there is nothing to sign in to, and
+        /// every file is downloaded by hand.
         /// </summary>
         static Control NexusRow()
         {
-            if (string.IsNullOrEmpty(Nexus.ClientId)) return null;
+            bool browser = !string.IsNullOrEmpty(Nexus.ClientId);
+            if (!browser && !Nexus.ReviewBuild) return null;
             Nexus.Account who = Nexus.Who;
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            var rows = new StackPanel { Margin = new Thickness(0, 6, 0, 0), Spacing = 6 };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            rows.Children.Add(row);
             var said = new TextBlock
             {
                 Text = who == null ? "Not signed in to Nexus: each file is downloaded by hand."
@@ -191,31 +196,71 @@ namespace Thornswood
                 Margin = new Thickness(0, 0, 10, 0),
             };
             row.Children.Add(said);
-            var b = new Button { Content = who == null ? "Sign in to Nexus" : "Sign out of Nexus", Theme = Look("Ghost") };
-            b.Click += async delegate
+            if (who != null)
             {
-                if (Nexus.Who != null)
+                var signOut = new Button { Content = "Sign out of Nexus", Theme = Look("Ghost") };
+                signOut.Click += delegate
                 {
                     try { Nexus.SignOut(); Log("Signed out of Nexus."); }
                     catch (ModlistStop stop) { Log(Failure.Say("Shell.NexusRow, signing out", stop)); }
                     DrawCollectionCards();
-                    return;
-                }
-                Log("Signing in to Nexus in your browser.");
-                string done;
-                try
+                };
+                row.Children.Add(signOut);
+                return rows;
+            }
+            if (browser)
+            {
+                var b = new Button { Content = "Sign in to Nexus", Theme = Look("Ghost") };
+                b.Click += async delegate
                 {
-                    Nexus.Account a = null;
-                    await Task.Run(() => { a = Nexus.SignIn(delegate (string page) { Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); }, TimeSpan.FromMinutes(5)); });
-                    done = "Signed in to Nexus as " + a.Name + (a.Premium ? ", a Premium account." : ".");
-                }
-                catch (ModlistStop stop) { done = Failure.Say("Shell.NexusRow, signing in", stop); }
-                catch (Exception ex) { done = "The Nexus sign in did not finish. " + Failure.Say("Shell.NexusRow, signing in", ex); }
-                Log(done);
-                DrawCollectionCards();
-            };
-            row.Children.Add(b);
-            return row;
+                    Log("Signing in to Nexus in your browser.");
+                    string done;
+                    try
+                    {
+                        Nexus.Account a = null;
+                        await Task.Run(() => { a = Nexus.SignIn(delegate (string page) { Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); }, TimeSpan.FromMinutes(5)); });
+                        done = "Signed in to Nexus as " + a.Name + (a.Premium ? ", a Premium account." : ".");
+                    }
+                    catch (ModlistStop stop) { done = Failure.Say("Shell.NexusRow, signing in", stop); }
+                    catch (Exception ex) { done = "The Nexus sign in did not finish. " + Failure.Say("Shell.NexusRow, signing in", ex); }
+                    Log(done);
+                    DrawCollectionCards();
+                };
+                row.Children.Add(b);
+            }
+            if (Nexus.ReviewBuild)
+            {
+                // The Nexus review build only (Nexus.cs, THE NEXUS REVIEW BUILD).
+                var keyRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                var key = new TextBox { PasswordChar = '\u2022', PlaceholderText = "Personal API key", Width = 260, VerticalAlignment = VerticalAlignment.Center };
+                var use = new Button { Content = "Use this key", Theme = Look("Ghost") };
+                use.Click += async delegate
+                {
+                    string typed = key.Text;
+                    string done;
+                    try
+                    {
+                        Nexus.Account a = null;
+                        await Task.Run(() => { a = Nexus.UseKey(typed); });
+                        done = "Signed in to Nexus with the API key of " + a.Name + (a.Premium ? ", a Premium account." : ".");
+                    }
+                    catch (ModlistStop stop) { done = Failure.Say("Shell.NexusRow, the API key", stop); }
+                    catch (Exception ex) { done = "The API key was not taken. " + Failure.Say("Shell.NexusRow, the API key", ex); }
+                    Log(done);
+                    DrawCollectionCards();
+                };
+                keyRow.Children.Add(key);
+                keyRow.Children.Add(use);
+                rows.Children.Add(new TextBlock
+                {
+                    Text = "Nexus review build: paste a personal API key from the API Access page of your Nexus Mods account.",
+                    FontSize = 11.5,
+                    Foreground = Res("Faint"),
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                });
+                rows.Children.Add(keyRow);
+            }
+            return rows;
         }
     }
 }
