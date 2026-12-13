@@ -150,25 +150,21 @@
       never existed. Patrick, 10 Dec 2026, on the designer's tier tables: "have
       it be one of the Merchant's Guild Quests ... one of the warrior quests,
       and you can only get one claw per character, and then non-warriors could
-      buy it so they can do that dungeon as well". So two rows give it, each
-      once per CHARACTER (perCharacter, not once per account like the other
-      lessons), and a character that has had either, or carries a claw, is
-      offered neither (claw names the item both give):
-      - the warrior's work, a kill delve: kills of anything in the named room
-        at any tier (its copies too) count while the work is held;
-      - the purchase for everybody else (notProfession), which asks cost gold
-        at the turn-in and has nothing else to do.
-      Adrianne Avenicci at Warmaiden's is the Smith who gives both.
+      buy it so they can do that dungeon as well". Buying is from a person,
+      not from the trader's own stock (Patrick, 13 Dec 2026): a trader sells a
+      claw only once somebody sold it one, at the hold's price book like any
+      other good. So one row gives it, the warrior's work, once per CHARACTER
+      (perCharacter, not once per account like the other lessons), and a
+      character that has had it, or carries a claw, is not offered it (claw
+      names the item it gives). The work is a kill delve: kills of anything in
+      the named room at any tier (its copies too) count while it is held.
+      Adrianne Avenicci at Warmaiden's is the Smith who gives it.
     */
     {id:'q-bleak-falls-claw', kind:'lesson', name:'The Golden Claw', perCharacter:true, claw:'39647:Skyrim.esm',
       gate:{profession:'warrior',rank:'novice'}, who:'Novice Warrior',
       role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Bleak Falls Barrow, any tier', gold:20,
       check:'Adrianne holds a golden claw, the key to the sanctum door of Bleak Falls Barrow, left with her by a thief who never came back for it. She gives it to a warrior who shows they can face what waits there: go into Bleak Falls Barrow at any tier and defeat three of the things that stand in its halls above the sanctum. Return to Adrianne at Warmaiden’s in Whiterun.',
-      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}},
-    {id:'q-bleak-falls-claw-bought', kind:'lesson', name:'Buy the Golden Claw', perCharacter:true, claw:'39647:Skyrim.esm',
-      gate:{open:true}, notProfession:'warrior', who:'Anyone but a Warrior',
-      role:'Smith', merchantRef:'1a67c:Skyrim.esm', place:'Warmaiden’s in Whiterun', gold:0, cost:150,
-      check:'Adrianne sells the golden claw that opens the sanctum door of Bleak Falls Barrow to those who do not fight for a living; warriors earn theirs. Take this work, then turn it in with 150 gold.'}
+      delve:{place:'Bleak Falls Barrow', room:'371de:Skyrim.esm', kills:3}}
   ];
   SCENE=SCENE.concat(lessons);
   var byId = {};
@@ -406,25 +402,15 @@
     }
     /*
       ONE CLAW PER CHARACTER (#8108). Why this character may not take or turn
-      in a row that gives a claw: it has had another row that gives the same
-      claw, holds one open, or carries the claw now. '' when none of those.
+      in work that gives a claw: it carries the claw now. '' when it does not.
+      Having done the work once is the lesson's own once.
     */
-    function clawRefusal(actor,row,held) {
-      if(!row.claw)return '';
-      for(const other of lessons) {
-        if(other.id===row.id || other.claw!==row.claw)continue;
-        if(held.lessons && held.lessons[other.id])return 'claw-had';
-        if(own(held.open,other.id))return 'open';
-      }
-      return deps.countGoods(actor,row.claw)>0 ? 'claw-had' : '';
+    function clawRefusal(actor,row) {
+      return row.claw && deps.countGoods(actor,row.claw)>0 ? 'claw-had' : '';
     }
-    /*
-      Whether the lesson's own task is done: a kill delve counts on the held
-      work itself; a purchase (cost) has nothing to do but pay at the turn-in.
-    */
+    // Whether the lesson's own task is done: a kill delve counts on the held work itself.
     function lessonFinished(actor,row,held) {
       if(row.delve && row.delve.kills){const open=held.open[row.id];return !!open && open.kills>=row.delve.kills;}
-      if(row.cost && !row.delve)return true;
       return deps.lessonDone(actor,row);
     }
     // When this job opens again for the person: the latest wait on any of their characters.
@@ -495,11 +481,8 @@
     function qualify(actor, row, held, atCommit) {
       try {
         if (!held || !current(actor,held.owner)) return {ok:false,why:'unwritten'};
-        var gate=gates[row.id], state=gate.open===true && !row.notProfession ? null : deps.readCharacter(actor);
+        var gate=gates[row.id], state=gate.open===true ? null : deps.readCharacter(actor);
         var result=eligibility.check(gate,state);
-        // The Golden Claw is sold to everybody but the profession that earns it (#8108).
-        if(result.ok && row.notProfession && (!state || typeof state!=='object' || state.prof===row.notProfession))
-          result={ok:false,why:'eligibility',detail:row.notProfession.charAt(0).toUpperCase()+row.notProfession.slice(1)+'s earn this through their own work.'};
         // During final admission the native CAS owns the original body fence.
         // An identity query here could invalidate the progression just read.
         if(!(atCommit ? usable() : current(actor,held.owner)))return {ok:false,why:'unwritten'};
@@ -544,7 +527,7 @@
       if(row.kind==='lesson') {
         if(!b.lessons || !row.perCharacter && !others.account)return {ok:false,why:'unavailable'};
         if(b.lessons[id] || !row.perCharacter && others.lessons[id])return {ok:false,why:'lesson-complete'};
-        var had=clawRefusal(actor,row,b);
+        var had=clawRefusal(actor,row);
         if(had)return {ok:false,why:had};
         // Dungeon work that follows other work (#8108) waits for it.
         if(!delveOpen(row,b,others))return {ok:false,why:'delve-before'};
@@ -895,18 +878,15 @@
         if(!gate.ok)return gate;
         if(!lessonFinished(actor,row,b))
           return {ok:false,why:row.delve?(row.delve.kills?'delve-kills':'delve-progress'):'lesson-progress'};
-        const had=clawRefusal(actor,row,b);
+        const had=clawRefusal(actor,row);
         if(had)return {ok:false,why:had};
-        if(row.cost && deps.countGoods(actor,GOLD_DESC)<row.cost)return {ok:false,why:'gold-short'};
         // A kill delve's count is on this record, checked above; the rest are asked again at the commit.
         const counted=!!(row.delve && row.delve.kills);
         const eligible=function(){
           return traderFor(row,traderRef) && lessonAvailable(actor,id,b,false) && (counted || lessonFinished(actor,row,b)) &&
             qualify(actor,row,b,true).ok && (!row.claw || deps.countGoods(actor,row.claw)===0);
         };
-        const changes=[];
-        if(row.gold)changes.push({item:GOLD_DESC,count:row.gold});
-        if(row.cost)changes.push({item:GOLD_DESC,count:-row.cost});
+        const changes=[{item:GOLD_DESC,count:row.gold}];
         if(row.claw)changes.push({item:row.claw,count:1});
         delete b.open[id];
         b.lessons[id]=true;
@@ -1094,11 +1074,11 @@
         const id=row.id, open=held.open[id], gate=qualify(actor,row,held), mine=!!row.perCharacter;
         const account=(mine || others.account) && held.lessons;
         const complete=account && (held.lessons[id] || !mine && others.lessons[id]);
-        const had=!complete && !open && clawRefusal(actor,row,held);
+        const had=!complete && !open && clawRefusal(actor,row);
         const state=complete?'complete':open?'open':!account || !mine && own(others.open,id) || had?'unavailable':
           gate.ok && delveOpen(row,held,others)?'available':'locked';
         offers.push({id,name:row.name,kind:row.kind,delve:!!row.delve,who:row.who,check:row.check,gold:row.gold,locations:row.place,
-          once:mine?'character':'account',cost:row.cost || 0,gives:row.claw ? 'the Golden Claw' : '',
+          once:mine?'character':'account',gives:row.claw ? 'the Golden Claw' : '',
           count:row.delve && row.delve.kills || 0,kills:open && row.delve && row.delve.kills ? open.kills : 0,
           state, canTake:ready && state==='available',canAbandon:ready && state==='open',
           canReturn:ready && account && state==='open' && gate.ok && lessonFinished(actor,row,held)});
@@ -1315,8 +1295,6 @@
         lessonReady:function(row){
           // Dungeon work (#8108) is bound while the dungeon's own record is.
           if(row.delve){const dq=globalThis.__thornswoodDungeonQuests;return !!dq && typeof dq.done==='function' && dq.bound(row.id);}
-          // A purchase (the Golden Claw, #8108) needs only the pack's count.
-          if(row.cost)return typeof packCount==='function';
           const alchemy=globalThis.__thornswoodAlchemy, staff=globalThis.__thornswoodStaffSpells;
           return row.ingredients ? !!alchemy && typeof alchemy.tasteRefusal==='function' :
             !!staff && typeof staff.rankOf==='function' && typeof questRulesSource.staffKnown==='function';

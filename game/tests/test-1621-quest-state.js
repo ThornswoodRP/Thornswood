@@ -392,19 +392,23 @@ function checkApprenticeLessons() {
     delete forms[alt];
   }
   /*
-    THE GOLDEN CLAW (#8108, Patrick 10 Dec 2026): a warrior's guild work at
-    Adrianne, the Whiterun Smith, gives it; everybody else buys it from her;
-    one claw per character, so the account's other character can have its own.
+    THE GOLDEN CLAW (#8108, Patrick 10 and 13 Dec 2026): a warrior's guild
+    work at Adrianne, the Whiterun Smith, gives it, once per character, so the
+    account's other character can earn its own. Adrianne never sells it from
+    her own stock: anybody else gets one from a person.
   */
   {
     let svc=service();
-    const CLAW='q-bleak-falls-claw',BUY='q-bleak-falls-claw-bought',ITEM='39647:Skyrim.esm',GOLD='f:Skyrim.esm';
+    const CLAW='q-bleak-falls-claw',ITEM='39647:Skyrim.esm',GOLD='f:Skyrim.esm';
     const show=(id,who=actor)=>svc.describe(who,adrianne).find(row=>row.id===id);
     const act=(verb,id,who=actor,ref=adrianne)=>svc.act(who,verb,id,null,ref);
+    standing={v:1,prof:'miner',ranks:{}};
+    yes('8108 claw: Adrianne offers nothing that sells the claw, and her claw work is locked to anybody but a Warrior',
+      svc.describe(actor,adrianne).filter(row=>row.gives==='the Golden Claw').map(row=>row.id).join()===CLAW &&
+      show(CLAW).state==='locked' && !act('take',CLAW).ok);
     standing={v:1,prof:'warrior',ranks:{bulwark:'novice'}};
-    yes('8108 claw: Adrianne offers the claw work to a Novice Warrior, once per character, and does not sell a warrior the claw',
-      !!show(CLAW) && show(CLAW).state==='available' && show(CLAW).once==='character' && show(CLAW).gives==='the Golden Claw' &&
-      show(CLAW).count===3 && show(BUY).state==='locked' && act('take',BUY).why==='eligibility');
+    yes('8108 claw: she offers the claw work to a Novice Warrior, once per character',
+      show(CLAW).state==='available' && show(CLAW).once==='character' && show(CLAW).gives==='the Golden Claw' && show(CLAW).count===3);
     yes('8108 claw: and not Belethor', !svc.describe(actor,belethor).some(row=>row.id===CLAW) && !act('take',CLAW,actor,belethor).ok);
     yes('8108 claw: taken, it is not turned in before its kills',
       act('take',CLAW).ok && show(CLAW).state==='open' && !show(CLAW).canReturn && act('return',CLAW).why==='delve-kills');
@@ -416,30 +420,19 @@ function checkApprenticeLessons() {
     yes('8108 claw: the third finishes it, and a fourth is not counted', show(CLAW).kills===3 && show(CLAW).canReturn);
     const gold=have(actor,GOLD);
     yes('8108 claw: turned in, it pays 20 gold and gives one Golden Claw',
-      act('return',CLAW).ok && have(actor,GOLD)===gold+20 && have(actor,ITEM)===1 && show(CLAW).state==='complete');
+      act('return',CLAW).ok && have(actor,GOLD)===gold+20 && have(actor,ITEM)===1 && show(CLAW).state==='complete' && !act('take',CLAW).ok);
+    form(actor).inv[ITEM]=0;
+    yes('8108 claw: a character that sold or lost its claw does not earn a second',
+      show(CLAW).state==='complete' && act('take',CLAW).why==='lesson-complete');
     yes('8108 claw: the account\'s other character, a warrior too, can earn its own',
       show(CLAW,alt).state==='available');
-    standing={v:1,prof:'miner',ranks:{}};
-    yes('8108 claw: this character, now no warrior, still cannot buy a second',
-      show(BUY).state==='unavailable' && act('take',BUY).why==='claw-had');
-    form(alt).inv[GOLD]=100;
-    yes('8108 claw: anybody else can take the purchase, but not turn it in short of 150 gold',
-      show(BUY,alt).state==='available' && show(BUY,alt).cost===150 && act('take',BUY,alt).ok &&
-      show(BUY,alt).canReturn && act('return',BUY,alt).why==='gold-short' && have(alt,ITEM)===0);
-    yes('8108 claw: and holding the purchase open, it is not offered the warrior work as well',
-      (standing={v:1,prof:'warrior',ranks:{bulwark:'novice'}},act('take',CLAW,alt).why==='open'));
-    standing={v:1,prof:'miner',ranks:{}};
-    form(alt).inv[GOLD]=200;
-    yes('8108 claw: with 150 gold it takes the gold and gives the claw once',
-      act('return',BUY,alt).ok && have(alt,GOLD)===50 && have(alt,ITEM)===1 && show(BUY,alt).state==='complete' &&
-      !act('take',BUY,alt).ok);
-    delete forms[actor];
-    delete forms[alt];
-    svc=service();
-    form(actor).inv[ITEM]=1;
-    standing={v:1,prof:'warrior',ranks:{berserker:'novice'}};
-    yes('8108 claw: a character already carrying a claw is not offered the work',
-      show(CLAW).state==='unavailable' && act('take',CLAW).why==='claw-had');
+    form(alt).inv[ITEM]=1;
+    yes('8108 claw: but not while it carries a claw it was given by a person',
+      show(CLAW,alt).state==='unavailable' && act('take',CLAW,alt).why==='claw-had');
+    form(alt).inv[ITEM]=0;
+    yes('8108 claw: and taken, it is not paid with a claw in the pack',
+      act('take',CLAW,alt).ok && (svc.noteKill(alt,barrowDead),svc.noteKill(alt,barrowDead),svc.noteKill(alt,barrowDead),
+        form(alt).inv[ITEM]=1,act('return',CLAW,alt).why==='claw-had') && have(alt,ITEM)===1);
     delete forms[actor];
     delete forms[alt];
   }

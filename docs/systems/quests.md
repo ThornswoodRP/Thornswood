@@ -163,17 +163,17 @@ every tier. In Skyrim the claw came from Arvel the Swift, who is cut
 here. Patrick, 10 December 2026: "have it be one of the Merchant's Guild
 Quests ... one of the warrior quests, and you can only get one claw per
 character, and then non-warriors could buy it so they can do that dungeon
-as well". So Adrianne, the Whiterun Smith at Warmaiden's, gives it two
-ways, and each character can have it once, by either:
+as well". Buying is from a person (Patrick, 13 December 2026): a trader
+never sells a claw from its own stock, only one somebody sold it, at the
+hold's price book like any other good.
 
-| Work | Who | What it asks | Pays |
-| --- | --- | --- | --- |
-| The Golden Claw | Novice Warrior and up | Defeat three of anything in Bleak Falls Barrow's halls above the sanctum, at any tier | 20 gold and the Golden Claw |
-| Buy the Golden Claw | Anyone but a Warrior | 150 gold, paid at the turn-in | The Golden Claw |
+| Work | Trader | Who | What it asks | Pays |
+| --- | --- | --- | --- | --- |
+| The Golden Claw | Whiterun Smith (Adrianne, Warmaiden's) | Novice Warrior and up | Defeat three of anything in Bleak Falls Barrow's halls above the sanctum, at any tier | 20 gold and the Golden Claw |
 
-Unlike the other lessons, these are once per character, not once per
-account. A character that has had either, holds either open, or carries
-a claw is offered neither.
+Unlike the other lessons, it is once per character, not once per
+account, so each of a person's characters can earn its own. A character
+that has done it, or carries a claw, is not offered it.
 
 ## Who may take one
 
