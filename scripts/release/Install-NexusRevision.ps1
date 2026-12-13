@@ -222,8 +222,12 @@ $Repo = Split-Path -Parent (Split-Path -Parent $Here)
 
 $script:Changed = ''
 $script:Work = ''
-function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
-function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
+function Say($m, $c = 'Gray') {
+    # Hosted Windows jobs can pipe the output without a console buffer.
+    if ([Console]::IsOutputRedirected) { Write-Information $m -InformationAction Continue }
+    else { Write-Host $m -ForegroundColor $c }
+}
+function Head($m) { Say ''; Say $m 'Cyan'; Say ('-' * $m.Length) 'DarkGray' }
 function Die($m) {
   Write-Host ''
   Write-Host "STOP. $m" -ForegroundColor Red
@@ -248,6 +252,12 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
   foreach ($a in $arguments) { [void]$psi.ArgumentList.Add($a) }
   $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
   $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+  # Every tool here writes UTF-8: node always, and 7-Zip because each call
+  # gives it -sccUTF-8. Read that way, whatever the console's code page is.
+  # Left to .NET, the output was read in the console's code page while
+  # 7-Zip wrote the OEM one, so a folder named with a letter outside ASCII came
+  # back as another letter wherever the two differ (#8235).
+  $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false); $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
   $p = [Diagnostics.Process]::Start($psi)
   $err = $p.StandardError.ReadToEndAsync()
   $out = $p.StandardOutput.ReadToEnd()
@@ -279,7 +289,7 @@ function Expand-Archive7([string]$archive, [string]$to, [string]$what) {
   Use-SevenZip
   Remove-Tree $to
   New-Item -ItemType Directory -Force -Path $to | Out-Null
-  $r = Invoke-Tool $script:SevenZip @('x', '-y', '-ssc-', ('-o' + $to), $archive)
+  $r = Invoke-Tool $script:SevenZip @('x', '-sccUTF-8', '-y', '-ssc-', ('-o' + $to), $archive)
   if ($r.Code -ne 0) { throw ('7-Zip (' + $script:SevenZip + ') could not unpack ' + $what + ' (' + $archive + '), exit ' + $r.Code + ': ' + ($r.Err.Trim() -replace '\s+', ' ')) }
 }
 # Every path in an archive, in the order 7-Zip lists and unpacks them. Off
@@ -288,7 +298,7 @@ function Expand-Archive7([string]$archive, [string]$to, [string]$what) {
 function Get-ArchiveOrder([string]$archive) {
   if ($IsWindows) { return $null }
   Use-SevenZip
-  $r = Invoke-Tool $script:SevenZip @('l', '-slt', $archive)
+  $r = Invoke-Tool $script:SevenZip @('l', '-sccUTF-8', '-slt', $archive)
   if ($r.Code -ne 0) { throw ('7-Zip (' + $script:SevenZip + ') could not list ' + $archive + ', exit ' + $r.Code + ': ' + ($r.Err.Trim() -replace '\s+', ' ')) }
   $after = $false
   $paths = New-Object System.Collections.Generic.List[string]
@@ -344,16 +354,11 @@ if ([bool]$RecordSlug -ne [bool]$RecordRevision) { Die '-RecordSlug and -RecordR
 if ($RecordSlug -and $RecordSlug -notmatch '^[a-z0-9]+$') { Die ('-RecordSlug ' + $RecordSlug + ' is not a collection slug.') }
 if ($GameDomain -notmatch '^[a-z0-9]+$') { Die ('-GameDomain ' + $GameDomain + ' is not a game domain.') }
 if (-not $CollectionArchive -and $Revision -le 0) { Die 'Say which revision with -Revision, or give its archive with -CollectionArchive.' }
+# The cache's place is Nexus.ps1's (Get-NexusCacheDir), the one
+# New-NexusRevision.ps1 takes archives from (#4500).
 if (-not $Cache) {
-  if ($IsWindows) {
-    if (-not $env:LOCALAPPDATA) { Die 'There is no %LOCALAPPDATA% here for the download cache; give one with -Cache.' }
-    $Cache = Join-Path (Join-Path $env:LOCALAPPDATA 'Thornswood') 'nexus-cache'
-  }
-  else {
-    $xdg = if ($env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME } elseif ($HOME) { Join-Path $HOME '.cache' } else { '' }
-    if (-not $xdg) { Die 'There is no XDG_CACHE_HOME or HOME here for the download cache; give one with -Cache.' }
-    $Cache = Join-Path (Join-Path $xdg 'thornswood') 'nexus-cache'
-  }
+  $Cache = Get-NexusCacheDir
+  if (-not $Cache) { Die $(if ($IsWindows) { 'There is no %LOCALAPPDATA% here for the download cache; give one with -Cache.' } else { 'There is no XDG_CACHE_HOME or HOME here for the download cache; give one with -Cache.' }) }
 }
 $Cache = [IO.Path]::GetFullPath($Cache)
 if (Test-Under $Cache $Game) { Die ('The cache ' + $Cache + ' is inside -Game.') }
@@ -456,14 +461,16 @@ $fetched = 0; $reused = 0
 # (HashStamps.ps1), so the next run reads it again only when either changed
 # (#4388). A changed one is read and held to the md5 as before.
 $cacheStamps = Read-HashStamps (Join-Path $Cache 'md5-passed.tsv')
-$md5Of = { param([string]$p) (Get-FileHash -LiteralPath $p -Algorithm MD5).Hash.ToLowerInvariant() }
 foreach ($e in $col.Entries) {
   $dir = Join-Path $Cache ([string]$e.FileId)
-  $hit = $null
+  # The one lookup New-NexusRevision.ps1 makes too (Nexus.ps1,
+  # Find-NexusCachedArchive); every other file of the folder is not the
+  # revision's archive, and goes.
+  $hit = Find-NexusCachedArchive $Cache ([string]$e.FileId) $e.Size $e.Md5 $cacheStamps
   if (Test-Path -LiteralPath $dir) {
     foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force)) {
+      if ($hit -and $f.FullName -eq $hit) { continue }
       if ($f.Name.EndsWith('.part')) { [IO.File]::Delete($f.FullName); continue }
-      if (-not $hit -and (Test-HashAsRecorded $cacheStamps ([string]$e.FileId + '\' + $f.Name) $f.FullName $e.Size $e.Md5 $md5Of)) { $hit = $f.FullName; continue }
       Say ('  ' + $f.FullName + ' is not the archive the revision lists for file ' + $e.FileId + ', so it is replaced') 'Yellow'
       [IO.File]::Delete($f.FullName)
     }
@@ -539,7 +546,7 @@ $rars = @($col.Entries | Where-Object {
   })
 if ($rars.Count) {
   Step { Use-SevenZip }
-  $t = Invoke-Tool $script:SevenZip @('t', $archives[$rars[0].Index])
+  $t = Invoke-Tool $script:SevenZip @('t', '-sccUTF-8', $archives[$rars[0].Index])
   if ($t.Code -ne 0) { Die ([string]$rars.Count + ' of the archives are RAR (' + (($rars | Select-Object -First 3 | ForEach-Object { $_.Name }) -join ', ') + $(if ($rars.Count -gt 3) { ', ...' } else { '' }) + '), and ' + $script:SevenZip + ' could not test the first of them (exit ' + $t.Code + '), so it cannot unpack them.' + $(if (-not $IsWindows) { ' 7-Zip''s own Linux build unpacks RAR: pwsh scripts/release/Get-SevenZip.ps1 puts it where this script looks first.' } else { '' })) }
 }
 
@@ -608,7 +615,7 @@ foreach ($e in $col.Entries) {
       $block = New-Object byte[] $len
       [Array]::Copy($bytes, $at, $block, 0, $len)
       [IO.File]::WriteAllBytes($bz, $block)
-      $r = Invoke-Tool $script:SevenZip @('e', '-y', ('-o' + $pd), $bz)
+      $r = Invoke-Tool $script:SevenZip @('e', '-sccUTF-8', '-y', ('-o' + $pd), $bz)
       if ($r.Code -ne 0) { Die ('7-Zip could not unpack block ' + $blocks.Count + ' of ' + $diff + ': ' + $r.Err.Trim()) }
       $blocks += , [IO.File]::ReadAllBytes((Join-Path $pd ('block' + $blocks.Count)))
       $at += $len

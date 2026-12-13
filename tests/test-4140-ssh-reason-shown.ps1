@@ -30,7 +30,9 @@
     D  every command line Send-Script builds for the far side is made by
        one function, and that function adds -OutputFormat Text;
     E  the check sees the old state: with -OutputFormat Text taken out, A
-       gives the XML error and not ssh's line.
+       gives the XML error and not ssh's line;
+    F  no script under scripts\ops or scripts\vps writes its own far pwsh
+       line: each builds it with Get-ThornswoodFarCommand (#7674).
 
   Nothing leaves this machine. Writes only under its own temp folder.
 #>
@@ -174,6 +176,30 @@ exit $p.ExitCode
     $ok = $old -ne $src -and $e.Code -eq 255 -and -not $e.Text.Contains($reset) -and $e.Text -match 'Cannot process the XML'
     Yes 'E  with -OutputFormat Text taken out, A gives the XML error and not ssh''s line' $ok
     if (-not $ok) { Show $e }
+
+    # ---- F ------------------------------------------------------------------
+    # #7674: scripts that sent their own pwsh line over ssh, without
+    # Get-ThornswoodFarCommand, lost ssh's reason the same way. No script under
+    # scripts\ops or scripts\vps writes a far pwsh line of its own now; the
+    # scan is shown the old shapes first, so it is known to catch them.
+    $own = {
+        param([string]$Text)
+        $a = $L::ParseInput($Text, [ref]$null, [ref]$null)
+        @($a.FindAll({ param($n)
+            ($n -is [System.Management.Automation.Language.StringConstantExpressionAst] -or $n -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) -and
+            -not ($n.Parent -is [System.Management.Automation.Language.ExpandableStringExpressionAst]) -and
+            $n.Value -match '(?i)-NoProfile\b[^\r\n]*-EncodedCommand\b' }, $true) | Where-Object {
+            $p = $_.Parent
+            while ($p -and -not ($p -is [System.Management.Automation.Language.FunctionDefinitionAst])) { $p = $p.Parent }
+            -not ($p -and $p.Name -eq 'Get-ThornswoodFarCommand') })
+    }
+    $shapes = @(
+        '$out = Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1',
+        '$line = $pre + $pwshExe + '' -NoProfile -EncodedCommand '' + $b64')
+    Yes ('F  the scan finds the two shapes these scripts used (' + @($shapes | Where-Object { @(& $own $_).Count -eq 1 }).Count + ' of 2)') (@($shapes | Where-Object { @(& $own $_).Count -eq 1 }).Count -eq 2)
+    $files = @(Get-ChildItem -LiteralPath (Join-Path $repo 'scripts\ops'), (Join-Path $repo 'scripts\vps') -Filter '*.ps1' -File -Recurse)
+    $left = @(foreach ($f in $files) { foreach ($s in @(& $own ([IO.File]::ReadAllText($f.FullName)))) { $f.Name + ':' + $s.Extent.StartLineNumber } })
+    Yes ('   and no script under scripts\ops or scripts\vps builds a far pwsh line but Send-Script.ps1 (' + $files.Count + ' read; ' + ($left -join ', ') + ')') ($files.Count -gt 50 -and $left.Count -eq 0)
 } finally {
     $env:PATH = $saved.PATH; $env:TS4140_CUT = $saved.CUT; $env:TS4140_PWSH = $saved.PWSH; $env:TS4140_DISK = $saved.DISK
     Remove-Item -LiteralPath $T -Recurse -Force -ErrorAction SilentlyContinue

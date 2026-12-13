@@ -144,23 +144,20 @@
 
   /*
     A finished trade between two people, or a sale to the company. kind is
-    'trade', 'halftrade' (only one pack took its write) or 'sale'. a and b
+    'trade' or 'sale' (a trade sets both packs or neither, #5814). a and b
     are the actor ids; aGave and bGave are { gold, items } with items the
     trading block's pieces ({ id, c, n }).
   */
   function trade(kind, a, b, aGave, bGave) {
-    if (['trade', 'halftrade', 'sale'].indexOf(kind) < 0) { return null; }
+    if (['trade', 'sale'].indexOf(kind) < 0) { return null; }
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
                     backGold: gb, backThings: thingsOf(bGave && bGave.items),
-                    source: '', where: cellOf(a), flagged: ga >= FLAG_GOLD || gb >= FLAG_GOLD || kind === 'halftrade' });
+                    source: '', where: cellOf(a), flagged: ga >= FLAG_GOLD || gb >= FLAG_GOLD });
     if (row.flagged) {
       var big = ga >= gb ? [row.from, row.to, ga] : [row.to, row.from, gb];
-      sayFlag(row, kind === 'halftrade'
-        ? 'A trade went only half through between ' + who(row.from) + ' and ' + who(row.to) + ': ' +
-          goldWords(ga) + ' one way and ' + goldWords(gb) + ' the other. Check both packs; it is on the hub\'s Gold and trades page.'
-        : who(big[0]) + ' handed ' + goldWords(big[2]) + ' to ' + who(big[1]) + ' in a ' +
+      sayFlag(row, who(big[0]) + ' handed ' + goldWords(big[2]) + ' to ' + who(big[1]) + ' in a ' +
           (kind === 'sale' ? 'sale to the company' : 'trade') + '. It is on the hub\'s Gold and trades page.');
     }
     return row;

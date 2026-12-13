@@ -12,6 +12,8 @@ to List-CellRefs.py that came with it:
       every parent's turn, scale and move ("inModel"), and its own "at";
   M2  a particle system says so, names its shader, and the shader's
       texture is listed; a hidden node says it is hidden;
+  M6  a drawn shape's bounding sphere is placed in the model with its
+      parents' turn, scale and move, its radius scaled ("sphere");
   M3  of two archives holding a model, the later plugin's is read, and a
       loose file under meshes wins over both; every holder is named;
   M4  a model in no archive says NOT FOUND and the run exits 1;
@@ -65,10 +67,13 @@ def forge_nif(mark):
     root = nif.add('BSFadeNode')
     fire = nif.add('NiNode')
     embers = nif.add('NiParticleSystem')
+    flame = nif.add('BSTriShape')
     shader = nif.add('BSEffectShaderProperty')
     hidden = nif.add('NiNode')
     nif.node(root, 'BSFadeNode', mark, 0, (100.0, 0.0, 0.0), FX.turn(0, 0, 90), 1.0, [fire, hidden])
-    nif.node(fire, 'NiNode', 'ForgeFire', 0, (10.0, 0.0, 5.0), IDENT, 2.0, [embers])
+    nif.node(fire, 'NiNode', 'ForgeFire', 0, (10.0, 0.0, 5.0), IDENT, 2.0, [embers, flame])
+    nif.blocks[flame] = ['BSTriShape', nif.av('Flames', 0, (0.0, 0.0, 0.0), IDENT, 1.0) +
+                         struct.pack('<4f', 0, 0, 10, 30) + struct.pack('<iii', -1, shader, -1) + bytes(16)]
     nif.blocks[embers] = ['NiParticleSystem', nif.av('Embers', 0, (0.0, 3.0, 1.0), IDENT, 1.0) +
                           struct.pack('<4f', 0, 0, 0, 50) + struct.pack('<iii', -1, shader, -1) + bytes(12)]
     tex = 'textures\\effects\\fxfireembers01.dds'
@@ -128,6 +133,13 @@ with tempfile.TemporaryDirectory(prefix='tw-7483-') as tmp:
         shader.get('textures') == ['textures\\effects\\fxfireembers01.dds'])
     yes('M2 a hidden node says so, a shown one does not',
         byname.get('Unlit', {}).get('hidden') is True and fire.get('hidden') is False)
+
+    flames = byname.get('Flames', {})
+    # Flames sits at ForgeFire's own place, (100, -10, 5) in the model, its
+    # sphere 10 up and 30 round inside a node of scale 2: (100, -10, 25), 60.
+    yes('M6 a shape\'s bounding sphere is placed and scaled in the model (%s)' % flames.get('sphere'),
+        flames.get('sphere') == [100.0, -10.0, 25.0, 60.0])
+    yes('M6 a node and a particle system carry no sphere', 'sphere' not in fire and 'sphere' not in embers)
 
     loose = os.path.join(data, 'meshes', 'Architecture', 'Fixture')
     os.makedirs(loose)

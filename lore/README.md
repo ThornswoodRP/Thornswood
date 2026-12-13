@@ -1,17 +1,11 @@
-# lore
+# Thornswood lore
 
-The world as the people in it know it. Each piece has one copy, and it is the
-one people read:
+The [world guide](https://thornswood.net/world) sets the scene in 4E 205.
+Its source is `site\data\site\world.md`. The White Harbour Accord and the
+hold laws are in force by the opening of 4E 205.
 
-- the fifty years since the Crown was settled, and the White Harbour Accord
-  that puts an Imperial embassy in a country that threw the Empire out, are
-  `site\data\site\world.md` (the /world page). `history.md` and `accord.md`
-  here only point at it;
-- how roleplay works here is `site\data\site\rules.md` (the /rules page), and
-  `game-rules.md` points at it;
-- `factions.md` is the factions.
-
-The world page is in-world writing, not operational text, and it is held to
-the same writing rules as every public page (`scripts\dev\Check-Words.ps1`
-reads it). `factions.md` stays in this folder, which that check leaves alone:
-a page written by a Nord in 4E 252 is allowed to sound like one.
+- [History](history.md) points to the world guide.
+- [The White Harbour Accord](accord.md) gives the nine articles.
+- [Factions](factions.md) describes the current roster and how to join.
+- [Roleplay rules](game-rules.md) points to the same rules the website and
+  Discord use.

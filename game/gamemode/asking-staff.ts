@@ -60,9 +60,9 @@
   }
 
   var LIMIT = {
-    // One profile: this many of either kind in an hour. The site takes five
-    // an hour from one profile as well, so this is the one people meet.
+    // Main shares this allowance. Dev gives bug reports their own allowance.
     hour: 5,
+    devProblems: 15,
     // /helpme again within this long is the same call, not a new one.
     helpEvery: 5 * 60 * 1000,
     // The same person reported by the same person within this long.
@@ -86,7 +86,7 @@
 
   function prune(now) {
     var cut = now - 60 * 60 * 1000;
-    seen.all = seen.all.filter(function (t) { return t > cut; });
+    seen.all = seen.all.filter(function (r) { return (typeof r === 'number' ? r : r.at) > cut; });
     for (var k in seen.by) {
       if (!Object.prototype.hasOwnProperty.call(seen.by, k)) { continue; }
       var kept = seen.by[k].filter(function (r) { return r.at > cut; });
@@ -99,16 +99,31 @@
     return m === 1 ? 'a minute' : m + ' minutes';
   }
 
+  function isDevServer(cfg) {
+    return String((cfg && cfg.thornswoodServer) || '').trim().toLowerCase() === 'dev';
+  }
+
+  function serverSettings() {
+    try { return JSON.parse(fs.readFileSync('server-settings.json', 'utf8')); }
+    catch (e) { return null; }
+  }
+
   /** Why this one is refused, in a sentence, or '' when it may go. */
-  function refusal(kind, profileId, aboutKey, now) {
+  function refusal(kind, profileId, aboutKey, now, dev = isDevServer(serverSettings())) {
     prune(now);
     var mine = seen.by[profileId] || [];
-    if (mine.length >= LIMIT.hour && kind === 'problem') {
+    var devProblem = dev && kind === 'problem';
+    if (dev) { mine = mine.filter(function (r) { return (r.kind === 'problem') === devProblem; }); }
+    if (devProblem && mine.length >= LIMIT.devProblems) {
+      return 'That is ' + LIMIT.devProblems + ' problem reports from you in the last hour. Try again in ' +
+             minutes(mine[0].at + 60 * 60 * 1000 - now) + ', or post it in #dev-test-findings in the Discord.';
+    }
+    if (!devProblem && mine.length >= LIMIT.hour && kind === 'problem') {
       return 'That is ' + LIMIT.hour + ' reports and calls to staff from you in the last hour, ' +
              'which is as many as the game takes. Try again in ' +
              minutes(mine[0].at + 60 * 60 * 1000 - now) + ', or post it in #test-findings in the Discord.';
     }
-    if (mine.length >= LIMIT.hour) {
+    if (!devProblem && mine.length >= LIMIT.hour) {
       return 'That is ' + LIMIT.hour + ' calls to staff from you in the last hour, which is ' +
              'as many as the game takes. Try again in ' +
              minutes(mine[0].at + 60 * 60 * 1000 - now) +
@@ -142,8 +157,22 @@
 
   function taken(kind, profileId, aboutKey, now) {
     if (!seen.by[profileId]) { seen.by[profileId] = []; }
-    seen.by[profileId].push({ kind: kind, about: aboutKey || '', at: now });
-    seen.all.push(now);
+    var row = { kind: kind, about: aboutKey || '', at: now };
+    seen.by[profileId].push(row);
+    // Global entries from before a reload can still be bare timestamps.
+    seen.all.push(row);
+    return row;
+  }
+
+  function release(profileId, row) {
+    var all = seen.all.indexOf(row);
+    if (all >= 0) { seen.all.splice(all, 1); }
+    var mine = seen.by[profileId];
+    var own = mine ? mine.indexOf(row) : -1;
+    if (own >= 0) {
+      mine.splice(own, 1);
+      if (!mine.length) { delete seen.by[profileId]; }
+    }
   }
 
   function nameOf(actorId) {
@@ -192,6 +221,13 @@
     });
   }
   function whoAbout(words, people) {
+    var number = characterNumberFromToken(words[0]);
+    if (number !== null) {
+      if (!number) { return { badNumber: true }; }
+      var exact = people.filter(function (p) { return p.profileId === number; });
+      return { name: '#' + number, profileId: number, could: exact,
+               rest: words.slice(1).join(' ').trim() };
+    }
     var line = words.join(' ').toLowerCase();
     var could = couldBe(words, people);
     var first = String(words[0] || '').toLowerCase();
@@ -225,12 +261,8 @@
   }
 
   /** Where the site is and the key to it, from the door's own file. */
-  function door() {
-    var privDir = 'private';
-    try {
-      var cfg = JSON.parse(fs.readFileSync('server-settings.json', 'utf8'));
-      if (cfg && cfg.privDir) { privDir = String(cfg.privDir); }
-    } catch (e) { }
+  function door(cfg = serverSettings()) {
+    var privDir = (cfg && cfg.privDir) ? String(cfg.privDir) : 'private';
     try {
       var conf = JSON.parse(fs.readFileSync(path.join(privDir, 'door.json'), 'utf8')
                               .replace(/^\uFEFF/, ''));
@@ -244,13 +276,13 @@
     inbox, done(false, why) for anything else, and done is called once.
     The key goes in a header and never the address, like the door's fetch.
   */
-  function toSite(row, done) {
+  function toSite(row, done, route, cfg = serverSettings()) {
     var once = false;
     function end(ok, why) { if (!once) { once = true; done(ok, why || ''); } }
-    var conf = door();
+    var conf = door(cfg);
     if (!conf) { end(false, 'no door.json'); return; }
     var url;
-    try { url = new URL(conf.site.replace(/\/+$/, '') + '/api/report/game'); }
+    try { url = new URL(conf.site.replace(/\/+$/, '') + (route || '/api/report/game')); }
     catch (e) { end(false, 'the site address in door.json is not an address'); return; }
     var lib;
     try { lib = require(url.protocol === 'http:' ? 'http' : 'https'); }
@@ -293,14 +325,17 @@
 
     if (kind === 'report') {
       if (words.length < 2) {
-        toProfile(profileId, 'Say /report, the name of the person, and what they did: ' +
-                  '/report Lydia shoved me off the bridge. It goes to staff and nobody else.');
+        toProfile(profileId, 'Say /report, the character number or name, and what happened. ' +
+                  'For example, /report #123456789 shoved me off the bridge. It goes to staff and nobody else.');
         return;
       }
       about = whoAbout(words, people);
+      if (about.badNumber) {
+        toProfile(profileId, 'Copy the whole character number below their name, including #. Nothing was sent.');
+        return;
+      }
       if (about.ambiguous) {
-        toProfile(profileId, 'That name matches more than one person. Use their full name. ' +
-          'If their full names are the same, use /helpme to explain which person you mean. Nothing was sent.');
+        toProfile(profileId, 'That name matches more than one person. Use their full name or the # number shown below it. Nothing was sent.');
         return;
       }
       said = about.rest;
@@ -309,7 +344,7 @@
                   'what they are looking for.');
         return;
       }
-      if (about.person && about.person.profileId === profileId) {
+      if (about.profileId === profileId || (about.person && about.person.profileId === profileId)) {
         toProfile(profileId, 'That is you. /helpme reaches staff if something is wrong.');
         return;
       }
@@ -324,12 +359,14 @@
     }
     said = said.slice(0, kind === 'problem' ? LIMIT.problem : LIMIT.said);
 
-    var aboutKey = about ? (about.person ? 'p' + about.person.profileId
-                                         : 'n' + about.name.toLowerCase())
+    var aboutPid = about ? (about.profileId || (about.person && about.person.profileId) || 0) : 0;
+    var aboutKey = about ? (aboutPid ? 'p' + aboutPid : 'n' + about.name.toLowerCase())
                          : (kind === 'problem' ? 's' + said.toLowerCase() : '');
-    var no = refusal(kind, profileId, aboutKey, now);
+    var cfg = serverSettings();
+    var dev = isDevServer(cfg);
+    var no = refusal(kind, profileId, aboutKey, now, dev);
     if (no) { toProfile(profileId, no); return; }
-    taken(kind, profileId, aboutKey, now);
+    var reservation = taken(kind, profileId, aboutKey, now);
 
     var pos = [0, 0, 0], cell = '';
     try {
@@ -365,7 +402,7 @@
       profileId: profileId,
       name: mine,
       about: about ? about.name : '',
-      aboutProfileId: (about && about.person) ? about.person.profileId : 0,
+      aboutProfileId: aboutPid,
       said: said,
       cell: cell,
       pos: [round1(pos[0]), round1(pos[1]), round1(pos[2])],
@@ -379,6 +416,7 @@
     toSite(row, function (ok, why) {
       if (!ok) { slog('the site did not take it:', why); }
       if (kind === 'problem') {
+        if (!ok && dev) { release(profileId, reservation); }
         toProfile(profileId, ok
           ? 'Your problem report reached the site and goes on the board for the developers, ' +
             'with where you are and the logs of this game once you close it. Thank you.'
@@ -407,12 +445,129 @@
                   ' and the site could not be reached. Open a ticket in the Discord (' +
                   (kind === 'help' ? 'I need help' : 'Report somebody') + ') and it will.');
       }
+    }, undefined, cfg);
+  }
+
+  const prayerProperty = 'thornswoodShrinePrayer';
+  const prayerLifetime = 3 * 60 * 1000;
+  const prayers = new Map();
+  const crypto = require('crypto');
+  /*
+    The shrine's panel is drawn once a write, not once a frame (#4785). The
+    owner script runs every frame for as long as the value is there, and it
+    used to turn the value into text and hand it to the page every frame for
+    the prayer's three minutes, which also opened the help panel again on the
+    next frame after it was closed. Each write carries at, later than any
+    before it, and the script draws each at once.
+  */
+  let prayerAt = 0;
+  try {
+    mp.makeProperty(prayerProperty, {
+      isVisibleByOwner: true,
+      isVisibleByNeighbors: false,
+      updateOwner: [
+        'var v = ctx.value;',
+        'if (!v || !v.id || v.until <= Date.now()) { return; }',
+        'var st = ctx.state;',
+        'if (st) {',
+        '  if ("thornswoodPrayerAt" in st && st.thornswoodPrayerAt === v.at) { return; }',
+        '  st.thornswoodPrayerAt = v.at;',
+        '}',
+        'var body = JSON.stringify(v).replace(/</g, "\\u003c");',
+        'ctx.sp.browser.executeJavaScript("if (window.thornswoodHelp) { window.thornswoodHelp.prayer(" + body + "); }");'
+      ].join('\n'),
+      updateNeighbor: ''
     });
+  } catch (error) { slog('could not register the shrine prayer panel:', error); }
+
+  function showPrayer(actorId, draft, result) {
+    prayerAt = Math.max(Date.now(), prayerAt + 1);
+    mp.set(actorId, prayerProperty, {
+      id: draft.id, deity: draft.deity, until: draft.until,
+      choice: draft.choice || '', result: result || '', at: prayerAt
+    });
+  }
+
+  function leaveShrineVisits() {
+    for (const [actorId, visits] of prayers) {
+      for (const shrine of visits.keys()) {
+        if (!withinResourceReach(actorId, shrine)) visits.delete(shrine);
+      }
+      if (!visits.size) prayers.delete(actorId);
+    }
+    if (!prayers.size) {
+      clearInterval(g.__thornswoodShrineVisitTimer);
+      g.__thornswoodShrineVisitTimer = null;
+    }
+  }
+  if (g.__thornswoodShrineVisitTimer) clearInterval(g.__thornswoodShrineVisitTimer);
+  g.__thornswoodShrineVisitTimer = null;
+
+  function offerPrayer(actorId, shrine, deity, baseDesc) {
+    if (!withinResourceReach(actorId, shrine)) return;
+    if (!g.__thornswoodShrineVisitTimer) {
+      g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
+    }
+    let visits = prayers.get(actorId);
+    if (!visits) {
+      visits = new Map();
+      prayers.set(actorId, visits);
+    }
+    const now = Date.now();
+    let draft = visits.get(shrine);
+    if (!draft || (!draft.choice && !draft.pending && draft.until <= now)) {
+      draft = { id: crypto.randomBytes(16).toString('hex'), shrine, deity, baseDesc, until: now + prayerLifetime };
+      visits.set(shrine, draft);
+    } else {
+      draft.until = now + prayerLifetime;
+    }
+    visits.open = draft;
+    if (!draft.pending) showPrayer(actorId, draft, draft.result);
+  }
+
+  function openShrineVisit(actorId, profileId, id, toProfile) {
+    const visits = prayers.get(actorId);
+    const draft = visits && visits.open;
+    if (!draft || visits.get(draft.shrine) !== draft || draft.id !== id ||
+        draft.until <= Date.now() || !withinResourceReach(actorId, draft.shrine)) {
+      toProfile(profileId, 'Come back to the shrine to make your choice.');
+      return null;
+    }
+    return draft;
+  }
+
+  function takeShrineBlessing(actorId, profileId, id, toProfile) {
+    const draft = openShrineVisit(actorId, profileId, id, toProfile);
+    if (!draft || draft.pending || draft.choice) return;
+    draft.choice = 'blessing';
+    draft.result = bless(actorId, draft.shrine, draft.baseDesc);
+    if (draft.result) toProfile(profileId, draft.result);
+    showPrayer(actorId, draft, draft.result);
+  }
+
+  function submitPrayer(actorId, profileId, id, text, toProfile) {
+    const draft = openShrineVisit(actorId, profileId, id, toProfile);
+    if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
+    const said = String(text || '').trim().slice(0, 600);
+    if (!said) { showPrayer(actorId, draft, 'Write your prayer first.'); return; }
+    const no = refusal('prayer', profileId, '', Date.now());
+    if (no) { showPrayer(actorId, draft, no); return; }
+    draft.choice = 'prayer';
+    draft.pending = true;
+    toSite({ id: draft.id, profileId, name: nameOf(actorId), deity: draft.deity, said }, function (ok) {
+      draft.pending = false;
+      if (ok) taken('prayer', profileId, '', Date.now());
+      draft.result = ok ? 'sent' : 'Your prayer could not be saved. Try again.';
+      const visits = prayers.get(actorId);
+      if (visits && visits.open === draft && visits.get(draft.shrine) === draft) {
+        showPrayer(actorId, draft, draft.result);
+      }
+    }, '/api/prayer/game');
   }
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();

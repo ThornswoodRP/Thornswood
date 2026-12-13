@@ -394,53 +394,76 @@ namespace Thornswood
                    close;
         }
 
-        /// <summary>Waits on Steam for as long as it takes (WaitClosed).</summary>
+        /// <summary>Waits on Steam for as long as it takes (WaitGone).</summary>
         public const int NoLimit = -1;
 
-        /// <summary>
-        /// Waits for every steam.exe to exit, up to <paramref name="seconds"/>,
-        /// or for as long as it takes with NoLimit. True once none is left.
-        /// Waits on the processes themselves, not on a clock: Steam saves its
-        /// files for every game on the way out, and only once it has gone is
-        /// the file safe to change.
-        /// </summary>
-        public static bool WaitClosed(int seconds)
+        /// <summary>How a wait on the Steam that was asked to exit ended (WaitGone).</summary>
+        public enum Closing
         {
+            /// <summary>Every steam.exe asked to exit has, and none runs now.</summary>
+            Gone,
+            /// <summary>Time ran out with one asked to exit still running.</summary>
+            StillRunning,
+            /// <summary>Those asked have gone, and another steam.exe runs now: the person, or Steam itself, started one.</summary>
+            Reopened,
+            /// <summary>Steam could not be listed or waited on.</summary>
+            Unknown
+        }
+
+        /// <summary>
+        /// Said when the Steam asked to exit went and another was started in
+        /// the meantime (#5050). Nothing is written under a running Steam, and
+        /// the launcher does not start a Steam it did not close.
+        /// </summary>
+        public const string Reopened =
+            "Steam was started again while it was closing, so the launcher left it running and changed nothing. " +
+            "It makes the change the next time it starts while Steam is closed, or asks again.";
+
+        /// <summary>
+        /// Every steam.exe running now: the ones a Yes asks to exit, taken
+        /// before it asks, so WaitGone waits on those and no other. null when
+        /// they cannot be listed.
+        /// </summary>
+        public static List<Process> Running()
+        {
+            try { return new List<Process>(Process.GetProcessesByName("steam")); }
+            catch (Exception ex) { Swallow.Note("SteamUpdates.Running", ex); return null; }
+        }
+
+        /// <summary>
+        /// Waits for exactly <paramref name="asked"/>, the steam.exe that were
+        /// running when Steam was asked to exit, up to <paramref name="seconds"/>
+        /// or for as long as it takes with NoLimit. Waits on the processes
+        /// themselves, not on a clock: Steam saves its files for every game on
+        /// the way out, and only once it has gone is the file safe to change.
+        ///
+        /// Issue #5050: this used to list steam.exe again after each exit and
+        /// wait on whatever it found, so a Steam the person started while the
+        /// first closed was waited on too, with no limit, and once they closed
+        /// that one, hours later, the launcher started Steam again. The wait
+        /// now ends when the Steam asked to exit has gone once; a steam.exe
+        /// running then is a new one, which is Reopened.
+        /// </summary>
+        public static Closing WaitGone(List<Process> asked, int seconds)
+        {
+            if (asked == null) return Closing.Unknown;
             bool limited = seconds >= 0;
             DateTime until = limited ? DateTime.UtcNow.AddSeconds(seconds) : DateTime.MaxValue;
-            while (true)
+            foreach (Process p in asked)
             {
-                Process[] found;
-                try { found = Process.GetProcessesByName("steam"); }
-                // Not knowing counts as still running, so nothing is written under it.
-                catch { return false; }
-                if (found.Length == 0) return true;
-                if (limited && DateTime.UtcNow >= until)
-                {
-                    foreach (Process p in found) p.Dispose();
-                    return false;
-                }
-                // Each one waited on until it exits or time runs out, then the
-                // list is taken again, because the one that exits can have
-                // started another on its way out.
-                foreach (Process p in found)
-                {
-                    try
-                    {
-                        int left = limited ? (int)Math.Max(0, (until - DateTime.UtcNow).TotalMilliseconds) : -1;
-                        p.WaitForExit(left);
-                    }
-                    catch
-                    {
-                        // One this cannot wait on (it exited as it was asked,
-                        // or Windows refused): the next pass lists it again or
-                        // finds it gone, a quarter second from now rather than
-                        // at once, so this never spins.
-                        System.Threading.Thread.Sleep(250);
-                    }
-                    finally { p.Dispose(); }
-                }
+                int left = limited ? (int)Math.Max(0, (until - DateTime.UtcNow).TotalMilliseconds) : -1;
+                bool exited;
+                // A process that has already gone answers true here: Windows
+                // has nothing left to open, which .NET reads as exited.
+                try { exited = p.WaitForExit(left); }
+                catch (Exception ex) { Swallow.Note("SteamUpdates.WaitGone", ex); return Closing.Unknown; }
+                if (!exited) return Closing.StillRunning;
             }
+            List<Process> now = Running();
+            if (now == null) return Closing.Unknown;
+            bool other = now.Count > 0;
+            foreach (Process p in now) p.Dispose();
+            return other ? Closing.Reopened : Closing.Gone;
         }
 
         public static bool SteamRunning()

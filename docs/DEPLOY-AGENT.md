@@ -191,8 +191,15 @@ the App holds Deployments.
 Every Deployment's log is left in the dev server's data folder as
 `deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag), the
 newest ten. The status's log link points there:
-`http://play.thornswood.net:7788/deploy-<id>.log`. Network addresses in
-server log lines are taken out before they go in.
+`http://play.thornswood.net:7788/deploy-<id>.log`. That folder is served to
+anybody, so the log holds the agent's own lines and none of the game
+server's (#5268): what `server.log` said while a gamemode loaded or before
+a start failed carries Discord ids, character and game data, and
+addresses. The agent keeps those lines in the server's `private` folder,
+beside `door.log`, as `deploy-<id>.server.log`, the newest ten, and the
+Deployment's log says how many lines there were and that they are there.
+Nothing serves that folder; `Get-Logs.ps1` brings both files down through
+the gate.
 
 ## Steps after a deploy
 
@@ -375,8 +382,10 @@ a copy of dev that nobody plays on:
    log and in `-Status`: what Task Scheduler says of the task at the limit,
    the pass's own last lines (`run\bot-pass.log`, which Bot-Pass.js writes
    with the time as each step starts and ends, since the task keeps no
-   output and result.json is written only at the end) and the copy's
-   server's last lines, with addresses taken out. Deployment 7480554210 ran
+   output and result.json is written only at the end), with addresses taken
+   out, and the copy's server's last lines, which go into the Deployment's
+   `deploy-<id>.server.log` with the rest of what a server said (above), the
+   Deployment's log saying they are there. Deployment 7480554210 ran
    out at 30 minutes and said nothing more, which is why. The task takes one
    run at a time and Task Scheduler ignores a start while one runs
    (`IgnoreNew`), so a pass is not started while the task is still running:

@@ -35,7 +35,7 @@ There are sixteen factions, each with a Leader role in Discord (the
 faction's short name and "Leader", such as Companions Leader) and a
 member role the Leader gives from the faction panel in that faction's
 own seats channel, such as #companions-seats. The
-names live in `bot/factions.json`, and each one's place in 4E 252 is
+names live in `bot/factions.json`, and each one's place in 4E 205 is
 in `lore/factions.md`. Applying is Apply: Faction Leader in Discord.
 Accepting one gives that faction's Leader role, which is already
 there: the application does not make a new Discord role. A faction has
@@ -97,7 +97,9 @@ can leave.
 
 Staff have every permission on every book, including a book they were
 not invited to. Staff can rename, remove someone, disband, and hand a
-business to a character who is already a member. A faction's book is
+business to a character who is already a member. The cap of one
+business on an account holds here too: a business is not handed to a
+character whose account already owns another one. A faction's book is
 not handed on: it moves with its Leader role. Removing someone from
 the book does not take a Discord role off the account.
 
@@ -107,6 +109,18 @@ lines they wrote in a book's chat go, and a business one of them owns
 is disbanded. Staff who are told the group wants to keep it hand it to
 another member first. A faction's book stays, with no owner, until
 whoever holds its Leader role next opens it.
+
+When the owner's Discord account no longer holds Business Owner (or the
+Dev role, for a business a Dev founded), the business is frozen until the
+role is back (#4305). The book, its members and its chat stay. Nobody can
+set or submit its prices, and the lists it left in the holds' boxes stop
+counting in what the traders charge, though they stay in the boxes. The
+book in J says it is frozen. Once the account holds the role again, its
+lists count again and its prices can be set as before. The game reads this
+from the same role list the site sends the door, so it follows the role
+within about half a minute, and a list the site did not send freezes
+nothing. Staff can still hand a frozen business to a member whose account
+holds the role.
 
 ## The price list
 

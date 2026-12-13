@@ -27,9 +27,7 @@ const oresJson = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 
 const buildOre = fs.readFileSync(path.join(REPO_DIR, 'scripts', 'dev', 'Build-OreTable.ps1'), 'utf8');
 const questPage = fs.readFileSync(path.join(REPO_DIR, 'docs', 'systems', 'quests.md'), 'utf8').split(CR).join('');
 const mineBuildings = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'mine-buildings.json'), 'utf8'));
-const population = require('../../game/data/npc-population.json');
-const compactPopulation = {keep: population.npcs.filter(r => r.keep).map(r =>
-  [r.ref,r.base,r.world||r.cell,r.pos,r.leash,r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+const compactPopulation = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -129,7 +127,7 @@ function world(opts) {
     toolIdIn: function () { return 1; },
     miningGone: function () { return false; },
     MINE_MOST: 60,
-    stillAt: function () { return true; },
+    withinResourceReach: function () { return true; },
     notify: function (a, m) { said.push(m); },
     say: function () {},
     addItem: function (a, item, n) {

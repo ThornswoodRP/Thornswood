@@ -301,7 +301,7 @@ function releaseGitHub(apiPath, asset) {
       res.on('error', (e) => settle({ status: 0, why: e.message }));
       res.on('end', () => {
         if (res.statusCode !== 200) return settle({ status: res.statusCode, why: 'GitHub answered ' + res.statusCode });
-        try { settle({ status: 200, body: JSON.parse(out) }); }
+        try { settle({ status: 200, body: JSON.parse(out), link: String(res.headers.link || '') }); }
         catch (e) { settle({ status: 0, why: 'GitHub\'s answer did not read' }); }
       });
     });
@@ -581,7 +581,7 @@ function assetIds(assets) {
 }
 /* The Releases as a launcher from before #5796 reads them
    (/api/launcher/releases, THE RELEASE ROUTE above): the
-   newest hundred, published, each with its tag, when it was published and
+   published Releases, each with its tag, when it was published and
    its files, each file's address this site's Release route. GitHub's own
    shape, so Velopack's GithubSource reads it as it is (VeloUpdate.cs
    ChannelSource). Asked again at most every LIST_SIGNED_MS while the site
@@ -613,25 +613,38 @@ function listFromGitHub(list) {
   }
   return { body: JSON.stringify(out), files, notes };
 }
+// GitHub's list order is not publication order. Read all pages before
+// replacing the cache, so an error on a later page cannot drop old notes.
+async function readReleasePages() {
+  const releases = new Map();
+  for (let page = 1; ; page++) {
+    const got = await releaseGitHub('/releases?per_page=100&page=' + page);
+    if (got.status !== 200 || !Array.isArray(got.body)) {
+      throw new Error(got.why || 'page ' + page + ' did not read');
+    }
+    for (const r of got.body) {
+      if (!r || r.draft || typeof r.tag_name !== 'string' || !RELEASE_ROUTE_TAG.test(r.tag_name) || !Array.isArray(r.assets)) continue;
+      if (!releases.has(r.tag_name)) releases.set(r.tag_name, r);
+    }
+    // Read the relation, not the URL: every request stays on our repository.
+    if (!/<[^>]+>\s*;\s*rel="next"/.test(got.link || '')) break;
+  }
+  return listFromGitHub([...releases.values()].sort((a, b) =>
+    (Date.parse(b.published_at) || 0) - (Date.parse(a.published_at) || 0)));
+}
 function askReleaseList() {
   if (releaseListHeld.busy) return releaseListHeld.busy;
   const every = githubSigned ? LIST_SIGNED_MS : RELEASE_LOOK_MS;
   if (releaseListHeld.at && Date.now() - releaseListHeld.at < every) return Promise.resolve();
-  releaseListHeld.busy = releaseGitHub('/releases?per_page=100&page=1').then((got) => {
-    releaseListHeld.busy = null;
-    releaseListHeld.at = Date.now();
-    if (got.status === 200 && Array.isArray(got.body)) {
-      const made = listFromGitHub(got.body);
-      releaseListHeld.body = made.body;
-      releaseListHeld.files = made.files;
-      releaseListHeld.notes = made.notes;
-    } else {
-      console.error('[thornswood-docs] the Release list for launchers: ' + (got.why || 'did not read'));
-    }
+  releaseListHeld.busy = readReleasePages().then((made) => {
+    releaseListHeld.body = made.body;
+    releaseListHeld.files = made.files;
+    releaseListHeld.notes = made.notes;
   }, (e) => {
+    console.error('[thornswood-docs] the Release list: ' + (e && e.message));
+  }).finally(() => {
     releaseListHeld.busy = null;
     releaseListHeld.at = Date.now();
-    console.error('[thornswood-docs] the Release list for launchers: ' + (e && e.message));
   });
   return releaseListHeld.busy;
 }
@@ -640,10 +653,9 @@ async function releaseList() {
   if (releaseListHeld.body === null) await asking;
   return releaseListHeld.body;
 }
-// The same newest hundred published Releases as the News page reads them
-// (news.js): [{ tag, name, body, published_at }], newest first as GitHub
-// lists them, or null when GitHub has not answered yet. One list, one call,
-// for the launchers and the page.
+// The News page's published Releases (news.js), newest by publication
+// date first, or null until a complete list has been read. The page still
+// picks notes for the builds Main has reached.
 async function releaseNotes() {
   const asking = askReleaseList();
   if (releaseListHeld.notes === null) await asking;

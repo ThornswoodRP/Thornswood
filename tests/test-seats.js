@@ -619,6 +619,8 @@ async function join(standing, status, channel) {
     chars: require('../site/lib/characters'),
     body: async function () { return JSON.stringify({ ticket: 'D1', profileId: 4242, channel: channel || '' }); },
     readTicket: function (s) { return s ? { d: String(s), n: 'name' } : null; },
+    // A yes hands back a fresh ticket (#7957); test-play-join.js runs that answer.
+    makeTicket: function (d) { return String(d); },
     standing: async function () {
       return Object.assign({ id: 'D1', name: 'name', inGuild: true, banned: false, play: true,
                              dev: false, admin: false, staffRole: false, roles: ['Playtester'] }, standing || {});
