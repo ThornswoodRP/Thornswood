@@ -137,6 +137,11 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // back. Sent by the page, never typed. See the staff crafting
                // block, after the staff block.
                '/craftstaff',
+               // Who is down, on the Office page of K, for staff (#6409):
+               // stand them up, let the wake happen, hold or run the clock,
+               // and the downed minutes. Sent by the page, never typed. See
+               // the staff down block, after the staff crafting block.
+               '/downstaff',
                /*
                  NOT A COMMAND ANYBODY TYPES. The client reports each fall of
                  the axe with it, because the server sees a press and Skyrim's
