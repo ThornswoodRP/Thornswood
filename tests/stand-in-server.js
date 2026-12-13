@@ -1003,7 +1003,12 @@ function world(opts) {
         people online there. A chest, a forge or a loom a harness placed with
         w.ref is one of them (#4578). The NPCs of the placed cast are not
         given here.
+
+        The cell is its desc, as ScampServer::GetNeighborsByPosition reads it
+        (NapiHelper::ExtractString): anything else is refused with the
+        engine's words, which is how /killall's id stopped on Main (#8954).
       */
+      if (typeof cell !== 'string') { throw new Error("Expected 'cellOrWorldDesc' to be string, but got '" + cell + "'"); }
       const out = online.filter(function (a) { const r = store.get(a); return r && r.worldOrCellDesc === cell; });
       for (const [rid, r] of store) {
         if (r && r.type !== 'NPC_' && r.worldOrCellDesc === cell && out.indexOf(rid) < 0) { out.push(rid); }
