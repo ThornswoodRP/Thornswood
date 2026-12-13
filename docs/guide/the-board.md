@@ -329,6 +329,12 @@ needs more work after this, and it stays open. A finished fix nobody would
 notice can still say `Closes #N` instead. Lines inside an HTML comment or a
 fenced block say nothing, and the engine pin's pull request is not asked.
 When it is red, edit the body; the edit runs it again.
+
+Put the test filters on the next line after the server. Use one area from
+Launcher, Installer, Discord, Website or In-Game. Use Any when a character or
+location requirement is unrestricted. Use commas for alternatives within one field.
+
+    Test filters: area=In-Game | race=Any | profession=Woodworker | half=Any | class=Any | hold=Any
 To run it on a body before you push:
 `python bot\pr_tasks.py --file <the body, saved as a file>`.
 

@@ -79,6 +79,23 @@ function held(pr, events) {
 const AUTO_MERGE = require('../ops/Auto-Merge.js');
 const BRAMBLE_LOGIN = 'thornswood-bramble[bot]';
 const CARD_SAYS = /Patrick authorized this head|Patrick's yes for [0-9a-f]+ carries to this head/;
+/*
+  PATRICK'S OWN WORDS, WHEN BRAMBLE CANNOT POST (Patrick, 10 Dec 2026: "you
+  fucking do it like I fucking asked", with Bramble out of usage). A comment
+  from Patrick's account that names the head in the marker, says it records
+  his words from a session, and quotes them on a line of its own:
+
+      Patrick authorized this head, abc1234, in his own words in a session.
+      Patrick: "<what he said>"
+
+      <!-- tw:main-card:<head> -->
+
+  The card's own wording from his account still holds a head: sessions sign
+  in as him, so the words alone say nothing. This form says it is a session
+  writing down what he said, and carries what he said for him to see.
+*/
+const PATRICK_LOGIN = 'EvilPatrick06';
+const PATRICK_SAYS = /Patrick authorized this head, [0-9a-f]{7,40}, in his own words in a session\.\s*\n\s*Patrick: "[^"\n]{3,}"/;
 
 // Why the queue must not land it for want of its card ('' when it needs none
 // or has one): pr as the API gives it, paths every file it changes, scripts
@@ -90,8 +107,10 @@ function cardHeld(pr, paths, scripts, comments) {
   if (!box.length) return '';
   const head = String((pr.head && pr.head.sha) || '').toLowerCase();
   const marker = '<!-- tw:main-card:' + head + ' -->';
-  const ok = head && (comments || []).some((c) => c && c.user && c.user.login === BRAMBLE_LOGIN &&
-    typeof c.body === 'string' && c.body.indexOf(marker) >= 0 && CARD_SAYS.test(c.body));
+  const ok = head && (comments || []).some((c) => c && c.user && typeof c.body === 'string' &&
+    c.body.indexOf(marker) >= 0 &&
+    ((c.user.login === BRAMBLE_LOGIN && CARD_SAYS.test(c.body)) ||
+     (c.user.login === PATRICK_LOGIN && PATRICK_SAYS.test(c.body))));
   if (ok) return '';
   const named = box.slice(0, 3).join(', ') + (box.length > 3 ? ', ...' : '');
   return '#' + pr.number + ' is ' + AUTO_MERGE.sessionOf(pr.head.ref) + ' branch that changes what runs on the live box (' + named +

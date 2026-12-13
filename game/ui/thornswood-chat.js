@@ -741,6 +741,10 @@
       try { sendFrame(ws, chatFrame(item)); return true; }
       catch (e) { }
     }
+    if (press && text.indexOf('/request-answer-v1 ') === 0) {
+      if (notice) note('The request could not be sent. Check your connection and try again.', C_WARN);
+      return false;
+    }
     // Held rather than dropped, and capped so a long outage does not grow
     // without limit.
     queue.push(item);
@@ -753,6 +757,8 @@
   }
 
   window.thornswoodNet = {
+    // A request answer is for a currently visible prompt. If the socket is
+    // down, ask for a fresh press rather than queueing one behind the prompt.
     /* A key or a panel button. See TWO ANSWERS above send. */
     say: function (text, how) {
       return send(text, true, !(how && how.quiet === true));
