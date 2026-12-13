@@ -84,7 +84,10 @@ if (-not $Runner) { $Runner = Join-Path $Here 'Run-OnBox.ps1' }
 # The lister and what it is run with. Each reads the data folder it is given
 # and writes nothing (its own header says so).
 $Listers = @{
-    'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}')
+    # The crafting menu's own config is the commit's, not the server's, and
+    # outside the folders a run sends unless named (#4650).
+    'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}',
+                          '--categories', '{repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json')
     'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
     'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
