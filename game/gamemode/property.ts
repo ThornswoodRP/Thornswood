@@ -1180,7 +1180,7 @@
     so long it gets taken". Somebody who lives somewhere keeps it.
   */
   function holderOf(building) {
-    if (!Object.prototype.hasOwnProperty.call(claims, building)) { return null; }
+    if (!Object.prototype.hasOwnProperty.call(claims, building) || isPublicDungeon(building)) { return null; }
     var c = claims[building];
     var days = lapseDays();
     if (days > 0 && (Date.now() - c.touched) > days * 86400000) {
@@ -1218,6 +1218,15 @@
     return Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, doorDesc)
       ? BUILDING_BY_DOOR[doorDesc] : null;
   }
+
+  function isPublicDungeon(building) {
+    // Pinewatch's claim is the cabin. Its encounter uses the same tier table.
+    if (building === '1522f:Skyrim.esm') { return false; }
+    var loot = g.__thornswoodDungeonLoot;
+    return !!(loot && typeof loot.tierOf === 'function' && loot.tierOf(building));
+  }
+
+  var PUBLIC_DUNGEON_CLAIM = 'This dungeon is open to visitors and cannot be claimed.';
 
   /*
     WHOSE HOLD A BUILDING IS IN (#2551). Patrick, 16 October, answer C: a
@@ -1631,7 +1640,7 @@
       line.left = DOOR_MEMORY_MS - since;
       // By plugin (#6245): the owner's script finds each in its own game.
       line.d.push(cellDoor);
-    } else if (building) {
+    } else if (building && !isPublicDungeon(building)) {
       var held = holderOf(building);
       if (!held) {
         var mayClaim = isCityEntrance(building)
@@ -1750,6 +1759,10 @@
                            'the server knows which one it is.');
       return true;
     }
+    if (isPublicDungeon(building)) {
+      toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
+      return true;
+    }
     var held = holderOf(building);
     if (held && held.by === profileId) {
       toProfile(profileId, 'You already hold ' + nameOf(building) + '.');
@@ -1820,7 +1833,7 @@
     toProfile(profileId, 'You claim ' + nameOf(building) + '. ' +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
-                      : 'The deed could not be handed over, so say so in the dev channel. ') +
+                      : 'The deed could not be handed over, so tell staff with /helpme. ') +
               (master ? masterHandedLine(building) + ' ' : '') +
               'Go in at least once every ' + lapseDays() + ' days or it goes back.');
     return true;
@@ -1871,6 +1884,10 @@
       toProfile(profileId, how.why);
       return true;
     }
+    if (isPublicDungeon(building)) {
+      toProfile(profileId, PUBLIC_DUNGEON_CLAIM);
+      return true;
+    }
     var pid = Number((parts && parts[2]) || 0) || 0;
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
@@ -1916,12 +1933,12 @@
          '(profile ' + pid + ')', handed ? 'with the deed' : 'and no deed could be handed over',
          master ? 'and master key no. ' + master : '');
     toProfile(profileId, 'You grant ' + nameOf(building) + ' to ' + whoName + '.' +
-              (handed ? ' The deed is in their pack.' : ' The deed could not be handed over, so say so in the dev channel.') +
+              (handed ? ' The deed is in their pack.' : ' The deed could not be handed over, so tell staff with /helpme.') +
               (how.as === 'staff' ? ' It is in the staff log.' : ''));
     toProfile(pid, by + ' grants you ' + nameOf(building) + '. ' +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
-                      : 'The deed could not be handed over, so say so in the dev channel. ') +
+                      : 'The deed could not be handed over, so tell staff with /helpme. ') +
               (master ? masterHandedLine(building) + ' ' : '') +
               'Go in at least once every ' + lapseDays() + ' days or it goes back.');
     redrawPanel(actorId);
@@ -2577,7 +2594,7 @@
   function shutFor(actorId, profileId) {
     var shut = [], open = [], sides = [];
     for (var b in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(claims, b) || isPublicDungeon(b)) { continue; }
       var doors = doorsOf(b);
       var pass = mayPass(actorId, profileId, b);
       /*
@@ -2612,7 +2629,7 @@
     var own = [];
     for (var h in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, h)) { continue; }
-      if (profileId && claims[h] && claims[h].by === profileId) {
+      if (profileId && claims[h] && claims[h].by === profileId && !isPublicDungeon(h)) {
         if (idOf(h)) { own.push(String(h)); }
       }
     }
@@ -2837,7 +2854,7 @@
     } else if (giveNamed(owner.actorId, MOLD, moldLabel(building, moldCut + 1))) {
       pressedMold(building, moldCut + 1);
     } else {
-      toProfile(profileId, 'The mold could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The mold could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('a mold for', nameOf(building), 'was cut for', held.name);
@@ -3101,7 +3118,7 @@
     }
     if (!giveNamed(actorId, KEY, keyLabel(building))) {
       addItem(actorId, KEY_INGOT, 1);
-      toProfile(profileId, 'The key could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The key could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('a key to', nameOf(building), 'was cut');
@@ -3307,7 +3324,7 @@
     var no = issueMaster(owner.actorId, building, held);
     if (!no) {
       addItem(actorId, KEY_INGOT, MASTER_INGOTS);
-      toProfile(profileId, 'The master key could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The master key could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('master key no.', no, 'to', nameOf(building), 'was cut at a forge for', held.name);
@@ -4437,7 +4454,7 @@
   function rentDue() {
     var out = [];
     for (var b in claims) {
-      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(claims, b) || isPublicDungeon(b)) { continue; }
       if (countRent(claims[b], Date.now())) { out.push(b); }
     }
     if (out.length) { save(); }
@@ -8280,7 +8297,7 @@
     var p = c.n.parcel;
     if (!p || typeof p !== 'object' || !p.entry || !(Number(p.count) > 0)) {
       plog('a parcel in', c.hold, (c.at + 1), 'holds nothing to hand over');
-      return 'That parcel holds nothing the server can hand over. Say so in the dev channel.';
+      return 'That parcel holds nothing the server can hand over. Tell staff with /helpme.';
     }
     var give = recoverPropertyItem(Object.assign({}, p.entry, { count: Number(p.count) }));
     if (!give) { return 'The parcel holds something unavailable. You still have it.'; }
@@ -8616,7 +8633,7 @@
     // The haul fee and the cut are the company's terms (#512, #2695), apart from the board's job fee.
     var co = g.__thornswoodCompany;
     if (!co || typeof co.haulFee !== 'function' || typeof co.stampHaul !== 'function') {
-      toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Say so in the dev channel.');
+      toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Tell staff with /helpme.');
       return true;
     }
     var fee = co.haulFee();
@@ -8720,7 +8737,7 @@
     var pay = Math.floor(Number(n.pay)) || 0;
     var tenth = haulTenth(pay, n);
     if (tenth === null) {
-      toProfile(profileId, 'The company\'s terms are not loaded on this server, so nothing was paid. Say so in the dev channel.');
+      toProfile(profileId, 'The company\'s terms are not loaded on this server, so nothing was paid. Tell staff with /helpme.');
       return true;
     }
     var got = pay - tenth;
@@ -9742,14 +9759,43 @@
     return c;
   }
 
-  /* The storage this person holds, by its form by plugin. */
+  /*
+    NO STORAGE IN ANY PART OF ANY DUNGEON (#8614, Patrick, 10 Dec 2026).
+    A room the loot table gives a tier, and every other interior the
+    location records make part of a dungeon, cave or sewer: the
+    population build lists those as dungeonCells, so a room with no tier
+    and nobody in it is still a dungeon room.
+  */
+  var dungeonRooms = null;
+  function isDungeonRoom(cell) {
+    if (!dungeonRooms) {
+      var rooms = Object.create(null);
+      var data = null;
+      try { data = typeof NPC_POPULATION_DATA !== 'undefined' ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
+      var list = (data && Array.isArray(data.dungeonCells)) ? data.dungeonCells : [];
+      for (var i = 0; i < list.length; i++) { rooms[String(list[i]).toLowerCase()] = true; }
+      // Only kept once the table has them, so a gamemode loaded before its
+      // tables asks again.
+      if (list.length) { dungeonRooms = rooms; } else { return false; }
+    }
+    return dungeonRooms[String(cell || '').toLowerCase()] === true;
+  }
+
+  function isPublicDungeonStorage(cell) {
+    if (!cell) { return false; }
+    var loot = g.__thornswoodDungeonLoot;
+    if (loot && typeof loot.tierOf === 'function' && loot.tierOf(cell) > 0) { return true; }
+    return isDungeonRoom(cell);
+  }
+
+  /* The storage this person can use as private storage, by its form by plugin. */
   function storageHeldBy(profileId) {
     var out = [];
     if (!profileId) { return out; }
     for (var d in storage) {
       if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
       var c = storageHolder(d);
-      if (c && c.by === profileId) { out.push(d); }
+      if (c && c.by === profileId && !isPublicDungeonStorage(c.cell)) { out.push(d); }
     }
     return out;
   }
@@ -9801,11 +9847,8 @@
       out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
       return out;
     }
-    var loot = g.__thornswoodDungeonLoot;
-    var tier = 0;
-    try { tier = (loot && typeof loot.tierOf === 'function') ? (Number(loot.tierOf(cell)) || 0) : 0; } catch (e) { tier = 0; }
-    if (tier > 0) {
-      out.why = 'A chest in a dungeon fills again for whoever comes next, so it is nobody\'s storage.';
+    if (isPublicDungeonStorage(cell)) {
+      out.why = 'A chest in a dungeon is open to whoever comes next, so it is nobody\'s storage.';
       return out;
     }
     var crates = [g.__thornswoodTradeShips, g.__thornswoodTradeCarts];
@@ -9950,7 +9993,15 @@
   */
   function storageOpened(actorId, refrId) {
     var desc = containerDesc(refrId);
-    var c = desc ? storageHolder(desc) : null;
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return ''; }
+    var cell = '';
+    try { cell = String(mp.get(refrId, 'worldOrCellDesc') || ''); } catch (e) {
+      plog('Could not read the current cell for storage ' + desc + ':', e);
+    }
+    // The current cell rules govern access even when a previous build let
+    // somebody claim this dungeon chest. Leave the saved claim alone.
+    if (isPublicDungeonStorage(cell || storage[desc].cell)) { return ''; }
+    var c = storageHolder(desc);
     if (!c) { return ''; }
     var pid = 0;
     try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
@@ -10038,7 +10089,7 @@
   function endFarm(profileId, byStaff) {
     var F = g.__thornswoodFarming;
     if (!F || typeof F.giveUp !== 'function') {
-      return { ended: false, line: 'Farming is not running on this server right now. Say so in the dev channel.' };
+      return { ended: false, line: 'Farming is not running on this server right now. Tell staff with /helpme.' };
     }
     var r = F.giveUp(profileId);
     if (!r.had) { return { ended: false, line: 'You hold no farm, so there is nothing to give up.' }; }
@@ -10330,7 +10381,7 @@
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isCityEntrance(building) && (ours || staff)) {
+      if (!held && !isCityEntrance(building) && !isPublicDungeon(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }

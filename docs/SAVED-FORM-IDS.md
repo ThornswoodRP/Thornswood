@@ -50,9 +50,11 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
+| `thornswoodRieklingSkirmish` | character.ts | no form id (sprint window and cooldown timestamps) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |
 | `thornswoodLaidDown` | college.ts | no form id | order |
 | `thornswoodWithered` | college.ts | no form id | state |
+| `thornswoodShrineBlessing` | scripted-activators.ts | descriptor (active altar spell) and expiry | state |
 | `thornswoodCuffed` | cuffs.ts | descriptor (the cuffs), since #6245 | state |
 | `thornswoodCuffsUsed` | cuffs.ts | descriptor (the cuffs), since #6245 | order |
 | `thornswoodCuffsIssued` | cuffs.ts | no form id | state |
@@ -68,6 +70,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodFurnitureDebit` | furniture.ts | no form id (a marker) | state |
 | `thornswoodHairMade` | hair-dye.ts | no form id | state |
 | `thornswoodHurt` | injury-and-disease.ts | server-made ids (brewed bottles) | state |
+| `thornswoodConsumedAnimation` | injury-and-disease.ts | no form id (animation name and timestamp) | order |
 | `thornswoodDown` | injury-and-disease.ts | no form id | order |
 | `thornswoodTreatView` | injury-and-disease.ts | server-made id (the one treated) | view |
 | `thornswoodCalendar` | map-calendar.ts | no form id | view |
@@ -81,7 +84,6 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodNpcHome` | npc-population-policy.ts | descriptor (the cell), since #6245 | state |
 | `thornswoodNpcCommanded` | npc-population-policy.ts | no form id | state |
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
-| `thornswoodNpcRoutine` | npc-server-runtime.ts | descriptor (the navmesh), since #6245 | state |
 | `thornswoodNpcActivity` | npc-server-runtime.ts | no form id, since #6245 | state |
 | `thornswoodDoor` | property.ts | descriptors (the door, the ground's cell) | state |
 | `thornswoodBench` | property.ts | descriptors (the bench keyword and the bench), since #6245 | state |

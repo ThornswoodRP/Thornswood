@@ -380,7 +380,7 @@ function game() {
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
-    raceMenuOpen: function () { return false; },
+    raceWasOpen: false,   // the race handler's answer, which the idle check reads (#4478)
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {

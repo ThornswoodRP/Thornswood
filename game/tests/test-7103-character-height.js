@@ -36,7 +36,10 @@ function stage(actor) { return (w.prop(actor, 'thornswoodChargen') || {}).stage;
 const front = fs.readFileSync(path.join(standIn.REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8').replace(/\r\n/g, '\n');
 const watcherAt = front.indexOf('  let raceWasOpen = false;');
 const watcherEnd = front.indexOf('\n  }));', watcherAt) + '\n  }));'.length;
-const watcher = new Function('sp', 'T', 'raceMenuOpen', 'closingGame', 'guard', 'log', 'tellServer', front.slice(watcherAt, watcherEnd));
+// Date and menuAsks too: the watcher asks about the menu four times a second
+// on the clock, and counts the ask for the frame line (#4478).
+const watcher = new Function('sp', 'T', 'raceMenuOpen', 'closingGame', 'guard', 'log', 'tellServer', 'Date', 'menuAsks',
+  front.slice(watcherAt, watcherEnd));
 
 function closeMenu(asQuit, readHeight, resetHeight) {
   const output = [];
@@ -56,10 +59,14 @@ function closeMenu(asQuit, readHeight, resetHeight) {
       return name === 'GetNodeTransformScale' ? readHeight() : false;
     }
   };
-  watcher(sp, { ready: true }, () => open, asQuit, (_, fn) => fn, () => {}, line => output.push(line));
+  const clock = { t: 1000000 };
+  watcher(sp, { ready: true }, () => open, asQuit, (_, fn) => fn, () => {}, line => output.push(line),
+    { now: () => clock.t }, 0);
   update();
   open = false;
+  clock.t += 250;
   update();
+  clock.t += 250;
   update();
   return { output, nativeCalls };
 }

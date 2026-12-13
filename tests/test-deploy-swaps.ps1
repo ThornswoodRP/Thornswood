@@ -118,14 +118,16 @@ if (-not $node -or -not $python -or -not (Get-Command Get-NetUDPEndpoint -EA Sil
     Done
 }
 
-$started = Get-Date
+# Every process this run starts from here on is in a job of its own, which
+# is how the end stops them and nothing else (#8130).
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
+$runJob  = Enter-RunJob
 $work    = Join-Path ([IO.Path]::GetTempPath()) ('ts-swaps-' + [Guid]::NewGuid().ToString('N'))
 $box     = Join-Path $work 'box'
 $farTemp = Join-Path $box 'Windows\Temp'
 $tasks   = Join-Path $work 'tasks'
 $far     = Join-Path $work 'far'
 $repo    = Join-Path $work 'repo'
-$pidLog  = Join-Path $work 'pids.txt'
 $utf8    = New-Object Text.UTF8Encoding($false)
 # This run's own names for the scratch scheduled tasks and the bot service
 # (#1973, #1135): every other harness and every other copy of this one uses
@@ -258,7 +260,9 @@ function New-ScheduledTaskAction { [CmdletBinding()] param([string]$Execute, [st
 function New-ScheduledTaskTrigger { [CmdletBinding()] param([switch]$AtStartup, [switch]$Once, $At, $RepetitionInterval) [pscustomobject]@{ AtStartup = [bool]$AtStartup } }
 function New-ScheduledTaskSettingsSet { [CmdletBinding()] param([switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, [switch]$StartWhenAvailable, $RestartCount, $RestartInterval, $ExecutionTimeLimit, $Priority) [pscustomobject]@{ RestartCount = $RestartCount; ExecutionTimeLimit = 'PT0S'; Priority = $Priority } }
 function New-ScheduledTaskPrincipal { [CmdletBinding()] param([string]$UserId, $LogonType, $RunLevel, $RequiredPrivilege, $ProcessTokenSidType) [pscustomobject]@{ UserId = $UserId; RunLevel = [string]$RunLevel } }
-$env:TS_PIDLOG = '@@PIDLOG@@'
+# A task's process is known by its mark, not its number alone, which Windows
+# gives to the next process once it is free (#8130).
+. '@@OWN@@'
 $TsTasks = '@@TASKS@@'
 function TsTaskFile([string]$n) { Join-Path $TsTasks (($n -replace '[^A-Za-z0-9]', '_') + '.json') }
 function TsRead([string]$n) { $f = TsTaskFile $n; if (Test-Path -LiteralPath $f) { return ([IO.File]::ReadAllText($f) | ConvertFrom-Json) }; return $null }
@@ -286,7 +290,8 @@ function Get-CimInstance {
   if ($ClassName -eq 'Win32_Service') {
     if ($Filter -notmatch "^Name = '([^']+)'$") { throw 'unexpected service filter in scratch scheduler' }
     $service = TsRead $Matches[1]
-    if ($service) { return [pscustomobject]@{ ProcessId = [int]$service.Pid } }
+    # 0 for a service that is not running, as Windows says it.
+    if ($service) { return [pscustomobject]@{ ProcessId = $(if (Find-MarkedProcess $service.Mark) { [int]($service.Mark -replace '@.*') } else { 0 }) } }
     return
   }
   if (-not $InputObject.TaskName) { throw 'unexpected CIM request in scratch scheduler' }
@@ -294,7 +299,7 @@ function Get-CimInstance {
 }
 function Register-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName, $Action, $Trigger, $Settings, $Principal, [string]$Xml, [string]$User, [string]$RunLevel)
-  $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Pid = 0 }
+  $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Mark = '' }
   if ($Xml) {
     $x = [xml]$Xml
     $e = $x.Task.Actions.Exec
@@ -310,8 +315,8 @@ function Set-ScheduledTask {
   process {
     $t = TsRead $InputObject.TaskName
     $a = @($InputObject.Actions)[0]
-    $n = [ordered]@{ Execute = [string]$a.Execute; Argument = [string]$a.Arguments; WorkingDirectory = [string]$a.WorkingDirectory; Pid = 0 }
-    if ($t) { $n.Pid = $t.Pid }
+    $n = [ordered]@{ Execute = [string]$a.Execute; Argument = [string]$a.Arguments; WorkingDirectory = [string]$a.WorkingDirectory; Mark = '' }
+    if ($t) { $n.Mark = [string]$t.Mark }
     TsWrite $InputObject.TaskName $n
   }
 }
@@ -336,14 +341,15 @@ function Start-ScheduledTask {
   $t = TsRead $TaskName
   if (-not $t) { return }
   $p = Start-Process -FilePath $t.Execute -ArgumentList $t.Argument -WorkingDirectory $t.WorkingDirectory -WindowStyle Hidden -PassThru
-  [IO.File]::AppendAllText($env:TS_PIDLOG, [string]$p.Id + "`n")
-  $n = [ordered]@{ Execute = $t.Execute; Argument = $t.Argument; WorkingDirectory = $t.WorkingDirectory; Pid = $p.Id }
+  $n = [ordered]@{ Execute = $t.Execute; Argument = $t.Argument; WorkingDirectory = $t.WorkingDirectory; Mark = (Get-ProcessMark $p) }
   TsWrite $TaskName $n
 }
 function Stop-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName)
   $t = TsRead $TaskName
-  if ($t -and $t.Pid) { Stop-Process -Id ([int]$t.Pid) -Force -EA SilentlyContinue }
+  # The process this task started, and only while it is that one: once it
+  # has ended its number may be another harness's process (#8130).
+  if ($t -and $t.Mark) { Stop-MarkedProcess $t.Mark }
 }
 function Get-ScheduledTaskInfo { [CmdletBinding()] param([Parameter(ValueFromPipeline = $true)]$InputObject) process { [pscustomobject]@{ LastTaskResult = 0 } } }
 function Get-NetFirewallRule { }
@@ -358,7 +364,7 @@ function Get-Service {
   $t = TsRead $Name
   if (-not $t) { return }
   $up = $false
-  if ($t.Pid) { $up = [bool](Get-Process -Id ([int]$t.Pid) -EA SilentlyContinue) }
+  if ($t.Mark) { $up = [bool](Find-MarkedProcess $t.Mark) }
   [pscustomobject]@{ Name = $Name; Status = $(if ($up) { 'Running' } else { 'Stopped' }) }
 }
 function Stop-Service { [CmdletBinding()] param([string]$Name, [switch]$Force) if (-not (TsRead $Name)) { throw ('no service ' + $Name) }; Stop-ScheduledTask -TaskName $Name }
@@ -372,7 +378,7 @@ foreach ($n in 'Get-ScheduledTask', 'Register-ScheduledTask', 'Start-ScheduledTa
 }
 
 '@
-$prelude = $prelude.Replace('@@PIDLOG@@', $pidLog.Replace("'", "''")).Replace('@@TASKS@@', $tasks.Replace("'", "''"))
+$prelude = $prelude.Replace('@@OWN@@', (Join-Path $PSScriptRoot 'OwnProcesses.ps1').Replace("'", "''")).Replace('@@TASKS@@', $tasks.Replace("'", "''"))
 
 # Everything the stand-ins below read is in $global:TsBox, not in a variable
 # of this script: they run inside the script under test, and PowerShell
@@ -513,7 +519,6 @@ Put (Join-Path $repo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/con
 $siteJs = @'
 const http = require('http'), fs = require('fs'), path = require('path');
 const VERSION = '@@V@@';
-try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) { }
 if (VERSION.indexOf('will-not-start') >= 0) { console.error('this site will not start'); process.exitCode = 1; return; }
 const port = Number(fs.readFileSync(path.join(__dirname, 'port.txt'), 'utf8'));
 const site = http.createServer(function (q, r) { r.end(VERSION); }).listen(port, '127.0.0.1');
@@ -522,7 +527,6 @@ setTimeout(function () { site.closeAllConnections(); site.close(); }, 1800000);
 $voiceJs = @'
 const http = require('http'), fs = require('fs');
 const BUILD = '@@V@@';
-try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) { }
 if (BUILD.indexOf('will-not-start') >= 0) { console.error('this voice will not start'); process.exitCode = 1; return; }
 const port = Number(process.env.THORNSWOOD_VOICE_PORT);
 const voice = http.createServer(function (q, r) {
@@ -542,10 +546,6 @@ setTimeout(function () { voice.closeAllConnections(); voice.close(); }, 1800000)
 $botPy = @'
 import os, sys, time
 VERSION = '@@V@@'
-try:
-    open(os.environ.get('TS_PIDLOG', 'nul'), 'a').write(str(os.getpid()) + '\n')
-except Exception:
-    pass
 if 'will-not-start' in VERSION:
     raise SystemExit('this bot will not start')
 print('[thornswood-bot] ' + VERSION + ' watching 1 server', flush=True)
@@ -558,7 +558,6 @@ while time.time() - t0 < 600:
 $gameJs = @'
 const fs = require('fs'), path = require('path'), dgram = require('dgram'), net = require('net');
 const root = process.argv[2];
-try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) { }
 const gm = fs.readFileSync(path.join(root, 'gamemode.js'), 'utf8');
 if (gm.indexOf('will-not-start') >= 0) { fs.appendFileSync(path.join(root, 'server.log'), 'Error: this gamemode will not start\n'); process.exitCode = 1; return; }
 const s = JSON.parse(fs.readFileSync(path.join(root, 'server-settings.json'), 'utf8'));
@@ -618,7 +617,7 @@ function Current([string]$part) {
 
 # A task written into the stand-in scheduler's book, and started.
 function Task([string]$name, [string]$exe, [string]$arg, [string]$wd) {
-    $t = [ordered]@{ Execute = $exe; Argument = $arg; WorkingDirectory = $wd; Pid = 0 }
+    $t = [ordered]@{ Execute = $exe; Argument = $arg; WorkingDirectory = $wd; Mark = '' }
     [IO.File]::WriteAllText((Join-Path $tasks (($name -replace '[^A-Za-z0-9]', '_') + '.json')), ($t | ConvertTo-Json))
     $null = RunWrapped ("Start-ScheduledTask -TaskName '" + $name + "'`r`n")
 }
@@ -904,25 +903,26 @@ if ($Part -eq 'SiteVoice') {
     # it on the port and the old process goes on answering.
     $live = Live $voiceRoot
     $pidBefore = Listener $voicePort
+    $markBefore = Get-ProcessMark $pidBefore
     $taskBefore = TaskArg ($TaskPrefix + ' Voice')
     $a = $voice.Clone(); $a['Restart'] = $true
     $r = Deploy 'Install-Voice.ps1' $a
     $failed = $script:fail
     Yes 'Install-Voice -Restart is RESTART OK, the same build answering as a new process' (
         $r.Ok -and $r.Said -match 'RESTART OK' -and (WaitFor { ((Build) -eq 'voice-v1') -and ((Listener $voicePort) -notin 0, $pidBefore) }))
-    Yes '  and the old process has exited, not been left beside the new one' (-not (Get-Process -Id $pidBefore -EA SilentlyContinue))
+    Yes '  and the old process has exited, not been left beside the new one' ($markBefore -and -not (Find-MarkedProcess $markBefore))
     Yes '  and the task and the files are as they were, nothing staged or sent' (
         ((TaskArg ($TaskPrefix + ' Voice')) -eq $taskBefore) -and ((Live $voiceRoot) -eq $live) -and $r.Said -notmatch 'Staging')
     if ($script:fail -gt $failed) { Show }
 
     # And -Remove took the folder away in the same instant, with every error
     # silenced, and the firewall rule it took was always live's.
-    $pidBefore = Listener $voicePort
+    $markBefore = Get-ProcessMark (Listener $voicePort)
     $a = $voice.Clone(); $a['Remove'] = $true
     $r = Deploy 'Install-Voice.ps1' $a
     $failed = $script:fail
     Yes 'Install-Voice -Remove is REMOVED, with voice exited and its task and folder gone' (
-        $r.Ok -and $r.Said -match '(?m)^\s*REMOVED$' -and -not (Get-Process -Id $pidBefore -EA SilentlyContinue) -and
+        $r.Ok -and $r.Said -match '(?m)^\s*REMOVED$' -and $markBefore -and -not (Find-MarkedProcess $markBefore) -and
         (Listener $voicePort) -eq 0 -and -not (TaskArg ($TaskPrefix + ' Voice')) -and -not (Test-Path -LiteralPath $voiceRoot))
     if ($script:fail -gt $failed) { Show }
 
@@ -1040,7 +1040,7 @@ if ($Part -eq 'SiteVoice') {
     function Stop-TestBot {
         $null = RunWrapped "Stop-Service -Name '$BotService'`r`n"
         foreach ($p in @(Get-CimInstance Win32_Process -EA SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($botRoot) })) {
-            if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -EA SilentlyContinue }
+            if ($p.ProcessId -ne $PID) { Stop-MarkedProcess (Get-ProcessMark $p) }
         }
     }
     Stop-TestBot
@@ -1302,20 +1302,11 @@ catch {
 finally {
     Yes 'no real scheduled task was left behind' (NoRealTask)
     foreach ($h in $script:portHeld) { $h.Dispose() }
-    # Only what this run started: the pids it wrote down, and only processes
-    # that began after it did.
-    if (Test-Path -LiteralPath $pidLog) {
-        foreach ($id in @(Get-Content -LiteralPath $pidLog | Where-Object { $_ })) {
-            $p = Get-Process -Id ([int]$id) -EA SilentlyContinue
-            if ($p -and $p.StartTime -ge $started) { Stop-Process -Id $p.Id -Force -EA SilentlyContinue }
-        }
-    }
-    # And anything still running from the scratch folder, which a stop in the
-    # middle of a run can leave: python and cmd under the bot's run.ps1.
-    foreach ($p in @(Get-CimInstance Win32_Process -EA SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($work) })) {
-        if ($p.ProcessId -ne $PID) { Stop-Process -Id $p.ProcessId -Force -EA SilentlyContinue }
-    }
-    Start-Sleep -Milliseconds 500
+    # Every process this run started and nothing else: the ones in its job,
+    # each asked by its handle whether it is (#8130). Until then it stopped
+    # the numbers its stand-ins wrote down and any process that began after
+    # the run, which took in whatever Windows had given a freed number to.
+    Stop-RunJob $runJob
     Remove-Item -LiteralPath $work -Recurse -Force -EA SilentlyContinue
 }
 

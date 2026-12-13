@@ -2434,7 +2434,12 @@ Write-Host $fishLiteral
 Write-Host ''
 Write-Host 'the hanging game, as JavaScript (the gamemode reads its file in game\gamemode-tables):' -ForegroundColor Cyan
 Write-Host $gameLiteral
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     # all four blocks, in the order they are read in the gamemode. -JsOut is
     # the paste file and a block left out of it would be a table somebody had
     # to go back to the console for.

@@ -29,6 +29,7 @@ from bot_news import watch_release_news
 from bot_restarts import watch_restarts
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
+from bot_marks import sweep_all_marks
 from bot_posts import watch_posts
 from bot_moderation import watch_moderation
 
@@ -42,6 +43,7 @@ _watching = False
 # again. Next to the code, because that folder is the bot's own and a deploy
 # that replaces it is a deploy that may have changed the commands anyway.
 STAMP = os.path.join(DATA_DIR, 'commands-synced.json')
+COMMAND_SCHEMA = 1
 
 # Set FORCE_COMMAND_SYNC=1 in bot.env.json to make the next start register them
 # whatever the stamp says. For the case where Discord has them and this file
@@ -96,6 +98,8 @@ def _stamp_read():
     try:
         with open(STAMP) as f:
             d = json.load(f)
+        if d.get('schema') != COMMAND_SCHEMA:
+            return [], []
         return list(d.get('commands') or []), [int(x) for x in (d.get('guilds') or [])]
     except Exception:
         return [], []
@@ -104,7 +108,7 @@ def _stamp_read():
 def _stamp_write(names, guilds):
     try:
         with open(STAMP, 'w') as f:
-            json.dump({'commands': names, 'guilds': sorted(guilds)}, f)
+            json.dump({'commands': names, 'guilds': sorted(guilds), 'schema': COMMAND_SCHEMA}, f)
     except Exception:
         log('could not write ' + STAMP + ', so the commands will be registered '
             'again on the next start:\n' + traceback.format_exc())
@@ -207,6 +211,9 @@ async def on_ready():
         await ensure_faction_panel(g)
         await ensure_problem_panel(g)
     log('watching %d server(s)' % len(client.guilds))
+    # Every connection, not once: a tester's mark made while the bot was not
+    # connected reached no event, and this writes it (#8126).
+    asyncio.create_task(sweep_all_marks())
     # Guilds are known here. Empty was already said in setup_hook. IDs
     # that match no role can only be seen once the guild's roles are in.
     # Log only: do not post this to a channel.

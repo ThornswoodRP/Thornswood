@@ -37,6 +37,7 @@ import urllib.request
 #                           which issue, and what each was told (#8125)
 #   channel-setup.json      the testing channels setup, once applied
 #   known-issues.json       which #known-issues post is which issue
+#   test-marks.json         which test task marks it has written on the board
 #   staff-messages.txt      the watchdog's messages it has said
 #   staff-unsaid.txt        what it did with each ask to take one back
 #   bot.log                 its log, written by the service, not the bot

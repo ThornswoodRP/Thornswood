@@ -182,12 +182,14 @@ if (-not $node -or -not (Get-Command Get-NetUDPEndpoint -EA SilentlyContinue)) {
     Done
 }
 
-$started = Get-Date
+# Every process this run starts from here on is in a job of its own, which
+# is how the end stops them and nothing else (#8130).
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
+$runJob  = Enter-RunJob
 $work    = Join-Path ([IO.Path]::GetTempPath()) ('ts-install-' + [Guid]::NewGuid().ToString('N'))
 $box     = Join-Path $work 'box'          # stands in for C:\ on the VPS
 $tasks   = Join-Path $work 'tasks'        # the stand-in task scheduler's book
 $far     = Join-Path $work 'far'          # the scripts the stand-in ssh runs
-$pidLog  = Join-Path $work 'pids.txt'
 $root    = Join-Path $box 'Thornswood-Server'
 $utf8    = New-Object Text.UTF8Encoding($false)
 $runTag  = [Guid]::NewGuid().ToString('N').Substring(0, 8)
@@ -423,7 +425,9 @@ function New-ScheduledTaskAction { [CmdletBinding()] param([string]$Execute, [st
 function New-ScheduledTaskTrigger { [CmdletBinding()] param([switch]$AtStartup, [switch]$Once, $At, $RepetitionInterval) [pscustomobject]@{ AtStartup = [bool]$AtStartup } }
 function New-ScheduledTaskSettingsSet { [CmdletBinding()] param([switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, [switch]$StartWhenAvailable, $RestartCount, $RestartInterval, $ExecutionTimeLimit, $Priority) [pscustomobject]@{ RestartCount = $RestartCount; ExecutionTimeLimit = 'PT0S'; Priority = $Priority } }
 function New-ScheduledTaskPrincipal { [CmdletBinding()] param([string]$UserId, $LogonType, $RunLevel, $RequiredPrivilege, $ProcessTokenSidType) [pscustomobject]@{ UserId = $UserId; RunLevel = [string]$RunLevel } }
-$env:TS_PIDLOG = '@@PIDLOG@@'
+# A task's process is known by its mark, not its number alone, which Windows
+# gives to the next process once it is free (#8130).
+. '@@OWN@@'
 $TsTasks = '@@TASKS@@'
 function TsTaskFile([string]$n) { Join-Path $TsTasks (($n -replace '[^A-Za-z0-9]', '_') + '.json') }
 function TsRead([string]$n) { $f = TsTaskFile $n; if (Test-Path -LiteralPath $f) { return ([IO.File]::ReadAllText($f) | ConvertFrom-Json) }; return $null }
@@ -438,7 +442,7 @@ function Get-ScheduledTask {
 }
 function Register-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName, $Action, $Trigger, $Settings, $Principal, [string]$Xml, [string]$User, [string]$RunLevel)
-  $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Pid = 0 }
+  $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Mark = '' }
   if ($Xml) {
     $x = [xml]$Xml
     $e = $x.Task.Actions.Exec
@@ -454,8 +458,8 @@ function Set-ScheduledTask {
   process {
     $t = TsRead $InputObject.TaskName
     $a = @($InputObject.Actions)[0]
-    $n = [ordered]@{ Execute = [string]$a.Execute; Argument = [string]$a.Arguments; WorkingDirectory = [string]$a.WorkingDirectory; Pid = 0 }
-    if ($t) { $n.Pid = $t.Pid }
+    $n = [ordered]@{ Execute = [string]$a.Execute; Argument = [string]$a.Arguments; WorkingDirectory = [string]$a.WorkingDirectory; Mark = '' }
+    if ($t) { $n.Mark = [string]$t.Mark }
     TsWrite $InputObject.TaskName $n
   }
 }
@@ -480,14 +484,15 @@ function Start-ScheduledTask {
   $t = TsRead $TaskName
   if (-not $t) { return }
   $p = Start-Process -FilePath $t.Execute -ArgumentList $t.Argument -WorkingDirectory $t.WorkingDirectory -WindowStyle Hidden -PassThru
-  [IO.File]::AppendAllText($env:TS_PIDLOG, [string]$p.Id + "`n")
-  $n = [ordered]@{ Execute = $t.Execute; Argument = $t.Argument; WorkingDirectory = $t.WorkingDirectory; Pid = $p.Id }
+  $n = [ordered]@{ Execute = $t.Execute; Argument = $t.Argument; WorkingDirectory = $t.WorkingDirectory; Mark = (Get-ProcessMark $p) }
   TsWrite $TaskName $n
 }
 function Stop-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName)
   $t = TsRead $TaskName
-  if ($t -and $t.Pid) { Stop-Process -Id ([int]$t.Pid) -Force -EA SilentlyContinue }
+  # The process this task started, and only while it is that one: once it
+  # has ended its number may be another harness's process (#8130).
+  if ($t -and $t.Mark) { Stop-MarkedProcess $t.Mark }
   # A case can have something happen at the moment the server is stopped,
   # once: the settings moving under an install between its stage and its swap.
   if ($env:TS_ON_STOP -and (Test-Path -LiteralPath $env:TS_ON_STOP_ONCE)) {
@@ -507,7 +512,7 @@ foreach ($n in 'Get-ScheduledTask', 'Register-ScheduledTask', 'Start-ScheduledTa
 }
 
 '@
-$prelude = $prelude.Replace('@@PIDLOG@@', $pidLog.Replace("'", "''")).Replace('@@TASKS@@', $tasks.Replace("'", "''"))
+$prelude = $prelude.Replace('@@OWN@@', (Join-Path $PSScriptRoot 'OwnProcesses.ps1').Replace("'", "''")).Replace('@@TASKS@@', $tasks.Replace("'", "''"))
 
 # Everything the stand-ins below read is in $global:TsBox, not in a variable
 # of this script: they run inside the script under test, and PowerShell
@@ -541,7 +546,6 @@ $stubJs = @'
 const fs = require('fs');
 const dgram = require('dgram');
 const net = require('net');
-try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) { }
 const root = process.cwd();
 const gm = fs.readFileSync('gamemode.js', 'utf8');
 if (gm.indexOf('will-not-start') >= 0) { console.log('Error: this gamemode will not start'); process.exitCode = 1; return; }
@@ -650,7 +654,6 @@ try {
     Put (Join-Path $other 'gamemode.js') '// the other server'
     Put (Join-Path $other 'server-settings.json') ((@{ port = $Q; name = 'other' }) | ConvertTo-Json)
     Put (Join-Path $work 'other-stub.js') $stubJs
-    $env:TS_PIDLOG = $pidLog
     $o = Start-Process -FilePath $node.Source -ArgumentList ('"' + (Join-Path $work 'other-stub.js') + '"') -WorkingDirectory $other -WindowStyle Hidden -PassThru
     $scratch = Join-Path $box 'RestoreTest\server'
     $saveRoot = $root
@@ -1340,16 +1343,11 @@ catch {
 }
 finally {
     Yes 'no real scheduled task was left behind' (NoRealTask)
-    # Only what this run started: the pids it wrote down, and only processes
-    # that began after it did, so a pid Windows has since handed to something
-    # else is left alone.
-    if (Test-Path -LiteralPath $pidLog) {
-        foreach ($id in @(Get-Content -LiteralPath $pidLog | Where-Object { $_ })) {
-            $p = Get-Process -Id ([int]$id) -EA SilentlyContinue
-            if ($p -and $p.StartTime -ge $started) { Stop-Process -Id $p.Id -Force -EA SilentlyContinue }
-        }
-    }
-    Start-Sleep -Milliseconds 500
+    # Every process this run started and nothing else: the ones in its job,
+    # each asked by its handle whether it is (#8130). Until then it stopped
+    # the numbers it wrote down that began after the run did, which took in
+    # whatever Windows had given a freed number to since.
+    Stop-RunJob $runJob
 }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -EA SilentlyContinue
