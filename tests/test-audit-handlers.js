@@ -81,6 +81,7 @@ function liftThrough(from, anchor, to) {
 const EVENTS = ['onActivate', 'onCraft', 'onCraftWork', 'onDeath', 'onDropItem', 'onDying', 'onEatItem',
                 'onEquipItemAttempt', 'onPickUpItem', 'onPutItem', 'onReadBook', 'onRespawn', 'onSpellCast', 'onTakeItem',
                 'onUpdateAppearanceAttempt', 'onUpdateEquipmentAttempt'];
+const ROBBERY_EVENT = 'onRobberyCompleted';
 // The Papyrus family: the engine calls mp['onPapyrusEvent:' + name] for each
 // of these. They are the server half of the fork's event list,
 // records\papyrus-events.json (issue #503), read out of every
@@ -93,7 +94,7 @@ const CONSOLE = ['additem', 'equipitem', 'placeatme', 'disable', 'mp'];
 // guard() counts its time through countSpent() since #385, so both are lifted.
 const guardSrc = lift('function guard(name, fn) {', '\n}\n') &&
   lift('function guard(name, fn) {', '\n}\n') + '\n' + (lift('function countSpent(name, began) {', '\n}\n') || '');
-const auditSrc = liftThrough('function auditProfile(refrId) {', 'mp.onDropItem = guard(', '\n});');
+const auditSrc = liftThrough('function auditProfile(refrId) {', 'mp.' + ROBBERY_EVENT + ' = guard(', '\n});');
 const handlersSrc = liftThrough('mp.onTakeItem = guard(', 'mp.onDropItem = guard(', '\n});');
 const listSrc = lift('  WHAT A CLIENT CAN ASK THIS SERVER, AND WHAT IT IS TOLD.', '*/');
 // The list with its line breaks and indents folded, so a phrase that wraps
@@ -143,7 +144,7 @@ yes('every one of them is built with guard() under its own name',
     }));
 yes('every one is an event the fork actually raises, so none of them is a handler that never fires',
     registered.every(function (h) {
-      return EVENTS.indexOf(h.name) !== -1 || isFamilyName(h.name);
+      return EVENTS.indexOf(h.name) !== -1 || h.name === ROBBERY_EVENT || isFamilyName(h.name);
     }));
 yes('no mp._ function, which is what the list says answers every custom event',
     registered.every(function (h) { return h.name.charAt(0) !== '_'; }));
@@ -176,7 +177,8 @@ if (handlersSrc !== null) {
   yes('the cuffs\' refusal is in the drop watcher at most once',
       dropSrc.split(CUFFS_DROP).length <= 2);
   yes('the drop watcher only refuses bound or unverifiable quest-item identities, and the cuffs on a prisoner',
-      (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 && /if\(questItemBlocked\(baseId\)\)return false;/.test(dropSrc));
+      (dropSrc.split(CUFFS_DROP).join('').match(/\breturn\b/g)||[]).length===1 &&
+      /if \(questItemBlocked\(baseId\)\) \{[\s\S]*?return false;/.test(dropSrc));
   yes('the take watcher refuses quest items and the original take limit',
       (takeSrc.match(/\breturn\b/g) || []).length === 2 &&
       /if\(questItemBlocked\(baseId\)\)return false;/.test(takeSrc) &&
@@ -187,8 +189,8 @@ if (handlersSrc !== null) {
 // ---------------------------------------------------------------- the list --
 
 if (listSrc !== null) {
-  yes('the list names all sixteen events with a fixed name',
-      EVENTS.every(function (e) { return listSrc.indexOf(e) !== -1; }));
+  yes('the list names all fixed events and the completed robbery notice',
+      EVENTS.concat(ROBBERY_EVENT).every(function (e) { return listSrc.indexOf(e) !== -1; }));
   yes('the list names the Papyrus family by the name the engine looks up',
       listSrc.indexOf("mp['" + PAPYRUS_PREFIX + "<Name>']") !== -1);
   yes('the list names every Papyrus event the fork sends',
@@ -464,7 +466,7 @@ const BREEZEHOME = '165a7:Skyrim.esm';
 
 function world(opts) {
   opts = opts || {};
-  const lines = [], errors = [], writes = [];
+  const lines = [], errors = [], writes = [], alerts = [];
   const refs = {};
   refs[ALICE] = { profileId: 101, appearance: { name: 'Alice' }, worldOrCellDesc: BREEZEHOME };
   refs[BOB] = { profileId: 202, appearance: { name: 'Bob' }, worldOrCellDesc: BREEZEHOME };
@@ -500,13 +502,14 @@ function world(opts) {
   const g = {};
   if (opts.prop) { g.__thornswoodProperty = opts.prop; }
   if (opts.takeLimit) { g.__thornswoodTakeLimit = opts.takeLimit; }
-  const make = new Function('mp', 'log', 'console', 'globalThis',
+  const make = new Function('mp', 'log', 'console', 'globalThis', 'alertOne',
                             require('./fixtures/ordinary-quest-items') + guardSrc + '\n' + auditSrc + '\nreturn mp;');
-  make(mp, fakeLog, fakeConsole, g);
+  make(mp, fakeLog, fakeConsole, g, function (...args) { alerts.push(args); });
   return {
     take: function () { return mp.onTakeItem.apply(null, arguments); },
     drop: function () { return mp.onDropItem.apply(null, arguments); },
-    lines: lines, errors: errors, writes: writes
+    robbed: function () { return mp[ROBBERY_EVENT].apply(null, arguments); },
+    lines: lines, errors: errors, writes: writes, alerts: alerts
   };
 }
 
@@ -515,6 +518,17 @@ const whiterunBox = {
 };
 
 if (guardSrc !== null && auditSrc !== null) {
+  const robbery = world({ prop: whiterunBox });
+  robbery.take(BOB, ALICE, GOLD, 3);
+  yes('a take request does not notify the target before the engine commits it', robbery.alerts.length === 0);
+  robbery.robbed(BOB, ALICE, GOLD, 3);
+  yes('a completed robbery alerts only the victim with no robber identity',
+      JSON.stringify(robbery.alerts) === JSON.stringify([[BOB, 'You have been robbed.', 'bad']]));
+  robbery.robbed(CHEST, ALICE, GOLD, 3);
+  robbery.robbed(BANDIT, ALICE, GOLD, 3);
+  robbery.robbed(ALICE, ALICE, GOLD, 3);
+  yes('chests, NPCs and self transfers do not create robbery banners', robbery.alerts.length === 1);
+
   // T1: an ordinary chest, which is what nearly every take is.
   {
     const w = world({ prop: whiterunBox });

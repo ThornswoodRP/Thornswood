@@ -609,7 +609,9 @@ function Check-Nexus($S) {
 # dates only and asks no token anything, so it can never use or show one. A
 # date $S.TokenDays days off or less, or gone by, is wrong; so is a token
 # with no end date written, which names who reads it. 'never' and 'each
-# run' are fine.
+# run' are fine. read_at goes in brackets after the name as it is written,
+# never into a sentence of its own (#8333: 'Patrick, on Nexus's page ... #6073
+# did not read it reads it' was what a read_at of two clauses made).
 function Check-Tokens($S) {
   if ($S.TokenError) { return (Unknown $S.TokenError) }
   if (-not @($S.Tokens).Count) { return (Unknown 'records/access-expiry.json lists no tokens') }
@@ -620,7 +622,7 @@ function Check-Tokens($S) {
     $name = '' + $t.name
     $x = $t.expires
     if ($null -eq $x -or ('' + $x) -eq '') {
-      $wrong += ($name + ' has no end date written in records/access-expiry.json; ' + $t.read_at + ' reads it')
+      $wrong += ($name + ' has no end date written in records/access-expiry.json (to be read by ' + ('' + $t.read_at).Trim().TrimEnd('.') + ')')
       continue
     }
     if (('' + $x) -in @('never', 'each run')) { continue }
