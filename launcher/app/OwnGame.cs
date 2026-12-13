@@ -237,12 +237,12 @@ namespace Thornswood
             }
         }
 
-        /// <summary>A process's name, or what Windows said instead: one that has ended has no name to give.</summary>
+        /// <summary>A process's name, or that it has none to give: one that has ended has no name.</summary>
         static string ProcessName(long id)
         {
             try { using (var p = System.Diagnostics.Process.GetProcessById((int)id)) return p.ProcessName; }
-            catch (ArgumentException ex) { return "(not named: " + ex.Message + ")"; }
-            catch (InvalidOperationException ex) { return "(not named: " + ex.Message + ")"; }
+            catch (ArgumentException) { /* GetProcessById's own answer for an id no running process has: it ended after Windows listed it. */ return "(ended before it was named)"; }
+            catch (InvalidOperationException) { /* ProcessName's own answer for a process that has exited since it was found. */ return "(ended before it was named)"; }
         }
 
         [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
