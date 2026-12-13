@@ -194,13 +194,15 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - No scratch clones, copies of a build, or folders made for one task are
     left behind, and no process started for the work (a build, a load test)
     is left running after it.
-  - Two folders, no copies (Patrick, 5 Oct; worktrees and scratch moved
-    into the repository on 20 Oct, #2900). On a machine, Thornswood work
-    lives in the repository folder: its ignored `local\` and `out\` for what
-    is one machine's own, and its ignored `worktrees\<name>` and
-    `temp\<task>` for worktrees and scratch, each removed when its work is
-    done. That folder is the clone ([Clone the repository](set-up-a-machine.md#clone-the-repository)). The other is the
-    shared notes on One (`C:\Thornswood Vault`). The launcher's installs, the main one and
+  - One folder, no copies (Patrick, 5 Oct; worktrees and scratch moved
+    into the repository on 20 Oct, #2900; the shared notes folder on One,
+    `C:\Thornswood Vault`, retired and deleted on 13 Dec). On a machine,
+    Thornswood work lives in the repository folder only: its ignored
+    `local\` and `out\` for what is one machine's own, and its ignored
+    `worktrees\<name>` and `temp\<task>` for worktrees and scratch, each
+    removed when its work is done, never a folder beside it such as
+    `C:\ThornswoodRepoScratch`. That folder is the clone ([Clone the repository](set-up-a-machine.md#clone-the-repository)).
+    Notes live on the board and in Thornswood-Ops. The launcher's installs, the main one and
     `<Root>-DevBuild`, are the product and stay. No other top-level folders
     and no scratch files in Downloads. And no copies of what GitHub or the VPS
     already holds: logs, report bundles, builds and backups are read where
