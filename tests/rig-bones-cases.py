@@ -1,5 +1,5 @@
 """
-test-8603-rig-bones.py
+rig-bones-cases.py, run by tests/test-8603-rig-bones.js
 
 #8603. Falmer skirts flick upward in Chillwind Depths. The skirt is Skyrim's
 own Falmer body mesh, skinned to the skirt bones, and what the collection
@@ -166,7 +166,7 @@ def build(ptr, break_counts=False, drop_array_fixup=False):
             pose += struct.pack('<12f', 1.0 * i, 2.0 * i, 3.0 * i, 0, 0, 0, 0.70711, 0.70711, 1, 1, 1, 0)
         pf = o + ref + ptr + 2 * arr
         if drop_array_fixup and name == 'Ragdoll':
-            at = d.blob(bytes(pose))
+            d.blob(bytes(pose))
             d.put(pf + ptr, 'i', len(bones))
         else:
             d.array(pf, bytes(pose), len(bones))
@@ -253,8 +253,10 @@ with tempfile.TemporaryDirectory() as tmp:
     yes('R5 each stop says why',
         'magic' in reads[0]['why'] and 'parents' in reads[1]['why'] and 'no fixup' in reads[3]['why'])
 
-nexus = open(os.path.join(ROOT, 'scripts', 'release', 'Read-NexusFile.ps1'), encoding='utf-8').read()
-verbs = json.load(open(os.path.join(ROOT, 'scripts', 'release', 'nexus-verbs.json'), encoding='utf-8'))
+with open(os.path.join(ROOT, 'scripts', 'release', 'Read-NexusFile.ps1'), encoding='utf-8') as f:
+    nexus = f.read()
+with open(os.path.join(ROOT, 'scripts', 'release', 'nexus-verbs.json'), encoding='utf-8') as f:
+    verbs = json.load(f)
 v = verbs['verbs']['Read-NexusFile']
 yes('R6 Read-NexusFile takes -Rigs and runs List-RigBones.py over them',
     '[string[]]$Rigs' in nexus and 'List-RigBones.py' in nexus)
