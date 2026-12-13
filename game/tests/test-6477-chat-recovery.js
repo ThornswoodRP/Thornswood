@@ -101,17 +101,25 @@ check('changing character survives the old close without losing the new profile 
   assert(!p.lines.some(x=>x.includes('Chat lost the server')));
 });
 check('the front waits for the file response to the current ask instead of handing over an unseen old token', () => {
-  const start=front.indexOf('  function joinToken()');
+  const start=front.indexOf('  const TOKEN_FILES =');
+  const readerStart=front.indexOf('  function backgroundReader(paths) {');
+  const readerEnd=front.indexOf('\n  }\n',readerStart);
   const end=front.indexOf('  // Whose session this is.',start);
   const tickStart=front.indexOf('    if (tokenWant && now - tokenAt > 1000)');
   const tickEnd=front.indexOf('\n  }));',tickStart);
-  assert(start>=0&&end>start&&tickStart>=0&&tickEnd>tickStart);
+  assert(start>=0&&end>start&&tickStart>=0&&tickEnd>tickStart&&readerStart>=0&&readerEnd>readerStart);
   let file='v2.7.100.old-response.mac'; const delivered=[], asks=[];
   const window={thornswoodNet:{setToken:t=>delivered.push(t)}};
-  const context={readText:()=>file,require:()=>({writeFileSync:(f,v)=>asks.push([f,v])}),Date:{now:()=>1000000},log:()=>{},window};
+  // The watch reads in the background (#4765): a read answers on the next
+  // turn of the loop, which the game runs before each update.
+  const queued=[];
+  const fakeFs={writeFileSync:(f,v)=>asks.push([f,v]),readFile:(f,enc,cb)=>{const t=file;queued.push(()=>cb(null,t));}};
+  const context={readText:()=>file,require:()=>fakeFs,Date:{now:()=>1000000},log:()=>{},window,Error};
   context.T={js:code=>vm.runInContext(code,context)};
   vm.createContext(context);
-  vm.runInContext(front.slice(start,end)+'\nlet lastToken="already-used";let tokenAt=0;\nfunction tick(now){'+front.slice(tickStart,tickEnd)+'}\nthis.ask=askToken;this.tick=tick;',context);
+  vm.runInContext(front.slice(readerStart,readerEnd+4)+front.slice(start,end)+'\nlet lastToken="already-used";let tokenAt=0;const tokenRead=backgroundReader(TOKEN_FILES);\nfunction frame(now){'+front.slice(tickStart,tickEnd)+'}\nthis.ask=askToken;this.frame=frame;',context);
+  // One second's tick: the update that starts the read, then the updates it takes to land.
+  context.tick=now=>{context.frame(now);for(let i=0;i<4&&queued.length;i++){queued.splice(0).forEach(cb=>cb());context.frame(now);}};
   context.ask(7); context.tick(1001001);
   assert.equal(delivered.length,0);
   file='v2.7.1000001.fresh-response.mac';

@@ -47,7 +47,7 @@ function rig() {
   };
   const g = {};
   const api = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'FOODS', 'FOOD_GROUPS', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'FOODS', 'FOOD_GROUPS', 'idOf', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; },
     function () { }, function () { }, FOODS, FOOD_GROUPS, idOf);

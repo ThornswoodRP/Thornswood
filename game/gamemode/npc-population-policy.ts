@@ -274,6 +274,17 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    // A coach driver sits on his carriage's seat, where each game's AI
+    // package sits him, and is never walked (#6620; carriages.ts says how the
+    // seat was read). One with no seat stops here, in the runtime's report.
+    if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
+      const seats=options && typeof options.seats==='function' ? options.seats() : null;
+      const seat=seats && seats[rule.row[0]];
+      if(!seat || seat.world!==rule.row[2] || !Array.isArray(seat.pos) || seat.pos.length!==3 ||
+          !seat.pos.every(Number.isFinite) || !Array.isArray(seat.rot) || !seat.rot.every(Number.isFinite))
+        throw new Error('Coach driver '+rule.row[0]+' has no seat in carriages.ts');
+      policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
+    }
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     if(rule.patrol) patrolSlots.set(rule.patrol,id);

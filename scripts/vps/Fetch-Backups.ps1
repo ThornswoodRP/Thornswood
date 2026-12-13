@@ -38,9 +38,13 @@
 
   ON ITS OWN, since issue #401:
 
-      .\scripts\vps\Fetch-Backups.ps1 -Schedule      every day at 04:15, an hour after the box takes one
+      .\scripts\vps\Fetch-Backups.ps1 -Schedule      every day at 4:15 AM on this machine's clock
       .\scripts\vps\Fetch-Backups.ps1 -Unschedule    take that task off again
       .\scripts\vps\Fetch-Backups.ps1 -PruneOnly     only the tidy below, no ssh
+
+  The box takes its backup at 08:15 UTC (Install-Backup.ps1), which is 2:15 AM
+  Mountain time in summer and 1:15 AM in winter, so on a machine on Mountain
+  time the fetch comes two hours after it in summer and three in winter.
 
   -Schedule copies this script, Restore-Backup.ps1, Vps.ps1 and vps.json to
   %LOCALAPPDATA%\Thornswood\Backups-Fetch and points a task on this machine at

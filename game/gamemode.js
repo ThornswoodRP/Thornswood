@@ -4537,7 +4537,7 @@ const HALL = {
   front doors two units apart, which is the only reason Morthal's and
   Dawnstar's old points looked like one spot.
 */
-const CHARGEN = {"shift":[["1be1a:Skyrim.esm",1],["1be1b:Skyrim.esm",1]],"rieklingShift":[["bfd98:Playable Rieklings.esp",1],["bfdb1:Playable Rieklings.esp",1]],"hallDoors":{"solitude":{"base":"a50:Thornswood-Last.esp","ref":"a60:Thornswood-Last.esp","pos":[3512,-368,-208],"yaw":270},"morthal":{"base":"a51:Thornswood-Last.esp","ref":"a61:Thornswood-Last.esp","pos":[3512,-528,-208],"yaw":270},"markarth":{"base":"a52:Thornswood-Last.esp","ref":"a62:Thornswood-Last.esp","pos":[3512,-688,-208],"yaw":270},"dawnstar":{"base":"a53:Thornswood-Last.esp","ref":"a63:Thornswood-Last.esp","pos":[4008,-368,-208],"yaw":90},"winterhold":{"base":"a54:Thornswood-Last.esp","ref":"a64:Thornswood-Last.esp","pos":[4008,-528,-208],"yaw":90},"windhelm":{"base":"a55:Thornswood-Last.esp","ref":"a65:Thornswood-Last.esp","pos":[4008,-688,-208],"yaw":90},"falkreath":{"base":"a56:Thornswood-Last.esp","ref":"a66:Thornswood-Last.esp","pos":[3600,-795,-208],"yaw":180},"whiterun":{"base":"a57:Thornswood-Last.esp","ref":"a67:Thornswood-Last.esp","pos":[3760,-795,-208],"yaw":180},"riften":{"base":"a58:Thornswood-Last.esp","ref":"a68:Thornswood-Last.esp","pos":[3920,-795,-208],"yaw":180}},"towns":{"e80030:Thornswood-Content.esp":{"key":"whiterun","town":"Whiterun","hold":"Whiterun Hold","arrival":{"cell":"WhiterunBanneredMare","desc":"1605e:Skyrim.esm","pos":[-113.6,-810,69.3],"rot":[0,0,3.7]},"start":{"cell":"WhiterunExterior01","desc":"3c:Skyrim.esm","pos":[19189.1,-12006.5,-4558.4],"rot":[0,0,309.9]}},"e80031:Thornswood-Content.esp":{"key":"riften","town":"Riften","hold":"The Rift","arrival":{"cell":"RiftenBeeandBarb","desc":"16bdf:Skyrim.esm","pos":[-150.2,-598.2,64],"rot":[0,0,36.3]},"start":{"cell":"RiftenPlankside03","desc":"3c:Skyrim.esm","pos":[166478.2,-95072.9,10735.1],"rot":[0,0,89.2]}},"e80032:Thornswood-Content.esp":{"key":"solitude","town":"Solitude","hold":"Haafingar","arrival":{"cell":"SolitudeWinkingSkeever","desc":"16a0e:Skyrim.esm","pos":[504.9,-1075.4,0],"rot":[0,0,270.1]},"start":{"cell":"cell 92be, below Solitude","desc":"3c:Skyrim.esm","pos":[-73387.2,94964.1,-11739],"rot":[0,0,12.1]}},"e80033:Thornswood-Content.esp":{"key":"windhelm","town":"Windhelm","hold":"Eastmarch","arrival":{"cell":"WindhelmCandlehearthHall","desc":"16789:Skyrim.esm","pos":[554.3,-3766.2,64],"rot":[0,0,91.9]},"start":{"cell":"WindhelmAttackStart05","desc":"3c:Skyrim.esm","pos":[135744.9,24540.5,-12865.3],"rot":[0,0,355.3]}},"e80034:Thornswood-Content.esp":{"key":"markarth","town":"Markarth","hold":"The Reach","arrival":{"cell":"MarkarthSilverBloodInn","desc":"16dfe:Skyrim.esm","pos":[-5588.5,-1925.8,-16],"rot":[0,0,180]},"start":{"cell":"MarkarthUnderStoneKeep","desc":"16df2:Skyrim.esm","pos":[-5558.7,-1247.7,6688],"rot":[0,0,37.3]}},"e80035:Thornswood-Content.esp":{"key":"falkreath","town":"Falkreath","hold":"Falkreath Hold","arrival":{"cell":"FalkreathDeadMansDrink","desc":"3a184:Skyrim.esm","pos":[834.6,-100.6,0],"rot":[0,0,53.1]},"start":{"cell":"FalkreathExterior05","desc":"3c:Skyrim.esm","pos":[-35529,-89918.3,-2946.1],"rot":[0,0,107.3]}},"e80036:Thornswood-Content.esp":{"key":"morthal","town":"Morthal","hold":"Hjaalmarch","arrival":{"cell":"MorthalMoorsideInn","desc":"138ce:Skyrim.esm","pos":[1970.6,-160.2,0],"rot":[0,0,270.9]},"start":{"cell":"MorthalExterior06","desc":"3c:Skyrim.esm","pos":[-41159.1,63851.4,-13778.6],"rot":[0,0,45.5]}},"e80037:Thornswood-Content.esp":{"key":"dawnstar","town":"Dawnstar","hold":"The Pale","arrival":{"cell":"DawnstarWindpeakInn","desc":"13a7f:Skyrim.esm","pos":[2010.3,-155.7,0],"rot":[0,0,273.1]},"start":{"cell":"DawnstarWesternMineExterior","desc":"3c:Skyrim.esm","pos":[25623.4,100614.3,-13216.9],"rot":[0,0,56.1]}},"e80038:Thornswood-Content.esp":{"key":"winterhold","town":"Winterhold","hold":"Winterhold","arrival":{"cell":"WinterholdTheFrozenHearth","desc":"13814:Skyrim.esm","pos":[1791.6,7.3,0],"rot":[0,0,88]},"start":{"cell":"WinterholdExterior05","desc":"3c:Skyrim.esm","pos":[111939,99023.6,-8742.5],"rot":[0,0,302.4]}}}};
+const CHARGEN = {"shift":[["1be1a:Skyrim.esm",1],["1be1b:Skyrim.esm",1]],"rieklingShift":[["bfd98:Playable Rieklings.esp",1],["bfdb1:Playable Rieklings.esp",1]],"hallDoors":{"solitude":{"base":"a50:Thornswood-Last.esp","ref":"a60:Thornswood-Last.esp","pos":[3512,-368,-208],"yaw":270},"morthal":{"base":"a51:Thornswood-Last.esp","ref":"a61:Thornswood-Last.esp","pos":[3512,-528,-208],"yaw":270},"markarth":{"base":"a52:Thornswood-Last.esp","ref":"a62:Thornswood-Last.esp","pos":[3512,-688,-208],"yaw":270},"dawnstar":{"base":"a53:Thornswood-Last.esp","ref":"a63:Thornswood-Last.esp","pos":[4008,-368,-208],"yaw":90},"winterhold":{"base":"a54:Thornswood-Last.esp","ref":"a64:Thornswood-Last.esp","pos":[4008,-528,-208],"yaw":90},"windhelm":{"base":"a55:Thornswood-Last.esp","ref":"a65:Thornswood-Last.esp","pos":[4008,-688,-208],"yaw":90},"falkreath":{"base":"a56:Thornswood-Last.esp","ref":"a66:Thornswood-Last.esp","pos":[3600,-795,-208],"yaw":180},"whiterun":{"base":"a57:Thornswood-Last.esp","ref":"a67:Thornswood-Last.esp","pos":[3760,-795,-208],"yaw":180},"riften":{"base":"a58:Thornswood-Last.esp","ref":"a68:Thornswood-Last.esp","pos":[3920,-795,-208],"yaw":180}},"towns":{"e80030:Thornswood-Content.esp":{"key":"whiterun","town":"Whiterun","hold":"Whiterun Hold","arrival":{"cell":"WhiterunBanneredMare","desc":"1605e:Skyrim.esm","pos":[-113.6,-810,69.3],"rot":[0,0,3.7]},"start":{"cell":"WhiterunExterior01","desc":"3c:Skyrim.esm","pos":[19189.1,-12006.5,-4558.4],"rot":[0,0,309.9]}},"e80031:Thornswood-Content.esp":{"key":"riften","town":"Riften","hold":"The Rift","arrival":{"cell":"RiftenBeeandBarb","desc":"16bdf:Skyrim.esm","pos":[-150.2,-598.2,64],"rot":[0,0,36.3]},"start":{"cell":"cell bcf1, outside Riften's main gate","desc":"3c:Skyrim.esm","pos":[172220,-100514,11136],"rot":[0,0,180]}},"e80032:Thornswood-Content.esp":{"key":"solitude","town":"Solitude","hold":"Haafingar","arrival":{"cell":"SolitudeWinkingSkeever","desc":"16a0e:Skyrim.esm","pos":[504.9,-1075.4,0],"rot":[0,0,270.1]},"start":{"cell":"cell 92be, below Solitude","desc":"3c:Skyrim.esm","pos":[-73387.2,94964.1,-11739],"rot":[0,0,12.1]}},"e80033:Thornswood-Content.esp":{"key":"windhelm","town":"Windhelm","hold":"Eastmarch","arrival":{"cell":"WindhelmCandlehearthHall","desc":"16789:Skyrim.esm","pos":[554.3,-3766.2,64],"rot":[0,0,91.9]},"start":{"cell":"WindhelmAttackStart05","desc":"3c:Skyrim.esm","pos":[135744.9,24540.5,-12865.3],"rot":[0,0,355.3]}},"e80034:Thornswood-Content.esp":{"key":"markarth","town":"Markarth","hold":"The Reach","arrival":{"cell":"MarkarthSilverBloodInn","desc":"16dfe:Skyrim.esm","pos":[-5588.5,-1925.8,-16],"rot":[0,0,180]},"start":{"cell":"MarkarthUnderStoneKeep","desc":"16df2:Skyrim.esm","pos":[-5558.7,-1247.7,6688],"rot":[0,0,37.3]}},"e80035:Thornswood-Content.esp":{"key":"falkreath","town":"Falkreath","hold":"Falkreath Hold","arrival":{"cell":"FalkreathDeadMansDrink","desc":"3a184:Skyrim.esm","pos":[834.6,-100.6,0],"rot":[0,0,53.1]},"start":{"cell":"FalkreathExterior05","desc":"3c:Skyrim.esm","pos":[-35529,-89918.3,-2946.1],"rot":[0,0,107.3]}},"e80036:Thornswood-Content.esp":{"key":"morthal","town":"Morthal","hold":"Hjaalmarch","arrival":{"cell":"MorthalMoorsideInn","desc":"138ce:Skyrim.esm","pos":[1970.6,-160.2,0],"rot":[0,0,270.9]},"start":{"cell":"MorthalExterior06","desc":"3c:Skyrim.esm","pos":[-41159.1,63851.4,-13778.6],"rot":[0,0,45.5]}},"e80037:Thornswood-Content.esp":{"key":"dawnstar","town":"Dawnstar","hold":"The Pale","arrival":{"cell":"DawnstarWindpeakInn","desc":"13a7f:Skyrim.esm","pos":[2010.3,-155.7,0],"rot":[0,0,273.1]},"start":{"cell":"DawnstarWesternMineExterior","desc":"3c:Skyrim.esm","pos":[25623.4,100614.3,-13216.9],"rot":[0,0,56.1]}},"e80038:Thornswood-Content.esp":{"key":"winterhold","town":"Winterhold","hold":"Winterhold","arrival":{"cell":"WinterholdTheFrozenHearth","desc":"13814:Skyrim.esm","pos":[1791.6,7.3,0],"rot":[0,0,88]},"start":{"cell":"WinterholdExterior05","desc":"3c:Skyrim.esm","pos":[111939,99023.6,-8742.5],"rot":[0,0,302.4]}}}};
 
 /* The plain outfit is supplied before a fresh character opens the face menu.
  * Choosing reuses those same owned pieces after the body has settled. */
@@ -4928,6 +4928,14 @@ function arriveAt(actorId, townKey) {
     Falkreath, Morthal, Dawnstar and Winterhold, and Understone Keep in
     Markarth. The outdoor ones are in Tamriel (3c), checked against
     Skyrim.esm. The inn spot (arrival) stays for staff, as /tp <town> inn.
+
+    Riften's mark was not at its stables (#6886, 6 Dec 2026): it stood on the
+    shore of Lake Honrich at the Plankside fishery, 6,000 units west of them,
+    facing the water. Both Riften starts in the session logs since 25 Nov were
+    swimming within 30 seconds, and in first person at night that read as
+    walking that follows the camera up and down. Riften's start is now the
+    spot the game puts anybody on who walks out of the main gate (the XTEL of
+    the gate's inside half, Skyrim.esm 42285), on the road by the stables.
   */
   const arrival = entry.start;
   mp.set(actorId, 'spawnPoint', {
@@ -19660,36 +19668,88 @@ log('gamemode loaded:',
     });
   } catch (e) { }
 
-  /* The sky by its desc, which the owner's script finds in its own load order (#6245). */
-  function pushSky(actorId, desc) {
+  /*
+    THE SKY STAYS FORCED THROUGH A DOOR (#6487).
+
+    The property carries the climate whose roll it is, as well as the sky.
+    Until #6487 a report from indoors wrote an empty sky, and the owner's
+    script let go of the forced weather (Weather.releaseOverride), so the
+    game went back to picking its own weather while somebody was inside, and
+    at a login the character came in under whatever sky was stored when they
+    left. Coming back out, or into the world, the shared sky was forced again
+    only once the next /place line reached the server, so the sky, and the
+    light it gives, jumped a moment after every door and every login.
+
+    Now indoors keeps the roll of the climate somebody walked in from, the
+    climate written beside the last sky they had outdoors, and follows that
+    climate's new rolls while they are inside. The door out is then the same
+    sky as the room was. A worldspace with a sky of its own (#4319) is the
+    one place the forced weather is let go, and the next place it is forced
+    again is a different climate, which is meant to look different.
+  */
+  function pushSky(actorId, desc, climate) {
     desc = String(desc || '');
-    if (pushed[actorId] === desc) { return; }
+    climate = String(climate || '');
+    var key = climate + '|' + desc;
+    if (pushed[actorId] === key) { return; }
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
-    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, at: Date.now() }); }
+    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, climate: climate, at: Date.now() }); }
     catch (e) {
       slog('could not publish shared sky to actor 0x' + Number(actorId).toString(16) +
            ' for sky ' + (desc || 'none') + ':', (e && e.message) || e);
       return;
     }
-    pushed[actorId] = desc;
+    pushed[actorId] = key;
+  }
+
+  /*
+    The climate an indoor sky follows: the one written with the last sky
+    somebody had outdoors, or, for somebody who has not been outdoors on this
+    server, the hold the room is in. A room no hold claims, with no climate
+    before it, changes nothing: its coordinates are the room's own, not a
+    place on the map, so they name no climate.
+  */
+  function indoorClimate(actorId) {
+    var was = null;
+    try { was = mp.get(actorId, SKY_PROPERTY); } catch (e) { was = null; }
+    if (was && typeof was === 'object' && was.climate) { return String(was.climate); }
+    var cell = '';
+    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e2) { cell = ''; }
+    if (ownSky(cell)) { return OWN_SKY; }
+    var hold = null;
+    try { if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); } } catch (e3) { hold = null; }
+    return hold || '';
+  }
+
+  function pushClimate(actorId, climate) {
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '', climate);
+      return null;
+    }
+    var roll = ensureRoll(climate, Date.now());
+    pushSky(actorId, roll && roll.id ? roll.desc : '', climate);
+    return roll;
   }
 
   function skyAdjust(actorId, n) {
     n = n || {};
     var indoors = n.place === 'indoors' || !!n.roof;
     if (indoors) {
-      pushSky(actorId, 0);
+      // The meter reads no sky under a roof. The owner's game keeps the
+      // forced one, so the door out is the sky the room was (#6487).
+      var inside = indoorClimate(actorId);
+      if (inside) { pushClimate(actorId, inside); }
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
     var climate = climateOf(actorId, n);
     if (climate === OWN_SKY) {
-      // No forced sky: the game's own weather for that worldspace, which
-      // the client reports and the meter reads like any other (#4319).
-      pushSky(actorId, '');
+      pushClimate(actorId, climate);
       return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
     }
-    var roll = ensureRoll(climate, Date.now());
+    var roll = pushClimate(actorId, climate);
     var place = n.place || '';
     var sky = n.sky || '';
     if (roll && roll.hex) {
@@ -19706,12 +19766,28 @@ log('gamemode loaded:',
         }
       }
     }
-    pushSky(actorId, roll && roll.id ? roll.desc : '');
     return {
       sky: sky, place: place, id: roll ? roll.id : 0,
       kind: roll ? roll.kind : '', climate: climate,
       until: roll ? roll.until : 0
     };
+  }
+
+  /*
+    THE SKY A CHARACTER LOGS IN UNDER (#6487). The engine's last word before
+    it hands a character to its owner's game (spawn.ts in the fork, #1651)
+    asks this, through the durability block's hook, so the sky the owner's
+    game loads with is today's roll for where the character stands, not the
+    one stored when they logged out. Where they stand is the place their
+    meters last settled at.
+  */
+  function loading(actorId) {
+    var n = null;
+    try {
+      var needs = g.__thornswoodNeeds;
+      if (needs && typeof needs.read === 'function') { n = needs.read(actorId); }
+    } catch (e) { n = null; }
+    skyAdjust(actorId, n || {});
   }
 
   g.__thornswoodSeason = {
@@ -19737,6 +19813,7 @@ log('gamemode loaded:',
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
     high: HIGH,
     skyAdjust: skyAdjust,
+    loading: loading,
     setEpoch: function (ms) { state.epoch = Number(ms) || Date.now(); saveState(); },
     epoch: function () { return state.epoch; },
     resetRolls: function () { state.rolls = {}; saveState(); },
@@ -20502,6 +20579,9 @@ log('gamemode loaded:',
               trade carts block, #3158)
     books     members, their book chat, books they own, when they last left
               (the books)
+    social    their profile on every other character's friends, muted,
+              textOff and namesOff, and every journal share with them (the
+              social block, #7835)
     restraints target profile's active freeze/silence; actor-only resets keep
               them. Explicit wipe IDs clear only freeze/pending anchors, once,
               leaving timed silences. The same private book keeps receipts.
@@ -20620,7 +20700,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'restraints', 'merchants'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -34568,31 +34648,40 @@ module.exports = {
     // The carriage, one in every hold.
     { key: 'carriage:whiterun', line: 'carriage', name: 'Whiterun', hold: 'whiterun', driver: 'Bjorlam',
       ref: 'bbf6d:CFTO.esp', base: '6ae98:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [17527.8, -12395.6, -4753.2], rot: 108.9 },
+      pos: [17527.8, -12395.6, -4753.2], rot: 108.9,
+      seat: { ref: 'bbf6a:CFTO.esp', pos: [17740, -12438.1, -4740.5], rot: [0, 0, 188.1] } },
     { key: 'carriage:solitude', line: 'carriage', name: 'Solitude', hold: 'solitude', driver: 'Thaer',
       ref: 'bbf76:CFTO.esp', base: '6ae97:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-73260.4, 99388.7, -10910], rot: 60 },
+      pos: [-73260.4, 99388.7, -10910], rot: 60,
+      seat: { ref: 'bbf79:CFTO.esp', pos: [-73113, 99517.6, -10895.2], rot: [359, 359, 142.6] } },
     { key: 'carriage:windhelm', line: 'carriage', name: 'Windhelm', hold: 'windhelm', driver: 'Alfarinn',
       ref: 'bbf6e:CFTO.esp', base: '6ae99:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [136396.2, 25084.2, -12805.3], rot: 199.6 },
+      pos: [136396.2, 25084.2, -12805.3], rot: 199.6,
+      seat: { ref: 'bbf70:CFTO.esp', pos: [136433.5, 24821.5, -12811.1], rot: [0, -2.9, 263.6] } },
     { key: 'carriage:riften', line: 'carriage', name: 'Riften', hold: 'riften', driver: 'Sigaar',
       ref: 'bbf7f:CFTO.esp', base: '6ae96:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [173633.8, -91556.8, 11131.7], rot: 319.9 },
+      pos: [173633.8, -91556.8, 11131.7], rot: 319.9,
+      seat: { ref: 'bbf7a:CFTO.esp', pos: [173572.1, -91340.1, 11119.7], rot: [0, 0, 85.9] } },
     { key: 'carriage:markarth', line: 'carriage', name: 'Markarth', hold: 'markarth', driver: 'Kibell',
       ref: '9d8bf:CFTO.esp', base: '6ae95:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-169393.6, 4767.4, -4098.1], rot: 0 },
+      pos: [-169393.6, 4767.4, -4098.1], rot: 0,
+      seat: { ref: '9d8bc:CFTO.esp', pos: [-169460, 4979.4, -4100.7], rot: [0, 0, 79.9] } },
     { key: 'carriage:falkreath', line: 'carriage', name: 'Falkreath', hold: 'falkreath', driver: 'Tulinn',
       ref: 'bbf90:CFTO.esp', base: 'bbf8f:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-34633, -90053, -2987.1], rot: 177.6 },
+      pos: [-34633, -90053, -2987.1], rot: 177.6,
+      seat: { ref: 'bbf81:CFTO.esp', pos: [-34690.6, -90293.9, -2963.7], rot: [1, 352, 256.9] } },
     { key: 'carriage:morthal', line: 'carriage', name: 'Morthal', hold: 'morthal', driver: 'Wilhod',
       ref: 'bbf8e:CFTO.esp', base: 'bbf8c:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-39903.4, 71131.3, -13872], rot: 0 },
+      pos: [-39903.4, 71131.3, -13872], rot: 0,
+      seat: { ref: 'bbf89:CFTO.esp', pos: [-39850.9, 71335.3, -13869.3], rot: [358, 0.5, 97.4] } },
     { key: 'carriage:dawnstar', line: 'carriage', name: 'Dawnstar', hold: 'dawnstar', driver: 'Berud',
       ref: 'bbf91:CFTO.esp', base: 'bbf8d:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [26606.7, 100962.1, -13255.7], rot: 97.4 },
+      pos: [26606.7, 100962.1, -13255.7], rot: 97.4,
+      seat: { ref: 'bbf83:CFTO.esp', pos: [26847.4, 100992.5, -13252.2], rot: [0, 0, 178.4] } },
     { key: 'carriage:winterhold', line: 'carriage', name: 'Winterhold', hold: 'winterhold', driver: 'Thors',
       ref: '1c355d:CFTO.esp', base: '1be45a:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [110568, 99564.5, -9024], rot: 54.4 },
+      pos: [110568, 99564.5, -9024], rot: 54.4,
+      seat: { ref: '1aa04f:CFTO.esp', pos: [110468, 99542.5, -9024], rot: [0, 0, 142] } },
     // The North Coast ferry. Dragon Bridge is the fix's ferryman on the Karth.
     { key: 'coast:solitudelighthouse', line: 'coast', name: 'Solitude Lighthouse', hold: 'solitude', driver: 'Perius',
       ref: '14c5b:CFTO.esp', base: '14c5a:CFTO.esp', world: '3c:Skyrim.esm',
@@ -34733,6 +34822,54 @@ module.exports = {
       marker: '3840c:CFTO.esp', world: '800:Dragonborn.esm',
       pos: [21277.0, 91639.9, 305.2], rot: 114.6 }
   ];
+
+  /*
+    THE DRIVER SITS ON HIS CARRIAGE, WHERE EACH GAME SITS HIM (#6620). Read
+    out of the plugins and the game's archive on 7 Dec 2026 (Thornswood-Ops
+    issues/6620.md, issues/6620-read-driver-seats.js): every coach driver CFTO
+    places has one AI package, Skyrim's CartDriverOnCart, whose target is the
+    driver's own linked reference (PTDA type 3), and that reference is the
+    CartFurnitureDriver seat of his carriage, 100 to 265 units from where he
+    is placed. So each game sits him on that seat. Until this the server took
+    him as a walker at his placed spot and moved him there with translateTo,
+    which carries a sitting actor along in his seat's pose: he sat on the air
+    beside the carriage, and walked about it sitting. Now the server holds him
+    where the seat puts him, and never walks him, so the game and the server
+    say the same place.
+
+    seat is the seat's placement as its winning plugin has it (rot in
+    degrees, as the editor shows it). Where it puts a sitting actor is the
+    seat model's one furniture marker, CartFurnDriver01.nif's
+    BSFurnitureMarkerNode: 132.35 straight up, heading 0, a sitting entry.
+    The marker turns with the seat, the same turn modelPointAt in
+    scripts/dev/Build-FireTable.js takes a model point out into the world by
+    (the pinned CommonLib's NiMatrix3::SetEulerAnglesXYZ).
+  */
+  var CART_DRIVER_SITS = [0, 0, 132.35];
+
+  function modelPointAt(pos, rotDegrees, at) {
+    var r = rotDegrees.map(function (d) { return d * Math.PI / 180; });
+    var sx = Math.sin(r[0]), cx = Math.cos(r[0]);
+    var sy = Math.sin(r[1]), cy = Math.cos(r[1]);
+    var sz = Math.sin(r[2]), cz = Math.cos(r[2]);
+    var u = [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz];
+    var v = [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz];
+    var n = [-sy, sx * cy, cx * cy];
+    return [0, 1, 2].map(function (k) {
+      return pos[k] + at[0] * u[k] + at[1] * v[k] + at[2] * n[k];
+    });
+  }
+
+  /* Each seated driver's reference, and where and which way he sits. */
+  var DRIVER_SEATS = {};
+  RIDE_STOPS.forEach(function (stop) {
+    if (!stop.seat) { return; }
+    DRIVER_SEATS[stop.ref] = {
+      seat: stop.seat.ref, world: stop.world,
+      pos: modelPointAt(stop.seat.pos, stop.seat.rot, CART_DRIVER_SITS),
+      rot: [0, 0, stop.seat.rot[2]]
+    };
+  });
 
   var HOLD_NAMES = {
     whiterun: 'Whiterun', solitude: 'Solitude', riften: 'Riften', markarth: 'Markarth',
@@ -35101,7 +35238,7 @@ module.exports = {
   g.__thornswoodCarriages = {
     STOPS: RIDE_STOPS, LINES: RIDE_LINES, REACH: RIDE_REACH, SOLSTHEIM: SOLSTHEIM,
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
-    FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY,
+    FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
     stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command
   };
@@ -45524,9 +45661,9 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     beside mp.onCraft), the way the weather half writes NEEDS.wear.woven.mark.
     The two marks differ, so a garment carries one half and never both: the
     needs block reads only its own. One worn is enough and two do not give
-    back 20%. A piece with an enchantment on it is not one, for the reason
-    the needs block gives: anybody can name a piece at the enchanting table,
-    and the engine only enchants a plain one, which a woven garment is not.
+    back 20%. A name typed at the enchanting table never makes one, for the
+    reason the needs block gives (the engine names what is worn as the pack
+    names it, #4707), so an enchanted lined garment is still lined.
     Only a person's clothes count, the way only a person's gear wears.
   */
   var WOVEN = { mark: 'Master-Lined ', less: 0.1 };
@@ -45548,7 +45685,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     var worn = wornBy(target);
     for (var i = 0; i < worn.length; i++) {
       var e = worn[i];
-      if (!e || !e.worn || e.enchantmentId) { continue; }
+      if (!e || !e.worn) { continue; }
       if (typeof e.name === 'string' && e.name.indexOf(WOVEN.mark) === 0) { return WOVEN.less; }
     }
     return 0;
@@ -48636,8 +48773,17 @@ function thornswoodBooks(env) {
     var who = memberByName(book, pipes(rest).join(' '), true);
     if (!who.member) { return who.why; }
     if (Number(who.member.pid) === Number(book.owner)) { return 'They already own it.'; }
+    // One business to a Discord account, as founding holds it (#4889): a
+    // hand-on to an account that already owns another business is refused.
+    // Another character on the owner's own account still owns just this one.
+    var toAccount = rolesOf(who.member.pid).account;
+    var already = book.kind === 'business' ? ownsKind(toAccount, 'business') : null;
+    if (already && already !== book) {
+      return who.member.name + '\'s Discord account already has a business, ' + already.name +
+             ', and an account has one. It stays with its owner.';
+    }
     book.owner = Number(who.member.pid);
-    book.account = rolesOf(book.owner).account;
+    book.account = toAccount;
     save();
     refresh();
     return who.member.name + ' owns ' + book.name + ' now.';
@@ -50723,19 +50869,18 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       server cannot see the weather or the water around them, the same way it
       cannot see the axe fall at a chopping block, so it is told. Registered
       in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
-      /help never invites anybody to type it. The fire is the server's own
-      measure (#4940): the client's fire distance, the line's last field, is
-      not passed on, so a typed one changes nothing.
+      /help never invites anybody to type it. The fire (#4940), the room, the
+      roof and the height (#7805) are the server's own measures: the line's
+      last three fields, the client's roof, height and fire distance, are not
+      passed on, so typed ones change nothing, and a room is never taken out
+      of doors.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
       if (pl && pl.place && actorId) {
-        // kind, the weather's form id in hex, night, roof, height. Everything
-        // after the word is optional: a client from before the weather half
-        // existed sends the word alone and simply has no wind.
+        // kind, the weather's form id in hex, night.
         try {
-          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
-                   parts[4], parts[5]);
+          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
         } catch (e) { }
       }
       return true;
@@ -55411,6 +55556,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     try { g.__thornswoodDurability.loading(actorId); } catch (e) {
       log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
     }
+    // And the sky the owner's game loads with: today's roll for where the
+    // character stands, not the one stored when they logged out (#6487).
+    try {
+      var season = g.__thornswoodSeason;
+      if (season && typeof season.loading === 'function') { season.loading(actorId); }
+    } catch (e2) {
+      log('season: could not write the sky of', Number(actorId).toString(16), 'at login:', e2);
+    }
   };
 })();
 // ==== end thornswood durability ====
@@ -57709,9 +57862,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     settleMinutes: 1.5,        // cooling toward a colder place
     settleWarmMinutes: 0.5,    // warming toward a warmer one
     place: {
-      // Kept for a client from before the fire became a distance, and for
-      // nothing else. See NEEDS.fire.
-      fire: 92,
       indoors: 58,     // a roof, which is most of the game
       outdoors: 40,    // under the sky with nothing falling on you
       rain: 34,        // wet and cold, but not dangerous on its own
@@ -58215,16 +58365,30 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       ordinary until the drug effect lands. FOOD_GROUPS (game/data/
       food-groups.json) says which record is in which group, by record, never
       by name. Burnt is a quality level a cook can come out at, not a group.
+
+      ONLY A PROPERLY COOKED MEAL RESTORES HEALTH AND STAMINA (#8082).
+      Patrick, 5 December 2026: basic food and a burnt meal still count as
+      food, but they restore neither; a dish a Cook makes at the pot or the
+      oven, plain or fine, does (bought or found, it is the same record, so
+      it does too). restore is the share of each bar a meal puts
+      back the moment it goes down (0.1 is a tenth of the bar), given by the
+      server, so a fine dish (a record of its own, which carries none of the
+      plain dish's magic) restores what its plain dish does. A feast restores
+      twice as much, as its help is twice as strong. Raw food, ingredients,
+      prepared food (bread, cheese, sweets) and the drugs have no restore,
+      and the Burnt Meal is not a group, so it never reaches this row. The
+      dish's own vanilla magic stays taken away (FOOD_GROUPS.strip), so the
+      restore here is the only one, and a potion still does the real healing.
     */
     foodGroup: {
       raw: { food: 8, sick: 'raw' },
-      cooked: { food: 25 },
-      soup: { food: 25, drink: 10 },
+      cooked: { food: 25, restore: { health: 0.1, stamina: 0.1 } },
+      soup: { food: 25, drink: 10, restore: { health: 0.1, stamina: 0.1 } },
       ingredient: { food: 15 },
       prepared: { food: 15 },
       drugs: { food: 15, drug: true },
       // A festival dish (#3152) is food.md's feast: 40.
-      feast: { food: 40 }
+      feast: { food: 40, restore: { health: 0.2, stamina: 0.2 } }
     },
     /*
       A COOKED MEAL'S HELP (#2682). Patrick, 18 October 2026: a cooked meal
@@ -59894,6 +60058,40 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return potionScale(actorId, baseId);
   }
 
+  /*
+    A PROPERLY COOKED MEAL PUTS BACK SOME HEALTH AND STAMINA (#8082): the
+    row's restore, a share of each bar, added to what the bars read now and
+    never past full. Magicka is left as it is. Nobody who is dead or down is
+    touched: a meal does not stand anybody up, a healing potion does (the
+    injury block's swallowed). Answers whether a bar moved.
+  */
+  function mealRestored(actorId, restore) {
+    var hurt = g.__thornswoodHurt;
+    try {
+      if (hurt && hurt.read) {
+        var wounds = hurt.read(actorId);
+        if (wounds && wounds.down) { return false; }
+      }
+      if (mp.get(actorId, 'isDead') === true) { return false; }
+    } catch (e) { nlog('a meal\'s restore could not read the body:', e); return false; }
+    var now = null;
+    try { now = mp.get(actorId, 'percentages'); } catch (e) { now = null; }
+    var bars = ['health', 'magicka', 'stamina'];
+    if (!now || bars.some(function (k) { return typeof now[k] !== 'number' || !isFinite(now[k]); })) {
+      nlog('a meal\'s restore found no bars to read for ' + actorId.toString(16));
+      return false;
+    }
+    var next = {
+      health: Math.min(1, now.health + Math.max(0, Number(restore.health) || 0)),
+      magicka: now.magicka,
+      stamina: Math.min(1, now.stamina + Math.max(0, Number(restore.stamina) || 0))
+    };
+    if (next.health === now.health && next.stamina === now.stamina) { return false; }
+    try { mp.set(actorId, 'percentages', next); }
+    catch (e) { nlog('a meal\'s restore could not be written for ' + actorId.toString(16) + ':', e); return false; }
+    return true;
+  }
+
   function consumed(actorId, baseId) {
     if (!baseId) { return ''; }
     if (isWaterItem(baseId)) { return drankWater(actorId, baseId); }
@@ -59951,6 +60149,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // A cooked meal's help (#2682), only for a meal that went down: not
       // inside the 8 seconds, and not on a full stomach, where it sits badly.
       if (ate1.taken && !ate1.full) {
+        // And a properly cooked meal's restore (#8082), on the same terms.
+        if (row.restore) { mealRestored(actorId, row.restore); }
         if (group === 'cooked' || group === 'soup' || group === 'feast') {
           var college = g.__thornswoodCollege;
           if (college && college.cookedMeal) { college.cookedMeal(actorId); }
@@ -60166,16 +60366,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
     A woven garment is one whose name starts with NEEDS.wear.woven.mark, which
     the craft writes on it (wovenOutput, beside mp.onCraft). One worn is enough
-    and two do not ignore 8. A piece with an enchantment on it is not one: the
-    enchanting table lets anybody name a piece, and the engine only enchants a
-    plain one, which a woven garment is not.
+    and two do not ignore 8. A name typed at the enchanting table never makes
+    one: the engine names what is worn as the pack names it, never as the game
+    reported it (Equipment::TakeNamesFromPack, #4707), and only the server
+    writes the mark. So an enchanted woven garment, which keeps its name
+    through enchanting (#4608), is still woven.
   */
   function wovenWorn(actorId) {
     var mark = NEEDS.wear.woven.mark;
     var entries = wornEntries(actorId);
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
-      if (!e || !e.worn || e.enchantmentId) { continue; }
+      if (!e || !e.worn) { continue; }
       if (typeof e.name === 'string' && e.name.indexOf(mark) === 0) { return true; }
     }
     return false;
@@ -60635,13 +60837,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     How far the nearest lit fire is from where the server has this person,
     or -1 with none in reach; and whether they stand in a flame's coals.
   */
-  function fireHere(actorId) {
-    var none = { away: -1, coals: false };
-    var where = '', pos = null;
+  /*
+    Where the server has somebody: the cell or worldspace and the position,
+    read once and handed to each measure that needs them (the room, the
+    height and the fire, #7805), so a tick reads them once a person.
+  */
+  function whereNow(actorId) {
     try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return none; }
+      return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
+    } catch (e) { return { cell: '', pos: null }; }
+  }
+
+  function fireHere(actorId, at) {
+    var none = { away: -1, coals: false };
+    at = at || whereNow(actorId);
+    var where = at.cell, pos = at.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return none; }
     var reach = NEEDS.fire.reach || 1;
     var inside = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.inside) || 0;
@@ -60797,8 +61007,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     fire takes its warmth away whatever the client says. Answers the record,
     written when the distance changed.
   */
-  function measureFire(actorId, n) {
-    var away = fireHere(actorId).away;
+  function measureFire(actorId, n, at) {
+    var away = fireHere(actorId, at).away;
     if (n.fire === away) { return false; }
     n.fire = away;
     write(actorId, n);
@@ -60806,17 +61016,78 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
+    INDOORS IS THE CELL THE SERVER HAS THEM IN (#7805).
+
+    The client's "indoors" and its roof bit are both cell.isInterior() on its
+    own machine, a fact the server already holds: an interior cell is any
+    cell that is not one of the load order's worldspaces (WORLDSPACES, the
+    same test the respawn, the party and the spoilage blocks use). Until
+    #7805 place() took the client's word for both, so a typed /place indoors
+    in a blizzard set the warmth target to a room's 58 instead of the
+    storm's 16, took the wind and the falling snow off (exposure reads the
+    roof), and stopped the season block rolling a sky for them at all.
+
+    The height is the same kind of fact: the client sent its own feet,
+    rounded to five hundred, and the server has the same position. It
+    decides the mountains' climate and the cold of the heights.
+
+    So a room, a roof and a height are measured here, on every /place line
+    and on every needs tick, and the client's fields for them are not read.
+  */
+  function indoorsHere(at) {
+    return !!at.cell && !WORLDSPACES.has(at.cell);
+  }
+
+  function heightHere(at) {
+    var z = Array.isArray(at.pos) ? Number(at.pos[2]) : NaN;
+    return isFinite(z) ? Math.round(z / 500) * 500 : 0;
+  }
+
+  /*
+    The client's word for where it stands, against the cell. In a room the
+    only word it can add is the water it is in (a flooded cave, a pool);
+    anything else there is the room. Out of doors a room cannot be claimed,
+    and neither can a word the meter has no number for, which used to count
+    as comfortable: both are the open air, which the season's roll then
+    turns to rain where it is raining (skyAdjust).
+  */
+  var ROOM_WATER = { water: true, shallow: true };
+  var OPEN_AIR = { outdoors: true, rain: true, snow: true, water: true, shallow: true };
+  function placeIn(kind, inside) {
+    if (inside) { return ROOM_WATER[kind] ? kind : 'indoors'; }
+    return OPEN_AIR[kind] ? kind : 'outdoors';
+  }
+
+  /*
+    THE ROOM AND THE HEIGHT MOVE WITH THE PERSON, SETTLED FIRST, like the
+    fire (measureFire): asked on every needs tick, so walking out of a door
+    takes the room's warmth away whatever the client says, or does not say.
+    Answers the record, written when either changed.
+  */
+  function measureRoom(actorId, n, at) {
+    var inside = indoorsHere(at);
+    var high = heightHere(at);
+    var kind = placeIn(n.place, inside);
+    if (kind === n.place && !!n.roof === inside && n.high === high) { return false; }
+    if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
+    n.roof = inside;
+    n.high = high;
+    write(actorId, n);
+    return true;
+  }
+
+  /*
     Where somebody is standing, as far as temperature cares.
 
-    Whether it is snowing on you, whether you are in the water and whether
-    there is a roof over you are facts about the machine drawing the world,
-    so the client reports them the same way it reports each fall of an axe.
-    An unknown word is comfortable rather than refused: a client from before
-    this existed says nothing at all and its owner simply has no weather. The
-    fire is the server's own measure (fireHere, above); the client's last
-    field, its own fire distance, is not read.
+    Whether it is snowing on you and whether you are in the water are facts
+    about the machine drawing the world, so the client reports them the same
+    way it reports each fall of an axe. Whether there is a room around you,
+    how high you stand and how far the nearest fire is are the server's own
+    measures (indoorsHere, heightHere and fireHere, above): the client's
+    roof, height and fire fields are not read, and its word is held to the
+    cell (placeIn).
   */
-  function place(actorId, kind, skyHex, night, roof, height) {
+  function place(actorId, kind, skyHex, night) {
     kind = String(kind || '').toLowerCase();
     if (kind && typeof NEEDS.place[kind] !== 'number') { return ''; }
     /*
@@ -60830,10 +61101,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var n = settle(actorId);
     var sky = (skyHex && skyHex !== '-') ? String(skyHex).toLowerCase() : '';
     var isNight = String(night) === '1';
-    var hasRoof = String(roof) === '1';
-    var high = Number(height);
-    if (!isFinite(high)) { high = 0; }
-    var away = fireHere(actorId).away;
+    var at = whereNow(actorId);
+    var hasRoof = indoorsHere(at);
+    kind = placeIn(kind, hasRoof);
+    var high = heightHere(at);
+    var away = fireHere(actorId, at).away;
     var tent = tentHere(actorId);
     try {
       var Ssn = g.__thornswoodSeason;
@@ -61627,6 +61899,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         // Settled first, at the place the time was spent in, and then the
         // sky's new roll moves them (#3136). See moveTo.
         var n = settle(who, Date.now());
+        // The room and the height, from the cell and the position the server
+        // has them at (#7805), before the sky is rolled for wherever that is.
+        var at = whereNow(who);
+        measureRoom(who, n, at);
         try {
           var Ssn = g.__thornswoodSeason;
           if (Ssn && Ssn.skyAdjust) {
@@ -61641,7 +61917,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         } catch (eSky) { }
         // And the fire, measured from where they stand now (#4940), so
         // walking away from one cools them whatever their client says.
-        if (measureFire(who, n)) { boilSay(who, n); }
+        if (measureFire(who, n, at)) { boilSay(who, n); }
         // The ale help running out changes the character, not a band (#1382).
         if (n.aleHelpUntil && Date.now() >= n.aleHelpUntil) {
           n.aleHelpUntil = 0;
@@ -63265,13 +63541,14 @@ module.exports = {
   thornswoodDown property's script), crawling in the bleedout pose and
   never standing, and able to talk (#7705). Somebody near helping them up with nothing in
   hand, a bandage from somebody else, a healing spell landing on them, or a
-  healing potion stands them up at a quarter of their health (standUp).
+  healing potion, bought or brewed at a lab (#6407), stands them up at a
+  quarter of their health (standUp).
   Their own panel opens when they go down, with Give up on it, which lets
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
   #7705). Staff seeing who is down, confirming the outcome and changing the
-  minutes is #6409; a potion brewed at a lab standing somebody up is #6407.
+  minutes is #6409.
   ============================================================================
 */
 (function () {
@@ -63297,7 +63574,7 @@ module.exports = {
     the 10 minutes and 60% if it is not. A break heals in 3 real days looked
     after and crooked in 3 days ignored. A burn is bad at 30 health dealt,
     halves the warmth of what is worn and heals in a day. A missing eye is
-    -20% damage with a bow or a spell.
+    -20% damage with a bow or a Destruction spell.
 
     disease.md: caught is 10 minutes with no penalty, bad is another 20
     untreated, and the three durations.
@@ -63403,10 +63680,14 @@ module.exports = {
     THE POTION OF CURE DISEASE. The one ALCH record in this load order whose
     effect is Cure Disease, CureDisease in Skyrim.esm (game\data\food.json).
     A potion somebody brews has no record (it is made above 0xff000000), so
-    it cures by the brew instead: the alchemy gate tells brewed() which
-    runtime id a brew carrying CURE_DISEASE_EFFECT (the magic effect
-    AlchCureDisease) made, and swallowed() cures for that id too. The engine
-    raises onEatItem for a brewed bottle from fork #78 on (#1383).
+    neither cureSwallowed() nor healsHealth() can read what it does from a
+    record. The alchemy gate tells brewed() which runtime id a brew made and
+    the magic effects it carries, and the record remembers that bottle as
+    one that cures (CURE_DISEASE_EFFECT, the magic effect AlchCureDisease,
+    #1383) and as one that heals (an AlchRestoreHealth effect, the same
+    family healsHealth reads off a potion record, #6407). swallowed() reads
+    the bottle back from there. The engine raises onEatItem for a brewed
+    bottle from fork #78 on.
   */
   var CURE_DISEASE = ['ae723:Skyrim.esm'];
   var CURE_DISEASE_EFFECT = 'ae722:Skyrim.esm';
@@ -63466,6 +63747,11 @@ module.exports = {
 
   function has(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
   function num(v, d) { v = Number(v); return isFinite(v) ? v : d; }
+  // The brewed bottle the record remembers by this runtime id, or null.
+  function brewOf(rec, id) {
+    for (var i = 0; i < rec.brews.length; i++) { if (rec.brews[i].id === id) { return rec.brews[i]; } }
+    return null;
+  }
 
   // ------------------------------------------------------------ the record --
 
@@ -63519,8 +63805,10 @@ module.exports = {
     out.show = Array.isArray(v.show) ? v.show.map(String) : [];
     var bs = Array.isArray(v.brews) ? v.brews : [];
     for (var b = 0; b < bs.length; b++) {
-      var bid = num(bs[b], 0);
-      if (bid >= RUNTIME && out.brews.indexOf(bid) === -1) { out.brews.push(bid); }
+      var bw = (bs[b] && typeof bs[b] === 'object') ? bs[b] : null;
+      var bid = bw ? num(bw.id, 0) : 0;
+      if (bid < RUNTIME || brewOf(out, bid) || !(bw.cure === true || bw.heal === true)) { continue; }
+      out.brews.push({ id: bid, cure: bw.cure === true, heal: bw.heal === true });
     }
     while (out.brews.length > BREWS_MOST) { out.brews.shift(); }
     var gd = (v.guard && typeof v.guard === 'object') ? v.guard : null;
@@ -64344,12 +64632,16 @@ module.exports = {
 
   /*
     SOMETHING DRUNK FROM THE PACK (mp.onEatItem, below). A healing potion
-    stands somebody down back up (#4607). A potion of cure disease clears one
-    ordinary disease. Either is still the thirst sip, which the needs block
-    gives from the same event (eaten). Answers a line, or ''.
+    stands somebody down back up (#4607), and so does one they brewed at a
+    lab (#6407). A potion of cure disease clears one ordinary disease.
+    Either is still the thirst sip, which the needs block gives from the
+    same event (eaten). Answers a line, or ''.
   */
   function swallowed(actorId, baseId) {
-    var up = healsHealth(baseId) ? standUp(actorId, 'a healing potion') : '';
+    baseId = Number(baseId) || 0;
+    var brew = baseId >= RUNTIME ? brewOf(read(actorId), baseId) : null;
+    var heals = brew ? brew.heal : healsHealth(baseId);
+    var up = heals ? standUp(actorId, brew ? 'a brewed healing potion' : 'a healing potion') : '';
     var cured = cureSwallowed(actorId, baseId);
     return [up, cured].filter(function (s) { return !!s; }).join(' ');
   }
@@ -64363,7 +64655,8 @@ module.exports = {
     }
     var rec = read(actorId);
     // A bottle of cure disease somebody brewed (brewed, below).
-    var brew = !cure && baseId >= RUNTIME && rec.brews.indexOf(baseId) !== -1;
+    var bottle = (!cure && baseId >= RUNTIME) ? brewOf(rec, baseId) : null;
+    var brew = !!bottle && bottle.cure;
     if (!cure && !brew) { return ''; }
     var gone = cureOne(rec, Date.now());
     if (!gone) { return ''; }
@@ -64376,26 +64669,29 @@ module.exports = {
   /*
     A BREW AT A LAB, from the alchemy gate (recipelessCraft), with the magic
     effects the engine worked out from the ingredients. Remembers baseId as
-    a bottle of cure disease when the brew carries CURE_DISEASE_EFFECT, and
-    forgets it when it does not, because a runtime id is the brewing client's
-    and the same number can be handed out again for another brew after a
-    relog. Answers whether this brew cures.
+    a bottle that cures when the brew carries CURE_DISEASE_EFFECT and as one
+    that heals when it carries a restore health effect (restoresHealth), and
+    forgets it when it carries neither, because a runtime id is the brewing
+    client's and the same number can be handed out again for another brew
+    after a relog. Answers whether this brew cures.
   */
   function brewed(actorId, baseId, effects) {
     baseId = Number(baseId) || 0;
     if (baseId < RUNTIME || !Array.isArray(effects)) { return false; }
     var cureEffect = 0;
     try { cureEffect = idOf(CURE_DISEASE_EFFECT); } catch (e) { cureEffect = 0; }
-    var cures = false;
+    var cures = false, heals = false;
     for (var i = 0; i < effects.length; i++) {
-      if (cureEffect && (Number(effects[i]) || 0) === cureEffect) { cures = true; }
+      var effect = Number(effects[i]) || 0;
+      if (cureEffect && effect === cureEffect) { cures = true; }
+      if (restoresHealth(effect)) { heals = true; }
     }
     var rec = read(actorId);
-    var at = rec.brews.indexOf(baseId);
-    if (at === -1 && !cures) { return false; }
-    if (at !== -1) { rec.brews.splice(at, 1); }
-    if (cures) {
-      rec.brews.push(baseId);
+    var old = brewOf(rec, baseId);
+    if (!old && !cures && !heals) { return false; }
+    if (old) { rec.brews.splice(rec.brews.indexOf(old), 1); }
+    if (cures || heals) {
+      rec.brews.push({ id: baseId, cure: cures, heal: heals });
       while (rec.brews.length > BREWS_MOST) { rec.brews.shift(); }
     }
     write(actorId, rec);
@@ -64716,14 +65012,15 @@ module.exports = {
 
   /*
     WHETHER A DRINK HEALS: a potion record (ALCH without the food flag, ENIT's
-    second word, bit 2) with a restore health effect, the AlchRestoreHealth
-    family named by editor id the way Build-IngredientTable.js names them.
-    Asked once per record. A potion brewed at a lab has no record: #6407.
+    second word, bit 2) with a restore health effect (restoresHealth). Asked
+    once per record. A potion brewed at a lab has no record: the record
+    remembers what it does instead (brewed, above), and swallowed() asks
+    that for a runtime id.
   */
   var healsSeen = {};
   function healsHealth(baseId) {
     baseId = Number(baseId) || 0;
-    if (!baseId) { return false; }
+    if (!baseId || baseId >= RUNTIME) { return false; }
     if (has(healsSeen, baseId)) { return healsSeen[baseId]; }
     var heals = false;
     var res = recordOf(baseId);
@@ -64740,11 +65037,26 @@ module.exports = {
         try {
           if (typeof res.toGlobalRecordId === 'function') { global = Number(res.toGlobalRecordId(local)) || local; }
         } catch (e) { global = local; }
-        if (editorIdOf(recordOf(global)).indexOf('AlchRestoreHealth') === 0) { heals = true; }
+        if (restoresHealth(global)) { heals = true; }
       }
     }
     healsSeen[baseId] = heals;
     return heals;
+  }
+
+  /*
+    WHETHER A MAGIC EFFECT RESTORES HEALTH: the AlchRestoreHealth family,
+    named by editor id the way Build-IngredientTable.js names them. Both a
+    potion record's effects (healsHealth) and a brew's (brewed) are asked.
+  */
+  var restoresSeen = {};
+  function restoresHealth(effectId) {
+    effectId = Number(effectId) || 0;
+    if (!effectId) { return false; }
+    if (!has(restoresSeen, effectId)) {
+      restoresSeen[effectId] = editorIdOf(recordOf(effectId)).indexOf('AlchRestoreHealth') === 0;
+    }
+    return restoresSeen[effectId];
   }
 
   /*
@@ -65220,7 +65532,7 @@ module.exports = {
       redraw(actorId);
       var told = {
         hand: 'Your character has lost a hand, as you agreed. Work that takes two hands is closed to you.',
-        eye: 'Your character has lost an eye, as you agreed. A bow or a spell does a fifth less damage.',
+        eye: 'Your character has lost an eye, as you agreed. A bow or a Destruction spell does a fifth less damage.',
         scar: 'Your character carries a scar, as you agreed. People who look at you are told: ' + text
       };
       return { staff: 'Written down.', them: told[part] };
@@ -66207,16 +66519,28 @@ module.exports = {
     var s = stateOf(actorId);
     if (!s.friends[pid]) { return false; }
     delete s.friends[pid];
-    for (var i = 0; i < s.journals.length; i++) {
-      var book = s.journals[i];
-      if (book.shared) { delete book.shared[pid]; }
-      for (var p = 0; p < book.pages.length; p++) {
-        if (book.pages[p].shared) { delete book.pages[p].shared[pid]; }
-      }
-    }
+    endShares(s, function (k) { return String(k) === String(pid); });
     write(actorId, s);
     knownPass();
     return true;
+  }
+
+  // Ends each share of this record's journals, of a whole journal or of one
+  // page, with a profile that gone(pid) answers true for; answers how many.
+  function endShares(s, gone) {
+    var n = 0;
+    for (var i = 0; i < s.journals.length; i++) {
+      var book = s.journals[i];
+      var flags = [book.shared];
+      for (var p = 0; p < (book.pages || []).length; p++) { flags.push(book.pages[p].shared); }
+      for (var f = 0; f < flags.length; f++) {
+        if (!flags[f] || typeof flags[f] !== 'object') { continue; }
+        for (var k in flags[f]) {
+          if (Object.prototype.hasOwnProperty.call(flags[f], k) && gone(k)) { delete flags[f][k]; n++; }
+        }
+      }
+    }
+    return n;
   }
 
   function isFriend(actorId, pid) {
@@ -67248,6 +67572,54 @@ module.exports = {
       updateOwner: journalScript(), updateNeighbor: ''
     });
   } catch (e) { /* already made by a previous load */ }
+
+  /*
+    A DELETED PERSON COMES OFF EVERYBODY'S LISTS (#7835). Friends, mutes,
+    hidden chat and hidden names are kept on each character's own record, by
+    the other person's profile id, and the friends list and the mutes keep
+    their name too (addFriend, toggleMute). A deletion takes the deleted
+    person's own characters away (the saves part, before the engine starts),
+    and that is all it took: every other character's record still held their
+    profile id and name, and a friend's P panel still showed it. So this block
+    asks for its part of the release (release-of-deleted-characters.ts) as it
+    loads, before the first tick reads a record: every character the world
+    holds is read, and each deleted profile comes off its friends, muted,
+    textOff and namesOff, and off every journal share with them, the same as
+    dropFriend does for one friend. The world's own forms are the characters
+    (0xff, the forms the server made), and all of them are loaded by the time
+    the gamemode is (the release block's #5036 note). A record whose write
+    does not take leaves the part waiting for the next start, where it runs
+    again and finds only what is left.
+  */
+  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff'];
+  function releaseDeleted(who) {
+    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, shares: 0 };
+    var forms = mp.getAllForms(0xff);
+    for (var i = 0; i < forms.length; i++) {
+      var id = forms[i];
+      if (!(profileOf(id) > 0)) { continue; }
+      var s = readNow(id);
+      if (!s) { continue; }
+      var took = 0;
+      for (var l = 0; l < SOCIAL_LISTS.length; l++) {
+        var list = s[SOCIAL_LISTS[l]];
+        for (var pid in list) {
+          if (Object.prototype.hasOwnProperty.call(list, pid) && who.profile(pid)) {
+            delete list[pid];
+            counts[SOCIAL_LISTS[l]]++;
+            took++;
+          }
+        }
+      }
+      var ended = endShares(s, who.profile);
+      counts.shares += ended;
+      if (!took && !ended) { continue; }
+      if (!write(id, s)) { return { saved: false }; }
+      counts.characters++;
+    }
+    return { saved: true, counts: counts };
+  }
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('social', releaseDeleted); }
 
   /*
     Every name a stranger's game is told is Stranger, from before anybody
@@ -73873,6 +74245,17 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    // A coach driver sits on his carriage's seat, where each game's AI
+    // package sits him, and is never walked (#6620; carriages.ts says how the
+    // seat was read). One with no seat stops here, in the runtime's report.
+    if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
+      const seats=options && typeof options.seats==='function' ? options.seats() : null;
+      const seat=seats && seats[rule.row[0]];
+      if(!seat || seat.world!==rule.row[2] || !Array.isArray(seat.pos) || seat.pos.length!==3 ||
+          !seat.pos.every(Number.isFinite) || !Array.isArray(seat.rot) || !seat.rot.every(Number.isFinite))
+        throw new Error('Coach driver '+rule.row[0]+' has no seat in carriages.ts');
+      policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
+    }
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     if(rule.patrol) patrolSlots.set(rule.patrol,id);
@@ -73948,217 +74331,6 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
 const NPC_POPULATION_DATA = table('NPC_POPULATION_DATA');
 // NPC POPULATION DATA END
 // NPC SERVER RUNTIME BEGIN
-// NVNM geometry follows xEdit's TES5 definitions: 12-byte vertices and
-// 16-byte triangles. Stay inside two adjacent walkable triangles and pass
-// through their shared edge midpoint; do not cross doors or external links.
-function npcLocalRoute(data, pos, preferredRoute) {
-  const b = Buffer.from(data);
-  if (b.length < 24 || b.readUInt32LE(0) !== 12 ||
-      !Array.isArray(pos) || pos.length !== 3 || !pos.every(Number.isFinite)) return null;
-  const nv = b.readUInt32LE(16);
-  const offset = 20 + nv * 12;
-  if (nv > 500000 || offset + 4 > b.length) return null;
-  const nt = b.readUInt32LE(offset);
-  if (nt > 500000 || offset + 4 + nt * 16 > b.length) return null;
-  const vertices = [];
-  for (let i = 0; i < nv; i++) {
-    const v = [0, 4, 8].map(j => b.readFloatLE(20 + i * 12 + j));
-    if (!v.every(Number.isFinite)) return null;
-    vertices.push(v);
-  }
-  const triangles = [];
-  for (let i = 0; i < nt; i++) {
-    const at = offset + 4 + i * 16;
-    const ids = [0, 2, 4].map(j => b.readUInt16LE(at + j));
-    if (ids.some(id => id >= nv)) return null;
-    const flags = b.readUInt16LE(at + 12);
-    if (flags & (7 | 8 | 32 | 512 | 1024)) continue;
-    const points = ids.map(id => vertices[id]);
-    const center = [0, 1, 2].map(j => points.reduce((sum, v) => sum + v[j], 0) / 3);
-    const neighbors = [6, 8, 10].map(j => b.readInt16LE(at + j));
-    triangles.push({ids, points, center, neighbors, index: i});
-  }
-  function height(t, p) {
-    const [a, b, c] = t.points;
-    const area = (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-    if (Math.abs(area) <= 1) return null;
-    const u = ((p[0]-a[0])*(c[1]-a[1])-(p[1]-a[1])*(c[0]-a[0]))/area;
-    const v = ((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))/area;
-    return a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
-  }
-  function contains(t, p, lift) {
-    const [a, b, c] = t.points;
-    const cross = (u,v) => (v[0]-u[0])*(p[1]-u[1])-(v[1]-u[1])*(p[0]-u[0]);
-    const signs = [cross(a,b),cross(b,c),cross(c,a)];
-    const z = height(t, p);
-    return z !== null && (signs.every(v=>v >= -0.01) || signs.every(v=>v <= 0.01)) &&
-      Math.abs(z+(lift || 0)-p[2]) < (lift === undefined ? 96 : 2);
-  }
-  function pairRoute(a, t, lift) {
-    const shared = a.ids.filter(id => t.ids.includes(id));
-    const distance = Math.hypot(...t.center.map((v,i)=>v-a.center[i]));
-    if (shared.length !== 2 || distance < 24 || distance > 240 ||
-        Math.abs(t.center[2]-a.center[2]) > 96) return null;
-    const edge = triangle => triangle.ids.findIndex((id,j)=>shared.includes(id) && shared.includes(triangle.ids[(j+1)%3]));
-    if (a.neighbors[edge(a)] !== t.index || t.neighbors[edge(t)] !== a.index) return null;
-    const middle = [0,1,2].map(j=>(vertices[shared[0]][j]+vertices[shared[1]][j])/2);
-    return [a.center,middle,t.center,middle].map(v=>[v[0],v[1],v[2]+lift]);
-  }
-  if (Array.isArray(preferredRoute) && preferredRoute.length === 4 &&
-      preferredRoute.every(p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite))) {
-    const centerMatches = (t,p)=>Math.hypot(t.center[0]-p[0],t.center[1]-p[1]) < 0.1;
-    const a = triangles.find(t=>centerMatches(t,preferredRoute[0]));
-    const t = triangles.find(t=>centerMatches(t,preferredRoute[2]));
-    if (a && t) {
-      const lift = preferredRoute[0][2]-a.center[2];
-      const candidate = pairRoute(a,t,lift);
-      if (Math.abs(lift)<96 && candidate && candidate.every((p,i)=>
-          Math.hypot(...p.map((v,j)=>v-preferredRoute[i][j])) < 0.1) &&
-          (contains(a,pos,lift) || contains(t,pos,lift))) return candidate;
-    }
-  }
-  const a = triangles.filter(t=>contains(t,pos)).sort((a,b)=>
-    Math.abs(height(a,pos)-pos[2])-Math.abs(height(b,pos)-pos[2]))[0];
-  if (!a) return null;
-  for (const t of triangles) {
-    const candidate = pairRoute(a,t,pos[2]-height(a,pos));
-    if (candidate) return candidate;
-  }
-  return null;
-}
-function startNpcServerRuntime(api, timers, now, report) {
-  const property = 'thornswoodNpcRoutine';
-  api.makeProperty(property, {isVisibleByOwner: false, isVisibleByNeighbors: false,
-    updateOwner: '', updateNeighbor: ''});
-  let stopped = false, handle = null, cursor = 0, loaded = 0, total = 0;
-  let actor = 0, route = null, mesh = 0, meshData = null, expectedPos = null, target = 0, dwellUntil = 0;
-  let lastTick = now(), lastReport = now(), moved = 0, cycles = 0;
-  function schedule(fn, delay) {
-    if (!stopped) handle = timers.setTimeout(fn, delay);
-  }
-  function stop() {
-    stopped = true;
-    if (handle !== null) timers.clearTimeout(handle);
-  }
-  function fault(error) {
-    stop();
-    if (actor) {
-      try { api.setNpcServerControlled(actor, false); } catch (e) { }
-    }
-    report('NPC server routine stopped: ' + error);
-  }
-  function save() {
-    // The mesh by its plugin, never the raw id (#6245).
-    api.set(actor, property, {version: 1, mesh: api.getDescFromId(mesh), route, target, dwellUntil});
-  }
-  function onSegment(pos, a, b) {
-    const delta = b.map((v,i)=>v-a[i]);
-    const squared = delta.reduce((sum,v)=>sum+v*v,0);
-    const fraction = squared ? Math.max(0,Math.min(1,pos.reduce((sum,v,i)=>sum+(v-a[i])*delta[i],0)/squared)) : 0;
-    return Math.hypot(...pos.map((v,i)=>v-a[i]-fraction*delta[i])) < 2;
-  }
-  function prepare() {
-    actor = api.getIdFromDesc('1a66e:Skyrim.esm');
-    const loc = api.get(actor, 'locationalData');
-    if (loc.cellOrWorldDesc !== '1605e:Skyrim.esm') {
-      throw new Error('Hulda is outside the declared inn routine');
-    }
-    const meshes = api.getNavmeshRecords(api.getIdFromDesc(loc.cellOrWorldDesc));
-    const saved = api.get(actor, property);
-    for (const id of meshes) {
-      const record = api.lookupEspmRecordById(id).record;
-      const field = record.fields.find(f => f.type === 'NVNM');
-      const savedHere = !!saved && typeof saved.mesh === 'string' && saved.mesh === api.getDescFromId(id);
-      const candidate = field && npcLocalRoute(field.data, loc.pos,
-        savedHere ? saved.route : null);
-      if (!candidate) continue;
-      mesh = id;
-      meshData = field.data;
-      route = candidate;
-      let recovered = false;
-      if (savedHere && saved.version === 1 &&
-          Array.isArray(saved.route) && saved.route.length === 4 &&
-          saved.route.every(p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite)) &&
-          Number.isInteger(saved.target) && saved.target >= 0 && saved.target < 4 &&
-          Number.isFinite(saved.dwellUntil)) {
-        // Only recover the old route if its segments are the same walkable
-        // geometry. A changed winning mesh requires rebuilding the route.
-        const same = saved.route.every((p,i)=>Math.hypot(...p.map((v,j)=>v-candidate[i][j])) < 0.1);
-        if (same && onSegment(loc.pos,route[(saved.target+3)%4],route[saved.target])) {
-          target = saved.target; dwellUntil = saved.dwellUntil;
-          recovered = true;
-        }
-      }
-      if (!recovered) {
-        route = npcLocalRoute(field.data,loc.pos);
-        if (!route) continue;
-        target = 0; dwellUntil = 0;
-      }
-      api.setNpcServerControlled(actor, true);
-      expectedPos = loc.pos.slice();
-      save();
-      lastTick = now();
-      report('NPC server routine ready for Hulda on mesh ' + mesh.toString(16));
-      schedule(tick, 200);
-      return;
-    }
-    throw new Error('No adjacent walkable inn triangles for Hulda');
-  }
-  function preload() {
-    try {
-      const batch = api.loadNpcBatch(cursor, 8);
-      if (!Number.isInteger(batch.nextCursor) || !Number.isInteger(batch.total) ||
-          batch.nextCursor <= cursor || batch.nextCursor > batch.total) {
-        if (batch.nextCursor === cursor && cursor === batch.total) {
-          total = batch.total;
-        } else throw new Error('NPC loading cursor did not advance');
-      }
-      cursor = batch.nextCursor; total = batch.total; loaded += batch.actorIds.length;
-      if (cursor < total) { schedule(preload, 10); return; }
-      report('NPC server loading complete: ' + loaded + ' loaded from ' + total + ' candidates');
-      prepare();
-    } catch (e) { fault(e); }
-  }
-  function tick() {
-    try {
-      const at = now(), elapsed = Math.max(0, Math.min(200, at-lastTick));
-      lastTick = at;
-      if (!api.get(actor, 'isDead') && !api.get(actor, 'isDisabled')) {
-        const loc = api.get(actor, 'locationalData');
-        if (loc.cellOrWorldDesc !== '1605e:Skyrim.esm') throw new Error('Routine cell changed');
-        if (Math.hypot(...loc.pos.map((v,i)=>v-expectedPos[i])) >= 2) {
-          const replacement = npcLocalRoute(meshData,loc.pos);
-          if (!replacement) throw new Error('NPC moved outside walkable local navigation');
-          route = replacement; target = 0; dwellUntil = 0; save();
-        }
-        const delta = route[target].map((v,i)=>v-loc.pos[i]);
-        const distance = Math.hypot(...delta);
-        if (distance > 4096) throw new Error('NPC moved outside the local route');
-        const step = Math.min(distance, 60*elapsed/1000);
-        const walking = at >= dwellUntil && distance > 0.5;
-        const pos = walking ? loc.pos.map((v,i)=>v+delta[i]*step/distance) : loc.pos;
-        const rot = walking ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : loc.rot;
-        api.updateNpcMovement(actor, pos, rot, walking ? 60 : 0);
-        expectedPos = pos.slice();
-        if (walking) moved++;
-        if (at >= dwellUntil && (distance <= 0.5 || step >= distance)) {
-          if (target % 2 === 0) dwellUntil = at + 10000;
-          target = (target+1)%route.length;
-          if (target === 0) cycles++;
-          save();
-        }
-      }
-      if (at-lastReport >= 60000) {
-        report('NPC server routine: moved ' + moved + ' steps, ' + cycles + ' cycles; ' +
-          'activity continues with zero connections');
-        moved = 0; cycles = 0; lastReport = at;
-      }
-      schedule(tick, 200);
-    } catch (e) { fault(e); }
-  }
-  schedule(preload, 0);
-  return {stop};
-}
 // Shared navigation keeps a spatial index and verifies each reciprocal edge.
 // External links are resolved through the winning record's master mapping.
 // Each NAVM is kept as its NVNM vertex and triangle bytes. A triangle becomes
@@ -74537,14 +74709,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   const carry = options && options.carry || null;
   const kept = carry || {actors:new Map(), preparing:[], owned:new Set(), unavailable:new Set(),
     reactions:new Map(), knownFactions:new Set(), npcTiles:new Map(), enrolled:new Set(), excluded:new Set(),
-    policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0};
+    policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0, seated:new Set()};
   const handles = new Set(), {actors, preparing, owned, unavailable, reactions, knownFactions} = kept;
   const navigation = createNpcNavigation({
     getNavmeshRecords:(...args)=>nativeCall('getNavmeshRecords',...args),
     lookupEspmRecordById:(...args)=>nativeCall('lookupEspmRecordById',...args)
   }, now, report, bank => {preparing.push(...bank.waiting);bank.waiting=[];}, carry && carry.navigation);
   const {banks, ensureBank, locate, search} = navigation;
-  const {npcTiles, enrolled, excluded, policies} = kept;
+  // seated: held on a seat and never walked (#6620).
+  const {npcTiles, enrolled, excluded, policies, seated} = kept;
   // Placed off walkable ground, waiting to be set down on it (#2067): out of
   // everybody's sight, or for an ambush once somebody comes near.
   const {held} = kept, AMBUSH_RANGE = 1024, AMBUSH_STEP = 256;
@@ -74825,6 +74998,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           nativeCall('setNpcServerControlled',id,true);
           if(population && population.afterOwnership) population.afterOwnership(id,()=>!stopped);
           owned.add(id);
+        }
+        // A seated NPC (#6620, a coach driver on his carriage) is held
+        // where his seat puts him and never walks: each game's AI package
+        // sits him there, and a walker's place would carry him off it in
+        // his seat's pose.
+        const seat=policies.get(id) && policies.get(id).seat;
+        if(seat) {
+          nativeCall('updateNpcMovement',id,seat.pos.slice(),seat.rot.slice(),0);
+          seated.add(id);
+          continue;
         }
         const saved=nativeCall('get',id,property);
         swimming(state,policies.get(id));
@@ -75205,7 +75388,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(actors.get(id)===a) queue(a,now()+(a.mode==='ambient' ? UNSEEN_EVERY : BUSY_EVERY));
     }
     if(now()-lastReport>=60000) {
-      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+(held.size+searching.length)+' waiting off walkable ground; '+
+      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
         moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+navigation.pending()+' mesh jobs pending; '+
         'background work continues without connections');
       const merchantStatus=population && population.merchantStats && population.merchantStats();
@@ -75273,7 +75456,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   */
   function forget(id) {
     idle(id);
-    policies.delete(id);owned.delete(id);unavailable.delete(id);enrolled.delete(id);excluded.delete(id);
+    policies.delete(id);owned.delete(id);unavailable.delete(id);enrolled.delete(id);excluded.delete(id);seated.delete(id);
     failed=unavailable.size;
   }
   // Takes an actor out of everything that would step it, set it down or
@@ -75303,7 +75486,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(stopped) return null;
     stop();
     return {key:options && options.key,actors,preparing,owned,unavailable,reactions,knownFactions,npcTiles,
-      enrolled,excluded,policies,held,due,cursor,total,loaded,
+      enrolled,excluded,policies,held,due,cursor,total,loaded,seated,
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
@@ -79308,6 +79491,8 @@ try {
       run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
+      // #6620: each coach driver's seat on his carriage, from the carriages block.
+      seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
       key,carry:carried ? populationCarry : null});
     current();

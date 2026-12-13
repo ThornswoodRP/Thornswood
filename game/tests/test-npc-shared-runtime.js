@@ -295,6 +295,22 @@ test('All eligible loaded identities move unattended, with no cast changes', () 
   assert.equal(f.controlled.size, f.ids.length);
   f.stop();
 });
+// #6620: a coach driver's game sits him on his carriage's seat, so the server
+// holds him where the seat puts him and never walks him off it.
+test('A seated NPC is put on its seat once and never walked', () => {
+  const seat = {pos:[200,200,132.35], rot:[0,0,188.1]};
+  const f = fixture({ids:[1,2], free:new Set([1]), population:id =>
+    Object.assign({home:[10,10,0], cell:60, leash:512, swims:false, ambush:false}, id === 1 ? {seat} : {})});
+  f.advance(61000);
+  const seated = f.moves.filter(m => m.id === 1);
+  assert.equal(seated.length, 1, 'one move, onto the seat');
+  assert.deepEqual(seated[0].pos, seat.pos);
+  assert.equal(seated[0].speed, 0);
+  assert.deepEqual(plain(f.states.get(1).rot), seat.rot);
+  assert.ok(f.moved.has(2), 'the one without a seat still walks');
+  assert.ok(f.logs.some(line => /Shared NPC activity: .* 1 seated,/.test(line)), 'the minute line counts it');
+  f.stop();
+});
 test('A single isolated triangle supports safe background activity', () => {
   const f = fixture({count:2, meshes:new Map([[60, isolated()]])});
   f.advance(15000); assert.equal(f.moved.size, 2); f.stop();

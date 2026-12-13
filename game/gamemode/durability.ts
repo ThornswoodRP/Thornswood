@@ -1286,6 +1286,14 @@
     try { g.__thornswoodDurability.loading(actorId); } catch (e) {
       log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
     }
+    // And the sky the owner's game loads with: today's roll for where the
+    // character stands, not the one stored when they logged out (#6487).
+    try {
+      var season = g.__thornswoodSeason;
+      if (season && typeof season.loading === 'function') { season.loading(actorId); }
+    } catch (e2) {
+      log('season: could not write the sky of', Number(actorId).toString(16), 'at login:', e2);
+    }
   };
 })();
 // ==== end thornswood durability ====

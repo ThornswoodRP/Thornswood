@@ -366,10 +366,22 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get) {
     return (Done 'red' ("engine.yml run $($n.id) ($($n.html_url)) for $($head.Substring(0, 12)) ended $($n.conclusion). It is not started again: fix what it says, then start it by hand for this commit"))
 }
 
+# How a fork pull request names a Thornswood issue: "Thornswood #N" as the
+# fork's pull request template writes it, GitHub's own cross-repository
+# reference "ThornswoodRP/Thornswood#N" (any owner, so the name from before
+# the move to the organization counts too), or the issue's address. A bare
+# "#N" in the fork is the fork's own number and names nothing here. Until
+# #8317 only the first form was read, so 66 of 197 fork pull requests merged
+# by 7 Dec 2026 named their issue in the second form and their pins said
+# nothing of it: #6621 and #6796 stayed open on Main with their fix shipped.
+$EnginePinIssueName = '(?i)(?<![\w.-])(?:[\w.-]+/)?Thornswood\s*#(\d+)\b|github\.com/[\w.-]+/Thornswood/issues/(\d+)\b'
+$EnginePinBlockName = '(?:[\w.-]+/)?Thornswood\s*#(\d+)'
+
 # The fork pull requests between the commit main pins ($Old) and the new pin
-# ($New), the Thornswood issues they name ("Thornswood #N"), and the Test
+# ($New), the Thornswood issues they name ($EnginePinIssueName), and the Test
 # task and known-issue blocks in their bodies ("Test task for Thornswood #N:"
-# and "Known issue for Thornswood #N:", ending at the next block of either
+# and "Known issue for Thornswood #N:", or with ThornswoodRP/Thornswood#N,
+# ending at the next block of either
 # kind or where done-on-merge.yml ends one), turned into the
 # shape done-on-merge.yml reads in a pull request here. And the release note
 # the pin carries (plan part 8): each fork pull request has its own
@@ -403,14 +415,14 @@ function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
         if ([Thornswood.ReleaseNotes.PrNote]::Read([string]$p.body).Found) { $noted.Add([string]$p.body) }
         else { $noNote.Add([int]$p.number) }
         $text = (([string]$p.title) + "`n" + ([string]$p.body)) -replace "`r`n", "`n"
-        $named = @([regex]::Matches($text, '(?i)\bThornswood\s+#(\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
+        $named = @([regex]::Matches($text, $EnginePinIssueName) | ForEach-Object { [int]$(if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value }) })
         foreach ($i in $named) { [void]$issues.Add($i) }
         $lines.Add(('- fork #{0}: {1}' -f $p.number, ([string]$p.title).Trim()))
         $cur = $null
         $destination = $null
         foreach ($l in @(([string]$p.body -replace "`r`n", "`n") -split "`n")) {
-            $t = [regex]::Match($l, '^\s*Test task for Thornswood #(\d+)\s*:\s*(.+?)\s*$')
-            $k = [regex]::Match($l, '^\s*Known issue for Thornswood #(\d+)\s*:\s*(.+?)\s*$')
+            $t = [regex]::Match($l, ('^\s*Test task for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
+            $k = [regex]::Match($l, ('^\s*Known issue for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
             if ($t.Success -or $k.Success) {
                 if ($cur) { $destination.Add(($cur -join "`n").TrimEnd()) }
                 $cur = New-Object System.Collections.Generic.List[string]

@@ -447,6 +447,7 @@ const WATERS = JSON.parse(require('../../tests/gamemode-tables.js').lineOf(gm, '
 
 // FIRE_SPOTS: the fires the server measures from (#4940), by default one
 // flame in cell:X.esm at 0, 0, 0.
+const OPEN = 'open:X.esm';
 function needsRig(states, spots) {
   const FIRE_SPOTS = { reach: 300, inside: 90, items: spots || { 'cell:X.esm': [[0, 0, 0, 1, 0]] } };
   const store = {}, cells = {}, pos = {}, worn = {};
@@ -473,11 +474,14 @@ function needsRig(states, spots) {
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS',
+    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'WORLDSPACES',
     needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; }, function () { }, function () { },
-    Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS);
+    Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS,
+    // The load order's worldspaces (#7805): cell:X.esm, where the fires
+    // are, is a room, and OPEN is the open air.
+    new Set([OPEN]));
   api.at = function (id, cell, xyz) { cells[id] = cell; pos[id] = xyz; if (!store[id]) { store[id] = {}; } };
   api.wear = function (id, entries) {
     worn[id] = entries.map(function (e) { return Object.assign({ baseId: idOf(e.desc), worn: true }, e.name ? { name: e.name } : {}, e.ench ? { enchantmentId: 7 } : {}); });
@@ -541,7 +545,8 @@ if (needsSrc && P) {
     const cloth = Object.keys(WARMTH.items).filter(function (d) { return WARMTH.items[d].m === 'cloth'; });
     const N = needsRig({ [A]: weaver });
     yes('the weaver ignores 4 degrees', N.NEEDS.wear.woven.degrees === 4);
-    N.at(A, 'cell:X.esm', [0, 0, 0]);
+    // Out of doors, which the server takes from the cell (#7805).
+    N.at(A, OPEN, [0, 0, 0]);
     // Night with no roof is 6 colder, before anything is worn.
     N.place(A, 'outdoors', '-', '1', '0', '0', '-');
     N.wear(A, [{ desc: cloth[0] }]);
@@ -560,12 +565,16 @@ if (needsSrc && P) {
     yes('a garment woven for armour keeps no weather off: 6 colder', N.view(A).exposure === -6);
     N.wear(A, [{ desc: cloth[0], name: 'Master-Lined Shirt' }, { desc: cloth[1], name: 'Master-Woven Hat' }]);
     yes('one of each worn: the warm one still counts, 2 colder', N.view(A).exposure === -2);
+    // Up a mountain, where the server has them (#7805).
+    N.at(A, OPEN, [0, 0, 20000]);
     N.place(A, 'outdoors', '-', '1', '0', '20000', '-');
     N.wear(A, [{ desc: cloth[0], name: 'Master-Woven Shirt' }]);
     yes('at night up a mountain, 20 colder becomes 16', N.view(A).exposure === -16);
     const sunny = Object.keys(WEATHER.items).filter(function (d) { return WEATHER.items[d].k === 1 && WEATHER.items[d].w <= WEATHER.mid; })[0];
+    N.at(A, OPEN, [0, 0, 0]);
     N.place(A, 'outdoors', N.idOf(sunny).toString(16), '0', '0', '0', '-');
     yes('a clear day is still 4 warmer, not 8', N.view(A).exposure === 4);
+    N.at(A, 'cell:X.esm', [0, 0, 0]);
     N.place(A, 'indoors', '-', '1', '1', '0', '-');
     yes('under a roof there is nothing to ignore', N.view(A).exposure === 0);
   });

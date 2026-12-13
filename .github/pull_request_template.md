@@ -42,7 +42,10 @@ Whose work: mine
 says Refs #N and carries its test task, which moves the issue to Merged on merge.
 That issue stays open until a main Ship puts the fix on the main server, and that
 Ship closes it with this test task; never close it at the merge, or testers are
-sent to look for a fix main lacks. Main if any playtester can check it with the
+sent to look for a fix main lacks. Every open issue named with Refs says which
+it is: its test task, or one of these two lines:
+No test task for #N: nobody would notice this fix.
+More to come on #N: <what is left after this pull request> Main if any playtester can check it with the
 normal game (even if a dev command would be quicker); plain words, no numbers,
 links, code or "dev":
 Test task for #N: <title, at most 45 characters>

@@ -81,7 +81,6 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodNpcHome` | npc-population-policy.ts | descriptor (the cell), since #6245 | state |
 | `thornswoodNpcCommanded` | npc-population-policy.ts | no form id | state |
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
-| `thornswoodNpcRoutine` | npc-server-runtime.ts | descriptor (the navmesh), since #6245 | state |
 | `thornswoodNpcActivity` | npc-server-runtime.ts | no form id, since #6245 | state |
 | `thornswoodDoor` | property.ts | descriptors (the door, the ground's cell) | state |
 | `thornswoodBench` | property.ts | descriptors (the bench keyword and the bench), since #6245 | state |

@@ -2,9 +2,10 @@
 //
 // #4607. Health that would reach zero leaves a person down, not dead: they
 // can talk, not fight or cast. A bandage from somebody else, a healing spell
-// landing on them or a healing potion stands them back up at a quarter of
-// their health; nobody does in 1 minute (3 until #7705) and they wake at the
-// temple with the wounds they had (docs/systems/injury.md, "Down").
+// landing on them or a healing potion, bought or brewed at a lab (#6407),
+// stands them back up at a quarter of their health; nobody does in 1 minute
+// (3 until #7705) and they wake at the temple with the wounds they had
+// (docs/systems/injury.md, "Down").
 // test-7705-down-way-out.js has the hand up, Give up, the held controls and
 // staff /heal.
 //
@@ -262,6 +263,26 @@ if (HURT_SRC && DYING_SRC) {
     yes('S4 a healing potion stands them up at a quarter', line === 'You are back on your feet, still hurt.' &&
       !r.rec(ME).down && r.actors[ME].health === 0.25);
     yes('S4 a healing potion when nobody is down says nothing here', r.H.swallowed(ME, POTION) === '');
+  }
+  {
+    // #6407. A bottle brewed at a lab has no record: the alchemy gate names
+    // its runtime id and the magic effects the ingredients gave it.
+    const r = rig();
+    const BREW = 0xff000200, OTHER = 0xff000201;
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.hitToNothing(ME, 0);
+    r.H.brewed(ME, OTHER, [0x3eb16]);
+    yes('S6 a brewed bottle without restore health does not stand them up',
+      r.H.swallowed(ME, OTHER) === '' && !!r.rec(ME).down);
+    r.H.brewed(ME, BREW, [RESTORE]);
+    const line = r.H.swallowed(ME, BREW);
+    yes('S6 a healing potion brewed at a lab stands them up at a quarter',
+      line === 'You are back on your feet, still hurt.' && !r.rec(ME).down && r.actors[ME].health === 0.25 &&
+      r.downProp(ME).down === false);
+    r.hitToNothing(ME, 0);
+    r.H.brewed(ME, BREW, [0x3eb16]);
+    yes('S6 the same runtime id brewed again as something else no longer heals',
+      r.H.swallowed(ME, BREW) === '' && !!r.rec(ME).down);
   }
   {
     const r = rig();
