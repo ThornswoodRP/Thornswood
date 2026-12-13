@@ -9983,6 +9983,13 @@ const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form
 const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
 // Harmugstahl's four gate levers, in the order its puzzle script names them (#8609).
 const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf(form + ':Skyrim.esm'));
+// The pull chain and the pull bar that work the two pillar puzzles whose
+// lever is no furniture (#8491): Kolbjorn Barrow's first puzzle and the one
+// out on the tundra (POITundra14), measured over the masters on 7 Dec 2026
+// (issues/8106.md in Ops). Their bases stand on chains and bars that are no
+// puzzle's all over Skyrim, so these two references wait for the server, not
+// their bases. The puzzles block checks each one is a puzzle lever at load.
+const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
 (function serverFirstBases() {
   const ids = [];
@@ -10000,7 +10007,7 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS).filter(Boolean) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS, PILLAR_PUZZLE_PULLS).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -37563,9 +37570,12 @@ module.exports = {
   ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
   levers are furniture, which the front plugin never presses again, and the
   pull chain and pull bar two other puzzles use stand all over Skyrim on
-  chains that are no puzzle's. So on those two (Kolbjorn Barrow and one out
-  on the tundra) the game's own script still runs on the presser's machine
-  as well as here: #8491.
+  chains that are no puzzle's. Those two (Kolbjorn Barrow's first puzzle and
+  one out on the tundra) wait for the server by their placed references
+  instead (PILLAR_PUZZLE_PULLS, #8491): until then the game's own script ran
+  on the presser's machine as well as here, and fired the room's traps on
+  that one screen whenever its own copy of the pillars was wrong. The server
+  plays the pull itself, so everybody sees the chain or the bar move.
 
   WHAT IS KEPT. The positions and what is open are held here, for the life of
   the server, the way the engine keeps a last animation (MpObjectReference
@@ -37744,7 +37754,10 @@ module.exports = {
     for (var l = 0; l < links.length; l++) {
       if (links[l].length >= 8 && u32(links[l], 0) === 0) { link = globalOf(res, u32(links[l], 4)); }
     }
-    return { kind: kind, script: script, props: props, link: link, base: base };
+    // A pull chain or pull bar (NorPullBar01SCRIPT on it or its base) shows a
+    // pull with its own "Pull", which the game's script would have played.
+    var pullBar = Object.prototype.hasOwnProperty.call(all, 'norpullbar01script');
+    return { kind: kind, script: script, props: props, link: link, base: base, pullBar: pullBar };
   }
 
   // ------------------------------------------------------------------ state
@@ -38484,6 +38497,7 @@ module.exports = {
   }
 
   function pull(leverId, piece) {
+    if (piece.pullBar) { play(leverId, 'Pull'); }
     if (opened[leverId]) { return 'The gate is already open.'; }
     if (piece.script === 'defaultpillarpuzzlelevernofurn') {
       var wasPulled = !!leverPulled[leverId];
@@ -38601,6 +38615,16 @@ module.exports = {
     if (line) { say(actorId, line); }
     return true;
   }
+
+  // Each pull chain and pull bar the server answers by its reference is a
+  // puzzle lever this block runs (#8491). One that is not would wait for the
+  // server and be answered by nothing, so the log names it.
+  PILLAR_PUZZLE_PULLS.forEach(function (pullId) {
+    var piece = pieceOf(pullId);
+    if (!piece || piece.kind !== 'lever' || !piece.pullBar) {
+      plog('pull', hex(pullId), 'waits for the server but is no puzzle pull chain or pull bar here');
+    }
+  });
 
   g.__thornswoodPuzzles = {
     pressed: pressed, pieceOf: pieceOf, pillars: pillars, positionOf: positionOf, at: at, opened: opened,
