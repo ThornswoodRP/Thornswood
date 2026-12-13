@@ -4,12 +4,15 @@
 const fs = require('fs'), path = require('path');
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
+// They stand in a room (the Bannered Mare's cell), where the server takes
+// their indoors from since #7805.
+const HALL = '1605e:Skyrim.esm';
 // Each of the five stands in a flame's coals, which is what the server needs
 // to see before it takes their /burn 1 (#4722).
 const w = standIn.world({ name: '6479-fire-warmth', settings: { thornswoodServer: 'main' },
-  tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '3c:Skyrim.esm': [0, 1, 2, 3, 4].map(i => [i * 1000, 0, 0, 1, 0]) } } } });
+  tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { [HALL]: [0, 1, 2, 3, 4].map(i => [i * 1000, 0, 0, 1, 0]) } } } });
 const actors = Array.from({ length: 5 }, (_, i) => w.person(0xff006490 + i, {
-  profileId: 1000 + i, name: 'Brenna ' + i, cell: '3c:Skyrim.esm', pos: [i * 1000, 0, 0]
+  profileId: 1000 + i, name: 'Brenna ' + i, cell: HALL, pos: [i * 1000, 0, 0]
 }));
 const approach = (temp, target, ms) => target + (temp - target) * Math.pow(0.5, ms / (target > temp ? 30000 : 90000));
 const close = (actual, expected) => Math.abs(actual - expected) < 0.00001;
@@ -36,9 +39,9 @@ if (w.loaded()) {
   const home = actor => [actors.indexOf(actor) * 1000, 0, 0];
   // Out of the fire's reach, and the server's own measure of it, which runs
   // every second (#6479) and is called here because the clock is stalled.
-  const stepOut = actor => { w.moveTo(actor, '3c:Skyrim.esm', [actors.indexOf(actor) * 1000, 5000, 0]); N.fireTick(); };
+  const stepOut = actor => { w.moveTo(actor, HALL, [actors.indexOf(actor) * 1000, 5000, 0]); N.fireTick(); };
   function reset(actor, temp = 20, fire = -1) {
-    w.moveTo(actor, '3c:Skyrim.esm', home(actor));
+    w.moveTo(actor, HALL, home(actor));
     N.clearBurning(actor);
     // Undressed the way the game undresses somebody: the record, then the
     // engine's equipment event, which settles in what was worn before.
@@ -220,7 +223,7 @@ if (w.loaded()) {
   yes('with no fire around, it carries no fires and no fire curve',
     Array.isArray(rec.tempFires) && rec.tempFires.length === 0 && rec.tempNear.length === 0);
   // 150 units from the fire, with no /place line: the server's own measure.
-  w.moveTo(e, '3c:Skyrim.esm', [4000 + 150, 0, 0]);
+  w.moveTo(e, HALL, [4000 + 150, 0, 0]);
   w.run(1100);
   rec = raw(e);
   yes('the server measures a fire 150 away within a second, with no word from the client (' + rec.fire + ')',
@@ -239,10 +242,10 @@ if (w.loaded()) {
     Math.abs(rec.tempNear[12] - ROOM) < 0.01);
   yes('each step is what the server itself would aim for at that distance',
     rec.tempNear.every((v, i) => i === 0 || v <= rec.tempNear[i - 1]));
-  w.moveTo(e, '3c:Skyrim.esm', [4000 + 160, 0, 0]);
+  w.moveTo(e, HALL, [4000 + 160, 0, 0]);
   w.run(1100);
   yes('a step of 10 units is not a new record', Math.abs(raw(e).fire - 150) < 0.001);
-  w.moveTo(e, '3c:Skyrim.esm', [4000 + 400, 0, 0]);
+  w.moveTo(e, HALL, [4000 + 400, 0, 0]);
   w.run(1100);
   rec = raw(e);
   yes('and out of its reach the warmth goes within a second', rec.fire === -1 && close(rec.tempTo, ROOM));
@@ -250,7 +253,7 @@ if (w.loaded()) {
   // reach: no distance changed, and the fires on the record still follow.
   stepOut(e);
   yes('a square with no fire around carries none', raw(e).tempFires.length === 0);
-  w.moveTo(e, '3c:Skyrim.esm', [4000 + 700, 0, 0]);
+  w.moveTo(e, HALL, [4000 + 700, 0, 0]);
   w.run(1100);
   rec = raw(e);
   yes('walking into a square with a fire around writes its fires within a second, out of reach as it is (' +
