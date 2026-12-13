@@ -61,7 +61,11 @@ yes('1 one GitHub has not worked out yet goes on (the queue holds it to main any
 yes('1 one aimed at another branch stays off', !on(pr(12, { baseRefName: 'claude/stack' })));
 
 // ---- 2. a drop
-for (const r of ['CI_FAILURE', 'MERGE_CONFLICT', 'INVALID_MERGE_COMMIT', 'GIT_TREE_INVALID', 'MANUAL', 'UNKNOWN_REMOVAL_REASON', '']) {
+// The webhook's "dequeued" reasons are upper case (CI_TIMEOUT); the
+// timeline's RemovedFromMergeQueueEvent, which the sweep reads, spells them
+// in lower case with underscores (failed_checks, checks_timed_out: the
+// sweep's own log on 6 Dec 2026, #8202). Both spellings are held.
+for (const r of ['CI_FAILURE', 'MERGE_CONFLICT', 'INVALID_MERGE_COMMIT', 'GIT_TREE_INVALID', 'MANUAL', 'UNKNOWN_REMOVAL_REASON', '', 'failed_checks', 'merge_conflict']) {
   yes('2 let go at this commit for ' + (r || 'no reason given') + ': its owner\'s, it stays off', !on(dropped(20, r)));
 }
 yes('  and says a push with the fix puts it back', /a push with the fix puts it back/.test(A.judge(dropped(20, 'CI_FAILURE'), 'main')[1]));
@@ -69,7 +73,7 @@ yes('2 let go for a failed check, then pushed again: back on', on(pushedAfter(21
 yes('2 the query asks for the newest of its drops, commits and force pushes, not the drop\'s own commit (#5470)',
   /timelineItems\(last: 1, itemTypes: \[REMOVED_FROM_MERGE_QUEUE_EVENT, PULL_REQUEST_COMMIT, HEAD_REF_FORCE_PUSHED_EVENT\]\)/.test(A.QUERY) &&
   /__typename/.test(A.QUERY) && !/beforeCommit/.test(A.QUERY));
-for (const r of ['QUEUE_CLEARED', 'ROLL_BACK', 'CI_TIMEOUT', 'BRANCH_PROTECTIONS', 'UNREACHABLE']) {
+for (const r of ['QUEUE_CLEARED', 'ROLL_BACK', 'CI_TIMEOUT', 'BRANCH_PROTECTIONS', 'UNREACHABLE', 'checks_timed_out', 'queue_cleared']) {
   yes('2 let go for ' + r + ', not its own doing: back on now', on(dropped(22, r)));
 }
 
@@ -137,6 +141,13 @@ yes('5 a Claude session\'s, authored as Patrick, that changes a workflow, the ga
   !on5(claude(['.github/workflows/build-pr.yml'])) && !on5(claude(['scripts/vps/gate/verbs.json'])) && !on5(claude(['scripts/ops/Reset-Npcs.ps1'])) && !on5(claude(['scripts/vps/box-keys/x.json'])));
 yes('  and says it merges on Patrick\'s Main card, which Bramble opens', /a Claude session's branch that changes what runs on the live box \(\.github\/workflows\/build-pr\.yml\); it merges on Patrick's Main card, which Bramble opens/.test(judge5(claude(['.github/workflows/build-pr.yml']))[1]));
 yes('  a Claude session\'s that changes nothing the box runs goes on', on5(claude(['game/gamemode/a.ts', 'tests/test-auto-merge.js'])));
+// 7 Dec 2026 (Patrick's A on q-8078-codex-box-prs): Codex's #8078
+// (codex/7468-windhelm-throne-camera) changed Build-LastPlugin.py and was
+// taken as Patrick's own; ChatGPT's Codex lane opens with his sign-in too.
+const codex = (paths) => pr(40, { headRefName: 'codex/7468-windhelm-throne-camera', paths });
+yes('5 a Codex session\'s, authored as Patrick, that changes a verb\'s file stays off and says it is Codex\'s',
+  !on5(codex(['scripts/ops/Reset-Npcs.ps1'])) && /^a Codex session's branch that changes what runs on the live box \(scripts\/ops\/Reset-Npcs\.ps1\); it merges on Patrick's Main card, which Bramble opens$/.test(judge5(codex(['scripts/ops/Reset-Npcs.ps1']))[1]));
+yes('  a Codex session\'s that changes nothing the box runs goes on', on5(codex(['game/gamemode/a.ts'])));
 yes('  a branch whose name only starts like claude counts as Patrick\'s', on5(pr(39, { headRefName: 'claudette/x', paths: ['.github/workflows/build-pr.yml'] })));
 yes('5 one changing only what the box does not run goes on, whoever\'s it is', on5(pr(33, Object.assign({}, worker, { paths: ['scripts/ops/Auto-Merge.js', 'tests/test-auto-merge.js'] }))));
 const bot = (more) => pr(34, Object.assign({ author: { login: 'thornswood-workers' }, headRefName: 'magpie/5327-dependabot-rebase', headRefOid: 'h34' }, more || {}));

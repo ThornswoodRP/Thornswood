@@ -332,8 +332,11 @@ jobs:
   # build and linking this run, and once the wait is over it says how it
   # ended and is closed (scripts/release/Promote-Waits.ps1). The run says it
   # itself, so nobody has to notice it waiting: build-1.3.178 waited over an
-  # hour on 6 Dec before anybody put it on Patrick's report page. The Desk
-  # follows that one issue and puts each wait on the page.
+  # hour on 6 Dec before anybody put it on Patrick's report page. Each comment
+  # also goes on the standing draft pull request with that label, which never
+  # merges: a Claude session is woken by a pull request's events and not an
+  # issue's (7 Dec), so the Desk follows that pull request and puts each wait
+  # on the page.
   waits:
     name: Say on the board that it waits for Patrick
     needs: check
@@ -342,6 +345,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: write
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -369,6 +373,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      pull-requests: write
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

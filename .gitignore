@@ -180,6 +180,7 @@ bot/data/
 /game/data/ingredients.json
 /game/data/spells.json
 /game/data/fires.json
+/game/data/tents.json
 /game/data/warmth.json
 /game/data/waters.json
 /game/plugins/thornswood-table-placed-waters.js

@@ -140,6 +140,7 @@ const mp = {
     if (key === 'profileId') { return r.pid; }
     if (key === 'appearance') { return { name: r.name }; }
     if (key === 'worldOrCellDesc') { return r.cell; }
+    if (key === 'locationalData') { return { cellOrWorldDesc: r.cell, pos: r.pos, rot: r.angle }; }
     if (key === 'pos') { return r.pos; }
     if (key === 'angle') { return r.angle; }
     if (key === 'inventory') { return { entries: [] }; }
