@@ -297,12 +297,13 @@ if (block && busyFn) {
       const el = { innerText: text, focused: false, focus: function () { this.focused = true; } };
       const doc = {
         inserted: [],
+        documentElement: { classList: { contains: function () { return false; } } },
         execCommand: function (cmd, ui, v) { if (cmd === 'insertText') { this.inserted.push(v); el.innerText += v; } return true; }
       };
       const win = {};
-      const run = new Function('window', 'document', 'input', 'tell', 'unfade', 'startBeat',
+      const run = new Function('window', 'document', 'input', 'tell', 'unfade', 'startBeat', 'CHAT_GAME_MENU_CLASS',
         'var openedAt = 0, lastKey = 0;\n' + fn + '\nreturn focusInput;')(
-        win, doc, function () { return el; }, function () { }, function () { }, function () { });
+        win, doc, function () { return el; }, function () { }, function () { }, function () { }, 'thornswood-chat-game-menu');
       return { el: el, doc: doc, win: win, run: run };
     }
     const p1 = page('');

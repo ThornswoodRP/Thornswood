@@ -164,6 +164,7 @@ const mpBase = {
     if (!row) { return undefined; }
     // The engine hands an appearance back parsed, a fresh object each time.
     if (k === 'appearance') { return row.appearanceDump ? JSON.parse(row.appearanceDump) : null; }
+    if (k === 'locationalData') { return { cellOrWorldDesc: row.worldOrCellDesc, pos: row.pos.slice(), rot: row.angle.slice() }; }
     const v = row[k];
     return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
   },
@@ -398,9 +399,11 @@ console.log('');
 // clock above (timers that act once a second or a minute now count as often
 // as they do on the server): PEOPLE=5 224/s, 20 844/s, 50 2084/s.
 // Issue #5283, 7 Dec 2026: main had grown back to 282, 1065 and 2632. The fire
-// tick read where somebody stands four times a pass, and the social tick read
-// it three times (the Near you list, the party list, the board panel) and the
-// injury record twice. Each is read once a pass now: 235, 877 and 2162.
+// tick read where somebody stands four times a pass (once a pass since #8321),
+// and the social tick read it three times (the Near you list, the party list,
+// the board panel) and the injury record twice. Measured 13 Dec on origin/main
+// e959017: 222, 822 and 2022; with the social tick's once a pass: 202, 742
+// and 1822.
 const workSec = totalReads + totalSets, workBound = 45 * PEOPLE + 20;
 console.log('  (share of a core is wall time, shown only: ' + total.toFixed(2) + '%)');
 yes('the whole of the gamemode\'s timers make at most ' + workBound + ' engine reads and sets a second with ' +
@@ -469,7 +472,8 @@ function rowFor(n) {
 // ------------------------------------------------------------- the fire tick
 // #5283: each of the fire tick's four measures (the fire, the HUD's square,
 // the band somebody moves in, the tent) read where they stand by itself:
-// four positions and four cells a person, every second.
+// four positions and four cells a person, every second, until #8321 read it
+// once a pass. Held here.
 const fire = rowFor('fireTick');
 yes('the fire tick is found', !!fire);
 if (fire) {
