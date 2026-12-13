@@ -73,7 +73,9 @@
        the script itself.
 
    11. the layout's own types are compiled once, by the first run that
-       needs them, and every later run loads that compile (#8976).
+       needs them, and every later run loads that compile (#8976). The
+       harness reads the same compile for what it works out itself (a
+       CRC-32, an xxHash64), rather than building the files again.
 
   OFF WINDOWS (#2969) every run writes only the record (-Record), because a
   game folder is laid out on Windows, and the same layout is held through
@@ -99,7 +101,7 @@ $repo = Split-Path -Parent $Here
 # A path written the Windows way, under a folder on this machine.
 function P([string]$root, [string]$rel) { return (Join-Path $root ($rel.Replace('\', [IO.Path]::DirectorySeparatorChar))) }
 $script_ = P $repo 'scripts\release\Install-NexusRevision.ps1'
-. (Join-Path $PSScriptRoot 'Launcher-Csc.ps1')   # Windows.ps1 too, and Add-LauncherType
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $win = $OnWindows
 
 $script:pass = 0; $script:fail = 0
@@ -510,7 +512,15 @@ $ctrl = Bz ((OffT 4) + (OffT 0) + (OffT 0)) 'ctrl'
 $dif = Bz ([byte[]](0, 0, 0, 1)) 'diff'
 $ext = Bz ([byte[]]@()) 'extra'
 $patch = [byte[]]([Text.Encoding]::ASCII.GetBytes('BSDIFF40') + (OffT $ctrl.Length) + (OffT $dif.Length) + (OffT 4) + $ctrl + $dif + $ext)
-[void](Add-LauncherType -File (P $repo 'scripts\release\NexusLayout.cs'))
+# The layout's types as Install-NexusRevision compiled them for the runs above
+# (#8976): NexusLayout.cs, WabbajackModlist.cs and XxHash64.cs, the very build
+# every run here uses. Read from its bytes, so the file is not held and the
+# folder goes at the end. Until then the harness built the same files twice
+# more through the .NET SDK, about a quarter of its time on Windows.
+$typesDll = @(Get-ChildItem -LiteralPath (P $T 'scratch\nexus-layout-types') -Filter 'NexusLayout-*.dll' -File -ErrorAction Ignore)
+Yes 'the runs above compiled the layout''s types once, into the scratch folder' ($typesDll.Count -eq 1)
+if ($typesDll.Count -ne 1) { Done }
+[void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes($typesDll[0].FullName))
 $crcOld = [Thornswood.Layout.NexusLayout]::Crc32Of((P $T 'src\Epsilon\Eps.esp'))
 $epsE = Entry 'eps' 'Epsilon' @{ patches = [ordered]@{ 'Eps.esp' = $crcOld } }
 $colFull = P $T 'col-full'
@@ -780,7 +790,6 @@ YesR 'a record written before layout.json carried the rules is refused, and says
 # is a made-up 7z here, put in the cache with a record of its own that pins it,
 # so nothing is fetched from GitHub.
 # The writer with the launcher's XxHash64, by the compiler the build runs.
-[void](Add-LauncherType -File @((P $repo 'scripts\release\WabbajackModlist.cs'), (P $repo 'launcher\app\XxHash64.cs')))
 Yes 'xxHash64 names "abc" as Wabbajack does (mQl3rfUsvEQ=)' ([Thornswood.XxHash64]::Base64([Thornswood.XxHash64]::OfBytes([Text.Encoding]::ASCII.GetBytes('abc'))) -eq 'mQl3rfUsvEQ=')
 $moSrc = P $T 'src\mo2'
 Put (P $moSrc 'ModOrganizer.exe') 'organizer'
