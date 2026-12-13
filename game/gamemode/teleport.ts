@@ -1259,7 +1259,10 @@
         // kind, the weather's form id in hex, night.
         try {
           pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
-        } catch (e) { }
+        } catch (e) {
+          // A refused needs write has said itself in the needs block (#5999).
+          if (!(e && e.notSaved)) { log('/place failed:', e); }
+        }
       }
       return true;
     }
