@@ -413,10 +413,13 @@ else:
         env = {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
         r = subprocess.run(args, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=300, env=env)
+        # A -Plain run's zip goes in plain under the backup folder, apart from
+        # the kept copies (#4848).
+        plain = os.path.join(out, 'plain')
         zips = []
-        if os.path.isdir(out):
-            zips = [n for n in os.listdir(out)
-                    if n.startswith('thornswood-') and n.endswith('.zip')]
+        if os.path.isdir(plain):
+            zips = [n for n in os.listdir(plain)
+                    if n.startswith('thornswood-plain-') and n.endswith('.zip')]
         yes('K1 vps-nightly-backup.ps1 runs and makes one zip (exit %d, %d '
             'zips)' % (r.returncode, len(zips)),
             r.returncode == 0 and len(zips) == 1)
@@ -424,7 +427,7 @@ else:
             print(r.stdout.decode('utf-8', 'replace')[-2000:])
         names = {}
         if zips:
-            with zipfile.ZipFile(os.path.join(out, zips[0])) as z:
+            with zipfile.ZipFile(os.path.join(plain, zips[0])) as z:
                 for n in z.namelist():
                     names[n.replace('\\', '/')] = z.read(n)
         yes('K2 the nightly backup takes the bot\'s joins.json (bot entries: %r)'
