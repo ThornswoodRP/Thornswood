@@ -519,13 +519,15 @@ try {
         ':gone:Data\old.esp' = 'always'
         ':gone:Data\b.esp' = 'removed'
         ':gone:Data\named.esp' = 'removed'
+        ':gone:Data\Interface\skyui\config.txt' = $shaA
     }) | ConvertTo-Json)
     $prevList = Join-Path $tmp 'prev/game-files.json'
     Put $prevList (([ordered]@{ schema = 1; commit = $commit; channel = 'dev'; from = 'r1'
         files = @([ordered]@{ path = 'Data/a.esp'; size = 1; sha256 = $shaA }, [ordered]@{ path = 'Data/dropped.esp'; size = 1; sha256 = $shaB },
-                  [ordered]@{ path = 'Data/old.esp'; size = 1; sha256 = $shaC })
+                  [ordered]@{ path = 'Data/old.esp'; size = 1; sha256 = $shaC }, [ordered]@{ path = 'Data/Thornswood-Last.esp'; size = 1; sha256 = $shaC })
         gone = @([ordered]@{ path = 'Data/carried.esp'; value = $shaD }, [ordered]@{ path = 'Data/word.esp'; value = 'removed' },
-                 [ordered]@{ path = 'Data/named.esp'; value = $shaD })
+                 [ordered]@{ path = 'Data/named.esp'; value = $shaD }, [ordered]@{ path = 'Data/Interface/racesex_menu.swf'; value = $shaB },
+                 [ordered]@{ path = 'Data/meshes/actors/character/behaviors/0_master.hkx'; value = $shaD })
     }) | ConvertTo-Json -Depth 4)
     $null = & pwsh -NoProfile -File $bg -Out (Join-Path $tmp 'g5') -Root $root -Commit $commit -SkipStage -PreviousList $prevList 2>&1
     $rc5 = $LASTEXITCODE
@@ -533,6 +535,10 @@ try {
     $gone = if ($null -ne $g5) { @($g5.gone | ForEach-Object { $_.path + '=' + $_.value }) -join ',' } else { '' }
     Yes ('Build-GameFiles.ps1 lists what is gone, sorted by path: ' + $gone) ($rc5 -eq 0 -and
         $gone -eq ("Data/carried.esp=$shaD,Data/dropped.esp=$shaB,Data/named.esp=removed,Data/old.esp=always"))
+    # Nor anything the launcher makes or builds on each computer (#4798),
+    # whichever list named it: the record, the files before or the gone before.
+    Yes '  and none of the menus, Thornswood-Last.esp or the built files the launcher makes on each computer' ($rc5 -eq 0 -and
+        $gone -notmatch 'skyui|racesex_menu|Thornswood-Last|0_master')
     Yes '  and the game zip is the same bytes, the gone list being only in the list' ($rc5 -eq 0 -and (Sha (Join-Path $tmp 'g5/game.zip')) -eq (Sha $z1))
     $badList = Join-Path $tmp 'prev/bad.json'
     Put $badList (([ordered]@{ schema = 1; files = @([ordered]@{ path = 'Data/x.esp'; size = 1; sha256 = 'nope' }) }) | ConvertTo-Json -Depth 4)
