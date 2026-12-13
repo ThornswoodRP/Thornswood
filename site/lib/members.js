@@ -136,6 +136,7 @@ async function standing(discordId) {
         out.staffRole = holdsStaffRole(out.roles);
         out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
         out.leads = leaderRoles(out.roles);
+        out.factions = factionsHeld(out.roles, names);
         out.devRole = holdsNamedRole(out.roles, 'Dev');
       } else if (r.status !== 404 || r.code !== 10007) {
         out.lookupFailed = r.why || 'Discord did not confirm membership';
@@ -183,6 +184,7 @@ async function standing(discordId) {
   out.staffRole = holdsStaffRole(out.roles);
   out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
   out.leads = leaderRoles(out.roles);
+  out.factions = factionsHeld(out.roles, names);
   out.devRole = holdsNamedRole(out.roles, 'Dev');
   return out;
 }
@@ -203,6 +205,31 @@ function holdsStaffRole(roles) {
 function holdsNamedRole(roles, name) {
   const mine = Array.isArray(roles) ? roles : [];
   return mine.indexOf(name) >= 0;
+}
+
+/*
+  THE FACTIONS AN ACCOUNT IS IN (#8110). A faction's member role is its short
+  name, its Officer role that name and " Officer", and its Leader role that
+  name and " Leader" (bot/Apply-Discord.py FACTION_MEMBERS, bot_factions.py
+  faction_role), so a role is a faction's when the server has a Leader role
+  of the same name: read by that shape, as leaderRoles is, rather than from a
+  second list of the factions. Holding any of the three is being in it. The
+  game reads this through /api/allowed for the tier 5 dungeons only a
+  faction may fight for, and for the base the winner keeps.
+  names: every role name in the server.
+*/
+function factionsHeld(roles, names) {
+  const mine = Array.isArray(roles) ? roles : [];
+  const all = new Set(Object.values(names || {}));
+  const out = [];
+  for (const n of mine) {
+    if (typeof n !== 'string') continue;
+    const m = /^([^\n]{1,96}) (Leader|Officer)$/.exec(n);
+    const faction = m ? m[1] : n;
+    if (!all.has(faction + ' Leader') || out.indexOf(faction) >= 0) continue;
+    out.push(faction);
+  }
+  return out;
 }
 
 /*

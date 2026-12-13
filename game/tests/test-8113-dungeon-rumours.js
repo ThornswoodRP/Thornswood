@@ -57,7 +57,14 @@ function world(hidden) {
       return undefined;
     }
   };
-  const g = { __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places } };
+  // The Legends as the legends block stands them on a new server (#8112):
+  // the first ten tier 5 places of the table open, the rest wait sealed.
+  const line = TIERS.places.filter(function (p) { return (p.tiers || [])[0] === 5; }).map(function (p) { return p.name; });
+  const g = { __thornswoodDungeonLoot: { TIER_PLACES: TIERS.places },
+    __thornswoodLegends: { standing: function (name) {
+      const i = line.indexOf(name);
+      return { state: i < 0 ? '' : (i < 10 ? 'open' : 'waiting') };
+    } } };
   const run = new Function('globalThis', 'mp', 'idOf', 'table', 'BUILDING_BY_DOOR', 'console',
     block + '\nreturn globalThis.__thornswoodDungeonRumours;');
   return run(g, mp, idOf, function (name) { return JSON.parse(JSON.stringify(TABLES[name])); }, BUILDING_BY_DOOR, { log: function () { } });
