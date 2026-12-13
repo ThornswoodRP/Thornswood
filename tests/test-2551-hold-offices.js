@@ -45,6 +45,32 @@ const gm = require('./gamemode-tables.js').joined(read(path.join(REPO_DIR, 'game
 const builder = read(path.join(REPO_DIR, 'bot', 'Apply-Discord.py'));
 const botSrc = require('./bot-files').source().split(CR).join('');
 
+/*
+  The site's own modules, out of a copy in the temp folder and never out of
+  the checkout. site/lib/http.js loads auth.js, which loads config.js, and
+  config.js writes a config.json beside itself, with a new cookie secret and
+  member password, when it finds none. Required from the checkout, that file
+  landed in site/ itself, and test-site-local.js, running beside this on a
+  gate share, failed its check that the checkout's config.json was not
+  touched. A copy keeps whatever the modules write in the copy.
+*/
+const theirConfig = path.join(REPO_DIR, 'site', 'config.json');
+function configStamp() {
+  try { const s = fs.statSync(theirConfig); return s.size + '/' + s.mtimeMs; } catch (e) { return 'none'; }
+}
+const configBefore = configStamp();
+let siteCopy = '';
+function siteModule(name) {
+  if (!siteCopy) {
+    siteCopy = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-2551-site-'));
+    siteFiles.copy(siteCopy);
+  }
+  return require(path.join(siteCopy, 'lib', name));
+}
+process.on('exit', function () {
+  if (siteCopy) { try { fs.rmSync(siteCopy, { recursive: true, force: true }); } catch (e) { } }
+});
+
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); }
@@ -353,7 +379,7 @@ function siteWith(opts) {
         'return (async function () {\n' + office + '\n})();');
       const req = Object.assign(Readable.from([Buffer.from(text)]), { method: 'POST', headers: headers });
       await f(route, req, { botKey: 'k' }, function (a, b) { return a === b; },
-        function (r, c, b) { sent = { code: c, body: b }; }, require('../site/lib/http').bodyObject,
+        function (r, c, b) { sent = { code: c, body: b }; }, siteModule('http.js').bodyObject,
         async function (o, server) { asked.push([o, server]); return { ok: true, said: 'done' }; }, {});
       return { sent: sent, asked: asked };
     };
@@ -599,5 +625,7 @@ function siteWith(opts) {
     yes('T3 and the game names them the same way to people',
         /return town \+ ' Court';/.test(gm) && /return 'Steward of ' \+ town;/.test(gm) && /return 'Guard of ' \+ town;/.test(gm));
   }
+  yes('the checkout\'s own site/config.json was not made or changed: the site\'s modules ran from a copy (' +
+      configStamp() + ')', configStamp() === configBefore);
   done();
 })().catch(function (e) { console.log('FAIL  the harness threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); fail++; done(); });
