@@ -1873,6 +1873,7 @@
 
   /* The character choice again, after the world (afkOut, sessionEnded). again is menuAgain. */
   function backToChoice(again) {
+    worldOffScreen();
     // The choice the world left behind goes, so the page asks for a fresh one
     // (menuWhere) and the choice comes up again with the list the launcher wrote.
     T.js('try{var o=window.thornswoodSelect;if(o&&o.close){o.close();}' +
@@ -1896,6 +1897,38 @@
     if (wasInWorld) {
       try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the old connection:', e); }
     }
+    if (chooseAtMenu && PROFILE > 0) {
+      backToChoice({ id: PROFILE, name: '', switched: true });
+    } else {
+      worldOffScreen();
+    }
+  }
+
+  /*
+    THE WORLD LEAVES THE SCREEN WITH THE CONNECTION (#8932).
+
+    Every way out of the world (Change character, the idle check, a session
+    the server ended, a connection turned away, a save the game could not
+    build, the game's own main menu) closes the connection to the game
+    server and comes here, through backToChoice. What the world drew stays
+    drawn unless this game takes it down: the server closes a trade when a
+    side goes offline, but the window's close is a message on the connection
+    that has just gone, so on 13 Dec a trade window ("Trading with ...") was
+    still open over "Who are you today?", with the other person's name tag
+    above it.
+
+    So every window that belongs to the world (each name in CAP_CLOSES but
+    the choice itself) is closed and its hold on the keyboard let go, and the
+    name tags, the marks over heads and the needs bars go. Until #8932 only
+    the main menu path took the tags down, and nothing closed the windows.
+  */
+  function worldOffScreen() {
+    const windows = Object.keys(CAP_CLOSES).filter(function (who) { return who !== 'select'; });
+    T.js('try{' + windows.map(function (who) {
+      const win = CAP_CLOSES[who];
+      return 'try{window.' + win + '&&window.' + win + '.close&&window.' + win + '.close();}catch(e){}';
+    }).join('') + '}catch(e){}');
+    for (const who of windows) { T.claimFocus(who, false); }
     const tags = nameTags();
     if (tags) {
       for (const id of Object.values(tags)) {
@@ -1906,9 +1939,6 @@
     if (typeof clearCharacterNumberTags === 'function') { clearCharacterNumberTags(); }
     clearOverhead();
     T.js("var oldNeeds=document.getElementById('ts-hud');if(oldNeeds)oldNeeds.remove();");
-    if (chooseAtMenu && PROFILE > 0) {
-      backToChoice({ id: PROFILE, name: '', switched: true });
-    }
   }
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).

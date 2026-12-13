@@ -62,6 +62,10 @@ function lift(first) {
 const sayFn = lift('  function say(text) {');
 const noteFn = lift('  function note(text) {');
 const titleFn = lift('  function returnedToTitle() {');
+// What every way back to the choice takes off the screen (#8932): backToChoice
+// calls it first, so the stand-in below does too.
+const offFn = lift('  function worldOffScreen() {');
+const capCloses = between('  const CAP_CLOSES = ', '\n  T.claimFocus = ');
 const titleState = between('  let outageTitlePending = ', '  function returnedToTitle() {') || '';
 const consts = between('  const PROBE_MS = ', '  let probe = null;');
 const server = between('  let strikes = 0;', "  sp.on('browserMessage'");
@@ -71,11 +75,12 @@ const tick = between('    checkServer(now);', '\n    // The name is a guess');
 yes('say() is in the plugin', sayFn !== null);
 yes('note() is in the plugin', noteFn !== null);
 yes('the native title handler is in the plugin', titleFn !== null);
+yes('what leaving the world takes off the screen is in the plugin', offFn !== null && capCloses !== null);
 yes('the probe settings are in the plugin', consts !== null);
 yes('checkServer and onStrike are in the plugin', server !== null);
 yes('the quit in the update tick is in the plugin', tick !== null);
 
-const ready = sayFn && noteFn && titleFn && consts && server && tick;
+const ready = sayFn && noteFn && titleFn && offFn && capCloses && consts && server && tick;
 
 /**
  * The real code, with a clock, a probe and a game you control.
@@ -130,15 +135,16 @@ function harness(opts) {
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'probe', 'globalThis', 'Date',
     'askServerBases', 'chooseAtMenu', 'PROFILE', 'backToChoice', 'nameTags', 'clearOverhead', 'T',
-    sayFn + '\n' + noteFn + '\n' + consts + '\n' + server + '\n' + titleState + titleFn +
+    sayFn + '\n' + noteFn + '\n' + consts + '\n' + server + '\n' + titleState + titleFn + '\n' + capCloses + offFn +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
-    'return { frame: frame, nativeTitle: returnedToTitle, strikesToLeave: PROBE_STRIKES, every: PROBE_MS,' +
+    'return { frame: frame, nativeTitle: returnedToTitle, worldOffScreen: worldOffScreen, strikesToLeave: PROBE_STRIKES, every: PROBE_MS,' +
     '  grace: RESTART_GRACE_MS,' +
     // typeof, so FRONT can point at a plugin from before the deadline and S7
     // fails there rather than the whole file throwing.
     '  deadline: typeof PROBE_DEADLINE_MS === "undefined" ? 15000 : PROBE_DEADLINE_MS };');
   const api = fn(sp, log, guard, probe, world, clockDate, function () {}, true, 4242,
-    result => choices.push(result), () => sp.storage.idTextNickname, () => {}, { js: () => {} });
+    result => { api.worldOffScreen(); choices.push(result); }, () => sp.storage.idTextNickname, () => {},
+    { js: () => {}, claimFocus: () => {} });
 
   const h = {
     clock: clock, screen: screen, refused: refused, logs: logs, quits: quits,
