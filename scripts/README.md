@@ -358,6 +358,7 @@ rest) and the `test-*.js` harnesses are not in this list.
 | [vps/Read-RideLines.ps1](vps/Read-RideLines.ps1) | Prints what reached the box when people pressed E on a carriage or ferry driver in the games they really played. |
 | [vps/Read-ServerHolders.ps1](vps/Read-ServerHolders.ps1) | Says what has a game server's folder open right now, while the server runs, and every process of that server's task with it, so that what an install has to stop before it moves the folder aside is a measurement and not a guess. |
 | [vps/Read-SessionLogs.ps1](vps/Read-SessionLogs.ps1) | Brings down the log sets the launcher sent at game close for one session, or for every game one profile played on one day. |
+| [vps/Refresh-RunnerFirewall.ps1](vps/Refresh-RunnerFirewall.ps1) | Renews the build runners' outbound firewall rules on the box every week, with Install-Runner.ps1's own code, and tells staff when a renewal fails. |
 | [vps/Rehearse-OnBox.ps1](vps/Rehearse-OnBox.ps1) | The monthly restore rehearsal (#5020, #5175), run on the box from the cloud through the deploy gate's Rehearse-Restore verb, with a bot loading the character (#5196) where a person used to load it on One. |
 | [vps/Remote.ps1](vps/Remote.ps1) | Runs a bit of PowerShell on the VPS, properly. |
 | [vps/Remove-HandMadeTasks.ps1](vps/Remove-HandMadeTasks.ps1) | Takes the two SYSTEM tasks somebody made by hand on the box, and the folders they run from, off the box (issue #3288). |
