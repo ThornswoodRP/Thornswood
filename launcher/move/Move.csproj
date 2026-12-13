@@ -34,6 +34,8 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <!-- The launcher's own signature check, the same file (#912). -->
     <Compile Include="..\app\Signature.cs" Link="Signature.cs" />
+    <!-- How every .cmd file the launcher writes begins, the same file (#6324). -->
+    <Compile Include="..\app\CmdFile.cs" Link="CmdFile.cs" />
   </ItemGroup>
   <!--
     The name on Thornswood's signing certificate is written once, as

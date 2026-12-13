@@ -12,7 +12,8 @@
 //   1. DevBuild has no Remove, and closes no process;
 //   2. any launcher file that looks for running Thornswood launchers decides
 //      which are inside a folder with PathFence.Inside, never a bare prefix;
-//   3. RemoveSelf still removes only the copy's own folder;
+//   3. RemoveSelf still removes only the copy's own folder, written as cmd
+//      reads it back (CmdFile.Literal, #6324);
 //   4. ARCHITECTURE.md no longer says Remove takes the old copy.
 //
 // Read only.
@@ -47,7 +48,7 @@ yes('2. a launcher file that looks for running launchers by path fences it with 
 const at = dev.indexOf('public static string RemoveSelf()');
 const self = at >= 0 ? dev.slice(at, dev.indexOf('Process.Start(psi);', at)) : '';
 yes('3. RemoveSelf is still there, and removes only its own folder (Paths.Root)',
-    self.length > 0 && /string root = Paths\.Root;/.test(self) && /rmdir \/s \/q \\"" \+ root \+ "\\"/.test(self));
+    self.length > 0 && /string root = Paths\.Root;/.test(self) && /rmdir \/s \/q \\"" \+ CmdFile\.Literal\(root\) \+ "\\"/.test(self));
 
 // ---- 4. the architecture page ----------------------------------------------------
 const arch = read(path.join(APP, 'ARCHITECTURE.md'));

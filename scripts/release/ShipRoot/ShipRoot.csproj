@@ -103,6 +103,7 @@
     <Compile Include="$(ThornswoodApp)Ask.cs" />
     <Compile Include="$(ThornswoodApp)Checks.cs" />
     <Compile Include="$(ThornswoodApp)ClientRuntime.cs" />
+    <Compile Include="$(ThornswoodApp)CmdFile.cs" />
     <Compile Include="$(ThornswoodApp)Config.cs" />
     <Compile Include="$(ThornswoodApp)DevBuild.cs" />
     <Compile Include="$(ThornswoodApp)Downgrade.cs" />

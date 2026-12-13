@@ -774,16 +774,24 @@ namespace Thornswood
                 // The exe itself. Assembly.Location is empty in a native
                 // single file exe, so it is the process's own path.
                 string exe = Environment.ProcessPath;
-                string bat = Path.Combine(Path.GetTempPath(), "ts-restart-" + Process.GetCurrentProcess().Id + ".cmd");
-                // cmd reads a .cmd file in the console's OEM code page, not
-                // the UTF-8 this is written in, so a path with any character
-                // outside ASCII would reach start as different bytes and the
-                // launcher would close and never come back.
+                int pid = Process.GetCurrentProcess().Id;
+                string bat = Path.Combine(Path.GetTempPath(), "ts-restart-" + pid + ".cmd");
+                // Delayed expansion off whatever the PC sets (#6324), the file
+                // read as UTF-8, and the exe's path written so cmd reads it
+                // back exactly (#4683): CmdFile says why. A path start read
+                // differently closed the launcher and never brought it back.
+                //
+                // Then until this launcher has really gone, as the uninstall
+                // and the dev build's removal wait, not for a guessed two
+                // seconds: a launcher that starts while this one still holds
+                // the install's lock (Shell.MutexName) says it is already
+                // open and stops.
                 File.WriteAllText(bat,
-                    "@echo off\r\n" +
-                    "chcp 65001 >nul\r\n" +
-                    "ping 127.0.0.1 -n 3 >nul\r\n" +
-                    "start \"\" \"" + exe + "\"\r\n" +
+                    CmdFile.Head +
+                    ":wait\r\n" +
+                    "tasklist /fi \"PID eq " + pid + "\" | find \"" + pid + "\" >nul 2>&1\r\n" +
+                    "if not errorlevel 1 ( timeout /t 1 /nobreak >nul & goto wait )\r\n" +
+                    "start \"\" \"" + CmdFile.Literal(exe) + "\"\r\n" +
                     "del \"%~f0\"\r\n");
                 var psi = new ProcessStartInfo(bat);
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
