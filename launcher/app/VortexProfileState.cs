@@ -571,18 +571,13 @@ namespace Thornswood
             if (!File.Exists(Path.Combine(stateDir, "CURRENT"))) return NexusSignIn.Unknown;
             var values = CurrentValues(stateDir, SignInKey, true, out open);
             string v = Text(values, VortexVersion);
-            if (v != null) {
-                try { version = JsonString(v); } catch (InvalidDataException) { version = ""; }
-            }
+            if (OneJsonString(v)) version = JsonString(v);
             bool signedIn = false;
             foreach (var pair in values)
                 if (pair.Key.StartsWith(NexusCredentials, StringComparison.Ordinal) && Truthy(pair.Value.Text)) signedIn = true;
             if (!signedIn) return NexusSignIn.SignedOut;
             string id = Text(values, NexusAccount + "userId");
-            return Positive(id) > 0 || Positive(StringValueOrNull(id)) > 0 ? NexusSignIn.SignedIn : NexusSignIn.NoAccount;
-        }
-        static string StringValueOrNull(string json) {
-            try { return StringValue(json); } catch (InvalidDataException) { return null; }
+            return Positive(id) > 0 || (OneJsonString(id) && Positive(JsonString(id)) > 0) ? NexusSignIn.SignedIn : NexusSignIn.NoAccount;
         }
         /// <summary>
         /// True for a Vortex version before 2.7.0, which loses the account
@@ -598,11 +593,18 @@ namespace Thornswood
             int minor = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
             return major < 2 || (major == 2 && minor < 7);
         }
-        static string JsonString(string json) {
+        // Whether json is one JSON string token, every escape in it whole, of
+        // a length JsonString takes. False for null.
+        static bool OneJsonString(string json) {
+            if (json == null) return false;
             json = json.Trim(' ', '\t', '\r', '\n');
-            if (json.Length > 4096 || !System.Text.RegularExpressions.Regex.IsMatch(json,
-                "\\A\"(?:[^\"\\\\\\x00-\\x1f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))*\"\\z"))
+            return json.Length <= 4096 && System.Text.RegularExpressions.Regex.IsMatch(json,
+                "\\A\"(?:[^\"\\\\\\x00-\\x1f]|\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4}))*\"\\z");
+        }
+        static string JsonString(string json) {
+            if (!OneJsonString(json))
                 throw new InvalidDataException("Profile metadata is not one JSON string");
+            json = json.Trim(' ', '\t', '\r', '\n');
             // The pattern above has made sure it is one string token and every
             // escape in it is whole, so the escapes are read here by hand.
             // Not a JSON library: scripts\mods\LoadOrder.ps1 compiles this file

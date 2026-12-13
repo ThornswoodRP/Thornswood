@@ -106,7 +106,7 @@ Yes 'OpenCollection reads the installed revision first' ($open.Contains('int min
     $installed -lt $open.IndexOf('new ProcessStartInfo(nxm)') -and $installed -lt $open.IndexOf('new ProcessStartInfo(page)'))
 Yes 'with one installed it starts Vortex itself and returns, with no link and no page' ($branch.Contains('string exe = Checks.VortexExe(command);') -and
     $branch.Contains('new ProcessStartInfo(exe)') -and -not $branch.Contains('nxm') -and -not $branch.Contains('page'))
-Yes 'and says to press Update on the collection Vortex has' ($branch.Contains(': UpdateInVortexLine(mine));') -and
+Yes 'and says to press Update on the collection Vortex has' ($branch.Contains(': UpdateInVortexLine(mine))') -and
     (Method $shell 'static string UpdateInVortexLine(int mine)').Contains('open Collections and press Update'))
 $words = Code (Method $shell 'static string CollectionButtonText(int revision = -1)')
 # Vortex open (29 Nov): the revision read is the one Vortex had when it
