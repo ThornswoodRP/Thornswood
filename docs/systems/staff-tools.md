@@ -30,6 +30,9 @@ and paired deployment remain the coordinator's review step.
   remain intact and resume normally when the mode ends. Flight still obeys
   restraints. Attacks retain the server's ownership, equipment, range and
   timing checks; a healing or zero-damage spell does not become an attack.
+- `/godmode speed on|off` toggles a 50-point movement speed bonus while god
+  mode is active. Restraints, ending god mode, and ending the staff session
+  remove the boost. Enable it again after restraints are lifted.
 - `/invisible on|off` hides the character's rendered body and nearby/party
   name tags. It does not change NPC perception or combat rules.
 - `/cleareffects` ends the current character's alcohol and drug effects,

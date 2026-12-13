@@ -155,7 +155,7 @@ def task_interaction(role):
 with patch.object(bot_testing, 'TASK_ROLE_NAMES', [str(role_id)]), \
      patch.object(bot_testing, 'post_test_task', AsyncMock(return_value=(None, 'Posted'))) as post:
     denied = task_interaction(Role(999002, 'Renamed Dev'))
-    asyncio.run(bot_testing.test_task_cmd.callback(denied, 'Title', 'Body', 'Dev'))
+    asyncio.run(bot_testing.test_task_cmd.callback(denied, 'Title', 'Body', 'In-Game', 'Any', 'Any', 'Any', 'Any', 'Any', 'Dev'))
     reply = denied.response.send_message.await_args
     yes('ID-configured denial tells the member to ask staff without exposing the role ID',
         reply is not None and 'ask staff' in reply.args[0].lower()
@@ -163,9 +163,10 @@ with patch.object(bot_testing, 'TASK_ROLE_NAMES', [str(role_id)]), \
     yes('the same name with the wrong ID is denied without posting or deferring',
         post.await_count == 0 and denied.response.defer.await_count == 0)
     allowed = task_interaction(Role(role_id, 'Renamed Dev'))
-    asyncio.run(bot_testing.test_task_cmd.callback(allowed, 'Title', 'Body', 'Dev'))
+    asyncio.run(bot_testing.test_task_cmd.callback(allowed, 'Title', 'Body', 'In-Game', 'Any', 'Any', 'Any', 'Any', 'Any', 'Dev'))
+    task_body = 'Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any\n\nBody'
     yes('the configured ID still posts after a rename',
-        post.await_count == 1 and post.await_args.args == (allowed.guild, 'Title', 'Body', 'Dev')
+        post.await_count == 1 and post.await_args.args == (allowed.guild, 'Title', task_body, 'Dev')
         and allowed.response.defer.await_count == 1 and allowed.followup.send.await_count == 1)
 
 # An unmigrated bot.env.json with LIVE_SMOKE_ADMIN_ROLES keeps its role ids.

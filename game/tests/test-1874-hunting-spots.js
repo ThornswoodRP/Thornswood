@@ -13,10 +13,11 @@
 // JSON files alone, and `Build-ResourceLocations.py --hunting-only` runs it
 // with no plugin.
 //
-// This runs both writers in a temporary copy of what they read and holds the
-// committed file to what they write from today's tables. The repository is
-// never written. When this fails because the hunt table or the population
-// changed, run, from the repository folder:
+// Run both writers in a temporary copy. HUNTING-SPOTS.csv travels with the
+// live population, so compare it byte for byte. The repository's NPC-SPAWNS
+// catalogue belongs to the documentation snapshot. Check the newly written
+// catalogue against the same population the test supplied to its writer.
+// To update the hunting catalogue after its inputs change, run:
 //
 //     python scripts/dev/Build-ResourceLocations.py --hunting-only
 //
@@ -176,7 +177,6 @@ yes("a body the hunt table leaves out (#1808) is not a Hunter row: the Spectral 
 // ---- 4. the population writer leaves the same file, all its columns
 {
   const tmp = stage("pop"); temps.push(tmp);
-  fs.copyFileSync(path.join(REPO_DIR, "game", "data", "NPC-SPAWNS.csv"), path.join(tmp, "game", "data", "NPC-SPAWNS.csv"));
   const prog = [
     "import importlib.util, json, pathlib, sys",
     "here = pathlib.Path(sys.argv[1])",
@@ -192,8 +192,28 @@ yes("a body the hunt table leaves out (#1808) is not a Hunter row: the Spectral 
   const made = fs.readFileSync(path.join(tmp, CSV), "utf8");
   yes("the population rebuild writes " + CSV + " with the hunt columns, the same file", lf(made) === lf(committed));
   if (lf(made) !== lf(committed)) { console.log("      " + firstDiff(committed, made)); }
-  yes("and NPC-SPAWNS.csv is still what it writes",
-      lf(fs.readFileSync(path.join(tmp, "game", "data", "NPC-SPAWNS.csv"), "utf8")) === lf(readRepo("game/data/NPC-SPAWNS.csv")));
+  const [headerLine, ...spawnLines] = lf(fs.readFileSync(path.join(tmp, "game", "data", "NPC-SPAWNS.csv"), "utf8")).trimEnd().split("\n");
+  const spawnHeader = cells(headerLine);
+  const columns = ["ref", "name", "base", "hold", "locationName", "location", "habitat", "role",
+    "species", "tier", "cap", "returnMinutes", "leash", "cell", "world", "x", "y", "z"];
+  yes("NPC-SPAWNS.csv keeps all of its catalogue columns", spawnHeader.join(",") === columns.join(","));
+  const retained = population.npcs.filter((npc) => npc.keep);
+  function fieldMatches(field, expected) {
+    if (expected == null) { return field === ""; }
+    if (typeof expected === "number") { return field !== "" && Number(field) === expected; }
+    return field === expected;
+  }
+  let mismatch = -1;
+  const samePlacements = spawnLines.length === retained.length && spawnLines.every((line, i) => {
+    const npc = retained[i];
+    const fields = cells(line);
+    const expected = columns.slice(0, -3).map((key) => key === "name" ? (npc.displayName ?? npc.name) : npc[key]).concat(npc.pos);
+    if (fields.length === expected.length && fields.every((field, index) => fieldMatches(field, expected[index]))) { return true; }
+    mismatch = i;
+    return false;
+  });
+  yes("NPC-SPAWNS.csv lists the retained spawn details in order (" + spawnLines.length + " of " + retained.length + ")", samePlacements);
+  if (mismatch >= 0) { console.log("      first mismatched spawn: " + retained[mismatch].ref); }
 }
 
 // ---- 5. the full run still needs the plugins, and says so
