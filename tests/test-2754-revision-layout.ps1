@@ -112,6 +112,7 @@ $script:standin = $null
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-2754-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 function Cpu($x) { try { $c = $x.TotalProcessorTime; if ($c) { return $c.TotalSeconds } } catch { }; return -1 }
 $script:timing = New-Object System.Collections.Generic.List[string]
+$script:clock = [Diagnostics.Stopwatch]::StartNew()
 function Done {
     Write-Host ('MEASURE runs ' + $script:timing.Count)
     foreach ($x in $script:timing) { Write-Host ('MEASURE ' + $x) }
@@ -194,6 +195,7 @@ function Run([string[]]$arguments) {
 function Show($r) { Write-Host (($r.Out -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 16) -join "`n") -ForegroundColor DarkGray }
 function YesR([string]$what, [bool]$cond, $r) { Yes $what $cond; if (-not $cond) { Show $r } }
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f 'the made-up mods', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- the made-up mods ----------------------------------------------------------
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 function Zip([string]$name, [hashtable]$files) {
@@ -301,6 +303,7 @@ function Write-Col([string]$dir, $c) { Put (P $dir 'collection.json') ($c | Conv
 # Where a run writes: a game folder on Windows, only the record elsewhere.
 function To([string]$name) { if ($win) { return @('-Game', (P $T $name)) }; return @('-Record', (P $T $name)) }
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '1: -Game', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 1: -Game ----------------------------------------------------------------------
 $colPlain = P $T 'col-plain'
 Write-Col $colPlain (Collection @($alphaE, $betaE, $gammaE, $deltaE) @($rule))
@@ -334,6 +337,7 @@ YesR 'and so is one with only the dinput record at its top' ($r.Code -eq 1 -and 
 Yes 'none of these asked the stand-in anything' ((Count) -eq $n0)
 }
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '1b: what is asked for (#4861)', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 1b: what is asked for (#4861) ---------------------------------------------------
 # Each of these stops before anything is asked or made. Taking any one of
 # them out of Install-NexusRevision.ps1 failed no test before #4861.
@@ -385,6 +389,7 @@ if ($win) {
 }
 Yes 'none of these asked the stand-in anything' ((Count) -eq $n0)
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '2: a kind not laid out here', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 2: a kind not laid out here ------------------------------------------------------------
 $colOdd = P $T 'col-odd'
 $oddA = Entry 'alpha' 'Alpha' @{ optional = $true }
@@ -394,6 +399,7 @@ $n0 = Count
 $r = Run (@('-CollectionArchive', $colOdd, '-Revision', '5', '-Cache', (P $T 'cache')) + (To 'game-odd'))
 YesR 'an optional mod and a later phase are refused, each named, and nothing is downloaded' ($r.Code -eq 1 -and $r.Out -match 'Alpha \(mod 101, file 900001\) is optional' -and $r.Out -match 'Beta \(mod 102, file 900002\) is in phase 1' -and $r.Out -match 'nothing was downloaded' -and (Count) -eq $n0 -and -not (Test-Path -LiteralPath (P $T 'cache')) -and -not (Test-Path -LiteralPath (P $T 'game-odd'))) $r
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '2b: the collection archive itself (#4861)', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 2b: the collection archive itself (#4861) ---------------------------------------------
 # Each of these stops before anything is downloaded, and before -Game (or
 # -Record) is made.
@@ -427,6 +433,7 @@ Yes 'none of these asked the stand-in anything, or made the cache' ((Count) -eq 
 $shallow = "$(& git -C $repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
 if ($shallow) { Skip "sections 3 to 9, -Scripts and the key across every run, which download from the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '3: a download that is not the revisions', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 3: a download that is not the revision's -----------------------------------------------
 $cache = P $T 'cache'
 # An archive an older revision listed, under a file id this one does not
@@ -454,6 +461,7 @@ Control @{ noLinks = @() }
 YesR 'a download-link that gives no address stops it naming the file (#4861)' ($r.Code -eq 1 -and $r.Out -match 'Nexus gave no download address for Beta \(mod 102, file 900002\)\.' -and -not (Test-Path -LiteralPath (P $T 'game'))) $r
 Yes 'a run that stops before it has every archive takes nothing else out of the cache' (Test-Path -LiteralPath (P $cache '900099\Old Mod 900099.zip'))
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '3b: a download the CDN sends with no name (#4861)', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 3b: a download the CDN sends with no name (#4861) ---------------------------------------
 # Measured on 20 Oct: the CDN sends no Content-Disposition for some files.
 # Then the archive is named for its entry, with the extension its first
@@ -473,6 +481,7 @@ Control @{ noName = @() }
 $nn = @(Get-ChildItem -LiteralPath (P $cacheNn '900002') -File -ErrorAction SilentlyContinue)
 YesR 'a download with no name is named for its entry and file id, with the extension its first bytes say' ($r.Out -match 'Beta 900002\.zip, ' -and $r.Out -match 'every one the revision''s size and md5' -and $nn.Count -eq 1 -and $nn[0].Name -eq 'Beta 900002.zip' -and (Md5 $nn[0].FullName) -eq (Md5 $arc.beta)) $r
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '4: the cache', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 4: the cache ----------------------------------------------------------------------
 # A whole run that places nothing: -WhatIf on Windows, a -Record of its own off it.
 $script:look = 0
@@ -506,6 +515,7 @@ YesR 'a cached archive that changed without changing its size is downloaded agai
 
 if (-not $sz) { Skip 'the layout itself, a run again and -Revision through the API: 7-Zip is not on this machine'; Done }
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '5: the layout', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 5: the layout ----------------------------------------------------------------------
 # A bsdiff patch for Epsilon's Eps.esp, AAAA to AAAB, made the way bsdiff
 # writes one: a control triple, the byte differences, no extra bytes.
@@ -577,6 +587,7 @@ if (-not $win) {
     YesR 'off Windows, two files in one archive differing only in case stop the run, naming them' ($r.Code -eq 1 -and $r.Out -match 'Mu \(mod 108, file 900008\): the archive holds Data\\(mu|MU)\.txt twice, differing only in case' -and -not (Test-Path -LiteralPath (P $T 'record-mu'))) $r
 }
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '6: a run again, and what is never written over', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 6: a run again, and what is never written over ------------------------------------------
 if ($win) {
     function Text([string]$rel) { $p = P $game $rel; if (Test-Path -LiteralPath $p) { return [IO.File]::ReadAllText($p) }; return $null }
@@ -646,6 +657,7 @@ Write-Col $colRar (Collection @((Entry 'xi' 'Xi' @{})) @())
 $r = Run (@('-CollectionArchive', $colRar, '-Revision', '5', '-Cache', $cache) + (To 'game-rar'))
 YesR 'a RAR archive this 7-Zip cannot test stops the run, saying so' ($r.Code -eq 1 -and $r.Out -match '1 of the archives are RAR \(Xi\)' -and $r.Out -notmatch 'Cannot convert value' -and -not (Test-Path -LiteralPath (P $T 'game-rar'))) $r
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '6b: patches, a mod type and the plugin order (#4861)', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 6b: patches, a mod type and the plugin order (#4861) --------------------------------------
 # Each stops the run before -Game (or -Record) is made.
 function EpsCol([string]$name, $patches, [byte[]]$diffBytes, [string]$diffName) {
@@ -679,6 +691,7 @@ foreach ($c in $cases6b) {
     YesR ($c[0] + ' stops the run, saying so, and nothing is made') ($r.Code -eq 1 -and $r.Out -match $c[2] -and -not (Test-Path -LiteralPath (P $T ('game-6b' + $i6b)))) $r
 }
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '7: -Revision through the API', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 7: -Revision through the API -----------------------------------------------------------
 $colArc = P $T 'collection_6.7z'
 Push-Location $colFull; & $sz a -t7z -y $colArc 'collection.json' 'bundled' 'patches' | Out-Null; Pop-Location
@@ -708,6 +721,7 @@ foreach ($c in $cases7) {
     YesR ($c[0] + ' stops the run, saying so, and downloads nothing') ($r.Code -eq 1 -and $r.Out -match $c[2] -and (Cdn (Since $n0)).Count -eq 0 -and @(Since $n0 | Where-Object { $_.path -like '/cdn/collection/*' }).Count -eq 0 -and -not (Test-Path -LiteralPath (P $T ('game6-' + $i7)))) $r
 }
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '8: Compare-NexusLayout.ps1 (#2969)', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 8: Compare-NexusLayout.ps1 (#2969) ----------------------------------------------
 $cmp = P $repo 'scripts\release\Compare-NexusLayout.ps1'
 function RunCmp([string[]]$arguments) {
@@ -785,6 +799,7 @@ Put (P $rec9 'layout.json') ([ordered]@{ schema = 1; mods = $lj9.mods; plugins =
 $r = RunCmp @('-Record', $rec9, '-Vortex', $vg9, '-Plugins', (P $T 'kinds-plugins.txt'))
 YesR 'a record written before layout.json carried the rules is refused, and says how to write it again' ($r.Code -eq 1 -and $r.Out -match 'has no pluginRules' -and $r.Out -match 'Install-NexusRevision\.ps1 -Record') $r
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '9: the modlist (#6244)', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- 9: the modlist (#6244) ---------------------------------------------------------
 # -Modlist writes the record's revision as a Wabbajack modlist. Mod Organizer 2
 # is a made-up 7z here, put in the cache with a record of its own that pins it,
@@ -870,6 +885,7 @@ $wjRec2 = P $T 'wj-record-2'
 $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $wjRec2, '-Modlist', '-Mo2Record', $moRec)
 YesR 'the same record writes the same modlist, byte for byte' ($r.Code -eq 0 -and (Sha (P $wjRec2 'thornswood.wabbajack')) -eq $wjSha1 -and $r.Out -match ('sha256 ' + $wjSha1)) $r
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f '-Scripts (#7000)', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- -Scripts (#7000) ------------------------------------------------------------
 # What each placed compiled script calls, read while its mod is unpacked. The
 # reading itself is tests\test-7000-pex-calls.js's; this is that the layout
@@ -886,6 +902,7 @@ $dp = if ($sc) { @($sc.scripts | Where-Object { $_.path -eq 'Data\Scripts\delta.
 Yes 'Delta''s Data\Scripts\delta.pex, from a dinput mod, is a row with its file id, sha256 and why it would not read' ($dp.Count -eq 1 -and $dp[0].fileId -eq 900004 -and $dp[0].mod -eq 'Delta' -and $dp[0].sha256 -eq (Sha (P $T 'src\Delta\delta_1\Data\Scripts\delta.pex')) -and $dp[0].error -match 'not a compiled Papyrus script')
 Yes '  and nothing of the script is in the record' ($null -ne $sc -and -not ([IO.File]::ReadAllText((P $scRec 'scripts.json'))).Contains('"script"'))
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f 'the layouts types, compiled once (#8976)', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- the layout's types, compiled once (#8976) -----------------------------------
 # Every run used to compile NexusLayout.cs, WabbajackModlist.cs and
 # XxHash64.cs afresh, about a second of processor each, which took this
@@ -893,6 +910,7 @@ Yes '  and nothing of the script is in the record' ($null -ne $sc -and -not ([IO
 $made = @(Get-ChildItem -LiteralPath (P $T 'scratch\nexus-layout-types') -File -ErrorAction Ignore)
 Yes ('the layout''s types were compiled once, by the first run that needed them, and left as they were by the ' + $script:typesAfter + ' runs after it') ($null -ne $script:typesMade -and $script:typesAfter -gt 30 -and $made.Count -eq 1 -and $made[0].Name -eq $script:typesMade.Name -and $made[0].LastWriteTimeUtc -eq $script:typesMade.LastWriteTimeUtc)
 
+$script:timing.Add(('SECTION {0} at {1:N1}s own cpu {2:N1}s children so far {3}' -f 'the key, across every run', $script:clock.Elapsed.TotalSeconds, (Get-Process -Id $PID).TotalProcessorTime.TotalSeconds, $script:timing.Count))
 # ---- the key, across every run ---------------------------------------------------
 Yes ('no run printed the key, in ' + $script:outs.Count + ' runs') (@($script:outs | Where-Object { $_.Contains($KEY) }).Count -eq 0)
 $v = @((State).violations)
