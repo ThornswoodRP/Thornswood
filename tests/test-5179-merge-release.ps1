@@ -389,6 +389,14 @@ try {
     Put (Join-Path $other 'releases.main.json') '{"Assets":[]}'
     $why = ''; try { Push-MainPackage -Folder $other -Tag 'build-1.3.21' -Commit $c40 @pp | Out-Null } catch { $why = $_.Exception.Message }
     Yes ('  and never replaced with other files: ' + $why) ($why -match 'never replaced')
+    # #8862: a request that gets no answer names itself, what it sent, how
+    # long it ran and the reasons under the top one, and never its query.
+    $one = Join-Path $held 'Thornswood-1.3.21-full.nupkg'
+    $why = ''; try { Invoke-MainPackageHttp 'PUT' 'https://127.0.0.1:1/v2/o/p/blobs/uploads/u1?_state=not-printed&digest=sha256:0' @{} $one '' $null 'application/octet-stream' | Out-Null } catch { $why = $_.Exception.Message }
+    Yes ('a request with no answer says which, what it sent and why (#8862): ' + $why) ($why -like 'PUT 127.0.0.1/v2/o/p/blobs/uploads/u1, sending Thornswood-1.3.21-full.nupkg (13 bytes) got no answer after * s: *' -and
+        $why -match '\(HttpRequestException\) <- ' -and $why -notmatch 'not-printed|digest=')
+    $deep = New-Object Exception 'top', (New-Object IO.IOException 'middle', (New-Object Net.Sockets.SocketException 10054))
+    Yes '  every reason under the top one, each with its type' ((Get-ExceptionChain $deep) -match '^top \(Exception\) <- middle \(IOException\) <- .+ \(SocketException\)$')
     $look = Save-MainPackage -Tag 'build-1.3.21' -Commit $c40 -Look @pp
     Yes 'the promotion''s check reads the package''s files from its manifest, without fetching them' ($look['Thornswood-1.3.21-full.nupkg'] -eq (Sha (Join-Path $held 'Thornswood-1.3.21-full.nupkg')) -and
         -not @($reg.State.asked | Where-Object { $_ -match '/blobs/sha256:' -and $_ -like 'GET *' }).Count)
