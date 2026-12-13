@@ -3,14 +3,16 @@
 
       pwsh -NoProfile -File .\launcher\tests\test-8908-name-lookup.ps1
 
-  #8908. A tester's PC could not look up play.thornswood.net at times on
+  #8908. A tester's PC could not look up the game server's name at times on
   13 Dec, and the Play page said the server gave "no reply" while it was up
   for everybody else. The server test passed the name to the ping and to
   each port it tried, so each looked the name up on its own, and a failed
   lookup read the same as a server that did not answer. Nothing in
   launcher.log said which it was.
 
-  This compiles the real launcher\app\Reach.cs alone and runs it here:
+  This compiles the real launcher\app\Reach.cs alone, with the compiler the
+  launcher's build runs (Add-LauncherType, tests\Launcher-Csc.ps1), and runs
+  it here:
     1. A name that cannot be looked up (.invalid never resolves, RFC 6761)
        comes back as a failed lookup, with Windows' reason, "name not found"
        for the Play page, and words that say the server was never asked and
@@ -31,6 +33,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $app = Join-Path (Split-Path -Parent $PSScriptRoot) 'app'
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Launcher-Csc.ps1')
 $pass = 0; $fail = 0
 function Yes([string]$name, [bool]$ok) { if ($ok) { $script:pass++; Write-Host "PASS  $name" } else { $script:fail++; Write-Host "FAIL  $name" } }
 function Done { Write-Host "$pass passed, $fail failed"; if ($fail) { exit 1 }; exit 0 }
@@ -40,20 +43,22 @@ $shell = [IO.File]::ReadAllText((Join-Path $app 'Shell.cs'))
 $diag = [IO.File]::ReadAllText((Join-Path $app 'Diag.cs'))
 $pages = [IO.File]::ReadAllText((Join-Path $app 'Pages.cs'))
 
-# The launcher's own classes are internal to its exe; here the one class is
-# made public so this script can call it. Nothing else in it changes.
+# The compiler the launcher's build runs, so this is the class the launcher
+# ships. Reach is internal to the launcher's exe, so it is taken from the
+# built assembly by name; its members are public.
 $compileError = ''
+$reach = $null
 try {
-    Add-Type -TypeDefinition ($reachSrc.Replace('    static class Reach', '    public static class Reach')) -Language CSharp
+    $reach = (Add-LauncherType -File (Join-Path $app 'Reach.cs')).GetType('Thornswood.Reach', $true)
 } catch { $compileError = $_.Exception.Message }
 Yes ('the real Reach.cs compiles alone' + $(if ($compileError) { ': ' + $compileError } else { '' })) (-not $compileError)
-if ($compileError -or -not ('Thornswood.Reach' -as [type])) { Done }
-$reach = [Thornswood.Reach]
+if ($compileError -or -not $reach) { Done }
+$Where = $reach.GetNestedType('Where')
 
 # ---- 1. a name this PC cannot look up
 $r = $reach::Look('thornswood-8908.invalid', [int[]]@(3000, 7788), 1000)
 Yes 'a name that cannot be looked up gives no address' ($null -eq $r.Address)
-Yes '  and is a failed lookup, not a server that did not answer' ($r.At(3000) -eq [Thornswood.Reach+Where]::NoName)
+Yes '  and is a failed lookup, not a server that did not answer' ($r.At(3000) -eq $Where::NoName)
 Yes '  with the reason Windows gave' ($r.LookupWhy.Length -gt 0)
 Yes '  and no port tried' (($r.Tcp | Where-Object { $_ -ge 0 }).Count -eq 0 -and $r.Ping -eq -1)
 Yes '  the Play page says the name was not found' ($reach::Short($r, 3000) -eq 'name not found')
@@ -74,16 +79,16 @@ try {
     $r = $reach::Look('localhost', [int[]]@($openPort, $closedPort, $openPort), 2000)
 } finally { $open.Stop() }
 Yes 'localhost looks up to an IPv4 address' ($null -ne $r.Address -and $r.Address.ToString() -eq '127.0.0.1')
-Yes '  the listening port answers' ($r.At($openPort) -eq [Thornswood.Reach+Where]::Answers -and $reach::Short($r, $openPort) -match '^\d+ ms$')
+Yes '  the listening port answers' ($r.At($openPort) -eq $Where::Answers -and $reach::Short($r, $openPort) -match '^\d+ ms$')
 $at = $r.At($closedPort)
-Yes '  the closed port did not answer' ($at -eq [Thornswood.Reach+Where]::NoAnswer -or $at -eq [Thornswood.Reach+Where]::MachineOnly)
+Yes '  the closed port did not answer' ($at -eq $Where::NoAnswer -or $at -eq $Where::MachineOnly)
 Yes '  and is "no reply" on the Play page' ($reach::Short($r, $closedPort) -eq 'no reply')
 $line = $reach::Line($r, $closedPort)
 Yes '  its line names the address the name gave and the port' ($line.StartsWith('localhost is 127.0.0.1') -and $line.Contains('port ' + $closedPort))
 Yes '  and never says the lookup failed' (-not $line.Contains('could not look up'))
 Yes 'the same port asked twice is tried once' ($r.Tcp[2] -eq $r.Tcp[0])
 $r.Address = $null
-Yes 'with no address, Diagnostics and the status line say it is the lookup' ($r.At($openPort) -eq [Thornswood.Reach+Where]::NoName)
+Yes 'with no address, Diagnostics and the status line say it is the lookup' ($r.At($openPort) -eq $Where::NoName)
 
 # ---- 4. the launcher's own server test
 $at = $shell.IndexOf('static void StartPing()')

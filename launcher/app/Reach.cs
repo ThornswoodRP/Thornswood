@@ -11,7 +11,7 @@ namespace Thornswood
     /// The server test passed the server's name straight to the ping and to
     /// each port it tried, so each of them looked the name up on its own, and
     /// a lookup that failed read as "no reply", the same as a server that was
-    /// down. On 13 Dec a tester's PC failed to look up play.thornswood.net
+    /// down. On 13 Dec a tester's PC failed to look up the game server's name
     /// (and GitHub, Discord and Google) at times, and the Play page said the
     /// server did not answer while it was up for everybody else.
     ///
