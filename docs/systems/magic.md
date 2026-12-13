@@ -120,6 +120,12 @@ The Forsworn: Leech Seed, Viperbolt, Creeping Cold, Dragon's Teeth,
 Wither, Nature's Balance, Entomb, Bramble Growth, Spirit of Thornbriar,
 Call Raven and Impenetrable Grove.
 
+The Daedric Cults are not one of the sixteen factions yet. Patrick
+decided on 13 December that they come in the way any new faction does,
+through the Faction Leader application as Other, with the Leader role
+Daedric Cults Leader. Until somebody holds that role nobody is a member,
+and their list is learned by nobody.
+
 The Daedric Cults: Conjure Dremora Churl, Conjure Dremora Pit Fighter,
 Conjure Clannfear, Conjure Daedroth, Conjure Xivilai Sorcerer, Conjure
 Dremora Champion, Conjure Dremora Honor Guard and Conjure Xivilai Lord.

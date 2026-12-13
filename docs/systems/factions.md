@@ -43,6 +43,10 @@ one leader.
 No GM or staff member (Loremaster, Discord Moderator, or any other staff role) may hold an in-game RP role with faction leadership, such as a Jarl or a faction lead.
 A new faction comes only through that application, as Other, and gets
 its Leader role the same way.
+The Daedric Cults are waited for that way (Patrick, 13 December, issue
+8583): their Leader role is Daedric Cults Leader, the name the game's
+Daedric spell list reads, so their members learn that list
+([Magic](magic.md)) once the role is held.
 
 Each faction has one book, and it is its Leader's (#3317, Patrick, 22
 Oct). Whoever holds the faction's Leader role in Discord owns the
