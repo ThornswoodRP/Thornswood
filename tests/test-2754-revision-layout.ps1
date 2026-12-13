@@ -3,6 +3,19 @@
 
       pwsh -NoProfile -File .\tests\test-2754-revision-layout.ps1
 
+  NIGHTLY CLOCK: 600 seconds. Every case runs Install-NexusRevision.ps1 whole,
+  in a pwsh of its own, about 75 runs since #8541 gave each of the script's
+  stops a case of its own. Each run pays the script's own start: about 1 s for
+  pwsh and its helpers, about 2.2 s for the Add-Type that compiles
+  NexusLayout.cs, WabbajackModlist.cs and XxHash64.cs (about 45 runs get that
+  far), and about 0.6 s for the launcher's number from git (each run that asks
+  the stand-in), measured on 13 Dec 2026 (#8976). Alone on a Windows runner it
+  took 137.4 s, 172 s of processor in 542 processes (run 47902763501); on a
+  gate share four to six at once on 4 busy cores it was killed at 300.5 s,
+  291 s of processor in 516 processes (run 49171574316). None of that is
+  work a run can skip: a compiled copy kept between runs would be loaded by
+  the box's runner account, which also runs a branch's jobs (Ops #713).
+
   Install-NexusRevision.ps1 (#2754) against the stand-in Nexus on this
   machine's loopback address (tests\fixtures\nexus-standin.js), with a small
   made-up collection, never the real one.
