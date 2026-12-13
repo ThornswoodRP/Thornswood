@@ -148,6 +148,7 @@
   the door or the menu next reads one (site\lib\wipes.js), keeping what
   went under the wipe's stamp so no old id is handed out again. A server
   whose settings name neither dev nor main gets no request, and says so.
+  Renaming the world back does not put the lists back: that is #8959.
 
   It does NOT delete anything. It stops the server, renames the storage out of
   the way with today's date on it, and starts the server again on an empty one.
