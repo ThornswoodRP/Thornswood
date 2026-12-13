@@ -51,8 +51,9 @@ const yes = t.yes;
 // starting purse is paid once per account on a server (#4670), and a profile
 // on no account the list names is not paid.
 const w = standIn.world({ name: 'creation', files: {
-  'private/allowed.json': { profiles: [1000, 1001], people: [
-    { id: 'acct-nell', profiles: [1000], retired: [] }, { id: 'acct-rikk', profiles: [1001], retired: [] }] }
+  'private/allowed.json': { profiles: [1000, 1001, 1003], people: [
+    { id: 'acct-nell', profiles: [1000], retired: [] }, { id: 'acct-rikk', profiles: [1001], retired: [] },
+    { id: 'acct-mage', profiles: [1003], retired: [] }] }
 } });
 const id = w.idOf;
 const HALL = '19bad4:Skyrim Unbound.esp', HALL_POS = [3755.7, -495.7, -207.7];
@@ -63,7 +64,8 @@ const HAMMER = '5cae1:Skyrim.esm', INGOT = '5ace4:Skyrim.esm', LEATHER = 'db5d2:
 const CHARCOAL = '15481:Thornswood-Content.esp';
 const RTUNIC = 'bfd98:Playable Rieklings.esp', RWRAPS = 'bfdb1:Playable Rieklings.esp';
 const RIEKLING = 'a6746:Playable Rieklings.esp';
-[TUNIC, BOOTS, RTUNIC, RWRAPS].forEach(function (d) { w.record(d, 'ARMO'); });
+const ROBE = '10cff1:Skyrim.esm', RROBE = 'bfd97:Playable Rieklings.esp';
+[TUNIC, BOOTS, RTUNIC, RWRAPS, ROBE, RROBE].forEach(function (d) { w.record(d, 'ARMO'); });
 const PICKAXE = 'e3c16:Skyrim.esm', IRON_ORE = '71cf3:Skyrim.esm', IRON_SEAM = '10dcc9:Skyrim.esm';
 w.record(IRON_SEAM, 'ACTI');
 
@@ -92,7 +94,8 @@ function newcomer(a) { const r = w.row(a); r.appearance = null; r.inventory = { 
 const NELL = newcomer(w.person(0xff001a00, { profileId: 1000, name: 'Nell', finished: false, cell: HALL, pos: HALL_POS }));
 const RIKK = newcomer(w.person(0xff001a01, { profileId: 1001, name: 'Rikk', finished: false, cell: HALL, pos: [HALL_POS[0] + 80, HALL_POS[1], HALL_POS[2]] }));
 const ELDER = w.person(0xff001a02, { profileId: 1002, name: 'Elder', cell: '1a26f:Skyrim.esm', pos: [BOARD_SPOT[0] + 300, BOARD_SPOT[1], BOARD_SPOT[2]] });
-const ALL = [NELL, RIKK, ELDER];
+const MAGE = newcomer(w.person(0xff001a03, { profileId: 1003, name: 'Mara', finished: false, cell: HALL, pos: HALL_POS }));
+const ALL = [NELL, RIKK, ELDER, MAGE];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
@@ -151,6 +154,17 @@ yes('C3 Smith and Platewright, a hammer and the first plateworking supplies (' +
     [HAMMER, INGOT, LEATHER, CHARCOAL].every(function (item) { return w.count(NELL,id(item)) === 1; }) && /hammer/i.test(w.heardSince(NELL, heardAt).join(' ')));
 yes('C4 the pick step ticked', steps(NELL).pick === true);
 
+face(MAGE, 0x13746);
+say(MAGE, '/pick profession mage destruction,restoration');
+say(RIKK, '/pick profession mage destruction,restoration');
+yes('C5 the Mage pick gives one plain robe to a non-Riekling (' + last(MAGE) + ')', ch(MAGE).prof === 'mage' &&
+    w.count(MAGE, id(ROBE)) === 1 && w.count(MAGE, id(RROBE)) === 0);
+yes('C5 the Riekling Mage receives the fitted robe and keeps the starting tunic', ch(RIKK).prof === 'mage' &&
+    w.count(RIKK, id(RROBE)) === 1 && w.count(RIKK, id(ROBE)) === 0 && w.count(RIKK, id(RTUNIC)) === 1);
+yes('C5 a Smith receives neither Mage robe', w.count(NELL, id(ROBE)) === 0 && w.count(NELL, id(RROBE)) === 0);
+say(RIKK, '/pick profession mage destruction,restoration');
+yes('C6 repeating the Mage pick does not grant a second robe', w.count(RIKK, id(RROBE)) === 1);
+
 // ---------------------------------------------------------- D. first steps --
 function cook(a) { w.moveTo(a, WCOOK.cell, [WCOOK.pos[0] + 60, WCOOK.pos[1], WCOOK.pos[2]]); const m = w.heard(a).length; say(a, '/merchant e ' + COOK.toString(16)); return w.heardSince(a, m).filter(function (l) { return /^The Cook says: /.test(l); }).join(' | '); }
 const d1 = cook(NELL);
@@ -179,6 +193,8 @@ w.run(30000);
 yes('E1 she is made, with her steps finished, as she was',
     JSON.stringify([w.prop(NELL, 'thornswoodChargen'), ch(NELL).cls, ch(NELL).prof, w.prop(NELL, 'thornswoodFirstSteps')]) === kept);
 yes('E2 and the hall does not take her back', w.row(NELL).worldOrCellDesc !== HALL && stage(NELL) === 'done' && w.count(NELL, 0xf) === 40);
+yes('E3 both Mages still have one robe after restart and arrival',
+    w.count(MAGE, id(ROBE)) === 1 && w.count(RIKK, id(RROBE)) === 1);
 
 // ------------------------------------------------------------- Z. clean --
 yes('Z no handler threw and nothing the engine would refuse was done (' + w.faults.slice(0, 3).join(' | ') + ')', w.faults.length === 0);
