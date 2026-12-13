@@ -20,7 +20,8 @@ support tickets.
 - Playing sends the server your character, where it is and what it does, and
   what you type in chat.
 - Voice goes straight from one launcher to another and is not recorded, so the
-  people in a voice room see each other's internet address (below).
+  people in a voice room see each other's internet address, and Google's
+  address server sees yours when voice connects (below).
 - Ask for deletion in the Discord and it is done.
 - There is no advertising tag on this site. Cloudflare counts how often each
   page is opened and how fast it loads, with no cookie (below).
@@ -208,6 +209,12 @@ Honesty about the things a page does by existing:
   one on your own network, so everybody with voice on in that room can read
   yours from their own launcher. The voice service only introduces them, and
   keeps no copy of what is said.
+  To learn its own public address, voice asks Google's address server
+  (a STUN server, stun.l.google.com) each time it connects you to someone,
+  from the launcher or from the game's voice page. Google sees your address
+  and that a connection was being made, and keeps its own records under
+  [Google's privacy policy](https://policies.google.com/privacy). It is sent
+  no voice, no name and nothing else.
 
 - **Discord** is where sign-in happens, so signing in tells Discord that you
   signed in here.
