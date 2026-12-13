@@ -1,6 +1,6 @@
 {
   "_note": "The fork's Papyrus event list, both halves, read out of the fork's source at readAt by scripts\\dev\\PapyrusEventList.js (issue #503). A game script fires only where both halves let it. client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each person's machine, where a script that runs is seen by that one machine only. server: the event names the server's own Papyrus machine is sent, and which scripts it can load and attach (only to placed references). loads.foldersSetting says whether the fork reads the \"scriptFolders\" setting (folders of loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork's: they are the \"archives\" and \"scriptFolders\" settings Thornswood writes. exterior.on false with nothing else: the fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. game\\tests\\test-papyrus-event-list.js holds this to the fork at the pin; when the fork changes the list, run node scripts\\dev\\PapyrusEventList.js --write and commit what it writes.",
-  "readAt": "2b3c813625fcf7662d34aa6e6b205cae21397b97",
+  "readAt": "e2539562fbd72a353ee6f7e01b98eb6c578c6cf6",
   "client": {
     "blockerOn": true,
     "letsThrough": [
@@ -35,24 +35,21 @@
       "SkympOnActivateClose"
     ],
     "attachesTo": "references",
-    "dropsByName": [
-      "CritterSpawn",
-      "DA06PreRitualSceneTriggerScript"
-    ],
+    "dropsByName": [],
     "exterior": {
-      "on": true,
-      "formIdBelow": "0x05000000",
-      "keepsPrefix": "Sweet"
+      "on": false
     },
     "loads": {
       "builtIn": [
         "acousticspace",
         "action",
         "activator",
+        "activemagiceffect",
         "actor",
         "actorbase",
         "actorvalueinfo",
         "addonnode",
+        "alias",
         "ammo",
         "anio",
         "apparatus",
@@ -120,6 +117,7 @@
         "lightingtemplate",
         "loadscreen",
         "location",
+        "locationalias",
         "locationref",
         "magiceffect",
         "material",
@@ -145,6 +143,7 @@
         "quest",
         "race",
         "ragdoll",
+        "referencealias",
         "referenceeffect",
         "region",
         "relationship",
@@ -183,11 +182,11 @@
       "dataScripts": [
         "ActiveMagicEffect"
       ],
-      "foldersSetting": false,
+      "foldersSetting": true,
       "archives": [],
       "scriptFolders": []
     },
-    "storageFingerprint": "d16c9ec8a494a705883e6170bfa2ab11fef6d2ffb206515985c0546fb28fde91",
-    "attachFingerprint": "fbdd3a38c42cbeaa6fb24e2613d726f3c4296da038a9926bc52af6ce2e70fc11"
+    "storageFingerprint": "b3e4ce7a20f595f858c18cb121f9197d9d5339fe48f2749547ffc784a1cc7a55",
+    "attachFingerprint": "041a5500416e5a4c05cf4f3d6aea580c2916bb248a9ee2ae8dcfc1b794099cc0"
   }
 }
