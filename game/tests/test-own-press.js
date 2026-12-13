@@ -79,7 +79,8 @@ function rig() {
     on: function (what, f) { if (what === 'activate') { handler = f; } },
     Game: { getPlayer: function () { return pc; } },
     Utility: { wait: function () { return { then: function () { } }; } },
-    ObjectReference: { from: function () { return null; } }
+    ObjectReference: { from: function () { return null; } },
+    storage: {}
   };
   const api = fn(
     sp,
@@ -91,7 +92,7 @@ function rig() {
   // The handler is registered by the lifted line itself, so it is picked up
   // from the pretend sp rather than passed in.
   api.fire = handler;
-  api.ran = ran; api.said = said; api.bases = serverBases; api.clock = clock;
+  api.ran = ran; api.said = said; api.bases = serverBases; api.clock = clock; api.storage = sp.storage;
   return api;
 }
 
@@ -158,6 +159,18 @@ if (body !== null) {
     const deer = ref(0x8001, 0x8002, 43, 'Deer');
     r.fire({ target: deer, caster: { getFormID: function () { return 0x14; } } });
     yes('S5 a body is still left to the server', deer.activatedBy === undefined);
+  }
+
+  {
+    const r = rig();
+    const lever = ref(0xadba3, 0x21513, 24, 'Lever');
+    const other = ref(0xad884, 0x21513, 24, 'Lever');
+    const caster = { getFormID: () => 0x14 };
+    r.storage.thornswoodServerFirstReferences = new Set([0xadba3]);
+    r.fire({ target: lever, caster });
+    r.fire({ target: other, caster });
+    yes('only the listed individual lever skips the front’s extra press',
+        lever.activatedBy === undefined && other.activatedBy !== undefined);
   }
 
   // S6: a second NPC swing on the same seam is dropped too. The old handler

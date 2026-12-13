@@ -115,15 +115,18 @@ Yes 'the handover file is the one the new launcher reads' ($place.Contains('"Tho
 
 # ---- the new launcher's half
 Yes 'the new launcher takes the handover only on a Velopack first start with nothing recorded or given' ($shell.Contains('if (recorded == null && root == null && Velo.Installed && !askedToUninstall) recorded = InstallPlace.TakeHandover();'))
-Yes 'it takes the handover before the install window would ask' (Before $shell 'recorded = InstallPlace.TakeHandover();' 'installing = new InstallWindow();')
+Yes 'it takes the handover before the install window would ask' (Before $shell 'recorded = InstallPlace.TakeHandover();' 'RunSetup(new InstallWindow(), RunLauncher);')
 Yes 'the handover is removed only after the install folder is saved' (Before $place 'Record(root);' 'File.Delete(f);')
 Yes 'only a full folder path with config.json is adopted' ($place.Contains('if (!File.Exists(Path.Combine(root, "config.json"))) return null;') -and $place.Contains('Path.IsPathFullyQualified(root)'))
 
 # Run the real handover and record methods with paths in a scratch folder.
+$handoverMethod = [regex]::Match($place, '(?ms)^        public static string TakeHandover\(\)\r?\n.*?^        \}')
+$recordEntry = [regex]::Match($place, '(?m)^        public static void Record\(string root\) => Record\(root, RecordFile\);')
+$recordWriter = [regex]::Match($place, '(?ms)^        internal static void Record\(string root, string file\)\r?\n.*?^        \}')
+$foundMethods = $handoverMethod.Success -and $recordEntry.Success -and $recordWriter.Success
+Yes 'the handover and record methods are found' $foundMethods
 if (Test-Path -LiteralPath $LauncherDotnet) {
-    $methods = [regex]::Matches($place, '(?ms)^        public static (?:string TakeHandover\(\)|void Record\(string root\))\r?\n.*?^        \}')
-    Yes 'the handover and record methods are found' ($methods.Count -eq 2)
-    if ($methods.Count -eq 2) {
+    if ($foundMethods) {
         $source = @'
 using System.IO;
 using System.Text;
@@ -134,7 +137,8 @@ public static class MoveHandoverProbe
 __METHODS__
 }
 '@
-        $probe = (Add-LauncherType -Source ($source.Replace('__METHODS__', ($methods.Value -join "`n")))).GetType('MoveHandoverProbe', $true)
+        $methods = @($handoverMethod.Value, $recordEntry.Value, $recordWriter.Value)
+        $probe = (Add-LauncherType -Source ($source.Replace('__METHODS__', ($methods -join "`n")))).GetType('MoveHandoverProbe', $true)
         $work = Join-Path ([IO.Path]::GetTempPath()) ('move-handover-' + [Guid]::NewGuid().ToString('N'))
         $root = Join-Path $work 'old-install'
         $handover = Join-Path $work 'handover.txt'
