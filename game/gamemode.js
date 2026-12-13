@@ -82457,7 +82457,10 @@ function questItemBlocked(baseId) {
   function killall(pid, actor) {
     var here = place(actor), cell = mp.getIdFromDesc(here.desc);
     if (!Number.isInteger(cell) || cell <= 0) { throw new Error('cell identity is unavailable'); }
-    var nearby = mp.getNeighborsByPosition(cell, here.pos);
+    // The engine reads the cell by its desc (ScampServer::GetNeighborsByPosition
+    // takes a string); the id is for comparing with getNpcAIState's
+    // cellOrWorld below. Handing it the id stopped every /killall (#8954).
+    var nearby = mp.getNeighborsByPosition(here.desc, here.pos);
     if (!Array.isArray(nearby)) { throw new Error('nearby actors are unavailable'); }
     var candidates = [], seen = {}, failed = [], killed = [];
     nearby.forEach(function (id) {

@@ -45,7 +45,12 @@ function setup() {
       },
       makeProperty: (name, spec) => { properties[name] = spec; },
       getIdFromDesc: () => 60,
-      getNeighborsByPosition: () => Array.from(rows.keys()),
+      // As the engine does (ScampServer::GetNeighborsByPosition, #8954): the
+      // cell by its desc, or NapiHelper::ExtractString's refusal.
+      getNeighborsByPosition: (desc) => {
+        if (typeof desc !== 'string') throw Error("Expected 'cellOrWorldDesc' to be string, but got '" + desc + "'");
+        assert.equal(desc, rows.get(10).worldOrCellDesc);
+        return Array.from(rows.keys()); },
       getNpcAIState: id => rows.get(id).npc,
       getActorRuntimeIdentity:id=>rows.get(id).npc.runtimeLifeIdentity
     }
