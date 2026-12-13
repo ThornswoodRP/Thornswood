@@ -543,16 +543,23 @@ namespace ThornswoodRealClient {
 # one second, so the threads that matter lead the file.
 function Save-GameStall($proc, [string]$why) {
     $proc.Refresh()
+    # A thread can end between the list and the read of it; Windows then
+    # refuses the read, and the row says so instead of a number.
     $before = @{}
-    foreach ($t in $proc.Threads) { try { $before[$t.Id] = $t.TotalProcessorTime.TotalMilliseconds } catch { } }
+    foreach ($t in $proc.Threads) {
+        try { $before[$t.Id] = $t.TotalProcessorTime.TotalMilliseconds }
+        catch { $before[$t.Id] = $null; Write-Verbose "thread $($t.Id): $($_.Exception.Message)" }
+    }
     Start-Sleep -Seconds 1
     $proc.Refresh()
     $rows = foreach ($t in $proc.Threads) {
-        $start = $null; $cpu = 0; $wait = ''
-        try { $start = $t.StartTime } catch { }
-        try { $cpu = [int]($t.TotalProcessorTime.TotalMilliseconds - [double]$before[$t.Id]) } catch { }
-        try { $wait = $(if ($t.ThreadState -eq 'Wait') { 'waiting, ' + $t.WaitReason } else { [string]$t.ThreadState }) } catch { }
-        [pscustomobject]@{ Id = $t.Id; Start = $start; Cpu = $cpu; Wait = $wait; StartAddress = ('0x{0:X}' -f [int64]$t.StartAddress) }
+        try {
+            $cpu = $(if ($null -ne $before[$t.Id]) { [int]($t.TotalProcessorTime.TotalMilliseconds - $before[$t.Id]) } else { 0 })
+            $wait = $(if ($t.ThreadState -eq 'Wait') { 'waiting, ' + $t.WaitReason } else { [string]$t.ThreadState })
+            [pscustomobject]@{ Id = $t.Id; Start = $t.StartTime; Cpu = $cpu; Wait = $wait; StartAddress = ('0x{0:X}' -f [int64]$t.StartAddress) }
+        } catch {
+            [pscustomobject]@{ Id = $t.Id; Start = $null; Cpu = 0; Wait = ('not readable: ' + $_.Exception.Message); StartAddress = '?' }
+        }
     }
     $main = $rows | Where-Object Start | Sort-Object Start | Select-Object -First 1
     $ordered = @($main) + @($rows | Where-Object { $_.Id -ne $main.Id } | Sort-Object Cpu -Descending)
