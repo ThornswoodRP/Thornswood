@@ -23,7 +23,7 @@ const PACK_IDS = require('./fixtures/pack-ids-engine');
        drives; one cart a driver; a raid near the driver, told to the
        driver, refused from afar and for the driver; the cart in only at its
        stop after the road's minutes; a collect at the far end; staff stops,
-       roads, carts and bringing a cart in; the switch off
+       roads, carts and bringing a cart in; no setting switches it off
     R  the routes in: mp.onActivate asks the stop after the dock, /cart is a
        word and never one anybody is told to type, the Office page offers
        staff the panel, Raid cart beside a driver on P
@@ -228,7 +228,7 @@ try {
     put(CRATE.riften, 'worldOrCellDesc', CELL); put(CRATE.riften, 'pos', [50000, 0, 0]);
     put(CRATE.other, 'worldOrCellDesc', CELL); put(CRATE.other, 'pos', [9000, 1, 2]);
     const settings = { privDir: 'private' };
-    if (opt.off) { settings.thornswoodTradeCarts = false; }
+    if (opt.off) { settings.thornswoodTradeCarts = false; settings.thornswoodTradeShips = false; }
     const box = {
       console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
       require: require, Buffer: Buffer, JSON: JSON, Math: Math,
@@ -325,7 +325,7 @@ try {
 
   const d1 = server('world', text);
   const w = start(d1);
-  yes('W0 the carts are on with no setting, and the ships stay off', !!w.tc && !w.box.__thornswoodTradeShips &&
+  yes('W0 the carts are on with no setting, and so are the ships (#5558)', !!w.tc && !!w.box.__thornswoodTradeShips &&
       w.logged.some(function (l) { return /\[carts\] ready, on: 2 stop\(s\), 2 road\(s\), 1 cart\(s\)/.test(l); }));
   yes('W1 E on a stop\'s crate opens the stop, never the container', w.press(ACT.a, CRATE.whiterun) === true &&
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'stop' && w.view(ACT.a).stop.key === 'whiterun' && w.view(ACT.a).word === '/cart');
@@ -423,10 +423,10 @@ try {
   w.say(ACT.staff, '/cart bring cart-1');
   yes('W28 and bring it in at its stop', w.disk().cargo.holds['cart-1'].port === 'whiterun' && w.disk().cargo.holds['cart-1'].sailing === null);
 
-  // The switch.
+  // No switch (#5558): features ship on.
   const off = start(server('off', text), { off: true });
-  yes('W29 "thornswoodTradeCarts": false switches the carts off, the register still counted', !off.tc &&
-      off.logged.some(function (l) { return /\[carts\] ready, off/.test(l); }));
+  yes('W29 "thornswoodTradeCarts": false is not read: no setting switches the carts off', !!off.tc &&
+      off.logged.some(function (l) { return /\[carts\] ready, on: 2 stop\(s\)/.test(l); }));
   const brokenDir = server('broken', '{"v":1,"routes":');
   const broken = start(brokenDir);
   yes('W30 a register that does not verify is refused whole and left as it is', !broken.tc &&

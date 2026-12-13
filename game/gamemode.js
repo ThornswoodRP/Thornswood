@@ -29,7 +29,12 @@
 // The staff files under game/data the gamemode reads at run time (#2873),
 // carried here because the server runs this file from a temp folder with no
 // data beside it. Built by scripts\dev\Build-StaffData.js; do not hand edit.
-const STAFF_DATA = {"furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT is off until a dev check shows the server keeps a placed static.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up and gone at the next server restart (#8129, Patrick, 6 Dec 2026: the bedroll)."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":false}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},"merchant-traders.json":{"version":1,"count":60,"byRef":{"13c008:Arena - Markarth Side.esp":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"f9a47:Arena - Markarth Side.esp","world":null,"pos":[-56,0,0]},"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"1939ba:aaaGraniteHill.esp":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Granite Hill","cell":"626a:aaaGraniteHill.esp","world":null,"pos":[-1024,0,512]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"31efc3:Riften Expansion.esp":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"cc3f6:Riften Expansion.esp","world":null,"pos":[-273.2473449707031,-81.94912719726562,63.99998474121094]},"33a2:JKs Skyrim.esp":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1486.3250732421875,1923.6727294921875,228.70834350585938]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"3a22:JKs Skyrim.esp":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1204.6116943359375,1890.033203125,228.7083740234375]},"72c89:North Keep.esp":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"The Estates' Edge","cell":"3a988:North Keep.esp","world":null,"pos":[224.81382751464844,-550.4144287109375,15.826522827148438]},"b4a3:Populated Cities Towns Villages Legendary.esp":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[2143.7470703125,154.48138427734375,0.000091552734375]},"b818d:Arena - Markarth Side.esp":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"5c591:Arena - Markarth Side.esp","world":null,"pos":[-237.17320251464844,-167.08517456054688,261.5469055175781]},"e24:JKs Skyrim.esp":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"93be:Skyrim.esm","world":"3c:Skyrim.esm","pos":[-37173.703125,64145.35546875,-13940.6337890625]}}},"property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"reach":400,"needLockpick":true,"everySeconds":30},"thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in the Pale: 2422ce:Immersive Patrols II.esp, 2422d0:Immersive Patrols II.esp, 2422d1:Immersive Patrols II.esp, 2422cc:Immersive Patrols II.esp","bases":["23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b7:Immersive Patrols II.esp"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Haafingar: 274d83:Immersive Patrols II.esp, 274d84:Immersive Patrols II.esp, 274d85:Immersive Patrols II.esp, 274d86:Immersive Patrols II.esp","bases":["60f90:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Hjaalmarch: 274d87:Immersive Patrols II.esp, 274d88:Immersive Patrols II.esp, 274d89:Immersive Patrols II.esp, 274d8a:Immersive Patrols II.esp","bases":["60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60f9e:Immersive Patrols II.esp"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]}};
+const STAFF_DATA = {
+"furniture.json":{"_about":["Placeable furniture in a held building (#2679). Staff data: every number here is meant to be changed.","limits.perBuilding is how many pieces one building takes; limits.buildings gives one building (its interior cell desc) another cap.","limits.reach is how far in front of you a piece is set, limits.pickReach how near a piece must be to move or pick it up, in units.","limits.carryMs is how long a piece stays in your hands after Move before it is let go where it stands.","limits.turnStep is the degrees one press of Turn turns a piece.","limits.types says which kinds of base may be placed. STAT is off until a dev check shows the server keeps a placed static.","pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).","base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.","inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.","road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up and gone at the next server restart (#8129, Patrick, 6 Dec 2026: the bedroll)."],"limits":{"perBuilding":40,"buildings":{},"reach":120,"pickReach":400,"carryMs":60000,"turnStep":45,"types":{"FURN":true,"CONT":true,"STAT":false}},"pieces":[{"key":"stool","item":"16000","recipe":"16080","edid":"ThornswoodFurnitureStool","name":"Bar Stool","base":"74ec6:Skyrim.esm","type":"FURN","value":8,"weight":4,"inputs":[["6f993:Skyrim.esm",2]]},{"key":"chair","item":"16001","recipe":"16081","edid":"ThornswoodFurnitureChair","name":"Wooden Chair","base":"2ec1c:Skyrim.esm","type":"FURN","value":15,"weight":8,"inputs":[["6f993:Skyrim.esm",3],["800e4:Skyrim.esm",1]]},{"key":"bench","item":"16002","recipe":"16082","edid":"ThornswoodFurnitureBench","name":"Wooden Bench","base":"2e6cf:Skyrim.esm","type":"FURN","value":20,"weight":12,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",1]]},{"key":"finechair","item":"16003","recipe":"16083","edid":"ThornswoodFurnitureFineChair","name":"Fine Chair","base":"6b691:Skyrim.esm","type":"FURN","value":60,"weight":10,"inputs":[["6f993:Skyrim.esm",4],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"finebench","item":"16004","recipe":"16084","edid":"ThornswoodFurnitureFineBench","name":"Fine Bench","base":"6b57b:Skyrim.esm","type":"FURN","value":70,"weight":15,"inputs":[["6f993:Skyrim.esm",5],["800e4:Skyrim.esm",2],["5ace4:Skyrim.esm",1]]},{"key":"bedroll","item":"16005","recipe":"16085","edid":"ThornswoodFurnitureBedroll","name":"Bedroll","base":"36ed3:Skyrim.esm","type":"FURN","value":20,"weight":6,"road":true,"inputs":[["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",3]]},{"key":"bed","item":"16006","recipe":"16086","edid":"ThornswoodFurnitureBed","name":"Bed","base":"30091:Skyrim.esm","type":"FURN","value":50,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["800e4:Skyrim.esm",2],["3f7f8:Skyrim.esm",4]]},{"key":"doublebed","item":"16007","recipe":"16087","edid":"ThornswoodFurnitureDoubleBed","name":"Double Bed","base":"3b6e8:Skyrim.esm","type":"FURN","value":90,"weight":45,"inputs":[["6f993:Skyrim.esm",8],["800e4:Skyrim.esm",3],["3f7f8:Skyrim.esm",6]]},{"key":"finedoublebed","item":"16008","recipe":"16088","edid":"ThornswoodFurnitureFineDoubleBed","name":"Fine Double Bed","base":"6b3d3:Skyrim.esm","type":"FURN","value":250,"weight":60,"inputs":[["6f993:Skyrim.esm",10],["800e4:Skyrim.esm",4],["3f7f8:Skyrim.esm",8],["5ace4:Skyrim.esm",2]]},{"key":"chest","item":"16009","recipe":"16089","edid":"ThornswoodFurnitureChest","name":"Chest","base":"f3923:Skyrim.esm","type":"CONT","value":40,"weight":20,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",2]]},{"key":"largechest","item":"1600a","recipe":"1608a","edid":"ThornswoodFurnitureLargeChest","name":"Large Chest","base":"f8476:Skyrim.esm","type":"CONT","value":70,"weight":30,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",3]]},{"key":"roundtable","item":"16040","recipe":"160c0","edid":"ThornswoodFurnitureRoundTable","name":"Round Table","base":"2ec1f:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"squaretable","item":"16041","recipe":"160c1","edid":"ThornswoodFurnitureSquareTable","name":"Square Table","base":"2f239:Skyrim.esm","type":"STAT","value":30,"weight":20,"inputs":[["6f993:Skyrim.esm",5]]},{"key":"shelf","item":"16042","recipe":"160c2","edid":"ThornswoodFurnitureShelf","name":"Shelf","base":"2e6cd:Skyrim.esm","type":"STAT","value":25,"weight":15,"inputs":[["6f993:Skyrim.esm",4],["5ace4:Skyrim.esm",1]]},{"key":"fineroundtable","item":"16043","recipe":"160c3","edid":"ThornswoodFurnitureFineRoundTable","name":"Fine Round Table","base":"c29de:Skyrim.esm","type":"STAT","value":120,"weight":25,"inputs":[["6f993:Skyrim.esm",6],["5ace4:Skyrim.esm",1]]}]},
+"merchant-traders.json":{"version":1,"count":60,"byRef":{"13c008:Arena - Markarth Side.esp":{"name":"Tailor","role":"Tailor","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"f9a47:Arena - Markarth Side.esp","world":null,"pos":[-56,0,0]},"177da:Dragonborn.esm":{"name":"Enchanter","role":"Enchanter","hold":"Solstheim","bookHold":"ravenrock","locationName":"Tel Mithryn","cell":"17787:Dragonborn.esm","world":null,"pos":[102.66351318359375,1159.6314697265625,-8.091889381408691]},"1828f:Dragonborn.esm":{"name":"Smith","role":"Smith","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec4:Dragonborn.esm","world":null,"pos":[-663.4784545898438,-301.1336669921875,0]},"18291:Dragonborn.esm":{"name":"Cook","role":"Cook","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ec0:Dragonborn.esm","world":null,"pos":[-39.04017639160156,-178.24331665039062,0]},"18293:Dragonborn.esm":{"name":"Woodworker","role":"Woodworker","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"17ebf:Dragonborn.esm","world":null,"pos":[-149.79263305664062,-146.8022918701172,0]},"182a2:Dragonborn.esm":{"name":"Alchemist","role":"Alchemist","hold":"Solstheim","bookHold":"ravenrock","locationName":"Raven Rock","cell":"18277:Dragonborn.esm","world":null,"pos":[-3.5353641510009766,232.098876953125,0]},"18fc0:Dragonborn.esm":{"name":"Tailor","role":"Tailor","hold":"Solstheim","bookHold":"ravenrock","locationName":"Skaal Village","cell":"18f4a:Dragonborn.esm","world":null,"pos":[-472.4573669433594,846.078857421875,40.82240295410156]},"1939ba:aaaGraniteHill.esp":{"name":"Tailor","role":"Tailor","hold":"Falkreath","bookHold":"falkreath","locationName":"Granite Hill","cell":"626a:aaaGraniteHill.esp","world":null,"pos":[-1024,0,512]},"1981e:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a76:Skyrim.esm","world":null,"pos":[-1219.1793212890625,-180.9888458251953,-0.1077728271484375]},"198a0:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0e:Skyrim.esm","world":null,"pos":[-204.85626220703125,-453.2304382324219,0]},"198ac:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a0f:Skyrim.esm","world":null,"pos":[21.030447006225586,-535.8790283203125,0]},"198b1:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"169fe:Skyrim.esm","world":null,"pos":[-247.2842254638672,-1140.2867431640625,0.0000152587890625]},"198c5:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a04:Skyrim.esm","world":null,"pos":[-1115.4222412109375,1085.11181640625,576.4193725585938]},"198d2:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a11:Skyrim.esm","world":null,"pos":[21.52102279663086,-248.43890380859375,0]},"198d8:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Haafingar","bookHold":"solitude","locationName":"Solitude","cell":"16a10:Skyrim.esm","world":null,"pos":[-277.358154296875,-1007.031494140625,0.000003814697265625]},"198ea:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[439.7211608886719,2819.8076171875,0]},"198eb:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16dff:Skyrim.esm","world":null,"pos":[-351.8253479003906,2705.2294921875,2.836996078491211]},"198f7:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df6:Skyrim.esm","world":null,"pos":[-166.40286254882812,1063.5419921875,-112]},"19906:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[519.8775634765625,2151.841064453125,6911.1318359375]},"19908:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-5168.5185546875,-167.9541778564453,6635.326171875]},"1990a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Reach","bookHold":"markarth","locationName":"Markarth","cell":"16df2:Skyrim.esm","world":null,"pos":[-4416,1952,6896]},"19dd0:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd9:Skyrim.esm","world":null,"pos":[-42.64916229248047,-54.30506896972656,64]},"19df0:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bd2:Skyrim.esm","world":null,"pos":[-1226.40966796875,1024.047119140625,128]},"19df1:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"53081:Skyrim.esm","world":null,"pos":[-181.75938415527344,-184.0110321044922,64]},"19dfb:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"16bce:Skyrim.esm","world":null,"pos":[0,784,112]},"19e14:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"9ccde:Skyrim.esm","world":null,"pos":[2084.01806640625,2835.379638671875,176]},"1a66d:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b6:Skyrim.esm","world":null,"pos":[-520,-248,64]},"1a66e:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1605e:Skyrim.esm","world":null,"pos":[336,-416,64]},"1a672:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b3:Skyrim.esm","world":null,"pos":[119.512451171875,-23.152530670166016,69.51840209960938]},"1a67c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"1db4e:Skyrim.esm","world":null,"pos":[-16,128,64]},"1a681:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b7:Skyrim.esm","world":null,"pos":[-16.498863220214844,-1200.2633056640625,80]},"1a684:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Whiterun","bookHold":"whiterun","locationName":"Whiterun","cell":"165b2:Skyrim.esm","world":null,"pos":[-800,-320,320]},"1a6b5:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a86:Skyrim.esm","world":null,"pos":[1088.7137451171875,-91.87908172607422,2.565845489501953]},"1a6be:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[909.4266357421875,18.256004333496094,272]},"1a6bf:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a83:Skyrim.esm","world":null,"pos":[822.4622192382812,18.16551971435547,272]},"1a6c3:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"13a80:Skyrim.esm","world":null,"pos":[-776.2161865234375,1119.9918212890625,0]},"1aa5e:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138d0:Skyrim.esm","world":null,"pos":[693.3634643554688,28.15774154663086,272.34967041015625]},"1aa61:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138cf:Skyrim.esm","world":null,"pos":[860.4638671875,-160.4937744140625,272]},"1aa62:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"138ce:Skyrim.esm","world":null,"pos":[794.4549560546875,-143.3380584716797,10.95335578918457]},"1b115:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1678c:Skyrim.esm","world":null,"pos":[1587.1324462890625,-4987.16552734375,72.77753448486328]},"1b11a:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16789:Skyrim.esm","world":null,"pos":[-432,-3872,320]},"1b123:Skyrim.esm":{"name":"Woodworker","role":"Woodworker","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16782:Skyrim.esm","world":null,"pos":[-1072.8953857421875,-1134.9822998046875,-128]},"1b124:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"16781:Skyrim.esm","world":null,"pos":[-2954.65576171875,356.79949951171875,-448]},"1b132:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"1677c:Skyrim.esm","world":null,"pos":[-2832,-2752,64]},"1b135:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Eastmarch","bookHold":"windhelm","locationName":"Windhelm","cell":"7d033:Skyrim.esm","world":null,"pos":[1312.3782958984375,-5028.5703125,58.14128494262695]},"1c18c:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13813:Skyrim.esm","world":null,"pos":[-1035.252197265625,-131.28944396972656,10.275467872619629]},"1c18d:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1470.461181640625,17.313034057617188,0.00006103515625]},"1c18e:Skyrim.esm":{"name":"Tailor","role":"Tailor","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1986.1158447265625,-209.83944702148438,0.000034332275390625]},"1c1aa:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold College","cell":"cab91:Skyrim.esm","world":null,"pos":[413.85235595703125,348.97003173828125,0.00002288818359375]},"1e7d6:Skyrim.esm":{"name":"Enchanter","role":"Enchanter","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[1944.821533203125,696.4560546875,0.00000762939453125]},"31efc3:Riften Expansion.esp":{"name":"Tailor","role":"Tailor","hold":"the Rift","bookHold":"riften","locationName":"Riften","cell":"cc3f6:Riften Expansion.esp","world":null,"pos":[-273.2473449707031,-81.94912719726562,63.99998474121094]},"33a2:JKs Skyrim.esp":{"name":"Woodworker","role":"Woodworker","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1486.3250732421875,1923.6727294921875,228.70834350585938]},"3a198:Skyrim.esm":{"name":"Cook","role":"Cook","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a184:Skyrim.esm","world":null,"pos":[-348.84991455078125,-99.87165832519531,0]},"3a19b:Skyrim.esm":{"name":"Alchemist","role":"Alchemist","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"3a183:Skyrim.esm","world":null,"pos":[-630.467041015625,23.01331329345703,0.5730171203613281]},"3a19f:Skyrim.esm":{"name":"Smith","role":"Smith","hold":"Falkreath","bookHold":"falkreath","locationName":"Falkreath","cell":"13a73:Skyrim.esm","world":null,"pos":[1587.974609375,132.00314331054688,240]},"3a22:JKs Skyrim.esp":{"name":"Cook","role":"Cook","hold":"the Pale","bookHold":"dawnstar","locationName":"Dawnstar","cell":"32b8:JKs Skyrim.esp","world":null,"pos":[1204.6116943359375,1890.033203125,228.7083740234375]},"72c89:North Keep.esp":{"name":"Enchanter","role":"Enchanter","hold":"Falkreath","bookHold":"falkreath","locationName":"The Estates' Edge","cell":"3a988:North Keep.esp","world":null,"pos":[224.81382751464844,-550.4144287109375,15.826522827148438]},"b4a3:Populated Cities Towns Villages Legendary.esp":{"name":"Woodworker","role":"Woodworker","hold":"Winterhold","bookHold":"winterhold","locationName":"Winterhold","cell":"13814:Skyrim.esm","world":null,"pos":[2143.7470703125,154.48138427734375,0.000091552734375]},"b818d:Arena - Markarth Side.esp":{"name":"Woodworker","role":"Woodworker","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Markarth Side","cell":"5c591:Arena - Markarth Side.esp","world":null,"pos":[-237.17320251464844,-167.08517456054688,261.5469055175781]},"e24:JKs Skyrim.esp":{"name":"Smith","role":"Smith","hold":"Hjaalmarch","bookHold":"morthal","locationName":"Morthal","cell":"93be:Skyrim.esm","world":"3c:Skyrim.esm","pos":[-37173.703125,64145.35546875,-13940.6337890625]}}},
+"property-word.json":{"_about":"Word to a property holder when their door's lock is picked or their deed is presented (#2680). Staff data: change the numbers here, never in gamemode.js. Minutes and days are real time. A key that is missing or the wrong type keeps the default in the property block's WORD_DEFAULTS, and the server log says which.","pick":{"on":true,"delayMinutes":20,"describe":true,"samePickerMinutes":360},"deed":{"on":true,"delayMinutes":10,"describe":true},"bundle":true,"perHolderPerDay":6,"maxPending":20,"keepDays":14,"reach":400,"needLockpick":true,"everySeconds":30},
+"thalmor-patrols.json":{"version":1,"about":["Thalmor patrols (#1390, docs/systems/thalmor.md). Staff settings, naming nobody.","on: whether any patrol is out at all. Off until staff turn it on.","most: the most roads with a patrol in the province at once (the page says 3).","stageMost: a cap for a world stage, by its id in war-stages.json, e.g. {\"peace\": 1}. With no stage, or none for the current one, most holds.","returnMinutes: how long a dead member takes to come back at its point. leash: how far one strays from its point.","tier: the difficulty tier the members fight at, or null for none.","roads: one patrol each. A road is refused if it is not in Tamriel, has fewer than 2 or more than 4 points, or a point is near a walled town.","Each point is one member, made from the base at the same place in bases. A road may set its own returnMinutes and leash.","After a change, run node scripts/dev/Build-StaffData.js, which carries this file inside gamemode.js (the server has no game/data beside it, #2873), commit both and deploy the gamemode. It takes effect at the next start or gamemode reload. A road turned off loses its members then."],"on":false,"most":3,"stageMost":{},"returnMinutes":45,"leash":1536,"tier":null,"roads":[{"id":"pale","name":"the Pale road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in the Pale: 2422ce:Immersive Patrols II.esp, 2422d0:Immersive Patrols II.esp, 2422d1:Immersive Patrols II.esp, 2422cc:Immersive Patrols II.esp","bases":["23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b6:Immersive Patrols II.esp","23d1b7:Immersive Patrols II.esp"],"points":[[42204.65,61535.45,-7697.89],[42792.77,58992.17,-7899.64],[42415.52,60846.96,-7642.09],[41325.44,59586.77,-7582.31]]},{"id":"haafingar","name":"the Haafingar road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Haafingar: 274d83:Immersive Patrols II.esp, 274d84:Immersive Patrols II.esp, 274d85:Immersive Patrols II.esp, 274d86:Immersive Patrols II.esp","bases":["60f90:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp","60f91:Immersive Patrols II.esp"],"points":[[-96155.64,90703.16,-10613],[-96411.34,90665.63,-10628.01],[-96272.46,90564.34,-10628.63],[-96112.45,90458.13,-10628.67]]},{"id":"hjaalmarch","name":"the Hjaalmarch road","on":true,"world":"3c:Skyrim.esm","from":"the cut Immersive Patrols II Justiciar placements in Hjaalmarch: 274d87:Immersive Patrols II.esp, 274d88:Immersive Patrols II.esp, 274d89:Immersive Patrols II.esp, 274d8a:Immersive Patrols II.esp","bases":["60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60fa2:Immersive Patrols II.esp","60f9e:Immersive Patrols II.esp"],"points":[[-54940.8,60060.26,-13541.87],[-55096.18,60241.4,-13532.52],[-55182.89,60086.05,-13502.88],[-55383.89,60339.38,-13504.62]]}]}
+};
 
 /*
   THE TABLES READ OUT OF THE LOAD ORDER ARE FILES BESIDE THE GAMEMODE (#5191).
@@ -14204,6 +14209,10 @@ log('gamemode loaded:',
       // (#3317). Same answer as the staff seats. Absent until the site sends
       // them.
       var businessIds = {};
+      // Whether the site sent the Business Owner list at all (#4305): a file
+      // without it says nothing about who holds the role, so a business is
+      // never frozen because the list is missing.
+      var businessListed = Array.isArray(doc.businessOwnerProfiles);
       if (Array.isArray(doc.businessOwnerProfiles)) {
         for (var bo = 0; bo < doc.businessOwnerProfiles.length; bo++) {
           var bid = Number(doc.businessOwnerProfiles[bo]);
@@ -14301,7 +14310,7 @@ log('gamemode loaded:',
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -14366,6 +14375,36 @@ log('gamemode loaded:',
       leads: (proved && l && l.leadRoles && l.leadRoles[n]) ? l.leadRoles[n].slice() : [],
       account: (l && l.accounts && l.accounts[n]) ? String(l.accounts[n]) : ('p:' + n)
     };
+  };
+  /*
+    WHETHER A BUSINESS'S OWNER STILL HOLDS ITS ROLE (#4305). Patrick,
+    6 Dec 2026 (dec_lSLk_WE82TPJfLmaZjbetg, A): a business whose owner's
+    account loses Business Owner is frozen until the role returns. A Dev
+    founds a business without Business Owner, so the Dev role counts as it
+    does at founding.
+
+    This reads the role list itself, not __thornswoodBookRoles: that answer
+    needs the profile's pass proved this session, so an owner who is offline
+    would read as having lost the role. Nothing here is a claim from a
+    client: the books block asks about the owner it has on file. Any
+    character on the account counts, since the role is the account's.
+
+    true or false from the list; null when there is no list to read (no
+    file, or the site sent no Business Owner list), which freezes nothing.
+    The list is the one load() re-reads, so the freeze follows the role the
+    first time a read no longer lists the account, and lifts the same way.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBusinessHeld = function (profileId) {
+    var l = load();
+    if (!l || !l.businessListed) return null;
+    var n = Number(profileId);
+    var acct = l.accounts && l.accounts[n];
+    var all = (acct && l.kin && Array.isArray(l.kin[acct])) ? l.kin[acct] : [n];
+    for (var i = 0; i < all.length; i++) {
+      var p = Number(all[i]);
+      if ((l.businessIds && l.businessIds[p]) || (l.devRoleIds && l.devRoleIds[p])) return true;
+    }
+    return false;
   };
 
   /*
@@ -15146,8 +15185,8 @@ log('gamemode loaded:',
   WHAT IS LOGGED. Every finished trade and company sale, both sides, gold
   and things (the trading block calls trade()), and every move of gold
   through the engine's own events: taken out of a container or off a body,
-  dropped, and put into a container (cuffs.ts's onTakeItem, onDropItem and
-  onPutItem call gold()). Each row names who it came from and who it went
+  picked up off the ground, dropped, and put into a container (cuffs.ts's
+  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()). Each row names who it came from and who it went
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
@@ -15156,8 +15195,14 @@ log('gamemode loaded:',
   the way the staff log reaches the bot. Gold taken out of a container is
   flagged unless the last gold put into that container on this run was the
   same person's: a person's own stash coming back out is not a hand-off.
-  Gold dropped on the ground is flagged at the drop, because a pickup off
-  the ground reaches the gamemode as an activation with no count (#6272).
+  Gold picked up off the ground is flagged at the pickup, unless the one
+  who dropped it there picks it back up (#6272): the engine's onPickUpItem
+  says what a pickup gave, to whom, and who dropped it. Before it, a pickup
+  reached the gamemode only as an activation with no count, so ground gold
+  was never logged. A drop is a row and never a flag: it hands nothing to
+  anybody until somebody picks it up. (The engine refuses to drop gold at
+  all, MpActor::DropItem, so gold on the ground is the world's own and the
+  server's, and that is what a pickup logs.)
 
   WHAT IT COSTS THE SERVER. A row is a few property reads and an array push.
   Nothing is written on the game server's loop: the rows go to the site in
@@ -15298,20 +15343,22 @@ log('gamemode loaded:',
 
   /*
     Gold moved by the engine's own events. how is 'take' (out of sourceRefrId,
-    a container or a body, into actorId), 'drop' (actorId to the ground) or
+    a container or a body, into actorId), 'pickup' (off the ground into
+    actorId: sourceRefrId is the reference picked up and droppedBy the
+    character who dropped it there, or 0), 'drop' (actorId to the ground) or
     'put' (actorId into the container sourceRefrId). Only gold is logged
     here; anything else returns null.
   */
-  function gold(how, actorId, baseId, count, sourceRefrId) {
+  function gold(how, actorId, baseId, count, sourceRefrId, droppedBy) {
     if ((Number(baseId) || 0) !== GOLD) { return null; }
     var n = Math.floor(Number(count) || 0);
     if (!(n > 0)) { return null; }
     var me = person(actorId);
     var src = Number(sourceRefrId) || 0;
-    var owner = src ? person(src) : null;          // a body is a person's
+    var owner = (src && how !== 'pickup') ? person(src) : null;   // a body is a person's
     var base = '';
-    if (src && !owner) { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
-    var source = how === 'drop' ? 'the ground'
+    if (src && !owner && how !== 'pickup') { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
+    var source = (how === 'drop' || how === 'pickup') ? 'the ground'
       : owner ? 'the body of ' + (owner.name || 'somebody')
       : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
     var row;
@@ -15323,17 +15370,24 @@ log('gamemode loaded:',
         sayFlag(row, who(me) + ' took ' + goldWords(n) + ' from ' + (owner ? 'the body of ' + who(owner) : 'container ' + source) +
           ' in ' + row.where + '. It is on the hub\'s Gold and trades page.');
       }
+    } else if (how === 'pickup') {
+      // Written as a take from the ground (#6272): from the one who dropped
+      // it there, when somebody did, else from nobody.
+      var dropper = Number(droppedBy) ? person(Number(droppedBy)) : null;
+      var ownBack = !!(dropper && me && dropper.pid === me.pid);
+      row = add({ kind: 'take', from: dropper, to: me, gold: n, things: [], source: source,
+                  where: cellOf(actorId), flagged: n >= FLAG_GOLD && !ownBack });
+      if (row.flagged) {
+        sayFlag(row, who(me) + ' picked up ' + goldWords(n) + ' off the ground in ' + row.where +
+          (dropper ? ', dropped there by ' + who(dropper) : '') + '. It is on the hub\'s Gold and trades page.');
+      }
     } else if (how === 'put') {
       if (me) { state.putBy[src] = me.pid; }
       row = add({ kind: 'put', from: me, to: null, gold: n, things: [], source: source,
                   where: cellOf(actorId), flagged: false });
     } else if (how === 'drop') {
       row = add({ kind: 'drop', from: me, to: null, gold: n, things: [], source: source,
-                  where: cellOf(actorId), flagged: n >= FLAG_GOLD });
-      if (row.flagged) {
-        sayFlag(row, who(me) + ' dropped ' + goldWords(n) + ' on the ground in ' + row.where +
-          '. Whoever picks it up is not logged yet. It is on the hub\'s Gold and trades page.');
-      }
+                  where: cellOf(actorId), flagged: false });
     } else { return null; }
     return row;
   }
@@ -24677,12 +24731,15 @@ module.exports = {
   // JAIL_NAME: each hold's jail, by name. JAIL_SHUT: the doors the game
   // ships locked, which is what a cell is until a guard turns it.
   // JAIL_BUILDING: each jail building, to its hold. JAIL_KEY: every key
-  // the game made for a cell door, to the hold of its jail.
+  // the game made for a cell door, to the hold of its jail. JAIL_ROAD: each
+  // building on the road in to a jail, to the holds whose jail it leads to
+  // (#5969, guardsPass below).
   var JAIL_DOOR = table('JAIL_DOOR');
   var JAIL_NAME = table('JAIL_NAME');
   var JAIL_SHUT = table('JAIL_SHUT');
   var JAIL_BUILDING = table('JAIL_BUILDING');
   var JAIL_KEY = table('JAIL_KEY');
+  var JAIL_ROAD = table('JAIL_ROAD');
 
   function lawPath() {
     var path = require('path');
@@ -24882,6 +24939,18 @@ module.exports = {
     Holding it grants no guard authority: its actual cell locks remain the
     hold's guards' responsibility and are never overridden by a claim.
 
+    AND NO CLAIM SHUTS THE GUARDS OUT (#5969). A claim's lock shuts every way
+    into a building, and Falkreath Jail is reached only through Falkreath
+    Barracks, so a lock on the barracks shut Falkreath's guards out of their
+    own cells (measured on the stand-in server with the whole gamemode).
+    Dawnstar's and Morthal's jails are the same, and Windhelm Barracks is
+    reached only through the Palace of the Kings or the Palace Underworks.
+    So the hold's guards pass the jail building and the road in to it
+    (JAIL_ROAD, the buildings on the shortest ways from open ground to the
+    jail, out of Build-JailTable.py) whatever lock a claim put on them, the
+    way the holder and a key do (mayPass). Nobody else does, and the claim,
+    its deed and its keys are untouched.
+
     THE GAME'S JAIL KEYS. Each cell door's lock names a key the game made
     (JAIL_KEY), and a key in somebody's pack opens that lock in their own
     game, guard or no guard, because the server never sees a press on a
@@ -24907,6 +24976,25 @@ module.exports = {
   function jailOfBuilding(building) {
     var b = String(building || '');
     return Object.prototype.hasOwnProperty.call(JAIL_BUILDING, b) ? JAIL_BUILDING[b] : null;
+  }
+
+  /** The holds whose guards go through this building to their jail: the jail's own, and the road's (#5969). */
+  function jailRoadHolds(building) {
+    var b = String(building || '');
+    var out = [];
+    var own = jailOfBuilding(b);
+    if (own) { out.push(own); }
+    var road = Object.prototype.hasOwnProperty.call(JAIL_ROAD, b) && Array.isArray(JAIL_ROAD[b]) ? JAIL_ROAD[b] : [];
+    for (var i = 0; i < road.length; i++) { if (out.indexOf(String(road[i])) === -1) { out.push(String(road[i])); } }
+    return out;
+  }
+
+  /** Whether this person is a guard of a hold whose jail this building is, or is on the road in to (#5969). */
+  function guardsPass(profileId, building) {
+    if (!profileId) { return false; }
+    var holds = jailRoadHolds(building);
+    for (var i = 0; i < holds.length; i++) { if (isGuard(profileId, holds[i])) { return true; } }
+    return false;
   }
 
   /** The hold whose cell door a key the game made opens, or null, by the key's descriptor. */
@@ -25125,7 +25213,38 @@ module.exports = {
     return Object.prototype.hasOwnProperty.call(CITY_ENTRANCES, building);
   }
 
-  function canClaimCityEntrance(profileId, building) {
+  /*
+    A HOLD'S PALACE IS THE STEWARD'S TO CLAIM (#5969). Patrick, 7 December
+    2026: "make the palace exteriors and interiors claimable by a steward
+    only in the same manner as the City entrances and exits". So a palace
+    building is claimed as a city entrance is: only by the Steward of its
+    hold, through the office, never as the one property a character claims
+    of their own, and never granted unclaimed. Its deed is an ordinary deed
+    once claimed. scripts\dev\Build-PalaceTable.py measures which buildings
+    are a palace out of the plugins: each location the game marks
+    LocTypeStewardsDwelling (CWCapitalHQ in a hold with none), every room in
+    it, and every room entered only from inside it. game\data\palaces.json
+    says how each was found.
+  */
+  // Written by scripts\dev\Build-PalaceTable.py: each palace building to its
+  // hold, in the town keys the offices use.
+  var PALACE_BUILDING = table('PALACE_BUILDING');
+
+  function isPalace(building) {
+    return Object.prototype.hasOwnProperty.call(PALACE_BUILDING, building);
+  }
+
+  // A building only its hold's Steward claims: a city entrance or a palace.
+  function isStewardsClaim(building) {
+    return isCityEntrance(building) || isPalace(building);
+  }
+
+  // What a Steward's claim is, for what people are told about one.
+  function stewardsClaimIs(building) {
+    return isCityEntrance(building) ? 'a city entrance' : 'a palace';
+  }
+
+  function canClaimStewardsClaim(profileId, building) {
     return holdsOffice(profileId, 'steward', holdOfBuilding(building));
   }
 
@@ -25504,8 +25623,8 @@ module.exports = {
     } else if (building && !isPublicDungeon(building)) {
       var held = holderOf(building);
       if (!held) {
-        var mayClaim = isCityEntrance(building)
-          ? canClaimCityEntrance(profileId, building) : !ownClaimOf(profileId);
+        var mayClaim = isStewardsClaim(building)
+          ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId);
         if (mayClaim) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
@@ -25634,13 +25753,14 @@ module.exports = {
                            '. Take it up with them, or with the court.');
       return true;
     }
-    var cityEntrance = isCityEntrance(building);
-    if (cityEntrance && !canClaimCityEntrance(profileId, building)) {
-      toProfile(profileId, 'Only the steward of this hold can claim a city entrance.');
+    var stewards = isStewardsClaim(building);
+    if (stewards && !canClaimStewardsClaim(profileId, building)) {
+      toProfile(profileId, 'Only the steward of this hold can claim ' + stewardsClaimIs(building) + '.');
       return true;
     }
-    // A city's entrances are claimed through the office, separately from a home.
-    var own = cityEntrance ? null : ownClaimOf(profileId);
+    // A city's entrances and its palace are claimed through the office,
+    // separately from a home (#5969).
+    var own = stewards ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
                            'own. The Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'the hold') +
@@ -25712,13 +25832,15 @@ module.exports = {
     (#4836), and its cells stay the hold's guards'. A deed carried through
     the door is no claim either: whoever presents it holds the place, and a
     grant does not go with the deed, so the place counts for its new holder.
-    Claims made before the rule stay until they lapse or are evicted.
+    A city entrance or a palace is the Steward's office's, not their own
+    property (#5969). Claims made before the rule stay until they lapse or
+    are evicted.
   */
   function ownClaimOf(profileId) {
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || isCityEntrance(b) || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || isStewardsClaim(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -25755,8 +25877,8 @@ module.exports = {
       toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
       return true;
     }
-    if (isCityEntrance(building)) {
-      toProfile(profileId, 'The steward must claim a city entrance before its deed can be handed over.');
+    if (isStewardsClaim(building)) {
+      toProfile(profileId, 'The steward must claim ' + stewardsClaimIs(building) + ' before its deed can be handed over.');
       return true;
     }
     var whoName = personName(them);
@@ -26411,12 +26533,17 @@ module.exports = {
     the claim moved to them is holding the thing that says the place is theirs.
     A stolen key gets you in; a stolen deed gets you in and eventually gets you
     the house, and the second half of that is its own piece of work.
+
+    A GUARD AT THEIR OWN JAIL (#5969). A guard of the hold passes its jail
+    building and the buildings on the road in to it, locked or not, so no
+    claim shuts the hold's guards out of their cells (guardsPass).
   */
   function mayPass(actorId, profileId, building) {
     var held = holderOf(building);
     if (!held) { return true; }
     if (!held.locked) { return true; }
     if (profileId && held.by === profileId) { return true; }
+    if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     // A master key while the person it was cut for holds it (#2254).
@@ -34242,7 +34369,7 @@ module.exports = {
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isCityEntrance(building) && !isPublicDungeon(building) && (ours || staff)) {
+      if (!held && !isStewardsClaim(building) && !isPublicDungeon(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
@@ -34477,7 +34604,7 @@ module.exports = {
     release: release,
     isGuard: isGuard, guardHoldsOf: guardHoldsOf, jailHoldOf: jailHoldOf, cellLocked: cellLocked,
     mayPassCell: mayPassCell, lockCell: lockCell,
-    jailOfBuilding: jailOfBuilding, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
+    jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
     dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
     dropbox: function () { return dropbox; },
@@ -38903,14 +39030,14 @@ module.exports = {
 // ==== end thornswood start poses ====
 // ==== thornswood trade ships ====
 /*
-  TRADE SHIPS ON THE SERVER (#511), SWITCHED OFF BY DEFAULT.
+  TRADE SHIPS ON THE SERVER (#511), ON WHEREVER THE GAMEMODE RUNS (#5558).
 
   The manifest is game\trade-cargo.js, bundled just below so the one file the
   server loads carries it (scripts\dev\Build-TradeCargoGamemode.js writes the
   bundle; game\tests\test-511-trade-cargo.js fails when it is stale). This block is
   the server's side of it: the register on disk, the release of deleted
-  characters, the line the load says and, with the switch on, the dock, the
-  staff panel and the clock (#2700, game\trade-ship-dock.js, bundled below
+  characters, the line the load says, the dock, the staff panel and the
+  clock (#2700, game\trade-ship-dock.js, bundled below
   it). Nothing is placed in the world: a port's dock is a crate already in it.
 
   THE REGISTER is private\trade-cargo.json, beside the other registers that
@@ -38927,14 +39054,13 @@ module.exports = {
   server holds is what a restart reads, and a write that fails changes
   nothing.
 
-  THE SWITCH. "thornswoodTradeShips": true in server-settings.json switches
-  the ships on: this block then puts the register's handle on globalThis as
-  __thornswoodTradeShips, which mp.onActivate asks about a pressed crate and
-  the word /ship from the panel reaches. Off, which is every
-  server today, the register is still read, still let go of deleted
-  characters and still counted in the log, so a list of deleted characters
-  never waits on a switch and staff can see what is aboard before turning
-  anything on; but there is no handle, so nothing can load, sail or hand out.
+  NO SWITCH (#5558). Features ship on: once the register reads, this block
+  puts its handle on globalThis as __thornswoodTradeShips, which mp.onActivate
+  asks about a pressed crate and the word /ship from the panel reaches, and
+  the load says "[ships] ready, on". With no port on the staff list nobody
+  meets a ship, and who may load or sail is the Trading Company's charter
+  (company-terms.ts). A register that does not read gets no handle, so
+  nothing can load, sail or hand out until it is put right.
 
   THE RELEASE (#2351, #2668). As this block loads it asks for the part
   'cargo' through __thornswoodRelease, before anything else acts on the
@@ -40188,9 +40314,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = false;
-  try { var settings = mp.getServerSettings(); on = !!settings && settings.thornswoodTradeShips === true; } catch (e) { on = false; }
-
   // The privDir server-settings.json names, or private when it names none.
   // A settings file that will not read or parse names no folder (#2871): the
   // manifest is not looked for in one guessed for it, where a missing file
@@ -40259,7 +40382,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    slog('ready,', on ? 'on:' : 'off ("thornswoodTradeShips": true in server-settings.json switches it on):',
+    slog('ready, on:',
          n.ports, 'port(s),', n.routes, 'route(s),', n.holds, 'hold(s),', n.sailing, 'at sea,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -40272,8 +40395,8 @@ return module.exports;
     for the carts block below (#3158), which hands goods the same way: who a
     character is on a manifest, the names shown, what a pack offers, the
     debit out of it, the credit into it, and who a load can be for. Published
-    as __thornswoodCargoHands whether or not the ships are on, because the
-    carts have their own switch.
+    as __thornswoodCargoHands whether or not the ship register read, because
+    the carts hand goods with it from their own register.
   */
   function profileOf(actorId) {
     try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
@@ -40638,7 +40761,7 @@ return module.exports;
     settleLoads: function () { loadPacks.settle(); }
   };
 
-  if (on && reg) {
+  if (reg) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -42450,12 +42573,9 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   anybody (#541). No file is a world with no cart stops. A file that is there
   and does not verify is refused whole and nothing is written over it.
 
-  THE SWITCH. "thornswoodTradeCarts": false in server-settings.json switches
-  the carts off. On is the default, unlike the ships, because a cart needs
-  nothing but a stop staff set (a ship's hold waits on the Trading Company's
-  charter, #512): with no stop on the list nobody meets a cart. Off, the
-  register is still read, let go of deleted characters and counted, as the
-  ships' is.
+  NO SWITCH (#5558). Features ship on, so no setting turns the carts off: a
+  cart needs nothing but a stop staff set, and with no stop on the list
+  nobody meets a cart.
 
   THE RELEASE (#2351, #2668). The part 'carts', asked for as this block loads:
   a deleted, reset, wiped or replaced character comes off every line, hand
@@ -42738,9 +42858,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = true;
-  try { var settings = mp.getServerSettings(); on = !(settings && settings.thornswoodTradeCarts === false); } catch (e) { on = true; }
-
   // Where the register is: the privDir server-settings.json names, read the
   // way the ships block reads it (#2871), so a settings file that will not
   // read names no folder and nothing is guessed.
@@ -42806,7 +42923,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    clog('ready,', on ? 'on:' : 'off ("thornswoodTradeCarts": false in server-settings.json switches it off):',
+    clog('ready, on:',
          n.ports, 'stop(s),', n.routes, 'road(s),', n.holds, 'cart(s),', n.sailing, 'on the road,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -42815,10 +42932,10 @@ return module.exports;
   }
 
   var H = g.__thornswoodCargoHands;
-  if (on && reg && !H) {
+  if (reg && !H) {
     clog('the trade ships block did not hand over what goes between a pack and a manifest, so nobody meets a cart at this start');
   }
-  if (on && reg && H) {
+  if (reg && H) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -50480,12 +50597,80 @@ function thornswoodBooks(env) {
     return Number(book.owner) === Number(pid);
   }
 
+  /*
+    A FROZEN BUSINESS (#4305). Patrick, 6 Dec 2026
+    (dec_lSLk_WE82TPJfLmaZjbetg, A): while the owner's account no longer
+    holds Business Owner (or the Dev role a Dev founded it with), the book,
+    its members and its chat stay, nobody sets or submits its prices, and
+    the lists it left in the holds' boxes stop counting in traders' prices
+    but stay stored. When the role is back, all of it works again. Nothing
+    is stored for it: each read asks the door's role list, so the freeze
+    follows the role and has no flag of its own to fall out of step. A list
+    that is not there (null) freezes nothing. Staff can still hand the book
+    to a member whose account holds the role.
+  */
+  function frozen(book) {
+    if (!book || book.kind !== 'business') { return false; }
+    var f = typeof env.businessHeld === 'function' ? env.businessHeld :
+      (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBusinessHeld;
+    if (typeof f !== 'function') { return false; }
+    return f(book.owner) === false;
+  }
+
+  function frozenWhy(book) {
+    return book.name + ' is frozen: its owner\'s Discord account no longer holds Business Owner. ' +
+           'Its prices come back when the role does.';
+  }
+
   function hasPerm(book, pid, perm) {
+    if (perm === 'Prices' && frozen(book)) { return false; }
+    return permOf(book, pid, perm);
+  }
+
+  // The permission a role gives, frozen or not: the price commands find a
+  // frozen book by it, so they can say it is frozen rather than that the
+  // person is in no book.
+  function frozenFor(book, pid) {
+    return frozen(book) && permOf(book, pid, 'Prices');
+  }
+
+  function permOf(book, pid, perm) {
     if (isOwner(book, pid)) { return true; }
     var m = memberOf(book, pid);
     if (!m) { return false; }
     var role = roleByName(book, m.role);
     return !!(role && role.perms && role.perms.indexOf(perm) !== -1);
+  }
+
+  /* What this person may hand out in the book (#4304). The owner, and staff,
+     every permission; anybody else only what their own role holds. Roles is
+     the right to arrange the roles that sit within your own, so it never
+     gives a permission its holder does not hold, the holder's own role
+     included. */
+  function permsOf(book, pid) {
+    if (isOwner(book, pid)) { return PERMS.slice(); }
+    var m = memberOf(book, pid);
+    var role = m ? roleByName(book, m.role) : null;
+    return role && role.perms ? role.perms.slice() : [];
+  }
+
+  // The permissions in a list that this person does not hold.
+  function beyond(book, pid, perms) {
+    var held = permsOf(book, pid);
+    var out = [];
+    for (var i = 0; i < (perms || []).length; i++) {
+      if (held.indexOf(perms[i]) === -1) { out.push(perms[i]); }
+    }
+    return out;
+  }
+
+  /* A role that holds a permission this person lacks is out of their reach:
+     they cannot change it, rename it, or move anyone onto it or off it. */
+  function outOfReach(book, pid, role) {
+    var past = beyond(book, pid, role.perms);
+    if (!past.length) { return ''; }
+    return role.name + ' holds ' + past.join(', ') + ', which you do not hold, ' +
+           'so the owner changes it.';
   }
 
   function canSee(book, pid) {
@@ -50792,7 +50977,7 @@ function thornswoodBooks(env) {
     return out;
   }
 
-  function editRoles(book, rest) {
+  function editRoles(book, pid, rest) {
     var bits = pipes(rest);
     var verb = String(bits[0] || '').toLowerCase();
     if (verb === 'new') {
@@ -50808,6 +50993,8 @@ function thornswoodBooks(env) {
       var role = roleByName(book, bits[1] || '');
       if (!role) { return 'No role by that name.'; }
       if (role.name === 'Member') { return 'Member stays, so a new person has a role to land on.'; }
+      var renameReach = outOfReach(book, pid, role);
+      if (renameReach) { return renameReach; }
       var next = clipName(bits[2] || '');
       if (!next.name) { return next.why; }
       if (roleByName(book, next.name) && roleByName(book, next.name) !== role) {
@@ -50826,7 +51013,15 @@ function thornswoodBooks(env) {
     if (verb === 'perm') {
       var held = roleByName(book, bits[1] || '');
       if (!held) { return 'No role by that name.'; }
-      held.perms = knownPerms(bits[2] || '');
+      var permReach = outOfReach(book, pid, held);
+      if (permReach) { return permReach; }
+      var wanted = knownPerms(bits[2] || '');
+      var notHeld = beyond(book, pid, wanted);
+      if (notHeld.length) {
+        return 'You can give only a permission you hold yourself, and you do not hold ' +
+               notHeld.join(', ') + '.';
+      }
+      held.perms = wanted;
       save();
       refresh();
       return 'Set ' + held.name + '.';
@@ -50865,6 +51060,11 @@ function thornswoodBooks(env) {
       }
       var role = roleByName(book, bits[2] || '');
       if (!role) { return 'No role by that name.'; }
+      var current = roleByName(book, person.member.role);
+      var fromReach = current ? outOfReach(book, pid, current) : '';
+      if (fromReach) { return fromReach; }
+      var toReach = outOfReach(book, pid, role);
+      if (toReach) { return toReach; }
       person.member.role = role.name;
       save();
       refresh();
@@ -51030,13 +51230,19 @@ function thornswoodBooks(env) {
       Number(row.buy) <= Number(row.sell);
   }
 
+  // A copy in a hold's box counts unless its book is a frozen business
+  // (#4305). The copy stays stored, and counts again when the role is back.
+  function counts(id) {
+    return !frozen(byId(id));
+  }
+
   function holdPair(hold, key) {
     var bag = ledgers[hold];
     if (!bag) { return null; }
     var buys = [];
     var sells = [];
     for (var id in bag) {
-      if (!Object.prototype.hasOwnProperty.call(bag, id)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(bag, id) || !counts(id)) { continue; }
       var rows = (bag[id] && bag[id].prices) || [];
       for (var i = 0; i < rows.length; i++) {
         if (!pricesBoth(rows[i]) || itemKey(rows[i].name) !== key) { continue; }
@@ -51087,14 +51293,14 @@ function thornswoodBooks(env) {
     var bag = ledgers[name];
     if (bag) {
       for (var id in bag) {
-        if (Object.prototype.hasOwnProperty.call(bag, id)) { take((bag[id] && bag[id].prices) || []); }
+        if (Object.prototype.hasOwnProperty.call(bag, id) && counts(id)) { take((bag[id] && bag[id].prices) || []); }
       }
     }
     for (var other in ledgers) {
       if (!Object.prototype.hasOwnProperty.call(ledgers, other) || other === name) { continue; }
       var otherBag = ledgers[other];
       for (var id2 in otherBag) {
-        if (Object.prototype.hasOwnProperty.call(otherBag, id2)) { take((otherBag[id2] && otherBag[id2].prices) || []); }
+        if (Object.prototype.hasOwnProperty.call(otherBag, id2) && counts(id2)) { take((otherBag[id2] && otherBag[id2].prices) || []); }
       }
     }
     var out = [];
@@ -51113,8 +51319,9 @@ function thornswoodBooks(env) {
   }
 
   function submit(actorId, pid, words) {
-    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Prices'); });
+    var taken = splitBook(pid, words, function (b, p) { return hasPerm(b, p, 'Prices') || frozenFor(b, p); });
     if (!taken.book) { return taken.why; }
+    if (frozenFor(taken.book, pid)) { return frozenWhy(taken.book); }
     if (!hasPerm(taken.book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
     if (taken.rest) { return 'Name the book to submit at the hold box.'; }
     var hold = standingHold(actorId).toLowerCase();
@@ -51167,7 +51374,7 @@ function thornswoodBooks(env) {
     if (sub === 'rename' || sub === 'disband' || sub === 'price' || sub === 'role' ||
         sub === 'member' || sub === 'give') {
       var pred = null;
-      if (sub === 'price') { pred = function (b, p) { return hasPerm(b, p, 'Prices'); }; }
+      if (sub === 'price') { pred = function (b, p) { return hasPerm(b, p, 'Prices') || frozenFor(b, p); }; }
       if (sub === 'role' || sub === 'member') { pred = function (b, p) { return hasPerm(b, p, 'Roles') || hasPerm(b, p, 'Invite'); }; }
       if (sub === 'give' || sub === 'rename' || sub === 'disband') {
         pred = function (b, p) { return isOwner(b, p); };
@@ -51179,9 +51386,10 @@ function thornswoodBooks(env) {
       if (sub === 'give') { return hand(taken.book, pid, taken.rest); }
       if (sub === 'role') {
         if (!hasPerm(taken.book, pid, 'Roles')) { return 'You cannot set roles in that book.'; }
-        return editRoles(taken.book, taken.rest);
+        return editRoles(taken.book, pid, taken.rest);
       }
       if (sub === 'member') { return editMember(taken.book, pid, taken.rest); }
+      if (frozenFor(taken.book, pid)) { return frozenWhy(taken.book); }
       if (!hasPerm(taken.book, pid, 'Prices')) { return 'You cannot set prices in that book.'; }
       var bits = pipes(taken.rest);
       if (String(bits[0] || '').toLowerCase() === 'drop' && bits.length < 3) {
@@ -51245,13 +51453,20 @@ function thornswoodBooks(env) {
       }
       var roleNames = [];
       var roleRows = [];
+      var grant = [];
       if (hasPerm(b, pid, 'Roles')) {
+        grant = permsOf(b, pid);
         var roles = b.roles || [];
         for (var rr = 0; rr < roles.length; rr++) {
           roleNames.push(roles[rr].name);
           // What each role may do, so J switches a permission on and off
-          // rather than anybody typing the list (#1630).
-          roleRows.push({ name: roles[rr].name, perms: (roles[rr].perms || []).slice() });
+          // rather than anybody typing the list (#1630). A role holding a
+          // permission this person lacks is locked to them (#4304).
+          roleRows.push({
+            name: roles[rr].name,
+            perms: (roles[rr].perms || []).slice(),
+            locked: !!outOfReach(b, pid, roles[rr])
+          });
         }
       }
       books.push({
@@ -51261,6 +51476,7 @@ function thornswoodBooks(env) {
         read: read,
         speak: hasPerm(b, pid, 'Speak'),
         canPrices: hasPerm(b, pid, 'Prices'),
+        frozen: frozen(b),
         invite: hasPerm(b, pid, 'Invite'),
         canRoles: hasPerm(b, pid, 'Roles'),
         owner: isOwner(b, pid),
@@ -51271,7 +51487,8 @@ function thornswoodBooks(env) {
         priceList: prices,
         submitted: read ? submittedHolds(b.id) : [],
         roleNames: roleNames,
-        roles: roleRows
+        roles: roleRows,
+        grant: grant
       });
     }
     return {
@@ -55730,6 +55947,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   and unverified item identities are refused. MpActor::DropItem stops before RemoveItems on a
                   false. Gold cannot be dropped at all: DropItem returns before
                   the event is raised for Gold001.
+    onPickUpItem  Something picked up off the ground or harvested, after it
+                  is in the pack (fork PickUpItemEvent, #6272): the
+                  reference, who, what, how many and who dropped it there.
+                  It cannot refuse; mp.onPickUpItem hands gold to the gold
+                  and trade log and answers true.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -55793,7 +56015,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
 
   THE PAPYRUS FAMILY, mp['onPapyrusEvent:<Name>']. Every Papyrus event the
   engine sends goes through MpForm::SendPapyrusEvent, which wraps it in a
-  PapyrusEventEvent and fires it the way the fifteen above are fired, under
+  PapyrusEventEvent and fires it the way the sixteen above are fired, under
   the name "onPapyrusEvent:" followed by the Papyrus name. A handler is called
   with the id of the form the event is sent on, then the Papyrus arguments
   (PapyrusUtils::GetJsValueFromPapyrusValue): a form as { type: 'form', desc },
@@ -56027,6 +56249,27 @@ mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId
   if (victimId !== robberId && count > 0 && auditProfile(victimId) && auditProfile(robberId)) {
     alertOne(victimId, 'You have been robbed.', 'bad');
   }
+});
+
+/*
+  PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
+  PickUpItemEvent) says what a pickup gave and to whom, once it is in the
+  pack: (the reference picked up, who took it, what, how many, the character
+  who dropped it there or 0). onActivate, raised before, has no item or
+  count, so until it gold picked up off the ground never reached the gold
+  and trade log. It reports and cannot refuse: the items are already given,
+  so this never answers false, and a pickup is refused at onActivate. Not in
+  guard()'s ACTS_AS for the same reason: a session still waiting on its
+  join pass is refused the activation, so it never gets here.
+*/
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+  // Gold into the gold and trade log (#6270), as a take from the ground.
+  var ledgerPick = globalThis.__thornswoodLedger;
+  if (ledgerPick && typeof ledgerPick.gold === 'function') {
+    try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
+  }
+  return true;
 });
 
 /*
