@@ -232,6 +232,7 @@ function Get-EnginePinValue($Object, [string]$Name) {
 #   record     the head is built and nothing recorded it: start engine.yml
 #   recording  engine.yml is recording the head
 #   pin        engine.yml recorded the head green: move the pin (Run)
+#   queued     the head is recorded and the rolling pull request is queued
 #   red        engine.yml's newest run for the head ended red
 # Why says it in a sentence. A red is never started again by this: that run
 # is a failure to fix at its cause, and the next fork head starts afresh.
@@ -294,7 +295,7 @@ function Get-EnginePinStale($Ours, [scriptblock]$Get) {
     return ("its {0} at {1} ended {2}" -f $EnginePinCheck, $sha.Substring(0, 12), $run.conclusion)
 }
 
-function Get-EnginePinStep([string]$Pin, [scriptblock]$Get) {
+function Get-EnginePinStep([string]$Pin, [scriptblock]$Get, [scriptblock]$IsQueued) {
     $fork = $ForkEngineRepo
     $branch = & $Get ("repos/{0}/branches/{1}" -f $fork, [uri]::EscapeDataString($ForkEngineBranch))
     $head = ([string](Get-EnginePinValue (Get-EnginePinValue $branch 'commit') 'sha')).ToLowerInvariant()
@@ -362,7 +363,12 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get) {
     if (-not $runs.Count) { return (Done 'record' ("the fork built $($head.Substring(0, 12)) in run $($b.Run.id) and nothing recorded it yet")) }
     $n = $runs[0]; $r.Run = [long]$n.id
     if ([string]$n.status -ne 'completed') { return (Done 'recording' ("engine.yml run $($n.id) ($($n.html_url)) is recording it")) }
-    if ([string]$n.conclusion -eq 'success') { return (Done 'pin' ("engine.yml run $($n.id) ($($n.html_url)) recorded it")) }
+    if ([string]$n.conclusion -eq 'success') {
+        if ($ours -and (& $IsQueued ([int]$ours.number))) {
+            return (Done 'queued' ("engine.yml run $($n.id) recorded it. Pull request #$($ours.number) is in the merge queue. Its branch can be updated after it merges or leaves the queue"))
+        }
+        return (Done 'pin' ("engine.yml run $($n.id) ($($n.html_url)) recorded it"))
+    }
     return (Done 'red' ("engine.yml run $($n.id) ($($n.html_url)) for $($head.Substring(0, 12)) ended $($n.conclusion). It is not started again: fix what it says, then start it by hand for this commit"))
 }
 
@@ -376,6 +382,110 @@ function Get-EnginePinStep([string]$Pin, [scriptblock]$Get) {
 # nothing of it: #6621 and #6796 stayed open on Main with their fix shipped.
 $EnginePinIssueName = '(?i)(?<![\w.-])(?:[\w.-]+/)?Thornswood\s*#(\d+)\b|github\.com/[\w.-]+/Thornswood/issues/(\d+)\b'
 $EnginePinBlockName = '(?:[\w.-]+/)?Thornswood\s*#(\d+)'
+
+# WHAT A FORK PULL REQUEST SAYS OF EACH ISSUE IT NAMES (#8339). The pin names
+# every issue its fork pull requests name with "Refs #N", and Refs alone does
+# not say whether the change finishes the issue, so done-on-merge.yml moves
+# the issue on only when the pin also says which (#8144): a test task block,
+# "No test task for #N: <why>", for which the merge writes the Fixed by line
+# the main release closes the issue with, or "More to come on #N: <what is
+# left>". Until #8339 a fork pull request could say only the first, so an
+# engine fix nobody would notice reached Main with its issue open: #6255 sat
+# open on Main 1.3.179 and 1.3.180 until it was closed by hand on 7 Dec 2026.
+# So a fork pull request says one of the three for each Thornswood issue it
+# names, as a pull request here does:
+#
+#     Test task for Thornswood #N: <title>       (and its steps under it)
+#     No test task for Thornswood #N: nobody would notice this fix.
+#     More to come on Thornswood #N: <what is left>
+#
+# and the fork's own check refuses one that names an issue with none of them
+# (Read-EnginePinBody, run by the fork's thornswood-pr-body.yml through
+# scripts/release/Check-ForkPrBody.ps1). The lines are read as bot/pr_tasks.py
+# reads them here: outside HTML comments and fenced blocks.
+$EnginePinNoTask = ('(?i)^\s*No test task for {0}\s*:\s*(.*?)\s*$' -f $EnginePinBlockName)
+$EnginePinMore = ('(?i)^\s*More to come on {0}\s*:\s*(\S.*?)\s*$' -f $EnginePinBlockName)
+
+# The body's lines outside HTML comments and fenced blocks, line for line
+# (bot/pr_tasks.py, _plain): a line inside one is ''.
+function Get-EnginePinPlainLines([string]$Body) {
+    $text = [regex]::Replace(($Body -replace "`r`n", "`n"), '(?s)<!--.*?(-->|$)', { param($c) "`n" * ([regex]::Matches($c.Value, "`n").Count) })
+    $out = New-Object System.Collections.Generic.List[string]
+    $fenced = $false
+    foreach ($l in @($text -split "`n")) {
+        if ($l -match '^\s*(```|~~~)') { $fenced = -not $fenced; $out.Add(''); continue }
+        $out.Add($(if ($fenced) { '' } else { $l }))
+    }
+    return , $out.ToArray()
+}
+
+# One fork pull request's body read for the pin: the issues it names, its
+# test task and known-issue blocks in the shape done-on-merge.yml reads, and
+# what it says of each issue (#8339). Problems is what the fork's own check
+# (scripts/release/Check-ForkPrBody.ps1) refuses, each with its Issue, Kind
+# and Text: 'unsaid', a named issue with none of the three, which the check
+# asks only of an issue still open, as bot/pr_tasks.py asks here; and 'two',
+# two of them for one issue, such as a "No test task" line beside a test task.
+function Read-EnginePinBody([string]$Title, [string]$Body) {
+    $plain = Get-EnginePinPlainLines $Body
+    $text = ([string]$Title) + "`n" + ($plain -join "`n")
+    $issues = New-Object System.Collections.Generic.SortedSet[int]
+    foreach ($m in [regex]::Matches($text, $EnginePinIssueName)) { [void]$issues.Add([int]$(if ($m.Groups[1].Success) { $m.Groups[1].Value } else { $m.Groups[2].Value })) }
+    $tasks = New-Object System.Collections.Generic.List[object]
+    $known = New-Object System.Collections.Generic.List[object]
+    $cur = $null
+    $destination = $null
+    foreach ($l in @(($Body -replace "`r`n", "`n") -split "`n")) {
+        $t = [regex]::Match($l, ('^\s*Test task for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
+        $k = [regex]::Match($l, ('^\s*Known issue for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
+        if ($t.Success -or $k.Success) {
+            if ($cur) { $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }) }
+            if ($k.Success) { $destination = $known; $kind = 'Known issue'; $header = $k }
+            else { $destination = $tasks; $kind = 'Test task'; $header = $t }
+            $cur = @{ Issue = [int]$header.Groups[1].Value; Lines = (New-Object System.Collections.Generic.List[string]) }
+            $cur.Lines.Add(('{0} for #{1}: {2}' -f $kind, $header.Groups[1].Value, $header.Groups[2].Value))
+            $gap = $false
+            [void]$issues.Add($cur.Issue)
+            continue
+        }
+        # Where done-on-merge.yml and bot/pr_tasks.py end a block: a
+        # heading, a --- or emoji line, the pull request's own "Release
+        # note:" or "Whose work:" line, and, after a blank line, a test
+        # task goes on only with a line of its own (#8117). Before, a
+        # session link under a fork's test task came over into the pin's
+        # test task, and the pin's check refused it (30 Nov, 6 Dec).
+        if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]' -or
+                       $l -match '(?i)^\s*(?:Release note|Whose work)\s*:' -or
+                       ($kind -eq 'Test task' -and $gap -and $l.Trim() -and $l -notmatch '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'))) {
+            $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }); $cur = $null; continue
+        }
+        if ($cur) { $cur.Lines.Add($l); $gap = -not $l.Trim() }
+    }
+    if ($cur) { $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }) }
+    # Keyed by number: an [ordered] table takes an int key as a position.
+    $none = New-Object 'System.Collections.Generic.Dictionary[int,string]'
+    $more = New-Object 'System.Collections.Generic.Dictionary[int,string]'
+    foreach ($l in $plain) {
+        $m = [regex]::Match($l, $EnginePinNoTask)
+        if ($m.Success) { $n = [int]$m.Groups[1].Value; if (-not $none.ContainsKey($n)) { $none[$n] = $m.Groups[2].Value }; continue }
+        $m = [regex]::Match($l, $EnginePinMore)
+        if ($m.Success) { $n = [int]$m.Groups[1].Value; if (-not $more.ContainsKey($n)) { $more[$n] = $m.Groups[2].Value } }
+    }
+    $tasked = @($tasks | ForEach-Object { $_.Issue })
+    $problems = New-Object System.Collections.Generic.List[object]
+    foreach ($n in $issues) {
+        $said = @()
+        if ($tasked -contains $n) { $said += 'a test task' }
+        if ($none.ContainsKey($n)) { $said += ('a "No test task for Thornswood #{0}" line' -f $n) }
+        if ($more.ContainsKey($n)) { $said += ('a "More to come on Thornswood #{0}" line' -f $n) }
+        if ($said.Count -gt 1) {
+            $problems.Add([pscustomobject]@{ Issue = $n; Kind = 'two'; Text = ('Thornswood #{0}: the body says {1}; say one.' -f $n, ($said -join ' and ')) })
+        } elseif ($said.Count -eq 0) {
+            $problems.Add([pscustomobject]@{ Issue = $n; Kind = 'unsaid'; Text = ('Thornswood #{0} is named, and the body does not say whether this finishes it, so the engine pin carries only "Refs #{0}" and no main release closes the issue. Say which it is: a "Test task for Thornswood #{0}: <title>" block when people would notice the fix; "No test task for Thornswood #{0}: nobody would notice this fix." when they would not; or "More to come on Thornswood #{0}: <what is left>" when the issue needs more work after this.' -f $n) })
+        }
+    }
+    return [pscustomobject]@{ Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); NoTask = $none; More = $more; Problems = $problems.ToArray() }
+}
 
 # The fork pull requests between the commit main pins ($Old) and the new pin
 # ($New), the Thornswood issues they name ($EnginePinIssueName), and the Test
@@ -392,6 +502,19 @@ $EnginePinBlockName = '(?:[\w.-]+/)?Thornswood\s*#(\d+)'
 # ReleaseNote is that joined note, '' when every one says none; NoNote names
 # the fork pull requests with no line, which the pin's body says so a person
 # writes the line there, rather than any being taken as none.
+#
+# And what the fork pull requests say of each issue (#8339, above): NoTestTask
+# and MoreToCome are the pin's own "No test task for #N: <why>" and "More to
+# come on #N: <what is left>" lines. When the pin carries more than one fork
+# pull request that speaks of an issue, the newest merged speaks for it: a
+# "More to come" after a fix leaves the issue open with nothing of the fix
+# carried, and a fix after "More to come" finishes it. A test task beats a
+# "No test task" line, since both finish the issue and the test task says
+# more. An issue that is no longer an open issue here gets none of its test
+# tasks, known issues or lines, only its Refs line: done-on-merge.yml passes
+# over a closed issue, and bot/pr_tasks.py refuses each of them for one, which
+# held the pin's checks red for a fork pull request whose issue had been
+# closed by hand before the pin carried it. NotOpen names those issues.
 function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
     $c = & $Get ("repos/{0}/compare/{1}...{2}" -f $ForkEngineRepo, $Old, $New)
     $prs = New-Object System.Collections.Generic.List[object]
@@ -407,48 +530,62 @@ function Get-EnginePinNotes([string]$Old, [string]$New, [scriptblock]$Get) {
         $prs.Add((& $Get ("repos/{0}/pulls/{1}" -f $ForkEngineRepo, $n)))
     }
     $issues = New-Object System.Collections.Generic.SortedSet[int]
-    $tasks = New-Object System.Collections.Generic.List[string]
-    $known = New-Object System.Collections.Generic.List[string]
     $lines = New-Object System.Collections.Generic.List[string]
     $noted = New-Object System.Collections.Generic.List[string]
     $noNote = New-Object System.Collections.Generic.List[int]
+    $read = New-Object System.Collections.Generic.List[object]
+    # The newest word on each issue, in merge order (the compare lists the
+    # oldest commit first): 'task', 'none' or 'more', and its text.
+    $word = @{}
     foreach ($p in $prs) {
         if ([Thornswood.ReleaseNotes.PrNote]::Read([string]$p.body).Found) { $noted.Add([string]$p.body) }
         else { $noNote.Add([int]$p.number) }
-        $text = (([string]$p.title) + "`n" + ([string]$p.body)) -replace "`r`n", "`n"
-        $named = @([regex]::Matches($text, $EnginePinIssueName) | ForEach-Object { [int]$(if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Groups[2].Value }) })
-        foreach ($i in $named) { [void]$issues.Add($i) }
         $lines.Add(('- fork #{0}: {1}' -f $p.number, ([string]$p.title).Trim()))
-        $cur = $null
-        $destination = $null
-        foreach ($l in @(([string]$p.body -replace "`r`n", "`n") -split "`n")) {
-            $t = [regex]::Match($l, ('^\s*Test task for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
-            $k = [regex]::Match($l, ('^\s*Known issue for {0}\s*:\s*(.+?)\s*$' -f $EnginePinBlockName))
-            if ($t.Success -or $k.Success) {
-                if ($cur) { $destination.Add(($cur -join "`n").TrimEnd()) }
-                $cur = New-Object System.Collections.Generic.List[string]
-                if ($k.Success) { $destination = $known; $kind = 'Known issue'; $header = $k }
-                else { $destination = $tasks; $kind = 'Test task'; $header = $t }
-                $cur.Add(('{0} for #{1}: {2}' -f $kind, $header.Groups[1].Value, $header.Groups[2].Value))
-                $gap = $false
-                [void]$issues.Add([int]$header.Groups[1].Value)
-                continue
-            }
-            # Where done-on-merge.yml and bot/pr_tasks.py end a block: a
-            # heading, a --- or emoji line, the pull request's own "Release
-            # note:" or "Whose work:" line, and, after a blank line, a test
-            # task goes on only with a line of its own (#8117). Before, a
-            # session link under a fork's test task came over into the pin's
-            # test task, and the pin's check refused it (30 Nov, 6 Dec).
-            if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]' -or
-                           $l -match '(?i)^\s*(?:Release note|Whose work)\s*:' -or
-                           ($kind -eq 'Test task' -and $gap -and $l.Trim() -and $l -notmatch '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'))) {
-                $destination.Add(($cur -join "`n").TrimEnd()); $cur = $null; continue
-            }
-            if ($cur) { $cur.Add($l); $gap = -not $l.Trim() }
+        $r = Read-EnginePinBody ([string]$p.title) ([string]$p.body)
+        $read.Add($r)
+        foreach ($i in $r.Issues) { [void]$issues.Add($i) }
+        $tasked = @($r.TestTasks | ForEach-Object { $_.Issue })
+        foreach ($i in $r.Issues) {
+            if ($tasked -contains $i) { $w = @{ Kind = 'task' } }
+            elseif ($r.NoTask.ContainsKey($i)) { $w = @{ Kind = 'none'; Text = $r.NoTask[$i] } }
+            elseif ($r.More.ContainsKey($i)) { $w = @{ Kind = 'more'; Text = $r.More[$i] } }
+            else { continue }
+            if ($w.Kind -eq 'none' -and $word.ContainsKey($i) -and $word[$i].Kind -eq 'task') { continue }
+            $word[$i] = $w
         }
-        if ($cur) { $destination.Add(($cur -join "`n").TrimEnd()) }
+    }
+    # Only an open issue of Thornswood is carried anything but its Refs line.
+    $spoken = New-Object System.Collections.Generic.SortedSet[int]
+    foreach ($r in $read) {
+        foreach ($b in @($r.TestTasks) + @($r.KnownIssues)) { [void]$spoken.Add($b.Issue) }
+    }
+    foreach ($i in $word.Keys) { [void]$spoken.Add($i) }
+    $notOpen = New-Object System.Collections.Generic.List[int]
+    foreach ($i in $spoken) {
+        $is = & $Get ("repos/{0}/issues/{1}" -f $EnginePinThornswood, $i)
+        if ((Get-EnginePinValue $is 'pull_request') -or [string](Get-EnginePinValue $is 'state') -ne 'open') { $notOpen.Add($i) }
+    }
+    $tasks = New-Object System.Collections.Generic.List[string]
+    $known = New-Object System.Collections.Generic.List[string]
+    foreach ($r in $read) {
+        foreach ($b in $r.TestTasks) {
+            if ($notOpen.Contains($b.Issue)) { continue }
+            # A newer fork pull request said more is to come, or nobody would
+            # notice: only the newest word on the issue is carried.
+            if ($word[$b.Issue].Kind -ne 'task') { continue }
+            $tasks.Add($b.Text)
+        }
+        foreach ($b in $r.KnownIssues) { if (-not $notOpen.Contains($b.Issue)) { $known.Add($b.Text) } }
+    }
+    $noTask = New-Object System.Collections.Generic.List[string]
+    $moreToCome = New-Object System.Collections.Generic.List[string]
+    foreach ($i in @($word.Keys | Sort-Object)) {
+        if ($notOpen.Contains($i)) { continue }
+        $w = $word[$i]
+        if ($w.Kind -eq 'none') { $noTask.Add(('No test task for #{0}: {1}' -f $i, $(if ([string]$w.Text) { $w.Text } else { 'nobody would notice this fix.' }))) }
+        elseif ($w.Kind -eq 'more') { $moreToCome.Add(('More to come on #{0}: {1}' -f $i, $w.Text)) }
     }
     return [pscustomobject]@{ PullRequests = $lines.ToArray(); Issues = @($issues); TestTasks = $tasks.ToArray(); KnownIssues = $known.ToArray(); Count = $prs.Count
+                              NoTestTask = $noTask.ToArray(); MoreToCome = $moreToCome.ToArray(); NotOpen = $notOpen.ToArray()
                               ReleaseNote = [Thornswood.ReleaseNotes.PrNote]::Join($noted.ToArray()); NoNote = $noNote.ToArray() }
 }

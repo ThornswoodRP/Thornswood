@@ -97,6 +97,32 @@ static class MicrophoneChecks
                 Drain();
                 Require(Value(box.SelectedItem) == "Input B" && !box.SelectedItem.ToString().Contains("not available") && before.SequenceEqual(File.ReadAllBytes(file)), "Reconnect changed the value or kept a stale label");
             });
+            check("an input named with spaces at either end is chosen, kept and found again (#6587)", () =>
+            {
+                const string padded = "  Input D ";
+                inventory = new List<string> { "Input A", padded };
+                refresh.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Drain();
+                box.SelectedItem = Choice(box, padded);
+                Drain();
+                object loaded = config.GetMethod("Load").Invoke(null, new object[] { file });
+                string kept = (string)mic.GetValue(loaded);
+                Require(kept == padded, "The saved name lost its spaces: '" + kept + "'");
+                shell.GetField("cfg", Any).SetValue(null, loaded);
+                byte[] saved = File.ReadAllBytes(file);
+                shell.GetMethod("BuildMicrophoneSettings", Any).Invoke(null, new object[] { new Func<List<string>>(() => inventory) });
+                Drain();
+                Require(Value(box.SelectedItem) == padded && !box.SelectedItem.ToString().Contains("not available"), "The plugged-in input reads as not available after a reload");
+                Require(box.ItemsSource.Cast<object>().Count() == 3, "The saved input was listed twice");
+                Require(saved.SequenceEqual(File.ReadAllBytes(file)), "Reloading Settings rewrote the saved choice");
+                var same = asm.GetType("Thornswood.AudioDevicePicker", true).GetMethod("Same", Any);
+                var found = inventory.Where(n => (bool)same.Invoke(null, new object[] { kept, n })).ToList();
+                Require(found.Count == 1 && found[0] == padded, "Voice's lookup did not resolve the saved name to that input");
+                Require(!(bool)same.Invoke(null, new object[] { "", padded }) && (bool)same.Invoke(null, new object[] { "input a", "Input A" }), "The default or an ordinary name changed how it matches");
+                shell.GetField("cfg", Any).SetValue(null, cfg);
+                shell.GetMethod("BuildMicrophoneSettings", Any).Invoke(null, new object[] { new Func<List<string>>(() => inventory) });
+                Drain();
+            });
             check("Windows default clears the explicit microphone override", () =>
             {
                 box.SelectedItem = Choice(box, "");
