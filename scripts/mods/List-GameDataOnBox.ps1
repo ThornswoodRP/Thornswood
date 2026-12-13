@@ -12,6 +12,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister AttackAnimations'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
   List-ToolRecords.py, List-ArmourMaterials.py for #4650) measure the game's records, which are in the game
@@ -35,6 +36,10 @@
   meshes, with / for \ (the gate takes no backslash), comma separated, and
   ModelNodes is the only lister that takes it.
 
+  AttackAnimations (#8986) is List-AttackAnimations.py: which of Skyrim's
+  archives the run links in hold the behaviour graphs and the animation
+  data that time an attack, and those files of a few creatures dumped, so
+  a server NPC's swings can be paced by the attack the game plays.
   CellFlags (#6712) is List-CellFlags.py: every cell and worldspace whose
   record carries the Can't Wait flag, the one that makes Skyrim answer a bed
   with "You cannot sleep in this location", and the plugin that put it on.
@@ -56,7 +61,7 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'KillMoveIdles', 'ModelNodes', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'AttackAnimations', 'CellFlags', 'CellRefs', 'KillMoveIdles', 'ModelNodes', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
@@ -85,6 +90,7 @@ if (-not $Runner) { $Runner = Join-Path $Here 'Run-OnBox.ps1' }
 # and writes nothing (its own header says so).
 $Listers = @{
     'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}')
+    'AttackAnimations' = @('scripts/dev/List-AttackAnimations.py', '--data', '{data}')
     'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
     'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
