@@ -52,7 +52,7 @@ function rig() {
   };
   const g = { __thornswoodHurt: { exposed: function () { return false; }, careChanged: function (id) { cared.push(id); } } };
   const N = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', block + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + block + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return clock.now; } }, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { return f; }, function (id, line) { said.push(line); }, function () { }, idOf, FOODS, GROUPS);
   N.clock = clock; N.store = store; N.online = online; N.said = said; N.cared = cared;
