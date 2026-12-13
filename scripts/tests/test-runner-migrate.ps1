@@ -402,17 +402,16 @@ Check 'migration requires an explicit canonical destination Root' {
     Assert ($LASTEXITCODE -eq 1 -and $out -match 'Migrate requires an explicit canonical -Root destination') $out
   } finally { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue }
 }
-Check 'vswhere native nonzero is rejected even when it prints an MSBuild path' {
+# #5374: nothing on the box builds the launcher, so the prerequisite probe asks
+# for no MSBuild and no vswhere. A native failure in the probes left is the
+# row above.
+Check 'the prerequisite probe asks for no MSBuild and no vswhere (#5374)' {
   $probe=[regex]::Match($script:generatedMigration, '(?s)# ==== a script it would run ====\r?\n(.*?)# ==== a script it would run, with a secret').Groups[1].Value
+  Assert ($probe.Length -gt 0) 'generated prerequisite probe missing'
   $tokens=$null; $errors=$null
   $ast=[Management.Automation.Language.Parser]::ParseInput($probe,[ref]$tokens,[ref]$errors)
-  $block=$ast.Find({param($a) $a -is [Management.Automation.Language.IfStatementAst] -and $a.Extent.Text -match '& \$vw -latest'},$true)
-  Assert ($null -ne $block) 'vswhere prerequisite block missing'
-  function Test-Path { param($Path) $true }
-  function vswhere-fixture.exe { $global:LASTEXITCODE=77; 'C:\fixture\MSBuild.exe' }
-  $vw='vswhere-fixture.exe'; $why=''
-  try { & ([scriptblock]::Create($block.Extent.Text)) } catch { $why=$_.Exception.Message }
-  Assert ($why -match 'vswhere.exe.*77') 'vswhere native failure ignored'
+  Assert ($errors.Count -eq 0) ($errors | Out-String)
+  Assert ($probe -notmatch '(?i)vswhere' -and $probe -notmatch '(?i)MSBuild') 'the probe still asks for MSBuild or vswhere'
 }
 Write-Host "$script:pass passed, $script:fail failed"
 if ($script:fail) { exit 1 }
