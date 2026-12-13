@@ -208,6 +208,17 @@ test('killall excludes people, protected, unique, distant, peaceful and unreadab
   assert.deepEqual(w.writes.filter(x => x.name === 'isDead').map(x => x.id), [30]);
   assert.equal(w.records[0][0], 'killall');
 });
+test('god mode on somebody down stands them up the way a stabilize does (#8995)', () => {
+  const w = setup(), stood = [];
+  let down = true;
+  w.context.__thornswoodHurt = {read: () => ({down: down ? {at: 1} : null}),
+    standUp: (actor, how) => { stood.push([actor, how]); down = false; return 'You are back on your feet, still hurt.'; }};
+  w.run('/godmode', ['on']);
+  assert.deepEqual(stood, [[10, 'god mode']]);
+  assert.ok(w.said.includes('You are back on your feet, still hurt.'));
+  w.run('/godmode', ['off']); w.run('/godmode', ['on']);
+  assert.equal(stood.length, 1, 'somebody up is not stood up again');
+});
 test('killall processes at most forty eligible targets in deterministic range order', () => {
   const w = setup(); for(let i=0;i<45;i++) w.rows.set(100+i,npc([i+1,0,0]));
   w.run('/killall'); assert.equal(w.writes.filter(x => x.name === 'isDead').length, 40);
