@@ -1268,7 +1268,7 @@ foreach ($scan in @(1,23,36)) {
 {
   // The hook for the animation events, only in a run with a bones watch.
   const added = [];
-  const g = game({ steps: [{ do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04'], ms: 1000 }, { do: 'end' }],
+  game({ steps: [{ do: 'watch', what: 'bones', race: 'Falmer', nodes: ['NPC LoinCloth_F_04'], ms: 1000 }, { do: 'end' }],
     before: function (sp) { sp.hooks = { sendAnimationEvent: { add: function (h, lo, hi) { added.push({ h: h, lo: lo, hi: hi }); } } }; } });
   yes('a run with a bones watch hooks every actor\'s animation events but the character\'s own',
       added.length === 1 && added[0].lo === 0 && added[0].hi === 0xffffffff);
