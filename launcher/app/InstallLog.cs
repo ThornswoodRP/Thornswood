@@ -59,12 +59,12 @@ namespace Thornswood
         /// <summary>
         /// The log's first line: the date, the clock its times are on, and
         /// the UTC offset, so a time in it can be matched to launcher.log's
-        /// UTC ones (#4737).
+        /// UTC ones (#4737). name is the setup's own, InstallPlace.SetupName.
         /// </summary>
-        internal static string Header(DateTimeOffset at)
+        internal static string Header(string name, DateTimeOffset at)
         {
             TimeSpan off = at.Offset;
-            return "Thornswood Setup, " + at.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) +
+            return name + ", " + at.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) +
                    ". Times are this PC's clock, UTC" + (off < TimeSpan.Zero ? "-" : "+") +
                    off.Duration().ToString(@"hh\:mm", CultureInfo.InvariantCulture) + ".";
         }

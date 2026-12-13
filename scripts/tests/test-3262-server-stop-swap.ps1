@@ -106,20 +106,32 @@ for ($n = 0; $n -lt $Runs; $n++) {
   Copy-Item -LiteralPath $Writer -Destination (Join-Path $root 'server-log.js')
   $log = Join-Path $root 'server.log'
   $c = Start-Process -FilePath (Join-Path ([Environment]::SystemDirectory) 'cmd.exe') -ArgumentList ($fmt -f $Node, (Join-Path $root 'server-log.js'), $log) -WorkingDirectory $root -WindowStyle Hidden -PassThru
-  $until = (Get-Date).AddSeconds(15)
+  $elapsed = [Diagnostics.Stopwatch]::StartNew()
+  $limit = [TimeSpan]::FromSeconds(30)
   $ready = $false
-  while (-not $ready -and (Get-Date) -lt $until) {
+  $readError = ''
+  while (-not $ready -and -not $c.HasExited) {
     # server-log.js has it open for writing, so it is read sharing that.
-    try {
-      $fs = New-Object IO.FileStream($log, 'Open', 'Read', 'ReadWrite, Delete')
-      try { $ready = (New-Object IO.StreamReader($fs)).ReadToEnd().Contains('stand-in ready') } finally { $fs.Close() }
-    } catch { }
-    if (-not $ready) { [Threading.Thread]::Sleep(100) }
+    if ([IO.File]::Exists($log)) {
+      try {
+        $fs = [IO.FileStream]::new($log, [IO.FileMode]::Open, [IO.FileAccess]::Read,
+          ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try {
+          $reader = [IO.StreamReader]::new($fs)
+          try { $ready = $reader.ReadToEnd().Contains('stand-in ready') } finally { $reader.Dispose() }
+        } finally { $fs.Dispose() }
+        $readError = ''
+      } catch { $readError = $_.Exception.Message }
+    }
+    # Read once more at the deadline in case this process lost its time slice.
+    if ($ready -or $elapsed.Elapsed -ge $limit) { break }
+    [Threading.Thread]::Sleep(100)
   }
   $found = @(ServerProcesses $root | ForEach-Object { $_.Name })
   [Console]::Out.WriteLine('RUN ' + $n + ' READY ' + $ready + ' FOUND ' + ($found -join ','))
   if (-not $ready) {
     [Console]::Out.WriteLine('RUN ' + $n + ' cmd.exe ' + $(if ($c.HasExited) { 'exited ' + $c.ExitCode } else { 'running' }) + '; ' + $log + ' ' + $(if (Test-Path -LiteralPath $log) { 'is there' } else { 'is not there' }))
+    if ($readError) { [Console]::Out.WriteLine('RUN ' + $n + ' log read error: ' + $readError) }
   }
   StopServer $root
   if (Move-ThornswoodPath $root ($root + '-moved')) { [Console]::Out.WriteLine('RUN ' + $n + ' MOVED') }

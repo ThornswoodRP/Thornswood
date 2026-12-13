@@ -666,10 +666,18 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   body or a container in a building another person holds.
                   TakeItemEvent::OnFireSuccess is what removes the items, so
                   a false here refuses the take.
+    onRobberyCompleted The server has moved goods between two characters and
+                  sends a private alert to the person who lost them. It
+                  runs after the transfer and cannot be sent by a client.
     onDropItem    Dropping from the pack onto the ground. Bound quest items
                   and unverified item identities are refused. MpActor::DropItem stops before RemoveItems on a
                   false. Gold cannot be dropped at all: DropItem returns before
                   the event is raised for Gold001.
+    onPickUpItem  Something picked up off the ground or harvested, after it
+                  is in the pack (fork PickUpItemEvent, #6272): the
+                  reference, who, what, how many and who dropped it there.
+                  It cannot refuse; mp.onPickUpItem hands gold to the gold
+                  and trade log and answers true.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -733,7 +741,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
 
   THE PAPYRUS FAMILY, mp['onPapyrusEvent:<Name>']. Every Papyrus event the
   engine sends goes through MpForm::SendPapyrusEvent, which wraps it in a
-  PapyrusEventEvent and fires it the way the fifteen above are fired, under
+  PapyrusEventEvent and fires it the way the sixteen above are fired, under
   the name "onPapyrusEvent:" followed by the Papyrus name. A handler is called
   with the id of the form the event is sent on, then the Papyrus arguments
   (PapyrusUtils::GetJsValueFromPapyrusValue): a form as { type: 'form', desc },
@@ -939,7 +947,15 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
 });
 
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused drop into an allowed one.
+    try {
+      say(actorId, 'This item cannot be dropped. It stays in your pack.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item drop notice:', error);
+    }
+    return false;
+  }
   // The pair locked on a prisoner's wrists is not dropped (#2573).
   var cuffsDrop = globalThis.__thornswoodCuffs;
   if (cuffsDrop && !cuffsDrop.mayLetGo(actorId, baseId, count)) { return false; }
@@ -953,6 +969,33 @@ mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
   }
   // The engine puts the piece's extra, its condition in the name included,
   // on the dropped reference and gives it back on the pickup (#1719).
+});
+
+mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId, _baseId, count) {
+  if (victimId !== robberId && count > 0 && auditProfile(victimId) && auditProfile(robberId)) {
+    alertOne(victimId, 'You have been robbed.', 'bad');
+  }
+});
+
+/*
+  PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
+  PickUpItemEvent) says what a pickup gave and to whom, once it is in the
+  pack: (the reference picked up, who took it, what, how many, the character
+  who dropped it there or 0). onActivate, raised before, has no item or
+  count, so until it gold picked up off the ground never reached the gold
+  and trade log. It reports and cannot refuse: the items are already given,
+  so this never answers false, and a pickup is refused at onActivate. Not in
+  guard()'s ACTS_AS for the same reason: a session still waiting on its
+  join pass is refused the activation, so it never gets here.
+*/
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+  // Gold into the gold and trade log (#6270), as a take from the ground.
+  var ledgerPick = globalThis.__thornswoodLedger;
+  if (ledgerPick && typeof ledgerPick.gold === 'function') {
+    try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
+  }
+  return true;
 });
 
 /*

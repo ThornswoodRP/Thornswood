@@ -53,7 +53,7 @@ function WindowChecks([string]$window) {
     $log = [regex]::Match($w, 'void Log\(string s\)\s*\{[^}]*\{[^}]*\}[^}]*\}')
     $open = $w.IndexOf('logFile = InstallLog.Open(profile);')
     $opened = $w.IndexOf('logOpened = DateTime.UtcNow;')
-    $header = $w.IndexOf('Log(InstallLog.Header(DateTimeOffset.Now));')
+    $header = $w.IndexOf('Log(InstallLog.Header(InstallPlace.SetupName, DateTimeOffset.Now));')
     $before = $w.IndexOf('Log(InstallLog.Before(Velo.OwnLog()));')
     $install = $w.IndexOf('Log("Install to "')
     $fin = $w.IndexOf('finally', [Math]::Max(0, $install))
@@ -134,11 +134,11 @@ namespace Thornswood
             Yes("   an hour after noon reads 24 hour, never AM or PM", InstallLog.Stamped(new DateTime(2026, 12, 7, 23, 0, 1), "x") == "23:00:01  x");
 
             // 2. the header
-            string mt = InstallLog.Header(new DateTimeOffset(2026, 12, 7, 7, 5, 9, TimeSpan.FromHours(-7)));
+            string mt = InstallLog.Header("Thornswood Setup", new DateTimeOffset(2026, 12, 7, 7, 5, 9, TimeSpan.FromHours(-7)));
             Console.WriteLine("      " + mt);
             Yes("2. the header gives the date and the clock's offset, UTC-07:00", mt == "Thornswood Setup, 2026-12-07. Times are this PC's clock, UTC-07:00.");
-            Yes("   UTC+05:30 and UTC+00:00 too", InstallLog.Header(new DateTimeOffset(2026, 12, 7, 7, 5, 9, new TimeSpan(5, 30, 0))).EndsWith("UTC+05:30.") &&
-                InstallLog.Header(new DateTimeOffset(2026, 12, 7, 7, 5, 9, TimeSpan.Zero)).EndsWith("UTC+00:00."));
+            Yes("   UTC+05:30 and UTC+00:00 too", InstallLog.Header("Thornswood Setup", new DateTimeOffset(2026, 12, 7, 7, 5, 9, new TimeSpan(5, 30, 0))).EndsWith("UTC+05:30.") &&
+                InstallLog.Header("Thornswood Setup", new DateTimeOffset(2026, 12, 7, 7, 5, 9, TimeSpan.Zero)).EndsWith("UTC+00:00."));
 
             // 3. Velopack's log
             string vlog = Path.Combine(dir, "velopack_Thornswood.log");

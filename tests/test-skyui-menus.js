@@ -327,7 +327,7 @@ yes('  it comes after the load order copies and before anything is published',
 // ------------------------------------------------------------------ this machine
 
 const whereDev = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File',
-  path.join(REPO, 'scripts', 'release', 'Where.ps1'), 'InstallDev'], { encoding: 'utf8' });
+  path.join(REPO, 'scripts', 'release', 'Where.ps1'), 'Install'], { encoding: 'utf8' });
 yes('Where.ps1 names the dev install', whereDev.status === 0 && !!whereDev.stdout.trim());
 if (whereDev.status !== 0 || !whereDev.stdout.trim()) {
   console.log('      ' + (whereDev.error ? whereDev.error.message : whereDev.stderr));
