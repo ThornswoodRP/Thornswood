@@ -244,7 +244,7 @@ public sealed class StepRunner(string stateDir, IGate gate, TimeSpan wait)
     void Keep(string env, Dictionary<string, StepState> st) =>
         Files.WriteWhole(StatePath(env), JsonSerializer.SerializeToUtf8Bytes(st, new JsonSerializerOptions { WriteIndented = true }));
 
-    public async Task<List<StepResult>> Run(string env, IReadOnlyDictionary<string, byte[]> files, string deployment, Action<string> logf, CancellationToken ct)
+    public async Task<List<StepResult>> Run(string env, IReadOnlyDictionary<string, byte[]> files, string deployment, string releaseCommit, Action<string> logf, CancellationToken ct)
     {
         var results = new List<StepResult>();
         var errors = new List<string>();
@@ -279,10 +279,16 @@ public sealed class StepRunner(string stateDir, IGate gate, TimeSpan wait)
                 logf($"after-deploy {p.Id}: {r.Said} (an issue labelled check: in game is filed for it)");
                 continue;
             }
+            var line = p.Step.Run!;
+            // Reset-Npcs verifies the installed native build against the
+            // record in the gate checkout. Use the same signed release the
+            // agent just installed, even when main has moved to another pin.
+            if (line.Split(' ', 2)[0] == "Reset-Npcs-Dev")
+                line += $" -Commit {releaseCommit}";
             st[p.Id] = new StepState { State = "started", Utc = Records.UtcNow(), Deployment = deployment };
             Keep(env, st);
-            logf($"after-deploy {p.Id} (#{p.Issue}): {p.Step.Run}");
-            var run = await gate.Run(p.Step.Run!, wait, logf, ct);
+            logf($"after-deploy {p.Id} (#{p.Issue}): {line}");
+            var run = await gate.Run(line, wait, logf, ct);
             if (!run.Taken)
             {
                 // The gate never took the line, so the step never started: it

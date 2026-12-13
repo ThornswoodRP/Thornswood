@@ -512,8 +512,9 @@ function qualityOutput(actorId, row, margin) {
   Patrick, 20 October 2026, B on #2906: a cook comes out burnt, plain or fine,
   the odds by the cook's rank, and a fine dish's help lasts 30 minutes instead
   of 20. A record cannot carry per-copy data and the eat event names only a
-  record, so each quality is its own record (FOOD_GROUPS.quality), and the
-  craft has to give that record instead of the recipe's dish.
+  record, so each quality is its own record (FOOD_GROUPS.quality). The
+  ordinary result also has its own record so it keeps the Cook's work when
+  it is traded, stored or eaten. World stock keeps the recipe's original id.
 
   mp.onCraft could only allow or refuse a craft, so the only way to give a
   burnt meal was to let the engine add the dish and then take it back out of
@@ -572,6 +573,7 @@ function onCraftRoll(actorId, roll, s) {
 
 function craftAnswer(actorId, row) {
   const preview = arguments[2] === true;
+  const readCharacter = arguments[3];
   const out = { refusal: null, note: null, credit: null };
 
   /*
@@ -627,7 +629,8 @@ function craftAnswer(actorId, row) {
   }
   let s = null;
   try {
-    s = preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId);
+    s = readCharacter ? readCharacter(C) :
+      (preview && C.previewState ? C.previewState(actorId) : C.stateOf(actorId));
   } catch (e) {
     log('the craft gate threw reading the character, so it is open:', e);
     return out;
@@ -1225,6 +1228,17 @@ try {
  * row too (craftRow), so it is asked with the rest.
  */
 function recipesRefused(actorId) {
+  // A list answers the same character record for every row. Read it only if a
+  // row gets as far as the character gate, and take a fresh read on each list.
+  let state;
+  let read = false;
+  function readCharacter(C) {
+    if (!read) {
+      state = C.stateOf(actorId);
+      read = true;
+    }
+    return state;
+  }
   var lists = {};
   var tables = [RECIPES_BY_ID, KEPT_SMELT];
   for (var t = 0; t < tables.length; t++) {
@@ -1235,7 +1249,7 @@ function recipesRefused(actorId) {
       if (!row || typeof row !== 'object') { continue; }
       var at = desc.indexOf(':');
       if (at <= 0) { continue; }
-      if (!craftAnswer(actorId, row).refusal) { continue; }
+      if (!craftAnswer(actorId, row, false, readCharacter).refusal) { continue; }
       var file = desc.slice(at + 1);
       (lists[file] = lists[file] || []).push(desc.slice(0, at));
     }

@@ -73,6 +73,10 @@ yes('the everyday clothes are in the installed table, a body and a pair of boots
   index, and the fake mp answers 'inventory' with whatever the test dressed
   somebody in.
 */
+// The rig's one cell, out of doors, and its one room (#7805).
+const OPEN_AIR = 'cell:X.esm';
+const ROOM = 'room:X.esm';
+
 function rig() {
   const store = {};
   // The server's globals, for a block another one answers (the furniture
@@ -107,7 +111,7 @@ function rig() {
     },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number); }
-      if (key === 'worldOrCellDesc') { return cells[id] || 'cell:X.esm'; }
+      if (key === 'worldOrCellDesc') { return cells[id] || OPEN_AIR; }
       if (key === 'inventory') { return { entries: worn[id] || [] }; }
       if (key === 'equipment') {
         if (!Object.prototype.hasOwnProperty.call(equipped, id)) { return undefined; }
@@ -131,7 +135,7 @@ function rig() {
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'TENT_SPOTS',
+    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'TENT_SPOTS', 'WORLDSPACES',
     block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     G, Fake, { now: function () { return clock.now; } },
@@ -143,11 +147,28 @@ function rig() {
     function (n, f) { return f; },
     function () { }, function () { },
     Math, Number, String, Object, isFinite,
-    idOf, WARMTH, WEATHER, WATERS, FIRES, TENTS);
+    idOf, WARMTH, WEATHER, WATERS, FIRES, TENTS, new Set([OPEN_AIR]));
   api.clock = clock;
+  /*
+    THE ROOM IS THE CELL (#7805). The server takes indoors from the cell it
+    has somebody in, and the rig's one cell is out of doors, so somebody
+    whose client says indoors is stood in the rig's room first, the only
+    place a real client says it, and taken back out to the open air when it
+    says anything out of doors. A cell a check put them in stays theirs.
+  */
+  const placeSaid = api.place;
+  api.place = function (id, kind) {
+    const here = cells[id] || OPEN_AIR;
+    if (kind === 'indoors' && here === OPEN_AIR) { cells[id] = ROOM; }
+    else if (kind !== 'indoors' && here === ROOM && kind !== 'water' && kind !== 'shallow') { delete cells[id]; }
+    return placeSaid.apply(this, arguments);
+  };
   api.G = G;
-  /** A lit fire at xyz in the rig's one cell. */
-  api.fireAt = function (xyz) { (FIRES.items['cell:X.esm'] = FIRES.items['cell:X.esm'] || []).push([xyz[0], xyz[1], xyz[2], 1, 0]); };
+  /** A lit fire at xyz in the rig's one cell, or in the cell named. */
+  api.fireAt = function (xyz, cell) {
+    cell = cell || OPEN_AIR;
+    (FIRES.items[cell] = FIRES.items[cell] || []).push([xyz[0], xyz[1], xyz[2], 1, 0]);
+  };
   /**
    * A tent in the rig's one cell: at xyz, turned by rot (radians), at scale,
    * with box (Build-TentTable.js's row).
@@ -265,13 +286,13 @@ if (block) {
         /'\/place '/.test(where) && /tellServer\(line\)/.test(where));
     yes('and the server answers that command',
         /word === '\/place'/.test(src));
-    // The line carries the weather, the clock, the roof and the height as
-    // well as the word, and the server has to read all five.
-    yes('the line carries the weather, the clock, the roof and the height',
-        /skyId/.test(where) && /night/.test(where) &&
-        /indoors \? 1 : 0/.test(where) && /pz \/ 500/.test(where));
-    yes('and the server takes all five off the command',
-        /pl\.place\(actorId, String\(parts\[1\] \|\| ''\), parts\[2\], parts\[3\],/.test(src));
+    // The line carries the weather and the clock as well as the word, and
+    // the server reads those three. The roof, the height and the fire are
+    // its own measures (#4940, #7805), so it passes none of them on.
+    yes('the line carries the weather and the clock',
+        /skyId/.test(where) && /night/.test(where));
+    yes('and the server takes the word, the weather and the clock off the command, and no more',
+        /pl\.place\(actorId, String\(parts\[1\] \|\| ''\), parts\[2\], parts\[3\]\);/.test(src));
     /*
       #841: night must follow GameHour (what paints the sky), not
       Utility.getCurrentGameTime (GameDaysPassed). SkyMP TimeService writes
@@ -408,7 +429,10 @@ if (block) {
     api.seedAt = 1;
     api.view(1);                       // make a state
     api.dress(1, EVERYDAY);
-    api.place(1, 'fire');
+    // A hearth at their feet, in a room (#4940, #7805: the fire and the room
+    // are the server's own measures).
+    api.fireAt([0, 0, 0], ROOM);
+    api.place(1, 'indoors');
     const before = api.view(1).temp;
     api.minutes(3);
     const after = api.view(1).temp;
@@ -435,7 +459,8 @@ if (block) {
     const quick = rig();
     quick.view(4);
     quick.dress(4, EVERYDAY);
-    quick.place(4, 'fire');
+    quick.fireAt([0, 0, 0], ROOM);
+    quick.place(4, 'indoors');
     const fireTo = quick.view(4).tempTarget;
     quick.minutes(0.5);
     yes('and half a minute in it is halfway there, because heat is fast',
@@ -547,6 +572,8 @@ if (block) {
       const api = rig();
       api.view(8);
       if (wear) { api.dress(8, wear); }
+      // A forge is a fire at their feet, in a room (#4940, #7805).
+      if (place === 'forge') { api.fireAt([0, 0, 0], ROOM); place = 'indoors'; }
       api.place(8, place, skyKey ? api.idOf(skyKey).toString(16) : '-', '0', roof ? '1' : '0', '0');
       return api.view(8);
     }
@@ -614,7 +641,7 @@ if (block) {
       yes('fur in a room is warm, not an oven (' + furRoom.tempTarget + ')',
           furRoom.tempTarget > roomDressed.tempTarget && furRoom.tempTarget <= 70);
     }
-    const forgeBare = targetIn('fire', null), forgeDressed = targetIn('fire', EVERYDAY);
+    const forgeBare = targetIn('forge', null), forgeDressed = targetIn('forge', EVERYDAY);
     yes('at a forge bare skin is still the cooler of the two',
         forgeBare.tempTarget < forgeDressed.tempTarget);
 
@@ -823,7 +850,8 @@ if (block) {
         const api = rig();
         api.view(8);
         if (descs) { api.dress(8, descs); }
-        api.place(8, 'fire');
+        api.fireAt([0, 0, 0], ROOM);
+        api.place(8, 'indoors');
         api.minutes(60);
         return api.settle(8).temp;
       }
@@ -875,6 +903,11 @@ if (block) {
 
       function tempIn(opts) {
         const api = rig();
+        // The height is where the server has them, and a fire is one at
+        // their feet, in the room or the open air (#4940, #7805), laid
+        // before the first look, which reads the cell's fires once.
+        api.putAt(20, [0, 0, opts.high || 0]);
+        if (opts.fire) { api.fireAt([0, 0, opts.high || 0], opts.place === 'indoors' ? ROOM : OPEN_AIR); }
         api.view(20);
         const id = opts.sky ? api.idOf(opts.sky).toString(16) : '-';
         api.place(20, opts.place || 'outdoors', id,
@@ -905,10 +938,11 @@ if (block) {
 
       // A campfire in a blizzard is still a campfire, but it is not an inn.
       if (gale) {
-        const fireOut = tempIn({ place: 'fire', sky: gale, night: true });
-        const fireIn = tempIn({ place: 'fire', roof: true });
-        yes('a fire in the open beats nothing but loses to a fire indoors',
-            fireOut > 50 && fireOut < fireIn);
+        const fireOut = tempIn({ fire: true, sky: gale, night: true });
+        const fireIn = tempIn({ fire: true, place: 'indoors', roof: true });
+        const noFire = tempIn({ sky: gale, night: true });
+        yes('a fire in the open beats nothing but loses to a fire indoors (' + noFire + ', ' + fireOut + ', ' + fireIn + ')',
+            fireOut > noFire + 30 && fireOut < fireIn);
       }
 
       // A client that knows none of this still works.
@@ -1178,6 +1212,7 @@ if (block) {
     [day, night, high].forEach(a => a.view(9));
     day.place(9, 'outdoors', '-', '0', '0', '0');
     night.place(9, 'outdoors', '-', '1', '0', '0');
+    high.putAt(9, [0, 0, 12000]);
     high.place(9, 'outdoors', '-', '0', '0', '12000');
     yes('nights are colder than days (' + night.view(9).tempTarget + ' against ' + day.view(9).tempTarget + ')',
         day.view(9).tempTarget - night.view(9).tempTarget === NEEDS.weather.night);
