@@ -38,6 +38,8 @@ function sandbox(table, cutJson, cutMd, keptJson) {
   fs.mkdirSync(path.join(root, "game", "data"), { recursive: true });
   fs.mkdirSync(path.join(root, "docs", "systems"), { recursive: true });
   fs.writeFileSync(path.join(root, "scripts", "dev", "Write-CutItems.js"), SCRIPT);
+  // The layout it gives the page (#6103).
+  fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", "DocSections.js"), path.join(root, "scripts", "dev", "DocSections.js"));
   fs.writeFileSync(path.join(root, "game", "data", "recipes.json"), typeof table === "string" ? table : JSON.stringify(table));
   if (cutJson !== null) { fs.writeFileSync(path.join(root, "game", "data", "cut-items.json"), cutJson); }
   if (cutMd !== null) { fs.writeFileSync(path.join(root, "docs", "systems", "cut-items.md"), cutMd); }

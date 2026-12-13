@@ -161,7 +161,6 @@ starts an offline server of its own on a port the system picks.
 node tests/native-merchant-settlement.js <built addon .node> <installed record .json>
 node tests/native-retrieval-sources.js <built addon .node> <Skyrim Data folder> <scratch folder> [mammoth|orchard]
 node game/tests/test-npc-merchant-native.js <built addon .node> <installed record .json>
-node game/tests/test-npc-runtime-native.js <built addon .node> <installed record .json>
 node game/tests/test-npc-shared-native.js <built addon .node> <installed record .json>
 ```
 
@@ -180,8 +179,6 @@ node game/tests/test-npc-shared-native.js <built addon .node> <installed record 
   folders above the repository.
 - `test-npc-merchant-native.js` loads NPC population data and tests merchant
   purses and stock initialization against the built server addon.
-- `test-npc-runtime-native.js` checks NPC server runtime message queue, tick,
-  and state updates against the built server addon.
 - `test-npc-shared-native.js` verifies shared NPC runtime population batches,
   callback limits, and memory usage against the built server addon.
 
