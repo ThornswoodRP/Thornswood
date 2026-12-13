@@ -10,6 +10,12 @@
 # scratch folder for $rootWin, and runs it under PowerShell 7, the shell the
 # VPS runs it in. It touches nothing outside that scratch folder.
 #
+# #4219: a copy that failed was counted all the same, so "backed up N" could
+# print with no .bak behind it, and the overwrite went ahead. A .bak that
+# cannot be written (folders stand where it goes) now gives BACKUP FAILED
+# naming the document and no "backed up" line, and Deploy-Docs stops before
+# it sends any document unless the box said "backed up".
+#
 #   pwsh -File tests\test-docs-backup.ps1                 the repo's copy
 #   pwsh -File tests\test-docs-backup.ps1 -Path <file>    any other copy
 param([string]$Path)
@@ -69,10 +75,27 @@ if ($block) {
         yes 'a file that is not a document is left alone' (-not (Test-Path -LiteralPath (Join-Path $data 'notes.txt.bak')))
         yes 'the public pages under site are not part of it' (-not (Test-Path -LiteralPath (Join-Path $data 'site\world.md.bak')))
         yes 'and the count it prints is the two documents, not 0' ($said -match 'backed up 2 document')
+
+        # A .bak that cannot be written: a folder where help.md.bak goes,
+        # holding a folder named help.md, so the copy has nowhere to land.
+        Remove-Item -LiteralPath (Join-Path $data 'help.md.bak'), (Join-Path $data 'board.json.bak') -Force
+        $null = New-Item -ItemType Directory -Path (Join-Path (Join-Path $data 'help.md.bak') 'help.md')
+        $said = & $boxPs -NoProfile -NonInteractive -Command $script 2>&1 | ForEach-Object { "$_" }
+        $said = ($said -join ' ').Trim()
+        Write-Host ('      it said: ' + $said)
+        yes 'a copy that fails is named in a BACKUP FAILED line (#4219)' ($said -match '^BACKUP FAILED for 1 document\(s\): help\.md \(')
+        yes '  and no "backed up" line is printed with it' ($said -notmatch 'backed up')
     } finally {
         Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
+
+# Deploy-Docs goes on to send documents only when the box said "backed up".
+$text = [IO.File]::ReadAllText($Path)
+$gate = $text.IndexOf("if (-not @(`$backup | Where-Object { `$_ -match '^backed up")
+$push = $text.IndexOf('Push $_.FullName "$Root/data/$(')
+yes 'Deploy-Docs stops before it sends any document unless every copy was backed up (#4219)' (
+    $gate -gt 0 -and $push -gt $gate -and $text.Substring($gate, 600) -match 'exit 1')
 
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $pass, $fail)
