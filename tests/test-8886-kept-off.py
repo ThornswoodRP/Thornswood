@@ -149,7 +149,8 @@ yes('3 a leveled spot loses its enable parent too and keeps the rest',
     [t for t, _ in p3] == [b'EDID', b'NAME', b'XLKR', b'DATA'])
 
 # 4
-text = open(BUILD, encoding='utf-8').read()
+with open(BUILD, encoding='utf-8') as f:
+    text = f.read()
 writes = re.findall(r"out\['achr'\]\.append\(\(rn\.one\(src, e\.fid, what\), \(e\.flags & ~COMPRESSED\) \| DISABLED,\s*"
                     r"pack_subrecords\(kept_off\(", text)
 yes('4 both kept overrides (leveled spots and the rest) are written DISABLED through kept_off', len(writes) == 2)
