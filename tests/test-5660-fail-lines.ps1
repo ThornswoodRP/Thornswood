@@ -206,9 +206,16 @@ if (-not $canRun) {
         Put (Join-Path $a 'tests/test-1-two.ps1') ("Write-Host 'PASS  the first thing'`nWrite-Host 'FAIL  the door opens for the holder'`nWrite-Host '      the holder has no key'`n" +
             "Write-Host 'PASS  the second thing'`nWrite-Host 'FAIL  the key is kept'`nexit 1`n")
         Put (Join-Path $a 'tests/test-2-pass.ps1') ("Write-Host 'PASS  all good'`nexit 0`n")
-        # #5752: a harness whose child really dies, by .NET's own fail fast,
-        # and prints what the child said before its FAIL line.
-        Put (Join-Path $a 'tests/test-3-dies.ps1') ("`$said = @(& (Get-Process -Id `$PID).Path -NoProfile -NonInteractive -Command '[Environment]::FailFast(""planted for 5752"")' 2>&1 | ForEach-Object { ""`$_"" })`n" +
+        # #5752: a harness whose child dies, by .NET's own fail fast, and
+        # prints what the child said before its FAIL line. On Windows a real
+        # fail fast puts a modal "Unknown Hard Error" box on the screen of
+        # whoever runs this, and nothing a process can set stops it (#9002),
+        # so there the child writes what a Windows fail fast writes and exits
+        # with its code, both as case 12 holds them from a real one. On Linux
+        # it really fails fast, which shows nothing.
+        $dies = if ($OnWindows) { '[Console]::Error.WriteLine("Process terminated."); [Console]::Error.WriteLine("planted for 5752"); exit -2146232797' }
+                else { '[Environment]::FailFast("planted for 5752")' }
+        Put (Join-Path $a 'tests/test-3-dies.ps1') ("`$said = @(& (Get-Process -Id `$PID).Path -NoProfile -NonInteractive -Command '" + $dies + "' 2>&1 | ForEach-Object { ""`$_"" })`n" +
             "`$code = `$LASTEXITCODE`nforeach (`$s in `$said) { Write-Host `$s }`nWrite-Host ""FAIL  the child gave nothing back (exit `$code)""`nexit 1`n")
         $said = (@(& (Get-BoxPowerShell) -NoProfile -NonInteractive -File $runner -Root $a -OutDir (Join-Path $work 'out') 2>&1 | ForEach-Object { "$_" }) -join "`n")
         $code = $LASTEXITCODE
