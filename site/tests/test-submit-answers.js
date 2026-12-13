@@ -53,6 +53,9 @@ function yes(what, cond) {
 const EMDASH = String.fromCharCode(0x2014);
 const fair = (s) => typeof s === 'string' && s.length > 0 && s.indexOf(EMDASH) < 0 && !/\bplayers?\b/i.test(s);
 const QUICK = 1000;
+// Every time this process's own loop was held (#8313), printed on a failure.
+const ownGaps = [];
+require('../../tests/loop-gaps').watch((g) => ownGaps.push(g));
 
 // ---------------------------------------------------------- fake Discord --
 /*
@@ -118,7 +121,12 @@ fs.writeFileSync(path.join(dir, 'fake-discord.js'), [
   "    return http.get({ host: '127.0.0.1', port: port, path: o.path, headers: o.headers }, cb);",
   "  }",
   "  return real.apply(this, arguments);",
-  "};"
+  "};",
+  // What the site's own process was doing (#8313): a 20 ms tick that comes
+  // late says the site's loop was held, and the CPU it used in that gap says
+  // whether it was busy itself or not given the CPU at all.
+  "require(" + JSON.stringify(path.join(__dirname, '..', '..', 'tests', 'loop-gaps.js')) + ").watch((g) =>",
+  "  process.stderr.write('[harness] site loop held ' + g.ms + ' ms at ' + g.at + ', ' + g.cpuMs + ' ms of CPU in it\\n'));"
 ].join('\n'));
 
 const cookieFor = (id) => {
@@ -191,6 +199,9 @@ function pageChecks() {
     env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
                                           FAKE_DISCORD_PORT: String(dport) })
   });
+  let log = '';
+  site.stdout.on('data', (d) => { log += d; });
+  site.stderr.on('data', (d) => { log += d; });
   try {
     yes('the scratch site starts', await siteFiles.listening(site).then((r) => (port = r.port, r)).then(() => true));
     let r;
@@ -302,5 +313,13 @@ function pageChecks() {
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { }
   }
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
+  // On a failure, what each side was doing, so a slow answer on a runner
+  // nobody can log in to says where the time went (#8313): this process's
+  // held loop, the site's (its [harness] lines) and everything it printed.
+  if (fail) {
+    console.log('---- this harness\'s loop held 100 ms or more\n' +
+                (ownGaps.map((g) => g.ms + ' ms at ' + g.at + ', ' + g.cpuMs + ' ms of CPU in it').join('\n') || 'never'));
+    console.log('---- what the site printed\n' + log);
+  }
   process.exitCode = fail ? 1 : 0;
 })();

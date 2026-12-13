@@ -79,7 +79,8 @@
 //          ("/trade <its actor id>"), the second says yes ("/yes"), each puts
 //          up 1 to 5 of the 40 gold every person is handed ("/trade gold
 //          <n>") and both agree to their received offer version. Two seconds between steps.
-//          What the server says back is counted by what it says (PAY_SAID).
+//          Other responses are counted by their words (PAY_SAID). Successful
+//          completion is counted from the closed owner view.
 //   quest  takes guild work the way the trader panel's buttons ask for it
 //          (game/ui/thornswood-merchant.js): every 30 s or so it stands still
 //          beside the nearest NPC within the trade block's REACH, opens the
@@ -138,7 +139,6 @@ const PAY_MOST = 5;            // the most gold one side puts up
 // (trade.ts, teleport.ts), by the count it adds to; anything else about a
 // trade is payOtherAnswer.
 const PAY_SAID = [
-  [/^Traded\. You gave /, 'payTraded'],
   [/^Asked .+\. They have \d+ seconds\.$/, 'payAsked'],
   [/ is offering to trade\. /, 'payOffered'],
   [/^You only have \d+\.$/, 'payNoGold'],
@@ -243,6 +243,8 @@ class LoadBot extends Bot {
     this.payGives = false;     // the first of the pair, which leads each trade
     this.payPhase = 'idle';    // idle, met, asked, open, agree
     this.tradeOfferVersion = ''; // latest owner view, never guessed from a counter
+    this.tradeSessionId = '';
+    this.lastCompletedTrade = '';
     this.payAt = null;         // [x, y, z] it stands at while trading
     this.nextPay = 0;
     this.anim = 0;
@@ -538,6 +540,14 @@ class LoadBot extends Bot {
         let v = null;
         try { v = JSON.parse(m.dataDump); } catch (err) { v = null; }
         if (m.propName === TRADE_VIEW) {
+          if (v && v.open === false && this.tradeSessionId &&
+              v.completedSessionId === this.tradeSessionId &&
+              v.completedSessionId !== this.lastCompletedTrade) {
+            this.did('payTraded');
+            this.lastCompletedTrade = v.completedSessionId;
+          }
+          this.tradeSessionId = v && v.open === true && typeof v.sessionId === 'string' &&
+            /^[0-9a-f]{48}$/.test(v.sessionId) ? v.sessionId : '';
           this.tradeOfferVersion = v && v.open === true && typeof v.offerVersion === 'string' && /^[0-9a-f]{48}$/.test(v.offerVersion)
             ? v.offerVersion : '';
         } else if (v && typeof v === 'object') {
