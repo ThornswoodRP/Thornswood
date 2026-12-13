@@ -362,7 +362,9 @@ namespace Thornswood
             // recorded and none was given, so the install window asks where
             // and puts Thornswood there. Closed without installing, the
             // launcher ends. After success, setup keeps its next steps on
-            // screen until it is closed, then hands the folder to the launcher.
+            // screen until it is closed, then hands the folder to the launcher
+            // and stays up, saying what the launcher is doing, until the
+            // launcher's own window is shown (#7152).
             // Somebody sent here by Windows Settings to
             // uninstall is not asked to install.
             string recorded = Velo.InstallRoot;
@@ -381,16 +383,34 @@ namespace Thornswood
         }
 
         // First startup has no launcher loop yet. Wait for Close and only
-        // hand off when setup returned an installed root.
+        // hand off when setup returned an installed root. The install window
+        // stays up through the hand-off, saying what the launcher is doing,
+        // until RunLauncher has its own window on screen (#7152); if the
+        // launcher ends before that, it goes here.
         static void RunSetup(InstallWindow installing, Action<string> openLauncher)
         {
             installing.Show();
             string installed = Pump(installing.Done);
-            if (installed != null) openLauncher(installed);
+            if (installed == null) return;
+            handedOver = installing;
+            try { openLauncher(installed); }
+            finally
+            {
+                handedOver = null;
+                installing.LetGo();
+            }
         }
+
+        /// <summary>
+        /// The install window RunSetup handed the folder over from, still on
+        /// screen while RunLauncher fetches the settings and draws its own
+        /// window (#7152). Null on any other start.
+        /// </summary>
+        static InstallWindow handedOver;
 
         static void RunLauncher(string root)
         {
+            InstallWindow setup = handedOver;
             Paths.Init(root);
             // Discord.cs keeps the ticket beside launcher.log rather than in
             // config.json, so a config that gets copied between machines does
@@ -421,7 +441,7 @@ namespace Thornswood
             // Four seconds at most: the window waits on it.
             string tookSettings = null;
             Config.Saved = YourSettings.Noted;
-            try { tookSettings = YourSettings.TakeLauncher(cfg, 4000); }
+            try { tookSettings = Pump(TakeSettings(setup, () => YourSettings.TakeLauncher(cfg, 4000), Discord.Linked)); }
             catch (Exception ex) { Swallow.Note("Shell.Run, the launcher's choices from the site", ex); }
 
             win = new MainWindow();
@@ -727,6 +747,9 @@ namespace Thornswood
                 });
             }
             win.Show();
+            // The install window stayed up until now, saying what the launcher
+            // was doing (#7152).
+            if (setup != null) setup.LetGo();
             Dispatcher.UIThread.MainLoop(closed.Token);
 
             StopLauncherPoll(); Voice.Stop(); try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); } try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); }
