@@ -17,6 +17,8 @@ from bot_core import (DATA_DIR, REPORTS_AT_ONCE, REPORTS_EVERY, REPORTS_FILE,
 from bot_staff_channel import _trouble_channel
 
 REPORT_POSTS = os.path.join(DATA_DIR, 'report-posts.json')
+# Which sources have had their copies from before #6803 looked for (#4308).
+REPORT_LOOKED = os.path.join(DATA_DIR, 'report-copies-looked.json')
 PRAYERS_FILE = os.path.join(os.path.dirname(REPORTS_FILE), 'prayers.json')
 PRAYER_POSTS = os.path.join(DATA_DIR, 'prayer-posts.json')
 
@@ -213,6 +215,161 @@ async def send_copy(path, state, source, keys, text, client, *, channel_getter=N
     return True
 
 
+
+# ---------------------------------------------- copies from before #6803 --
+# THE COPIES MADE BEFORE THE RECEIPTS (#4308). Until #6803 (25 Nov 2026) a
+# report or staff action was copied into the staff channel and nothing kept
+# its message id, so nothing could delete it when its row aged out at 365
+# days or went with a deletion request. Once per source, the first time a
+# watcher can read that source whole, look_for_old_copies reads the staff
+# channel for the bot's own posts with no copy reference that begin with one
+# of that source's headings. One that is a copy of a row still held is
+# written into the index as 'old:<source>:<message id>', a receipt of its
+# own, and forget_old_copies deletes it when that row goes, as forget_copies
+# does a new copy. One that matches no row still held is deleted now: its row
+# is gone. Every other post is left alone and counted in bot.log. The look is
+# marked done in its own file only when nothing failed; otherwise it runs
+# again at the next start. It is safe to run twice: a post already written
+# down is skipped, and a post with no row is still a post with no row.
+
+# Every heading report_text has written since it was first written (read
+# from the history of bot.py and bot_reports.py with git log -L). Each is
+# followed by what followed it in every version, so a post about a problem on
+# the board ("**... reported a problem in game**, on the board as #12") is
+# not one of them.
+OLD_REPORT_HEADS = (
+    re.compile(r'\*\*[^\n]+ sent in on the public report page\*\*, '),
+    re.compile(r'\*\*[^\n]+ asked for help in game(?: on the dev server)?\*\*(?:\n|$)'),
+    re.compile(r'\*\*[^\n]+ reported [^\n]+ in game(?: on the dev server)?\*\*(?:\n|$)'),
+    re.compile(r'\*\*[^\n]+ reported [^\n]+ on the site\*\*[^\n]*\.(?:\n|$)'),
+)
+
+
+def old_report_head(content):
+    return any(head.match(content) for head in OLD_REPORT_HEADS)
+
+
+def _old_report_matches(content, row):
+    """
+    True when a report copy the bot made before #6803 is a copy of this row.
+    The wording around the row has changed since the first copies, so the
+    row's own words are looked for: its title as the post's second line, and
+    its sender's name in the heading, each as typed or as escaped.
+    """
+    if content == report_text(row)[:1900]:
+        return True
+    lines = content.split('\n')
+    title = str(row.get('title') or '').strip()
+    by = str(row.get('by') or '').strip()
+    titles = {title[:200], title[:300], as_typed(title, 200), as_typed(title, 300)} - {''}
+    names = {by[:40], as_typed(by, 40)} - {''}
+    return (len(lines) > 1 and lines[1] in titles
+            and (not names or any(name in lines[0] for name in names)))
+
+
+def old_report_key(rows):
+    """The copy_key of the row a report copy is of, or None (#4308)."""
+    rows = [r for r in rows if isinstance(r, dict) and r.get('id')]
+
+    def key(content):
+        for loose in (False, True):
+            for row in rows:
+                if (_old_report_matches(content, row) if loose
+                        else content == report_text(row)[:1900]):
+                    return copy_key(str(row['id']))
+        return None
+    return key
+
+
+def copies_looked(path):
+    """The sources whose old copies were looked for. An unreadable file is
+    an empty one: the look is safe to run again."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            looked = json.load(f)
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError) as e:
+        log('staff copies: cannot read %s (%s); the look for old copies runs again'
+            % (path, type(e).__name__))
+        return set()
+    if not isinstance(looked, list) or not all(isinstance(s, str) for s in looked):
+        log('staff copies: %s is not a list of sources; the look for old copies runs again' % path)
+        return set()
+    return set(looked)
+
+
+async def look_for_old_copies(path, state, wanted, client, *, what, channel_getter=None):
+    """
+    Link or delete the copies made before #6803 (#4308), see above, and
+    write the index at path when one was linked. wanted is a list of (source,
+    is_copy, key): is_copy(content) says a post has one of that source's
+    headings, key(content) gives the copy_key of the row still held that it
+    is a copy of, or None. Returns (linked, deleted, failed); the caller
+    marks the look done only with nothing failed.
+    """
+    ch = (channel_getter or _trouble_channel)()
+    bot_id = getattr(getattr(client, 'user', None), 'id', None)
+    if ch is None or bot_id is None:
+        log('staff copies: no staff channel, so the old %s copies were not looked for' % what)
+        return 0, 0, 1
+    known = {post['message'] for posts in state.values() for post in posts.values()
+             if 'message' in post}
+    mark = copy_marker('')
+    linked = deleted = failed = others = 0
+    try:
+        async for m in ch.history(limit=None):
+            if getattr(getattr(m, 'author', None), 'id', None) != bot_id:
+                continue
+            content = str(getattr(m, 'content', '') or '')
+            if mark in content or m.id in known:
+                continue  # A copy since #6803: its receipt owns it.
+            source = key = None
+            for name, is_copy, key_of in wanted:
+                if is_copy(content):
+                    source, key = name, key_of(content)
+                    break
+            else:
+                others += 1
+                continue
+            if key is not None:
+                state['old:%s:%d' % (source, m.id)] = {key: {'channel': ch.id, 'message': m.id}}
+                linked += 1
+                continue
+            try:
+                await m.delete()
+                deleted += 1
+            except discord.NotFound:
+                pass  # Already gone, as wanted.
+            except Exception as e:
+                failed += 1
+                log('staff copies: could not delete old %s copy %s (%s)'
+                    % (what, m.id, type(e).__name__))
+    except Exception as e:
+        failed += 1
+        log('staff copies: could not read the staff channel for the old %s copies (%s)'
+            % (what, type(e).__name__))
+    if linked:
+        try:
+            _state_write(path, state)
+        except Exception as e:
+            failed += 1
+            log('staff copies: could not write %s after the look for old %s copies (%s)'
+                % (path, what, type(e).__name__))
+    log('staff copies: the old %s copies: %d linked to a row still held, %d deleted, '
+        '%d failed, %d other bot posts left alone' % (what, linked, deleted, failed, others))
+    return linked, deleted, failed
+
+
+async def forget_old_copies(state, source, present, client):
+    """Delete each copy from before #6803 whose row has gone (#4308)."""
+    changed = False
+    prefix = 'old:%s:' % source
+    for name in [n for n in state if n.startswith(prefix)]:
+        if await forget_copies(state, name, present, client):
+            changed = True
+    return changed
+
 def report_text(row):
     """
     One report from the public page, as the staff channel reads it.
@@ -304,6 +461,7 @@ async def watch_reports():
 
     loop = asyncio.get_running_loop()
     source = source_key('reports', REPORTS_FILE)
+    looked = set()  # Sources whose old copies were looked for since this start.
     rows = await loop.run_in_executor(None, read_all, [])
     while rows is None:
         await asyncio.sleep(5)
@@ -328,8 +486,22 @@ async def watch_reports():
                 _state_write(REPORT_POSTS, state)
             if all(isinstance(r, dict) and r.get('id') for r in rows):
                 present = {copy_key(str(r['id'])) for r in rows}
-                if await forget_copies(state, source, present, client):
+                changed = await forget_copies(state, source, present, client)
+                if await forget_old_copies(state, source, present, client):
+                    changed = True
+                if changed:
                     _state_write(REPORT_POSTS, state)
+                if source not in looked:
+                    looked.add(source)
+                    done = copies_looked(REPORT_LOOKED)
+                    if source not in done and not (await look_for_old_copies(
+                            REPORT_POSTS, state, [(source, old_report_head, old_report_key(rows))],
+                            client, what='report'))[2]:
+                        try:
+                            _state_write(REPORT_LOOKED, sorted(done | {source}))
+                        except Exception as e:
+                            log('reports: could not write %s, so the look for old copies '
+                                'runs again (%s)' % (REPORT_LOOKED, type(e).__name__))
             posts = state.get(source, {})
             if not any('attempt' in post for post in posts.values()):
                 fresh_by_key = {copy_key(str(r['id'])): r for r in rows

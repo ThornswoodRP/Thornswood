@@ -25,6 +25,9 @@ import urllib.request
 #   report-posts.json       message IDs for copies of site inbox rows
 #   prayer-posts.json       message IDs for copies of shrine prayers
 #   moderation-posts.json   message IDs for copies of moderation log lines
+#   report-copies-looked.json, moderation-copies-looked.json
+#                           which sources have had their copies from before
+#                           #6803 looked for once (#4308)
 #   deletion-requests.json  put there by Delete-Person.ps1; read and removed
 #                           at the next start
 #   news-said.json          which release notes it has posted
