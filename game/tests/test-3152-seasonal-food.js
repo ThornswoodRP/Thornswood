@@ -214,7 +214,7 @@ const b = gm.indexOf('// ==== end thornswood needs ====');
 const needsBlock = (a >= 0 && b > a) ? gm.slice(a, b) : null;
 yes('4 the needs block is in the gamemode', !!needsBlock);
 yes('4 a feast is 40 hunger, its help twice as strong for half as long (food.md)',
-  /feast: \{ food: 40 \}/.test(gm) && /feast: \{ strength: 2, time: 0\.5 \},/.test(gm));
+  /feast: \{ food: 40\b/.test(gm) && /feast: \{ strength: 2, time: 0\.5 \},/.test(gm));
 const ids = {}; let next = 0x100;
 [FOODS, GROUPS].forEach(function (t) { if (t) { for (const k in t.items) { if (!ids[k]) { ids[k] = next++; } } } });
 function idOf(k) { return ids[k] || 0; }
@@ -231,7 +231,7 @@ function rig() {
     unguarded: function (id) { calls.push(['unguarded', id]); return true; }
   };
   const N = new Function('globalThis', 'mp', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     { __thornswoodHurt: hurt }, mp, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { return f; }, function () { }, function () { }, idOf, FOODS, GROUPS);
   return { N: N, store: store, calls: calls };
