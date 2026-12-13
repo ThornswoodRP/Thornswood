@@ -91,6 +91,10 @@ $autoJoin = Source 'AutoJoin.cs'
 Yes 'AutoJoin writes the address as server-ip and master, the name and the address beside it' ($autoJoin -match 'SetString\(before, "server-ip", target\)' -and $autoJoin -match 'SetString\(after, "thornswood-name", host\)' -and $autoJoin -match 'SetString\(after, "thornswood-address", target\)' -and $autoJoin -match '"master", "http://" \+ target \+')
 $frontJs = (Get-Content -Raw -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'game') 'plugins') 'thornswood-front.js')) -replace "`r`n", "`n"
 Yes 'the front plugin reads the server''s own HTTP at the address and goes by the name for which server it is' ($frontJs -match "const RESOURCE_URL = ADDRESS \?" -and $frontJs -match "ADDRESS === String\(client\['thornswood-address'\]")
+$diagCs = Source 'Diag.cs'
+Yes 'the Diagnostics page''s server reading says the ping''s step, not that hosts drop the packet' ($diagCs -notmatch 'Plenty of hosts drop' -and $diagCs -match 'string\.IsNullOrEmpty\(reach\) \?' -and (Source 'Pages.cs') -match 'VoiceKey\(\), reachSaid\)' -and $shell -match 'reachSaid = line;')
+$onlineCs = Source 'Online.cs'
+Yes 'the server line shows a headcount only as the server said it, never seats beside no reply' ($onlineCs -match 'if \(c == null \|\| !c\.Known\) return "";' -and $onlineCs -notmatch '"room for "')
 Yes 'ServerReach has no loop that asks again' ($reach -notmatch '\bwhile\s*\(' -and $reach -notmatch '\bfor\s*\(\s*int')
 
 $program = @'

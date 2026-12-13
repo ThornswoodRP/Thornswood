@@ -4151,8 +4151,12 @@ namespace Thornswood
         /// </summary>
         static string reachKey = "";
 
+        /// <summary>The ping's latest line, every time, for the Diagnostics page's server reading.</summary>
+        static string reachSaid = "";
+
         static void SayReach(string key, string line)
         {
+            reachSaid = line;
             if (key == reachKey) return;
             bool first = reachKey.Length == 0;
             reachKey = key;

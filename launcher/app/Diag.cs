@@ -147,9 +147,11 @@ namespace Thornswood
         // is the only thing that proves the server is running rather than its
         // machine merely being switched on. voiceUp: whether the voice
         // service's /health answered, null before it has been asked. Both
-        // were on the Server page until it was cut (#3146).
+        // were on the Server page until it was cut (#3146). reach: the
+        // ping's last line on which step of reaching the server failed
+        // (ServerReach.Said, #8908), empty before the first ping.
         public static List<Reading> Readings(Config cfg, bool serverUp, bool serverServing, string pingText,
-                                             bool? voiceUp, string talkKey)
+                                             bool? voiceUp, string talkKey, string reach)
         {
             var l = new List<Reading>();
 
@@ -200,8 +202,11 @@ namespace Thornswood
                 l.Add(new Reading(1, "The server's machine answers, but the server is not listening",
                     "Round trip " + pingText + ". The server is probably not running. It is not something on this PC."));
             else
+                // Not the ping packet alone: the server's own port did not
+                // take a connection either, so say which step failed, as
+                // the ping found it (#8908), rather than blame the packet.
                 l.Add(new Reading(1, "The server did not answer",
-                    "That is not always a problem. Plenty of hosts drop the kind of packet this test uses, so try connecting before assuming it is down."));
+                    string.IsNullOrEmpty(reach) ? "Not measured yet: the launcher asks the server every thirty seconds." : reach));
 
             // ---- voice
             if (voiceUp == true)

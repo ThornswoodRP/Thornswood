@@ -118,7 +118,7 @@ namespace Thornswood
 
             string ping = lastPing >= 0 ? lastPing + " ms" : "not measured";
 
-            foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, voiceUp, VoiceKey()))
+            foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, voiceUp, VoiceKey(), reachSaid))
                 diagReadings.Children.Add(ReadingRow(r));
         }
 
