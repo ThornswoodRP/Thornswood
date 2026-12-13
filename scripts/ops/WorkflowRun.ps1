@@ -97,9 +97,9 @@ function Start-ThornswoodWorkflow {
 # (#3081), which is one more state of the wait. Returns @{ State; Text; Url }:
 #   answer    the run's last notice; Text is its message
 #   stopped   the run's last failure; Text is why
-#   none      the run ended with neither; Text is how it ended
 #   waiting   it had not ended in time; Text is the state it was in
-#   unread    a read failed; Text is what GitHub said
+#   unread    the answer could not be read; Text says why, and Completed is
+#             true when the run ended but no matching annotation is visible
 #   other     the run is not one of -Workflow; Text is what it is
 # -Say is how it says it is waiting, a script block taking one line.
 function Read-ThornswoodRunAnswer {
@@ -135,7 +135,9 @@ function Read-ThornswoodRunAnswer {
     if ($done) { return @{ State = 'answer'; Text = ([string]$done.message).Trim(); Url = [string]$r.html_url } }
     $why = @($notes | Where-Object { $_.annotation_level -eq 'failure' }) | Select-Object -Last 1
     if ($why) { return @{ State = 'stopped'; Text = ([string]$why.message).Trim(); Url = [string]$r.html_url } }
-    return @{ State = 'none'; Text = ('the run ended ' + $r.conclusion + ' without an answer'); Url = [string]$r.html_url }
+    # A completed run and its annotations are served separately. An empty
+    # list cannot tell us whether there was no answer or it is still being published.
+    return @{ State = 'unread'; Completed = $true; Text = ('the run ended ' + $r.conclusion + ', but its answer is not yet visible'); Url = [string]$r.html_url }
 }
 
 # An annotation on the job, when this runs in GitHub Actions, carrying lines.

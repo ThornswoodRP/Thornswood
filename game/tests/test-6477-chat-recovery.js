@@ -5,7 +5,7 @@ const path = require('path');
 const vm = require('vm');
 const root = path.resolve(__dirname, '../..');
 const chat = fs.readFileSync(path.join(root, 'game/ui/thornswood-chat.js'), 'utf8');
-const front = fs.readFileSync(path.join(root, 'game/plugins/thornswood-front.js'), 'utf8');
+const front = fs.readFileSync(path.join(root, 'game/plugins/thornswood-front.js'), 'utf8').replace(/\r\n/g, '\n');
 let passed = 0, failed=0;
 function check(name, run) { try { run(); passed++; console.log('PASS ' + name); } catch(e) { failed++; console.log('FAIL '+name+': '+e.message); } }
 function page(brokenLog) {
