@@ -78,7 +78,7 @@ function rig() {
   const FakeDate = { now: function () { return clock.now; } };
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
+    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES',
     'var FOODS = { items: { "34c5e:Skyrim.esm": { k: "ale" } } }; function idOf(d) { return parseInt(d, 16); }\n' +
     block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
@@ -87,7 +87,8 @@ function rig() {
     function (n, f) { return f; },
     function (id, line) { said.push(line); },
     function (id, line) { said.push(line); },
-    Math, Number, String, Object, isFinite);
+    // The load order's worldspaces (#7805): the rig's one cell is out of doors.
+    Math, Number, String, Object, isFinite, new Set(['cell:X.esm']));
   api.g = g;
   api.clock = clock;
   api.said = said;

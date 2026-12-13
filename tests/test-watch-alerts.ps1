@@ -364,18 +364,29 @@ try {
     Box 'crashed'
     $d = $script:world['dev game']
     $d.Up = $false; $d.Restart = 'up'
-    $d.Ended = 'its last run crashed with 0xC0000005 (an access violation); the newest dump since it started is C:\Thornswood-Dumps\node.exe.1496.dmp'
+    $d.Ended = 'its last run crashed with 0xC0000005 (an access violation); 1 Node dump candidate since it started in C:\Thornswood-Dumps (shared by both game servers)'
     Step 1
     Yes 'a dev server that crashed is logged as a crash with its code and dump, before the restart' (
-        (LogLines 'dev game is not answering: its last run crashed with 0xC0000005 \(an access violation\); the newest dump since it started is C:\\Thornswood-Dumps\\node\.exe\.1496\.dmp\. Starting Thornswood Dev Server') -eq 1)
+        (LogLines 'dev game is not answering: its last run crashed with 0xC0000005 \(an access violation\); 1 Node dump candidate since it started in C:\\Thornswood-Dumps \(shared by both game servers\)\. Starting Thornswood Dev Server') -eq 1)
     Yes 'and staff are told it crashed, not only that it stopped answering' (
-        (Said 'The dev game server is down\.\*\* It is not answering on port 7788, and its last run crashed with 0xC0000005 \(an access violation\); the newest dump') -eq 1)
+        (Said 'The dev game server is down\.\*\* It is not answering on port 7788, and its last run crashed with 0xC0000005 \(an access violation\); 1 Node dump candidate') -eq 1)
     $d.Ended = ''
     Box 'not-crashed'
     $d = $script:world['dev game']
     $d.Up = $false; $d.Restart = 'up'
     Step 1
     Yes 'one that did not crash is logged as before' ((LogLines 'dev game is not answering\. Starting Thornswood Dev Server') -eq 1)
+
+    Box 'crashed-after-limit'
+    $d = $script:world['dev game']
+    $d.Up = $false; $d.Restart = 'down'
+    Step 3
+    $d.Ended = 'its last run crashed with 0xC0000409 (a fail fast)'
+    Step 1
+    Yes 'a fatal exit is still logged when the watchdog cannot restart again' (
+        (LogLines 'dev game is still down after 3 restarts this hour: its last run crashed with 0xC0000409 \(a fail fast\)\. Leaving it') -eq 1)
+    Yes 'the diagnostic neither restarts a fourth time nor repeats the outage alert' (
+        @($script:runs | Where-Object { $_ -eq 'Thornswood Dev Server' }).Count -eq 3 -and (Said 'The dev game server is down') -eq 1)
 
     # -- HowItEnded itself, against a pretend task and dumps folder -------------
     $script:taskInfo = $null
@@ -392,10 +403,10 @@ try {
     Info 1
     Yes 'any other code is said as it is' ((HowItEnded 'Thornswood Dev Server') -eq 'its last run ended with code 1 (0x00000001)')
     Info 267014
-    Yes 'stopped by request with no hold is said as that (#5155)' ((HowItEnded 'Thornswood Dev Server') -eq 'it was stopped on purpose (0x00041306) and nobody left a hold, so it is started again as if it had stopped by itself')
+    Yes 'stopped by request with no hold is said without promising a restart (#5155)' ((HowItEnded 'Thornswood Dev Server') -eq 'it was stopped on purpose (0x00041306) and nobody left a hold')
     Info ([uint32]3221225477)
     Yes 'the access violation of 29 September, as Task Scheduler gives it, with no dump yet' (
-        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); there is no dump since it started in ' + $dumps))
+        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); there is no Node dump since it started in ' + $dumps))
     Info ([int32]-1073741819)
     Yes 'the same code read signed is the same crash' ((HowItEnded 'Thornswood Dev Server') -match '^its last run crashed with 0xC0000005 \(an access violation\)')
     $old = Join-Path $dumps 'node.exe.1360.dmp'; Set-Content -LiteralPath $old -Value 'x'
@@ -403,8 +414,14 @@ try {
     $new = Join-Path $dumps 'node.exe.1496.dmp'; Set-Content -LiteralPath $new -Value 'x'
     (Get-Item -LiteralPath $new).LastWriteTime = $start.AddMinutes(10)
     Info ([uint32]3221225477)
-    Yes 'a dump written since the run started is named, an older one is not' (
-        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); the newest dump since it started is ' + $new))
+    Yes 'one candidate is reported as shared and an older dump is ignored' (
+        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); 1 Node dump candidate since it started in ' + $dumps + ' (shared by both game servers)'))
+    $other = Join-Path $dumps 'node.exe.1521.dmp'; Set-Content -LiteralPath $other -Value 'x'
+    (Get-Item -LiteralPath $other).LastWriteTime = $start.AddMinutes(11)
+    $unrelated = Join-Path $dumps 'other.exe.1522.dmp'; Set-Content -LiteralPath $unrelated -Value 'x'
+    (Get-Item -LiteralPath $unrelated).LastWriteTime = $start.AddMinutes(12)
+    Yes 'overlapping Node dumps are counted without attributing either one to the task' (
+        (HowItEnded 'Thornswood Dev Server') -eq ('its last run crashed with 0xC0000005 (an access violation); 2 Node dump candidates since it started in ' + $dumps + ' (shared by both game servers)'))
     Info ([uint32]3221226505)
     Yes 'a fail fast is named too' ((HowItEnded 'Thornswood Dev Server') -match '^its last run crashed with 0xC0000409 \(a fail fast\)')
     $script:taskInfo = $null
