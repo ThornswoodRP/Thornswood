@@ -487,7 +487,7 @@
   function use(actorId, word) {
     var key = String(word || '').trim().toLowerCase();
     var ch = g.__thornswoodCharacter;
-    if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Say so in the dev channel.'; }
+    if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Tell staff with /helpme.'; }
     var s = ch.stateOf(actorId);
     var mine = held(s, takenOn(s, actorId));
     if (!key || key === 'list') { return listLine(actorId, mine); }
@@ -510,7 +510,7 @@
     }
     var paid = spend(actorId, m.stamina);
     if (paid === null) {
-      return 'Your stamina could not be read just now, so ' + m.name + ' did not start. Say so in the dev channel.';
+      return 'Your stamina could not be read just now, so ' + m.name + ' did not start. Tell staff with /helpme.';
     }
     if (!paid) {
       return m.name + ' takes ' + m.stamina + ' stamina, and you do not have it. Nothing happens.';
@@ -631,9 +631,9 @@
     beside mp.onCraft), the way the weather half writes NEEDS.wear.woven.mark.
     The two marks differ, so a garment carries one half and never both: the
     needs block reads only its own. One worn is enough and two do not give
-    back 20%. A piece with an enchantment on it is not one, for the reason
-    the needs block gives: anybody can name a piece at the enchanting table,
-    and the engine only enchants a plain one, which a woven garment is not.
+    back 20%. A name typed at the enchanting table never makes one, for the
+    reason the needs block gives (the engine names what is worn as the pack
+    names it, #4707), so an enchanted lined garment is still lined.
     Only a person's clothes count, the way only a person's gear wears.
   */
   var WOVEN = { mark: 'Master-Lined ', less: 0.1 };
@@ -655,7 +655,7 @@
     var worn = wornBy(target);
     for (var i = 0; i < worn.length; i++) {
       var e = worn[i];
-      if (!e || !e.worn || e.enchantmentId) { continue; }
+      if (!e || !e.worn) { continue; }
       if (typeof e.name === 'string' && e.name.indexOf(WOVEN.mark) === 0) { return WOVEN.less; }
     }
     return 0;

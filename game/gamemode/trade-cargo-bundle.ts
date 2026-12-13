@@ -331,6 +331,26 @@ function createTradeCargo(opts) {
     });
   }
 
+  /*
+    The same staff tool for a ship at a dock (#4686): it stands at another port
+    on the list, with what is aboard as it was. Without it, a port with a ship
+    at it could never come off the list, because an empty ship cannot sail and
+    a list that strands a hold is refused. Nothing being handed out moves with
+    it, as nothing sails with it (depart). A cart is brought in, never moved.
+  */
+  function move(state, id, to) {
+    if (driven) { throw new Error('A cart is brought in at its stop, not moved.'); }
+    return change(state, function (s) {
+      var h = holdOf(s, id);
+      if (h.sailing) { throw new Error('The hold is at sea.'); }
+      if (!ports[to]) { throw new Error('No port ' + to + '.'); }
+      if (to === h.port) { throw new Error('The hold is already at ' + to + '.'); }
+      if (h.outs.some(function (o) { return o.receipt === null; })) { throw new Error('Something is still being handed out.'); }
+      h.port = to;
+      return h.port;
+    });
+  }
+
   /* Every hold whose voyage is over by now is docked at its destination, landed now. */
   function arrive(state, now) {
     if (driven) { throw new Error('A cart comes in only with its driver.'); }
@@ -593,7 +613,7 @@ function createTradeCargo(opts) {
   }
 
   return {
-    empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, arrive: arrive, pullIn: pullIn,
+    empty: empty, audit: audit, open: open, load: load, depart: depart, amend: amend, move: move, arrive: arrive, pullIn: pullIn,
     begin: begin, finish: finish, undo: undo, release: release, aboard: aboard, save: save, parse: load_,
     forget: forget,
     uncollected: uncollected, nextUncollected: nextUncollected,
@@ -709,7 +729,11 @@ function proposeRoutes(current, next, state) {
     Object.keys(state.holds).sort().forEach(function (id) {
       var h = state.holds[id];
       if (!pb[h.port]) { strands.push(id + ' is at ' + h.port + ', which this removes.'); }
-      if (h.sailing && (!pb[h.sailing.to] || !rb[h.sailing.from + '>' + h.sailing.to])) {
+      // A route strands a voyage only when this edit removes it. Staff may have
+      // sent a ship along one the list never had (amend, #4686), and that
+      // voyage must not hold every edit back until it lands.
+      var leg = h.sailing && h.sailing.from + '>' + h.sailing.to;
+      if (h.sailing && (!pb[h.sailing.to] || (ra[leg] && !rb[leg]))) {
         strands.push(id + ' is sailing ' + h.sailing.from + ' to ' + h.sailing.to + ', which this removes.');
       }
     });

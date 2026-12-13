@@ -85,15 +85,7 @@ function run(env, then) {
   const a = await run({ THORNSWOOD_TURN_URL: 'turn:x:3478', THORNSWOOD_TURN_SECRET: SECRET, THORNSWOOD_TURN_TTL: '60' });
   check('a credential is issued per request, not baked in at boot', typeof a.ice[1].credential, 'string');
 
-  console.log('\na plain username and password:');
-  r = await run({ THORNSWOOD_TURN_URL: 'turn:x:3478', THORNSWOOD_TURN_USER: 'bob', THORNSWOOD_TURN_PASS: 'pw' });
-  check('health says static', r.turn, 'static');
-  check('it is passed through', [r.ice[1].username, r.ice[1].credential], ['bob', 'pw']);
-  // Named here because this is the case worth thinking about before widening
-  // who may read the route. It is no more exposed than it was: CORS says what
-  // a PAGE may read, and anything that can make an HTTP request could always
-  // read this.
-  check('and it is readable by a page in that case too, which is the one to watch', r.cors, '*');
+  // Refusal of old fixed logins is checked in-process in test-5519-turn-expiry.js.
 
   console.log('\na relay with no credentials at all, which would waste gathering time:');
   r = await run({ THORNSWOOD_TURN_URL: 'turn:x:3478' });
