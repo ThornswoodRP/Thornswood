@@ -138,8 +138,8 @@ namespace Thornswood
         /// in them (#5939), which can take up to four seconds. While a linked
         /// copy waits on the site, a window says so: the install window,
         /// still up straight after an install (#7152), or else the start
-        /// window (#8483). The fetch then runs off this thread and Shell.Run
-        /// pumps the task, so that window keeps drawing. Otherwise the fetch
+        /// window (#8483). The fetch then runs off this thread and
+        /// Shell.RunLauncher pumps the task, so that window keeps drawing. Otherwise the fetch
         /// runs here and the task is done when this returns. Only a linked
         /// copy asks the site anything (YourSettings.TakeLauncher).
         /// OwnWindowUp closes the window once the launcher's own is shown.
@@ -171,18 +171,19 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// The answer of the install window at the first start (Shell.Run),
+        /// The answer of the install window at the first start (Shell.RunSetup),
         /// and the site's answer for the launcher settings while a window says
-        /// it is fetching them (TakeSettings, #7152, #8483), before the
-        /// launcher's own window and loop exist: this runs the
+        /// it is fetching them (Shell.RunLauncher, TakeSettings, #7152, #8483),
+        /// before the launcher's own window and loop exist: this runs the
         /// application's message loop until the task is done, then Run carries
         /// on from the next line. Nothing else is running a loop then, so this
         /// one is not nested in another. Nothing in the window's own life uses
         /// it: there, a task is awaited (#4582). Until then Settings' Choose
         /// Vortex's folder took Windows' folder picker with this, a loop
         /// nested inside the button's click on the window's thread.
-        /// launcher/tests/test-4582-await-not-pump.ps1 holds Shell.Run to
-        /// being its only caller.
+        /// launcher/tests/test-4582-await-not-pump.ps1 holds Shell.RunSetup and
+        /// Shell.RunLauncher, before its own loop starts, to being its only
+        /// callers.
         /// </summary>
         static T Pump<T>(Task<T> task)
         {

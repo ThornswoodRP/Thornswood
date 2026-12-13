@@ -61,6 +61,10 @@ const HAMMER = w.idOf('5cae1:Skyrim.esm');
 const IRON = w.idOf('5ace4:Skyrim.esm');
 const DOOR_BASE = '1a6f4:Skyrim.esm';
 const CHEST_BASE = '1a6f3:Skyrim.esm';
+const BARROW = '371de:Skyrim.esm';
+const BARROW_DOOR = w.idOf('15da5:Skyrim.esm');
+const PINEWATCH = '1522f:Skyrim.esm';
+const PINEWATCH_DOOR = w.idOf('15e65:Skyrim.esm');
 w.record(DOOR_BASE, 'DOOR');
 w.record(CHEST_BASE, 'CONT');
 w.record(FORGE_BASE, 'FURN');
@@ -72,6 +76,8 @@ const STREET = [130000, -9000, 9000];
 function at(dx, dy) { return [STREET[0] + dx, STREET[1] + dy, STREET[2]]; }
 w.ref(FRONT, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 0) });
 w.ref(INSIDE, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 40) });
+w.ref(BARROW_DOOR, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 1600) });
+w.ref(PINEWATCH_DOOR, { base: DOOR_BASE, cell: WINDHELM, pos: at(0, 2600) });
 const FORGE = w.ref(0xff200001, { base: FORGE_BASE, cell: WINDHELM, pos: at(300, 0) });
 const CHEST = w.ref(0xff200002, { base: CHEST_BASE, cell: WINDHELM, pos: at(-200, 0) });
 
@@ -98,6 +104,23 @@ function deedIn(a) { return (w.row(a).inventory.entries || []).filter(function (
 function keyIn(id, label) { return (w.row(id).inventory.entries || []).filter(function (e) { return e.baseId === KEY && e.name === label; }).reduce(function (n, e) { return n + e.count; }, 0); }
 function shutFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(w.descOf(FRONT)) >= 0; }
 function openFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(w.descOf(FRONT)) >= 0; }
+
+// The public dungeon still owns its entrance panel. Pinewatch's cabin is an
+// ordinary claim in the approved playtest, even though it has an encounter.
+w.moveTo(CORVIN, WINDHELM, at(60, 1600));
+w.say(CORVIN, '/doorlook ' + BARROW_DOOR.toString(16));
+yes('the barrow shows no Claim action', (w.prop(CORVIN, 'thornswoodDoorLine') || {}).x === '');
+w.say(CORVIN, '/claim');
+yes('the property command refuses to create a barrow deed', /dungeon.*cannot be claimed/i.test(lastLine(CORVIN)) &&
+    !P.holderOf(BARROW));
+w.activate(BARROW_DOOR, CORVIN);
+yes('the barrow still offers its dungeon entry panel', (w.prop(CORVIN, 'thornswoodDungeonView') || {}).open === true);
+w.say(CORVIN, '/dungeon back');
+w.moveTo(ALDIS, WINDHELM, at(60, 2600));
+w.say(ALDIS, '/doorlook ' + PINEWATCH_DOOR.toString(16));
+yes("Pinewatch's cabin still offers a claim", (w.prop(ALDIS, 'thornswoodDoorLine') || {}).x === 'claim' && !P.holderOf(PINEWATCH));
+w.moveTo(ALDIS, WINDHELM, at(-150, 0));
+w.moveTo(CORVIN, WINDHELM, at(80, 80));
 
 // ------------------------------------------------------------ A. claim --
 const a1 = w.activate(FRONT, BRENNA);
