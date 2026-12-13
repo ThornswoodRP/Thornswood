@@ -17,15 +17,15 @@
 // "the server answers for 732 more bases", live's number, while the dev
 // server had published 728.
 //
-// Since #8956 the outage is read from the game connection itself, which is to
-// the server the game is on by construction, and online.json is read only for
-// the restart notice. That read, and the bases ask, must still go to the
-// server the game is on: D3 holds that live announcing a restart does not
-// keep a game on a dead dev server waiting.
+// Since #8956 the outage is read from the game connection's own events, which
+// are about the server the game is on by construction, and online.json is not
+// read for it at all. The bases ask and the line's client must still go to
+// the server the game is on.
 //
 // So this runs the real code, lifted out of thornswood-front.js: the client
-// settings read, the probe, the bases ask, the line's client and the quit in
-// the update tick, against a stand-in HttpClient that answers by address.
+// settings read, the probe, the bases ask, the line's client, the watch and
+// the quit in the update tick, against a stand-in HttpClient that answers by
+// address and an engine whose connection is to the server in the settings.
 // Live is up and dev is down, the way it was that evening.
 //
 // FRONT=<file> runs it against another copy of the plugin, which is how the
@@ -66,19 +66,18 @@ function lift(first) {
 const settings = between('  const client = (function () {', '\n  /*\n    The token that says which profile');
 const sayFn = lift('  function say(text) {');
 const noteFn = lift('  function note(text) {');
-const consts = between('  const PROBE_MS = ', '  let probe = null;');
-const probeAndBases = between('  let probe = null;', '  /* When the game connection was first seen down');
-const server = between('  let downSince = 0;', "  sp.on('browserMessage'");
+const probeAndBases = between('  let probe = null;', '  /*\n    The last connection event of the engine');
+const server = between('  /*\n    The last connection event of the engine', "  sp.on('browserMessage'");
 const tick = between('    checkServer(now);', '\n    // The name is a guess');
 const lineClient = between('  let lineHttp = null;', '  let lineAsk = null;');
 
 yes('the client settings read is in the plugin', settings !== null);
 yes('say() and note() are in the plugin', sayFn !== null && noteFn !== null);
-yes('the probe, its settings and the bases ask are in the plugin', consts !== null && probeAndBases !== null);
+yes('the probe and the bases ask are in the plugin', probeAndBases !== null);
 yes('checkServer and its state are in the plugin', server !== null);
 yes('the quit in the update tick is in the plugin', tick !== null);
 yes("the line's client is in the plugin", lineClient !== null);
-if (!(settings && sayFn && noteFn && consts && probeAndBases && server && tick && lineClient)) { done(); } else {
+if (!(settings && sayFn && noteFn && probeAndBases && server && tick && lineClient)) { done(); } else {
 
 const LIVE = 'http://server.invalid:3000';
 const DEV = 'http://server.invalid:7788';
@@ -86,11 +85,12 @@ const DEV = 'http://server.invalid:7788';
 /*
   The real code with a clock, a game that refuses calls outside update the
   way the fork does, and an HttpClient whose answer depends on its address.
-  up[base] says whether that server answers, and the game connection is up
-  while the server the game is on is. say[base] is a body to answer with.
+  up[base] says whether that server answers. The engine's connection is to
+  the server the game is on: when that one is down it reports the connection
+  lost, and the new connection it asks for failed, as networkingService.ts
+  leaves them in storage.
 */
-function harness(port, up, say) {
-  say = say || {};
+function harness(port, up) {
   const clock = { t: 1000000 };
   const ctx = { where: 'update' };
   const screen = [], logs = [], quits = [], asked = [];
@@ -106,17 +106,18 @@ function harness(port, up, say) {
     asked.push(this.base + p);
     pending.push({ base: this.base, cb: cb });
   };
+  const own = Number(port) === 7777 ? LIVE : DEV;
+  const storage = {};
+  let seq = 0;
+  function event(state) { seq++; storage.thornswoodConnection = { state: state, error: '', at: clock.t, seq: seq }; }
   const sp = {
     HttpClient: HttpClient,
+    storage: storage,
     Debug: { notification: function (t) { if (ctx.where !== 'update') { refuse('Debug.notification'); } screen.push({ at: clock.t, text: String(t) }); } },
     Game: { quitToMainMenu: function () { if (ctx.where !== 'update') { refuse('Game.quitToMainMenu'); } quits.push(clock.t); } },
     mpClientPlugin: {
       closed: false,
-      destroyClient: function () { this.closed = true; },
-      isConnected: function () {
-        const own = Number(port) === 7777 ? LIVE : DEV;
-        return !this.closed && !!up[own];
-      }
+      destroyClient: function () { this.closed = true; }
     }
   };
   const settingsText = port === null ? '{}' :
@@ -127,15 +128,22 @@ function harness(port, up, say) {
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'globalThis', 'Date', 'readText', 'CLIENT_SETTINGS',
     'let serverBasesAsked = 0; const serverBases = {};\n' +
-    settings + '\n' + sayFn + '\n' + noteFn + '\n' + consts + '\n' + probeAndBases + '\n' + server + '\n' + lineClient +
+    settings + '\n' + sayFn + '\n' + noteFn + '\n' + probeAndBases + '\n' + server + '\n' + lineClient +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
-    'return { frame: frame, down: DOWN_MS, every: PROBE_MS, bases: askServerBases, line: lineClient,' +
+    'return { frame: frame, down: 6000, every: 1000, bases: askServerBases, line: lineClient,' +
     ' url: typeof RESOURCE_URL === "undefined" ? null : RESOURCE_URL };');
   const api = fn(sp, log, guard, world, clockDate, readText, 'settings');
   return {
     api: api, made: made, asked: asked, quits: quits, screen: screen, logs: logs, world: world, clock: clock,
     run: function (ms) {
       const until = clock.t + ms;
+      // The connection to the game's own server, lost and asked for again
+      // when that server is down, before the first frame.
+      if (port !== null && !up[own] && !seq) {
+        event('lost');
+        clock.t += 6000;
+        event('failed');
+      }
       while (clock.t < until) {
         clock.t += 50;
         ctx.where = 'update';
@@ -144,7 +152,7 @@ function harness(port, up, say) {
         pending = [];
         for (const q of now) {
           ctx.where = 'tick';
-          try { q.cb(up[q.base] ? { status: 200, body: say[q.base] || '{"online":1}' } : { status: 0, body: '' }); }
+          try { q.cb(up[q.base] ? { status: 200, body: '{"online":1}' } : { status: 0, body: '' }); }
           finally { ctx.where = 'update'; }
         }
       }
@@ -172,16 +180,6 @@ function harness(port, up, say) {
   const h = harness(7787, up);
   h.run(h.api.down + h.api.every * 2 + 7000);
   yes('D2 on dev, live being down does not take anybody out of the dev world', h.quits.length === 0);
-}
-
-// D3: on dev, dev down and live up saying it is restarting. Live's notice is
-// not the dev server's, so the dev game still leaves.
-{
-  const up = {}; up[LIVE] = true; up[DEV] = false;
-  const say = {}; say[LIVE] = '{"online":1,"restarting":true}';
-  const h = harness(7787, up, say);
-  h.run(h.api.down + h.api.every * 2 + 7000);
-  yes('D3 a restart live announces does not keep a game on a dead dev server waiting', h.quits.length === 1);
 }
 
 // M1, M2: the main server keeps its port.
