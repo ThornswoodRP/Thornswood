@@ -1924,10 +1924,13 @@
   */
   function worldOffScreen() {
     const windows = Object.keys(CAP_CLOSES).filter(function (who) { return who !== 'select'; });
-    T.js('try{' + windows.map(function (who) {
+    // One window's close failing must not leave the rest up, so each has its
+    // own catch, and it says which window and why in the page's console.
+    T.js(windows.map(function (who) {
       const win = CAP_CLOSES[who];
-      return 'try{window.' + win + '&&window.' + win + '.close&&window.' + win + '.close();}catch(e){}';
-    }).join('') + '}catch(e){}');
+      return 'try{window.' + win + '&&window.' + win + '.close&&window.' + win + '.close();}' +
+        'catch(e){console.error("leaving the world: the ' + who + ' window did not close:",e);}';
+    }).join(''));
     for (const who of windows) { T.claimFocus(who, false); }
     const tags = nameTags();
     if (tags) {
