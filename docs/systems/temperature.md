@@ -236,6 +236,14 @@ A sky whose weather is still loading is not considered applied. Once
 that weather is available, the same shared sky is applied without a new
 roll. A sky already applied is left alone on unchanged frames.
 
+The sky stays the shared one through a door (#6487). Indoors keeps the
+sky of the climate you walked in from, and follows that climate's next
+roll while you are inside, so the door back out shows the sky the room
+had. A login loads with today's roll for where the character stands,
+not the sky they had when they logged out. The meter still reads no
+sky under a roof. A worldspace with its own sky (below) is the one
+place the shared sky is let go.
+
 The records are Cathedral Weathers, the mod already in the collection.
 Each record is already clear, cloudy, rain, or snow, which is what
 the meter reads. A season mod that follows the game's months, or that

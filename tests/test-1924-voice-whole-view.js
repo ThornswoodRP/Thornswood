@@ -432,6 +432,25 @@ function partTwo() {
   const got3 = [];
   e.n.board((m) => got3.push(m));
   yes('and a connection that closed hands voice nothing', got3.length === 0);
+
+  // #6006: the service's row ids, field names and peer numbers are never
+  // written as property names. Sent as text, as the socket hands them over,
+  // so __proto__ arrives as an ordinary key.
+  const f = chatAlone();
+  const raw = (text) => f.ws.onmessage({ data: text });
+  f.say({ t: 'welcome', peer: 40, profileId: 7 });
+  raw('{"t":"peers","peers":[{"peer":"__proto__"},{"peer":4,"profileId":4}],"iceServers":[]}');
+  raw('{"t":"pos","at":1,"who":{"7":{"pos":[0,0,0],"cell":"c"},"__proto__":{"bad":1}}}');
+  raw('{"t":"moved","at":2,"who":{"7":{"__proto__":{"bad":2},"pos":[5,0,0]},"__proto__":{"bad":3}},' +
+      '"gone":["__proto__"]}');
+  const got4 = [];
+  f.n.board((m) => got4.push(m));
+  const view4 = (got4.find((m) => m.t === 'pos') || {}).who || {};
+  yes('a row id named __proto__ leaves the kept view as it was: only row 7 (' + Object.keys(view4).join(',') + ')',
+      JSON.stringify(Object.keys(view4)) === JSON.stringify(['7']) && view4.bad === undefined &&
+      Object.getPrototypeOf(Object.getPrototypeOf(view4)) === null);
+  yes('a field named __proto__ is only a field on the row, and the rest is merged',
+      !!view4[7] && view4[7].bad === undefined && view4[7].pos[0] === 5 && view4[7].cell === 'c');
 }
 
 (async () => {
