@@ -103,8 +103,8 @@ foreach ($f in $appFiles) {
 Yes '0. Shell has one Pump, in Waiting.cs' ($defined -eq 1)
 $callers = $pumpCalls
 $shellSrc = [IO.File]::ReadAllText((Join-Path $AppDir 'Shell.cs'), [Text.Encoding]::UTF8)
-$runBody = Body $shellSrc 'static void Run(string[] args)'
-$runAt = $shellSrc.IndexOf('static void Run(string[] args)')
+$runBody = Body $shellSrc 'static void RunSetup('
+$runAt = $shellSrc.IndexOf('static void RunSetup(')
 $inRun = @($callers | Where-Object { $_.File -eq 'Shell.cs' -and $runAt -ge 0 -and $_.At -gt $runAt -and $_.At -lt ($runAt + $runBody.Length) })
 $outside = @($callers | Where-Object { $inRun -notcontains $_ })
 foreach ($c in $outside) { Write-Host ("      Pump is called in " + $c.File + ":" + $c.Line) }
@@ -262,8 +262,8 @@ if ($exe) {
     foreach ($n in $launcher) { Write-Host "      nested frame in $n" }
     Yes ('1. no method in the launcher pushes a nested frame (' + $launcher.Count + ' do)') ($launcher.Count -eq 0)
     $pumps = @($lines | Where-Object { $_ -like 'PUMP *' } | ForEach-Object { $_.Substring(5) })
-    foreach ($p in @($pumps | Where-Object { $_ -ne 'Thornswood.Shell.Run' })) { Write-Host "      Pump runs a loop by hand in $p" }
-    Yes ('1. in the built launcher only Shell.Run calls Pump (' + $pumps.Count + ' calls)') ($pumps.Count -ge 1 -and @($pumps | Where-Object { $_ -ne 'Thornswood.Shell.Run' }).Count -eq 0)
+    foreach ($p in @($pumps | Where-Object { $_ -ne 'Thornswood.Shell.RunSetup' })) { Write-Host "      Pump runs a loop by hand in $p" }
+    Yes ('1. in the built launcher only Shell.RunSetup calls Pump (' + $pumps.Count + ' calls)') ($pumps.Count -ge 1 -and @($pumps | Where-Object { $_ -ne 'Thornswood.Shell.RunSetup' }).Count -eq 0)
 }
 
 # ---- 2. OffThread and Begin, lifted --------------------------------------------
