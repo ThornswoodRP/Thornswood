@@ -1968,13 +1968,13 @@
     return parts.join(' and ');
   }
 
-  function study(state, now) {
+  function study(state, now, giver) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
     if (mage && !(s.schools || []).length) { return no('pick your schools first'); }
     if (!mage && !schoolsOf(s).length) {
-      return no('the College hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
+      return no((giver || 'the College') + ' hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
     }
     var opens = semesterOpens(s);
     if (opens && t < opens) {

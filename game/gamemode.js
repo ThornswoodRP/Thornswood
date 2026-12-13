@@ -7612,7 +7612,7 @@ const SHRINES = {
   'd987d:Skyrim.esm': { spell: 'fb999:Skyrim.esm', who: 'Stendarr' },
   '100780:Skyrim.esm': { spell: 'fb99a:Skyrim.esm', who: 'Talos' },
   'd987b:Skyrim.esm': { spell: 'fb99b:Skyrim.esm', who: 'Zenithar' },
-  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal' },
+  '10e8b0:Skyrim.esm': { spell: '10e8ae:Skyrim.esm', who: 'Nocturnal', tradition: 'daedric' },
   /*
     THE RAVEN ROCK TEMPLE SHRINES (#8580), Patrick's decision of 10 December:
     Azura 5% magic resistance, Boethiah 5% one-handed damage, Mephala 5%
@@ -7624,10 +7624,14 @@ const SHRINES = {
     another shrine's blessing or letting this one run out takes them off.
     OneHandedPowerMod is the engine's name for the value Fortify One-handed
     raises, "one-handed weapons do X% more damage".
+
+    tradition: the faction whose semester this shrine's window also offers
+    to its members (#8583, Patrick, 13 December): a Daedric prince's shrine
+    is the Daedric Cults' place, as the study desks are the College's.
   */
-  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000 },
-  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000 },
-  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000 },
+  '3a484:Dragonborn.esm': { who: 'Azura', effects: { magicResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '39e34:Dragonborn.esm': { who: 'Boethiah', effects: { OneHandedPowerMod: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
+  '3a481:Dragonborn.esm': { who: 'Mephala', effects: { poisonResist: 5 }, ms: 30 * 60 * 1000, tradition: 'daedric' },
 };
 
 const SHRINE_SPELLS = new Set(Object.values(SHRINES)
@@ -9765,7 +9769,7 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     } else {
       const prayers = globalThis.__thornswoodAskStaff;
       if (prayers && prayers.offerPrayer) {
-        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc); }
+        try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who, baseDesc, SHRINES[baseDesc].tradition || ''); }
         catch (error) { log('could not offer shrine prayer:', error); }
       }
     }
@@ -19563,13 +19567,13 @@ log('gamemode loaded:',
     return parts.join(' and ');
   }
 
-  function study(state, now) {
+  function study(state, now, giver) {
     var s = clone(state);
     var t = Number(now) || 0;
     var mage = s.prof === 'mage';
     if (mage && !(s.schools || []).length) { return no('pick your schools first'); }
     if (!mage && !schoolsOf(s).length) {
-      return no('the College hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
+      return no((giver || 'the College') + ' hands spell points to a mage, or to somebody a Master mage has taken on, and magic is not yours yet');
     }
     var opens = semesterOpens(s);
     if (opens && t < opens) {
@@ -45625,8 +45629,18 @@ return module.exports;
         // The traditions this character's faction books hold them in (#8583).
         var collegeBlock = g.__thornswoodCollege;
         var member = (collegeBlock && collegeBlock.traditionsOf) ? collegeBlock.traditionsOf(actorId) : [];
-        r = P.pickSpell(s, wanted, holdsTome, member);
-        if (r.ok && bookWanted && bookWanted.rank === 'master') {
+        // A faction's place teaches its spells (#8583, A on q-8583-teachers):
+        // standing there, a master spell of its list needs no tome.
+        var placeTeaches = false;
+        if (!holdsTome && bookWanted && bookWanted.tradition) {
+          var placeBlock = g.__thornswoodAskStaff;
+          try {
+            placeTeaches = !!(placeBlock && placeBlock.atFactionPlace &&
+                              placeBlock.atFactionPlace(actorId, bookWanted.tradition));
+          } catch (ePlace) { placeTeaches = false; }
+        }
+        r = P.pickSpell(s, wanted, holdsTome || placeTeaches, member);
+        if (r.ok && bookWanted && bookWanted.rank === 'master' && !placeTeaches) {
           var spentTome = false;
           try {
             spentTome = !!(typeof takeItemById === 'function' &&
@@ -48920,6 +48934,37 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     return r.line;
   }
 
+  /*
+    A FACTION'S SEMESTER (#8583, Patrick, 13 December, A and B on
+    q-8583-teachers, B on q-8583-daedric). A member of a faction with its own
+    spell list takes a semester at that faction's place instead of the
+    College's desk: the same points, the same 24 hours, and the one clock,
+    so nobody takes both. The Daedric Cults' place is a Daedric shrine
+    (scripted-activators.ts SHRINES, tradition), offered in the shrine's
+    window. Answers the line for the chat; a refusal changes nothing.
+  */
+  function traditionStudy(actorId, key, where) {
+    var t = P.TRADITIONS[key];
+    if (!t) { return null; }
+    var C = char();
+    if (!C || !C.stateOf || !C.writeState) { return 'Magic is not running on this server right now.'; }
+    if (traditionsOf(actorId).indexOf(key) === -1) {
+      return 'No: only members of ' + t.name + ' study here.';
+    }
+    var r = P.study(C.stateOf(actorId), now(), t.name);
+    if (!r.ok) { return 'No: ' + r.why + '.'; }
+    var left = P.spellPoints(r.state);
+    var got = r.gained + (r.gained === 1 ? ' spell point' : ' spell points');
+    r.state.note = null;
+    C.writeState(actorId, r.state);
+    clog(hex(actorId), 'studied with', t.name, where, '+' + r.gained);
+    return 'A semester with ' + t.name + ', ' + where + ': ' + got +
+      (r.school ? ', for a Novice spell of ' + r.school.charAt(0).toUpperCase() + r.school.slice(1) + ' from its tome' : '') +
+      '. ' + (left ? 'You have ' + left + ' to spend.'
+                   : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
+      ' The next semester opens in ' + L.semesterHours + ' hours.';
+  }
+
   /** What the College page on K draws, or null for somebody magic is not open to. */
   function view(s) {
     if (!s) { return null; }
@@ -49489,6 +49534,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     TAKE_PROPERTY: TAKE_PROPERTY, LAYDOWN_PROPERTY: LAYDOWN_PROPERTY,
     hallOf: hallOf, study: study, deskActivated: deskActivated, view: view,
     traditionsOf: traditionsOf, traditionsOfProfile: traditionsOfProfile, traditionView: traditionView,
+    traditionStudy: traditionStudy,
     spellKind: spellKind, offBook: offBook, cleanAtLogin: cleanAtLogin, equipped: equipped,
     reanimates: reanimates, hit: hit,
     isRestoration: isRestoration, cast: cast, effects: effects, strain: strain,
@@ -51878,7 +51924,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Report a problem on the help panel (#3155): the button's
                // line, never typed and not in PLAYER_WORDS. It goes on the
                // board through the site and the bot; see the asking staff block.
-               '/problem', '/shrine-prayer', '/shrine-blessing',
+               '/problem', '/shrine-prayer', '/shrine-blessing', '/shrine-study',
                // Out of a wedged spot; see the stuck block after it.
                '/stuck',
                // The four needs bars said as one line of text, for somebody
@@ -54557,10 +54603,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
-    if (word === '/shrine-prayer' || word === '/shrine-blessing') {
+    if (word === '/shrine-prayer' || word === '/shrine-blessing' || word === '/shrine-study') {
       if (cmd.proven !== true || !needCharacter()) { return; }
       var prayers = g.__thornswoodAskStaff;
-      if (prayers && word === '/shrine-blessing') {
+      if (prayers && word === '/shrine-study') {
+        prayers.studyAtShrine(actorId, profileId, parts[1], toProfile);
+      } else if (prayers && word === '/shrine-blessing') {
         prayers.takeShrineBlessing(actorId, profileId, parts[1], toProfile);
       } else if (prayers) {
         prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
@@ -72538,7 +72586,8 @@ module.exports = {
     prayerAt = Math.max(Date.now(), prayerAt + 1);
     mp.set(actorId, prayerProperty, {
       id: draft.id, deity: draft.deity, until: draft.until,
-      choice: draft.choice || '', result: result || '', at: prayerAt
+      choice: draft.choice || '', result: result || '', at: prayerAt,
+      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied
     });
   }
 
@@ -72557,7 +72606,22 @@ module.exports = {
   if (g.__thornswoodShrineVisitTimer) clearInterval(g.__thornswoodShrineVisitTimer);
   g.__thornswoodShrineVisitTimer = null;
 
-  function offerPrayer(actorId, shrine, deity, baseDesc) {
+  /*
+    The faction semester a shrine's window offers (#8583): the faction's name
+    when this shrine is that faction's place and the visitor is one of its
+    members, '' otherwise. Asked at each press, so a member taken in or put
+    out since the last visit sees it the next time.
+  */
+  function studyOffered(actorId, tradition) {
+    const CO = g.__thornswoodCollege;
+    const P = g.__thornswoodProgression;
+    if (!tradition || !CO || !CO.traditionsOf || !P || !P.TRADITIONS || !P.TRADITIONS[tradition]) return '';
+    let member = [];
+    try { member = CO.traditionsOf(actorId); } catch (e) { member = []; }
+    return member.indexOf(tradition) !== -1 ? P.TRADITIONS[tradition].name : '';
+  }
+
+  function offerPrayer(actorId, shrine, deity, baseDesc, tradition) {
     if (!withinResourceReach(actorId, shrine)) return;
     if (!g.__thornswoodShrineVisitTimer) {
       g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
@@ -72575,6 +72639,8 @@ module.exports = {
     } else {
       draft.until = now + prayerLifetime;
     }
+    draft.tradition = tradition || '';
+    draft.study = studyOffered(actorId, draft.tradition);
     visits.open = draft;
     if (!draft.pending) showPrayer(actorId, draft, draft.result);
   }
@@ -72599,6 +72665,42 @@ module.exports = {
     showPrayer(actorId, draft, draft.result);
   }
 
+  /*
+    The faction's semester at its shrine (#8583). Beside the blessing and the
+    prayer, not instead of one: a semester keeps its own 24-hour clock, the
+    one the College's desks share. Once a visit.
+  */
+  function studyAtShrine(actorId, profileId, id, toProfile) {
+    const draft = openShrineVisit(actorId, profileId, id, toProfile);
+    if (!draft || draft.studied) return;
+    draft.study = studyOffered(actorId, draft.tradition);
+    const CO = g.__thornswoodCollege;
+    if (!draft.study || !CO || !CO.traditionStudy) {
+      toProfile(profileId, 'Nobody studies at this shrine.');
+      return;
+    }
+    const line = CO.traditionStudy(actorId, draft.tradition, 'at the shrine of ' + draft.deity);
+    if (!line) return;
+    toProfile(profileId, line);
+    draft.studyLine = line;
+    draft.studied = line.indexOf('No: ') !== 0;
+    showPrayer(actorId, draft, draft.result);
+  }
+
+  /*
+    Is this character, a member of this faction, standing at a place of the
+    faction's with its window open (#8583)? The place teaches the faction's spells: a master spell of
+    the faction's list is learned there without its tome (character.ts, the
+    spell pick).
+  */
+  function atFactionPlace(actorId, tradition) {
+    const visits = prayers.get(actorId);
+    const draft = visits && visits.open;
+    return !!(tradition && draft && visits.get(draft.shrine) === draft && draft.tradition === tradition &&
+              draft.until > Date.now() && withinResourceReach(actorId, draft.shrine) &&
+              studyOffered(actorId, tradition));
+  }
+
   function submitPrayer(actorId, profileId, id, text, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
     if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
@@ -72621,7 +72723,7 @@ module.exports = {
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();

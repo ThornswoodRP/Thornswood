@@ -484,7 +484,8 @@
     prayerAt = Math.max(Date.now(), prayerAt + 1);
     mp.set(actorId, prayerProperty, {
       id: draft.id, deity: draft.deity, until: draft.until,
-      choice: draft.choice || '', result: result || '', at: prayerAt
+      choice: draft.choice || '', result: result || '', at: prayerAt,
+      study: draft.study || '', studyLine: draft.studyLine || '', studied: !!draft.studied
     });
   }
 
@@ -503,7 +504,22 @@
   if (g.__thornswoodShrineVisitTimer) clearInterval(g.__thornswoodShrineVisitTimer);
   g.__thornswoodShrineVisitTimer = null;
 
-  function offerPrayer(actorId, shrine, deity, baseDesc) {
+  /*
+    The faction semester a shrine's window offers (#8583): the faction's name
+    when this shrine is that faction's place and the visitor is one of its
+    members, '' otherwise. Asked at each press, so a member taken in or put
+    out since the last visit sees it the next time.
+  */
+  function studyOffered(actorId, tradition) {
+    const CO = g.__thornswoodCollege;
+    const P = g.__thornswoodProgression;
+    if (!tradition || !CO || !CO.traditionsOf || !P || !P.TRADITIONS || !P.TRADITIONS[tradition]) return '';
+    let member = [];
+    try { member = CO.traditionsOf(actorId); } catch (e) { member = []; }
+    return member.indexOf(tradition) !== -1 ? P.TRADITIONS[tradition].name : '';
+  }
+
+  function offerPrayer(actorId, shrine, deity, baseDesc, tradition) {
     if (!withinResourceReach(actorId, shrine)) return;
     if (!g.__thornswoodShrineVisitTimer) {
       g.__thornswoodShrineVisitTimer = setInterval(leaveShrineVisits, 500);
@@ -521,6 +537,8 @@
     } else {
       draft.until = now + prayerLifetime;
     }
+    draft.tradition = tradition || '';
+    draft.study = studyOffered(actorId, draft.tradition);
     visits.open = draft;
     if (!draft.pending) showPrayer(actorId, draft, draft.result);
   }
@@ -545,6 +563,42 @@
     showPrayer(actorId, draft, draft.result);
   }
 
+  /*
+    The faction's semester at its shrine (#8583). Beside the blessing and the
+    prayer, not instead of one: a semester keeps its own 24-hour clock, the
+    one the College's desks share. Once a visit.
+  */
+  function studyAtShrine(actorId, profileId, id, toProfile) {
+    const draft = openShrineVisit(actorId, profileId, id, toProfile);
+    if (!draft || draft.studied) return;
+    draft.study = studyOffered(actorId, draft.tradition);
+    const CO = g.__thornswoodCollege;
+    if (!draft.study || !CO || !CO.traditionStudy) {
+      toProfile(profileId, 'Nobody studies at this shrine.');
+      return;
+    }
+    const line = CO.traditionStudy(actorId, draft.tradition, 'at the shrine of ' + draft.deity);
+    if (!line) return;
+    toProfile(profileId, line);
+    draft.studyLine = line;
+    draft.studied = line.indexOf('No: ') !== 0;
+    showPrayer(actorId, draft, draft.result);
+  }
+
+  /*
+    Is this character, a member of this faction, standing at a place of the
+    faction's with its window open (#8583)? The place teaches the faction's spells: a master spell of
+    the faction's list is learned there without its tome (character.ts, the
+    spell pick).
+  */
+  function atFactionPlace(actorId, tradition) {
+    const visits = prayers.get(actorId);
+    const draft = visits && visits.open;
+    return !!(tradition && draft && visits.get(draft.shrine) === draft && draft.tradition === tradition &&
+              draft.until > Date.now() && withinResourceReach(actorId, draft.shrine) &&
+              studyOffered(actorId, tradition));
+  }
+
   function submitPrayer(actorId, profileId, id, text, toProfile) {
     const draft = openShrineVisit(actorId, profileId, id, toProfile);
     if (!draft || draft.pending || draft.choice === 'blessing' || draft.result === 'sent') return;
@@ -567,7 +621,7 @@
 
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer, takeShrineBlessing, studyAtShrine, atFactionPlace
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();

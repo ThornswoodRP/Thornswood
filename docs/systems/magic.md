@@ -112,6 +112,22 @@ The spell book on K shows a member their factions' spells beside the
 College's, each marked with the faction's name. A spell learned stays
 known after its holder leaves the faction.
 
+A faction's place is its College. A member takes a semester there
+instead of at a study desk: the same points, and the same 24 hours, so
+a semester at one is a semester at both. Standing at the place, with
+its window open, a member learns a master spell of the faction's list
+on K without its tome. The Daedric Cults' places are the Daedric
+shrines: Azura, Boethiah and Mephala in the Raven Rock temple, and
+Nocturnal's. Pressing one opens the shrine's window, which shows a
+member Study beside the blessing and the prayer. The Volkihar Clan's
+blood altar in Castle Volkihar and the Forsworn's hagraven altar at
+Druadach Redoubt are not in the world yet.
+
+A member who is a master Mage takes others on the way any master Mage
+does ([Masters and apprentices](apprenticeship.md)). Somebody they take
+on who is a member too learns the faction's Novice spells under the
+same rules as the College's.
+
 The Volkihar Clan: Welling Blood, Necroplague, Horrid Wilting, Black
 Hand, Shadowbond, Poisoned Chalice, Enervate, Conjure Boneman, Conjure
 Mistman and Conjure Wrathman.

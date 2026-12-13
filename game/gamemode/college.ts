@@ -177,6 +177,37 @@
     return r.line;
   }
 
+  /*
+    A FACTION'S SEMESTER (#8583, Patrick, 13 December, A and B on
+    q-8583-teachers, B on q-8583-daedric). A member of a faction with its own
+    spell list takes a semester at that faction's place instead of the
+    College's desk: the same points, the same 24 hours, and the one clock,
+    so nobody takes both. The Daedric Cults' place is a Daedric shrine
+    (scripted-activators.ts SHRINES, tradition), offered in the shrine's
+    window. Answers the line for the chat; a refusal changes nothing.
+  */
+  function traditionStudy(actorId, key, where) {
+    var t = P.TRADITIONS[key];
+    if (!t) { return null; }
+    var C = char();
+    if (!C || !C.stateOf || !C.writeState) { return 'Magic is not running on this server right now.'; }
+    if (traditionsOf(actorId).indexOf(key) === -1) {
+      return 'No: only members of ' + t.name + ' study here.';
+    }
+    var r = P.study(C.stateOf(actorId), now(), t.name);
+    if (!r.ok) { return 'No: ' + r.why + '.'; }
+    var left = P.spellPoints(r.state);
+    var got = r.gained + (r.gained === 1 ? ' spell point' : ' spell points');
+    r.state.note = null;
+    C.writeState(actorId, r.state);
+    clog(hex(actorId), 'studied with', t.name, where, '+' + r.gained);
+    return 'A semester with ' + t.name + ', ' + where + ': ' + got +
+      (r.school ? ', for a Novice spell of ' + r.school.charAt(0).toUpperCase() + r.school.slice(1) + ' from its tome' : '') +
+      '. ' + (left ? 'You have ' + left + ' to spend.'
+                   : 'You have none to spend: you hold ' + L.outsiderSpells + ' spells, the most anybody who is not a Mage holds.') +
+      ' The next semester opens in ' + L.semesterHours + ' hours.';
+  }
+
   /** What the College page on K draws, or null for somebody magic is not open to. */
   function view(s) {
     if (!s) { return null; }
@@ -746,6 +777,7 @@
     TAKE_PROPERTY: TAKE_PROPERTY, LAYDOWN_PROPERTY: LAYDOWN_PROPERTY,
     hallOf: hallOf, study: study, deskActivated: deskActivated, view: view,
     traditionsOf: traditionsOf, traditionsOfProfile: traditionsOfProfile, traditionView: traditionView,
+    traditionStudy: traditionStudy,
     spellKind: spellKind, offBook: offBook, cleanAtLogin: cleanAtLogin, equipped: equipped,
     reanimates: reanimates, hit: hit,
     isRestoration: isRestoration, cast: cast, effects: effects, strain: strain,

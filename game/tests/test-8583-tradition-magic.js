@@ -26,6 +26,8 @@
 //      a hand that was never learned is off the book, one learned is not
 //   F. the K page: the server sends a member their traditions' spells, and the
 //      spell book page draws them beside the College's
+//   G. a faction's place: its semester for members on the College's clock,
+//      and a master spell of its list learned there with no tome
 //
 // Read only.
 const fs = require('fs');
@@ -304,6 +306,60 @@ yes('C once 201 is let into the book, the tome teaches them (' + readLine(OUT) +
       /spellsAt\(sc, r\.key\)/.test(draw) && /traditionOf\(name\)/.test(draw));
   const charSrc = fs.readFileSync(path.join(REPO, 'game', 'gamemode', 'character.ts'), 'utf8');
   yes('F the K view carries them as view.traditions', /view\.traditions = trad/.test(charSrc));
+}
+
+// ------------------------------------------ G. the faction's place --
+// Patrick, 13 December: A and B on q-8583-teachers, B on q-8583-daedric. A
+// faction's place is its semester, on the College's clock, and teaches its
+// spells: standing there, a master spell of its list needs no tome. The
+// Daedric Cults' places are the Daedric shrines (tests/test-help-report.js
+// holds the shrine window's half).
+{
+  const before = points(IN);
+  const line = CO.traditionStudy(IN, 'daedric', 'at the shrine of Azura');
+  yes('G a member takes the Daedric Cults\' semester: a Mage\'s 2 points (' + line + ')',
+      /^A semester with the Daedric Cults, at the shrine of Azura: 2 spell points/.test(line) && points(IN) === before + 2);
+  const again = CO.traditionStudy(IN, 'daedric', 'at the shrine of Azura');
+  yes('G the next one waits 24 hours (' + again + ')', /^No: a semester is 24 hours/.test(again) && points(IN) === before + 2);
+  yes('G and it is the College\'s clock: no semester at a College desk either', P.study(C.stateOf(IN), Date.now()).ok === false);
+  const STRANGER = person(0xff000211, 211, conjurer);
+  const outBefore = JSON.stringify(C.stateOf(STRANGER));
+  const refused = CO.traditionStudy(STRANGER, 'daedric', 'at the shrine of Azura');
+  yes('G somebody who is not a member is refused and nothing changes (' + refused + ')',
+      refused === 'No: only members of the Daedric Cults study here.' && JSON.stringify(C.stateOf(STRANGER)) === outBefore);
+  yes('G a faction with no list answers nothing', CO.traditionStudy(IN, 'thalmor', 'anywhere') === null);
+
+  // The gamemode's own idOf and takeItemById, which the master spell's tome
+  // check asks; a tome taken out of a pack is counted.
+  const tomesTaken = [];
+  ctx.idOf = function (d) { return mp.getIdFromDesc(d); };
+  ctx.takeItemById = function (id, baseId, n) { tomesTaken.push(baseId); return true; };
+  const placeAt = {};
+  ctx.__thornswoodAskStaff = { atFactionPlace: function (id, t) { return placeAt[id] === t; } };
+  const VAMP = person(0xff000210, 210, function (s) {
+    conjurer(s);
+    s.ranks.conjuration = 'master';
+    s.spells.known.push(P.SPELLS.conjuration.expert[0]);
+  });
+  factions[210] = ['Volkihar Clan Leader'];
+  const away = pick(VAMP, 'spell Conjure Wrathman');
+  yes('G away from the place, with no tome, a master spell of the list is refused (' + away + ')',
+      book(VAMP).indexOf('Conjure Wrathman') === -1 && /master spell needs its tome/.test(away));
+  placeAt[VAMP] = 'daedric';
+  pick(VAMP, 'spell Conjure Wrathman');
+  yes('G another faction\'s place does not teach it', book(VAMP).indexOf('Conjure Wrathman') === -1);
+  placeAt[VAMP] = 'volkihar';
+  const pts = points(VAMP);
+  const there = pick(VAMP, 'spell Conjure Wrathman');
+  yes('G at the Volkihar Clan\'s place it is learned with no tome, for a point (' + there + ')',
+      book(VAMP).indexOf('Conjure Wrathman') !== -1 && points(VAMP) === pts - 1 &&
+      (learned[actorDesc(VAMP)] || []).indexOf(WRATH) !== -1 && tomesTaken.length === 0);
+  placeAt[IN] = 'volkihar';
+  const s2 = C.stateOf(IN); s2.ranks.conjuration = 'master'; s2.spells.known.push(P.SPELLS.conjuration.expert[0]); C.writeState(IN, s2);
+  const notMine = pick(IN, 'spell Conjure Wrathman');
+  yes('G standing at a place is no membership: a Daedric Cults member is refused the Volkihar Clan\'s spell (' + notMine + ')',
+      book(IN).indexOf('Conjure Wrathman') === -1 && /only its members learn it/.test(notMine));
+  delete ctx.__thornswoodAskStaff;
 }
 
 done();
