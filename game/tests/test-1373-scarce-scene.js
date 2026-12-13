@@ -79,9 +79,7 @@ assert.ok(docNames.indexOf('Supply') < 0 && docNames.indexOf('A dragon') < 0);
 
 function world(ranks) {
   const chosen = new Map();
-  const population = require('../../game/data/npc-population.json');
-  const compact = {keep:population.npcs.filter(r=>r.keep).map(r=>[r.ref,r.base,r.world||r.cell,r.pos,r.leash,
-    r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+  const compact = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
   const bodies = new Map(), ids = new Map();
   compact.keep.forEach((r,i)=>{
     ids.set(r[0],i+100);
