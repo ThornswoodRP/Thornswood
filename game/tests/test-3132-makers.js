@@ -61,7 +61,7 @@ const FILES = SOURCES.readFrom.concat([
   'game/data/item-sources.json',
   'game/data/races.json', 'game/gamemode-tables/SPELL_IDS.json',
   'scripts/dev/Write-SystemLists.js', 'scripts/dev/Check-Makers.js',
-  'scripts/dev/Check-Makers.waiting.json', 'docs/systems/who-makes-it.md'
+  'scripts/dev/Check-Makers.waiting.json', 'scripts/dev/DocSections.js', 'docs/systems/who-makes-it.md'
 ]);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'test-3132-'));
 function copy() {
