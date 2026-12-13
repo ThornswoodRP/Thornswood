@@ -49,7 +49,7 @@ function Send-FeedStore($channel, $dir, $files) {
                 $params.Port = if ($case -in $ports) { $case } else { '7788' }
                 $field = 'ServerPort'; $expected = $params.Port
             } else {
-                $params.Url = 'https://example.invalid/collection'; $field = 'CollectionUrl'; $expected = $params.Url
+                $params.Url = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/abc123'; $field = 'CollectionUrl'; $expected = $params.Url
             }
             if ($case -eq 'no-push') { $params.NoPush = $true }
             # Each setter runs in its own pwsh, so its exit code is its own: run in

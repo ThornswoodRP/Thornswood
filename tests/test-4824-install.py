@@ -319,9 +319,14 @@ static class Driver
 
 namespace Thornswood
 {
-    // Config.cs reaches these two only to log a failure and to lock the file
-    // down on Windows; neither decides what a config.json says.
-    static class Swallow { public static void Note(string where, Exception e) { } }
+    // Config.cs reaches these two only to log (a failure, or a collection
+    // address it put back, #4729) and to lock the file down on Windows;
+    // neither decides what a config.json says.
+    static class Swallow
+    {
+        public static void Note(string where, Exception e) { }
+        public static void Say(string where, string why) { }
+    }
     static class Secrets { public static void LockDown(string path) { } }
 }
 '''
