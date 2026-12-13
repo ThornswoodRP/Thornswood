@@ -320,12 +320,15 @@ gem, so the seven Tribunal robe and mantle rows that ask for a common gem could
 not be made. Skyrim's arcane enchanter cannot show a recipe at all: its workbench
 type (WBDT 03) opens the enchanting menu, which works from what is learned and
 lists no COBJ. So, the way the Physicker's lab stands beside Skyrim's own,
-ThornswoodCraftingSoulGemWorkbench (FURN 0x501D001) is a create-object bench,
+ThornswoodCraftingSoulGemWorkbench (FURN 0x5030001) is a create-object bench,
 WBDT 01 and the enchanting skill (0x17), wearing Skyrim's arcane enchanter
 (CraftingEnchantingWorkbench, FURN 0xBAD0D: its mesh, bounds, marker and the
 isEnchanting working animation), carrying ThornswoodCraftingSoulGem (KYWD
-0x501D000). scripts\\dev\\Build-StationSites.py stands one beside the court
+0x5030000). scripts\\dev\\Build-StationSites.py stands one beside the court
 wizard's arcane enchanter in each of the nine hold capitals (the 'gem' kind).
+Their form ids are 0x5030000 on, a block nothing else uses: the cooked dishes
+(game/data/cooked-dishes.json) hold 0x501D000 to 0x501D09A and the gem geodes
+0x501E000 on.
 
     ThornswoodRecipeSoulGemLesser    2 petty soul gems into a lesser. Novice.
     ThornswoodRecipeSoulGemCommon    2 lesser into a common. Advanced.
@@ -1529,8 +1532,8 @@ ALCHEMY_BOUNDS = (-60, -10, -34, 60, 123, 112)
 # mesh, bounds, marker (MNAM 0x40000001, entered from the front, as BENCH_MARKERS
 # and BENCH_ENTRY are) and isEnchanting, made a bench that makes things from a
 # recipe list under Thornswood's keyword. Read out of Skyrim.esm on 7 Dec 2026.
-SOUL_GEM_KEYWORD = 0x501D000
-SOUL_GEM_BENCH = 0x501D001
+SOUL_GEM_KEYWORD = 0x5030000
+SOUL_GEM_BENCH = 0x5030001
 SOUL_GEM_MODEL = 'Furniture\\EnchantingWorkbench.nif'
 SOUL_GEM_BOUNDS = (-88, -10, -34, 88, 160, 166)
 SOUL_GEM_FULL = 'Soul Gem Bench'
@@ -1546,11 +1549,11 @@ SOUL_GEM_GREATER = 0x0002E4F4
 SOUL_GEM_GRAND = 0x0002E4FC
 SOUL_GEM_BLACK = 0x0002E500
 SOUL_GEM_RECIPES = (
-    (0x501D010, 'ThornswoodRecipeSoulGemLesser', SOUL_GEM_LESSER, SOUL_GEM_PETTY, 2),
-    (0x501D011, 'ThornswoodRecipeSoulGemCommon', SOUL_GEM_COMMON, SOUL_GEM_LESSER, 2),
-    (0x501D012, 'ThornswoodRecipeSoulGemGreater', SOUL_GEM_GREATER, SOUL_GEM_COMMON, 2),
-    (0x501D013, 'ThornswoodRecipeSoulGemGrand', SOUL_GEM_GRAND, SOUL_GEM_GREATER, 2),
-    (0x501D014, 'ThornswoodRecipeSoulGemBlack', SOUL_GEM_BLACK, SOUL_GEM_GRAND, 2),
+    (0x5030010, 'ThornswoodRecipeSoulGemLesser', SOUL_GEM_LESSER, SOUL_GEM_PETTY, 2),
+    (0x5030011, 'ThornswoodRecipeSoulGemCommon', SOUL_GEM_COMMON, SOUL_GEM_LESSER, 2),
+    (0x5030012, 'ThornswoodRecipeSoulGemGreater', SOUL_GEM_GREATER, SOUL_GEM_COMMON, 2),
+    (0x5030013, 'ThornswoodRecipeSoulGemGrand', SOUL_GEM_GRAND, SOUL_GEM_GREATER, 2),
+    (0x5030014, 'ThornswoodRecipeSoulGemBlack', SOUL_GEM_BLACK, SOUL_GEM_GRAND, 2),
 )
 # The salt quarry (miner.md) wears Skyrim's moonstone vein (MineOreMoonstone02,
 # ACTI 0xA2C4F), pale like salt, and its bounds. It is furniture nobody sits

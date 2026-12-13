@@ -231,7 +231,7 @@ KINDS = {
     # one furniture marker at its origin, entered from the front, as the lab's
     # is (Add-ContentRecords.py, THE WARDWEAVER'S SOUL GEMS), so its user stands
     # where the lab's does.
-    'gem': {'base': 0x1D001, 'edid': 'ThornswoodCraftingSoulGemWorkbench', 'name': 'soul gem bench',
+    'gem': {'base': 0x30001, 'edid': 'ThornswoodCraftingSoulGemWorkbench', 'name': 'soul gem bench',
             'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
 }
 

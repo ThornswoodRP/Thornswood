@@ -47,8 +47,8 @@ function python(args) {
 }
 const read = (...bits) => fs.readFileSync(path.join(ROOT, ...bits), 'utf8').replace(/^﻿/, '');
 
-const KEYWORD = 0x501D000;
-const BENCH = 0x501D001;
+const KEYWORD = 0x5030000;
+const BENCH = 0x5030001;
 const IS_ENCHANTING = 0x0006E2A3;
 const PETTY = 0x2E4E2, LESSER = 0x2E4E4, COMMON = 0x2E4E6, GREATER = 0x2E4F4, GRAND = 0x2E4FC, BLACK = 0x2E500;
 // editor id: [what it makes, the gem two of which make it, its rank]
@@ -100,11 +100,11 @@ yes('1 the writer writes the keyword, the bench and the five gem recipes, and no
   !!got && same(Object.keys(got.mine).sort(),
     ['ThornswoodCraftingSoulGem', 'ThornswoodCraftingSoulGemWorkbench'].concat(Object.keys(WANT)).sort()));
 const kw = one('ThornswoodCraftingSoulGem', 'KYWD');
-yes('1 ThornswoodCraftingSoulGem is one KYWD at 0x501D000', !!kw && kw.fid === KEYWORD);
+yes('1 ThornswoodCraftingSoulGem is one KYWD at 0x5030000', !!kw && kw.fid === KEYWORD);
 const bench = one('ThornswoodCraftingSoulGemWorkbench', 'FURN');
 const kwda = subOf(bench, 'KWDA');
 const benchKeywords = kwda && kwda.length === 1 ? kwda[0].match(/.{8}/g) : [];
-yes('1 the bench is one FURN at 0x501D001 wearing Skyrim\'s arcane enchanter, named Soul Gem Bench',
+yes('1 the bench is one FURN at 0x5030001 wearing Skyrim\'s arcane enchanter, named Soul Gem Bench',
   !!bench && bench.fid === BENCH && same(subOf(bench, 'MODL').map(text), ['Furniture\\EnchantingWorkbench.nif']) &&
   same(subOf(bench, 'FULL').map(text), ['Soul Gem Bench']));
 yes('1 the bench makes things from a recipe list (WBDT 01) on the enchanting skill (17), with the arcane enchanter\'s marker',
