@@ -13,13 +13,15 @@
   gave it. Measured on 5 Oct over the 133 session logs on the VPS since
   24 Sep: ten different light orders, KhisartinBeards.esp anywhere from light
   index 0x1E to 0x29, 0x29 in the main sessions of 5 Oct and 0x27 in the
-  last dev one. The server stores what the client sends, so a beard stored
-  on dev on 25 Sep under light index 0x20 (0xFE020827) names another plugin
-  under the dev order of 5 Oct. docs\LIGHT-ORDER-DRIFT.md has the
-  measurement, and scripts\oneoff\Move-LightFormIds.ps1 moves such ids once.
+  last dev one. The server then stored the id the client sent, so a beard
+  stored on dev on 25 Sep under light index 0x20 (0xFE020827) named another
+  plugin under the dev order of 5 Oct. docs\LIGHT-ORDER-DRIFT.md has the
+  measurement. Since #6237 the saves keep every such id by its plugin's name,
+  so a light order that moves no longer moves what is saved (#7318).
 
-  THE RULE IS THE ONE THE FULL ORDER ALREADY HAS. The world keys stored forms
-  on their index, so the order the server already runs is kept: its full
+  THE RULE IS THE ONE THE FULL ORDER ALREADY HAS. A game sends the server
+  the ids its own order gives, and every machine is held to the server's
+  order, so the order the server already runs is kept: its full
   plugins in their order and its light plugins in theirs, a plugin that is
   new on the end of its own kind, and one that is gone said out loud, because
   every plugin of its kind after it moves up one. The first time light

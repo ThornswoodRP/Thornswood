@@ -299,7 +299,10 @@ try {
     # Every store each one is asked for, and each refresh, are kept (#3896).
     $script:stores = New-Object Collections.ArrayList
     $script:syncs = 0
-    function New-NetFirewallRule { param($PolicyStore, $DisplayName, $Group, $Direction, $Action, $Profile, $LocalUser, $RemoteAddress, $Description, $ErrorAction) [void]$script:stores.Add($PolicyStore); [void]$script:fw.Add(@{ Name = $DisplayName; Group = $Group; Direction = $Direction; Action = $Action; LocalUser = $LocalUser; Remote = @($RemoteAddress) }) }
+    # $script:failAt makes that call to New-NetFirewallRule (counted from 1 in
+    # $script:writes) throw as a store or Group Policy error would (#8201).
+    $script:writes = 0; $script:failAt = 0
+    function New-NetFirewallRule { param($PolicyStore, $Name, $DisplayName, $Group, $Direction, $Action, $Profile, $LocalUser, $RemoteAddress, $Description, $ErrorAction) [void]$script:stores.Add($PolicyStore); $script:writes++; if ($script:writes -eq $script:failAt) { throw 'the policy store refused the rule' }; [void]$script:fw.Add(@{ Old = $false; Name = $Name; DisplayName = $DisplayName; Group = $Group; Direction = $Direction; Action = $Action; LocalUser = $LocalUser; Remote = @($RemoteAddress) }) }
     function Get-NetFirewallRule { param($PolicyStore, $Group, $ErrorAction) [void]$script:stores.Add($PolicyStore); @($script:fw | Where-Object { $_.Group -eq $Group } | ForEach-Object { New-Object PSObject -Property @{ Name = $_.Name; Enabled = 'True'; Remote = $_.Remote } }) }
     function Get-NetFirewallAddressFilter { param([Parameter(ValueFromPipeline = $true)]$Rule) process { New-Object PSObject -Property @{ RemoteAddress = @($Rule.Remote) } } }
     function Remove-NetFirewallRule { param($PolicyStore, $Name) [void]$script:stores.Add($PolicyStore); [void]$script:gone.Add($Name); $keep = @($script:fw | Where-Object { $_.Name -ne $Name }); $script:fw.Clear(); foreach ($k in $keep) { [void]$script:fw.Add($k) } }
@@ -330,6 +333,23 @@ try {
     Yes 'Remove-RunnerFirewall takes the group off' ($script:fw.Count -eq 0 -and (Get-RunnerFirewall 'TS test group') -match 'NO RULES')
     Yes '  every rule read, made and taken away in the store the head names, and the policy refreshed after each change (#3896)' (
         @($script:stores | Where-Object { $_ -ne 'localhost' }).Count -eq 0 -and $script:stores.Count -gt 0 -and $script:syncs -eq 6)
+    Yes '  each rule has a name of its own' (@($script:gone | Sort-Object -Unique).Count -eq $script:gone.Count -and -not @($script:gone | Where-Object { -not $_ }).Count)
+    # A write that fails part way leaves the rules the account had (#8201).
+    $null = Set-RunnerFirewall '*S-1-5-7' 'TS test group' $many
+    foreach ($r in $script:fw) { $r.Old = $true }
+    foreach ($at in 2, 1) {
+        $script:writes = 0; $script:failAt = $at; $script:syncs = 0; $err = ''
+        try { $null = Set-RunnerFirewall '*S-1-5-7' 'TS test group' $many } catch { $err = $_.Exception.Message }
+        $script:failAt = 0
+        $old = @($script:fw | Where-Object { $_.Old }).Count
+        Yes ("  when new rule $at of 3 fails, the 3 old rules are left in force and the new ones made are taken off ($old old, " + ($script:fw.Count - $old) + ' new)') ($old -eq 3 -and $script:fw.Count -eq 3)
+        Yes ('    and it fails saying so, with the store''s reason (' + $err + ')') ($err -match "rule $at of the new set" -and $err -match '3 old rule\(s\) in TS test group are left in force' -and $err -match 'the policy store refused the rule')
+        Yes '    and the policy is not refreshed, since the store is as it was' ($script:syncs -eq 0)
+    }
+    $script:writes = 0
+    $said = Set-RunnerFirewall '*S-1-5-7' 'TS test group' @('1.2.3.4')
+    Yes '  the next run that writes its rules replaces the old ones' ($script:fw.Count -eq 1 -and $script:fw[0].Remote[0] -eq '1.2.3.4' -and $said -match '1 outbound rule')
+    $null = Remove-RunnerFirewall 'TS test group'
 
     $u = Join-Path $work 'Users'; $pd = Join-Path $work 'ProgramData'; $dv = Join-Path $work 'D-root'
     foreach ($n in 'alice', 'Public', 'Default', 'thornswood-pr', 'thornswood-pr.ONE') { New-Item -ItemType Directory -Path (Join-Path $u $n) | Out-Null }

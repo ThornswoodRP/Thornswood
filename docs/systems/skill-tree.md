@@ -7,6 +7,14 @@ The tree decides what a point in the body is worth.
 Five points fill a sub-skill. Filling it grants its perk. Points past
 five in one sub-skill are refused.
 
+Skyrim's own eighteen skills play no part. The client turns off every way
+of gaining their experience. On every login, once the world has loaded, it
+also sets each skill's stored experience to 0 (#8773). Without that, the
+game raised every one of its skills by a level a few seconds after you
+arrived, with a notice for each, for about a minute. Each login writes what
+the skills held, then their levels 10, 30 and 60 seconds later, to
+`thornswood-front.log` as `skills:` lines.
+
 In K, the up and down arrows move the highlighted skill and scroll it
 into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the

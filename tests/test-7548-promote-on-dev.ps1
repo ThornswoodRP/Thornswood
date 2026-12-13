@@ -20,9 +20,9 @@
     3. a promotion of that build started before, whatever it ended in (a
        rejected one too), starts nothing again;
     4. a newer build's promotion waiting or running starts nothing;
-    5. an older promotion this workflow started that waits for approval is
-       cancelled before the new one starts; one somebody started by hand is
-       left as it is;
+    5. only an older automatic promotion with a successful release check and
+       a matching Main approval still waiting is cancelled, even when the
+       run itself says queued;
     6. a Deployment naming no build-1.3.<n> Release starts nothing;
     7. a read gh refuses stops the step red, starting nothing;
   and, from the file: it runs on deployment_status only for a success on Dev
@@ -100,15 +100,27 @@ $script = Join-Path $scratch 'step.ps1'
 Set-Content -LiteralPath $script -Value ($stand + "`n" + ($body -join "`n")) -Encoding utf8
 
 $R = 'ThornswoodRP/Thornswood'
-function Dep([int]$id, [string]$release) { [ordered]@{ id = $id; payload = $(if ($release) { [ordered]@{ release = $release } } else { '' }) } }
+function Dep([int]$id, [string]$release) { [ordered]@{ id = $id; sha = 'workflow-commit'; ref = 'main'; payload = $(if ($release) { [ordered]@{ release = $release } } else { '' }) } }
 function Run-Of([int]$id, [string]$tag, [string]$status, [string]$conclusion, [string]$by) {
-    [ordered]@{ id = $id; display_title = "Promote $tag to main"; status = $status; conclusion = $conclusion; html_url = "https://example.invalid/runs/$id"; triggering_actor = [ordered]@{ login = $by } }
+    [ordered]@{ id = $id; display_title = "Promote $tag to main"; status = $status; conclusion = $conclusion; html_url = "https://github.com/$R/actions/runs/$id"; head_sha = 'workflow-commit'; head_branch = 'main'; event = 'workflow_dispatch'; actor = [ordered]@{ login = $by }; triggering_actor = [ordered]@{ login = $by } }
 }
-function Case([string]$name, [string]$tag, $mainDeps, [hashtable]$statuses, $runs, [hashtable]$refuse = @{}) {
+function Main-Receipt([int]$runId, [int]$jobId, [string]$state = 'waiting') {
+    [ordered]@{ state = $state; log_url = "https://github.com/$R/actions/runs/$runId/job/$jobId" }
+}
+function Approval-Jobs([string]$status = 'queued') {
+    [ordered]@{ id = 70; name = 'Hold the tag to a Release dev ran'; status = 'completed'; conclusion = 'success' }
+    [ordered]@{ id = 71; name = "Wait for Patrick's approval"; status = $status; conclusion = $null }
+}
+function Case([string]$name, [string]$tag, $mainDeps, [hashtable]$statuses, $runs, [hashtable]$refuse = @{}, [hashtable]$jobs = @{}) {
     $table = @{}
     $table["repos/$R/deployments?environment=Main&per_page=30"] = (ConvertTo-Json -InputObject @($mainDeps) -Depth 6 -Compress)
-    foreach ($k in $statuses.Keys) { $table["repos/$R/deployments/$k/statuses?per_page=1"] = (ConvertTo-Json -InputObject @([ordered]@{ state = $statuses[$k] }) -Compress) }
+    foreach ($k in $statuses.Keys) {
+        $status = $statuses[$k]
+        if ($status -is [string]) { $status = [ordered]@{ state = $status } }
+        $table["repos/$R/deployments/$k/statuses?per_page=1"] = (ConvertTo-Json -InputObject @($status) -Compress)
+    }
     $table["repos/$R/actions/workflows/promote-main.yml/runs?per_page=50"] = (ConvertTo-Json -InputObject ([ordered]@{ workflow_runs = @($runs) }) -Depth 6 -Compress)
+    foreach ($k in $jobs.Keys) { $table["repos/$R/actions/runs/$k/jobs?per_page=100"] = (ConvertTo-Json -InputObject @{ total_count = @($jobs[$k]).Count; jobs = @($jobs[$k]) } -Depth 6 -Compress) }
     foreach ($k in $refuse.Keys) { $table[$k] = '!' }
     $dir = Join-Path $scratch $name
     New-Item -ItemType Directory -Path $dir | Out-Null
@@ -149,9 +161,35 @@ try {
     $c = Case 'newer-run' 'build-1.3.146' $mainOld @{ 10 = 'success' } @((Run-Of 6 'build-1.3.147' 'waiting' '' 'github-actions[bot]'))
     Yes '4. a newer build waiting for approval: nothing is started or cancelled' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'newer build-1\.3\.147')
 
-    $c = Case 'cancel' 'build-1.3.146' $mainOld @{ 10 = 'success' } @((Run-Of 7 'build-1.3.145' 'waiting' '' 'github-actions[bot]'), (Run-Of 8 'build-1.3.143' 'waiting' '' 'EvilPatrick06'))
-    Yes '5. an older promotion this workflow started that waits is cancelled, then 1.3.146 is started' ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[0] -eq "api -X POST repos/$R/actions/runs/7/cancel" -and $c.Writes[1] -eq $dispatch)
+    $waitingMain = @((Dep 12 ''), (Dep 11 ''), (Dep 10 'build-1.3.144'))
+    $olderAutomatic = Run-Of 7 'build-1.3.145' 'queued' '' 'github-actions[bot]'
+    $olderManual = Run-Of 8 'build-1.3.143' 'waiting' '' 'EvilPatrick06'
+    $receipt = @{ 10 = 'success'; 11 = (Main-Receipt 7 71); 12 = (Main-Receipt 8 71) }
+    $approvalJobs = @(Approval-Jobs) + @{ id = 73; name = 'Say on the board that it waits for Patrick'; status = 'completed'; conclusion = 'success' }
+    $c = Case 'cancel' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic, $olderManual) @{} @{ 7 = $approvalJobs }
+    Yes '5. the older automatic promotion with its Main approval waiting is cancelled even though the run is queued' ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[0] -eq "api -X POST repos/$R/actions/runs/7/cancel" -and $c.Writes[1] -eq $dispatch)
     Yes '   one started by hand is left as it is' (-not ($c.Writes -match 'runs/8/cancel'))
+
+    $jobs = @{ 7 = @(Approval-Jobs 'waiting') }
+    $c = Case 'no-receipt' 'build-1.3.146' $waitingMain @{ 10 = 'success'; 11 = (Main-Receipt 7 72); 12 = (Main-Receipt 8 71) } @($olderAutomatic) @{} $jobs
+    Yes '   waiting receipts from another approval job or run cannot authorize cancellation' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    $c = Case 'approval-cleared' 'build-1.3.146' $waitingMain @{ 10 = 'success'; 11 = (Main-Receipt 7 71 'in_progress'); 12 = (Main-Receipt 8 71) } @($olderAutomatic) @{} $jobs
+    Yes '   a Main approval receipt that has moved past waiting cannot authorize cancellation' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    $jobs[7] += @{ id = 72; name = "Put it on main"; status = 'in_progress' }
+    $c = Case 'active-deploy' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{} $jobs
+    Yes '   a promotion with an active deploy job is left alone even with an old approval receipt' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    $jobs[7] = @(Approval-Jobs)
+    $jobs[7][0].conclusion = 'failure'
+    $c = Case 'failed-validation' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{} $jobs
+    Yes '   a promotion without a successful release check is left alone' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    $c = Case 'unstarted' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{} @{ 7 = @() }
+    Yes '   a queued promotion without jobs is left alone' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    $rerun = Run-Of 7 'build-1.3.145' 'queued' '' 'github-actions[bot]'
+    $rerun.triggering_actor.login = 'EvilPatrick06'
+    $c = Case 'manual-rerun' 'build-1.3.146' $waitingMain $receipt @($rerun)
+    Yes '   a manual rerun of an automatic promotion is left alone' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    $c = Case 'refused-approval-receipt' 'build-1.3.146' $waitingMain $receipt @($olderAutomatic) @{ "repos/$R/deployments/11/statuses?per_page=1" = $true } @{ 7 = $approvalJobs }
+    Yes '   a refusal to read the approval receipt stops before any cancellation or dispatch' ($c.Code -ne 0 -and $c.Writes.Count -eq 0)
 
     $c = Case 'odd-tag' 'build-20261103.2' $mainOld @{ 10 = 'success' } @()
     Yes '6. a Deployment of no build-1.3.<n> Release starts nothing' ($c.Code -eq 0 -and $c.Writes.Count -eq 0)
