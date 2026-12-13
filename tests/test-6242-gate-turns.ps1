@@ -200,7 +200,7 @@ finally {
     if ($broker -and -not $broker.HasExited) { & (Get-WindowsPath 'System32\taskkill.exe') /T /F /PID $broker.Id 2>&1 | Out-Null }
     Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
     if ($script:fail) { foreach ($r in Get-ChildItem -LiteralPath (Join-Path $root 'runs') -Directory -ErrorAction SilentlyContinue) { Write-Host ('--- run ' + $r.Name); Get-Content -LiteralPath (Join-Path $r.FullName 'output.txt') -ErrorAction SilentlyContinue | Write-Host } }
-    if ($script:fail -and (Test-Path -LiteralPath (Join-Path $root 'log\gate.log'))) { Write-Host '--- gate.log'; Get-Content -LiteralPath (Join-Path $root 'log\gate.log') | Write-Host }
+    if ((Test-Path -LiteralPath (Join-Path $root 'log\gate.log'))) { Write-Host '--- gate.log'; Get-Content -LiteralPath (Join-Path $root 'log\gate.log') | Write-Host }
     # Each caller's exit code with what it printed. One that printed no @END
     # and ended -1 was ended from outside, by Stop-Process or a kill (#7922):
     # Gate.ps1 always says how it ended unless its process is ended.

@@ -224,7 +224,9 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     $si.RedirectStandardError = $true
     $si.StandardOutputEncoding = $Utf8
     $si.StandardErrorEncoding = $Utf8
+    $swStart = [Diagnostics.Stopwatch]::StartNew()
     $p = [Diagnostics.Process]::Start($si)
+    $script:MeasureStart = $swStart.ElapsedMilliseconds
     # Nothing on its input: a script that would ask a question reads the end.
     $p.StandardInput.Close()
     $errs = $p.StandardError.ReadToEndAsync()
@@ -246,7 +248,11 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
             $next = $p.StandardOutput.ReadLineAsync()
         }
     }
+    $script:MeasureEof = $swStart.ElapsedMilliseconds
     $p.WaitForExit()
+    $script:MeasureExit = $swStart.ElapsedMilliseconds
+    try { $script:MeasureCpu = [int]$p.TotalProcessorTime.TotalMilliseconds; $script:MeasureRun = [int]($p.ExitTime - $p.StartTime).TotalMilliseconds } catch { $script:MeasureCpu = -1; $script:MeasureRun = -1 }
+    if ($File -match 'git') { Log ('MEASURE ' + $Lane + ' child ' + $Words[2] + ' start ' + $script:MeasureStart + ' eof ' + $script:MeasureEof + ' exit ' + $script:MeasureExit + ' own run ' + $script:MeasureRun + ' cpu ' + $script:MeasureCpu) }
     if ($errs.Wait(30000)) { foreach ($e in @($errs.Result -split "\r?\n" | Where-Object { $_.Trim() })) { Send ('| ' + $e) } }
     return $p.ExitCode
 }
@@ -259,7 +265,9 @@ function Update-Checkout {
     # git's ownership check never stops a later run.
     if (-not (Test-Path -LiteralPath (Join-Path $Repo '.git'))) {
         if (Test-Path -LiteralPath $Repo) { Remove-Item -LiteralPath $Repo -Recurse -Force }
+        $sw = [Diagnostics.Stopwatch]::StartNew()
         $c = Invoke-Child $git @('clone', '--quiet', '--depth', '1', '--no-tags', '--branch', 'main', ([string]$Cfg.remote), $Repo) $Root 20
+        Log ('MEASURE ' + $Lane + ' git clone ' + $sw.ElapsedMilliseconds + ' ms')
         if ($c -ne 0) { Send ('| git clone ended ' + $c + ', so main could not be read'); return '' }
     }
     foreach ($step in @(
@@ -280,7 +288,9 @@ function Update-Checkout {
         # it, so a moved fork is fetched under its new name (#5184).
         @('-C', $Repo, 'submodule', 'sync', '--quiet'),
         @('-C', $Repo, 'submodule', 'update', '--checkout', '--force', '--depth', '1'))) {
+        $sw = [Diagnostics.Stopwatch]::StartNew()
         $c = Invoke-Child $git $step $Root 10
+        Log ('MEASURE ' + $Lane + ' git ' + $step[2] + ' ' + $sw.ElapsedMilliseconds + ' ms')
         if ($c -ne 0) { Send ('| git ' + $step[2] + ' ended ' + $c + ', so main could not be read'); return '' }
     }
     $o = Invoke-Short $git @('-C', $Repo, 'rev-parse', 'HEAD')
