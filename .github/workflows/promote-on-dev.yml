@@ -39,10 +39,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: promote-on-dev
-  cancel-in-progress: false
-
 jobs:
   start:
     name: Start the promotion to main
@@ -52,6 +48,17 @@ jobs:
           github.event.deployment.payload.release != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # On the job, after its if, never at the top of the file (#8902). The box
+    # and the board make a deployment status every few seconds, each one
+    # starts this workflow, and GitHub keeps only one pending run in a group,
+    # cancelling the older. With the group at the top every status joined it,
+    # so on 13 Dec 2026 the run for Dev's build-1.3.209 waited behind one of
+    # them and was cancelled by the next, and that build was never put to
+    # Patrick. Here only a Dev success waits in the group, and a newer one
+    # taking an older one's place is right: the step asks about the newest.
+    concurrency:
+      group: promote-on-dev
+      cancel-in-progress: false
     permissions:
       actions: write
       deployments: read
