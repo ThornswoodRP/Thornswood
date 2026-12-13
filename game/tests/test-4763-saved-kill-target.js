@@ -18,17 +18,50 @@ const mp = {getIdFromDesc:ref=>ids.get(ref),getDescFromId:id=>states.get(id).ref
   getNpcAIState:id=>copy(states.get(id)),
   get:(id,key)=>key === 'baseDesc' ? states.get(id).base : key === 'worldOrCellDesc' ? states.get(id).world : undefined};
 const spec = {id:'q-4763-saved-source',kind:'kill',merchant:{hold:'the Pale'},count:1,targets:[target]};
-const create = data => createKillContracts({mp,population:data,expandedRows:[spec],
+const create = (data, definition = spec) => createKillContracts({mp,population:data,expandedRows:[definition],
   raceOf:id=>states.get(id).race,identity:id=>id === 1 ? 'human-session' : null});
-const before = create(compact), book = {open:{},expected:{v:1,open:{},cool:{}}};
+const legacy = copy(compact);
+delete legacy.leveledBases;
+const authoredSources = {
+  '50533': ['b623b','imperial'], '50549': ['b6fcd','imperial'],
+  '5054a': ['1e79f','breton'], '5054e': ['b623b','imperial'],
+  '19f3e': ['1e7a4','bear'], '1d219': ['1e7ad','draugr'],
+  '380b3': ['4a59a','draugr'], '380b5': ['567c8','draugr'], '380b7': ['bf7b3','draugr'],
+  '33f9f': ['3053f','giant'], '33fa3': ['3053f','giant']
+};
+function legacyBase(ref, base, species) {
+  const kept = legacy.keep.find(row => row[0] === ref);
+  kept[1] = base;
+  kept[12] = species;
+}
+for (const [local,[base,species]] of Object.entries(authoredSources))
+  legacyBase(local+':Skyrim.esm',base+':Skyrim.esm',species);
+legacyBase(target.ref,target.base,target.species);
+const live = copy(states.get(ids.get(target.ref)));
+states.get(ids.get(target.ref)).base = target.base;
+const before = create(legacy), book = {open:{},expected:{v:1,open:{},cool:{}}};
 assert.equal(before.take(book,spec.id).ok,true,'the historical exact target can be accepted');
+states.set(ids.get(target.ref),live);
 const saved = copy(book), after = create(compact);
 assert.equal(after.verified(saved,spec.id),true,'saved work still verifies after controller recreation');
-const id = ids.get(target.ref); states.get(id).isDead = true;
+const id = ids.get(target.ref);
+states.get(id).isDead = true;
+states.get(id).base = '1:Skyrim.esm';
+assert.equal(after.credit(saved,1,id).ok,false,'an unrelated current base earns no credit');
+states.get(id).base = compact.keep.find(row => row[0] === target.ref)[1];
 assert.equal(after.credit(saved,1,id).ok,true,'the historical target still credits the accepted work');
 assert.equal(after.ready(saved,spec.id),true,'the accepted work can complete without target migration');
 assert.equal(after.credit(saved,1,id).ok,false,'the same life still credits only once');
 const relabeled = copy(compact); relabeled.keep.find(row=>row[0] === target.ref)[7] = 'cave';
 assert.throws(()=>create(relabeled),/kill source disagrees/i,'a habitat-only change remains rejected by the strict validator');
-console.log('PASS accepted historical kill target survives classification rebuild, completes and rejects replay');
+if (compact.leveledBases?.[target.ref]) {
+  const actual = compact.keep.find(row=>row[0]===target.ref)[1];
+  const afterDraw = {...spec,targets:[{...target,base:actual}]};
+  assert.equal(create(compact,afterDraw).verified(saved,spec.id),true,
+    'an exact published drawn base is also recognized');
+}
+const wrongParent = copy(compact);
+wrongParent.leveledBases = {...wrongParent.leveledBases,[target.ref]:'1:Skyrim.esm'};
+assert.throws(()=>create(wrongParent),/kill source disagrees/i,'unrelated authored list parent is refused');
+console.log('PASS accepted historical kill target survives materialization, completes and rejects replay');
 console.log('PASS a habitat-only target change is still refused without weakening the validator');

@@ -414,6 +414,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let i=due.length;due.push(null);
     while(i>0) { const p=(i-1)>>1; if(due[p].at<=at) break; due[i]=due[p];i=p; }
     due[i]={a,at};
+    armBackground(at);
   }
   function unqueue() {
     const top=due[0],last=due.pop();
@@ -445,6 +446,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let handle;
     try {handle = timers.setTimeout(callback,delay);} catch(error) {stop();throw error;}
     handles.add(handle);
+    return handle;
   }
   // meshTick, searchTick, prepareTick and nearTick run only while they have
   // work, and wake() starts whichever of them has some again (#3181). Each
@@ -459,6 +461,37 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function arm(fn,delay) {
     if(armed.has(fn)) return;
     armed.add(fn);schedule(fn,delay);
+  }
+  /*
+    backgroundTick keeps its beat of 20 ms after each pass ends, and now runs
+    on a beat only when the first NPC in due is due by it, or the minute
+    report is (#7738). Until then it ran on every beat whatever due held, so
+    with every NPC stationary and nothing due it still ran 3,000 times a
+    minute: 85 ms a minute of a server with nobody near, and 8.6 million
+    runs in the two days the spoilage and gold scenarios play, about 240 s
+    of their time. An NPC is still stepped on the first beat at or after its
+    turn, as it always was. queue() moves the turn to an earlier beat when
+    it adds an NPC due before it, except during a pass, which sets its next
+    turn as it ends. The turn armed last is the only one that runs, and one
+    replaced is cleared.
+  */
+  let backgroundHandle=null,backgroundAt=Infinity,backgroundLast=now(),backgroundTurn=0,inBackground=false;
+  function armBackground(at) {
+    if(stopped || inBackground) return;
+    at=backgroundLast+20*Math.max(1,Math.ceil((at-backgroundLast)/20));
+    if(backgroundHandle!==null) {
+      if(backgroundAt<=at) return;
+      handles.delete(backgroundHandle);
+      try {timers.clearTimeout(backgroundHandle);} catch(error) {stop();throw error;}
+      backgroundHandle=null;
+    }
+    const turn=++backgroundTurn;
+    backgroundAt=at;
+    backgroundHandle=schedule(function backgroundTick() {
+      if(turn!==backgroundTurn) return;
+      backgroundHandle=null;backgroundAt=Infinity;
+      backgroundPass();
+    },Math.max(0,at-now()))||null;
   }
   function wake() {
     if(navigation.pending()) arm(meshTick,2);
@@ -937,15 +970,20 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const flee=s.confidence===0;
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
+          const threatDistance = distance(a.pos, targetState.pos);
+          const farther = p => distance(p, targetState.pos) > threatDistance + 0.01;
+          const farthestFirst = (p, q) => distance(q, targetState.pos) - distance(p, targetState.pos);
           const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,s) &&
-            withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center))).sort((x,y)=>
-            distance(y.node.center,targetState.pos)-distance(x.node.center,targetState.pos));
-          if(links.length) a.path=[links[0].middle.map((v,j)=>v+(j===2?a.lift:0)),
-            links[0].node.center.map((v,j)=>v+(j===2?a.lift:0))];
+            withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center)) &&
+            farther(standAt(a,l.node.center))).sort((x,y)=>
+            farthestFirst(standAt(a,x.node.center),standAt(a,y.node.center)));
+          if(links.length) a.path=[standAt(a,links[0].middle),standAt(a,links[0].node.center)];
           else {
+            // At the safest point on this face, stand instead of taking a
+            // return portal or an ambient step toward the threat.
             const safe=a.node.points.map(p=>p.map((v,j)=>v*0.6+a.node.center[j]*0.4+(j===2?a.lift:0)))
-              .filter(p=>withinHome(a,p)).sort((p,q)=>distance(q,targetState.pos)-distance(p,targetState.pos));
-            if(safe.length) a.path=[safe[0]];else ambient(a);
+              .filter(p=>withinHome(a,p) && farther(p)).sort(farthestFirst);
+            a.path=safe.length ? [safe[0]] : [];
           }
         } else {
           // Route points the actor already stands on are behind it. With none
@@ -1040,7 +1078,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       largest.slice(0,12).map(a=>a.id.toString(16)+' '+Math.round(a.found)+' in '+a.cell.toString(16)).join(', ');
     if(line!==heightsLine) {report(line);heightsLine=line;}
   }
-  function backgroundTick() {
+  function backgroundPass() {
+    inBackground=true;
+    try {backgroundSteps();} finally {inBackground=false;backgroundLast=now();}
+    armBackground(Math.min(due.length ? due[0].at : Infinity,lastReport+60000));
+  }
+  function backgroundSteps() {
     const begin=now();let taken=0,moves=0;
     while(due.length && taken<256 && moves<64) {
       const at=now();
@@ -1065,7 +1108,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       moved=0;background=0;attacks=0;lastReport=now();
       heightsReport();
     }
-    schedule(backgroundTick,20);
   }
   function nearTick() {
     armed.delete(nearTick);
@@ -1113,7 +1155,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   if(!carry || cursor<total || total===0) schedule(preload,0);
   arm(prepareTick,10);arm(meshTick,10);
-  schedule(humanTick,0);schedule(backgroundTick,20);arm(nearTick,100);arm(searchTick,10);
+  schedule(humanTick,0);armBackground(now()+20);arm(nearTick,100);arm(searchTick,10);
   if(resuming.length) schedule(resumeTick,0);
   if(population) schedule(discover,5000);
   /*
