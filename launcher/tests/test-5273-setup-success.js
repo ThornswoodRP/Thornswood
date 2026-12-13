@@ -10,7 +10,7 @@ function check(label, ok) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`);
   if (!ok) fails++;
 }
-const success = /void ShowInstalled\(string root\)\s*\{([^}]+)\}/.exec(setup)?.[1] || '';
+const success = /^        void ShowInstalled\(string root\)\s*\{([\s\S]*?)^        \}/m.exec(setup)?.[1] || '';
 check('successful worker completion shows the result on the window thread', /if \(why == null\)\s*\{\s*Dispatcher\.UIThread\.Post\(\(\) => ShowInstalled\(choice\.Root\)\);/.test(setup));
 check('success leaves the next steps in the visible log and focuses an enabled Close', /txtLog\.IsVisible = true/.test(success) && /btnClose\.IsEnabled = true;\s*btnClose\.Content = "Close";\s*btnClose\.Focus\(NavigationMethod\.Tab\);/.test(success));
 check('success stores the folder without completing the handoff', /installedRoot = root;/.test(success) && !/TrySetResult|\bClose\(/.test(success));
