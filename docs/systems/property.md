@@ -135,8 +135,11 @@ A character claims one storage of their own, the way they claim one
 property. These are never storage:
 
 - a chest in a building somebody holds, which is the holder's already;
-- a chest in a dungeon, a cave or a sewer, which fills again for whoever
-  comes next ([Dungeon loot](dungeon-loot.md));
+- a chest in any room of a dungeon, a cave or a sewer, which is open to
+  whoever comes next ([Dungeon loot](dungeon-loot.md)). That is every
+  room the loot table gives a tier and every interior whose location the
+  game marks as a dungeon, cave, sewer, ruin, den, lair or mine, with
+  nobody in it or not (#8614, Patrick, 10 December 2026);
 - a trade ship's or a cart stop's crate, which opens its panel;
 - a chest set down as furniture, which is the building's.
 
