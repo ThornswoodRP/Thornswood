@@ -101,7 +101,9 @@ for (const [edid, [out, bench, inputs, makes]] of Object.entries(WANT)) {
 
 yes('2 every input is gathered by a class, or made at the mill or by one of these',
   Object.values(WANT).every(([, , inputs]) => inputs.every(([f]) => GATHERED_OR_MADE.has(f))));
-const sources = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'item-sources.json'), 'utf8')).items || {};
+// item-sources.json comes with the laid content build, which a bare checkout lacks.
+const SOURCES = path.join(ROOT, 'game', 'data', 'item-sources.json');
+const sources = fs.existsSync(SOURCES) ? (JSON.parse(fs.readFileSync(SOURCES, 'utf8')).items || {}) : {};
 const gatheredNow = (desc) => ((sources[desc] || {}).via || []).some((v) => v.kind === 'gathered' || v.kind === 'crafted');
 const laid = Object.keys(sources).length > 0;
 yes('2 the laid tables have a maker for milk, salt, flour, honeycomb, wheat and jazbay' + (laid ? '' : ' (SKIP: no laid content build)'),

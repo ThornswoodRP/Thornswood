@@ -125,7 +125,7 @@ function ask(method, where, headers, body) {
           const text = raw.toString('utf8');
           let json = null;
           try { json = JSON.parse(text); } catch (e) { json = null; }
-          done({ status: res.statusCode, type: String(res.headers['content-type'] || ''), body: text, raw: raw, json: json });
+          done({ status: res.statusCode, type: String(res.headers['content-type'] || ''), headers: res.headers, body: text, raw: raw, json: json });
         });
       });
     req.on('error', (e) => done({ status: 0, body: String(e), json: null }));
@@ -274,6 +274,20 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     shot = await ask('GET', '/shot/' + webName, { accept: '*/*' });
     yes('and /shot serves the exact bytes that were sent in',
         shot.status === 200 && shot.raw.equals(PNG));
+    // A picture anybody can open, from a name staff approved: the browser is
+    // told not to guess another type for it (#4879).
+    yes('and tells the browser not to guess its type',
+        shot.headers && shot.headers['x-content-type-options'] === 'nosniff');
+    // A gallery.json name that points outside uploads is never served (#4879),
+    // even with a real picture at the place it names.
+    fs.writeFileSync(path.join(dir, 'escape.png'), PNG);
+    const galFile = path.join(dir, 'data', 'gallery.json');
+    const galKept = fs.readFileSync(galFile, 'utf8');
+    fs.writeFileSync(galFile, JSON.stringify(JSON.parse(galKept).concat([{ name: '../escape.png', url: '/shot/escape.png' }])));
+    const out = await ask('GET', '/shot/..%2fescape.png', { accept: '*/*' });
+    fs.writeFileSync(galFile, galKept);
+    yes('a gallery.json name outside uploads is not served (' + out.status + ')',
+        out.status === 404 && !out.raw.equals(PNG));
 
     // Idempotent, and a "by" override.
     r = await ask('POST', '/api/gallery/approve', { cookie: adminCookie(), 'content-type': 'application/json' },

@@ -87,11 +87,13 @@ function rig() {
   function takeItemById(id, b, n) { if (count(id, b) < n) { return false; } inv[id][b] -= n; return true; }
   const g = { __thornswoodHurt: { exposed: function (id, kind, source) { fouled.push([id, kind, source]); return false; } } };
   const N = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'addItem', 'takeItemById', 'log', 'FIRE_SPOTS',
+    'guard', 'notify', 'say', 'idOf', 'addItem', 'takeItemById', 'log', 'FIRE_SPOTS', 'WORLDSPACES',
     needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; },
-    function () { }, function (id, line) { said.push(line); }, idOf, addItem, takeItemById, function () { }, FIRE_SPOTS);
+    function () { }, function (id, line) { said.push(line); }, idOf, addItem, takeItemById, function () { }, FIRE_SPOTS,
+    // The load order's worldspaces (#7805): the flame's cell is a room.
+    new Set(['3c:Skyrim.esm']));
   return {
     N: N, clock: clock, said: said, fouled: fouled, count: count, addItem: addItem, takeItemById: takeItemById, store: store,
     // Standing `away` from the flame, or nowhere near it, and the client's /place.
