@@ -179,11 +179,13 @@ function needsRig() {
     set: function (id, key, v) { if (key === 'thornswoodNeeds') { store[id] = JSON.parse(JSON.stringify(v)); } }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   const timers = [];
   const api = fn(g, fake, FakeDate, { log: function () { } },
                  function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { },
-                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS);
+                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS,
+                 // The load order's worldspaces (#7805): Tamriel, the tundra.
+                 new Set([TUNDRA]));
   api.store = store;
   api.tick = (timers.filter(function (t) { return t.ms === 20000; })[0] || {}).f;
   return api;

@@ -200,14 +200,14 @@ if (block) {
 
 // --------------------------------------------- C. the social offer names it
 {
-  const off = slice(gm, '  function offer(kind, fromActor, toActor, about) {', '\n  }\n');
-  const stand = slice(gm, '  function standingOffer(toPid) {', '\n  }\n');
+  const off = slice(gm, '  var offers = {};', '  // ------------------------------------------------------------ friends --');
   let o = null;
   try {
     // nameSeenBy is the name the one asked knows the asker by (#7476).
-    const run = new Function('profileOf', 'nameOfPerson', 'nameSeenBy', 'SOCIAL',
-      'var offers = {};' + off + stand + 'return { offer: offer, standingOffer: standingOffer };')(
-      function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, function () { return 'Ada'; }, { offerFor: 45000 });
+    const run = new Function('profileOf', 'nameOfPerson', 'nameSeenBy', 'SOCIAL', 'require',
+      off + '\nreturn { offer: offer, standingOffer: standingOffer };')(
+      function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, function () { return 'Ada'; },
+      { offerFor: 45000, mostOffers: 8 }, require);
     run.offer('book', 11, 44, 'the faction The North Gate');
     o = run.standingOffer(4);
     run.offer('friend', 11, 44);
@@ -217,7 +217,8 @@ if (block) {
       !!o && o.book && o.book.kind === 'book' && o.book.about === 'the faction The North Gate' &&
       o.friend && o.friend.about === '');
   yes('C2: the P panel is handed it with the offer',
-      /offer: offerNow \? \{ kind: offerNow\.kind, from: offerNow\.from, name: offerNow\.fromName,\s*about: offerNow\.about \|\| '' \} : null,/.test(gm));
+      /return \{ id: o\.id, kind: o\.kind, from: o\.from, name: o\.fromName, about: o\.about \|\| '' \};/.test(gm) &&
+      /offers: incomingOffers,/.test(gm));
   yes('C3: the books block hands the social offer the book (#1591)',
       /soc\.offer\('book', actorId, hit\.actorId, about\)/.test(block));
 }
