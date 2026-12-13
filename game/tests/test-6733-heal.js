@@ -91,10 +91,27 @@ for (const server of ['dev', 'main']) {
     w.row(TESTER).percentages = { health: 0.01, magicka: 0.2, stamina: 0.1 };
     hurt.goDown(TESTER, 0);
     yes(server + ': the tester is down before the heal', !!hurt.read(TESTER).down);
+    const deadline = hurt.read(TESTER).down.until;
+    let refuseVitals = true;
+    let healthAtRelease;
+    w.box().mp.set = function (id, key, value) {
+      if (id === TESTER && key === 'percentages' && refuseVitals) { return; }
+      if (id === TESTER && key === 'thornswoodDown' && !value.down) {
+        healthAtRelease = w.row(TESTER).percentages.health;
+      }
+      return oldSet(id, key, value);
+    };
+    yes(server + ': a rejected staff heal keeps the original down timer and wounds',
+      /could not.*confirm/i.test(ask(ADMIN, '/heal for Tester')) &&
+      hurt.read(TESTER).down?.until === deadline && hurt.read(TESTER).wounds.length === 1 &&
+      w.row(TESTER).thornswoodDown.down === true);
+    refuseVitals = false;
     const said = ask(ADMIN, '/heal for Tester');
+    w.box().mp.set = oldSet;
     const rec = hurt.read(TESTER);
     yes(server + ': /heal stands somebody down up', /restored/i.test(said) && !rec.down &&
-      w.row(TESTER).thornswoodDown && w.row(TESTER).thornswoodDown.down === false && full(TESTER));
+      w.row(TESTER).thornswoodDown && w.row(TESTER).thornswoodDown.down === false &&
+      full(TESTER) && healthAtRelease === 1);
     yes(server + ': /heal clears their wounds and diseases and says so', rec.wounds.length === 0 && rec.ills.length === 0 &&
       /cleared the down, the wounds, the sickness/.test(said));
     w.run(120000);

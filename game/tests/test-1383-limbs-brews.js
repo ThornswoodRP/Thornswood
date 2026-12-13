@@ -100,6 +100,8 @@ function rig() {
     raw: function (id) { return props[id] ? props[id].thornswoodHurt : undefined; }
   };
 }
+// The runtime ids of the brewed bottles a record remembers as curing.
+function cures(r, id) { return r.rec(id).brews.filter(function (b) { return b.cure; }).map(function (b) { return b.id; }); }
 function ill(r, id, k) { return r.rec(id).ills.filter(function (x) { return x.k === k; })[0] || null; }
 
 if (NEEDS_SRC && HURT_SRC && P) {
@@ -142,8 +144,8 @@ if (NEEDS_SRC && HURT_SRC && P) {
     const me = r.person(0x50);
     const bottle = 0xff000123;
     yes('the injury block keeps the effect as ae722', r.H.CURE_DISEASE_EFFECT === 'ae722:Skyrim.esm');
-    yes('a brew without Cure Disease is not remembered', r.H.brewed(me, bottle, [0x3eb15]) === false && r.rec(me).brews.length === 0);
-    yes('a brew carrying Cure Disease is remembered by its runtime id', r.H.brewed(me, bottle, [0x3eb15, 0xae722]) === true && r.rec(me).brews.indexOf(bottle) !== -1);
+    yes('a brew without Cure Disease is not remembered', r.H.brewed(me, bottle, [0x3eb16]) === false && r.rec(me).brews.length === 0);
+    yes('a brew carrying Cure Disease is remembered by its runtime id', r.H.brewed(me, bottle, [0x3eb16, 0xae722]) === true && cures(r, me).indexOf(bottle) !== -1);
     yes('a plugin form id is never remembered as a brew', r.H.brewed(me, 0xae723, [0xae722]) === false);
     r.H.staff(me, ['fever'], 'staff');
     r.minutes(31); r.H.tick();
@@ -151,14 +153,14 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('drinking the brewed bottle cures the fever', !ill(r, me, 'fever') && /wound fever is gone/.test(line));
     r.H.staff(me, ['fever'], 'staff');
     yes('another runtime bottle cures nothing', r.H.swallowed(me, 0xff000999) === '' && !!ill(r, me, 'fever'));
-    r.H.brewed(me, bottle, [0x3eb15]);
-    yes('the same id brewed again as something else forgets the cure', r.rec(me).brews.indexOf(bottle) === -1 && r.H.swallowed(me, bottle) === '' && !!ill(r, me, 'fever'));
+    r.H.brewed(me, bottle, [0x3eb16]);
+    yes('the same id brewed again as something else forgets the cure', cures(r, me).indexOf(bottle) === -1 && r.H.swallowed(me, bottle) === '' && !!ill(r, me, 'fever'));
     const feverBefore = !!ill(r, me, 'fever');
     r.H.swallowed(me, 0xae723);
     yes('the potion record still cures as before', feverBefore && !ill(r, me, 'fever'));
     for (let i = 0; i < r.H.BREWS_MOST + 5; i++) { r.H.brewed(me, 0xff100000 + i, [0xae722]); }
     yes('the record remembers at most BREWS_MOST bottles, newest kept', r.rec(me).brews.length === r.H.BREWS_MOST &&
-      r.rec(me).brews.indexOf(0xff100000 + r.H.BREWS_MOST + 4) !== -1 && r.rec(me).brews.indexOf(0xff100000) === -1);
+      cures(r, me).indexOf(0xff100000 + r.H.BREWS_MOST + 4) !== -1 && cures(r, me).indexOf(0xff100000) === -1);
     const gate = slice(src, 'function recipelessCraft(', '\n}\n');
     yes('the alchemy gate tells the injury block about every runtime brew', !!gate && /hurtBrew\.brewed\(actorId, Number\(craftedItemBaseId\), effects\)/.test(gate) &&
       /want === 'alchemist' && \(Number\(craftedItemBaseId\) \|\| 0\) >= RUNTIME && Array\.isArray\(effects\)/.test(gate));
