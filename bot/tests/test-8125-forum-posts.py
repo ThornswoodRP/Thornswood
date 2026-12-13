@@ -60,6 +60,7 @@ def yes(what, cond):
 
 scratch = tempfile.mkdtemp(prefix='thornswood-8125-')
 bot.POSTS_FILE = os.path.join(scratch, 'forum-posts.json')
+bot.POST_FILES = os.path.join(scratch, 'post-files')
 logged, staff = [], []
 bot.log = lambda *a: logged.append(' '.join(str(x) for x in a))
 
@@ -84,12 +85,22 @@ class Refused(discord.HTTPException):
         self.status, self.code, self.text = 403, 50013, 'Missing Permissions'
 
 
+
+class Att(object):
+    """An attachment as discord.py gives it: a name, a size, and read()."""
+    def __init__(self, filename, data=b'picture bytes'):
+        self.filename, self.data, self.size = filename, data, len(data)
+
+    async def read(self):
+        return self.data
+
+
 class Thread(object):
     def __init__(self, tid, name, owner, text='', tags=(), files=0, author_bot=False):
         self.id, self.name, self.owner_id = tid, name, owner
         self.applied_tags = [types.SimpleNamespace(name=t) for t in tags]
         self.first = None if text is None else types.SimpleNamespace(
-            content=text, attachments=[object()] * files, stickers=[],
+            id=tid, content=text, attachments=[Att('shot %d.png' % k) for k in range(files)], stickers=[],
             author=types.SimpleNamespace(id=owner, bot=author_bot, display_name='Kaltec'))
         self.sent = []
         self.refuse = 0
