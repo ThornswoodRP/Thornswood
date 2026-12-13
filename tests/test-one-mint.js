@@ -294,7 +294,7 @@ function accountsOver(store, kin) {
     }
   };
 }
-function spoilsOver(store, kin) {
+function spoilsOver(store, kin, said) {
   try {
     const fn = new Function(
       'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout',
@@ -302,7 +302,7 @@ function spoilsOver(store, kin) {
     const actorsOf = function (pid) {
       return Object.keys(store).map(Number).filter(function (id) { return store[id].profileId === pid; });
     };
-    const api = fn(accountsOver(store, kin || {}), fakeMp(store, { getActorsByProfileId: actorsOf }), { log: function () { } },
+    const api = fn(accountsOver(store, kin || {}), fakeMp(store, { getActorsByProfileId: actorsOf }), { log: function () { if (said) said.push([].slice.call(arguments).join(' ')); } },
                    function () { return 0; }, {}, function () { });
     return (api && typeof api.purse === 'function') ? api : null;
   } catch (e) {
@@ -341,7 +341,8 @@ if (first !== null) {
   yes('FORGET AND REMAKE: another character on an account already paid is handed nothing (#4670)',
       first.purse(C) === false && goldIn(packs[C].inventory) === 0);
   const freshKin = { two: [701, 702] };
-  const second = spoilsOver(packs, freshKin);
+  const said = [];
+  const second = spoilsOver(packs, freshKin, said);
   packs[D] = { inventory: { entries: [] }, profileId: 701 };
   packs[E] = { inventory: { entries: [] }, profileId: 702 };
   yes('the first character of an account nobody has paid is handed forty',
@@ -352,6 +353,19 @@ if (first !== null) {
   packs[F] = { inventory: { entries: [] }, profileId: 600 };
   yes('a profile the door list names no account for is handed nothing',
       second.purse(F) === false && goldIn(packs[F].inventory) === 0);
+
+  // #8982: why no purse is said, once per character, so the log tells the
+  // account rule from an account that cannot be told.
+  const refused = (id) => said.filter((l) => l.indexOf((id >>> 0).toString(16) + ' was not handed a starting purse') >= 0);
+  yes('WHY NONE (#8982): the account\'s next character is said to be refused because another on the account had it',
+      refused(E).length === 1 && /ff00005b of profile 701 on the same account had it/.test(refused(E)[0]));
+  yes('and a profile with no account is said to be one the door list names no account for',
+      refused(F).length === 1 && /names no account for profile 600/.test(refused(F)[0]));
+  second.purse(E); second.purse(F);
+  yes('and each is said once, though purse() runs for them every tick',
+      refused(E).length === 1 && refused(F).length === 1);
+  yes('a character that was paid has no refusal line',
+      refused(D).length === 0);
 }
 
 // ---------------------------------------------- 2. every write into a pack

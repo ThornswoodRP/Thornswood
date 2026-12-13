@@ -36043,27 +36043,44 @@ module.exports = {
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
 
-  // Whether another character on the account was handed the purse, or null
-  // when that cannot be told, which is treated as yes.
+  // Whether another character on the account was handed the purse: paid
+  // true with the one that had it, false, or null when that cannot be told,
+  // which is treated as yes. why says which.
   function accountPaid(actorId) {
     var pid = 0;
-    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return null; }
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return { paid: null, why: 'its profile could not be read' }; }
     var kinOf = g.__thornswoodAccountProfiles;
-    if (pid <= 0 || typeof kinOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') { return null; }
+    if (pid <= 0) { return { paid: null, why: 'it has no profile' }; }
+    if (typeof kinOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') {
+      return { paid: null, why: 'the door list is not loaded' };
+    }
     var kin = null;
-    try { kin = kinOf(pid); } catch (e) { return null; }
-    if (!Array.isArray(kin)) { return null; }
+    try { kin = kinOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for profile ' + pid }; }
+    if (!Array.isArray(kin)) { return { paid: null, why: 'the door list names no account for profile ' + pid }; }
     for (var k = 0; k < kin.length; k++) {
       var actors = null;
-      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return null; }
-      if (!Array.isArray(actors)) { return null; }
+      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
+      if (!Array.isArray(actors)) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
       for (var a = 0; a < actors.length; a++) {
         if (actors[a] === actorId) { continue; }
-        try { if (mp.get(actors[a], PURSE_PROPERTY)) { return true; } } catch (e) { return null; }
+        try {
+          if (mp.get(actors[a], PURSE_PROPERTY)) {
+            return { paid: true, why: (actors[a] >>> 0).toString(16) + ' of profile ' + kin[k] + ' on the same account had it' };
+          }
+        } catch (e) { return { paid: null, why: 'the mark on ' + (actors[a] >>> 0).toString(16) + ' could not be read' }; }
       }
     }
-    return false;
+    return { paid: false, why: '' };
   }
+
+  /*
+    WHY A CHARACTER GOT NO PURSE IS SAID, ONCE (#8982). On 13 Dec three new
+    characters on Main were never paid, and the log could not say whether
+    another character on the account had it or the account could not be
+    told, which are a rule and a fault. Said once per character and server
+    run, because purse() runs for everybody online every tick.
+  */
+  var purseRefusalSaid = Object.create(null);
 
   function purse(actorId) {
     try {
@@ -36074,7 +36091,14 @@ module.exports = {
       return false;
     }
     // The same reasoning for the account: paid, or no telling, hands nothing.
-    if (accountPaid(actorId) !== false) { return false; }
+    var account = accountPaid(actorId);
+    if (account.paid !== false) {
+      if (!purseRefusalSaid[actorId]) {
+        purseRefusalSaid[actorId] = true;
+        slog((actorId >>> 0).toString(16), 'was not handed a starting purse:', account.why);
+      }
+      return false;
+    }
     var goldId = GOLD;
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
