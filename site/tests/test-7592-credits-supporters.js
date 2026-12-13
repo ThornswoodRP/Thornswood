@@ -42,7 +42,7 @@ function yes(what, cond) {
 // The site's modules run from a copy in the temp folder: site/lib/config.js
 // makes and keeps a config.json beside the site it is loaded from, so a
 // require of the checkout's own lib wrote the checkout's site/config.json
-// while test-site-local.js and test-2551 were holding it unchanged (#8895).
+// while test-site-local.js and test-2551 were holding it unchanged.
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-7592-'));
 process.on('exit', () => { try { fs.rmSync(scratch, { recursive: true, force: true }); } catch (e) { } });
 siteFiles.copy(scratch);
