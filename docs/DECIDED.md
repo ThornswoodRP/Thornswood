@@ -767,6 +767,10 @@ issue where the card did.
   #7918 closes as replaced once #7919 merges.** (dec_1MElovJUmGM1sJ8vDhCrnw)
   30 Nov 2026,
   [#7927](https://github.com/ThornswoodRP/Thornswood/issues/7927#issuecomment-7295689739).
+- **The merge queue on main builds one group at a time, so each group gets
+  the runners; Patrick sets Maximum pull requests to build to 1 in its
+  ruleset himself.** (dec_OuNKwfe6h8V8OBpxALj7CA) 13 Dec 2026,
+  [#8920](https://github.com/ThornswoodRP/Thornswood/issues/8920#issuecomment-7679961385).
 
 ### Languages and code
 
