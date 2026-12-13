@@ -581,10 +581,8 @@ the fork's build of the commit again in the fork, then `engine.yml` for it,
 and a pull request with the records it hands back. `tests\test-3047-ci-engine-build.ps1` holds
 all of it, and `tests\test-3399-engine-records.ps1` the records' way back.
 
-On the VPS the fallback needs yarn, for the fork build's server packages:
-`.\scripts\vps\Remote.ps1 -File .\scripts\vps\Bootstrap-VPS.ps1 -Arguments '-IncludeEngineTools -SkipFirewall'`
-puts it there, with the C++ half of the Build Tools and CMake, which the box
-no longer uses (#3014). `tests\test-459-engine-workflow.ps1` holds the
+There is no fallback to the VPS: nothing on the box builds the engine, and
+Bootstrap-VPS.ps1 puts no C++ compiler, CMake or yarn there (#8517). `tests\test-459-engine-workflow.ps1` holds the
 workflow's shape and the build scripts' part in building the engine, and
 `tests\test-459-fork-build.ps1` which fork build is taken, what it is held
 to, and the records' `-BuiltBy`.
