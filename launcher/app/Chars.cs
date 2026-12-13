@@ -304,12 +304,13 @@ namespace Thornswood
         /// <summary>
         /// The id in Data\Platform\thornswood-choice.txt, or 0 when there is no
         /// file or nothing worth reading in it yet. The plugin writes one line,
-        /// "profileId unixMs", when the person picks at the menu; only the
-        /// first half matters here. A read that lands mid write answers 0 and
-        /// the next tick reads it whole.
+        /// "profileId unixMs", when the person picks at the menu. The voice
+        /// session checks the timestamp against its Skyrim process start.
+        /// A read that lands mid write can be completed on the next tick.
         /// </summary>
-        public static int ReadChoice()
+        public static int ReadChoice(out long pickedAt)
         {
+            pickedAt = 0;
             try
             {
                 if (!File.Exists(ChoiceFile)) return 0;
@@ -318,6 +319,7 @@ namespace Thornswood
                 string[] p = text.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                 int id;
                 if (p.Length == 0 || !int.TryParse(p[0], out id)) return 0;
+                if (p.Length == 2) long.TryParse(p[1], out pickedAt);
                 return id > 0 ? id : 0;
             }
             catch { return 0; }
@@ -694,11 +696,6 @@ namespace Thornswood
             BrowserBackend = WriteBrowserBackend();
             // The log level and the text window are Enforce's now (#963):
             // normal logging and no window, every Play, for everybody.
-
-            // Voice read the old id out of the settings file at startup and has
-            // been using it ever since. The write above just changed it, and
-            // Shell hands voice the chosen id again once the menu answers.
-            Voice.Reconfigure(point);
 
             // How many slots the menu draws: the site's answer with the list.
             int slots = Slots();
