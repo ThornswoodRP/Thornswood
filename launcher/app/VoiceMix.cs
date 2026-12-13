@@ -79,6 +79,9 @@ namespace Thornswood
         readonly float[] panL = new float[Quantum], panR = new float[Quantum];
         readonly List<Source> work = new List<Source>();
         int mixAt = Quantum;
+        volatile bool silent;
+        public bool Silent => silent;
+        public void Silence() { silent = true; }
 
         /// <summary>The HRTF data's build, for the session to say when it fails.</summary>
         public Task Hrtf { get { return hrtf; } }
@@ -206,6 +209,7 @@ namespace Thornswood
         /// <remarks>Called by one thread only, the speakers'.</remarks>
         public void Render(Span<float> stereo, int frames)
         {
+            if (silent) { stereo.Slice(0, frames * 2).Clear(); return; }
             for (int i = 0; i < frames; i++)
             {
                 if (mixAt == Quantum) { RenderQuantum(); mixAt = 0; }
@@ -214,6 +218,7 @@ namespace Thornswood
                 stereo[2 * i] = l > 1 ? 1 : l < -1 ? -1 : l;
                 stereo[2 * i + 1] = r > 1 ? 1 : r < -1 ? -1 : r;
             }
+            if (silent) stereo.Slice(0, frames * 2).Clear();
             Meter.Rendered(stereo.Slice(0, frames * 2));
         }
 
