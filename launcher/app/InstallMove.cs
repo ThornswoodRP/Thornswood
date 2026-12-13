@@ -98,7 +98,7 @@ namespace Thornswood
                 var steps = new InstallSteps(choice, say, delegate(double p) { }, delegate(string question) { return false; });
                 steps.Run();
                 if (steps.Bad > 0)
-                    throw new InstallStop(steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " at the end of putting Thornswood in " + to + " failed; the lines above say which.");
+                    throw new InstallStop(steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " at the end of putting Thornswood in " + to + " failed: " + string.Join(", ", steps.Missed) + ".");
                 File.WriteAllText(Path.Combine(to, "Profile", MovedFromName), from + "\r\n", new UTF8Encoding(false));
                 InstallPlace.Record(to);
             }
