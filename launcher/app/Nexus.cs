@@ -149,7 +149,10 @@ namespace Thornswood
                     k.Premium = r.ValueKind == JsonValueKind.Object && r.TryGetProperty("is_premium", out JsonElement p) && p.ValueKind == JsonValueKind.True;
                 }
             }
-            catch (Exception ex) { throw new ModlistStop("Nexus did not take that API key: " + Failure.Why("Nexus.UseKey", ex) + "."); }
+            // What Json and Http.Send throw: Nexus's refusal, no answer in
+            // time, a broken connection, an answer that is not JSON.
+            catch (Exception ex) when (ex is NexusRefused || ex is HttpRequestException || ex is TimeoutException || ex is OperationCanceledException || ex is IOException || ex is JsonException)
+            { throw new ModlistStop("Nexus did not take that API key: " + Failure.Why("Nexus.UseKey", ex) + "."); }
             Write(k);
             return new Account { Name = k.Name, Premium = k.Premium };
         }
