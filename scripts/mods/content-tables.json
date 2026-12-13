@@ -75,7 +75,7 @@
   { "tool": "scripts/dev/Build-CrimeTable.py", "data": "--data", "plugins": "--plugins",
     "reads": [], "writes": ["game/data/crime-factions.json", "game/plugins/thornswood-table-no-bounty-factions.js"] },
   { "tool": "scripts/dev/Build-NpcPopulation.py", "data": "--data", "plugins": null,
-    "reads": [], "writes": ["game/data/npc-population.json", "game/gamemode-tables/NPC_POPULATION_DATA.json"],
+    "reads": ["game/data/merchant-quests.json", "game/data/merchant-quest-activation.json"], "writes": ["game/data/npc-population.json", "game/gamemode-tables/NPC_POPULATION_DATA.json"],
     "writesOffChain": ["game/data/merchant-traders.json", "game/data/HUNTING-SPOTS.csv", "game/data/NPC-SPAWNS.csv",
                        "docs/NPC-POPULATION.md", "docs/systems/merchant-traders.md"] },
   { "tool": "scripts/dev/Build-ResourceLocations.py", "data": "--data", "plugins": null,

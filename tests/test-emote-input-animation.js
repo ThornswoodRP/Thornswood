@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,'../game/plugins/thornswood-emo
 const serverAddress=JSON.parse(fs.readFileSync(path.join(__dirname,'../scripts/vps/vps.json'),'utf8')).address;
 function fixture() {
   const handlers={},hooks=[],sent=[],labels=[],pins=[],nativeTasks=[];
-  let drawn=true,accepted=true,focused=false,delay=0,waiting=false,inUpdate=false,resetInterrupts=false,ack=true,time=Date.now();
+  let drawn=true,accepted=true,focused=false,busy=false,delay=0,waiting=false,inUpdate=false,resetInterrupts=false,ack=true,time=Date.now();
   class Clock extends Date { static now(){return time;} }
   function native(fn){if(!inUpdate)throw new Error('native outside update');return fn();}
   const actor={getFormID:()=>0x14,isWeaponDrawn:()=>drawn,sheatheWeapon:()=>{waiting=true;if(!delay)drawn=false;},getParentCell:()=>null};
@@ -16,8 +16,8 @@ function fixture() {
     throw new Error('absent');
   },appendFileSync(){},writeFileSync(){}};
   const T={ready:true,isTyping:()=>false,hasFocus:()=>false,claimFocus(){},js(text){labels.push(text);return true;}};
-  const sp={on(name,fn){(handlers[name]||(handlers[name]=[])).push(fn);},printConsole(){},
-    Game:{getPlayer:()=>native(()=>actor),getFormFromFile:(id)=>native(()=>id===0x19bad4?null:{id})},Utility:{isInMenuMode:()=>native(()=>false)},browser:{isFocused:()=>focused},
+  const sp={on(name,fn){(handlers[name]||(handlers[name]=[])).push(fn);},printConsole(){},storage:{},
+    Game:{getPlayer:()=>native(()=>actor),getFormFromFile:(id)=>native(()=>id===0x19bad4?null:{id})},Utility:{isInMenuMode:()=>native(()=>busy)},browser:{isFocused:()=>focused},
     TESModPlatform:{setWeaponDrawnMode:(pc,mode)=>pins.push(mode)},
     hooks:{sendAnimationEvent:{add:hook=>hooks.push(hook)}},
     Debug:{notification(){},sendAnimationEvent(pc,event){nativeTasks.push(()=>{
@@ -30,6 +30,8 @@ function fixture() {
   vm.createContext(ctx);pluginPass.load(ctx,source,{filename:'thornswood-emotes.js'});
   function emit(name,event){inUpdate=name==='update'||name==='buttonEvent';if(name==='update'&&waiting&&delay>0&&!--delay){drawn=false;waiting=false;}for(const fn of handlers[name]||[])fn(event);if(name==='update')while(nativeTasks.length)nativeTasks.shift()();inUpdate=false;}
   return {sent,pins,labels,emit,reject(){accepted=false;},
+    menu(open){busy=open;},
+    consume(anim){sp.storage.thornswoodConsumeAnimation={anim,expires:time+8000};},
     focus(){focused=true;},delaySheathe(){delay=5;},interruptSheatheOnReset(){resetInterrupts=true;delay=5;},noAcknowledgement(){ack=false;},elapse(ms){time+=ms;},
     labelsOnly:()=>labels.filter(s=>s.includes('t:"emote"')),
     // The eighth slot (Drink) chosen on the wheel: G opens it, the page sends __slot 8.
@@ -92,4 +94,19 @@ unacknowledged.pick8();
 for(let i=0;i<4;i++)unacknowledged.emit('update');
 unacknowledged.elapse(2100);unacknowledged.emit('update');
 assert.equal(unacknowledged.labelsOnly().length,0,'an unacknowledged gesture cannot produce a label');
+for (const anim of ['idleEatingStandingStart', 'IdleDrinkPotion', 'idleDrinkingStandingStart']) {
+  const consumption=fixture();
+  consumption.menu(true);
+  consumption.consume(anim);
+  consumption.emit('update');
+  assert.equal(consumption.sent.length,0,'consumption waits for the menu to close');
+  consumption.menu(false);
+  for(let i=0;i<10;i++)consumption.emit('update');
+  assert.equal(consumption.sent.filter(event=>event===anim).length,1,'a confirmed consumption plays exactly once');
+  assert.equal(consumption.labelsOnly().length,0,'consumption never sends an emote label');
+  consumption.elapse(3501);
+  consumption.emit('update');
+  const resets = consumption.sent.filter(event=>event==='IdleForceDefaultState').length;
+  assert.equal(resets,anim==='IdleDrinkPotion'?1:2,'only looping idles need a timed exit');
+}
 console.log('PASS keyboard-only emotes, repeat refusal, staged sheathing and accepted-animation labels');
