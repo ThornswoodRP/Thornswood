@@ -108,4 +108,4 @@ check('4. the three hand-written lines give every count and are pinned again', (
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
