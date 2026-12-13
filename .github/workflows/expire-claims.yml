@@ -9,7 +9,9 @@
 # doing. Patrick approved this on the board review page, 21 Oct.
 #
 # WHAT COUNTS AS ACTIVITY (#8929). Only the claimant's own work, where the
-# claimant is the account that put the claim label on. On the issue's
+# claimant is the account that put the claim label on, except that a worker
+# Bot's label put on by Bramble's App (it claims for the workers when it picks)
+# belongs to the workers account (#8941). On the issue's
 # timeline: the claim going on, a comment by that account, a commit naming it
 # by that account, and a pull request that account opened naming it (for an
 # open one, its own last change). Activity by anybody else leaves the clock
@@ -89,8 +91,15 @@ jobs:
             $labels = @($i.labels | Where-Object { $_.name -like 'claimed*' } | ForEach-Object { [string]$_.name })
             $last = $null; $what = ''
             $timeline = @(All "$api/issues/$n/timeline?per_page=100")
-            # Who claimed it: every account that put a claimed label on (#8929).
-            $claimants = @($timeline | Where-Object { [string]$_.event -eq 'labeled' -and [string]$_.label.name -like 'claimed*' -and (Has $_ 'actor') } | ForEach-Object { [string]$_.actor.login } | Sort-Object -Unique)
+            # Who claimed it (#8929): the account that put each claimed label on.
+            # A worker's label that Bramble's App put on (its pick step claims
+            # for every worker, #8941) is the workers account's claim: that is
+            # where the worker's comments, commits and pull requests come from,
+            # and Bramble's own activity is not the worker's work.
+            $claimants = @($timeline | Where-Object { [string]$_.event -eq 'labeled' -and [string]$_.label.name -like 'claimed*' -and (Has $_ 'actor') } | ForEach-Object {
+              $who = [string]$_.actor.login
+              if ($who -eq 'thornswood-bramble[bot]' -and [string]$_.label.name -match '^claimed:\s*(Rift|Sprocket|Echo|Magpie|Wisp)$') { 'thornswood-workers[bot]' } else { $who }
+            } | Sort-Object -Unique)
             foreach ($e in $timeline) {
               $at = $null; $why = ''
               $by = if (Has $e 'actor') { [string]$e.actor.login } else { '' }

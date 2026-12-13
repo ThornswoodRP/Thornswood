@@ -213,7 +213,9 @@ try {
                 @{ number = 19; created_at = (Ago 30); labels = @(@{ name = 'claimed: Sprocket' }) },
                 @{ number = 20; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
                 @{ number = 21; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
-                @{ number = 22; created_at = (Ago 30); labels = $claim })
+                @{ number = 22; created_at = (Ago 30); labels = $claim },
+                @{ number = 23; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) },
+                @{ number = 24; created_at = (Ago 30); labels = @(@{ name = 'claimed: Magpie' }) })
             'GET /issues/11/timeline?per_page=100&page=1' = @(
                 @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
                 @{ event = 'commented'; created_at = (Ago 5); actor = $claude })
@@ -250,6 +252,16 @@ try {
             'GET /issues/22/timeline?per_page=100&page=1' = @(
                 @{ event = 'labeled'; created_at = (Ago 9); actor = $claude; label = @{ name = 'claimed: Claude' } },
                 @{ event = 'commented'; created_at = (Ago 1); actor = $workers })
+            # Bramble picks for a worker: its App puts the worker's label on, and
+            # the worker's own work comes from the workers account (#8941).
+            'GET /issues/23/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $bramble; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'referenced'; created_at = (Ago 1); actor = $workers; commit_id = 'fed' })
+            # The same claim with only Bramble's own comment since: Bramble put
+            # the label on, but its comment is not the worker's work.
+            'GET /issues/24/timeline?per_page=100&page=1' = @(
+                @{ event = 'labeled'; created_at = (Ago 9); actor = $bramble; label = @{ name = 'claimed: Magpie' } },
+                @{ event = 'commented'; created_at = (Ago 1); actor = $bramble })
             '404' = @('DELETE /issues/17/labels/claimed%3AGitHub')
         }
         $r = Run-Flow $f $table @{ CLAIM_DAYS = '3' }
@@ -274,6 +286,9 @@ try {
         Yes '  #21, the claimant''s own commit yesterday: kept' (@($w | Where-Object { $_ -match '/issues/21/' }).Count -eq 0 -and $r.Out -match '#21: kept .*a commit naming it by thornswood-workers\[bot\]')
         Yes '  #22, a comment yesterday by somebody who did not claim it: the claim comes off' (
             @($w | Where-Object { $_ -like 'DELETE /issues/22/labels/claimed%3A%20Claude *' }).Count -eq 1)
+        Yes '  #23, claimed: Magpie put on by Bramble, a workers commit yesterday: kept (#8941)' (@($w | Where-Object { $_ -match '/issues/23/' }).Count -eq 0 -and $r.Out -match '#23: kept .*a commit naming it by thornswood-workers\[bot\]')
+        Yes '  #24, claimed: Magpie put on by Bramble, only Bramble''s comment since: the claim comes off' (
+            @($w | Where-Object { $_ -like 'DELETE /issues/24/labels/claimed%3A%20Magpie *' }).Count -eq 1)
         Yes '  #12 and #14 are kept by the claimant''s own comment and open pull request' ($r.Out -match '#12: kept .*a comment by EvilPatrick06' -and $r.Out -match '#14: kept .*open pull request #99 by EvilPatrick06')
         Yes '  every write uses the run''s own token' (@($w | Where-Object { $_ -notmatch 'Bearer run-token' }).Count -eq 0)
     }
