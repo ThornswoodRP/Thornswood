@@ -19,7 +19,11 @@
        push to main and every pull request reads all four, so code scanning
        can say what a pull request adds and main's ruleset can hold it on a
        new alert of high or above (#5638; Patrick, 6 Dec 2026, A on
-       q-5638-codeql-every-language).
+       q-5638-codeql-every-language). A pull request whose last push came
+       before a language was added is scanned without a push: a run by hand
+       with pr set reads its head, and the sweep walks every open pull
+       request that misses one, one at a time, by itself when the workflow
+       changes on main (#8279).
     B. The issue chooser's "A security hole" link opens SECURITY.md, never
        GitHub's advisory form, which a private repository cannot use (#3650).
     C. SECURITY.md gives the three routes security.txt and it share (the
@@ -73,7 +77,8 @@ function codeqlFaults(text) {
   if (/self-hosted|thornswood-vps/.test(t)) { bad.push('asks for a self-hosted runner'); }
   const runsOn = t.match(/^\s*runs-on:.*$/gm) || [];
   if (!runsOn.length || runsOn.some((l) => !/runs-on:\s*ubuntu-latest\s*$/.test(l))) { bad.push('runs on something other than ubuntu-latest'); }
-  if (!/\n    if: \$\{\{ github\.event\.repository\.private == false \}\}\n/.test(t)) { bad.push('is not gated on the repository being public'); }
+  const jobIfs = t.match(/^    if: .*$/gm) || [];
+  if (!jobIfs.length || jobIfs.some((l) => !/^    if: \$\{\{ [^|]*github\.event\.repository\.private == false[ }]/.test(l))) { bad.push('is not gated on the repository being public'); }
   if (!/security-events: write/.test(t)) { bad.push('cannot upload its results'); }
   if (/\$\{\{\s*secrets\./.test(t)) { bad.push('reads a secret'); }
   // Every run reads all four (#5638): one fixed matrix, nothing that picks.
@@ -83,12 +88,48 @@ function codeqlFaults(text) {
   if (!/^\s*queries: security-extended\s*$/m.test(t)) { bad.push('does not read with the security-extended suite'); }
   return bad;
 }
+// A pull request scanned before a language was added (#8279): a run by hand
+// with pr set reads that pull request's head and uploads to its ref at that
+// commit, saving no overlay database; the sweep walks the open pull requests
+// one at a time, handing the rest of its queue on, by itself on the push to
+// main that changes the workflow. tests\test-8279-codeql-sweep.ps1 runs the
+// sweep's script.
+function backfillFaults(text) {
+  const t = code(text);
+  const bad = [];
+  const on = (/\non:\n([\s\S]*?)\n(?=[a-z])/.exec(t) || [])[1] || '';
+  if (!/workflow_dispatch:\n\s+inputs:\n\s+pr:\n[\s\S]*?type: number/.test(on)) { bad.push('takes no pull request number by hand'); }
+  const head = "${{ inputs.pr && format('refs/pull/{0}/head', inputs.pr) || '' }}";
+  if (t.split('ref: ' + head).length - 1 !== 2) { bad.push('does not check out and upload to the pull request\'s head ref'); }
+  if (!/^\s*sha: \$\{\{ steps\.head\.outputs\.sha \}\}\s*$/m.test(t)) { bad.push('does not upload at the head it read'); }
+  if (t.split("CODEQL_OVERLAY_DATABASE_MODE: ${{ inputs.pr && 'none' || '' }}").length - 1 !== 2) { bad.push('saves an overlay database from a pull request run'); }
+  if (!/group: codeql-\$\{\{ \(inputs\.sweep \|\| inputs\.pr\) && 'sweep' \|\| github\.ref \}\}/.test(t)) { bad.push('does not keep the sweep and its scans in one concurrency group of their own'); }
+  const sweep = (/\n  sweep:\n([\s\S]*?)(?=\n  [a-z-]+:\n|$)/.exec(t) || [])[1] || '';
+  if (!sweep) { bad.push('has no sweep job'); }
+  else {
+    if (!/needs: analyze/.test(sweep) || !/needs\.analyze\.result == 'success'/.test(sweep)) { bad.push('sweeps before main\'s own scan'); }
+    if (!/contains\(toJSON\(github\.event\.commits\.\*\.modified\), '\.github\/workflows\/codeql\.yml'\)/.test(sweep)) { bad.push('does not sweep on the push that changes the workflow'); }
+    if (!/actions\/workflows\/codeql\.yml\/dispatches/.test(sweep) || !/inputs\[pr\]=/.test(sweep)) { bad.push('does not start a scan for the pull request'); }
+    if (!/ref=refs\/heads\/main/.test(sweep) || !/"refs\/pull\/\$n\/merge"/.test(sweep) || !/"refs\/pull\/\$n\/head"/.test(sweep)) { bad.push('does not hold each pull request\'s results to main\'s'); }
+    if (!/inputs\[queue\]=\$rest/.test(sweep) || !/inputs\.pr && inputs\.queue/.test(sweep)) { bad.push('does not hand the rest of the queue on, one pull request at a time'); }
+    if (/actions\/checkout@/.test(sweep)) { bad.push('checks code out in the sweep'); }
+  }
+  return bad;
+}
 const WF = '.github/workflows/codeql.yml';
 const cq = fs.existsSync(path.join(ROOT, WF)) ? read(WF) : '';
 yes('A  ' + WF + ' is there', !!cq);
 const cqBad = codeqlFaults(cq);
 yes('A  it reads ' + LANGS.join(', ') + ' from source with security-extended, on GitHub\'s runners, only while public' +
     (cqBad.length ? ' (' + cqBad.join('; ') + ')' : ''), !!cq && cqBad.length === 0);
+const bfBad = backfillFaults(cq);
+yes('A  a pull request whose last push came before a language was added gets that scan without a push (#8279)' +
+    (bfBad.length ? ' (' + bfBad.join('; ') + ')' : ''), !!cq && bfBad.length === 0);
+yes('A  and the reader fails a workflow with no sweep, or one that uploads to main\'s ref',
+    backfillFaults(cq.replace(/\n  sweep:\n[\s\S]*$/, '\n')).length >= 1 &&
+    backfillFaults(cq.split("format('refs/pull/{0}/head', inputs.pr)").join("''")).length >= 1);
+yes('A  and the gate reader fails a job that runs while private',
+    codeqlFaults(cq.replace('if: ${{ github.event.repository.private == false && !inputs.sweep }}', 'if: ${{ !inputs.sweep }}')).length >= 1);
 yes('A  and the reader fails a run that picks its languages',
     codeqlFaults(cq.replace(/language: \[actions, csharp, javascript-typescript, python\]/, 'language: ${{ fromJSON(needs.languages.outputs.list) }}')).length >= 1);
 // Main's ruleset holds a pull request with a new CodeQL alert of high or
