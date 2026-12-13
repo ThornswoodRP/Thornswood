@@ -87,8 +87,8 @@
     TAGGED, ALREADY, DELETED, GONE    0
     DRAFT-DELETED, DRAFT-GONE         0
     refused, or GitHub said no        1, with why; nothing changed
-    the run had not ended             2, after -WaitMinutes; the run still
-                                      does it, and -Run <its id> reads it
+    outcome not yet known             2; -Run <its id> reads the same run
+                                      without making another change
   In the workflow it writes its answer, or why it stopped, as an annotation
   titled Set-Ref, which is how the session reads the runner's answer.
   tests\test-3107-set-ref.ps1 runs both halves against a stand-in GitHub.
@@ -364,9 +364,15 @@ function Read-Answer([long]$id, [switch]$Started) {
             exit 2
         }
         'unread' {
+            if ($a.ContainsKey('Completed') -and $a.Completed) {
+                Say ($a.Text + '. The ref outcome is not known from this read.') 'Yellow'
+                Say ('  read this run: ' + $again + $id) 'DarkGray'
+                if ($a.Url) { Say ('  ' + $a.Url) 'DarkGray' }
+                exit 2
+            }
             if (-not $Started) { Die $a.Text }
-            Say ("GitHub started run $id with it, and the run makes the change. Its answer was not read here: " + $a.Text) 'Yellow'
-            Say ('  its answer: ' + $again + $id) 'DarkGray'
+            Say ("GitHub accepted the dispatch for run $id, but the ref outcome is unconfirmed. The run could not be read: " + $a.Text) 'Yellow'
+            Say ('  read this run: ' + $again + $id) 'DarkGray'
             exit 2
         }
         'stopped' { Die ('the runner stopped: ' + $a.Text + ' (' + $a.Url + ')') }
