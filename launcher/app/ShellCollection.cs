@@ -118,5 +118,81 @@ namespace Thornswood
             card.Child = g;
             return card;
         }
+
+        /// <summary>Vortex's own page on Nexus Mods, where Vortex is downloaded.</summary>
+        const string VortexPage = "https://www.nexusmods.com/site/mods/1";
+
+        /// <summary>
+        /// Says how to sign Vortex in to Nexus Mods before the collection
+        /// buttons hand Vortex anything (#8936), when what Vortex would do
+        /// next is stop at its own "Not logged in" box. On 13 Dec a tester met
+        /// that box ("You have to be logged in with Nexus Mods to install
+        /// collections.", with Continue as its only button) and nothing
+        /// before it had said a word.
+        ///
+        /// Vortex answers the two halves of a sign-in differently
+        /// (VortexProfileState.Nexus says where each is kept):
+        ///
+        ///   Signed out, with a Nexus link on its way (handsLink): Vortex asks
+        ///   to log in first and then goes on with the collection, so the
+        ///   status line says so and no box is needed.
+        ///   Signed out, with Vortex only brought forward (a revision already
+        ///   there, or Vortex open): pressing Update or Resume there is what
+        ///   meets "Not logged in", so the box says to log in first.
+        ///   A sign-in with no account: Vortex counts itself logged in, shows
+        ///   no Log in button, and still refuses every collection. Vortex up
+        ///   to 2.6.3 leaves itself like that each time it starts without
+        ///   reaching Nexus Mods; it reads the account again the next time it
+        ///   starts and can reach it.
+        ///
+        /// Vortex open: its state reads as it was when it opened, so the box
+        /// says that, since a sign-in made in Vortex since is not readable yet.
+        /// </summary>
+        static void VortexSignInBox(VortexProfileState.NexusSignIn signIn, bool open, string version, bool handsLink)
+        {
+            string text = VortexSignInWords(signIn, open, version, handsLink);
+            if (text.Length == 0) return;
+            LogOnly(text.Replace("\n\n", " "));
+            Ask.Tell(text, "Sign Vortex in to Nexus Mods", Ask.Icon.Warning);
+        }
+
+        /// <summary>The box's words, or "" when there is no box (VortexSignInBox).</summary>
+        internal static string VortexSignInWords(VortexProfileState.NexusSignIn signIn, bool open, string version, bool handsLink)
+        {
+            const string Refuses = "Without it, Vortex says \"You have to be logged in with Nexus Mods to install collections\" and stops.";
+            if (signIn == VortexProfileState.NexusSignIn.SignedOut && !handsLink)
+                return (open
+                        ? "When Vortex opened it was not signed in to Nexus Mods, and it installs, updates and goes on with a collection only for a signed-in account. "
+                        : "Vortex is not signed in to Nexus Mods, and it installs, updates and goes on with a collection only for a signed-in account. ") +
+                       Refuses + "\n\n" +
+                       (open ? "If it still is not signed in, press Log in at the top right of Vortex " : "Press Log in at the top right of Vortex ") +
+                       "and finish on the Nexus Mods page it opens in your browser. Then do the Thornswood collection in Vortex.";
+            if (signIn == VortexProfileState.NexusSignIn.NoAccount)
+            {
+                bool old = VortexProfileState.DropsAccountOffline(version);
+                return "Vortex holds your Nexus Mods sign-in but has lost the account it belongs to, which happens when Vortex starts and cannot reach Nexus Mods" +
+                       (old ? ". Vortex " + version + " does that every time; Vortex 2.7 and later keep the account" : "") + ". " +
+                       "It then shows no account and no Log in button. " + Refuses + "\n\n" +
+                       (old ? "Update Vortex to 2.7 or later from its page on Nexus Mods, " + VortexPage + ". " : "") +
+                       "Vortex reads the account again when it starts and can reach Nexus Mods, so check that https://www.nexusmods.com opens in your browser, then " +
+                       (open ? "close Vortex and press this button again." : "press OK and Vortex opens.");
+            }
+            return "";
+        }
+
+        /// <summary>
+        /// A sentence for the status line when Vortex is signed in but is a
+        /// version that loses the account each time it starts without
+        /// reaching Nexus Mods (VortexProfileState.DropsAccountOffline), so
+        /// the next start like that does not end at "Not logged in" with no
+        /// warning. "" otherwise, and for every other answer, which
+        /// VortexSignInBox has said already.
+        /// </summary>
+        internal static string OldVortexLine(VortexProfileState.NexusSignIn signIn, string version)
+        {
+            if (signIn != VortexProfileState.NexusSignIn.SignedIn || !VortexProfileState.DropsAccountOffline(version)) return "";
+            return " Vortex " + version + " forgets your Nexus Mods account whenever it starts without reaching Nexus Mods and then refuses collections; " +
+                   "Vortex 2.7 and later do not, so update it from " + VortexPage + ".";
+        }
     }
 }

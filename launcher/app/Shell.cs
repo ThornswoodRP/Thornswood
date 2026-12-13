@@ -4919,13 +4919,20 @@ namespace Thornswood
             if (OwnGame.FromMods) { InstallModlist(); return; }
             int mine = Checks.CollectionRevision(cfg);
             string command = Checks.NxmCommand();
+            // Vortex's Nexus sign-in, before anything is handed to it (#8936):
+            // VortexSignInBox says why and what each answer gets.
+            bool vortexOpen; string vortexVersion;
+            var signIn = Checks.VortexNexusSignIn(out vortexOpen, out vortexVersion);
+            LogOnly("Vortex's Nexus sign-in: " + signIn + (vortexOpen ? " (as Vortex had it when it opened)" : "") +
+                    (vortexVersion.Length > 0 ? ", Vortex " + vortexVersion : "") + ".");
             try
             {
                 if (mine > 0 || Checks.CollectionStateLocked)
                 {
-                    Log(Checks.CollectionStateLocked
+                    VortexSignInBox(signIn, vortexOpen, vortexVersion, false);
+                    Log((Checks.CollectionStateLocked
                         ? "Vortex is open, so finish the Thornswood collection there. The launcher reads it again by itself once Vortex closes."
-                        : UpdateInVortexLine(mine));
+                        : UpdateInVortexLine(mine)) + OldVortexLine(signIn, vortexVersion));
                     string exe = Checks.VortexExe(command);
                     if (exe.Length > 0) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
                     else LogOnly("Vortex does not answer Nexus links on this machine, so the launcher does not know where it is; open it yourself.");
@@ -4936,7 +4943,12 @@ namespace Thornswood
                 bool vortex = nxm.Length > 0 && Checks.NxmStartsVortex(command);
                 if (vortex)
                 {
-                    Log("Opening revision " + Updater.ServerCollectionRevision + " of the collection in Vortex. Install it there; the launcher scans and fixes by itself when Vortex is done.");
+                    VortexSignInBox(signIn, vortexOpen, vortexVersion, true);
+                    Log("Opening revision " + Updater.ServerCollectionRevision + " of the collection in Vortex. " +
+                        (signIn == VortexProfileState.NexusSignIn.SignedOut
+                            ? "Vortex is not signed in to Nexus Mods, so it asks you to log in first: press Log in, finish on the Nexus Mods page it opens in your browser, and it goes on with the collection; "
+                            : "Install it there; ") +
+                        "the launcher scans and fixes by itself when Vortex is done." + OldVortexLine(signIn, vortexVersion));
                     Process.Start(new ProcessStartInfo(nxm) { UseShellExecute = true });
                     return;
                 }

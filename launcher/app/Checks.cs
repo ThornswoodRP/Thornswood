@@ -418,6 +418,23 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Whether Vortex is signed in to Nexus Mods, read from its state.v2
+        /// (VortexProfileState.Nexus, #8936): Unknown when there is no state
+        /// to read or it did not read. open and version as there.
+        /// </summary>
+        public static VortexProfileState.NexusSignIn VortexNexusSignIn(out bool open, out string version)
+        {
+            open = false; version = "";
+            try { return VortexProfileState.Nexus(VortexStateDir(), out open, out version); }
+            catch (Exception ex)
+            {
+                Swallow.Note("Checks.VortexNexusSignIn, Vortex's state.v2", ex);
+                open = false; version = "";
+                return VortexProfileState.NexusSignIn.Unknown;
+            }
+        }
+
+        /// <summary>
         /// The command Windows runs for an nxm link, from the classes the
         /// signed-in account sees (HKEY_CLASSES_ROOT, which is the account's
         /// own over the machine's). Empty when nothing handles them.
