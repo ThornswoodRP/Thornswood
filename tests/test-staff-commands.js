@@ -284,22 +284,29 @@ if (COMMANDS && STAFF) {
   const gotoNon = to(run(w, NOBODY, '/goto Bjorn'), NOBODY);
   yes('/goto from somebody not staff is left to the place teleport, not refused as staff',
       gotoNon.every(function (t) { return t !== REFUSED; }));
+  // The place teleport is a tester tool, so its refusal is one row for the
+  // staff channel (#4267).
+  const gotoRows = w.records.map(function (r) { return JSON.parse(r.text); });
+  yes('and the place teleport writes its own refusal for the staff channel, naming /goto',
+      gotoRows.length === 1 && gotoRows[0].did === 'refusedtool' && gotoRows[0].tool === '/goto');
 
   console.log('\nstaff, proven, with a join pass:');
+  const warnFrom = w.records.length;
   let got = run(w, STAFFER, '/warn Bjorn spamming the market');
   yes('/warn tells the moderator in their chat', to(got, STAFFER)[0] === 'Warned Bjorn Iron-Hand.');
   yes('and tells Bjorn what for, in his', /^A warning from staff: spamming the market\./.test(to(got, BJORN)[0] || ''));
-  const rec = w.records.map(function (r) { return JSON.parse(r.text); });
+  const warned = w.records.slice(warnFrom);
+  const rec = warned.map(function (r) { return JSON.parse(r.text); });
   // In for-bot beside private, which the bot reads by a rule on the folder (#2321).
-  yes('one line in moderation.log, in for-bot beside privDir, the folder made first', w.records.length === 1 &&
-      w.records[0].path === path.join('for-bot', 'moderation.log') && (w.dirs || []).indexOf('for-bot') >= 0);
+  yes('one line in moderation.log, in for-bot beside privDir, the folder made first', warned.length === 1 &&
+      warned[0].path === path.join('for-bot', 'moderation.log') && (w.dirs || []).indexOf('for-bot') >= 0);
   yes('which says who did what to whom and why', rec[0] && rec[0].did === 'warn' && rec[0].by === STAFFER &&
       rec[0].who === BJORN && rec[0].whoName === 'Bjorn Iron-Hand' && rec[0].why === 'spamming the market' &&
       rec[0].server === 'main');
   yes('and one line in thornswood.log', w.logged.some(function (l) {
     return l === 'staff: Aela (profile 1001) warn Bjorn Iron-Hand (profile 2002): spamming the market'; }));
   got = run(w, STAFFER, '/warn Bjorn');
-  yes('/warn with no reason asks for one', /Warn them about what/.test(to(got, STAFFER)[0] || '') && w.records.length === 1);
+  yes('/warn with no reason asks for one', /Warn them about what/.test(to(got, STAFFER)[0] || '') && w.records.length === warnFrom + 1);
 
   got = run(w, STAFFER, '/freeze Bjorn');
   yes('/freeze answers the moderator', /^Froze Bjorn Iron-Hand\./.test(to(got, STAFFER)[0] || ''));
@@ -430,8 +437,11 @@ if (COMMANDS && STAFF) {
 
   const dids = w.records.map(function (r) { return JSON.parse(r.text).did; }).join(',');
   yes('every action wrote one line for the staff channel: ' + dids,
-      // Three more spawns are the keep checks (#2623).
-      dids === 'warn,freeze,unfreeze,bring,goto,silence,unsilence,kick,give,spawn,spawn,spawn,spawn,spawn,tp,tp');
+      // Three more spawns are the keep checks (#2623). Each tester tool
+      // refused to somebody not staff writes refusedtool (#4267): the place
+      // /goto, /give to somebody else and /tp of somebody else.
+      dids === 'refusedtool,warn,freeze,unfreeze,bring,goto,silence,unsilence,kick,give,refusedtool,' +
+        'spawn,spawn,spawn,spawn,spawn,tp,tp,refusedtool');
 
   /*
     /despawn (#2623): the spawned creature nearest the staff member goes for
