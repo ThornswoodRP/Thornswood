@@ -148,10 +148,19 @@
   function keep(msg) {
     if (boarded) return;
     if (msg.t === 'pos') {
+      /*
+        The view is keyed by profile id (viewsOf in voice/voice-server.js),
+        so each key is read as that number, and a key that is not one names
+        nobody and is left out. A name from the message is never written
+        onto the table, so one like __proto__ cannot change what the table
+        is (#6006).
+      */
       heldView = {};
       var whole = msg.who || {};
       for (var w in whole) {
-        if (Object.prototype.hasOwnProperty.call(whole, w)) { heldView[w] = whole[w]; }
+        if (!Object.prototype.hasOwnProperty.call(whole, w)) { continue; }
+        var wid = Number(w);
+        if (wid) { heldView[wid] = whole[w]; }
       }
       heldViewAt = msg.at;
       return;
@@ -161,17 +170,18 @@
       // it, so there is always one here to apply this to.
       if (!heldView) return;
       // A row already held comes with only the fields that changed, so it
-      // is merged into a copy of the one held (#5358).
+      // is merged into a copy of the one held (#5358). Keyed by profile id
+      // as above; the copy has no prototype, so a field the message names
+      // __proto__ is only a field on it (#6006).
       var rows = msg.who || {};
       for (var r in rows) {
         if (!Object.prototype.hasOwnProperty.call(rows, r)) { continue; }
-        var was = heldView[r], row = {}, f;
-        if (was) { for (f in was) { if (Object.prototype.hasOwnProperty.call(was, f)) { row[f] = was[f]; } } }
-        for (f in rows[r]) { if (Object.prototype.hasOwnProperty.call(rows[r], f)) { row[f] = rows[r][f]; } }
-        heldView[r] = row;
+        var rid = Number(r);
+        if (!rid) { continue; }
+        heldView[rid] = Object.assign(Object.create(null), heldView[rid], rows[r]);
       }
       var gone = msg.gone || [];
-      for (var g = 0; g < gone.length; g++) { delete heldView[gone[g]]; }
+      for (var g = 0; g < gone.length; g++) { delete heldView[Number(gone[g])]; }
       heldViewAt = msg.at;
       return;
     }
@@ -665,6 +675,10 @@
       try { sendFrame(ws, chatFrame(item)); return true; }
       catch (e) { }
     }
+    if (press && text.indexOf('/request-answer-v1 ') === 0) {
+      if (notice) note('The request could not be sent. Check your connection and try again.', C_WARN);
+      return false;
+    }
     // Held rather than dropped, and capped so a long outage does not grow
     // without limit.
     queue.push(item);
@@ -677,6 +691,8 @@
   }
 
   window.thornswoodNet = {
+    // A request answer is for a currently visible prompt. If the socket is
+    // down, ask for a fresh press rather than queueing one behind the prompt.
     /* A key or a panel button. See TWO ANSWERS above send. */
     say: function (text, how) {
       return send(text, true, !(how && how.quiet === true));

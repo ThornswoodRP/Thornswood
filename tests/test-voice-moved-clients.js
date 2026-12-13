@@ -57,6 +57,16 @@ function exercise(apply, name) {
   apply(table, { t: 'moved', at: 2, who: { 3: { pos: [220, 0, 0] } }, gone: [] });
   yes(name + ': a row with only a new position is merged: the walker is at 220 and keeps their facing, cell and name',
       table[3].pos[0] === 220 && table[3].angleZ === 5 && table[3].cell === 'c' && table[3].name === 'walker');
+  // #6006: the service's row ids and field names are never written as
+  // property names. Parsed from text, as the socket hands them over, so
+  // __proto__ arrives as an ordinary key.
+  apply(table, JSON.parse('{"t":"moved","at":3,"who":{"__proto__":{"pos":[1,1,1],"bad":1},' +
+                          '"3":{"__proto__":{"bad":2},"pos":[230,0,0]}},"gone":["__proto__"]}'));
+  yes(name + ': a row id named __proto__ leaves the table as it was',
+      Object.getPrototypeOf(table) === Object.prototype && table.bad === undefined && table.pos === undefined &&
+      !Object.prototype.hasOwnProperty.call(table, '__proto__') && ({}).bad === undefined);
+  yes(name + ': a field named __proto__ is only a field on the row, and the rest is merged',
+      table[3].bad === undefined && table[3].pos[0] === 230 && table[3].name === 'walker');
 }
 
 // Since #1409 each moved branch also reads the silence marks off the rows that
