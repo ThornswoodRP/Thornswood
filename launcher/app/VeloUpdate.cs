@@ -300,8 +300,15 @@ namespace Thornswood
         /// </summary>
         const int DeployStatusReads = 6;
 
-        /// <summary>How long one read of an environment's Deployments serves every reader: the update check, main's number and the News tab.</summary>
+        /// <summary>How long one read of an environment's Deployments serves every reader: the update check, main's number and the News tab.
+        /// The start check's build polls every few seconds and must see the
+        /// poll read the Deployments again, so there a read serves one second,
+        /// the same gap LauncherCheckDue keeps between its asks.</summary>
+#if THORNSWOOD_SMOKE
+        static readonly TimeSpan DeployedFresh = TimeSpan.FromSeconds(1);
+#else
         static readonly TimeSpan DeployedFresh = TimeSpan.FromMinutes(1);
+#endif
 
         static readonly object deployLock = new object();
         // Deployments GitHub said succeeded: a status that is success stays
