@@ -14,7 +14,8 @@
   launcher's build runs (Add-LauncherType, tests\Launcher-Csc.ps1), and runs
   it here:
     1. A name that cannot be looked up (.invalid never resolves, RFC 6761)
-       comes back as a failed lookup, with Windows' reason, "name not found"
+       comes back as a failed lookup, with why in the launcher's words (never
+       Windows' own sentence, #4633), "name not found"
        for the Play page, and words that say the server was never asked and
        what to do. No port is tried.
     2. localhost with one port listening and one closed: the listening port
@@ -59,7 +60,7 @@ $Where = $reach.GetNestedType('Where')
 $r = $reach::Look('thornswood-8908.invalid', [int[]]@(3000, 7788), 1000)
 Yes 'a name that cannot be looked up gives no address' ($null -eq $r.Address)
 Yes '  and is a failed lookup, not a server that did not answer' ($r.At(3000) -eq $Where::NoName)
-Yes '  with the reason Windows gave' ($r.LookupWhy.Length -gt 0)
+Yes '  with why, in the launcher''s words for Windows'' error code' ($r.LookupWhy -eq 'the name was not found')
 Yes '  and no port tried' (($r.Tcp | Where-Object { $_ -ge 0 }).Count -eq 0 -and $r.Ping -eq -1)
 Yes '  the Play page says the name was not found' ($reach::Short($r, 3000) -eq 'name not found')
 $line = $reach::Line($r, 3000)

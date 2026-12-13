@@ -37,7 +37,7 @@ namespace Thornswood
         {
             public string Host = "";
             public IPAddress Address;       // null when the lookup failed
-            public string LookupWhy = "";   // what Windows said when it failed
+            public string LookupWhy = "";   // why the lookup failed, from Windows' error code
             public long Ping = -1;          // round trip in ms, or -1
             public int[] Ports = new int[0];
             public long[] Tcp = new long[0]; // connect ms for each port, or -1
@@ -72,8 +72,13 @@ namespace Thornswood
 
             IPAddress[] all = null;
             try { all = Dns.GetHostAddresses(r.Host); }
-            catch (SocketException ex) { r.LookupWhy = Said(ex); return r; }
-            catch (ArgumentException ex) { r.LookupWhy = ex.Message.Trim().TrimEnd('.'); return r; }
+            // Windows' error code, in the launcher's words: its own sentence is
+            // never what a person reads (Failure.cs, #4633). A failed lookup
+            // is an outcome this expects every half minute while it lasts, and
+            // the caller writes the line once per change, so nothing is noted
+            // here.
+            catch (SocketException ex) { r.LookupWhy = Said(ex.SocketErrorCode); return r; }
+            catch (ArgumentException) { /* a name Windows will not take is a failed lookup, said in LookupWhy */ r.LookupWhy = "the name is not one Windows can look up"; return r; }
             r.Address = Pick(all);
             if (r.Address == null) { r.LookupWhy = "the name has no address"; return r; }
 
@@ -108,16 +113,18 @@ namespace Thornswood
             return all.Length > 0 ? all[0] : null;
         }
 
-        static string Said(SocketException ex)
+        static string Said(SocketError code)
         {
-            string words = (ex.Message ?? "").Trim().TrimEnd('.');
-            switch (ex.SocketErrorCode)
+            switch (code)
             {
-                case SocketError.HostNotFound: return (words.Length > 0 ? words : "No such host is known") + ", the name was not found";
-                case SocketError.TryAgain: return (words.Length > 0 ? words : "No answer") + ", the name server did not answer";
-                case SocketError.NoData: return (words.Length > 0 ? words : "No data") + ", the name has no address";
+                case SocketError.HostNotFound: return "the name was not found";
+                case SocketError.TryAgain: return "the name server did not answer";
+                case SocketError.NoData: return "the name has no address";
+                case SocketError.NoRecovery: return "the name server refused the lookup";
+                case SocketError.NetworkDown:
+                case SocketError.NetworkUnreachable: return "this PC is not on a network";
             }
-            return words.Length > 0 ? words + " (" + ex.SocketErrorCode + ")" : ex.SocketErrorCode.ToString();
+            return "Windows stopped the lookup (" + code + ")";
         }
 
         /// <summary>Connect time to one port of the address, or -1 when it does not take the connection.</summary>
