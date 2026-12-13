@@ -54,6 +54,8 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-where-' + [Guid]::NewG
 # anywhere" below means nothing recorded either. tests\test-2019-ship-roots.ps1
 # holds the record.
 $oldLocalAppData = $env:LOCALAPPDATA
+$oldInstall = $env:THORNSWOOD_INSTALL
+$env:THORNSWOOD_INSTALL = $null
 $env:LOCALAPPDATA = Join-Path $work 'localappdata'
 try {
     $repo = Join-Path $work 'Thornswood-Repo'
@@ -71,6 +73,31 @@ try {
     function Same([string]$a, [string]$b) { return [IO.Path]::GetFullPath($a).TrimEnd('\', '/') -eq [IO.Path]::GetFullPath($b).TrimEnd('\', '/') }
     $newEngine = Join-Path $repo 'engine\skymp'
     $newOut = Join-Path $repo 'out'
+
+    # InstallPlace writes a UTF-8 line beside Velopack's current folder.
+    $machine = Ask 'MachineData'
+    $null = New-Item -ItemType Directory -Force -Path $machine
+    $record = Join-Path $machine 'install-root.txt'
+    $installed = Join-Path $work 'Games on another drive'
+    $null = New-Item -ItemType Directory -Force -Path $installed
+    [IO.File]::WriteAllText($record, "$installed`r`n")
+    Yes 'Install reads the recorded nondefault root without a Launcher folder' ((Ask 'Install') -ceq $installed)
+    $why = ''
+    try { $null = Ask 'ShipRootDev' } catch { $why = $_.Exception.Message }
+    Yes 'an unrecorded dev release does not default to the play install' ($why -like 'No dev release folder is recorded*')
+    $devRelease = Join-Path $work 'Dev release source'
+    @{ dev = $devRelease } | ConvertTo-Json | Set-Content -LiteralPath (Ask 'ShipRoots')
+    Yes 'dev release source stays separate from the play install' ((Ask 'ShipRootDev') -ceq $devRelease -and (Ask 'Install') -ceq $installed)
+    Remove-Item -LiteralPath (Ask 'ShipRoots')
+    $env:THORNSWOOD_INSTALL = Join-Path $work 'Runner install'
+    Yes 'the runner override wins even when this account has an install record' ((Ask 'Install') -ceq $env:THORNSWOOD_INSTALL)
+    $env:THORNSWOOD_INSTALL = $null
+    foreach ($bad in '', 'relative/root') {
+        [IO.File]::WriteAllText($record, $bad)
+        Yes 'an empty or relative record is not treated as an install' ((Ask 'Install') -ceq 'C:\Thornswood')
+    }
+    Remove-Item -LiteralPath $record
+    Yes 'with no record the default stays C:\Thornswood' ((Ask 'Install') -ceq 'C:\Thornswood')
 
     # 1. A fresh clone: nothing fetched, nothing built.
     Yes 'Repo is the folder above scripts\release' (Same (Ask 'Repo') $repo)
@@ -106,7 +133,7 @@ try {
     $strictSaid = @{}
     & {
         Set-StrictMode -Version Latest
-        foreach ($p in 'MachineData', 'ClientDist', 'ServerDist', 'ServerSettings', 'ChangeForms', 'Dist', 'Payload', 'ServerZip', 'Backups', 'Releases', 'ReleasesDev', 'ShipRoot', 'ShipRootDev', 'ShipRoots', 'Engine', 'EngineBuild', 'EngineBuilds', 'Out', 'bot') {
+        foreach ($p in 'MachineData', 'ClientDist', 'ServerDist', 'ServerSettings', 'ChangeForms', 'Dist', 'Payload', 'ServerZip', 'Backups', 'Releases', 'ReleasesDev', 'ShipRoot', 'ShipRoots', 'Engine', 'EngineBuild', 'EngineBuilds', 'Out', 'bot') {
             try { $strictSaid[$p] = [string](& $w $p) } catch { $strictSaid[$p] = 'THREW ' + $_.Exception.Message }
         }
     }
@@ -185,7 +212,7 @@ try {
     # ---- the scripts --------------------------------------------------------
     # A string naming C:\Thornswood-Dev: scripts\oneoff is parked history.
     $named = @()
-    $keys = @('Repo', 'MachineData', 'Engine', 'ServerDist', 'ClientDist', 'ServerSettings', 'ChangeForms', 'Out', 'Dist', 'Package', 'Payload', 'ServerZip', 'Local', 'Backups', 'Releases', 'ReleasesDev', 'Install', 'InstallDev', 'ShipRoot', 'ShipRootDev', 'ShipRoots', 'ShipRootNamed', 'ShipRootNamedDev', 'EngineBuild', 'EngineBuilds', 'EngineArtifact')
+    $keys = @('Repo', 'MachineData', 'Engine', 'ServerDist', 'ClientDist', 'ServerSettings', 'ChangeForms', 'Out', 'Dist', 'Package', 'Payload', 'ServerZip', 'Local', 'Backups', 'Releases', 'ReleasesDev', 'Install', 'ShipRoot', 'ShipRootDev', 'ShipRoots', 'ShipRootNamed', 'ShipRootNamedDev', 'EngineBuild', 'EngineBuilds', 'EngineArtifact')
     $badKeys = @()
     $callers = 0
     $scriptsDir = Join-Path $realRepo 'scripts'
@@ -219,6 +246,7 @@ try {
     Yes ('and only for places it knows' + $(if ($badKeys.Count) { ': ' + ($badKeys -join ', ') } else { '' })) ($badKeys.Count -eq 0)
 }
 finally {
+    $env:THORNSWOOD_INSTALL = $oldInstall
     $env:LOCALAPPDATA = $oldLocalAppData
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
