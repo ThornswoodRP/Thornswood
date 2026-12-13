@@ -4858,6 +4858,24 @@ function setHallDoorWalk(actorId, walking) {
   return true;
 }
 
+/*
+  A HOLD DOOR SENDS YOU TO ITS HOLD (#8978, #8979).
+
+  The first doors (#8016) took the walk away and pushed the panel open on
+  Review with the door's hold in it, so the move waited on a Confirm. The
+  13 Dec Main playtest read that as the hold menu coming back after Choose at
+  a door, at every door pressed, and as "went to the Choose Whiterun door and
+  it put me back in the menu": the tester was by the Whiterun door at 12:41:21
+  PM and the panel they were put back in sent Dawnstar six seconds later.
+
+  So the press keeps the walk and only redraws: the view carries the door's
+  hold and a new choice number while walking stays true, so the client's
+  script does not open the panel, and the page sends what Review would have
+  sent, the marked picks and then that hold (applyHallDoorView in
+  thornswood-skills.js). arriveAt is still the one way out of the hall, by
+  the same pick a Confirm sends, so the checks on it are the same. K or
+  Escape still returns to the panel, which is what the walk's line says.
+*/
 function activateHallDoor(refrId, actorId, baseDesc) {
   const door = hallDoorForms().doors.get(refrId);
   if (!door) return false;
@@ -4868,10 +4886,10 @@ function activateHallDoor(refrId, actorId, baseDesc) {
     const b = mp.get(refrId, 'pos');
     if (Array.isArray(a) && Array.isArray(b) && Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= 240) {
       const state = chargenOf(actorId);
-      delete state.doorWalkSession;
       state.doorTown = door.town;
       state.doorChoice = (state.doorChoice || 0) + 1;
       setChargen(actorId, state);
+      // A redraw while walking: the page is handed the choice, not opened.
       openCreation(actorId);
     }
   }
