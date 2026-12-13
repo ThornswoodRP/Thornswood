@@ -147,7 +147,7 @@ function RunBox([string]$body) {
 
 try {
     Put (Join-Path $Root 'server-settings.json') '{}'
-    Put (Join-Path $Root 'world\changeForms\ff000a01.json') '{"formDesc":"a01","profileId":5001}'
+    Put (Join-Path $Root 'world\changeForms\a01.json') '{"formDesc":"a01","profileId":5001}'
     # A character's change form is named by its slot number (0.json); the new release list names it (#2668).
     Put (Join-Path $Root 'world\changeForms\0.json') '{"formDesc":"a01","profileId":5001}'
     Put (Join-Path $Root 'private\characters.json') '{"who":{"5001":{"name":"A"},"6001":{"name":"B"},"7001":{"name":"C"}}}'
@@ -217,7 +217,7 @@ const d={version:2,entries};d.sha256=c.createHash('sha256').update(JSON.stringif
     $out = RunBox (Fill $move $stamp)
     Yes 'the move says nothing failed, and moves the 16 there and the merchant ledger' (@($out | Where-Object { $_ -like 'FAILED*' }).Count -eq 0 -and @($out | Where-Object { $_ -like 'moved*' }).Count -eq 17)
     $P = Join-Path $Root 'private'
-    Yes 'the world goes aside as world-before-<date>' ((Test-Path (Join-Path $Root "world-before-$stamp\changeForms\ff000a01.json")) -and -not (Test-Path (Join-Path $Root 'world')))
+    Yes 'the world goes aside as world-before-<date>' ((Test-Path (Join-Path $Root "world-before-$stamp\changeForms\a01.json")) -and -not (Test-Path (Join-Path $Root 'world')))
     $ok = $true
     foreach ($f in 'characters', 'property', 'farm-claims', 'law', 'beds', 'embassy', 'books', 'last-left', 'take-limit', 'trade-cargo', 'market-stalls', 'trade-carts', 'dungeon-rewards-ledger') {
         if (-not (Test-Path (Join-Path $P "$f-before-$stamp.json")) -or (Test-Path (Join-Path $P "$f.json"))) { $ok = $false; Write-Host "      not moved: $f.json" }
