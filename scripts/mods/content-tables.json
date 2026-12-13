@@ -69,7 +69,7 @@
     "uses": ["game/gamemode/custom-quests.ts"],
     "writes": ["game/data/last-plugin.recipe", "game/data/last-plugin.json", "game/gamemode-tables/HELD_BY_SERVER.json", "game/gamemode-tables/RECIPES_MOVED_IN_GAME.json"] },
   { "tool": "scripts/dev/Build-DoorTable.py", "data": "--data", "plugins": "--plugins",
-    "reads": ["game/data/last-plugin.json"], "writes": ["game/data/doors.json", "game/gamemode-tables/BUILDING_BY_DOOR.json", "game/gamemode-tables/BUILDING_NAME.json", "game/gamemode-tables/WAY_OUT.json"] },
+    "reads": ["game/data/last-plugin.json"], "writes": ["game/data/doors.json", "game/gamemode-tables/BUILDING_BY_DOOR.json", "game/gamemode-tables/BUILDING_NAME.json", "game/gamemode-tables/WAY_OUT.json", "game/gamemode-tables/BUILDING_CODE.json"] },
   { "tool": "scripts/dev/Build-JailTable.py", "data": "--data", "plugins": "--plugins",
     "reads": ["game/data/data.json"], "writes": ["game/data/jails.json", "game/gamemode-tables/JAIL_DOOR.json", "game/gamemode-tables/JAIL_NAME.json", "game/gamemode-tables/JAIL_SHUT.json", "game/gamemode-tables/JAIL_BUILDING.json", "game/gamemode-tables/JAIL_KEY.json", "game/gamemode-tables/JAIL_ROAD.json"] },
   { "tool": "scripts/dev/Build-CrimeTable.py", "data": "--data", "plugins": "--plugins",
