@@ -452,6 +452,16 @@
         "Day": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
       }
     },
+    "Read-PostFiles": {
+      "script": "scripts/vps/Read-PostFiles.ps1",
+      "timeoutMinutes": 5,
+      "onlyReads": true,
+      "fixed": [],
+      "out": "-Out",
+      "params": {
+        "Issue": "^[0-9]{1,6}$"
+      }
+    },
     "Read-CheckInFails": {
       "script": "scripts/vps/Read-CheckInFails.ps1",
       "timeoutMinutes": 10,
