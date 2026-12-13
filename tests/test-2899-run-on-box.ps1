@@ -304,6 +304,9 @@ Yes '2b one limited run at a time holds the task: the lock is taken before a lef
     $farLim.Contains('catch [Threading.AbandonedMutexException] { $limitedHeld = $true }') -and
     $farLim.IndexOf('$limitedLock.ReleaseMutex()') -gt $farLim.IndexOf('try { Unregister-ScheduledTask -TaskName $limitedTask') -and
     $farLim.IndexOf('$limitedLock.ReleaseMutex()') -lt $farLim.IndexOf("if (`$limitedWhy)"))
+Yes '2b the run reads its task through Schedule.Service, whose last run time is the run''s on Server 2022 too (#8058)' (
+    $farLim.Contains('$svc = New-Object -ComObject Schedule.Service') -and $farLim.Contains('$t = $svc.GetFolder(''\'').GetTask($limitedTask)') -and
+    $farLim.Contains('$ran = $t.LastRunTime -ge $started.AddSeconds(-5)') -and -not $farLim.Contains('Get-ScheduledTaskInfo -'))
 Yes '2b what the wrapper said and its zip are read only as files of their own, and a run with no EXIT stops' (
     $farLim.Contains("foreach (`$n in 'said.txt', 'back.zip')") -and $farLim.Contains('$it.LinkType') -and $farLim.Contains('without saying how the tool ended'))
 Yes '2b the archives get a read rule for the task''s SID on the store''s own files' ($farLim.Contains('Get-ChildItem -LiteralPath $store -File -Recurse') -and $farLim.Contains('($fsr::ReadAndExecute -bor $fsr::Synchronize)'))
@@ -399,6 +402,7 @@ if ($OnWindows) {
 
 # ---- 3. run as on the box, under PowerShell 7 ------------------------------
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
 
 # A keeper as the box runs one: PowerShell 7, the script on the
 # command line, its standard input and output pipes, an end event of its own.
@@ -717,7 +721,7 @@ sys.exit(4)
         $until = (Get-Date).AddSeconds(90)
         while (-not $farP.HasExited -and (Get-Date) -lt $until -and -not @(Get-Content -LiteralPath $farOut -ErrorAction SilentlyContinue | Where-Object { $_ -match 'another limited run is going on the box' }).Count) { Start-Sleep -Milliseconds 500 }
         Start-Sleep -Seconds 3
-        $waited = (-not $farP.HasExited) -and -not @(Get-ScheduledTask -TaskName $ThornswoodLimitedTask -ErrorAction SilentlyContinue).Count
+        $waited = (-not $farP.HasExited) -and -not (Test-ScratchTask $ThornswoodLimitedTask)
         $limitedLock.ReleaseMutex()
         $limitedLock.Dispose()
         $limitedLock = $null
@@ -736,7 +740,7 @@ sys.exit(4)
             Yes '3c what it wrote under game\ comes back, with its exit code' (($lines -contains 'CHANGED game/data/keep.json') -and ($lines -contains 'EXIT 4') -and (Test-Path -LiteralPath (Join-Path $run 'back.zip')))
             Start-Sleep -Seconds 8
             Yes '3c a process it started ended with the run' (($lines -contains 'CHILD started') -and -not (Test-Path -LiteralPath (Join-Path $run 'data\late.txt')))
-            Yes '3c the task is gone once the run is over' (-not @(Get-ScheduledTask -TaskName $ThornswoodLimitedTask -ErrorAction SilentlyContinue).Count)
+            Yes '3c the task is gone once the run is over' (-not (Test-ScratchTask $ThornswoodLimitedTask))
         }
         $gone = Stop-Keeper $runKeeper
         $runKeeper = $null
@@ -745,7 +749,7 @@ sys.exit(4)
         if ($limitedLock) { try { $limitedLock.ReleaseMutex() } catch { }; $limitedLock.Dispose() }
         if ($farP -and -not $farP.HasExited) { $farP.Kill() }
         if ($runKeeper -and -not $runKeeper.P.HasExited) { $runKeeper.P.Kill() }
-        try { Unregister-ScheduledTask -TaskName $ThornswoodLimitedTask -Confirm:$false -ErrorAction SilentlyContinue } catch { }
+        Remove-ScratchTask $ThornswoodLimitedTask
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 }

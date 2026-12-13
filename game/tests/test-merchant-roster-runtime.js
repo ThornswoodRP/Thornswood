@@ -67,11 +67,16 @@ vm.runInContext(fs.readFileSync(tradingFixture,'utf8').split('const roleMarket='
   box.states.get(1).pending.version=2;delete box.states.get(1).pending.terms;
   box.calls.length=0;box.purses.namespace='dev:test-ledger';
   const before=JSON.stringify(Array.from(box.states)),inventory=JSON.stringify(box.inv);
+  const logged=[];
   const api=require('../../game/merchant-trading').createMerchantTrading({suspended:true,purses:box.purses,
-    transfer:box.transfer,world:{},places:{},prices:{}});
+    transfer:box.transfer,world:{},places:{},prices:{},log:line=>logged.push(line)});
   api.start();
-  assert.throws(()=>api.recover(),/cannot be verified/,'a transfer without saved terms is not read');
+  // The settlement fails closed and says why in the log; the refresh closes
+  // what is open instead of throwing (#4781).
+  assert.deepEqual(copy(api.recover()),[],'a transfer without saved terms is not read');
+  assert.ok(logged.some(line=>/settlement failed closed: .*cannot be verified/.test(line)),'and the log says why');
   assert.equal(api.nativeReady(),false,'and trading stops instead of guessing');
+  assert.equal(api.stopped(),true);
   assert.equal(JSON.stringify(Array.from(box.states)),before);
   assert.equal(JSON.stringify(box.inv),inventory);assert.equal(box.calls.length,0);
   api.shutdown();

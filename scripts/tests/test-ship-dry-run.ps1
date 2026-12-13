@@ -645,7 +645,7 @@ if ($target -match '^repos/[^/]+/[^/]+/actions/workflows/release\.yml/runs\?') {
     Yes ("R2 a real main Ship in a cloud session runs to the end (exit {0})" -f $r2.Code) ($r2.Code -eq 0 -and $r2.Out -match 'Everyone in the world has')
     if ($r2.Code -ne 0) { $r2.Out -split "`r?`n" | Select-Object -Last 25 | ForEach-Object { Write-Host ("      " + $_) } }
     $gone = Away $r2
-    $gitRefs = @($gone | Where-Object { $_ -match '^git .*(push|tag)' })
+    $gitRefs = @($gone | Where-Object { $_ -match '^git .*\b(push|tag)\b' })
     Yes ('R2 git makes no tag and pushes nothing' + $(if ($gitRefs.Count) { ' (' + ($gitRefs -join '; ') + ')' } else { '' })) ($gitRefs.Count -eq 0)
     $setRef = Called $r2 'Set-Ref'
     Yes ('R2 Set-Ref.ps1 is asked once for release/main/20990101-0000 on the commit the feed names' + $(if ($setRef.Count) { ' (' + ($setRef -join '; ') + ')' } else { '' })) (

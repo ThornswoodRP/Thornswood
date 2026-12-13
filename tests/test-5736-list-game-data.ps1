@@ -65,7 +65,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         return [pscustomobject]@{ Code = $code; Out = $out; Got = $got }
     }
 
-    foreach ($name in 'ArmourMaterials', 'KillMoveIdles', 'ToolRecords') {
+    foreach ($name in 'ArmourMaterials', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
         $r = Run @('-Lister', $name)
         $tool = "scripts/dev/List-$name.py"
         # ArmourMaterials reads the whole load order, so it takes the plugin list too (#4650).
@@ -138,6 +138,9 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L5 the verb names List-CellRefs.py and the module it loads among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellRefs.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Build-WoodworkingBenches.py')
+    Yes 'L1 the verb names List-CellFlags.py (#6712) and the module it loads among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellFlags.py' -and
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/own_plugins.py')
     $pattern = @((Get-Command $script).Parameters['Models'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L8 the gate''s rule for -Models is the script''s own pattern' ($pattern.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Models -ceq $pattern[0])
     Yes 'L8 the verb names List-ModelNodes.py and bsa.py among what it reads' (

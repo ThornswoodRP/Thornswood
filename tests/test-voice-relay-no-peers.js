@@ -40,7 +40,8 @@ function node() {
   return {
     gain: { value: 1, setTargetAtTime: function (v) { this.value = v; } },
     positionX: { value: 0 }, positionY: { value: 0 }, positionZ: { value: 0 },
-    connect: function (x) { return x; }
+    connect: function (x) { return x; },
+    disconnect: function () { }
   };
 }
 

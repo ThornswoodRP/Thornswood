@@ -119,15 +119,17 @@ async function service(site) {
   const why = (err) => stopped(new Error('the voice service stopped before it was listening: ' + (err && err.stack || err) +
                                          '\nIt printed:\n' + svc.log));
   process.once('uncaughtException', why);
-  let late = null;
-  const slow = new Promise((ok, bad) => { late = setTimeout(() => bad(new Error('the voice service did not say it was listening' +
-                                                                              ' within fifteen seconds. It printed:\n' + svc.log)), 15000); });
+  // No clock of its own (#7859): the harness's clock stops a service that
+  // never speaks. One that leaves nothing running before it has said it is
+  // listening has stopped, and that is a failure too, not a quiet exit.
+  const quiet = () => stopped(new Error('the voice service left nothing running before it was listening. It printed:\n' + svc.log));
+  process.once('beforeExit', quiet);
   try {
     svc.stop = require(path.join(dir, 'voice-server.js')).stop;
-    await Promise.race([heard, failed, slow]);
+    await Promise.race([heard, failed]);
   } finally {
-    clearTimeout(late);
     process.removeListener('uncaughtException', why);
+    process.removeListener('beforeExit', quiet);
   }
   return svc;
 }

@@ -78,6 +78,10 @@ const P = joined(property);
 // ------------------------------------------------------------ the engine
 const GOLD = 0xF;
 const DAGGER = 0x1397e;
+const PROPERTY_ITEM = '811:PropertyGoods.esp';
+const PROPERTY_POISON = '812:PropertyPoison.esp';
+const ITEM_BEFORE = 0x01000811, ITEM_AFTER = 0x03000811;
+const POISON_BEFORE = 0x02000812, POISON_AFTER = 0x04000812;
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };
 const HOLD = 'whiterun';
 
@@ -98,6 +102,31 @@ function engine() {
 function mpOf(e) {
   const where = { profileId: ALICE.pid, appearance: { name: ALICE.name }, worldOrCellDesc: '3c:Skyrim.esm', pos: [50, 0, 0] };
   return {
+    encodeInventory: function (inv) {
+      const out = copy(inv);
+      for (const entry of out.entries) {
+        if (e.itemId && entry.baseId === e.itemId) { entry.baseId = PROPERTY_ITEM; }
+        if (entry.poisonId === e.poisonId && e.poisonId) { entry.poisonId = PROPERTY_POISON; }
+      }
+      return out;
+    },
+    decodeInventory: function (inv) {
+      const out = copy(inv);
+      out.entries = out.entries.filter(function (entry) {
+        if (entry.baseId === PROPERTY_ITEM) {
+          if (!e.itemId && e.forgotten) { return false; }
+          if (!e.itemId) { throw new Error('PropertyGoods.esp is unavailable'); }
+          entry.baseId = e.itemId;
+        }
+        if (entry.poisonId === PROPERTY_POISON) {
+          if (e.poisonId) { entry.poisonId = e.poisonId; }
+          else if (e.forgotten) { delete entry.poisonId; delete entry.poisonCount; }
+          else { throw new Error('PropertyPoison.esp is unavailable'); }
+        }
+        return true;
+      });
+      return out;
+    },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return [ALICE.a]; }
@@ -187,7 +216,9 @@ function boot(dir, e) {
     }
   };
   box.globalThis = box;
-  inDir(dir, function () { vm.runInNewContext(P, box, { filename: 'gamemode.js property' }); });
+  inDir(dir, function () {
+    vm.runInNewContext(require('./fixtures/form-desc-helpers') + P, box, { filename: 'gamemode.js property' });
+  });
   return box.__thornswoodProperty;
 }
 function command(dir, W, line) {
@@ -327,6 +358,85 @@ THINGS.forEach(function (m) {
         p.box === m.n && p.owed === 0 && once(s, p));
   }
 });
+
+// ------------------------------------------ collection-order preservation
+{
+  const dir = folder(), e = engine();
+  e.itemId = ITEM_BEFORE;
+  e.poisonId = POISON_BEFORE;
+  e.people[ALICE.a].live.inv.entries.push({
+    baseId: ITEM_BEFORE, count: 2, name: 'Old box goods', poisonId: POISON_BEFORE, poisonCount: 3
+  });
+  e.savePack(ALICE.a);
+  const first = boot(dir, e);
+  command(dir, first, '/dropbox leave 2 2 Alice');
+  e.savePack(ALICE.a);
+  yes('the saved deposit debit contains the item and poison plugin descriptors',
+      register(dir).debits[0]?.taken[0]?.baseId === PROPERTY_ITEM &&
+      register(dir).debits[0]?.taken[0]?.poisonId === PROPERTY_POISON);
+
+  e.itemId = 0;
+  e.poisonId = 0;
+  e.forgotten = true;
+  e.restart();
+  const absent = boot(dir, e);
+  tick(dir, absent);
+  const deposited = register(dir).dropbox?.[HOLD]?.items[0];
+  yes('a settled deposit retains the exact item while its plugin is absent',
+      deposited?.baseId === PROPERTY_ITEM && deposited.entry.poisonId === PROPERTY_POISON &&
+      deposited.count === 2 && register(dir).debits.length === 0);
+  command(dir, absent, '/dropbox take ' + (deposited?.n || 1) + ' 1');
+  command(dir, absent, '/dropbox gold 10');
+  e.savePack(ALICE.a);
+  tick(dir, absent);
+  const gold = register(dir).dropbox?.[HOLD]?.items.find(function (row) { return row.kind === 'gold'; });
+  command(dir, absent, '/dropbox take ' + (gold?.n || 2));
+  tick(dir, absent);
+  e.savePack(ALICE.a);
+  tick(dir, absent);
+  const queued = register(dir);
+  yes('an unavailable item stays owed while another payout goes through',
+      owed(queued, PROPERTY_ITEM) === 1 && inBox(queued, PROPERTY_ITEM) === 1 &&
+      owed(queued, GOLD) === 0 && e.count(ALICE.a, GOLD) === 500 &&
+      e.count(ALICE.a, ITEM_BEFORE) === 0);
+
+  e.itemId = ITEM_AFTER;
+  e.restart();
+  const noPoison = boot(dir, e);
+  tick(dir, noPoison);
+  yes('a forgotten poison also holds the affected payout',
+      owed(register(dir), PROPERTY_ITEM) === 1 && e.count(ALICE.a, ITEM_AFTER) === 0);
+
+  e.poisonId = POISON_AFTER;
+  e.restart();
+  const restored = boot(dir, e);
+  tick(dir, restored);
+  e.savePack(ALICE.a);
+  tick(dir, restored);
+  const recovered = e.people[ALICE.a].live.inv.entries.find(function (entry) { return entry.baseId === ITEM_AFTER; });
+  yes('after both plugins return at new slots the original payout arrives once',
+      recovered?.count === 1 && recovered.name === 'Old box goods' &&
+      recovered.poisonId === POISON_AFTER && recovered.poisonCount === 3 &&
+      owed(register(dir), PROPERTY_ITEM) === 0 && inBox(register(dir), PROPERTY_ITEM) === 1);
+  command(dir, restored, '/dropbox take ' + (deposited?.n || 1));
+  tick(dir, restored);
+  e.savePack(ALICE.a);
+  tick(dir, restored);
+  yes('the rest of the box stack also resolves at its new slot',
+      e.count(ALICE.a, ITEM_AFTER) === 2 && e.count(ALICE.a, ITEM_BEFORE) === 0 &&
+      inBox(register(dir), PROPERTY_ITEM) === 0 && owed(register(dir), PROPERTY_ITEM) === 0);
+}
+
+{
+  const dir = folder(), e = engine();
+  e.itemId = ITEM_BEFORE;
+  const file = path.join(dir, 'private', 'property.json');
+  const before = register(dir);
+  before.owing = { [ALICE.pid]: [{ id: 'legacy-payout', entries: [{ baseId: ITEM_BEFORE, count: 1 }], line: '' }] };
+  fs.writeFileSync(file, JSON.stringify(before));
+  boot(dir, e);
+  yes('startup migrates the numeric payout using the original order', owed(register(dir), PROPERTY_ITEM) === 1);
+}
 
 // ---------------------------------------------- the takings #1392 kept
 {

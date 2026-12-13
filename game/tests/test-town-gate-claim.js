@@ -1,4 +1,4 @@
-﻿// test-town-gate-claim.js
+// test-town-gate-claim.js
 //
 // City gates are claimable properties (#615).
 //

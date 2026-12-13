@@ -34,6 +34,15 @@ coasts, fish in suitable water, livestock on farms, and sewer creatures
 below the streets. A road encounter stays beside its road. Returning
 after death uses its home, not the nearest person or a temple.
 
+Falmer, chaurus and Dwemer machines live under the ground: in caves,
+dungeons and sewers, Blackreach and the Forgotten Vale, and nowhere
+else. A spot Skyrim fills from a leveled list keeps one creature, picked
+once among the creatures on that list that belong where the spot is, so
+the server and every game show the same creature there. A marsh spot
+that could once come out as a chaurus is a spider or a troll now.
+A trader or a ride stop whose looks come from a list is not drawn: what
+it is comes from its own base, so it stays a trader with its own wares.
+
 Only Merchant's Guild traders and a small, suitable animal population
 belong inside city walls. Vanilla courts, priests, guards, soldiers and
 other town fillers are cut. Wildlife or enemies that vanilla did not
@@ -93,7 +102,13 @@ new vanilla pile. See [Dungeon loot](dungeon-loot.md#bodies).
 
 Nobody can pickpocket an NPC, so its pockets cannot be emptied that way
 either; pickpocketing is between people only, with Skyrim's own steal
-window (Patrick, 26 Nov 2026, #6622).
+window (Patrick, 26 Nov 2026, #6622). It is called Rob (#8599). While you
+sneak within reach of another person, the prompt that appears when you
+look at them shows E, Rob, and Skyrim's own Pickpocket line is gone. E
+opens their pack in the steal window once the server has checked you are
+still sneaking, within 256 units and in the same place. Worn pieces stay on
+their wearer, and the person robbed is told only of a take that went
+through.
 
 Deliberate assignments remain separate, even when they use the same item
 as an inherited weapon. Guild purses and purchased stock still belong to
@@ -137,6 +152,16 @@ Animals are limited by suitable habitat and a shared cap; they are not
 removed as a whole. Bandits and other enemies outside the city surface
 stay in their proper encounters.
 
+No NPC lives where nobody can go (#7474). A place keeps its NPCs only when
+a door people can use leads into it, from Tamriel or from a world a ride
+stops in (Solstheim's ferry), or onward from one of those. A door the game
+starts hidden, by its own flag or by the switch it follows, leads nowhere,
+since no quest here opens it. So the realms quests take you to (Apocrypha,
+Skuldafn) and rooms only a quest reaches stand empty. The Soul Cairn and
+its Boneyard hold no NPC whatever door leads in: Patrick said on 28 Nov 2026
+that no NPC should ever be in a place people will not be, such as the Soul
+Cairn, and it is where the dead go (#7475).
+
 The embassy's 20 are people on a roll, not actors. See
 [The Imperial Embassy](embassy.md).
 
@@ -159,6 +184,15 @@ Release 1.2.3 runs the population cut on both dev and main: the shared
 controller, population catalogue, habitat limits and difficulty tiers are live.
 Guards, courts, priests, town fillers and named creatures are not placed.
 Stock controls and merchant quests are still being implemented and verified.
+
+When the NPCs do not start, the server is closed (#4777). Without its
+population the world holds every NPC of the plugins, each back after
+25 seconds with a fresh body to search, and no trader. So everybody online
+is told "The server's world did not start, so nobody can play on it until
+staff fix it. Your character is safe. Try again later." and their session
+ends five seconds later, and so does anybody who joins. The log names why
+the start failed. A load whose NPCs start, after the cause is fixed, opens
+it again.
 
 No bounty for anything (#502): Patrick, 12 October, "the whole bounty
 system should be removed in its entirety". The bounty was Skyrim's own

@@ -203,12 +203,28 @@
       "why": "scripts/deploy/Install-Tunnel.ps1, cloudflared, which carries the site, both feeds and the ssh bridge (#5334), LOCAL SERVICE, Limited, with a SID of its own, started when the box's network connects (NetworkProfile event 10000), not at boot (#5779)"
     },
     {
+      "name": "Thornswood Admin",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/deploy/Install-AdminService.ps1, the GitHub admin service (scripts/vps/admin/admin.js on 127.0.0.1:7791) that the ops repo's github-admin.yml asks, from boot as LOCAL SERVICE, Limited, with a SID of its own (#3107, #2578); -AsSystem is only the way back if LOCAL SERVICE cannot run it, so SYSTEM here is a row to review (#4979)"
+    },
+    {
       "name": "Thornswood Gate",
       "user": "SYSTEM",
       "triggers": [
         "Boot"
       ],
       "why": "scripts/deploy/Install-Gate.ps1, from boot as SYSTEM (#2841): the deploy gate's broker, which runs only the verbs of scripts/vps/gate/verbs.json, each a script of main, and those reach the box as Administrator over loopback because the deploys' box halves need administrator (the ops repo's DEPLOY-IDENTITIES.md sections 2a and 9)"
+    },
+    {
+      "name": "Thornswood Runner Firewall",
+      "user": "SYSTEM",
+      "triggers": [
+        "Weekly"
+      ],
+      "why": "scripts/vps/Refresh-RunnerFirewall.ps1 -Install, weekly as SYSTEM (#4141), by design: rewrites each build runner's outbound rules in the box's policy store from GitHub's published lists and the package feeds, with Install-Runner.ps1's own code, and tells the watchdog's outbox when it cannot"
     }
   ],
   "services": [
@@ -244,11 +260,15 @@
     },
     {
       "live": "C:\\Thornswood-Voice\\voice-server.js",
-      "repo": "voice/voice-server.js"
+      "repo": "voice/voice-server.js",
+      "at": "deployed",
+      "why": "live voice goes in only with main's Deployment, from the Release main runs (#5610), so it is held to the commit its thornswood-deploy.json names, not to this checkout of main, which is ahead of it whenever voice changed since (#6581)"
     },
     {
       "live": "C:\\Thornswood-Voice-Dev\\voice-server.js",
-      "repo": "voice/voice-server.js"
+      "repo": "voice/voice-server.js",
+      "at": "deployed",
+      "why": "dev voice goes in with dev's Deployment, from that Release (#5187), so it is held to the commit its thornswood-deploy.json names, as live voice is (#6581)"
     }
   ],
   "envMustBeAbsent": [
