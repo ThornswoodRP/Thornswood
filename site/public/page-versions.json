@@ -157,6 +157,14 @@
     ],
     "privacy": [
       {
+        "sha256": "15f739a9e26d43b92598c971f1fe102a401724c47df4d3998108df3bd0d92a18",
+        "changed": "2026-12-07"
+      },
+      {
+        "sha256": "c25442f1e78a11b9fb9def3a5aa5797a8a86ea35c133b5dfee1544de7d2b341f",
+        "changed": "2026-12-07"
+      },
+      {
         "sha256": "264f8a3767b70ac3e5161bc89d695ae715df3f0fecd221c2e86ae8e9084c5769",
         "changed": "2026-11-30"
       },
