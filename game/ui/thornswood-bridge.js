@@ -11,7 +11,8 @@
   Four gaps follow from that, and all four are silent.
 
   1. window.skymp, with .send for talking outward and .on for hearing back,
-     does not exist. The front guards that one, so it fails quietly.
+     does not exist, and this file leaves it so (#4768, at "skymp" below).
+     The front guards that one, so it fails quietly.
 
   2. window.chatMessages does not exist. The chat draws its list straight off
      that global rather than off its own props, so the first render throws.
@@ -225,8 +226,9 @@
     // every call, so the front can be looked at in an ordinary browser.
     sp.sendMessage = function () {
       try {
-        console.log('[bridge] sendMessage outside the game:',
-                    Array.prototype.slice.call(arguments));
+        // As JSON, so what the page was handed stays on this one line (#6006).
+        console.log('[bridge] sendMessage outside the game: ' +
+                    JSON.stringify(Array.prototype.slice.call(arguments)));
       } catch (e) { }
     };
   }
@@ -240,40 +242,18 @@
   if (!Array.isArray(window.chatMessages)) window.chatMessages = [];
 
   // --------------------------------------------------------------- skymp ---
-  // window.mp.send in the front funnels into window.skymp.send({type, data}),
-  // and everything coming back is a Redux action handed to the 'message'
-  // listener. Both directions go over sendMessage, the only channel there is.
-  if (!window.skymp) {
-    var handlers = {};
-
-    window.skymp = {
-      send: function (obj) {
-        try { sp.sendMessage('thornswood-ui', JSON.stringify(obj)); }
-        catch (e) {
-          try { console.log('[bridge] send failed: ' + e); } catch (e2) { }
-        }
-      },
-      on: function (name, fn) {
-        if (typeof fn !== 'function') return;
-        (handlers[name] = handlers[name] || []).push(fn);
-      },
-      off: function (name, fn) {
-        var l = handlers[name];
-        if (!l) return;
-        var i = l.indexOf(fn);
-        if (i !== -1) l.splice(i, 1);
-      },
-      dispatch: function (name, arg) {
-        var l = handlers[name];
-        if (!l) return;
-        for (var i = 0; i < l.length; i++) {
-          try { l[i](arg); } catch (e) {
-            try { console.log('[bridge] handler threw: ' + e); } catch (e2) { }
-          }
-        }
-      }
-    };
-  }
+  // No window.skymp is made here, on purpose (#4768). The front calls it in
+  // two places, both in App.js and both inside a try. window.mp.send funnels
+  // into window.skymp.send({type, data}), and its one caller is the anim
+  // list, which App draws only when "loggined", which nothing sets (gap 3
+  // above). window.skymp.on('message') would hand Redux actions to the front,
+  // and nothing in the game sends any. skymp's own client was what answered
+  // both; this one is not that client. This file used to make a stand-in that
+  // posted every send on sendMessage('thornswood-ui'), a channel no plugin
+  // listens on, so a send looked delivered and went nowhere. Left absent, the
+  // front's own guard takes both calls and nothing pretends to carry them.
+  // Every line the page says goes over sendMessage on a channel a plugin
+  // hears, and game/tests/test-4768-ui-channels.js holds each one to that.
 
   // ---------------------------------------------------------------- typing --
   // Whether the person is deliberately talking, as opposed to playing.
@@ -458,6 +438,7 @@
     than taking the node out. The Body page on K still says every one of them.
   */
   var NEEDS_CLASS = 'thornswood-needs-hidden';
+  var CHAT_GAME_MENU_CLASS = 'thornswood-chat-game-menu';
 
   function applyNeedsBars() {
     var c = window.THORNSWOOD;
@@ -477,6 +458,7 @@
    * keyboard and the mouse away with nothing on screen to give them back.
    */
   function focusInput(prefill) {
+    if (document.documentElement.classList.contains(CHAT_GAME_MENU_CLASS)) { return false; }
     var el = input();
     if (!el) {
       window.thornswoodTyping = false;
@@ -521,6 +503,15 @@
       // The box was open and is shut now, sent or not: start the clock. Not
       // on every call, because draw() calls this after each line as well.
       fadeLater();
+    }
+  }
+
+  function setGameMenuOpen(open) {
+    if (open) {
+      document.documentElement.classList.add(CHAT_GAME_MENU_CLASS);
+      if (window.thornswoodTyping) { blurInput(); }
+    } else {
+      document.documentElement.classList.remove(CHAT_GAME_MENU_CLASS);
     }
   }
 
@@ -774,6 +765,7 @@
     '#chat{transition:opacity .25s ease}',
     'html.' + FADE_CLASS + ' #chat{opacity:0 !important;visibility:hidden !important;' +
       'transition:opacity .8s ease,visibility 0s linear .8s !important}',
+    'html.' + CHAT_GAME_MENU_CLASS + ' #chat{display:none !important}',
 
     // The needs bars, when the Settings panel says not to draw them.
     'html.' + NEEDS_CLASS + ' #ts-hud{display:none !important}',
@@ -897,6 +889,7 @@
     line: run,
     focusInput: focusInput,
     blurInput: blurInput,
+    setGameMenuOpen: setGameMenuOpen,
 
     /*
       The Settings panel changed how long the chat stays up or whether the

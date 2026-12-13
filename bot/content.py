@@ -684,6 +684,7 @@ CHANGES = {
         ('2026-11-29', 'Engine Fixes\' preloader leaves the collection, since Thornswood\'s client now loads the plugins it loaded, and only when the game starts through SKSE, bringing it to 119 files from 111 mods.', '9d68832d5668'),
         ('2026-11-29', 'Step 4 now says, for anyone without Vortex yet, where to download it, to log it in to the same Nexus Mods account, and to press Add to Vortex on the collection\'s page.', 'a7522651c84d'),
         ('2026-12-04', 'Your first character starts in 4E 205. The guide explains how to write a backstory after the Civil War and the Dragon Crisis.', '7afbcd127d78'),
+        ('2026-12-12', 'Crash Fix Compendium joins the collection to repair a crash when an NPC detects you or starts combat, bringing it to 120 files from 112 mods.', '6c88a0654654'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),
