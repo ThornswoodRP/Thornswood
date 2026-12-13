@@ -2339,10 +2339,18 @@
     '965b3:Skyrim.esm': 2
   };
 
+  /*
+    A site issued after the set frozen at build-1.3.138 carries its code
+    straight after its name (BUILDING_CODE, #8931): 591 of those sites are
+    gates the plugins never named, so name, hold and number would not tell
+    them apart. It sits where the builder used to write it into the name
+    itself, so the labels of keys already cut are what they were.
+  */
   /** The building as a key, a mold and a deed name it: unique, see above. */
   function placeOf(building) {
     var hold = holdOfBuilding(building);
     var place = nameOf(building);
+    if (Object.prototype.hasOwnProperty.call(BUILDING_CODE, building)) { place += ', site ' + BUILDING_CODE[building]; }
     // The shipped town gate titles already name the town. Preserve the
     // wording on their keys when the hold table starts mapping them.
     var townGate = building === 'gate:whiterun-main' || building === 'gate:riften-main';
