@@ -204,7 +204,10 @@ threads of its own (VoiceSession.cs, VoiceAudio.cs) and never on the window's.
 The HTTP requests of the launcher's own go through one shared client
 (Http.cs), each with the two waits the old requests had. It keeps no number
 of connections per host, so a check-in never waits behind other requests to
-the site (#4518, test-4518-checkin-not-queued.ps1).
+the site (#4518, test-4518-checkin-not-queued.ps1). Each of its connections
+goes to the address `ServerReach.cs:232 Open()` looks the host up to, asking
+Windows and Cloudflare's resolver at once, so no request stops when this PC's
+own lookup fails alone (#8908).
 
 ### The two second timer
 
@@ -673,8 +676,10 @@ memory, and owns the saves folder `Profile\Characters\saves`, the menu's list
 `Game\Data\Platform\UI\thornswood-characters.js`, and the two files the menu
 writes back, `thornswood-choice.txt` and `thornswood-forget.txt` in
 `Game\Data\Platform`. AutoJoin owns what the launcher writes into
-`skymp5-client-settings.txt`: the server address and port, the manifest
-location, `gameData.profileId`, and `gameData.chooseAtMenu`. Roster asks the
+`skymp5-client-settings.txt`: the server address and port (the address the
+server's name looked up to at Play, with the name beside it as
+`thornswood-name` and that address as `thornswood-address`, #8908), the
+manifest location, `gameData.profileId`, and `gameData.chooseAtMenu`. Roster asks the
 site for this account's character names and keeps them in memory.
 
 **Voice** (Voice.cs, VoiceSession.cs, VoiceAudio.cs, VoiceCom.cs,
@@ -867,12 +872,19 @@ name looked up and a TCP connect to the resources port at its address,
 through ServerReach), and on a machine whose address is this
 machine, starting the server (`Profile\server.pid`, `Profile\server.log`).
 
-**ServerReach** (ServerReach.cs). Which step of reaching the game server
-failed (#8908): this PC looking up the server's name (`ServerReach.cs:56
-Lookup()`, through Windows, on its own four second wait), or the address it
-gave not answering (`ServerReach.cs:96 Connect()`). The Play page's server
-line says "lookup failed" or "no reply" from it, and the ping writes a line
-to launcher.log each time the answer changes (`Shell.cs SayReach`). No files.
+**ServerReach** (ServerReach.cs). How the launcher finds a name's address,
+and which step of reaching the game server failed (#8908). `ServerReach.cs:89
+Lookup()` asks Windows and Cloudflare's resolver (1.1.1.1, over HTTPS, by
+its numbers, so no lookup stands in front of it) at the same moment, keeps
+the first address either gives, and waits four seconds at most for both.
+`ServerReach.cs:232 Open()` connects Http.cs's requests to that address,
+and Play writes it, not the name, into the game's client settings
+(AutoJoin), so neither the launcher nor the game hangs on this PC's own
+lookup (DNS). `ServerReach.cs:255 Connect()` asks a port at the address. The
+Play page's server line says "lookup failed" (neither resolver gave an
+address) or "no reply" from it, and the ping writes a line to launcher.log
+each time the answer changes, this PC's own lookup missing included
+(`Shell.cs SayReach`). No files.
 
 **Presence** (Presence.cs). "Playing Thornswood" on the person's Discord
 profile, over the Discord app's local pipe. No files.
@@ -1041,7 +1053,7 @@ cleared at once.
 | 14 | `ShellPlay.cs:361 Display.MatchScreen` | Skipped when Lock resolution is ticked. The game's window size and Display Tweaks' resolution follow the screen. | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, `Profile\MyGames\SkyrimPrefs.ini`, each only when it changes |
 | 14a | `ShellPlay.cs:366 Display.PinMode` | Every Play, locked resolution or not. The mode the launcher shows (borderless unless the Display page says otherwise) written as Display Tweaks' own Fullscreen and Borderless lines. Commented out, as the collection ships them, Display Tweaks takes Skyrim's bFull Screen instead, and the game ran in exclusive full screen while the launcher said borderless (#5946). | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, only when the lines do not already say the mode |
 | 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted |
-| 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the server address and port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
+| 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the address the server's name looks up to now (`ServerReach.Lookup`, off the window's thread, #8908) with the name beside it, the port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
 | 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
 | 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
 | 18a | `ShellPlay.cs:428 GeneratedHere.Ensure` | Off the window's thread, awaited. The behavior files and the covered bodies (#3715), built with the collection's own Pandora and BodySlide only when `generated.txt` is missing or stale: the mod list, the files the tools read, the build list compiled into the launcher, or a built file changed. A build that stops, or any body in the folder that is nude, stops Play with a message box saying why (#405). | when it builds: `Game\Data\meshes\actors\*\behaviors`, `characters`, `animationdatasinglefile.txt` and `animationsetdatasinglefile.txt`, the six bodies in `character assets`, BodySlide's own copies of its settings, presets and groups, and `Profile\OwnGame\generated.txt`; `Profile\OwnGame\build-generated` while it runs |

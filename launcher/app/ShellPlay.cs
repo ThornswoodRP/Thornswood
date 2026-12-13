@@ -398,8 +398,13 @@ namespace Thornswood
 
                 // Written fresh every launch so the address and port the client
                 // reads are whatever the launcher is showing. SkyMP has no join
-                // screen: this file is the whole of joining.
-                string join = AutoJoin.Apply(cfg);
+                // screen: this file is the whole of joining. The address is the
+                // one the server's name looks up to now, asked of this PC and
+                // Cloudflare's resolver at once, so the game needs no lookup of
+                // its own (#8908).
+                ServerReach.Look joinLook = null;
+                await OffThread(delegate { joinLook = ServerReach.Lookup(cfg.ServerAddress, ServerReach.LookupWaitMs); });
+                string join = AutoJoin.Apply(cfg, ServerReach.ForGame(joinLook), joinLook == null ? null : joinLook.By);
                 if (join != null) Log(join);
 
                 // Same idea, for the microphone. The game's browser opens the

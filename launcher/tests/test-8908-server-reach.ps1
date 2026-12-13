@@ -29,15 +29,26 @@
        times, so the log gets one line per change and not one per ping;
     5. Shell.StartPing and SkyMp.Up (which ShellPlay.EnsureServer asks off
        the window's thread) go through ServerReach, the
-       ping's own one step lookup and connect is gone, and ServerReach looks
-       a name up only through Windows and never asks twice.
+       ping's own one step lookup and connect is gone, and ServerReach asks
+       Windows and Cloudflare's resolver once each and never again;
+    6. a name this PC's own lookup cannot answer still looks up when
+       Cloudflare's resolver answers it, a CNAME row is passed by, a name
+       Windows answers (localhost) is taken from Windows, and both failing is
+       said with both reasons;
+    7. every launcher request through Http.cs connects to the address
+       ServerReach gives (a request to a name only the stand-in resolver
+       knows reaches a listener here), and Play writes that address, with
+       the name and the address beside it, into the game's client settings,
+       so the game needs no lookup of its own.
 
   HOW. Builds launcher\app as it is with a small program of its own
   (Build-LauncherCode -Launcher, tests\Launcher-Csc.ps1) and runs it against
-  a listener of its own on 127.0.0.1 and a name under .invalid, which no
-  name lookup anywhere answers (RFC 6761). Nothing leaves this machine but
-  that one lookup, and nothing under C:\Thornswood is read or written. Runs
-  on Linux and Windows alike.
+  a listener of its own on 127.0.0.1, names under .invalid, which no name
+  lookup anywhere answers (RFC 6761), and a stand-in for Cloudflare's resolver
+  on 127.0.0.1 (ServerReach.ResolverUrl) that answers those names the way
+  Cloudflare's JSON API does. Nothing leaves this machine but this PC's own
+  lookups of those names, and nothing under C:\Thornswood is read or
+  written. Runs on Linux and Windows alike.
 #>
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -70,13 +81,26 @@ $upOut = [regex]::Match($skymp, '(?s)public static bool Up\(Config cfg, out Serv
 Yes 'SkyMp.Up looks the name up through ServerReach and asks the port at the address it gave' ($upOut -match 'ServerReach\.Lookup\(cfg\.ServerAddress' -and $upOut -match 'ServerReach\.Connect\(look, ResourcePortFor\(cfg\)' -and $skymp -notmatch 'BeginConnect')
 Yes 'ShellPlay.EnsureServer asks SkyMp.Up off the window''s thread, keeping what the lookup gave' ($ensure -match 'await OffThread\(delegate \{ up = SkyMp\.Up\(cfg, out look\); \}\);' -and $ensure -notmatch 'SkyMp\.Up\(cfg\)\)')
 Yes 'ShellPlay.EnsureServer says which step failed before starting anyway' ($ensure -match 'ServerReach\.Said\(look' -and $ensure -match 'This PC could not look up the server''s name\.')
-Yes 'ServerReach looks names up only through Windows (Dns.GetHostAddressesAsync), once' (([regex]::Matches($reach, 'Dns\.')).Count -eq 1 -and $reach -match 'Dns\.GetHostAddressesAsync\(look\.Host\)')
+Yes 'ServerReach asks Windows (Dns.GetHostAddressesAsync) once and nothing else of Dns' (([regex]::Matches($reach, 'Dns\.')).Count -eq 1 -and $reach -match 'Dns\.GetHostAddressesAsync\(host, stop\)')
+Yes 'ServerReach asks Cloudflare''s resolver by its numbers, over HTTPS' ($reach -match 'internal static string ResolverUrl = "https://1\.1\.1\.1/dns-query";')
+Yes 'Lookup asks both at the same moment and waits for the second only when the first gave nothing' ($reach -match '(?s)Task<Answer> pc = AskWindows\(.*?Task<Answer> cf = AskCloudflare\(.*?await Task\.WhenAny\(pc, cf\).*?if \(!a\.Found\)\s*\{\s*Answer b = await other')
+$httpCs = Source 'Http.cs'
+Yes 'every launcher request through Http.cs connects through ServerReach.Open' ($httpCs -match 'new SocketsHttpHandler \{ UseCookies = false, ConnectCallback = ServerReach\.Open \}')
+Yes 'Play looks the name up off the window''s thread and points the game at the address it gave' ($play -match '(?s)await OffThread\(delegate \{ joinLook = ServerReach\.Lookup\(cfg\.ServerAddress, ServerReach\.LookupWaitMs\); \}\);\s*string join = AutoJoin\.Apply\(cfg, ServerReach\.ForGame\(joinLook\)')
+$autoJoin = Source 'AutoJoin.cs'
+Yes 'AutoJoin writes the address as server-ip and master, the name and the address beside it' ($autoJoin -match 'SetString\(before, "server-ip", target\)' -and $autoJoin -match 'SetString\(after, "thornswood-name", host\)' -and $autoJoin -match 'SetString\(after, "thornswood-address", target\)' -and $autoJoin -match '"master", "http://" \+ target \+')
+$frontJs = (Get-Content -Raw -LiteralPath (Join-Path (Join-Path (Join-Path $repo 'game') 'plugins') 'thornswood-front.js')) -replace "`r`n", "`n"
+Yes 'the front plugin reads the server''s own HTTP at the address and goes by the name for which server it is' ($frontJs -match "const RESOURCE_URL = ADDRESS \?" -and $frontJs -match "ADDRESS === String\(client\['thornswood-address'\]")
 Yes 'ServerReach has no loop that asks again' ($reach -notmatch '\bwhile\s*\(' -and $reach -notmatch '\bfor\s*\(\s*int')
 
 $program = @'
 using System;
+using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Net.Sockets;
+using System.Text;
+using System.Threading;
 using Thornswood;
 
 namespace ReachCheck
@@ -90,12 +114,67 @@ namespace ReachCheck
             if (!cond) fails++;
         }
 
+        // A tiny HTTP server on 127.0.0.1: one answer per connection, made
+        // by answer(path), then the connection is closed.
+        static int Serve(Func<string, string> answer)
+        {
+            var l = new TcpListener(IPAddress.Loopback, 0);
+            l.Start();
+            var t = new Thread(() =>
+            {
+                for (;;)
+                {
+                    TcpClient c;
+                    try { c = l.AcceptTcpClient(); } catch (SocketException) { return; }
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        // A resolver ask the launcher stopped (the other
+                        // resolver answered first) hangs up mid-answer.
+                        try { using (c) Answer(c, answer); } catch (IOException) { }
+                    });
+                }
+            }) { IsBackground = true };
+            t.Start();
+            return ((IPEndPoint)l.LocalEndpoint).Port;
+        }
+
+        static void Answer(TcpClient c, Func<string, string> answer)
+        {
+                        {
+                            NetworkStream ns = c.GetStream();
+                            var head = new StringBuilder();
+                            var one = new byte[1];
+                            while (!head.ToString().EndsWith("\r\n\r\n") && ns.Read(one, 0, 1) == 1) head.Append((char)one[0]);
+                            string line = head.ToString().Split('\n')[0];
+                            string path = line.Split(' ').Length > 1 ? line.Split(' ')[1] : "/";
+                            string body = answer(path);
+                            if (body == null) { Thread.Sleep(3000); return; }
+                            byte[] b = Encoding.UTF8.GetBytes(body);
+                            byte[] h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/dns-json\r\nContent-Length: " + b.Length + "\r\nConnection: close\r\n\r\n");
+                            ns.Write(h, 0, h.Length);
+                            ns.Write(b, 0, b.Length);
+                        }
+        }
+
+        static string Resolve(string path)
+        {
+            string name = path.Contains("name=") ? Uri.UnescapeDataString(path.Split(new[] { "name=" }, StringSplitOptions.None)[1].Split('&')[0]) : "";
+            if (name == "game.reach-harness.invalid")
+                return "{\"Status\":0,\"Answer\":[{\"name\":\"game.reach-harness.invalid\",\"type\":5,\"TTL\":300,\"data\":\"box.reach-harness.invalid.\"},{\"name\":\"box.reach-harness.invalid\",\"type\":1,\"TTL\":300,\"data\":\"127.0.0.1\"}]}";
+            if (name == "slow.reach-harness.invalid") return null;
+            return "{\"Status\":3}";
+        }
+
         static int Main()
         {
+            // The stand-in for Cloudflare's resolver.
+            ServerReach.ResolverUrl = "http://127.0.0.1:" + Serve(Resolve) + "/dns-query";
+
             // 1. A name no lookup answers.
             ServerReach.Look none = ServerReach.Lookup("no-such-server.thornswood-harness.invalid", ServerReach.LookupWaitMs);
             Yes("a name that cannot be looked up is not found", !none.Found && none.Addresses.Length == 0);
-            Yes("the reason says it was this PC's name lookup (" + none.Why + ")", none.Why.Contains("name lookup"));
+            Yes("the reason gives this PC's own lookup and Cloudflare's resolver (" + none.Why + ")",
+                none.Why.Contains("name lookup") && none.Why.Contains(", and Cloudflare's resolver said there is no such name"));
             Yes("the Play page says lookup failed for it", ServerReach.Short(none) == "lookup failed");
             Yes("nothing is connected to for a name that did not look up", ServerReach.Connect(none, 3000, 500) == -1);
             Yes("no name at all is said as such", ServerReach.Lookup("  ", 100).Why == "no server name is set");
@@ -137,6 +216,55 @@ namespace ReachCheck
             Yes("a failed lookup, a silent server and all answering are three keys",
                 ServerReach.Key(none, bothDown) == "lookup" && ServerReach.Key(here, devDown) == "silent Dev" && ServerReach.Key(here, bothUp) == ServerReach.AllAnswer);
 
+            // 6. Two resolvers, the first address either gives.
+            ServerReach.Look cf = ServerReach.Lookup("game.reach-harness.invalid", ServerReach.LookupWaitMs);
+            Yes("a name this PC's lookup cannot answer looks up when Cloudflare's resolver answers it (" + cf.Why + ")",
+                cf.Found && cf.Addresses.Length == 1 && cf.Addresses[0].Equals(IPAddress.Loopback) && cf.By == "Cloudflare's resolver");
+            Yes("the game is given that address", ServerReach.ForGame(cf) == "127.0.0.1");
+            string cfLine = ServerReach.Said(cf, bothUp);
+            Yes("the log says which resolver gave it (" + cfLine + ")", cfLine.Contains("game.reach-harness.invalid looked up in ") && cfLine.Contains(" by Cloudflare's resolver"));
+            ServerReach.Look local = ServerReach.Lookup("localhost", ServerReach.LookupWaitMs);
+            Yes("a name only Windows answers (localhost) is taken from this PC (" + local.By + ")", local.Found && local.By == "this PC" && local.PcMissed == "");
+            Yes("the game is given its IPv4 address", ServerReach.ForGame(local) == "127.0.0.1");
+            var mixed = new ServerReach.Look { Host = "x", Addresses = new[] { IPAddress.IPv6Loopback, IPAddress.Parse("203.0.113.9") } };
+            Yes("an IPv4 address goes to the game before an IPv6 one", ServerReach.ForGame(mixed) == "203.0.113.9");
+            Yes("no address gives the game nothing to point at", ServerReach.ForGame(none) == null);
+            ServerReach.Look slow = ServerReach.Lookup("slow.reach-harness.invalid", 1500);
+            Yes("a resolver that does not answer is said as no answer in its wait (" + slow.Why + ")",
+                !slow.Found && slow.Why.Contains("Cloudflare's resolver gave no answer in 1.5 seconds") && slow.Ms < 2900);
+            var missed = new ServerReach.Look { Host = "x", Addresses = new[] { IPAddress.Loopback }, By = "Cloudflare's resolver", PcMissed = "this PC's name lookup (DNS) said there is no such name" };
+            Yes("this PC's own lookup missing is a key of its own, even with every server answering", ServerReach.Key(missed, bothUp) == ServerReach.AllAnswer + ", this PC's lookup missed");
+            Yes("and the line says what this PC's lookup said", ServerReach.Said(missed, bothUp).Contains("(this PC's name lookup (DNS) said there is no such name, so the game is given the address Cloudflare's resolver gave)"));
+            string saved = ServerReach.ResolverUrl;
+            var gone = new TcpListener(IPAddress.Loopback, 0);
+            gone.Start();
+            int nobody = ((IPEndPoint)gone.LocalEndpoint).Port;
+            gone.Stop();
+            ServerReach.ResolverUrl = "http://127.0.0.1:" + nobody + "/dns-query";
+            ServerReach.Look cut = ServerReach.Lookup("game.reach-harness.invalid", ServerReach.LookupWaitMs);
+            Yes("a resolver that cannot be reached is said as such (" + cut.Why + ")", !cut.Found && cut.Why.Contains("Cloudflare's resolver could not be reached"));
+            ServerReach.ResolverUrl = saved;
+
+            // 7. A launcher request to a name only the stand-in resolver
+            // knows reaches the listener at the address it gave.
+            int site = Serve(path => "hello " + path);
+            string got;
+            try
+            {
+                using (var http = new HttpClient(new SocketsHttpHandler { ConnectCallback = ServerReach.Open }))
+                    got = http.GetStringAsync("http://game.reach-harness.invalid:" + site + "/feed").GetAwaiter().GetResult();
+            }
+            catch (Exception ex) { got = "threw " + ex.GetType().Name + ": " + ex.Message; }
+            Yes("a request connects to the address the lookup gave, not this PC's own lookup (" + got + ")", got == "hello /feed");
+            string refused;
+            try
+            {
+                using (var http = new HttpClient(new SocketsHttpHandler { ConnectCallback = ServerReach.Open }))
+                    refused = http.GetStringAsync("http://gone.reach-harness.invalid:" + site + "/").GetAwaiter().GetResult();
+            }
+            catch (HttpRequestException ex) { refused = ex.Message; }
+            Yes("a name that does not look up stops the request with both reasons (" + refused + ")", refused.Contains("could not look up gone.reach-harness.invalid: ") && refused.Contains("Cloudflare's resolver said there is no such name"));
+
             return fails == 0 ? 0 : 1;
         }
     }
@@ -154,7 +282,7 @@ if ($dll) {
         elseif ($l -match '^FAIL  (.*)$') { Yes $Matches[1] $false }
         else { Write-Host ('      ' + $l) }
     }
-    Yes 'the program ran to its end with every check' ($code -eq 0 -and @($lines | Where-Object { $_ -match '^(PASS|FAIL)  ' }).Count -eq 16)
+    Yes 'the program ran to its end with every check' ($code -eq 0 -and @($lines | Where-Object { $_ -match '^(PASS|FAIL)  ' }).Count -eq 29)
 }
 
 Write-Host ''

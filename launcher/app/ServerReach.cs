@@ -1,14 +1,19 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Net.Sockets;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Thornswood
 {
     /// <summary>
-    /// Which step of reaching the game server failed: this PC looking up the
-    /// server's name, or the address the lookup gave not answering (#8908).
+    /// How the launcher finds the game server's address, and which step of
+    /// reaching it failed: the name not looking up, or the address it gave
+    /// not answering (#8908).
     ///
     /// WHY THIS EXISTS. On 13 Dec 2026 a tester's Play page said "no reply"
     /// on Main and Dev and the game never got in, while Patrick and another
@@ -17,24 +22,41 @@ namespace Thornswood
     /// the game server's name (19 and 27 Nov), and in the same bouts for
     /// api.github.com, cdn.discordapp.com and stun.l.google.com, none of them
     /// ours. Every read of the game server here, and the game's own
-    /// connection, goes there by that name (Config.ServerAddress), so a lookup that fails
-    /// stops all of it, while thornswood.net, another name the launcher
-    /// already holds a connection to, keeps answering. The ping looked the
-    /// name up and connected in one step with one two second wait, so a
-    /// failed lookup and a server that is down both came out as "no reply",
-    /// and nothing in the log said which. Testers then changed things in
-    /// Vortex until it worked, which changed nothing on the network.
+    /// connection, went there by that name (Config.ServerAddress) through
+    /// that one lookup, so when it failed all of it stopped, while
+    /// thornswood.net, another name the launcher already held a connection
+    /// to, kept answering. Testers then changed things in Vortex until it
+    /// worked, which changed nothing on the network.
     ///
-    /// So the lookup is its own step with its own wait, and the connection
-    /// goes to the address it gave. The Play page and launcher.log say which
-    /// step failed and what to do about it. Nothing is looked up any other way
-    /// and nothing is tried again: a lookup that fails is said, not stepped
-    /// around.
+    /// So joining no longer hangs on this PC's own lookup (DNS) alone. Every
+    /// name is asked of two resolvers at the same moment: Windows, and
+    /// Cloudflare's public resolver over HTTPS, which is reached by its
+    /// numbers (1.1.1.1), so no lookup stands in front of it, and which is
+    /// the company that serves thornswood.net's own records. The first
+    /// address either gives is used; neither waits for the other or is asked
+    /// again. Http.cs connects every launcher request to the address this
+    /// gives, and Play writes the address, not the name, into the game's
+    /// client settings (AutoJoin), so the game connects without a lookup of
+    /// its own. When both fail, the Play page and launcher.log say so and
+    /// what it means.
     /// </summary>
     static class ServerReach
     {
-        /// <summary>How long this PC's name lookup gets: Windows asks its DNS server again after one second and then each of them, so four seconds covers a lost answer or two.</summary>
+        /// <summary>How long a lookup gets, for both resolvers together: Windows asks its DNS server again after one second and then each of them, so four seconds covers a lost answer or two.</summary>
         public const int LookupWaitMs = 4000;
+
+        /// <summary>
+        /// Cloudflare's resolver, by its numbers, answering in JSON
+        /// (https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/make-api-requests/dns-json/).
+        /// A harness points it at a stand-in of its own.
+        /// </summary>
+        internal static string ResolverUrl = "https://1.1.1.1/dns-query";
+
+        /// <summary>The resolver's own client: its address is numbers, so it never comes back through Lookup.</summary>
+        static readonly HttpClient resolver = new HttpClient(new SocketsHttpHandler { UseCookies = false })
+        {
+            Timeout = Timeout.InfiniteTimeSpan
+        };
 
         /// <summary>What the name lookup gave.</summary>
         public sealed class Look
@@ -45,15 +67,36 @@ namespace Thornswood
             public long Ms;
             /// <summary>Why it gave no address, in plain words; empty when it gave one.</summary>
             public string Why = "";
+            /// <summary>Which resolver gave the address: "this PC" or "Cloudflare's resolver"; empty for numbers or none.</summary>
+            public string By = "";
+            /// <summary>This PC's own lookup's failure, when it had failed by the time Cloudflare's resolver gave the address; else empty.</summary>
+            public string PcMissed = "";
+            public bool Found { get { return Addresses.Length > 0; } }
+        }
+
+        /// <summary>One resolver's answer: addresses, or why none.</summary>
+        sealed class Answer
+        {
+            public IPAddress[] Addresses = new IPAddress[0];
+            public string Why = "";
             public bool Found { get { return Addresses.Length > 0; } }
         }
 
         /// <summary>
-        /// Looks <paramref name="host"/> up through Windows, waiting at most
-        /// <paramref name="waitMs"/>. An address written as numbers is taken as
-        /// it is.
+        /// Looks <paramref name="host"/> up, waiting at most
+        /// <paramref name="waitMs"/>. For worker threads: it waits.
         /// </summary>
         public static Look Lookup(string host, int waitMs)
+        {
+            return LookupAsync(host, waitMs, CancellationToken.None).GetAwaiter().GetResult();
+        }
+
+        /// <summary>
+        /// Asks Windows and Cloudflare's resolver for <paramref name="host"/>
+        /// at the same moment and keeps the first address either gives. An
+        /// address written as numbers is taken as it is.
+        /// </summary>
+        public static async Task<Look> LookupAsync(string host, int waitMs, CancellationToken stop)
         {
             var look = new Look { Host = (host ?? "").Trim() };
             if (look.Host.Length == 0) { look.Why = "no server name is set"; return look; }
@@ -64,28 +107,144 @@ namespace Thornswood
                 return look;
             }
             var sw = Stopwatch.StartNew();
-            Task<IPAddress[]> ask = null;
-            try { ask = Dns.GetHostAddressesAsync(look.Host); }
-            catch (Exception ex) { look.Why = Failure.Why("ServerReach.Lookup", ex, look.Host); }
-            if (ask != null)
+            using (var both = CancellationTokenSource.CreateLinkedTokenSource(stop))
             {
-                // Waits for the lookup or the time, whichever is first, and
-                // reads how the lookup ended without throwing it.
-                Task.WhenAny(ask, Task.Delay(waitMs)).Wait();
-                if (ask.Status == TaskStatus.RanToCompletion) look.Addresses = ask.Result ?? new IPAddress[0];
-                else if (ask.IsFaulted) look.Why = Words(ask.Exception.InnerException ?? ask.Exception);
-                else
+                // Each ask ends by this wait whatever its resolver does, and
+                // says so in its answer, so the two awaits below end by it too.
+                both.CancelAfter(waitMs);
+                Task<Answer> pc = AskWindows(look.Host, waitMs, both.Token);
+                Task<Answer> cf = AskCloudflare(look.Host, waitMs, both.Token);
+                Task<Answer> first = await Task.WhenAny(pc, cf).ConfigureAwait(false);
+                Answer a = await first.ConfigureAwait(false);
+                Task<Answer> other = first == pc ? cf : pc;
+                if (!a.Found)
                 {
-                    look.Why = "this PC's name lookup (DNS) gave no answer in " + Seconds(waitMs);
-                    // It ends on its own later; how it ended is read then, so a
-                    // failure is not raised unobserved.
-                    ask.ContinueWith(t => Swallow.Note("ServerReach.Lookup, after its wait", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
+                    Answer b = await other.ConfigureAwait(false);
+                    if (b.Found) { a = b; first = other; }
+                    else look.Why = (first == pc ? a.Why : b.Why) + ", and " + (first == pc ? b.Why : a.Why);
                 }
+                if (a.Found)
+                {
+                    look.Addresses = a.Addresses;
+                    look.By = first == pc ? "this PC" : "Cloudflare's resolver";
+                    if (first == cf && pc.IsCompleted && !pc.Result.Found) look.PcMissed = pc.Result.Why;
+                }
+                // The one still asking has nothing left to give.
+                both.Cancel();
             }
             look.Ms = sw.ElapsedMilliseconds;
-            if (look.Addresses.Length == 0 && look.Why.Length == 0)
-                look.Why = "this PC's name lookup (DNS) gave no address for it";
             return look;
+        }
+
+        /// <summary>Windows' own lookup, the one every program on this PC uses.</summary>
+        static async Task<Answer> AskWindows(string host, int waitMs, CancellationToken stop)
+        {
+            try
+            {
+                var a = new Answer { Addresses = await Dns.GetHostAddressesAsync(host, stop).ConfigureAwait(false) ?? new IPAddress[0] };
+                if (!a.Found) a.Why = "this PC's own lookup (DNS) gave no address for it";
+                return a;
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                return new Answer { Why = "this PC's own lookup (DNS) gave no answer in " + Seconds(waitMs) };
+            }
+            catch (Exception ex) { return new Answer { Why = Words(ex) }; }
+        }
+
+        /// <summary>
+        /// Cloudflare's resolver over HTTPS: its A records (IPv4) for
+        /// <paramref name="host"/>. The game server's names have no others.
+        /// </summary>
+        static async Task<Answer> AskCloudflare(string host, int waitMs, CancellationToken stop)
+        {
+            try
+            {
+                var ask = new HttpRequestMessage(HttpMethod.Get, ResolverUrl + "?name=" + Uri.EscapeDataString(host) + "&type=A");
+                ask.Headers.Accept.ParseAdd("application/dns-json");
+                using (HttpResponseMessage res = await resolver.SendAsync(ask, stop).ConfigureAwait(false))
+                {
+                    if (!res.IsSuccessStatusCode)
+                        return new Answer { Why = "Cloudflare's resolver answered HTTP " + (int)res.StatusCode };
+                    return FromJson(await res.Content.ReadAsStringAsync(stop).ConfigureAwait(false));
+                }
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                return new Answer { Why = "Cloudflare's resolver gave no answer in " + Seconds(waitMs) };
+            }
+            catch (Exception ex)
+            {
+                return new Answer { Why = "Cloudflare's resolver could not be reached: " + Failure.Why("ServerReach, Cloudflare's resolver", ex) };
+            }
+        }
+
+        /// <summary>
+        /// The addresses in a resolver's JSON answer: Status 0 is an answer,
+        /// 3 is no such name; each Answer row of type 1 is an IPv4 address.
+        /// Rows of other types (the CNAME a name goes through) are passed by.
+        /// </summary>
+        static Answer FromJson(string json)
+        {
+            using (JsonDocument doc = JsonDocument.Parse(json))
+            {
+                JsonElement root = doc.RootElement, status, rows;
+                int code = root.TryGetProperty("Status", out status) && status.ValueKind == JsonValueKind.Number ? status.GetInt32() : -1;
+                if (code == 3) return new Answer { Why = "Cloudflare's resolver said there is no such name" };
+                if (code != 0) return new Answer { Why = "Cloudflare's resolver could not answer (DNS status " + code + ")" };
+                var found = new System.Collections.Generic.List<IPAddress>();
+                if (root.TryGetProperty("Answer", out rows) && rows.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement row in rows.EnumerateArray())
+                    {
+                        JsonElement type, data;
+                        IPAddress ip;
+                        if (row.TryGetProperty("type", out type) && type.ValueKind == JsonValueKind.Number && type.GetInt32() == 1 &&
+                            row.TryGetProperty("data", out data) && data.ValueKind == JsonValueKind.String &&
+                            IPAddress.TryParse(data.GetString(), out ip))
+                            found.Add(ip);
+                    }
+                }
+                var a = new Answer { Addresses = found.ToArray() };
+                if (!a.Found) a.Why = "Cloudflare's resolver has no address for it";
+                return a;
+            }
+        }
+
+        /// <summary>
+        /// The address the game is given for a lookup: its first IPv4 one,
+        /// since the game's connection speaks IPv4, else its first.
+        /// </summary>
+        public static string ForGame(Look look)
+        {
+            if (look == null || !look.Found) return null;
+            foreach (IPAddress ip in look.Addresses)
+                if (ip.AddressFamily == AddressFamily.InterNetwork) return ip.ToString();
+            return look.Addresses[0].ToString();
+        }
+
+        /// <summary>
+        /// Http.cs's ConnectCallback: every launcher request connects to the
+        /// address Lookup gives for its host, so none of them waits on this
+        /// PC's own lookup alone. A name that does not look up stops the
+        /// request with the reason in words.
+        /// </summary>
+        public static async ValueTask<Stream> Open(SocketsHttpConnectionContext context, CancellationToken stop)
+        {
+            DnsEndPoint to = context.DnsEndPoint;
+            Look look = await LookupAsync(to.Host, LookupWaitMs, stop).ConfigureAwait(false);
+            if (!look.Found) throw new HttpRequestException("could not look up " + to.Host + ": " + look.Why);
+            var s = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await s.ConnectAsync(look.Addresses, to.Port, stop).ConfigureAwait(false);
+                return new NetworkStream(s, true);
+            }
+            catch (Exception)
+            {
+                s.Dispose();
+                throw;
+            }
         }
 
         /// <summary>
@@ -139,13 +298,10 @@ namespace Thornswood
             {
                 return "This PC could not look up " + host + ", the game server's name: " +
                     (look == null ? "it was not asked" : look.Why) + ". " +
-                    "Until it looks up, nothing reaches the game server from this PC: not this launcher's " +
-                    "server check and not the game's own connection, which shows as no reply on Play and " +
-                    "the game never getting in. Vortex and the mods have nothing to do with it. The lookup " +
-                    "is this PC's DNS, which the router or the internet provider sets; thornswood.net answering " +
-                    "does not show it works, because that is another name the launcher already holds a " +
-                    "connection to. Restarting the router can put a stuck one right, and Windows can be set to " +
-                    "use another DNS server in the network adapter's settings.";
+                    "The launcher asks this PC's own lookup (DNS) and Cloudflare's resolver over HTTPS at the same " +
+                    "time, so both failing means this PC has no way out to the internet just now, or something on it " +
+                    "or on its network blocks both: a firewall, a VPN, or the router. Until one of them answers, " +
+                    "nothing reaches the game server from this PC. Vortex and the mods have nothing to do with it.";
             }
             var up = new System.Collections.Generic.List<string>();
             var down = new System.Collections.Generic.List<string>();
@@ -155,7 +311,9 @@ namespace Thornswood
                 string part = a.Item1 + " (port " + a.Item2 + ")";
                 if (a.Item3 >= 0) up.Add(part + " in " + a.Item3 + " ms"); else down.Add(part);
             }
-            string lookup = host + " looked up in " + look.Ms + " ms";
+            string lookup = host + " looked up in " + look.Ms + " ms" + (look.By.Length > 0 ? " by " + look.By : "");
+            if (look.PcMissed.Length > 0)
+                lookup += " (" + look.PcMissed + ", so the game is given the address Cloudflare's resolver gave)";
             if (down.Count == 0)
                 return "The game server answers from this PC: " + lookup + ", and " + string.Join(", ", up) + " answered.";
             string said = lookup + ", and the address it gave did not answer for " + string.Join(" or ", down) +
@@ -181,7 +339,10 @@ namespace Thornswood
             if (look == null || !look.Found) return "lookup";
             var down = new System.Collections.Generic.List<string>();
             foreach (var a in answered) if (a != null && a.Item3 < 0) down.Add(a.Item1);
-            return down.Count == 0 ? AllAnswer : "silent " + string.Join(",", down);
+            // This PC's own lookup failing while Cloudflare's answered is
+            // worth one line of its own, even with every server answering.
+            string pc = look.PcMissed.Length > 0 ? ", this PC's lookup missed" : "";
+            return (down.Count == 0 ? AllAnswer : "silent " + string.Join(",", down)) + pc;
         }
 
         /// <summary>How long the Play page's connect to each server gets.</summary>

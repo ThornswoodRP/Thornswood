@@ -42,7 +42,7 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
     # Call the transport fixture directly so even a broken test cannot send
     # these planted destinations to the network. CI runs the actual exe.
     $app = Join-Path $repo 'launcher/app'
-    $stub = 'namespace Thornswood { static class Updater { public const string Version = "0.0.0"; } static class Failure { public static string Why(string where, System.Exception ex) => ex.Message; } }'
+    $stub = 'namespace Thornswood { static class Updater { public const string Version = "0.0.0"; } static class Failure { public static string Why(string where, System.Exception ex) => ex.Message; } static class Swallow { public static void Note(string where, System.Exception ex) { } } }'
     $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-5751-' + [Guid]::NewGuid().ToString('n'))
     $saved = $env:THORNSWOOD_SMOKE_FEED_DIR
     try {
@@ -51,13 +51,15 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
         [IO.File]::WriteAllText((Join-Path $work 'releases.json'), '[{}]')
         $env:THORNSWOOD_SMOKE_FEED_DIR = $work
         $httpPath = Join-Path $app 'Http.cs'
-        $ordinaryAsm = Add-LauncherType -Source $stub -File $httpPath
+        # Http.cs connects through ServerReach.cs (#8908).
+        $reachPath = Join-Path $app 'ServerReach.cs'
+        $ordinaryAsm = Add-LauncherType -Source $stub -File $httpPath, $reachPath
         $ordinaryHttp = $ordinaryAsm.GetType('Thornswood.Http', $true)
         # A string here binds to GetMethod(string, Type[]) in PowerShell.
         $flags = [Reflection.BindingFlags]::NonPublic -bor [Reflection.BindingFlags]::Static
         Check 'the ordinary transport has no fixture method even with the variable set' ($null -eq $ordinaryHttp.GetMethod('SmokeAnswer', $flags)) $true
         $source = "#define THORNSWOOD_SMOKE`n" + [IO.File]::ReadAllText($httpPath)
-        $asm = Add-LauncherType -Source @($stub, $source)
+        $asm = Add-LauncherType -Source @($stub, $source) -File $reachPath
         $answer = $asm.GetType('Thornswood.Http', $true).GetMethod('SmokeAnswer', $flags)
         foreach ($row in @(
             @{ Url = 'https://api.github.com/repos/ThornswoodRP/Thornswood/deployments?environment=main&per_page=20'; Status = 200; Body = '[]' },
