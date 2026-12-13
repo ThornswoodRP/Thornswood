@@ -459,6 +459,24 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Whether Vortex has a Nexus Mods account signed in, which it needs
+        /// before it installs a collection (VortexProfileState.NexusAccount,
+        /// #8936). open says the answer is how Vortex was when it opened.
+        /// Unknown when its state is not there or does not read.
+        /// </summary>
+        public static VortexProfileState.NexusSignIn VortexNexusSignIn(out bool open)
+        {
+            open = false;
+            try { return VortexProfileState.NexusAccount(VortexStateDir(), out open); }
+            catch (Exception ex)
+            {
+                Swallow.Note("Checks.VortexNexusSignIn, Vortex's state.v2", ex);
+                open = false;
+                return VortexProfileState.NexusSignIn.Unknown;
+            }
+        }
+
+        /// <summary>
         /// Vortex profile folder named <paramref name="name"/> (default
         /// Thornswood), whether or not Vortex has written its plugins.txt yet,
         /// or null when Vortex has no such profile (VortexProfileState.Profile,
