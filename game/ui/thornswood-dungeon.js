@@ -138,8 +138,12 @@
       if (ch.runs) { out += '<p>' + esc(ch.runs) + '</p>'; }
       if (ch.group) { out += '<p>' + esc(ch.group) + '</p>'; }
       if (ch.inside) { out += '<div class="here">' + esc(ch.inside) + '</div>'; }
-      out += '<div class="pick"><button class="go" data-do="enter" data-tier="' + esc(ch.tier) + '">' +
-        esc(choices.length > 1 ? 'Enter ' + word : 'Enter') + '</button></div></div>';
+      // A party member waits for the leader, who picks (#8998): no Enter.
+      if (!d.wait) {
+        out += '<div class="pick"><button class="go" data-do="enter" data-tier="' + esc(ch.tier) + '">' +
+          esc(choices.length > 1 ? 'Enter ' + word : 'Enter') + '</button></div>';
+      }
+      out += '</div>';
     }
     put(root.querySelector('.body'), out, (d.name || '') + ':' + (d.at || ''));
     var buttons = root.querySelectorAll('button');

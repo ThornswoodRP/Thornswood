@@ -17,6 +17,10 @@
 // E. The front plugin loads it and holds the keyboard while it is up.
 // F. A pick of tiers (#8101): a way in of the tier table offers each tier
 //    the place has, and a higher tier is entered in its copy of the room.
+// G. How many go in (#8107).
+// H. The party's leader picks (#8998): a member waits for the leader at the
+//    door, follows the leader's tier once the leader is inside, and the
+//    leader's Enter takes the members at the door in with them.
 //
 // Read only.
 'use strict';
@@ -93,7 +97,7 @@ function world() {
   const byId = {};
   for (const d of Object.keys(REFS)) { byId[REFS[d].id] = d; }
   const sets = [], calls = [], logs = [], props = {};
-  const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0, party: [100, 101] };
+  const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0, party: [100, 101], said: [] };
   const mp = {
     makeProperty: function (name, o) { props[name] = o; },
     set: function (id, name, v) {
@@ -141,11 +145,16 @@ function world() {
     RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
   };
   const social = {
-    partyOf: function (pid) { return W.party.indexOf(pid) >= 0 ? { members: W.party.slice() } : null; }
+    // The first of W.party leads it, as social.ts has a party's leader.
+    partyOf: function (pid) { return W.party.indexOf(pid) >= 0 ? { leader: W.party[0], members: W.party.slice() } : null; },
+    actorForProfile: function (pid) {
+      return Number(Object.keys(actors).filter(function (a) { return actors[a].profileId === pid; })[0]) || 0;
+    }
   };
   const box = {
     mp: mp, console: console, JSON: JSON, Object: Object, Number: Number, String: String, Math: Math, Date: Date,
     log: function () { logs.push(Array.prototype.slice.call(arguments).join(' ')); },
+    say: function (id, text) { W.said.push({ id: id, text: text }); },
     BUILDING_BY_DOOR: { [DOOR_IN]: TEMPLE, [DOOR_OUT]: TEMPLE, [DOOR_DEEPER]: BARROW, [DOOR_BACK]: TEMPLE, [DOOR_HOUSE]: HOUSE,
       [DOOR_MINE]: MINE, [DOOR_CRYPT]: CRYPT },
     BUILDING_NAME: { [TEMPLE]: 'Bleak Falls Temple', [BARROW]: 'Bleak Falls Barrow', [HOUSE]: 'Riverwood Trader' }
@@ -354,10 +363,73 @@ if (block) {
   W.actors[PAL].pos = [5900, 0, 0];
   api.pressed(ME, 0xd7, DOOR_CRYPT);
   api.command(['/dungeon', 'enter'], ME, 100, function () { });
-  yes('G9 three of the party at the door go in by the door itself',
-      W.calls.length === 1 && W.calls[0].self.desc === DOOR_CRYPT && W.calls[0].letThrough === true);
+  yes('G9 three of the party at the door go in by the door itself, the leader taking the other two',
+      W.calls.length === 3 && W.calls.every(function (c) { return c.self.desc === DOOR_CRYPT && c.letThrough === true; }) &&
+      W.calls[0].args[0].desc === 'ff14:Skyrim.esm');
   W.actors[PAL].cell = TEMPLE;
   yes('G10 a party member in another cell is not at the door', api.partyAtDoor(ME, 0xd7) === 2);
+}
+
+// ===================================================================== H. the party's leader picks (#8998)
+if (block) {
+  const W = world();
+  const api = W.api;
+  const lastOf = function (who) { const v = W.views(who); return v.length ? v[v.length - 1].v : {}; };
+  // ME leads a party of ME, FRIEND and PAL; all three stand at the mine door.
+  W.party = [100, 101, 104];
+  W.actors[ME].pos = [-2970, 0, 0];
+  W.actors[FRIEND].cell = WORLD; W.actors[FRIEND].pos = [-2980, 0, 0];
+  W.actors[PAL].pos = [-2990, 0, 0];
+  yes('H1 the party\'s leader is not waiting', api.partyRule(ME, DOOR_MINE, MINE).leader === true);
+  api.pressed(FRIEND, 0xd6, DOOR_MINE);
+  const waits = lastOf(FRIEND);
+  yes('H2 a member who presses the door before the leader is in sees the tiers and is told to wait',
+      waits.open === true && waits.wait === true && waits.choices.length === 3 &&
+      waits.note === 'Your party\'s leader picks the tier and takes the party in. Wait for them at the door.');
+  const refused = [];
+  api.command(['/dungeon', 'enter', '2'], FRIEND, 101, function (p, line) { refused.push(line); });
+  yes('H3 and an Enter of theirs goes nowhere, and says why',
+      W.calls.length === 0 && !W.sets.some(function (x) { return x.id === FRIEND && x.name === 'locationalData'; }) &&
+      /Wait for them at the door/.test(refused[0] || ''));
+  // The member waits with the panel up; the leader picks tier 2 and the members at the door go in with them.
+  api.pressed(FRIEND, 0xd6, DOOR_MINE);
+  api.pressed(ME, 0xd6, DOOR_MINE);
+  W.sets.length = 0;
+  api.command(['/dungeon', 'enter', '2'], ME, 100, function () { });
+  const movedTo = function (who) {
+    return W.sets.filter(function (x) { return x.id === who && x.name === 'locationalData'; }).map(function (x) { return x.v.cellOrWorldDesc; });
+  };
+  yes('H4 the leader\'s Enter takes the leader and both members at the door into the tier 2 copy',
+      movedTo(ME).join() === MINE2 && movedTo(FRIEND).join() === MINE2 && movedTo(PAL).join() === MINE2);
+  yes('H5 the member\'s own open panel closes', lastOf(FRIEND).open === false);
+  yes('H6 a member taken in is told where the party went',
+      W.said.some(function (x) { return x.id === FRIEND && /took the party into Redbelly Mine, Tier 2\.$/.test(x.text); }));
+  // A member who was elsewhere comes to the door later: their pick is the leader's tier.
+  W.actors[PAL].cell = WORLD; W.actors[PAL].pos = [-2990, 0, 0];
+  api.pressed(PAL, 0xd6, DOOR_MINE);
+  const follows = lastOf(PAL);
+  yes('H7 a member at the door once the leader is inside is offered only the leader\'s tier',
+      follows.wait === false && follows.choices.length === 1 && follows.choices[0].tier === 2 &&
+      follows.note === 'Your party\'s leader is inside, in Tier 2. Enter takes you to them.');
+  const other = [];
+  api.command(['/dungeon', 'enter', '3'], PAL, 104, function (p, line) { other.push(line); });
+  yes('H8 an Enter into another tier is refused', movedTo(PAL).length === 1 && other.length === 1);
+  api.pressed(PAL, 0xd6, DOOR_MINE);
+  api.command(['/dungeon', 'enter', '2'], PAL, 104, function () { });
+  yes('H9 and Enter takes them to the leader\'s tier', movedTo(PAL).length === 2 && movedTo(PAL)[1] === MINE2);
+  // A member far from the door when the leader goes in is told, not moved.
+  const W2 = world();
+  W2.party = [100, 101, 104];
+  W2.actors[ME].pos = [-2970, 0, 0];
+  W2.actors[FRIEND].cell = WORLD; W2.actors[FRIEND].pos = [-2980, 0, 0];
+  W2.api.pressed(ME, 0xd6, DOOR_MINE);
+  W2.api.command(['/dungeon', 'enter', '1'], ME, 100, function () { });
+  yes('H10 the leader going into a tier 1 room by the door takes the member at the door through it too',
+      W2.calls.length === 2 && W2.calls[1].args[0].desc === 'ff15:Skyrim.esm' && W2.calls[1].letThrough === true);
+  yes('H11 a member far from the door stays where they are',
+      W2.actors[PAL].cell === WORLD && W2.actors[PAL].pos[0] === 9000);
+  yes('H12 and is told where the party went', W2.said.some(function (x) { return x.id === PAL && /Press its door to join them\.$/.test(x.text); }));
+  yes('H13 every line the party is told is clean', W2.said.concat(W.said).every(function (s) { return clean(s.text); }));
 }
 
 // ===================================================================== B. where onActivate asks
