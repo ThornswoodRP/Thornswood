@@ -426,7 +426,9 @@ namespace Thornswood
         {
             open = false; version = "";
             try { return VortexProfileState.Nexus(VortexStateDir(), out open, out version); }
-            catch (Exception ex)
+            // What the reader throws: a file it could not open or read, or
+            // bytes that are not the LevelDB it expects.
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
             {
                 Swallow.Note("Checks.VortexNexusSignIn, Vortex's state.v2", ex);
                 open = false; version = "";
