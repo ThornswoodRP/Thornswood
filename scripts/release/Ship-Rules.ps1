@@ -1355,6 +1355,8 @@ $ShipOursFiles = @(
     # no gold value (#3113). QuickLoot IE is GPL-3.0-or-later (#3800), so its
     # file may go out changed, saying so.
     'Data\SKSE\Plugins\QuickLootIE.json',
+    # The separate settings file enables only the detection-listener fix (#8721).
+    'Data\SKSE\Plugins\CrashFixCompendium_Custom.ini',
     # The crafting menu's groups (#3133): Crafting Categories reads every
     # config named after a plugin in the load order, in load order, so this
     # one, named for our content plugin, comes after the collection's own and

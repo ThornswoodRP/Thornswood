@@ -35,6 +35,7 @@ namespace Thornswood
         /// rest of what the old payload carried (InstallSteps.PackageGame).
         /// </summary>
         public string Package = "";
+        internal Func<string, long> AvailableSpace;
     }
 
     /// <summary>
@@ -157,6 +158,19 @@ namespace Thornswood
         static InstallStop Die(string m) { return new InstallStop(m); }
 
         /// <summary>
+        /// The name an old Game folder is moved aside under: Game-old- and
+        /// the minute it was moved. Uninstall.Parked finds them by this shape,
+        /// so the uninstall knows them as Thornswood's (#5821).
+        /// </summary>
+        internal const string ParkedPrefix = "Game-old-";
+        internal const string ParkedStamp = "yyyyMMdd-HHmm";
+
+        public static string ParkedName(DateTime when)
+        {
+            return ParkedPrefix + when.ToString(ParkedStamp, CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>
         /// The question before an old Game folder is moved: where it is,
         /// where it goes, why, and what each answer does.
         /// </summary>
@@ -204,11 +218,10 @@ namespace Thornswood
             string payload = PackageGame(choice.Package);
 
             Say("");
-            Say("  THORNSWOOD");
-            Say("  Setup");
+            Say($"  {InstallPlace.SetupName}");
 
             if (!Directory.Exists(payload))
-                throw Die("Thornswood's own game files are not beside the launcher in " + payload + ". Run Thornswood's setup again to put them back.");
+                throw Die($"Thornswood's own game files are not beside {InstallPlace.LauncherName} in {payload}. Run {InstallPlace.SetupName} again to put them back.");
 
             // ------------------------------------------------- agreements
             // The window locks Install until the age box and the three
@@ -218,8 +231,8 @@ namespace Thornswood
             // closed.
             string accepted = Path.Combine(ProfileDir, InstallAgreements.AcceptedFile);
             if (!File.Exists(accepted))
-                throw Die("Setup found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed. " +
-                          "Close Thornswood and open it again to answer them.");
+                throw Die($"{InstallPlace.SetupName} found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed. " +
+                          $"Close and reopen {InstallPlace.SetupName} to answer them.");
 
             // ------------------------------------------------- find steam
             Head("Finding Skyrim");
@@ -297,7 +310,7 @@ namespace Thornswood
             // whole, nothing in it changed.
             if (!madeOwn && Directory.Exists(ownGame))
             {
-                string parked = Path.Combine(Root, "Game-old-" + DateTime.Now.ToString("yyyyMMdd-HHmm", CultureInfo.InvariantCulture));
+                string parked = Path.Combine(Root, ParkedName(DateTime.Now));
                 Say("");
                 Say("  There is an old Game folder here from a previous install.");
                 Say("  The launcher reads that one instead of your Steam copy, so it has to");
@@ -317,7 +330,7 @@ namespace Thornswood
                     Say("");
                     Say("  It would not move: " + Failure.Say("InstallSteps, moving it aside", e));
                     Say("  Close Skyrim, Vortex and the launcher, then run this again.");
-                    throw Die("The old Game folder is in the way and the launcher will read it instead.");
+                    throw Die($"The old Game folder is in the way and {InstallPlace.LauncherName} will read it instead.");
                 }
                 Say("  moved to " + parked);
                 Say("  Delete that yourself once Thornswood starts properly.");
@@ -333,7 +346,7 @@ namespace Thornswood
             {
                 Say("");
                 Say("  This Skyrim is not build 1.6.1170, which is the one the server runs.");
-                Say("  Thornswood installs anyway. Open the launcher and press Downgrade:");
+                Say($"  Thornswood installs anyway. Open {InstallPlace.LauncherName} and press Downgrade:");
                 Say("  Steam downloads 1.6.1170's files and Thornswood makes its own game");
                 Say("  folder from them. Your Steam copy stays on the build it is on.");
                 Say("");
@@ -348,13 +361,13 @@ namespace Thornswood
             // what the window let through (#4681). An unreadable drive stops
             // here with its reason, since this is about to write to it.
             List<InstallPlace.Room> rooms = InstallPlace.Rooms(InstallPlace.DriveOf(Root), InstallPlace.DriveOf(steamGame), !ownFirst && !madeOwn, InstallPlace.Leftover(Root));
-            Func<string, long> freeOn = d => new DriveInfo(d).AvailableFreeSpace;
+            Func<string, long> freeOn = choice.AvailableSpace ?? (d => new DriveInfo(d).AvailableFreeSpace);
             Say("  Installing to " + Root);
             foreach (InstallPlace.Room r in rooms)
                 Say("  " + InstallPlace.Gb(freeOn(r.Drive)) + " free on " + InstallPlace.Letter(r.Drive) + (r.Steam ? ", where Steam keeps Skyrim" : ""));
             InstallPlace.Room shortOn;
             string refused = InstallPlace.Short(rooms, freeOn, out shortOn);
-            if (refused != null) throw Die(refused + " Close this and open Thornswood again to choose again.");
+            if (refused != null) throw Die(refused + $" Close and reopen {InstallPlace.SetupName} to choose the install location again.");
 
             // ------------------------------------------------- the base game
             // Copying Bethesda's files into the Steam folder they are already
@@ -367,9 +380,7 @@ namespace Thornswood
 
             // ------------------------------------------------- the files
             Head("Installing the mods");
-            DropOldPayload();
             List<string> files = PayloadFiles(payload);
-            if (madeOwn) RemoveSharedNames(payload, files, gameDir);
             CopyPayload(payload, files, gameDir);
             Say("  Done");
 
@@ -414,8 +425,11 @@ namespace Thornswood
         // install can find an older Payload here. Copying over it kept every
         // file the newer build no longer has, for Make to take into the game,
         // and with the folder not chosen this time the launcher still ran from
-        // the old Payload (#4180). So it goes before anything is copied,
-        // whatever this run's shape, and only this build's files go back in.
+        // the old Payload (#4180). So it goes once this build's files are
+        // all in place, whatever this run's shape, and only this build's
+        // files are left. Not before: a copy that failed part way then left
+        // the install without its older files and without the new ones
+        // (#5598).
         //
         // A link inside it is removed as a link and nothing it points at is
         // touched (RemoveTree). Directory.Delete(dir, true) is not used: on
@@ -443,7 +457,7 @@ namespace Thornswood
         /// Removes a folder and everything in it. A link (a junction or a
         /// symbolic link, to a file or a folder) loses only its own name; what
         /// it points at is never opened. A read-only file or folder loses that
-        /// attribute first, as RemoveSharedNames does before a delete.
+        /// attribute first, as PublishStaged does before it replaces a name.
         /// </summary>
         static void RemoveTree(string dir)
         {
@@ -576,25 +590,17 @@ namespace Thornswood
 
         // A hard link is one file under two names. A copy writes into the file
         // it finds, so copying over a linked name in the made folder would
-        // change the Steam copy or Vortex's staging as well. Every name the
-        // files are about to replace comes off first. A hard link would take
-        // the write through to its other name; the other name keeps its bytes,
-        // and the copy that follows belongs here alone. The launcher does the
-        // same before it writes (OwnGame.Detach).
-        void RemoveSharedNames(string payload, List<string> files, string to)
-        {
-            int n = 0;
-            foreach (string rel in files)
-            {
-                string dest = Path.Combine(to, rel);
-                if (!File.Exists(dest)) continue;
-                bool linked = Links(dest) > 1;
-                File.SetAttributes(dest, FileAttributes.Normal);
-                File.Delete(dest);
-                if (linked) n++;
-            }
-            if (n > 0) Say("  " + n + " linked file(s) separated, so the copy does not write through them");
-        }
+        // change the Steam copy or Vortex's staging as well. So the new files
+        // are copied whole into Profile\Payload-next first, and only then is
+        // each moved over the name it replaces. A move replaces the name and
+        // never writes into the file the name pointed at: the other name keeps
+        // its bytes, and the file now at this name belongs here alone. The
+        // launcher does the same before it writes (OwnGame.Detach).
+        //
+        // Taking every name off first, before the copy, did the same for the
+        // links, but a copy that failed part way then left the install
+        // without those files at all (#5598). Nothing the install has is
+        // touched until every new file is copied (CopyPayload, PublishStaged).
 
         /// <summary>
         /// Copies the files into the game folder with the window's bar on the
@@ -624,8 +630,8 @@ namespace Thornswood
                 {
                     string dest = Path.Combine(to, rel);
                     if (!owned.Contains(rel) && (File.Exists(dest) || Directory.Exists(dest)))
-                        throw Die("Setup will not replace " + dest + " because Thornswood did not install it. " +
-                                  "Choose Thornswood's own folder in setup to leave this Skyrim file in place.");
+                        throw Die($"{InstallPlace.SetupName} will not replace {dest} because Thornswood did not install it. " +
+                                  $"Choose Thornswood's own folder in {InstallPlace.SetupName} to leave this Skyrim file in place.");
                 }
 
             long total = 0;
@@ -636,8 +642,23 @@ namespace Thornswood
             Say(string.Format(CultureInfo.InvariantCulture, "  {0:n0} files, {1:n1} MB", files.Count, total / 1048576.0));
             long done = 0;
             var clock = Stopwatch.StartNew();
-            Directory.CreateDirectory(to);
+            // Thornswood's own folder, made or chosen: every new file is
+            // copied into Profile\Payload-next before anything the install
+            // has is touched, and moved into place once all of them are
+            // there (PublishStaged, #5598). staged is set from owned alone, so
+            // the two never disagree: owned is null exactly when the files go
+            // through Profile\Payload-next, and every branch below asks owned.
+            string staged = owned == null ? StagingDir : null;
+            if (owned == null)
+            {
+                // Only a run stopped part way leaves this; it holds nothing
+                // the install uses (InstallPlace.Leftover).
+                if (Directory.Exists(staged)) RemoveTree(staged);
+                Directory.CreateDirectory(staged);
+            }
+            else Directory.CreateDirectory(to);
             var prepared = new List<string>();
+            bool whole = false;
             try
             {
                 foreach (string rel in files)
@@ -646,8 +667,17 @@ namespace Thornswood
                     string dest = Path.Combine(to, rel);
                     try
                     {
-                        Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                        if (owned == null || owned.Contains(rel)) File.Copy(from, dest, true);
+                        if (owned == null)
+                        {
+                            string into = Path.Combine(staged, rel);
+                            Directory.CreateDirectory(Path.GetDirectoryName(into));
+                            File.Copy(from, into, false);
+                        }
+                        else if (owned.Contains(rel))
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                            File.Copy(from, dest, true);
+                        }
                         else
                         {
                             string id = Guid.NewGuid().ToString("N");
@@ -672,13 +702,83 @@ namespace Thornswood
                     // is nearly all of the bar: 5 to 90 percent, by bytes.
                     progress(0.05 + 0.85 * (total > 0 ? (double)done / total : 1));
                 }
+                whole = true;
             }
             finally
             {
                 // A later staging failure does not lose the earlier completed copies.
                 if (prepared.Count != 0) PublishPrepared(manifest, to, owned, prepared);
+                // A copy that failed leaves the install as it was found, and
+                // only the new copies made so far go.
+                if (owned == null && !whole && Directory.Exists(staged)) RemoveTree(staged);
             }
+            if (owned == null) PublishStaged(staged, files, to);
+            else DropOldPayload();
             Say(string.Format(CultureInfo.InvariantCulture, "  installing the mods, {0:mm\\:ss}", clock.Elapsed));
+        }
+
+        string StagingDir { get { return Path.Combine(ProfileDir, "Payload-next"); } }
+
+        /// <summary>
+        /// Moves the copies CopyPayload made whole in <paramref name="staged"/>
+        /// into <paramref name="to"/>, then takes away what an older build
+        /// left. Profile\Payload as a whole changes places with the new one;
+        /// a made folder has each file moved over the name it replaces, so a
+        /// hard-linked name is replaced and its other name keeps its bytes.
+        /// </summary>
+        void PublishStaged(string staged, List<string> files, string to)
+        {
+            string payloadDir = Path.Combine(ProfileDir, "Payload");
+            if (string.Equals(Path.GetFullPath(to).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(payloadDir).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+            {
+                string aside = payloadDir + "-old";
+                if (Directory.Exists(aside)) RemoveTree(aside);
+                bool had = Directory.Exists(payloadDir);
+                try
+                {
+                    if (had) Directory.Move(payloadDir, aside);
+                    Directory.Move(staged, payloadDir);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    // The two moves are one change: the older folder goes
+                    // back under its name when the new one could not take it.
+                    if (had && !Directory.Exists(payloadDir) && Directory.Exists(aside)) Directory.Move(aside, payloadDir);
+                    throw CopyFailed(staged, payloadDir, e);
+                }
+                if (had)
+                {
+                    RemoveTree(aside);
+                    Say("  An older " + payloadDir + " was here from an earlier install and was replaced,");
+                    Say("  so no file an older build had is left in it.");
+                }
+                return;
+            }
+
+            int n = 0;
+            foreach (string rel in files)
+            {
+                string from = Path.Combine(staged, rel);
+                string dest = Path.Combine(to, rel);
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                    if (File.Exists(dest))
+                    {
+                        if (Links(dest) > 1) n++;
+                        FileAttributes at = File.GetAttributes(dest);
+                        if ((at & FileAttributes.ReadOnly) != 0) File.SetAttributes(dest, at & ~FileAttributes.ReadOnly);
+                    }
+                    File.Move(from, dest, true);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    throw CopyFailed(from, dest, e);
+                }
+            }
+            RemoveTree(staged);
+            if (n > 0) Say("  " + n + " linked file(s) replaced by copies of their own, so nothing was written through them");
+            DropOldPayload();
         }
 
         // ---------------------------------------------------------------- settings
@@ -1034,7 +1134,7 @@ namespace Thornswood
             // step, never "the collection is next".
             bool downgrade = !checks[0].Value;   // "Game 1.6.1170", read above
             int step = 1;
-            Say("Next, in the launcher:");
+            Say($"Next, in {InstallPlace.LauncherName}:");
             if (downgrade)
                 Say("  " + step++ + ". Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.");
             Say("  " + step++ + ". Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.");
@@ -1066,7 +1166,7 @@ namespace Thornswood
             if (ownFirst || madeOwn) Say("Nothing was written into your Steam copy of Skyrim.");
             if (madeOwn) Say("Thornswood's own folder was updated in place.");
             Say("");
-            Say("Opening Thornswood now.");
+            Say($"Opening {InstallPlace.LauncherName} now.");
         }
 
         // ---------------------------------------------------------------- helpers

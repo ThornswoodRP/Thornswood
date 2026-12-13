@@ -68,7 +68,7 @@ function rig(startAt, g) {
   };
   const FakeDate = { now: function () { return clock.now; } };
   const api = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'var WORLDSPACES = new Set(["cell:X.esm"]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { named[n] = f; return f; },
     function () { }, function (id, line) { said.push({ id: id, line: line }); });

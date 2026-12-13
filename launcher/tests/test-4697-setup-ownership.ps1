@@ -13,6 +13,7 @@ $copy = Section $install '        void CopyPayload(' '        // ---------------
 $update = Section (Get-Content -Raw (Join-Path $app 'Updater.cs')) '        static void NoteInstalledIntoGame(' '        /// <summary>'
 $remove = Section (Get-Content -Raw (Join-Path $app 'Uninstall.cs')) '        public static string[] OurGameFiles(' '        static void Kill()'
 $fence = (Get-Content -Raw (Join-Path $app 'PathFence.cs')).Replace('using System;', '').Replace('using System.IO;', '')
+$place = (Get-Content -Raw (Join-Path $app 'InstallPlace.cs')) -replace '(?m)^using [^;]+;\r?\n', ''
 Add-Type -TypeDefinition @"
 using System;
 using System.Collections.Generic;
@@ -21,6 +22,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 $fence
+$place
 namespace Thornswood {
     public sealed class Config {}
     static class Paths {
@@ -45,6 +47,8 @@ namespace Thornswood {
         bool ownFirst, madeOwn;
         string ProfileDir => Paths.ProfileDir;
         static void Say(string text) { Console.WriteLine(text); }
+        // InstallSteps.Links counts a file's names; these fixtures make no hard links.
+        static int Links(string path) => 1;
         static Exception Die(string text) => new InvalidOperationException(text);
         static int WritesUntilFailure;
         static void BeforeOwnershipWrite() {
