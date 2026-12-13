@@ -224,6 +224,10 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     $si.RedirectStandardError = $true
     $si.StandardOutputEncoding = $Utf8
     $si.StandardErrorEncoding = $Utf8
+    # How long each child ran goes in gate.log, so a run that was slow says
+    # which step it waited on (#8859: a checkout once took 35 s where it
+    # takes 2 to 3, and nothing said which of its git steps was slow).
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     $p = [Diagnostics.Process]::Start($si)
     # Nothing on its input: a script that would ask a question reads the end.
     $p.StandardInput.Close()
@@ -248,6 +252,7 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     }
     $p.WaitForExit()
     if ($errs.Wait(30000)) { foreach ($e in @($errs.Result -split "\r?\n" | Where-Object { $_.Trim() })) { Send ('| ' + $e) } }
+    Log ('STEP ' + (Get-ThornswoodGateStepName $File $Words) + ' ended ' + $p.ExitCode + ' after ' + $clock.ElapsedMilliseconds + ' ms')
     return $p.ExitCode
 }
 
