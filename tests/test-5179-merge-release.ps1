@@ -238,6 +238,11 @@ try {
     $desc = "built $($key.Substring(0, 12)) from $($builtC.Substring(0, 7))"
     $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk
     Yes 'a Content build''s success releases the merge the box built, named whole by its draft, when main moved on during the build (#7050)' ($r.Commit -eq $builtC -and $r.Why -match 'main moved on')
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk -HeadContentKey $key
+    Yes 'a newer merge with the same content inputs supplies the code and tests for release' ($r.Commit -eq $head)
+    $otherKey = $key.Substring(0, 12) + ('f' * 52)
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk -HeadContentKey $otherKey
+    Yes 'an equal short key never substitutes for matching content inputs' ($r.Commit -eq $builtC)
     $r = Resolve-ContentBuiltCommit -Event (CEv $desc ([pscustomobject]@{ content = $key; server = 'dev'; commit = $asked } | ConvertTo-Json -Compress)) -Head $head -Releases @($cDraft) -After $afterOk
     Yes '  and so it does when GitHub hands the payload over as a string' ($r.Commit -eq $builtC)
     $r = Resolve-ContentBuiltCommit -Event (CEv "built $($key.Substring(0, 12)) from 3333333") -Head $head -Releases @([pscustomobject]@{ tag_name = "content-dev-$key"; draft = $true; target_commitish = $head }) -After $afterOk
@@ -540,6 +545,23 @@ try {
     $wf = [IO.File]::ReadAllText((Join-Path $Repo '.github/workflows/merge-release.yml'))
     Yes 'merge-release.yml runs on main for the game, the launcher, the records and the bot pass' ($wf -match "(?m)^\s+branches: \[main\]\s*$" -and
         $wf -match "(?m)^\s+- 'game/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'launcher/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'records/\*\*'\s*$" -and $wf -match "(?m)^\s+- 'scripts/bot/Bot-Pass\.js'\s*$")
+    . (Join-Path $Repo 'scripts/mods/ContentPaths.ps1')
+    $content = Get-ThornswoodContentPaths -Repo $Repo -Tool 'scripts/mods/Add-ContentRecords.py'
+    $push = [regex]::Match($wf, '(?ms)^  push:\s*\r?\n(?<body>.*?)(?=^  \w+:|\z)').Groups['body'].Value
+    $pushPaths = @([regex]::Matches($push, "(?m)^      - '([^']+)'\r?$") | ForEach-Object { $_.Groups[1].Value })
+    $unwatched = @(foreach ($path in $content.Paths) {
+        $watched = $false
+        foreach ($pattern in $pushPaths) {
+            $prefix = $pattern.TrimStart('!')
+            $recursive = $prefix.EndsWith('/**', [StringComparison]::Ordinal)
+            if ($recursive) { $prefix = $prefix.Substring(0, $prefix.Length - 3) }
+            if ($path -ceq $prefix -or ($recursive -and $path.StartsWith($prefix + '/', [StringComparison]::Ordinal))) {
+                $watched = -not $pattern.StartsWith('!')
+            }
+        }
+        if (-not $watched) { $path }
+    })
+    Yes ('every content build input triggers a release' + $(if ($unwatched) { ' (missing ' + ($unwatched -join ', ') + ')' })) (-not $unwatched)
     $self = @('Build-GameFiles.ps1', 'Build-SetupFiles.ps1', 'Source-Notice.ps1', 'MergeRelease.ps1', 'New-SignedManifest.ps1', 'Build-Launcher.ps1', 'Go.ps1', 'Build-Front.ps1') | Where-Object { $wf -notmatch ("(?m)^\s+- 'scripts/release/" + [regex]::Escape($_) + "'\s*$") }
     Yes ('  and for the scripts it runs that decide what is built' + $(if ($self) { ': not ' + ($self -join ', ') } else { '' })) (-not $self)
     Yes '  and for a new step after a deploy, carried as the part after with the gate''s verbs (#5186)' ($wf -match "(?m)^\s+- 'deploy/after/\*\.json'\s*$" -and

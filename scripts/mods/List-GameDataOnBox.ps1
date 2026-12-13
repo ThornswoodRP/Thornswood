@@ -11,6 +11,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ToolRecords -Server dev'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
   List-ToolRecords.py, List-ArmourMaterials.py for #4650) measure the game's records, which are in the game
@@ -34,6 +35,10 @@
   meshes, with / for \ (the gate takes no backslash), comma separated, and
   ModelNodes is the only lister that takes it.
 
+  CellFlags (#6712) is List-CellFlags.py: every cell and worldspace whose
+  record carries the Can't Wait flag, the one that makes Skyrim answer a bed
+  with "You cannot sleep in this location", and the plugin that put it on.
+
   WHAT RUNS. Only a lister named here, by its short name, never a path: the
   gate's rule for -Lister is the same list. Each is run by Run-OnBox.ps1
   with --data '{data}', so it reads a copy of the chosen server's plugins in
@@ -51,7 +56,7 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'CellRefs', 'KillMoveIdles', 'ModelNodes', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'KillMoveIdles', 'ModelNodes', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
@@ -80,6 +85,7 @@ if (-not $Runner) { $Runner = Join-Path $Here 'Run-OnBox.ps1' }
 # and writes nothing (its own header says so).
 $Listers = @{
     'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}')
+    'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
     'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)

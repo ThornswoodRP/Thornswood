@@ -69,6 +69,8 @@ function Invoke-ThornswoodRemote {
   param($Target, $SshArgs, $Script)
   return @(($env:TS4207_SAYS -split '\|') | Where-Object { $_ })
 }
+# -SetWebhook builds its far line here (#7674); the stand-in ssh reads none.
+function Get-ThornswoodFarCommand { param($Script, [switch]$Bypass, $Exe = 'pwsh') return $Exe }
 '@, $utf8)
     [IO.File]::WriteAllText((Join-Path $vps 'Lock-Folder.ps1'), "function Get-ThornswoodLockedFolderScript(`$Root) { '' }`n", $utf8)
     [IO.File]::WriteAllText((Join-Path $vps 'ServerHold.ps1'), "function Get-ThornswoodHoldScript { '' }`n", $utf8)

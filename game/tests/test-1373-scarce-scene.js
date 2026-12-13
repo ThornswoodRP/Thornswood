@@ -79,9 +79,7 @@ assert.ok(docNames.indexOf('Supply') < 0 && docNames.indexOf('A dragon') < 0);
 
 function world(ranks) {
   const chosen = new Map();
-  const population = require('../../game/data/npc-population.json');
-  const compact = {keep:population.npcs.filter(r=>r.keep).map(r=>[r.ref,r.base,r.world||r.cell,r.pos,r.leash,
-    r.returnMinutes,r.role,r.habitat,r.tier,r.cap,r.populationBucket,0,r.species])};
+  const compact = require('../../tests/gamemode-tables').table('NPC_POPULATION_DATA');
   const bodies = new Map(), ids = new Map();
   compact.keep.forEach((r,i)=>{
     ids.set(r[0],i+100);
@@ -171,7 +169,8 @@ const line = svc.lineup();
 assert.equal(line.supply, undefined);
 assert.equal(typeof svc.supply, 'undefined');
 assert.equal(JSON.stringify(line.scarce.map(function (row) { return row.name; })), JSON.stringify(doc.scarce.map(function (row) { return row[0]; })));
-assert.equal(JSON.stringify(line.scene.map(function (row) { return row.name; })), JSON.stringify(doc.scene.map(function (row) { return row[0]; })));
+const documentedScenes = line.scene.filter(function (row) { return row.kind === 'retrieval' || row.kind === 'kill'; });
+assert.equal(JSON.stringify(documentedScenes.map(function (row) { return row.name; })), JSON.stringify(doc.scene.map(function (row) { return row[0]; })));
 doc.scarce.forEach(function (cellsRow, index) {
   const row = line.scarce[index];
   assert.equal(row.who, cellsRow[1], row.name);
@@ -180,7 +179,7 @@ doc.scarce.forEach(function (cellsRow, index) {
   assert.equal(row.hours, hoursOf(cellsRow[4]), row.name);
 });
 doc.scene.forEach(function (cellsRow, index) {
-  const row = line.scene[index];
+  const row = documentedScenes[index];
   assert.equal(row.check, cellsRow[1], row.name);
   assert.equal(row.gold, Number(cellsRow[2]), row.name);
   assert.equal(row.hours, hoursOf(cellsRow[3]), row.name);

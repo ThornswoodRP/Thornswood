@@ -2,7 +2,7 @@
 
 Part of the [Developer Guide](../../Developer-Guide.md), the index of every page and section.
 
-Staff, testers and admins type these in the game's chat box: Enter opens it. They stay commands, unlike what people do in the world ([Buttons, not chat commands](rules.md#buttons-not-chat-commands)), and the help panel never lists them; the reply to `/help` and to a word the server does not know names `/tp`, `/give`, `/spawn` and `/where` to a tester and nobody else (#1633). [docs/systems/commands.md](../systems/commands.md) has every command there is with the line the server reads it at. The code is `game\gamemode\staff.ts` and the `/tp`, `/give`, `/spawn` and `/where` branches of `handle` in `game\gamemode\chat-commands.ts`. A pull request that adds or changes a staff command changes its row here and on that page too.
+Press Enter to open the game's chat box. Type `/help` or `/commands` to see the tools available to your role. [In-game commands](../systems/commands.md) lists all commands and their server handlers. The staff commands use `game/gamemode/staff.ts` and the queued router in `game/gamemode/teleport.ts`.
 
 ## Who may run them
 
@@ -16,7 +16,7 @@ An admin is staff and staff are testers, so nobody is listed twice. Anybody else
 
 A staff command also needs the chat to have proved who you are. When it has not, the answer says so: "Staff commands need the chat to have proved who you are" means close the game, open the launcher and press Play; "Staff commands need your launcher's pass" means the launcher was closed, so open it and wait a minute.
 
-A person, wherever these say `<person>`, is their name or the start of it while only one name starts that way, the form id the crosshair gives, or their profile number. A profile number reaches somebody who has left, for a ban, a note or `/unsilence`.
+A person, wherever these say `<person>`, is their name, a unique start of their name, the form ID the crosshair gives, or the character number displayed as `#123456789`. The leading `#` selects only that character. Commands that already work offline, such as a ban, a note or `/unsilence`, can use a known offline character's number. `/unpk #123456789 <reason>` selects the exact permanent-death record.
 
 Each staff command answers you in your chat, tells the person it was done to, writes a line to `thornswood.log`, and writes a line to `for-bot\moderation.log` beside the server, which the bot says in the staff channel.
 
@@ -24,6 +24,7 @@ Each staff command answers you in your chat, tells the person it was done to, wr
 
 | Command | Who | What it shows |
 | --- | --- | --- |
+| `/help`, `/commands` | Everyone | Ordinary help, followed by the appropriate command list for a verified Playtester, Staff or Admin in the world |
 | `/testhelp` | Playtesters, staff and admins | Self-only test tools, with syntax and examples, on both Dev and Main |
 | `/staffhelp` | Staff and admins | Existing staff moderation tools and the self-only test tools |
 | `/adminhelp` | Admins | Admin tools and the lower tiers |
@@ -80,9 +81,13 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | --- | --- |
 | `/give <person> <item> [count]` | Puts it in their pack |
 | `/spawn <creature> [count] on <person> [keep]`, `/spawnat <person> <creature> [count] [keep]` | Puts it beside them, temporary unless the line ends in `keep`, as above |
+| `/to <place or person>` | Moves you to a named place or an online character |
+| `/to <person> <place, person or here>` | Sends an online character to a named place, another online character, or your current location |
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
 | `/goto <person>` | Moves you to them |
+
+For example, `/to #123456789 Whiterun` sends that character to Whiterun, `/to #123456789 #234567890` moves the first character to the second, and `/to #234567890` moves you to the second character. Use the displayed number when a name matches more than one character. `/tp`, `/goto` and `/bring` still work as shown above.
 
 Somebody frozen stays frozen where another staff member sends them. Their own teleport commands are refused until they are released.
 
@@ -127,6 +132,7 @@ describes their native dependency, lifecycle and game acceptance checks.
 | `/fly [on\|off]` | Toggles collision-free flight for yourself. Frozen, cuffed or locked-jail movement remains refused |
 | `/phase` | Moves you 256 units forward in the same cell, unless frozen, cuffed or held in a locked jail |
 | `/godmode [on\|off]` | Toggles flight, damage protection, lethal validated attacks and paused hunger, thirst, Rest and temperature. Existing needs values resume on exit; dead characters cannot enable it |
+| `/godmode speed on\|off` | Toggles the optional 50-point movement speed bonus while god mode is active. Restraints end the boost |
 | `/invisible [on\|off]` | Hides or shows your rendered body and nearby/party name tags; NPC perception stays as it was |
 | `/cleareffects` | Clears your alcohol and drug effects, pending crashes, hangover and withdrawal. Existing injuries, disease and unrelated magic remain |
 
@@ -145,7 +151,7 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 | `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office page of K send them |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
 | `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office page of K opens them (#3158) |
-| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>` | The ports and routes of the trade ships: opens them, drafts and confirms a change, and puts a new hold at a port. Ports and routes on the Office page of K opens them (#2700) |
+| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. Ports and routes on the Office page of K opens them (#2700, #4686) |
 
 ## The world and the company
 

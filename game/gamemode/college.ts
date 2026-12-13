@@ -38,7 +38,7 @@
              off as well, because the client rebuilds its spells from the
              server's list every time it spawns (remoteServer.ts).
   Kept, because none of them is a spell of the book's kind: a disease, a
-  power or an ability (SPIT type), a shrine blessing, the instruments, and a
+  power or an ability (SPIT type), the instruments, and a
   staff spell the staff rules unlocked (staffKnown), which the staff block
   owns.
 
@@ -279,7 +279,9 @@
       var desc = (r && r.desc) ? String(r.desc) : '';
       var id = desc ? idOfDesc(desc) : 0;
       var kind = id ? spellKind(id) : null;
-      if (id && offBook(s, desc, kind)) { gone.push(desc); names.push(kind.name); }
+      if (!id) { continue; }
+      if (typeof isShrineSpell === 'function' && isShrineSpell(desc)) { gone.push(desc); }
+      else if (offBook(s, desc, kind)) { gone.push(desc); names.push(kind.name); }
     }
     for (var j = 0; j < gone.length; j++) {
       if (typeof spellOn === 'function') { spellOn(actorId, gone[j], false); }
@@ -326,10 +328,12 @@
       if (!desc || take.indexOf(desc) !== -1) { continue; }
       var kind = spellKind(ids[i]);
       // The order names each spell by its plugin, never the raw id (#6245).
-      if (offBook(s, desc, kind)) { take.push(desc); names.push(kind.name); }
+      if (typeof isShrineSpell === 'function' && isShrineSpell(desc)) { take.push(desc); }
+      else if (offBook(s, desc, kind)) { take.push(desc); names.push(kind.name); }
     }
     if (!take.length) { return; }
     try { mp.set(actorId, TAKE_PROPERTY, { ids: take, at: now() }); } catch (e) { clog(hex(actorId), 'could not order', names.join(', '), 'taken back:', e); return; }
+    if (!names.length) { return; }
     clog(hex(actorId), 'held', names.join(', '), 'from outside the book; taken back');
     tell(actorId, names.join(' and ') + (names.length === 1 ? ' is' : ' are') + ' not in the College\'s book, so ' +
          (names.length === 1 ? 'it is' : 'they are') + ' taken back. Only the book\'s spells are granted here.');
@@ -497,7 +501,7 @@
     }
     if (!rec || rec.until || t >= rec.start + STRAIN.window * 1000) {
       rec = strain[actorId] = { start: t, n: 0, until: 0 };
-      setTimeout(guardOf('strainWindow', function () {
+      setTimeout(guard('strainWindow', function () {
         if (strain[actorId] === rec && !rec.until) { delete strain[actorId]; push(actorId); }
       }), STRAIN.window * 1000 + 50);
     }
@@ -507,15 +511,13 @@
       clog(hex(actorId), 'restoration refused for', STRAIN.refused, 'seconds after', rec.n, 'casts');
       tell(actorId, 'Your restoration is strained: for ' + STRAIN.refused + ' seconds no restoration spell takes, ' +
            'and your stamina and health come back slower.');
-      setTimeout(guardOf('strainRefused', function () {
+      setTimeout(guard('strainRefused', function () {
         if (strain[actorId] === rec) { delete strain[actorId]; push(actorId); }
       }), STRAIN.refused * 1000 + 50);
     }
     push(actorId);
     return rec;
   }
-
-  function guardOf(name, fn) { return (typeof guard === 'function') ? guard(name, fn) : fn; }
 
   // ------------------------------------------------------------ withered --
   var WITHERED = {
@@ -579,7 +581,7 @@
     if (witherTimers[actorId] && witherTimers[actorId].until === until) { return; }
     var mine = { until: until };
     witherTimers[actorId] = mine;
-    setTimeout(guardOf('witheredEnds', function () {
+    setTimeout(guard('witheredEnds', function () {
       if (witherTimers[actorId] !== mine) { return; }
       delete witherTimers[actorId];
       if (witheredRead(actorId).until > now()) { return; }
@@ -721,6 +723,10 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
   // without onEquipItemAttempt. See the cuffs block.
   var cuffsEq = globalThis.__thornswoodCuffs;
   if (cuffsEq && cuffsEq.equipped) { cuffsEq.equipped(actorId, equipment); }
+  // Clothes on or off move the warmth from now, the time before banked in
+  // what was worn then (#6479). See dressed() in the needs block.
+  var needsEq = globalThis.__thornswoodNeeds;
+  if (needsEq && needsEq.dressed) { needsEq.dressed(actorId); }
 });
 // ==== end thornswood college ====
 

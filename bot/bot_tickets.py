@@ -722,7 +722,7 @@ class TicketModal(discord.ui.Modal):
             try:
                 await opened.add_user(who)
             except Exception as e:
-                log('could not add %s to their own ticket: %s' % (who, e))
+                log('could not add Discord id %s to their own ticket: %s' % (who.id, e))
 
             added = 0
             seen = set()
@@ -735,7 +735,7 @@ class TicketModal(discord.ui.Modal):
                         await opened.add_user(m)
                         added += 1
                     except Exception as e:
-                        log('could not add %s to the ticket thread: %s' % (m, e))
+                        log('could not add Discord id %s to the ticket thread: %s' % (m.id, e))
 
             if staff_roles and added == 0:
                 log('staff roles %r matched but nobody was added to the ticket '
@@ -806,8 +806,8 @@ class TicketModal(discord.ui.Modal):
             try:
                 await who.send(FACTION_THREAD_FAILED)
             except Exception as e:
-                log('could not DM %s about the refused Faction Leader '
-                    'ticket: %s' % (who, e))
+                log('could not DM Discord id %s about the refused Faction Leader '
+                    'ticket: %s' % (who.id, e))
         elif not posted:
             try:
                 book = await log_channel(guild)
@@ -862,15 +862,15 @@ class TicketModal(discord.ui.Modal):
                         'inbox on the site, and somebody will get back to you '
                         'by message.')
                 except Exception as e:
-                    log('could not even DM %s about the failed ticket: %s' % (who, e))
+                    log('could not even DM Discord id %s about the failed ticket: %s' % (who.id, e))
             elif kept is False:
                 _last_ticket.pop(_ticket_key(guild, who), None)
-                log('ticket from %s was kept nowhere: no thread, no staff only '
-                    'channel, and the site did not take it.' % who)
+                log('ticket from Discord id %s was kept nowhere: no thread, no staff only '
+                    'channel, and the site did not take it.' % who.id)
             else:
                 # A lost reply can follow a save. Keep the ordinary cooldown
                 # so the person can check with staff before sending another.
-                log('could not confirm delivery of a site-only ticket from %s' % who)
+                log('could not confirm delivery of a site-only ticket from Discord id %s' % who.id)
 
         # Where Discord holds a copy (the thread, or the staff only log
         # channel), the site copy is bookkeeping, and nobody waits on it. With
@@ -1067,7 +1067,7 @@ def remember_ticket(guild, who, thread):
     except Exception:
         log('could not write down which ticket %s has open in %s, so they '
             'can open a second one; the file is left as it was:\n'
-            % (who, OPEN_TICKETS) + traceback.format_exc())
+            % (who.id, OPEN_TICKETS) + traceback.format_exc())
 
 
 def forget_ticket(guild, who, thread):
@@ -1086,7 +1086,7 @@ def forget_ticket(guild, who, thread):
         _open_tickets_write(have)
     except Exception:
         log('could not forget the half-written ticket for %s in %s; the file '
-            'is left as it was:\n' % (who, OPEN_TICKETS) + traceback.format_exc())
+            'is left as it was:\n' % (who.id, OPEN_TICKETS) + traceback.format_exc())
 
 
 def ticket_refusal(interaction):

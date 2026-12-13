@@ -1,5 +1,5 @@
 {
-  "about": "The #7468 throne camera reading on Dev, asked for by Patrick (29 Nov, 6:57 PM MT): sit on the Windhelm throne (94124:Skyrim.esm), read the camera state and whether looking and the camera switch are enabled while seated, press the view key once, stand up; then the same on an ordinary chair. The camera trace stays local, so -Publish is refused; run it without. The steps up to the world are bench-seat.json's.",
+  "about": "Check the Windhelm throne camera on Dev for #7468. Take paired screenshots around one horizontal mouse movement on the throne, while standing, and while seated on an ordinary chair. Compare those with the separate view key check. The camera trace stays local, so -Publish is refused. The steps up to the world are bench-seat.json's.",
   "steps": [
     {
       "do": "page",
@@ -234,6 +234,18 @@
       "task": 7468
     },
     {
+      "do": "turn",
+      "delta": 96,
+      "cameraTrace": true,
+      "why": "send horizontal mouse input while the throne holds the character seated",
+      "task": 7468
+    },
+    {
+      "do": "shot",
+      "name": "throne-after-turn",
+      "task": 7468
+    },
+    {
       "do": "key",
       "code": 33,
       "why": "F, the view key, once",
@@ -272,6 +284,18 @@
       "task": 7468
     },
     {
+      "do": "turn",
+      "delta": 96,
+      "cameraTrace": true,
+      "why": "repeat the same horizontal mouse input after standing",
+      "task": 7468
+    },
+    {
+      "do": "shot",
+      "name": "stood-after-turn",
+      "task": 7468
+    },
+    {
       "do": "face",
       "what": "seat",
       "timeout": 10000,
@@ -302,6 +326,18 @@
     {
       "do": "shot",
       "name": "chair-seated",
+      "task": 7468
+    },
+    {
+      "do": "turn",
+      "delta": 96,
+      "cameraTrace": true,
+      "why": "repeat the same horizontal mouse input while seated on an ordinary chair",
+      "task": 7468
+    },
+    {
+      "do": "shot",
+      "name": "chair-after-turn",
       "task": 7468
     },
     {

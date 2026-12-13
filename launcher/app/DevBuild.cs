@@ -99,54 +99,17 @@ namespace Thornswood
             get { return Paths.Root.TrimEnd('\\') + "-DevBuild"; }
         }
 
-        public static string Exe
-        {
-            get { return Path.Combine(Root, "Launcher\\Thornswood.exe"); }
-        }
-
         /// <summary>True when this launcher is such a copy: on the dev channel and not installed by Velopack.</summary>
         public static bool IsOldCopy(Config cfg)
         {
             return cfg != null && cfg.IsDev && !Velo.Installed;
         }
 
-        /// <summary>Closes a running dev launcher and deletes its folder. Returns the log line.</summary>
-        public static string Remove()
-        {
-            string root = Root;
-            if (!Directory.Exists(root)) return "There is no dev build installed.";
-            int closed = 0;
-            try
-            {
-                foreach (Process p in Process.GetProcessesByName("Thornswood"))
-                {
-                    try
-                    {
-                        string path = p.MainModule.FileName;
-                        if (path != null && path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                        {
-                            p.Kill();
-                            p.WaitForExit(5000);
-                            closed++;
-                        }
-                    }
-                    catch (Exception ex) { Swallow.Note("DevBuild.Remove, closing a process under the root", ex); }
-                }
-            }
-            catch (Exception ex) { Swallow.Note("DevBuild.Remove, enumerating processes", ex); }
-            try
-            {
-                Directory.Delete(root, true);
-            }
-            catch (Exception ex)
-            {
-                return "Could not remove the dev build: " + Failure.Say("DevBuild, removing the dev build", ex);
-            }
-            // Every shortcut that ran it, the pinned taskbar copy among them,
-            // asked by what it runs rather than by name (#3205).
-            try { Icons.Drop(Exe); } catch (Exception ex) { Swallow.Note("DevBuild.Remove, deleting shortcuts", ex); }
-            return "Removed the dev build" + (closed > 0 ? " (closed it first)" : "") + ". Your characters on the dev server are still on the server.";
-        }
+        // Until #4818 a Remove here closed every running Thornswood.exe whose
+        // path started with Root, with no separator, so a launcher in a
+        // sibling folder such as Root-DevBuild2 was closed too. Nothing had
+        // called it since #5608 took the main launcher's dev build away, so
+        // it went rather than being fenced. A copy removes itself (RemoveSelf).
 
         /// <summary>
         /// Run from inside the dev build: removes this install, folder and

@@ -139,6 +139,7 @@
     <Compile Include="$(ThornswoodApp)VeloUpdate.cs" />
     <Compile Include="$(ThornswoodApp)Verify.cs" />
     <Compile Include="$(ThornswoodApp)VortexProfileState.cs" />
+    <Compile Include="$(ThornswoodApp)VortexProfileWhy.cs" />
     <Compile Include="$(ThornswoodApp)Watched.cs" />
     <Compile Include="$(ThornswoodApp)WholeFile.cs" />
   </ItemGroup>

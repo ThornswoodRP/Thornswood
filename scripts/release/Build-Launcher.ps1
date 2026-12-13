@@ -6,7 +6,7 @@
   where the launcher is packed (merge-release.yml).
 
   THE LAUNCHER (#4823, #4825). Avalonia on .NET 10, compiled to native code
-  and self-contained (Patrick, 27 Oct 2026, docs/studies/launcher-stack):
+  and self-contained (Patrick, 27 Oct 2026, docs/studies/launcher-stack.md):
       dotnet publish launcher\app\Thornswood.csproj -c Release -r win-x64
                      -p:PublishAot=true -p:Version=<number>
   into -OutDir. That needs the .NET 10 SDK and, for the native step, the
@@ -59,7 +59,7 @@
 [CmdletBinding()]
 param(
     [string]$Src,
-    # The dev install, Where.ps1 InstallDev, unless told otherwise (#3031).
+    # A build folder, not the install the launcher uses to play.
     [string]$Root,
     # Where Thornswood.exe goes. Ship builds into a folder of its own and lets
     # Install-Launcher put the exe in place, so the build never meets a
@@ -86,7 +86,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Src)  { $Src  = Join-Path $Here '..\..\launcher\app' }
-if (-not $Root) { $Root = [string](& (Join-Path $Here 'Where.ps1') InstallDev) }
+if (-not $Root) { $Root = Join-Path (& (Join-Path $Here 'Where.ps1') Out) 'launcher-build' }
 if (-not $OutDir) { $OutDir = Join-Path $Root 'Launcher' }
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
@@ -96,7 +96,7 @@ function Die($m) { Write-Host ''; Write-Host "STOP. $m" -ForegroundColor Red; if
 Head 'Thornswood - launcher build'
 Say ("  building into $OutDir") 'DarkGray'
 if ($Root.TrimEnd('\\') -ieq [string](& (Join-Path $Here 'Where.ps1') Install)) {
-    Say '  this is the install you play on, not the dev one' 'Yellow'
+    Say '  this is the install you play on, not a separate build folder' 'Yellow'
 }
 
 # ------------------------------------------------------------ the tools
