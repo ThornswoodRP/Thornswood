@@ -80,8 +80,9 @@ made by the kept smelt; tempering does not establish a new source. Faction
 rolls, removed goods, nonplayable equipment and currency are excluded.
 The explicitly retained playable Riekling company goods stay with their
 owning trade. Wardweaver bases use the same public wearable policy.
-Enchanters also handle the measured ordinary soul gems. Existing enchanted
-item metadata remains part of the original goods, without a new price bonus.
+Enchanters also handle the measured ordinary soul gems. A piece carrying its own
+enchantment, condition, tier or other extras is not the plain goods, so a
+trader neither buys nor sells it (#4721).
 
 Alchemists accept verified ingredient records from plants, hunting, crops,
 fish and dedicated stations, including eggs, honeycomb and salts, alongside

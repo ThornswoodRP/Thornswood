@@ -104,7 +104,6 @@ yes('B2 a second pick of a class is refused (' + say(BRENNA, '/pick class hunter
 
 // ------------------------------------------------------------- C. the seam --
 const workWas = work(BRENNA, 'miner');
-const usesWas = JSON.stringify(w.prop(BRENNA, 'thornswoodTools') || {});
 w.activate(SEAM, BRENNA);
 // The first strike lands 900 ms after the press; each after it a swing (2500) and a landing (900) later.
 w.run(900 + 3400 * 2 + 300);
@@ -117,8 +116,11 @@ yes('C2 and pressing again puts the pick down: no more comes (' + down + ', ' + 
   down === 'You put the pick down.' && w.count(BRENNA, id(IRON_ORE)) === kept);
 yes('C3 each strike is a piece of Miner work (' + workWas + ' -> ' + work(BRENNA, 'miner') + ' for ' + kept + ' strikes)',
   work(BRENNA, 'miner') >= workWas + 3 && work(BRENNA, 'miner') <= workWas + kept);
-yes('C3 and a use of the pickaxe (' + usesWas + ' -> ' + JSON.stringify(w.prop(BRENNA, 'thornswoodTools') || {}) + ')',
-  JSON.stringify(w.prop(BRENNA, 'thornswoodTools') || {}) !== usesWas && pickaxes(BRENNA) === 1);
+// The count is written on the pickaxe itself (#4906), not on her.
+const pickName = ((w.row(BRENNA).inventory.entries || []).find(function (e) { return e.baseId === id(PICKAXE); }) || {}).name || '';
+const pickLeft = /^Pickaxe \((\d+) uses left\)$/.exec(pickName);
+yes('C3 and a use of the pickaxe each strike, written on it (' + pickName + ')',
+  !!pickLeft && Number(pickLeft[1]) < 50 && Number(pickLeft[1]) >= 50 - kept && pickaxes(BRENNA) === 1);
 
 // ------------------------------------------------------------- D. the rank --
 yes('D1 the gold seam takes an Expert Miner: refused by name (' + press(GOLD, BRENNA) + ')',

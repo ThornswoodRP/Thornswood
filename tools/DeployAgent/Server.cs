@@ -110,7 +110,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     ///  - when either does not happen the old files go back the same way and
     ///    the old blob has to load again. Only if that fails too is the server
     ///    left for a restart, which this slice does not make, and it says so.</summary>
-    public async Task<Outcome> ApplyGamemode(IReadOnlyDictionary<string, string> files, string who, Action<string> log, CancellationToken ct)
+    public async Task<Outcome> ApplyGamemode(IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct)
     {
         foreach (var n in ReloadFiles)
             if (!files.ContainsKey(n)) return new Outcome("failure", "the Release's gamemode part has no " + n);
@@ -200,7 +200,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         {
             log($"put in git blob {newBlob}" + (newTree != "" ? $" and tables tree {newTree} ({Tables.Count(tablesAt)} tables)" : "") + $", waiting up to {env.LoadSeconds} seconds for server.log to say they loaded");
             var (got, said) = sl.AwaitLoad(newBlob, newHeld, wait, Tick);
-            foreach (var l in Redact(said)) log("  " + l);
+            quote("server.log while the new gamemode loaded", said);
             if (got != "") why = "the new gamemode did not take: " + got;
         }
         if (why == "")
@@ -221,8 +221,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         log(why);
         if (changes && placed.Count > 0)
         {
-            log("--- server.log since the new gamemode went in, last lines ---");
-            foreach (var l in Redact(sl.Tail)) log("  " + l);
+            quote("server.log since the new gamemode went in, last lines", [.. sl.Tail]);
         }
         log("putting the previous files back");
         var clean = true;
@@ -269,7 +268,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
             {
                 log($"the old gamemode is back on disk, waiting up to {env.LoadSeconds} seconds for the server to load it");
                 var (got, said) = sl.AwaitLoad(oldBlob, oldHeld, wait, Tick);
-                foreach (var l in Redact(said)) log("  " + l);
+                quote("server.log while the old gamemode loaded again", said);
                 if (got != "") { log("the old gamemode did not take either: " + got); clean = false; }
             }
         }
@@ -316,7 +315,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// alone. plugins are the server's own plugins from the Release (#6175,
     /// ServerPlugins), by their path under the root to the staged file; they
     /// are swapped and put back with the rest.</summary>
-    public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string who, Action<string> log, CancellationToken ct, string about = "an update",
+    public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct, string about = "an update",
         IReadOnlyDictionary<string, string>? plugins = null)
     {
         plugins ??= new Dictionary<string, string>();
@@ -473,7 +472,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
             if (why == "")
             {
                 log($"swapped in {placed.Count} file(s); the ones they replaced are in {prevName}");
-                why = await StartAndCheck(port, resPort, newBlob, newHeld, log, ct);
+                why = await StartAndCheck(port, resPort, newBlob, newHeld, log, quote, ct);
             }
             if (why == "")
             {
@@ -515,7 +514,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
             if (clean)
             {
                 var backGm = Path.Combine(Root, "gamemode.js");
-                var back = await StartAndCheck(port, resPort, Files.GamemodeBlob(backGm), Tables.Reads(backGm) ? Tables.Tree(tablesAt) : "", log, ct);
+                var back = await StartAndCheck(port, resPort, Files.GamemodeBlob(backGm), Tables.Reads(backGm) ? Tables.Tree(tablesAt) : "", log, quote, ct);
                 if (back != "") { log("the previous server build is back and does not answer either: " + back); clean = false; }
                 else log("the previous server build is back and answering");
             }
@@ -601,7 +600,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// resources port taking a connection), server.log saying the gamemode
     /// blob and its tables tree loaded, and the health address. "" when all
     /// of them did.</summary>
-    async Task<string> StartAndCheck(int port, int resPort, string blob, string tree, Action<string> log, CancellationToken ct)
+    async Task<string> StartAndCheck(int port, int resPort, string blob, string tree, Action<string> log, Quote quote, CancellationToken ct)
     {
         var sl = new ServerLog(Root);
         sl.Mark();
@@ -618,7 +617,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
             if (udp && Control.TcpAnswers(resPort)) break;
             if (Now() > until)
             {
-                foreach (var l in Redact(sl.Lines().TakeLast(30))) log("  " + l);
+                quote($"server.log, last 30 lines, nothing having answered in {env.StartSeconds} seconds", [.. sl.Lines().TakeLast(30)]);
                 return $"nothing answered on UDP {port} and {resPort} within {env.StartSeconds} seconds" + (listWhy != "" ? $" (the ports could not be listed: {listWhy})" : "");
             }
             await Task.Delay(Tick, ct);
@@ -626,7 +625,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         log($"answering on UDP {port} and {resPort}; waiting up to {env.LoadSeconds} seconds for server.log to say gamemode git blob {blob}" +
             (tree != "" ? $" and tables tree {tree}" : "") + " loaded");
         var (got, said) = sl.AwaitLoad(blob, tree, TimeSpan.FromSeconds(env.LoadSeconds), Tick);
-        foreach (var l in Redact(said)) log("  " + l);
+        quote("server.log while the gamemode loaded on the new start", said);
         if (got != "") return "the gamemode did not take on the new start: " + got;
         var sick = await Unhealthy(ct);
         if (sick != "") return "the health check failed after the start: " + sick;
@@ -681,7 +680,10 @@ public sealed class Server(EnvConfig env, HttpClient http)
 
     static readonly Regex Ipv4 = new(@"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?\b");
 
-    /// <summary>Takes network addresses out of server.log lines before they go
-    /// in a log anybody can read: who connects from where stays on the box.</summary>
+    /// <summary>Takes network addresses out of lines before they go in a log
+    /// anybody can read, a gate verb's output and the bot pass's steps: who
+    /// connects from where stays on the box. A game server's own lines never
+    /// go there at all: a deploy quotes them through a Quote, into a file only
+    /// the gate reads (#5268, Records.PublishQuotes).</summary>
     public static IEnumerable<string> Redact(IEnumerable<string> lines) => lines.Select(l => Ipv4.Replace(l, "<address>"));
 }

@@ -252,6 +252,7 @@ function client(opt) {
     'const MOLD_NAME = keyName(MOLD_KEY);',
     'const FRIEND_KEY = 21, TRADE_KEY = 35, MUTE_KEY = 38, PARTY_KEY = 25, JOURNAL_KEY = 36;',
     'const SKILLS_KEY = 37, CHAT_KEY = 28, ESC = 1;',
+    'function returnFromHallWalk() { return false; }',
     'const COMMAND_KEY = 53; function commandKeyPressed() { }',
     // The / and P watchers on the game's own menus (test-slash-key.js).
     'const OFF_MENU = { openedBy: function () { return ""; }, shutFor: function () { }, keyDown: function () { } };',
@@ -273,6 +274,7 @@ function client(opt) {
     // Hand over the letter (#1595), Activate on somebody you carry a letter
     // for, asked first. test-1595-deliver.js has what it does.
     'function deliverPress() { return false; }',
+    'function robPress() { return false; }',
     'function boxPress() { return false; }',
     'function boardPress() { return false; }',
     'function driverPress() { return false; }',
@@ -723,6 +725,7 @@ function boot(E, claims, smiths) {
     // A house the hold table does not name, so its labels are its name alone (#3899).
     'var BUILDING_HOLD = {}; var HOLD_TOWN = {}; var LABEL_NO = {};',
     'function lapseDays() { return 14; }',
+    'function isPublicDungeon() { return false; }',
     'function save() {}',
     'function pushAll() {}',
     'function plog() {}',

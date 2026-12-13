@@ -479,6 +479,46 @@ function Get-NexusFileArchive([string]$Game, [string]$FileId, [string]$Folder) {
   return (Receive-NexusPresigned $url (Join-Path $Folder $FileId) ('Downloading file ' + $FileId) ($FileId + '.archive'))
 }
 
+# THE DOWNLOAD CACHE. Install-NexusRevision.ps1 keeps every archive a
+# revision lists in one folder per file id, <cache>\<file id>\<name>, each
+# held to the revision's size and md5 and stamped in md5-passed.tsv
+# (HashStamps.ps1, #4388). New-NexusRevision.ps1 takes an archive from there
+# before it downloads one (#4500), so a light flag made from a layout that
+# run left downloads nothing it already holds.
+. (Join-Path $script:NexusHere 'HashStamps.ps1')
+
+# Where the cache is when no -Cache is given: %LOCALAPPDATA%\Thornswood\nexus-cache
+# on Windows, $XDG_CACHE_HOME/thornswood/nexus-cache (~/.cache when that is
+# not set) elsewhere. '' when the machine has none of those.
+function Get-NexusCacheDir {
+  if ($IsWindows) {
+    if (-not $env:LOCALAPPDATA) { return '' }
+    return (Join-Path (Join-Path $env:LOCALAPPDATA 'Thornswood') 'nexus-cache')
+  }
+  $xdg = if ($env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME } elseif ($HOME) { Join-Path $HOME '.cache' } else { '' }
+  if (-not $xdg) { return '' }
+  return (Join-Path (Join-Path $xdg 'thornswood') 'nexus-cache')
+}
+
+# The archive the cache holds for file $FileId with exactly $Size bytes and
+# md5 $Md5, by the stamps read from its md5-passed.tsv ($Stamps), or $null.
+# A file whose stamp no longer fits is read and held to the md5; a pass
+# stamps it in $Stamps and a fail takes its stamp out, so a caller that saves
+# the stamps keeps them true. It deletes nothing: the files that are not the
+# archive are the caller's to keep or replace. A half download (.part) is
+# never the archive.
+function Find-NexusCachedArchive([string]$Cache, [string]$FileId, [long]$Size, [string]$Md5, [hashtable]$Stamps) {
+  if (-not $Cache) { return $null }
+  $dir = Join-Path $Cache $FileId
+  if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return $null }
+  $md5Of = { param([string]$p) (Get-FileHash -LiteralPath $p -Algorithm MD5).Hash.ToLowerInvariant() }
+  foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Force | Sort-Object Name)) {
+    if ($f.Name.EndsWith('.part')) { continue }
+    if (Test-HashAsRecorded $Stamps ($FileId + '\' + $f.Name) $f.FullName $Size $Md5.ToLowerInvariant() $md5Of) { return $f.FullName }
+  }
+  return $null
+}
+
 # The archive of revision $Revision of collection $Slug (its collection.json
 # and the folders Vortex packs beside it), downloaded with the key through
 # the revision's downloadLink into $Folder. Returns Path, Name, Size and

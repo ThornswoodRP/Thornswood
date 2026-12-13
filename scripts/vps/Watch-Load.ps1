@@ -77,14 +77,30 @@ Write-Host '  THORNSWOOD  -  what the server uses, over a week' -ForegroundColor
 # ------------------------------------------------------------------ off ---
 if ($Remove) {
   Head 'Taking it off'
+  # The task is looked for by name before it is taken off, so a task that is
+  # not there is no error and any error is a real one. Until #4855 this ran
+  # schtasks /delete and took any exit but 0 for a task that was not there,
+  # and ended 0: schtasks ends 1 for a task it may not delete as well.
   $said = Remote @"
 `$ErrorActionPreference = 'Continue'
-`$null = & schtasks /delete /tn '$Task' /f 2>&1
-if (`$LASTEXITCODE -eq 0) { 'the task is gone' } else { 'there was no task called $Task' }
+`$ProgressPreference = 'SilentlyContinue'
+try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+if (`$there.Count) {
+  try { Unregister-ScheduledTask -TaskName '$Task' -TaskPath '\' -Confirm:`$false -ErrorAction Stop }
+  catch { 'FAILED    Windows would not take $Task off: ' + `$_.Exception.Message; exit 1 }
+  try { `$there = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { `$_.TaskName -eq '$Task' -and `$_.TaskPath -eq '\' }) }
+  catch { 'FAILED    Windows would not list the scheduled tasks: ' + `$_.Exception.Message; exit 1 }
+  if (`$there.Count) { 'FAILED    $Task is still there, although Windows took the removal without an error'; exit 1 }
+  'the task is gone'
+} else { 'there was no task called $Task' }
 'the record is still at $Root\load.csv'
 "@
-  foreach ($l in $said) { Say "  $l" }
+  $code = $LASTEXITCODE
+  $failed = $false
+  foreach ($l in $said) { if ("$l" -match '^FAILED') { $failed = $true; Say "  $l" 'Red' } else { Say "  $l" } }
   Write-Host ''
+  if ($code -ne 0 -or $failed) { Say "  STOP. The task was not shown to be gone (the box ended $code)." 'Red'; if (-not $NoPause) { [void](Read-Host 'Enter to close') }; exit 1 }
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
   exit 0
 }

@@ -18,7 +18,8 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const ROOT = path.join(__dirname, '..', '..');
-const made = require('../../tests/last-plugin-made.js').made();
+const lastPlugin = require('../../tests/last-plugin-made.js');
+const made = lastPlugin.made();
 const MANIFEST = path.join(ROOT, 'game', 'data', 'last-plugin.json');
 const TOOL = path.join(ROOT, 'scripts', 'mods', 'Build-LastPlugin.py');
 const FRONT = path.join(ROOT, 'game', 'plugins', 'thornswood-front.js');
@@ -27,6 +28,7 @@ const GATES = [0x1b1f1, 0x42284, 0x42286];
 let pass = 0, fail = 0;
 function yes(w, c) { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } }
 
+const man = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
 const buf = made.buf;
 if (!buf) { console.log('SKIP  M, R: ' + made.why); }
 if (buf) {
@@ -76,14 +78,15 @@ if (buf) {
     yes('R4 ' + label + ' sits in a cell\'s persistent group, where Bethesda placed it', r.cell !== null && r.child === 8);
     yes('R5 ' + label + ' is not disabled', !(r.flags & 0x800));
   }
-  // The only other placed references here are the floor items, each switched
-  // off (#3077, tests/test-3077-floor-items.js).
-  const gateFids = GATES.map((g) => ((sky << 24) >>> 0) + g);
-  yes('R6 no other placed reference is overridden, but the floor items, each switched off',
-      Object.keys(found).every((f) => gateFids.indexOf(Number(f)) >= 0 || (found[f].flags & 0x800)));
+  const edits = lastPlugin.declaredReferenceEdits(man);
+  yes('R6 every enabled reference is one of the declared placements',
+      Object.keys(found).every((f) => {
+        const index = Number(f) >>> 24;
+        const owner = index === masters.length ? lastPlugin.NAME : masters[index];
+        return owner && ((found[f].flags & 0x800) || edits.has((Number(f) & 0xffffff).toString(16) + ':' + owner));
+      }));
 }
 
-const man = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
 yes('J1 the manifest names the three gates', JSON.stringify(man.gatesUnlocked) ===
     JSON.stringify(['1b1f1:Skyrim.esm', '42284:Skyrim.esm', '42286:Skyrim.esm']) && man.counts.gatesUnlocked === 3);
 

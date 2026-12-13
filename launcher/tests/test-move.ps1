@@ -115,8 +115,54 @@ Yes 'the handover file is the one the new launcher reads' ($place.Contains('"Tho
 
 # ---- the new launcher's half
 Yes 'the new launcher takes the handover only on a Velopack first start with nothing recorded or given' ($shell.Contains('if (recorded == null && root == null && Velo.Installed && !askedToUninstall) recorded = InstallPlace.TakeHandover();'))
-Yes 'it takes the handover before the install window would ask' (Before $shell 'recorded = InstallPlace.TakeHandover();' 'installing = new InstallWindow();')
-Yes 'a handover is used once, and only a folder with config.json in it' ((Before $place 'File.Delete(f);' 'Record(root);') -and $place.Contains('if (!File.Exists(Path.Combine(root, "config.json"))) return null;') -and $place.Contains('Path.IsPathFullyQualified(root)'))
+Yes 'it takes the handover before the install window would ask' (Before $shell 'recorded = InstallPlace.TakeHandover();' 'RunSetup(new InstallWindow(), RunLauncher);')
+Yes 'the handover is removed only after the install folder is saved' (Before $place 'Record(root);' 'File.Delete(f);')
+Yes 'only a full folder path with config.json is adopted' ($place.Contains('if (!File.Exists(Path.Combine(root, "config.json"))) return null;') -and $place.Contains('Path.IsPathFullyQualified(root)'))
+
+# Run the real handover and record methods with paths in a scratch folder.
+$handoverMethod = [regex]::Match($place, '(?ms)^        public static string TakeHandover\(\)\r?\n.*?^        \}')
+$recordEntry = [regex]::Match($place, '(?m)^        public static void Record\(string root\) => Record\(root, RecordFile\);')
+$recordWriter = [regex]::Match($place, '(?ms)^        internal static void Record\(string root, string file\)\r?\n.*?^        \}')
+$foundMethods = $handoverMethod.Success -and $recordEntry.Success -and $recordWriter.Success
+Yes 'the handover and record methods are found' $foundMethods
+if (Test-Path -LiteralPath $LauncherDotnet) {
+    if ($foundMethods) {
+        $source = @'
+using System.IO;
+using System.Text;
+public static class MoveHandoverProbe
+{
+    public static string HandoverFile { get; set; }
+    public static string RecordFile { get; set; }
+__METHODS__
+}
+'@
+        $methods = @($handoverMethod.Value, $recordEntry.Value, $recordWriter.Value)
+        $probe = (Add-LauncherType -Source ($source.Replace('__METHODS__', ($methods -join "`n")))).GetType('MoveHandoverProbe', $true)
+        $work = Join-Path ([IO.Path]::GetTempPath()) ('move-handover-' + [Guid]::NewGuid().ToString('N'))
+        $root = Join-Path $work 'old-install'
+        $handover = Join-Path $work 'handover.txt'
+        $record = Join-Path $work 'install-root.txt'
+        try {
+            $null = [IO.Directory]::CreateDirectory($root)
+            [IO.File]::WriteAllText((Join-Path $root 'config.json'), '{}')
+            [IO.File]::WriteAllText($handover, $root)
+            $probe::HandoverFile = $handover
+            $probe::RecordFile = Join-Path (Join-Path $work 'missing-parent') 'install-root.txt'
+            $failed = $false
+            try { $null = $probe::TakeHandover() }
+            catch { if ($_.Exception.GetBaseException() -isnot [IO.DirectoryNotFoundException]) { throw }; $failed = $true }
+            Yes 'a failed save leaves the handover intact' ($failed -and [IO.File]::Exists($handover) -and [IO.File]::ReadAllText($handover) -ceq $root)
+            # Use a fresh handover for the independent success case.
+            [IO.File]::WriteAllText($handover, $root)
+            $probe::RecordFile = $record
+            Yes 'a successful save returns and records the old folder' ($probe::TakeHandover() -ceq $root -and [IO.File]::ReadAllText($record).Trim() -ceq $root)
+            Yes 'a successful save consumes the handover' (-not [IO.File]::Exists($handover) -and $null -eq $probe::TakeHandover())
+        } finally {
+            if ([IO.Directory]::Exists($work)) { [IO.Directory]::Delete($work, $true) }
+        }
+    }
+}
 
 # ---- the release
 Yes 'merge-release.yml builds the move program and signs it' ($wf.Contains('dotnet build launcher\move\Move.csproj') -and (Before $wf 'dotnet build launcher\move\Move.csproj' './scripts/release/Sign-OnRunner.ps1 -Path $moveExe'))

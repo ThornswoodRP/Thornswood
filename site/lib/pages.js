@@ -108,8 +108,8 @@ const SITE = path.join(DATA, 'site');
    crawler read the same words. home.js kept a second list for the tab until
    #3138, and the two had drifted apart on two pages. */
 const BLURB = {
-  '/':          ['Thornswood', 'A Skyrim roleplay server set fifty years after the civil war. The world still has people in it.'],
-  '/world':     ['The world', 'Fifty years after the Stormcloaks won. A free Skyrim, an Empire with an embassy and no soldiers, and the White Harbour Accord.'],
+  '/':          ['Thornswood', 'A Skyrim roleplay server set in 4E 205, after the Civil War and the Dragon Crisis.'],
+  '/world':     ['The world', 'Skyrim in 4E 205, after the Civil War and the Dragon Crisis, while the Jarls choose a successor.'],
   '/rules':     ['Rules', 'Nine rules, short on purpose. Nobody dies without agreeing to, play a person rather than a legend, and staff decide.'],
   '/join':      ['How to join', 'What you need, how to apply, and what happens between pressing Play and arriving in your town.'],
   '/credits':   ['Credits', 'Everyone whose work Thornswood is built on.'],

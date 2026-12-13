@@ -48,6 +48,8 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missing stops here (#3006)
 . (Join-Path $Here '..\vps\Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here '..\vps\Send-Script.ps1')
 . (Join-Path $Here '..\deploy\ServerOrder.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
@@ -182,8 +184,8 @@ else { 'GAMEMODE AT ' + `$gm; Find-ThornswoodGamemodeText `$gm @($needleList) }
 'SETTINGS'
 `$raw
 "@
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remote))
-    $text = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1
+    $farLine = Get-ThornswoodFarCommand -Script $remote
+    $text = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" $farLine } 2>&1
     $lines = @($text | ForEach-Object { "$_" })
     $at = [Array]::IndexOf([string[]]$lines, 'SETTINGS')
     if ($at -lt 0) { throw "could not read $settingsPath from $Vps : $($lines -join "`n")" }

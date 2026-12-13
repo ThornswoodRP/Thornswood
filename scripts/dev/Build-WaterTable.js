@@ -141,6 +141,13 @@ const waters = {};     // water descriptor -> { e, c }
 // cell (the Temple of Kynareth's pool is one); getWaterLevel cannot see it.
 const placed = {};     // activator descriptor -> { e, w, b: [x1, y1, x2, y2] }
 const where = {};      // cell or worldspace descriptor -> water descriptor
+// #8168: every interior cell, by descriptor -> whether its winning record has
+// the Has Water flag (DATA 0x0002). getWaterLevel answers a room's XCLW
+// whether or not the room has water: The Winking Skeever (16a0e) has XCLW 0
+// and no Has Water flag in all ten plugins that edit it, and its floor is at
+// z 0, so a foot a hair under 0 read as wading. The client takes the plane
+// only in a room this lists as wet (WET_ROOMS).
+const rooms = {};
 let cells = 0, worlds = 0;
 
 /*
@@ -196,6 +203,11 @@ function walk(b, start, end, mast, self) {
           if (s.XCWT && s.XCWT.length >= 4) {
             where[desc] = descOf(s.XCWT.readUInt32LE(0), mast, self);
           }
+          // DATA is the cell's flags: 1 byte in old plugins, 2 in most.
+          const cellFlags = s.DATA && s.DATA.length >= 1
+            ? s.DATA[0] | (s.DATA.length >= 2 ? s.DATA[1] << 8 : 0) : 0;
+          if (cellFlags & 0x0001) { rooms[desc] = !!(cellFlags & 0x0002); }
+          else { delete rooms[desc]; }
         } else {
           worlds++;
           if (s.NAM2 && s.NAM2.length >= 4) {
@@ -295,11 +307,41 @@ function installPlaced() {
 
 if (!Object.keys(placed).length) { fail('no placed water activators found, so ACTI WNAM is not being read'); }
 
+/*
+  #8168: the interiors whose winning record has water, one row each,
+  [plugin, local id], sorted. The plugin is the one the cell comes from (its
+  id's own), which is what the client reads back off a runtime id.
+*/
+function wetRoomRows() {
+  return Object.keys(rooms).filter(function (d) { return rooms[d]; }).sort().map(function (d) {
+    const c = d.indexOf(':');
+    return [d.slice(c + 1), parseInt(d.slice(0, c), 16)];
+  });
+}
+const roomCount = Object.keys(rooms).length;
+const wetCount = wetRoomRows().length;
+console.log('  interiors: ' + roomCount + ', ' + wetCount + ' of them with water in their record');
+// The two canaries. A load order with rooms and none of them wet means the
+// flag is not where this reads it. The Winking Skeever is dry in every plugin
+// that edits it (read 6 Dec 2026), so it reading wet means the same.
+if (roomCount && !wetCount) { fail('no interior has the Has Water flag, so CELL DATA is not being read'); }
+if (Object.keys(rooms).some(function (d) { return d.toLowerCase() === '16a0e:skyrim.esm' && rooms[d]; })) { fail('The Winking Skeever (16a0e) reads as a room with water, so CELL DATA is misread'); }
+
+function installWetRooms() {
+  const rows = wetRoomRows();
+  if (CLIENT.write('WET_ROOMS', rows, 'scripts/dev/Build-WaterTable.js')) {
+    console.log('wrote ' + rows.length + ' rooms with water into ' + path.relative(path.join(__dirname, '..', '..'), CLIENT.file('WET_ROOMS')));
+  } else {
+    console.log('the rooms with water already match this load order');
+  }
+}
+
 if (process.exitCode === 1) {
   console.error('nothing written');
 } else {
   install();
   installPlaced();
+  installWetRooms();
   fs.writeFileSync(OUT, JSON.stringify({
     builtBy: 'scripts\\dev\\Build-WaterTable.js',
     source: 'the WATR, CELL and WRLD records of ' + loadOrderName(order),
@@ -311,6 +353,7 @@ if (process.exitCode === 1) {
     byClass: byClass,
     waters: waters,
     placed: placed,
+    wetRooms: wetRoomRows().length,
     where: where
   }, null, 2) + '\n');
   console.log('wrote ' + OUT);
