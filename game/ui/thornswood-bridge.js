@@ -438,6 +438,7 @@
     than taking the node out. The Body page on K still says every one of them.
   */
   var NEEDS_CLASS = 'thornswood-needs-hidden';
+  var CHAT_GAME_MENU_CLASS = 'thornswood-chat-game-menu';
 
   function applyNeedsBars() {
     var c = window.THORNSWOOD;
@@ -457,6 +458,7 @@
    * keyboard and the mouse away with nothing on screen to give them back.
    */
   function focusInput(prefill) {
+    if (document.documentElement.classList.contains(CHAT_GAME_MENU_CLASS)) { return false; }
     var el = input();
     if (!el) {
       window.thornswoodTyping = false;
@@ -501,6 +503,15 @@
       // The box was open and is shut now, sent or not: start the clock. Not
       // on every call, because draw() calls this after each line as well.
       fadeLater();
+    }
+  }
+
+  function setGameMenuOpen(open) {
+    if (open) {
+      document.documentElement.classList.add(CHAT_GAME_MENU_CLASS);
+      if (window.thornswoodTyping) { blurInput(); }
+    } else {
+      document.documentElement.classList.remove(CHAT_GAME_MENU_CLASS);
     }
   }
 
@@ -754,6 +765,7 @@
     '#chat{transition:opacity .25s ease}',
     'html.' + FADE_CLASS + ' #chat{opacity:0 !important;visibility:hidden !important;' +
       'transition:opacity .8s ease,visibility 0s linear .8s !important}',
+    'html.' + CHAT_GAME_MENU_CLASS + ' #chat{display:none !important}',
 
     // The needs bars, when the Settings panel says not to draw them.
     'html.' + NEEDS_CLASS + ' #ts-hud{display:none !important}',
@@ -877,6 +889,7 @@
     line: run,
     focusInput: focusInput,
     blurInput: blurInput,
+    setGameMenuOpen: setGameMenuOpen,
 
     /*
       The Settings panel changed how long the chat stays up or whether the

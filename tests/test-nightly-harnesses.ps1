@@ -14,8 +14,10 @@
     2. a harness that passes, one that fails, one past its clock (named in
        its header) and one that leaves a process running are each printed
        as they end, what was left running is ended, and the summary names the two that failed, the one that
-       timed out as such, the slowest, and exits 1. A lasting change at the
-       checkout's root fails the share and keeps the evidence;
+       timed out as such, the slowest, and exits 1. Each also says when it
+       starts, with its clock, before the line it ends with (#8485). A
+       lasting change at the checkout's root fails the share and keeps the
+       evidence;
     3. a harness whose clock would not fit in what is left of the budget is
        not started, is named "not run, out of time", turns the share red,
        and the summary is still printed;
@@ -136,6 +138,15 @@ try {
     $r = Run $b @()
     Yes "a share with a failure is red (exit $($r.Code))" ($r.Code -eq 1)
     Yes '  every harness is printed with its time and what it said' ($r.Said -match '(?m)^--- test-1-pass\.js  \([0-9.]+s[,)]' -and $r.Said -match 'PASS  one thing' -and $r.Said -match 'FAIL  one thing')
+    # #8485: each also says when it starts, before its "---" line, so a step
+    # stopped part way still names what was running.
+    $startsFirst = $true
+    foreach ($n in 'test-1-pass.js', 'test-2-fail.ps1', 'test-3-hang.js', 'test-4-leaves.js') {
+        $st = [regex]::Match($r.Said, '(?m)^started ' + [regex]::Escape($n) + ', on a \d+ s clock\s*$')
+        $end = [regex]::Match($r.Said, '(?m)^--- ' + [regex]::Escape($n) + '  \(')
+        if (-not $st.Success -or -not $end.Success -or $st.Index -gt $end.Index) { $startsFirst = $false }
+    }
+    Yes '  each says when it starts, with its clock, before the line it ends with (#8485)' ($startsFirst -and $r.Said -match '(?m)^started test-3-hang\.js, on a 3 s clock\s*$')
     Yes '  the failed one is named where it failed' ($r.Said -match '::error file=.*?test-2-fail\.ps1::harness failed \(exit 1\)')
     Yes '  the one past its clock is killed and named, on the clock its header gives' ($r.Said -match '::error file=.*?test-3-hang\.js::harness timed out after 3s and was killed' -and $r.Said -match '--- test-3-hang\.js  \([0-9.]+s, on a 3 s clock it names[,)]')
     Yes '  what one left running is killed and named' ($r.Said -match '::warning file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
