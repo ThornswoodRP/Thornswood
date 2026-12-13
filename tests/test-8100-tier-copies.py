@@ -268,7 +268,7 @@ class TheCopies(unittest.TestCase):
 
     def test_a_way_out_into_another_room_stops_it(self):
         t = table()
-        way = t['places'][0]['waysIn'].pop('300:Skyrim.esm')
+        t['places'][0]['waysIn'].pop('300:Skyrim.esm')
         t['places'][0]['waysOut'] = {'300:Skyrim.esm': {'room': '101:Skyrim.esm', 'why': 'a test'}}
         with self.assertRaisesRegex(ValueError, 'opens into 100'):
             build(t)
