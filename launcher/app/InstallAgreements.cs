@@ -160,7 +160,7 @@ namespace Thornswood
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
                 // The file is named once, in the lead; the reason says "it".
-                throw new InstallStop("Setup could not save what you accepted to " + file + ", so nothing was installed: " +
+                throw new InstallStop("Could not save what you accepted to " + file + ", so nothing was installed: " +
                                       Failure.Say("InstallAgreements, noting what was accepted", e, "it"));
             }
         }

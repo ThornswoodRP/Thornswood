@@ -167,7 +167,12 @@ function validate(catalogue, source = {recipes, tables, harvests}) {
       const source = population.npcs.find(n => n.ref === target.ref);
       assert.ok(source && source.keep && ['enemy', 'animal'].includes(source.role));
       assert.notEqual(source.habitat, 'city');
-      for (const field of targets) assert.deepEqual(target[field], source[field], target.ref + '/' + field);
+      for (const field of targets) {
+        // A published placement may still name the original list head. All
+        // other evidence must match the generated actor and fixed placement.
+        const isPublishedParent = field === 'base' && enabled.has(row.id) && target.base === source.listBase;
+        assert.deepEqual(target[field], isPublishedParent ? source.listBase : source[field], target.ref + '/' + field);
+      }
       assert.ok(typeof (target.world || target.cell) === 'string');
       assert.ok(target.pos.length === 3 && target.pos.every(Number.isFinite));
       assert.ok(Number.isFinite(target.leash) && target.leash > 0);

@@ -42,6 +42,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { layout } = require('./DocSections.js');
 
 const SOURCES = path.join('game', 'data', 'item-sources.json');
 const PAGE = path.join('docs', 'systems', 'who-makes-it.md');
@@ -271,7 +272,7 @@ function page(result) {
 function run(root, write) {
   root = root || path.join(__dirname, '..', '..');
   const result = measure(root);
-  const want = page(result);
+  const want = layout(page(result)); // the layout every built page has (#6103)
   const file = path.join(root, PAGE);
   if (write) fs.writeFileSync(file, want, 'utf8');
   const have = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\r').join('') : '';
