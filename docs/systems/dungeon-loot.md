@@ -150,9 +150,14 @@ many minutes are left before it fills again (#8606). The boss chest
 says it is the end chest of the dungeon when it pays, so that it is
 never mistaken for an ordinary chest near it.
 
-Tiers 1 to 4 pay the designer's piles, from the Bleak Falls Barrow
+Every tier pays the designer's piles, from the Bleak Falls Barrow
 tables Patrick took as the baseline for every place on 10 December 2026
-(#8854). Each has three: an urn, an ordinary chest, and the end chest.
+(#8854): "It's meant to be a template for all the dungeons" (13
+December). Each tier has three: an urn, an ordinary chest, and the end
+chest. The designer wrote tiers 1 to 4. Tier 5 follows the same scaling,
+as Patrick asked on 13 December ("Use a similar scaling"): each number
+steps up from tier 4 about as tier 4 stepped up from tier 3, and the end
+chest keeps the 100 to 250 gold tier 5 had before.
 
 | Tier | Urn gold | Chest gold | Chest goods | End chest gold | End chest gear |
 | --- | --- | --- | --- | --- | --- |
@@ -160,21 +165,20 @@ tables Patrick took as the baseline for every place on 10 December 2026
 | 2 | 2 to 3 | 3 to 6 | 2 to 3 | 10 to 20 | low quality |
 | 3 | 4 to 6 | 5 to 10 | 3 to 5 | 20 to 40 | low quality |
 | 4 | 4 to 10 | 10 to 20 | 4 to 6 | 50 to 100 | medium quality |
+| 5 | 6 to 15 | 20 to 40 | 5 to 7 | 100 to 250 | high quality |
 
-- An urn holds 1 or 2 alchemy ingredients (1 to 3 at tier 4), mostly
-  bone meal.
+- An urn holds 1 or 2 alchemy ingredients (1 to 3 at tier 4, 2 or 3
+  at tier 5), mostly bone meal.
 - An ordinary chest holds small goods from the place's theme: food,
   drink, ore, gems, ingredients and supplies, but no weapons or armour.
 - The end chest holds its own tier's pile, not the tier above's: 1 or 2
-  goods (2 or 3 from tier 3), and one piece of gear. Low quality is an
-  iron weapon, a hunting bow, or hide or fur armour; medium adds steel
-  weapons and armour and leather armour. The gear is the same in every
-  theme, so a barrow's end chest holds an iron weapon, as the designer's
-  table says.
-
-Tier 5 has no table from the designer and keeps its own: 100 to 250
-gold and two draws of goods, and its end chest rolls the burial piece a
-second time.
+  goods (2 or 3 from tier 3, 3 or 4 at tier 5), and one piece of gear.
+  Low quality is an iron weapon, a hunting bow, or hide or fur armour;
+  medium adds steel weapons and armour and leather armour; high, at tier
+  5, is steel, orcish, dwarven, elven, glass or ebony weapons and armour.
+  The gear is the same in every theme, so a barrow's end chest holds an
+  iron weapon, as the designer's table says.
+- A tier 5 end chest rolls the burial piece a second time.
 
 | Tier | Rest | Tome | Exclusive | Tomes |
 | --- | --- | --- | --- | --- |
@@ -205,14 +209,14 @@ Gold is always in the pile, inside those spans. The goods are food,
 drink, ore, gems, ingredients and soul gems. Lower tiers are mostly the
 common supplies. Higher tiers keep those and add silver, better gems,
 more of the healing ingredients, and, at the top, ebony and a grand
-soul gem. The richer goods are the rarer ones. Tier 5 also draws
-weapons and armour.
+soul gem. The richer goods are the rarer ones. No chest below the end
+chest holds weapons or armour.
 
 The pile is themed by the place. Every chest keeps the common supplies,
 the soul gems, and the food and ingredients, so tier 1 still pays plenty
 of both. What else it holds is the place's own (the weapons, armour,
-robes and jewellery below only at tier 5, since an end chest's gear
-below that is the designer's):
+robes and jewellery below are only in the themed lists; an end chest's
+gear is the designer's):
 
 - A draugr crypt or a dragon priest's lair: silver and gold rings and
   necklaces, gems, burial salts, and Nordic weapons and carved armour
@@ -333,6 +337,20 @@ death was missed, the search rolls it then. Standing back up clears
 it, so the next life is a new roll. A later search of the same life
 is silence.
 
+In a room with a tier, an enemy carries what the designer's tables
+give it: "1 thematic, racial or faction item" (Patrick's answer A on 13
+December 2026, #8854).
+
+- A skeleton carries some bone meal.
+- A draugr carries one burial thing: bone meal half the time, otherwise
+  a gem, silver or gold, or burial salts its tier reaches.
+- A bandit carries its tier's urn gold and one thing from a bandit
+  hideout's pile, which can be a piece of gear.
+
+A skeleton or a draugr is known by its race, a bandit by the name Skyrim
+gives its record. Any other body, and every body outside a room with a
+tier, uses the piles below.
+
 No body is ever empty (Patrick, 26 Nov 2026: "nothing should ever drop
 nothing atleast something small or common or whatever"). A roll that
 comes up with no gold and nothing else takes one common supply, so
@@ -442,7 +460,7 @@ gold and goods bundle is queued into one inventory write. The return
 belongs to that container, shared by everyone, and survives reload.
 The ledger is the only record of when a chest paid; nothing is written
 on the chest itself. A body return is the same ledger, marked
-as a body, with coin from 0 to 6. It is cleared when that actor stands
+as a body, with coin from 0 to 15. It is cleared when that actor stands
 up. Missing or damaged private state refuses rewards. A failed save
 mints nothing.
 

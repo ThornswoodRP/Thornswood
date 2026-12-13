@@ -133,7 +133,11 @@ function world() {
         '204000:thornswood-content.esp': 3, 'f1:skyrim.esm': 4 }[desc] || 0;
     },
     TIER_PLACES: [MINE_PLACE],
-    GOLD_SPAN: { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] },
+    PILES: {
+      1: { chest: { gold: [2, 5] }, end: { gold: [5, 10], gear: 'low' } }, 2: { chest: { gold: [3, 6] }, end: { gold: [10, 20], gear: 'low' } },
+      3: { chest: { gold: [5, 10] }, end: { gold: [20, 40], gear: 'low' } }, 4: { chest: { gold: [10, 20] }, end: { gold: [50, 100], gear: 'medium' } },
+      5: { chest: { gold: [20, 40] }, end: { gold: [100, 250], gear: 'high' } }
+    },
     RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
   };
   const social = {
@@ -178,7 +182,7 @@ if (block) {
   yes('A6 it says what tier 2 means for its enemies, as the engine has it (health 1.25, damage 1.1)',
       v.enemies === 'Its enemies have a quarter more health and hit a tenth harder.');
   yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
-      v.chests === 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.');
+      v.chests === 'Its chests hold 3 to 6 gold and supplies, the end chest 10 to 20 gold and a piece of low quality gear, and each fills again 45 minutes after it is opened.');
   yes('A8 it counts everybody inside the whole place, the room past the first too, and who of them is in the party',
       v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now, 1 of them from your party.');
   // v.at is the time it was shown (Date.now()), whose digits hold 101 or 102
@@ -271,7 +275,7 @@ if (block) {
       asked === 'asked' && v.open === true && v.name === 'Redbelly Mine');
   yes('F2 it offers every tier the place has, the lowest first, each with its own words',
       ch.length === 3 && ch.map(function (c) { return c.tier; }).join() === '1,2,3' &&
-      ch[0].enemies === api.ENEMIES[1] && ch[2].enemies === api.ENEMIES[3] && /25 to 70 gold/.test(ch[2].chests));
+      ch[0].enemies === api.ENEMIES[1] && ch[2].enemies === api.ENEMIES[3] && /5 to 10 gold and supplies, the end chest 20 to 40 gold/.test(ch[2].chests));
   yes('F3 each tier counts who is inside its own rooms: the original, then each copy',
       ch[0].people === 0 && ch[1].people === 1 && ch[1].party === 0 && ch[2].people === 1 && ch[2].party === 1);
   yes('F4 the top of the view is the lowest tier, as a one-tier door has it', v.tier === 1 && v.inside === ch[0].inside);

@@ -244,15 +244,11 @@
     var rest = l && l.RETURN_MIN ? Number(l.RETURN_MIN[tier]) || 0 : 0;
     if (!rest) return '';
     var again = ', and each fills again ' + rest + ' minutes after it is opened.';
-    // Tiers 1 to 4 pay the designer's piles (#8854), tier 5 its gold span.
+    // Every tier pays the designer's piles (#8854).
     var piles = l && l.PILES ? l.PILES[tier] : null;
-    if (piles) {
-      return 'Its chests hold ' + piles.chest.gold[0] + ' to ' + piles.chest.gold[1] + ' gold and supplies, the end chest ' +
-        piles.end.gold[0] + ' to ' + piles.end.gold[1] + ' gold and a piece of ' + piles.end.gear + ' quality gear' + again;
-    }
-    var span = l && l.GOLD_SPAN ? l.GOLD_SPAN[tier] : null;
-    if (!span) return '';
-    return 'Its chests hold ' + span[0] + ' to ' + span[1] + ' gold' + again;
+    if (!piles) return '';
+    return 'Its chests hold ' + piles.chest.gold[0] + ' to ' + piles.chest.gold[1] + ' gold and supplies, the end chest ' +
+      piles.end.gold[0] + ' to ' + piles.end.gold[1] + ' gold and a piece of ' + piles.end.gear + ' quality gear' + again;
   }
 
   function insideLine(who) {
