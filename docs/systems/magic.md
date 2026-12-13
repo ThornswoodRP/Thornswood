@@ -91,11 +91,44 @@ The study desks are the only thing the building adds to the numbers.
 The halls are claimable buildings. A claim on them is the College's
 problem and the court's, the same as any other hall.
 
+## Magic outside the College
+
+Three factions keep a short list of their own spells: the Volkihar
+Clan, the Forsworn and the Daedric Cults. Each list is spells already
+in the game that the College's book does not hold, and each spell
+still sits in one of the five schools at a rank, so it counts for that
+school like any other.
+
+Only a member learns them. A member is somebody in that faction's book
+on J, which its Leader keeps. Somebody else who picks one on K, or
+reads its tome, is told it is that faction's spell and keeps the tome.
+
+A member learns a list spell the way they learn any spell: a spell
+point, the rank in its school, a spell of that school one rank down,
+and the tome for a master spell. A list spell learned opens the rank
+above it in its school, as a College spell does.
+
+The spell book on K shows a member their factions' spells beside the
+College's, each marked with the faction's name. A spell learned stays
+known after its holder leaves the faction.
+
+The Volkihar Clan: Welling Blood, Necroplague, Horrid Wilting, Black
+Hand, Shadowbond, Poisoned Chalice, Enervate, Conjure Boneman, Conjure
+Mistman and Conjure Wrathman.
+
+The Forsworn: Leech Seed, Viperbolt, Creeping Cold, Dragon's Teeth,
+Wither, Nature's Balance, Entomb, Bramble Growth, Spirit of Thornbriar,
+Call Raven and Impenetrable Grove.
+
+The Daedric Cults: Conjure Dremora Churl, Conjure Dremora Pit Fighter,
+Conjure Clannfear, Conjure Daedroth, Conjure Xivilai Sorcerer, Conjure
+Dremora Champion, Conjure Dremora Honor Guard and Conjure Xivilai Lord.
+
 ## What you cannot do
 
 You cannot cast a spell that is not in the five schools on the mage
-page. A mod that adds a spell, Apocalypse among them, is not in the
-book. It is not a college spell and it is not granted.
+page or on a faction list above that you belong to. Any other spell a
+mod adds, Apocalypse among them, is not in the book. It is not granted.
 
 You cannot learn a third school before master.
 
@@ -139,6 +172,12 @@ A person a master has taught needs a semester's point as well as one
 of their 2 places to learn a spell from a tome, because the semester is
 the only thing that hands them a point. Patrick decided on 4 October
 that they need both (issue 1387).
+
+Patrick decided on 13 December that three factions keep their own
+lists, read from spells already in the game, under the same three gates
+(issue 8583). The server reads each list spell's school and rank off its
+tome's record, so no list is typed twice. A tome it cannot read is not
+offered.
 
 Only the book is granted. A tome of a spell the book does not list is
 refused, and the tome is kept. A spell like that which a tome taught

@@ -215,10 +215,55 @@
     return out;
   }
 
+  /*
+    MAGIC OUTSIDE THE COLLEGE (#8583): which traditions somebody belongs to.
+    A tradition is a faction (P.TRADITIONS, leader its Leader role), and its
+    members are the people in the faction book that role owns on J, which
+    its Leader keeps (docs/systems/factions.md). The books block holds them
+    by profile id; an empty list when it is not running.
+  */
+  function traditionsOf(actorId) {
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    return pid > 0 ? traditionsOfProfile(pid) : [];
+  }
+  function traditionsOfProfile(pid) {
+    var B = g.__thornswoodBooks;
+    var roles = [];
+    try { roles = (B && B.factionsOf) ? B.factionsOf(pid) : []; } catch (e) { roles = []; }
+    var out = [];
+    for (var key in P.TRADITIONS) {
+      if (own(P.TRADITIONS, key) && roles.indexOf(P.TRADITIONS[key].leader) !== -1) { out.push(key); }
+    }
+    return out;
+  }
+
+  /*
+    What the spell book page on K draws for a tradition (#8583): one entry
+    per tradition this character is in, with its spells that could be read,
+    or null for somebody in none.
+      [ { key, name, spells: [ { name, school, rank } ] } ]
+  */
+  function traditionView(member) {
+    if (!member || !member.length) { return null; }
+    var out = [];
+    for (var i = 0; i < member.length; i++) {
+      var t = P.TRADITIONS[member[i]];
+      if (!t) { continue; }
+      var spells = P.traditionSpells(member[i]).map(function (sp) {
+        return { name: sp.name, school: sp.school, rank: sp.rank };
+      });
+      out.push({ key: member[i], name: t.name, spells: spells });
+    }
+    return out.length ? out : null;
+  }
+
   /** True when this spell on this character is one the book does not grant. */
   function offBook(s, desc, kind) {
     if (!kind || kind.type !== SPELL_TYPE || !kind.school) { return false; }
-    if (P.spellByDesc(desc)) { return false; }
+    var listed = P.spellByDesc(desc);
+    // A tradition's spell (#8583) is granted only to somebody who learned it.
+    if (listed) { return !!listed.tradition && !P.knowsSpell(s, listed.name); }
     if (P.staffKnown && P.staffKnown(s).indexOf(desc) !== -1) { return false; }
     if (typeof INSTRUMENT_SPELL !== 'undefined' && String(INSTRUMENT_SPELL).toLowerCase() === String(desc).toLowerCase()) { return false; }
     return true;
@@ -700,6 +745,7 @@
     HALLS: HALLS, DESK_BASE: DESK_BASE, STRAIN: STRAIN, REANIMATE: REANIMATE,
     TAKE_PROPERTY: TAKE_PROPERTY, LAYDOWN_PROPERTY: LAYDOWN_PROPERTY,
     hallOf: hallOf, study: study, deskActivated: deskActivated, view: view,
+    traditionsOf: traditionsOf, traditionsOfProfile: traditionsOfProfile, traditionView: traditionView,
     spellKind: spellKind, offBook: offBook, cleanAtLogin: cleanAtLogin, equipped: equipped,
     reanimates: reanimates, hit: hit,
     isRestoration: isRestoration, cast: cast, effects: effects, strain: strain,
