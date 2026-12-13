@@ -485,7 +485,7 @@ namespace Thornswood
             footStack.Children.Add(boxes);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
             btnClose = new Button { Content = "Not now", Background = B("Card"), BorderBrush = B("Line"), Foreground = B("Ink"), Margin = new Thickness(0, 0, 10, 0), Padding = new Thickness(26, 11), FontSize = S(13) };
-            btnClose.Click += delegate { Close(); };
+            btnClose.Click += delegate { if (installing) AskStop(); else Close(); };
             btnGo = new Button { Content = "Install", IsEnabled = false, Background = B("Accent"), BorderBrush = B("Accent"), Foreground = B("AccentInk"), FontWeight = FontWeight.SemiBold, Padding = new Thickness(26, 11), FontSize = S(13) };
             btnGo.Click += delegate { Start(); };
             buttons.Children.Add(btnClose);
@@ -878,9 +878,46 @@ namespace Thornswood
         void OnClosing(object sender, WindowClosingEventArgs e)
         {
             if (!installing) return;
-            Ask.Tell("Thornswood is being installed and cannot be stopped part way, because that would leave it " +
-                     $"half moved. {InstallPlace.LauncherName} opens by itself when it is done.", Title_, Ask.Icon.Info);
+            // The window's X and Alt+F4 are Stop while it installs (#5272):
+            // the install stops before its next step or next file and the
+            // window then says what it did, with Close.
             e.Cancel = true;
+            AskStop();
+        }
+
+        // ---------------------------------------------------------------- Stop
+        //
+        // Issue #5272. Not now was off for the whole install, so the only way
+        // out was the window's X, which said it could not be stopped. Now the
+        // same button is Stop the whole time, named for the step it is on
+        // (StopLabel). A press is asked of the install thread, which stops
+        // before its next step or the next file of its copy, the points where
+        // a failure already stops it and puts things back (InstallSteps).
+
+        volatile bool stopAsked;
+
+        /// <summary>What the button says while the install is on <paramref name="step"/>.</summary>
+        internal static string StopLabel(string step)
+        {
+            return step == InstallSteps.CopyStep ? "Stop copying" : "Stop";
+        }
+
+        void AskStop()
+        {
+            if (stopAsked) return;
+            stopAsked = true;
+            btnClose.IsEnabled = false;
+            btnClose.Content = "Stopping";
+            txtBody.Text = "Stopping. The install stops before its next step, or before the next file it copies, and then says what it did.";
+            Line("Stop pressed. The install stops before its next step, or before the next file it copies.");
+        }
+
+        void OnStep(string step)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (installing && !stopAsked) btnClose.Content = StopLabel(step);
+            });
         }
 
         // ---------------------------------------------------------------- keys
@@ -963,8 +1000,9 @@ namespace Thornswood
             DateTime acceptedAt = DateTime.UtcNow;
 
             installing = true;
+            stopAsked = false;
             btnGo.IsEnabled = false;
-            btnClose.IsEnabled = false;
+            btnClose.Content = StopLabel(null);
             btnPick.IsEnabled = false;
             chkAge.IsEnabled = false;
             foreach (CheckBox c in agree) c.IsEnabled = false;
@@ -1034,7 +1072,8 @@ namespace Thornswood
                 Line("Noting what you accepted");
                 InstallAgreements.Record(profile, acceptedAt, Line);
 
-                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
+                var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)),
+                                             () => stopAsked, OnStep);
                 steps.Run();
                 if (steps.Bad > 0)
                     why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in the Discord.";

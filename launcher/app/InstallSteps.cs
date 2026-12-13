@@ -112,18 +112,47 @@ namespace Thornswood
         readonly Action<string> say;
         readonly Action<double> progress;
         readonly Func<string, bool> askYesNo;
+        readonly Func<bool> stopAsked;
+        readonly Action<string> onStep;
 
         /// <summary>
         /// <paramref name="askYesNo"/> puts a question in a Yes or No box and
         /// says whether the answer was Yes. The steps ask it before they move
         /// anything of the person's that the setup did not make (#4705).
+        /// <paramref name="stopAsked"/> says whether Stop was pressed: the
+        /// steps stop at the start of the next step, or before the next file
+        /// of the copy, the points where a failure already stops them, so a
+        /// Stop leaves nothing a failure would not (#5272).
+        /// <paramref name="onStep"/> is told each step's name as it starts.
         /// </summary>
-        public InstallSteps(InstallChoice choice, Action<string> say, Action<double> progress, Func<string, bool> askYesNo)
+        public InstallSteps(InstallChoice choice, Action<string> say, Action<double> progress, Func<string, bool> askYesNo,
+                            Func<bool> stopAsked = null, Action<string> onStep = null)
         {
             this.choice = choice;
             this.say = say;
             this.progress = progress;
             this.askYesNo = askYesNo;
+            this.stopAsked = stopAsked;
+            this.onStep = onStep;
+        }
+
+        /// <summary>The step that copies Thornswood's own files, nearly all of an install's time.</summary>
+        public const string CopyStep = "Installing the mods";
+
+        /// <summary>
+        /// What a Stop says, for the step it came in: the copy, or the step
+        /// about to start.
+        /// </summary>
+        public static string StoppedLine(string step)
+        {
+            string where = step == CopyStep ? "while it copied Thornswood's own files" : "before \"" + step + "\"";
+            return "You pressed Stop, so the install stopped " + where + ". " +
+                   $"Run {InstallPlace.SetupName} again to install Thornswood; it starts again from the beginning.";
+        }
+
+        void StopIfAsked(string step)
+        {
+            if (stopAsked != null && stopAsked()) throw Die(StoppedLine(step));
         }
 
         /// <summary>How many checks at the end failed, and how many come from the collection next.</summary>
@@ -150,6 +179,8 @@ namespace Thornswood
 
         void Head(string m)
         {
+            StopIfAsked(m);
+            onStep?.Invoke(m);
             say("");
             say(m);
             say(new string('-', m.Length));
@@ -379,7 +410,7 @@ namespace Thornswood
             Directory.CreateDirectory(ProfileDir);
 
             // ------------------------------------------------- the files
-            Head("Installing the mods");
+            Head(CopyStep);
             List<string> files = PayloadFiles(payload);
             CopyPayload(payload, files, gameDir);
             Say("  Done");
@@ -663,6 +694,9 @@ namespace Thornswood
             {
                 foreach (string rel in files)
                 {
+                    // Before each file, where a copy that failed stops too:
+                    // the finally below puts the install back the same way.
+                    StopIfAsked(CopyStep);
                     string from = Path.Combine(payload, rel);
                     string dest = Path.Combine(to, rel);
                     try
