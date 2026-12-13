@@ -104,7 +104,8 @@ function settle(s, who) {
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -116,10 +117,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -244,13 +242,15 @@ const keys = (o) => Object.keys(o || {}).sort().join(',');
   const solvi = roster && roster.peers.find((p) => p.profileId === 20);
   yes('an ordinary name with accents, an apostrophe and a hyphen is kept as is',
       !!solvi && solvi.name === 'S' + C(0xf6) + 'lvi Two-Feather\'s', why);
-  for (let i = 0; i < 8; i++) { bob.send({ t: 'chat', text: 'hello ' + i }); }
+  // The /roll first: since #8203 a roll draws from the chat limit as a said
+  // line does, and eight lines ahead of it would leave it none.
   bob.send({ t: 'chat', text: '/roll 2d6' });
+  for (let i = 0; i < 8; i++) { bob.send({ t: 'chat', text: 'hello ' + i }); }
   why = await watcher.until(() => watcher.got.some((m) => m.t === 'chat' && /^hello /.test(m.text)), 'line from Bob');
   const line = watcher.got.find((m) => m.t === 'chat' && /^hello /.test(m.text));
   yes('a chat line carries the cleaned name', !!line && !BAD.test(line.name) && !!bobRow && line.name === bobRow.name, why);
-  // Bob's pong comes once the service has handled the /roll before it, so it
-  // is queued by then. This used to ask 300 ms after sending it (#1926).
+  // Bob's pong comes once the service has handled the /roll and the lines
+  // before it, so it is queued by then. This used to ask 300 ms after sending it (#1926).
   why = await settle(bob, 'Bob');
   let doc = null;
   try { doc = await (await fetch('http://127.0.0.1:' + PORT + '/commands?ack=1')).json(); } catch (e) { }

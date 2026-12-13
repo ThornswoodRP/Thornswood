@@ -45,7 +45,7 @@ const ranked=require(path.join(root,'scripts/dev/MerchantQuestSources.js')).vali
    published:Object.fromEntries((Array.isArray(activation.commissions)?activation.commissions:[]).map(pin=>[pin.id,pin.sha256])),
    recipes:require(path.join(root,'game/data/recipes.json')).recipes,
    harvests:require(path.join(root,'game/data/harvests.json')).harvests,ores:require(path.join(root,'game/data/ores.json')).ores});
-if(activation.version!==1 || !Array.isArray(activation.killScenes) || activation.killScenes.length>4 ||
+if(activation.version!==1 || !Array.isArray(activation.killScenes) || activation.killScenes.length>11 ||
     new Set(activation.killScenes.map(row=>row.id)).size!==activation.killScenes.length)
   throw new Error('Invalid merchant quest activation manifest');
 const expandedRows = activation.killScenes.map(pin=>{

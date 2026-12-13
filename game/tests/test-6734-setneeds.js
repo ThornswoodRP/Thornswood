@@ -5,7 +5,7 @@ const path = require('path');
 const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks(), yes = t.yes;
 for (const server of ['main', 'dev']) {
-  const w = standIn.world({name:'6734-setneeds', settings:{thornswoodServer:server,
+  const w = standIn.world({name:'6734-setneeds', settings:{thornswoodServer:server, thornswoodPauseSurvival:false,
     thornswoodAdmins:[104], thornswoodDevs:[103], thornswoodPlaytesters:[102]}});
   let actors = [101,102,103,104,105,106].map((profileId,i) => w.person(0xff006740+i,{
     profileId, name:['Guest','Tester','Helper','Admin','Alia West','Alia East'][i], cell:'3c:Skyrim.esm'}));

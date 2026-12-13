@@ -15,7 +15,8 @@
   three things the three kits mend. A ring, an amulet or a circlet is on no
   kit's list, so it carries none. The pickaxe, the woodcutter's axe and the
   shovel wear out by use in the tool block (wearTool) and carry none either,
-  because two clocks on one pickaxe is one too many. Ammunition is not a
+  because two clocks on one pickaxe is one too many: their count of uses
+  left goes on the end of the name the same way (#4906). Ammunition is not a
   piece. Armour or clothing is the record's own armour type in BOD2 (light
   and heavy are armour, clothing is clothing), read once per base and kept.
 
@@ -140,6 +141,7 @@
   // Patrick, 4 October (#1384): a worn piece loses condition per hit. 1% a
   // hit, written on durability.md.
   var WEAR_PER_HIT = 1;
+  var STARTER_BOW = '3b562:Skyrim.esm';
   // BOD2 slot 39, the shield. A shield blocks for its holder, so a blocked
   // hit reaches it, and it is armour, so every hit already does.
   var SHIELD_SLOT = 1 << 9;
@@ -321,6 +323,7 @@
       if (own(names, baseId)) { return names[baseId]; }
       var name = '';
       try { name = String(api.nameOf(baseId) || ''); } catch (e) { name = ''; }
+      if (!name && api.idOf(STARTER_BOW) === baseId) { name = 'Long Bow'; }
       if (!name) {
         var rec = null;
         try { rec = api.recordOf(baseId); } catch (e) { rec = null; }
@@ -338,7 +341,7 @@
             text += String.fromCharCode(c);
           }
           if (!/[A-Za-z]/.test(text)) { continue; }
-          if (f.type === 'FULL' && !name) { name = text; }
+          if (f.type === 'FULL' && !name && rec.isLocalized === false) { name = text; }
           if (f.type === 'EDID' && !edid) { edid = text; }
         }
         if (!name && edid) { name = edid.replace(/([a-z0-9])([A-Z])/g, '$1 $2'); }
@@ -929,12 +932,61 @@
       answers for as many worn entries as it has units, and entries that
       already match claim theirs first.
     */
+    /*
+      ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
+      on a unit in the pack: a tool's count of uses left (#4906, wearTool in
+      the tool block). The record's worn entry of that base named from
+      (no name, or the base's own, is a plain one) takes the name to, the
+      way a hit renames a worn piece. Nothing worn by that name, nothing
+      renamed. Answers how many were.
+    */
+    function renameWorn(actorId, baseId, from, to) {
+      if (!api.record || !api.setRecord) { return 0; }
+      var rec = null;
+      try { rec = api.record(actorId); } catch (e) { rec = null; }
+      var list = rec && rec.inv && rec.inv.entries;
+      if (!list) { return 0; }
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (e && (e.worn || e.wornLeft) && e.baseId === baseId && sameNameOrPlain(e.name, from, baseId)) {
+          return renameInRecord(actorId, [{ worn: e, to: to }]);
+        }
+      }
+      return 0;
+    }
+
     function sameNameOrPlain(a, b, baseId) {
       a = String(a || '');
       b = String(b || '');
       if (a === b) { return true; }
       var plain = baseName(baseId);
       return (!a && b === plain) || (!b && a === plain);
+    }
+
+    function normalizeStarterBow(actorId) {
+      if (!api.renameEquipment || !api.record) { return false; }
+      var baseId = api.idOf(STARTER_BOW);
+      if (!baseId) { return false; }
+      var entries = api.inventory(actorId);
+      var rec = api.record(actorId);
+      if (!entries || !rec || !rec.inv || !Array.isArray(rec.inv.entries)) { return false; }
+
+      // The Skyrim.esm string key for Long Bow leaked into old durability names.
+      // All other names and all other forms keep their original stack extras.
+      function corrected(entry) {
+        if (!entry || entry.baseId !== baseId ||
+            !/^h:?(?: \(\d{1,3}%\))?$/.test(entry.name || '')) { return entry; }
+        var normalized = copy(entry);
+        delete normalized.name;
+        return withCondition(normalized, conditionOf(entry));
+      }
+      var nextEntries = entries.map(corrected);
+      var worn = rec.inv.entries;
+      var nextWorn = worn.map(corrected);
+      if (!nextEntries.some(function (e, i) { return e !== entries[i]; }) &&
+          !nextWorn.some(function (e, i) { return e !== worn[i]; })) { return false; }
+      var nextRecord = Object.assign({}, rec, { inv: Object.assign({}, rec.inv, { entries: nextWorn }) });
+      return api.renameEquipment(actorId, entries, nextEntries, rec, nextRecord);
     }
 
     function loading(actorId) {
@@ -1053,7 +1105,8 @@
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
       prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading,
+      baseName: baseName, renameWorn: renameWorn, normalizeStarterBow: normalizeStarterBow
     };
   }
 
@@ -1173,9 +1226,27 @@
         return false;
       }
     },
+    renameEquipment: function (id, entries, nextEntries, equipment, nextEquipment) {
+      if (typeof mp.compareAndSetActorInventoryAndEquipment !== 'function' ||
+          typeof mp.getActorRuntimeIdentity !== 'function' || typeof mp.getNpcAIState !== 'function') {
+        return false;
+      }
+      var runtime = mp.getActorRuntimeIdentity(id);
+      var state = mp.getNpcAIState(id);
+      if (!runtime || !state || !state.isHuman || state.profileId <= 0) { return false; }
+      return mp.compareAndSetActorInventoryAndEquipment(id, state.profileId, {
+        expectedInventory: { entries: entries },
+        replacementInventory: { entries: nextEntries },
+        expectedEquipment: equipment,
+        replacementEquipment: nextEquipment,
+        expectedLifeGeneration: state.lifeGeneration,
+        expectedRuntimeIdentity: runtime
+      }) === true;
+    },
     recordOf: function (baseId) {
       var res = mp.lookupEspmRecordById(baseId);
-      return (res && res.record) || null;
+      return res && res.record
+        ? Object.assign({}, res.record, { isLocalized: res.isLocalized }) : null;
     },
     nameOf: displayName,
     idOf: idOf,
@@ -1260,6 +1331,14 @@
   g.__thornswoodSpawn.loading = function (actorId) {
     try { g.__thornswoodDurability.loading(actorId); } catch (e) {
       log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
+    }
+    // And the sky the owner's game loads with: today's roll for where the
+    // character stands, not the one stored when they logged out (#6487).
+    try {
+      var season = g.__thornswoodSeason;
+      if (season && typeof season.loading === 'function') { season.loading(actorId); }
+    } catch (e2) {
+      log('season: could not write the sky of', Number(actorId).toString(16), 'at login:', e2);
     }
   };
 })();

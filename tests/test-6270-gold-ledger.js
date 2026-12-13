@@ -139,8 +139,7 @@ yes('and one line in moderation.log says who handed how much to whom, with the a
     ml.length === 1 && ml[0].did === 'gold' && ml[0].server === 'main' &&
     /Bjorn \(profile 102, account 222222222222222222\) handed 1000 gold to Aela \(profile 101, account 111111111111111111\) in a trade/.test(ml[0].why));
 r = L.trade('halftrade', 1, 2, { gold: 5, items: [] }, { gold: 0, items: [] });
-yes('a trade that went only half through is always flagged', r.flagged === true && modlog().length === 2 &&
-    /only half through/.test(modlog()[1].why));
+yes('there is no half trade to log: a trade sets both packs or neither (#5814)', r === null && modlog().length === 1);
 r = L.trade('sale', 1, 3, { gold: 0, items: [{ id: 0x12eb7, c: 2, n: 'Iron Sword' }] }, { gold: 30, items: [] });
 yes('a sale to the company is a row with the gold that came back', r.kind === 'sale' && r.backGold === 30 && r.to.account === '');
 yes('a kind it does not take is refused', L.trade('gift', 1, 2, { gold: 5 }, {}) === null);
@@ -214,8 +213,8 @@ yes('a gold move costs the server well under a tenth of a millisecond (' + perMo
 // ---- the callers --------------------------------------------------------------
 const TRADE = read(path.join(ROOT, 'game', 'gamemode', 'trade.ts'));
 const CUFFS = read(path.join(ROOT, 'game', 'gamemode', 'cuffs.ts'));
-yes('the trading block logs a trade, a half trade, a sale and a half sale',
-    /ledger\('trade', t\.a, t\.b/.test(TRADE) && (TRADE.match(/ledger\('halftrade'/g) || []).length === 2 &&
+yes('the trading block logs a trade and a sale, and no half of either',
+    /ledger\('trade', t\.a, t\.b/.test(TRADE) && !/halftrade/.test(TRADE) &&
     /ledger\('sale', seller, worker/.test(TRADE));
 yes('onTakeItem, onPutItem and onDropItem log gold', /ledgerTake\.gold\('take'/.test(CUFFS) &&
     /ledgerPut\.gold\('put'/.test(CUFFS) && /ledgerDrop\.gold\('drop'/.test(CUFFS));
@@ -310,7 +309,6 @@ function ask(method, where, headers, bodyText) {
   });
 }
 const asJson = { 'content-type': 'application/json' };
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
 
 (async () => {
@@ -326,12 +324,9 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
   try {
+    // Until it says its port or stops, with no clock of its own (#5882).
     let up = false;
-    for (let i = 0; i < 200; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     const now = Date.now();

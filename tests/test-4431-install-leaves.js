@@ -49,6 +49,7 @@ function yes(what, ok, why) {
 // entry and its shortcuts.
 const SETUP = [
   'launcher/app/InstallWindow.cs',
+  'launcher/app/InstallLog.cs',
   'launcher/app/InstallSteps.cs',
   'launcher/app/InstallPlace.cs',
   'launcher/app/InstallAgreements.cs',

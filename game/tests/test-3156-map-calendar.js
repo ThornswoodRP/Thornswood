@@ -169,7 +169,7 @@ const frontSrc = between(front, "  // ------------------------------------------
   "  // ------------------------------------------------ end the map's calendar --");
 yes("the map's calendar is in the front plugin", !!frontSrc);
 
-const game = { 0x35: 252, 0x36: 9, 0x37: 26 };
+const game = { 0x35: 205, 0x36: 9, 0x37: 26 };
 const handlers = { menuOpen: [], menuClose: [], update: [] };
 const written = [];
 const logs = [];
@@ -227,7 +227,7 @@ try {
   fire('menuOpen', { name: 'MapMenu' });
   fire('update');
   yes('the map opening draws the strip with the date alone before the server has said anything',
-    written.length === 1 && written[0].indexOf('26th of Frostfall, 4E 252') >= 0 &&
+    written.length === 1 && written[0].indexOf('26th of Frostfall, 4E 205') >= 0 &&
     written[0].indexOf('Server clock') < 0);
   written.forEach(p.run);
 
@@ -238,7 +238,7 @@ try {
   const lines = F ? F.lines(clockAt) : [];
   const mine = -new Date(clockAt).getTimezoneOffset();
   yes('the strip says the date, the season and the server clock in Mountain time',
-    written.length === 2 && lines[0] === '26th of Frostfall, 4E 252' &&
+    written.length === 2 && lines[0] === '26th of Frostfall, 4E 205' &&
     lines[1] === 'Autumn, winter in 3 days' &&
     lines[2].indexOf('Server clock 9:46 AM MDT') === 0);
   yes('your own clock shows only when your zone is not the server\'s',
@@ -248,6 +248,11 @@ try {
   p.run(last);
   yes('run in a page, it leaves one strip with three lines',
     !!p.nodes['ts-map-calendar'] && (p.nodes['ts-map-calendar'].innerHTML.match(/<div>/g) || []).length === 3);
+  const stripStyle = p.nodes['ts-map-calendar'] ? p.nodes['ts-map-calendar'].style.cssText : '';
+  yes('the map strip leaves the centered local-map title clear',
+    stripStyle.includes('right:calc(30 * var(--ts))') && !stripStyle.includes('left:50vw'));
+  yes('a long calendar or clock line wraps before reaching the map title',
+    stripStyle.includes('max-width:calc(280 * var(--ts))') && !stripStyle.includes('white-space:nowrap'));
 
   const before = written.length;
   clockAt = t0 + 3000; fire('update');

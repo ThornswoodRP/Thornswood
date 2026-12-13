@@ -49,7 +49,7 @@ $points = $work.IndexOf('Paths.LogFile = Paths.LogFileFor(choice.Root);')
 $first = @($work.IndexOf('InstallSkyrim.Stop('), $work.IndexOf('InstallAgreements.Record('), $work.IndexOf('steps.Run();') | Where-Object { $_ -ge 0 } | Measure-Object -Minimum).Minimum
 Yes '3. the install points launcher.log at its own Profile once Profile is made' ($made -ge 0 -and $points -gt $made)
 Yes '   before anything it runs can fail' ($points -gt 0 -and $first -gt $points)
-Yes '   and a stop names launcher.log beside setup-log.txt' ($work.Contains('"\n\nEverything it said is below, and saved in " + log +') -and $work.Contains('Paths.LogFileFor(choice.Root)'))
+Yes '   and a stop names launcher.log beside setup-log.txt, each only when it is there (#4746)' ($work.Contains('InstallLog.Where(log, written, Paths.LogFileFor(choice.Root))'))
 if (-not $logFor) { Done }
 
 $paths = @"

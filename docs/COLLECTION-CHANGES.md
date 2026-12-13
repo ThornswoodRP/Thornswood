@@ -31,9 +31,6 @@ any more.
 - `dropped`: the plugins the servers load that this change takes out, each
   with `name`, `mod` and `why` (why every form it added can go from a world
   that keeps running). Empty when nothing goes.
-- `wipe`: only when a change moves a full plugin the servers load to another
-  place. It says whose decision it is that both worlds are wiped for it. Only
-  Patrick makes that decision.
 - `revision`: the newest published revision the record has followed. A
   change leaves it alone.
 
@@ -171,8 +168,8 @@ a new file, as it does not move one with installer answers.
 
 Change the plugin's `after`, or move its line. The check refuses an order a
 rule breaks, a rule that goes round with the order the game sets, and a full
-plugin the servers load that moves to another place, unless `wipe` says
-whose decision that is.
+plugin the servers load that moves to another place. Changing those indices
+requires a migration that preserves existing characters and saved data.
 
 ## What the check holds
 
@@ -186,7 +183,7 @@ in the gate, reads only the repository:
   every full plugin under the one above it;
 - each mod's page reading (`collection-permissions.json`);
 - the servers: a plugin they load that the record takes out is under
-  `dropped`, and no full plugin they load moves without `wipe`;
+  `dropped`, and each remaining full plugin keeps its index;
 - the record and `records/collection-plugins.json` name the same revision.
 
 It also says, without failing, which plugins the change adds and takes out,

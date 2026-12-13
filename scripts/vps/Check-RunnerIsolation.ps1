@@ -98,11 +98,13 @@ if ($Collect) {
 
 $f = Get-Content -LiteralPath $Facts -Raw | ConvertFrom-Json
 $r = Get-Content -LiteralPath $Record -Raw | ConvertFrom-Json
-# The labels records\<name>-runners.json give runners on the box by number:
-# the build runners' (#2994) and the pull request builds' (#4010). Each one
-# reaches the box.
-# Their numbers are the box runners the facts must hold (#4286).
-$boxNumbers = @()
+# The labels records\<name>-runners.json give runners on the box by number,
+# such as the pull request builds' (#4010). Each one reaches the box.
+# Their numbers are the box runners the facts must hold (#4286), and so is
+# runner 1, thornswood-vps, which the ops repository's box jobs run on whether
+# or not a record numbers it (its build label went with build-runners.json,
+# #7528).
+$boxNumbers = @(1)
 $boxLabels = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'records') -Filter '*-runners.json' | Sort-Object Name | ForEach-Object {
     $rr = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
     if (-not [string]$rr.label) { throw ('records\' + $_.Name + ' names no label, so a job on the runners it lists cannot be told from one that is not.') }
@@ -110,7 +112,6 @@ $boxLabels = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'records') -Filter '*
     if (@($rr.runners).Count) { [string]$rr.label }
 })
 $boxNumbers = @($boxNumbers | Sort-Object -Unique)
-if (-not ($boxLabels -contains 'thornswood-build')) { throw 'no records\*-runners.json names thornswood-build, so a job on the box''s build runners cannot be told from one that is not.' }
 $rows = New-Object System.Collections.Generic.List[object]
 function Row([string]$Area, [string]$Item, [string]$Expected, [string]$Actual, [bool]$Ok, [string]$Kind = 'risk') {
     $cls = 'ok'; $why = ''

@@ -247,12 +247,13 @@ yes('the check would have caught a copy handed a port the harness chose',
 // Reading the port off the site's own line is siteFiles.listening() or
 // siteFiles.saidPort() on what the copy printed. A harness that asks its
 // copy nothing and only reads the files it wrote waits for the ready line,
-// which the site says after its first sweep (#4082). waitUp() was the
-// connect loop six of the twelve polled the port with before #1727.
+// which the site says after its first sweep (#4082), through
+// siteFiles.saying() since #5882. waitUp() was the connect loop six of the
+// twelve polled the port with before #1727.
 for (const f of sites) {
   const vs = docsPorts(text[f]);
   yes(f + ' starts each copy on port 0 (' + vs.join(', ') + ')', vs.length > 0 && vs.every((v) => v === "'0'"));
-  const reads = /siteFiles\.(listening|saidPort)\(/.test(text[f]) ||
+  const reads = /siteFiles\.(listening|saidPort|saying)\(/.test(text[f]) ||
                 text[f].indexOf('/\\[thornswood-docs\\] (ready|NOT READY): /.test(out)') >= 0;
   yes(f + ' waits for its own site\'s line, with no waitUp() poll of a port',
       reads && !/function waitUp\(/.test(text[f]) &&
