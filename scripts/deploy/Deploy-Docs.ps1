@@ -246,7 +246,9 @@ Assert-ThornswoodSourceIntegrity -Artifact $artifact -RepoDir (Join-Path $Here '
 # does for each merge's Release, and the stamped page and
 # public\page-versions.json go up below in place of the artifact's copies.
 # Once the agent has the site, the Release carries them and this sends none.
-if (-not $agentSite) {
+# An app with no privacy page has no day to put in, and sends its files as
+# they are.
+if (-not $agentSite -and (Test-Path -LiteralPath (Join-Path $App 'data/site/privacy.md') -PathType Leaf)) {
   $stampDir = Join-Path ([IO.Path]::GetTempPath()) ('ts-privacy-' + [Guid]::NewGuid().ToString('N'))
   $said = & node (Join-Path $Here '../dev/Check-PrivacyDay.js') --repo (Join-Path $Here '../..') --revision $artifact.Commit --out $stampDir 2>&1
   if ($LASTEXITCODE -ne 0) { throw ("The privacy page's day could not be put in, so nothing was sent: " + (($said | ForEach-Object { "$_" }) -join ' ')) }

@@ -163,6 +163,7 @@
         "scripts/deploy/SiteConfigSet.ps1",
         "scripts/deploy/StopAndMove.ps1",
         "scripts/deploy/Swap.ps1",
+        "scripts/dev/Check-PrivacyDay.js",
         "scripts/release/Read-JsonFile.ps1",
         "scripts/release/RecordShape.ps1",
         "scripts/release/Update-Checkout.ps1",

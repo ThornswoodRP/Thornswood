@@ -188,8 +188,8 @@ yes('build-pr.yml has no such job: a pull request\'s commit is not the one that 
   !!pr && !/^  landed:/m.test(code(pr)) && code(pr).indexOf('Check-PrivacyDay') < 0);
 
 const docs = code(read(path.join(REPO, 'scripts', 'deploy', 'Deploy-Docs.ps1')));
-yes('Deploy-Docs.ps1 stamps the commit it sends when the agent does not hold the site',
-  /if \(-not \$agentSite\) \{\n\s+\$stampDir = [^\n]*\n\s+\$said = & node \(Join-Path \$Here '..\/dev\/Check-PrivacyDay\.js'\) --repo [^\n]* --revision \$artifact\.Commit --out \$stampDir/.test(docs) &&
+yes('Deploy-Docs.ps1 stamps the commit it sends when the agent does not hold the site and the app has a privacy page',
+  /if \(-not \$agentSite -and \(Test-Path -LiteralPath \(Join-Path \$App 'data\/site\/privacy\.md'\) -PathType Leaf\)\) \{\n\s+\$stampDir = [^\n]*\n\s+\$said = & node \(Join-Path \$Here '..\/dev\/Check-PrivacyDay\.js'\) --repo [^\n]* --revision \$artifact\.Commit --out \$stampDir/.test(docs) &&
   docs.indexOf('$stampDir') < docs.indexOf('Send-ThornswoodArtifact -Artifact'));
 yes('  and sends the stamped page and rows in place of the artifact\'s',
   /\$file = Get-SentFile \('public\/' \+ \$_\.Name\) \$_\.FullName/.test(docs) &&
