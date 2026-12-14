@@ -7,21 +7,17 @@
 // The selector vanishes and the game never loads.
 //
 // WHY. The pick travels from the page to skymp5-client as a browserMessage.
-// The page repeats it every two seconds until something says it heard, because
-// SkyrimPlatform loads the page at start and runs plugins about fifteen seconds
-// later, so a pick made in that gap would otherwise be lost. That repeat is the
-// only thing covering the gap.
+// skymp5-client's AuthService acted on it only while it waited for one, from
+// authNeeded on, so a pick made before that was dropped. thornswood-front.js
+// heard the same message, acked the page, the page went quiet, and the pick
+// was gone. The front then said the pick again every two seconds until the
+// world loaded, to cover that gap.
 //
-// thornswood-front.js is NOT skymp5-client. Its own handler saw the pick, wrote
-// the choice file and acked the page, which hid the menu and stopped the
-// repeat. skymp5-client's AuthService only acts on that message while it is
-// waiting for it, and it starts waiting when authNeeded fires. Click before
-// that and AuthService returned early, the front plugin acked anyway, the page
-// went quiet, and the pick was gone. No authAttempt, no join, and the main menu
-// is where you stay. The ack was coming from the wrong side of the room.
-//
-// So the plugin takes the repeat over instead of ending it, and stops when the
-// world is really there rather than after a guess at how long that takes.
+// #8178: the engine (fork commit c5ff1ae) holds a pick that comes before
+// authNeeded and takes it when authNeeded comes, so the pick is said once.
+// What stays in the front is the watch: it ends when the client took the
+// choice, never says the pick again, and writes one line with the diagnosis
+// when the world never loads.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
@@ -38,13 +34,13 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-const START = '  const MENU_SAY_EVERY = ';
+const START = '  const MENU_TAKEN_WITHIN = ';
 const END = '\n  }\n';
 const a = src.indexOf(START);
-const b = a < 0 ? -1 : src.indexOf(END, src.indexOf('function keepSayingChoice', a));
+const b = a < 0 ? -1 : src.indexOf(END, src.indexOf('function watchChoiceTaken', a));
 const block = (a >= 0 && b >= 0) ? src.slice(a, b + END.length) : null;
 
-yes('the plugin keeps saying the choice at all', block !== null);
+yes('the plugin watches that the client took the choice', block !== null);
 
 /**
  * The real block, with a clock and a world you control.
@@ -64,12 +60,12 @@ function harness() {
   // the pick is one after a return, which relogAs connects (#7473).
   const fn = new Function('log', 'T', 'globalThis', 'sp', 'let loadedOutOfWorld = 0, menuAgain = null, relogAt = 0;\n' + block +
     '\nreturn {' +
-    '  say: keepSayingChoice,' +
-    '  chose: function (id, at) { menuChosenId = id; menuChosenAt = at; menuSaidAt = at; },' +
+    '  watch: watchChoiceTaken,' +
+    '  chose: function (id, at) { menuChosenId = id; menuChosenAt = at; },' +
     '  still: function () { return menuChosenId; },' +
     '  again: function (at) { menuAgain = { id: 1 }; relogAt = at; },' +
     '  isAgain: function () { return menuAgain; },' +
-    '  every: MENU_SAY_EVERY, forMs: MENU_SAY_FOR' +
+    '  within: MENU_TAKEN_WITHIN' +
     '};');
   const net = { up: false };
   const api = fn(log, T, { get __thornswoodInWorld() { return world.here; } },
@@ -80,55 +76,55 @@ function harness() {
 }
 
 if (block !== null) {
-  // S1: THE BUG. Nobody has joined yet, so the choice keeps being said.
+  // S1: THE ISSUE. Nobody has joined yet, and the pick is not said again.
   {
     const h = harness();
     const t0 = 1000000;
     h.chose(933578397, t0);
-    h.say(t0 + 100);
-    yes('S1 it does not repeat faster than its own interval', h.said.length === 0);
-    h.say(t0 + h.every + 1);
-    yes('S1 after the interval it says the choice again', h.said.length === 1);
-    yes('S1 and it says the profile that was picked',
-        h.said[0].indexOf('933578397') !== -1);
-    yes('S1 as a select message to the client',
-        h.said[0].indexOf('"thornswood","select"') !== -1);
-    h.say(t0 + h.every * 2 + 2);
-    yes('S1 and it goes on saying it while nobody has joined',
-        h.said.length === 2);
+    for (let t = 100; t < h.within; t += 2100) { h.watch(t0 + t); }
+    yes('S1 a pick nobody has taken yet is never said again (' + h.said.length + ' said)', h.said.length === 0);
+    yes('S1 and nothing goes to the log while it waits', h.logs.length === 0);
     yes('S1 and it is still waiting', h.still() === 933578397);
   }
 
-  // S2: arriving in the world is what stops it, not a timer.
+  // S2: arriving in the world is what ends it, not a timer.
   {
     const h = harness();
     const t0 = 2000000;
     h.chose(42, t0);
-    h.say(t0 + h.every + 1);
-    yes('S2 it is saying the choice before the world is there',
-        h.said.length === 1);
+    h.watch(t0 + 2100);
     h.world.here = true;
-    h.say(t0 + h.every * 2 + 2);
-    yes('S2 once in the world it stops saying it', h.said.length === 1);
-    yes('S2 and it stops waiting', h.still() === 0);
+    h.watch(t0 + 4200);
+    yes('S2 once in the world it stops waiting', h.still() === 0);
     yes('S2 and it says in the log that the choice is done',
         h.logs.join(' ').indexOf('in the world') !== -1);
+    yes('S2 and it said nothing to the page', h.said.length === 0);
   }
 
-  // S3: it does not say it forever. A client that never takes it is a fault
-  //     worth a line in the log, not a message every two seconds until the
-  //     game closes.
+  // S3: a client that never takes it is a fault worth one line in the log.
   {
     const h = harness();
     const t0 = 3000000;
     h.chose(7, t0);
-    h.say(t0 + h.forMs + 1);
-    yes('S3 past the limit it gives up', h.still() === 0);
+    h.watch(t0 + h.within);
+    yes('S3 up to the limit it waits quietly', h.still() === 7 && h.logs.length === 0);
+    h.watch(t0 + h.within + 1);
+    yes('S3 past the limit it stops waiting', h.still() === 0);
     yes('S3 and says so once, naming what went wrong',
         h.logs.join(' ').indexOf('never loaded') !== -1);
+    // The two flags remoteServer decides on are the whole diagnosis, so they
+    // have to be in the line somebody will be reading.
+    yes('S3 and the line carries the in-world flag',
+        h.logs.join(' ').indexOf('inWorld=') !== -1);
+    yes('S3 and the uncaused load count that the guard actually reads',
+        h.logs.join(' ').indexOf('uncausedLoads=') !== -1);
+    yes('S3 and what is in the saves folder',
+        h.logs.join(' ').indexOf('saves: ') !== -1);
     const n = h.logs.length;
-    h.say(t0 + h.forMs + h.every + 2);
+    h.chose(8, t0 + h.within + 10);
+    h.watch(t0 + h.within * 2 + 20);
     yes('S3 and does not say it again', h.logs.length === n);
+    yes('S3 nor anything to the page', h.said.length === 0);
   }
 
   // S4: a world flag that throws is not a reason to stop. It would read as
@@ -139,44 +135,18 @@ if (block !== null) {
     h.chose(9, t0);
     Object.defineProperty(h.world, 'here',
       { get: function () { throw new Error('no globals yet'); } });
-    h.say(t0 + h.every + 1);
-    yes('S4 a flag that throws still leaves it saying the choice',
-        h.still() === 9);
-  }
-
-  // S5: the retries are visible in the log, because that log is the only place
-  //     anybody can watch this work. A run where the client was ready shows
-  //     none of them at all, so a run that shows them is one that would have
-  //     been stuck before the fix.
-  {
-    const h = harness();
-    const t0 = 5000000;
-    h.chose(11, t0);
-    h.say(t0 + h.every + 1);
-    yes('S5 the first retry says so in the log',
-        h.logs.join(' ').indexOf('saying it again') !== -1);
-    // The two flags remoteServer decides on are the whole diagnosis, so they
-    // have to be in the line somebody will be reading.
-    yes('S5 and the line carries the in-world flag',
-        h.logs.join(' ').indexOf('inWorld=') !== -1);
-    yes('S5 and the uncaused load count that the guard actually reads',
-        h.logs.join(' ').indexOf('uncausedLoads=') !== -1);
-    const first = h.logs.length;
-    for (let i = 2; i <= 9; i++) { h.say(t0 + h.every * i + i); }
-    yes('S5 and the next eight stay quiet', h.logs.length === first);
-    h.say(t0 + h.every * 10 + 10);
-    yes('S5 and the tenth speaks up again', h.logs.length === first + 1);
+    h.watch(t0 + 2100);
+    yes('S4 a flag that throws still leaves it waiting', h.still() === 9);
   }
 }
 
 // ------------------------------------------------------- the clock is real
 //
-// PROVED IN A TESTER'S LOG, 21 September: the resends ran from 17:35:55 to
-// 17:38:01, which is 126 seconds, and the ninety second give up never fired.
-// Every resend asks the page to send again, that arrives back as another
-// menuChose, and menuChose was restarting the clock each time, so it was
-// reset two seconds before it was ever due. The same shape as the chargen
-// nudge that sat unreachable behind its own guard, written the same evening.
+// PROVED IN A TESTER'S LOG, 21 September: the copies of the pick ran from
+// 17:35:55 to 17:38:01, which is 126 seconds, and the ninety second give up
+// never fired. Each copy arrived back as another menuChose, and menuChose was
+// restarting the clock each time. The page still sends copies until it is
+// acked, so the clock is started only by a new choice.
 {
   const code = src
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
@@ -195,18 +165,18 @@ if (block !== null) {
 //
 // #7473: a pick after a return is taken by relogAs, which opens the
 // connection as that profile. On 27 Nov on main the world then came by a
-// move, with no load, and the choice was said for 90 s and logged that the
-// world never loaded, with the character already in Solitude.
+// move, with no load, and the choice waited 90 s and logged that the world
+// never loaded, with the character already in Solitude.
 if (block !== null) {
   const h = harness();
   const t0 = 1000000;
   h.chose(678139103, t0);
   h.again(t0);
-  h.say(t0 + 2100);
-  yes('R1 after a return, before the connection is open, the pick is still said',
-      h.still() === 678139103 && h.said.length === 1);
+  h.watch(t0 + 2100);
+  yes('R1 after a return, before the connection is open, it still waits',
+      h.still() === 678139103 && h.said.length === 0);
   h.net.up = true;
-  h.say(t0 + 4200);
+  h.watch(t0 + 4200);
   yes('R1 THE BUG: once the pick\'s connection is open the choice is done, with no load and no world flag',
       h.still() === 0 && h.isAgain() === null &&
       h.logs.some(function (l) { return /connected again as profile 678139103 so the choice is done/.test(l); }));
@@ -214,27 +184,33 @@ if (block !== null) {
   const f = harness();
   f.chose(42, t0);
   f.net.up = true;
-  f.say(t0 + 2100);
-  yes('R2 at the first login an open connection alone is not the choice taken: the client takes a pick only while it waits',
-      f.still() === 42 && f.said.length === 1);
+  f.watch(t0 + 2100);
+  yes('R2 at the first login an open connection alone is not the choice taken: the client takes a pick when it logs in',
+      f.still() === 42);
 }
 
 // ---------------------------------------------------------------- structure
 //
-// The repeat has to run after menuChose parks the phase at 9, so the tick
-// cannot return before reaching it.
+// The watch has to run after menuChose parks the phase at 9, so the tick
+// cannot return before reaching it. And the pick is said to the client by the
+// page alone (#8178): nothing in the front says it again on a clock.
 {
   const code = src
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/\/\/[^\n]*/g, ' ');
-  const call = code.indexOf('keepSayingChoice(now)');
+  const call = code.indexOf('watchChoiceTaken(now)');
   const parked = code.indexOf('if (menuPhase === 9) { return; }');
   yes('the tick calls it', call > 0);
   yes('the tick still gives up on phase 9 for everything else', parked > 0);
-  yes('THE BUG: it is called BEFORE the phase 9 return, not after',
+  yes('it is called BEFORE the phase 9 return, not after',
       call > 0 && parked > 0 && call < parked);
-  yes('menuChose starts it rather than going quiet',
+  yes('menuChose starts it',
       /menuChosenId = id;/.test(code));
+  yes('#8178: the resend is gone (no keepSayingChoice, no MENU_SAY_EVERY)',
+      code.indexOf('keepSayingChoice') < 0 && code.indexOf('MENU_SAY_EVERY') < 0);
+  const sends = code.match(/sendMessage\("thornswood","select",/g) || [];
+  yes('the front sends the pick itself only where no list is on disk, once (' + sends.length + ')',
+      sends.length === 1);
 }
 
 console.log('');

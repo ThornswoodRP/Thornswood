@@ -1091,41 +1091,33 @@
   }
 
   /*
-    KEEP SAYING THE CHOICE UNTIL THE WORLD ACTUALLY LOADS.
+    WATCH THAT THE CLIENT TOOK THE CHOICE, AND SAY ONCE IF IT NEVER DID.
 
-    The page sends its pick to skymp5-client and repeats it every two seconds
-    until something says it heard, because the page is up long before the
-    plugins are: SkyrimPlatform loads index.html at start and runs plugins
-    about fifteen seconds later. That repeat is the only thing covering the
-    gap, and menuChose below was ending it from the wrong side of the room.
+    The page sends its pick to skymp5-client once, and this plugin hears the
+    same message (menuChose below). skymp5-client's AuthService logs in as
+    the pick, and since engine fork commit c5ff1ae (#8178) it holds a pick
+    that comes before it waits for one (before authNeeded) and takes it when
+    it does. Before that it dropped such a pick, and this plugin said the
+    pick again every two seconds until the world loaded to cover the gap:
+    each copy ran the whole pick handling again, and it lowered the focus
+    under open panels until #6713. The pick is said once now.
 
-    This plugin is not skymp5-client. Its own browserMessage handler sees the
-    pick, writes the choice file and acks the page, which hides the menu and
-    stops the repeat. skymp5-client's AuthService only acts on that same
-    message while it is waiting for it, and it starts waiting when it gets
-    authNeeded. If the person clicked before that, AuthService's handler
-    returned early, this plugin acked anyway, the page went quiet, and the
-    pick was gone for good. No authAttempt, so no join, so the menu vanishes
-    and the main menu is where you stay. That is what a tester reported twice,
-    and what Djinn hit: "click make a new character and then are stuck on the
-    main menu with selector menu gone".
-
-    So the plugin takes the repeat over rather than ending it. A duplicate
-    costs nothing: once AuthService has taken one it clears its own wait and
-    every later copy falls to `default: break` in its switch.
+    What stays is the watch: the three ways below say the client took the
+    choice, and a choice no client takes within MENU_TAKEN_WITHIN is written
+    to the log once, with the two flags and the saves folder that say why.
+    That is what a tester reported twice, and what Djinn hit: "click make a
+    new character and then are stuck on the main menu with selector menu
+    gone".
 
     __thornswoodInWorld is the flag the tick sets when the world is really
-    there, so arriving is what stops this and not a guess about timing.
+    there, so arriving is what ends this and not a guess about timing.
   */
-  const MENU_SAY_EVERY = 2000;
-  const MENU_SAY_FOR = 90000;
+  const MENU_TAKEN_WITHIN = 90000;
   let menuChosenId = 0;
   let menuChosenAt = 0;
-  let menuSaidAt = 0;
-  let menuSaidTimes = 0;
   let menuGiveUpTold = false;
 
-  function keepSayingChoice(now) {
+  function watchChoiceTaken(now) {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) {
@@ -1170,26 +1162,9 @@
         return;
       }
     }
-    if (now - menuChosenAt > MENU_SAY_FOR) {
-      if (!menuGiveUpTold) {
-        menuGiveUpTold = true;
-        log('menu: said profile', menuChosenId, 'for',
-            Math.round(MENU_SAY_FOR / 1000) + 's and the world never loaded.',
-            'The client never took the choice. Nothing more this can do.');
-      }
-      menuChosenId = 0;
-      return;
-    }
-    if (now - menuSaidAt < MENU_SAY_EVERY) { return; }
-    menuSaidAt = now;
-    menuSaidTimes++;
-    /*
-      Said out loud the first time and then every ten, because this log is the
-      only place anybody can see this working. On a machine where the client
-      was ready the choice is taken at once and none of these ever appear, so
-      a run that shows them is a run that would have been stuck before.
-    */
-    if (menuSaidTimes === 1 || menuSaidTimes % 10 === 0) {
+    if (now - menuChosenAt <= MENU_TAKEN_WITHIN) { return; }
+    if (!menuGiveUpTold) {
+      menuGiveUpTold = true;
       /*
         THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
 
@@ -1237,8 +1212,7 @@
         Documents.
 
         Guarded to nothing: a client with no fs, or a folder that is not there
-        yet, says so instead of stopping the retry that is the point of this
-        function.
+        yet, says so in the line instead of stopping it.
       */
       let saves = 'unknown';
       try {
@@ -1262,12 +1236,11 @@
         saves = 'could not read the saves folder: ' + ((e && e.message) || e);
       }
 
-      log('menu: the client has not taken profile', menuChosenId, 'yet, saying it again',
-          '(' + menuSaidTimes + ').',
+      log('menu: picked profile', menuChosenId, Math.round(MENU_TAKEN_WITHIN / 1000) + 's ago',
+          'and the world never loaded. The client never took the choice.',
           'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
     }
-    T.js('try{window.skyrimPlatform.sendMessage("thornswood","select",' +
-         menuChosenId + ');}catch(e){}');
+    menuChosenId = 0;
   }
 
   sp.on('tick', guard('menu', () => {
@@ -1289,7 +1262,7 @@
 
     // Before the phase check, because menuChose parks the phase at 9 and this
     // has to go on running after it.
-    if (menuChosenId) { keepSayingChoice(now); }
+    if (menuChosenId) { watchChoiceTaken(now); }
     // The line at the menu while the world is full (#481).
     lineTick(now);
 
@@ -1463,8 +1436,9 @@
       THE FOCUS GOES WHERE THE CLAIMS SAY, NOT DOWN (#6713).
 
       This used to lower the focus itself, after the claim, every time it
-      ran. keepSayingChoice says the pick again every two seconds until the
-      client takes it, the page sends it, and each one comes back here. So
+      ran. This plugin then said the pick again every two seconds until the
+      client took it (#8178 ended that), the page sent it, and each one came
+      back here. So
       for up to ninety seconds after a pick, whatever panel held the
       keyboard had the focus taken from it every two seconds: the creation
       hall's K panel, F7's help, Settings. A tester's main game on 28 Nov
@@ -1487,27 +1461,21 @@
     applyFocus();
     // The page repeats its pick every two seconds until this says it heard,
     // because the page can be up long before this plugin is. Acking stops
-    // that repeat, so this plugin takes it over in the same breath rather
-    // than leaving nobody saying it: see keepSayingChoice above for what
-    // happened when nobody did.
+    // that repeat. The client holds a pick that comes before it waits for
+    // one (#8178), so nothing has to say it again: see watchChoiceTaken.
     /*
       ONLY THE FIRST TIME STARTS THE CLOCK, and that is not a detail.
 
-      Every resend asks the page to send its pick again, the page does, and
-      that arrives back here as another call to this function. Setting the
-      clock on each one meant the ninety second give up could never expire
-      while the retry was doing its job: it was reset two seconds before it
-      was due, for ever. Exactly the shape of the chargen nudge that sat
-      unreachable behind its own guard.
-
-      PROVED IN A TESTER'S LOG, 21 September: the resends ran from 17:35:55 to
-      17:38:01, which is 126 seconds, and nothing gave up at 90.
+      Each of the page's copies before the ack arrives back here as another
+      call to this function. Setting the clock on each one would put off the
+      watch's one line for as long as copies came. PROVED IN A TESTER'S LOG,
+      21 September, when this plugin still said the pick again itself: the
+      copies ran from 17:35:55 to 17:38:01, 126 seconds, and nothing gave up
+      at 90.
     */
     if (menuChosenId !== id) {
       menuChosenId = id;
       menuChosenAt = Date.now();
-      menuSaidAt = Date.now();
-      menuSaidTimes = 0;
       if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
@@ -1560,9 +1528,9 @@
     opened again here, to the address the client itself connected to: the
     login it sends on connecting reads the profile from
     storage.authGameData (AuthService.handleConnectionAccepted in the fork),
-    and the world loads as it does after any reconnect. keepSayingChoice says
-    the pick every two seconds, so this goes once while a connection is up or
-    on its way.
+    and the world loads as it does after any reconnect. A connection that
+    fails is tried again by the client itself (networkingService.ts), so
+    this goes once while a connection is up or on its way.
   */
   let relogAt = 0;
   // targetIp and targetPort are read by type: a key nobody set in storage is
@@ -10669,7 +10637,7 @@
     The page is not loaded again, unlike the first arrival: it outlived the
     world on purpose, with its chat moved to whoever was picked (pickedAgain),
     so only what the first arrival does for the world itself is done again.
-    loadedOutOfWorld stays for keepSayingChoice, where a load after a pick is
+    loadedOutOfWorld stays for watchChoiceTaken, where a load after a pick is
     the client taking a pick at the first login (#7098).
   */
   let loadedOutOfWorld = 0;

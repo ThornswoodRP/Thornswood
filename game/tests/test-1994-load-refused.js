@@ -93,7 +93,7 @@ const WHY = 'Form 0xFE029827 names light plugin 41 and the game listed 30';
   const G = game(WHY);
   G.box.menuChosenId = 0;
   G.api.loadRefused();
-  yes('after the choice gave up its repeat, the profile the front holds is used', G.box.menuAgain && G.box.menuAgain.id === 4242);
+  yes('after the watch on the choice gave up, the profile the front holds is used', G.box.menuAgain && G.box.menuAgain.id === 4242);
 }
 
 {
@@ -104,10 +104,10 @@ const WHY = 'Form 0xFE029827 names light plugin 41 and the game listed 30';
 }
 
 const tick = front.indexOf("sp.on('tick', guard('menu', () => {");
-const say = tick < 0 ? -1 : front.indexOf('if (menuChosenId) { keepSayingChoice(now); }', tick);
+const say = tick < 0 ? -1 : front.indexOf('if (menuChosenId) { watchChoiceTaken(now); }', tick);
 const asks = tick < 0 ? -1 : front.indexOf('if (loadRefused()) { return; }', tick);
 yes('the menu tick asks loadRefused, and stops there when it took one', tick >= 0 && asks > tick);
-yes('before the choice is said again, so a refused pick is not repeated to the client', asks > 0 && say > asks);
+yes('before the watch on the choice, so a refused pick is not watched for the client', asks > 0 && say > asks);
 yes('and the page is given the sentence, and no place in line (the path #1157 uses)',
     /if \(menuAgain\.ended\) \{ list\.ended = String\(menuAgain\.ended\); \}\s*else if \(menuAgain\.switched\) \{[^]*?\}\);\s*\}\s*else \{ list\.away = menuAgain; \}/.test(front));
 

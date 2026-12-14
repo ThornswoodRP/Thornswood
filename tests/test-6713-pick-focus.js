@@ -6,9 +6,9 @@
 //
 // F7's buttons were hard to click and the Settings slider would not move.
 // A tester's main game on 28 Nov 2026 (session de13a838, read with the gate's
-// Read-SessionLogs) showed why, line for line: keepSayingChoice says the pick
-// again every two seconds until the client takes it, each one comes back to
-// menuChose, and menuChose lowered the browser focus itself. With the K
+// Read-SessionLogs) showed why, line for line: the front said the pick
+// again every two seconds until the client took it (until #8178), and the
+// page sends copies until it is acked. Each one comes back to menuChose, and menuChose lowered the browser focus itself. With the K
 // panel holding the keyboard in the creation hall, "browser: focus let go"
 // came in the same millisecond as each "menu: chosen profile", the Cursor
 // Menu closed 15 ms later and the arbiter raised the focus again 2 ms after
@@ -110,7 +110,7 @@ function world() {
     pickedAgain: () => { },
     relogAs: () => { },
     PROFILE: 0, CHOICE_FILE: 'choice', CAP_CLOSES: {},
-    menuChosenId: 0, menuChosenAt: 0, menuSaidAt: 0, menuSaidTimes: 0,
+    menuChosenId: 0, menuChosenAt: 0,
     menuAgain: null, lineId: 0, lineSince: 0,
   };
   vm.createContext(ctx);
