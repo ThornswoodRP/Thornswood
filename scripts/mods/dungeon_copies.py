@@ -15,9 +15,17 @@ live only once somebody goes in. The place as Skyrim has it is its lowest tier.
 
 WHAT IS COPIED. game/data/dungeon-tiers.json names each place, the rooms it
 has (cells, the first being where its door from outside leads) and the tiers it
-offers. A place's rooms are every interior cell joined to the first by doors,
+offers. A place's rooms are every interior cell joined to one of them by doors,
 and the build stops when the table's list is not that (a room added or lost in
-the masters is a new measurement, not a silent change). Of every room the
+the masters is a new measurement, not a silent change). Most places are one
+set of rooms joined by their own doors. Kilkreath is two (#8635): the Temple
+opens onto the mountainside at both ends, and the way on is the Ruins' door
+outside, from which the Catacombs lead off. Each set is reached from outside
+by a way in of its own. Doors alone cannot tell that a second set belongs, so
+the build also stops when an interior cell the masters put in the place's
+location (XLCN) is not one of its rooms: that is how the Temple was missed
+before (measured 14 Dec 2026, every place's rooms are its location's but
+Redbelly Mine's, whose room names no location). Of every room the
 winning record among the five masters is copied: the cell, its placed things
 (REFR), its actors (ACHR) and its navmeshes (NAVM). A placed thing or navmesh
 whose winning record is deleted (seven in these rooms, measured 6 Dec 2026) is
@@ -49,6 +57,14 @@ its room only: from outside it opens the place as Skyrim has it. Every door's
 teleport (XTEL) in the masters is read, and the build stops when the doors into
 the place, their rooms or the ways in's spots are not the table's to the last
 bit.
+
+THE END CHEST OUTDOORS (#8635). A place's end chest that Skyrim stands outside
+its rooms (endChest: Kilkreath's, f8b48, outdoors by the Ruins door) is one
+chest in the world, so every tier would share it. Each copy holds a copy of it
+in its copy of the room the table names, at the table's spot, so each tier has
+an end chest of its own; the place as Skyrim has it keeps the one outside. The
+build stops when the chest stands in the place's rooms (it is copied there
+already) or its room is not one of them.
 
 WHAT STOPS IT. A placed thing with a subrecord this does not know, a known
 subrecord of a size it does not know, or any other subrecord holding the form
@@ -175,10 +191,13 @@ class Walked(object):
     """The five masters' winning cells, placed things, actors and navmeshes, and
     their navmesh info, in this plugin's numbering (which is theirs)."""
 
-    def __init__(self, last, masters_dir, plugin_masters):
+    def __init__(self, last, masters_dir, plugin_masters, named=()):
         names = [m.lower() for m in plugin_masters]
         self.cells, self.refs, self.navms, self.nvmi, self.tels = {}, {}, {}, {}, {}
+        # Placed things outside any room that the table names (endChest), by id.
+        self.named = {}
         self.navi = self.navi_fid = None
+        self.names = names
         for i, m in enumerate(plugin_masters):
             src = last.Plugin(os.path.join(masters_dir, m), m, i)
             if [x.lower() for x in src.masters] != names[:len(src.masters)]:
@@ -194,8 +213,11 @@ class Walked(object):
                     world, cell, child, _, _ = e.ctx
                     self.refs.pop(ours(e.fid), None)
                     self.tels.pop(ours(e.fid), None)
+                    self.named.pop(ours(e.fid), None)
                     if e.flags & DELETED:
                         continue
+                    if ours(e.fid) in named:
+                        self.named[ours(e.fid)] = (src, e)
                     if world is None and cell is not None:
                         self.refs[ours(e.fid)] = (src, e, ours(cell), child)
                     if e.tag == b'REFR':
@@ -232,9 +254,22 @@ class Walked(object):
         data = dict(subrecords(src.data(e))).get(b'DATA', b'\x00')
         return bool(data[0] & INTERIOR)
 
-    def rooms(self, first):
-        """Every interior cell joined to first by doors, in form id order."""
-        seen, todo = {first}, [first]
+    def rooms_of(self, location):
+        """Every interior cell whose location (XLCN) is location, in form id order."""
+        out = []
+        for fid, (src, e) in self.cells.items():
+            got = dict(subrecords(src.data(e)))
+            at = got.get(b'XLCN')
+            if not at or not got.get(b'DATA', b'\x00')[0] & INTERIOR:
+                continue
+            g = src.gid(struct.unpack_from('<I', at)[0])
+            if g[0] in self.names and (self.names.index(g[0]) << 24) | g[1] == location:
+                out.append(fid)
+        return sorted(out)
+
+    def rooms(self, *firsts):
+        """Every interior cell joined by doors to one of firsts, in form id order."""
+        seen, todo = set(firsts), list(firsts)
         while todo:
             c = todo.pop()
             for fid in self.by_cell.get(c, ()):
@@ -396,6 +431,28 @@ def check_ways_in(place, w, fid_of):
                              % (place['name'], named[f], struct.unpack('<6f', at), way['pos'], way['rot']))
 
 
+def check_end_chest(place, w, fid_of):
+    """The end chest the table names stands outside the place's rooms, in the
+    masters, and the room it is copied into is one of them (#8635)."""
+    end = place.get('endChest')
+    if not end:
+        return
+    f = fid_of(end['ref'])
+    if f not in w.named:
+        raise ValueError('%s: its end chest %s is not a placed thing of the masters' % (place['name'], end['ref']))
+    if f in w.refs and w.refs[f][2] in {fid_of(c) for c in place['cells']}:
+        raise ValueError('%s: its end chest %s stands in its rooms, so each copy has it already'
+                         % (place['name'], end['ref']))
+    if end['room'] not in place['cells']:
+        raise ValueError('%s: its end chest goes into %s, which is not one of its rooms' % (place['name'], end['room']))
+
+
+def end_chest(data, end):
+    """A copied end chest's record, standing at the table's spot (DATA)."""
+    spot = struct.pack('<6f', *(list(end['pos']) + list(end['rot'])))
+    return pack([(t, spot if t == b'DATA' else b) for t, b in subrecords(data)])
+
+
 def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None):
     """The copies: (cells, navi, places), where cells is a list of (cell record
     tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]) and navi is
@@ -406,17 +463,21 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
     copies = plan(table, fid_of, own_index)
     if not copies:
         return [], None, []
-    w = Walked(last, masters_dir, plugin_masters)
+    named = {fid_of(p['endChest']['ref']) for p in table['places'] if p.get('endChest')}
+    w = Walked(last, masters_dir, plugin_masters, named)
     for place in table['places']:
         if len(place['tiers']) < 2:
             continue
         cells = [fid_of(c) for c in place['cells']]
-        found = w.rooms(cells[0])
+        found = w.rooms(*cells)
+        if place.get('location'):
+            found = sorted(set(found) | set(w.rooms_of(fid_of(place['location']))))
         if sorted(cells) != found:
             raise ValueError('%s has the rooms %s, and the table names %s'
                              % (place['name'], ', '.join('%x' % c for c in found),
                                 ', '.join('%x' % c for c in sorted(cells))))
         check_ways_in(place, w, fid_of)
+        check_end_chest(place, w, fid_of)
     plain_cells = cell_records(sorted({c for _, _, _, _, m in copies for c in m}))
     out, nvmi = [], []
     for place, tier, at, step, cellmap in copies:
@@ -446,6 +507,15 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
             src, e, cell, child = w.refs[f]
             data = copy_ref(src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last)
             kids[moved[cell]].append((moved[f], e.tag, e.flags & ~COMPRESSED, data, child == 8))
+        end = place.get('endChest')
+        if end:
+            f = fid_of(end['ref'])
+            src, e = w.named[f]
+            if nxt + 1 - at > step:
+                raise ValueError('%s needs %d ids, more than its %d' % (what, nxt + 1 - at, step))
+            data = end_chest(copy_ref(src, e, tier, moved, '%s end chest %x' % (what, f), last), end)
+            kids[cellmap[fid_of(end['room'])]].append(((own_index << 24) | nxt, e.tag, e.flags & ~COMPRESSED, data, False))
+            nxt += 1
         for c, to in cellmap.items():
             flags, data, _, _ = plain_cells[(b'CELL', c)]
             pairs = [(t, renamed(b, tier) if t == b'EDID' else b) for t, b in subrecords(data)]

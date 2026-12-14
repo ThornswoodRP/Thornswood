@@ -117,6 +117,27 @@ class KilkreathPopulationTests(unittest.TestCase):
             refs = {row["ref"] for row in rows if row["keep"]}
             self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9, 0x29d87)}, refs)
 
+    def test_with_the_temple_joined_every_room_keeps_its_share_of_tier_1(self):
+        # #8635: the Temple is one of Kilkreath's rooms in the tier table, so
+        # as the build gives each room its table tier, the Temple, the Ruins
+        # and the Catacombs share tier 1's 14 (1 or 2 a chamber), each room
+        # keeps at least one, and the Forsworn camp outdoors is no room of it.
+        rooms, _ = self.population.dungeon_tier_rooms()
+        for rows in (self.rows(), list(reversed(self.rows()))):
+            for row in rows:
+                if not row["world"] and row["cell"].lower() in rooms:
+                    row["tier"] = row["dungeonTier"] = rooms[row["cell"].lower()]
+            self.population.assign_caps(rows)
+            kept = collections.Counter(row["cell"] for row in rows if row["keep"] and row["role"] == "enemy")
+            self.assertEqual({row["dungeonTier"] for row in rows if "dungeonTier" in row}, {1})
+            # One each, then the other eleven by size: 6, 6 and 4 more share
+            # them as 4.1, 4.1 and 2.75, so 4, 4 and 2, and the last to the
+            # Catacombs' larger remainder.
+            self.assertEqual((kept[desc(0x15255)], kept[desc(0x4624f)], kept[desc(0x27d1c)]), (5, 5, 4))
+            self.assertEqual(kept[desc(0x356a3)], 3)
+            refs = {row["ref"] for row in rows if row["keep"]}
+            self.assertLessEqual({desc(ref) for ref in (0x9cbc0, 0x9cbc9)}, refs)
+
     def test_wildlife_outside_takes_no_dungeon_slot(self):
         rows = self.rows()
         self.population.assign_caps(rows)
@@ -824,13 +845,15 @@ class PopulationTests(unittest.TestCase):
 
     def test_a_rooms_boss_is_kept_ahead_of_the_encounter_cap(self):
         # #8105: the cap cut by form id and took the Bandit Chief at Pinewatch.
+        # Four more than the cap, the boss last by form id, whatever the cap is.
+        count = self.population.TIERS[1]["cap"] + 4
         rows = [{"ref": desc(0x3000 + i), "keep": True, "reason": "", "habitat": "dungeon",
                  "role": "enemy", "species": "bandit", "tier": 1, "location": desc(0x10),
-                 "cell": desc(0x11), "boss": i == 11} for i in range(12)]
+                 "cell": desc(0x11), "boss": i == count - 1} for i in range(count)]
         self.population.assign_caps(rows)
         kept = [row for row in rows if row["keep"]]
         self.assertEqual(len(kept), self.population.TIERS[1]["cap"])
-        self.assertIn(desc(0x300b), {row["ref"] for row in kept})
+        self.assertIn(desc(0x3000 + count - 1), {row["ref"] for row in kept})
 
     def test_the_boss_mark_is_read_from_the_placed_actor(self):
         # Skyrim's Boss location ref type, the one the masters put on a boss.

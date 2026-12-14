@@ -185,19 +185,21 @@
     2026); the end pile took that over.
   */
   var BOSS_WORD = new RegExp('boss', 'i');
-  var KILKREATH_CELLS = new Set(['15255:skyrim.esm', '27d1c:skyrim.esm', '4624f:skyrim.esm']);
   /*
     A CHEST OUTSIDE ITS ROOMS (#8628). A chest pays by the room it belongs
     to, which is the room of the person who opens it, save where Skyrim
     stands a place's chest out in a worldspace: Kilkreath's end chest
-    (f8b48, a TreasDraugrChestBoss) is on the balcony in Tamriel, reached
-    through Kilkreath Temple's second door (27eee to 27eef), so it took
-    Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec). Each such
-    chest names its room here, and pays that room's tier and its rest like
-    any chest inside it; another chest of the same base out in the world
-    still pays nothing.
+    (f8b48, a TreasDraugrChestBoss) stands in Tamriel, 1,374 units from
+    the Ruins door (465a1) that the Catacombs are reached through, and
+    8,000 from the Temple's balcony door (measured in the masters, 14 Dec),
+    so it took Tamriel's tier, which is none, and paid nothing (Dev, 9 Dec).
+    Each such chest names its room here, and pays that room's tier and its
+    rest like any chest inside it; another chest of the same base out in
+    the world still pays nothing. Kilkreath's is the Catacombs', where its
+    boss stands (#8635): the place as Skyrim has it, tier 1. Each tier copy
+    holds its own end chest in its Catacombs (dungeon-tiers.json endChest).
   */
-  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '15255:skyrim.esm' };
+  var CHEST_ROOMS = { 'f8b48:skyrim.esm': '27d1c:skyrim.esm' };
   var CELLS = {
     '10a8b:dawnguard.esm': 2,
     '1382e:skyrim.esm': 1,
@@ -1141,7 +1143,6 @@
     if (!baseId) return null;
     var cabinReward = reference.toLowerCase() === PINEWATCH_CUPBOARD;
     var baseName = edidOf(baseId);
-    if (KILKREATH_CELLS.has(cell.toLowerCase()) && /empty$/i.test(baseName)) return null;
     if (cabinReward) {
       if (cell.toLowerCase() !== PINEWATCH_CABIN) return null;
       var banditId = idOf(PINEWATCH_BANDIT);
