@@ -1,5 +1,8 @@
 using System;
 using System.Buffers.Binary;
+using System.Threading;
+using System.Threading.Channels;
+using System.Threading.Tasks;
 
 namespace Thornswood
 {
@@ -47,6 +50,85 @@ namespace Thornswood
             from = (int)id;
             seq = BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(5));
             return true;
+        }
+    }
+
+    /// <summary>
+    /// What one socket to the voice service has yet to write, which a
+    /// WebSocket takes one send at a time (VoiceSession.Write). The service's
+    /// JSON messages and, with forward, this microphone's packets.
+    ///
+    /// They were one unbounded queue (#7887 review). A socket that wrote
+    /// slower than the microphone made frames, on a slow or stalled link,
+    /// kept every packet, 50 a second for as long as it lasted, and each
+    /// message after them (the talk key, a mute, the ping that tells the
+    /// service the launcher is there) waited behind all of that audio. A
+    /// packet that waited longer than the voice service's jitter allows is
+    /// one nobody can play, so holding it only made the next message late.
+    ///
+    /// So a message is never let go and always goes before audio, and at
+    /// most AudioBacklog packets wait: a newer one lets the oldest go, and
+    /// the socket's summary counts them as dropped.
+    /// </summary>
+    sealed class VoiceOutbox
+    {
+        /// <summary>Packets that may wait to be written: 10 of 20 ms, 200 ms of speech.</summary>
+        public const int AudioBacklog = 10;
+
+        readonly Channel<string> text = Channel.CreateUnbounded<string>();
+        readonly Channel<byte[]> audio;
+        int dropped;
+        // The one reader's waits, kept until they finish rather than made
+        // again each time, so a socket that only ever sends messages does
+        // not leave a new wait on the audio queue for each one.
+        Task<bool> textWait, audioWait;
+
+        public VoiceOutbox()
+        {
+            audio = Channel.CreateBounded<byte[]>(
+                new BoundedChannelOptions(AudioBacklog) { FullMode = BoundedChannelFullMode.DropOldest },
+                delegate (byte[] gone) { Interlocked.Increment(ref dropped); });
+        }
+
+        /// <summary>Packets let go because AudioBacklog newer ones were waiting.</summary>
+        public int AudioDropped { get { return Volatile.Read(ref dropped); } }
+
+        /// <summary>A JSON message. False once the socket is closing.</summary>
+        public bool Text(string message) { return text.Writer.TryWrite(message); }
+
+        /// <summary>One packet, VoiceForward.Up's frame. False once the socket is closing.</summary>
+        public bool Audio(byte[] frame) { return audio.Writer.TryWrite(frame); }
+
+        /// <summary>Nothing more is taken; what is waiting can still be read.</summary>
+        public void Complete()
+        {
+            text.Writer.TryComplete();
+            audio.Writer.TryComplete();
+        }
+
+        /// <summary>The next thing to write, a string or a byte[]: any message before any packet.</summary>
+        public bool TryRead(out object next)
+        {
+            string t;
+            if (text.Reader.TryRead(out t)) { next = t; return true; }
+            byte[] a;
+            if (audio.Reader.TryRead(out a)) { next = a; return true; }
+            next = null;
+            return false;
+        }
+
+        /// <summary>
+        /// True when there is something to read; false once Complete has
+        /// been called and both queues are empty. For one reader at a time.
+        /// </summary>
+        public async Task<bool> WaitToReadAsync()
+        {
+            if (textWait == null || textWait.IsCompleted) textWait = text.Reader.WaitToReadAsync().AsTask();
+            if (audioWait == null || audioWait.IsCompleted) audioWait = audio.Reader.WaitToReadAsync().AsTask();
+            Task<bool> first = await Task.WhenAny(textWait, audioWait).ConfigureAwait(false);
+            if (await first.ConfigureAwait(false)) return true;
+            // That queue is finished: whether there is more is the other's.
+            return await (first == textWait ? audioWait : textWait).ConfigureAwait(false);
         }
     }
 }

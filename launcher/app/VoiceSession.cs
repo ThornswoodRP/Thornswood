@@ -6,7 +6,6 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 using Concentus;
 using Concentus.Enums;
@@ -340,7 +339,7 @@ namespace Thornswood
                 int n2 = encoder.Encode(pcm, VoiceMix.Frame, packet, packet.Length);
                 if (n2 <= 0) return;
                 mix.Meter.Encoded(n2);
-                if (up.Out.Writer.TryWrite(VoiceForward.Up(upSeq++, new ReadOnlySpan<byte>(packet, 0, n2))))
+                if (up.Out.Audio(VoiceForward.Up(upSeq++, new ReadOnlySpan<byte>(packet, 0, n2))))
                     Interlocked.Increment(ref up.AudioQueued);
                 return;
             }
@@ -362,10 +361,11 @@ namespace Thornswood
             // still waiting.
             public WebSocket Ws;
             public readonly CancellationTokenSource Stop = new CancellationTokenSource();
-            // Text (the service's JSON messages) and, with forward, byte[]
-            // (this microphone's packets, VoiceForward.Up), in one queue,
-            // because a WebSocket takes one send at a time.
-            public readonly Channel<object> Out = Channel.CreateUnbounded<object>();
+            // The service's JSON messages and, with forward, this
+            // microphone's packets (VoiceForward.Up), written one at a time
+            // because a WebSocket takes one send at a time: every message,
+            // before any packet, and only the newest packets (VoiceOutbox).
+            public readonly VoiceOutbox Out = new VoiceOutbox();
             public bool Open;
             public long StartedAt, ReceivedAt, WrittenAt;
             public int Peer, PingQueued, PongRx, RxMessages, RxReceives, Queued, Written;
@@ -385,7 +385,7 @@ namespace Thornswood
                 write(w);
                 w.WriteEndObject();
             }
-            if (!ws.Out.Writer.TryWrite(Encoding.UTF8.GetString(ms.ToArray()))) return false;
+            if (!ws.Out.Text(Encoding.UTF8.GetString(ms.ToArray()))) return false;
             ws.Queued++;
             if (ping) ws.PingQueued++;
             return true;
@@ -540,7 +540,8 @@ namespace Thornswood
                     w.WriteNumber("rxMessages", s.RxMessages); w.WriteNumber("queued", s.Queued);
                     w.WriteNumber("rxReceives", s.RxReceives); w.WriteString("sendState", sendState);
                     w.WriteNumber("written", s.Written); w.WriteNumber("unwritten", s.Queued - s.Written);
-                    w.WriteNumber("audioUp", s.AudioWritten); w.WriteNumber("audioUnwritten", Volatile.Read(ref s.AudioQueued) - s.AudioWritten);
+                    w.WriteNumber("audioUp", s.AudioWritten); w.WriteNumber("audioDropped", s.Out.AudioDropped);
+                    w.WriteNumber("audioUnwritten", Volatile.Read(ref s.AudioQueued) - s.AudioWritten - s.Out.AudioDropped);
                     w.WriteNumber("audioDown", s.AudioIn);
                     w.WriteString("writeError", writeError); w.WriteNumber("closeCode", closeCode);
                     w.WriteString("error", error); w.WriteEndObject();
@@ -552,7 +553,7 @@ namespace Thornswood
         void Close(Sock s, string reason = "closed")
         {
             SocketSummary(s, reason);
-            s.Out.Writer.TryComplete();
+            s.Out.Complete();
             s.Stop.Cancel();
             if (s.Ws == null) return;
             s.Ws.Abort();
@@ -735,10 +736,10 @@ namespace Thornswood
         {
             try
             {
-                while (await s.Out.Reader.WaitToReadAsync())
+                while (await s.Out.WaitToReadAsync())
                 {
                     object m;
-                    while (s.Out.Reader.TryRead(out m))
+                    while (s.Out.TryRead(out m))
                     {
                         byte[] audio = m as byte[];
                         s.Sending = null;

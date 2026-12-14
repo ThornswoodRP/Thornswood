@@ -179,7 +179,10 @@ skipped. `/health` gives `voiceForward`: whether it is on and where the
 packets went. With it off a binary frame is read past, as before. The
 launcher sends and plays them when the roster says so (#7887,
 `tests\test-7887-voice-forward.js`), and opens no connection of its own to
-anybody then. Turning it on for a server is its own step, so every service
+anybody then. On a socket that writes slower than the microphone makes
+packets, the launcher keeps at most 200 ms of them waiting, and every
+message goes ahead of them (VoiceOutbox, `tests\test-7887-voice-outbox.js`).
+Turning it on for a server is its own step, so every service
 is left without it until then. `voice\tests\test-4665-voice-forward.js`
 covers the service.
 `THORNSWOOD_VOICE_AUTH`, which once let unproven joins in, is not read any
