@@ -31,7 +31,9 @@
 
 'use strict';
 
-module.exports = { MOST_PIXELS, makeSmallCopies, needsCopies, smallCopiesForGallery };
+// Given before the requires below, so one of them that loads this mid-way
+// sees the functions (they are hoisted; a const here would not be yet).
+module.exports = { makeSmallCopies, needsCopies, smallCopiesForGallery };
 
 const crypto = require('crypto');
 const fs = require('fs');
