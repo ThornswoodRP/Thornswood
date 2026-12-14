@@ -261,6 +261,18 @@ function heardBy(heard, want) {
 }
 const lineOf = (c) => c.got.filter((m) => m.from !== 0)[0] || null;
 const noteOf = (c) => c.got.filter((m) => m.from === 0)[0] || null;
+/* Whether the service's first note to this one says this, and every chat
+   line it was sent when not (#8883: on a Windows runner Aela's silenced
+   /ooc now and then brought no such note, and nothing said what came). */
+function toldLike(c, re) {
+  const note = noteOf(c);
+  const ok = !!note && re.test(note.text);
+  if (!ok) {
+    console.log('      ' + c.name + ' was sent ' + (c.got.length ? c.got.length + ' chat lines:' : 'nothing'));
+    for (const m of c.got) { console.log('        from ' + m.from + ': ' + JSON.stringify(m.text)); }
+  }
+  return ok;
+}
 
 /* The road, near Whiterun. Aela and Brand are robbing somebody; Cass is
    eighty metres up the road; Dagny is at Aela's elbow; Eorlund is a hundred
@@ -467,7 +479,7 @@ async function on() {
     heard = await say(svc, a, '/ooc can you hear me', ['Aela']);
     yes('ON a silenced /ooc reaches nobody else', heardBy(heard, ['Aela']) && !lineOf(b));
     yes('ON and she is told how long is left',
-        !!noteOf(a) && /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/.test(noteOf(a).text));
+        toldLike(a, /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/));
     yes('ON and it is not queued for the game server either', (await queued(svc)).length === 0);
     await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })

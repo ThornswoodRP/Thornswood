@@ -136,15 +136,16 @@ namespace Thornswood
                 // own wait first (#8908): the game connects by the same name, so
                 // a name this PC cannot look up stops the game too, and that is
                 // said, not "the server is not answering".
-                ServerReach.Look look = null;
+                Reach.Result reach = null;
                 bool up = false;
-                await OffThread(delegate { up = SkyMp.Up(cfg, out look); });
+                await OffThread(delegate { up = SkyMp.Up(cfg, out reach); });
                 if (up) return true;
 
                 if (!SkyMp.IsLocal(cfg))
                 {
-                    string what = look.Found ? "The server is not answering." : "This PC could not look up the server's name.";
-                    string said = ServerReach.Said(look, Tuple.Create(cfg.IsDev ? "Dev" : "Main", SkyMp.ResourcePortFor(cfg), -1L));
+                    int port = SkyMp.ResourcePortFor(cfg);
+                    string what = reach.At(port) == Reach.Where.NoName ? "This PC could not look up the server's name." : "The server is not answering.";
+                    string said = Reach.Line(reach, port);
                     bool anyway = Ask.YesNo(
                         what + "\n\n" + said + "\n\n" +
                         "Starting anyway gives you a long wait, a black screen and then Skyrim on your own: " +
@@ -380,8 +381,10 @@ namespace Thornswood
                 // monitors and nobody thinks to come back here.
                 if (!cfg.LockResolution)
                 {
-                    string moved = Display.MatchScreen();
+                    string failed;
+                    string moved = Display.MatchScreen(out failed);
                     if (moved != null) Log("Set the game to " + moved + " to match your screen. Tick Lock resolution in Settings to stop that.");
+                    if (failed != null) Log(failed);
                 }
                 // The mode the launcher shows, written where Display Tweaks
                 // reads it, or the game's own bFull Screen decides (#5946).
@@ -402,9 +405,9 @@ namespace Thornswood
                 // one the server's name looks up to now, asked of this PC and
                 // Cloudflare's resolver at once, so the game needs no lookup of
                 // its own (#8908).
-                ServerReach.Look joinLook = null;
-                await OffThread(delegate { joinLook = ServerReach.Lookup(cfg.ServerAddress, ServerReach.LookupWaitMs); });
-                string join = AutoJoin.Apply(cfg, ServerReach.ForGame(joinLook), joinLook == null ? null : joinLook.By);
+                Reach.Name joinName = null;
+                await OffThread(delegate { joinName = Reach.Lookup(cfg.ServerAddress, Reach.LookupWaitMs); });
+                string join = AutoJoin.Apply(cfg, Reach.ForGame(joinName), joinName == null ? null : joinName.By);
                 if (join != null) Log(join);
 
                 // Same idea, for the microphone. The game's browser opens the

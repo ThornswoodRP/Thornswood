@@ -77,6 +77,13 @@ The founder is the owner inside the book. The owner makes the roles
 and sets what each role may do. A member cannot take the owner's
 permissions away.
 
+A member whose role holds Roles reaches only as far as the
+permissions they hold themselves. They can switch on a role only a
+permission they hold, and they cannot change, rename, or move anyone
+onto or off a role that holds a permission they lack. So Roles never
+hands out Prices or Invite to somebody, the holder included, unless
+the holder already has it. Those buttons are greyed out on the tab.
+
 | Permission | What it allows |
 | --- | --- |
 | Read | The price list, the people, and the chat |

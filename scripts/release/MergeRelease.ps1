@@ -524,6 +524,14 @@ function Test-MainPackageReachable {
 $script:MainPackageName = 'thornswood-launcher-main'
 $script:OciEmpty = '44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a'
 
+# An exception and every one under it, each with its type, so a failure that
+# only says "An error occurred while sending the request." also says why.
+function Get-ExceptionChain([Exception]$Exception) {
+  $parts = @()
+  for ($e = $Exception; $null -ne $e; $e = $e.InnerException) { $parts += ($e.Message + ' (' + $e.GetType().Name + ')') }
+  return ($parts -join ' <- ')
+}
+
 function Invoke-MainPackageHttp {
   param([string]$Method, [string]$Uri, [hashtable]$Headers, [string]$InFile = '', [string]$OutFile = '', [byte[]]$Body = $null, [string]$ContentType = '')
   $a = @{ Method = $Method; Uri = $Uri; Headers = $Headers; SkipHttpErrorCheck = $true }
@@ -531,7 +539,20 @@ function Invoke-MainPackageHttp {
   if ($OutFile) { $a.OutFile = $OutFile; $a.PassThru = $true }
   if ($null -ne $Body) { $a.Body = $Body }
   if ($ContentType) { $a.ContentType = $ContentType }
-  $r = Invoke-WebRequest @a
+  # A request that gets no answer at all (#8862: build-1.3.204's push ended
+  # after two minutes on "An error occurred while sending the request." and
+  # nothing else) says which request it was, what it sent, how long it ran
+  # and every reason under the top one. Never the query: an upload's address
+  # carries the registry's upload state there.
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  try { $r = Invoke-WebRequest @a }
+  catch {
+    $u = [uri]$Uri
+    $sent = ''
+    if ($InFile) { $sent = ', sending ' + (Split-Path -Leaf $InFile) + ' (' + (Get-Item -LiteralPath $InFile).Length + ' bytes)' }
+    elseif ($null -ne $Body) { $sent = ', sending ' + $Body.Length + ' bytes' }
+    throw ('{0} {1}{2}{3} got no answer after {4:0.0} s: {5}' -f $Method, $u.Host, $u.AbsolutePath, $sent, $clock.Elapsed.TotalSeconds, (Get-ExceptionChain $_.Exception))
+  }
   $loc = ''
   if ($r.Headers -and $r.Headers['Location']) { $loc = [string]@($r.Headers['Location'])[0] }
   $text = ''

@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Net.Sockets;
 using System.Text;
 
 namespace Thornswood
@@ -73,21 +72,23 @@ namespace Thornswood
         /// <summary>True when something is answering on the resources port.</summary>
         public static bool Up(Config cfg)
         {
-            ServerReach.Look look;
-            return Up(cfg, out look);
+            Reach.Result reach;
+            return Up(cfg, out reach);
         }
 
         /// <summary>
-        /// True when something is answering on the resources port, with what
-        /// the name lookup gave, so a caller can say which step failed
-        /// (#8908): the name is looked up on its own wait and the port asked
-        /// at the address it gave. It waits on the network, so it is never
-        /// called on the window's thread.
+        /// True when something is answering on the resources port, with the
+        /// whole test, so a caller can say which step failed (#8908): the name
+        /// is looked up on its own wait and the port asked at the address it
+        /// gave, and the address is pinged only when the port did not answer.
+        /// It waits on the network, so it is never called on the window's
+        /// thread.
         /// </summary>
-        public static bool Up(Config cfg, out ServerReach.Look look)
+        public static bool Up(Config cfg, out Reach.Result reach)
         {
-            look = ServerReach.Lookup(cfg.ServerAddress, ServerReach.LookupWaitMs);
-            return ServerReach.Connect(look, ResourcePortFor(cfg), ServerReach.PingWaitMs) >= 0;
+            int port = ResourcePortFor(cfg);
+            reach = Reach.Look(cfg.ServerAddress, new int[] { port }, 2000, false);
+            return reach.At(port) == Reach.Where.Answers;
         }
 
         /// <summary>The server this launcher started, if it is still running.</summary>

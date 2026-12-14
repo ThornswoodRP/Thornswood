@@ -118,14 +118,16 @@ namespace Thornswood
         public static string StartSays;
         public static int Starts;
         public static bool Up(Config c) { if (Throw) throw new InvalidOperationException("boom"); return IsUp; }
-        // The real one looks the name up through ServerReach (#8908); this one
+        // The real one looks the name up through Reach (#8908); this one
         // says the name looked up, or with NoName that it did not.
-        public static bool Up(Config c, out ServerReach.Look look)
+        public static bool Up(Config c, out Reach.Result reach)
         {
-            look = new ServerReach.Look { Host = "the-server" };
-            if (NoName) look.Why = "this PC's name lookup (DNS) said there is no such name";
-            else look.Addresses = new[] { System.Net.IPAddress.Loopback };
-            return Up(c);
+            reach = new Reach.Result { Host = "the-server", Ports = new[] { 3000 }, Tcp = new long[] { -1 } };
+            if (NoName) reach.LookupWhy = "this PC's own lookup failed (the name was not found)";
+            else reach.Address = System.Net.IPAddress.Loopback;
+            bool up = Up(c);
+            if (up) reach.Tcp[0] = 1;
+            return up;
         }
         public static int ResourcePortFor(Config c) { return 3000; }
         public static bool IsLocal(Config c) { return Local; }
@@ -244,7 +246,7 @@ __METHODS__
             Yes("remote server silent, refused: do not start", !EnsureServerNow() && Ask.Asked.Count == 1 && SkyMp.Starts == 0);
             Reset(); Ask.Answer = true;
             Yes("remote server silent, accepted: start anyway, never start a server", EnsureServerNow() && SkyMp.Starts == 0);
-            Yes("and the question says the address did not answer", Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("The server is not answering.") && Ask.Asked[0].Contains("did not answer for Main (port 3000)"));
+            Yes("and the question says the address did not answer", Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("The server is not answering.") && Ask.Asked[0].Contains("the-server is 127.0.0.1, and nothing there answered on port 3000"));
             Reset(); SkyMp.NoName = true; Ask.Answer = true;
             Yes("remote name not looked up: the question says so, not that the server is silent (#8908)",
                 EnsureServerNow() && Ask.Asked.Count == 1 && Ask.Asked[0].StartsWith("This PC could not look up the server's name.") &&
@@ -277,7 +279,7 @@ __METHODS__
 $driver = $driver.Replace('__METHODS__', ($bodies -join "`r`n`r`n"))
 
 $exe = $null
-try { $exe = Build-LauncherCode -Source $driver -File (Join-Path $AppDir 'Failure.cs'), (Join-Path $AppDir 'ServerReach.cs') -Exe } catch { Write-Host ('      ' + $_.Exception.Message) }
+try { $exe = Build-LauncherCode -Source $driver -File (Join-Path $AppDir 'Failure.cs'), (Join-Path $AppDir 'Reach.cs') -Exe } catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes 'the lifted guards build the way the project builds them' ($null -ne $exe)
 if (-not $exe) { Done }
 $lines = Invoke-LauncherExe $exe

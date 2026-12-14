@@ -319,9 +319,14 @@ static class Driver
 
 namespace Thornswood
 {
-    // Config.cs reaches these two only to log a failure and to lock the file
-    // down on Windows; neither decides what a config.json says.
-    static class Swallow { public static void Note(string where, Exception e) { } }
+    // Config.cs reaches these two only to log (a failure, or a collection
+    // address it put back, #4729) and to lock the file down on Windows;
+    // neither decides what a config.json says.
+    static class Swallow
+    {
+        public static void Note(string where, Exception e) { }
+        public static void Say(string where, string why) { }
+    }
     static class Secrets { public static void LockDown(string path) { } }
 }
 '''
@@ -610,16 +615,16 @@ else:
         # -- no Steam copy
         root, pkg, steam, game = fixture('nosteam')
         r = run('install', root, pkg, '', '', '0', '')
-        check('no Steam stops with the script\'s words', r['stop'] == 'Steam is not installed on this PC.')
+        check('no Steam stops with the script\'s words', r['stop'] == 'Steam is not installed on this PC. Install Steam and Skyrim Special Edition in it, then run this again.')
         r = run('install', root, pkg, steam, '', '0', '')
-        check('no Skyrim stops with the script\'s words', r['stop'] == 'Skyrim Special Edition was not found in any Steam library. Install it first.')
+        check('no Skyrim stops with the script\'s words', r['stop'] == 'Skyrim Special Edition was not found in any Steam library. Install it in Steam, then run this again.')
 
         # -- a missing client fails the install with a screenshot line
         root, pkg, steam, game = fixture('nomp', mp=False)
         r = run('install', root, pkg, steam, game, '0', '')
         check('a missing multiplayer client is a [MISS] that fails it',
               r['bad'] == 1 and '  [MISS] Multiplayer' in r['lines']
-              and '1 check failed. Send staff a screenshot of this window in the Discord.' in r['lines'])
+              and '1 check failed. Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).' in r['lines'])
 
         # -- the agreements
         a = run('agree')

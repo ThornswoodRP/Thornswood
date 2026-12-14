@@ -237,8 +237,10 @@ try {
       try {
         $svc = Get-CimInstance Win32_Service -EA Stop -Filter ("Name='" + $s.Service + "'") -Property ProcessId
         if ($svc -and $svc.ProcessId) {
-          foreach ($p in @(Get-CimInstance Win32_Process -EA Stop -Filter ("Name='" + $s.Exe + "' AND ParentProcessId=" + [int]$svc.ProcessId) -Property ProcessId)) {
-            $ids += [int]$p.ProcessId
+          # Started after the service's program: a parent id outlives its process (#8384).
+          $prog = Get-CimInstance Win32_Process -EA Stop -Filter ("ProcessId=" + [int]$svc.ProcessId) -Property ProcessId, CreationDate
+          foreach ($p in @(Get-CimInstance Win32_Process -EA Stop -Filter ("Name='" + $s.Exe + "' AND ParentProcessId=" + [int]$svc.ProcessId) -Property ProcessId, CreationDate)) {
+            if ($prog -and $p.CreationDate -ge $prog.CreationDate) { $ids += [int]$p.ProcessId }
           }
         }
       } catch { Note ('could not look for ' + $s.Name + ': ' + $_.Exception.Message) }

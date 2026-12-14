@@ -123,7 +123,7 @@ namespace Thornswood
         /// Writes the address and port. Returns a line for the log, or null
         /// when nothing changed.
         ///
-        /// <paramref name="address"/> is the address ServerReach looked the
+        /// <paramref name="address"/> is the address Reach.Lookup looked the
         /// server's name up to just before (#8908), and <paramref name="by"/>
         /// which resolver gave it. The game is pointed at the address, so its
         /// own connection and its reads of the server need no lookup of their

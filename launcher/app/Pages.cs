@@ -55,11 +55,18 @@ namespace Thornswood
         // merely being switched on.
         static bool serverServing;
 
-        static void RecordPing(long ms, bool serving)
+        // The server test whole, for what Diagnostics says about a name this
+        // PC could not look up or an address that did not answer (#8908).
+        static Reach.Result lastReach;
+        static int lastReachPort;
+
+        static void RecordPing(long ms, bool serving, Reach.Result reach, int port)
         {
             lastPing = ms;
             serverUp = ms >= 0;
             serverServing = serving;
+            lastReach = reach;
+            lastReachPort = port;
         }
 
         // ------------------------------------------------------- diagnostics
@@ -118,7 +125,7 @@ namespace Thornswood
 
             string ping = lastPing >= 0 ? lastPing + " ms" : "not measured";
 
-            foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, voiceUp, VoiceKey(), reachSaid))
+            foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, lastReach, lastReachPort, voiceUp, VoiceKey()))
                 diagReadings.Children.Add(ReadingRow(r));
         }
 
