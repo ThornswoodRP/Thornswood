@@ -24,7 +24,7 @@
 //
 // Writes only to a scratch folder under the system temp directory, and
 // removes it.
-const REPO_DIR = require('path').join(__dirname, '..'); // the tests are in tests\, the repository is one folder up
+const REPO_DIR = require('path').join(__dirname, '..', '..'); // the tests are in game\tests, the repository is two folders up
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -199,7 +199,7 @@ function boot(dir, eng) {
   ];
   for (const k in lifted) { body.push(lifted[k]); }
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
-  body.push(require('./fixtures/pack-first').pieces(prop));
+  body.push(require('../../tests/fixtures/pack-first').pieces(prop));
   body.push('return { post: post, board: board, take: take, dropJob: dropJob, wallOf: wallOf, ' +
             'unpin: unpin, takedown: takedown, save: save, packTick: packTick, ' +
             'notices: function () { return notices; }, ' +
@@ -208,7 +208,7 @@ function boot(dir, eng) {
   const fn = new Function('require', 'registerPath', 'mp', 'plog', 'boardHere', 'pushed',
                           body.join('\n'));
   const api = fn(require, function () { return path.join(dir, 'property.json'); },
-                 require('./fixtures/pack-first').receipts(eng.mp), function () { }, eng.boardHere, pushed);
+                 require('../../tests/fixtures/pack-first').receipts(eng.mp), function () { }, eng.boardHere, pushed);
   api.pushed = pushed;
 
   /* Say something at the board as somebody, and hear what they are told. */

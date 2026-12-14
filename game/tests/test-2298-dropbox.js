@@ -2,7 +2,7 @@
 /*
   test-2298-dropbox.js
 
-      node tests/test-2298-dropbox.js
+      node game/tests/test-2298-dropbox.js
 
   #2298, the hold's drop box on the notice board. Patrick, 12 October:
     - Anybody may take back what they put in, rent included (then the rent is
@@ -27,14 +27,14 @@
   through the same /dropbox lines the box's panel sends, and the real panel
   page draws what the server sent.
 */
-const REPO_DIR = require('path').join(__dirname, '..');
+const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
-const gm = require('./gamemode-tables.js').joined(read(path.join(REPO_DIR, 'game', 'gamemode.js')));
+const gm = require('../../tests/gamemode-tables.js').joined(read(path.join(REPO_DIR, 'game', 'gamemode.js')));
 const page = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-box.js'));
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -139,7 +139,7 @@ function makeBlock() {
   const box = {
     console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
     // Gold and goods leave the pack through packFirst, with receipts (#4901).
-    require: require, mp: require('./fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
+    require: require, mp: require('../../tests/fixtures/pack-first').receipts(makeMp()), Date: FakeDate,
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {}, WAY_OUT: {}, BENCH_BY_BASE: {},
     // The two name tables the gamemode's top level has; one name is enough here.
     ITEM_NAMES: { 'iron sword': ['Iron Sword', '12eb7:Skyrim.esm'] },

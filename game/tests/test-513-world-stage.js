@@ -44,10 +44,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
-const REPO_DIR = path.join(__dirname, '..');
+const REPO_DIR = path.join(__dirname, '..', '..');
 const CR = String.fromCharCode(13);
 const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
-const gm = require('./gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
+const gm = require('../../tests/gamemode-tables.js').joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
 const stagesFile = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'war-stages.json')));
 
 let pass = 0, fail = 0;

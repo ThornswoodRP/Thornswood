@@ -21,7 +21,7 @@
 // The real functions, lifted out of the property block in game/gamemode.js
 // and run over a pretend engine. Read only.
 'use strict';
-const REPO_DIR = require('path').join(__dirname, '..');
+const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -109,8 +109,8 @@ yes('the typed /jobs reader is gone: there is no function jobs( in the property 
 const fees = slice(prop, '  var NOTICE_FEE = ', 'var LETTER_REACH = 700;');
 const holds = slice(prop, '  var LEDGER_HOLDS = [', '];');
 // The company's cut of a haul is its terms now (#512, #2695), read by the company terms block.
-const COMPANY = require('./fixtures/company-block').companyApi(gm);
-const PACK_FIRST = require('./fixtures/pack-first');
+const COMPANY = require('../../tests/fixtures/company-block').companyApi(gm);
+const PACK_FIRST = require('../../tests/fixtures/pack-first');
 const reads = slice(prop, '  var boardReads = ', ';');
 const seeding = (function () {
   const a = prop.indexOf('  var BOARD_REACH = 400;');
@@ -179,7 +179,7 @@ function boot(reg, w) {
     'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); }',
     'function refreshPanel(actorId) { pushed.push(actorId); }',
     // Nobody guards these boards; a guard's take down (#502) is
-    // tests/test-502-guard-board.js. Nobody is a Jarl here either, and the
+    // game/tests/test-502-guard-board.js. Nobody is a Jarl here either, and the
     // stewards given are stewards of every board here (#2551, a steward is
     // of one hold: tests/test-2551-hold-offices.js).
     'function isGuard() { return false; }',
@@ -417,7 +417,7 @@ attempt('the panels', function () {
       page.indexOf("line: '/board-unpin-v1 ' + JSON.stringify([b.hold, row.n, row.at])") !== -1);
   const boardView = { journals: [{ id: 'j', title: 'Journal', pages: [{ id: 'p', title: 'Page', text: 'Saved' }] }],
     boards: { list: [{ hold: 'whiterun', where: 'Whiterun' }] } };
-  const editor = require('./fixtures/journal-editor')({ journalId: 'j', pageId: 'p', view: () => boardView });
+  const editor = require('../../tests/fixtures/journal-editor')({ journalId: 'j', pageId: 'p', view: () => boardView });
   const town = () => editor.doc.querySelector('[data-board="whiterun"]');
   town().click();
   yes('U5 J lists the towns under Boards and picking one sends /board and the town',

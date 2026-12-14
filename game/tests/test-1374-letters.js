@@ -22,7 +22,7 @@
 //
 // The real functions, lifted out of the property block in game/gamemode.js
 // and run over a pretend engine. Read only.
-const REPO_DIR = require('path').join(__dirname, '..');
+const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
 const path = require('path');
 const CR = String.fromCharCode(13);
@@ -81,8 +81,8 @@ const seeding = prop ? (function () {
 yes('the board seeding is in the property block', seeding !== null);
 const holds = prop ? slice(prop, '  var LEDGER_HOLDS = [', '];') : null;
 // The company's cut of a haul is its terms now (#512, #2695), read by the company terms block.
-const COMPANY = require('./fixtures/company-block').companyApi(gm);
-const PACK_FIRST = require('./fixtures/pack-first');
+const COMPANY = require('../../tests/fixtures/company-block').companyApi(gm);
+const PACK_FIRST = require('../../tests/fixtures/pack-first');
 yes('the ten ledgers are in the property block, and the company\'s terms are in the gamemode', holds !== null && !!COMPANY);
 
 // The real chargen town table, which is where nine of the boards come from.
@@ -193,7 +193,7 @@ function boot(reg, w, opts) {
     // The line a changed owner hears (#6869), beside the letter's own pieces.
     (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
     // Nobody guards these boards; a guard's take down (#502) is
-    // tests/test-502-guard-board.js. Nobody is a Jarl here either, and the
+    // game/tests/test-502-guard-board.js. Nobody is a Jarl here either, and the
     // stewards given are stewards of every board here (#2551, a steward is
     // of one hold: tests/test-2551-hold-offices.js).
     'function isGuard() { return false; }',

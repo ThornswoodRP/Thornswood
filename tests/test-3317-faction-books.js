@@ -7,7 +7,7 @@
   #3317. Patrick, 22 Oct, page card q-3317-faction-books, A: one book per
   faction in the game, owned by whoever holds that faction's Leader role in
   Discord, and it moves with the role. The Faction Owner role is gone.
-  tests/test-books.js runs the book itself; this runs the way there:
+  game/tests/test-books.js runs the book itself; this runs the way there:
 
     S1 the site reads a faction's Leader role by its shape, "<faction> Leader",
        and no other role: not a council lead, not a Jarl

@@ -11,7 +11,7 @@ const os = require('os');
 const path = require('path');
 const vm = require('vm');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const GM = process.env.GM || path.join(ROOT, 'game', 'gamemode.js');
 const CR = String.fromCharCode(13);
 const src = fs.readFileSync(GM, 'utf8').split(CR).join('');
@@ -73,7 +73,7 @@ function make(dir, extra) {
   };
   box.globalThis = box;
   vm.createContext(box);
-  const parseNumber = require('./fixtures/character-number-source')(src);
+  const parseNumber = require('../../tests/fixtures/character-number-source')(src);
   vm.runInContext(parseNumber + '\n' + block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
   return box.api;
 }
