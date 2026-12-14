@@ -33,6 +33,15 @@ namespace Thornswood
     {
         enum Kind { Ours, InUse, Denied, Missing, Full, TooLong, Offline, NotStarted, Unreadable, Other }
 
+        /// <summary>
+        /// Where a stop sends people for help, with the link that gets them
+        /// there (#4739). Someone stuck at setup may not be in the Discord
+        /// yet, so "the Discord" alone leaves them nowhere to go. The site's
+        /// /discord opens the invite. launcher/tests/test-4739-setup-stops.ps1
+        /// holds every setup stop to this.
+        /// </summary>
+        internal const string StaffDiscord = "the Thornswood Discord (join it at thornswood.net/discord)";
+
         /// <summary>The reason and the next step, in full sentences. The exception goes to launcher.log.</summary>
         public static string Say(string where, Exception ex) { return Say(where, ex, null); }
 
@@ -76,7 +85,7 @@ namespace Thornswood
         static string Words(Exception ex, string what, bool next)
         {
             ex = Inner(ex);
-            if (ex == null) return next ? "It stopped without saying why. If it happens again, send your launcher log to the Discord." : "it stopped without saying why";
+            if (ex == null) return next ? "It stopped without saying why. If it happens again, send your launcher log to staff in " + StaffDiscord + "." : "it stopped without saying why";
             Kind kind = KindOf(ex);
             if (kind == Kind.Ours) return next ? ex.Message.Trim() : ex.Message.Trim().TrimEnd('.');
             string name = Name(ex, what);
@@ -108,7 +117,7 @@ namespace Thornswood
                         (next ? ". Press Fix on Diagnostics to put it back, then try again." : "");
                 default:
                     return "Windows stopped it while the launcher worked on " + name +
-                        (next ? ". Try again, and if it happens again, send your launcher log to the Discord." : "");
+                        (next ? ". Try again, and if it happens again, send your launcher log to staff in " + StaffDiscord + "." : "");
             }
         }
 
