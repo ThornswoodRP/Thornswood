@@ -39,15 +39,40 @@ function between(startText, endText, from) {
   return a < 0 || b < 0 ? null : gm.slice(a, b + endText.length);
 }
 
-// ------------------------------------------------------------ the line
+// ------------------------------------------------------------ the block
 const built = cp.spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'dev', 'Build-StaffData.js'), '--check'], { encoding: 'utf8' });
 yes('S1 Build-StaffData.js --check passes', built.status === 0, (built.stdout + built.stderr).trim());
 
-const lines = gm.match(/^const STAFF_DATA = .*;$/gm) || [];
-yes('S2 gamemode.js has exactly one STAFF_DATA line', lines.length === 1, 'found ' + lines.length);
+const lines = gm.match(new RegExp(BUILD.BLOCK.source, 'gm')) || [];
+yes('S2 gamemode.js has exactly one STAFF_DATA block', lines.length === 1, 'found ' + lines.length);
 const box = {};
 vm.createContext(box);
 vm.runInContext(lines[0] ? lines[0].replace(/^const /, 'globalThis.') : 'globalThis.STAFF_DATA = null;', box);
+
+// One line for each file (#8494). With every file on one line of about 30 KB,
+// a change to any of them rewrote that line, GitHub sent no patch for the
+// pets pull request's gamemode.js diff, and CodeQL counted the whole file as
+// changed. So each file is a line of its own, and a change to one file
+// changes that line and no other.
+const inner = lines[0] ? lines[0].split('\n').slice(1, -1) : [];
+yes('S2 each carried file is a line of its own, in the order of the list',
+    inner.length === BUILD.FILES.length && inner.every((l, i) => l.startsWith(JSON.stringify(BUILD.FILES[i]) + ':')),
+    inner.map(l => l.slice(0, 40)).join(' | '));
+{
+  const one = BUILD.FILES[0];
+  const real = fs.readFileSync;
+  let other = null;
+  fs.readFileSync = function (p, enc) {
+    const text = real.apply(fs, arguments);
+    return path.basename(String(p)) === one ? JSON.stringify(Object.assign({ changedByHarness: true }, JSON.parse(String(text).replace(/^\uFEFF/, '')))) : text;
+  };
+  try { other = BUILD.block().split('\n'); } finally { fs.readFileSync = real; }
+  const now = BUILD.block().split('\n');
+  const differ = now.map((l, i) => (l === other[i] ? -1 : i)).filter(i => i >= 0);
+  yes('S2 a change to ' + one + ' changes only its own line of the block',
+      other.length === now.length && differ.length === 1 && now[differ[0]].startsWith(JSON.stringify(one) + ':'),
+      'lines that differ: ' + differ.join(', '));
+}
 const SD = box.STAFF_DATA;
 yes('S2 it carries exactly ' + BUILD.FILES.join(', '),
     !!SD && JSON.stringify(Object.keys(SD).sort()) === JSON.stringify(BUILD.FILES.slice().sort()));
@@ -55,7 +80,7 @@ BUILD.FILES.forEach(function (name) {
   yes('S3 STAFF_DATA["' + name + '"] is game/data/' + name, !!SD && JSON.stringify(SD[name]) === JSON.stringify(file(name)));
 });
 const firstCode = gm.search(/^(function |var |let |mp\.|\(function)/m);
-yes('S4 the line is set before any code runs (it sits with the other inlined data at the top)',
+yes('S4 the block is set before any code runs (it sits with the other inlined data at the top)',
     gm.indexOf(lines[0]) > 0 && gm.indexOf(lines[0]) < firstCode);
 
 // ------------------------------------- every run-time game/data read is carried
