@@ -21,8 +21,12 @@ goes to the box (Install-Bot.ps1 and App-Part.ps1 name those).
 import os
 import re
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The bot's data folder whole() made, when the harness named none. Held here
+# so it lasts as long as the harness, and goes when the harness ends.
+_DATA = None
 # A line of bot.py that imports one of its modules, read the same way by
 # scripts/deploy/Bot-Code.ps1, which lists what goes to the box.
 PART = re.compile(r'^import (bot_[a-z0-9_]+)\s*(#.*)?$')
@@ -85,7 +89,20 @@ class Whole:
 
 
 def whole():
-    """Import bot.py (and so every module of it) and return the one view."""
+    """Import bot.py (and so every module of it) and return the one view.
+
+    The bot writes roots.pem, and any record a harness reaches, into its data
+    folder as it starts (bot_base.py). With THORNSWOOD_BOT_DATA unset and no
+    bot\\data, that folder is bot\\ in the checkout, which every harness
+    shares: two gate harnesses at once replaced the same bot\\roots.pem, and
+    on Windows one failed on the replace (#7924). A harness that names no
+    folder gets one of its own under the temp folder, removed when it ends;
+    one it names is kept.
+    """
+    global _DATA
+    if not os.environ.get('THORNSWOOD_BOT_DATA') and _DATA is None:
+        _DATA = tempfile.TemporaryDirectory(prefix='thornswood-bot-data-')
+        os.environ['THORNSWOOD_BOT_DATA'] = _DATA.name
     if HERE not in sys.path:
         sys.path.insert(0, HERE)
     import bot
