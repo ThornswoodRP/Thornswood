@@ -25,11 +25,16 @@ for(const name of hooks) {
   assert.equal(ctx.mp[name](...args),false,name+' refuses before logging');
  }
 }
-assert.deepEqual(notices,ids.map(()=>[1,'This item cannot be dropped. It stays in your pack.']),
- 'only the person dropping a protected item is told why it stayed in the pack');
+const said={onPutItem:'This item cannot be put away. It stays in your pack.',
+ onTakeItem:'This item cannot be taken. It stays where it is.',
+ onDropItem:'This item cannot be dropped. It stays in your pack.'};
+assert.deepEqual(notices,hooks.flatMap(name=>ids.map(()=>[1,said[name]])),
+ 'only the person who tried a protected put, take or drop is told why, once each');
 noticeFails=true;
+assert.equal(ctx.mp.onPutItem(2,1,ids[0],1),false,'a failed notice cannot allow a protected put');
+assert.equal(ctx.mp.onTakeItem(2,1,ids[0],1),false,'a failed notice cannot allow a protected take');
 assert.equal(ctx.mp.onDropItem(1,ids[0],1),false,'a failed notice cannot allow a protected drop');
-assert.equal(noticeErrors.length,1,'a failed notice is reported to the server log');
+assert.equal(noticeErrors.length,3,'a failed notice is reported to the server log');
 noticeFails=false;
 function lift(name) {
  const match=source.match(new RegExp('^(  |    )function '+name+'\\([^\\n]*\\)[\\s\\S]*?^\\1\\}','m'));
