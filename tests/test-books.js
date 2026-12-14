@@ -73,7 +73,8 @@ function make(dir, extra) {
   };
   box.globalThis = box;
   vm.createContext(box);
-  vm.runInContext(block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
+  const parseNumber = require('./fixtures/character-number-source')(src);
+  vm.runInContext(parseNumber + '\n' + block + '\nthis.api = thornswoodBooks(env);', box, { filename: 'books.js' });
   return box.api;
 }
 
@@ -294,10 +295,18 @@ if (block) {
   yes('staff see a book they were not invited to',
       staffView.show === true &&
       staffView.books.filter(function (b) { return b.name === 'The Bee'; }).length === 1);
-  const handed = api.command({
-    actorId: 9, profileId: 9, parts: parts('/book give ' + bee.id + ' | Bjorn')
+  const unknownNumber = api.command({
+    actorId: 9, profileId: 9, parts: parts('/book give ' + bee.id + ' | #404')
   });
-  yes('staff can hand the book to someone already in it', /Bjorn owns The Bee/.test(handed));
+  yes('staff handoff refuses a number absent from the book', /No single member/.test(unknownNumber));
+  const deniedNumber = api.command({
+    actorId: 1, profileId: 1, parts: parts('/book give ' + bee.id + ' | #4')
+  });
+  yes('staff handoff still requires staff when a number names the member', /Staff hand a book on/.test(deniedNumber));
+  const handed = api.command({
+    actorId: 9, profileId: 9, parts: parts('/book give ' + bee.id + ' | #4')
+  });
+  yes('staff can hand the book to an exact character already in it', /Bjorn owns The Bee/.test(handed));
   const afterHand = api.books().filter(function (b) { return b.id === bee.id; })[0];
   yes('ownership moves to that character\'s account',
       afterHand.owner === 4 && afterHand.account === 'discord-b');

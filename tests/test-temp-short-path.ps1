@@ -30,7 +30,11 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $Nightly = Join-Path (Join-Path (Split-Path -Parent $Here) 'scripts\vps') 'vps-nightly-backup.ps1'
 
-$work = & (Join-Path (Split-Path -Parent $Here) 'scripts\release\Get-ScratchDir.ps1') ('longtemp-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+# On the volume TEMP is on, which is where Windows hands out TEMP's short
+# form (the 8.3 name of the profile folder under C:\Users, on a GitHub
+# runner and on the box): the case #1156 is about. The repository's scratch folder can be on a volume
+# that makes no 8.3 names at all (a GitHub runner's D:, #7114).
+$work = Join-Path ([IO.Path]::GetTempPath()) ('ts-longtemp-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $long = Join-Path $work 'LongTempNameForShortPath'
 $oldTemp = $env:TEMP
 $oldTmp = $env:TMP
@@ -78,7 +82,8 @@ try {
     Yes "vps-nightly-backup.ps1 runs with TEMP short (exit $code)" ($code -eq 0)
     if ($code -ne 0) { Write-Host $nightlyOut }
 
-    $zip = @(Get-ChildItem -LiteralPath $out -Filter 'thornswood-*.zip' -File -ErrorAction SilentlyContinue)
+    # -Plain writes its copy apart from the kept ones, in plain\ under -Out (#4848).
+    $zip = @(Get-ChildItem -LiteralPath (Join-Path $out 'plain') -Filter 'thornswood-plain-*.zip' -File -ErrorAction SilentlyContinue)
     Yes 'and it left one plain zip' ($zip.Count -eq 1)
     if ($zip.Count -eq 1) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem

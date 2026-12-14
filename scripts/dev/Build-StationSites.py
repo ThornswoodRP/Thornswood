@@ -82,7 +82,9 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   side sinks that far into a slope, never floats) and within 60 units of the
   anchor's height; on the shore, between the sea and 240 units above it. The
   station stands on the lowest sample. Out of doors every sample lies above
-  the water of its cell.
+  the water of its cell, and on no triangle the navmesh marks as a preferred
+  path, the roads and streets Bethesda sets so people walk them (#8980: a
+  kiln stood in Dawnstar's street).
 
   Nothing in the way. No furniture, container, door, activator, plant, item
   or small static overlaps it (each one's bounds, turned and scaled as it is
@@ -163,6 +165,11 @@ DELETED, DISABLED = 0x20, 0x800
 SAMPLE = 16.0
 STOREY = 60.0
 LAYER = 250.0
+# A navmesh triangle's flag for a preferred path (#8980): the Creation Kit's
+# "Preferred" (its P key), which Bethesda sets on the roads and streets so
+# that people walk them. A station out of doors never stands on one: a kiln
+# put on Dawnstar's street on 13 Dec 2026 stood in everybody's way.
+PREFERRED = 0x40
 MARGIN = 30.0
 TURN_COST = 60.0
 # The turns tried at each spot, from the anchor's own angle.
@@ -218,6 +225,15 @@ KINDS = {
     # inside the game's reach of it, to press it.
     'study': {'base': 0x18032, 'edid': 'ThornswoodActivatorStudyDesk', 'name': 'study desk',
               'user': (-35.0, -110.0, 35.0, -50.0), 'flat': 8.0, 'reach': 900, 'step': 16},
+    # The inn's cooking pot (#6893) is Skyrim's own CraftingCookingPotSm, the
+    # pot every inn's cook already uses (the bench table maps it to
+    # CraftingCookpot), not a record of the content plugin. Its mesh,
+    # Furniture\SmallCookingPot.nif in Skyrim - Meshes0.bsa, has one furniture
+    # marker at its origin facing +y, entered from behind, read on 26 Nov 2026
+    # the way the smelter's and the lab's were: the cook stands where the lab's
+    # user does.
+    'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
+             'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 600, 'step': 16},
 }
 
 RULES = {
@@ -251,6 +267,13 @@ RULES = {
               'Countenance, the Hall of Attainment and the Arcanaeum, beside the tables, or in the Hall of the '
               'Elements the benches, that the site names in that hall: a semester at the College is taken at a '
               'study desk in the College halls, not a command (Patrick, 22 October 2026, A on #1387; magic.md).'),
+    'cook': ('One in each inn that has no cooking station of its own (#6893): a room the game counts as an inn '
+             '(its location carries LocTypeInn) with no pot, spit or oven anybody can cook at. It stands beside '
+             'the room\'s own cooking scenery, or its fireplace where it has none, so a keeper can hire a cook '
+             'to work there (cook.md). Measured 26 Nov 2026 over the 33 inn rooms: only the New Gnisis '
+             'Cornerclub in Windhelm and North Keep\'s inn have none. A room in a cell of a plugin that is not '
+             'a master of the content plugin cannot take a placement there, so the server stands that pot at '
+             'start, the way it stands the woodworking benches (#516).'),
     'lab': ('One in the apothecary of each of the nine hold capitals, the shop Skyrim marks as a store that holds '
             'Skyrim\'s own alchemy lab, beside that lab; Winterhold has no apothecary in town, so the College\'s '
             'Hall of Countenance. The poultice and the remedy are made only at Thornswood\'s lab (physicker.md, '
@@ -390,6 +413,13 @@ SITES = {
     'well-28': {'kind': 'well', 'where': 'ImpWell01 in TrevasWatchExterior01', 'anchors': ['69f82:Skyrim.esm'], 'ref': 0x1811B},
     'well-29': {'kind': 'well', 'where': 'FarmBWell01 in WindhelmMarketplaceExterior', 'anchors': ['9283:JKs Skyrim.esp'], 'ref': 0x1811C},
     'well-30': {'kind': 'well', 'where': 'RTPlazaWell01 in bcd0:Skyrim.esm', 'anchors': ['10060d:Skyrim.esm'], 'ref': 0x1811D},
+    # Cooking pots (#6893): beside the room's own cooking scenery, or its
+    # fireplace. room: the inn's cell. stand: 'server' where the content
+    # plugin cannot place into that cell, which the builder checks.
+    'cook-newgnisis': {'kind': 'cook', 'where': 'the New Gnisis Cornerclub, Windhelm', 'room': '1677f:Skyrim.esm',
+                       'anchors': ['10e3a7:Skyrim.esm'], 'ref': 0x18160},
+    'cook-northkeep': {'kind': 'cook', 'where': 'the inn at North Keep', 'room': '3a988:North Keep.esp',
+                       'anchors': ['72c69:North Keep.esp'], 'ref': None, 'stand': 'server'},
 }
 
 # What a study desk's anchor is: the halls' own reading tables and benches
@@ -457,7 +487,10 @@ class Scan(object):
                             verts = struct.unpack_from('<%df' % (nv * 3), b, 20)
                             q = 20 + nv * 12
                             nt = struct.unpack_from('<I', b, q)[0]
-                            tris = [struct.unpack_from('<3H', b, q + 4 + i * 16) for i in range(nt)]
+                            # Each triangle: its three corners, its three
+                            # edges' links, then its flags (#8980 reads
+                            # PREFERRED there).
+                            tris = [struct.unpack_from('<3H6xH', b, q + 4 + i * 16) for i in range(nt)]
                             self.navms[k] = (space, verts, tris)
                     return
                 if tag != b'REFR':
@@ -521,19 +554,25 @@ class Ground(object):
                 continue
             _, vs, ts = v
             for t in ts:
-                P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t]
+                P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t[:3]]
+                path = bool(t[3] & PREFERRED)
                 x0, x1 = min(p[0] for p in P), max(p[0] for p in P)
                 y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
                 if x1 < cx - radius or x0 > cx + radius or y1 < cy - radius or y0 > cy + radius:
                     continue
-                tri = (P, x0, x1, y0, y1)
+                tri = (P, x0, x1, y0, y1, path)
                 for bx in range(int(math.floor(x0 / self.CELL)), int(math.floor(x1 / self.CELL)) + 1):
                     for by in range(int(math.floor(y0 / self.CELL)), int(math.floor(y1 / self.CELL)) + 1):
                         self.buckets.setdefault((bx, by), []).append(tri)
 
     def at(self, x, y, zref):
-        best = None
-        for P, x0, x1, y0, y1 in self.buckets.get((int(math.floor(x / self.CELL)), int(math.floor(y / self.CELL))), ()):
+        return self.under(x, y, zref)[0]
+
+    def under(self, x, y, zref):
+        """The height of the navmesh at x, y nearest zref, and whether the
+        triangle there is a preferred path: (None, False) off the navmesh."""
+        best, path = None, False
+        for P, x0, x1, y0, y1, on in self.buckets.get((int(math.floor(x / self.CELL)), int(math.floor(y / self.CELL))), ()):
             if x < x0 or x > x1 or y < y0 or y > y1:
                 continue
             a, b, c = P
@@ -547,8 +586,8 @@ class Ground(object):
                 continue
             z = l1 * a[2] + l2 * b[2] + l3 * c[2]
             if abs(z - zref) < LAYER and (best is None or abs(z - zref) < abs(best - zref)):
-                best = z
-        return best
+                best, path = z, on
+        return best, path
 
 
 def box_of(outline):
@@ -621,9 +660,10 @@ def overlaps(a, b):
 class Spot(object):
     BUCKET = 256.0
 
-    def __init__(self, kind, ground, things, anchor_z, water):
+    def __init__(self, kind, ground, things, anchor_z, water, outdoors):
         self.k = kind
         self.ground = ground
+        self.outdoors = outdoors
         self.things = things
         self.zref = anchor_z
         self.water = water
@@ -703,9 +743,11 @@ class Spot(object):
         for x0, y0, x1, y1 in sampled:
             for lx, ly in grid(x0, y0, x1, y1, step):
                 dx, dy = wb.turn_xy(lx, ly, a)
-                z = self.ground.at(x + dx, y + dy, self.zref)
+                z, path = self.ground.under(x + dx, y + dy, self.zref)
                 if z is None:
                     return None, 'off the navmesh'
+                if path and self.outdoors:
+                    return None, 'on a road or street (a preferred path of the navmesh)'
                 if self.water is not None and z < self.water + DRY:
                     return None, 'in the water'
                 lo = z if lo is None else min(lo, z)
@@ -873,20 +915,45 @@ def main():
     door_edits.update(passage.get('enabled') or [])
     door_edits.update(passage.get('disabled') or [])
     floor_off = int((lo_doc.get('floorItems') or {}).get('off') or 0) + len((lo_doc.get('holdOnly') or {}).get('off') or [])
+    ore_swaps = {row['ref'] for key in ('holdOnly', 'onePlace')
+                 for row in (lo_doc.get(key) or {}).get('swapped', [])}
+    with open(os.path.join(ROOT, 'game', 'data', 'new-seams.json'), encoding='utf-8') as f:
+        seam_ids = {row['id'] for row in json.load(f)['seams']}
     for n in OURS_AFTER:
         # Made in the Data folder from its recipe since #2791 (own_plugins.py).
         pl = wb.Plugin(own_plugins.plugin_path(args.data, n), n)
         placed = []
         pl.walk(lambda tag, p, size, flags, fid, w, c: placed.append((fid, flags)) if tag == b'REFR' else None,
                 tops={b'WRLD', b'CELL'})
-        named, off, seen_doors = [], 0, set()
+        named, off, seen_doors, seen_swaps, seen_seams = [], 0, set(), set(), set()
+        other_live = set(lo_doc.get('questSatchels', []))
+        other_live.update(row['ref'] for row in lo_doc.get('hallDoors', []))
+        other_live.update(lo_doc[key]['ref'] for key in ('harmugstahlChestLight', 'folgunthurIvoryClaw', 'harmugstahlCollision')
+                          if lo_doc.get(key))
+        seen_live = set()
+        gate_off = lo_doc.get('ysgramorGateOff')
+        seen_gate = False
         for fid, flags in placed:
             i = fid >> 24
             desc = '%x:%s' % (fid & 0xFFFFFF, pl.masters[i]) if i < len(pl.masters) else None
             if n == 'Thornswood-Last.esp' and desc in door_edits and not flags & DELETED:
                 seen_doors.add(desc)
                 continue
+            if n == 'Thornswood-Last.esp' and not flags & (DELETED | DISABLED):
+                identity = desc or ('%x:%s' % (fid & 0xFFFFFF, n) if i == len(pl.masters) else None)
+                if identity in other_live and identity not in seen_live:
+                    seen_live.add(identity)
+                    continue
+                if desc in ore_swaps:
+                    seen_swaps.add(desc)
+                    continue
+                if i == len(pl.masters) and (fid & 0xFFFFFF) in seam_ids:
+                    seen_seams.add(fid & 0xFFFFFF)
+                    continue
             if n == 'Thornswood-Last.esp' and desc and flags & DISABLED and not flags & DELETED:
+                if desc == gate_off and not seen_gate:
+                    seen_gate = True
+                    continue
                 off += 1
                 continue
             named.append(desc or '%08X (its own)' % fid)
@@ -897,6 +964,15 @@ def main():
         if n == 'Thornswood-Last.esp' and seen_doors != door_edits:
             print('STOP. %s is missing door edits recorded in last-plugin.json (%s); rebuild it first.'
                   % (n, ', '.join(sorted(door_edits - seen_doors)[:6])))
+            return 1
+        if n == 'Thornswood-Last.esp' and (seen_swaps != ore_swaps or seen_seams != seam_ids):
+            print('STOP. %s does not match the recorded ore swaps and placed seams; rebuild it first.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and gate_off and not seen_gate:
+            print('STOP. %s is missing the disabled Ysgramor gate.' % n)
+            return 1
+        if n == 'Thornswood-Last.esp' and seen_live != other_live:
+            print('STOP. %s is missing active placements (%s).' % (n, ', '.join(sorted(other_live - seen_live))))
             return 1
         if n == 'Thornswood-Last.esp' and off != floor_off:
             print('STOP. %s switches off %d floor item(s) or hold-only plant(s) and ore(s), and last-plugin.json '
@@ -909,12 +985,13 @@ def main():
 
     bases = {}
     for kind, k in KINDS.items():
-        b = world.bases.get((OWN, k['base']))
-        if not b or b[1] != k['edid'] or b[4] != CONTENT or not b[2]:
-            print('STOP. %x:%s is not %s in %s' % (k['base'], CONTENT, k['edid'], CONTENT))
+        src = k.get('plugin', CONTENT)
+        b = world.bases.get((src.lower(), k['base']))
+        if not b or b[1] != k['edid'] or b[4] != src or not b[2]:
+            print('STOP. %x:%s is not %s in %s' % (k['base'], src, k['edid'], src))
             return 1
         bases[kind] = b
-    station_bases = {(OWN, k['base']) for k in KINDS.values()}
+    station_bases = {(k.get('plugin', CONTENT).lower(), k['base']) for k in KINDS.values()}
 
     harvests = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'harvests.json'), encoding='utf-8'))
     CROPS.update(key_of(c) for c in harvests['crops'])
@@ -1022,8 +1099,8 @@ def main():
         row = {
             'kind': s['kind'],
             'where': s['where'],
-            'ref': '%x:%s' % (s['ref'], CONTENT),
-            'base': '%x:%s' % (KINDS[s['kind']]['base'], CONTENT),
+            'ref': '%x:%s' % (s['ref'], CONTENT) if s.get('ref') is not None else None,
+            'base': '%x:%s' % (KINDS[s['kind']]['base'], KINDS[s['kind']].get('plugin', CONTENT)),
             'anchor': world.desc(k),
             'anchorEdid': b[1] if b else '',
             'anchorRecordFrom': r['by'],
@@ -1051,6 +1128,19 @@ def main():
                 row[f] = s[f]
         if space[0] == 'world':
             row['worldCopy'] = gate.judge(b'WRLD', space[1])[1]
+        if s.get('stand') == 'server':
+            # The server moves a new reference into a cell only next to one it
+            # already has there (property.ts, standStation): the furniture of
+            # the room nearest the spot, a reference the server loads.
+            near_furn = sorted((math.hypot(v['pos'][0] - x, v['pos'][1] - y), world.desc(fk))
+                               for fk, v in scan.refs.items()
+                               if v['space'] == space and usable(v) and fk[0] != OWN and
+                               (world.bases.get(v['base']) or ('',))[0] == 'FURN')
+            if not near_furn:
+                fails.append('%s: no furniture in %s for the server to stand it beside' % (site, world.desc(ck)))
+                continue
+            row['standBy'] = 'server'
+            row['beside'] = near_furn[0][1]
         rows[site] = row
         print(say + '%-26s %-16s at %s turned %s, %d from its anchor, ground %.0f to %.0f, nearest %s %d%s'
               % ((b[1] if b else '?')[:26], row['cellEdid'][:16] or row['cell'], row['pos'], row['angle'],
@@ -1075,7 +1165,7 @@ def main():
                     'content plugin places them.'),
         'readFrom': ('game/data/last-plugin.json loadOrder, the collection\'s bytes; from %s only its four station '
                      'records; %s place nothing' % (CONTENT, ' and '.join(OURS_AFTER))),
-        'kinds': {kind: {'base': '%x:%s' % (k['base'], CONTENT), 'edid': k['edid'], 'name': k['name'],
+        'kinds': {kind: {'base': '%x:%s' % (k['base'], k.get('plugin', CONTENT)), 'edid': k['edid'], 'name': k['name'],
                          'bounds': list(bases[kind][2]), 'user': list(k['user']), 'flat': k['flat'],
                          'reach': k['reach'], 'rule': RULES[kind], 'count': counts.get(kind, 0),
                          'amongPlants': bool(k.get('plants')), 'setIntoRock': bool(k.get('embedded'))}
@@ -1083,7 +1173,8 @@ def main():
         'measure': ('Each station stands at the nearest clear spot to its anchor, tried every step units out to its '
                     'reach in eight turns of the anchor\'s angle, a turn costing %d units. Its outline and its '
                     'user\'s place lie on the navmesh, on ground flat to the kind\'s flat and within %d units of the '
-                    'anchor\'s height, out of doors above the water, and touch no furniture, container, door, item, '
+                    'anchor\'s height, out of doors above the water and off the navmesh\'s preferred paths (the '
+                    'roads and streets), and touch no furniture, container, door, item, '
                     'plant or static under %d by %d, nor where anybody stands at other furniture, the way through a '
                     'door, a woodworking bench, a notice board, or another station, from %g to %g units above the '
                     'floor, with %d units to the nearest solid thing. A kiln stands %d units or more from every '
@@ -1194,6 +1285,16 @@ def anchors_for(site, s, world, first, benches):
                 return 'the lab %s is not indoors' % a
             out.append((key_of(a), r))
         return out
+    if kind == 'cook':
+        out = []
+        for a in s['anchors']:
+            r = first.refs.get(key_of(a))
+            if not r or not usable(r):
+                return 'the anchor %s is not placed, or is switched off or has an enable parent' % a
+            if r['space'] != ('cell', key_of(s['room'])):
+                return 'the anchor %s is not in the inn %s' % (a, s['room'])
+            out.append((key_of(a), r))
+        return out
     if kind == 'study':
         out = []
         for a in s['anchors']:
@@ -1301,7 +1402,7 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
     # On the shore the anchor is a boat on the water, so the ground is measured
     # from the sea: dry, and no higher above it than a storey and a half.
     zref = (water + kind['shore']) if kind.get('shore') and water is not None else az
-    spot = Spot(kind, ground, stuff, zref, water)
+    spot = Spot(kind, ground, stuff, zref, water, space[0] == 'world')
     fa = r['rot'][2]
     tries = []
     step = kind['step']
@@ -1357,6 +1458,13 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
             continue
         ck = cell_at(world, space[1], x, y) if space[0] == 'world' else space[1]
         ok, words = gate.judge(b'CELL', ck)
+        if s.get('stand') == 'server':
+            # The server stands it (#6893), and only because the plugin cannot:
+            # measured here, so a cell the plugin could take gets the plugin's.
+            if ok or not words.endswith('which is not a master of the content plugin'):
+                return ('the server stands it only where the content plugin cannot place, and %s: %s'
+                        % (world.desc(ck), words))
+            ok, words = True, 'stood by the server at start: %s' % words
         if not ok:
             say_no('its cell %s: %s' % (world.desc(ck), words))
             continue

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Thornswood
 {
@@ -23,6 +24,9 @@ namespace Thornswood
     /// </summary>
     static class Diag
     {
+        // How long a zip stays here is LocalKeep's one rule (LocalKeep.Days,
+        // deleted at start by LocalKeep.Tidy), which the privacy page and the
+        // words below both say. Diag kept its own, the three newest, until #4817.
         public static string ReportDir { get { return Path.Combine(Paths.ProfileDir, "Reports"); } }
 
         /*
@@ -78,9 +82,6 @@ namespace Thornswood
             new Part("disk free", "the free disk space"),
         };
 
-        /// <summary>How many reports Report() keeps in ReportDir; it deletes older ones (#3565).</summary>
-        public const int KeptReports = 3;
-
         static Part Held(Part[] list, string key)
         {
             foreach (Part p in list) if (p.Key == key) return p;
@@ -106,7 +107,8 @@ namespace Thornswood
             return "It holds " + Said(InTheZip) + ". The summary says " + Said(InTheSummary) + ". " +
                    "File paths in these carry your Windows user name, and the launcher log names the Discord account you linked " +
                    "and the microphone the game used. Beyond those, nothing in it names you or this PC. " +
-                   "The " + KeptReports + " newest reports stay in Profile, Reports on this PC, and building another deletes the oldest. " +
+                   "The zip's copy of the launcher log leaves out the server's address and your profile number. " +
+                   "Each report stays in Profile, Reports on this PC for " + LocalKeep.Days + " days, then the launcher deletes it the next time it starts. " +
                    "Nothing sends them anywhere; you choose who gets one.";
         }
 
@@ -146,8 +148,10 @@ namespace Thornswood
         // machine merely being switched on. voiceUp: whether the voice
         // service's /health answered, null before it has been asked. Both
         // were on the Server page until it was cut (#3146).
+        // reach: the last server test whole, null before the first one, for
+        // a name this PC could not look up (#8908).
         public static List<Reading> Readings(Config cfg, bool serverUp, bool serverServing, string pingText,
-                                             bool? voiceUp, string talkKey)
+                                             Reach.Result reach, int port, bool? voiceUp, string talkKey)
         {
             var l = new List<Reading>();
 
@@ -192,14 +196,21 @@ namespace Thornswood
             }
 
             // ---- server
-            if (serverUp && serverServing)
+            if (reach != null && reach.At(port) == Reach.Where.NoName)
+                l.Add(new Reading(2, "This PC could not look up the server's name",
+                    "Windows could not turn " + reach.Host + " into an address (" + reach.LookupWhy + "), so the server was never asked. " +
+                    Reach.NoNameAdvice));
+            else if (serverUp && serverServing)
                 l.Add(new Reading(0, "The server answers", "round trip " + pingText + "."));
             else if (serverUp)
                 l.Add(new Reading(1, "The server's machine answers, but the server is not listening",
                     "Round trip " + pingText + ". The server is probably not running. It is not something on this PC."));
-            else
+            else if (reach != null)
                 l.Add(new Reading(1, "The server did not answer",
-                    "That is not always a problem. Plenty of hosts drop the kind of packet this test uses, so try connecting before assuming it is down."));
+                    reach.Host + " is " + reach.Address + ", and nothing there answered on port " + port + " or to a ping. " +
+                    Reach.NoAnswerAdvice));
+            else
+                l.Add(new Reading(1, "The server has not been tested yet", "The launcher tests it every half minute or so while it is open."));
 
             // ---- voice
             if (voiceUp == true)
@@ -258,6 +269,7 @@ namespace Thornswood
                 {
                     Grab(work, "launcher.log", Paths.LogFile);
                     LauncherLog.AppendRefusedToReport(Path.Combine(work, "launcher.log"));
+                    LeaveOut(Path.Combine(work, "launcher.log"), cfg.ServerAddress);
                     return 0;
                 });
                 Grab(work, "SkyrimPrefs.ini", Path.Combine(Paths.LiveMyGames, "SkyrimPrefs.ini"));
@@ -271,7 +283,6 @@ namespace Thornswood
                 string zip = Path.Combine(ReportDir, "thornswood-" + stamp + ".zip");
                 if (File.Exists(zip)) File.Delete(zip);
                 ZipFile.CreateFromDirectory(work, zip, CompressionLevel.Optimal, false);
-                KeepNewest();
                 return zip;
             }
             finally
@@ -280,23 +291,38 @@ namespace Thornswood
             }
         }
 
+        static void Grab(string into, string part, string file) { Grab(into, part, file, null); }
+
         /// <summary>
-        /// Every press used to leave its zip in ReportDir for good (#3565).
-        /// The page says KeptReports are kept, so the older ones go. The names
-        /// carry yyyyMMdd-HHmm, so their order is the order they were built.
+        /// The zip's copy of launcher.log, held to the rule Summary keeps
+        /// (#3565): which server, never its address, since a zip posted to
+        /// Discord is a page too. launcher.log on this PC still writes the
+        /// server's address each time voice and the server check are set up,
+        /// and the profile number each time voice is ("as profile 123"), and
+        /// the privacy page says it does. Until #4816 Report copied it whole,
+        /// so both went to Discord with the zip. The copy, never the log, has
+        /// them left out. A copy that cannot be written stops the report
+        /// rather than going out with them in.
         /// </summary>
-        static void KeepNewest()
+        static void LeaveOut(string copy, string address)
         {
-            string[] made = Directory.GetFiles(ReportDir, "thornswood-*.zip");
-            Array.Sort(made, StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < made.Length - KeptReports; i++)
-            {
-                try { File.Delete(made[i]); }
-                catch (Exception ex) { Swallow.Note("Diag.KeepNewest, deleting " + Path.GetFileName(made[i]), ex); }
-            }
+            if (!File.Exists(copy)) return;
+            File.WriteAllText(copy, LeftOut(File.ReadAllText(copy, Encoding.UTF8), address), new UTF8Encoding(false));
         }
 
-        static void Grab(string into, string part, string file) { Grab(into, part, file, null); }
+        /// <summary>
+        /// <paramref name="text"/> with the server's address and every
+        /// "profile 123" the launcher writes left out, for the support zip.
+        /// </summary>
+        public static string LeftOut(string text, string address)
+        {
+            if (string.IsNullOrEmpty(text)) return text ?? "";
+            string a = address == null ? "" : address.Trim();
+            if (a.Length > 0) text = text.Replace(a, "(the server)", StringComparison.OrdinalIgnoreCase);
+            return ProfileNumber.Replace(text, "$1 (number left out)");
+        }
+
+        static readonly Regex ProfileNumber = new Regex(@"\b(profile)\s+\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         static void Grab(string into, string part, string file, string rename)
         {

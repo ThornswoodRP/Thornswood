@@ -457,7 +457,7 @@ attempt('D', function () {
   }
   {
     yes('D3 the K panel has Help and Settings with navigation beside Close',
-        skills.indexOf("'<div class=\"tsbtn ghost\" data-act=\"help\">Help</div>' +\n        '<div class=\"tsbtn ghost\" data-act=\"settings\">Settings</div>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"back\">Back</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"next\">Next</button>' +\n        '<div class=\"tsbtn ghost\" data-act=\"close\">") !== -1);
+        skills.indexOf("'<button type=\"button\" class=\"tsbtn ghost\" data-act=\"help\">Help</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"settings\">Settings</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"back\">Back</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"next\">Next</button>' +\n        '<button type=\"button\" class=\"tsbtn ghost\" data-act=\"close\">") !== -1);
     yes('D3 and hides it while creating, where this panel is all there is to do',
         /elHelp\.style\.display = cr \? 'none' : '';/.test(between(skills, '  function drawFoot() {', '\n  }\n') || ''));
     const click = between(skills, '  elHelp.onclick = function () {', '\n  };\n');
@@ -494,10 +494,13 @@ attempt('E', function () {
       !!helpLine && !!helpBranch && !!fallback);
   function say(body, word, tester) {
     const out = [];
+    const tools = { command: (_, name) => out.push(name) };
     new Function('word', 'parts', 'toProfile', 'isPlaytester', 'roleOf', 'profileId', 'PLAYER_WORDS',
+      'commandTools', 'actorId', 'isAdmin', 'isStaff', 'cmd',
       helpLine + '\n' + body)(
       word, [word], function (p, t) { out.push(t); }, function () { return tester; },
-      function () { return 'playtester'; }, 7, PLAYER_WORDS);
+      function () { return 'playtester'; }, 7, PLAYER_WORDS, tools, 8,
+      function () { return false; }, function () { return false; }, {});
     return out;
   }
   const plain = say(helpBranch, '/help', false)[0] || '';
@@ -508,9 +511,11 @@ attempt('E', function () {
   const said = (plain.match(/\/[a-z]+/g) || []);
   yes('E2 and neither names a command to a person beyond the list',
       said.length > 0 && said.every(function (w) { return PLAYER_WORDS.indexOf(w) !== -1; }));
-  const tester = say(helpBranch, '/help', true)[0] || '';
+  const testerLines = say(helpBranch, '/help', true);
+  const tester = testerLines[0] || '';
   yes('E2 a tester is told /tp, /give, /spawn and /where as well', /\/tp <place>/.test(tester) &&
       /\/give and \/spawn/.test(tester) && /\/where says where you stand/.test(tester));
+  yes('E2 a tester also gets the command catalog', testerLines[1] === '/testhelp');
   const lits = (gm.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').match(/'[^'\n]*\/help(?!me|-me)[^'\n]*'/g) || [])
     .filter(function (l, i, all) { return all.indexOf(l) === i && l !== "'/help'"; });
   yes('E3 no line in the gamemode tells anybody to type /help' + (lits.length ? ' (' + lits.join(', ') + ')' : ''),
@@ -521,20 +526,27 @@ attempt('E', function () {
   yes('E4 the /where branch is in handle()', !!where);
   function whereFor(isTester) {
     const out = [];
+    const refused = [];
     let asked = false;
-    new Function('word', 'profileId', 'actorId', 'toProfile', 'isPlaytester', 'needCharacter', 'mp', 'round1', 'log',
-      where)(
-      '/where', 7, 0xff000001, function (p, t) { out.push(t); }, function () { return isTester; },
+    const say = function (p, t) { out.push(t); };
+    // refuseTool (#4267) answers the person as toProfile does, then writes the
+    // staff log row; its own harness is test-4267-tester-tools-refused.js.
+    new Function('cmd', 'word', 'profileId', 'actorId', 'toProfile', 'isPlaytester', 'refuseTool', 'needCharacter',
+      'mp', 'round1', 'log', where)(
+      { profileId: 7 }, '/where', 7, 0xff000001, say, function () { return isTester; },
+      function (c, p, w, t) { refused.push(w); say(p, t); },
       function () { asked = true; return true; },
       { get: function (id, k) { return k === 'pos' ? [1.04, 2, 3] : k === 'angle' ? [0, 0, 90] : 'WhiterunBanneredMare'; } },
       function (v) { return Math.round(Number(v) * 10) / 10; }, function () { });
-    return { out: out, asked: asked };
+    return { out: out, asked: asked, refused: refused };
   }
   const nobody = whereFor(false), them = whereFor(true);
   yes('E4 /where is refused to somebody who is not dev or a tester, before anything is looked up',
-      nobody.out.length === 1 && /^\/where is not yours to run\./.test(nobody.out[0]) && !nobody.asked);
+      nobody.out.length === 1 && /^\/where is not yours to run\./.test(nobody.out[0]) && !nobody.asked &&
+      nobody.refused.join() === '/where');
   yes('E4 and answers a tester with where they stand',
-      them.out.length === 1 && /^WhiterunBanneredMare  pos 1, 2, 3  facing 90$/.test(them.out[0]));
+      them.out.length === 1 && /^WhiterunBanneredMare  pos 1, 2, 3  facing 90$/.test(them.out[0]) &&
+      them.refused.length === 0);
 });
 
 // ======================================================= F. the pages that say so

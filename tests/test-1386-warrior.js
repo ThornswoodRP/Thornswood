@@ -855,8 +855,15 @@ heal(BUL);
 // Cover.
 later(200000);
 world.actors.get(BUL).p.stamina = 1;
+/*
+  #4840: Cover is for your side. An attacker, a person outside the party, stands
+  nearer the Bulwark than the friend does; before #4840 the nearest person of
+  any side was picked, so Cover went to the one swinging at you.
+*/
+const FOE = actor(0xff000009, { pos: [30, 0, 0] });
 const cover = M.use(BUL, 'cover');
-yes('Cover is on the nearest person within 3 metres', cover === 'Cover on Person 3, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.');
+yes('Cover is on the nearest party member within 3 metres, not the nearer person outside the party (#4840)',
+  cover === 'Cover on Person 3, of your party, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.');
 strike(WOLF, FRIEND, 0.5, {});
 settle();
 yes('while the Bulwark is not blocking, Cover gives nothing', health(FRIEND) === 0.5);
@@ -870,7 +877,16 @@ yes('while the Bulwark blocks, the covered person takes 20% less, and moving doe
 strike(WOLF, STRANGER, 0.5, {});
 settle();
 yes('Cover is for one person: somebody else beside them gets nothing', health(STRANGER) === 0.5);
-heal(FRIEND); heal(STRANGER);
+strike(BUL, FOE, 0.5, {});
+settle();
+yes('the attacker standing nearest the Bulwark gets nothing from Cover (#4840)', health(FOE) === 0.5);
+heal(FRIEND); heal(STRANGER); heal(FOE);
+party.members = [1, 5];
+strike(WOLF, FRIEND, 0.5, {});
+settle();
+yes('somebody who leaves the party while Cover runs gets nothing from it (#4840)', health(FRIEND) === 0.5);
+heal(FRIEND);
+party.members = [1, 3, 5];
 world.actors.get(BUL).anim = 'blockStop';
 later(100);
 strike(WOLF, FRIEND, 0.5, {});
@@ -882,9 +898,16 @@ later(100000);
 const alone = actor(0xff000008, { pos: [20000, 0, 0] });
 states.set(alone, warrior('bulwark', 'expert'));
 const staminaAlone = world.actors.get(alone).p.stamina;
-yes('Cover with nobody within 3 metres is refused before any stamina is spent',
-  M.use(alone, 'cover') === 'Cover is for one person within 3 metres of you, and nobody is.' &&
+yes('Cover with no party is refused before any stamina is spent (#4840)',
+  M.use(alone, 'cover') === 'Cover is for somebody in your party, and you are not in one. Nothing happens.' &&
   world.actors.get(alone).p.stamina === staminaAlone);
+party.members = [1, 3, 5, 8];
+world.actors.get(FOE).pos = [20030, 0, 0];
+yes('Cover with nobody of the party within 3 metres is refused before any stamina is spent, though somebody else is that near (#4840)',
+  M.use(alone, 'cover') === 'Cover is for somebody in your party within 3 metres of you, and nobody is. Nothing happens.' &&
+  world.actors.get(alone).p.stamina === staminaAlone);
+party.members = [1, 3, 5];
+world.actors.get(FOE).pos = [90000, 0, 0];
 
 // A block costs stamina, and Set halves it (Patrick's A of 12 October). The
 // game's own rule: 0 plus 0.25 of what the block stopped, and the engine lets
@@ -1133,11 +1156,15 @@ later(200000);
   yes('the panel view carries the maneuver rows', /\n      maneuvers: maneuversView\(actorId, s\),\n/.test(gm));
   yes('the character block hands out the map the client applies, for the real most',
     /acceptApprentice: acceptApprentice, masterFor: masterFor, effectsOf: effectsOf,/.test(gm));
+  const withSkirmish = slice(gm, '  function withSkirmish(actorId, effects) {', '\n  }\n');
   const effectsOf = slice(gm, '  function effectsOf(actorId) {', '\n  }\n');
+  // A Raven Rock shrine blessing is folded in last (#8580).
+  const withShrine = slice(gm, '  function withShrine(actorId, base) {', '\n  }\n');
   const maneuversView = slice(gm, '  function maneuversView(actorId, s) {', '\n  }\n');
   const logged = [];
   const fn = new Function('g', 'P', 'stateOf', 'withNeeds', 'withManeuvers', 'clog', 'withPerks', 'withCollege',
-    effectsOf + '\n' + maneuversView + '\nreturn { effectsOf: effectsOf, maneuversView: maneuversView };');
+    'skirmishing', 'SKIRMISH_SPEED', 'shrineBlessingEffects',
+    withSkirmish + '\n' + withShrine + '\n' + effectsOf + '\n' + maneuversView + '\nreturn { effectsOf: effectsOf, maneuversView: maneuversView };');
   const C = fn({ __thornswoodManeuvers: { view: function (id, s) { if (id === 9) { throw new Error('boom'); } return id === 1 ? [{ key: 'rush' }] : null; } } },
     { treeApplies: function (s) { return { stamina: 10 * s.endurance }; } },
     function (id) { return { endurance: id }; },
@@ -1145,9 +1172,13 @@ later(200000);
     function (id, base) { return base; },
     function () { logged.push(Array.prototype.slice.call(arguments).join(' ')); },
     function (id, base) { return Object.assign({}, base, { DestructionMod: 100 }); },
-    function (id, base) { return base; });
-  yes('the map is the tree, less the needs, with a running perk on top: the same fold forPanel makes',
-    C.effectsOf(3).stamina === 10 && C.effectsOf(3).DestructionMod === 100);
+    function (id, base) { return base; }, new Set([3]), 15,
+    function (id) { return id === 4 ? { MagicResist: 25 } : null; });
+  yes('the effects keep the tree, needs, perks and active skirmish modifiers together',
+    C.effectsOf(3).stamina === 10 && C.effectsOf(3).DestructionMod === 100 &&
+    C.effectsOf(3).speedMult === 15 && C.effectsOf(2).speedMult === undefined);
+  yes('a Raven Rock shrine blessing is added on top, and nobody else gets it (#8580)',
+    C.effectsOf(4).MagicResist === 25 && C.effectsOf(4).stamina === 20 && C.effectsOf(3).MagicResist === undefined);
   yes('and forPanel still folds it that way round, so the two agree',
     gm.indexOf('view.effects = withPerks(actorId, view.effects);') > gm.indexOf('effects: withManeuvers(actorId, withNeeds(actorId, P.treeApplies(s))),'));
   yes('the rows come from the maneuvers block, absent for somebody who holds none',

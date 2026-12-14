@@ -58,6 +58,8 @@ function Head($m) {
 
 $Here = $PSScriptRoot
 . (Join-Path $Here 'Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here 'Send-Script.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
 $local = Join-Path $Here '..\..\game\gamemode.js'
@@ -98,8 +100,8 @@ if (Test-Path -LiteralPath '$Remote') {
   (Get-FileHash -LiteralPath '$Remote' -Algorithm SHA256).Hash + '|' + `$f.Length + '|' + `$f.LastWriteTimeUtc.ToString('s') + '|' + `$tree + '|' + `$stamp
 } else { 'MISSING|||' + `$tree + '|' + `$stamp }
 "@
-$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
-$answer = (Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1) -join ''
+$farLine = Get-ThornswoodFarCommand -Script $script
+$answer = (Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" $farLine } 2>&1) -join ''
 if ($LASTEXITCODE -ne 0) {
   Say "  could not reach the server: $answer" 'Yellow'
   if (-not $NoPause) { [void](Read-Host 'Enter to exit') }

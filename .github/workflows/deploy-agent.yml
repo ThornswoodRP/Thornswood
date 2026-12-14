@@ -44,6 +44,11 @@ on:
       - 'launcher/app/Signature.cs'
       - 'launcher/app/LastPlugin.cs'
       - 'launcher/app/FromGameArchive.cs'
+      # The release step reads the expected signer out of Updater.cs and
+      # builds it into the agent, so a change to it alone needs a new agent
+      # (#5601). tests/test-5601-agent-push-paths.js holds these paths to every
+      # file the release build reads.
+      - 'launcher/app/Updater.cs'
       - 'scripts/release/Sign-OnRunner.ps1'
       - 'scripts/release/New-SignedManifest.ps1'
       - '.github/workflows/deploy-agent.yml'

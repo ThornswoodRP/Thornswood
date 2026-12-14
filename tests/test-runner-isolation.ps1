@@ -50,7 +50,7 @@ $x = Get-AclReach @(@{ Sid = 'S-1-5-32-544'; Type = 'Allow'; Rights = $R -bor $W
 T (-not $x.read -and -not $x.write) 'Administrators only is no reach'
 
 # ---- comparison -------------------------------------------------------------
-# Two box runners, as records\build-runners.json numbers them.
+# Two box runners, as a records\*-runners.json numbers them.
 function Reach {
     $reach = [ordered]@{}
     foreach ($p in $rec.noReach) { $reach[$p] = [ordered]@{ read = $false; write = $false; denied = $true } }

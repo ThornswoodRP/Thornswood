@@ -58,7 +58,8 @@
   day. Every day is a whole day of the place, never a share of one.
 
   COLD STORAGE. A chest in a snowy climate (Winterhold, the Pale, and the
-  high mountains, out of the season block) is cold: its days still turn,
+  high mountains, out of the season block; never in a worldspace with
+  coordinates of its own, #4319) is cold: its days still turn,
   so nothing is owed when the food leaves it, but none of them come off
   the food. And every chest anywhere is cold in the winter week of the
   season block's year: a day that turned in winter comes off nothing in a
@@ -178,10 +179,12 @@
       if (own(lives, baseId)) { return lives[baseId]; }
       var desc = '';
       try { desc = String(api.descOf(baseId) || ''); } catch (e) { desc = ''; }
-      var life = 0;
-      if (desc && own(table.names, desc)) { life = lifeOfDesc(desc); }
+      var original = '';
+      try { original = String(api.plainOfCooked?.(desc) || ''); } catch (e) { original = ''; }
+      var name = table.names[original || desc];
+      var life = name ? lifeOfDesc(original || desc) : 0;
       lives[baseId] = life;
-      names[baseId] = life ? String(table.names[desc]) : '';
+      names[baseId] = life ? (original ? 'Cook-made ' : '') + name : '';
       return life;
     }
 
@@ -715,6 +718,18 @@
     }
   }
 
+  var cookedToPlain = null;
+  function plainOfCooked(desc) {
+    if (!cookedToPlain) {
+      cookedToPlain = {};
+      var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+      for (var plain in cooked) {
+        if (own(cooked, plain)) { cookedToPlain[cooked[plain].toString(16) + ':Thornswood-Content.esp'] = plain; }
+      }
+    }
+    return own(cookedToPlain, desc) ? cookedToPlain[desc] : '';
+  }
+
   var fineToPlain = null;
   function plainOfFine(desc) {
     if (!fineToPlain) {
@@ -745,6 +760,9 @@
     try { outdoors = !!(typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has && WORLDSPACES.has(cell)); }
     catch (e) { outdoors = false; }
     var z = pos ? Number(typeof pos.length === 'number' ? pos[2] : pos.z) : 0;
+    // A worldspace with coordinates of its own has no mountains on the
+    // mainland's map, and its height is its own (#4319).
+    if (S.seasonHere && !S.seasonHere(containerId)) { return false; }
     return outdoors && S.high && z > S.high;
   }
 
@@ -759,6 +777,7 @@
               own(FOOD_GROUPS.items, desc)) ? FOOD_GROUPS.items[desc] : '';
     },
     plainOfFine: plainOfFine,
+    plainOfCooked: plainOfCooked,
     inventory: entriesOf,
     setInventory: writeInventory,
     packClock: function (id) { return mp.get(id, PACK_PROPERTY) || null; },

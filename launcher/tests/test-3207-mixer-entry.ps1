@@ -11,11 +11,15 @@
 
   It compiles launcher\app\MenuMusic.cs with the .NET SDK the launcher
   builds with, and its decoder, NLayer, from the package the project names
-  (#4823; launcher\lib kept a copy until then). That runs everywhere. On
-  Windows it then plays the real theme through it at volume 0 (nothing is
-  heard), and once
-  MenuMusic says the theme is on, reads every audio session on the default
-  output through Core Audio, the API the mixer itself reads:
+  (#4823; launcher\lib kept a copy until then), and plays the real theme
+  through it at volume 0 (nothing is heard). That runs everywhere, and holds
+  that MenuMusic says each step it reaches, with its time after Play, before
+  it says how it ended (#7862): the thread, NLayer reading the theme, and
+  opening a sound output, and once one is open, the mixer entry and the
+  first buffers. Off Windows there is no waveOut, so it ends there. On
+  Windows, once MenuMusic says the theme is on, this reads every audio
+  session on the default output through Core Audio, the API the mixer itself
+  reads:
 
     1. a session belongs to this process, the one that played the theme;
     2. it is active, so it is the theme's sound and not an empty session;
@@ -97,10 +101,15 @@ namespace Thornswood
         public static readonly List<string> Lines = new List<string>();
         public static readonly ManualResetEvent On = new ManualResetEvent(false);
         public static readonly ManualResetEvent Failed = new ManualResetEvent(false);
+        static readonly System.Diagnostics.Stopwatch Since = new System.Diagnostics.Stopwatch();
 
+        // Each line is printed as MenuMusic says it, with how long after Play,
+        // so a run the harness clock stops still shows what it said and when (#7424).
         static void Log(string m)
         {
-            lock (Lines) Lines.Add(m);
+            lock (Lines) { Lines.Add(m); Console.WriteLine("      logged after " + Since.ElapsedMilliseconds + " ms: " + m); }
+            // A step on the way (#7862) says "Menu music, "; only the outcome and
+            // what went wrong say "Menu music: ".
             if (m.StartsWith("Menu music: the theme is on", StringComparison.Ordinal)) On.Set();
             else if (m.StartsWith("Menu music:", StringComparison.Ordinal) && m.IndexOf("mixer entry", StringComparison.Ordinal) < 0) Failed.Set();
         }
@@ -111,6 +120,7 @@ namespace Thornswood
 
         public static void Play(string track, string name)
         {
+            Since.Start();
             MenuMusic.Start(track, 0.0, name, null, Log);
             MenuMusic.Decide(true, 0.0);
         }
@@ -223,20 +233,44 @@ Yes "  and the decoder it loads is NLayer.dll from the build's own folder, the b
     $decoderSha -and (Split-Path -Parent $decoderFile) -eq (Split-Path -Parent $asm.Location) -and
     $notices -match ('\| `NLayer\.dll` \|[^\n]*`' + $decoderSha + '`'))
 
-if (-not $OnWindows) {
-    Write-Host 'SKIP  1 to 5, the theme played and the mixer asked: waveOut and Core Audio are Windows'
-    Done
-}
-
 $name = 'Thornswood Dev'
 $browsersBefore = @(Get-Process -Name msedgewebview2 -ErrorAction SilentlyContinue | ForEach-Object Id)
 $P::Play($theme, $name)
 # What it waits on is MenuMusic's own line, written after the first buffers
-# are queued; ten seconds is the most a working output takes to open, and
-# running out of them is a failure that says so, not a pass.
-$which = [Threading.WaitHandle]::WaitAny(@($P::On, $P::Failed), 10000)
+# are queued, or its line saying why it could not. The wait has no clock of
+# its own: on a Windows gate share whose system disk the builds beside it
+# saturate, every program there is slow, and a working output missed the ten
+# seconds this once gave it (#7424, measured for #5882). The harness clock
+# stops a MenuMusic that never says either, and its lines are printed above
+# as it says them, each step with its time, so the last one printed is the
+# step that was slow (#7862).
+$which = [Threading.WaitHandle]::WaitAny(@($P::On, $P::Failed))
 $said = @($P::Said())
-foreach ($l in $said) { Write-Host "      logged: $l" }
+
+# The steps (#7862): every line before the outcome, in the order reached.
+$outcomeAt = -1
+for ($i = 0; $i -lt $said.Count; $i++) { if ($said[$i] -like 'Menu music: *' -and $said[$i] -notlike '*mixer entry*') { $outcomeAt = $i; break } }
+$before = @($(if ($outcomeAt -gt 0) { $said[0..($outcomeAt - 1)] }))
+$steps = @($before | Where-Object { $_ -match '^Menu music, \d+ ms after Play: ' })
+$times = @($steps | ForEach-Object { [long]([regex]::Match($_, '^Menu music, (\d+) ms').Groups[1].Value) })
+$sorted = @($times | Sort-Object)
+# Off Windows the thread does not start (a thread's apartment is a Windows
+# thing), so the one step there is the first; on Windows it reads the theme
+# and asks for a sound output, and once it has one, names it and fills it.
+$want = @("starting the theme's own thread")
+if ($OnWindows) { $want += @('reading * with NLayer', 'NLayer read it, * Hz in * channels; opening a sound output') }
+if ($which -eq 0) { $want += @('the sound output is open; naming its entry in the Volume Mixer', 'decoding the first 4 tenths of a second and handing them to the output') }
+$got = @($steps | ForEach-Object { $_ -replace '^Menu music, \d+ ms after Play: ', '' })
+$inOrder = ($got.Count -eq $want.Count)
+for ($i = 0; $inOrder -and $i -lt $want.Count; $i++) { if ($got[$i] -notlike $want[$i]) { $inOrder = $false } }
+Yes ("6. before its outcome MenuMusic said each step it reached, in order ($($got.Count) of them)") ($outcomeAt -ge 0 -and $inOrder)
+Yes '   each with its time after Play, in the order it got there' ($times.Count -eq $steps.Count -and $times.Count -gt 0 -and (($times -join ',') -eq ($sorted -join ',')))
+Yes '   and the outcome says its time too' ($outcomeAt -ge 0 -and $said[$outcomeAt] -match '\(\d+ ms after Play\)$')
+
+if (-not $OnWindows) {
+    Write-Host 'SKIP  1 to 5, the theme played and the mixer asked: waveOut and Core Audio are Windows'
+    Done
+}
 
 if ($which -eq 1 -and @($said | Where-Object { $_ -like 'Menu music: Windows would not open a sound output*' }).Count -gt 0) {
     Write-Host 'SKIP  1 to 5: this machine has no sound output to open (the line above), so there is no mixer entry to read'
@@ -256,13 +290,15 @@ Yes '4. no msedgewebview2.exe was started for the theme' ($browsersAfter.Count -
 
 $P::Close()
 # Close lets the playback thread end the sound by itself; it reports nothing
-# back, so this reads the session until it is no longer active, for at most
-# five seconds, and a session still active after that is a failure.
-$deadline = [DateTime]::UtcNow.AddSeconds(5)
+# back, so this reads the session until it is no longer active. Like the
+# wait above it has no clock of its own: a session that never ends is
+# stopped by the harness clock, and the last line says how long it was read.
+$closed = [Diagnostics.Stopwatch]::StartNew()
+Write-Host '      reading the sessions until none of this process is active'
 do {
     $still = @(@($P::Sessions()) | Where-Object { $_ -like '1|*' })
     if ($still.Count -eq 0) { break }
     [Threading.Thread]::Sleep(100)
-} while ([DateTime]::UtcNow -lt $deadline)
-Yes '5. after Close no session of this process is active' ($still.Count -eq 0)
+} while ($true)
+Yes ('5. after Close no session of this process is active (' + $closed.ElapsedMilliseconds + ' ms)') ($still.Count -eq 0)
 Done

@@ -285,7 +285,7 @@ namespace Thornswood
         /// records, among that channel's Velopack files, held to the sha256
         /// the record gives it: the files beside Game the install reads on the
         /// first start (Build-SetupFiles.ps1), which differ by channel in
-        /// config.json and applied.txt. Fetched from the build's own Release
+        /// config.json. Fetched from the build's own Release
         /// for dev; main's sits on main's Release, which serves its package.
         /// Throws with the reason.
         /// </summary>

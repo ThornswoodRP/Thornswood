@@ -148,6 +148,38 @@ jobs:
           node scripts/dev/Tested-Tree.js --tree $tree --commit $env:GITHUB_SHA --repo $env:GITHUB_REPOSITORY
           exit 0
 
+  # THE LANDED PRIVACY DATE (#6537). The privacy page's "Last changed" line
+  # and its rows in site/public/page-versions.json give the UTC day its
+  # wording reached main (#5021), which is the date of the commit that
+  # landed, not of its tree. A pull request's checks and the merge queue's
+  # run on GitHub's test merge, and a squash merge gives main the same tree
+  # in a new commit with a new date, so a wording change checked before
+  # midnight UTC and landed after it passed with yesterday's date, and the
+  # job "tested" above let main skip every check on that tree. This job
+  # waits for nothing and nothing skips it: on every main build it reads
+  # the day from the history that landed (scripts/dev/Check-PrivacyDay.js,
+  # the code site/tests/test-page-changed.js uses on the gate) and fails
+  # when the page or its rows say another day. It needs the page's whole
+  # first-parent history, without the old file contents of everything
+  # else. A pull request's build has no such job (Build-PrWorkflow.js):
+  # its commit is not the one that lands. tests/test-6537-landed-privacy.js
+  # holds it.
+  landed:
+    name: Privacy date on the landed commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code and its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - name: The privacy page gives the day its wording reached main
+        run: node scripts/dev/Check-PrivacyDay.js
+
   # THE GATE, IN FIVE SHARES (31 Oct 2026). Every gate harness, split over
   # five of GitHub's hosted Windows runners at once, beside the launcher job.
   # Since #5119 no build runs on the box, and every pull request ran the
@@ -201,7 +233,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       # THE CONTENT BUILD (#5191, stage 4). The content plugin and the tables
@@ -339,50 +371,21 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      # The harnesses compile and run launcher code with the .NET 10 SDK
-      # (tests\Launcher-Csc.ps1, #4823), pinned as the launcher's publish is.
-      # .NET AND NUGET ON THE WORK DRIVE, THE SDK FROM MAIN'S CACHE (12 Nov
-      # 2026). On GitHub's Windows runner, writing to C: is slow and D:, where
-      # the checkout and RUNNER_TEMP are, is not. setup-dotnet put the SDK in
-      # C:\Program Files\dotnet and NuGet its packages under the profile on
-      # C:, and one run timed both drives side by side on the same image:
-      # the SDK's 300 MB zip took 21.3 s to unpack on C: and 8.3 s on D:,
-      # and the launcher's restore 17.4 s and 4.7 s. So both go under
-      # RUNNER_TEMP. The SDK as unpacked there comes from the cache
-      # dotnet-cache.yml saves on main (244 MB): 5 s to restore, after which
-      # setup-dotnet finds that version installed and downloads nothing.
-      # Only main saves it; a pull request's cache could be read by that pull
-      # request alone, and a cache this job saved could hold what a pull
-      # request put there. When the cache holds an older SDK than the newest
-      # 10.0, or none, setup-dotnet downloads the newest as before.
-      # NuGet's packages are not cached: 803 MB took 11 s to restore and saved
-      # 3.6 s of restore on D:.
-      - name: Put .NET and NuGet's packages on the work drive
-        shell: pwsh
-        run: |
-          "DOTNET_INSTALL_DIR=$env:RUNNER_TEMP\dotnet" >> $env:GITHUB_ENV
-          "NUGET_PACKAGES=$env:RUNNER_TEMP\nuget" >> $env:GITHUB_ENV
-      - name: Take the .NET SDK from main's cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}\dotnet
-          key: dotnet-${{ runner.os }}-sdk
-          restore-keys: dotnet-${{ runner.os }}-sdk
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
 
       - name: Run the gate harnesses
         id: gate
+        # Issue #8485. Its own limit, under the job's 30 minutes: a share that
+        # runs past its budget then ends here, and GitHub keeps this step's
+        # log and still runs the report step after it. Ended by the job's
+        # limit instead, it keeps no log of the step that was running, so
+        # share 3 of 4 on 7 Dec left nothing to say what held it. The 1200 s
+        # budget, which every harness's clock fits inside, and the summary fit
+        # in 25, and the steps before it take about a minute.
+        timeout-minutes: 25
         shell: pwsh
         env:
           SHARD: ${{ matrix.shard }}
@@ -409,10 +412,10 @@ jobs:
           # counts its processor time. The summary says what the box's cores
           # did meanwhile. Beside four other builds on 21 Oct 2026 the 550
           # took 2110 s one at a time, 1112 s two at a time, 887 s at three and
-          # 765 s at six, every one passing. Since 22 Oct two builds run at
-          # once, not four (records\build-runners.json says why), and each
-          # runs its share of the cores, three of six, whatever the box is
-          # doing; past that, up to six, only into cores the box has free, so
+          # 765 s at six, every one passing. From 22 Oct until builds left
+          # the box on 31 Oct (#5119, #7528) two ran there at once, not four
+          # (#2994). Each build runs its share of the machine's cores whatever
+          # else it is doing; past that, up to six, only into cores it has free, so
           # a build alone uses the idle ones and two side by side share them
           # rather than one grabbing them (#3106's build got under one core
           # beside one at six, and ran out of time). A harness that writes
@@ -493,23 +496,21 @@ jobs:
         run: |
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
-      - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      # The harnesses compile and run launcher code with the .NET 10 SDK
-      # (tests\Launcher-Csc.ps1, #4823), pinned as the launcher's publish is.
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: '10.0.x'
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
 
       - name: Run the gate harnesses
         id: gate
+        # Issue #8485. Its own limit, under the job's 30 minutes: a share that
+        # runs past its budget then ends here, and GitHub keeps this step's
+        # log and still runs the report step after it. Ended by the job's
+        # limit instead, it keeps no log of the step that was running, so
+        # share 3 of 4 on 7 Dec left nothing to say what held it. The 1200 s
+        # budget, which every harness's clock fits inside, and the summary fit
+        # in 25, and the steps before it take about a minute.
+        timeout-minutes: 25
         shell: pwsh
         env:
           SHARD: ${{ matrix.shard }}
@@ -628,7 +629,7 @@ jobs:
       # The hosted image ships whatever node and python it has this month;
       # these are pinned so a check means the same thing every month.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
@@ -811,6 +812,22 @@ jobs:
           # Issue #4650: scripts/dev/List-ArmourMaterials.py read against the
           # small masters it builds.
           & python tests/test-4650-armour-materials.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the cell flag reader
+        shell: pwsh
+        run: |
+          # Issue #6712: scripts/dev/List-CellFlags.py, which names the cells
+          # whose record stops sleeping, read against small plugins it builds.
+          & python tests/test-6712-cell-flags.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the model node reader
+        shell: pwsh
+        run: |
+          # Issue #7483: scripts/dev/List-ModelNodes.py read against a small
+          # model in made-up archives, and List-CellRefs.py's bare deletes.
+          & python tests/test-7483-model-nodes.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the voice service's /health harness
@@ -1047,7 +1064,7 @@ jobs:
       # month; these are pinned so a check means the same thing every month.
       # The .NET 10 SDK publishes the launcher (#4823).
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.REACHES != 'false'
         with:
           node-version: '24'
@@ -1056,8 +1073,8 @@ jobs:
         if: env.REACHES != 'false'
         with:
           python-version: '3.12'
-      # On the work drive, the SDK from main's cache, as in the gate's
-      # Windows shares (the job "gate" says why).
+      # On the work drive, the SDK from main's cache, as for the harnesses
+      # (.github/actions/harness-tools says why).
       - name: Put .NET and NuGet's packages on the work drive
         if: env.REACHES != 'false'
         shell: pwsh

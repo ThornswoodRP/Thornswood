@@ -204,8 +204,8 @@ function lookedAtFor(rows, who, asked) {
   row is marked kept is never pruned at all.
 
   CHAT is kept elsewhere: the voice service writes one JSON line per message
-  under its chat folder and ages whole days past THORNSWOOD_CHAT_DAYS
-  (default 365). This block is only the launcher session logs. A session
+  under its chat folder and ages whole days past its CHAT_DAYS, the same
+  365 days and no setting (#5845). This block is only the launcher session logs. A session
   marked kept never loses its logs to the age prune; its chat lines still
   live in the voice folder and age with that window unless copied first.
 
@@ -225,6 +225,8 @@ const SLOG_DAYS = 365;
    In the order a set too big for SLOG_ALL keeps them. crash.log is the SKSE
    crash log from that session, if it crashed, and it goes second because it
    is the one that settles a crash with no message (entry 105).
+   thornswood-outfit.log is the game's outfit checks, a few kilobytes, kept
+   third because the long logs that also hold them lose them first (#7628).
    skyrim-platform.log is the tail of Skyrim Platform's own log, and it goes
    last because it is the biggest and the noisiest.
 
@@ -233,7 +235,7 @@ const SLOG_DAYS = 365;
    dresser's log is not taken: nothing writes it, so a copy left on a PC was
    an old session's sent as this one's. */
 const SLOG_NAMES = [
-  'launcher.log', 'crash.log', 'thornswood-front.log', 'thornswood-voice.log',
+  'launcher.log', 'crash.log', 'thornswood-outfit.log', 'thornswood-front.log', 'thornswood-voice.log',
   'thornswood-emotes.log', 'thornswood-input.log',
   'thornswood-loadorder.txt', 'thornswood-plugins-light.txt',
   'thornswood-load.log', 'skyrim-platform.log'

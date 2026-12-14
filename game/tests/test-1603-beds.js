@@ -245,6 +245,8 @@ let told = [];
 let ticks = [];
 let redraws = [];
 
+// The fires the server measures from (#4940); fireAt below sets them.
+const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const store = {};
   const g = {};
@@ -252,14 +254,16 @@ function needsRig() {
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       if (key === 'worldOrCellDesc') { return refs[id] ? refs[id].worldOrCellDesc : ''; }
+      if (key === 'pos') { return refs[id] ? refs[id].pos : null; }
       return store[id];
     },
     set: function (id, key, v) { store[id] = v; }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'FIRE_SPOTS', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+  // The load order's worldspaces (#7805): Tamriel, the tundra.
   return fn(g, fake, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
-            function (n, f) { return f; }, function () { }, function () { });
+            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS, new Set([TUNDRA]));
 }
 
 function boot(needs) {
@@ -353,8 +357,13 @@ function lastTold(p) {
   for (let i = told.length - 1; i >= 0; i--) { if (told[i].id === p.a) { return heard(told[i].text); } }
   return '';
 }
-// The client's warmth report: a fire this far away, or none.
-function fireAt(p, away) { needs.place(p.a, '', '-', '0', '1', '0', away === null ? '-' : String(away)); }
+// A fire this far from where they stand, or none, and the client's /place,
+// at which the server measures it (#4940).
+function fireAt(p, away) {
+  const r = refs[p.a];
+  FIRE_SPOTS.items = away === null ? {} : { [r.worldOrCellDesc]: [[r.pos[0] + away, r.pos[1], r.pos[2], 1, 0]] };
+  needs.place(p.a, '', '-', '0', '1', '0');
+}
 function up(p) { return rest(p, 'up'); }
 
 // ----------------------------------------------------------- the book --
@@ -375,9 +384,27 @@ function up(p) { return rest(p, 'up'); }
   const r = needs.NEEDS.recover;
   // common and commonfire are an inn or a temple nobody holds (#2246):
   // Patrick, 12 Oct 2026, 40 an hour and 45 by a fire.
-  yes('L1 the rates are Patrick\'s ladder: seat 20, rough 25, campfire 35, camp 45, inn 50, own bed 80, inn or temple 40 (45 by a fire)',
+  // #8129, Patrick, 6 Dec 2026: "bedrolls shouldnt rest as much as a
+  // normal bed though aswell", so each bed kind has a bedroll's, below it.
+  yes('L1 the rates are Patrick\'s ladder: seat 20, rough 25, campfire 35, camp 45, inn 50, own bed 80, inn or temple 40 (45 by a fire), and a bedroll\'s below each bed\'s',
       JSON.stringify(r) === JSON.stringify({ sit: 20, rough: 25, campfire: 35, camp: 45, inn: 50, bed: 80,
-                                             common: 40, commonfire: 45 }));
+                                             common: 40, commonfire: 45,
+                                             rollrough: 22, rollcamp: 38, rollcommon: 35, rollcommonfire: 40,
+                                             rollinn: 45, rollbed: 70 }));
+  yes('L1 a bedroll rests less than the bed of the same kind, and more than sitting',
+      ['rough', 'camp', 'common', 'commonfire', 'inn', 'bed'].every(function (k) {
+        const roll = r['roll' + k];
+        return typeof roll === 'number' && roll < r[k] && roll > r.sit;
+      }));
+  yes('L1 a bedroll by a fire rests more than the campfire\'s seat', r.rollcamp > r.campfire);
+  // A chill is shaken off in any bed or bedroll (injury-and-disease.ts IN_BED):
+  // every lying kind of the ladder, the seats left out.
+  const inBed = /var IN_BED = (\{[\s\S]*?\});/.exec(gm);
+  let lying = null;
+  try { lying = inBed ? new Function('return ' + inBed[1])() : null; } catch (e) { lying = null; }
+  yes('L1 every lying kind of the ladder shakes a chill off, bedrolls included, and no seat does',
+      !!lying && JSON.stringify(Object.keys(lying).sort()) ===
+        JSON.stringify(Object.keys(r).filter(function (k) { return k !== 'sit' && k !== 'campfire'; }).sort()));
   yes('L1 an inn or temple bed nobody holds sits above the road and under a bed you are allowed in',
       r.rough < r.common && r.common < r.inn && r.commonfire <= r.inn);
   yes('L1 and each rung is above the one under it',
@@ -489,7 +516,7 @@ function up(p) { return rest(p, 'up'); }
   standBy(HULDA, INN_ROLL);
   press(HULDA, INN_ROLL);
   rest(HULDA, 'bed');
-  yes('H1 a bedroll in her own building is her own bed: whose it is decides', restingOf(HULDA) === 'bed');
+  yes('H1 a bedroll in her own building is her own bedroll: whose it is decides, and a bedroll rests less (#8129)', restingOf(HULDA) === 'rollbed');
   up(HULDA);
 }
 
@@ -665,14 +692,14 @@ function up(p) { return rest(p, 'up'); }
   standBy(BOB, ROAD_ROLL);
   press(BOB, ROAD_ROLL);
   rest(BOB, 'bed');
-  yes('U2 a bedroll on the road is 25', restingOf(BOB) === 'rough');
+  yes('U2 a bedroll on the road is a bedroll\'s rough, 22 (#8129)', restingOf(BOB) === 'rollrough');
   fireAt(BOB, 90);
   tick();
-  yes('U2 a bedroll by a campfire is 45, better than the campfire\'s seat', restingOf(BOB) === 'camp' &&
-      needs.NEEDS.recover.camp > needs.NEEDS.recover.campfire);
+  yes('U2 a bedroll by a campfire is a bedroll\'s camp, 38, better than the campfire\'s seat', restingOf(BOB) === 'rollcamp' &&
+      needs.NEEDS.recover.rollcamp > needs.NEEDS.recover.campfire);
   fireAt(BOB, null);
   tick();
-  yes('U2 and back to 25 when the fire is out of reach', restingOf(BOB) === 'rough');
+  yes('U2 and back to 22 when the fire is out of reach', restingOf(BOB) === 'rollrough');
   up(BOB);
   standBy(BOB, ROAD_BED);
   press(BOB, ROAD_BED);

@@ -37,6 +37,13 @@
   5. THE THREE DECISIONS ARE STILL ONE LINE EACH, set as Patrick answered:
      RANK_BY_ORE names the Heart Stone master, CROP_COSTS_THE_FARMERS_RANK is
      off and UNPLACED_INPUT_RULE is 'floor'.
+  0. EVERY TABLE IS THERE, AND CHECK-BALANCE SAYS SO WHEN ONE IS NOT (#4801).
+     Check-Balance used to take a missing table for a note, print its green
+     line and exit 0, so with no ore, harvest, hunt or recipe table at all it
+     passed, and so did this harness, which never read the hunt table. Every
+     table Check-Balance loads (read out of its own Load calls) is in
+     game\data, or this stops there, failed; and Check-Balance, run in a
+     scratch tree with the hunt table taken away, exits 1 naming it.
 
   -Repo points it at another checkout, which is how it was shown to fail on
   main before this change (checks 1 and 4).
@@ -68,6 +75,39 @@ $RANKS = @('novice', 'advanced', 'expert', 'master')
 function At([string]$r) { return [array]::IndexOf($RANKS, $r) }
 
 $data = Join-Path $Repo 'game\data'
+
+# ---- 0. every table is there, and Check-Balance says so when one is not ----
+$cbPath = Join-Path $Repo 'scripts\dev\Check-Balance.ps1'
+$cbText = Get-Content -LiteralPath $cbPath -Raw
+$tables = @([regex]::Matches($cbText, "(?m)^\s*\`$\w+\s*=\s*Load\s+'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
+Yes ('Check-Balance.ps1 names the tables it loads ({0})' -f ($tables -join ', ')) ($tables.Count -ge 5)
+$absent = @($tables | Where-Object { -not (Test-Path -LiteralPath (Join-Path $data $_)) })
+foreach ($t in $tables) { Yes ("$t is in game\data") (-not ($absent -contains $t)) }
+
+$scratch = Join-Path ([System.IO.Path]::GetTempPath()) ('thornswood-4801-' + [guid]::NewGuid().ToString('N'))
+try {
+    $sd = Join-Path $scratch 'scripts\dev'
+    $sdata = Join-Path $scratch 'game\data'
+    [void](New-Item -ItemType Directory -Path $sd -Force)
+    [void](New-Item -ItemType Directory -Path $sdata -Force)
+    Copy-Item -LiteralPath $cbPath -Destination $sd
+    foreach ($t in $tables) {
+        $src = Join-Path $data $t
+        if ($t -ne 'hunts.json' -and (Test-Path -LiteralPath $src)) { Copy-Item -LiteralPath $src -Destination $sdata }
+    }
+    $gone = & pwsh -NoProfile -File (Join-Path $sd 'Check-Balance.ps1') -NoPause 2>&1 | Out-String
+    $goneCode = $LASTEXITCODE
+    Yes 'with the hunt table taken away, Check-Balance.ps1 exits 1' ($goneCode -eq 1)
+    Yes 'and a BAD line names hunts.json' ($gone -match '(?m)^\s+BAD\s+hunts\.json')
+    Yes 'and it never prints its green line' ($gone -notmatch 'every ladder has a bottom rung')
+} finally {
+    Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+}
+if ($absent.Count) {
+    Write-Host ("      not built here: {0}. The checks below read them, so they wait for a tree that has them." -f ($absent -join ', '))
+    Done
+}
+
 $recipes = Get-Content -LiteralPath (Join-Path $data 'recipes.json') -Raw | ConvertFrom-Json
 $ores = Get-Content -LiteralPath (Join-Path $data 'ores.json') -Raw | ConvertFrom-Json
 $harv = Get-Content -LiteralPath (Join-Path $data 'harvests.json') -Raw | ConvertFrom-Json

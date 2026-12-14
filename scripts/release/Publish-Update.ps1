@@ -98,8 +98,12 @@ Assert-FreshCheckout -RepoDir $freshRepo -What 'Publish-Update' -AnyBranch:(Test
 
 Set-StrictMode -Version Latest
 
-function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
-function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
+function Say($m, $c = 'Gray') {
+    # Hosted Windows jobs can pipe the output without a console buffer.
+    if ([Console]::IsOutputRedirected) { Write-Information $m -InformationAction Continue }
+    else { Write-Host $m -ForegroundColor $c }
+}
+function Head($m) { Say ''; Say $m 'Cyan'; Say ('-' * $m.Length) 'DarkGray' }
 function Die($m) { Write-Host ''; Write-Host "STOP. $m" -ForegroundColor Red; Write-Host ''; if (-not $NoPause) { [void](Read-Host 'Enter to exit') }; exit 1 }
 
 $Here = $PSScriptRoot
@@ -109,20 +113,12 @@ $Dev = ($Channel -eq 'dev')
 
 # ---- where the launcher is installed ----------------------------------------
 #
-# The install Where.ps1 finds (#3003): C:\Thornswood on most machines, or
-# Thornswood on another drive when the launcher is there. The dev launcher
-# lives beside the main one, the install plus -DevBuild, where the main
-# launcher's Settings page installs it (DevBuild.cs), and Where.ps1 InstallDev
-# answers that. Its config.json carries the dev ports. -Root still wins.
+# Keep the release source separate from the channel of the play install.
+# Ship passes -Root. A direct dev publish without -Root needs a recorded
+# release folder, not an inferred second play install.
 if (-not $PSBoundParameters.ContainsKey('Root')) {
-    $Root = [string](& (Join-Path $Here 'Where.ps1') $(if ($Dev) { 'InstallDev' } else { 'Install' }))
-}
-# Only the folder worked out here is asked for a Launcher folder (#2662): no
-# Launcher folder in <install>-DevBuild means the dev build was never
-# installed. A folder named by -Root is not: Ship always passes one, and the
-# ship root Update-ShipRoot.ps1 makes has no Launcher folder.
-if ($Dev -and -not $PSBoundParameters.ContainsKey('Root') -and -not (Test-Path (Join-Path $Root 'Launcher'))) {
-    Die "No dev build at $Root. Name the folder with -Root, or record it with Setup-ShipMachine.ps1 -Channel dev -Root <folder> (the launcher installs no second copy for dev since #5608)."
+    try { $Root = [string](& (Join-Path $Here 'Where.ps1') $(if ($Dev) { 'ShipRootDev' } else { 'Install' })) }
+    catch { Die $_.Exception.Message }
 }
 
 # ------------------------------------------------------------ the feed store
@@ -943,6 +939,7 @@ $profileChanged = @($changed | Where-Object { $_ -like ':profile:*' })
 # arrived has nothing to compare, and saying "start over" then would be the
 # same false alarm this exists to stop. See Get-ActiveOrderKey.
 $orderMoved     = $prev.ContainsKey(':order:shippedPlugins') -and $now.ContainsKey(':order:shippedPlugins') -and ($prev[':order:shippedPlugins'] -ne $now[':order:shippedPlugins'])
+if ($orderMoved) { Say 'The enabled plugin order changed.' 'DarkGray' }
 # Every key that starts with ':' is about the release, not a file in the game
 # folder: the plugin list, the launcher's source until #4825, and since #1050 what the
 # record says about itself (:record:), the plugin list as shipped (:golden:)
@@ -1631,6 +1628,21 @@ foreach ($k in @($shippedNotOurs.Keys)) {
     $gone[$k] = $shippedNotOurs[$k]
 }
 # ==== end thornswood shipped not ours ====
+# ==== thornswood nothing made here is gone ====
+# tests\test-4798-made-here-not-gone.ps1 runs this block on its own.
+#
+# What the launcher makes or builds on each computer is never gone, however it
+# came onto the list (#4798): carried from the record before, put there by the
+# #1261 loop, or named by records\shipped-not-ours.json (RaceMenu's menu, which
+# the launcher now makes from RaceMenu's own archive). An update would delete
+# it, by name or by its sha256, and the next Play would make it again.
+# Test-ShipMadeHere says which; Ship-Rules' delete list never names one.
+foreach ($k in @($gone.Keys)) {
+    if (-not (Test-ShipMadeHere $k)) { continue }
+    $gone.Remove($k)
+    Say "  $k is made on each computer, so it is not listed as gone" 'DarkGray'
+}
+# ==== end thornswood nothing made here is gone ====
 foreach ($k in @($gone.Keys)) {
     if ($now.ContainsKey($k)) { $gone.Remove($k); continue }
     if ($gone[$k] -eq 'always') { continue }
@@ -1839,7 +1851,7 @@ if (-not $NoUpload) {
     if ($mvLeft.Count) {
         Say ("  {0} url(s) on the feed still point off the site, because the site does not hold those bytes:" -f $mvLeft.Count) 'Yellow'
         foreach ($mvOne in @($mvLeft | Select-Object -First 5)) { Say "    $($mvOne.What)" 'Yellow' }
-        Say '  Launchers cannot fetch them once Thornswood-Releases is gone. Send the bytes with' 'Yellow'
+        Say '  Thornswood-Releases went with #907, so a url that points there answers 404. Send the bytes with' 'Yellow'
         Say '  .\scripts\deploy\Remirror-Site-Feed.ps1 -Send <file>; the next publish moves the urls.' 'Yellow'
     }
 }
@@ -1992,14 +2004,14 @@ if (Test-Path $cfgPath) {
         # card in Discord and its two buttons. Facts about the project, not
         # choices, so they travel the same way.
         foreach ($pair in @(@('ServerAddress', 'serverAddress'), @('ServerPort', 'serverPort'),
-                            @('UpdateFeedUrl', 'updateFeedUrl'), @('VoicePort', 'voicePort'),
+                            @('VoicePort', 'voicePort'),
                             @('DiscordAppId', 'discordAppId'), @('SiteUrl', 'siteUrl'),
                             @('PresenceImage', 'presenceImage'))) {
             if ($cfg.PSObject.Properties.Name -contains $pair[0]) { Set-Prop $doc $pair[1] ([string]$cfg.($pair[0])) }
         }
         # updateRepo named Thornswood-Releases, the GitHub repository a
-        # launcher asked when the site feed did not answer. That repository is
-        # going (#907) and the launcher no longer asks it, so the feed stops
+        # launcher asked when the site feed did not answer. That repository went
+        # with #907 and the launcher no longer asks it, so the feed stops
         # naming it. A launcher that still has the old fallback keeps the name
         # it saved and asks it at most once every five minutes while the site
         # is down; the site answering is all it needs.
@@ -2029,24 +2041,13 @@ if (Test-Path $cfgPath) {
             Set-Prop $doc 'voiceUrl' $vu
         }
 
-        # Site feed URL (#649). A move is announced by shipping the new URL
-        # under the old feed first. Default from channel when
-        # the shipping machine's config.json has not set UpdateFeedUrl yet.
-        $feedUrl = ''
-        if ($cfg.PSObject.Properties.Name -contains 'UpdateFeedUrl') { $feedUrl = [string]$cfg.UpdateFeedUrl }
-        if (-not $feedUrl) { $feedUrl = Get-HostFeedVersionUrl -Dev:$Dev }
-        # The feed names its own channel's feed, whatever the shipping
-        # machine's config.json says (Djinn, 2 Oct). On 1 Oct the dev feed
-        # went out naming the main feed, because this machine's UpdateFeedUrl
-        # is the main one, and every dev launcher that read it moved itself
-        # onto the main feed. Same rule as voiceUrl above.
-        $isDevUrl = $feedUrl -match '/feed-dev/'
-        if ([bool]$Dev -ne $isDevUrl) {
-            $was = $feedUrl
-            $feedUrl = Get-HostFeedVersionUrl -Dev:$Dev
-            Say "  updateFeedUrl $feedUrl (config.json said $was, which is the other channel's feed)" 'Yellow'
+        # updateFeedUrl named the feed a launcher should ask next (#649).
+        # Since #5796 the launcher asks no feed address of its own and nothing
+        # reads the field, so the feed stops naming one (#7234).
+        if ($doc.PSObject.Properties.Name -contains 'updateFeedUrl') {
+            $doc.PSObject.Properties.Remove('updateFeedUrl')
+            Say '  the feed no longer names a feed address (updateFeedUrl)' 'DarkGray'
         }
-        Set-Prop $doc 'updateFeedUrl' $feedUrl
 
         # How many the room holds. A number, not a string, because the launcher
         # reads it as one and a quoted "25" comes back as zero, which reads as
@@ -2115,7 +2116,7 @@ if (Test-Path $cfgPath) {
             Say '  took the server password out of version.json' 'Yellow'
         }
         Say "  server $(Val $cfg 'ServerAddress'):$(Val $cfg 'ServerPort')" 'Green'
-        Say "  updates from $(Val $doc 'updateFeedUrl'), voice on $(Val $cfg 'VoicePort')" 'Green'
+        Say "  voice on $(Val $cfg 'VoicePort')" 'Green'
     } catch {
         Say "  could not read config.json, left the server details alone: $($_.Exception.Message)" 'Yellow'
     }
@@ -2234,7 +2235,6 @@ if ($changed.Count) {
     $details += ('{0:n0} file{1} to download, {2:n1} MB' -f $changed.Count, $(if ($changed.Count -eq 1) { '' } else { 's' }), ($changedBytes / 1MB))
 }
 else { $details += 'Nothing to download, this one is bookkeeping' }
-if ($orderMoved) { $details += 'The load order moved, so start a new character or expect the old save to complain' }
 
 # One line once. The 1.1.101 note read "Launcher 1.1.101" twice, because the
 # notes carried it and a line this added said it too. First one kept, in order.
@@ -2558,8 +2558,8 @@ if ($profileChanged.Count -and -not $FromFeed) {
 
 # ------------------------------------------------------- old packs go
 #
-# After the upload, never before it. A pack is on the releases repository the
-# moment it is made and nothing in the update path reads an old one off this
+# After the upload, never before it. A pack is on the site from the moment it
+# is uploaded and nothing in the update path reads an old one off this
 # disk, so the copies here are a local convenience. Nothing pruned them until
 # 22 September, by which time 62 of them had piled up inside the folder
 # Patrick plays from and come to 10.9 GB.

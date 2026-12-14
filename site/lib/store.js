@@ -136,6 +136,7 @@ const readLists = () => jsonFile(LISTS, null);
 
 const RESULTS = path.join(DATA, 'results.json');
 const INBOX   = path.join(FOR_BOT, 'inbox.json');
+const PRAYERS = path.join(FOR_BOT, 'prayers.json');
 
 // ==== thornswood rules accepted ====
 /* Who accepted the rules, by Discord id (#428). Before this nobody ever did:
@@ -172,7 +173,7 @@ function noteRules(file, discordId, rules, by, now) {
 }
 // ==== end thornswood rules accepted ====
 
-Object.assign(module.exports, { INBOX, jsonFile, putFile, putJson,
+Object.assign(module.exports, { INBOX, PRAYERS, jsonFile, putFile, putJson,
   readLists, RESULTS, RULES_OK });
 
 // From modules loaded after this one, taken once this one is whole, so a

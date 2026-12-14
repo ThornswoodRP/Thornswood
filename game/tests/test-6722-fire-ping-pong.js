@@ -10,7 +10,12 @@
 // /burn 1 every 3 s while alight and /burn 0 once out.
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
-const w = standIn.world({ name: '6722-fire-ping-pong', settings: { thornswoodServer: 'main' } });
+// A flame at -60, 0, 0: Brenna at 0, 0, 0 is in its coals, and steps out to
+// 40, 0, 0, still beside the other two; nobody else is ever in them. The
+// server takes a /burn 1 only from somebody it sees in the coals, or inside
+// a catch it gave (#4722).
+const w = standIn.world({ name: '6722-fire-ping-pong', settings: { thornswoodServer: 'main' },
+  tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '3c:Skyrim.esm': [[-60, 0, 0, 1, 0]] } } } });
 const a = w.person(0xff006722, { profileId: 6722, name: 'Brenna', pos: [0, 0, 0] });
 const b = w.person(0xff006723, { profileId: 6723, name: 'Corvin', pos: [100, 0, 0] });
 const c = w.person(0xff006724, { profileId: 6724, name: 'Dagny', pos: [0, 100, 0] });
@@ -36,7 +41,9 @@ if (w.loaded()) {
     }
     if (p.told) { p.told = false; p.saidAt = 0; w.say(p.id, '/burn 0'); }
   }
+  function stand(coals) { w.moveTo(a, '3c:Skyrim.esm', coals.indexOf(a) >= 0 ? [0, 0, 0] : [40, 0, 0]); }
   function play(seconds, coals) {
+    stand(coals);
     for (let s = 0; s < seconds; s++) {
       for (const p of people) { tick(p, coals.indexOf(p.id) >= 0); }
       w.run(1000);
@@ -47,6 +54,7 @@ if (w.loaded()) {
   people[2].off = true;
   const two = people.slice(0, 2);
   function playTwo(seconds, coals) {
+    stand(coals);
     for (let s = 0; s < seconds; s++) {
       for (const p of two) { tick(p, coals.indexOf(p.id) >= 0); }
       w.run(1000);

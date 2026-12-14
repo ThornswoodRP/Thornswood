@@ -37,9 +37,18 @@ function Get-ThornswoodGitHub([string]$Path) {
     $ask = @('api', '-i', $Path)
     if ($seen) { $ask += @('-H', ('If-None-Match: ' + $seen.Etag)) }
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $o = @(& gh @ask 2>&1 | ForEach-Object { "$_".TrimEnd("`r") })
+    $all = @(& gh @ask 2>&1)
     $c = $LASTEXITCODE
     $ErrorActionPreference = $old
+    # gh's own lines (gh: HTTP 304, gh: Not Found (HTTP 404)) are its
+    # standard error, the answer is its standard output, and 2>&1 does not
+    # keep them in order: measured 30 Nov, the second of three 304 reads in a
+    # row came back with "gh: HTTP 304" ahead of the status line, so the
+    # status was never seen and an unchanged run was taken for a failed read
+    # (Box-Run.ps1 stopped with "has no answer yet ... HTTP 304"). So the two
+    # are told apart by what they are, an ErrorRecord being standard error.
+    $said = @($all | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_".TrimEnd("`r") })
+    $o = @($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_".TrimEnd("`r") })
     # -i puts the status line and the headers before the body, ended by an
     # empty line.
     $status = 0; $etag = ''; $body = $o
@@ -55,9 +64,9 @@ function Get-ThornswoodGitHub([string]$Path) {
     if ($status -eq 304 -and $seen) { return @{ Body = $seen.Body; NotFound = $false; Why = '' } }
     if ($c -ne 0) {
         # gh's own line (gh: Not Found (HTTP 404)) says it; the headers do not.
-        $said = @($o | Where-Object { $_ -match '^gh: ' })
+        $said = @($said | Where-Object { $_ -match '^gh: ' })
         if (-not $said.Count) { $said = @($body | Where-Object { $_ } | Select-Object -Last 2) }
-        return @{ Body = $null; NotFound = (($o -join ' ') -match '\(HTTP 404\)'); Why = ("GitHub answered GET $Path with: " + ($said -join ' ')) }
+        return @{ Body = $null; NotFound = ((($o + $said) -join ' ') -match '\(HTTP 404\)'); Why = ("GitHub answered GET $Path with: " + ($said -join ' ')) }
     }
     $got = ($body -join "`n") | ConvertFrom-Json
     if ($etag) { $script:ThornswoodSeen[$Path] = @{ Etag = $etag; Body = $got } }
@@ -88,9 +97,9 @@ function Start-ThornswoodWorkflow {
 # (#3081), which is one more state of the wait. Returns @{ State; Text; Url }:
 #   answer    the run's last notice; Text is its message
 #   stopped   the run's last failure; Text is why
-#   none      the run ended with neither; Text is how it ended
 #   waiting   it had not ended in time; Text is the state it was in
-#   unread    a read failed; Text is what GitHub said
+#   unread    the answer could not be read; Text says why, and Completed is
+#             true when the run ended but no matching annotation is visible
 #   other     the run is not one of -Workflow; Text is what it is
 # -Say is how it says it is waiting, a script block taking one line.
 function Read-ThornswoodRunAnswer {
@@ -126,7 +135,9 @@ function Read-ThornswoodRunAnswer {
     if ($done) { return @{ State = 'answer'; Text = ([string]$done.message).Trim(); Url = [string]$r.html_url } }
     $why = @($notes | Where-Object { $_.annotation_level -eq 'failure' }) | Select-Object -Last 1
     if ($why) { return @{ State = 'stopped'; Text = ([string]$why.message).Trim(); Url = [string]$r.html_url } }
-    return @{ State = 'none'; Text = ('the run ended ' + $r.conclusion + ' without an answer'); Url = [string]$r.html_url }
+    # A completed run and its annotations are served separately. An empty
+    # list cannot tell us whether there was no answer or it is still being published.
+    return @{ State = 'unread'; Completed = $true; Text = ('the run ended ' + $r.conclusion + ', but its answer is not yet visible'); Url = [string]$r.html_url }
 }
 
 # An annotation on the job, when this runs in GitHub Actions, carrying lines.

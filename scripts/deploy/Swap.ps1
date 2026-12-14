@@ -153,7 +153,9 @@ if ($sums.ContainsKey('gamemode.js') -and (Test-Path -LiteralPath $gm)) {
   else {
     $said = @(& $nd.Source --check $gm 2>&1)
     if ($LASTEXITCODE -ne 0) {
-      $bad += ('gamemode.js does not parse: ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
+      # Its exit code and which node said it, too: a node that ends without a
+      # word left only "does not parse:" and nothing to go on (#8095).
+      $bad += ('gamemode.js does not parse: ' + $nd.Source + ' --check ended ' + $LASTEXITCODE + ' (0x' + ('{0:X8}' -f $LASTEXITCODE) + '): ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
     }
   }
 }
@@ -200,9 +202,22 @@ $log      = Join-Path $Root 'server.log'
 # #1967 rather than registering them again, and on a task at 1 it would have
 # put the server back to Normal.
 function TaskShape {
-  $t = Get-ScheduledTask -TaskName $Task -EA SilentlyContinue
-  if (-not $t) { return }
-  $high = @($t.Actions | Where-Object { [string]$_.Arguments -like '*start "" /b /wait /high *' }).Count -gt 0
+  # The task is read by its name in the root folder, where the installer
+  # registers it, through the Task Scheduler's own interface
+  # (Schedule.Service). Get-ScheduledTask finds a task by walking every task,
+  # and the walk fails when another process deletes a task during it (#7414);
+  # with -EA SilentlyContinue that read as no task, so this said nothing about
+  # a task that was there (#8273). Only "not there" (0x80070002) is no task.
+  try {
+    $svc = New-Object -ComObject Schedule.Service
+    $svc.Connect()
+    $t = $svc.GetFolder('\').GetTask($Task).Definition
+  } catch {
+    if ($_.Exception.HResult -ne -2147024894) { 'could not read the task ' + $Task + ' to see whether it is the one the installer makes: ' + $_.Exception.Message.Trim() }
+    return
+  }
+  $high = $false
+  for ($i = 1; $i -le $t.Actions.Count; $i++) { if ([string]$t.Actions.Item($i).Arguments -like '*start "" /b /wait /high *') { $high = $true } }
   if ($t.Settings.Priority -eq 1 -and $high) { return }
   $why = @()
   if ($t.Settings.Priority -ne 1) { $why += ('its priority is ' + $t.Settings.Priority + ', not 1') }
@@ -654,7 +669,7 @@ foreach ($rel in @($Parse)) {
   if ($isJs) { $said = @(& $tool.Source --check $p 2>&1) }
   else { $said = @(& $tool.Source -c "import ast,sys; ast.parse(open(sys.argv[1],'rb').read(), sys.argv[1])" $p 2>&1) }
   if ($LASTEXITCODE -ne 0) {
-    $bad += ($rel + ' does not parse: ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
+    $bad += ($rel + ' does not parse: ' + $tool.Source + ' ended ' + $LASTEXITCODE + ' (0x' + ('{0:X8}' -f $LASTEXITCODE) + '): ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | '))
   }
 }
 if (${function:ExtraCheck}) { $bad += @(ExtraCheck | Where-Object { $_ }) }

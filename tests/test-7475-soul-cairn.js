@@ -127,7 +127,7 @@ function rig() {
       function () { return false; }, function () { return 0; }, function () { return { made: 0 }; },
       Clock);
   };
-  w.staff = w.load(STAFF_SRC, '__thornswoodStaff');
+  w.staff = w.load(require('./fixtures/character-number-source')(src) + '\n' + STAFF_SRC, '__thornswoodStaff');
   w.cairn = w.load(CAIRN_SRC, '__thornswoodSoulCairn');
   w.to = (pid) => w.said.filter((s) => s.pid === pid).map((s) => s.text);
   w.moves = (id) => w.sets.filter((s) => s.id === id && s.key === 'locationalData');

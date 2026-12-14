@@ -109,7 +109,7 @@ collection's mods are marked adult, and Nexus hides the collection until you
 turn on adult content in your Nexus Mods settings. In some countries Nexus
 asks you to verify your age first. Second, on a free account Vortex opens
 each file's page on Nexus and you press **Slow download** there, once for
-each file: 119 files, from 111 mods. A Premium account downloads them without
+each file: 120 files, from 112 mods. A Premium account downloads them without
 pressing anything.
 
 After that, Vortex takes it from there: it makes a profile for Thornswood,
@@ -157,6 +157,11 @@ slot for a new one. Pick one and you are in. There is no address to type and
 no password to remember.
 
 ## Your first character
+
+Thornswood starts in 4E 205, shortly after the Skyrim Civil War and the
+Dragon Crisis. Think about where your character was during those events and
+what they need now. The [world guide](https://thornswood.net/world) explains
+the setting.
 
 A new character arrives in a quiet stone hall in a tunic and boots, and the
 race menu opens. That is where you make your face and give your character a

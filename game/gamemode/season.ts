@@ -31,6 +31,19 @@
   Nothing here follows the game's months, and nothing here bans rain
   in winter.
 
+  The season and the roll are the province's: Tamriel's map and
+  Solstheim (#4319). A worldspace with coordinates of its own, which
+  the wake code already knows (ownWorldOf, #1909), is not on that map:
+  Blackreach, the Soul Cairn and the Boneyard, Sovngarde, Apocrypha,
+  the Forgotten Vale, the arena's floors and the caves the game lays out
+  as worldspaces. There the server forces no sky, so the game's own
+  weather for that worldspace stays, the season does not shift the
+  outdoor target, winter does not cool faster, and a chest there is not
+  cold storage by its climate or its height (winter's every chest
+  anywhere, Patrick's B of 26 Oct on the spoilage page, still holds).
+  Until #4319 those got the roll of whichever hold capital their own
+  numbers fell nearest on the mainland's map.
+
   Crops: spring and summer, every rank. Autumn, novice and advanced.
   An expert crop waits. Winter, no rank. The plot stays sown. The crop
   clock does not run, even on a warm day. A plot that waited finishes
@@ -72,6 +85,10 @@
     FalkreathHoldLocation: true
   };
   var HIGH = 6000;
+  var SOLSTHEIM = '800:dragonborn.esm';
+  // The climate of a worldspace with coordinates of its own (#4319): no
+  // roll, no season. Never a key of SNOWY or MILD.
+  var OWN_SKY = 'own sky';
   var SKY_PROPERTY = 'thornswoodSky';
   var pushed = {};
 
@@ -367,15 +384,30 @@
     return next;
   }
 
+  /*
+    A WORLDSPACE WITH COORDINATES OF ITS OWN KEEPS ITS OWN SKY (#4319).
+    The wake code's table (ownWorldOf, DATA.ownWorlds, #1909) says which
+    worldspaces are not laid out in Tamriel's coordinates. Solstheim is
+    one of them, and it keeps its own climate and the province's season,
+    as it did. Every other one is OWN_SKY.
+  */
+  function ownSky(cell) {
+    cell = String(cell || '');
+    if (!cell || cell.toLowerCase() === SOLSTHEIM) { return false; }
+    return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
+  }
+
   function climateOf(actorId, n) {
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
     var cell = '';
     var pos = null;
     try {
       cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
       pos = mp.get(actorId, 'pos');
     } catch (e) { cell = ''; }
-    if (cell.toLowerCase() === '800:dragonborn.esm') { return 'DLC2SolstheimLocation'; }
+    // Its own numbers mean nothing on the mainland's map, height included.
+    if (ownSky(cell)) { return OWN_SKY; }
+    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
@@ -436,30 +468,117 @@
     });
   } catch (e) { }
 
-  /* The sky by its desc, which the owner's script finds in its own load order (#6245). */
-  function pushSky(actorId, desc) {
+  /*
+    THE SKY STAYS FORCED THROUGH A DOOR (#6487).
+
+    The property carries the climate whose roll it is, as well as the sky.
+    Until #6487 a report from indoors wrote an empty sky, and the owner's
+    script let go of the forced weather (Weather.releaseOverride), so the
+    game went back to picking its own weather while somebody was inside, and
+    at a login the character came in under whatever sky was stored when they
+    left. Coming back out, or into the world, the shared sky was forced again
+    only once the next /place line reached the server, so the sky, and the
+    light it gives, jumped a moment after every door and every login.
+
+    Now indoors keeps the roll of the climate somebody walked in from, the
+    climate written beside the last sky they had outdoors, and follows that
+    climate's new rolls while they are inside. The door out is then the same
+    sky as the room was. A worldspace with a sky of its own (#4319) is the
+    one place the forced weather is let go, and the next place it is forced
+    again is a different climate, which is meant to look different.
+  */
+  /*
+    EVERY SKY CHANGE IS A LINE IN THE SERVER LOG (#8984). On 13 Dec 2026 a
+    tester saw the weather change "like 5 times in the span of a few
+    seconds" near Windstad Manor, and nothing could say why: the client's
+    log kept on the box began three minutes later, and the server wrote
+    nothing when it forced a new sky on somebody. Now each change says who,
+    the climate and sky it was and is, and where they stood, by the cell and
+    the point the climate was read from, so the next report of a jumping
+    sky is read off the log instead of guessed at.
+  */
+  function skyLine(actorId, was, key) {
+    var cell = '';
+    var pos = null;
+    try {
+      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { cell = ''; }
+    var at = (pos && typeof pos.length === 'number')
+      ? Math.round(pos[0]) + ',' + Math.round(pos[1]) + ',' + Math.round(pos[2]) : 'unknown';
+    function said(k) {
+      var bar = k.indexOf('|');
+      return k.slice(0, bar) + ' (' + (k.slice(bar + 1) || 'no sky forced') + ')';
+    }
+    slog('sky for 0x' + Number(actorId).toString(16) + ': ' + (was ? said(was) : 'none') +
+         ' -> ' + said(key) + ' in ' + (cell || 'unknown') + ' at ' + at);
+  }
+
+  function pushSky(actorId, desc, climate) {
     desc = String(desc || '');
-    if (pushed[actorId] === desc) { return; }
+    climate = String(climate || '');
+    var key = climate + '|' + desc;
+    if (pushed[actorId] === key) { return; }
+    var was = pushed[actorId];
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
-    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, at: Date.now() }); }
+    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, climate: climate, at: Date.now() }); }
     catch (e) {
       slog('could not publish shared sky to actor 0x' + Number(actorId).toString(16) +
            ' for sky ' + (desc || 'none') + ':', (e && e.message) || e);
       return;
     }
-    pushed[actorId] = desc;
+    pushed[actorId] = key;
+    skyLine(actorId, was, key);
+  }
+
+  /*
+    The climate an indoor sky follows: the one written with the last sky
+    somebody had outdoors, or, for somebody who has not been outdoors on this
+    server, the hold the room is in. A room no hold claims, with no climate
+    before it, changes nothing: its coordinates are the room's own, not a
+    place on the map, so they name no climate.
+  */
+  function indoorClimate(actorId) {
+    var was = null;
+    try { was = mp.get(actorId, SKY_PROPERTY); } catch (e) { was = null; }
+    if (was && typeof was === 'object' && was.climate) { return String(was.climate); }
+    var cell = '';
+    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e2) { cell = ''; }
+    if (ownSky(cell)) { return OWN_SKY; }
+    var hold = null;
+    try { if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); } } catch (e3) { hold = null; }
+    return hold || '';
+  }
+
+  function pushClimate(actorId, climate) {
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '', climate);
+      return null;
+    }
+    var roll = ensureRoll(climate, Date.now());
+    pushSky(actorId, roll && roll.id ? roll.desc : '', climate);
+    return roll;
   }
 
   function skyAdjust(actorId, n) {
     n = n || {};
     var indoors = n.place === 'indoors' || !!n.roof;
     if (indoors) {
-      pushSky(actorId, 0);
+      // The meter reads no sky under a roof. The owner's game keeps the
+      // forced one, so the door out is the sky the room was (#6487).
+      var inside = indoorClimate(actorId);
+      if (inside) { pushClimate(actorId, inside); }
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
     var climate = climateOf(actorId, n);
-    var roll = ensureRoll(climate, Date.now());
+    if (climate === OWN_SKY) {
+      pushClimate(actorId, climate);
+      return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
+    }
+    var roll = pushClimate(actorId, climate);
     var place = n.place || '';
     var sky = n.sky || '';
     if (roll && roll.hex) {
@@ -476,12 +595,28 @@
         }
       }
     }
-    pushSky(actorId, roll && roll.id ? roll.desc : '');
     return {
       sky: sky, place: place, id: roll ? roll.id : 0,
       kind: roll ? roll.kind : '', climate: climate,
       until: roll ? roll.until : 0
     };
+  }
+
+  /*
+    THE SKY A CHARACTER LOGS IN UNDER (#6487). The engine's last word before
+    it hands a character that already exists to its owner's game (spawn.ts in
+    the fork asks g.__thornswoodSpawn.loading, set at the end of this block)
+    so the sky the owner's game loads with is today's roll for where the
+    character stands, not the one stored when they logged out. Where they
+    stand is the place their meters last settled at.
+  */
+  function loading(actorId) {
+    var n = null;
+    try {
+      var needs = g.__thornswoodNeeds;
+      if (needs && typeof needs.read === 'function') { n = needs.read(actorId); }
+    } catch (e) { n = null; }
+    skyAdjust(actorId, n || {});
   }
 
   g.__thornswoodSeason = {
@@ -499,11 +634,15 @@
     odds: adjusted,
     ensureRoll: ensureRoll,
     climateOf: climateOf,
+    // Whether the season reaches where this actor or container stands:
+    // false in a worldspace with coordinates of its own (#4319).
+    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
     high: HIGH,
     skyAdjust: skyAdjust,
+    loading: loading,
     setEpoch: function (ms) { state.epoch = Number(ms) || Date.now(); saveState(); },
     epoch: function () { return state.epoch; },
     resetRolls: function () { state.rolls = {}; saveState(); },
@@ -512,6 +651,17 @@
     turnsAt: function (t) {
       var idx = t < state.epoch ? 0 : seasonIndex(t);
       return state.epoch + (idx + 1) * WEEK;
+    }
+  };
+  /*
+    The spawn hook is this block's alone since #8085 took durability's
+    pre-#1651 record pass out. A failure is logged with the actor and the
+    login goes on, under the sky stored at logout.
+  */
+  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
+  g.__thornswoodSpawn.loading = function (actorId) {
+    try { loading(actorId); } catch (e) {
+      slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }
   };
   slog('season is', seasonName(Date.now()));

@@ -41,8 +41,10 @@
                                 taken sixteen minutes apart on 15 September and
                                 neither one had a single character in it.
     the web server config       whatever is answering on 443 for thornswood.net
-    the three scheduled tasks   exported as xml, so they can be imported whole
-                                on a new box instead of rebuilt by hand
+    the scheduled tasks         every task whose name begins Thornswood,
+                                exported as xml, so they can be imported whole
+                                on a new box instead of rebuilt by hand; the
+                                run prints how many it found
     a notes file                windows version, node and python versions, the
                                 firewall rules for the game and site ports, and
                                 the disk layout
@@ -125,7 +127,7 @@ function Remote($script) {
 
 # The repository's local\backups since 5 October, asked of Where.ps1, not
 # Downloads\Thornswood-Backups: Patrick's rule that Thornswood work on One
-# lives only in the repository and the vault.
+# lives only in the repository.
 # A worktree's local folder goes when the worktree is removed, and this zip is
 # the only copy (the one on the VPS goes with its run's folder), so a
 # worktree is refused rather than written into.

@@ -87,8 +87,8 @@ yes('an empty table is one line', /= \[\];\n/.test(jsOut[4]));
 // ------------------------------------------- 2. each plugin, as the game runs it
 const plugins = fs.readdirSync(C.DIR).filter((f) => /^thornswood-table-.*\.js$/.test(f)).sort();
 const names = plugins.map((f) => f.slice('thornswood-table-'.length, -3).toUpperCase().replace(/-/g, '_'));
-yes('there are the three client tables (' + names.join(', ') + ')',
-    JSON.stringify(names) === JSON.stringify(['NO_BOUNTY_FACTIONS', 'PLACED_WATERS', 'STALL_SPOTS']));
+yes('there are the four client tables (' + names.join(', ') + ')',
+    JSON.stringify(names) === JSON.stringify(['NO_BOUNTY_FACTIONS', 'PLACED_WATERS', 'STALL_SPOTS', 'WET_ROOMS']));
 // The whose-game reader each opens with (tests/test-whose-game-gate.js holds
 // it): nothing at load, the rows on the first tick, and only when ours.
 const ticks = [];

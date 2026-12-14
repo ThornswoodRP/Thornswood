@@ -144,6 +144,8 @@ namespace Thornswood
             public string Socket = "";
         }
 
+        const int StablePairMilliseconds = 30000;
+
         sealed class Rec
         {
             public VoicePeer Pc;
@@ -152,6 +154,8 @@ namespace Thornswood
             public string Mode = "local";
             public bool Initiator;
             public int Restarts;
+            public bool IceConnected;
+            public long? HealthySince;
             public ITimer RestartWait;
         }
 
@@ -294,7 +298,7 @@ namespace Thornswood
 
         void OpenMic()
         {
-            if (Closing || audio != null) return;
+            if (Closing || mix.Silent || audio != null) return;
             audio = new VoiceAudio(mix, conf);
             audio.OnEvent = delegate (string kind, string text) { Post(delegate { Host(kind, text); }); };
             audio.OnFrame = Frame;
@@ -309,7 +313,7 @@ namespace Thornswood
         /// </summary>
         void Frame(float[] pcm)
         {
-            if (Closing) return;
+            if (Closing || mix.Silent) return;
             mix.Meter.Capture(pcm, micLive);
             long n = Interlocked.Increment(ref frames);
             if (!micLive) return;
@@ -344,9 +348,9 @@ namespace Thornswood
             public bool Reported;
         }
 
-        void Send(Action<Utf8JsonWriter> write, bool ping = false)
+        bool Send(Action<Utf8JsonWriter> write, bool ping = false)
         {
-            if (ws == null || !ws.Open) return;
+            if (ws == null || !ws.Open) return false;
             var ms = new MemoryStream();
             using (var w = new Utf8JsonWriter(ms))
             {
@@ -354,11 +358,10 @@ namespace Thornswood
                 write(w);
                 w.WriteEndObject();
             }
-            if (ws.Out.Writer.TryWrite(Encoding.UTF8.GetString(ms.ToArray())))
-            {
-                ws.Queued++;
-                if (ping) ws.PingQueued++;
-            }
+            if (!ws.Out.Writer.TryWrite(Encoding.UTF8.GetString(ms.ToArray()))) return false;
+            ws.Queued++;
+            if (ping) ws.PingQueued++;
+            return true;
         }
 
         /*
@@ -707,7 +710,12 @@ namespace Thornswood
             catch (Exception e)
             {
                 s.WriteError = e is WebSocketException we ? we.WebSocketErrorCode.ToString() : e.GetType().Name;
-                if (ws == s) Quiet("could not write to the voice server (" + Failure.Plain(e, "the voice server") + ")");
+                if (ws != s) return;
+                Quiet("could not write to the voice server (" + Failure.Plain(e, "the voice server") + ")");
+                // The reader can still receive while no writer is left to send a retry.
+                ws = null;
+                Close(s, "send");
+                Lost();
             }
         }
 
@@ -927,6 +935,8 @@ namespace Thornswood
         void Build(int id, Rec rec)
         {
             CancelRestartWait(rec);
+            rec.IceConnected = false;
+            rec.HealthySince = null;
             if (rec.Pc != null) rec.Pc.Dispose();
             var pc = new VoicePeer(id, rec.Initiator, mix);
             rec.Pc = pc;
@@ -950,6 +960,7 @@ namespace Thornswood
                 });
             };
             pc.OnState = delegate (string st) { Post(delegate { IceState(id, rec, pc, st); }); };
+            pc.OnSecured = delegate { Post(delegate { MarkPairHealthy(rec, pc); }); };
             pc.OnAudio = delegate { Post(delegate { if (rec.Pc == pc) Say("receiving from " + Who(rec)); }); };
             Live();
             pc.Gather(ICE);
@@ -982,14 +993,39 @@ namespace Thornswood
             live = l.ToArray();
         }
 
+        void MarkPairHealthy(Rec rec, VoicePeer pc)
+        {
+            if (rec.Pc == pc && rec.IceConnected && pc.HasSessionKeys && !rec.HealthySince.HasValue)
+                rec.HealthySince = Now();
+        }
+
+        void RenewPairRetry(Rec rec)
+        {
+            // A later interruption can have one recovery of its own once
+            // the previous pair was secured and stable. Repeated failures
+            // during a single outage still spend only one retry.
+            if (rec.HealthySince.HasValue && Now() - rec.HealthySince.Value >= StablePairMilliseconds)
+                rec.Restarts = 0;
+        }
+
         void IceState(int id, Rec rec, VoicePeer pc, string st)
         {
             Rec current;
             if (!conns.TryGetValue(id, out current) || current != rec || rec.Pc != pc) return;
             Quiet("peer " + id + " (" + (rec.Name.Length > 0 ? rec.Name : "no name yet") + ") is " + st);
+            if (st == "connected")
+            {
+                rec.IceConnected = true;
+                MarkPairHealthy(rec, pc);
+                return;
+            }
+            RenewPairRetry(rec);
+            rec.IceConnected = false;
+            rec.HealthySince = null;
             if (st != "failed") return;
             if (rec.Restarts >= 1)
             {
+                Quiet("peer " + id + " pair retry budget exhausted after ICE failure");
                 // The launcher puts "Voice: " on the front of anything this sends.
                 Say("could not reach " + Who(rec) + ".");
                 return;
@@ -1005,7 +1041,12 @@ namespace Thornswood
             // hear our consent checks while we hear nothing. Ask it to spend
             // its existing retry, naming precisely the offer we failed on.
             string ufrag = pc.RemoteUfrag;
-            if (!ValidUfrag(ufrag)) { Say("could not reach " + Who(rec) + "."); return; }
+            if (!ValidUfrag(ufrag))
+            {
+                Quiet("peer " + id + " pair retry not queued: no current offer");
+                Say("could not reach " + Who(rec) + ".");
+                return;
+            }
             ITimer waiting = null;
             waiting = world.Time.CreateTimer(delegate
             {
@@ -1017,16 +1058,18 @@ namespace Thornswood
                     waiting.Dispose();
                     // An older peer or service ignores this optional request.
                     // End that wait honestly; never reconnect the whole room.
+                    Quiet("peer " + id + " pair retry timed out waiting for a new offer");
                     Say("could not reach " + Who(rec) + ".");
                 });
             }, null, TimeSpan.FromSeconds(30), Timeout.InfiniteTimeSpan);
             rec.RestartWait = waiting;
-            Send(delegate (Utf8JsonWriter w)
+            bool queued = Send(delegate (Utf8JsonWriter w)
             {
                 w.WriteString("t", "voice-restart");
                 w.WriteNumber("to", id);
                 w.WriteString("ufrag", ufrag);
             });
+            Quiet("peer " + id + (queued ? " pair retry queued for the offerer" : " pair retry could not enter the signaling queue"));
         }
 
         static void CancelRestartWait(Rec rec)
@@ -1059,7 +1102,18 @@ namespace Thornswood
                 !m.TryGetProperty("ufrag", out fragment) || fragment.ValueKind != JsonValueKind.String) return;
             string ufrag = fragment.GetString();
             Rec rec;
-            if (!ValidUfrag(ufrag) || !conns.TryGetValue(id, out rec) || !rec.Initiator || rec.Pc == null || rec.Pc.LocalUfrag != ufrag || rec.Restarts >= 1) return;
+            if (!ValidUfrag(ufrag) || !conns.TryGetValue(id, out rec) || !rec.Initiator || rec.Pc == null) return;
+            if (rec.Pc.LocalUfrag != ufrag)
+            {
+                Quiet("peer " + id + " pair retry ignored: the offer has changed");
+                return;
+            }
+            RenewPairRetry(rec);
+            if (rec.Restarts >= 1)
+            {
+                Quiet("peer " + id + " pair retry ignored: budget already spent");
+                return;
+            }
             // The voice loop serializes this with local failure callbacks.
             // A simultaneous local retry changes Pc and ufrag, so neither a
             // stale request nor a duplicate can create a second generation.
@@ -1097,9 +1151,22 @@ namespace Thornswood
             {
                 if (type == "offer")
                 {
-                    // Only the lower id offers, so an offer to the side that
-                    // offers is a collision, and this side does not give way.
-                    if (rec.Initiator) return;
+                    if (rec.Initiator)
+                    {
+                        // Perfect negotiation, as the overlay holds it too:
+                        // the side that offers first is impolite. While its
+                        // own offer waits for an answer, an offer from the
+                        // other side crossed it, and is ignored; the polite
+                        // side rolls its back and answers this one. Once the
+                        // answer is in, the connection is stable, and an
+                        // offer is the next negotiation (an overlay whose
+                        // microphone opened after it answered), which is
+                        // answered as Chromium answers it (#5375).
+                        if (rec.Pc.RemoteUfrag.Length == 0) return;
+                        rec.Pc.Renegotiate(sdp);
+                        SendSdp(from, "answer", rec.Pc.Answer());
+                        return;
+                    }
                     string ufrag = UfragOf(sdp);
                     if (rec.Pc.RemoteUfrag.Length > 0 && rec.Pc.RemoteUfrag != ufrag) Build(from, rec);
                     if (rec.Pc.RemoteUfrag != ufrag) rec.Pc.SetRemote(sdp);
@@ -1204,6 +1271,7 @@ namespace Thornswood
         {
             Post(delegate
             {
+                asking = false;
                 cfg = new Cfg { ProfileId = profileId, Name = name ?? "", Token = token ?? "", Base = vbase ?? "", Socket = vsocket ?? "" };
                 myProfile = cfg.ProfileId;
                 Say("configured as profile " + cfg.ProfileId + (cfg.Token.Length > 0 ? "" : ", with no join token"));
@@ -1278,8 +1346,11 @@ namespace Thornswood
             });
         }
 
+        public void Silence() { mix.Silence(); }
+
         public void Dispose()
         {
+            Silence();
             if (Interlocked.Exchange(ref closing, 1) != 0) return;
             pinger.Dispose();
             // Startup and cleanup are ordered on the same loop. If Windows

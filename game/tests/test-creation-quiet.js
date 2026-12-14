@@ -112,23 +112,26 @@ function world(opts) {
       mp, CHARGEN_PROPERTY);
     new Function('globalThis', 'mp', 'Date', 'chargenOf', 'setChargen', 'log', 'townsForPanel',
                  'TOWN_BY_KEY', 'CHOOSE_LATER_MS', 'arriveAt', 'HALL', 'CHARGEN_ENABLED',
+                 'hallDoorView', 'setHallDoorWalk', 'activateHallDoor',
                  HAS_STORED + PUBLISHED + '\n' + CHARGEN_GLOBAL)(
       g, mp, FakeDate, chargenOf,
       function (id, st) { mp.set(id, CHARGEN_PROPERTY, st); },
       function () { }, function () { return []; }, {}, 600000, function () { return false; },
-      HALL, opts.enabled !== false);
+      HALL, opts.enabled !== false, () => null, () => false, () => false);
   }
 
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
+    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES',
     NEEDS_BLOCK + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, FakeDate, { log: function () { } },
     function () { return 0; }, function () { },
     function (name, f) { guarded[name] = f; return f; },
     function (id, line) { said.push([id, line]); },
     function (id, line) { said.push([id, line]); },
-    Math, Number, String, Object, isFinite);
+    // The load order's worldspaces (#7805): the rig's one world, a5a5,
+    // where somebody out in the world stands; the hall is a room.
+    Math, Number, String, Object, isFinite, new Set(['a5a5:Skyrim.esm']));
 
   return {
     api: api, mp: mp, clock: clock, made: made, said: said, g: g,
@@ -174,7 +177,9 @@ if (W && W.tick) {
   w.stage(MAKING, 'choosing');
   w.stage(FACE, 'appearance');
   w.stage(DONE, 'done');
-  // The client reporting the hall, which is what walked the tester's Temp to 58.
+  // The client reporting the hall, which is what walked the tester's Temp to
+  // 58. They stand in it: the server takes the room from the cell (#7805).
+  w.standIn(MAKING, HALL.desc);
   w.api.place(MAKING, 'indoors', '-', '0', '1', '0', '-');
 
   w.ticks(180);   // an hour, at the tick's own twenty seconds
@@ -426,7 +431,7 @@ if (TELL) {
   const bridge = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-bridge.js'));
   yes('3 the chat box still sends a typed line as a typed line',
       /window\.thornswoodNet\.typed\(text\);/.test(bridge) &&
-      /window\.thornswoodNet\.typed\(held\.shift\(\)\);/.test(bridge));
+      /var h = held\.shift\(\); window\.thornswoodNet\.typed\(h\.text, \{ since: h\.at \}\);/.test(bridge));
   // The panels are somebody pressing a button, which is theirs, so they keep the notice.
   const panels = ['thornswood-journal.js', 'thornswood-party.js', 'thornswood-trade.js'];
   // Read as every say call the panel makes passing the line and nothing

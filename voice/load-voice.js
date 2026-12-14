@@ -41,7 +41,6 @@
 // Never point it at the VPS: it starts its own copy and talks to nothing else.
 const fs = require('fs');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -79,14 +78,6 @@ setInterval(() => {
 }, 1000).unref();
 `;
 
-function freePort() {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-
 function siteThatSaysYes() {
   return new Promise((ok) => {
     const site = http.createServer((req, res) => {
@@ -102,14 +93,13 @@ async function service(site) {
   fs.copyFileSync(SERVER, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(__dirname, 'headlines.js'), path.join(dir, 'headlines.js'));
   fs.writeFileSync(path.join(dir, 'probe.js'), PROBE);
-  const port = await freePort();
   const env = Object.assign({}, process.env, {
-    THORNSWOOD_VOICE_PORT: String(port), THORNSWOOD_VOICE_BIND: '127.0.0.1', THORNSWOOD_SITE: site,
+    THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1', THORNSWOOD_SITE: site,
     THORNSWOOD_CHAT_RANGE: 'on', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
   });
   delete env.THORNSWOOD_VOICE_MOST;
   const proc = spawn(process.execPath, ['-r', './probe.js', 'voice-server.js'], { cwd: dir, env: env });
-  const s = { dir, port, proc, log: '', probes: [], badProbes: 0 };
+  const s = { dir, port: 0, proc, log: '', probes: [], badProbes: 0 };
   let line = '';
   proc.stdout.on('data', (d) => {
     line += d;
@@ -129,7 +119,9 @@ async function service(site) {
   await new Promise((ok, bad) => {
     const late = setTimeout(() => bad(new Error('the service did not start:\n' + s.log)), 15000);
     const look = setInterval(() => {
-      if (new RegExp('listening on \\S+:' + port).test(s.log)) { clearTimeout(late); clearInterval(look); ok(); }
+      // Started on port 0, it says the port it took (#7364).
+      const m = /\[voice\] listening on \S+:(\d+)/.exec(s.log);
+      if (m) { s.port = Number(m[1]); clearTimeout(late); clearInterval(look); ok(); }
     }, 20);
     proc.on('exit', (c) => { clearTimeout(late); clearInterval(look); bad(new Error('the service stopped (exit ' + c + '):\n' + s.log)); });
   });

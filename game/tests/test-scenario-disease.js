@@ -60,7 +60,18 @@ const boots = (RECIPES.recipes || {})[BOOTS_R];
 yes('P0 the server\'s recipe table has Leather Boots, at the forge', !!boots && boots.bench === '88105:Skyrim.esm');
 if (!boots) { t.done(); }
 
-const w = standIn.world({ name: 'disease', settings: { thornswoodDevs: [1006] } });
+const w = standIn.world({ name: 'disease', settings: { thornswoodDevs: [1006] }, tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
+// The server measures the fire (#4722, #4940): one flame at 20000, 0, 0 in the city (CITY, below),
+// far from everybody, and fireAt walks somebody to it, that far from it, or
+// back home with null, and says the client's /place as they arrive.
+const FIRE_AT = [20000, 0, 0];
+function fireAt(who, away) {
+  if (!fireAt.home) { fireAt.home = {}; }
+  if (!fireAt.home[who]) { fireAt.home[who] = w.row(who).pos.slice(); }
+  w.moveTo(who, CITY, away === null ? fireAt.home[who] : [FIRE_AT[0] + away, FIRE_AT[1], FIRE_AT[2]]);
+  w.say(who, '/place indoors - 0 1 0 -');
+}
+
 const CITY = '1691d:Skyrim.esm';                     // Windhelm
 const TEMPLE = { desc: '16785:Skyrim.esm', pos: [-1, -1510, 149.8] };   // the Temple of Talos, a temple the wake uses
 const RAW = '10211a:Skyrim.esm';                     // Mammoth Snout, raw meat by the food groups
@@ -175,6 +186,11 @@ eatAt(CORVIN, RIVER, 0.13);
 yes('B3 Corvin, with his Toughness, does not catch it on 13% (' + ills(CORVIN).join() + ')', ills(CORVIN).join() === 'food' && w.count(CORVIN, id(RIVER)) === 0);
 
 // ----------------------------------------------------------- C. caught, ill --
+// Indoors, out of the held snow, so the cold costs her nothing the sickness
+// is measured against. The server takes the room from her cell (#7805).
+w.moveTo(BRENNA, TEMPLE.desc, TEMPLE.pos);
+w.say(BRENNA, '/place indoors - 0 1 0 -');
+w.run(300);
 const food = ill(BRENNA, 'food'), fouled = ill(BRENNA, 'fouled');
 heardAt = w.heard(BRENNA).length;
 until(food.at + 10 * MIN - 20000);
@@ -227,12 +243,16 @@ w.moveTo(BRENNA, CITY, [2000, 280, 0]);
 heardAt = w.heard(BRENNA).length;
 w.activate(WAYSIDE, BRENNA);
 w.run(500);
+w.say(BRENNA, '/shrine-blessing ' + w.row(BRENNA).thornswoodShrinePrayer.id);
+w.run(500);
 yes('E1 a shrine out in the city is a blessing only (' + w.heardSince(BRENNA, heardAt).join(' | ') + ', ' + ills(BRENNA).join() + ')',
   w.heardSince(BRENNA, heardAt).indexOf('You take the blessing of Talos.') >= 0 && ills(BRENNA).join() === 'bite,fouled');
 w.moveTo(BRENNA, TEMPLE.desc, TEMPLE.pos);
 w.run(500);
 heardAt = w.heard(BRENNA).length;
 w.activate(ALTAR, BRENNA);
+w.run(500);
+w.say(BRENNA, '/shrine-blessing ' + w.row(BRENNA).thornswoodShrinePrayer.id);
 w.run(500);
 yes('E2 a shrine in the Temple of Talos clears every disease she has (' + w.heardSince(BRENNA, heardAt).join(' | ') + ', ' + JSON.stringify(ills(BRENNA)) + ')',
   w.heardSince(BRENNA, heardAt).indexOf('You take the blessing of Talos. The temple sees to the sickness.') >= 0 && ills(BRENNA).length === 0);
@@ -264,7 +284,7 @@ yes('G3 it shows after 10 minutes, and she is told (' + w.heardSince(ALDIS, hear
   w.heardSince(ALDIS, heardAt).indexOf('A chill has settled in. A fire, a bed or getting warm again will shake it.') >= 0 &&
   shown(ALDIS).join() === 'Chilled');
 heardAt = w.heard(ALDIS).length;
-w.say(ALDIS, '/place indoors - 0 1 0 50');
+fireAt(ALDIS, 50);
 w.run(15000);
 yes('G4 a fire shakes it off (' + w.heardSince(ALDIS, heardAt).join(' | ') + ', ' + JSON.stringify(ills(ALDIS)) + ')',
   w.heardSince(ALDIS, heardAt).indexOf('The fire shakes the chill off.') >= 0 && ills(ALDIS).length === 0);

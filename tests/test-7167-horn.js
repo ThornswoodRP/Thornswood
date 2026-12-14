@@ -83,9 +83,13 @@ if (check) {
   yes('E1 and the person is told they need a horn', none.told.join('|') === 'You need a horn.');
   yes('E2 it plays with the Nord War Horn in the pack', wheel(['200b6:Skyrim.esm']).refuse('Horn') === false);
   yes('E2 and with the Imperial War Horn', wheel(['200ba:Skyrim.esm']).refuse('Horn') === false);
-  yes('E2 a flute is no horn', wheel(['d62:PlayFluteLuteDrum.esp']).refuse('Horn') === true);
-  yes('E3 the flute still asks for what it asked for',
-      wheel(['d62:PlayFluteLuteDrum.esp']).refuse('Flute') === false && wheel([]).refuse('Flute') === true);
+  yes('E2 a flute is no horn', wheel(['daba7:Skyrim.esm']).refuse('Horn') === true);
+  for (const [name, record] of [['Flute', 'daba7'], ['Lute', 'dabab'], ['Drum', 'daba9']]) {
+    yes('E3 the plain ' + name + ' enables its own emote only',
+        wheel([record + ':Skyrim.esm']).refuse(name) === false && wheel([]).refuse(name) === true);
+  }
+  yes('E3 a legacy weapon-form flute does not drive the plain instrument emote',
+      wheel(['d62:PlayFluteLuteDrum.esp']).refuse('Flute') === true);
   yes('E3 and a horn is no flute, lute or drum',
       ['Flute', 'Lute', 'Drum'].every((n) => wheel(['200b6:Skyrim.esm']).refuse(n) === true));
   yes('E4 an emote that is no instrument needs nothing', wheel([]).refuse('Wave') === false);

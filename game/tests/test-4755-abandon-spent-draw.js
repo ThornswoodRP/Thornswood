@@ -17,7 +17,7 @@ function fixture(kind = 'ebony', restored) {
   let receipt = restored ? restored.receipt : 'null', saved = restored ? restored.saved : 'null', runtime = '10', session = true, refuse = false, calls = 0, beforeCommit;
   const ids = new Map([[ORE,100], [TUSK,101], [SNOUT,102], [retrieval.item,103], ['f:Skyrim.esm',15]]);
   const trader = 7000, source = 7001;
-  const description = id => id === 500 ? 'ff000500:Skyrim.esm' : id === trader ?
+  const description = id => id === 500 ? '500' : id === trader ?
     kind === 'mammoth' ? '1a66e:Skyrim.esm' : kind === 'retrieval' ? retrieval.merchant : '1828f:Dragonborn.esm' : retrieval.reference;
   const mp = {
     getActorRuntimeIdentity: () => runtime,

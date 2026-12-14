@@ -83,6 +83,19 @@
 //   8. Wait-OwnLine, lifted out of each and run in pwsh, gives the port a
 //      copy on 0 said, and the site answers there.
 //
+// #7364, the voice service's port itself, as #6136 was for the site. The
+// voice harnesses still took a port from the system, let it go and started
+// voice-server.js on it, so on the Linux gate another socket took the port in
+// that moment and the copy stopped with EADDRINUSE: copy 2 of the three below
+// failed so on 30 Nov, on port 38205. Now every copy is started on port 0,
+// and the wait reads the port off the service's own "listening on" line. This
+// replaces 2 above with:
+//   2. every harness that starts voice-server.js starts each copy on port 0
+//      and takes its port from its wait on that copy's own line, with no port
+//      taken from the system first; that wait, lifted out of each one, given
+//      0 gives the port the service said, and what answers there is that
+//      service; given a port somebody else holds, it still refuses it.
+//
 // HARNESS_ROOT points it at another copy of the repository, which is how it
 // was shown to fail on the harnesses before the change.
 //
@@ -90,7 +103,6 @@
 const REPO_DIR = process.env.HARNESS_ROOT || require('path').join(__dirname, '..');
 const fs = require('fs');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -175,11 +187,26 @@ function lift(src) {
   if (b < 0) { return null; }
   try { return new Function('return ' + src.slice(a, b + 2))(); } catch (e) { return null; }
 }
+// The value each copy is handed: every THORNSWOOD_VOICE_PORT a harness sets,
+// in an env object or on one.
+function voicePorts(src) {
+  const out = [];
+  const re = /\bTHORNSWOOD_VOICE_PORT\s*[:=]\s*([^,}\n;]+)/g;
+  let m;
+  while ((m = re.exec(src))) { out.push(m[1].trim()); }
+  return out;
+}
+yes('the check would have caught a copy handed a port the harness took from the system (#7364)',
+    voicePorts("env: { THORNSWOOD_VOICE_PORT: String(port) }").some((v) => v !== "'0'") &&
+    voicePorts("env.THORNSWOOD_VOICE_PORT = String(port);").some((v) => v !== "'0'") &&
+    voicePorts("env: { THORNSWOOD_VOICE_PORT: '0' }\nenv.THORNSWOOD_VOICE_PORT = '0';").every((v) => v === "'0'"));
 const waits = {};
 for (const f of starters) {
   waits[f] = lift(text[f]);
-  yes(f + ' waits for its own service to say it is listening before asking it anything',
-      !!waits[f] && /await listening\(srv, (PORT|port)\)/.test(text[f]));
+  const vs = voicePorts(text[f]);
+  yes(f + ' starts each copy on port 0 (' + vs.join(', ') + ') and takes its port from that copy\'s own line before asking it anything',
+      !!waits[f] && vs.length > 0 && vs.every((v) => v === "'0'") &&
+      /= await listening\(\w+, 0\)/.test(text[f]) && !/\bfreePort\(/.test(text[f]));
 }
 // The bot pass starts the service through scripts/bot/relay.js (#5196), on
 // the port its copy's settings name, and asks it nothing (not /token) until
@@ -220,12 +247,13 @@ yes('the check would have caught a copy handed a port the harness chose',
 // Reading the port off the site's own line is siteFiles.listening() or
 // siteFiles.saidPort() on what the copy printed. A harness that asks its
 // copy nothing and only reads the files it wrote waits for the ready line,
-// which the site says after its first sweep (#4082). waitUp() was the
-// connect loop six of the twelve polled the port with before #1727.
+// which the site says after its first sweep (#4082), through
+// siteFiles.saying() since #5882. waitUp() was the connect loop six of the
+// twelve polled the port with before #1727.
 for (const f of sites) {
   const vs = docsPorts(text[f]);
   yes(f + ' starts each copy on port 0 (' + vs.join(', ') + ')', vs.length > 0 && vs.every((v) => v === "'0'"));
-  const reads = /siteFiles\.(listening|saidPort)\(/.test(text[f]) ||
+  const reads = /siteFiles\.(listening|saidPort|saying)\(/.test(text[f]) ||
                 text[f].indexOf('/\\[thornswood-docs\\] (ready|NOT READY): /.test(out)') >= 0;
   yes(f + ' waits for its own site\'s line, with no waitUp() poll of a port',
       reads && !/function waitUp\(/.test(text[f]) &&
@@ -484,21 +512,18 @@ function runHarness(rel) {
     someone.close();
   }
 
-  // And the service's own port: the wait ends, and what answers is this service.
-  const first = starters.filter((f) => !!waits[f])[0];
-  if (first) {
-    const port = await new Promise((ok) => {
-      const s = net.createServer();
-      s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-    });
-    const srv = voice(port);
-    let up = false;
-    try { await waits[first](srv, port); up = true; } catch (e) { console.log('      ' + e.message); }
-    const h = up ? await get(port, '/health') : { status: 0, body: '' };
+  // And a copy on port 0 (#7364): each harness's wait gives the port the
+  // service said, a real one, and what answers there is this service.
+  for (const f of starters) {
+    if (!waits[f]) { continue; }
+    const srv = voice(0);
+    let port = 0;
+    try { port = await waits[f](srv, 0); } catch (e) { console.log('      ' + e.message.split('\n')[0]); }
+    const h = port > 0 ? await get(port, '/health') : { status: 0, body: '' };
     let j = null; try { j = JSON.parse(h.body); } catch (e) { j = null; }
-    yes('on a port the service holds, the wait ends and /health is this service\'s own',
-        up && h.status === 200 && !!j && j.ok === true && j.build !== 'not this run');
     await gone(srv);
+    yes(f + ': on port 0, the wait gives the port the service took (' + port + ') and /health there is this service\'s own',
+        typeof port === 'number' && port > 0 && h.status === 200 && !!j && j.ok === true && j.build !== 'not this run');
   }
 
   console.log('\nbuilds at once:');

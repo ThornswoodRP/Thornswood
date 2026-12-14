@@ -34,8 +34,10 @@
     6. the merge release runs the content checks over the build it took, in
        shares, and releases (and keeps it as content-dev) only when they
        pass; the gate's pick lays the newest build and hands it to its
-       shares, which hold no token, and the nightly, the named harnesses and
-       the gate map's runs lay it after their checkout.
+       shares, which hold no token, and the nightly and the named harnesses
+       lay it after their checkout; the gate map lays it once, in its job
+       "prepare", and its trace's shares and its Linux run lay that one
+       (#8060), with no token.
 
   Writes only under its own folder in TEMP, which it removes. Exit 1 when
   any check fails.
@@ -47,10 +49,15 @@ $pass = 0; $fail = 0
 function Check([string]$What, [bool]$Ok) {
     if ($Ok) { $script:pass++; Write-Host "PASS  $What" } else { $script:fail++; Write-Host "FAIL  $What" }
 }
+# git in Dir, its output whole, so a single line is the list's first entry
+# and not its first letter. A git step that fails stops the harness there
+# with a FAIL naming the step, its folder, how it ended and what git said
+# (#8700): the scratch tree after a failed clone or checkout is not this
+# commit, and every check after it would be about something else.
 function TGit([string]$Dir, [string[]]$Words) {
     $was = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    try { $o = @(& git -C $Dir @Words 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $was }
-    # Whole, so a single line is the list's first entry and not its first letter.
+    try { $o = @(& git -C $Dir @Words 2>&1 | ForEach-Object { "$_" }); $c = $LASTEXITCODE } finally { $ErrorActionPreference = $was }
+    if ($c -ne 0) { throw ('git ' + ($Words -join ' ') + ' in ' + $Dir + ' ended ' + $c + ': ' + (($o | Where-Object { $_ }) -join ' / ')) }
     return , $o
 }
 function Sha([byte[]]$B) { [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($B)).ToLowerInvariant() }
@@ -62,6 +69,11 @@ function Run([string[]]$Words) {
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-5191-take-' + [Guid]::NewGuid().ToString('n').Substring(0, 10))
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
+    # A git step that fails says so where it happens (#8700).
+    $why = ''
+    try { TGit $tmp @('rev-parse', '--verify', '--quiet', 'no-such-revision-8700') | Out-Null } catch { $why = $_.Exception.Message }
+    Check '0 a git step that fails stops with the step, its folder and how it ended' ($why -like "git rev-parse --verify --quiet no-such-revision-8700 in $tmp ended *")
+
     # A copy of this checkout's commit, with a working tree to write over.
     $repo = Join-Path $tmp 'repo'
     TGit $tmp @('clone', '--quiet', '--shared', '--no-checkout', $root, $repo) | Out-Null
@@ -223,19 +235,60 @@ try {
             @{ id = 8; expired = $false; created_at = '2026-11-16T09:00:00Z'; workflow_run = @{ id = 80; head_branch = 'claude/x' } },
             @{ id = 6; expired = $false; created_at = '2026-11-15T07:21:06Z'; workflow_run = @{ id = 60; head_branch = 'main' } }) } |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $arts
+    # The runs GitHub answers for them (#6420): each kept by merge-release.yml
+    # of this repository on main.
+    $runs = Join-Path $tmp 'runs.json'
+    function MergeRun([long]$Id, [string]$Path = '.github/workflows/merge-release.yml', [string]$Event = 'push', [string]$Branch = 'main', [string]$Head = 'ThornswoodRP/Thornswood') {
+        return @{ id = $Id; path = $Path; event = $Event; head_branch = $Branch; repository = @{ full_name = 'ThornswoodRP/Thornswood' }; head_repository = @{ full_name = $Head } }
+    }
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 70), (MergeRun 80), (MergeRun 60 -Event 'deployment_status')) | Set-Content -LiteralPath $runs
     $out = Join-Path $tmp 'find-output.txt'
-    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-Output', $out)
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
     $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out) } else { @() }
     Check '3d -Newest -Find names the newest build main kept, for actions/download-artifact, and lays nothing' (
         $r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 7 of run 70' -and $said -ccontains 'artifact=7' -and $said -ccontains 'run=70' -and -not (Test-Path -LiteralPath (Join-Path $repo 'temp/content-laid.json')))
     $r = Run @('-Repo', $repo, '-Find', '-ArtifactsFile', $arts, '-Output', '')
     Check '3d -Find goes with -Newest alone' ($r.Code -eq 1 -and $r.Text -match '-Find goes with -Newest alone')
+
     $was = $env:GITHUB_ACTIONS
     try {
         $env:GITHUB_ACTIONS = 'true'
-        $r = Run @('-Repo', $repo, '-Newest', '-ArtifactsFile', $arts, '-Output', '')
+        $r = Run @('-Repo', $repo, '-Newest', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
     } finally { $env:GITHUB_ACTIONS = $was }
     Check '3d in a workflow the script does not download a build itself, and names the action that does' ($r.Code -eq 1 -and $r.Text -match 'comes down through actions/download-artifact, not this script: lay it with the action \.github/actions/lay-content')
+
+    # 3e. Whose build (#6420): an artifact's record names only its run and
+    # branch. Newer ones on a branch named main, kept by a fork's run, by
+    # another workflow, by a pull request event or by another repository,
+    # are passed over, each said with why, and the newest merge release's
+    # is taken.
+    @{ artifacts = @(
+            @{ id = 7; expired = $false; created_at = '2026-11-16T07:21:06Z'; workflow_run = @{ id = 70; head_branch = 'main' } },
+            @{ id = 91; expired = $false; created_at = '2026-11-17T09:00:00Z'; workflow_run = @{ id = 910; head_branch = 'main' } },
+            @{ id = 92; expired = $false; created_at = '2026-11-17T09:01:00Z'; workflow_run = @{ id = 920; head_branch = 'main' } },
+            @{ id = 93; expired = $false; created_at = '2026-11-17T09:02:00Z'; workflow_run = @{ id = 930; head_branch = 'main' } },
+            @{ id = 94; expired = $false; created_at = '2026-11-17T09:03:00Z'; workflow_run = @{ id = 940; head_branch = 'main' } }) } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $arts
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 70), (MergeRun 910 -Head 'someone/Thornswood' -Event 'pull_request'),
+        (MergeRun 920 -Path '.github/workflows/build-pr.yml'), (MergeRun 930 -Event 'workflow_run'), (MergeRun 940 -Head 'someone/Thornswood')) |
+        Set-Content -LiteralPath $runs
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
+    $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out) } else { @() }
+    Check '3e -Newest takes the newest build merge-release.yml of this repository kept on main, not a newer one any other run kept' (
+        $r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 7 of run 70' -and $said -ccontains 'artifact=7' -and $said -ccontains 'run=70')
+    Check '3e and says each it passed over, with why' (
+        $r.Text -match 'Passed over artifact 94 of run 940: it is a run of someone/Thornswood in ThornswoodRP/Thornswood' -and
+        $r.Text -match 'Passed over artifact 93 of run 930: it ran on workflow_run, not a push' -and
+        $r.Text -match 'Passed over artifact 92 of run 920: it is \.github/workflows/build-pr\.yml, not \.github/workflows/merge-release\.yml' -and
+        $r.Text -match 'Passed over artifact 91 of run 910: it ran on pull_request')
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 70 -Head 'someone/Thornswood'), (MergeRun 910 -Event 'pull_request'), (MergeRun 920 -Path '.github/workflows/build-pr.yml'),
+        (MergeRun 930 -Event 'workflow_run'), (MergeRun 940 -Branch 'main-copy')) | Set-Content -LiteralPath $runs
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
+    Check '3e with none kept by a merge release of this repository, it names none and stops' (
+        $r.Code -eq 1 -and $r.Text -match 'no content-dev build on main was kept by \.github/workflows/merge-release\.yml of ThornswoodRP/Thornswood' -and
+        $r.Text -match 'run 940: it ran on main-copy, not main' -and -not (Test-Path -LiteralPath $out))
 
     # ------------------------------------------------------- 4. refusals
     # The plugin is built, never committed (#5191): a checkout has none until
@@ -282,12 +335,22 @@ try {
     Check '5 the content job works out which merge the box built before it looks for the build, and checks that merge out (#7050)' (
         $builtAt -gt 0 -and $builtAt -lt $content.IndexOf('- name: Find the build, or ask the box for it') -and
         $content -match 'Resolve-ContentBuiltCommit -Event \$event -Head \$env:GITHUB_SHA' -and
-        $content -match "(?s)- name: Check out the merge the box built\s+if: \`$\{\{ steps\.built\.outputs\.commit != github\.sha \}\}\s+uses: actions/checkout@[0-9a-f]{40}.*?ref: \`$\{\{ steps\.built\.outputs\.commit \}\}" -and
-        $content -match 'commit: \$\{\{ steps\.built\.outputs\.commit \}\}')
+        $content -match "(?s)- name: Check out the merge the box built\s+if: \`$\{\{ steps\.built\.outputs\.merge != github\.sha \}\}\s+uses: actions/checkout@[0-9a-f]{40}.*?ref: \`$\{\{ steps\.built\.outputs\.merge \}\}" -and
+        $content -match 'merge: \$\{\{ steps\.built\.outputs\.merge \}\}')
+    Check '5 a Content callback compares the current source key before selecting the release checkout' (
+        $content -match 'Get-ThornswoodContentKey -Repo \$PWD\.Path -Commit \$env:GITHUB_SHA -Server dev -Paths \$paths' -and
+        $content -match 'Resolve-ContentBuiltCommit -Event \$event -Head \$env:GITHUB_SHA .* -HeadContentKey \$headKey')
     $after = $wf.Substring($wf.IndexOf("`n  checks-pick:"))
     Check '5 every job after it checks out that merge, and the release names it, never the run''s own commit' (
-        ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.commit \}\}')).Count -eq 4 -and
-        $job -match 'RELEASE_SHA: \$\{\{ needs\.content\.outputs\.commit \}\}' -and $job -notmatch '\$env:GITHUB_SHA' -and $job -match '--target \$env:RELEASE_SHA')
+        ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.merge \}\}')).Count -eq 4 -and
+        $job -match 'RELEASE_SHA: \$\{\{ needs\.content\.outputs\.merge \}\}' -and $job -notmatch '\$env:GITHUB_SHA' -and $job -match '--target \$env:RELEASE_SHA')
+    # CodeQL takes a checkout whose ref reads a step, job or output named for a
+    # head, ref, branch, sha or commit as a pull request's head (#8380).
+    $named = @([regex]::Matches($wf, 'ref: \$\{\{\s*([^}]+?)\s*\}\}') | ForEach-Object { $_.Groups[1].Value } |
+        Where-Object { ($_ -split '\.') | Select-Object -Skip 1 | Where-Object { $_ -match 'head|ref|branch|sha|commit' } })
+    Check '5 no checkout reads a name CodeQL takes for a pull request''s head, so it can see the merge is main''s own (#8380)' (
+        $named.Count -eq 0)
+    foreach ($n in $named) { Write-Host "      $n" }
     # ------------------------------------------- 6. the content checks (4d)
     $pre = $wf.Substring(0, $wf.IndexOf("`n  release:"))
     Check '6 the content job takes the build it found, held to its key, and hands it to the checks for this run only' (
@@ -324,7 +387,7 @@ try {
     # Checkout options may follow persist-credentials. They are still part of
     # checkout, not an intervening step that could read stale content tables.
     $laysNewest = '(?s)actions: read.*?persist-credentials: false\n(?:[ \t]*\n|        [^\n]*\n|      #[^\n]*\n)*      - name: Lay the newest content build\n        uses: \./\.github/actions/lay-content\s*\n'
-    foreach ($w in @(@('nightly.yml', 'harnesses'), @('harnesses.yml', 'harnesses'), @('gate-map.yml', 'trace'), @('gate-map.yml', 'linux'), @('load-test.yml', 'load'))) {
+    foreach ($w in @(@('nightly.yml', 'harnesses'), @('harnesses.yml', 'harnesses'), @('gate-map.yml', 'prepare'), @('load-test.yml', 'load'))) {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github\workflows\$($w[0])")) -replace "`r`n", "`n")
         $at = $b.IndexOf("`n  $($w[1]):"); $body = $b.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
         Check "6 $($w[0]) $($w[1]) lays the newest build right after its checkout" ($at -ge 0 -and $body -match $laysNewest)
@@ -334,6 +397,15 @@ try {
             Check '6 keeping checkout credentials is still refused' ($body.Replace('persist-credentials: false', 'persist-credentials: true') -notmatch $laysNewest)
             Check '6 another action cannot stand in for laying content' ($body.Replace('uses: ./.github/actions/lay-content', 'uses: ./another-action') -notmatch $laysNewest)
         }
+    }
+    # The gate map lays one build for all its runs (#8060): its shares and
+    # its Linux run each lay the one the job "prepare" laid and handed on.
+    $gm = ([IO.File]::ReadAllText((Join-Path $root '.github\workflows\gate-map.yml')) -replace "`r`n", "`n")
+    Check '6 gate-map.yml: prepare hands the build it laid to the gate''s runs, for this run only' ($gm -match '(?s)  prepare:.*?uses: \./\.github/actions/lay-content\s+with:\s+keep: \$\{\{ runner\.temp \}\}/content-laid\s.*?- name: Hand the build to the gate''s runs.*?name: content-laid\s.*?retention-days: 1')
+    foreach ($j in 'trace', 'linux') {
+        $at = $gm.IndexOf("`n  ${j}:"); $body = $gm.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
+        Check "6 gate-map.yml: $j lays prepare's build before it runs the gate, with no token" ($at -ge 0 -and $body -match '(?m)^    needs: prepare$' -and
+            $body -match '(?s)persist-credentials: false\n.*?name: content-laid.*?Get-ContentBuild\.ps1 -Newest -ArtifactDir .*?Run-Gate\.ps1 ' -and $body -notmatch 'github\.token|GH_TOKEN|actions: read|lay-content')
     }
     # 7. No job downloads the build itself (#6359): every lay in a workflow
     # is the action's, which names the build, has GitHub's download step take
@@ -353,6 +425,7 @@ try {
     Check '5 one release at a time on the release job, not the whole workflow, so a run a Deployment''s status starts holds no merge back (#6008)' (
         $wf -notmatch '(?m)^concurrency:' -and $job -match '(?s)concurrency:\s+group: merge-release\s+cancel-in-progress: false')
 }
+catch { $fail++; Write-Host "FAIL  stopped: $($_.Exception.Message)" }
 finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 
 Write-Host ''

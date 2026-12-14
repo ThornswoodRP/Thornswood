@@ -37,12 +37,6 @@ function yes(what, condition) {
   console.log((condition ? 'PASS  ' : 'FAIL  ') + what);
   if (condition) pass++; else fail++;
 }
-function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
-async function until(cond, ms) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) { if (cond()) { return true; } await wait(20); }
-  return cond();
-}
 function ask(port, route, headers) {
   return new Promise(function (ok) {
     const req = http.request({
@@ -92,8 +86,9 @@ async function start(dir) {
   child.stdout.on('data', function (d) { run.out += d; });
   child.stderr.on('data', function (d) { run.out += d; });
   child.on('exit', function () { run.exited = true; });
-  run.up = await until(function () { return siteFiles.saidPort(run.out) > 0 || run.exited; }, 10000) &&
-           !run.exited;
+  // Until it says its port or stops, with no clock of this harness's own:
+  // the harness clock stops a copy that never speaks (#5882).
+  run.up = await siteFiles.listening(child).then(function () { return true; }, function () { return false; });
   run.port = siteFiles.saidPort(run.out);
   return run;
 }

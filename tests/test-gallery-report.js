@@ -42,6 +42,7 @@ const siteFiles = require('./site-files');
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'launcher', 'app');
 const GALLERY = fs.readFileSync(path.join(APP, 'Gallery.cs'), 'utf8');
+const UPLOAD = fs.readFileSync(path.join(APP, 'GalleryUpload.cs'), 'utf8');
 const DISCORD = fs.readFileSync(path.join(APP, 'Discord.cs'), 'utf8');
 const SHELL = fs.readFileSync(path.join(APP, 'Shell.cs'), 'utf8');
 const XAML = fs.readFileSync(path.join(APP, 'MainWindow.axaml'), 'utf8');
@@ -95,13 +96,14 @@ for (const [needle, name] of staffDoors) {
   const door = at < 0 ? '' : SERVER.slice(at, at + 400);
   yes(name + ' is there and goes through galleryStaff, the one staff gate',
       at > 0 &&
-      /const gs = await galleryStaff\(url, w\);\s*\n\s*if \(!gs\.ok\) return sendJson\(res, gs\.code, gs\.body\);/.test(door));
+      /const gs = await galleryStaff\(req, url, w\);\s*\n\s*if \(!gs\.ok\) return sendJson\(res, gs\.code, gs\.body\);/.test(door));
 }
-const gate = body(SERVER, 'async function galleryStaff(url, w)');
+const gate = body(SERVER, 'async function galleryStaff(req, url, w)');
 yes('the gate is there', gate.length > 0);
 yes('it takes the hub cookie who(req) reads', /if \(w\.dev\) return \{ ok: true/.test(gate));
-yes('and a launcher ticket out of the query, the way the report door reads one',
-    /readTicket\(url\.searchParams\.get\('ticket'\)\)/.test(gate));
+yes('and a launcher ticket through ticketFrom, the way the report door reads one (#7023)',
+    /const t = ticketFrom\(req, url\);/.test(gate) &&
+    /function ticketFrom\(req, url\) \{\s*\n\s*const h = ticketHeader\(req\);\s*\n\s*return readTicket\(h !== null \? h : url\.searchParams\.get\('ticket'\)\);/.test(SERVER));
 yes('a ticket has to be staff: st.dev, not the st.play the report door asks',
     /if \(!st\.dev\) return \{ ok: false, code: 403/.test(gate) && !/st\.play/.test(gate));
 yes('it re-asks Discord rather than trusting the ticket on its own, inside Play\'s deadline',
@@ -136,7 +138,8 @@ yes('Submit posts to /api/gallery/submit with ticket',
 yes('Submit uses Discord.PostBytes (body is the file)',
     /Discord\.PostBytes\(url, data, ContentTypeFor\(ext\), 60000, out reply\)/.test(submit));
 yes('Submit allowlist matches the site images and recordings',
-    /AllowExt = new string\[\] \{ \"\.png\", \"\.jpg\", \"\.jpeg\", \"\.webp\", \"\.gif\", \"\.mp4\", \"\.webm\" \}/.test(GALLERY));
+    /GalleryUpload\.FileProblem\(path\)/.test(submit) &&
+    /extensions = \{ \"\.png\", \"\.jpg\", \"\.jpeg\", \"\.webp\", \"\.gif\", \"\.mp4\", \"\.webm\" \}/.test(UPLOAD));
 
 yes('Gallery.Approve hits /api/gallery/approve',
     /Staff\("POST", "\/api\/gallery\/approve"/.test(GALLERY));

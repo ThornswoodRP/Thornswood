@@ -55,11 +55,18 @@ namespace Thornswood
         // merely being switched on.
         static bool serverServing;
 
-        static void RecordPing(long ms, bool serving)
+        // The server test whole, for what Diagnostics says about a name this
+        // PC could not look up or an address that did not answer (#8908).
+        static Reach.Result lastReach;
+        static int lastReachPort;
+
+        static void RecordPing(long ms, bool serving, Reach.Result reach, int port)
         {
             lastPing = ms;
             serverUp = ms >= 0;
             serverServing = serving;
+            lastReach = reach;
+            lastReachPort = port;
         }
 
         // ------------------------------------------------------- diagnostics
@@ -118,7 +125,7 @@ namespace Thornswood
 
             string ping = lastPing >= 0 ? lastPing + " ms" : "not measured";
 
-            foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, voiceUp, VoiceKey()))
+            foreach (Reading r in Diag.Readings(cfg, serverUp, serverServing, ping, lastReach, lastReachPort, voiceUp, VoiceKey()))
                 diagReadings.Children.Add(ReadingRow(r));
         }
 
@@ -172,7 +179,10 @@ namespace Thornswood
 
             var sp = new StackPanel();
             var t = new TextBlock();
-            t.Text = r.Title; t.FontSize = 13.5; t.FontWeight = FontWeight.SemiBold;
+            // The result in words as well as the dot's colour, so it reads
+            // without colour and a screen reader says it (#5663).
+            string result = r.Level == 0 ? "Passed" : r.Level == 1 ? "Warning" : "Problem";
+            t.Text = result + ": " + r.Title; t.FontSize = 13.5; t.FontWeight = FontWeight.SemiBold;
             t.Foreground = Res("Ink"); t.TextWrapping = TextWrapping.Wrap;
             sp.Children.Add(t);
 
