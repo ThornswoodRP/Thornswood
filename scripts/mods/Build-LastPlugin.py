@@ -410,12 +410,31 @@ DAYNAS_BASE = ('skyrim.esm', 0x04CEDF)
 IVORY_CLAW = ('skyrim.esm', 0x0AB7BB)
 IVORY_CLAW_SOURCE_BASE = 0xFF1
 IVORY_CLAW_SOURCE_REF = 0xFF2
-WINDHELM_THRONE = ('skyrim.esm', 0x10F636)
-WINDHELM_THRONE_REF = ('skyrim.esm', 0x094124)
+# Every throne a person can sit on (#7468, #8981). Each record carries
+# FurnitureForce3rdPerson, which holds the camera still while somebody sits;
+# this plugin copies each without that keyword and with nothing else changed.
+# #8078 did it for Windhelm's alone, so the Dawnstar throne a tester sat on
+# on 13 Dec 2026 still held the view. Read out of the masters that day: every
+# FURN whose EDID names a throne and carries the keyword, but the frost giant
+# Karstaag's DLC2dunKarstaagThroneMarker (Dragonborn.esm 039e40), which is
+# his seat in Castle Karstaag, has a marker model and nobody else sits in.
+THRONES = [
+    (('skyrim.esm', 0x10F636), 'WindhelmThrone'),
+    (('skyrim.esm', 0x07FBC2), 'SolitudeThrone'),
+    (('skyrim.esm', 0x0B244B), 'WRThrone01'),
+    (('skyrim.esm', 0x1075FE), 'MarkarthKeepThrone'),
+    (('skyrim.esm', 0x107355), 'ThroneRiften01'),
+    (('skyrim.esm', 0x107354), 'ThroneDawnstar01'),
+    (('skyrim.esm', 0x107353), 'ThroneWinterhold01'),
+    (('skyrim.esm', 0x107352), 'ThroneFalkreath01'),
+    (('skyrim.esm', 0x107351), 'ThroneHjaalmarch01'),
+    (('skyrim.esm', 0x0985C2), 'ShipKatariahThrone01'),
+    (('skyrim.esm', 0x05E511), 'SOVThrone01'),
+    (('dawnguard.esm', 0x019A7D), 'DLC1HarkonThroneFurniture'),
+]
 YSGRAMOR_TOMB = ('skyrim.esm', 0x015254)
 YSGRAMOR_ENTRANCE_GATE = ('skyrim.esm', 0x0AB10B)
 YSGRAMOR_ENTRANCE_BASE = ('skyrim.esm', 0x024207)
-PALACE_OF_THE_KINGS = ('skyrim.esm', 0x01677C)
 FURNITURE_FORCE_3RD_PERSON = ('skyrim.esm', 0x0A56D8)
 HALL_DOOR_SCALE = 0.53
 PLAYABLE_RIEKLING_RACES = (('playable rieklings.esp', 0x19F47), ('playable rieklings.esp', 0xA6746))
@@ -2096,40 +2115,48 @@ def hall_door_ref(row, base):
                             (b'DATA', struct.pack('<6f', *row['pos'], 0, 0, math.radians(row['yaw'])))])
 
 
-def windhelm_throne_source(plugins, win):
-    """The base override is local to the Palace only while this is its sole placement."""
-    entry = win.get((b'FURN', WINDHELM_THRONE))
-    if entry is None or entry.flags & DELETED or plugins[entry.pi].name.lower() != 'skyrim.esm':
-        raise SystemExit('STOP. Skyrim no longer supplies the winning Windhelm throne. Nothing was written.')
-    refs = []
-    for (tag, gid), ref in win.items():
-        if tag != b'REFR' or ref.flags & DELETED:
-            continue
-        src = plugins[ref.pi]
-        base = next((body for field, body in subrecords(src.data(ref)) if field == b'NAME'), None)
-        if base is not None and len(base) == 4 and src.gid(struct.unpack('<I', base)[0]) == WINDHELM_THRONE:
-            refs.append((gid, src.gid(ref.ctx[1])))
-    if refs != [(WINDHELM_THRONE_REF, PALACE_OF_THE_KINGS)]:
-        raise SystemExit('STOP. WindhelmThrone must be used only by the Palace of the Kings seat. Nothing was written.')
-    return entry
+def throne_sources(plugins, win):
+    """The winning record of each of THRONES that still carries the camera
+    keyword: [(entry, edid)]. One no plugin carries any more is a STOP, and
+    one whose winner has already dropped the keyword needs nothing here."""
+    out = []
+    for key, edid in THRONES:
+        entry = win.get((b'FURN', key))
+        if entry is None or entry.flags & DELETED:
+            raise SystemExit('STOP. The throne %s is no longer in the load order. Nothing was written.' % edid)
+        src = plugins[entry.pi]
+        fields = dict(subrecords(src.data(entry)))
+        if fields.get(b'EDID') != edid.encode('ascii') + b'\0':
+            raise SystemExit('STOP. %x:%s is not the throne %s. Nothing was written.' % (key[1], key[0], edid))
+        keywords = fields.get(b'KWDA', b'')
+        if any(src.gid(fid) == FURNITURE_FORCE_3RD_PERSON
+               for fid in struct.unpack('<%dI' % (len(keywords) // 4), keywords)):
+            out.append((entry, edid))
+    return out
 
 
-def windhelm_throne_override(plugins, entry, rn, strings):
+def throne_override(plugins, entry, edid, rn, strings):
+    """The throne's winning record with FurnitureForce3rdPerson taken out of
+    its keywords, every other field as it was. A throne left with no keyword
+    (Solitude's had only that one) carries no keyword fields, as Bethesda
+    writes a record with none."""
     src = plugins[entry.pi]
     pairs = subrecords(src.data(entry))
     fields = dict(pairs)
     count = fields.get(b'KSIZ', b'')
     keywords = fields.get(b'KWDA', b'')
-    if (fields.get(b'EDID') != b'WindhelmThrone\0' or len(count) != 4 or
-            len(keywords) != 4 * struct.unpack('<I', count)[0]):
-        raise SystemExit('STOP. The Windhelm throne has unexpected keyword fields. Nothing was written.')
+    if len(count) != 4 or len(keywords) != 4 * struct.unpack('<I', count)[0]:
+        raise SystemExit('STOP. The throne %s has unexpected keyword fields. Nothing was written.' % edid)
     ids = struct.unpack('<%dI' % (len(keywords) // 4), keywords)
     kept = [fid for fid in ids if src.gid(fid) != FURNITURE_FORCE_3RD_PERSON]
-    if not kept or len(ids) - len(kept) != 1:
-        raise SystemExit('STOP. The Windhelm throne must have one furniture camera keyword. Nothing was written.')
-    changed = {b'KSIZ': struct.pack('<I', len(kept)), b'KWDA': struct.pack('<%dI' % len(kept), *kept)}
-    edited = [(tag, changed.get(tag, body)) for tag, body in pairs]
-    what = 'WindhelmThrone 10f636:Skyrim.esm'
+    if len(ids) - len(kept) != 1:
+        raise SystemExit('STOP. The throne %s must have one furniture camera keyword. Nothing was written.' % edid)
+    if kept:
+        changed = {b'KSIZ': struct.pack('<I', len(kept)), b'KWDA': struct.pack('<%dI' % len(kept), *kept)}
+        edited = [(tag, changed.get(tag, body)) for tag, body in pairs]
+    else:
+        edited = [(tag, body) for tag, body in pairs if tag not in (b'KSIZ', b'KWDA')]
+    what = '%s %x:%s' % (edid, entry.fid & 0xFFFFFF, src.name)
     return (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
             pack_subrecords(copy_record(src, entry, rn, strings, what, edited)), entry)
 
@@ -2353,7 +2380,7 @@ def build(data_dir, tables_dir=None):
     hall_model = win.get((b'DOOR', HALL_DOOR_MODEL))
     if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
-    throne = windhelm_throne_source(plugins, win)
+    thrones = throne_sources(plugins, win)
     ysgramor_gate = ysgramor_entrance_source(plugins, win)
     harmugstahl_box = harmugstahl_collision_source(plugins, win)
 
@@ -2962,7 +2989,7 @@ def build(data_dir, tables_dir=None):
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
                'alch': [], 'race': [], 'hdpt': [], 'acti': [],
                'spel': [riekling_ability_override(plugins, race_records, rn, strings)],
-               'furn': [windhelm_throne_override(plugins, throne, rn, strings)],
+               'furn': [throne_override(plugins, entry, edid, rn, strings) for entry, edid in thrones],
                'mesg': elysium_menus(plugins, win, rn, strings)}
         if body_bases:
             placements, satchel = quest_satchels(plugins, win, rn, blocked)
@@ -4115,13 +4142,12 @@ def verify(data_dir, plugin_bytes, manifest):
         entry = win.get((b'MESG', last.gid(fid)))
         if not entry or entry.pi != last.index or entry.flags != flags or last.data(entry) != body:
             fails.append(f'the Elysium Estate menu {desc_of(last.gid(fid), canon)} has wrong button conditions')
-    throne = windhelm_throne_source(source_plugins, source_win)
-    fid, flags, data, _ = windhelm_throne_override(
-        source_plugins, throne, rn, lambda src, kind: string_table(data_dir, src.name, kind))
-    furniture = [entry for entry in last.walk({b'FURN'}) if entry.fid == fid]
-    if (len(furniture) != 1 or furniture[0].flags != flags or
-            last.data(furniture[0]) != data or win[(b'REFR', WINDHELM_THRONE_REF)].pi == last.index):
-        fails.append('the Windhelm throne must keep its placement and differ only in its furniture camera keyword')
+    for entry, edid in throne_sources(source_plugins, source_win):
+        fid, flags, data, _ = throne_override(
+            source_plugins, entry, edid, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+        furniture = [made for made in last.walk({b'FURN'}) if made.fid == fid]
+        if len(furniture) != 1 or furniture[0].flags != flags or last.data(furniture[0]) != data:
+            fails.append('the throne %s must differ only in its furniture camera keyword' % edid)
     source_gate = ysgramor_entrance_source(source_plugins, source_win)
     gate = win.get((b'REFR', YSGRAMOR_ENTRANCE_GATE))
     gate_flags = (source_gate.flags & ~COMPRESSED) | DISABLED
