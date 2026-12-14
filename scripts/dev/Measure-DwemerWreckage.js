@@ -26,8 +26,16 @@
      the ingot.
   2. The Dwemer kit is every winning STAT whose model is under
      dungeons\dwemer\. A cell is a Dwemer ruin when it is an interior with
-     at least KIT_MIN kit pieces, KIT_SHARE of its statics or more, and a
-     chain of doors leads to it from a world's open ground.
+     at least KIT_MIN kit pieces, KIT_SHARE of its statics or more, a chain
+     of doors leads to it from a world's open ground, and its location
+     (XLCN), or a location that location stands in (PNAM), carries the
+     keyword RUIN_SET, LocSetDwarvenRuin. Markarth is built of the same kit:
+     measured 14 Dec 2026 over the main server's plugins, Understone Keep and
+     the wizard's quarters under it had 1,294 to 1,414 kit pieces and 6 to 50
+     pieces of scrap lying, and 10 wreckage went there, in a palace and its
+     rooms, which are not ruins. Their locations are a castle's and a
+     dwelling's; every Dwemer ruin read (Alftand, Irkngthand, Mzinchaleft,
+     Mzulft, Nchuand-Zel, Raldbthar, Bthalft) carries LocSetDwarvenRuin.
   3. Each placed reference of a scrap item in such a cell (the winning copy,
      not deleted, not starting disabled) is a place. A place is kept
      THING_GAP from every door, container, furniture, activator and seam of
@@ -37,7 +45,9 @@
   WHAT THE TABLE HOLDS
 
   One row per wreckage seam: its own object id in Thornswood-Last.esp
-  (light: 0xE00 to 0xFFF; the new seams have 0x800 to 0xDFF), its cell, the
+  (light: 0xE00 to 0xEFF; the new seams have 0x800 to 0xDFF, and 0xF00 to
+  0xFFF hold the plugin's fixed records, Harmugstahl's candle light 0xFF0,
+  the Ivory Claw's source 0xFF1 and 0xFF2, Tedril's satchel 0xFF3), its cell, the
   scrap reference whose place it takes (from, fromBase, fromAt, where it
   lay when measured), and its own place and heading: the scrap's place, and
   its turn about the vertical alone, so the wreckage stands on the floor. A
@@ -81,7 +91,8 @@ const WRECK_GAP = 800;
 const THING_GAP = 150;
 const INGOT = 'db8a2:skyrim.esm';
 const FIRST_ID = 0xE00;
-const LAST_ID = 0xFFF;
+const LAST_ID = 0xEFF;
+const RUIN_SET = 'locsetdwarvenruin';
 const ROOT = path.resolve(__dirname, '..', '..');
 const TABLE = path.join(ROOT, 'game', 'data', 'dwemer-wreckage.json');
 const THINGS = ['DOOR', 'CONT', 'FURN', 'ACTI', 'MSTT', 'FLOR', 'TACT'];
@@ -120,13 +131,27 @@ function measure(plugins, input) {
   // a place keeps clear of, and the veins.
   const bases = {};
   const recipes = {};
-  const TOPS = ['STAT', 'COBJ', 'MISC', 'MSTT'].concat(THINGS);
+  const TOPS = ['STAT', 'COBJ', 'MISC', 'MSTT', 'LCTN', 'KYWD'].concat(THINGS);
+  const locations = {}, keywords = {};
   for (const pl of plugins) {
     walk(pl, pl.start, pl.buf.length, {}, {
       group: (c, g) => g === 0 ? TOPS.includes(c.top) : true,
       record: (t, off) => {
         if (!TOPS.includes(t)) { return; }
         const k = low(gid(pl, pl.buf.readUInt32LE(off + 12)));
+        if (t === 'KYWD') {
+          for (const [s, d] of subs(body(pl.buf, off))) { if (s === 'EDID') { keywords[k] = low(zstr(d)); } }
+          return;
+        }
+        if (t === 'LCTN') {
+          const l = { kw: [], parent: null };
+          for (const [s, d] of subs(body(pl.buf, off))) {
+            if (s === 'KWDA') { for (let i = 0; i + 4 <= d.length; i += 4) { l.kw.push(low(gid(pl, d.readUInt32LE(i)))); } }
+            else if (s === 'PNAM' && d.length >= 4) { l.parent = low(gid(pl, d.readUInt32LE(0))); }
+          }
+          locations[k] = l;
+          return;
+        }
         if (t === 'COBJ') {
           const r = { out: null, ins: [] };
           for (const [s, d] of subs(body(pl.buf, off))) {
@@ -166,7 +191,11 @@ function measure(plugins, input) {
           const cell = cells[k] || (cells[k] = { edid: '', world: null, winner: null, desc: gid(pl, pl.buf.readUInt32LE(off + 12)) });
           cell.world = c.world || null;
           cell.winner = pl.name;
-          for (const [s, d] of subs(body(pl.buf, off))) { if (s === 'EDID') { cell.edid = zstr(d); } }
+          cell.location = null;
+          for (const [s, d] of subs(body(pl.buf, off))) {
+            if (s === 'EDID') { cell.edid = zstr(d); }
+            else if (s === 'XLCN' && d.length >= 4) { cell.location = low(gid(pl, d.readUInt32LE(0))); }
+          }
           return;
         }
         if (t !== 'REFR' || !c.cell) { return; }
@@ -206,10 +235,23 @@ function measure(plugins, input) {
     else if (THINGS.includes(b.type) || b.vein) { c.things.push(r); }
   }
   const blocked = new Set((input.notCopiedFrom || []).map(n => n.toLowerCase()));
+  // A location is a Dwemer ruin's when it, or one it stands in, carries
+  // RUIN_SET. A loop of parents ends where it starts again.
+  const ruinPlace = (loc) => {
+    const seen = new Set();
+    for (let l = loc; l && locations[l] && !seen.has(l); l = locations[l].parent) {
+      seen.add(l);
+      if (locations[l].kw.some(kw => keywords[kw] === RUIN_SET)) { return true; }
+    }
+    return false;
+  };
+  let notRuin = 0;
   const ruins = Object.keys(byCell).filter(k => {
     const c = byCell[k];
-    return c.kit >= KIT_MIN && c.kit >= KIT_SHARE * c.stats && reach.has(k) && cells[k] &&
+    const kit = c.kit >= KIT_MIN && c.kit >= KIT_SHARE * c.stats && reach.has(k) && cells[k] &&
       !blocked.has(String(cells[k].winner).toLowerCase());
+    if (kit && !ruinPlace(cells[k].location)) { notRuin++; return false; }
+    return kit;
   }).sort();
 
   // 3. The places.
@@ -263,13 +305,14 @@ function measure(plugins, input) {
   const table = {
     issue: 8415,
     builtBy: 'scripts/dev/Measure-DwemerWreckage.js',
-    rules: { kitMin: KIT_MIN, kitShare: KIT_SHARE, perCell: PER_CELL, wreckGap: WRECK_GAP, thingGap: THING_GAP },
+    rules: { kitMin: KIT_MIN, kitShare: KIT_SHARE, ruinSet: 'LocSetDwarvenRuin', perCell: PER_CELL, wreckGap: WRECK_GAP,
+             thingGap: THING_GAP, ids: [FIRST_ID, LAST_ID] },
     scrap: [...scrap].sort().map(s => ({ item: s, editorId: bases[s].edid, model: bases[s].modl })),
     wreckage: rows.map(r => ({ id: r.id, cell: r.cell, from: r.from, fromBase: r.fromBase, fromAt: r.fromAt,
                                pos: r.pos, rot: r.rot })),
     retired,
   };
-  return { table, perCell, stats: { ruins: ruins.length, scrap: scrap.size, kept } };
+  return { table, perCell, stats: { ruins: ruins.length, notRuin, scrap: scrap.size, kept } };
 }
 
 function main() {
@@ -284,6 +327,7 @@ function main() {
   const m = measure(plugins, input);
   console.log('the scrap a smelter makes a Dwarven Metal Ingot of: ' + m.table.scrap.map(s => s.editorId + ' ' + s.item + ' ' + s.model).join('; '));
   console.log('Dwemer ruins a person can walk into: ' + m.stats.ruins);
+  console.log('built of the Dwemer kit, but not a Dwemer ruin\'s location, so left out: ' + m.stats.notRuin);
   console.log('wreckage: ' + m.table.wreckage.length + ' in ' + new Set(m.table.wreckage.map(r => r.cell)).size + ' cells; ids kept from the table: ' + m.stats.kept);
   console.log('edid | cell | kit pieces | scrap lying | clear of things | placed');
   for (const r of m.perCell) { console.log([r.edid, r.cell, r.kit, r.scrap, r.clear, r.placed].join(' | ')); }
