@@ -172,7 +172,7 @@ class StationGuardTests(unittest.TestCase):
         nodes=[]
         for node in main.body:
             if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id in
-                    ('door_fields','door_edits','passage','floor_off','ore_swaps') for t in node.targets): nodes.append(node)
+                    ('door_fields','door_edits','passage','floor_off','displays_off','ore_swaps') for t in node.targets): nodes.append(node)
             elif (isinstance(node,ast.Expr) and isinstance(node.value,ast.Call) and
                   isinstance(node.value.func,ast.Attribute) and isinstance(node.value.func.value,ast.Name) and
                   node.value.func.value.id=='door_edits'): nodes.append(node)
@@ -221,6 +221,13 @@ class StationGuardTests(unittest.TestCase):
         self.assertEqual(run(box,with_live+[(0xd45e7,0)]),0)
         self.assertNotEqual(run(box,with_live),0)
         self.assertNotEqual(run(satchels,with_live+[(0xd45e7,0)]),0)
+        # The Elysium Estate's display controls are switched off by name (#8804).
+        shown=dict(satchels,elysiumEstate={'displaysOff':['e01:Skyrim.esm','e02:Skyrim.esm']})
+        self.assertEqual(run(shown,with_live+[(0xe01,0x800),(0xe02,0x800)]),0)
+        self.assertNotEqual(run(shown,with_live+[(0xe01,0x800)]),0)
+        self.assertNotEqual(run(shown,with_live+[(0xe01,0x800),(0xe02,0)]),0)
+        self.assertNotEqual(run(shown,with_live+[(0xe01,0x800),(0xe02,0x800),(0xe03,0x800)]),0)
+        self.assertNotEqual(run(satchels,with_live+[(0xe01,0x800),(0xe02,0x800)]),0)
         self.assertNotEqual(run(satchels,with_live+[(0x301,0)]),0)
         self.assertNotEqual(run(satchels,with_live[:-1]),0)
         self.assertNotEqual(run(satchels,with_live[:-1]+[(0x02000810,0)]),0)
