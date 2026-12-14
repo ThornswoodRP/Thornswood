@@ -117,6 +117,8 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodStaffTools` | staff-tools.ts | no form id | order |
 | `thornswoodStaffVisible` | staff-tools.ts | no form id | order |
 | `thornswoodTakenBack` | take-back.ts | no form id | state |
+| `thornswoodMapMarkers` | map-markers.ts | descriptors (the map markers found), since #9059 | state |
+| `thornswoodMapMarkersShow` | map-markers.ts | descriptors (the map markers to put back on the map), since #9059 | order |
 | `thornswoodEnchantSlots` | the-benches.ts | no form id | order |
 | `thornswoodRecipesHidden` | the-benches.ts | plugin and local id pairs, descriptors | order |
 | `thornswoodRecipeCounts` | the-benches.ts | descriptors | order |

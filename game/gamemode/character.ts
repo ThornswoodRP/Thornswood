@@ -2589,6 +2589,11 @@
     if (alchemy && alchemy.arrival) {
       try { alchemy.arrival(actorId); } catch (e) { clog('alchemy at arrival threw for', actorId.toString(16) + ':', e); }
     }
+    // And the map is shown the markers the character found (#9059).
+    var markers = g.__thornswoodMapMarkers;
+    if (markers && markers.arrival) {
+      try { markers.arrival(actorId); } catch (e) { clog('map markers at arrival threw for', actorId.toString(16) + ':', e); }
+    }
     /*
       The trade window as the server holds it (#5464). A trade lives in memory
       and the window's view is a property the server keeps across a restart,

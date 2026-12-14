@@ -179,8 +179,8 @@
 
     What never waits: /help, and /tp with nothing after it, which need no
     character; a word this server does not answer, which gets its answer now;
-    and the client's reports of a moment, /place, /burn and /chopped, because
-    a minute later they describe a moment that has passed.
+    and the client's reports of a moment, /place, /burn, /chopped and
+    /mapfound, because a minute later they describe a moment that has passed.
   */
   // On globalThis, so a hot reload keeps what was waiting. It is plain data,
   // the line and when it began to wait, so the reloaded handle() runs it.
@@ -190,7 +190,7 @@
   var HOLD_MAX = 20;
   var HOLD_ALL = 200;
   // The client's reports of a moment, never kept for later (see runsNow).
-  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked'];
+  var MOMENTS = ['/place', '/burn', '/chopped', '/racemenu', '/racedown', '/tspicked', '/mapfound'];
   // Lines from a chat connection that did not prove who it is, logged at most
   // this often per profile (#410).
   var unprovenSaid = {};
@@ -211,6 +211,8 @@
         word === '/restart' || word === '/shutdown') { return true; }
     if ((word === '/tp' || word === '/goto') && !parts.slice(1).join(' ').trim()) { return true; }
     if (word === '/place' || word === '/burn' || word === '/chopped') { return true; }
+    // A map marker found is judged by where the character stands now.
+    if (word === '/mapfound') { return true; }
     // "The race menu is up" is a moment too, and one replayed a minute late
     // would hold the give up for somebody who has already left it.
     if (word === '/racemenu' || word === '/racedown') { return true; }
@@ -1950,6 +1952,20 @@
       if (!needsSaid || !needsSaid.textView) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!needCharacter()) { return true; }
       toProfile(profileId, needsSaid.textView(actorId));
+      return true;
+    }
+
+    /*
+      The game found a map marker (#9059). Not something anybody types, and
+      kept out of PLAYER_WORDS: the map markers block keeps it only when the
+      character stands by that marker now. It answers nothing, because the
+      game has already shown the marker.
+    */
+    if (word === '/mapfound') {
+      var mm = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodMapMarkers;
+      if (mm && mm.found && actorId) {
+        try { mm.found(actorId, String(parts[1] || '')); } catch (e) { log('/mapfound could not be judged:', e); }
+      }
       return true;
     }
 
