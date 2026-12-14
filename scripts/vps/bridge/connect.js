@@ -116,11 +116,11 @@ if (!process.argv.includes(CARRIER)) {
   process.on('SIGHUP', () => pass('SIGHUP'));
   process.on('SIGTERM', () => pass('SIGTERM'));
   carrier.on('error', (e) => { process.stderr.write('box bridge: could not start ' + __filename + ' again to carry the session: ' + e.message + '\n'); process.exitCode = 1; });
-  carrier.on('exit', (code) => {
-    process.exitCode = code === null ? 1 : code;
-    process.removeAllListeners('SIGHUP');
-    process.removeAllListeners('SIGTERM');
-  });
+  // Its listeners stay once the second has ended: ssh's SIGHUP can come
+  // after that (#9150), and a signal with no listener would end this by the
+  // signal instead of with the second's code. Passing it on to a process
+  // that has ended does nothing, and a listener keeps nothing running.
+  carrier.on('exit', (code) => { process.exitCode = code === null ? 1 : code; });
   return;
 }
 
@@ -136,7 +136,11 @@ const { OP, accept, encode, Reader, Carry } = require('./ws.js');
 // Everything that could keep node running: the sockets this opened and its
 // timers. done lets go of all of it and of standard input and sets the code,
 // and node then ends by itself, with no call to its exit function, which can
-// hang on Node 24 (#6036). Whatever comes in after that is not acted on.
+// hang on Node 24 (#6036). Whatever comes in after that is not acted on: a
+// SIGHUP or SIGTERM that comes after it (ssh's, passed on late, #9150) is
+// taken and does nothing, where with no listener it would end this by the
+// signal and the session that ended cleanly would say 1. A signal listener
+// keeps nothing running.
 const socks = new Set();
 const timers = new Set();
 let over = false;
@@ -149,7 +153,10 @@ function done(code) {
   process.stdin.destroy();
   process.removeAllListeners('SIGHUP');
   process.removeAllListeners('SIGTERM');
+  process.on('SIGHUP', ignored);
+  process.on('SIGTERM', ignored);
 }
+function ignored() {}
 function die(why) {
   if (over) return;
   process.stderr.write('box bridge: ' + why + '\n');
