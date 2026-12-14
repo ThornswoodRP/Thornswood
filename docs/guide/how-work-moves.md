@@ -267,6 +267,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the armour material reader
   - Check the cell flag reader
   - Check the model node reader
+  - Check the script call reader
   - Run the voice service's /health harness
   - Check NPC population policy
   - Check our plugins are clean
