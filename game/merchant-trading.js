@@ -704,7 +704,7 @@ function createMerchantTrading(deps) {
       sessions.delete(profileId);
       return fail(text, closedView(actorId,profileId,originalSession));
     }
-    if (verb === 'quest' && !commissions.has(String(parts[3]))) {
+    if (verb === 'quest' && !commissions.has(String(parts[3]),actorId,merchantId)) {
       quests = typeof deps.quests==='function' && deps.quests();
       if (!quests || typeof quests.capture!=='function') return fail('Quest work is unavailable.');
       heldQuest = quests.capture(actorId);
@@ -723,7 +723,7 @@ function createMerchantTrading(deps) {
     }
     if (verb === 'quest') {
       if (parts.length<4 || parts.length>5) return fail('Choose the work in the trader panel.');
-      var isCommission=commissions.has(String(parts[3]));
+      var isCommission=commissions.has(String(parts[3]),actorId,merchantId);
       var result=isCommission?commissions.act(actorId,merchantId,String(parts[2]),String(parts[3]),parts[4],{
         current:function(){return ownsSession(actorId,profileId,originalSession);},
         alive:function(){return sessionCurrent(actorId,profileId,originalSession);}}):

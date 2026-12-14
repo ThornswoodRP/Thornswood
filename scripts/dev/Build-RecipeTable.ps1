@@ -451,9 +451,22 @@ $LANGUAGE = 'english'
 # So the Mage is here, with an empty half list, and recipes.json says in as
 # many words that it has no halves and makes nothing by recipe. What a mage
 # knows is spells, and Build-SpellTable.ps1 is what writes those.
+#
+# THE MAGE'S HALVES ARE ITS FIVE SCHOOLS, SINCE #4672. Patrick, 26 October, A
+# on #4672: a Mage writes the spell tomes of their own school at the writing
+# desk, up to their rank in that school. A mage's rank is kept per school
+# (ranks.destruction and the rest, progression.ts), and a row's half is the
+# key the craft gate reads the rank under, so the tome rows' half is the
+# spell's school and the schools stand where another profession's halves do.
+# What a school's rows are, and the rank of each, is named in
+# records\recipe-owners.json (RECIPE_OWNER and RECIPE_RANK): the writing desk
+# makes tomes and nothing else, and a tome's rank is its spell's in the
+# College's book, not a reading of its inputs. A mage has no sister school:
+# the craft gate asks the profession, the school and the rank of a Mage row
+# itself (craftAnswer, the-benches.ts).
 $PROFESSIONS = [ordered]@{
     'Warrior'    = @('Bulwark', 'Berserker')
-    'Mage'       = @()
+    'Mage'       = @('Destruction', 'Restoration', 'Alteration', 'Conjuration', 'Illusion')
     'Alchemist'  = @('Blightbrewer', 'Physicker')
     'Cook'       = @('Hearthcook', 'Confectioner')
     'Smith'      = @('Platewright', 'Edgewright')
@@ -476,7 +489,7 @@ $PROFESSIONS = [ordered]@{
 # profession. It does NOT mean hide it: the panel on K offers all eight.
 $PROFESSION_CRAFTS = [ordered]@{
     'Warrior'    = @{ Crafts = $false; Why = 'warriors do not craft. classes.md gives Bulwark and Berserker combat maneuvers rather than recipes, so there is nothing in the records to find and nothing for a crafting gate to refuse. The profession is offered like any other.' }
-    'Mage'       = @{ Crafts = $false; Why = 'a mage has no halves. classes.md gives the Mage two schools and two starting spells, and none of it is a crafting recipe. What a mage knows is written by scripts\dev\Build-SpellTable.ps1.' }
+    'Mage'       = @{ Crafts = $true;  Why = '' }
     'Alchemist'  = @{ Crafts = $true;  Why = '' }
     'Cook'       = @{ Crafts = $true;  Why = '' }
     'Smith'      = @{ Crafts = $true;  Why = '' }
@@ -2043,6 +2056,10 @@ $BENCH_OWNER = [ordered]@{
     'ThornswoodCraftingCharcoalKiln' = @{ Owner = 'Woodworker'; Half = 'Charburner'; Why = 'the charcoal kiln Thornswood-Content.esp already ships. classes.md gives the Charburner firewood through to coke in as many words, and this bench is that chain.' }
     'ThornswoodCraftingWoodworking' = @{ Owner = 'Woodworker'; Half = 'Woodwright'; Why = 'the woodworking bench Thornswood-Content.esp ships for #516. Bows, arrows, instruments and poles are made here; classes.md gives them to the Woodwright.' }
     'MCE_CraftingLoom'        = @{ Owner = 'Tailor';     Why = 'a loom, from MoreCraftableEquipment' }
+    # The writing desk Thornswood-Content.esp ships for #4672. It makes the spell
+    # tomes and nothing else, and every tome row is named in RECIPE_OWNER with
+    # its spell's school, so the bench settles only the profession.
+    'ThornswoodCraftingWritingDesk' = @{ Owner = 'Mage'; Why = 'the writing desk Thornswood-Content.esp ships for #4672. Patrick, 26 October: a Mage writes tomes of their own school at a writing desk; each tome row is named in RECIPE_OWNER with its spell''s school.' }
     'DLC2StaffEnchanter'      = @{ Owner = 'Enchanter';  Half = 'Bladebinder'; Why = 'the Dragonborn staff enchanter. Every one of its recipes outputs a staff, and a staff is a weapon, so it is the Bladebinder''s by the same rule that gives him swords.' }
     'CraftingSmelter'         = @{ Owner = '';           Why = 'a smelter makes ingots, which are stock rather than a finished good. Both halves of the Smith need them, and a Miner who could not smelt his own ore would have nothing to sell. Left open to everybody on purpose.' }
 }
@@ -2099,6 +2116,7 @@ $TRADE_BENCHES = [ordered]@{
     'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'DLC1LD_CraftingForgeAetherium') }
     'Cook'       = @{ Home = 'CraftingCookpot'; Benches = @('CraftingCookpot', 'BYOHCraftingOven', 'isGrainMill') }
     'Alchemist'  = @{ Home = 'ThornswoodCraftingAlchemy'; Benches = @('ThornswoodCraftingAlchemy') }
+    'Mage'       = @{ Home = 'ThornswoodCraftingWritingDesk'; Benches = @('ThornswoodCraftingWritingDesk') }
 }
 
 # The plugin Build-LastPlugin.py writes, from this table among others. This

@@ -1455,8 +1455,14 @@ function ServerProcesses([string]$dir) {
         if (($p.Name -eq 'node.exe' -or $p.Name -eq 'cmd.exe') -and
             $p.CommandLine.IndexOf($mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $ids += [int]$p.ProcessId }
     }
+    # A node that started after the one its parent id names: Windows keeps a
+    # parent id after that parent exits and gives the id to new processes
+    # (#8384).
+    $started = @{}
+    foreach ($p in $all) { $started[[int]$p.ProcessId] = $p.CreationDate }
     foreach ($p in $all) {
-        if ($p.Name -eq 'node.exe' -and $ids -contains [int]$p.ParentProcessId) { $ids += [int]$p.ProcessId }
+        $up = [int]$p.ParentProcessId
+        if ($p.Name -eq 'node.exe' -and $ids -contains $up -and $p.CreationDate -ge $started[$up]) { $ids += [int]$p.ProcessId }
     }
     @($all | Where-Object { $ids -contains [int]$_.ProcessId })
 }

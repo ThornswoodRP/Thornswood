@@ -1,6 +1,8 @@
 # Mage
 
-No halves and no recipes. You pick two schools, then two starting
+No halves. Your schools stand where another profession's halves do,
+and your only recipes are the spell tomes of your own schools, written
+at a writing desk. You pick two schools, then two starting
 spells. The spells do not have to be one from each school. Both from
 one school is a deep start. One from each is a wide start. You can
 also spend neither point yet. The two points stay until you do.
@@ -44,11 +46,34 @@ mage's points: each spell takes a place and a point from a semester at
 the College. They stay at novice, and they learn from the tome. That
 cap is on the magic page.
 
+## Writing tomes
+
+A mage writes the tome of a spell of their own schools at a writing
+desk, up to their rank in that school. Nobody else writes one, not
+even somebody a master taught. Each tome takes a Roll of Paper, an
+Inkwell and a soul gem, the gem a size up with the spell's rank:
+
+| The spell's rank | Soul gem |
+| --- | --- |
+| Novice | Petty |
+| Advanced | Lesser |
+| Expert | Greater |
+| Master | Grand |
+
+The spell's school and rank are the College's book's. Turn Lesser
+Undead and the three runes are not in the book, so theirs are the
+spell's own: Restoration and Destruction, both Advanced. The tome of
+Detect Undead teaches Detect Dead, an Expert Alteration spell.
+Patrick decided on 26 October that a mage writes tomes of their own
+school at a writing desk (issue 4672).
+
 ## How the schools climb
 
-Casting is not counted. Two things are.
+Casting is not counted. Three things are.
 
 A spell learned is 5 work in its school.
+
+A tome written is one piece of work in its school.
 
 A rank gained anywhere else, including another school or a class, is
 10 work in every school you hold. That 10 does not feed again, so a
@@ -77,3 +102,7 @@ on a tome, and the 5 and 10 work are in the server. So is a semester
 at the College: E at a study desk in one of its halls hands a mage 2
 more points once in 24 hours. The magic page
 says what that semester is.
+
+The tome recipes and the rule of who writes them are in the server
+too. The writing desk is in the content plugin and is not yet placed
+in the world, and nothing makes paper or ink yet (issue 8423).
