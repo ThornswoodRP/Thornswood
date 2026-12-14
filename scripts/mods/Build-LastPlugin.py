@@ -267,9 +267,10 @@ WHY IT IS LIGHT (ESL FLAGGED)
 
   It takes no full load order slot: every full plugin keeps its index, and no
   world reset follows from adding it. Nearly everything in it overrides a
-  record; the only records of its own are the new seams (10c), in a light
-  plugin's own ids (0x800 to 0xFFF), which the table keeps from build to
-  build. The server's load order already carries light plugins (#1715).
+  record; its own records are the new seams (10c), a few fixed records and
+  the creation hall's doors, each kind in its own part of a light plugin's
+  own ids (OWN_IDS, #9131), which the tables keep from build to build.
+  The server's load order already carries light plugins (#1715).
 
 WHAT IT READS
 
@@ -391,6 +392,20 @@ DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
 CHARGEN = os.path.join(ROOT, 'game', 'data', 'chargen.json')
+# A light plugin's own object ids are 0x800 to 0xFFF. Each kind of this
+# plugin's own record has its own part of them, which no other kind's table
+# or measure can reach (#9131). A measure keeps the ids it hands out from one
+# run to the next, so these parts never move:
+#   0x800 to 0xDFF  the new seams (game/data/new-seams.json,
+#                   scripts/dev/Measure-NewSeams.js, #7477)
+#   0xE00 to 0xEFF  the Dwemer wreckage seams
+#                   (scripts/dev/Measure-DwemerWreckage.js, #8415)
+#   0xF00 to 0xFFF  fixed records: the ids named in this file and the
+#                   creation hall's doors (game/data/chargen.json hallDoors)
+# The seams' measure skipped only the ids its own table had used, and the
+# hall doors stood at 0xA50 to 0xA68 inside the seams' part, so the next
+# measure of 12 more seams gave a seam a door's id.
+OWN_IDS = {'new seams': (0x800, 0xDFF), 'Dwemer wreckage': (0xE00, 0xEFF), 'fixed': (0xF00, 0xFFF)}
 HALL = ('skyrim unbound.esp', 0x19BAD4)
 HALL_DOOR_MODEL = ('dawnguard.esm', 0x13B83)
 HARMUGSTAHL = ('skyrim.esm', 0x05F536)
@@ -1817,7 +1832,7 @@ def seam_target(row, choices, ranks, standing, hold, closed):
 # them as its own records, in a light plugin's own ids, so a seam keeps its
 # id (and the deposit the server keeps under it) from build to build.
 NEW_SEAMS = os.path.join(ROOT, 'game', 'data', 'new-seams.json')
-NEW_SEAM_IDS = (0x800, 0xFFF)
+NEW_SEAM_IDS = OWN_IDS['new seams']
 
 
 def shape_bases(ores, detail):
@@ -2970,8 +2985,10 @@ def build(data_dir, tables_dir=None):
             out['cont'] = [satchel]
         for row in hall_doors:
             base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
-            if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
-                raise SystemExit('STOP. Hall doors need their own ESL object IDs. Nothing was written.')
+            lo, hi = OWN_IDS['fixed']
+            if any(owner != PLUGIN.lower() or not lo <= obj <= hi for owner, obj in (base_key, ref_key_)):
+                raise SystemExit('STOP. The creation hall door of %s needs its base and its placement in this '
+                                 "plugin's fixed ids, 0x%X to 0x%X (#9131). Nothing was written." % (row['town'], lo, hi))
             base = rn.own(base_key[1])
             out['acti'].append((base, 0, hall_door_base(row, plugins[hall_model.pi], hall_model), hall_model))
             out['new'].append((rn.own(ref_key_[1]), 0, hall_door_ref(row, base), hall_cell, HALL))
@@ -3894,8 +3911,10 @@ def write_plugin(made, masters, plugins, rn):
         children[cg][9].append((fid, b'REFR', flags, data))
     own = [fid & 0xFFFFFF for fid, _, _, _, _ in made.get('new', [])]
     own += [fid & 0xFFFFFF for tag in ('acti', 'cont') for fid, _, _, _ in made.get(tag, [])]
-    if len(own) != len(set(own)):
-        raise SystemExit('STOP. The build reused one of its own ESL object IDs. Nothing was written.')
+    twice = sorted(obj for obj, n in collections.Counter(own).items() if n > 1)
+    if twice:
+        raise SystemExit('STOP. The build gave two of its own records the same id: %s (#9131). Nothing was written.'
+                         % ', '.join('0x%X' % obj for obj in twice))
 
     def cell_and_children(cg):
         cfid, cflags, cdata, ce = made['cell'][cg]
