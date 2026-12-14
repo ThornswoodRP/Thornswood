@@ -1233,8 +1233,29 @@
     not, and neither does turning their text off, so neither is read
     here. Staff silence arrives as the microphone being closed.
   */
+  /*
+    Speaking, for this person's own character (#9078). While the voice
+    server has them talking (the row the marks above are drawn from, on
+    every other screen) and their own key or lock is still down, their
+    character plays a talking idle. thornswood-emotes.js plays it on this
+    person's own character, so the engine carries it to everybody who can
+    see them, the way it carries a wave, and it is that plugin that leaves
+    it off while anything that matters more is playing. A staff silence
+    is not talking, and neither is a key held with no voice connected,
+    since then the server's row never says talk.
+  */
+  var speakingSaid = null;
+  function publishSpeaking() {
+    var me = lastWho[cfg.profileId];
+    var on = !!(talking && me && me.talk && !selfHushed());
+    if (on === speakingSaid) return;
+    speakingSaid = on;
+    try { window.skyrimPlatform.sendMessage('thornswood-talking', on ? '1' : '0'); } catch (e) { /* no game around the page (a browser test): nobody to tell */ }
+  }
+
   var markSig = '';
   function publishMarks() {
+    publishSpeaking();
     var me = lastWho[cfg.profileId];
     var list = [];
     if (me && me.pos) {
@@ -1394,6 +1415,7 @@
       v = !!v;
       if (v === talking) return;
       talking = v;
+      publishSpeaking();
 
       if (inRelay()) {
         // The launcher owns the microphone now. All this has to do is say
