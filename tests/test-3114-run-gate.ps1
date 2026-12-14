@@ -443,28 +443,21 @@ exit 0
     $env:CONTENT_SAME = ''
     Remove-Item -LiteralPath $mods, (Join-Path $sr 'game') -Recurse -Force
 
-    # ---- this build's share of the cores (#3860): the machine's cores over
-    # the builds it runs at once. One's five builds took the box's count
-    # until 27 Oct 2026, six cores each of its 22, and ran out of time. No
-    # build has gone to the box since 31 Oct (#5119), so a box runner builds
-    # alone whatever a record lists for the box (#7528).
+    # ---- this build's share of the cores (#3860): the machine's cores, at
+    # most six. One's five builds took the box's count until 27 Oct 2026, six
+    # cores each of its 22, and ran out of time; then they shared One's cores
+    # by the runner records' offBox count, until #9098 took One's runners
+    # away. No build has gone to the box since 31 Oct (#5119, #7528), so every
+    # build has its machine to itself, whatever a runner record lists.
     $pc = [Environment]::ProcessorCount
-    function Want([int]$n) { [int][Math]::Min(6, [Math]::Max(1, [Math]::Floor($pc / $n))) }
-    $env:RUNNER_NAME = 'thornswood-vps-2'; $env:COMPUTERNAME = 'BOX'
-    $r = Invoke-Gate 'workflow_dispatch'
-    Yes ("on the box, a build has the cores to itself, though a record lists two box runners ({0} of {1})" -f $(if ($r.Asked) { $r.Asked.Share } else { '?' }), $pc) ($r.Asked -and $r.Asked.Share -eq (Want 1) -and $r.Text -match '1 build\(s\) at once on this machine')
-    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json') -Value '{"label":"x","runners":[2],"offBox":["thornswood-pr-one","thornswood-pr-one-2","thornswood-pr-one-3","thornswood-pr-elsewhere"]}'
-    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'other-runners.json') -Value '{"label":"y","runners":[1],"offBox":["thornswood-pr-one-3","thornswood-pr-one-4"]}'
-    $env:RUNNER_NAME = 'thornswood-pr-one-3'; $env:COMPUTERNAME = 'ONE'
-    $r = Invoke-Gate 'workflow_dispatch'
-    Yes ("on One, over One's runners the records name, each once ({0})" -f $(if ($r.Asked) { $r.Asked.Share } else { '?' })) ($r.Asked -and $r.Asked.Share -eq (Want 4) -and $r.Text -match '4 build\(s\) at once on this machine')
-    $env:RUNNER_NAME = 'thornswood-pr-solo'; $env:COMPUTERNAME = 'SOLO'
-    $r = Invoke-Gate 'workflow_dispatch'
-    Yes '  an off-box runner no record names builds alone' ($r.Asked -and $r.Asked.Share -eq (Want 1))
-    $env:RUNNER_NAME = 'GitHub Actions 7'
-    $r = Invoke-Gate 'workflow_dispatch' 'github-hosted'
-    Yes '  and so does GitHub''s hosted runner' ($r.Asked -and $r.Asked.Share -eq (Want 1))
-    Remove-Item -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json'), (Join-Path (Join-Path $sr 'records') 'other-runners.json')
+    $want = [int][Math]::Min(6, [Math]::Max(1, $pc))
+    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json') -Value '{"label":"x","runners":[2],"offBox":["thornswood-pr-one","thornswood-pr-one-2","thornswood-pr-one-3"]}'
+    foreach ($w in @(@('thornswood-vps-2', 'BOX', 'self-hosted'), @('thornswood-pr-one-3', 'ONE', 'self-hosted'), @('GitHub Actions 7', 'GH', 'github-hosted'))) {
+        $env:RUNNER_NAME = $w[0]; $env:COMPUTERNAME = $w[1]
+        $r = Invoke-Gate 'workflow_dispatch' $w[2]
+        Yes ("on {0}, a build has the cores to itself, at most six ({1} of {2}), whatever a record lists" -f $w[0], $(if ($r.Asked) { $r.Asked.Share } else { '?' }), $pc) ($r.Asked -and $r.Asked.Share -eq $want -and $r.Text -match 'One build at once on this machine')
+    }
+    Remove-Item -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json')
 } finally {
     Set-Location -LiteralPath $here
     foreach ($n in $keepEnv.Keys) { [Environment]::SetEnvironmentVariable($n, $keepEnv[$n]) }

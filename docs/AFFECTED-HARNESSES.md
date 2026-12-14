@@ -253,7 +253,6 @@ in `scripts/dev/Affected-Harnesses.js`, send it to the whole gate.
 | `scripts/dev/Run-Gate.ps1`, `Gate-Map.ps1`, `Nightly-Harnesses.ps1`, `Gate-Harnesses.ps1`, `Harness-Files.ps1`, `Affected-Harnesses.js`, `Trace-HarnessReads.js` | They list, choose, run and trace the harnesses. |
 | `tests/gate-excluded.txt` | It is the gate list. |
 | A code helper in `tests/` or in a product's own `tests/` folder (`*.ps1`, `*.psm1`, `*.js`, `*.cjs`, `*.mjs`, `*.py`, `*.c` not named `test-*`) | Belt and braces: a helper is already in the map of every harness that reads it. The rule catches a helper that only Windows loads. Over the 40 merges it cost 1.2 points of time share and two whole gates (#3061 `fork-git.js`, #3053 `bot-python.js`). `tests/README.md` is not code. |
-| `records/*-runners.json` | On One the gate step counts the off-box runners they name for its share of the cores (#4293). |
 | `.gitattributes` | It changes the bytes of every file a Windows checkout writes, without any blob changing. |
 | `.gitmodules` | It sets the submodules a checkout has. |
 | Any `git diff` status other than A, M or D (a type change, copy or unmerged path) | Symlinks and submodule swaps are not modeled. Renames are counted as a delete plus an add. |
@@ -436,8 +435,8 @@ of 570 gate harnesses. Replayed over the last 40 merges, a fresh map ran
    `Affected-Harnesses.js pick` builds the map from the newest traces and
    measures the change from the traced tree's listing to the pull request's
    merge commit. Nothing is fetched. It prints why each chosen harness runs.
-   A gate with no map of its own, on One's runners or GitHub's hosted
-   runner, uses the map main's build handed on (item 7). It runs the whole
+   A gate with no map of its own, on GitHub's hosted runner (and on One's
+   runners until #9098 took them away), uses the map main's build handed on (item 7). It runs the whole
    gate when it has neither, when the map does not read, or when the change
    touches a forcing rule (section 4, now with `Run-Gate.ps1` and
    `Gate-Map.ps1`).

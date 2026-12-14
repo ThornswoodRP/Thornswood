@@ -105,7 +105,6 @@ $systemTempAllowed = [ordered]@{
     'scripts/release/Build-Engine.ps1'             = 'the subst drive holds are for the whole machine on purpose, so every checkout finds them'
     'scripts/deploy/Install-ThornswoodServer.ps1'  = 'its trace function runs on the box'
     'scripts/deploy/StopAndMove.ps1'               = 'its trace function runs on the box'
-    'scripts/deploy/Install-Runner.ps1'            = 'runs on the box'
     'scripts/mods/Rebuild-ContentTables.ps1'       = 'a gate verb that runs on the box'
     'scripts/mods/LoadOrder.ps1'                   = 'the collection cache is a cache kept between runs, and the box dot-sources it'
     'scripts/bot/Load-Box.ps1'                     = 'runs on the box'

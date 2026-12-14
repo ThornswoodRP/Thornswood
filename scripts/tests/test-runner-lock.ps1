@@ -103,7 +103,7 @@ Yes '  and both say so when the box does not finish' (([regex]::Matches($text, '
 if ($all) {
     Yes '-Lock finds the runners by their Windows services' ($all -match "Name LIKE 'actions\.runner\.%'")
     Yes '  their folders by where RunnerService.exe is, their accounts by what they run as' ($all -match 'PathName' -and $all -match 'StartName')
-    Yes '  only Thornswood-Runner folders at a drive''s root: C:, or One''s runner drive (#3861)' ($all.Contains("-notmatch '^[A-Za-z]:\\Thornswood-Runner'"))
+    Yes '  only Thornswood-Runner folders at the root of C:, with no runner drive (#9098)' ($all.Contains("-notmatch '^C:\\Thornswood-Runner'"))
     Yes '  and touches no runner: no service stopped, removed or registered' ($all -notmatch '(?i)Stop-Service|Restart-Service|sc\.exe|config\.cmd|Remove-LocalUser|Set-LocalUser')
 }
 # ---- crash dumps (#2127, #2488) ---------------------------------------------------
@@ -116,19 +116,16 @@ $lvf = [IO.File]::ReadAllText($lvfPath)
 $dumpsName = [regex]::Match($lvf, "\`$isDumps = \`$f\.Name -eq '([^']+)'").Groups[1].Value
 Yes ("Lock-VpsFolders.ps1 gives the runner accounts write on one folder (" + $dumpsName + ')') ($dumpsName -and $lvf.Contains('W = $(if ($isDumps) { $dumpWriters }') -and $lvf -match "Name -like 'thornswood-runner\*'")
 $leaveAsg = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$leaveList' }, $false))
-$onBox = @(); $offBox = @('not run')
+$onBox = @()
 if ($leaveAsg.Count -eq 1) {
-    $src = { param($o) & ([scriptblock]::Create("param(`$OffBox) " + $leaveAsg[0].Extent.Text + "`n`$leaveList")) $o }
-    $onBox = @(& ([scriptblock]::Create((& $src $false))))
-    $offBox = @(& ([scriptblock]::Create((& $src $true))))
+    $onBox = @(& ([scriptblock]::Create((& ([scriptblock]::Create($leaveAsg[0].Extent.Text + "`n`$leaveList"))))))
 }
 Yes ('on the VPS Install-Runner leaves exactly that folder to Lock-VpsFolders.ps1 (' + ($onBox -join ', ') + ')') ($dumpsName -and $onBox.Count -eq 1 -and $onBox[0] -eq $dumpsName)
-Yes '  off the box (-OffBox) it leaves nothing out' ($offBox.Count -eq 0)
 $calls = @([regex]::Matches($text, '(?m)^[ \t]*Close-RunnerAccount [^\r\n]*') | ForEach-Object { $_.Value.Trim() })
 Yes ('both Close-RunnerAccount calls, the install''s and the lock''s, pass that list (' + $calls.Count + ' found)') ($calls.Count -eq 2 -and @($calls | Where-Object { $_ -match '\$leave(List)?$' }).Count -eq 2)
 $denies = @([regex]::Matches($text, '(?m)^[^\r\n#]*/deny[^\r\n]*') | ForEach-Object { $_.Value.Trim() })
-Yes ('no other folder deny in the script: Close-RunnerAccount''s and the off-box read guard''s only (' + $denies.Count + ' found)') ($denies.Count -eq 2 -and
-    @($denies | Where-Object { $_ -eq '$null = & icacls.exe $d.FullName /deny ($acct + '':(OI)(CI)F'') /C /Q 2>&1' -or $_ -eq '$null = & icacls.exe $p /deny ($acct + '':(OI)(CI)F'') /C /Q 2>&1' }).Count -eq 2)
+Yes ('no other folder deny in the script: Close-RunnerAccount''s only (' + $denies.Count + ' found)') ($denies.Count -eq 1 -and
+    $denies[0] -eq '$null = & icacls.exe $d.FullName /deny ($acct + '':(OI)(CI)F'') /C /Q 2>&1')
 if ($all) { Yes '  and -Lock says what Dumps is, once for the box' ($all.Contains("Show-LeftFolders 'C:\' `$leave")) }
 
 # ---- -Remove takes the deny off where the install put it (#3112) ---------------------
@@ -140,7 +137,7 @@ $opens = @([regex]::Matches($text, '(?m)^[ \t]*Open-RunnerAccount [^\r\n]*') | F
 Yes ('-Remove takes the denies off with Open-RunnerAccount, over the install''s folders (' + ($opens -join ' | ') + ')') ($opens.Count -eq 1 -and $opens[0] -eq "Open-RunnerAccount '`$Account' '`$Root' 'C:\' '`$liveFilter' `$alsoDenyList" -and
     @($calls | Where-Object { $_.Contains("'C:\' '`$liveFilter' `$alsoDenyList") }).Count -eq 1)
 $removeAll = @([regex]::Matches($text, '(?m)^[^\r\n#]*/remove:d[^\r\n]*') | ForEach-Object { $_.Value.Trim() })
-Yes ('  no deny is taken off with /T, folder by folder below it (' + $removeAll.Count + ' /remove:d found)') ($removeAll.Count -ge 3 -and -not @($removeAll | Where-Object { $_ -match '\s/T\b' }).Count)
+Yes ('  no deny is taken off with /T, folder by folder below it (' + $removeAll.Count + ' /remove:d found)') ($removeAll.Count -ge 2 -and -not @($removeAll | Where-Object { $_ -match '\s/T\b' }).Count)
 
 if ($lib) {
     Yes 'a runner''s folder takes nothing from C:\' ($lib.Contains('/inheritance:r'))
@@ -315,7 +312,7 @@ $newAt = $text.IndexOf('New-LocalUser -Name `$acct')
 $leftAt = $text.IndexOf('`$left = @(Remove-LeftProfiles @(`$acct, (`$acct + ''.*'')))')
 Yes 'an install takes a left profile of its name off before it makes the account' ($leftAt -gt 0 -and $newAt -gt $leftAt)
 Yes '  and makes none while one is LEFT' ($text.IndexOf("Where-Object { `"```$_`" -like 'LEFT *' }).Count) { throw ('Nothing was installed", $leftAt) -gt $leftAt)
-if ($all) { Yes '-Lock tidies every runner account''s left profile, and a left one does not fail the lock' ($all -match '(?m)^Remove-LeftProfiles @\(\$profileLike\)\r?$' -and $text.Contains("`$profileLike = `$(if (`$OffBox) { 'thornswood-pr*' } else { 'thornswood-runner*' })")) }
+if ($all) { Yes '-Lock tidies every runner account''s left profile, and a left one does not fail the lock' ($all -match '(?m)^Remove-LeftProfiles @\(\$profileLike\)\r?$' -and $text.Contains("`$profileLike = 'thornswood-runner*'")) }
 if ($lib) {
     $users = Join-Path ([IO.Path]::GetTempPath()) ('tw-left-profiles-' + [guid]::NewGuid().ToString('N'))
     try {
