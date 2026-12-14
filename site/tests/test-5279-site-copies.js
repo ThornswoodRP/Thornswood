@@ -247,8 +247,9 @@ function webpSize(b) {
   let out = '';
   const waits = [];
   const heard = () => { for (const w of waits.slice()) if (w.test(out)) { waits.splice(waits.indexOf(w), 1); w.done(true); } };
-  srv.stdout.on('data', (d) => { out += d; heard(); });
-  srv.stderr.on('data', (d) => { out += d; heard(); });
+  srv.stdout.on('data', (d) => { out += d; process.stdout.write('      site> ' + d); heard(); });
+  srv.stderr.on('data', (d) => { out += d; process.stdout.write('      site! ' + d); heard(); });
+  srv.on('exit', (c, sig) => console.log('      site exit ' + c + ' ' + sig));
   srv.on('exit', () => { for (const w of waits.splice(0)) w.done(false); });
   // Until the site has printed what test looks for, or has stopped. No clock
   // of its own: the harness runner's is the one (tests/site-files.js says why).
@@ -264,6 +265,7 @@ function webpSize(b) {
     : ('none made, because ' + e.why).indexOf(what) === 0));
 
   try {
+    console.log('      waiting for listening');
     try { await siteFiles.listening(srv); } catch (e) { /* it stopped first, and out says why */ }
     if (!siteFiles.saidPort(out)) throw new Error('the scratch site never came up:\n' + out);
     PORT = siteFiles.saidPort(out);
