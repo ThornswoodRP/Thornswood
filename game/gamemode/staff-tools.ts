@@ -148,7 +148,12 @@
   function killall(pid, actor) {
     var here = place(actor), cell = mp.getIdFromDesc(here.desc);
     if (!Number.isInteger(cell) || cell <= 0) { throw new Error('cell identity is unavailable'); }
-    var nearby = mp.getNeighborsByPosition(cell, here.pos);
+    // The native takes the cell's desc, as mp.get answers worldOrCellDesc,
+    // never its number. Until 13 Dec 2026 this passed the number, so every
+    // /killall threw "Expected 'cellOrWorldDesc' to be string" and its
+    // failure ended the god mode of the staff who used it, in the middle of
+    // the fight they used it in (#9000).
+    var nearby = mp.getNeighborsByPosition(here.desc, here.pos);
     if (!Array.isArray(nearby)) { throw new Error('nearby actors are unavailable'); }
     var candidates = [], seen = {}, failed = [], killed = [];
     nearby.forEach(function (id) {
@@ -249,11 +254,17 @@
       }
       killall(pid,actor); return true;
     } catch (e) {
+      // What the failure ended is said with it (#9000): a god mode ended in
+      // silence left staff fighting on as if still protected.
+      var ended = [];
       if (active[actor]) {
+        var was = active[actor];
+        ['fly','godmode','invisible'].forEach(function (m) { if (was[m]) { ended.push('/' + m); } });
         try { revoke(actor,active[actor],'The tool could not be applied.'); }
         catch (revokeError) { log('staff tools: could not revoke after tool failure: ' + revokeError); }
       }
-      tell(pid,'The staff tool could not complete. The server log says why.');
+      tell(pid,'The staff tool could not complete. The server log says why.' +
+        (ended.length ? ' ' + ended.join(', ') + (ended.length > 1 ? ' are' : ' is') + ' off now.' : ''));
       log('staff tools: ' + word + ' for profile ' + pid + ' failed: ' + e);
       return true;
     }

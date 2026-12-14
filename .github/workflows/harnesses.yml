@@ -68,19 +68,10 @@ jobs:
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
 
-      - name: Install the eslint the lint harness copies
-        if: ${{ contains(inputs.harnesses, 'test-eslint-amp-path') }}
-        shell: pwsh
-        run: |
-          # The same pinned install nightly.yml makes for this one harness
-          # (tests\test-eslint-amp-path.ps1), into the folder it reads.
-          $cache = Join-Path $env:TEMP 'herald-lint'
-          npm install --prefix $cache --no-save --no-audit --no-fund --silent eslint@9.39.5
-          if (-not (Test-Path -LiteralPath (Join-Path $cache 'node_modules\eslint\bin\eslint.js'))) {
-            Write-Host '::error file=tests/test-eslint-amp-path.ps1::could not install eslint 9.39.5, so the lint harness has nothing to copy'
-            exit 1
-          }
-          Write-Host ('eslint 9.39.5 is in ' + $cache)
+      # Node, Python, .NET, eslint and the bot's libraries, set up as every
+      # job that runs harnesses sets them up (the action says why, #8259).
+      - name: Set up what the harnesses need
+        uses: ./.github/actions/harness-tools
 
       - name: Run the named harnesses
         shell: pwsh

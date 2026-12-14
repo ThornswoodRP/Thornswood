@@ -287,9 +287,13 @@ recorded.
 A change to the engine goes like this:
 
 1. A branch in the fork, from the head of `thornswood/engine-changes`, in a
-   worktree of the fork, and a pull request in the fork, merged with a merge
-   commit. A merge commit has the same files as the branch it merges, so a
-   build of the branch's last commit is a build of the head.
+   worktree of the fork, and a pull request in the fork with auto-merge on
+   from when it opens. It lands through the branch's merge queue (#8224),
+   which makes the merge commit the branch will get, runs the fork's
+   required checks on it (the engine build among them) and moves the branch
+   to exactly that commit once they pass. A merge commit has the same files
+   as the branch it merges, so a build of the branch's last commit is a
+   build of the head.
 2. The fork builds the merge itself: every push to `thornswood/engine-changes`
    builds the engine on GitHub's runner and keeps it as
    `thornswood-engine-<commit>` for 90 days. Wait for that build to be green.
@@ -581,10 +585,8 @@ the fork's build of the commit again in the fork, then `engine.yml` for it,
 and a pull request with the records it hands back. `tests\test-3047-ci-engine-build.ps1` holds
 all of it, and `tests\test-3399-engine-records.ps1` the records' way back.
 
-On the VPS the fallback needs yarn, for the fork build's server packages:
-`.\scripts\vps\Remote.ps1 -File .\scripts\vps\Bootstrap-VPS.ps1 -Arguments '-IncludeEngineTools -SkipFirewall'`
-puts it there, with the C++ half of the Build Tools and CMake, which the box
-no longer uses (#3014). `tests\test-459-engine-workflow.ps1` holds the
+There is no fallback to the VPS: nothing on the box builds the engine, and
+Bootstrap-VPS.ps1 puts no C++ compiler, CMake or yarn there (#8517). `tests\test-459-engine-workflow.ps1` holds the
 workflow's shape and the build scripts' part in building the engine, and
 `tests\test-459-fork-build.ps1` which fork build is taken, what it is held
 to, and the records' `-BuiltBy`.

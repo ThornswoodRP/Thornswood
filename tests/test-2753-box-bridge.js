@@ -280,6 +280,42 @@ function runClient(env, input, waitMs) {
       if (hup.exitCode === null && hup.signalCode === null) hup.kill();
     }
 
+    // #7109: Windows' ssh ends the process it started outright the moment
+    // it has written its last packet, with no end of input and no signal it
+    // can catch, and its last packet (its "disconnected by user") still in
+    // the pipe. That process must not be the one carrying the session: the
+    // last bytes still reach the far end, and the close frame still reaches
+    // the bridge, so the slot goes at once instead of after RESUME_MS. The
+    // kill here is SIGKILL, which nothing can catch, and on Windows the same
+    // outright end Windows' ssh gives it.
+    {
+      const closedBefore = (log.match(/ended: the far end closed it/g) || []).length;
+      const lostBefore = (log.match(/lost its WebSocket/g) || []).length;
+      const env = Object.assign({}, process.env, { THORNSWOOD_BOX_URL: url, THORNSWOOD_BOX_TOKEN: TOKEN });
+      delete env.HTTPS_PROXY; delete env.https_proxy;
+      env.HTTPS_PROXY = proxyUrl;
+      const ended = spawn(process.execPath, [path.join(DIR, 'connect.js')], { env });
+      const last = Buffer.from('ssh\'s last packet, still in the pipe when ssh ends this');
+      let back = Buffer.alloc(0);
+      ended.stdin.on('error', () => {});
+      ended.stdout.on('data', (d) => {
+        back = Buffer.concat([back, d]);
+        if (back.length >= small.length && !ended.stdin.writableEnded) {
+          ended.stdin.write(last);
+          ended.stdin.end();
+          ended.kill('SIGKILL');
+        }
+      });
+      ended.stdin.write(small);
+      const gotEnd = await waitFor(() => (log.match(/ended: the far end closed it/g) || []).length > closedBefore, 3000);
+      yes('ended outright the moment its last bytes are written, as Windows\' ssh ends it, the bridge still gets a close frame, so the slot goes at once', gotEnd);
+      const line = (log.match(/ended: the far end closed it, \d+ s, \d+ bytes in[^\n]*/g) || []).slice(-1)[0] || '';
+      const inBytes = Number((/, (\d+) bytes in/.exec(line) || [])[1]);
+      yes('  and the last bytes reached the far end (' + inBytes + ' of ' + (small.length + last.length) + ' bytes in)', gotEnd && inBytes === small.length + last.length);
+      yes('  and the session was never held for a WebSocket that would not come back', (log.match(/lost its WebSocket/g) || []).length === lostBefore);
+      await waitFor(() => ended.stdout.readableEnded || ended.stdout.destroyed, 3000);
+    }
+
     const big = crypto.randomBytes(3 * 1024 * 1024);
     r = await runClient({ THORNSWOOD_BOX_URL: url, THORNSWOOD_BOX_TOKEN: TOKEN, HTTPS_PROXY: proxyUrl }, big, 30000);
     yes('3 MB there and back arrives byte for byte (exit ' + r.code + ', ' + r.out.length + ' bytes)', r.code === 0 && r.out.equals(big));
