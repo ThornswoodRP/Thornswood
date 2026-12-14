@@ -356,7 +356,8 @@ let DEV = '';
 // Each place that ends a session on purpose says { end } before its kick;
 // test-1157-session-ends.js runs the load order, join pass, seats and staff
 // ones, test-4488-restraints-persist.js runs the unresolved frozen-move end,
-// and this file runs the door's. A restart's kick does not, on purpose:
+// test-4777-npc-start-closes.js runs the closed server's (a load whose NPCs
+// did not start), and this file runs the door's. A restart's kick does not, on purpose:
 // that reconnect is wanted. A kick anywhere else is new and needs the same.
 (function () {
   const found = [];
@@ -378,7 +379,8 @@ let DEV = '';
     'chat commands: clearTheServer',
     'staff: holdPendingMovement',
     'staff: endLater',
-    'staff: command'
+    'staff: command',
+    'npc start closed: end'
   ];
   yes('every mp.kick in gamemode.js is one of the known ends (' + found.join('; ') + ')',
       found.length === want.length && want.every(function (w, i) { return found[i] === w; }));

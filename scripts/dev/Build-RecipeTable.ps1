@@ -451,9 +451,22 @@ $LANGUAGE = 'english'
 # So the Mage is here, with an empty half list, and recipes.json says in as
 # many words that it has no halves and makes nothing by recipe. What a mage
 # knows is spells, and Build-SpellTable.ps1 is what writes those.
+#
+# THE MAGE'S HALVES ARE ITS FIVE SCHOOLS, SINCE #4672. Patrick, 26 October, A
+# on #4672: a Mage writes the spell tomes of their own school at the writing
+# desk, up to their rank in that school. A mage's rank is kept per school
+# (ranks.destruction and the rest, progression.ts), and a row's half is the
+# key the craft gate reads the rank under, so the tome rows' half is the
+# spell's school and the schools stand where another profession's halves do.
+# What a school's rows are, and the rank of each, is named in
+# records\recipe-owners.json (RECIPE_OWNER and RECIPE_RANK): the writing desk
+# makes tomes and nothing else, and a tome's rank is its spell's in the
+# College's book, not a reading of its inputs. A mage has no sister school:
+# the craft gate asks the profession, the school and the rank of a Mage row
+# itself (craftAnswer, the-benches.ts).
 $PROFESSIONS = [ordered]@{
     'Warrior'    = @('Bulwark', 'Berserker')
-    'Mage'       = @()
+    'Mage'       = @('Destruction', 'Restoration', 'Alteration', 'Conjuration', 'Illusion')
     'Alchemist'  = @('Blightbrewer', 'Physicker')
     'Cook'       = @('Hearthcook', 'Confectioner')
     'Smith'      = @('Platewright', 'Edgewright')
@@ -476,7 +489,7 @@ $PROFESSIONS = [ordered]@{
 # profession. It does NOT mean hide it: the panel on K offers all eight.
 $PROFESSION_CRAFTS = [ordered]@{
     'Warrior'    = @{ Crafts = $false; Why = 'warriors do not craft. classes.md gives Bulwark and Berserker combat maneuvers rather than recipes, so there is nothing in the records to find and nothing for a crafting gate to refuse. The profession is offered like any other.' }
-    'Mage'       = @{ Crafts = $false; Why = 'a mage has no halves. classes.md gives the Mage two schools and two starting spells, and none of it is a crafting recipe. What a mage knows is written by scripts\dev\Build-SpellTable.ps1.' }
+    'Mage'       = @{ Crafts = $true;  Why = '' }
     'Alchemist'  = @{ Crafts = $true;  Why = '' }
     'Cook'       = @{ Crafts = $true;  Why = '' }
     'Smith'      = @{ Crafts = $true;  Why = '' }
@@ -639,10 +652,13 @@ $CONDITION_FUNCTIONS_THE_SERVER_HAS = @{
 $CONDITION_VANILLA_PERK = 448
 $PERKS_OFF_IN_LAST_PLUGIN = $true
 $LAST_POLICY_FILE = Join-Path $PSScriptRoot '..\..\game\data\last-plugin-policy.json'
+$lastPolicy = [IO.File]::ReadAllText($LAST_POLICY_FILE) | ConvertFrom-Json
 $PERKS_KEPT_IN = @{}
-foreach ($row in @(([IO.File]::ReadAllText($LAST_POLICY_FILE) | ConvertFrom-Json).notCopiedFrom)) {
+foreach ($row in @($lastPolicy.notCopiedFrom)) {
     if ($row -and $row.plugin -and $row.perkRecipesCopied -ne $true) { $PERKS_KEPT_IN[([string]$row.plugin).ToLowerInvariant()] = $true }
 }
+$HIDDEN_RECIPES = @{}
+foreach ($row in $lastPolicy.recipesHidden.recipes) { $HIDDEN_RECIPES[[string]$row.recipe] = [string]$row.edid }
 
 # HOW A CONDITION IS READ OUT LOUD. The operator is the top three bits of the
 # CTDA's first byte, and these six are the enum in
@@ -2040,6 +2056,10 @@ $BENCH_OWNER = [ordered]@{
     'ThornswoodCraftingCharcoalKiln' = @{ Owner = 'Woodworker'; Half = 'Charburner'; Why = 'the charcoal kiln Thornswood-Content.esp already ships. classes.md gives the Charburner firewood through to coke in as many words, and this bench is that chain.' }
     'ThornswoodCraftingWoodworking' = @{ Owner = 'Woodworker'; Half = 'Woodwright'; Why = 'the woodworking bench Thornswood-Content.esp ships for #516. Bows, arrows, instruments and poles are made here; classes.md gives them to the Woodwright.' }
     'MCE_CraftingLoom'        = @{ Owner = 'Tailor';     Why = 'a loom, from MoreCraftableEquipment' }
+    # The writing desk Thornswood-Content.esp ships for #4672. It makes the spell
+    # tomes and nothing else, and every tome row is named in RECIPE_OWNER with
+    # its spell's school, so the bench settles only the profession.
+    'ThornswoodCraftingWritingDesk' = @{ Owner = 'Mage'; Why = 'the writing desk Thornswood-Content.esp ships for #4672. Patrick, 26 October: a Mage writes tomes of their own school at a writing desk; each tome row is named in RECIPE_OWNER with its spell''s school.' }
     'DLC2StaffEnchanter'      = @{ Owner = 'Enchanter';  Half = 'Bladebinder'; Why = 'the Dragonborn staff enchanter. Every one of its recipes outputs a staff, and a staff is a weapon, so it is the Bladebinder''s by the same rule that gives him swords.' }
     'CraftingSmelter'         = @{ Owner = '';           Why = 'a smelter makes ingots, which are stock rather than a finished good. Both halves of the Smith need them, and a Miner who could not smelt his own ore would have nothing to sell. Left open to everybody on purpose.' }
 }
@@ -2096,6 +2116,7 @@ $TRADE_BENCHES = [ordered]@{
     'Enchanter'  = @{ Home = 'DLC2StaffEnchanter'; Benches = @('DLC2StaffEnchanter', 'DLC1LD_CraftingForgeAetherium') }
     'Cook'       = @{ Home = 'CraftingCookpot'; Benches = @('CraftingCookpot', 'BYOHCraftingOven', 'isGrainMill') }
     'Alchemist'  = @{ Home = 'ThornswoodCraftingAlchemy'; Benches = @('ThornswoodCraftingAlchemy') }
+    'Mage'       = @{ Home = 'ThornswoodCraftingWritingDesk'; Benches = @('ThornswoodCraftingWritingDesk') }
 }
 
 # The plugin Build-LastPlugin.py writes, from this table among others. This
@@ -2412,8 +2433,11 @@ function ReadStationVerbs([string]$path) {
                 }
             }
 
-            # Shape four: what the verb EATS is not what it produces.
-            if ($line -notmatch 'takeItem\s*\(') {
+            # Shape four: what the verb EATS is not what it produces, and
+            # what it tells the economy count it gathered (economyGathered,
+            # beside the addItem that hands it over) is the same thing again,
+            # not a second product.
+            if ($line -notmatch 'takeItem\s*\(' -and $line -notmatch 'economyGathered\s*\(') {
                 foreach ($im in [regex]::Matches($line, 'ITEMS\.([A-Za-z_][A-Za-z0-9_]*)')) {
                     $k = $im.Groups[1].Value
                     if (-not $itemsJs.ContainsKey($k)) {
@@ -3689,6 +3713,19 @@ foreach ($desc in $recipes.Keys) {
     if (-not $outTypeCount.ContainsKey($o.Type)) { $outTypeCount[$o.Type] = 0 }
     $outTypeCount[$o.Type] = $outTypeCount[$o.Type] + 1
     $names = KeywordNames $o
+
+    # This catalogue is built before Thornswood-Last.esp. Refuse the same
+    # recipes that plugin hides so a hidden recipe cannot supply merchant stock.
+    if ($HIDDEN_RECIPES.ContainsKey($desc)) {
+        if ($r.Edid -cne $HIDDEN_RECIPES[$desc]) {
+            throw ("Hidden recipe {0} is {1}, expected {2}." -f $desc, $r.Edid, $HIDDEN_RECIPES[$desc])
+        }
+        $refusedRows[$desc] = [pscustomobject]@{
+            Edid = $r.Edid; OutDesc = $o.Desc; OutName = $o.Name; OutType = $o.Type; BenchDesc = $r.BenchDesc; BenchName = $benchName
+            Why = 'Thornswood-Last.esp hides this recipe under the shared recipe policy.'
+        }
+        continue
+    }
 
     # 1a. A duplicate dwarven scrap smelt (#613). Thornswood-Content.esp takes
     #     the bench keyword off five of them so the smelter menu hides them,
@@ -5942,12 +5979,20 @@ foreach ($desc in $owned.Keys) {
     $spellTxt = ''
     $rowSpell = StaffSpellOf $r
     if ($rowSpell) { $spellTxt = ', "spell": ' + (JsonStr $rowSpell) }
+    # Fixed potions know their ingredients from the recipe, not the craft request.
+    $tasteTxt = ''
+    if ($r.Owner -eq 'Alchemist' -and $r.OutType -eq 'ALCH') {
+        $tastes = @($r.InputList | Where-Object {
+            $items.ContainsKey($_.Desc) -and $items[$_.Desc].Type -eq 'INGR'
+        } | ForEach-Object { JsonStr $_.Desc })
+        $tasteTxt = ', "tasteFirst": [' + ($tastes -join ', ') + ']'
+    }
     $blockRows.Add('    ' + (JsonStr $desc) + ': { "out": ' + (JsonStr $r.OutDesc) + ', "name": ' + (JsonStr $r.OutName) +
                    ', "type": ' + (JsonStr $r.OutType) + ', "makes": ' + $r.Count +
                    ', "owner": ' + (JsonStr $r.Owner) + ', "half": ' + (JsonStr $r.Half) +
                    ', "race": ' + (JsonStr $r.Race) +
                    ', "rank": ' + (JsonStr $r.Rank) + ', "family": ' + (JsonStr $r.Family) +
-                   ', "open": ' + $dayOneTxt + $spellTxt +
+                   ', "open": ' + $dayOneTxt + $spellTxt + $tasteTxt +
                    $(if ($r.PSObject.Properties['Roll']) { ', "roll": ' + (JsonStr $r.Roll) } else { '' }) + ' },')
 }
 
@@ -6185,7 +6230,12 @@ Write-Host ("the block, ready to install: {0} recipes, {1} lines" -f $blockRows.
 $head = [Math]::Min($lines.Count, 24)
 for ($z = 0; $z -lt $head; $z++) { Write-Host $lines[$z] }
 if ($lines.Count -gt $head) { Note ("... and {0} more lines. -JsOut writes the whole block to a file." -f ($lines.Count - $head)) }
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal + [Environment]::NewLine + ($staffLines -join [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

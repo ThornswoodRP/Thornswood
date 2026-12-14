@@ -330,8 +330,10 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
   yes('  it runs Sync-Board.js for the event, and nothing from the event is pasted into a script',
       /--issues "\$ISSUE"/.test(board) && /--pull "\$PULL"/.test(board) && /--all \$DRY/.test(board) && /--setup \$DRY/.test(board) &&
       (board.split('run: |').slice(1).every(b => !/\$\{\{/.test(b.split(/\n      - /)[0]))));
-  yes('pr-events.yml runs on a pull request\'s open, reopen, edit and close, with no token, checkout or action',
-      JSON.stringify(on(bell)) === '["pull_request"]' && /\n    types: \[opened, reopened, edited, closed\]\n/.test(bell) &&
+  // #8339: on pull_request_target, which GitHub starts for a pull request
+  // with a merge conflict too, so its close moves its issues' cards.
+  yes('pr-events.yml runs on a pull request\'s open, reopen, edit and close, conflict or not, with no token, checkout or action',
+      JSON.stringify(on(bell)) === '["pull_request_target"]' && /\n    types: \[opened, reopened, edited, closed\]\n/.test(bell) &&
       /\npermissions: \{\}\n/.test(bell) && !/uses:|secrets\.|checkout|github\.token/.test(code(bell)));
   yes('  its job is the one board.yml reads, and both build the markers at run time',
       /\n    name: Say which pull request changed\n/.test(bell) && board.indexOf("$_.name -eq 'Say which pull request changed'") >= 0 &&
@@ -339,6 +341,9 @@ const cardAdd = (w, n) => w.find(x => x.method === 'POST' && x.path === 'graphql
   yes('  board.yml reads that log the way gh 2.92 needs (#5202), with LogHandBack.ps1 checked out',
       /\$flags = @\(Get-GhLogFlags\)/.test(board) && /\/logs" @flags\)/.test(board) && /\n            scripts\/release\/LogHandBack\.ps1\n/.test(board));
   yes('  and its name is the one board.yml waits for', /\nname: Pull request changed\n/.test(bell));
+  yes('  its run is named by the pull request, and board.yml keeps one pull request\'s events in order by that name, not by the branch (#8339)',
+      /\nrun-name: Pull request \$\{\{ github\.event\.pull_request\.number \}\} changed\n/.test(bell) &&
+      /github\.event_name == 'workflow_run' && github\.event\.workflow_run\.display_title \|\|/.test(board) && !/workflow_run\.head_branch/.test(code(board)));
   for (const gone of ['board-status.yml', 'order-on-filing.yml']) {
     yes('the label workflow ' + gone + ' is gone', !fs.existsSync(path.join(REPO, '.github', 'workflows', gone)));
   }

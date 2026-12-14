@@ -62,16 +62,22 @@
   any machine makes byte for byte from a commit (#459). -GamemodeOnly sends
   that, from any machine, and reads nothing out of -Dist:
     - gamemode.js and its gamemode-tables folder (#5191) from the gamemode
-      artifact, the build stamp made from that
-      artifact (channel main), and Thornswood-Content.esp into plugins when
-      its size is not the box's copy's (the rule the full deploy uses);
+      artifact, and the build stamp made from that artifact (channel main);
+    - every plugin of ours (RepoPlugins.ps1), by the rule the full deploy
+      uses: Thornswood-Content.esp from the repository into plugins when the
+      box has none or holds other bytes, by size and sha256 (#2308), and
+      Thornswood-Last.esp made on the box from its recipe (#2791) when the box
+      does not hold the bytes game\data\last-plugin.json names;
     - server-settings.json made on the box: the running server's own file,
       copied into the stage unchanged, and the swap reads it back with no key
       allowed to move.
   Before anything is sent it asks the box which server build it runs, and
   refuses unless the box's server-build.json is the record the commit holds
   (ServerBuild.ps1 says how the two are compared), so the gamemode comes from
-  a commit whose recorded server build is the one running. A gamemode that
+  a commit whose recorded server build is the one running. It refuses too
+  when the live load order does not end with Thornswood-Last.esp, since only
+  the full deploy (Deploy-Gamemode.ps1, then this without -GamemodeOnly) puts
+  it there and this run changes no setting. A gamemode that
   needs a newer server build goes the full way, from a machine with the
   build. It sets no setting, so it takes none of -RequirePass, -Devs and
   -Playtesters, and a change to what Deploy-Gamemode.ps1 writes for live (the
@@ -870,7 +876,8 @@ if (Test-Path -LiteralPath $rp) {
 '@
   # The content plugin the box holds, by size and sha256, rides in the same
   # answer: ServerContent.ps1's far side text, the read Ship makes (#2308).
-  $boxSaid = @(Remote ($ThornswoodRecordSumText + "`r`n`$root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n" + $boxRead + "`r`n" + $ThornswoodServerContentText) |
+  $contentProbe = Get-ThornswoodServerContentProbe $Root.Replace('/', '\')
+  $boxSaid = @(Remote ($ThornswoodRecordSumText + "`r`n`$root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n" + $boxRead + "`r`n" + $contentProbe) |
                ForEach-Object { "$_".Trim() })
   $livePort = 0
   $boxPass = ''

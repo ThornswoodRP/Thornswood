@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-4576-cargo-forgets.js
 
@@ -139,6 +140,8 @@ function world(name, file, register, crates, ships) {
     __thornswoodToProfile: function () { },
     __thornswoodCompany: { terms: function () { return { charter: 'company' }; }, mayCharter: function (who) { return who.company === true; } },
     mp: {
+      // The engine's pack entry converter (#6245): this fake keeps no load order.
+      ...PACK_IDS,
       getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: ships }; },
       get: function (id, k) {
         if (k === 'onlinePlayers') { return [X.actor]; }

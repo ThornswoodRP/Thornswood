@@ -114,14 +114,13 @@ param(
                        applied when this file says nothing, which is what it
                        has always said. Nobody chose that doubling. 1 is the
                        blow the weapon is actually worth.
-      -HitsOnNpcs      a person hitting an NPC. This direction was never
-                       multiplied at all, and the formula under it reads the
-                       weapon's base damage, the target's armour and the power,
-                       block and sneak flags, and NOTHING about the person
-                       swinging: no skill, no perks, no attackDamageMult. So a
-                       giant keeps its full vanilla health and takes the number
-                       printed on the sword, over and over. 2 is a starting
-                       point and it is one number to turn.
+      -HitsOnNpcs      a person hitting an NPC. 1, the blow the weapon is
+                       worth. It stood at 2 while the formula under it read
+                       nothing about the person swinging (#8416). The fork
+                       now reads the swinger's weapon skill, race boosts,
+                       perks, attackDamageMult and the target's resists the
+                       way the game does (#8416, #8432), so a doubling on top
+                       would count the swinger twice.
 
       Both are read separately by the fork, so setting one does not discard the
       other. They are in server-settings.json, so they reach the dev server
@@ -129,7 +128,7 @@ param(
       Deploy-Server, and neither needs a rebuild once the fork is built.
     #>
     [double]$HitsOnPeople = 1.0,
-    [double]$HitsOnNpcs   = 2.0,
+    [double]$HitsOnNpcs   = 1.0,
 
     <#
       Who may run /tp, /goto, /restart and the rest, and whether a session is
@@ -668,7 +667,14 @@ if ($loadsLight) {
     }
     foreach ($a in $so.AddedFull)  { Write-Host "    + $a" -ForegroundColor Green }
     foreach ($a in $so.AddedLight) { Write-Host "    + $a (light)" -ForegroundColor Green }
-    foreach ($r in $so.Removed)    { Write-Host "    - $r   every plugin of its kind after it moves up one; the world's saved forms from those plugins are re-keyed (scripts\oneoff\Move-LightFormIds.ps1 for light ones)" -ForegroundColor Yellow }
+    # The saves keep every form a character holds by its plugin's name, not its
+    # place (the fork's StableIds, #6237), so a plugin gone from the order moves
+    # nothing saved. What came from the gone plugin itself is dropped only when
+    # it is named in forgetPlugins, which the deploy agent writes from
+    # records\collection-dropped.json (#7316); otherwise the server refuses to
+    # start and names it. Before #6237 the saves kept the place, and a light
+    # plugin gone from main's order left a beard naming McmRecorder.esp (#7318).
+    foreach ($r in $so.Removed)    { Write-Host "    - $r   every plugin of its kind after it moves up one; saved forms are kept by plugin, so none of theirs moves, and a save naming $r itself loads only once it is in forgetPlugins" -ForegroundColor Yellow }
     if ($so.NewFullMasters.Count -or $so.LightOutOfPlace.Count) {
         Write-Host ''
         Write-Host ("  STOP. {0} new plugin(s) the game loads ahead of where the kept order would put them:" -f ($so.NewFullMasters.Count + $so.LightOutOfPlace.Count)) -ForegroundColor Red

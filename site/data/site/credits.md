@@ -60,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`0e2f8a27`](https://github.com/ThornswoodRP/skymp/tree/0e2f8a27e8ad5f5d46c990cc4e9c4933be0d8ab6).
+[`be7f7f6c`](https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...0e2f8a27)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...be7f7f6c)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -185,6 +185,9 @@ on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
 [HarfBuzz](https://github.com/harfbuzz/harfbuzz),
 [MicroCom](https://github.com/kekekeks/MicroCom) at commit `cd2fa3c8` and
 [Velopack](https://github.com/velopack/velopack) at commit `92d6a1c9`.
+Gallery video playback uses [Avalonia.Controls.WebView](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/tree/3df9183123403dfb0d079f876bed03f8c8c78353) 12.1.2
+under the MIT licence, with the [WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/)
+installed on Windows.
 
 **The Thornswood Client Runtime** is Thornswood's own mod on
 [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/192762), and
@@ -233,6 +236,12 @@ it is for, and nothing else of SkyHUD's comes with it.
 QuickLoot IE 4.1.3's own settings file with one line added by Thornswood, so
 its loot menu shows weight and no gold value. QuickLoot IE is released under
 the GPL-3.0-or-later, and so is this file.
+
+**TrueHUD**, `Data\SKSE\Plugins\TrueHUD.dll`, is TrueHUD - HUD Additions
+1.1.10 by Ersh, built by Thornswood from its source, which is released under the
+GPL-3.0-or-later with modding and linking exceptions, so the popup that shows
+what went into your pack sits at the edge of any screen and is only as wide as
+the item's name. The build and its source are under the same licence.
 
 **SkyUI's item lists and item card, SkyHUD's line under an item and moreHUD's
 value to weight** show no gold value on Thornswood, because an item here has

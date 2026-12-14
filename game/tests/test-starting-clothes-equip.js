@@ -1,7 +1,7 @@
 'use strict';
 // A new character's creation stage is written before the shift goes in its
-// pack, so the clothes cannot make it look like a returning character on the
-// next creation tick.
+// pack, so the next creation tick finds the record and does not hand the
+// clothes out again.
 //
 // This harness used to drive the wear script (thornswoodWear), the owner
 // script that kept asking the client to equip the shift. That script was a

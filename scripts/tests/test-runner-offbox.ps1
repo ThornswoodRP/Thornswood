@@ -71,14 +71,14 @@ try {
     Yes '  it ran nothing: every step says DRY RUN' ($r.Said -match 'DRY RUN, nothing ran' -and $r.Said -match 'on this machine')
     # The pull request build label only when records\pr-build-runners.json
     # names this machine's runner (One's, 26 Oct 2026), so the answer depends
-    # on where the test runs. Never the build label: off the box it is not
-    # carried (#4010).
+    # on where the test runs. Never the box's old build label, which went with
+    # its record (#7528).
     $prRec = Get-Content -LiteralPath (Join-Path $repo 'records\pr-build-runners.json') -Raw | ConvertFrom-Json
     $prNamed = $prRec.PSObject.Properties['offBox'] -and (@($prRec.offBox) -contains ('thornswood-pr-' + $comp))
     $wantLabels = 'thornswood-pr' + $(if ($prNamed) { ',thornswood-pr-build' } else { '' })
     Yes "  registers thornswood-pr-$comp with the label(s) $wantLabels" ($r.Text -match ("--name 'thornswood-pr-" + [regex]::Escape($comp) + "' --labels '" + [regex]::Escape($wantLabels) + "'"))
     Yes '  never the VPS label' ($r.Text -notmatch "--labels 'thornswood-vps" -and $r.Text -notmatch "--labels '[^']*thornswood-vps")
-    Yes '  nor the build label, which is the box''s alone (#2994, #4010)' ($r.Text -notmatch '\bthornswood-build\b')
+    Yes '  nor the box''s old build label, which went with its record (#7528)' ($r.Text -notmatch '\bthornswood-build\b')
     Yes '  in C:\Thornswood-RunnerPR, as the account thornswood-pr' ($r.Text -match [regex]::Escape("`$root = 'C:\Thornswood-RunnerPR'") -and $r.Text -match [regex]::Escape("`$acct = 'thornswood-pr'"))
     Yes '  its own folder is still locked before config.cmd writes into it' ($r.Text -match '(?m)^Lock-RunnerRoot \$root \$acct')
     Yes '  the install shuts it out of every C:\Thornswood* folder, hyphen or not, Dumps included (#2488)' ($r.Text -match [regex]::Escape("Close-RunnerAccount `$acct `$root 'C:\' 'Thornswood*' @() @()"))
@@ -136,9 +136,9 @@ try {
     Yes '  -Remove stops before changing anything when GitHub gives no removal token, and reads GitHub back after the box''s part (#5565)' ($rm.Code -eq 0 -and $rm.Said -match 'GitHub lists no runner called thornswood-vps-3' -and $irText.Contains("catch { Die ('GitHub gave no removal token for ") -and $irText -notmatch 'GitHub is left to forget')
     Yes '  -Remove refuses a runner running a job before GitHub is told, and stops it the same way' ($rm.Text -match "(?m)^Assert-RunnerIdle 'C:\\Thornswood-Runner3'" -and $rm.Text -match "(?m)^Stop-RunnerHere 'C:\\Thornswood-Runner3' " -and $rm.Text -notmatch 'Stop-Service[^\r\n]*-EA SilentlyContinue' -and $rm.Text.IndexOf('Assert-RunnerIdle ''C:\Thornswood-Runner3''') -lt $rm.Text.IndexOf('config.cmd remove'))
     Yes '  remote VPS recovery retains VPS restart guidance (#4048)' ($r.Text -match 'Restart the VPS \(scripts\\vps\\Set-TimeWait.ps1 -Restart\)')
-    Yes '  the VPS runner keeps its label, name and folder, runner 1 takes builds (#2994) but no pull request builds (#4010)' ($r.Text -match "--name 'thornswood-vps' --labels 'thornswood-vps,thornswood-build'(?!,)" -and $r.Text -match [regex]::Escape("`$root = 'C:\Thornswood-Runner'"))
+    Yes '  the VPS runner keeps its label, name and folder, and runner 1 takes no pull request builds (#4010) and no build label, which went (#7528)' ($r.Text -match "--name 'thornswood-vps' --labels 'thornswood-vps' --work" -and $r.Text -match [regex]::Escape("`$root = 'C:\Thornswood-Runner'"))
     $r2 = Dry @('-Number', '2')
-    Yes '  runner 2 takes builds and pull request builds (#4010)' ($r2.Code -eq 0 -and $r2.Text -match "--name 'thornswood-vps-2' --labels 'thornswood-vps,thornswood-build,thornswood-pr-build'(?!,)")
+    Yes '  runner 2 takes pull request builds (#4010)' ($r2.Code -eq 0 -and $r2.Text -match "--name 'thornswood-vps-2' --labels 'thornswood-vps,thornswood-pr-build'(?!,)")
     $r = Dry @('-Number', '4')
     Yes "  runner 4, the light one, takes no builds and no check label, which went with the flip (#4033, exit $($r.Code))" ($r.Code -eq 0 -and $r.Text -match "--name 'thornswood-vps-4' --labels 'thornswood-vps'(?!,)")
     # #2161, 21 Oct: the record's no-reach folders outside C:\Thornswood-* are denied on the box too.
@@ -149,7 +149,7 @@ try {
     $r = Dry @('-Lock')
     Yes "  and in -Lock, for every runner on the box (exit $($r.Code))" ($r.Code -eq 0 -and $r.Text -match [regex]::Escape("`$alsoDeny = $vpsAlso"))
     $r = Dry @('-Number', '5')
-    Yes '  runner 5, which records\build-runners.json does not list, gets the VPS label alone and takes no builds (#2994)' ($r.Code -eq 0 -and $r.Text -match "--name 'thornswood-vps-5' --labels 'thornswood-vps' --work")
+    Yes '  runner 5, which no runner record lists, gets the VPS label alone' ($r.Code -eq 0 -and $r.Text -match "--name 'thornswood-vps-5' --labels 'thornswood-vps' --work")
     # #4033: runner 3 signed until #4013; now it is a light runner like any other.
     $r = Dry @('-Number', '3')
     Yes '  runner 3 gets the VPS label alone, no signing label and no build label (#4033)' ($r.Code -eq 0 -and $r.Text -match "--name 'thornswood-vps-3' --labels 'thornswood-vps' --work")
@@ -299,7 +299,10 @@ try {
     # Every store each one is asked for, and each refresh, are kept (#3896).
     $script:stores = New-Object Collections.ArrayList
     $script:syncs = 0
-    function New-NetFirewallRule { param($PolicyStore, $DisplayName, $Group, $Direction, $Action, $Profile, $LocalUser, $RemoteAddress, $Description, $ErrorAction) [void]$script:stores.Add($PolicyStore); [void]$script:fw.Add(@{ Name = $DisplayName; Group = $Group; Direction = $Direction; Action = $Action; LocalUser = $LocalUser; Remote = @($RemoteAddress) }) }
+    # $script:failAt makes that call to New-NetFirewallRule (counted from 1 in
+    # $script:writes) throw as a store or Group Policy error would (#8201).
+    $script:writes = 0; $script:failAt = 0
+    function New-NetFirewallRule { param($PolicyStore, $Name, $DisplayName, $Group, $Direction, $Action, $Profile, $LocalUser, $RemoteAddress, $Description, $ErrorAction) [void]$script:stores.Add($PolicyStore); $script:writes++; if ($script:writes -eq $script:failAt) { throw 'the policy store refused the rule' }; [void]$script:fw.Add(@{ Old = $false; Name = $Name; DisplayName = $DisplayName; Group = $Group; Direction = $Direction; Action = $Action; LocalUser = $LocalUser; Remote = @($RemoteAddress) }) }
     function Get-NetFirewallRule { param($PolicyStore, $Group, $ErrorAction) [void]$script:stores.Add($PolicyStore); @($script:fw | Where-Object { $_.Group -eq $Group } | ForEach-Object { New-Object PSObject -Property @{ Name = $_.Name; Enabled = 'True'; Remote = $_.Remote } }) }
     function Get-NetFirewallAddressFilter { param([Parameter(ValueFromPipeline = $true)]$Rule) process { New-Object PSObject -Property @{ RemoteAddress = @($Rule.Remote) } } }
     function Remove-NetFirewallRule { param($PolicyStore, $Name) [void]$script:stores.Add($PolicyStore); [void]$script:gone.Add($Name); $keep = @($script:fw | Where-Object { $_.Name -ne $Name }); $script:fw.Clear(); foreach ($k in $keep) { [void]$script:fw.Add($k) } }
@@ -330,6 +333,23 @@ try {
     Yes 'Remove-RunnerFirewall takes the group off' ($script:fw.Count -eq 0 -and (Get-RunnerFirewall 'TS test group') -match 'NO RULES')
     Yes '  every rule read, made and taken away in the store the head names, and the policy refreshed after each change (#3896)' (
         @($script:stores | Where-Object { $_ -ne 'localhost' }).Count -eq 0 -and $script:stores.Count -gt 0 -and $script:syncs -eq 6)
+    Yes '  each rule has a name of its own' (@($script:gone | Sort-Object -Unique).Count -eq $script:gone.Count -and -not @($script:gone | Where-Object { -not $_ }).Count)
+    # A write that fails part way leaves the rules the account had (#8201).
+    $null = Set-RunnerFirewall '*S-1-5-7' 'TS test group' $many
+    foreach ($r in $script:fw) { $r.Old = $true }
+    foreach ($at in 2, 1) {
+        $script:writes = 0; $script:failAt = $at; $script:syncs = 0; $err = ''
+        try { $null = Set-RunnerFirewall '*S-1-5-7' 'TS test group' $many } catch { $err = $_.Exception.Message }
+        $script:failAt = 0
+        $old = @($script:fw | Where-Object { $_.Old }).Count
+        Yes ("  when new rule $at of 3 fails, the 3 old rules are left in force and the new ones made are taken off ($old old, " + ($script:fw.Count - $old) + ' new)') ($old -eq 3 -and $script:fw.Count -eq 3)
+        Yes ('    and it fails saying so, with the store''s reason (' + $err + ')') ($err -match "rule $at of the new set" -and $err -match '3 old rule\(s\) in TS test group are left in force' -and $err -match 'the policy store refused the rule')
+        Yes '    and the policy is not refreshed, since the store is as it was' ($script:syncs -eq 0)
+    }
+    $script:writes = 0
+    $said = Set-RunnerFirewall '*S-1-5-7' 'TS test group' @('1.2.3.4')
+    Yes '  the next run that writes its rules replaces the old ones' ($script:fw.Count -eq 1 -and $script:fw[0].Remote[0] -eq '1.2.3.4' -and $said -match '1 outbound rule')
+    $null = Remove-RunnerFirewall 'TS test group'
 
     $u = Join-Path $work 'Users'; $pd = Join-Path $work 'ProgramData'; $dv = Join-Path $work 'D-root'
     foreach ($n in 'alice', 'Public', 'Default', 'thornswood-pr', 'thornswood-pr.ONE') { New-Item -ItemType Directory -Path (Join-Path $u $n) | Out-Null }

@@ -24,7 +24,9 @@
        issue (its card follows by itself through board.yml, #5185) in a fenced
        block, and leaves alone a Refs with no test task, a closed issue and a
        pull request number, and writes a "Known issue for #N" block on its
-       issue as it is, once, and nothing for "unchanged" (#7080); area-label puts on the one area a title names,
+       issue as it is, once, and nothing for "unchanged" (#7080), and copies
+       only the test task's own lines, never the Release note, Whose work or
+       draft lines under it (#8127); area-label puts on the one area a title names,
        "area: triage" for none or two, and makes that label when it is missing.
 
   It never reaches GitHub. Files under its own temp folder only.
@@ -281,6 +283,33 @@ try {
         $r = Run-Flow $f @{ 'GET /commits/eee' = @{ sha = $E; commit = @{ message = "Merge pull request #3302 from magpie/dev-forge`n`nA forged number is refused" } }; 'GET /pulls/3302' = @{ number = 3302; merged_at = (Ago 0); base = @{ ref = 'main' }; merge_commit_sha = $E; body = $dev }; 'GET /issues/616' = @{ number = 616; state = 'open' } } @{ BOARD_TOKEN = 'board-token'; COMMITS = '["eee"]' }
         $c = @($r.Writes | Where-Object { $_ -like 'POST /issues/616/comments *' })
         Yes '  a Dev test task''s comment says the dev release that carries it writes it, and that main closes the issue (#5199, #5530)' ($c.Count -eq 1 -and $c[0] -match 'The dev release that carries it writes it on this issue with its Build: line naming that release, once dev runs it' -and $c[0] -match 'dev-test-tasks' -and $c[0] -match 'Close-ShippedIssues\.ps1 -Dev' -and $c[0] -match 'The main release that carries it closes this issue once the live server runs it, and writes this on it if nobody has' -and $c[0] -match 'Server: Dev\\nBuild: dev release')
+
+        # Only the test task's own lines (#8127): the template's Release note
+        # block, the Whose work line and a draft note under the test task were
+        # copied with it and posted for testers.
+        $D = 'd' * 40
+        $dirty = "Refs #620.`n`nTest task for #620: The stall opens`nServer: Main`n`n1. Open your stall.`n`nWhat should happen: it opens.`n`nRelease note: Stalls open`n- Your stall opens.`n`nWhose work: mine`n`nDraft pending independent review and exact-head CI.`n`n## Before you send it"
+        $r = Run-Flow $f @{ 'GET /commits/ddd' = @{ sha = $D; commit = @{ message = 'Stalls open (#3304)' } }; 'GET /pulls/3304' = @{ number = 3304; merged_at = (Ago 0); base = @{ ref = 'main' }; merge_commit_sha = $D; body = $dirty }; 'GET /issues/620' = @{ number = 620; state = 'open' } } @{ BOARD_TOKEN = ''; COMMITS = '["ddd"]' }
+        $c = @($r.Writes | Where-Object { $_ -like 'POST /issues/620/comments *' })
+        Yes ("only the test task's own lines are written, with the Release note, Whose work and draft lines under it left in the pull request (exit {0}, #8127)" -f $r.Code) ($r.Code -eq 0 -and $c.Count -eq 1 -and $c[0] -match 'Test task: The stall opens\\nServer: Main\\n\\n1\. Open your stall\.\\n\\nWhat should happen: it opens\.\\n```' -and $c[0] -notmatch 'Release note' -and $c[0] -notmatch 'Whose work' -and $c[0] -notmatch 'Draft pending')
+
+        # A fix nobody would notice, named with Refs (#8144): the merge
+        # writes the Fixed by line Close-ShippedIssues.ps1 closes the issue
+        # with, and nothing for a line in an HTML comment or a fenced block,
+        # a "More to come" line, or a closed issue.
+        $N = '8' * 40
+        $nbody = "Refs #621, #622, #623, #624, #625.`n`nNo test task for #621: nobody would notice this fix.`n`nMore to come on #622: the box step.`n`n<!-- No test task for #623: a note -->`n```````n No test task for #624: an example`n```````nNo test task for #625: nobody would notice this fix.`n`nRelease note: none"
+        $ntable = @{ 'GET /commits/nnn' = @{ sha = $N; commit = @{ message = 'A quiet fix (#3305)' } }; 'GET /pulls/3305' = @{ number = 3305; merged_at = (Ago 0); base = @{ ref = 'main' }; merge_commit_sha = $N; body = $nbody }; 'GET /issues/621' = @{ number = 621; state = 'open' }; 'GET /issues/625' = @{ number = 625; state = 'closed' } }
+        $r = Run-Flow $f $ntable @{ BOARD_TOKEN = ''; COMMITS = '["nnn"]' }
+        $c = @($r.Writes | Where-Object { $_ -like 'POST /issues/621/comments *' })
+        Yes ("a ""No test task for #N"" line writes the Fixed by line the main release closes the issue with (exit {0}, #8144)" -f $r.Code) ($r.Code -eq 0 -and $c.Count -eq 1 -and $c[0] -match 'Bearer run-token' -and $c[0] -match '"Fixed by 888888888888 \(pull request #3305\)\.\\n\\nNo test task: nobody would notice this fix\.\\n')
+        Yes '  and nothing for More to come, a line in an HTML comment or a fenced block, or a closed issue' (@($r.Writes | Where-Object { $_ -match '/issues/62[2-5]/' }).Count -eq 0 -and $r.Out -match '#3305 says #625 needs no test task, which is no open issue')
+        $fixedBy = @{ user = @{ login = 'github-actions[bot]' }; body = "Fixed by 888888888888 (pull request #3305).`n`nNo test task: nobody would notice this fix." }
+        $r = Run-Flow $f ($ntable + @{ 'GET /issues/621/comments?per_page=100&page=1' = @($fixedBy) }) @{ BOARD_TOKEN = ''; COMMITS = '["nnn"]' }
+        Yes '  and run again it writes it once' (@($r.Writes | Where-Object { $_ -match '/issues/621/' }).Count -eq 0 -and $r.Out -match '#621 already holds its Fixed by line')
+        # The two lines are the ones Close-ShippedIssues.ps1 reads (#3411).
+        $cs = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\release\Close-ShippedIssues.ps1'))
+        Yes '  which are the Fixed by and no-task lines Close-ShippedIssues.ps1 reads' ($cs.Contains('''^Fixed by ([0-9a-fA-F]{7,40}) \(pull request #(\d+)\)\.''') -and $cs.Contains('''(?m)^No test task: nobody would notice this fix\.\s*$''') -and $f.Text.Contains("'Fixed by {0} (pull request #{1}).'") -and $f.Text.Contains("'No test task: nobody would notice this fix.'"))
 
         # A known issue in the pull request (#7080).
         $K = '7' * 40

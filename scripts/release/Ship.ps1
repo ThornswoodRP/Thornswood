@@ -116,11 +116,7 @@
   DryRun is non-destructive for close and prune (issue #494): it does not
   close a running game or launcher, and it does not delete old pack-*.zip
   under -DistRoot. It logs what a real Ship would close or prune. It still
-  copies the plugins into the game folder. The pack it makes stays in -DistRoot. The first
-  -Channel dev run on a machine makes the dev branch of the releases repo
-  and pushes it to GitHub, so a dry run on a machine whose releases repo
-  has no dev branch stops rather than make one: run -Channel dev once
-  without -DryRun.
+  copies the plugins into the game folder. The pack it makes stays in -DistRoot.
 
 .PARAMETER Root
   The Thornswood install whose files are published. Left out, it is the folder this machine builds the channel's
@@ -1170,10 +1166,11 @@ if ($published -eq 2) {
   The host feed. Since the #649 cutover the tip customers get is version.json,
   and launchers poll the feed url in it, which is thornswood.net/feed, or
   /feed-dev on the dev channel (Config.AfterLoad, Updater.Check, docs\FEED.md).
-  Publish-Update.ps1 writes that file and pushes it to the releases repository;
-  the copy the site serves is a file on the VPS that somebody had to remirror by
-  hand after every release. Until it is remirrored the site answers with the
-  release it last held, which is the release people are offered, and where the
+  Publish-Update.ps1 writes that file and sends it to the feed store on the VPS,
+  which is the copy the site serves (Feed-Store.ps1, #907). Before #907 it
+  pushed it to the releases repository, and the site's copy was a file on the
+  VPS that somebody had to remirror by hand after every release. Until the feed
+  is up there the site answers with the release it last held, which is the release people are offered, and where the
   feed names thornswood.net assets the bytes have to be up there too or the
   download answers 404.
 

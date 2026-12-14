@@ -14,8 +14,11 @@
   Each send here is the real Send-ThornswoodArtifact in a child pwsh, with
   the box stood in on this machine: the far scripts run in that child, and
   scp is a copy that writes the file the way scp does (the name opened and
-  emptied first, then written a piece at a time), slowly, so two sends
-  overlap. The store's lock (Windows rules on a folder, tested by
+  emptied first, then written a piece at a time), slowly. The two sends of
+  A are made to overlap: each holds after its first piece until the other's
+  copy is there too. Started 250 ms apart and left to the clock, a busy
+  runner finished the first before the second's pwsh had started (2 copies
+  seen, none at once, on a Linux gate share of 30 Nov). The store's lock (Windows rules on a folder, tested by
   test-vps-folders-on-create) is left out.
 
     A  two sends of the same build at once both end without an error, and
@@ -75,6 +78,19 @@ function Send-ThornswoodArtifactFile([string]$Local, [string]$Target, [string[]]
             if ($mode -eq 'cut' -and $at -ge $from.Length / 2) { throw ('scp failed sending ' + (Split-Path -Leaf $Local) + ' to ' + $Far) }
             $to.Write($from, $at, [Math]::Min(65536, $from.Length - $at))
             $to.Flush()
+            # A pair's send of the zip holds after its first piece until the
+            # other's copy of the zip is there too, so the two are writing at
+            # the same time by order, not by how soon the second pwsh starts
+            # on a busy machine. The record is sent as it comes.
+            $own = $env:TS4130_NAME + '.sending-*'
+            if ($at -eq 0 -and $env:TS4130_PAIR -and (Split-Path -Leaf $Far) -like $own) {
+                $dir = Split-Path -Parent $Far
+                $until = [DateTime]::UtcNow.AddSeconds(60)
+                while (@(Get-ChildItem -LiteralPath $dir -Filter $own -Force -ErrorAction SilentlyContinue).Count -lt 2) {
+                    if ([DateTime]::UtcNow -gt $until) { throw ('the other send of the pair had no copy of its own beside ' + $Far + ' after 60 s') }
+                    Start-Sleep -Milliseconds 10
+                }
+            }
             if ($from.Length -gt 65536) { Start-Sleep -Milliseconds 15 }
         }
     } finally { $to.Dispose() }
@@ -83,13 +99,13 @@ $a = [pscustomobject]@{ Component = 'server'; Name = $env:TS4130_NAME; Zip = $en
 try { Send-ThornswoodArtifact -Artifact $a -Target 'nobody@box.invalid' -Store $env:TS4130_STORE 6>&1 | Out-Null; 'SENT'; exit 0 }
 catch { 'STOPPED: ' + $_.Exception.Message; exit 1 }
 '@)
-    function Start-Send([string]$mode) {
+    function Start-Send([string]$mode, [switch]$Pair) {
         $psi = New-Object Diagnostics.ProcessStartInfo $pwshExe
         foreach ($w in @('-NoProfile', '-NonInteractive', '-File', $child)) { $psi.ArgumentList.Add($w) }
         $psi.UseShellExecute = $false
         $psi.RedirectStandardOutput = $true
         $psi.RedirectStandardError = $true
-        foreach ($kv in @{ TS4130_REPO = $repo; TS4130_STORE = $store; TS4130_ZIP = $zip; TS4130_REC = $recPath; TS4130_SHA = $sha; TS4130_NAME = $name; TS4130_MODE = $mode }.GetEnumerator()) {
+        foreach ($kv in @{ TS4130_REPO = $repo; TS4130_STORE = $store; TS4130_ZIP = $zip; TS4130_REC = $recPath; TS4130_SHA = $sha; TS4130_NAME = $name; TS4130_MODE = $mode; TS4130_PAIR = $(if ($Pair) { '1' } else { '' }) }.GetEnumerator()) {
             $psi.Environment[$kv.Key] = [string]$kv.Value
         }
         $p = [Diagnostics.Process]::Start($psi)
@@ -102,9 +118,8 @@ catch { 'STOPPED: ' + $_.Exception.Message; exit 1 }
     function Left { return @(Get-ChildItem -LiteralPath (Join-Path $store 'server') -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name } | Sort-Object) }
 
     # ---- A and B ------------------------------------------------------------
-    $one = Start-Send 'slow'
-    Start-Sleep -Milliseconds 250
-    $two = Start-Send 'slow'
+    $one = Start-Send 'slow' -Pair
+    $two = Start-Send 'slow' -Pair
     $seen = 0; $half = 0; $both = 0; $wrote = @{}
     while (-not ($one.P.HasExited -and $two.P.HasExited)) {
         # The sends writing now: their own names, or (the old way) the one.

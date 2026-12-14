@@ -157,8 +157,6 @@ try {
   # Prove GitHub can be read before installing the first runner. The installer
   # obtains its own short-lived credential; this command never handles it.
   Get-MoveRegistrations | Out-Null
-  $buildRecord = Get-Content -LiteralPath (Join-Path $root 'records\build-runners.json') -Raw | ConvertFrom-Json
-  if ($buildRecord.label -ne 'thornswood-build') { throw 'The build-runner label changed; review this coordinator before using it.' }
   $prBuildRecord = Get-Content -LiteralPath (Join-Path $root 'records\pr-build-runners.json') -Raw | ConvertFrom-Json
   if ($prBuildRecord.label -ne 'thornswood-pr-build') { throw 'The pull request build label changed; review this coordinator before using it.' }
   $installer = Join-Path $PSScriptRoot 'Install-Runner.ps1'
@@ -183,7 +181,6 @@ try {
       Move = $move; Account = (Get-LocalUser -Name $move.Account)
       Services = @(Get-MoveServices); Listeners = @(Get-CimInstance Win32_Process -Filter "Name='Runner.Listener.exe'")
       Profiles = @(Get-CimInstance Win32_UserProfile); Registrations = $registered; RunnerName = $runnerName
-      NeedsBuildLabel = (@($buildRecord.offBox) -contains $runnerName)
       NeedsPrBuildLabel = (@($prBuildRecord.offBox) -contains $runnerName)
     }
     $valid = Confirm-RunnerMove @proof
