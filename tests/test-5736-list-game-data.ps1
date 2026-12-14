@@ -30,6 +30,11 @@
         it, a path out of meshes or with a backslash is refused, the gate's
         rule for -Models is the script's own pattern, and the verb reads
         the lister and bsa.py
+    L9  ScriptCalls (#9022) runs List-ScriptCalls.py --plugins --scripts
+        with the names -Scripts gives; -Scripts goes with ScriptCalls only,
+        ScriptCalls needs it, a name with a path or a space is refused, the
+        gate's rule for -Scripts is the script's own pattern, and the verb
+        reads the lister and the script reader it loads
 
   Runs anywhere in PowerShell 7. Nothing connects to anything; the stand-in
   writes into a temp folder of its own.
@@ -108,6 +113,20 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L7 ModelNodes reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
     Yes 'L8 scripts/dev/List-ModelNodes.py is in the repository and has --models' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-ModelNodes.py') -Raw).Contains("'--models'"))
+    $names = 'defaultPuzzlePillarScript,HallofStoriesKeyholeScript'
+    $r = Run @('-Lister', 'ScriptCalls', '-Scripts', $names)
+    Yes 'L9 ScriptCalls runs scripts/dev/List-ScriptCalls.py --data {data} --plugins {plugins} --scripts <the names>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-ScriptCalls.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --plugins {plugins} --scripts ' + $names))
+    Yes 'L9 ScriptCalls reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
+    $r = Run @('-Lister', 'ScriptCalls')
+    Yes 'L9 ScriptCalls without -Scripts is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $r = Run @('-Lister', 'ModelNodes', '-Models', $models, '-Scripts', $names)
+    Yes 'L9 -Scripts with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $tooMany = (@(1..41 | ForEach-Object { 'a' }) -join ',')
+    foreach ($bad in @('../x', 'a b', 'Scripts/x', $tooMany)) {
+        $r = Run @('-Lister', 'ScriptCalls', '-Scripts', $bad)
+        Yes "L9 -Scripts $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
+    }
     $r = Run @('-Lister', 'ModelNodes')
     Yes 'L8 ModelNodes without -Models is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
     $r = Run @('-Lister', 'CellRefs', '-Near', $spot, '-Models', $models)
@@ -146,6 +165,11 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L8 the verb names List-ModelNodes.py and bsa.py among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ModelNodes.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/bsa.py')
+    $pattern = @((Get-Command $script).Parameters['Scripts'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
+    Yes 'L9 the gate''s rule for -Scripts is the script''s own pattern' ($pattern.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Scripts -ceq $pattern[0])
+    Yes 'L9 the verb names List-ScriptCalls.py and Audit-PapyrusEvents.py among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ScriptCalls.py' -and
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Audit-PapyrusEvents.py')
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:\THORNSWOOD_TEST_EXIT -ErrorAction SilentlyContinue
