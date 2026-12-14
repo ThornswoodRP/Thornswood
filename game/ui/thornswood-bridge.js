@@ -1039,36 +1039,32 @@
   var since = Date.now();
   var longNow = { n: 0, longest: 0, blocked: 0 };
   var longSeen = false;
-  try {
-    var types = (window.PerformanceObserver && PerformanceObserver.supportedEntryTypes) || [];
-    if (types.indexOf('longtask') >= 0) {
-      new PerformanceObserver(function (list) {
-        var entries = list.getEntries();
-        for (var e = 0; e < entries.length; e++) {
-          var ms = Math.round(entries[e].duration);
-          longNow.n++;
-          longNow.blocked += ms;
-          if (ms > longNow.longest) { longNow.longest = ms; }
-        }
-      }).observe({ type: 'longtask', buffered: true });
-      longSeen = true;
-    }
-  } catch (e) { longSeen = false; }
+  var types = (window.PerformanceObserver && PerformanceObserver.supportedEntryTypes) || [];
+  if (types.indexOf('longtask') >= 0) {
+    new PerformanceObserver(function (list) {
+      var entries = list.getEntries();
+      for (var e = 0; e < entries.length; e++) {
+        var ms = Math.round(entries[e].duration);
+        longNow.n++;
+        longNow.blocked += ms;
+        if (ms > longNow.longest) { longNow.longest = ms; }
+      }
+    }).observe({ type: 'longtask', buffered: true });
+    longSeen = true;
+  }
 
   function loadTimes() {
-    try {
-      var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-      if (nav) {
-        if (nav.loadEventEnd > 0) { speed.loadMs = Math.round(nav.loadEventEnd); }
-        if (nav.domContentLoadedEventEnd > 0) { speed.readyMs = Math.round(nav.domContentLoadedEventEnd); }
-        return;
-      }
-      var t = performance.timing;
-      if (t && t.navigationStart) {
-        if (t.loadEventEnd > 0) { speed.loadMs = t.loadEventEnd - t.navigationStart; }
-        if (t.domContentLoadedEventEnd > 0) { speed.readyMs = t.domContentLoadedEventEnd - t.navigationStart; }
-      }
-    } catch (e) { }
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    if (nav) {
+      if (nav.loadEventEnd > 0) { speed.loadMs = Math.round(nav.loadEventEnd); }
+      if (nav.domContentLoadedEventEnd > 0) { speed.readyMs = Math.round(nav.domContentLoadedEventEnd); }
+      return;
+    }
+    var t = performance.timing;
+    if (t && t.navigationStart) {
+      if (t.loadEventEnd > 0) { speed.loadMs = t.loadEventEnd - t.navigationStart; }
+      if (t.domContentLoadedEventEnd > 0) { speed.readyMs = t.domContentLoadedEventEnd - t.navigationStart; }
+    }
   }
 
   function speedReport() {
@@ -1079,10 +1075,8 @@
     speed.blockedMs = longNow.blocked;
     speed.seconds = Math.round((now - since) / 1000);
     speed.at = now;
-    try {
-      var mem = performance.memory;
-      speed.heapMb = mem && mem.usedJSHeapSize > 0 ? Math.round(mem.usedJSHeapSize / 1048576) : null;
-    } catch (e) { speed.heapMb = null; }
+    var mem = performance.memory;
+    speed.heapMb = mem && mem.usedJSHeapSize > 0 ? Math.round(mem.usedJSHeapSize / 1048576) : null;
     longNow = { n: 0, longest: 0, blocked: 0 };
     since = now;
     tell('page:speed ' + JSON.stringify({

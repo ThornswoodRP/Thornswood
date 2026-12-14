@@ -425,14 +425,19 @@
   };
 
   function pingToPage() {
-    T.js('try{window.thornswoodSettings&&window.thornswoodSettings.setPing&&window.thornswoodSettings.setPing(' +
-         JSON.stringify(pingNow) + ');}catch(e){}');
+    T.js('window.thornswoodSettings&&window.thornswoodSettings.setPing&&window.thornswoodSettings.setPing(' +
+         JSON.stringify(pingNow) + ');');
   }
 
   /* The page's report, as the bridge sends it: 'page:speed {json}'. */
   function heardPageSpeed(text) {
     let v = null;
-    try { v = JSON.parse(text); } catch (e) { v = null; }
+    try {
+      v = JSON.parse(text);
+    } catch (e) {
+      log('page speed: the page sent what could not be read (' + e + '):', String(text).slice(0, 200));
+      return;
+    }
     if (!v || typeof v !== 'object') { log('page speed: the page sent what could not be read:', String(text).slice(0, 200)); return; }
     pageSpeed = v;
   }

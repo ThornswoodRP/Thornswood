@@ -118,6 +118,22 @@ attempt('A', function () {
   timers[0].fn();
   yes('A10 somebody who left is forgotten', !Object.prototype.hasOwnProperty.call(P.told, A));
 
+  // The engine's own answers: no user is 65535 (~0 in an unsigned short), and
+  // getConnectionStats throws for a user that left between the two calls.
+  const D = 0xff00002c, E = 0xff00002d;
+  users[D] = 0xFFFF; users[E] = 9;
+  stats[4] = { lastPingMs: 151, averagePingMs: 130, lowestPingMs: 120, packetLoss: 0 };
+  online = [D, E, B];
+  sets.length = 0; logs.length = 0;
+  let threw = null;
+  try { timers[0].fn(); } catch (e) { threw = e; }
+  yes('A15 an actor the engine has no user for is handed nothing and asks for no stats',
+      !threw && sets.filter((s) => s.id === D).length === 0 && !logs.some((l) => l.indexOf('user 65535') >= 0));
+  yes('A16 a user gone between the calls is said in the log with whose it was (' + logs.join(' | ') + ')',
+      logs.length === 1 && logs[0].indexOf('ping: no reading for ff00002d (user 9)') === 0 && logs[0].indexOf('no user 9') > 0);
+  yes('A17 and the others on are still handed theirs',
+      sets.length === 1 && sets[0].id === B && sets[0].value.last === 151);
+
   // The owner script, as the engine runs it: every frame, with ctx.value and ctx.state.
   const script = prop.updateOwner;
   const heard = [];
@@ -136,6 +152,19 @@ attempt('A', function () {
   value.n = 8; value.last = 55;
   frame(true);
   yes('A13 the next reading is handed too', heard.length === 2 && heard[1].last === 55);
+
+  // A hook that throws: the throw reaches the client's update service, which
+  // logs it, once for that reading, not again on every frame.
+  value.n = 9;
+  let thrown = 0;
+  const throwing = function () {
+    try {
+      vm.runInNewContext(script, { ctx: { value: value, state: state },
+        globalThis: { thornswoodPing: function () { throw new Error('hook broke'); } } });
+    } catch (e) { thrown++; }
+  };
+  throwing(); throwing(); throwing();
+  yes('A18 a hook that throws lets the throw out once for that reading (' + thrown + ')', thrown === 1);
 
   yes('A14 the property is listed in docs/SAVED-FORM-IDS.md',
       /\| `thornswoodPing` \| small-helpers\.ts \| no form id \| view \|/.test(read('docs', 'SAVED-FORM-IDS.md')));

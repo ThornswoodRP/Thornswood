@@ -537,29 +537,35 @@ try { (function () {
 
   updateOwner runs on every frame of the owner's game, so it hands a reading
   over once: n counts the server's readings, and ctx.state keeps the last n
-  handed over. Only marked handed over once the front's hook is there.
+  handed over. Only marked handed over once the front's hook is there, and
+  marked before the hook is called, so a hook that throws is written once to
+  the client's own log (the update service logs what a script throws)
+  instead of on every frame.
+
+  A connection the engine has no user for reads as user 65535: the engine's
+  InvalidUserId is ~0 in an unsigned short, never -1. getConnectionStats
+  throws for a user that left between the two calls; that is said in the log
+  with whose it was, and the others are still handed theirs.
 */
 try { (function () {
   const PROP = 'thornswoodPing';
   const EVERY_MS = 5000;
   const g = globalThis;
-  if (g.__thornswoodPing) { try { clearInterval(g.__thornswoodPing.timer); } catch (e) { } }
+  if (g.__thornswoodPing) { clearInterval(g.__thornswoodPing.timer); }
   const told = {};
   let n = 0;
 
   function pingScript() {
     return [
       '(function(){',
-      '  try {',
-      '    var v = ctx.value;',
-      '    var st = ctx.state;',
-      '    if (!v || typeof v !== "object" || !st) { return; }',
-      '    if (st.thornswoodPing === v.n) { return; }',
-      '    if (typeof globalThis === "undefined" || typeof globalThis.thornswoodPing !== "function") { return; }',
-      '    globalThis.thornswoodPing({ last: Number(v.last), average: Number(v.average),',
-      '      lowest: Number(v.lowest), loss: Number(v.loss) });',
-      '    st.thornswoodPing = v.n;',
-      '  } catch (e) { }',
+      '  var v = ctx.value;',
+      '  var st = ctx.state;',
+      '  if (!v || typeof v !== "object" || !st) { return; }',
+      '  if (st.thornswoodPing === v.n) { return; }',
+      '  if (typeof globalThis === "undefined" || typeof globalThis.thornswoodPing !== "function") { return; }',
+      '  st.thornswoodPing = v.n;',
+      '  globalThis.thornswoodPing({ last: Number(v.last), average: Number(v.average),',
+      '    lowest: Number(v.lowest), loss: Number(v.loss) });',
       '})();'
     ].join('\n');
   }
@@ -586,18 +592,24 @@ try { (function () {
     };
   }
 
+  const NO_USER = 0xFFFF;
+
   function pass() {
     if (typeof mp.getConnectionStats !== 'function') { return; }
-    let people = [];
-    try { people = mp.get(0, 'onlinePlayers') || []; } catch (e) { people = []; }
+    const people = mp.get(0, 'onlinePlayers') || [];
     const here = {};
     for (let i = 0; i < people.length; i++) {
       const actor = people[i];
       here[actor] = true;
-      let user = -1, stats = null;
-      try { user = mp.getUserByActor(actor); } catch (e) { user = -1; }
-      if (typeof user !== 'number' || user < 0) { continue; }
-      try { stats = mp.getConnectionStats(user); } catch (e) { stats = null; }
+      const user = mp.getUserByActor(actor);
+      if (typeof user !== 'number' || user < 0 || user === NO_USER) { continue; }
+      let stats = null;
+      try {
+        stats = mp.getConnectionStats(user);
+      } catch (e) {
+        log('ping: no reading for ' + (actor >>> 0).toString(16) + ' (user ' + user + '), not handed one: ' + e);
+        continue;
+      }
       const v = reading(stats);
       if (!v) { continue; }
       const sig = v.last + '|' + v.average + '|' + v.lowest + '|' + v.loss;
