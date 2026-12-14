@@ -41,7 +41,14 @@ same arrows; Enter marks the highlighted spell there.
 | Precision | +2 critical chance | Lethal Aim. An arrow ignores half the armour it hits |
 
 Might is a fraction added to a multiplier whose base is 1. Five points is
-a quarter more melee damage, not five times. Potency and Efficiency do
+a quarter more melee damage, not five times.
+
+The server works out every hit, and it counts what the tree adds, the same
+totals the game is sent (#8416): Might in every blow, Resilience in the
+armour a blow meets, Ward and Toughness's poison resistance in the spells
+that land on you, and Potency in the spells you cast. So do a race's own
+resistances, armour enchantments, and Resist and Fortify potions while
+they last. A person's resistance stops at 85%, as in the game. Potency and Efficiency do
 nothing for someone who holds no school. They spread across the schools
 that character has, under that school's own power and skill, because the
 game has no single "spell damage" value.
