@@ -161,7 +161,7 @@ if ($block) {
 # ---- 4. the launcher -----------------------------------------------------------
 $sync = Get-Content -LiteralPath $SyncPath -Raw
 Yes 'the launcher reads a sha256 gone entry' ($sync -match 'bool byHash = IsSha\(g\.Value\);')
-Yes '  leaves it when Vortex deploys the path' ($sync -match 'if \(!always\)\s*\{\s*if \(deployed == null\) deployed = DeployedNow\(cfg\);\s*if \(deployed\.Contains\(rel\)\) \{ shared\+\+; continue; \}')
+Yes '  leaves it when Vortex deploys the path and the file there is Vortex''s own copy (#8252)' ($sync -match 'if \(!always\)\s*\{\s*if \(deployed == null\)\s*\{\s*deployed = DeployedNow\(cfg\);[^}]*\}\s*if \(deployed\.Contains\(rel\)\)\s*\{\s*if \(OwnGame\.VortexsOwn\(deploysFrom, rel, full\)\) \{ shared\+\+; continue; \}\s*overVortex = true;')
 Yes '  and deletes it only while the bytes match' ($sync -match 'if \(!string\.Equals\(Sha256\(full\), g\.Value, StringComparison\.OrdinalIgnoreCase\)\)\s*continue;')
 
 $leaks = Get-Content -LiteralPath (Join-Path $Repo 'launcher\app\Leaks.cs') -Raw
