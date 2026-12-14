@@ -375,7 +375,7 @@ if (block) {
           const kinds = (p.enemies || {})[t] || [];
           const boss = (p.bosses || {})[t];
           return kinds.length > 0 && kinds.every(function (k) { return !!(tiers.enemies.bases[k] || {}).word; }) &&
-            (!boss || /^an? /.test(boss.word));
+            (!boss || /^(an? |[A-Z][a-z]+$)/.test(boss.word));
         });
       }));
   yes('C5 and every tier past a way in\'s lowest has a copy of the room it opens into',

@@ -64,8 +64,12 @@ ambush base where the kind has one. The actor Skyrim marks as its room's boss
 a place whose named boss is cut has a stand-in of the boss's kind this way,
 and the switched off actor that stood in for it in Skyrim stays off. In a
 room with a boss chest whose every boss starts switched off (a quest's
-boss), the first is switched on to stand as the tier's boss. Every chest
-marked as its room's boss chest gets the tier's lock, with no key. The place
+boss), the first is switched on to stand as the tier's boss. A place whose
+boss Skyrim does not mark (Kilkreath's Malkoran) names it as bossRef, and in
+each tier with a boss that actor is marked as the room's boss and takes the
+tier's boss as any marked actor does. Every chest marked as its room's boss
+chest gets the tier's lock, with no key; a lock of 0 (tier 1, whose end chest
+the template opens with no lockpick) takes Skyrim's lock off it. The place
 as Skyrim has it is its lowest tier and follows the same table: each of its
 rooms the tier changes is written over (originals).
 
@@ -292,10 +296,11 @@ class Cast(object):
         self.what = '%s tier %d' % (place['name'], tier)
         self.kinds_here = (place.get('enemies') or {}).get(str(tier))
         self.boss = (place.get('bosses') or {}).get(str(tier))
-        self.lock = (e or {}).get('endChestLock', {}).get(str(tier)) if tier >= 2 else None
+        self.lock = (e or {}).get('endChestLock', {}).get(str(tier))
+        self.boss_ref = fid_of(place['bossRef']) if place.get('bossRef') else None
         self.npcs, self.turn = npcs, 0
         if not e:
-            self.kinds_here = self.boss = self.lock = None
+            self.kinds_here = self.boss = self.lock = self.boss_ref = None
             return
         self.people = re.compile(e['people'], re.I)
         self.kinds = [(k, re.compile(v, re.I)) for k, v in e['kinds'].items()]
@@ -321,8 +326,10 @@ class Cast(object):
         if self.boss:
             self.boss_base = npc(self.boss['base'], 'its boss')
             self.boss_ambush = npc(self.boss['ambush'], 'its boss lying in wait') if self.boss.get('ambush') else self.boss_base
-        if self.lock is not None and not (isinstance(self.lock, int) and 0 < self.lock <= 100):
-            raise ValueError('%s locks its end chest at %r, not a level from 1 to 100' % (self.what, self.lock))
+        if self.lock is not None and not (isinstance(self.lock, int) and not isinstance(self.lock, bool)
+                                          and 0 <= self.lock <= 100):
+            raise ValueError('%s locks its end chest at %r, not 0 (no lock) or a level from 1 to 100'
+                             % (self.what, self.lock))
 
     def kind(self, edid, what):
         if self.people.search(edid):
@@ -338,18 +345,23 @@ class Cast(object):
                 return r
         return 'melee1h'
 
-    def adjust(self, tag, flags, pairs, what, switch_on=False):
+    def adjust(self, tag, flags, pairs, what, switch_on=False, fid=None):
         """The record's subrecords and header flags as this tier has them.
         switch_on: this is the boss-marked actor of a room whose every boss
-        starts switched off, so it is switched on to stand as the boss."""
+        starts switched off, so it is switched on to stand as the boss.
+        fid: the masters' form id of the thing, which bossRef names."""
         if self.kinds_here is None and self.lock is None and not self.boss:
             return pairs, flags
+        if tag == b'ACHR' and self.boss and fid is not None and fid == self.boss_ref:
+            pairs = marked(pairs, BOSS_TYPE)
         types = types_of(pairs)
         if tag == b'REFR':
             if self.lock is None or BOSS_CHEST_TYPE not in types:
                 return pairs, flags
-            lock = (b'XLOC', struct.pack('<B3xIB3x8x', self.lock, 0, 0))
             out = [p for p in pairs if p[0] != b'XLOC']
+            if not self.lock:
+                return out, flags
+            lock = (b'XLOC', struct.pack('<B3xIB3x8x', self.lock, 0, 0))
             at = next((i + 1 for i, (t, _) in enumerate(out) if t == b'XLRT'), len(out))
             return out[:at] + [lock] + out[at:], flags
         if tag != b'ACHR':
@@ -374,6 +386,24 @@ class Cast(object):
             self.turn += 1
             to = self.base_of[(k, self.role(edid), ambush)]
         return [(t, struct.pack('<I', to) if t == b'NAME' else b) for t, b in pairs], flags
+
+
+# What follows XLRT in a placed thing, in the order the game writes them: a
+# new XLRT goes before the first of these the record carries.
+AFTER_XLRT = (b'XHOR', b'XHTW', b'XFVC', b'XESP', b'XOWN', b'XRNK', b'XLKR', b'XLCN',
+              b'XIS2', b'XLRL', b'XSCL', b'DATA')
+
+
+def marked(pairs, kind):
+    """pairs with the location ref type kind added to its XLRT, or a new XLRT
+    holding it where the record has none."""
+    if kind in types_of(pairs):
+        return pairs
+    for i, (t, b) in enumerate(pairs):
+        if t == b'XLRT':
+            return pairs[:i] + [(t, b + struct.pack('<I', kind))] + pairs[i + 1:]
+    at = next((i for i, (t, _) in enumerate(pairs) if t in AFTER_XLRT), len(pairs))
+    return pairs[:at] + [(b'XLRT', struct.pack('<I', kind))] + pairs[at:]
 
 
 def types_of(pairs):
@@ -406,18 +436,18 @@ def standing_in(w, cells):
     return out
 
 
-def override_ref(src, e, cast, what, switch_on):
+def override_ref(src, e, cast, what, switch_on, fid=None):
     """A record of the place as Skyrim has it, as its tier has it: (flags,
     data) when the tier changes it, or None."""
     pairs = subrecords(src.data(e))
     flags = e.flags & ~COMPRESSED
-    out, to = cast.adjust(e.tag, flags, list(pairs), what, switch_on)
+    out, to = cast.adjust(e.tag, flags, list(pairs), what, switch_on, fid)
     if out == pairs and to == flags:
         return None
     return to, pack(out)
 
 
-def copy_ref(src, e, tier, moved, what, last, cast=None, switch_on=False):
+def copy_ref(src, e, tier, moved, what, last, cast=None, switch_on=False, fid=None):
     out = []
     for t, b in subrecords(src.data(e)):
         if t in REF_FIELDS:
@@ -448,7 +478,7 @@ def copy_ref(src, e, tier, moved, what, last, cast=None, switch_on=False):
         out.append((t, b))
     flags = e.flags & ~COMPRESSED
     if cast is not None:
-        out, flags = cast.adjust(e.tag, flags, out, what, switch_on)
+        out, flags = cast.adjust(e.tag, flags, out, what, switch_on, fid)
     return pack(out), flags
 
 
@@ -576,11 +606,16 @@ def originals(table, w, fid_of, cell_records):
         tier = place['tiers'][0]
         cast = Cast(table, place, tier, w.npcs, fid_of)
         cells = [fid_of(c) for c in place['cells']]
+        if place.get('bossRef'):
+            got = w.refs.get(fid_of(place['bossRef']))
+            if got is None or got[1].tag != b'ACHR' or got[2] not in cells:
+                raise ValueError('%s names its boss as %s, which is no actor standing in its rooms'
+                                 % (place['name'], place['bossRef']))
         on = standing_in(w, cells) if cast.boss else set()
         kids = collections.defaultdict(list)
         for f in sorted(f for c in cells for f in w.by_cell[c] if f in w.refs):
             src, e, cell, child = w.refs[f]
-            got = override_ref(src, e, cast, '%s tier %d %s %x' % (place['name'], tier, e.tag.decode(), f), f in on)
+            got = override_ref(src, e, cast, '%s tier %d %s %x' % (place['name'], tier, e.tag.decode(), f), f in on, f)
             if got:
                 kids[cell].append((f, e.tag, got[0], got[1], child == 8))
         rooms += [(c, kids[c]) for c in cells if kids[c]]
@@ -644,7 +679,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
         on = standing_in(w, cellmap)
         for f in refs:
             src, e, cell, child = w.refs[f]
-            data, flags = copy_ref(src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on)
+            data, flags = copy_ref(src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on, f)
             kids[moved[cell]].append((moved[f], e.tag, flags, data, child == 8))
         for c, to in cellmap.items():
             flags, data, _, _ = plain_cells[(b'CELL', c)]

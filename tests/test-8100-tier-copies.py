@@ -362,7 +362,7 @@ def cast_table():
             'roles': {'missile': 'missile', 'magic': 'warlock', 'melee2h': '2h', 'ambush': 'ambush'},
             'bases': {'skeleton': dict(skeleton, word='skeletons'), 'draugr': dict(draugr, word='draugr'),
                       'bandit': dict(base(0x630, 0x630, 0x630, 0x630), word='bandits')},
-            'endChestLock': {'2': 1, '3': 25, '4': 50, '5': 75},
+            'endChestLock': {'1': 0, '2': 1, '3': 25, '4': 50, '5': 75},
         },
         'places': [{'name': 'Test Barrow', 'tiers': [1, 2, 3], 'cells': ['100:Skyrim.esm'],
                     'waysIn': {'300:Skyrim.esm': {'room': '100:Skyrim.esm', 'pos': list(WAY_IN[0]), 'rot': list(WAY_IN[1])}},
@@ -461,6 +461,57 @@ class TheCast(unittest.TestCase):
         self.assertEqual(struct.unpack_from('<I', kids[0x705][2][b'NAME'])[0], 0x640)
         self.assertEqual(kids[0x710][2][b'XLOC'], struct.pack('<B3xIB3x8x', 75, 0, 0))
 
+    def test_a_boss_skyrim_does_not_mark_is_marked_and_takes_the_tiers_boss_from_tier_2(self):
+        # Kilkreath's Malkoran carries no Boss mark: bossRef names him.
+        t = cast_table()
+        t['places'][0]['bossRef'] = '701:Skyrim.esm'
+        cells, _, _ = cast_build(t)
+        got = {}
+        for (c, _, _), ks in cells:
+            for f, tag, _, d, _ in ks:
+                if f & 0xFFF == (0x701 if c == 0x100 else 3):
+                    got[c] = dict(fields(d))
+        for c, boss in ((0x5200000, 0x640), (0x5204000, 0x642)):
+            self.assertEqual(struct.unpack_from('<I', got[c][b'NAME'])[0], boss)
+            self.assertEqual(got[c][b'XLRT'], struct.pack('<I', DC.BOSS_TYPE))
+        # Tier 1 has no boss: he stands as a skeleton, unmarked.
+        self.assertEqual(struct.unpack_from('<I', got[0x100][b'NAME'])[0], 0x610)
+        self.assertNotIn(b'XLRT', got[0x100])
+
+    def test_a_mark_goes_before_what_follows_it_and_beside_marks_already_there(self):
+        pairs = [(b'NAME', b'1234'), (b'XESP', b'x' * 8), (b'DATA', b'd' * 24)]
+        self.assertEqual([t for t, _ in DC.marked(pairs, DC.BOSS_TYPE)], [b'NAME', b'XLRT', b'XESP', b'DATA'])
+        had = [(b'NAME', b'1234'), (b'XLRT', struct.pack('<I', 0x130FD)), (b'DATA', b'd' * 24)]
+        self.assertEqual(dict(DC.marked(had, DC.BOSS_TYPE))[b'XLRT'], struct.pack('<2I', 0x130FD, DC.BOSS_TYPE))
+        self.assertEqual(DC.marked(DC.marked(had, DC.BOSS_TYPE), DC.BOSS_TYPE), DC.marked(had, DC.BOSS_TYPE))
+
+    def test_a_boss_ref_standing_in_no_room_of_the_place_stops_it(self):
+        t = cast_table()
+        t['places'][0]['bossRef'] = '202:Skyrim.esm'
+        with self.assertRaises(ValueError):
+            cast_build(t)
+
+    def test_tier_1_takes_skyrims_lock_off_its_end_chest(self):
+        # The template's tier 1 wins by opening the final chest, no lockpick.
+        saved = list(CAST_FILES['Skyrim.esm'])
+        at = [i for i, x in enumerate(saved) if x.fid == 0x710][0]
+        locked = struct.pack('<B3xIB3x8x', 75, 0, 0)
+        CAST_FILES['Skyrim.esm'][at] = Entry(b'REFR', 0x710, sub(b'NAME', struct.pack('<I', 0x45)) + types(DC.BOSS_CHEST_TYPE)
+                                             + sub(b'XLOC', locked), (None, 0x100, 9, None, None))
+        try:
+            cells, _, _ = cast_build()
+        finally:
+            CAST_FILES['Skyrim.esm'][:] = saved
+        chests = dict((c, dict(fields(d))) for (c, _, _), ks in cells for f, _, _, d, _ in ks if f & 0xFFF in (0x710, 8))
+        self.assertNotIn(b'XLOC', chests[0x100])
+        self.assertEqual(chests[0x5200000][b'XLOC'], struct.pack('<B3xIB3x8x', 1, 0, 0))
+
+    def test_a_lock_that_is_no_level_stops_it(self):
+        t = cast_table()
+        t['enemies']['endChestLock']['2'] = 101
+        with self.assertRaises(ValueError):
+            cast_build(t)
+
     def test_an_actor_no_pattern_names_stops_it(self):
         CAST_FILES['Skyrim.esm'].append(actor(0x706, 0x605))
         try:
@@ -499,11 +550,14 @@ class TheRealCast(unittest.TestCase):
             self.assertEqual(place['enemies']['1'], [place['enemies']['1'][0]], '%s tier 1 holds one kind' % place['name'])
             for t, boss in (place.get('bosses') or {}).items():
                 self.assertGreaterEqual(int(t), 2, place['name'])
-                self.assertRegex(boss['word'], '^an? ')
+                # "a draugr lord", or a named boss Skyrim gives the place.
+                self.assertRegex(boss['word'], '^(an? |[A-Z][a-z]+$)')
+            if place.get('bossRef'):
+                self.assertTrue(place.get('bosses'), place['name'])
 
     def test_the_lock_rises_with_the_tier(self):
         lock = DC.load()['enemies']['endChestLock']
-        self.assertEqual([lock[str(t)] for t in (2, 3, 4, 5)], [1, 25, 50, 75])
+        self.assertEqual([lock[str(t)] for t in (1, 2, 3, 4, 5)], [0, 1, 25, 50, 75])
 
 
 class TheWriter(unittest.TestCase):
