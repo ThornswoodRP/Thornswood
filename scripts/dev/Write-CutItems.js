@@ -174,6 +174,18 @@ function isDaedra(name) {
     n.indexOf('hermaeus') !== -1;
 }
 
+// THE MATERIAL RULE READS A NAME AS THE GEAR'S MATERIAL, so it is for gear and
+// never for a book: a spell tome's name is its spell's. The Mage's tome rows
+// (#4672) are named "Spell Tome: Dragonhide" (Alteration) and "Spell Tome:
+// Expel Daedra" (Conjuration), and on 14 Dec 2026 the rule cut both, so the
+// dungeon loot handed out two tomes nobody could write and Check-Makers
+// stopped the box's content build in Write-SystemLists.js (#8968).
+function isDragonOrDaedric(row) {
+  const name = row.name || '';
+  if (row.type === 'BOOK') { return false; }
+  return isDragon(name) || isDaedra(name);
+}
+
 function isThalmor(name) {
   const n = name.toLowerCase();
   return n.indexOf('thalmor') !== -1 || n.indexOf('justiciar') !== -1;
@@ -305,7 +317,7 @@ owned.forEach(function (row) {
     }
     return;
   }
-  if (isDragon(name) || isDaedra(name)) {
+  if (isDragonOrDaedric(row)) {
     record(row, 'cut', 'Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event.');
     return;
   }
@@ -591,7 +603,7 @@ if (ALREADY_CUT) {
   function sortNew(id, row, isOwned) {
     const name = row.name || '';
     if (!isOwned) {
-      if (isDragon(name) || isDaedra(name)) { return ['cut', 'Dragon or Daedric material. Not smelted. Not found and not made.']; }
+      if (isDragonOrDaedric(row)) { return ['cut', 'Dragon or Daedric material. Not smelted. Not found and not made.']; }
       return null;
     }
     if (row.fires === false) {
@@ -605,7 +617,7 @@ if (ALREADY_CUT) {
     if (input) {
       return ['cut', 'Asks for ' + clean(input.name || input.item) + ', which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event.'];
     }
-    if (isDragon(name) || isDaedra(name)) {
+    if (isDragonOrDaedric(row)) {
       return ['cut', 'Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event.'];
     }
     if (isThalmor(name)) {

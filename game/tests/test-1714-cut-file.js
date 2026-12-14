@@ -152,6 +152,26 @@ try {
   const rg2 = run(g);
   yes("a second run on it changes nothing and finds nothing new",
     rg2.code === 0 && !/new row/.test(rg2.out) && readOut(g, "cut-items.json") === gJson && readOut(g, "cut-items.md") === gMd && readOut(g, "cut-kept.json") === gKj);
+  // ---- a spell tome is a book, not gear (#8968) ----------------------------
+  // The material rule read "Spell Tome: Dragonhide" and "Spell Tome: Expel
+  // Daedra", the Mage's tome rows (#4672), as dragon and daedric gear and cut
+  // them, so the box's content build stopped on tomes nobody could write.
+  const tomes = JSON.parse(TABLE);
+  tomes.recipes["911:New.esp"] = newRow({ name: "Spell Tome: Dragonhide", type: "BOOK", out: "a11:New.esp", owner: "Mage", half: "Alteration" });
+  tomes.recipes["912:New.esp"] = newRow({ name: "Spell Tome: Expel Daedra", type: "BOOK", out: "a12:New.esp", owner: "Mage", half: "Conjuration" });
+  tomes.recipes["913:New.esp"] = newRow({ name: "Dragonhide Light Boots", out: "a13:New.esp" });
+  const tb = box(JSON.stringify(tomes), CUT_JSON, CUT_MD, KEPT_JSON);
+  const rt = run(tb);
+  let tCut = null, tKept = null;
+  try { tCut = JSON.parse(readOut(tb, "cut-items.json")); tKept = JSON.parse(readOut(tb, "cut-kept.json")); } catch (e) { tCut = null; }
+  const tDisp = {};
+  ((tCut && tCut.items) || []).forEach(function (i) { tDisp[i.id] = i; });
+  yes("a run with two new spell tomes named for dragons and daedra exits 0", rt.code === 0);
+  yes("the tomes stay in the open book: a tome's name is its spell's, not a material",
+    !tDisp["911:New.esp"] && !tDisp["912:New.esp"] && !!tKept && tKept.ids.indexOf("911:New.esp") >= 0 && tKept.ids.indexOf("912:New.esp") >= 0);
+  yes("dragonhide gear is still cut for its material",
+    !!tDisp["913:New.esp"] && tDisp["913:New.esp"].disposition === "cut" && /^Dragon, Daedric, or Aetherium/.test(tDisp["913:New.esp"].why));
+
   const blind = box(JSON.stringify(grown), CUT_JSON, CUT_MD, null);
   const rb = run(blind);
   yes("new rows with no cut-kept.json to tell them apart stop (exit 1) and write nothing",
