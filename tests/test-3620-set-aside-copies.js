@@ -67,22 +67,22 @@ try {
   const OLD = stamp(NOW - 31 * DAY), NEW = stamp(NOW - 29 * DAY);
   const R = path.join(scratch, 'server');
   const PV = path.join(R, 'private'), CF = path.join(R, 'world', 'changeForms');
-  const mine = JSON.stringify({ formDesc: 'ff000a01', profileId: 5001 });
+  const mine = JSON.stringify({ formDesc: 'a01', profileId: 5001 });
   function build() {
     fs.rmSync(R, { recursive: true, force: true });
     put(path.join(R, 'server-settings.json'), { privDir: 'private' });
-    put(path.join(CF, 'ff000a01.json'), mine);
+    put(path.join(CF, 'a01.json'), mine);
     put(path.join(PV, 'characters.json'), { who: { 5001: { name: 'Mine' } } });
     put(path.join(PV, 'books.json'), { books: [] });
     for (const s of [OLD, NEW]) {
-      put(path.join(R, 'world-before-' + s, 'changeForms', 'ff000a01.json'), mine);
-      put(path.join(R, 'world-before-restore-' + s, 'world', 'changeForms', 'ff000a01.json'), mine);
+      put(path.join(R, 'world-before-' + s, 'changeForms', 'a01.json'), mine);
+      put(path.join(R, 'world-before-restore-' + s, 'world', 'changeForms', 'a01.json'), mine);
       put(path.join(R, 'world-before-restore-' + s, 'private', 'characters.json'), { who: { 5001: {} } });
       put(path.join(PV, 'characters-before-' + s + '.json'), { who: { 5001: {} } });
       put(path.join(PV, 'books-before-' + s + '.json'), { books: [{ chat: [{ text: 'hello' }] }] });
       put(path.join(PV, 'dungeon-rewards-ledger.initialized-before-' + s), '');
-      put(path.join(CF, '_discarded-' + s, 'ff000a01.json'), mine);
-      put(path.join(CF, 'ff000a01.json.bak-' + s), mine);
+      put(path.join(CF, '_discarded-' + s, 'a01.json'), mine);
+      put(path.join(CF, 'a01.json.bak-' + s), mine);
     }
     // Names the rule does not fit.
     put(path.join(R, 'world-before-notastamp', 'x.json'), '{}');
@@ -93,17 +93,17 @@ try {
   const said = SL.ageAside(R, NOW);
   const gone = (p) => !there(p);
   yes('a wipe\'s world set aside 31 days ago goes, one 29 days ago stays',
-      gone(path.join(R, 'world-before-' + OLD)) && there(path.join(R, 'world-before-' + NEW, 'changeForms', 'ff000a01.json')));
+      gone(path.join(R, 'world-before-' + OLD)) && there(path.join(R, 'world-before-' + NEW, 'changeForms', 'a01.json')));
   yes('a restore\'s world and private the same', gone(path.join(R, 'world-before-restore-' + OLD)) && there(path.join(R, 'world-before-restore-' + NEW, 'private', 'characters.json')));
   yes('a wipe\'s registers and cards in private the same, book chat with them',
       gone(path.join(PV, 'characters-before-' + OLD + '.json')) && gone(path.join(PV, 'books-before-' + OLD + '.json')) &&
       there(path.join(PV, 'characters-before-' + NEW + '.json')) && there(path.join(PV, 'books-before-' + NEW + '.json')));
   yes('  and the mark the wipe set aside beside them',
       gone(path.join(PV, 'dungeon-rewards-ledger.initialized-before-' + OLD)) && there(path.join(PV, 'dungeon-rewards-ledger.initialized-before-' + NEW)));
-  yes('a character reset\'s _discarded folder the same', gone(path.join(CF, '_discarded-' + OLD)) && there(path.join(CF, '_discarded-' + NEW, 'ff000a01.json')));
-  yes('an appearance reset\'s copy the same', gone(path.join(CF, 'ff000a01.json.bak-' + OLD)) && there(path.join(CF, 'ff000a01.json.bak-' + NEW)));
+  yes('a character reset\'s _discarded folder the same', gone(path.join(CF, '_discarded-' + OLD)) && there(path.join(CF, '_discarded-' + NEW, 'a01.json')));
+  yes('an appearance reset\'s copy the same', gone(path.join(CF, 'a01.json.bak-' + OLD)) && there(path.join(CF, 'a01.json.bak-' + NEW)));
   yes('the live world and private are never touched',
-      there(path.join(CF, 'ff000a01.json')) && there(path.join(PV, 'characters.json')) && there(path.join(PV, 'books.json')) && there(path.join(PV, 'notes.json')));
+      there(path.join(CF, 'a01.json')) && there(path.join(PV, 'characters.json')) && there(path.join(PV, 'books.json')) && there(path.join(PV, 'notes.json')));
   yes('a name the rule does not fit stays, and a file where a folder belongs stays',
       there(path.join(R, 'world-before-notastamp', 'x.json')) && there(path.join(R, 'world-before-' + stamp(NOW - 35 * DAY))));
   const day = new Date(NOW - 31 * DAY);
