@@ -237,6 +237,49 @@ function build(src) {
     '          exit 1',
     '',
   ].join('\n');
+  /*
+    A GROUP THE QUEUE LET GO STOPS ITS BUILD (#8906). When the merge queue
+    lets a group go (its check_response_timeout, or an entry ahead of it
+    dropped), GitHub deletes the group's gh-readonly-queue branch and starts
+    a new group with a new branch, but it does not stop the old group's
+    build. The concurrency group above is keyed on github.ref, which is new
+    for every group, so no later run cancels it either, and a merge_group
+    event has no pull request number to key it on instead. So the old build
+    went on: on 13 Dec 2026 the group for #8441 made at 11:37 AM Mountain
+    was let go at 12:07 PM, and its Launcher builds job still ran from 12:18
+    to 12:22 PM, on the same 60 hosted runners the next groups waited for.
+    Each rebuild every 30 minutes left four such builds running.
+
+    So every job's first step, on a merge_group run, asks GitHub whether the
+    group's branch is still there, and when it is gone (git ls-remote's exit
+    2, "no matching ref") the job stops before it checks anything out. The
+    jobs still waiting for a runner each stop the same way when they get one,
+    in seconds. Any other answer from git (no network) is not a "gone": the
+    job says so and goes on, because a build of a live group must not fail
+    on this step. Nothing here waits or tries again.
+
+    The job "map" (#5961) keeps the queue's gate map, so it runs on queue
+    builds too and stops the same way: a map from a group the queue let go
+    would name a tree that never lands.
+  */
+  const stepsAt = body.split('\n    steps:\n').length - 1;
+  if (stepsAt !== 9) { fail('expected the nine jobs pick, bot, gate, gate-linux, map, report, checks, launcher and result to each have one "steps:", found ' + stepsAt); }
+  body = body.split('\n    steps:\n').join('\n    steps:\n' + [
+    '      # A group the queue let go stops its build (#8906, Build-PrWorkflow.js).',
+    '      - name: The merge queue still holds this group',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        shell: bash',
+    '        env:',
+    '          QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+    '        run: |',
+    '          set +e',
+    '          git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$QUEUE_REF" > /dev/null',
+    '          code=$?',
+    '          if [ "$code" = 0 ]; then echo "The merge queue still holds $QUEUE_REF"; exit 0; fi',
+    '          if [ "$code" = 2 ]; then echo "::error::the merge queue let this group go: $QUEUE_REF is gone, so nothing reads this build and it stops here (#8906)"; exit 1; fi',
+    '          echo "git could not say whether $QUEUE_REF is still there (exit $code), so the build goes on"',
+    '',
+  ].join('\n'));
   if (/self-hosted/.test(code(body))) { fail('a job asks for a runner of our own'); }
   if (code(body).indexOf('always()') >= 0) { fail('a job uses always(), which a newer run cannot cancel'); }
   const head =

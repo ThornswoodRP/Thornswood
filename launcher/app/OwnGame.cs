@@ -206,10 +206,13 @@ namespace Thornswood
         /// copy's own file), with nothing to flush, and a write handle on it
         /// would be one on Steam's file, which Steam reading it refuses.
         ///
-        /// A lock (an antivirus scan, the indexer, Steam reading the file) is
-        /// waited out: the rename is tried again for about 600 ms while it is
-        /// refused with a sharing violation (32) or an access denied (5) that
-        /// is not a read only mark.
+        /// A lock is waited out: the rename is tried again for about 600 ms
+        /// while it is refused with a sharing violation (32) or an access
+        /// denied (5) that is not a read only mark. Which program holds a game
+        /// folder name at that moment has never been measured (#8512), so the
+        /// first refusal writes the holders Windows' Restart Manager names to
+        /// the launcher log, and the end says whether the wait let it through
+        /// and after how long. The wait goes once those lines name its cause.
         ///
         /// Read only belongs to the file, not the name, and a rename over a
         /// read only file is refused. clearReadOnly is DropName's rule, for a
@@ -235,25 +238,122 @@ namespace Thornswood
                 }
             }
             throw new IOException(path + " could not be replaced by " + next + ": " +
-                                  new System.ComponentModel.Win32Exception(err).Message);
+                                  new System.ComponentModel.Win32Exception(err).Message +
+                                  (err == 32 || err == 5 ? " (" + HeldBy(path) + ")" : ""));
         }
 
         /// <summary>One MoveFileEx over path, tried again while a lock refuses it. 0, or the last Win32 error.</summary>
         static int MoveOver(string next, string path)
         {
+            System.Diagnostics.Stopwatch held = null;
             for (int tries = 1; ; tries++)
             {
-                if (MoveFileEx(next, path, MoveReplaceExisting | MoveWriteThrough)) return 0;
+                if (MoveFileEx(next, path, MoveReplaceExisting | MoveWriteThrough))
+                {
+                    if (held != null)
+                        LauncherLog.Line("OwnGame: " + path + " was renamed over after " + held.ElapsedMilliseconds + " ms (try " + tries + ")");
+                    return 0;
+                }
                 int err = Marshal.GetLastWin32Error();
                 if (err != 32 && err != 5) return err;
                 // A read only mark refuses with 5 as well, and waiting does not lift it.
                 if (err == 5 && File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0) return err;
-                if (tries >= MoveTries) return err;
+                if (held == null)
+                {
+                    held = System.Diagnostics.Stopwatch.StartNew();
+                    LauncherLog.Line("OwnGame: renaming over " + path + " was refused (" + err + "), held by " + HeldBy(path) +
+                                     "; " + next + " held by " + HeldBy(next));
+                }
+                if (tries >= MoveTries)
+                {
+                    LauncherLog.Line("OwnGame: " + path + " still refused (" + err + ") after " + held.ElapsedMilliseconds + " ms, held by " + HeldBy(path));
+                    return err;
+                }
                 System.Threading.Thread.Sleep(40 * tries);
             }
         }
 
         const int MoveTries = 6;   // 40 + 80 + ... + 200 ms, 600 ms at most
+
+        /// <summary>
+        /// The programs Windows' Restart Manager says have file open, as
+        /// "name pid", or what it could not say (#8512). A filter driver, such
+        /// as an antivirus scan's, holds a file without a process handle, so
+        /// "no program Restart Manager can see" is a measurement too.
+        /// </summary>
+        static unsafe string HeldBy(string file)
+        {
+            uint session;
+            char* key = stackalloc char[RmSessionKeyChars];
+            int rc = RmStartSession(out session, 0, key);
+            if (rc != 0) return "Restart Manager would not start (" + rc + ")";
+            IntPtr name = Marshal.StringToHGlobalUni(file);
+            try
+            {
+                IntPtr* files = stackalloc IntPtr[1];
+                files[0] = name;
+                rc = RmRegisterResources(session, 1, files, 0, IntPtr.Zero, 0, IntPtr.Zero);
+                if (rc != 0) return "Restart Manager took no file (" + rc + ")";
+                const int most = 16;
+                RmProcessInfo* found = stackalloc RmProcessInfo[most];
+                uint needed, count = most, reasons;
+                rc = RmGetList(session, out needed, ref count, found, out reasons);
+                // ERROR_MORE_DATA fills nothing in, only the count.
+                if (rc == 234) return needed + " programs, more than " + most + " to name";
+                if (rc != 0) return "Restart Manager listed nothing (" + rc + ")";
+                if (count == 0) return "no program Restart Manager can see";
+                var said = new StringBuilder();
+                for (int i = 0; i < count; i++)
+                {
+                    if (said.Length > 0) said.Append(", ");
+                    string app = UpToNul(found[i].AppName, 256);
+                    string svc = UpToNul(found[i].ServiceShortName, 64);
+                    said.Append(app.Length > 0 ? app : "?");
+                    if (svc.Length > 0) said.Append(" (service " + svc + ")");
+                    said.Append(" " + found[i].ProcessId);
+                }
+                return said.ToString();
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(name);
+                RmEndSession(session);
+            }
+        }
+
+        static unsafe string UpToNul(char* text, int most)
+        {
+            int n = 0;
+            while (n < most && text[n] != '\0') n++;
+            return new string(text, 0, n);
+        }
+
+        const int RmSessionKeyChars = 33;   // CCH_RM_SESSION_KEY + 1
+
+        // RM_PROCESS_INFO: RM_UNIQUE_PROCESS (a pid and a FILETIME), the
+        // application's name (CCH_RM_MAX_APP_NAME + 1), the service's short
+        // name (CCH_RM_MAX_SVC_NAME + 1), then four DWORDs; 668 bytes.
+        [StructLayout(LayoutKind.Sequential)]
+        unsafe struct RmProcessInfo
+        {
+            public uint ProcessId;
+            public uint StartTimeLow, StartTimeHigh;
+            public fixed char AppName[256];
+            public fixed char ServiceShortName[64];
+            public int ApplicationType;
+            public uint AppStatus;
+            public uint SessionId;
+            public int Restartable;
+        }
+
+        [LibraryImport("rstrtmgr.dll")]
+        private static unsafe partial int RmStartSession(out uint session, int flags, char* key);
+        [LibraryImport("rstrtmgr.dll")]
+        private static unsafe partial int RmRegisterResources(uint session, uint files, IntPtr* names, uint apps, IntPtr appList, uint services, IntPtr serviceNames);
+        [LibraryImport("rstrtmgr.dll")]
+        private static unsafe partial int RmGetList(uint session, out uint needed, ref uint count, RmProcessInfo* found, out uint reasons);
+        [LibraryImport("rstrtmgr.dll")]
+        private static partial int RmEndSession(uint session);
 
         /// <summary>
         /// Flushes a file's bytes to the disk (FlushFileBuffers, through

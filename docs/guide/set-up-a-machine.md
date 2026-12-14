@@ -440,7 +440,7 @@ launcher refuses a Thornswood game folder as Vortex's folder since #2210
 (docs/COLLECTION-REVISION-2.md step 8). A machine that keeps its release
 folder apart from its installs records it once. On One it is `local\release-devbuild` in the
 repository folder since 5 Oct, because Thornswood work on One lives only in
-the repository and the vault (Patrick); give
+the repository (Patrick); give
 the whole path, since every clone and worktree reads what is recorded:
 
 ```

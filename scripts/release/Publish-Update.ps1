@@ -1851,7 +1851,7 @@ if (-not $NoUpload) {
     if ($mvLeft.Count) {
         Say ("  {0} url(s) on the feed still point off the site, because the site does not hold those bytes:" -f $mvLeft.Count) 'Yellow'
         foreach ($mvOne in @($mvLeft | Select-Object -First 5)) { Say "    $($mvOne.What)" 'Yellow' }
-        Say '  Launchers cannot fetch them once Thornswood-Releases is gone. Send the bytes with' 'Yellow'
+        Say '  Thornswood-Releases went with #907, so a url that points there answers 404. Send the bytes with' 'Yellow'
         Say '  .\scripts\deploy\Remirror-Site-Feed.ps1 -Send <file>; the next publish moves the urls.' 'Yellow'
     }
 }
@@ -2004,14 +2004,14 @@ if (Test-Path $cfgPath) {
         # card in Discord and its two buttons. Facts about the project, not
         # choices, so they travel the same way.
         foreach ($pair in @(@('ServerAddress', 'serverAddress'), @('ServerPort', 'serverPort'),
-                            @('UpdateFeedUrl', 'updateFeedUrl'), @('VoicePort', 'voicePort'),
+                            @('VoicePort', 'voicePort'),
                             @('DiscordAppId', 'discordAppId'), @('SiteUrl', 'siteUrl'),
                             @('PresenceImage', 'presenceImage'))) {
             if ($cfg.PSObject.Properties.Name -contains $pair[0]) { Set-Prop $doc $pair[1] ([string]$cfg.($pair[0])) }
         }
         # updateRepo named Thornswood-Releases, the GitHub repository a
-        # launcher asked when the site feed did not answer. That repository is
-        # going (#907) and the launcher no longer asks it, so the feed stops
+        # launcher asked when the site feed did not answer. That repository went
+        # with #907 and the launcher no longer asks it, so the feed stops
         # naming it. A launcher that still has the old fallback keeps the name
         # it saved and asks it at most once every five minutes while the site
         # is down; the site answering is all it needs.
@@ -2041,24 +2041,13 @@ if (Test-Path $cfgPath) {
             Set-Prop $doc 'voiceUrl' $vu
         }
 
-        # Site feed URL (#649). A move is announced by shipping the new URL
-        # under the old feed first. Default from channel when
-        # the shipping machine's config.json has not set UpdateFeedUrl yet.
-        $feedUrl = ''
-        if ($cfg.PSObject.Properties.Name -contains 'UpdateFeedUrl') { $feedUrl = [string]$cfg.UpdateFeedUrl }
-        if (-not $feedUrl) { $feedUrl = Get-HostFeedVersionUrl -Dev:$Dev }
-        # The feed names its own channel's feed, whatever the shipping
-        # machine's config.json says (Djinn, 2 Oct). On 1 Oct the dev feed
-        # went out naming the main feed, because this machine's UpdateFeedUrl
-        # is the main one, and every dev launcher that read it moved itself
-        # onto the main feed. Same rule as voiceUrl above.
-        $isDevUrl = $feedUrl -match '/feed-dev/'
-        if ([bool]$Dev -ne $isDevUrl) {
-            $was = $feedUrl
-            $feedUrl = Get-HostFeedVersionUrl -Dev:$Dev
-            Say "  updateFeedUrl $feedUrl (config.json said $was, which is the other channel's feed)" 'Yellow'
+        # updateFeedUrl named the feed a launcher should ask next (#649).
+        # Since #5796 the launcher asks no feed address of its own and nothing
+        # reads the field, so the feed stops naming one (#7234).
+        if ($doc.PSObject.Properties.Name -contains 'updateFeedUrl') {
+            $doc.PSObject.Properties.Remove('updateFeedUrl')
+            Say '  the feed no longer names a feed address (updateFeedUrl)' 'DarkGray'
         }
-        Set-Prop $doc 'updateFeedUrl' $feedUrl
 
         # How many the room holds. A number, not a string, because the launcher
         # reads it as one and a quoted "25" comes back as zero, which reads as
@@ -2127,7 +2116,7 @@ if (Test-Path $cfgPath) {
             Say '  took the server password out of version.json' 'Yellow'
         }
         Say "  server $(Val $cfg 'ServerAddress'):$(Val $cfg 'ServerPort')" 'Green'
-        Say "  updates from $(Val $doc 'updateFeedUrl'), voice on $(Val $cfg 'VoicePort')" 'Green'
+        Say "  voice on $(Val $cfg 'VoicePort')" 'Green'
     } catch {
         Say "  could not read config.json, left the server details alone: $($_.Exception.Message)" 'Yellow'
     }
@@ -2569,8 +2558,8 @@ if ($profileChanged.Count -and -not $FromFeed) {
 
 # ------------------------------------------------------- old packs go
 #
-# After the upload, never before it. A pack is on the releases repository the
-# moment it is made and nothing in the update path reads an old one off this
+# After the upload, never before it. A pack is on the site from the moment it
+# is uploaded and nothing in the update path reads an old one off this
 # disk, so the copies here are a local convenience. Nothing pruned them until
 # 22 September, by which time 62 of them had piled up inside the folder
 # Patrick plays from and come to 10.9 GB.

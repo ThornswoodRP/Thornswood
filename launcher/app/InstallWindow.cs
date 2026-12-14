@@ -110,6 +110,10 @@ namespace Thornswood
         bool installing;
         bool finished;
         string installedRoot;
+        // After a finished install, Close hands the folder to the launcher and
+        // the window stays up, saying what the launcher is doing, until Shell
+        // has its own window on screen and lets this one go (#7152).
+        bool handedOver, letGo;
         StreamWriter logFile;
         readonly object logLock = new object();
 
@@ -164,7 +168,16 @@ namespace Thornswood
                 RequestedThemeVariant = contrast.Light ? ThemeVariant.Light : ThemeVariant.Dark;
             }
             else
+            {
                 Themes.Apply(this, "Forge");
+                // The log is the one control Fluent marks with focus by its
+                // own border, not the white ring round the rest, and Forge
+                // names no colour for it, so Fluent drew it in Windows' accent
+                // colour: whatever the person picked, as dark as the ground if
+                // they picked dark (#6390). Ink is the launcher's focus colour
+                // (#4725). The contrast theme names its own (Themes.Contrast).
+                Resources["TextControlBorderBrushFocused"] = B("Ink");
+            }
 
             steamRoot = fixture == null ? Steam.Path_() : fixture.SteamRoot;
             // The drive Thornswood goes on is the one Vortex deploys into,
@@ -877,10 +890,54 @@ namespace Thornswood
 
         void OnClosing(object sender, WindowClosingEventArgs e)
         {
+            // Closing a finished install opens Thornswood (#7152). Until 7 Dec
+            // 2026 the window closed first, and the launcher then fetched the
+            // person's settings from the site for up to 4 seconds with nothing
+            // on screen. Close, Esc and the window's own X now hand the folder
+            // over and keep the window up until LetGo.
+            if (installedRoot != null && !letGo)
+            {
+                e.Cancel = true;
+                HandOver();
+                return;
+            }
             if (!installing) return;
             Ask.Tell("Thornswood is being installed and cannot be stopped part way, because that would leave it " +
                      $"half moved. {InstallPlace.LauncherName} opens by itself when it is done.", Title_, Ask.Icon.Info);
             e.Cancel = true;
+        }
+
+        void HandOver()
+        {
+            if (handedOver) return;
+            handedOver = true;
+            btnClose.IsEnabled = false;
+            txtBody.Text = "Opening Thornswood.";
+            txtStat.Text = "";
+            done.TrySetResult(installedRoot);
+        }
+
+        /// <summary>
+        /// Shell is fetching the person's launcher settings from the site
+        /// before it draws its own window (YourSettings.TakeLauncher): this
+        /// window says so while it waits (#7152).
+        /// </summary>
+        public void Fetching()
+        {
+            txtBody.Text = "Opening Thornswood. Fetching your launcher settings from thornswood.net first.";
+            bar.IsVisible = true;
+            bar.IsIndeterminate = true;
+        }
+
+        /// <summary>
+        /// Shell's own window is on screen, or the launcher is ending without
+        /// one (Shell.RunSetup): this one closes, once.
+        /// </summary>
+        public void LetGo()
+        {
+            if (letGo) return;
+            letGo = true;
+            Close();
         }
 
         // ---------------------------------------------------------------- keys
