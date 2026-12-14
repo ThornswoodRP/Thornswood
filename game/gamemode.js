@@ -20482,7 +20482,7 @@ log('gamemode loaded:',
 
   THE STAGE LIST is WAR_STAGES below, the same table as
   game/data/war-stages.json. The server is sent this file and not game/data,
-  so the table is copied in, and tests/test-513-world-stage.js fails if the
+  so the table is copied in, and game/tests/test-513-world-stage.js fails if the
   two differ. Each stage has an id, a name and its words, and may carry
   force: free text saying who is behind it (dominion, remnant, proxy, mixed,
   or whatever staff write). force is handed back as it is written. No code
@@ -20565,7 +20565,7 @@ log('gamemode loaded:',
   var g = (typeof globalThis !== 'undefined') ? globalThis : this;
 
   // ==== WAR_STAGES ====
-  /* The same table as game/data/war-stages.json. tests/test-513-world-stage.js checks that they agree. */
+  /* The same table as game/data/war-stages.json. game/tests/test-513-world-stage.js checks that they agree. */
   var WAR_STAGES = {"version":1,"stages":[{"id":"peace","name":"Peace","text":"The Kingdom is at peace. Nothing in the world changes."}]};
   // ==== end WAR_STAGES ====
 
@@ -23326,7 +23326,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   The server is sent this file and not game/, so both are copied in between
   the TRADING_COMPANY markers below by
   scripts/dev/Build-TradingCompanyGamemode.js, and
-  tests/test-512-trading-company.js fails when they differ.
+  game/tests/test-512-trading-company.js fails when they differ.
 
   THE TERMS IN FORCE are kept in private/company-terms.json beside war.json
   and season.json, so a restart or a deploy keeps them: the terms, every
@@ -23411,7 +23411,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     freightTo          where freight goes: 'ledger' (the loading hold's) or 'gone'
 
   The file's numbers are today's numbers in gamemode.js, and
-  tests/test-512-trading-company.js fails the day the two differ.
+  game/tests/test-512-trading-company.js fails the day the two differ.
 
   WHAT IT REFUSES. Terms that do not check are refused, never replaced with a
   default: a negative fee, a percent outside 0 to 100, two sale cuts over 100,
@@ -23618,7 +23618,7 @@ module.exports = {
     return path.join(priv, FILE_NAME);
   }
 
-  // The shipped terms. They check, or this throws at load: tests/test-512-trading-company.js holds that.
+  // The shipped terms. They check, or this throws at load: game/tests/test-512-trading-company.js holds that.
   var SHIPPED = LIB.loadTerms(JSON.stringify(COMPANY_TERMS));
 
   function cleanWho(by) { return typeof by === 'string' ? by.replace(/\s+/g, ' ').trim().slice(0, BY_CHARS) : ''; }

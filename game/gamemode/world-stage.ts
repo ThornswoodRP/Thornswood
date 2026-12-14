@@ -9,7 +9,7 @@
 
   THE STAGE LIST is WAR_STAGES below, the same table as
   game/data/war-stages.json. The server is sent this file and not game/data,
-  so the table is copied in, and tests/test-513-world-stage.js fails if the
+  so the table is copied in, and game/tests/test-513-world-stage.js fails if the
   two differ. Each stage has an id, a name and its words, and may carry
   force: free text saying who is behind it (dominion, remnant, proxy, mixed,
   or whatever staff write). force is handed back as it is written. No code
@@ -92,7 +92,7 @@
   var g = (typeof globalThis !== 'undefined') ? globalThis : this;
 
   // ==== WAR_STAGES ====
-  /* The same table as game/data/war-stages.json. tests/test-513-world-stage.js checks that they agree. */
+  /* The same table as game/data/war-stages.json. game/tests/test-513-world-stage.js checks that they agree. */
   var WAR_STAGES = {"version":1,"stages":[{"id":"peace","name":"Peace","text":"The Kingdom is at peace. Nothing in the world changes."}]};
   // ==== end WAR_STAGES ====
 

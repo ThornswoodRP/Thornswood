@@ -16,17 +16,17 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const tc = require('../game/trading-company');
+const tc = require('../trading-company');
 
 let passed = 0;
 function ok(name, fn) { fn(); passed++; }
 
-const text = fs.readFileSync(path.join(__dirname, '../game/data/trading-company.json'), 'utf8');
+const text = fs.readFileSync(path.join(__dirname, '../data/trading-company.json'), 'utf8');
 const terms = tc.loadTerms(text);
-const mode = fs.readFileSync(path.join(__dirname, '../game/gamemode.js'), 'utf8');
+const mode = fs.readFileSync(path.join(__dirname, '../gamemode.js'), 'utf8');
 
-const fixture = require('./fixtures/company-block');
-const build = require('../scripts/dev/Build-TradingCompanyGamemode.js');
+const fixture = require('../../tests/fixtures/company-block');
+const build = require('../../scripts/dev/Build-TradingCompanyGamemode.js');
 const modeLf = mode.split('\r\n').join('\n');
 function num(name) {
   const m = new RegExp('var ' + name + ' = (\\d+);').exec(mode);
@@ -47,7 +47,7 @@ function propFn(name) {
 
 ok('the file is UTF-8 without a BOM, and the module too', () => {
   assert.notEqual(text.charCodeAt(0), 0xFEFF);
-  assert.notEqual(fs.readFileSync(path.join(__dirname, '../game/trading-company.js'), 'utf8').charCodeAt(0), 0xFEFF);
+  assert.notEqual(fs.readFileSync(path.join(__dirname, '../trading-company.js'), 'utf8').charCodeAt(0), 0xFEFF);
 });
 
 ok('the file checks', () => assert.deepEqual(tc.checkTerms(terms), []));
@@ -151,7 +151,7 @@ ok('a proposal changes nothing; staff confirm it', () => {
 });
 
 ok('nothing in the module names a person, a hold, a port or a time', () => {
-  const src = fs.readFileSync(path.join(__dirname, '../game/trading-company.js'), 'utf8')
+  const src = fs.readFileSync(path.join(__dirname, '../trading-company.js'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   for (const word of ['Solitude', 'Windhelm', 'Dawnstar', 'Haafingar', 'Eastmarch', 'Date.now', 'setTimeout', 'setInterval']) {
     assert.ok(src.indexOf(word) < 0, word);
@@ -164,7 +164,7 @@ ok('nothing in the module names a person, a hold, a port or a time', () => {
 const deq = (a, b, m) => assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)), m);
 
 ok('gamemode.js carries the terms and the module as the build script makes them', () => {
-  const lib = fs.readFileSync(path.join(__dirname, '../game/trading-company.js'), 'utf8');
+  const lib = fs.readFileSync(path.join(__dirname, '../trading-company.js'), 'utf8');
   assert.equal(build.build(mode, text, lib), mode, 'run node scripts/dev/Build-TradingCompanyGamemode.js');
   assert.ok(fixture.blockOf(mode), 'one company terms block');
   const stale = Object.assign({}, terms, { haulFee: terms.haulFee + 1 });
@@ -380,7 +380,7 @@ ok('the wiring: the Office page carries the card for staff, and its word is neve
   assert.ok(/word === '\/companyterms' \|\|/.test(modeLf), 'the character block hands it to the property block');
   assert.ok(/if \(word === '\/companyterms'\) \{\s*\n\s*var companyTerms = g\['__thornswoodCompany'\];/.test(prop));
   assert.ok(/view\.company = \(staff && companyApi && companyApi\.staffView\) \? companyApi\.staffView\(pid\) : null;/.test(prop));
-  const ui = fs.readFileSync(path.join(__dirname, '../game/ui/thornswood-skills.js'), 'utf8');
+  const ui = fs.readFileSync(path.join(__dirname, '../ui/thornswood-skills.js'), 'utf8');
   assert.ok(/if \(o\.company\) wrap\.appendChild\(officeCompany\(o\.company\)\);/.test(ui));
   assert.ok(/officeButton\('Confirm', '\/companyterms confirm ' \+ String\(Number\(p\.at\) \|\| 0\), 'Press again/.test(ui), 'confirm asks twice');
   assert.ok(/return '\/companyterms propose ' \+ pairs\.join\(' '\);/.test(ui));
@@ -392,7 +392,7 @@ ok('nothing in the block proposes by itself or names a person, a hold or a time'
 });
 
 ok('the new files are UTF-8 without a BOM', () => {
-  for (const p of ['../scripts/dev/Build-TradingCompanyGamemode.js', './fixtures/company-block.js']) {
+  for (const p of ['../../scripts/dev/Build-TradingCompanyGamemode.js', '../../tests/fixtures/company-block.js']) {
     assert.notEqual(fs.readFileSync(path.join(__dirname, p), 'utf8').charCodeAt(0), 0xFEFF, p);
   }
 });

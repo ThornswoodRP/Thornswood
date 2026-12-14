@@ -13,7 +13,7 @@
   The server is sent this file and not game/, so both are copied in between
   the TRADING_COMPANY markers below by
   scripts/dev/Build-TradingCompanyGamemode.js, and
-  tests/test-512-trading-company.js fails when they differ.
+  game/tests/test-512-trading-company.js fails when they differ.
 
   THE TERMS IN FORCE are kept in private/company-terms.json beside war.json
   and season.json, so a restart or a deploy keeps them: the terms, every
@@ -98,7 +98,7 @@
     freightTo          where freight goes: 'ledger' (the loading hold's) or 'gone'
 
   The file's numbers are today's numbers in gamemode.js, and
-  tests/test-512-trading-company.js fails the day the two differ.
+  game/tests/test-512-trading-company.js fails the day the two differ.
 
   WHAT IT REFUSES. Terms that do not check are refused, never replaced with a
   default: a negative fee, a percent outside 0 to 100, two sale cuts over 100,
@@ -305,7 +305,7 @@ module.exports = {
     return path.join(priv, FILE_NAME);
   }
 
-  // The shipped terms. They check, or this throws at load: tests/test-512-trading-company.js holds that.
+  // The shipped terms. They check, or this throws at load: game/tests/test-512-trading-company.js holds that.
   var SHIPPED = LIB.loadTerms(JSON.stringify(COMPANY_TERMS));
 
   function cleanWho(by) { return typeof by === 'string' ? by.replace(/\s+/g, ' ').trim().slice(0, BY_CHARS) : ''; }
