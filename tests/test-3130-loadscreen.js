@@ -177,9 +177,7 @@ function stage(opts) {
 {
   const s = stage();
   s.video().onerror();
-  yes('the mp4 when the webm will not play', s.video().src === 'thornswood-menu.mp4');
-  s.video().onerror();
-  yes('with neither, the loop is taken out and the plugin told', !s.video() && /no loop plays here/.test(s.sent.map((x) => x[1]).join('|')));
+  yes('when the webm will not play, the loop is taken out and the plugin told, with no mp4 tried (#4732)', !s.video() && /no loop plays here/.test(s.sent.map((x) => x[1]).join('|')));
   s.loading(true);
   yes('and the screen still comes up, dark, with its hint', s.up() && !!s.hint());
 }
