@@ -31,7 +31,8 @@ const vm = require('vm');
 const pluginPass = require('../../tests/fixtures/plugin-pass');
 
 const ROOT = path.join(__dirname, '..', '..');
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+// A Windows checkout ends lines with CR LF; the checks below match LF.
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8').replace(/\r\n/g, '\n');
 let passed = 0, failed = 0;
 function yes(what, ok) {
   if (ok) { passed++; console.log('PASS  ' + what); }
