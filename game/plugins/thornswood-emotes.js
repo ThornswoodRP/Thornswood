@@ -768,7 +768,6 @@ try {
 */
 const TALK = 'IdleDialogueExpressiveStart';
 const TALK_LOW = TALK.toLowerCase();
-const STOP_LOW = STOP.toLowerCase();
 /* The events that end an idle, offset or bleedout pose on this character. */
 const TALK_ENDS = {
   idleforcedefaultstate: true,
