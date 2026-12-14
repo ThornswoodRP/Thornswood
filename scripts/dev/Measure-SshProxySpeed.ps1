@@ -1,7 +1,16 @@
 <#
-  test-2932-ssh-proxy-speed.ps1
+.SYNOPSIS
+  Times copies by Windows' own scp straight to a throwaway sshd, through a bare ProxyCommand pipe, and through the box bridge's connect.js and bridge.js, all on loopback, to say where a slow copy to the box loses its speed (#2932).
 
-      pwsh -NoProfile -File .\scripts\tests\test-2932-ssh-proxy-speed.ps1
+.DESCRIPTION
+      pwsh -NoProfile -File .\scripts\dev\Measure-SshProxySpeed.ps1
+
+  Run it by hand, on the Windows machine whose copies are slow. It is a
+  measurement, not a check: no harness runs it, the gate and the nightly
+  included. It was tests\test-2932-ssh-proxy-speed.ps1 until #4284, when the
+  nightly ran it every night as if it were a harness, for a question #2932
+  had settled. test-2932-bridge-throughput.js in scripts\tests, which holds
+  the bridge's own code to a floor, is still a harness.
 
   Issue #2932. On 21 Oct 2026 One copied 50 MB to the box by scp through the
   bridge at 1.76 MB/s, while One's own line carried the same 50 MB over HTTPS
@@ -22,9 +31,7 @@
   Then an 8 MB file the same ways across a link that holds every piece 20 ms
   each way (lag.js, written here), with scp's sftp and its old protocol
   (-O), since One reaches the box across the internet and not on loopback.
-  It prints each rate. Every copy must arrive whole. It is a measurement,
-  not a check, so it is off the gate (tests\gate-excluded.txt); run it by
-  name with harnesses.yml.
+  It prints each rate, and a FAIL line for a copy that does not arrive whole.
 
   Windows only: it says NOT RUN elsewhere. The scratch folder, the sshd and
   every process it starts are gone when it ends.
