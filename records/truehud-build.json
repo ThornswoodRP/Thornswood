@@ -1,0 +1,85 @@
+{
+  "note": "Thornswood's build of TrueHUD.dll (#4555), written by scripts/release/New-TrueHudRecord.ps1 from the Release below. Sync-TrueHud.ps1 puts that file in the game folder, Ship-Rules.ps1 packs the path only when its bytes are these, and Source-Notice.ps1 puts the notices in records/truehud-licences and where the source is in every pack that carries it.",
+  "repository": "https://github.com/ThornswoodRP/Thornswood",
+  "commit": "75e8532f17a084d3e32f064afdd81bbc8108ecca",
+  "run": "47740141831",
+  "release": {
+    "tag": "truehud-75e8532f17a0",
+    "url": "https://github.com/ThornswoodRP/Thornswood/releases/download/truehud-75e8532f17a0/TrueHUD.dll",
+    "licences": "https://github.com/ThornswoodRP/Thornswood/releases/download/truehud-75e8532f17a0/TrueHUD-licences.zip"
+  },
+  "upstream": {
+    "repository": "https://github.com/ersh1/TrueHUD",
+    "commit": "727e051f5b1935c2981e858d8145752a3e688675"
+  },
+  "commonlib": {
+    "repository": "https://github.com/alandtse/CommonLibSSE-NG",
+    "commit": "8b032fa992750d654d6d38a33731714d8b86be1f"
+  },
+  "vcpkg": {
+    "repository": "https://github.com/microsoft/vcpkg",
+    "commit": "ee12231b20c95013c6638d845d04c91559a1d1ff"
+  },
+  "patches": [
+    {
+      "name": "0001-recent-loot-anchor-and-width.patch",
+      "sha256": "0a643915394ea2ccc06fddfd94841197e2c48453378ce551c31b7804c1cd4aee"
+    }
+  ],
+  "files": {
+    "Data\\SKSE\\Plugins\\TrueHUD.dll": {
+      "bytes": 940544,
+      "sha256": "d3a9ce7036383744a1f11aaec7ebb04d5d29a17dd1bbe8060870875310380d4c"
+    }
+  },
+  "licences": [
+    {
+      "name": "CommonLibSSE-NG-EXCEPTIONS.txt",
+      "sha256": "d3a3ec90e21ae118d3653d0834a2f6d1e6d32b773cc185023824992ad4bdcfce"
+    },
+    {
+      "name": "CommonLibSSE-NG-MIT.txt",
+      "sha256": "253d41f9a66509071e71deeafaad01d9cd5e1d0e235f38d988f33d4f54cb0fe2"
+    },
+    {
+      "name": "directxmath.txt",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "name": "directxtk.txt",
+      "sha256": "c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383"
+    },
+    {
+      "name": "fmt.txt",
+      "sha256": "07580f2a3b35709ce703d523f447b242f6dfec7582a8c0df102c7fa2849375f8"
+    },
+    {
+      "name": "openvr.txt",
+      "sha256": "9e6d1480fb68e86ceafed312f7e67dadcdc2a99b350b710d624b8f0f0f1a2329"
+    },
+    {
+      "name": "rapidcsv.txt",
+      "sha256": "8e60b029b7a16c4087af1e8dc695e4412f36f46819aa2fe1ef445e7776e40594"
+    },
+    {
+      "name": "rsm-binary-io.txt",
+      "sha256": "ebeeefa102269964ea6c45ced49d6d33df40cb7bacccb983a9f84b6140afc73b"
+    },
+    {
+      "name": "simpleini.txt",
+      "sha256": "1f8d19cba3d929f45f74b8e7cdf84b2fee5b96be69d08d0084ed728316f9f2c2"
+    },
+    {
+      "name": "spdlog.txt",
+      "sha256": "4ccecab18d1ff0b61174fe3d6c430541625d3ddb865b0d5887db296f883c76e7"
+    },
+    {
+      "name": "TrueHUD-EXCEPTIONS.txt",
+      "sha256": "f836c5f1d2021ee0daa8c43c923a1e94cebeb25f53f8a94384c6e19bb40ba1da"
+    },
+    {
+      "name": "xbyak.txt",
+      "sha256": "7e411d5c5d38501a504843f58afb6824439c828872b35d2ff1e892e73fd1a30d"
+    }
+  ]
+}

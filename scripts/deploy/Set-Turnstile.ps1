@@ -6,9 +6,10 @@
   and the site asks Cloudflare about every pass (#3216, Patrick's answer on
   22 Oct 2026). Or takes both out again with -Off.
 
-    pwsh scripts/deploy/Set-Turnstile.ps1 -FromCloudflare                 the usual way, from anywhere with gh and the box's ssh
-    pwsh scripts/deploy/Set-Turnstile.ps1 -PublicSiteKey 0x4AAAAAAA...     asks for the secret, not shown
-    pwsh scripts/deploy/Set-Turnstile.ps1 -Off                             no widget and no check
+    pwsh scripts/deploy/Set-Turnstile.ps1 -FromCloudflare                 the usual way, from anywhere with gh
+    pwsh scripts/deploy/Set-Turnstile.ps1 -PublicSiteKey 0x4AAAAAAA...     asks for the secret, not shown (the box's ssh)
+    pwsh scripts/deploy/Set-Turnstile.ps1 -Off                             no widget and no check (the box's ssh)
+    pwsh scripts/deploy/Set-Turnstile.ps1 -Off -ThroughGate                the same through the deploy gate
 
   The site key is public: the page hands it to every browser, so it may go on
   the command line. The secret is never typed into a session, a chat or a
@@ -19,18 +20,23 @@
   sit in its transcript). Patrick made a Cloudflare API token that can only
   read Turnstile widgets and pastes it into the Actions secrets of the
   private ops repository, ThornswoodRP/Thornswood-Ops (#4013), as
-  CLOUDFLARE_TURNSTILE_TOKEN. This:
-    1. has the box make its seal key if it has none, and print the public
+  CLOUDFLARE_TURNSTILE_TOKEN. -FromCloudflare starts one run of the ops
+  repository's turnstile-keys.yml, and takes no key from whoever starts it
+  (#5437), the way Install-Tunnel.ps1 -ThroughGate runs tunnel.yml (#5334):
+    1. the run's first job asks the deploy gate for 'Set-Turnstile -SealKey',
+       so the box makes its seal key if it has none and prints the public
        half (scripts\vps\Seal.ps1);
-    2. starts the ops repository's turnstile-keys.yml on its main with that
-       public key. The workflow, on GitHub's hosted Ubuntu runner, a fresh
-       machine for each run, checks out this repository's main and runs
-       this script with -SealOnGitHub, which seals the
-       token to the key and leaves only the sealed form, as an annotation;
-    3. hands the sealed form to the box, which opens it with its key, asks
-       Cloudflare for the widget's secret with the token, and writes the keys.
-  The token and the secret exist in plain form only inside the workflow's
-  process and on the box.
+    2. its next job seals the token to that key with this script's
+       -SealOnGitHub and hands only the sealed form on, as a step output;
+    3. and then hands the gate 'Set-Turnstile -Sealed <sealed>', so the box
+       opens it with its key, asks Cloudflare for the widget's secret with
+       the token, and writes the keys.
+  What the box printed comes back sealed to a key this side made for that
+  run alone. Until #5437 the workflow sealed the token to whatever key it
+  was handed as an input, so anything that could start it could have the
+  token sealed to a key of its own. The token and the secret exist in plain
+  form only inside the workflow's step and on the box. It needs gh, and no
+  ssh to the box.
 
   -PublicSiteKey alone: the secret is asked for hidden, or read from one line
   of standard input when there is no keyboard (#3359), and goes to the box
@@ -53,6 +59,13 @@ param(
   [switch]$Off,
   # The workflow's half of -FromCloudflare; nothing else runs it.
   [switch]$SealOnGitHub,
+  # -Off through the deploy gate (#2841), from a cloud thread or the Desk.
+  # -FromCloudflare always goes through the gate, in turnstile-keys.yml.
+  [switch]$ThroughGate,
+  # The gate's halves (#5437): print the box's public seal key, and run with
+  # the token sealed to it, as turnstile-keys.yml's run job left it.
+  [switch]$SealKey,
+  [ValidatePattern('^$|^[A-Za-z0-9+/]{400,560}={0,2}$')][string]$Sealed = '',
   [string]$Vps  = '',
   [string]$User = '',
   [string]$DocsRoot = 'C:/Thornswood-Docs',
@@ -80,12 +93,72 @@ if ($SealOnGitHub) {
     Write-ThornswoodAnnotation 'error' 'Turnstile' 'CLOUDFLARE_TURNSTILE_TOKEN is not among the repository''s Actions secrets, so there is nothing to seal. Patrick makes it on the report page (Account > Turnstile > Read). Nothing was sealed.'
     exit 1
   }
-  try { $sealed = ConvertTo-ThornswoodSealed -PublicKeyXml $key -Value $token }
+  # Its own name: this half's value never reaches the box halves below.
+  try { $sealedHere = ConvertTo-ThornswoodSealed -PublicKeyXml $key -Value $token }
   catch { Write-ThornswoodAnnotation 'error' 'Turnstile' $_.Exception.Message; exit 1 }
   finally { $token = $null }
-  Write-ThornswoodAnnotation 'notice' 'Turnstile' $sealed
+  # To the step that hands it to the gate; it never leaves the run, and only
+  # the box can open it (#5437).
+  if (-not $env:GITHUB_OUTPUT) { Write-ThornswoodAnnotation 'error' 'Turnstile' 'there is no step output to hand the sealed token to the next step. Nothing was sealed.'; exit 1 }
+  [IO.File]::AppendAllText($env:GITHUB_OUTPUT, 'sealed=' + $sealedHere + "`n")
+  $sealedHere = $null
   Write-Host 'sealed the token to the box''s key; only the box can open it'
   exit 0
+}
+
+function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
+function Die($m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 1 }
+
+if (@([bool]$Off, [bool]$FromCloudflare, [bool]$PublicSiteKey, [bool]$SealKey, [bool]$Sealed | Where-Object { $_ }).Count -gt 1) { throw 'One of -FromCloudflare, -PublicSiteKey, -Off, -SealKey or -Sealed, not more. Nothing was sent.' }
+if (-not $Off -and -not $FromCloudflare -and -not $PublicSiteKey -and -not $SealKey -and -not $Sealed) { throw 'Say -FromCloudflare (the usual way), name the widget''s site key with -PublicSiteKey 0x..., or take the check out with -Off. Nothing was sent.' }
+
+# ------------------------------------- through the gate and the workflow ---
+# Box work from the cloud goes only through the gate's verbs (#2841). -Off
+# is one gate line. -FromCloudflare is one run of the Ops turnstile-keys.yml,
+# which takes no key from whoever starts it: its first job asks the gate for
+# the box's seal key, its next seals the token to that key and hands the
+# gate the sealed form, so neither the key nor the sealed token passes
+# through this side, and a run started by anyone can only ever hand the
+# token to the box (#5437).
+if ($FromCloudflare -or $ThroughGate) {
+  if ($PublicSiteKey) { Die 'a typed secret goes to the box only over its ssh: run -PublicSiteKey without -ThroughGate. Nothing was sent.' }
+  if ($SealKey -or $Sealed) { Die '-SealKey and -Sealed are what the gate runs on the box, not words to hand it. Nothing was sent.' }
+  . (Join-Path $Here '..\ops\WorkflowRun.ps1')
+  . (Join-Path $Here '..\ops\Sealed.ps1')
+  . (Join-Path $Here '..\vps\Vps.ps1')
+  if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Die 'there is no gh here to start the gate or the turnstile-keys workflow with. Nothing was sent.' }
+  if ($Off) {
+    $boxRun = Join-Path $Here '..\vps\Box-Run.ps1'
+    $pwsh = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
+    & $pwsh -NoProfile -File $boxRun -Line 'Set-Turnstile -Off' 2>&1 | ForEach-Object { Say "  $_" }
+    exit $LASTEXITCODE
+  }
+  Say ''
+  Say 'The turnstile-keys workflow: the box''s key, the token sealed to it, and the keys written'
+  # A key for this run alone, as Box-Run.ps1 makes one: the run seals what
+  # the box printed to its public half, and only this side can open it.
+  $scratch = & (Join-Path (Join-Path $Here '..\release') 'Get-ScratchDir.ps1') 'box-run'
+  $k = New-ThornswoodSealKey
+  try { $s = Start-ThornswoodWorkflow -Repo $GitHubRepo -Workflow 'turnstile-keys.yml' -Inputs ([ordered]@{ recipient = $k.Public }) }
+  catch { Die ($_.Exception.Message + '. Nothing was sent.') }
+  if (-not $s.Run) { Die ('GitHub started turnstile-keys.yml but named no run, so its answer cannot be read here: ' + $s.Url) }
+  $keyPath = Join-Path $scratch ([string]$s.Run + '.key')
+  Write-ThornswoodPrivateFile -Path $keyPath -Text $k.Private
+  $k = $null
+  Say ('  ' + $s.Url) 'DarkGray'
+  $a = Read-ThornswoodRunAnswer -Repo $GitHubRepo -Workflow 'turnstile-keys.yml' -Run $s.Run -Title 'Box-Run' -WaitMinutes 30 -Started -Say { param($m) Say $m 'DarkGray' }
+  if ($a.State -eq 'waiting' -or $a.State -eq 'unread') { Die ('run ' + $s.Run + ' has no answer yet (' + $a.Text + '): ' + $s.Url) }
+  $dir = Join-Path $scratch ([string]$s.Run)
+  $o = Open-ThornswoodSealedRun -Repo $GitHubRepo -Run $s.Run -Artifact 'box-run-sealed' -File 'box-run.sealed' -KeyPath $keyPath -Into $dir -FromLog
+  if ($o.Ok) {
+    $txt = Join-Path $dir 'output.txt'
+    if (Test-Path -LiteralPath $txt) { Get-Content -LiteralPath $txt | ForEach-Object { Say "  $_" } }
+  } else { Say ('  the run''s output from the box could not be read (' + $o.Why + ')') 'Red' }
+  # Never 0 when what the box said was not read (#3399).
+  $code = Get-ThornswoodRunExit $a ([bool]$o.Ok)
+  if ($code -eq 0 -and $a.Text -match '^ENDED 0 ') { Say ('  ' + $a.Text) 'Green'; exit 0 }
+  if ($code -gt 0 -and $a.State -eq 'answer' -and $a.Text -match '^ENDED 0 ') { Die ('the run ended 0, but what the box said was not read, so whether the keys are in cannot be told here: ' + $s.Url) }
+  Die ('the run ended ' + $a.State + ': ' + $a.Text + ' ' + $s.Url)
 }
 
 $ssh  = @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes')
@@ -98,9 +171,17 @@ $ssh  = @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
 
-if (@([bool]$Off, [bool]$FromCloudflare, [bool]$PublicSiteKey | Where-Object { $_ }).Count -gt 1) { throw 'One of -FromCloudflare, -PublicSiteKey or -Off, not more. Nothing was sent.' }
-if (-not $Off -and -not $FromCloudflare -and -not $PublicSiteKey) { throw 'Say -FromCloudflare (the usual way), name the widget''s site key with -PublicSiteKey 0x..., or take the check out with -Off. Nothing was sent.' }
-if ($FromCloudflare) { $PublicSiteKey = $WidgetSiteKey }
+# --------------------------------------------------- the box's seal key ---
+# What the gate runs as 'Set-Turnstile -SealKey' (#5437). Public: only the
+# box holds the private half.
+if ($SealKey) {
+  $keyLines = @(Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script ("`$ErrorActionPreference = 'Stop'`r`n" + (Get-ThornswoodSealLockFunction) + "`r`n" + (Get-ThornswoodSealKeyBlock)) | ForEach-Object { "$_".Trim() })
+  $keyLine = @($keyLines | Where-Object { $_ -like 'SEAL KEY <RSAKeyValue>*' }) | Select-Object -Last 1
+  if (-not $keyLine) { Die ('the box gave no seal key: ' + ($keyLines -join ' ')) }
+  Write-Host $keyLine
+  exit 0
+}
+if ($Sealed) { $PublicSiteKey = $WidgetSiteKey }
 
 $docsWin = $DocsRoot.Replace('/','\')
 $want = if ($Off) { 'off' } else { 'on' }
@@ -148,7 +229,7 @@ function Assert-TurnstileSaid($lines) {
   }
 }
 
-if (-not $FromCloudflare) {
+if (-not $Sealed) {
   $secret = ''
   if (-not $Off) {
     $secret = Read-ThornswoodSecret '  The Turnstile secret key for that widget (it is not shown)'
@@ -166,31 +247,11 @@ if (-not $FromCloudflare) {
   return
 }
 
-# ----------------------------------------------------- -FromCloudflare ----
-. (Join-Path $Here '..\ops\WorkflowRun.ps1')
-function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
-function Die($m) { Write-Host "STOP. $m" -ForegroundColor Red; exit 1 }
-if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { Die 'there is no gh here to start the turnstile-keys workflow with. Nothing was sent.' }
-
-Say ''
-Say '1. The box''s seal key'
-$keyLines = @(Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script ("`$ErrorActionPreference = 'Stop'`r`n" + (Get-ThornswoodSealLockFunction) + "`r`n" + (Get-ThornswoodSealKeyBlock)) | ForEach-Object { "$_".Trim() })
-$keyLine = @($keyLines | Where-Object { $_ -like 'SEAL KEY <RSAKeyValue>*' }) | Select-Object -Last 1
-if (-not $keyLine) { Die ('the box gave no seal key: ' + ($keyLines -join ' ') + '. Nothing was sent.') }
-if ($keyLines -contains 'seal key made') { Say '  made it (the first time)' } else { Say '  it has one' }
-$publicKey = $keyLine.Substring('SEAL KEY '.Length)
-
-Say '2. The workflow seals the token to it'
-try { $s = Start-ThornswoodWorkflow -Repo $GitHubRepo -Workflow 'turnstile-keys.yml' -Inputs ([ordered]@{ seal_key = $publicKey }) }
-catch { Die ($_.Exception.Message + '. Nothing was sent to the box.') }
-if (-not $s.Run) { Die ('GitHub started the workflow but named no run, so its answer cannot be read here: ' + $s.Url + '. Nothing was sent to the box.') }
-Say ('  ' + $s.Url) 'DarkGray'
-$a = Read-ThornswoodRunAnswer -Repo $GitHubRepo -Workflow 'turnstile-keys.yml' -Run $s.Run -Title 'Turnstile' -WaitMinutes 15 -Started -Say { param($m) Say $m 'DarkGray' }
-if ($a.State -ne 'answer') { Die ('the workflow gave no sealed token (' + $a.State + ': ' + $a.Text + '). Nothing was sent to the box.') }
-$sealed = $a.Text
-if ($sealed -notmatch '^[A-Za-z0-9+/]+={0,2}$') { Die 'the workflow''s answer is not a sealed value. Nothing was sent to the box.' }
-
-Say '3. The box opens it, asks Cloudflare for the widget''s secret, and writes the keys'
+# --------------------------------------------- the token, sealed: -Sealed ---
+# What the gate runs as 'Set-Turnstile -Sealed <sealed>', with the token
+# turnstile-keys.yml's run job sealed to the box's key (#5437).
+$sealed = $Sealed
+Say 'The box opens the token, asks Cloudflare for the widget''s secret, and writes the keys'
 $said = Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script (@"
 `$ErrorActionPreference = 'Stop'
 `$sealed = '$sealed'

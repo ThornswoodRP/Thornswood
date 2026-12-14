@@ -28,8 +28,10 @@ function jobName(wf, key) {
   const m = /^    name: (.+)$/m.exec(job(wf, key));
   return m ? m[1].replace(/ \(\$\{\{.*$/, '').trim() : '';
 }
-// The steps that check something, not the ones that set the runner up.
-const SETUP = /^(Check out |Fetch |Lay |Set up )/;
+// The steps that check something, not the ones that set the runner up, nor
+// the merge queue's first step in every job, which only stops the build of a
+// group the queue let go (#8906).
+const SETUP = /^(Check out |Fetch |Lay |Set up |The merge queue still holds this group$)/;
 const steps = (job(build, 'checks').match(/^      - name: .+$/gm) || [])
   .map((l) => l.replace(/^      - name: /, '').trim())
   .filter((n) => !SETUP.test(n));

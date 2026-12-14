@@ -225,6 +225,8 @@ const SLOG_DAYS = 365;
    In the order a set too big for SLOG_ALL keeps them. crash.log is the SKSE
    crash log from that session, if it crashed, and it goes second because it
    is the one that settles a crash with no message (entry 105).
+   thornswood-outfit.log is the game's outfit checks, a few kilobytes, kept
+   third because the long logs that also hold them lose them first (#7628).
    skyrim-platform.log is the tail of Skyrim Platform's own log, and it goes
    last because it is the biggest and the noisiest.
 
@@ -233,7 +235,7 @@ const SLOG_DAYS = 365;
    dresser's log is not taken: nothing writes it, so a copy left on a PC was
    an old session's sent as this one's. */
 const SLOG_NAMES = [
-  'launcher.log', 'crash.log', 'thornswood-front.log', 'thornswood-voice.log',
+  'launcher.log', 'crash.log', 'thornswood-outfit.log', 'thornswood-front.log', 'thornswood-voice.log',
   'thornswood-emotes.log', 'thornswood-input.log',
   'thornswood-loadorder.txt', 'thornswood-plugins-light.txt',
   'thornswood-load.log', 'skyrim-platform.log'

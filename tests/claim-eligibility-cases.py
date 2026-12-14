@@ -69,7 +69,7 @@ class Eligibility(unittest.TestCase):
             raise AssertionError(result.stdout + result.stderr)
         cls.doc = json.loads((cls.path / 'doors.json').read_text())
         cls.tables = {name: json.loads((cls.path / 'tables' / (name + '.json')).read_text())
-                      for name in ('BUILDING_BY_DOOR', 'BUILDING_NAME', 'WAY_OUT')}
+                      for name in ('BUILDING_BY_DOOR', 'BUILDING_NAME', 'WAY_OUT', 'BUILDING_CODE')}
 
     def mapped(self):
         return self.tables['BUILDING_BY_DOOR']
@@ -162,6 +162,19 @@ class Eligibility(unittest.TestCase):
         self.assertNotIn('701:Skyrim.esm', self.mapped())
         self.assertNotIn('702:Skyrim.esm', self.mapped())
         self.assertIn('302:Skyrim.esm', self.mapped())
+
+    def test_each_coded_site_serves_its_code_on_its_own(self):
+        # #8931: the server puts the code on a key's label from this table.
+        names, codes = self.tables['BUILDING_NAME'], self.tables['BUILDING_CODE']
+        self.assertEqual(codes['103:Skyrim.esm'], hashlib.sha256(b'103:skyrim.esm').hexdigest()[:10].upper())
+        self.assertIn('600:Skyrim.esm', codes)
+        self.assertNotIn('300:Skyrim.esm', codes)
+        for site, code in codes.items():
+            self.assertTrue(names[site].endswith(', site ' + code), site)
+        for site, name in names.items():
+            if ', site ' in name:
+                self.assertIn(site, codes)
+        self.assertEqual(self.doc['sites']['103:Skyrim.esm'].get('code'), codes['103:Skyrim.esm'])
 
     def test_declared_sites_and_served_names_have_identical_scope(self):
         self.assertEqual(set(self.doc['buildings']), set(self.tables['BUILDING_NAME']))
