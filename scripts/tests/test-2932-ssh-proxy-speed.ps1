@@ -29,7 +29,7 @@
   No port it uses is taken from the system and let go first (#1703, #9106):
   the bridge and lag.js listen on port 0 and say the port they got, and
   sshd, which takes no port 0, is given one this harness holds bound for it
-  (sshd binds with SO_REUSEADDR, so it shares the number, and nothing that
+  (both sides set SO_REUSEADDR, so sshd shares the number, and nothing that
   asks the system for a port is handed one still bound), and is used only
   once it says it listens there.
 
@@ -71,8 +71,12 @@ try {
     Copy-Item (Join-Path $tmp 'user.pub') (Join-Path $tmp 'authorized_keys')
     # A port for sshd, held bound (not listening) to the end, so the system
     # hands it to nothing else; sshd binds it beside this with SO_REUSEADDR.
+    # This socket sets SO_REUSEADDR too: Windows lets a second socket share a
+    # port only when the first one also allows it (sshd was refused with
+    # Permission denied without it).
     $hold = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
     $hold.ExclusiveAddressUse = $false
+    $hold.SetSocketOption([Net.Sockets.SocketOptionLevel]::Socket, [Net.Sockets.SocketOptionName]::ReuseAddress, $true)
     $hold.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
     $port = ([Net.IPEndPoint]$hold.LocalEndPoint).Port
     $fwd = $tmp.Replace('\', '/')
