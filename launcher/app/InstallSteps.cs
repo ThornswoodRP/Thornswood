@@ -140,19 +140,19 @@ namespace Thornswood
         public const string CopyStep = "Installing the mods";
 
         /// <summary>
-        /// What a Stop says, for the step it came in: the copy, or the step
-        /// about to start.
+        /// What a Stop says happened, for the step it came in: the copy, or
+        /// the step about to start. StopIfAsked adds the next step.
         /// </summary>
         public static string StoppedLine(string step)
         {
             string where = step == CopyStep ? "while it copied Thornswood's own files" : "before \"" + step + "\"";
-            return "You pressed Stop, so the install stopped " + where + ". " +
-                   $"Run {InstallPlace.SetupName} again to install Thornswood; it starts again from the beginning.";
+            return "You pressed Stop, so the install stopped " + where + ".";
         }
 
         void StopIfAsked(string step)
         {
-            if (stopAsked != null && stopAsked()) throw Die(StoppedLine(step));
+            if (stopAsked != null && stopAsked())
+                throw Die(StoppedLine(step) + $" Run {InstallPlace.SetupName} again to install Thornswood; it starts again from the beginning.");
         }
 
         /// <summary>How many checks at the end failed, and how many come from the collection next.</summary>
