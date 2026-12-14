@@ -31,8 +31,8 @@
   home in the rulebook as Class or Profession. Patrick decided on 26
   September 2026: they are RP-only. You may roleplay as one; you do not pick
   them as a class or a profession, and they grant no class or profession
-  privileges. RP_ONLY names them so migrate and the harnesses can tell a
-  retired trade from an unknown one. Gatherer and Tailor stay.
+  privileges. RP_ONLY names them so the harnesses can tell a retired trade
+  from an unknown one. Gatherer and Tailor stay.
 */
 (function () {
   'use strict';
@@ -51,9 +51,8 @@
 
   /*
     Old chargen trades that are not Class or Profession. Roleplay only:
-    no pick, no verb, no craft half, no instrument privilege. migrate()
-    clears them off a character so they re-pick from CLASSES / PROFESSIONS.
-    Do not add them back to either table.
+    no pick, no verb, no craft half, no instrument privilege. Do not add
+    them back to either table.
   */
   var RP_ONLY = {
     bard:     { name: 'Bard' },
@@ -1364,16 +1363,7 @@
     var k = classFor(key) || key;
     var s = clone(state);
     var pieces = (typeof n === 'number' && n > 0) ? Math.floor(n) : 1;
-    /*
-      A class taken before a class had standing.
-
-      pickClass writes ranks[cls] now, and every character who chose one
-      before it did has the class and no rank under it. They would work a
-      seam forever and never be counted, silently, which is the worst shape
-      a bug like this takes. Their standing starts here, at novice, the same
-      place everybody else's did.
-    */
-    if (!rankOf(s, k) && s.cls === k) { s.ranks[k] = 'novice'; }
+    // pickClass writes the class's novice standing with the class itself.
     if (!rankOf(s, k)) { return no('no standing in that'); }
 
     var out = { ok: true, state: s, raised: null, also: [] };

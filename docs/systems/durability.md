@@ -143,8 +143,11 @@ worn, crude or masterwork piece can be enchanted and keeps its
 condition and its make (#4608). Rings, amulets and circlets carry no condition.
 The pickaxe, the woodcutter's axe and the shovel wear out by use
 instead, 50 uses each, and so do the fishing pole and the bench trades'
-hammer, shears, ladle, alembic and rune knife (#3162). A trade hands a piece over at the condition on
-its name, and the pieces left in your pack keep theirs.
+hammer, shears, ladle, alembic and rune knife (#3162). The uses left
+are on the end of the tool's name the same way, "Pickaxe (12 uses
+left)" (#4906). A trade hands a piece over at the condition on
+its name, and a tool with its uses left, and the pieces left in your
+pack keep theirs.
 
 The three kits are records in the plugin, with the recipes above
 (`scripts/mods/Add-ContentRecords.py`). Open the inventory with a kit

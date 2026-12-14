@@ -16,7 +16,8 @@ It does two jobs with the same code:
 
 - **Deploy one Release by its tag**, for the deploy gate's `Deploy-Release`
   verb. This came first (Patrick, 31 Oct 2026). A rollback is this with the
-  Release before.
+  Release before. It makes a Deployment of the tag and says how it went on
+  it, so GitHub names what the box runs (#8475).
 - **Apply each new Deployment by itself**, as the Windows service. Dev first.
   Each environment has its own loop, one Deployment at a time in it, so a
   site or bot change goes in while dev is still in its bot pass rather than
@@ -127,14 +128,27 @@ pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Release -Tag build-20261101.12'
 That is the gate verb for
 [Deploy-Release.ps1](../scripts/deploy/Deploy-Release.ps1). It runs
 `thornswood-agent.exe deploy --environment dev --tag <tag>` on the box, which
-does steps 3 to 7 below with no Deployment to report on, and prints the
-address of the log. The tags are on the
+makes a Deployment of the tag to the environment (Dev, Site or Discord bot),
+does steps 3 to 7 below, and says how it went on that Deployment with the
+log beside it, and prints the address of the log. The tags are on the
 repository's Releases page as `build-<date>.<n>`. To roll dev back, deploy the tag before the one that
 is on it now; the box's deploy record says which one that is
 (`http://play.thornswood.net:7788/thornswood-deploy.json`).
 
-A deploy by tag asks the App for **Contents: read** only, so it works before
-the App holds Deployments.
+Launchers (#6210), the News tab, the site's setup download (#8474) and
+promote-main.yml all read what an environment runs from its Deployments, so
+a deploy that told GitHub nothing left them naming the Release before it
+(#8475). The Deployment it makes is shaped like merge-release.yml's (task
+deploy, no commit statuses waited on, the site and the bot production) and
+its payload carries `"by": "tag"` beside the Release. The service never
+applies one: the verb is applying it, and says in progress, then success or
+failure with the log. When GitHub makes no Deployment, nothing is applied.
+A success marks the Deployments before it inactive, as a merge release's
+does, and starts the same workflows a merge release's success does: Close
+shipped issues, After deploy (no steps run by tag, so it finds none) and,
+for Dev, Promote what Dev runs, which starts nothing for a build already
+promoted or older than main. A deploy by tag asks the App for
+**Deployments: write** and **Contents: read**, the service's own.
 
 ## How a change reaches dev
 
@@ -191,8 +205,15 @@ the App holds Deployments.
 Every Deployment's log is left in the dev server's data folder as
 `deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag), the
 newest ten. The status's log link points there:
-`http://play.thornswood.net:7788/deploy-<id>.log`. Network addresses in
-server log lines are taken out before they go in.
+`http://play.thornswood.net:7788/deploy-<id>.log`. That folder is served to
+anybody, so the log holds the agent's own lines and none of the game
+server's (#5268): what `server.log` said while a gamemode loaded or before
+a start failed carries Discord ids, character and game data, and
+addresses. The agent keeps those lines in the server's `private` folder,
+beside `door.log`, as `deploy-<id>.server.log`, the newest ten, and the
+Deployment's log says how many lines there were and that they are there.
+Nothing serves that folder; `Get-Logs.ps1` brings both files down through
+the gate.
 
 ## Steps after a deploy
 
@@ -375,8 +396,10 @@ a copy of dev that nobody plays on:
    log and in `-Status`: what Task Scheduler says of the task at the limit,
    the pass's own last lines (`run\bot-pass.log`, which Bot-Pass.js writes
    with the time as each step starts and ends, since the task keeps no
-   output and result.json is written only at the end) and the copy's
-   server's last lines, with addresses taken out. Deployment 7480554210 ran
+   output and result.json is written only at the end), with addresses taken
+   out, and the copy's server's last lines, which go into the Deployment's
+   `deploy-<id>.server.log` with the rest of what a server said (above), the
+   Deployment's log saying they are there. Deployment 7480554210 ran
    out at 30 minutes and said nothing more, which is why. The task takes one
    run at a time and Task Scheduler ignores a start while one runs
    (`IgnoreNew`), so a pass is not started while the task is still running:
@@ -662,8 +685,8 @@ exists with Patrick as its reviewer, and `-NoMain` turns it off.
   turn, and reads the box admin App's key, which only SYSTEM,
   Administrators and the admin service can read.
 - From that key it mints its own GitHub token for each hour, asking only for
-  **Deployments: write** and **Contents: read** on this repository (Contents:
-  read alone for a deploy by tag). The token lives in memory only. The
+  **Deployments: write** and **Contents: read** on this repository, for a
+  deploy by tag as well (#8475). The token lives in memory only. The
   repository is the one the box's checkout came from, written into
   `agent.json` by the installer, so nothing names an account and the move to
   an organization (#5184) needs no change here. The App has to hold Deployments first: an owner adds

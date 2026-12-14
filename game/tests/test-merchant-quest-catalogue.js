@@ -12,9 +12,15 @@ const population = JSON.parse(read('game/data/npc-population.json'));
 const gm = require('../../tests/gamemode-tables.js').joined(read('game/gamemode.js'));
 const activation=JSON.parse(read('game/data/merchant-quest-activation.json'));
 assert.deepEqual(Object.keys(activation).sort(),['commissions','killScenes','version']);
-assert.equal(activation.version,1);assert.equal(activation.killScenes.length,4);
+assert.equal(activation.version,1);assert.equal(activation.killScenes.length,11);
+const fieldWork=activation.killScenes.map(pin=>catalogue.quests.find(row=>row.id===pin.id))
+  .filter(row=>row.tier==='novice' && (row.gate.half || row.gate.school));
+assert.deepEqual(fieldWork.map(row=>row.gate.half || row.gate.school).sort(),
+  ['alteration','berserker','bulwark','conjuration','destruction','illusion','restoration']);
+assert.ok(fieldWork.every(row=>row.targets.every(target=>target.tier===1 && target.hold===row.merchant.hold)),
+  'Every dedicated Novice field objective uses a low-tier target in the offering hold');
 const pins=activation.killScenes.concat(activation.commissions),enabled=new Set(pins.map(row=>row.id));
-assert.equal(enabled.size,pins.length);assert.equal(activation.commissions.length,241);
+assert.equal(enabled.size,pins.length);assert.equal(activation.commissions.length,242);
 const begin = gm.indexOf('// ==== thornswood progression ====');
 const end = gm.indexOf('// ==== end thornswood progression ====');
 assert.ok(begin >= 0 && end > begin);
@@ -161,7 +167,12 @@ function validate(catalogue, source = {recipes, tables, harvests}) {
       const source = population.npcs.find(n => n.ref === target.ref);
       assert.ok(source && source.keep && ['enemy', 'animal'].includes(source.role));
       assert.notEqual(source.habitat, 'city');
-      for (const field of targets) assert.deepEqual(target[field], source[field], target.ref + '/' + field);
+      for (const field of targets) {
+        // A published placement may still name the original list head. All
+        // other evidence must match the generated actor and fixed placement.
+        const isPublishedParent = field === 'base' && enabled.has(row.id) && target.base === source.listBase;
+        assert.deepEqual(target[field], isPublishedParent ? source.listBase : source[field], target.ref + '/' + field);
+      }
       assert.ok(typeof (target.world || target.cell) === 'string');
       assert.ok(target.pos.length === 3 && target.pos.every(Number.isFinite));
       assert.ok(Number.isFinite(target.leash) && target.leash > 0);

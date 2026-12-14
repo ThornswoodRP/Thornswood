@@ -55,7 +55,7 @@ try {
     $stage = Join-Path $work 'stage'
     $forms = Join-Path $stage 'game\world\changeForms'
     [void](New-Item -ItemType Directory -Path $forms -Force)
-    [IO.File]::WriteAllText((Join-Path $forms '0.json'), '{"formDesc":"ff000a01","profileId":5001,"isDeleted":false}')
+    [IO.File]::WriteAllText((Join-Path $forms 'a01.json'), '{"formDesc":"a01","profileId":5001,"isDeleted":false}')
     $zip = Join-Path $work 'thornswood-backup-20261026-1700.zip'
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip)

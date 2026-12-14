@@ -81,7 +81,8 @@ function tokenFor(pid) {
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -93,10 +94,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -434,6 +432,25 @@ function partTwo() {
   const got3 = [];
   e.n.board((m) => got3.push(m));
   yes('and a connection that closed hands voice nothing', got3.length === 0);
+
+  // #6006: the service's row ids, field names and peer numbers are never
+  // written as property names. Sent as text, as the socket hands them over,
+  // so __proto__ arrives as an ordinary key.
+  const f = chatAlone();
+  const raw = (text) => f.ws.onmessage({ data: text });
+  f.say({ t: 'welcome', peer: 40, profileId: 7 });
+  raw('{"t":"peers","peers":[{"peer":"__proto__"},{"peer":4,"profileId":4}],"iceServers":[]}');
+  raw('{"t":"pos","at":1,"who":{"7":{"pos":[0,0,0],"cell":"c"},"__proto__":{"bad":1}}}');
+  raw('{"t":"moved","at":2,"who":{"7":{"__proto__":{"bad":2},"pos":[5,0,0]},"__proto__":{"bad":3}},' +
+      '"gone":["__proto__"]}');
+  const got4 = [];
+  f.n.board((m) => got4.push(m));
+  const view4 = (got4.find((m) => m.t === 'pos') || {}).who || {};
+  yes('a row id named __proto__ leaves the kept view as it was: only row 7 (' + Object.keys(view4).join(',') + ')',
+      JSON.stringify(Object.keys(view4)) === JSON.stringify(['7']) && view4.bad === undefined &&
+      Object.getPrototypeOf(Object.getPrototypeOf(view4)) === null);
+  yes('a field named __proto__ is only a field on the row, and the rest is merged',
+      !!view4[7] && view4[7].bad === undefined && view4[7].pos[0] === 5 && view4[7].cell === 'c');
 }
 
 (async () => {

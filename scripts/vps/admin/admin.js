@@ -1179,14 +1179,19 @@ const BOT_FILE = 'github-token.json';
    App already holds, every BOT_EVERY seconds for the hour GitHub gives it,
    into FOR_SITE, which only SYSTEM, Administrators, this task and the site's
    own task may read (Install-AdminService.ps1). site\lib\feed.js reads it at
-   each call. */
-const SITE_PERMISSIONS = { contents: 'read' };
+   each call. Deployments read too (#8474): the Downloads page hands out each
+   channel's setup program only from a Release that channel's server runs,
+   which the newest successful Deployment to Dev or Main says, as the
+   launcher's update check reads it (#6210). Those Deployments are public on
+   this repository already; the App holds Deployments write for the deploy
+   agent, so read asks nothing new of the installation. */
+const SITE_PERMISSIONS = { contents: 'read', deployments: 'read' };
 
 // What each token is for: its folder, its permissions and what the log and
 // a refusal call it.
 const TOKENS = {
   bot: { dir: () => FOR_BOT, permissions: BOT_PERMISSIONS, what: 'issues', grant: 'Issues write', said: '' },
-  site: { dir: () => FOR_SITE, permissions: SITE_PERMISSIONS, what: 'contents', grant: 'Contents read', said: '' }
+  site: { dir: () => FOR_SITE, permissions: SITE_PERMISSIONS, what: 'contents and deployments', grant: 'Contents read and Deployments read', said: '' }
 };
 
 function tokenLog(kind, line) {
@@ -1351,6 +1356,33 @@ async function converge(req, res, now) {
     json(res, 403, { ok: false, lines: ['refused: a scheduled run only checks, and ' + ask.what + ' was asked without check'] });
     return;
   }
+  /*
+    ONE CHANGING ASK AT A TIME (#7736). Two at once would each plan from what
+    GitHub said before the other wrote: both create a ruleset the record
+    names and GitHub lacks, so there are two, and two nightly checks both
+    open the drift issue. github-admin.yml held them one at a time with its
+    concurrency group, but GitHub keeps one waiting run in a group and
+    cancels it when a third is queued, with no reason anybody reads. So the
+    workflow has no group, and here a changing ask, check or not, that comes
+    while another is being answered is refused at once, saying which run
+    holds it. settings and installation-repos only read, so they go beside.
+  */
+  const exclusive = CHANGING_ASKS.includes(ask.what);
+  if (exclusive && converging) {
+    log('run ' + run + ': refused ' + ask.what + ', run ' + converging.run + ' is asking ' + converging.what);
+    json(res, 409, { ok: false, changed: 0, lines: ['STOP run ' + converging.run + ' is asking ' + converging.what + ' now, and two changing asks at once could each undo or repeat the other\'s work, so this changed and checked nothing: ask again once that run ends'] });
+    return;
+  }
+  if (exclusive) converging = { run, what: ask.what };
+  try { await answer(res, now, ask, run, scheduled); }
+  finally { if (exclusive) converging = null; }
+}
+
+// The changing ask being answered now, or null (#7736).
+let converging = null;
+
+// converge's answer to an ask it has let through.
+async function answer(res, now, ask, run, scheduled) {
   const held = readApp();
   if (!held) { log('run ' + run + ': no App yet'); json(res, 503, { ok: false, lines: ['there is no App here yet: Install-AdminService.ps1 -Setup makes it'] }); return; }
   if (ask.what === 'settings') {

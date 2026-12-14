@@ -163,7 +163,7 @@ else {
     $tplXml = [xml][IO.File]::ReadAllText($tplApp)
     foreach ($case in @(@('1.2.3', '1.2.3.0'), @('2026.1101.1745', '2026.1101.1745.0'), @('1.2.3.4', '1.2.3.4'))) {
         $obj = Join-Path $Scratch ('stamp-' + $case[0])
-        $said = & $LauncherDotnet msbuild $projPath -nologo -v:q -t:ThornswoodManifest ('-p:Version=' + $case[0]) ('-p:BaseIntermediateOutputPath=' + $obj + $sep) 2>&1 | Out-String
+        $said = & $LauncherDotnet msbuild $projPath -nologo -v:q --disable-build-servers -t:ThornswoodManifest ('-p:Version=' + $case[0]) ('-p:BaseIntermediateOutputPath=' + $obj + $sep) 2>&1 | Out-String
         $copy = Join-Path $obj 'Thornswood.stamped.manifest'
         $ok = $LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $copy)
         Yes "the stamping target runs for version $($case[0])" $ok
@@ -177,7 +177,7 @@ else {
         Yes 'and changes nothing else in it' ($got.DocumentElement.OuterXml -eq $tplXml.DocumentElement.OuterXml)
     }
     $obj = Join-Path $Scratch 'stamp-bad'
-    $said = & $LauncherDotnet msbuild $projPath -nologo -v:q -t:ThornswoodManifest '-p:Version=1.2.3-dev' ('-p:BaseIntermediateOutputPath=' + $obj + $sep) 2>&1 | Out-String
+    $said = & $LauncherDotnet msbuild $projPath -nologo -v:q --disable-build-servers -t:ThornswoodManifest '-p:Version=1.2.3-dev' ('-p:BaseIntermediateOutputPath=' + $obj + $sep) 2>&1 | Out-String
     Yes 'a version that is not three or four numbers stops the build, saying why' (
         $LASTEXITCODE -ne 0 -and $said.Contains("The launcher's version is '1.2.3-dev', which is not three or four numbers") -and
         -not (Test-Path -LiteralPath (Join-Path $obj 'Thornswood.stamped.manifest')))

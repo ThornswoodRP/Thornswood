@@ -113,7 +113,7 @@ class Person(object):
 
 
 ROLES = dict((n, Role(n)) for n in ('Member', 'Playtester', 'Support', 'Updates Pings',
-                                     'Announcements Pings'))
+                                     'Announcements Pings', 'Roleplay Connections Pings'))
 TOP = Role('Thornswood', 200)
 
 
@@ -171,9 +171,11 @@ def run(coro):
 
 # ------------------------------------------------------------------ P --
 panel = P.PingPanel()
-yes('P the ping buttons are a panel of their own: Updates pings and Announcements pings',
-    [c.custom_id for c in panel.children] == ['thornswood:ping:updates', 'thornswood:ping:announcements']
-    and [c.label for c in panel.children] == ['Updates pings', 'Announcements pings'])
+yes('P the panel includes a persistent opt-in button for roleplay connections',
+    [c.custom_id for c in panel.children] == ['thornswood:ping:updates',
+        'thornswood:ping:announcements', 'thornswood:ping:roleplay-connections']
+    and [c.label for c in panel.children] == ['Updates pings', 'Announcements pings',
+        'Roleplay connections pings'])
 yes('P they go in #welcome', P.PING_CHANNEL == ['welcome'])
 yes('P the words say what #updates and #announcements get: changes to the live server, and a '
     'warning before the live game server restarts',
@@ -212,6 +214,12 @@ i = Interaction(g, nobody)
 run(P.toggle_ping(i, 'Updates Pings'))
 yes('W somebody with no role is told to react to the rules for Member, and given nothing',
     not nobody.roles and '#rules' in i.said[0][0] and i.said[0][1])
+connections = ROLES['Roleplay Connections Pings']
+m = Person('m', [ROLES['Member']])
+run(P.toggle_ping(Interaction(g, m), connections.name))
+yes('W a Member can opt into roleplay connections pings', connections in m.roles)
+run(P.toggle_ping(Interaction(g, m), connections.name))
+yes('W a second press opts out of roleplay connections pings', connections not in m.roles)
 m = Person('m', [ROLES['Member']])
 run(P.toggle_ping(Interaction(g, m), 'Updates Pings'))
 yes('W a press gives a Member Updates Pings', ROLES['Updates Pings'] in m.roles)
@@ -239,6 +247,15 @@ spec = importlib.util.spec_from_file_location('build_discord_pings',
                                               os.path.join(HERE, 'Apply-Discord.py'))
 B = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(B)
+connections_channel = next((ch for ch in dict(B.PLAN)['Out of Character']
+                            if ch['name'] == 'roleplay-connections'), {})
+everyone = Role('@everyone')
+access = B.spec_overwrites(types.SimpleNamespace(default_role=everyone, roles=list(ROLES.values())),
+                           connections_channel, ROLES)
+yes('S Members can post in the connections channel without the optional ping role',
+    connections_channel.get('kind') == 'text' and access[everyone].send_messages is False
+    and access[ROLES['Member']].send_messages is True and connections not in access
+    and 'Roleplay Connections Pings' in B.NOT_MADE)
 mine = types.SimpleNamespace(author=types.SimpleNamespace(id=ME), content=P.PING_PANEL,
                              type=discord.MessageType.default,
                              components=old.components)
@@ -297,7 +314,7 @@ def old_guild(refuse=False):
     async def create_role(name=None, mentionable=None, reason=None):
         made.append(name)
     g = types.SimpleNamespace(
-        name='Thornswood', roles=[news, upd, TOP],
+        name='Thornswood', roles=[news, upd, connections, TOP],
         me=types.SimpleNamespace(top_role=TOP,
                                  guild_permissions=types.SimpleNamespace(manage_roles=True)),
         create_role=create_role)
@@ -321,11 +338,12 @@ made = []
 
 
 async def _make(name=None, mentionable=None, reason=None):
-    made.append(name)
+    made.append((name, mentionable))
 g.create_role = _make
 run(P.ensure_ping_roles(g))
-yes('R a server with neither role gets both, by their new names',
-    made == ['Updates Pings', 'Announcements Pings'])
+yes('R a fresh server gets three ping roles that ordinary members cannot mass-mention',
+    made == [('Updates Pings', False), ('Announcements Pings', False),
+             ('Roleplay Connections Pings', False)])
 
 # ------------------------------------------------------------------ C --
 names = [n for n, _c, _h, _p in B.ROLES]

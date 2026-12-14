@@ -87,7 +87,14 @@ Yes '  it keeps the settings from before and refuses a second change' ($soText -
 Yes '  it starts node again taking only the new process''s endpoint, then checks again' ($reText.IndexOf('Set-RehearsalOrder') -lt $reText.IndexOf('Start-Rehearsal -Own') -and $reText.IndexOf('Start-Rehearsal -Own') -lt $reText.IndexOf('Invoke-Check $json2') -and $src -match 'OwningProcess -eq \$script:Server\.Id')
 Yes '  and passes only when a plugin the character''s ids name moved' ($reText -match 'if \(-not \$changed\.Count\) \{ Fail' -and $reText -match 'LOAD ORDER CHECK PASSED')
 Yes 'the gate''s Rehearse-Restore verb takes -Reorder' ((Get-Content -LiteralPath (Join-Path $Root 'scripts\vps\gate\verbs.json') -Raw | ConvertFrom-Json).verbs.'Rehearse-Restore'.params.Reorder -eq 'switch')
-Yes 'the restore is a rehearsal held to the profile id' ($src -match "Restore-Server\.ps1'\) -Backup \`$Backup -Root \`$Root -Which \`$Which -KeyFile \`$KeyFile -Expect \`$ProfileId -Work \`$Work -Rehearse")
+Yes 'the restore is a rehearsal held to the profile id' ($src -match "Restore-Server\.ps1'\) -Backup \`$Backup -Root \`$Root -Which \`$Which -KeyFile \`$KeyFile @expect -Work \`$Work -Rehearse" -and
+    $src.Contains("`$expect = @(if (`$ProfileId) { '-Expect'; `$ProfileId })"))
+# #5953: the monthly run names no character, so with no -ProfileId the bot
+# loads the first rehearsal.json names, the one with the most in its record.
+Yes '-ProfileId may be left out (#5953)' ($src -match "\[ValidatePattern\('\^\[0-9\]\{1,10\}\$'\)\]\[string\]\`$ProfileId = ''," -and $src -notmatch 'Mandatory = \$true\)\]\[ValidatePattern')
+Yes '  and then the bot loads the first character rehearsal.json names, or the run stops' ($src.Contains('$ids = @($rh.characters | Where-Object') -and $src.Contains('$ProfileId = [string]$ids[0]') -and $src.Contains("Fail 'rehearsal.json names no living character"))
+$restoreSrc = Get-Content -LiteralPath (Join-Path $Root 'scripts\vps\Restore-Server.ps1') -Raw
+Yes '  which Restore-Server.ps1 writes, the one with the most in its record first' ($restoreSrc -match '(?m)^\s+characters = @\(\$now \| Sort-Object -Property @\{ Expression = \{ \$_\.File\.Length \}; Descending = \$true \}')
 Yes 'it needs RESTORE OK and REHEARSAL READY before it goes on' ($src -match "notmatch 'RESTORE OK'" -and $src -match "notmatch 'REHEARSAL READY'")
 Yes 'it stops when door.json is still there' ($src -match "private\\door\.json'\)\) \{ Fail")
 Yes 'every firewall profile must be on and block inbound' ($src -match "DefaultInboundAction -ne 'Block'" -and $src -match "Enabled -ne 'True'")

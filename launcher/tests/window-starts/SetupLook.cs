@@ -202,7 +202,7 @@ namespace Thornswood.Tests
             bar.IsVisible = true;
             bar.Value = 400;
             ((TextBlock)Field(w, "txtStat")).Text = "Copying C:\\Thornswood\\Profile\\Payload\\Data\\Thornswood-Content.esp into the game folder, 412 of 1,024 MB";
-            ((TextBlock)Field(w, "txtBody")).Text = "Installing. What it is doing shows below, and Thornswood opens by itself when it is done.";
+            ((TextBlock)Field(w, "txtBody")).Text = "Installing. You can follow the progress below.";
             Settle(w);
         }
 
@@ -230,6 +230,8 @@ namespace Thornswood.Tests
                 Check("as it opens, every brush drawn in it is one of the contrast theme's colours", () => OnlyThese(w, allowed));
                 Check("with every box ticked, the pointer on Install and a button pressed, still only the theme's colours", () =>
                 {
+                    // Supply a discovery result so the enabled button can be inspected.
+                    winType.GetField("skyrimPath", Any).SetValue(w, "skyrim-fixture");
                     ((CheckBox)Field(w, "chkAge")).IsChecked = true;
                     foreach (CheckBox c in (CheckBox[])Field(w, "agree")) c.IsChecked = true;
                     Settle(w);

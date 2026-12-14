@@ -65,11 +65,13 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         return [pscustomobject]@{ Code = $code; Out = $out; Got = $got }
     }
 
-    foreach ($name in 'ArmourMaterials', 'KillMoveIdles', 'ToolRecords') {
+    foreach ($name in 'ArmourMaterials', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
         $r = Run @('-Lister', $name)
         $tool = "scripts/dev/List-$name.py"
-        # ArmourMaterials reads the whole load order, so it takes the plugin list too (#4650).
-        $want = if ($name -ceq 'ArmourMaterials') { '--data {data} --plugins {plugins}' } else { '--data {data}' }
+        # ArmourMaterials reads the whole load order, so it takes the plugin list
+        # too, and the crafting menu's config from the commit, which the run
+        # sends because the argument names it under {repo}/ (#4650).
+        $want = if ($name -ceq 'ArmourMaterials') { '--data {data} --plugins {plugins} --categories {repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json' } else { '--data {data}' }
         Yes "L1 $name runs $tool with $want" ($r.Got -and $r.Got.script -ceq $tool -and
             (@($r.Got.arguments) -join ' ') -ceq $want)
         Yes "L1 $tool is in the repository" (Test-Path -LiteralPath (Join-Path $repo $tool))
@@ -79,6 +81,8 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     }
     $r = Run @('-Lister', 'KillMoveIdles', '-Server', 'dev')
     Yes 'L2 -Server dev reaches the runner' ($r.Got -and $r.Got.server -ceq 'dev')
+    Yes 'L1 the crafting menu config ArmourMaterials is pointed at is in the repository' (
+        Test-Path -LiteralPath (Join-Path $repo 'game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json'))
     $r = Run @('-Lister', 'KillMoveIdles') 3
     Yes 'L3 the lister''s exit code is the verb''s' ($r.Code -eq 3)
 
@@ -138,6 +142,9 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L5 the verb names List-CellRefs.py and the module it loads among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellRefs.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Build-WoodworkingBenches.py')
+    Yes 'L1 the verb names List-CellFlags.py (#6712) and the module it loads among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellFlags.py' -and
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/own_plugins.py')
     $pattern = @((Get-Command $script).Parameters['Models'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
     Yes 'L8 the gate''s rule for -Models is the script''s own pattern' ($pattern.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Models -ceq $pattern[0])
     Yes 'L8 the verb names List-ModelNodes.py and bsa.py among what it reads' (

@@ -79,6 +79,11 @@ or an hour at spent cold starts one. Toughness takes 10% off each chance a
 point, and Purified Blood stops every one. The old disease mod is out
 on purpose.
 
+At a shrine, you can write and review an in-character prayer after taking
+the blessing. **Send prayer** saves it for the Aetherials in their private
+Gamemasters channel. Stay by the shrine until you send it. Close the panel
+to leave without sending.
+
 Raw meat, a full stomach and the water sources start food sickness and
 fouled water through the meal and drink work (#1382).
 

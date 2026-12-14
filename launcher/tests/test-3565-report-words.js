@@ -23,7 +23,8 @@
 //   - the page's words come from WhatTheReportHolds(), which says both lists;
 //   - the machine's name, the user name line and the server's address are
 //     not written, and the server is said as main or dev;
-//   - the zips are kept to the number the words say, and the oldest go;
+//   - Diag keeps no rule of its own for how long the zips stay: LocalKeep's
+//     one rule does, and the words say its days (#4817);
 //   - what the words say the launcher log names (the Discord account, the
 //     microphone) is what the launcher logs.
 // The words themselves are printed at the end, as the page shows them.
@@ -131,7 +132,8 @@ yes('Summary() writes no line of its own outside Add and Section' + (stray.lengt
 yes('the report does not write the machine\'s name', !/MachineName/.test(diag));
 yes('the report does not write the user name on a line of its own', !/Environment\.UserName/.test(diag));
 yes('the report does not write the server\'s address, only main or dev and the port (no page shows it)',
-    !/ServerAddress/.test(diag) && /Add\("server", \(cfg\.IsDev \? "dev" : "main"\) \+ ", port " \+ cfg\.ServerPort\);/.test(summary));
+    diag.split('ServerAddress').length === 2 && /LeaveOut\(Path\.Combine\(work, "launcher\.log"\), cfg\.ServerAddress\);/.test(diag) &&
+    !/ServerAddress/.test(summary) && /Add\("server", \(cfg\.IsDev \? "dev" : "main"\) \+ ", port " \+ cfg\.ServerPort\);/.test(summary));
 // The Server page, the one place that could show it, went with #3146.
 yes('no launcher page shows the address, the rule the report now follows',
     !/ServerAddress|txtSrvAddress/.test(pages) && !/TxtSrvAddress/.test(xaml));
@@ -146,17 +148,20 @@ yes('the old promise is gone from the page', xaml.indexOf('Nothing personal beyo
 yes('Pages.cs fills it from WhatTheReportHolds',
     /txtDiagHolds = win\.TxtDiagHolds;/.test(pages) && /txtDiagHolds\.Text = Diag\.WhatTheReportHolds\(\);/.test(pages));
 
-// ---- keeping -------------------------------------------------------------------------------
-const kept = /public const int KeptReports = (\d+);/.exec(diag);
-const keep = member(diag, 'static void KeepNewest()');
-yes('Diag keeps a number of reports (KeptReports)', !!kept && parseInt(kept[1], 10) > 0);
-yes('KeepNewest deletes all but the newest KeptReports, oldest first by the name\'s date',
-    /Directory\.GetFiles\(ReportDir, "thornswood-\*\.zip"\)/.test(keep) && /Array\.Sort\(made/.test(keep) &&
-    /i < made\.Length - KeptReports/.test(keep) && /File\.Delete\(made\[i\]\)/.test(keep));
-yes('Report() keeps the newest after it writes the zip, and its zip names carry the date in order',
-    /ZipFile\.CreateFromDirectory\(work, zip, CompressionLevel\.Optimal, false\);\s*KeepNewest\(\);/.test(report) &&
+// ---- keeping (#4817) -------------------------------------------------------------------
+// Diag used to keep its own rule too, the three newest zips, deleted as each
+// new one was built, and the page said that, while LocalKeep.Tidy deletes
+// zips past LocalKeep.Days at every start and the privacy page says that. The
+// one rule is LocalKeep's; the page's words read its number.
+yes('Diag has no keeping rule of its own (no KeptReports, no KeepNewest)',
+    !/KeptReports/.test(diag) && !/KeepNewest/.test(diag));
+yes('Report() deletes no older zip after it writes one (it never lists ReportDir), and its zip names carry the date',
+    /ZipFile\.CreateFromDirectory\(work, zip, CompressionLevel\.Optimal, false\);\s*return zip;/.test(report) &&
+    !/GetFiles\(ReportDir/.test(diag) &&
     /"thornswood-" \+ stamp \+ "\.zip"/.test(report) && /DateTime\.Now\.ToString\("yyyyMMdd-HHmm"\)/.test(report));
-yes('the words say how many are kept, from the same number', /"The " \+ KeptReports \+ " newest reports stay in Profile, Reports/.test(words));
+yes('the words say how long they are kept, from LocalKeep.Days, and that the launcher deletes them at start',
+    /"Each report stays in Profile, Reports on this PC for " \+ LocalKeep\.Days \+ " days, then the launcher deletes it the next time it starts\. "/.test(words));
+yes('the words no longer promise a number of reports', !/newest reports/.test(words));
 
 // ---- what the launcher log names ---------------------------------------------------------------
 yes('the words say the launcher log names the Discord account and the microphone',

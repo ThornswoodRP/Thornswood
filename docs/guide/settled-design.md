@@ -91,7 +91,7 @@ Part of the [Developer Guide](../../Developer-Guide.md), the index of every page
   the setup stub to `out`, the rest to `local`) and the folder is gone.
 - The launcher is Avalonia on .NET 10, Windows only, self-contained and
   published with Native AOT, and Velopack installs and updates it. Decided
-  by Patrick on 26 Oct 2026 (#3209, docs\studies\launcher-stack\README.md):
+  by Patrick on 26 Oct 2026 (#3209, docs\studies\launcher-stack.md):
   the stack is Avalonia on .NET 10, the install moves into compiled code and
   Velopack, and the game files update through Velopack with the feed's
   checks rebuilt on top of it. It replaced the WPF launcher on the .NET

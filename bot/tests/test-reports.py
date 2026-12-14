@@ -353,6 +353,48 @@ try:
     yes('R11 and by default it reads the inbox beside trouble.json',
         os.path.dirname(bot.REPORTS_FILE) == os.path.dirname(bot.TROUBLE_FILE)
         or 'REPORTS_FILE' in os.environ)
+    prayer_room = Room()
+    member = SimpleNamespace(name='Member')
+    permissions = SimpleNamespace(view_channel=False)
+    prayer_room.name = 'aetherial-prayers'
+    prayer_room.category = SimpleNamespace(name='Gamemasters')
+    prayer_room.permissions_for = lambda role: permissions
+    guild = SimpleNamespace(text_channels=[prayer_room], default_role=object(), roles=[member], me=None)
+    prayer_room.guild = guild
+    fallback = SimpleNamespace(guild=guild)
+    saved = (bot.PRAYERS_FILE, bot.PRAYER_POSTS, bot._trouble_channel, bot.asyncio, bot.client)
+
+    def end_prayer_pass(seconds):
+        raise Stop()
+
+    try:
+        bot.PRAYERS_FILE = os.path.join(WORK, 'prayers.json')
+        bot.PRAYER_POSTS = os.path.join(WORK, 'prayer-posts.json')
+        bot._trouble_channel = lambda: fallback
+        bot.client = FakeClient(prayer_room)
+        bot.asyncio = AsyncioShim(end_prayer_pass)
+        with open(bot.PRAYERS_FILE, 'w', encoding='utf-8') as f:
+            json.dump([{'id': 'prayer-1', 'name': 'Runa', 'deity': 'Kyne',
+                        'said': 'Guide my steps.', 'dev': True}], f)
+        permissions.view_channel = True
+        yes('a prayer channel visible to the default role is rejected', bot.prayer_channel() is None)
+        permissions.view_channel = False
+        yes('a single private Gamemasters destination is accepted', bot.prayer_channel() is prayer_room)
+        for _ in range(2):
+            try:
+                asyncio.run(bot.watch_prayers())
+            except Stop:
+                pass
+        posts = bot.copy_state(bot.PRAYER_POSTS)
+        source = bot.source_key('prayers', bot.PRAYERS_FILE)
+        receipts = posts.get(source, {})
+        yes('the prayer gets exactly one receipt across two deliveries',
+            list(receipts) == [bot.copy_key('prayer-1')] and
+            len(prayer_room.messages) == 1 and
+            'Guide my steps.' in next(iter(prayer_room.messages.values())).content)
+    finally:
+        (bot.PRAYERS_FILE, bot.PRAYER_POSTS, bot._trouble_channel, bot.asyncio, bot.client) = saved
+
 finally:
     shutil.rmtree(WORK, ignore_errors=True)
 

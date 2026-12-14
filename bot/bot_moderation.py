@@ -83,6 +83,9 @@ _MOD_DID = {
     'unclaim': 'ended a claim held by %s',
     'rent': 'set the rent on the claim of %s',
     'norent': 'took the rent off the claim of %s',
+    # Staff picking up somebody's bedroll laid on the road (#8129): the who is
+    # its owner, and the why says where it lay.
+    'roadbedroll': 'picked up a bedroll %s laid on the road',
     # A free building granted to somebody (#6894): the who is who got it.
     'grant': 'granted a building to %s',
     # Rent handed over in person, marked paid on the Office page (#3895).
@@ -101,6 +104,14 @@ _MOD_DID = {
     'craftrank': 'raised a rank of %s',
     'craftrecipes': 'handed the newer recipe list to the game of %s',
     'craftgive': 'gave back to %s',
+    # Staff on Who is down, the Office page of K (#6409): the why says where
+    # the person lay, and for a held or run clock the time it had; the
+    # downed minutes name nobody, and the why says from what to what.
+    'downup': 'stood up %s, who was down',
+    'downwake': 'let the wake happen for %s, who was down',
+    'downhold': 'held the downed clock of %s',
+    'downrun': 'let the downed clock of %s run again',
+    'downminutes': 'changed the downed clock',
     # Playtest scene commands identify the acting character. Changes made to
     # a character's equipment or progression also name the target.
     'fly': 'changed their flight mode',

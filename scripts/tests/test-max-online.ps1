@@ -236,7 +236,7 @@ if ($from -ge 0 -and $to -gt $from) {
         $Dist = $dist
         $paths = @('C:/Data/Skyrim.esm', 'C:/Data/Skyrim Unbound.esp')
         $ServerName = 'Thornswood'; $Port = 7777; $VoicePort = 7778; $Npcs = 'all'
-        $HitsOnPeople = 1.0; $HitsOnNpcs = 2.0; $Devs = @(); $Playtesters = @()
+        $HitsOnPeople = 1.0; $HitsOnNpcs = 1.0; $Devs = @(); $Playtesters = @()
         . ([scriptblock]::Create($section)) 6>$null
     }
     function Seed-Built([string]$dist) {
@@ -316,6 +316,10 @@ if ($open -ge 0 -and $close -gt $marker) {
              '"equipmentSlotCheckEnabled":false,"equipmentSpellCheckEnabled":false,' +
              '"equipmentInventoryCheckEnabled":false,"equipItemAttemptEnabled":true,"dataDir":"data",' +
              '"npcAllowCrimeFaction":true,"npcAllowEssential":true,"thornswoodServer":"dev",' +
+             # The reloot keys the block owns too since #7714 (#4152), as a box has them, so a file
+             # with nothing to change is one the block leaves alone.
+             '"forbiddenReloot":["CONT","WEAP","ARMO","AMMO","MISC","ALCH","INGR","BOOK","SLGM","SCRL","LIGH","KEYM","NOTE"],' +
+             '"forbiddenBaseContainer":["CONT"],' +
              '"loadOrder":["C:/Thornswood-Server-Dev/plugins/Skyrim.esm"]}'), $utf8)
     }
     function Read-Dev([string]$root) { Get-Content -LiteralPath (Join-Path $root 'server-settings.json') -Raw | ConvertFrom-Json }

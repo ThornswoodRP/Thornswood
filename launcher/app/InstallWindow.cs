@@ -55,7 +55,7 @@ namespace Thornswood
     /// </summary>
     sealed class InstallWindow : Window
     {
-        const string Title_ = "Thornswood Setup";
+        const string Title_ = InstallPlace.SetupName;
 
         readonly TaskCompletionSource<string> done = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -73,6 +73,9 @@ namespace Thornswood
         readonly List<DriveButton> driveButtons = new List<DriveButton>();
 
         string installRoot;
+        // What an earlier install of installRoot left in Profile\Payload, read
+        // when the folder is set (#4757).
+        long leftover;
         // The install already on this PC, or null (#4751, InstallPlace.Earlier).
         readonly string earlier;
         string vortexGame = "";
@@ -104,8 +107,13 @@ namespace Thornswood
         // them moved. Nothing in them waits for ever: their one question,
         // Skyrim still running, comes to this window, so they end by
         // themselves.
-        volatile bool installing;
+        bool installing;
         bool finished;
+        string installedRoot;
+        // After a finished install, Close hands the folder to the launcher and
+        // the window stays up, saying what the launcher is doing, until Shell
+        // has its own window on screen and lets this one go (#7152).
+        bool handedOver, letGo;
         StreamWriter logFile;
         readonly object logLock = new object();
 
@@ -117,8 +125,23 @@ namespace Thornswood
         /// size here times their Windows text size. A test hands in a planted
         /// look; the launcher reads this PC's.
         /// </summary>
-        public InstallWindow(SystemLook look)
+        public InstallWindow(SystemLook look) : this(look, null, null, null) { }
+
+        readonly InstallChoice fixture;
+        readonly string recordFile;
+        readonly Func<string, long> availableSpace;
+
+        // Explicit scratch inputs for the headless driver, not a startup mode.
+        internal InstallWindow(SystemLook look, InstallChoice fixture, string recordFile, Func<string, long> availableSpace)
         {
+            if (fixture != null)
+            {
+                ArgumentException.ThrowIfNullOrEmpty(recordFile);
+                ArgumentNullException.ThrowIfNull(availableSpace);
+            }
+            this.fixture = fixture;
+            this.recordFile = recordFile;
+            this.availableSpace = availableSpace;
             if (look == null) throw new ArgumentNullException(nameof(look));
             this.look = look;
             Title = Title_;
@@ -147,19 +170,27 @@ namespace Thornswood
             else
                 Themes.Apply(this, "Forge");
 
-            steamRoot = Steam.Path_();
+            steamRoot = fixture == null ? Steam.Path_() : fixture.SteamRoot;
             // The drive Thornswood goes on is the one Vortex deploys into,
             // since its own folder is hard links to Vortex's files. It used
             // to be the first Steam copy of Skyrim found, and on 29 November
             // a tester whose Skyrim and Vortex are on D: had Thornswood in
             // C:\Thornswood, where its folder could not follow Vortex
             // (InstallPlace.SkyrimForInstall).
-            skyrimPath = InstallPlace.SkyrimForInstall(Steam.SkyrimPath(), OwnGame.VortexFolderAtInstall(), Steam.IsSkyrimCopy, out skyrimDrive);
-            installRoot = InstallPlace.StartRoot(skyrimDrive);
-            // An install already on this PC (#4751): the window starts on its
-            // folder and says so, rather than on a new one beside it.
-            earlier = Earlier();
-            if (earlier != null) installRoot = earlier;
+            if (fixture == null)
+            {
+                skyrimPath = InstallPlace.SkyrimForInstall(Steam.SkyrimPath(), OwnGame.VortexFolderAtInstall(), Steam.IsSkyrimCopy, out skyrimDrive);
+                installRoot = InstallPlace.StartRoot(skyrimDrive);
+                // Start on the earlier install when there is one (#4751).
+                earlier = Earlier();
+                if (earlier != null) installRoot = earlier;
+            }
+            else
+            {
+                skyrimPath = fixture.SteamGame;
+                skyrimDrive = InstallPlace.DriveOf(skyrimPath);
+                installRoot = fixture.Root;
+            }
 
             Content = Build();
             Background = B("Bg");
@@ -167,7 +198,7 @@ namespace Thornswood
             // it: the same ground, so no other colour is ever behind it (#4409).
             TransparencyBackgroundFallback = Background;
 
-            BuildDrives();
+            if (fixture == null) BuildDrives();
             SetRoot(installRoot);
             SayOwnGame();
             Gate();
@@ -186,7 +217,11 @@ namespace Thornswood
                 btnPick.Focus(NavigationMethod.Tab);
             };
             Closing += OnClosing;
-            Closed += delegate { done.TrySetResult(null); };
+            Closed += delegate
+            {
+                Ask.Owner = IntPtr.Zero;
+                done.TrySetResult(installedRoot);
+            };
             // What takes focus is scrolled into sight (#4409).
             GotFocus += (s, e) => { if (e.Source is Control c) ShowFocused(c); };
             // Enter and Esc, before the control with focus sees them (#4459).
@@ -303,7 +338,7 @@ namespace Thornswood
                 Text = "This puts Thornswood's own content on your PC. With the box for Thornswood's own Skyrim folder below left ticked, as it starts, it does not install into the Skyrim you already have on Steam, and that copy is left as it is, for you to play and mod however you like. Unticked, Thornswood's own content goes into that copy until the launcher makes the folder, and then the launcher takes it back out.\n\n" +
                        "Thornswood only plays from its own game folder. The launcher builds it out of your Steam copy and what Vortex has deployed there, most of it as hard links that take no extra space, and copies of the few files other programs rewrite. Hard links only work inside one drive, so Thornswood goes on the same drive as Skyrim.\n\n" +
                        "The mods themselves come from a collection on Nexus. Vortex installs them into a profile of their own, so switching back to your usual profile and running Purge Mods leaves your Skyrim where you started. The launcher has the link and walks you through it.\n\n" +
-                       "Nothing of Bethesda's is renamed or deleted. You need Steam running and Skyrim on build 1.6.1170.",
+                       "Nothing of Bethesda's is renamed or deleted. You need Steam running. Your Steam copy of Skyrim can be on any build: if it is not 1.6.1170, the build the server runs, the launcher's Downgrade button gets that build's files for Thornswood's own folder and leaves your Steam copy as it is.",
             };
             body.Children.Add(txtBody);
 
@@ -645,6 +680,7 @@ namespace Thornswood
             txtRoot.Text = installRoot;
             if (newRoot)
                 chkOwn.IsChecked = Config.Load(Path.Combine(installRoot, "config.json")).MakeOwnGame;
+            leftover = Leftover(installRoot);
             string root = InstallPlace.DriveOf(installRoot);
             foreach (DriveButton b in driveButtons)
             {
@@ -655,7 +691,10 @@ namespace Thornswood
             }
 
             string colour;
-            txtSkyrim.Text = InstallPlace.SaySkyrim(skyrimDrive, root, out colour);
+            // The same fact Install's gate reads (CanInstall): with no Steam
+            // copy, a Vortex folder somewhere else still gives a drive, and
+            // the line would talk about drives while Install stays off (#4704).
+            txtSkyrim.Text = InstallPlace.SaySkyrim(skyrimPath.Length == 0 ? "" : skyrimDrive, root, out colour);
             txtSkyrim.Foreground = B(colour);
             txtEarlier.Text = InstallPlace.SayEarlier(earlier, installRoot, out colour);
             txtEarlier.Foreground = B(colour);
@@ -686,7 +725,7 @@ namespace Thornswood
         List<InstallPlace.Room> Rooms()
         {
             bool intoSteam = chkOwn.IsChecked != true && !InstallPlace.MadeOwn(installRoot);
-            return InstallPlace.Rooms(InstallPlace.DriveOf(installRoot), InstallPlace.DriveOf(skyrimPath), intoSteam);
+            return InstallPlace.Rooms(InstallPlace.DriveOf(installRoot), InstallPlace.DriveOf(skyrimPath), intoSteam, leftover);
         }
 
         void SayRoom()
@@ -696,8 +735,26 @@ namespace Thornswood
             txtRoom.Foreground = B(colour);
         }
 
-        static long FreeOn(string driveRoot)
+        /// <summary>
+        /// What an earlier install of this folder left in Profile\Payload,
+        /// which the install takes away before it copies, so it counts as room
+        /// (InstallPlace.Leftover, #4757). A read Windows refuses part way is
+        /// written to the log and counts nothing, so the window never promises
+        /// room the install would not find.
+        /// </summary>
+        static long Leftover(string root)
         {
+            try { return InstallPlace.Leftover(root); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException)
+            {
+                Swallow.Note("InstallWindow.Leftover, measuring " + Path.Combine(root, "Profile", "Payload"), e);
+                return 0;
+            }
+        }
+
+        long FreeOn(string driveRoot)
+        {
+            if (availableSpace != null) return availableSpace(driveRoot);
             if (string.IsNullOrEmpty(driveRoot)) return -1;
             try { return new DriveInfo(driveRoot).AvailableFreeSpace; }
             catch (Exception e) when (e is IOException || e is ArgumentException || e is UnauthorizedAccessException) { return -1; }
@@ -799,14 +856,14 @@ namespace Thornswood
 
         // ---------------------------------------------------------------- the four boxes
 
-        /// <summary>Install is on only while every box is ticked, looked at again on each tick and untick.</summary>
+        /// <summary>Install is on only while every box is ticked and Steam's copy of Skyrim was found (InstallPlace.CanInstall), looked at again on each tick and untick.</summary>
         void Gate()
         {
             if (btnGo == null || installing || finished) return;
             var all = new bool?[agree.Length + 1];
             all[0] = chkAge.IsChecked;
             for (int i = 0; i < agree.Length; i++) all[i + 1] = agree[i].IsChecked;
-            btnGo.IsEnabled = InstallAgreements.AllTicked(all);
+            btnGo.IsEnabled = InstallPlace.CanInstall(skyrimPath, InstallAgreements.AllTicked(all));
         }
 
         /// <summary>The browser, on one of the site's own pages and nothing else.</summary>
@@ -824,10 +881,54 @@ namespace Thornswood
 
         void OnClosing(object sender, WindowClosingEventArgs e)
         {
+            // Closing a finished install opens Thornswood (#7152). Until 7 Dec
+            // 2026 the window closed first, and the launcher then fetched the
+            // person's settings from the site for up to 4 seconds with nothing
+            // on screen. Close, Esc and the window's own X now hand the folder
+            // over and keep the window up until LetGo.
+            if (installedRoot != null && !letGo)
+            {
+                e.Cancel = true;
+                HandOver();
+                return;
+            }
             if (!installing) return;
             Ask.Tell("Thornswood is being installed and cannot be stopped part way, because that would leave it " +
-                     "half moved. The launcher opens by itself when it is done.", Title_, Ask.Icon.Info);
+                     $"half moved. {InstallPlace.LauncherName} opens by itself when it is done.", Title_, Ask.Icon.Info);
             e.Cancel = true;
+        }
+
+        void HandOver()
+        {
+            if (handedOver) return;
+            handedOver = true;
+            btnClose.IsEnabled = false;
+            txtBody.Text = "Opening Thornswood.";
+            txtStat.Text = "";
+            done.TrySetResult(installedRoot);
+        }
+
+        /// <summary>
+        /// Shell is fetching the person's launcher settings from the site
+        /// before it draws its own window (YourSettings.TakeLauncher): this
+        /// window says so while it waits (#7152).
+        /// </summary>
+        public void Fetching()
+        {
+            txtBody.Text = "Opening Thornswood. Fetching your launcher settings from thornswood.net first.";
+            bar.IsVisible = true;
+            bar.IsIndeterminate = true;
+        }
+
+        /// <summary>
+        /// Shell's own window is on screen, or the launcher is ending without
+        /// one (Shell.RunSetup): this one closes, once.
+        /// </summary>
+        public void LetGo()
+        {
+            if (letGo) return;
+            letGo = true;
+            Close();
         }
 
         // ---------------------------------------------------------------- keys
@@ -902,7 +1003,8 @@ namespace Thornswood
                 VortexGame = vortexGame,
                 SteamRoot = steamRoot,
                 SteamGame = skyrimPath,
-                Package = AppContext.BaseDirectory.TrimEnd('\\', '/'),
+                Package = fixture?.Package ?? AppContext.BaseDirectory.TrimEnd('\\', '/'),
+                AvailableSpace = availableSpace,
             };
             // When the boxes were ticked and Install pressed, for the record
             // (issue #1009).
@@ -940,7 +1042,7 @@ namespace Thornswood
             middle.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
             bar.IsVisible = true;
             bar.IsIndeterminate = true;
-            txtBody.Text = "Installing. What it is doing shows below, and Thornswood opens by itself when it is done.";
+            txtBody.Text = "Installing. You can follow the progress below.";
             // Install, which had focus, is off now: focus goes to what the
             // install says, so it is never left on nothing (#4459), and the
             // window scrolls it into sight when it is too short for it all.
@@ -952,6 +1054,9 @@ namespace Thornswood
             string profile = Path.Combine(choice.Root, "Profile");
             string log = Path.Combine(profile, "setup-log.txt");
             string why = null;
+            // True once this run's own log is open: only then may a stop name
+            // it (InstallLog.Where, #4746).
+            bool written = false;
             try
             {
                 Directory.CreateDirectory(profile);
@@ -962,12 +1067,15 @@ namespace Thornswood
                 // behind it was in no log at all (#4711). Its own file, from
                 // the moment Profile is there.
                 Paths.LogFile = Paths.LogFileFor(choice.Root);
-                lock (logLock) logFile = new StreamWriter(log, false, new UTF8Encoding(false)) { AutoFlush = true };
-                Log("Thornswood Setup, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
+                // The last run's log is kept beside this one, so a run after a
+                // stop never writes over what staff were asked for (#4746).
+                lock (logLock) logFile = InstallLog.Open(profile);
+                written = true;
+                Log($"{InstallPlace.SetupName}, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
                 Log("Install to " + choice.Root + (choice.MakeOwnGame ? ", Thornswood's own Skyrim folder on" : "") +
                     (choice.VortexGame.Length > 0 ? ", Vortex's folder " + choice.VortexGame : "") + ", from " + choice.Package);
 
-                int stopped = InstallSkyrim.Stop(q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
+                int stopped = fixture != null ? 0 : InstallSkyrim.Stop(q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
                 if (stopped > 0) Line("Closed " + stopped + " Skyrim process" + (stopped == 1 ? "" : "es") + " that was still open");
 
                 // What was accepted, and when, before anything is installed.
@@ -977,9 +1085,9 @@ namespace Thornswood
                 var steps = new InstallSteps(choice, Line, Progress, q => Dispatcher.UIThread.Invoke(() => Ask.YesNo(q, Title_, Ask.Icon.Warning)));
                 steps.Run();
                 if (steps.Bad > 0)
-                    why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in the Discord.";
+                    why = steps.Bad + " check" + (steps.Bad == 1 ? "" : "s") + " failed. Send staff a screenshot of this window in " + Failure.StaffDiscord + ".";
                 else
-                    InstallPlace.Record(choice.Root);
+                    InstallPlace.Record(choice.Root, recordFile ?? InstallPlace.RecordFile);
             }
             catch (InstallStop stop)
             {
@@ -1001,7 +1109,6 @@ namespace Thornswood
             }
             finally
             {
-                installing = false;
                 lock (logLock)
                 {
                     logFile?.Dispose();
@@ -1011,28 +1118,38 @@ namespace Thornswood
 
             if (why == null)
             {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    finished = true;
-                    bar.IsIndeterminate = false;
-                    bar.Value = 1000;
-                    done.TrySetResult(choice.Root);
-                });
+                Dispatcher.UIThread.Post(() => ShowInstalled(choice.Root));
                 return;
             }
             Dispatcher.UIThread.Post(() =>
             {
+                installing = false;
                 finished = true;
                 bar.IsVisible = false;
-                txtBody.Text = why + "\n\nEverything it said is below, and saved in " + log +
-                               ", and what Windows said behind it is in " + Paths.LogFileFor(choice.Root) +
-                               ". Send staff a screenshot of this window, or those files, in the Discord.";
+                txtBody.Text = why + "\n\n" + InstallLog.Where(log, written, Paths.LogFileFor(choice.Root));
                 txtStat.Text = "";
                 btnClose.IsEnabled = true;
                 btnClose.Content = "Close";
                 // Straight to Close, right under why it stopped (#4459).
                 btnClose.Focus(NavigationMethod.Tab);
             });
+        }
+
+        // The final log lines are the next steps, not just progress (#5273).
+        // Only closing the window gives the successful folder to startup.
+        void ShowInstalled(string root)
+        {
+            installedRoot = root;
+            installing = false;
+            finished = true;
+            bar.IsIndeterminate = false;
+            bar.Value = 1000;
+            txtLog.IsVisible = true;
+            txtBody.Text = $"Installed. Read the next steps below, then press Close to open {InstallPlace.LauncherName}.";
+            txtStat.Text = "";
+            btnClose.IsEnabled = true;
+            btnClose.Content = "Close";
+            btnClose.Focus(NavigationMethod.Tab);
         }
 
         void Log(string s)
