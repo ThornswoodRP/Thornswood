@@ -383,8 +383,11 @@ class TheCast(unittest.TestCase):
 
     def setUp(self):
         cells, _, _ = cast_build()
-        self.tiers = {}
-        for (cfid, _, _), kids in cells:
+        self.tiers, self.original = {}, None
+        for (cfid, _, data), kids in cells:
+            if cfid == 0x100:
+                self.original = (data, dict((fid, (tag, flags, dict(fields(d)))) for fid, tag, flags, d, _ in kids))
+                continue
             tier = 2 if cfid == 0x5200000 else 3
             self.tiers[tier] = dict((fid & 0xFFF, (tag, dict(fields(data)))) for fid, tag, _, data, _ in kids)
 
@@ -428,6 +431,35 @@ class TheCast(unittest.TestCase):
 
     def test_another_chest_is_not_locked(self):
         self.assertNotIn(b'XLOC', self.tiers[2][9][1])
+
+    def test_the_place_as_skyrim_has_it_is_tier_1_and_holds_tier_1s_kind(self):
+        # Its room is written over as it is, with only what tier 1 changes:
+        # every fighter a skeleton, the one waiting in its coffin still
+        # waiting, the boss too (tier 1 has none), the dead and the switched
+        # off boss as they were, and no lock.
+        data, kids = self.original
+        self.assertEqual(data, cell(b'TestRoomA'))
+        bases = dict((f, struct.unpack_from('<I', k[2][b'NAME'])[0]) for f, k in kids.items() if k[0] == b'ACHR')
+        self.assertEqual(bases, {0x700: 0x611, 0x701: 0x610, 0x703: 0x610, 0x704: 0x610, 0x705: 0x611})
+        self.assertNotIn(0x710, kids)
+        self.assertEqual(kids[0x705][1], DC.INITIALLY_DISABLED)
+
+    def test_a_tier_5_place_whose_boss_starts_off_gets_it_switched_on_as_its_boss(self):
+        t = cast_table()
+        t['places'][0].update(tiers=[5], enemies={}, bosses={'5': {'word': 'a draugr lord', 'base': '640:Skyrim.esm'}})
+        t['places'][0].pop('copies')
+        t['places'][0].pop('waysIn')
+        saved = list(CAST_FILES['Skyrim.esm'])
+        CAST_FILES['Skyrim.esm'][:] = [x for x in saved if x.fid != 0x703]
+        try:
+            cells, _, _ = DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, t)
+        finally:
+            CAST_FILES['Skyrim.esm'][:] = saved
+        kids = dict((f, (tag, flags, dict(fields(d)))) for (c, _, _), ks in cells if c == 0x100 for f, tag, flags, d, _ in ks)
+        self.assertEqual(sorted(kids), [0x705, 0x710])
+        self.assertEqual(kids[0x705][1], 0)
+        self.assertEqual(struct.unpack_from('<I', kids[0x705][2][b'NAME'])[0], 0x640)
+        self.assertEqual(kids[0x710][2][b'XLOC'], struct.pack('<B3xIB3x8x', 75, 0, 0))
 
     def test_an_actor_no_pattern_names_stops_it(self):
         CAST_FILES['Skyrim.esm'].append(actor(0x706, 0x605))
@@ -499,6 +531,22 @@ class TheWriter(unittest.TestCase):
         self.assertEqual([r.fid for r in sub0.kids if isinstance(r, CONTENT.Rec)], [0x5200000])
         children = sub0.kids[1]
         self.assertEqual([CONTENT.group_type(g) for g in children.kids], [8, 9])
+
+    def test_a_room_of_skyrims_written_over_reads_back_under_its_own_id(self):
+        cells, navi, _ = cast_build()
+        tree = [CONTENT.Grup(t + b'\x00' * 8 + CONTENT.GROUP_STAMP, []) for t in (b'NAVI', b'CELL')]
+        CONTENT.put_tier_copies(tree, cells, navi, CONTENT.GROUP_STAMP)
+        out = b''.join(k.bytes() for k in tree)
+        back = CONTENT.parse(out, 0, len(out))
+        self.assertEqual(CONTENT.orphan_groups(back), [])
+        recs = dict((r.fid, r) for r in CONTENT.every_record(back))
+        self.assertIn(0x100, recs)
+        self.assertEqual(recs[0x100].data, cell(b'TestRoomA'))
+        # 0x100 is 256: block 6, sub-block 5, as Skyrim.esm keeps that room.
+        blocks = dict((struct.unpack_from('<i', g.label)[0], g) for g in back[1].kids)
+        sub = [k for k in blocks[6].kids if struct.unpack_from('<i', k.label)[0] == 5][0]
+        self.assertIn(0x100, [r.fid for r in sub.kids if isinstance(r, CONTENT.Rec)])
+        self.assertEqual(struct.unpack_from('<I', dict(fields(recs[0x701].data))[b'NAME'])[0], 0x610)
 
     def test_the_plugin_description_names_them(self):
         cells, navi, _ = build()

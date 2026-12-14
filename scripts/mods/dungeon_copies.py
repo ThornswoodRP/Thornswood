@@ -62,8 +62,12 @@ role (melee, two-handed, missile, magic) and, lying in wait in a coffin, its
 ambush base where the kind has one. The actor Skyrim marks as its room's boss
 (location ref type Boss) takes the tier's boss, unless it starts switched off:
 a place whose named boss is cut has a stand-in of the boss's kind this way,
-and the switched off actor that stood in for it in Skyrim stays off. Every
-chest marked as its room's boss chest gets the tier's lock, with no key.
+and the switched off actor that stood in for it in Skyrim stays off. In a
+room with a boss chest whose every boss starts switched off (a quest's
+boss), the first is switched on to stand as the tier's boss. Every chest
+marked as its room's boss chest gets the tier's lock, with no key. The place
+as Skyrim has it is its lowest tier and follows the same table: each of its
+rooms the tier changes is written over (originals).
 
 WHAT STOPS IT. An actor whose base no pattern of the table names, a table
 base that is not an actor of the masters, a placed thing with a subrecord this does not know, a known
@@ -334,42 +338,86 @@ class Cast(object):
                 return r
         return 'melee1h'
 
-    def adjust(self, tag, flags, pairs, what):
-        if self.kinds_here is None and self.lock is None:
-            return pairs
-        types = set()
-        for t, b in pairs:
-            if t == b'XLRT':
-                types.update(struct.unpack_from('<%dI' % (len(b) // 4), b))
+    def adjust(self, tag, flags, pairs, what, switch_on=False):
+        """The record's subrecords and header flags as this tier has them.
+        switch_on: this is the boss-marked actor of a room whose every boss
+        starts switched off, so it is switched on to stand as the boss."""
+        if self.kinds_here is None and self.lock is None and not self.boss:
+            return pairs, flags
+        types = types_of(pairs)
         if tag == b'REFR':
             if self.lock is None or BOSS_CHEST_TYPE not in types:
-                return pairs
+                return pairs, flags
             lock = (b'XLOC', struct.pack('<B3xIB3x8x', self.lock, 0, 0))
             out = [p for p in pairs if p[0] != b'XLOC']
             at = next((i + 1 for i, (t, _) in enumerate(out) if t == b'XLRT'), len(out))
-            return out[:at] + [lock] + out[at:]
-        if tag != b'ACHR' or self.kinds_here is None:
-            return pairs
+            return out[:at] + [lock] + out[at:], flags
+        if tag != b'ACHR':
+            return pairs, flags
         base = struct.unpack_from('<I', dict(pairs)[b'NAME'])[0]
         edid = self.npcs.get(base)
         if edid is None:
             raise ValueError('%s %s stands as %x, which is no actor of the masters' % (self.what, what, base))
-        k = self.kind(edid, what)
-        if k is None:
-            return pairs
         ambush = bool(self.roles['ambush'].search(edid))
-        if BOSS_TYPE in types and self.boss and not flags & INITIALLY_DISABLED:
+        boss = BOSS_TYPE in types and self.boss
+        if boss and switch_on:
+            flags &= ~INITIALLY_DISABLED
+        if boss and not flags & INITIALLY_DISABLED:
             to = self.boss_ambush if ambush else self.boss_base
-        elif k in self.kinds_here:
-            return pairs
+        elif self.kinds_here is None:
+            return pairs, flags
         else:
+            k = self.kind(edid, what)
+            if k is None or k in self.kinds_here:
+                return pairs, flags
             k = self.kinds_here[self.turn % len(self.kinds_here)]
             self.turn += 1
             to = self.base_of[(k, self.role(edid), ambush)]
-        return [(t, struct.pack('<I', to) if t == b'NAME' else b) for t, b in pairs]
+        return [(t, struct.pack('<I', to) if t == b'NAME' else b) for t, b in pairs], flags
 
 
-def copy_ref(src, e, tier, moved, what, last, cast=None):
+def types_of(pairs):
+    out = set()
+    for t, b in pairs:
+        if t == b'XLRT':
+            out.update(struct.unpack_from('<%dI' % (len(b) // 4), b))
+    return out
+
+
+def standing_in(w, cells):
+    """The boss-marked actor to switch on in each room of cells whose boss
+    chest has no boss standing: a room where every actor Skyrim marks as its
+    boss starts switched off (Ysgramor's Tomb, whose boss is a quest's).
+    The first such actor, in form id order, is the one; {} where none."""
+    out = set()
+    for c in cells:
+        bosses, chest = [], False
+        for f in sorted(w.by_cell[c]):
+            if f not in w.refs:
+                continue
+            src, e, _, _ = w.refs[f]
+            kinds = types_of(subrecords(src.data(e)))
+            if e.tag == b'REFR' and BOSS_CHEST_TYPE in kinds:
+                chest = True
+            if e.tag == b'ACHR' and BOSS_TYPE in kinds:
+                bosses.append((f, e.flags))
+        if chest and bosses and all(fl & INITIALLY_DISABLED for _, fl in bosses):
+            out.add(bosses[0][0])
+    return out
+
+
+def override_ref(src, e, cast, what, switch_on):
+    """A record of the place as Skyrim has it, as its tier has it: (flags,
+    data) when the tier changes it, or None."""
+    pairs = subrecords(src.data(e))
+    flags = e.flags & ~COMPRESSED
+    out, to = cast.adjust(e.tag, flags, list(pairs), what, switch_on)
+    if out == pairs and to == flags:
+        return None
+    return to, pack(out)
+
+
+def copy_ref(src, e, tier, moved, what, last, cast=None, switch_on=False):
     out = []
     for t, b in subrecords(src.data(e)):
         if t in REF_FIELDS:
@@ -398,9 +446,10 @@ def copy_ref(src, e, tier, moved, what, last, cast=None):
         else:
             raise ValueError('%s carries %s, which this does not know how to copy' % (what, t.decode()))
         out.append((t, b))
+    flags = e.flags & ~COMPRESSED
     if cast is not None:
-        out = cast.adjust(e.tag, e.flags, out, what)
-    return pack(out)
+        out, flags = cast.adjust(e.tag, flags, out, what, switch_on)
+    return pack(out), flags
 
 
 def copy_nvnm(nv, moved, what):
@@ -516,15 +565,44 @@ def check_ways_in(place, w, fid_of):
                              % (place['name'], named[f], struct.unpack('<6f', at), way['pos'], way['rot']))
 
 
+def originals(table, w, fid_of, cell_records):
+    """THE PLACE AS SKYRIM HAS IT is its lowest tier, and who stands in that
+    tier follows the table as a copy does (WHO STANDS IN A COPY): each room of
+    it with an actor or chest the tier changes is written over, the room's
+    winning record as it is and each changed thing as its winning record with
+    its tier's base, switch and lock. Its form ids are the masters' own."""
+    rooms = []
+    for place in table['places']:
+        tier = place['tiers'][0]
+        cast = Cast(table, place, tier, w.npcs, fid_of)
+        cells = [fid_of(c) for c in place['cells']]
+        on = standing_in(w, cells) if cast.boss else set()
+        kids = collections.defaultdict(list)
+        for f in sorted(f for c in cells for f in w.by_cell[c] if f in w.refs):
+            src, e, cell, child = w.refs[f]
+            got = override_ref(src, e, cast, '%s tier %d %s %x' % (place['name'], tier, e.tag.decode(), f), f in on)
+            if got:
+                kids[cell].append((f, e.tag, got[0], got[1], child == 8))
+        rooms += [(c, kids[c]) for c in cells if kids[c]]
+    plain = cell_records(sorted(c for c, _ in rooms))
+    out = []
+    for c, kids in rooms:
+        flags, data, _, _ = plain[(b'CELL', c)]
+        out.append(((c, flags, data), sorted(kids)))
+    return out
+
+
 def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None):
     """The copies: (cells, navi, places), where cells is a list of (cell record
-    tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]) and navi is
+    tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]), the
+    copies' rooms and then the rooms of the places as Skyrim has them that
+    their lowest tier writes over (originals), and navi is
     (fid, flags, data) or None. cell_records(fids) gives the winning masters'
     cell records with their names in plain (Add-ContentRecords.py's
     bethesdas_world_records)."""
     table = table or load()
     copies = plan(table, fid_of, own_index)
-    if not copies:
+    if not copies and not table.get('enemies'):
         return [], None, []
     w = Walked(last, masters_dir, plugin_masters)
     for place in table['places']:
@@ -563,14 +641,16 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
                 raise ValueError('%s navmesh %x has no navmesh info' % (what, f))
             nvmi.append((moved[f], copy_nvmi(w.nvmi[f], moved, '%s navmesh %x info' % (what, f))))
         cast = Cast(table, place, tier, w.npcs, fid_of)
+        on = standing_in(w, cellmap)
         for f in refs:
             src, e, cell, child = w.refs[f]
-            data = copy_ref(src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast)
-            kids[moved[cell]].append((moved[f], e.tag, e.flags & ~COMPRESSED, data, child == 8))
+            data, flags = copy_ref(src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last, cast, f in on)
+            kids[moved[cell]].append((moved[f], e.tag, flags, data, child == 8))
         for c, to in cellmap.items():
             flags, data, _, _ = plain_cells[(b'CELL', c)]
             pairs = [(t, renamed(b, tier) if t == b'EDID' else b) for t, b in subrecords(data)]
             out.append(((to, flags, pack(pairs)), sorted(kids[to])))
+    out += originals(table, w, fid_of, cell_records)
     navi = None
     if nvmi:
         src, e, pairs = w.navi

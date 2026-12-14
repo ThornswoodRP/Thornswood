@@ -3364,7 +3364,9 @@ def main():
     copies = bethesdas_world_records(args.masters, plugin_masters, sorted(need))
 
     # THE DUNGEON TIER COPIES (#8100): every room of each tier a place offers
-    # past its lowest, with what stands in it. See scripts\mods\dungeon_copies.py.
+    # past its lowest, with what stands in it, and the rooms of the places as
+    # Skyrim has them that their lowest tier changes (#8854). See
+    # scripts\mods\dungeon_copies.py.
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import dungeon_copies
     try:
@@ -3382,6 +3384,15 @@ def main():
         tier_records += [Rec(tag, flags, fid, FORM_TAIL, data) for fid, tag, flags, data, _ in kids]
     if tier_navi:
         tier_records.append(Rec(b'NAVI', tier_navi[1], tier_navi[0], FORM_TAIL, tier_navi[2]))
+    # A room of a place as Skyrim has it that its lowest tier writes over
+    # (dungeon_copies.originals) is written whole by put_tier_copies, so no
+    # station may stand in one too.
+    shared = {c for (c, _, _), _ in tier_cells if (c >> 24) < own_index} & set(want_cell.values())
+    if shared:
+        print('')
+        print('STOP. a station stands in 0x%07X, a dungeon room its lowest tier writes over. Nothing was written.'
+              % min(shared))
+        return 1
     clash = {r.fid for r in tier_records} & ({r.fid for r in records} | set(want))
     if clash:
         print('')
@@ -3470,8 +3481,11 @@ def main():
     print('  %d placements: %s' % (len(want), ', '.join('%d %s' % (kinds.get(b, 0), n)
                                                          for b, n in sorted(STATION_NAMES.items()))))
     print('  %d cell and worldspace records they stand in, each its winning master\'s' % len(copies))
-    print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s'
-          % (len(tier_plan), len(tier_cells), len(tier_records), ', and their navmesh info' if tier_navi else ''))
+    over = [c for (c, _, _), _ in tier_cells if (c >> 24) < own_index]
+    print('  %d dungeon tier copies (#8100): %d rooms, %d records in all%s, and %d of Skyrim\'s dungeon rooms '
+          'written over for who stands in their lowest tier (#8854)'
+          % (len(tier_plan), len(tier_cells) - len(over), len(tier_records),
+             ', and their navmesh info' if tier_navi else '', len(over)))
     print('  the header\'s description: %s' % description.decode('ascii'))
 
     print('')

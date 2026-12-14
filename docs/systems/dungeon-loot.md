@@ -91,8 +91,10 @@ over its rooms by how many enemies Skyrim put in each. A place never
 holds more than Skyrim placed there.
 
 Who stands in each tier follows the same template (Patrick's answers A
-on 13 December 2026). A copy holds only the kinds its tier names in the
-table: in a barrow, skeletons at tier 1, draugr and skeletons at tier 2,
+on 13 December 2026). Each tier holds only the kinds it names in the
+table, the place as Skyrim has it too, which the content build writes
+over for its lowest tier: in a barrow, skeletons at tier 1, draugr and
+skeletons at tier 2,
 and bandits as well at tiers 3 and 4. Every other place has its own kinds
 the same way, such as Falmer and skeevers in Chillwind Depths at tier 2.
 An enemy of a kind its tier does not hold becomes one that it does, in
@@ -104,9 +106,10 @@ The boss of the end chest's room is the tier's own: a draugr lord at
 tier 2 in a barrow, and a bandit leader at tiers 3 and 4. Where Skyrim's
 named boss is not in the game (Sigdis in Geirmund's Hall, Mikrul in
 Folgunthur, the warlock of Harmugstahl), a boss of the same kind stands
-in its place. The end chest of a copy has a lock that rises with the tier:
-Novice at tier 2, Apprentice at tier 3 and Adept at tier 4, so bring a
-lockpick. The door's panel says all three for each tier: who stands
+in its place, and Ysgramor's Tomb, whose boss only a quest switched on,
+has a draugr lord. The end chest of every tier with a boss has a lock that
+rises with the tier: Novice at tier 2, Apprentice at tier 3, Adept at
+tier 4 and Expert at tier 5, so bring a lockpick. The door's panel says all three for each tier: who stands
 there, who guards the end chest, and its lock.
 
 ## Three tier 1 runs

@@ -275,11 +275,11 @@ if (block) {
   yes('F2 it offers every tier the place has, the lowest first, each with its own words',
       ch.length === 3 && ch.map(function (c) { return c.tier; }).join() === '1,2,3' &&
       ch[0].enemies === api.ENEMIES[1] && ch[2].enemies === api.ENEMIES[3] && /25 to 70 gold/.test(ch[2].chests));
-  yes('F2b each tier says who stands in it, who guards its end chest and that chest\'s lock; the tier as Skyrim has it no lock',
+  yes('F2b each tier says who stands in it, and a tier with a boss who guards its end chest and that chest\'s lock',
       ch[0].foes === 'Skeevers stand here.' &&
       ch[1].foes === 'Frostbite spiders and skeevers stand here. A bandit chief guards the end chest. ' +
         'The end chest has a Novice lock, so bring a lockpick.' &&
-      ch[2].foes === 'Frostbite spiders, skeevers and bandits stand here. The end chest has an Apprentice lock, so bring a lockpick.');
+      ch[2].foes === 'Frostbite spiders, skeevers and bandits stand here.');
   yes('F3 each tier counts who is inside its own rooms: the original, then each copy',
       ch[0].people === 0 && ch[1].people === 1 && ch[1].party === 0 && ch[2].people === 1 && ch[2].party === 1);
   yes('F4 the top of the view is the lowest tier, as a one-tier door has it', v.tier === 1 && v.inside === ch[0].inside);

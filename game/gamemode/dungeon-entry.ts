@@ -259,9 +259,9 @@
     }
     var boss = (place.bosses || {})[tier];
     if (boss && boss.word) out.push(boss.word.charAt(0).toUpperCase() + boss.word.slice(1) + ' guards the end chest.');
-    // Only a copy's end chest is locked by the build, so a tier as Skyrim has
-    // it says no lock.
-    var lock = place.copies && place.copies[tier] && table.endChestLock && table.endChestLock[tier];
+    // The build locks the boss chest of every tier the table gives a boss,
+    // from tier 2; a tier with no boss has no boss chest to lock.
+    var lock = boss && table.endChestLock && table.endChestLock[tier];
     if (lock && LOCK_WORD[lock]) out.push('The end chest has ' + LOCK_WORD[lock] + ' lock, so bring a lockpick.');
     return out.join(' ');
   }

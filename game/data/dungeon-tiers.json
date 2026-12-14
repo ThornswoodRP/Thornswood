@@ -761,7 +761,14 @@
       "cells": [
         "15254:Skyrim.esm"
       ],
-      "copies": {}
+      "copies": {},
+      "bosses": {
+        "5": {
+          "word": "a draugr lord",
+          "base": "b7988:Skyrim.esm",
+          "ambush": "b7989:Skyrim.esm"
+        }
+      }
     }
   ]
 }
