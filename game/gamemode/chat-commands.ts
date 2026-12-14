@@ -204,6 +204,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // line is up outside a building too (#6980). Sent by the
                // plugin, never typed; see lookedAtDoor.
                '/doorlook',
+               // The game found a map marker (#9059). Sent by the plugin,
+               // never typed; see the map markers block.
+               '/mapfound',
                // A holder letting the person under the crosshair sleep there,
                // or the property page ending a guest's night (#1603). Sent by
                // the plugin and the K panel, never typed; see sleepHere.

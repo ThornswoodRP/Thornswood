@@ -13280,6 +13280,39 @@
   }));
   // ---------------------------------------------- end SkyUI's favourite groups
 
+  // ---------------------------------------------- found map markers (#9059)
+  /*
+    THE MAP MARKERS THE CHARACTER FOUND ARE KEPT ON THE SERVER.
+
+    Skyrim keeps which markers were found on the save, and there is no save
+    here, so the map forgot them at every login. When the game finds one it
+    raises locationDiscovery, and the engine names the marker reference it
+    found as markerRefId (fork, Thornswood #9059): the nearest map marker
+    would not do, because a party member's marker (above) can be nearer.
+    Its desc goes to the server as /mapfound, which keeps it only when the
+    character stands near it (the map markers block of the gamemode), and
+    which puts every kept one back on the map at arrival.
+  */
+  // A form as the server's desc, "<id inside its plugin, hex>:<plugin>", or ''.
+  function mapDesc(id) {
+    id = id >>> 0;
+    const hi = id >>> 24;
+    if (!id || hi === 0xff) { return ''; }
+    const file = hi === 0xfe ? sp.Game.getLightModName((id >>> 12) & 0xfff) : sp.Game.getModName(hi);
+    const local = hi === 0xfe ? (id & 0xfff) : (id & 0xffffff);
+    return file ? local.toString(16) + ':' + file : '';
+  }
+
+  sp.on('locationDiscovery', guard('map marker found', (e) => {
+    const desc = mapDesc(Number(e && e.markerRefId) || 0);
+    if (!desc) {
+      log('map markers: found ' + String(e && e.name) + ' but the game named no marker from a plugin');
+      return;
+    }
+    tellServer('/mapfound ' + desc);
+  }));
+  // ---------------------------------------------- end found map markers
+
   /*
     Write the game's real load order to disk, once, on the first update.
 
