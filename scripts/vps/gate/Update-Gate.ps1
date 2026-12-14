@@ -193,7 +193,8 @@ function Broker { @(Get-CimInstance Win32_Process -Filter "CommandLine LIKE '%Ga
 # verb ends first, so its @END reaches the caller before anything restarts.
 `$until = (Get-Date).AddHours(2)
 while ((Get-Date) -lt `$until) {
-  `$busy = @(foreach (`$b in Broker) { Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + `$b.ProcessId) | Where-Object { `$_.Name -ne 'conhost.exe' } })
+  # A child started after the broker: a parent id outlives its process (#8384).
+  `$busy = @(foreach (`$b in Broker) { Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + `$b.ProcessId) | Where-Object { `$_.Name -ne 'conhost.exe' -and `$_.CreationDate -ge `$b.CreationDate } })
   if (-not `$busy.Count) { break }
   Start-Sleep -Milliseconds 500
 }

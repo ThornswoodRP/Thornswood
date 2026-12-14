@@ -26,8 +26,11 @@
     6. a Deployment naming no build-1.3.<n> Release starts nothing;
     7. a read gh refuses stops the step red, starting nothing;
   and, from the file: it runs on deployment_status only for a success on Dev
-  whose payload names a Release, its job holds actions write and deployments
-  read and nothing else, and promote-main.yml still takes only
+  whose payload names a Release, its concurrency group is on the job, not
+  the file (#8902: a group at the top took in every deployment status, and
+  the next one cancelled the Dev success waiting in it), its job holds
+  actions write and deployments read and nothing else, and promote-main.yml
+  still takes only
   workflow_dispatch, the only kind of run the deploy agent applies.
   Red before #7548: the workflow was not there.
 #>
@@ -63,6 +66,12 @@ $perm = [regex]::Match($text, '(?m)^    permissions:\n((?:      \S[^\n]*\n)+)').
 $scopes = @($perm -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() } | Sort-Object)
 Yes "its job holds actions write and deployments read only ($($scopes -join ', '))" (($scopes -join ',') -eq 'actions: write,deployments: read')
 Yes 'it runs no action and checks nothing out' ($text -notmatch '(?m)^\s*-?\s*uses:')
+# #8902: a group at the top of the file takes in every deployment status,
+# and the next one cancels the Dev success waiting in it.
+Yes 'no concurrency group at the top of the file, where every deployment status would join it (#8902)' ($text -notmatch '(?m)^concurrency:')
+$jobGroup = [regex]::Match($text, '(?m)^    concurrency:\n      group: (\S+)\n      cancel-in-progress: (\S+)')
+Yes '  the job holds the promote-on-dev group, so only a run its if lets through waits in it' ($jobGroup.Success -and $jobGroup.Groups[1].Value -eq 'promote-on-dev')
+Yes '  and never cancels a run already started' ($jobGroup.Success -and $jobGroup.Groups[2].Value -eq 'false')
 $pm = (Get-Content -Raw -LiteralPath (Join-Path $Repo '.github/workflows/promote-main.yml')) -replace "`r`n", "`n"
 $pmOn = [regex]::Match($pm, '(?ms)^on:\n(.*?)^\S').Groups[1].Value
 Yes 'promote-main.yml still takes only workflow_dispatch, the run the agent applies' ($pmOn -match 'workflow_dispatch:' -and $pmOn -notmatch 'deployment_status|push:|schedule:')

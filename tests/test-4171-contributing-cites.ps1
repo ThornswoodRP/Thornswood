@@ -8,8 +8,9 @@
   page on sending a change. Lines that cited it for a rule kept citing it,
   because a cite names a page and nothing held the page to holding the rule:
   the nightly's stray branches and writing checks, the signing refusal a
-  person reads when Ship will not run, the writing check's own harness and the
-  out/dist reason in test-script-paths.
+  person reads when Ship will not run, and the writing check's own harness.
+  (test-script-paths gave a reason for out/dist too, until #7619 took out the
+  last script that named that folder.)
 
   This holds:
 
@@ -41,7 +42,6 @@ function Lines([string]$rel) { (Text $rel) -split "`n" }
 $words   = 'docs/guide/rules.md, "Words"'
 $open    = 'docs/guide/how-work-moves.md, "Dev first, notes, and open branches"'
 $sign    = 'docs/guide/how-work-moves.md, "Signing, the build check, and the six shared files"'
-$settled = 'docs/guide/settled-design.md, "Settled design, not up for a quiet rewrite"'
 
 # The line that gives each rule, found by what it says rather than by its
 # number, and the cite it must carry.
@@ -52,8 +52,7 @@ $want = @(
   @{ File = 'scripts/release/Assert-PublishSigned.ps1'; At = 'There is no records\signing\signing.json'; Cite = $sign; What = 'the refusal with no signing.json' },
   @{ File = 'scripts/release/Assert-PublishSigned.ps1'; At = 'has "enabled": false'; Cite = $sign; What = 'the refusal with signing turned off' },
   @{ File = 'scripts/release/Ship.ps1'; At = 'only a machine that can sign it may Ship'; Cite = $sign; What = 'Ship''s sign gate' },
-  @{ File = 'tests/test-check-words.ps1'; At = 'are checked, and the check itself works'; Cite = $words; What = 'the writing check''s harness' },
-  @{ File = 'tests/test-script-paths.ps1'; At = '''out/dist'''; Cite = $settled; What = 'why out/dist is not in git' }
+  @{ File = 'tests/test-check-words.ps1'; At = 'are checked, and the check itself works'; Cite = $words; What = 'the writing check''s harness' }
 )
 
 # ---- 1. each line cites its section, not CONTRIBUTING --------------------------
@@ -79,7 +78,7 @@ $head = $head.Substring(0, $head.IndexOf('#>'))
 Yes '   tests/test-check-words.ps1''s header names CONTRIBUTING nowhere' ($head -notmatch 'CONTRIBUTING')
 
 # ---- 2. each section is there ----------------------------------------------------
-foreach ($c in @($words, $open, $sign, $settled)) {
+foreach ($c in @($words, $open, $sign)) {
   $m = [regex]::Match($c, '^(.+?), "(.+)"$')
   $page = $m.Groups[1].Value; $sec = $m.Groups[2].Value
   $heads = @([regex]::Matches((Text $page), '(?m)^#{1,6}[ \t]+(.+?)[ \t]*$') | ForEach-Object { $_.Groups[1].Value })
