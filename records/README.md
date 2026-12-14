@@ -138,8 +138,11 @@ folder here is named below, under the heading it belongs to.
   #503). The client half is what the blocker in skyrim-platform's
   FridaHooks.cpp lets through on each person's machine: the event names
   and the script names that free an object. The server half is the event
-  names the server's own Papyrus machine is sent, that it attaches scripts
-  only to placed references, the scripts its storage can load (built in,
+  names the server's own Papyrus machine is sent, what it attaches scripts
+  to (`attachesTo`: placed references and, since fork #282, quests, their
+  aliases and magic effects on actors, with `objectSends`, the events each
+  of those is sent by name, and `forwards`, which of them a reference's or
+  an actor's events are passed on to), the scripts its storage can load (built in,
   data\scripts, the folders of loose game scripts the "scriptFolders"
   setting names once the fork reads it, `loads.foldersSetting`, #5035, and
   the archives the "archives" setting names), and what InitScripts drops.
