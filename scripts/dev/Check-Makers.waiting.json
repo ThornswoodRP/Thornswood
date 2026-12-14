@@ -62,6 +62,12 @@
       "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
     },
     {
+      "desc": "4c3c6:Skyrim.esm",
+      "name": "Inkwell",
+      "issue": "#8423",
+      "why": "Patrick, 26 Oct, A on #4672: a Mage writes a spell tome from paper, ink and a soul gem, and on #3179 anyone copies a book with paper and ink; nothing makes either yet."
+    },
+    {
       "desc": "2e4e4:Skyrim.esm",
       "name": "lesser soul gem",
       "issue": "#4673",
@@ -80,6 +86,12 @@
       "why": "Woodwright work with no recipe yet"
     },
     {
+      "desc": "33761:Skyrim.esm",
+      "name": "Roll of Paper",
+      "issue": "#8423",
+      "why": "Patrick, 26 Oct, A on #4672: a Mage writes a spell tome from paper, ink and a soul gem, and on #3179 anyone copies a book with paper and ink; nothing makes either yet."
+    },
+    {
       "desc": "7e647:Skyrim.esm",
       "name": "Unenchanted Conjuration Staff",
       "issue": "#4644",
@@ -96,60 +108,6 @@
       "name": "Unenchanted Restoration Staff",
       "issue": "#4644",
       "why": "Woodwright work with no recipe yet"
-    },
-    {
-      "desc": "34c5e:Skyrim.esm",
-      "name": "ale",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "65c98:Skyrim.esm",
-      "name": "bread",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "64b32:Skyrim.esm",
-      "name": "eidar cheese wedge",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "64b34:Skyrim.esm",
-      "name": "Eidar Cheese Wheel",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "64b31:Skyrim.esm",
-      "name": "goat cheese wedge",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "10394d:Skyrim.esm",
-      "name": "Honey",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "669a3:Skyrim.esm",
-      "name": "Mammoth Cheese Bowl",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "64b35:Skyrim.esm",
-      "name": "Sliced Goat Cheese Wheel",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "3133c:Skyrim.esm",
-      "name": "White Wine",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
     },
     {
       "desc": "3bd14:Dragonborn.esm",
