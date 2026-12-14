@@ -169,11 +169,17 @@ w.activate(STRAY_DESK, ALDIS);
 yes('D3 Aldis, with no magic, is told so (' + w.heardSince(ALDIS, heardAt).join(' | ') + ')',
     /magic is not yours yet/.test(w.heardSince(ALDIS, heardAt).join(' ')) && !ch(ALDIS).studied);
 w.moveTo(MIRA, STREET, [20040, -8000, -3500]);
-w.run(24 * 60 * 60 * 1000);
+const nextSemester = studied + 24 * 60 * 60 * 1000;
+yes('D4 the progression clock opens the semester at exactly 24 hours',
+    !P.study(ch(MIRA), nextSemester - 1).ok && P.study(ch(MIRA), nextSemester).ok);
+// Model a character whose previous semester was yesterday. Running a whole
+// day of every other gameplay timer does not test the college's deadline.
+w.row(MIRA).thornswoodCharacter.studied = w.now() - 24 * 60 * 60 * 1000;
+const previousSemester = ch(MIRA).studied;
 heardAt = w.heard(MIRA).length;
 w.activate(STRAY_DESK, MIRA);
 yes('D4 a desk outside the four halls is no semester, though hers is open (' + w.heardSince(MIRA, heardAt).join(' | ') + ')',
-    points(MIRA) === 2 && ch(MIRA).studied === studied && /not in one of the College's halls/.test(w.heardSince(MIRA, heardAt).join(' ')));
+    points(MIRA) === 2 && ch(MIRA).studied === previousSemester && /not in one of the College's halls/.test(w.heardSince(MIRA, heardAt).join(' ')));
 w.moveTo(MIRA, ARCANAEUM, at(0));
 w.moveTo(ALDIS, ARCANAEUM, at(2));
 

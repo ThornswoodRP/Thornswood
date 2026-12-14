@@ -261,12 +261,14 @@ if (!shell.Run || !shell.Wire || !shell.DoUninstall) {
 yes('Run still reads -uninstall off the command line into askedToUninstall',
     /"-uninstall"/.test(shell.Run.raw) && /askedToUninstall\s*=\s*true/.test(shell.Run.code));
 
-const branch = /if\s*\(\s*askedToUninstall\s*\)\s*\{\s*OpenForUninstall\s*\(\s*\)\s*;\s*return\s*;\s*\}/.exec(shell.Run.code);
-yes('Run turns off into OpenForUninstall and returns, rather than going on to start up', !!branch);
+const branch = shell.RunLauncher &&
+  /if\s*\(\s*askedToUninstall\s*\)\s*\{\s*OpenForUninstall\s*\(\s*\)\s*;\s*return\s*;\s*\}/.exec(shell.RunLauncher.code);
 yes('OpenForUninstall exists in the Shell partial class', !!shell.OpenForUninstall);
 
 // ---- what a launcher opened to uninstall can reach ---------------------------
 const un = walk(shell, true);
+yes('Run reaches RunLauncher, which turns off into OpenForUninstall and returns',
+    !!branch && un.seen.has('RunLauncher') && un.seen.has('OpenForUninstall'));
 
 // Named by what they do, because the list is the argument.
 const MUST_NOT = [
@@ -284,7 +286,7 @@ const MUST_NOT = [
   ['AskOwnGame', 'the offer to make the own game folder'],
   ['MusicDecide', 'the theme playing'],
   ['Register.Ensure', 'the Installed apps entry written again on the way out'],
-  ['Discord.SendPendingLogs', 'the last session\'s logs sent'],
+  ['Discord.CapturePendingLogs', 'the last session\'s logs captured'],
   ['AutoJoin.Ensure', 'the client settings file written'],
   ['Hold.Take', 'the game files held'],
   ['Keep.Seed', 'this build\'s files kept'],
@@ -380,7 +382,7 @@ yes('the uninstall is scrolled into view, not focused', /btnUninstall\s*\.\s*Bri
 const play = walk(shell, false);
 const MUST = ['CheckUpdatesBackground', 'StartPing', 'RunScan', 'HealClientBackground',
               'RefreshDiscord', 'CheckVoice', 'Register.Ensure', 'Voice.Start',
-              'Keep.Seed', 'AutoJoin.Ensure', 'Discord.SendPendingLogs', 'SteamUpdates.Report'];
+              'Keep.Seed', 'AutoJoin.Ensure', 'Discord.CapturePendingLogs', 'SteamUpdates.Report'];
 for (const name of MUST) yes('a normal start still reaches ' + name, play.calls.has(name));
 yes('a normal start still plays the theme', play.calls.has('MenuMusic.Start'));
 yes('a normal start still opens on Play', /\bShowPage\s*\(\s*PagePlay\s*\)/.test(play.text));

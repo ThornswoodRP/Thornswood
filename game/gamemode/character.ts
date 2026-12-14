@@ -44,6 +44,17 @@
   if (!P) { console.log('[thornswood character] the rules block is missing, nothing registered'); return; }
 
   var CHAR_PROPERTY = 'thornswoodCharacter';
+  var SKIRMISH_PROPERTY = 'thornswoodRieklingSkirmish';
+  var SKIRMISH_SPEED = 15;
+  var SKIRMISH_DURATION = 8000;
+  var SKIRMISH_COOLDOWN = 90000;
+  var skirmishing = g.__thornswoodSkirmishing || (g.__thornswoodSkirmishing = new Set());
+
+  try {
+    mp.makeProperty(SKIRMISH_PROPERTY, {
+      isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) { /* registered by an earlier load */ }
 
   function clog() {
     var a = Array.prototype.slice.call(arguments);
@@ -170,8 +181,8 @@
     owns is a fact about the build and the server is the side that holds it.
   */
   var HALF_MAKES_NOTHING = {
-    bulwark: 'Warriors do not craft. Bulwark is a half of how you fight, and classes.md gives it manoeuvres rather than recipes. There is nothing in the game records for it to make.',
-    berserker: 'Warriors do not craft. Berserker is a half of how you fight, and classes.md gives it manoeuvres rather than recipes. There is nothing in the game records for it to make.',
+    bulwark: 'Warriors do not craft. Bulwark is a half of how you fight, and what it learns is maneuvers rather than recipes. There is nothing in the game records for it to make.',
+    berserker: 'Warriors do not craft. Berserker is a half of how you fight, and what it learns is maneuvers rather than recipes. There is nothing in the game records for it to make.',
     blightbrewer: 'Skyrim has no alchemy recipes. A potion is worked out from the effects its ingredients share, in the alchemy menu, with no recipe involved at all, so your poisons are mixed there and not from a book.',
     physicker: 'Skyrim has no alchemy recipes. A potion is worked out from the effects its ingredients share, in the alchemy menu, with no recipe involved at all, so your medicines are mixed there and not from a book.',
     wardweaver: 'Enchanting a cuirass or a robe is the enchanting table and not a recipe. The only enchanting recipes in this build are staves, and a staff is a weapon, so they belong to the Bladebinder.'
@@ -679,8 +690,85 @@
     Endurance and the needs' penalties are on it. A change to the fold in
     forPanel is a change here too.
   */
+  function withSkirmish(actorId, effects) {
+    if (!skirmishing.has(actorId)) { return effects; }
+    return Object.assign({}, effects, { speedMult: (effects.speedMult || 0) + SKIRMISH_SPEED });
+  }
+
+  /*
+    And a Raven Rock shrine blessing while it lasts (#8580): Azura's magic
+    resistance, Boethiah's one-handed damage or Mephala's poison resistance,
+    from shrineBlessingEffects in the scripted activators block. Folded in
+    last for the same reason as the rest: the client sets each value to the
+    one total it is sent. One blessing is stored at a time, so these never
+    stack with each other or with a Divine blessing.
+  */
+  function withShrine(actorId, base) {
+    if (!actorId || typeof shrineBlessingEffects !== 'function') { return base; }
+    var add = null;
+    try { add = shrineBlessingEffects(actorId); } catch (e) { return base; }
+    if (!add) { return base; }
+    var out = {};
+    for (var k in base) {
+      if (Object.prototype.hasOwnProperty.call(base, k)) { out[k] = base[k]; }
+    }
+    for (var av in add) {
+      if (!Object.prototype.hasOwnProperty.call(add, av)) { continue; }
+      out[av] = (Object.prototype.hasOwnProperty.call(out, av) ? out[av] : 0) + add[av];
+    }
+    return out;
+  }
+
   function effectsOf(actorId) {
-    return withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId))))));
+    return withShrine(actorId, withSkirmish(actorId,
+      withCollege(actorId, withPerks(actorId, withManeuvers(actorId, withNeeds(actorId, P.treeApplies(stateOf(actorId))))))));
+  }
+
+  function skirmishTick(online, now) {
+    var chargen = g.__thornswoodChargen;
+    for (var previous of skirmishing) {
+      if (!online.has(previous)) { skirmishing.delete(previous); }
+    }
+    for (var actorId of online) {
+      var race = raceOf(actorId);
+      var eligible = (race === '1rieklingbluerace' || race === '1rieklingpurplerace') &&
+        !(chargen && chargen.isChoosing && chargen.isChoosing(actorId));
+      var down = eligible && mp.get(actorId, 'thornswoodDown');
+      var sprinting = eligible && !mp.get(actorId, 'isDead') && !(down && down.down) &&
+        mp.callPapyrusFunction('method', 'ObjectReference', 'GetAnimationVariableBool',
+          { type: 'form', desc: mp.getDescFromId(actorId) }, ['IsSprinting']);
+      var active = false;
+      if (sprinting) {
+        var times = mp.get(actorId, SKIRMISH_PROPERTY);
+        if (!times || now >= times.readyAt) {
+          times = { until: now + SKIRMISH_DURATION, readyAt: now + SKIRMISH_COOLDOWN };
+          mp.set(actorId, SKIRMISH_PROPERTY, times);
+        }
+        active = now < times.until;
+      }
+      if (active === skirmishing.has(actorId)) { continue; }
+      if (active) { skirmishing.add(actorId); } else { skirmishing.delete(actorId); }
+      writeState(actorId, stateOf(actorId), true);
+      if (!g.__thornswoodCharacter.writeSucceeded(actorId)) {
+        if (active) { skirmishing.delete(actorId); } else { skirmishing.add(actorId); }
+      }
+    }
+  }
+
+  function publishRestorationCost(actorId, effects) {
+    var native;
+    try {
+      native = mp.get(actorId, 'valueAdds');
+    } catch (e) {
+      if (String(e && e.message) === "Property 'valueAdds' doesn't exist") { return; }
+      throw e;
+    }
+    if (!native || typeof native !== 'object') { return; }
+    var cost = Number(effects && effects.RestorationMod) || 0;
+    if ((Number(native.RestorationMod) || 0) === cost) { return; }
+    if (cost) { native.RestorationMod = cost; }
+    else { delete native.RestorationMod; }
+    mp.set(actorId, 'valueAdds', native);
   }
 
   /*
@@ -804,12 +892,13 @@
       // While creating, the panel opens itself and shows the town list; the
       // moment the home is chosen this flips and the panel closes.
       creating: !!creating,
-      towns: (creating && chargen) ? chargen.towns() : []
+      towns: (creating && chargen) ? chargen.towns() : [],
+      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
     };
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
     // And restoration strain while it lasts (#1387): see withCollege.
-    view.effects = withCollege(actorId, view.effects);
+    view.effects = withShrine(actorId, withSkirmish(actorId, withCollege(actorId, view.effects)));
     /*
       The recipe book, and only in the world. Creation is about choosing who
       you are, and a page counting what a half you have not picked yet could
@@ -903,6 +992,15 @@
     a DRAW of a value that has not changed since the last frame, which is a
     different thing and, until now, the one nothing was holding back.
 
+    AND IT COMPARES A MARK, NOT THE VALUE (#4785). It used to turn the whole
+    value into text every frame to compare it with the last frame's: the K
+    panel with its property, Office, Hair dye and Body pages, about 3 KB for
+    a new character and more for staff, sixty times a second whether the
+    panel was open or not. Every write that carries a panel carries sent, a
+    number later than any before it on this server (sentNow), so a frame
+    whose value has the sent it last drew does nothing at all, and the text
+    is made only for the draw itself.
+
     ctx.state is one object shared by every updateOwner script on the client,
     so the key is namespaced. No state means draw, because a panel that is
     redrawn too often is a cost and one that is never drawn is a character
@@ -921,13 +1019,14 @@
       // No panel on the value means the write moved a counter and nothing
       // the panel draws, so the browser is not touched at all. See drawn().
       '    if (!v.panel) { return; }',
-      '    var body = JSON.stringify(v);',
       '    var st = ctx.state;',
       '    if (st) {',
-      '      if (st.thornswoodPanel === body) { return; }',
-      '      st.thornswoodPanel = body;',
+      // "in" first: a fresh state draws whatever is there, a mark or none.
+      '      if ("thornswoodPanelSent" in st && st.thornswoodPanelSent === v.sent) { return; }',
+      '      st.thornswoodPanelSent = v.sent;',
       '    }',
-      '    var open = (v.panel && v.panel.creating) ? "window.thornswoodSkills.open();" : "";',
+      '    var body = JSON.stringify(v);',
+      '    var open = v.panel.creating && !(v.panel.hallDoors && v.panel.hallDoors.walking) ? "window.thornswoodSkills.open();" : "";',
       '    var src = "try{if(window.thornswoodSkills){window.thornswoodSkills.setData(null," + body + ");" + open + "}}catch(e){}";',
       '    ctx.sp.browser.executeJavaScript(src);',
       '  } catch (e) { }',
@@ -971,18 +1070,21 @@
     it while choosing until something else on it moved. The same held back a
     refresh answering the view sent before the page was in (#1642).
 
-    So a redraw carries asked, a number later than any redraw before it on
-    this server, and the script draws it once. It sits on the value beside
-    the panel and not inside it, because it is about the write and not about
-    the panel: the page draws from the panel (viewKey in thornswood-skills.js),
-    and a refusal or a reminder must not tear its cards down. drawn() never
-    sees it, so the signature that holds back an unchanged write does not
-    count it, and every other write leaves it off.
+    So every write that carries a panel, a redraw among them, carries sent,
+    a number later than any before it on this server, and the script draws
+    each sent once and compares nothing else (#4785, which made the same
+    mark hold back the frames an unchanged value used to be turned into text
+    for). It sits on the value beside the panel and not inside it, because it
+    is about the write and not about the panel: the page draws from the
+    panel (viewKey in thornswood-skills.js), and a refusal or a reminder must
+    not tear its cards down. drawn() never sees it, so the signature that
+    holds back an unchanged write does not count it, and a write with no
+    panel leaves it off.
   */
-  var lastAsked = 0;
-  function askedNow() {
-    lastAsked = Math.max(Date.now(), lastAsked + 1);
-    return lastAsked;
+  var lastSent = 0;
+  function sentNow() {
+    lastSent = Math.max(Date.now(), lastSent + 1);
+    return lastSent;
   }
 
   function writeState(actorId, s, redraw, nativeTome) {
@@ -1056,7 +1158,6 @@
     }
     var sig = drawn(view);
     var sending = !!redraw || lastDrawn[actorId] !== sig;
-    delete s.asked;   // only the redraw below carries one (#1730)
     if (sending) {
       /*
         The Body page (#1631): the meters, the warmth with its working out
@@ -1068,12 +1169,13 @@
       */
       var N = g.__thornswoodNeeds;
       if (view && !view.creating && N && N.view) { view.body = N.view(actorId); }
-      if (redraw) { s.asked = askedNow(); }
       s.panel = view;
+      s.sent = sentNow();
     } else {
       // A counter and nothing else. The record is written; the panel is not
       // sent, so the browser is left alone. See drawn() above.
       delete s.panel;
+      delete s.sent;
     }
     var written = false;
     try {
@@ -1098,6 +1200,9 @@
     */
     writeResults[actorId] = written;
     if (written) {
+      // The server's Healing reconciliation needs the same price as the game.
+      try { publishRestorationCost(actorId, view && view.effects); }
+      catch (eCost) { clog('restoration cost could not be published for', actorId.toString(16), eCost); }
       // Twin Souls is a second enchantment slot in the menu (#1389). It lives
       // beside the craft gate, outside this block, the way spellOn does.
       try { if (typeof handEnchantSlots === 'function') { handEnchantSlots(actorId, s); } }
@@ -1105,6 +1210,19 @@
       // And what the crafting menu lists, from the same answer the craft gate gives (#613).
       try { if (typeof handRecipesHidden === 'function') { handRecipesHidden(actorId); } }
       catch (eRecipes) { clog('character saved but recipe visibility could not be published for', actorId.toString(16), eRecipes); }
+      /*
+        THE SAME MAP FOR THE SERVER'S OWN HITS (#8416). The server works out
+        every blow and every spell, and it read none of what the tree, the
+        needs, an injury, a maneuver, a perk or the college put on a
+        character, because only the client was sent them (effects, above),
+        so Might, Resilience, Ward and Toughness changed no hit. The engine's
+        valueAdds takes the same totals, whole, by the same names. It is kept
+        in the server's memory only and a new change form clears it, so it
+        is written on every write, sent or not: a login, a restart and a
+        character put on the actor all write the character.
+      */
+      try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
+      catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
     }
     return s;
   }
@@ -1345,6 +1463,9 @@
     had no form id for it all end up in the same place.
   */
   function grantKnown(actorId) {
+    if (typeof restoreShrineBlessing === 'function') {
+      try { restoreShrineBlessing(actorId); } catch (e) { clog('could not restore shrine blessing:', e); }
+    }
     var current = stateOf(actorId);
     if (current.spellHistory) {
       var active = writeState(actorId, current);
@@ -1661,7 +1782,7 @@
     }
     var soc = g.__thornswoodSocial;
     if (!soc || !soc.findPerson || !soc.offer) {
-      return 'Asking somebody is not running on this server right now. Say so in the dev channel.';
+      return 'Asking somebody is not running on this server right now. Tell staff with /helpme.';
     }
     var found = soc.findPerson(words.join(' '));
     if (!found.actorId) { return found.why; }
@@ -1693,7 +1814,7 @@
     var refused = soc.offer('apprentice', actorId, them);
     if (refused) { return refused; }
     var pid = soc.profileOf ? soc.profileOf(them) : 0;
-    var o = (soc.offers && pid) ? soc.offers[pid] : null;
+    var o = pid ? soc.standingOffer(pid) : null;
     if (o) { o.master = actorId; o.half = half; }
     var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
@@ -1936,6 +2057,8 @@
     woodwright: [{ item: '6f993:Skyrim.esm', count: 2 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '3f7f8:Skyrim.esm', count: 2 }],
     charburner: [{ item: '6f993:Skyrim.esm', count: 2 }]
   };
+  const mageStarterRobe = '10cff1:Skyrim.esm';
+  const rieklingMageStarterRobe = 'bfd97:Playable Rieklings.esp';
 
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
@@ -1955,7 +2078,7 @@
         word === '/board' || word === '/take' ||
         word === '/haul' || word === '/world' ||
         word === '/storage' || word === '/storagelook' || word === '/giveup' ||
-        word === '/letter-post-v1' || word === '/letter' || word === '/deliver' ||
+        word === '/deliver' ||
         word === '/dropjob' || word === '/unpin') {
       if (!actorId) {
         toProfile(profileId, 'The server cannot find your character right now. Give it a moment and try again.');
@@ -1982,19 +2105,19 @@
           if (prop.command(word, parts, actorId, profileId, toProfile, cmd)) { return true; }
         } catch (eProp) {
           clog('the property word', word, 'threw:', eProp);
-          toProfile(profileId, 'That did not work. Say which door you were at in the dev channel.');
+          toProfile(profileId, 'That did not work. Tell staff with /helpme and say which door you were at.');
           return true;
         }
       }
       if (word !== '/plant' && word !== '/claim' && word !== '/plot') {
         // Every other word here is the property block's alone, so there is no
         // farming answer to fall through to.
-        toProfile(profileId, 'Property is not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Property is not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       var farm = g.__thornswoodFarming;
       if (!farm || !farm.command) {
-        toProfile(profileId, 'Farming is not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Farming is not running on this server right now. Tell staff with /helpme.');
         clog('a farming word arrived and the farming block is not loaded:', word);
         return true;
       }
@@ -2002,7 +2125,7 @@
         farm.command(word, parts, actorId, profileId, toProfile);
       } catch (eFarm) {
         clog('the farming word', word, 'threw:', eFarm);
-        toProfile(profileId, 'That did not work. Say what you were standing next to in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme and say what you were standing next to.');
       }
       return true;
     }
@@ -2035,10 +2158,17 @@
 
     if (word === '/pick') {
       var what = String(parts[1] || '').toLowerCase();
+      if (what === 'halldoor') {
+        var action = String(parts[2] || '').toLowerCase();
+        if (creating && (action === 'walk' || action === 'return') && chargen.setHallDoorWalk(actorId, action === 'walk')) {
+          writeState(actorId, s, true);
+        }
+        return true;
+      }
       if (what === 'refresh') {
         // A refresh asks for the panel outright, so it is sent whether
         // anything changed or not: that is the whole point of the command.
-        // And drawn whether anything changed or not: see askedNow.
+        // And drawn whether anything changed or not: see sentNow.
         writeState(actorId, s, true);   // the write is what fires updateOwner
         return true;
       }
@@ -2319,12 +2449,24 @@
       }
     }
 
-    const goods = about === 'class' ? starterClassGoods[st.cls] :
+    let goods = about === 'class' ? starterClassGoods[st.cls] :
                   about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
-    if (goods) {
+    const choseMage = about === 'profession' && st.prof === 'mage';
+    if (goods || choseMage) {
       try {
-        if (!addItemsAtomic(actorId, goods)) { throw new Error('One or more starter items are missing from the load order'); }
-        toProfile(profileId, 'Your starting supplies are in your pack.');
+        if (choseMage) {
+          const robe = raceOf(actorId).includes('riekling') ? rieklingMageStarterRobe : mageStarterRobe;
+          const robeId = idOf(robe);
+          const inventory = mp.get(actorId, 'inventory');
+          if (!inventory || !Array.isArray(inventory.entries)) { throw new Error('Inventory unavailable'); }
+          if (!inventory.entries.some((entry) => entry.baseId === robeId && entry.count > 0)) {
+            goods = [{ item: robe, count: 1 }];
+          }
+        }
+        if (goods) {
+          if (!addItemsAtomic(actorId, goods)) { throw new Error('One or more starter items are missing from the load order'); }
+          toProfile(profileId, 'Your starting supplies are in your pack.');
+        }
       } catch (err) {
         clog('could not give starting supplies to', actorId.toString(16) + ':', err);
         toProfile(profileId, 'Your choice was saved, but your starting supplies could not be added. Ask staff for help.');
@@ -2397,7 +2539,7 @@
     // so a write that only goes out when something changed would send the
     // first one and none of the others, and the panel would never re-open for
     // somebody who closed it while they were still choosing. A redraw carries
-    // asked, so the client's script draws it and opens the panel (#1730).
+    // a new sent, so the client's script draws it and opens the panel (#1730).
     writeState(actorId, stateOf(actorId), true);
   }
 
@@ -2432,6 +2574,12 @@
   function arrival(actorId) {
     var chargen = g.__thornswoodChargen;
     if (chargen && chargen.isChoosing && chargen.isChoosing(actorId)) { return null; }
+    var durability = g.__thornswoodDurability;
+    if (durability && durability.normalizeStarterBow) {
+      try { durability.normalizeStarterBow(actorId); } catch (e) {
+        clog('could not correct the starter bow name for', actorId.toString(16) + ':', e);
+      }
+    }
     var college = g.__thornswoodCollege;
     if (college && college.witheredAtLogin) {
       try { college.witheredAtLogin(actorId); } catch (e) { clog('withered at arrival threw for', actorId.toString(16) + ':', e); }
@@ -2474,7 +2622,7 @@
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, command: command,
+    forPanel: forPanel, mapHalf: mapHalf, command: command, skirmishTick: skirmishTick,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,

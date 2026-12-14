@@ -81,7 +81,35 @@ yes('Main not refused when the release could not be read',
 yes('Main refuses staff or dev commands (that is Dev)',
     has(P('main', 'Forge', '1. Type /give iron.\n2. Make a dagger.', server='Main', fix_in_main=True),
         'Main test tasks: these steps'))
-yes('Main lets /helpme through', P('main', 'Help', '1. Type /helpme in chat.', server='Main', fix_in_main=True) == [])
+# #8127: a Main test task is its steps and its What should happen line; the
+# pull request's Release note, Whose work line and draft notes are never in it.
+def main_rules(body):
+    return P('main', 'Forge makes a dagger', body, server='Main', fix_in_main=True)
+
+
+RN = '\n\nRelease note: Forge makes daggers\n- You can make an iron dagger.'
+yes('Main refuses a test task with no What should happen line',
+    any('What should happen' in r for r in main_rules('1. Go to the forge.\n2. Make a dagger.')))
+yes('  and one whose What should happen line says nothing',
+    any('What should happen' in r for r in main_rules('1. Go to the forge.\nWhat should happen:')))
+yes('  but not one whose outcome is on the line under it',
+    main_rules('1. Go to the forge.\nWhat should happen:\nyou get one dagger.') == [])
+yes('Main refuses a Release note line',
+    any('"Release note:"' in r for r in main_rules(MAIN_OK + RN)))
+yes('  even with no blank line above it',
+    any('"Release note:"' in r for r in main_rules(MAIN_OK + '\nRelease note: Forge makes daggers')))
+yes('  and names it once, not again as a note',
+    len([r for r in main_rules(MAIN_OK + RN) if r.startswith('Main test tasks')]) == 1)
+yes('Main refuses a Whose work line',
+    any('Whose work: mine' in r for r in main_rules(MAIN_OK + '\n\nWhose work: mine')))
+yes('Main refuses a draft note under the steps',
+    any('Draft pending review' in r for r in main_rules(
+        MAIN_OK + '\n\nDraft pending review and exact-head CI.')))
+yes('Main keeps steps and an outcome split by blank lines',
+    main_rules('1. Go to the forge.\n\n2. Make an iron dagger.\n\nWhat should happen: you get one dagger.') == [])
+yes('Dev is not held to the Main shape rules',
+    P('dev', 'Spawned wolf answers', DEV_OK + '\n\nA note for developers.', server='Dev') == [])
+yes('Main lets /helpme through', P('main', 'Help', '1. Type /helpme in chat.\nWhat should happen: staff hear from you.', server='Main', fix_in_main=True) == [])
 
 
 # What main runs (fix_in_main): the newest published main Release. Main goes

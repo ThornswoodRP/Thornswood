@@ -158,6 +158,10 @@ function Say([string]$m) { Write-Host $m }
 # For Gate-Map.ps1 -Fetch only: no harness gets it (#4009).
 $mapToken = [string]$env:GATE_MAP_TOKEN
 Remove-Item -LiteralPath Env:GATE_MAP_TOKEN -ErrorAction SilentlyContinue
+# Only the shard selector needs the plan. A full plan can exceed the
+# Windows process environment limit when a harness starts another program.
+$planText = [string]$env:GATE_PLAN
+Remove-Item -LiteralPath Env:GATE_PLAN -ErrorAction SilentlyContinue
 function Set-StepOutput([string]$name, [string]$value) {
     if ($env:GITHUB_OUTPUT) { Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ($name + '=' + $value) }
 }
@@ -456,7 +460,7 @@ if ($Pick -gt 0) {
     Set-StepOutput 'whole' $(if ($whole) { 'true' } else { 'false' })
     exit 0
 }
-if ($Of -gt 1 -or [string]$env:GATE_PLAN) {
+if ($Of -gt 1 -or $planText) {
     # A share. With the pick's plan in GATE_PLAN, its part of that; without
     # one, its part of the whole gate by place in the list. A share never
     # fetches a map: the pick fetched one for all of them. Since #5292 the
@@ -464,7 +468,6 @@ if ($Of -gt 1 -or [string]$env:GATE_PLAN) {
     # the change reaches one harness, so a plan makes this a share whatever
     # -Of says: share 1 of 1 runs the plan's one part, and never fetches a
     # map for itself.
-    $planText = [string]$env:GATE_PLAN
     if ($planText) {
         try { $plan = $planText | ConvertFrom-Json } catch { Write-Host ('::error::the pick''s plan does not read: ' + $_.Exception.Message); exit 1 }
         # This share's part: the plan's Windows shares, or with -Platform

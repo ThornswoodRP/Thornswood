@@ -32,6 +32,19 @@
 // about; the table prints sets a second beside reads, since a set on a visible
 // property is a message to somebody's game.
 //
+// Issue #8152: every person carries journals (JOURNALS=journals,pages,chars,
+// 3,10,1500 unless told otherwise; 12,60,4000 is a full set), the first one
+// shared with everybody. The engine hands a property back as a new copy on
+// every read, so the social tick reads nobody's social record on a pass where
+// nothing in it changed: it reads one only for somebody who has come back on,
+// or whose last write failed. A page saved between passes still reaches its
+// owner and the people it is shared with on the next pass, and nothing but the
+// social block's write() sets the record.
+//
+// Issue #5283: the fire tick and the social tick read where each person stands
+// once a pass, the social tick reads each injury record once, and who drives a
+// trade cart is worked out once a pass for every Near you list.
+//
 // Read only. Nothing leaves the machine: http is a fake that records bodies.
 // Files the gamemode writes (online.json and the like) land in a scratch
 // folder, TICK_TMP or the system temp folder.
@@ -44,6 +57,7 @@ const vm = require('vm');
 const SRC = path.resolve(process.env.GM || path.join(__dirname, '..', '..', 'game', 'gamemode.js'));
 const PEOPLE = Math.max(3, Number(process.env.PEOPLE || 20));
 const QUIET = !process.env.VERBOSE;
+const JOURNALS = String(process.env.JOURNALS || '3,10,1500').split(',').map(Number);
 
 let pass = 0, fail = 0;
 function yes(what, cond) {
@@ -78,6 +92,25 @@ function appearance(i) {
     name: 'Person ' + i });
 }
 
+// ------------------------------------------------------- a social record
+// Friends with everybody, JOURNALS[0] journals of JOURNALS[1] pages of
+// JOURNALS[2] characters, the first journal shared with every friend (#8152).
+function socialOf(i) {
+  const friends = {};
+  for (let k = 0; k < PEOPLE; k++) { if (k !== i) { friends[1000 + k] = { name: 'Person ' + k, since: 1 }; } }
+  const journals = [];
+  for (let j = 0; j < JOURNALS[0]; j++) {
+    const pages = [];
+    for (let q = 0; q < JOURNALS[1]; q++) {
+      pages.push({ id: 'p' + j + '_' + q, title: 'Page ' + q, text: 'x'.repeat(JOURNALS[2]), at: 1, shared: {} });
+    }
+    const shared = {};
+    if (j === 0) { for (let k = 0; k < PEOPLE; k++) { if (k !== i) { shared[1000 + k] = true; } } }
+    journals.push({ id: 'j' + i + '_' + j, title: 'Journal ' + j, pages: pages, shared: shared, at: 1 });
+  }
+  return { friends: friends, muted: {}, textOff: {}, namesOff: {}, namesAll: false, journals: journals, at: 1 };
+}
+
 // ------------------------------------------------------------- the stand-in mp
 const ids = [];
 const store = new Map();
@@ -94,7 +127,8 @@ for (let i = 0; i < PEOPLE; i++) {
     thornswoodChargen: { stage: 'done', at: 1, legacy: true },
     thornswoodCharacter: { prof: 'smith', v: 1 },
     inventory: { entries: [] },
-    baseDesc: '7:Skyrim.esm'
+    baseDesc: '7:Skyrim.esm',
+    thornswoodSocial: socialOf(i)
   });
 }
 
@@ -120,15 +154,17 @@ const reads = {};           // property -> count
 let counting = false;
 function count(k) { if (counting) { reads[k] = (reads[k] || 0) + 1; } }
 
+let away = -1;              // an id left off the online list (#8152)
 const mpBase = {
   get: function (id, k) {
     count(k);
-    if (id === 0 && k === 'onlinePlayers') { return ids.slice(); }
+    if (id === 0 && k === 'onlinePlayers') { return ids.filter(function (a) { return a !== away; }); }
     if (hideNpcs && id >= 0x00100000 && id < 0x00100000 + NPCS) { return undefined; }
     const row = store.get(id);
     if (!row) { return undefined; }
     // The engine hands an appearance back parsed, a fresh object each time.
     if (k === 'appearance') { return row.appearanceDump ? JSON.parse(row.appearanceDump) : null; }
+    if (k === 'locationalData') { return { cellOrWorldDesc: row.worldOrCellDesc, pos: row.pos.slice(), rot: row.angle.slice() }; }
     const v = row[k];
     return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
   },
@@ -362,6 +398,12 @@ console.log('');
 // feed read who everybody is five times a second. Fixed, and measured on the
 // clock above (timers that act once a second or a minute now count as often
 // as they do on the server): PEOPLE=5 224/s, 20 844/s, 50 2084/s.
+// Issue #5283, 7 Dec 2026: main had grown back to 282, 1065 and 2632. The fire
+// tick read where somebody stands four times a pass (once a pass since #8321),
+// and the social tick read it three times (the Near you list, the party list,
+// the board panel) and the injury record twice. Measured 13 Dec on origin/main
+// e959017: 222, 822 and 2022; with the social tick's once a pass: 202, 742
+// and 1822.
 const workSec = totalReads + totalSets, workBound = 45 * PEOPLE + 20;
 console.log('  (share of a core is wall time, shown only: ' + total.toFixed(2) + '%)');
 yes('the whole of the gamemode\'s timers make at most ' + workBound + ' engine reads and sets a second with ' +
@@ -427,6 +469,20 @@ function rowFor(n) {
   return live.filter(function (r) { return nameOf(r) === n; })[0];
 }
 
+// ------------------------------------------------------------- the fire tick
+// #5283: each of the fire tick's four measures (the fire, the HUD's square,
+// the band somebody moves in, the tent) read where they stand by itself:
+// four positions and four cells a person, every second, until #8321 read it
+// once a pass. Held here.
+const fire = rowFor('fireTick');
+yes('the fire tick is found', !!fire);
+if (fire) {
+  passOf(fire);
+  const f = passOf(fire);
+  yes('the fire tick reads where each person stands once a pass (' + (f.pos || 0) + ' positions, ' +
+      (f.worldOrCellDesc || 0) + ' cells for ' + PEOPLE + ')', (f.pos || 0) <= PEOPLE && (f.worldOrCellDesc || 0) <= PEOPLE);
+}
+
 // ----------------------------------------------------------- the social tick
 // The costliest timer before #385: every person's panel asked the engine for
 // every other person's name, profile id and journals, each pass.
@@ -440,21 +496,85 @@ if (social) {
   yes('it reads each person\'s appearance once a pass (' + (r.appearance || 0) + ' for ' + PEOPLE + ')',
       (r.appearance || 0) <= PEOPLE);
   yes('and each profile id once (' + (r.profileId || 0) + ')', (r.profileId || 0) <= PEOPLE);
-  yes('and each person\'s journals once (' + (r.thornswoodSocial || 0) + ')', (r.thornswoodSocial || 0) <= PEOPLE);
+  yes('a pass where nobody\'s record changed reads nobody\'s social record, journals and all (' +
+      (r.thornswoodSocial || 0) + ' for ' + PEOPLE + ' with ' + JOURNALS.join(',') + ')', (r.thornswoodSocial || 0) === 0);
   yes('and the online list once (' + (r.onlinePlayers || 0) + ')', (r.onlinePlayers || 0) <= 1);
+  // #5283: the Near you list, the party list and the notice board panel each
+  // read where everybody stands, and the look prompt read the injury record
+  // once for the scar and once for the care: three of each a person a pass.
+  yes('it reads where each person stands once a pass (' + (r.pos || 0) + ' positions, ' +
+      (r.worldOrCellDesc || 0) + ' cells for ' + PEOPLE + ')', (r.pos || 0) <= PEOPLE && (r.worldOrCellDesc || 0) <= PEOPLE);
+  yes('and each injury record once (' + (r.thornswoodHurt || 0) + ')', (r.thornswoodHurt || 0) <= PEOPLE);
+  // #5283: who drives a trade cart was worked out again for every pair on
+  // every Near you list; it is worked out once a pass.
+  const carts = sandbox.__thornswoodTradeCarts;
+  let driversAsked = 0, drivingAsked = 0, nearRows = 0;
+  if (carts) {
+    const drivers0 = carts.drivers, driving0 = carts.driving;
+    carts.drivers = function () { driversAsked++; return drivers0.apply(this, arguments); };
+    carts.driving = function () { drivingAsked++; return driving0.apply(this, arguments); };
+    try { passOf(social); } finally { carts.drivers = drivers0; carts.driving = driving0; }
+    ids.forEach(function (a) { const n = mpBase.get(a, 'thornswoodNear'); nearRows += Object.keys((n && n.w) || {}).length; });
+  }
+  yes('who drives a cart is worked out once a pass, not once for each of the ' + nearRows +
+      ' rows on the Near you lists (' + driversAsked + ' lists, ' + drivingAsked + ' single asks)',
+      !!carts && nearRows > 0 && driversAsked === 1 && drivingAsked === 0);
   const t = byName('socialTick');
   yes('its engine reads a second stay under ten a person (' + Math.round(t.readsSec) + ' for ' + PEOPLE + ')',
       t.readsSec < PEOPLE * 10);
+  yes('nor in any of the timed runs (' + (t.reads.thornswoodSocial || 0) + ' in ' + t.runs + ' passes)',
+      (t.reads.thornswoodSocial || 0) === 0);
 
-  // Nothing is held between passes: a rename shows on the next pass, and a
-  // command between passes (outside the tick) reads fresh.
+  // #8152: what changes the record reaches the next pass without the tick
+  // reading it back.
+  const S0 = sandbox.__thornswoodSocial;
+  const sets = {};
+  const setBefore = mpBase.set;
+  function passSeeing() {
+    for (const k in sets) { delete sets[k]; }
+    mpBase.set = function (id, k, v) { if (k === 'thornswoodSocialJournals') { sets[id] = JSON.stringify(v); } return setBefore(id, k, v); };
+    try { return passOf(social); } finally { mpBase.set = setBefore; }
+  }
+  const saved = S0 && S0.writePage ? S0.writePage(ids[1], 'j1_0', 'p0_0', 'Saved', 'a page saved between passes') : 'no writePage';
+  const r2 = passSeeing();
+  yes('a page saved between passes reaches its owner on the next pass (' + JSON.stringify(saved) + ')',
+      saved === '' && /a page saved between passes/.test(sets[ids[1]] || ''));
+  yes('and everybody it is shared with', ids.every(function (a) { return /a page saved between passes/.test(sets[a] || ''); }));
+  yes('with no social record read back (' + (r2.thornswoodSocial || 0) + ')', (r2.thornswoodSocial || 0) === 0);
+
+  away = ids[2];
+  passOf(social);
+  away = -1;
+  const r3 = passOf(social);
+  yes('somebody who comes back on is read once, fresh (' + (r3.thornswoodSocial || 0) + ')', (r3.thornswoodSocial || 0) === 1);
+
+  mpBase.set = function (id, k, v) { if (id === ids[1] && k === 'thornswoodSocial') { setBefore(id, k, v); throw new Error('refused'); } return setBefore(id, k, v); };
+  try { S0.toggleNamesAll(ids[1]); } finally { mpBase.set = setBefore; }
+  const r4 = passOf(social);
+  yes('a write that failed is read back fresh on the next pass, once (' + (r4.thornswoodSocial || 0) + ')',
+      (r4.thornswoodSocial || 0) === 1);
+  yes('and then held again (' + (passOf(social).thornswoodSocial || 0) + ')', (passOf(social).thornswoodSocial || 0) === 0);
+
+  // Held is only right while nothing else sets the record.
+  const setsOfIt = [];
+  fs.readdirSync(path.join(path.dirname(SRC), 'gamemode')).forEach(function (f) {
+    if (!/\.ts$/.test(f)) { return; }
+    const text = fs.readFileSync(path.join(path.dirname(SRC), 'gamemode', f), 'utf8');
+    const re = /mp\.set\([^;]*?(SOCIAL_PROPERTY|'thornswoodSocial')\s*,/g;
+    let m;
+    while ((m = re.exec(text))) { setsOfIt.push(f + ': ' + m[0]); }
+    if (f !== 'social.ts' && /['"]thornswoodSocial['"]/.test(text)) { setsOfIt.push(f + ' names the property'); }
+  });
+  yes('nothing but the social block\'s write() sets the social record (' + setsOfIt.join('; ') + ')',
+      setsOfIt.length === 1 && /^social\.ts: mp\.set\(actorId, SOCIAL_PROPERTY,$/.test(setsOfIt[0]));
+
+  // A name is not held between passes: a rename shows on the next pass, and a
+  // command between passes (outside the tick) reads fresh. Person 2 is a
+  // friend of person 0, so person 0's panel names them.
   const S = sandbox.__thornswoodSocial;
   const target = store.get(ids[2]);
   const d = JSON.parse(target.appearanceDump); d.name = 'Newname';
   target.appearanceDump = JSON.stringify(d);
-  // Make person 2 a friend of person 0 so person 0's panel names them.
-  store.get(ids[0]).thornswoodSocial = { friends: {}, muted: {}, journals: [], at: 1 };
-  store.get(ids[0]).thornswoodSocial.friends[target.profileId] = { name: '' };
   const was = {};
   const origSet = mpBase.set;
   mpBase.set = function (id, k, v) { if (k === 'thornswoodSocialView') { was[id] = v; } return origSet(id, k, v); };
@@ -598,9 +718,11 @@ if (beat) {
   ids.forEach(function (id, i) {
     stats[i] = { lastPingMs: 80 + i, averagePingMs: 75, lowestPingMs: 40, bytesSent: 1000000 * (i + 1),
                  bytesResent: 1000, bytesReceived: 200000, messagesWaiting: 0, messagesToResend: 2,
-                 packetLoss: 0, limitedByCongestion: false };
+                 packetLoss: 0, limitedByCongestion: false, createsSent: 40, placedAsPluginsNotSent: 300 };
   });
   mpBase.getUserByActor = function (id) { return ids.indexOf(id); };
+  const runtime = ids.map(function (id, i) { return String(100 + i); });
+  mpBase.getActorRuntimeIdentity = function (id) { return runtime[ids.indexOf(id)]; };
   mpBase.getConnectionStats = function (user) {
     if (!stats[user]) { throw new Error('User with id ' + user + " doesn't exist"); }
     return JSON.parse(JSON.stringify(stats[user]));
@@ -617,6 +739,10 @@ if (beat) {
   stats[0].messagesWaiting = 37;
   stats[0].packetLoss = 0.031;
   stats[0].limitedByCongestion = true;
+  // #6253: they walked into a city: 12 creates and 316 references their own
+  // plugins already place.
+  stats[0].createsSent += 12;
+  stats[0].placedAsPluginsNotSent += 316;
   // The beat measures its minute from the clock; hold it to 60 seconds.
   let netNow = Date.now();
   const second = (function () {
@@ -626,10 +752,41 @@ if (beat) {
   })();
   console.log('  ' + (second[0] || '').replace(/^\S+ \S+ /, ''));
   yes('a minute later it gives the minute\'s rates, the queue, the loss and the congestion hold',
-      /ping 80ms \(average 75, lowest 40\), sent [\d.]+ KiB\/s, resent [\d.]+ KiB\/s, received [\d.]+ KiB\/s, 37 waiting to send, 2 unacknowledged, loss 3\.1%, held back by congestion control$/.test(second[0] || ''));
+      /ping 80ms \(average 75, lowest 40\), sent [\d.]+ KiB\/s, resent [\d.]+ KiB\/s, received [\d.]+ KiB\/s, creates 12 sent and 316 left as placed, 37 waiting to send, 2 unacknowledged, loss 3\.1%, held back by congestion control$/.test(second[0] || ''));
   const rate = /sent ([\d.]+) KiB\/s, resent ([\d.]+) KiB\/s, received ([\d.]+) KiB\/s/.exec(second[0] || '');
   yes('and the rates are the minute\'s difference: 60 KiB/s sent, 1 resent, 2 received (' + (rate ? rate.slice(1).join(', ') : 'none') + ')',
       !!rate && Math.abs(Number(rate[1]) - 60) <= 1.5 && Math.abs(Number(rate[2]) - 1) <= 0.1 && Math.abs(Number(rate[3]) - 2) <= 0.1);
+  // Reconnecting to the same actor and user slot can keep the same peer GUID.
+  // If the new counters already exceed the old sample they must not be subtracted.
+  runtime[0] = "9001";
+  stats[0].bytesSent += 200 * 1024;
+  stats[0].bytesReceived += 400 * 1024;
+  const rejoined = netLinesOf();
+  yes('one reconnect starts fresh while everybody else stays online',
+      /its first minute/.test(rejoined[0] || '') &&
+      /sent 0\.0 KiB\/s/.test(rejoined[1] || ''));
+  yes('the runtime identity only selects the sample and never appears in the log',
+      rejoined.length === PEOPLE && !rejoined.some(function (line) { return line.includes("9001"); }));
+
+  const get = mpBase.get;
+  mpBase.get = function (id, key) {
+    if (id === 0 && key === 'onlinePlayers') return [];
+    return get.apply(this, arguments);
+  };
+  const empty = netLinesOf();
+  mpBase.get = get;
+  const afterEmpty = netLinesOf();
+  yes('an idle tick clears cached connection samples without logging a connection',
+      empty.length === 0 && afterEmpty.length === PEOPLE &&
+      afterEmpty.every(function (line) { return line.includes('its first minute'); }));
+
+  delete mpBase.getActorRuntimeIdentity;
+  const unknown = netLinesOf();
+  yes('without a runtime identity the server still reports ping but cannot compare counters',
+      unknown.length === PEOPLE && unknown.every(function (line) {
+        return line.includes('rate not measured') && line.includes('ping');
+      }));
+
   // A person the transport no longer knows is left out, never a broken line.
   delete stats[1];
   const third = netLinesOf();

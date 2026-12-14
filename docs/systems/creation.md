@@ -16,13 +16,15 @@ When the face is done they are dressed in a plain tunic and boots. A
 riekling is dressed in the riekling cut of the same tunic and in
 footwraps instead, because the tunic and boots are cut for the other peoples and
 do not fit a riekling (Patrick, 12 October 2026). The
-panel behind K opens on its own. It keeps the keyboard until creation is
-complete: K, Escape and waiting do not dismiss it or release movement in
-the hall. Close Skyrim remains available and asks for confirmation. On it:
+panel behind K opens on its own and normally keeps the keyboard until
+creation is complete. Close Skyrim remains available and asks for
+confirmation. On it:
 
-- **Starting Location.** The town they wake in. This one is required before they leave
-  the hall. Confirming it sends them to that town's start spot, not its inn
-  (#2622).
+- **Starting Location.** The town they wake in. Select a town from the list or
+  use **Choose at a door** to walk to one of the nine hold doors. Activating a
+  door marks its town and returns to Review. Press K or Escape while walking
+  to return with your current choices. Confirm in Review sends you to the
+  town's start spot (#2622).
 - **Class.** Hunter, Fisher, Gatherer, Miner or Farmer. Can be left for
   later and picked in the world from the same panel. Until it is picked,
   every seam, carcass, plant, fishing spot and crop turns them away.
@@ -36,8 +38,8 @@ tab on the left through Review, including Skill tree and Profession guides.
 Profession has no Back button. Next stays grey until a profession and its
 half (or both Mage schools), a class, or Choose later is selected on the
 corresponding choice page. Starting Location requires a town. Reference
-pages require no selection. Choose later only defers that choice; the panel
-keeps the keyboard and movement stays blocked until Review is confirmed.
+pages require no selection. Choose later defers that choice. Confirming Review
+ends creation and opens the selected starting location.
 
 New characters receive two pieces of Bread and two bottles of clean water
 in the creation hall. The starting purse is 40 gold. The class or profession
@@ -81,6 +83,15 @@ Whiterun, Solitude, Windhelm and Riften, Understone Keep in Markarth, and
 a quiet spot of each of the other four. The inn spot is kept for staff, as
 `/tp <town> inn`. A death wakes them at the nearest temple or Hall of the
 Dead instead. See [Death](death.md).
+
+The appearance menu groups skin, facial tints, and hair color under
+**Colors**, and native warpaint under **Paints**. Face and Hair hold shape
+and style choices. The same slider appears in only one category. RaceMenu
+body overlays are separate from the native warpaint masks. RaceMenu
+shows a category when the current race and sex have a usable control
+for it. A single paint or color control can offer several choices. RaceMenu
+shows a category when the current race and sex have a usable control
+for it. A single paint or color control can offer several choices.
 
 Nothing about a character is chosen in the launcher. Skyrim's own
 levelling is off, so the face menu does not start a perk tree.

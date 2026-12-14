@@ -257,7 +257,7 @@ try {
       /'\/contract withdraw ' \+ Number\(c\.n\)/.test(K));
   yes('K4 the staff list is drawn only when the server sent it', /Array\.isArray\(contractsView\(\)\.all\)/.test(K));
   yes('K5 a K typed into the terms is the box\'s, not the panel\'s',
-      /e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA'\) && e\.key !== 'Escape'\) return;/.test(K));
+      /e\.target\.tagName === 'INPUT' \|\| e\.target\.tagName === 'TEXTAREA' \|\|\s*e\.target\.tagName === 'SELECT'\) && e\.key !== 'Escape'\) return;/.test(K));
   yes('K6 the look prompt offers Write a contract on K, or Read their contract with ct',
       /keyRow\(CONTRACT_NAME, row\.ct \? 'Read their contract' : 'Write a contract', !!row\.ct\)/.test(F) &&
       /let CONTRACT_KEY = SKILLS_KEY;/.test(F) && /CONTRACT_KEY = SKILLS_KEY;/.test(F));

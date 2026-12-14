@@ -1455,8 +1455,14 @@ function ServerProcesses([string]$dir) {
         if (($p.Name -eq 'node.exe' -or $p.Name -eq 'cmd.exe') -and
             $p.CommandLine.IndexOf($mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $ids += [int]$p.ProcessId }
     }
+    # A node that started after the one its parent id names: Windows keeps a
+    # parent id after that parent exits and gives the id to new processes
+    # (#8384).
+    $started = @{}
+    foreach ($p in $all) { $started[[int]$p.ProcessId] = $p.CreationDate }
     foreach ($p in $all) {
-        if ($p.Name -eq 'node.exe' -and $ids -contains [int]$p.ParentProcessId) { $ids += [int]$p.ProcessId }
+        $up = [int]$p.ParentProcessId
+        if ($p.Name -eq 'node.exe' -and $ids -contains $up -and $p.CreationDate -ge $started[$up]) { $ids += [int]$p.ProcessId }
     }
     @($all | Where-Object { $ids -contains [int]$_.ProcessId })
 }
@@ -2039,7 +2045,7 @@ if (-not $PutBack) {
         $eap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try { $said = @(& $node.Source --check $gm 2>&1) } finally { $ErrorActionPreference = $eap }
-        if ($LASTEXITCODE -ne 0) { $bad += ('gamemode.js does not parse: ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | ')) }
+        if ($LASTEXITCODE -ne 0) { $bad += ('gamemode.js does not parse: ' + $node.Source + ' --check ended ' + $LASTEXITCODE + ' (0x' + ('{0:X8}' -f $LASTEXITCODE) + '): ' + ((@($said | ForEach-Object { "$_".Trim() } | Where-Object { $_ }) | Select-Object -First 6) -join ' | ')) }
     }
     # And its tables (#5191), the gamemode-tables folder the gamemode reads as
     # it loads: a load without them stops, so a payload with none stops here.

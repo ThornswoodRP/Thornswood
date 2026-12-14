@@ -124,6 +124,7 @@ const hs = esp.readUInt32LE(4);
 const masters = subs(esp.subarray(24, 24 + hs)).filter((s) => s.t === 'MAST').map((s) => s.b.toString('latin1').replace(/\0+$/, ''));
 const own = masters.length;
 const records = {};      // own form id -> { tag, subs }
+const arrowOverrides = {};
 const placed = [];       // { base (full id), pos, world (full id) }
 (function walk(p, end, world) {
   while (p + 24 <= end) {
@@ -140,6 +141,9 @@ const placed = [];       // { base (full id), pos, world (full id) }
     let body = esp.subarray(p + 24, p + 24 + size);
     if (flags & 0x40000) { body = zlib.inflateSync(body.subarray(4)); }
     const ss = subs(body);
+    if (tag === 'COBJ' && masters[fid >>> 24] === 'Dragonborn.esm' && [0x3cf53, 0x3cf54].includes(fid & 0xffffff)) {
+      arrowOverrides[fid & 0xffffff] = ss;
+    }
     if (tag === 'REFR') {
       const name = ss.find((s) => s.t === 'NAME');
       const data = ss.find((s) => s.t === 'DATA');
@@ -220,6 +224,19 @@ const recipes = JSON.parse(fs.readFileSync(RECIPES, 'utf8').replace(/^\uFEFF/, '
 const atBench = Object.keys(recipes.recipes || {}).concat(Object.keys(recipes.unowned || {}), Object.keys(recipes.refused || {}))
   .map((k) => (recipes.recipes[k] || (recipes.unowned || {})[k] || (recipes.refused || {})[k]))
   .filter((r) => r && r.bench === KEYWORD);
+for (const [id, rank, materials] of [
+  [0x3cf53, 'advanced', ['5ace5:Skyrim.esm', '5ada0:Skyrim.esm', '6f993:Skyrim.esm']],
+  [0x3cf54, 'master', ['2b06b:Dragonborn.esm', '6f993:Skyrim.esm']]
+]) {
+  const recipe = recipes.recipes[id.toString(16) + ':Dragonborn.esm'];
+  const conditions = (arrowOverrides[id] || []).filter(s => s.t === 'CTDA');
+  yes('R0 the ' + rank + ' arrows have only the perk condition stripped by the last plugin',
+    conditions.length === 1 && conditions[0].b.readUInt16LE(8) === 448);
+  yes('R0 the ' + rank + ' arrows keep their original Woodwright rank, materials and batch size',
+    recipe && recipe.bench === KEYWORD && recipe.half === 'Woodwright' && recipe.rank === rank &&
+    recipe.makes === 24 && recipe.book !== 'cut' && recipe.inputItems.every(row => row.count === 1) &&
+    JSON.stringify(recipe.inputItems.map(row => row.item).sort()) === JSON.stringify(materials));
+}
 // And the furniture (#2679): one recipe for each row of game/data/furniture.json
 // whose type is on, written by Add-ContentRecords.py at the same bench.
 const furnitureDoc = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'furniture.json'), 'utf8').replace(/^\uFEFF/, ''));
@@ -230,10 +247,10 @@ const furnitureOuts = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.type
 // (#3162), a woodwright's, written by Add-ContentRecords.py at the same bench.
 // #3120 moves every Woodworker row its mod put at a smithing forge (the forge
 // or the Skyforge), and #5885 (#5037) the cut ones with the rest, so neither
-// keeps one: 9 people can make and the rest cut (#6194: revision 8's build
-// moved 54, 44 cut off the forge and the Skyforge's Nord Hero Bow, where the
-// table committed before that rule held 9). A temper at the sharpening wheel
-// is never seen by the server and is not moved (Build-RecipeTable.ps1).
+// keeps one. The three weapon conversions the Last plugin hides are refused
+// before assignment to a trade (#4509), leaving six active recipes moved
+// from a forge. A temper at the sharpening wheel is never seen by the
+// server and is not moved (Build-RecipeTable.ps1).
 const FORGES = ['CraftingSmithingForge', 'CraftingSmithingSkyforge'];
 const benchMoved = atBench.filter((r) => r.movedFrom).length;
 const madeMoved = atBench.filter((r) => r.movedFrom && r.book !== 'cut').length;
@@ -242,8 +259,7 @@ const leftAtForge = Object.keys(recipes.recipes || {}).concat(Object.keys(recipe
   .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Woodworker');
 const ladles = atBench.filter((r) => r.editorId === 'ThornswoodRecipeToolLadle');
 // #5731 adds exactly three native MISC instruments and #7167 the war horn;
-// they are new recipes, not another recipe moved from a master. Keep the
-// moved-recipe count intact. The horn's horker tusk is an advanced hunter's,
+// all four are authored at the woodworking bench. The horn's horker tusk is an advanced hunter's,
 // so by what its inputs cost the horn is advanced work.
 const INSTRUMENTS = [
   { recipe: '1b008:Thornswood-Content.esp', editorId: 'ThornswoodRecipeInstrumentFlute', out: 'daba7:Skyrim.esm',
@@ -266,9 +282,9 @@ for (const expected of INSTRUMENTS) {
     JSON.stringify(row.inputItems.map(x => [x.item, x.count]).sort()) === JSON.stringify(expected.inputs.slice().sort()));
 }
 const movedAt = atBench.length - furnitureOuts.length - benchMoved - ladles.length - instruments.length;
-yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (9 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments (' +
+yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (6 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments (' +
     atBench.length + ', ' + benchMoved + ' moved off the forges, ' + madeMoved + ' not cut, ' + leftAtForge.length + ' Woodworker rows left at them, ' + furnitureOuts.length + ' of them furniture, ' + ladles.length + ' ladle)',
-    movedAt === 26 && madeMoved === 9 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
+    movedAt === 26 && madeMoved === 6 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
     atBench.filter((r) => r.movedFrom).every((r) => FORGES.indexOf(r.movedFromName) >= 0 && r.owner === 'Woodworker') &&
     furnitureOuts.every((o) => atBench.some((r) => r.out === o)) &&
     atBench.every((r) => r.benchName === 'ThornswoodCraftingWoodworking'));

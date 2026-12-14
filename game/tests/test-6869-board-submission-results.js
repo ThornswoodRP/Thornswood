@@ -14,7 +14,9 @@ let mp;
 const id=n=>n.toString(16).padStart(32,'0');
 const wire=p=>'/board-submit-v1 '+JSON.stringify(p);
 const owner=()=>[1000,mp.getDescFromId(a),mp.getActorRuntimeIdentity(a)];
-const letter=(n,hold='windhelm',to='Lydia "Red" Stone',body='SEALED-6869-'+n)=>['letter',id(n),hold,owner(),to,body];
+// A letter is for a friend, picked by profile (#4834): Lydia "Red" Stone is Brenna's, as profile 1002.
+const LYDIA='1002';
+const letter=(n,hold='windhelm',to=LYDIA,body='SEALED-6869-'+n)=>['letter',id(n),hold,owner(),to,body];
 const haul=(n,hold='windhelm',pay='15',dest='whiterun',cargo='Full crates  with "labels"')=>['haul',id(n),hold,owner(),pay,dest,cargo];
 function send(payload,actor=a){w.say(actor,wire(payload));w.run(2200);}
 const doc=()=>w.readPrivate('property.json');
@@ -26,6 +28,7 @@ try{
  yes('whole gamemode loads',w.boot());
  if(w.loaded()){
   mp=w.mp();attachScenarioReservation(w);w.arrive(a);w.arrive(b);w.run(30000);
+  {const soc=w.box().__thornswoodSocial,s=soc.stateOf(a);s.friends[1002]={name:'Lydia "Red" Stone',since:1};soc.write(a,s);}
   const gold=w.count(a,15);send(letter(1));
   yes('strict JSON private letter reaches the canonical saved notice and fee',rows().at(-1)?.to==='Lydia "Red" Stone'&&rows().at(-1)?.text==='SEALED-6869-1'&&w.count(a,15)===gold-35);
   yes('committed notice stores only strict private correlation plus native owner',rows().at(-1)?.boardSubmission?.id===id(1)&&rows().at(-1)?.boardSubmission?.actorDesc===mp.getDescFromId(a)&&rows().at(-1)?.boardSubmission?.version===1);
@@ -46,14 +49,14 @@ try{
   yes('saved intent or live inventory debit does not publish posted result',doc().debits.some(x=>x.data?.made?.boardSubmission?.id===id(3))&&rows().length===beforeDelay&&!result(id(3)));
   w.holdSaves(false);w.run(4000);
   yes('ordinary save acknowledgement lands and then projects exactly its result',rows().length===beforeDelay+1&&!!result(id(3)));
-  for(const [n,to,body]of [[12,'Lydia','bad\ud800text'],[13,'Lydia','bad\udc00text'],[14,'bad\ud800name','Body'],[15,'bad\udc00name','Body']]){
+  for(const [n,to,body]of [[12,LYDIA,'bad\ud800text'],[13,LYDIA,'bad\udc00text'],[14,'bad\ud800name','Body'],[15,'bad\udc00name','Body']]){
    const unicodeDoc=JSON.stringify(doc()),unicodeGold=w.count(a,15);send(letter(n,'windhelm',to,body));
    yes('forced JSON unpaired UTF16 refuses before ledger debit or receipt '+n,JSON.stringify(doc())===unicodeDoc&&w.count(a,15)===unicodeGold&&!result(id(n)));
   }
-  const unicodeGold=w.count(a,15);send(letter(18,'windhelm','Lydia "Red" Stone','Good \ud83d\ude00\nSecond line'));
+  const unicodeGold=w.count(a,15);send(letter(18,'windhelm',LYDIA,'Good \ud83d\ude00\nSecond line'));
   yes('well-formed emoji newline quotes and spaces retain canonical posting',rows().at(-1)?.text==='Good \ud83d\ude00\nSecond line'&&rows().at(-1)?.to==='Lydia "Red" Stone'&&w.count(a,15)===unicodeGold-35&&!!result(id(18)));
   const saved=JSON.stringify(doc()),funds=doc().funds.windhelm,priorGold=w.count(a,15);
-  const bad=[[],letter(4).slice(0,4),[...letter(4),'extra'],['job',id(4),'windhelm','A','B'],letter(4).map((x,i)=>i===1?'bad':x),letter(4).map((x,i)=>i===2?'unknown':x),letter(4).map((x,i)=>i===4?3:x),letter(4,'windhelm','A'.repeat(61)),letter(4,'windhelm','Lydia','B'.repeat(301)),letter(4,'windhelm','Bad\nName'),haul(4,'windhelm','1.5'),haul(4,'windhelm','15 whiterun forged'),haul(4,'windhelm','9007199254740992'),haul(4,'windhelm','15','windhelm'),haul(4,'windhelm','15','whiterun','   ')];
+  const bad=[[],letter(4).slice(0,4),[...letter(4),'extra'],['job',id(4),'windhelm','A','B'],letter(4).map((x,i)=>i===1?'bad':x),letter(4).map((x,i)=>i===2?'unknown':x),letter(4).map((x,i)=>i===4?3:x),letter(4,'windhelm','A'.repeat(61)),letter(4,'windhelm',LYDIA,'B'.repeat(301)),letter(4,'windhelm','Bad\nName'),letter(4,'windhelm','Lydia'),letter(4,'windhelm','1001'),haul(4,'windhelm','1.5'),haul(4,'windhelm','15 whiterun forged'),haul(4,'windhelm','9007199254740992'),haul(4,'windhelm','15','windhelm'),haul(4,'windhelm','15','whiterun','   ')];
   for(const p of bad){send(p);yes('invalid private payload never changes notice ledger or pack '+JSON.stringify(p).slice(0,70),JSON.stringify(doc())===saved&&w.count(a,15)===priorGold);}
   for(const text of [' '+wire(letter(4)),wire(letter(4))+' extra','/board-submit-v1 nope',wire(letter(4))+' '.repeat(8200)]){w.say(a,text);w.run(2200);yes('invalid private outer boundary is refused whole',JSON.stringify(doc())===saved&&w.count(a,15)===priorGold);}
   const run=w.run;w.run=()=>{};try{w.say(a,wire(letter(5)));}finally{w.run=run;}

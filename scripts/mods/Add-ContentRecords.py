@@ -434,6 +434,9 @@ import struct
 import sys
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from character_colors import HAIR_COLORS, SCALE_COLORS  # noqa: E402
+
 COMPRESSED = 0x00040000
 
 # The other server's full name, lower case. Written as its code points so that
@@ -458,7 +461,7 @@ OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 # (Thornswood's own, or Bethesda's records this plugin changes), and the words
 # that name them. A record takes the first row it matches. A record that
 # matches none stops the tool; a row that matches nothing is left out.
-DESCRIPTION_LEAD = "Thornswood's crafting and gathering content: "
+DESCRIPTION_LEAD = "Thornswood's content: "
 DESCRIPTION_BETHESDA = " Changes to Skyrim's: "
 # The file format gives the header's description 512 bytes at most, its closing
 # zero included (UESP, Skyrim Mod:Mod File Format/TES4, SNAM), which is what the
@@ -471,7 +474,10 @@ CONTENTS = (
     (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
     (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'well and water buckets'),
-    (r'ACTI ThornswoodActivatorStudyDesk$', 'own', 'study desks'),
+    # The study desks, the writing desk and the tomes written at it (#4672) are
+    # one row, because the description has 512 bytes.
+    (r'ACTI ThornswoodActivatorStudyDesk$|(KYWD|FURN) ThornswoodCraftingWritingDesk|COBJ ThornswoodRecipeTome\w+$',
+     'own', 'desks and tomes'),
     # The placements, and the cells and worlds they stand in, are the stations
     # above and the quest sites below put in the world (the tool refuses any
     # other placement), so those rows' words already say them.
@@ -497,13 +503,14 @@ CONTENTS = (
     # The teas, the burnt, fine and spoiled food (#3163) and the festival
     # feasts and brews (#3152) share one row, which keeps the description
     # under its 512.
-    (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned)\w+$'
-     r'|ALCH Thornswood(FoodBurntMeal|FoodFine\w+|FoodSpoiled|FoodRiverWater)$'
-     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Feast|Brew|Spoiled|RiverWater)Effect$'
+    (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned|Staple)\w+$'
+     r'|ALCH Thornswood(FoodBurntMeal|Food(Fine\w+|Cooked[0-9a-f]+)|FoodSpoiled|FoodRiverWater)$'
+     r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Cooked|Feast|Brew|Spoiled|RiverWater)Effect$'
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
     (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'the screen looks'),
+    (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
     (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
     (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
@@ -775,6 +782,14 @@ WOODWORKER_MASTER_RECIPES = (
     (0x0403CF53, 'DLC2RecipeArrowNordic', 'Dragonborn.esm'),
     (0x0403CF54, 'DLC2RecipeArrowStalhrim', 'Dragonborn.esm'),
 )
+
+# These two Dragonborn recipes are already open to Woodwrights by rank (#7958).
+# Skyrim's crafting menu must not wait for DLC2ArrowSmithing or the Stalhrim
+# smithing quest, which never advance here. Thornswood-Last removes HasPerk.
+WOODWORKER_VANILLA_QUEST_CONDITIONS = {
+    0x0403CF53: {(0, 1.0, 74, 0x0403CF52, 0)},  # DLC2ArrowSmithing == 1
+    0x0403CF54: {(0, 1.0, 74, 0x0403CF52, 0), (0, 1.0, 59, 0x0401CAF1, 200)},
+}
 
 LEATHER_STRIPS = 0x000800E4
 TUNDRA_COTTON = 0x0003F7F8
@@ -1131,6 +1146,8 @@ BURNT_EFFECT = 0x5019001
 BURNT_EFFECT_WORDS = 'Burnt. Stamina recovers 10% slower for 10 minutes.'
 FINE_EFFECT = 0x5019002
 FINE_EFFECT_WORDS = 'A fine dish. The help a meal of it gives lasts 30 minutes, not 20.'
+COOKED_EFFECT = 0x501909F
+COOKED_EFFECT_WORDS = 'Prepared by a Cook. Restores some health and stamina.'
 # #4610. The added ingredient determines which server-side effect is applied.
 # These display effects have no script and never grant the benefit themselves.
 # season.recipes holds the kept COBJ for each original dish. A plain seasoned
@@ -1224,6 +1241,124 @@ STUDY_DESK = 0x5018032
 INN_COOKPOT = 0x001010B3
 STUDY_DESK_MODEL = 'Furniture\\Noble\\NobleDesk01.nif'
 STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
+# THE WRITING DESK AND THE SPELL TOMES (#4672). Patrick, 26 October 2026, A on
+# #4672: a Mage writes tomes of their own school at a writing desk from paper,
+# ink and a soul gem, up to their rank in that school. No recipe in the load
+# order made any of the 76 college tomes the dungeon loot hands out
+# (game\gamemode\dungeon-loot.ts TOMES), and Skyrim's writing table
+# (WriteTableStanding, FURN 0xEA33B) is furniture that makes nothing: its
+# workbench type is none. So the desk is that table's mesh, bounds, keywords
+# and flags, made a bench that makes things from a recipe list under
+# Thornswood's own keyword, the way the woodworking bench is Hearthfire's
+# carpenter bench. Read off Skyrim.esm on 7 December 2026: bounds
+# (-26, -28, -11, 26, 90, 66), keywords FurnitureSpecial, isWritingTable and
+# RaceToScale, flags 0x0002, markers 0x40000001. The isWritingTable keyword
+# is kept for the writing animation; no recipe in the load order names it,
+# so the bench table finds the desk by Thornswood's keyword alone.
+#
+# Each tome is one Roll of Paper, one Inkwell and one soul gem, the gem a size
+# up with the spell's rank: Petty for novice, Lesser for advanced, Greater for
+# expert and Grand for master. The rank and the school, which are the row's
+# rank and half in records\recipe-owners.json, are the spell's in the
+# College's book (SPELLS in game\gamemode\progression.ts), and for the four
+# spells the book does not list (Turn Lesser Undead and the three runes) the
+# school and rank the spell's own record gives, read the way
+# game\gamemode\spell-tomes.ts reads them: its half cost perk.
+# game\tests\test-4672-mage-tomes.js holds the three tables together.
+# Form ids 0x5024000 on, a range no version of this plugin used.
+WRITING_DESK_KEYWORD = 0x5024000
+WRITING_DESK = 0x5024001
+WRITING_DESK_MODEL = 'Furniture\\WriteTableStanding.nif'
+WRITING_DESK_BOUNDS = (-26, -28, -11, 26, 90, 66)
+WRITING_DESK_FLAGS = 0x0002
+IS_WRITING_TABLE = 0x000EA33C   # isWritingTable, Skyrim's writing table's
+PAPER = 0x00033761              # Skyrim's Roll of Paper (PaperRoll)
+INKWELL = 0x0004C3C6            # Skyrim's Inkwell (Inkwell01)
+TOME_SOUL_GEM = {
+    'novice': 0x0002E4E2,       # Petty Soul Gem
+    'advanced': 0x0002E4E4,     # Lesser Soul Gem
+    'expert': 0x0002E4F4,       # Greater Soul Gem
+    'master': 0x0002E4FC,       # Grand Soul Gem
+}
+# (recipe form id, editor id, the tome (Skyrim.esm), the spell's rank)
+TOME_RECIPES = (
+    (0x5024002, 'ThornswoodRecipeTomeFlames', 0x0009CD51, 'novice'),
+    (0x5024003, 'ThornswoodRecipeTomeFrostbite', 0x0009CD52, 'novice'),
+    (0x5024004, 'ThornswoodRecipeTomeSparks', 0x0009CD53, 'novice'),
+    (0x5024005, 'ThornswoodRecipeTomeHealing', 0x0009E2AF, 'novice'),
+    (0x5024006, 'ThornswoodRecipeTomeLesserWard', 0x0009E2AE, 'novice'),
+    (0x5024007, 'ThornswoodRecipeTomeOakflesh', 0x0009E2A8, 'novice'),
+    (0x5024008, 'ThornswoodRecipeTomeConjureFamiliar', 0x0009E2AB, 'novice'),
+    (0x5024009, 'ThornswoodRecipeTomeCourage', 0x0009E2AD, 'novice'),
+    (0x502400A, 'ThornswoodRecipeTomeFury', 0x0009E2AC, 'novice'),
+    (0x502400B, 'ThornswoodRecipeTomeCandlelight', 0x0009E2A7, 'novice'),
+    (0x502400C, 'ThornswoodRecipeTomeClairvoyance', 0x000FF7D1, 'novice'),
+    (0x502400D, 'ThornswoodRecipeTomeFirebolt', 0x000A26FD, 'advanced'),
+    (0x502400E, 'ThornswoodRecipeTomeIceSpike', 0x000A26FE, 'advanced'),
+    (0x502400F, 'ThornswoodRecipeTomeLightningBolt', 0x000A26FF, 'advanced'),
+    (0x5024010, 'ThornswoodRecipeTomeHealingHands', 0x000A271E, 'advanced'),
+    (0x5024011, 'ThornswoodRecipeTomeFastHealing', 0x000A271D, 'advanced'),
+    (0x5024012, 'ThornswoodRecipeTomeMuffle', 0x000A270F, 'advanced'),
+    (0x5024013, 'ThornswoodRecipeTomeStoneflesh', 0x000A26E3, 'advanced'),
+    (0x5024014, 'ThornswoodRecipeTomeMagelight', 0x000A26E2, 'advanced'),
+    (0x5024015, 'ThornswoodRecipeTomeBoundSword', 0x0009E2A9, 'novice'),
+    (0x5024016, 'ThornswoodRecipeTomeConjureFlameAtronach', 0x000A26EC, 'advanced'),
+    (0x5024017, 'ThornswoodRecipeTomeReanimateCorpse', 0x000A26EB, 'advanced'),
+    (0x5024018, 'ThornswoodRecipeTomeCalm', 0x000A2711, 'advanced'),
+    (0x5024019, 'ThornswoodRecipeTomeFear', 0x000A2712, 'advanced'),
+    (0x502401A, 'ThornswoodRecipeTomeSoulTrap', 0x0009CD54, 'advanced'),
+    (0x502401B, 'ThornswoodRecipeTomeTurnLesserUndead', 0x000A271F, 'advanced'),
+    (0x502401C, 'ThornswoodRecipeTomeFireball', 0x000A2706, 'advanced'),
+    (0x502401D, 'ThornswoodRecipeTomeIceStorm', 0x000A2707, 'advanced'),
+    (0x502401E, 'ThornswoodRecipeTomeChainLightning', 0x000A2708, 'advanced'),
+    (0x502401F, 'ThornswoodRecipeTomeFireRune', 0x000A2700, 'advanced'),
+    (0x5024020, 'ThornswoodRecipeTomeFrostRune', 0x000A2701, 'advanced'),
+    (0x5024021, 'ThornswoodRecipeTomeLightningRune', 0x000A2702, 'advanced'),
+    (0x5024022, 'ThornswoodRecipeTomeHealOther', 0x000A2727, 'advanced'),
+    (0x5024023, 'ThornswoodRecipeTomeSteadfastWard', 0x000A2720, 'advanced'),
+    (0x5024024, 'ThornswoodRecipeTomeTurnUndead', 0x000A2721, 'advanced'),
+    (0x5024025, 'ThornswoodRecipeTomeIronflesh', 0x000A26E4, 'advanced'),
+    (0x5024026, 'ThornswoodRecipeTomeWaterbreathing', 0x000A26E6, 'advanced'),
+    (0x5024027, 'ThornswoodRecipeTomeTelekinesis', 0x000A26E5, 'advanced'),
+    (0x5024028, 'ThornswoodRecipeTomeDetectLife', 0x000A26E7, 'advanced'),
+    (0x5024029, 'ThornswoodRecipeTomeRally', 0x000A2713, 'advanced'),
+    (0x502402A, 'ThornswoodRecipeTomeFrenzy', 0x000A2714, 'advanced'),
+    (0x502402B, 'ThornswoodRecipeTomePacify', 0x000A2717, 'expert'),
+    (0x502402C, 'ThornswoodRecipeTomeConjureFrostAtronach', 0x000A26EF, 'advanced'),
+    (0x502402D, 'ThornswoodRecipeTomeBoundBattleaxe', 0x000A26ED, 'advanced'),
+    (0x502402E, 'ThornswoodRecipeTomeFlameCloak', 0x000A2703, 'advanced'),
+    (0x502402F, 'ThornswoodRecipeTomeFrostCloak', 0x000A2704, 'advanced'),
+    (0x5024030, 'ThornswoodRecipeTomeLightningCloak', 0x000A2705, 'advanced'),
+    (0x5024031, 'ThornswoodRecipeTomeWallOfFlames', 0x000A2709, 'expert'),
+    (0x5024032, 'ThornswoodRecipeTomeWallOfFrost', 0x000A270A, 'expert'),
+    (0x5024033, 'ThornswoodRecipeTomeWallOfStorms', 0x000A270B, 'expert'),
+    (0x5024034, 'ThornswoodRecipeTomeEbonyflesh', 0x000A26E9, 'expert'),
+    (0x5024035, 'ThornswoodRecipeTomeParalyze', 0x000A26E8, 'expert'),
+    (0x5024036, 'ThornswoodRecipeTomeInvisibility', 0x000A2715, 'advanced'),
+    (0x5024037, 'ThornswoodRecipeTomeRout', 0x000A2718, 'expert'),
+    (0x5024038, 'ThornswoodRecipeTomeGrandHealing', 0x000DD643, 'expert'),
+    (0x5024039, 'ThornswoodRecipeTomeTurnGreaterUndead', 0x000A2729, 'expert'),
+    (0x502403A, 'ThornswoodRecipeTomeExpelDaedra', 0x000A26F8, 'expert'),
+    (0x502403B, 'ThornswoodRecipeTomeDreadZombie', 0x000A26F7, 'expert'),
+    (0x502403C, 'ThornswoodRecipeTomeBoundBow', 0x000A26F1, 'advanced'),
+    (0x502403D, 'ThornswoodRecipeTomeConjureStormAtronach', 0x000A26F0, 'expert'),
+    (0x502403E, 'ThornswoodRecipeTomeDetectUndead', 0x000A26EA, 'expert'),
+    (0x502403F, 'ThornswoodRecipeTomeFireStorm', 0x000A270C, 'master'),
+    (0x5024040, 'ThornswoodRecipeTomeBlizzard', 0x000A270D, 'master'),
+    (0x5024041, 'ThornswoodRecipeTomeLightningStorm', 0x000A270E, 'master'),
+    (0x5024042, 'ThornswoodRecipeTomeDragonhide', 0x000D2B4E, 'master'),
+    (0x5024043, 'ThornswoodRecipeTomeMassParalysis', 0x000DD646, 'master'),
+    (0x5024044, 'ThornswoodRecipeTomeMayhem', 0x000A2719, 'master'),
+    (0x5024045, 'ThornswoodRecipeTomeHysteria', 0x000A271C, 'master'),
+    (0x5024046, 'ThornswoodRecipeTomeCallToArms', 0x000A271B, 'expert'),
+    (0x5024047, 'ThornswoodRecipeTomeBaneOfTheUndead', 0x000DD647, 'master'),
+    (0x5024048, 'ThornswoodRecipeTomeGuardianCircle', 0x000FDE7B, 'master'),
+    (0x5024049, 'ThornswoodRecipeTomeDeadThrall', 0x000A26F9, 'master'),
+    (0x502404A, 'ThornswoodRecipeTomeFlameThrall', 0x000A26FA, 'master'),
+    (0x502404B, 'ThornswoodRecipeTomeFrostThrall', 0x000A26FB, 'master'),
+    (0x502404C, 'ThornswoodRecipeTomeStormThrall', 0x000A26FC, 'master'),
+    (0x502404D, 'ThornswoodRecipeTomeHarmony', 0x000A271A, 'master'),
+)
 
 # THE DRUNK SCREEN. docs/systems/drink.md: from the third ale "the client draws
 # a sway and a soft edge". Skyrim has no drunk image space modifier (measured
@@ -1341,6 +1476,55 @@ BREWS = (
      ((WHEAT, 1), (JAZBAY_GRAPES, 1), (SNOWBERRIES, 1))),
     (0x501A043, 0x501A053, 'ThornswoodFoodBrewSaturalia', 'Saturalia Mulled Mead',
      ((HONEYCOMB, 1), (SNOWBERRIES, 1), (JUNIPER_BERRIES, 1))),
+)
+
+# THE STAPLES (#4648). The dungeon and body loot hands out plain bread, goat
+# and Eidar cheese wedges and ale, and the fondue rows (Gourmet.esp's and the
+# seasoned ones of this plugin) ask for White Wine, the cheese wheels and the
+# Mammoth Cheese Bowl, and the Honey Nut Treat asks for Honey, but no recipe
+# in the load order made any of them (docs/systems/who-makes-it.md). Each is
+# Skyrim's own record, as the lockpick and the instruments are, so a made
+# one is the same thing the loot hands out and the fondue asks for. None
+# carries Gourmet.esp's dessert keyword, so all are a Hearthcook's by the
+# cook's bench rule, ranked by what their inputs cost: cheese from a farmer's
+# milk and a miner's salt; a wedge cut from its wheel, four to a wheel, as the
+# fondue rows count them; plain bread at the oven from flour and salt (the
+# loaf adds milk); honey pressed from a farmer's comb; ale brewed from a
+# farmer's wheat; white wine from a gatherer's grapes. Form ids after the
+# festival brews', in the range they opened.
+MAMMOTH_CHEESE_BOWL = 0x000669A3                # MAG_FoodMammothCheeseBowl
+GOAT_CHEESE_WHEEL = 0x00064B33                  # MAG_FoodCheeseWheelGoat02
+SLICED_GOAT_CHEESE_WHEEL = 0x00064B35           # MAG_FoodCheeseWheelGoat01
+GOAT_CHEESE_WEDGE = 0x00064B31                  # MAG_FoodCheeseWedgeGoat
+EIDAR_CHEESE_WHEEL = 0x00064B34                 # MAG_FoodCheeseWheelEidar02
+SLICED_EIDAR_CHEESE_WHEEL = 0x00064B36          # MAG_FoodCheeseWheelEidar01
+EIDAR_CHEESE_WEDGE = 0x00064B32                 # MAG_FoodCheeseWedgeEidar
+BREAD = 0x00065C98                              # MAG_FoodBread, the plain bread the loot hands out
+HONEY = 0x0010394D                              # MAG_FoodHoney
+ALE = 0x00034C5E                                # MAG_DrinkAle
+WHITE_WINE = 0x0003133C                         # MAG_DrinkWineWhite
+CHEESE_MILK, CHEESE_SALT = 2, 1
+WEDGES_PER_WHEEL = 4
+STAPLES = (
+    # recipe     editor id                                  inputs                                    makes  bench
+    (0x501A060, 'ThornswoodRecipeStapleGoatCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     GOAT_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A061, 'ThornswoodRecipeStapleSlicedGoatCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     SLICED_GOAT_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A062, 'ThornswoodRecipeStapleGoatCheeseWedge', ((GOAT_CHEESE_WHEEL, 1),),
+     GOAT_CHEESE_WEDGE, WEDGES_PER_WHEEL, COOKPOT_KEYWORD),
+    (0x501A063, 'ThornswoodRecipeStapleEidarCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     EIDAR_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A064, 'ThornswoodRecipeStapleSlicedEidarCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     SLICED_EIDAR_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A065, 'ThornswoodRecipeStapleEidarCheeseWedge', ((EIDAR_CHEESE_WHEEL, 1),),
+     EIDAR_CHEESE_WEDGE, WEDGES_PER_WHEEL, COOKPOT_KEYWORD),
+    (0x501A066, 'ThornswoodRecipeStapleMammothCheeseBowl', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     MAMMOTH_CHEESE_BOWL, 1, COOKPOT_KEYWORD),
+    (0x501A067, 'ThornswoodRecipeStapleBread', ((FLOUR, 1), (SALT_PILE, 1)), BREAD, 2, OVEN_KEYWORD),
+    (0x501A068, 'ThornswoodRecipeStapleHoney', ((HONEYCOMB, 2),), HONEY, 1, COOKPOT_KEYWORD),
+    (0x501A069, 'ThornswoodRecipeStapleAle', ((WHEAT, 2),), ALE, 1, COOKPOT_KEYWORD),
+    (0x501A06A, 'ThornswoodRecipeStapleWhiteWine', ((JAZBAY_GRAPES, 2),), WHITE_WINE, 1, COOKPOT_KEYWORD),
 )
 
 # A bench's furniture marker numbers, as Skyrim's own benches carry them: one
@@ -1504,6 +1688,16 @@ def own_record(tag, fid, pairs):
     return Rec(tag, 0, fid, FORM_TAIL, pack_subrecords(pairs))
 
 
+def character_color_records():
+    own_index = len(PLUGIN_MASTERS) << 24
+    return [own_record(b'CLFM', own_index | fid, [
+        (b'EDID', zstr('Thornswood' + editor_id)),
+        (b'FULL', zstr(name)),
+        (b'CNAM', bytes((*rgb, 0))),
+        (b'FNAM', struct.pack('<I', 1)),
+    ]) for fid, editor_id, name, rgb in HAIR_COLORS + SCALE_COLORS]
+
+
 def bounds(b):
     return struct.pack('<6h', *b)
 
@@ -1556,6 +1750,21 @@ def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF):
         (b'MODL', zstr(model))] + keywords(kws) + [
         (b'FNAM', struct.pack('<H', flags)), (b'KNAM', struct.pack('<I', ACTOR_TYPE_NPC)),
         (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill])), (b'FNPR', BENCH_ENTRY)])
+
+
+def writing_desk_records():
+    """The writing desk and the Mage's tome recipes at it (#4672, THE WRITING
+    DESK AND THE SPELL TOMES above)."""
+    out = [
+        kywd(WRITING_DESK_KEYWORD, 'ThornswoodCraftingWritingDesk'),
+        bench(WRITING_DESK, 'ThornswoodCraftingWritingDeskWorkbench', WRITING_DESK_BOUNDS, 'Writing Desk',
+              WRITING_DESK_MODEL, (FURNITURE_SPECIAL, IS_WRITING_TABLE, RACE_TO_SCALE, WRITING_DESK_KEYWORD),
+              flags=WRITING_DESK_FLAGS),
+    ]
+    for fid, edid, tome, rank in TOME_RECIPES:
+        out.append(cobj(fid, edid, [(PAPER, 1), (INKWELL, 1), (TOME_SOUL_GEM[rank], 1)], tome,
+                        WRITING_DESK_KEYWORD))
+    return out
 
 
 def look_imad(fid, edid, look):
@@ -1638,6 +1847,7 @@ def quality_effects():
         for fid, edid, name, words in (
             (BURNT_EFFECT, 'ThornswoodBurntEffect', 'Burnt', BURNT_EFFECT_WORDS),
             (FINE_EFFECT, 'ThornswoodFineEffect', 'Fine', FINE_EFFECT_WORDS),
+            (COOKED_EFFECT, 'ThornswoodCookedEffect', 'Cooked', COOKED_EFFECT_WORDS),
             *((fid, 'ThornswoodSeasoned' + kind, kind, words) for _, fid, kind, words in SEASONING.values()))]
 
 
@@ -1688,17 +1898,24 @@ def food_groups():
         return json.load(fh)
 
 
+def cooked_dishes():
+    """The ordinary Cook output records, keyed by their base dishes."""
+    with open(os.path.join(os.path.dirname(FOOD_GROUPS_TABLE), 'cooked-dishes.json'), encoding='utf-8') as fh:
+        return {dish: '%x:%s' % (fid, PLUGIN) for dish, fid in json.load(fh).items()}
+
+
 def quality_table():
     """food-groups.json's quality block: the burnt meal and {plain dish: fine record}."""
     return food_groups().get('quality') or {}
 
 
 def quality_fids(plugin_masters, plugin_name):
-    """The form ids of the burnt meal and every fine dish, in this plugin's
+    """The form ids of the burnt meal and every Cook-made dish, in this plugin's
     numbering."""
     quality = quality_table()
     return ([local_fid(quality['burnt'], plugin_masters, plugin_name)] +
-            [local_fid(fine, plugin_masters, plugin_name) for fine in quality.get('fine', {}).values()])
+            [local_fid(ref, plugin_masters, plugin_name)
+             for rows in (quality.get('fine', {}), cooked_dishes()) for ref in rows.values()])
 
 
 def quality_wanted(plugin_masters, plugin_name, names):
@@ -1732,6 +1949,19 @@ def quality_wanted(plugin_masters, plugin_name, names):
                                                ''.join(c if c.isalnum() else ' '
                                                        for c in name.replace("'", '')).split())
         out.append((local_fid(fine, plugin_masters, plugin_name), edid, 'Fine ' + name, plain, FINE_EFFECT))
+    cooked = cooked_dishes()
+    if set(cooked) != set(quality['fine']):
+        raise ValueError('ordinary and fine Cook outputs must cover the same dishes')
+    for plain, ref in cooked.items():
+        row = seasoned.get(plain)
+        if row:
+            look = row['of']
+            name = '%s %s' % (SEASONING[row['extra']][0], names[look])
+        else:
+            look = plain
+            name = names[plain]
+        fid = local_fid(ref, plugin_masters, plugin_name)
+        out.append((fid, 'ThornswoodFoodCooked' + ref.split(':')[0], 'Cook-made ' + name, look, COOKED_EFFECT))
     return out
 
 
@@ -1990,6 +2220,9 @@ def seasonal_records():
     for item, recipe, edid, name, inputs in BREWS:
         out.append(cobj(recipe, edid.replace('ThornswoodFood', 'ThornswoodRecipe'), list(inputs), item,
                         COOKPOT_KEYWORD))
+    # Skyrim's own cheese, bread, honey, ale and wine (#4648, THE STAPLES above).
+    for recipe, edid, inputs, item, makes, bench_kw in STAPLES:
+        out.append(cobj(recipe, edid, list(inputs), item, bench_kw, makes=makes))
     return out
 
 
@@ -2156,6 +2389,8 @@ def thornswood_records(clam, scrap):
     # Placeable furniture (#2679), one MISC and one woodworking recipe a row.
     out += furniture_records()
     out += quest_records()
+    # The writing desk and the spell tomes (#4672).
+    out += writing_desk_records()
     return out
 
 
@@ -2311,7 +2546,7 @@ STATION_SITES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__
                                               'game', 'data', 'station-sites.json'))
 STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 'beehives',
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
-                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots'}
+                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', WRITING_DESK: 'writing desks'}
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))
@@ -2775,9 +3010,9 @@ PLUGIN = 'Thornswood-Content.esp'
 PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
-NEXT_OBJECT_ID = 0x00E80054
+NEXT_OBJECT_ID = 0x00E8005A
 GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'CELL', b'WRLD',
-               b'MGEF', b'ALCH', b'IMAD')
+               b'MGEF', b'ALCH', b'IMAD', b'CLFM')
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
 # nothing; GROUP_STAMP is the last four, which new_group() takes.
@@ -2949,7 +3184,7 @@ def main():
             return 1
         scrap.append(Rec(r.tag, r.flags, r.fid, r.extra, pack_subrecords([(t, b) for t, b in pairs if t != b'BNAM'])))
     own = thornswood_records(clam, scrap)
-    own += seasonal_records()
+    own += seasonal_records() + character_color_records()
     if len({r.fid for r in own}) != len(own):
         raise ValueError('Two authored records share a form ID')
     unmade = sorted(remade - set(r.fid for r in own))
@@ -2983,6 +3218,12 @@ def main():
                   % (master, fid & 0xFFFFFF, r.editor_id(), edid))
             return 1
         set_bnam(r, WOODWORKING_KEYWORD)
+        quest_conditions = WOODWORKER_VANILLA_QUEST_CONDITIONS.get(fid)
+        if quest_conditions:
+            r.data = pack_subrecords([
+                (tag, body) for tag, body in subrecords(r.data)
+                if tag != b'CTDA' or struct.unpack_from('<B3xfH2xII', body) not in quest_conditions
+            ])
         wood.append(r)
 
     # COOKING QUALITY (#2906): the burnt meal and a fine record of every dish,

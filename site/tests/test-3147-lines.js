@@ -93,20 +93,10 @@ bad('is there twice', (s) => all.indexOf(s) !== all.lastIndexOf(s));
 const world = read('site/data/site/world.md') || '';
 const factions = read('lore/factions.md') || '';
 const account = world.split("<a id='accord'>")[0];
-function article(name) {
-  const at = world.indexOf('## Article the ' + name + ':');
-  if (at < 0) return null;
-  const next = world.indexOf('\n## ', at + 1);
-  return world.slice(at, next < 0 ? world.length : next);
-}
 parsed.lore.forEach(function (x) {
   let where = null;
-  if (x.from === 'Fifty Years of a Free Skyrim') where = account;
+  if (x.from === 'Skyrim in 4E 205') where = account;
   else if (x.from === 'The Factions of Skyrim') where = factions;
-  else {
-    const m = /^The White Harbour Accord, Article the (\w+)$/.exec(x.from);
-    if (m) where = article(m[1]);
-  }
   yes('"' + x.text.slice(0, 40) + '..." is word for word in ' + x.from,
       where !== null && flat(where).indexOf(flat(x.text)) >= 0);
 });
