@@ -206,10 +206,13 @@ namespace Thornswood
         /// copy's own file), with nothing to flush, and a write handle on it
         /// would be one on Steam's file, which Steam reading it refuses.
         ///
-        /// A lock (an antivirus scan, the indexer, Steam reading the file) is
-        /// waited out: the rename is tried again for about 600 ms while it is
-        /// refused with a sharing violation (32) or an access denied (5) that
-        /// is not a read only mark.
+        /// A lock is waited out: the rename is tried again for about 600 ms
+        /// while it is refused with a sharing violation (32) or an access
+        /// denied (5) that is not a read only mark. Which program holds a game
+        /// folder name at that moment has never been measured (#8512), so the
+        /// first refusal writes the holders Windows' Restart Manager names to
+        /// the launcher log, and the end says whether the wait let it through
+        /// and after how long. The wait goes once those lines name its cause.
         ///
         /// Read only belongs to the file, not the name, and a rename over a
         /// read only file is refused. clearReadOnly is DropName's rule, for a
@@ -235,25 +238,122 @@ namespace Thornswood
                 }
             }
             throw new IOException(path + " could not be replaced by " + next + ": " +
-                                  new System.ComponentModel.Win32Exception(err).Message);
+                                  new System.ComponentModel.Win32Exception(err).Message +
+                                  (err == 32 || err == 5 ? " (" + HeldBy(path) + ")" : ""));
         }
 
         /// <summary>One MoveFileEx over path, tried again while a lock refuses it. 0, or the last Win32 error.</summary>
         static int MoveOver(string next, string path)
         {
+            System.Diagnostics.Stopwatch held = null;
             for (int tries = 1; ; tries++)
             {
-                if (MoveFileEx(next, path, MoveReplaceExisting | MoveWriteThrough)) return 0;
+                if (MoveFileEx(next, path, MoveReplaceExisting | MoveWriteThrough))
+                {
+                    if (held != null)
+                        LauncherLog.Line("OwnGame: " + path + " was renamed over after " + held.ElapsedMilliseconds + " ms (try " + tries + ")");
+                    return 0;
+                }
                 int err = Marshal.GetLastWin32Error();
                 if (err != 32 && err != 5) return err;
                 // A read only mark refuses with 5 as well, and waiting does not lift it.
                 if (err == 5 && File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0) return err;
-                if (tries >= MoveTries) return err;
+                if (held == null)
+                {
+                    held = System.Diagnostics.Stopwatch.StartNew();
+                    LauncherLog.Line("OwnGame: renaming over " + path + " was refused (" + err + "), held by " + HeldBy(path) +
+                                     "; " + next + " held by " + HeldBy(next));
+                }
+                if (tries >= MoveTries)
+                {
+                    LauncherLog.Line("OwnGame: " + path + " still refused (" + err + ") after " + held.ElapsedMilliseconds + " ms, held by " + HeldBy(path));
+                    return err;
+                }
                 System.Threading.Thread.Sleep(40 * tries);
             }
         }
 
         const int MoveTries = 6;   // 40 + 80 + ... + 200 ms, 600 ms at most
+
+        /// <summary>
+        /// The programs Windows' Restart Manager says have file open, as
+        /// "name pid", or what it could not say (#8512). A filter driver, such
+        /// as an antivirus scan's, holds a file without a process handle, so
+        /// "no program Restart Manager can see" is a measurement too.
+        /// </summary>
+        static unsafe string HeldBy(string file)
+        {
+            uint session;
+            char* key = stackalloc char[RmSessionKeyChars];
+            int rc = RmStartSession(out session, 0, key);
+            if (rc != 0) return "Restart Manager would not start (" + rc + ")";
+            IntPtr name = Marshal.StringToHGlobalUni(file);
+            try
+            {
+                IntPtr* files = stackalloc IntPtr[1];
+                files[0] = name;
+                rc = RmRegisterResources(session, 1, files, 0, IntPtr.Zero, 0, IntPtr.Zero);
+                if (rc != 0) return "Restart Manager took no file (" + rc + ")";
+                const int most = 16;
+                RmProcessInfo* found = stackalloc RmProcessInfo[most];
+                uint needed, count = most, reasons;
+                rc = RmGetList(session, out needed, ref count, found, out reasons);
+                // ERROR_MORE_DATA fills nothing in, only the count.
+                if (rc == 234) return needed + " programs, more than " + most + " to name";
+                if (rc != 0) return "Restart Manager listed nothing (" + rc + ")";
+                if (count == 0) return "no program Restart Manager can see";
+                var said = new StringBuilder();
+                for (int i = 0; i < count; i++)
+                {
+                    if (said.Length > 0) said.Append(", ");
+                    string app = UpToNul(found[i].AppName, 256);
+                    string svc = UpToNul(found[i].ServiceShortName, 64);
+                    said.Append(app.Length > 0 ? app : "?");
+                    if (svc.Length > 0) said.Append(" (service " + svc + ")");
+                    said.Append(" " + found[i].ProcessId);
+                }
+                return said.ToString();
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(name);
+                RmEndSession(session);
+            }
+        }
+
+        static unsafe string UpToNul(char* text, int most)
+        {
+            int n = 0;
+            while (n < most && text[n] != '\0') n++;
+            return new string(text, 0, n);
+        }
+
+        const int RmSessionKeyChars = 33;   // CCH_RM_SESSION_KEY + 1
+
+        // RM_PROCESS_INFO: RM_UNIQUE_PROCESS (a pid and a FILETIME), the
+        // application's name (CCH_RM_MAX_APP_NAME + 1), the service's short
+        // name (CCH_RM_MAX_SVC_NAME + 1), then four DWORDs; 668 bytes.
+        [StructLayout(LayoutKind.Sequential)]
+        unsafe struct RmProcessInfo
+        {
+            public uint ProcessId;
+            public uint StartTimeLow, StartTimeHigh;
+            public fixed char AppName[256];
+            public fixed char ServiceShortName[64];
+            public int ApplicationType;
+            public uint AppStatus;
+            public uint SessionId;
+            public int Restartable;
+        }
+
+        [LibraryImport("rstrtmgr.dll")]
+        private static unsafe partial int RmStartSession(out uint session, int flags, char* key);
+        [LibraryImport("rstrtmgr.dll")]
+        private static unsafe partial int RmRegisterResources(uint session, uint files, IntPtr* names, uint apps, IntPtr appList, uint services, IntPtr serviceNames);
+        [LibraryImport("rstrtmgr.dll")]
+        private static unsafe partial int RmGetList(uint session, out uint needed, ref uint count, RmProcessInfo* found, out uint reasons);
+        [LibraryImport("rstrtmgr.dll")]
+        private static partial int RmEndSession(uint session);
 
         /// <summary>
         /// Flushes a file's bytes to the disk (FlushFileBuffers, through
@@ -2379,6 +2479,73 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Which of <paramref name="plugins"/> Vortex (or the Steam copy on a
+        /// non-own-folder install) actually has a copy of that
+        /// RestoreMissingPlugins can put back into Data. Resolves Vortex's
+        /// deployment record once for the whole list, so Scan can tell a
+        /// missing plugin Fix can restore from one Vortex has not deployed.
+        /// </summary>
+        public static HashSet<string> RestorablePlugins(Config cfg, ICollection<string> plugins)
+        {
+            var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (Paths.OwnFirst || plugins == null || plugins.Count == 0) return found;
+            try
+            {
+                string src = DeploysInto(cfg);
+                if (string.IsNullOrEmpty(src)) return found;
+                string game = GameFor(src);
+                bool apart = game.Length > 0 && !SameFolder(game, src);
+                bool made = Active;
+                Record rec = null;
+                if (apart || made)
+                {
+                    try { rec = Staged(src); }
+                    catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins, reading Vortex's staging records", ex); }
+                }
+                HashSet<string> deployed = null;
+                try { deployed = Deployed(src); }
+                catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins, reading what Vortex deployed", ex); }
+
+                foreach (string p in plugins)
+                {
+                    if (string.IsNullOrEmpty(p)) continue;
+                    string rel = "Data\\" + p;
+                    if (rec != null)
+                    {
+                        string staged;
+                        if (rec.From.TryGetValue(rel, out staged) && !string.IsNullOrEmpty(staged) && File.Exists(staged))
+                        {
+                            found.Add(p);
+                            continue;
+                        }
+                    }
+                    string direct = Path.Combine(src, "Data", p);
+                    try
+                    {
+                        if (File.Exists(direct) && (!made || (deployed != null && deployed.Contains(rel))))
+                        {
+                            found.Add(p);
+                            continue;
+                        }
+                    }
+                    catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins, looking for " + p + " under Vortex's deploy folder", ex); }
+                    if (game.Length > 0 && apart && !made)
+                    {
+                        string steamCopy = Path.Combine(game, "Data", p);
+                        try
+                        {
+                            if (File.Exists(steamCopy) && (deployed == null || !deployed.Contains(rel)))
+                                found.Add(p);
+                        }
+                        catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins, looking for " + p + " under the Steam copy", ex); }
+                    }
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.RestorablePlugins", ex); }
+            return found;
+        }
+
+        /// <summary>
         /// Puts collection plugins the golden list expects but Game\Data does not
         /// have back into Data, from what Vortex has deployed (or its staging).
         /// Does not remove anything from plugins.txt: Patrick's Diagnostics case
@@ -2424,8 +2591,10 @@ namespace Thornswood
             if (missing.Count == 0) return 0;
 
             // Own folder: Refresh brings every missing plugin from Vortex and
-            // keeps files.txt honest. Targeted Place alone would leave the
-            // record short and the next NeedsRefresh confused.
+            // keeps files.txt honest. If Refresh is a no-op (same deployment
+            // stamp) or scoped past a missing file, fall through to the
+            // one-by-one restore below so a file Vortex still has is put back.
+            int got = 0;
             if (Active)
             {
                 string srcOwn = "";
@@ -2447,16 +2616,12 @@ namespace Thornswood
                     try
                     {
                         say(Refresh(cfg, say));
-                        int got = 0;
                         foreach (string p in missing)
                         {
                             try { if (File.Exists(Path.Combine(data, p))) got++; }
                             catch (Exception ex) { Swallow.Note("OwnGame.RestoreMissingPlugins, checking " + p + " after refresh", ex); }
                         }
-                        if (got < missing.Count)
-                            say((missing.Count - got) + " plugin" + (missing.Count - got == 1 ? "" : "s") +
-                                " still missing from Data after refresh. In Vortex, enable the Thornswood profile and press Deploy.");
-                        return got;
+                        if (got == missing.Count) return got;
                     }
                     catch (Exception ex)
                     {
@@ -2475,7 +2640,7 @@ namespace Thornswood
             if (string.IsNullOrEmpty(src))
             {
                 say("Fix could not find Vortex's deploy folder, so the missing plugins were not put back. In Vortex, Mods, Open, Open Game Folder shows which folder it uses.");
-                return 0;
+                return got;
             }
 
             string game = GameFor(src);
@@ -2502,6 +2667,7 @@ namespace Thornswood
                 deployed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             }
 
+            Dictionary<string, Rec> old = made ? ReadFiles() : null;
             int n = 0;
             foreach (string p in missing)
             {
@@ -2545,6 +2711,11 @@ namespace Thornswood
                     bool linked;
                     if (File.Exists(dest)) DropName(dest);
                     Place(from, dest, copy, out linked);
+                    if (old != null)
+                    {
+                        var fi = new FileInfo(from);
+                        old[rel] = new Rec { Kind = linked ? 'L' : 'C', Origin = 'V', Size = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks };
+                    }
                     say(p + " was put back into Data from Vortex" + (linked ? " (linked)." : "."));
                     n++;
                 }
@@ -2553,7 +2724,8 @@ namespace Thornswood
                     say(p + " could not be put back (" + Failure.Why("OwnGame.RestoreMissingPlugins, placing " + p, ex, p) + "). Close Skyrim and Vortex and press Fix again.");
                 }
             }
-            return n;
+            if (n > 0 && old != null) WriteUpdatedFiles(old);
+            return got + n;
         }
 
         /// <summary>

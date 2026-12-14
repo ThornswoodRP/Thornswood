@@ -67,6 +67,7 @@ __OWNGAME__
     }
     static class Paths { public static string Game = ""; public static string LiveMyGames = ""; public static string LogFile = ""; }
     static class Swallow { public static int Count; public static void Note(string where, Exception e) { Count++; } }
+    static class LauncherLog { public static void Line(string text) { } }
     class Config { public bool AutoJoin = true; public string ServerPort = "7777"; public string ServerAddress = ""; }
     static class Keep
     {
@@ -295,7 +296,7 @@ try {
 
     # --------------------------------------------- 7. #977 voice channel
     $voice = Read 'launcher\app\Voice.cs'
-    $fc = [regex]::Match($voice, '(?s)static void StartFileChannel\(Action<string> log\)(.*?)\n        \}')
+    $fc = [regex]::Match($voice, '(?s)static void StartFileChannel\(\)(.*?)\n        \}')
     # voice-token-ask.txt joined the two in #1322: the game asking for a join token.
     Yes '#977 the file channel waits on ChannelWait, not a 100 ms sleep' ($fc.Success -and $fc.Groups[1].Value -match 'new ChannelWait\(dirs, "voice-ptt\.txt", "voice-muted\.txt", "voice-token-ask\.txt"\)' -and $fc.Groups[1].Value -notmatch 'Thread\.Sleep\(100\)')
     Yes '#977 the slow tick rewrites voice-status.txt only when a copy is missing or wrong' ($fc.Success -and $fc.Groups[1].Value -match 'RepublishIfLost\(\);' -and $fc.Groups[1].Value -notmatch 'lastStatusLine = "";\s*// On the same slow tick')

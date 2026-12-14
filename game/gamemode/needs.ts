@@ -1104,11 +1104,38 @@
     };
   }
 
+  /*
+    A WRITE THE ENGINE REFUSES STOPS WHATEVER MADE IT (#5999).
+
+    mp.set refuses a needs record only with a reason: the form is gone
+    ("Form with id ... doesn't exist", a character deleted or released while
+    something still held its number) or the property was never made. Until
+    #5999 this caught the refusal and answered false, and not one caller read
+    the answer, so settle(), worked() and the rest carried on as if the
+    meters were saved: a swing of work was counted with its rest never
+    taken, a meal was said to go down with its hunger never filled, and
+    nothing reached the log.
+
+    So the refusal is said here, with the engine's own reason, and goes up
+    as a throw. Every caller stops at the write it made, before its line,
+    its effects or the next step that leans on the record, and the work
+    gates already let a throw from worked() go up uncounted (#4955). A
+    caller that answers for itself (setForTesting) catches it and says
+    nothing changed. notSaved marks it, so a loop that logs its own
+    failures does not say this one twice.
+  */
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
     heading(actorId, n);
-    try { mp.set(actorId, NEEDS_PROPERTY, n); return true; }
-    catch (e) { return false; }
+    try { mp.set(actorId, NEEDS_PROPERTY, n); }
+    catch (e) {
+      var who = Number(actorId).toString(16);
+      var why = (e && e.message) ? e.message : String(e);
+      nlog('the needs of', who, 'were not saved: the engine refused them:', why);
+      var refused = new Error('The needs of ' + who + ' were not saved: ' + why);
+      refused.notSaved = true;
+      throw refused;
+    }
   }
 
   /*
@@ -1225,7 +1252,8 @@
     });
     next[key] = value;
     next.at = now;
-    if (!write(actorId, next)) { return { ok: false, why: 'The server could not save those needs. Nothing changed.' }; }
+    try { write(actorId, next); }
+    catch (e) { return { ok: false, why: 'The server could not save those needs. Nothing changed.' }; }
     if (arriving) { here[actorId] = true; }
     /* Character refresh asks settle/view again. During this synchronous
        delivery it must see the committed snapshot, not charge a few more
@@ -1297,7 +1325,7 @@
     if (ignoresNeeds(actorId)) {
       if (!n) { n = fresh(); }
       n.at = now;
-      if (!write(actorId,n)) { throw new Error('The paused needs clock could not be saved.'); }
+      write(actorId, n);
       counted(actorId);
       return n;
     }
@@ -1332,6 +1360,9 @@
     if (!n) { n = fresh(); write(actorId, n); counted(actorId); return n; }
 
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
+    // Saved before anything leans on it (#5999): a write the engine refuses
+    // goes up from here, with the time still unbanked and nothing said.
+    if (projected.changed) { write(actorId, projected.needs); }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
     /*
@@ -1352,9 +1383,7 @@
            'thirst', Math.round(n.drink), '->', Math.round(after.drink),
            projected.slept ? '(a night slept)' : '(no night given)');
     }
-    if (!projected.changed) { return projected.needs; }
-    write(actorId, projected.needs);
-    projectionEffects(actorId, projected);
+    if (projected.changed) { projectionEffects(actorId, projected); }
     return projected.needs;
   }
 
@@ -2075,7 +2104,7 @@
         }
       }
     }
-    return groupIndex[baseId] || '';
+    return groupIndex[quality().ordinaryDishOf[baseId] || baseId] || '';
   }
 
   // One key of FOOD_GROUPS, or null.
@@ -2146,7 +2175,8 @@
         if (id) { seasonIndex[id] = help; }
       }
     }
-    if (baseId && seasonIndex[baseId]) { return seasonIndex[baseId]; }
+    var dish = quality().ordinaryDishOf[baseId] || baseId;
+    if (dish && seasonIndex[dish]) { return seasonIndex[dish]; }
     if (group === 'feast') { return feastHelpOf(baseId); }
     var plain = (s && s.plain && typeof s.plain === 'object') ? s.plain : {};
     var byGroup = Object.prototype.hasOwnProperty.call(plain, group) ? plain[group] : '';
@@ -2170,7 +2200,7 @@
         if (id) { feastIndex[id] = f[d]; }
       }
     }
-    var plainId = quality().plainOf[baseId] || baseId;
+    var plainId = plainDishOf(baseId) || baseId;
     return feastIndex[plainId] || '';
   }
 
@@ -2180,17 +2210,15 @@
   }
 
   /*
-    THE QUALITY RECORDS (#2906), out of FOOD_GROUPS.quality: the burnt meal,
-    and each dish's fine record by the plain dish it is a fine one of. A fine
-    record is in its plain dish's group in FOOD_GROUPS.items, so it is worth
-    what the dish is and its own magic goes the same way; only its help lasts
-    longer. Built once, by id.
+    Quality records pair every ordinary and fine Cook output with its base
+    dish. Both retain the dish's food group and may restore health and
+    stamina. A fine dish's meal help lasts longer. Built once, by id.
   */
   var qualityIndex = null;
 
   function quality() {
     if (!qualityIndex) {
-      qualityIndex = { burnt: 0, fineOf: {}, plainOf: {} };
+      qualityIndex = { burnt: 0, fineOf: {}, fineDishOf: {}, cookedOf: {}, ordinaryDishOf: {} };
       var q = foodGroupsKey('quality');
       if (q) {
         try { qualityIndex.burnt = q.burnt ? (idOf(q.burnt) || 0) : 0; } catch (e) { qualityIndex.burnt = 0; }
@@ -2199,7 +2227,17 @@
           if (!Object.prototype.hasOwnProperty.call(fine, d)) { continue; }
           var plain = 0, made = 0;
           try { plain = idOf(d); made = idOf(fine[d]); } catch (e) { plain = 0; made = 0; }
-          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.plainOf[made] = plain; }
+          if (plain && made) { qualityIndex.fineOf[plain] = made; qualityIndex.fineDishOf[made] = plain; }
+        }
+        var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+        for (var dish in cooked) {
+          if (!Object.prototype.hasOwnProperty.call(cooked, dish)) { continue; }
+          var original = 0, cookedId = 0;
+          try { original = idOf(dish); cookedId = idOf(cooked[dish].toString(16) + ':Thornswood-Content.esp'); } catch (e) { original = 0; cookedId = 0; }
+          if (original && cookedId && original !== cookedId) {
+            qualityIndex.cookedOf[original] = cookedId;
+            qualityIndex.ordinaryDishOf[cookedId] = original;
+          }
         }
       }
     }
@@ -2225,7 +2263,12 @@
   /** The fine record of a plain dish, or 0 when the dish has none. */
   function fineOf(baseId) { return quality().fineOf[baseId] || 0; }
   /** True for a fine dish. */
-  function isFine(baseId) { return !!quality().plainOf[baseId]; }
+  function isFine(baseId) { return !!quality().fineDishOf[baseId]; }
+
+  function plainDishOf(baseId) {
+    var q = quality();
+    return q.ordinaryDishOf[baseId] || q.fineDishOf[baseId] || 0;
+  }
 
   /*
     WHAT A COOK OF THIS DISH COMES OUT AS (#2906): the id the craft gives, by
@@ -2240,7 +2283,7 @@
     var odds = NEEDS.cookQuality.odds[rank] || NEEDS.cookQuality.odds.novice;
     if (roll < odds.burnt) { return { baseId: burnt, quality: 'burnt' }; }
     if (roll < odds.burnt + odds.fine) { return { baseId: fine, quality: 'fine' }; }
-    return { baseId: plainId, quality: 'plain' };
+    return { baseId: quality().cookedOf[plainId] || plainId, quality: 'plain' };
   }
 
   /*
@@ -2270,17 +2313,19 @@
     var lasts = Number(minutes) > 0 ? Number(minutes) : NEEDS.mealHelp.minutes;
     if (help === 'guard') {
       if (!H || !H.guarded) { return ''; }
-      H.guarded(actorId, !!feast, lasts);
       n.mealHelp = '';
       n.mealHelpUntil = 0;
       n.mealFeast = false;
     } else {
-      if (H && H.unguarded) { H.unguarded(actorId); }
       n.mealHelp = help;
       n.mealHelpUntil = Date.now() + lasts * 60000;
       n.mealFeast = !!feast;
     }
+    // The needs record first, and the injury block's guard only once it is
+    // saved (#5999): a refused write goes up before either help is changed.
     write(actorId, n);
+    if (help === 'guard') { H.guarded(actorId, !!feast, lasts); }
+    else if (H && H.unguarded) { H.unguarded(actorId); }
     pushEffects(actorId);
     return NEEDS.mealHelp.lines[help] || '';
   }
@@ -2325,6 +2370,15 @@
     var grouped = foodGroup(baseId);
     if (grouped) { return grouped === 'potion'; }
     return foodKind(baseId) === 'potion';
+  }
+
+  function consumeAnimation(baseId) {
+    var kind = foodKind(baseId);
+    if (kind === 'poison') { return ''; }
+    if (isPotion(baseId)) { return 'IdleDrinkPotion'; }
+    if (isWaterItem(baseId) || kind === 'drink' || kind === 'ale' ||
+        foodGroup(baseId) === 'tea') { return 'idleDrinkingStandingStart'; }
+    return kind === 'food' ? 'idleEatingStandingStart' : '';
   }
 
   function potionScale(actorId, baseId) {
@@ -2443,7 +2497,7 @@
       // inside the 8 seconds, and not on a full stomach, where it sits badly.
       if (ate1.taken && !ate1.full) {
         // And a properly cooked meal's restore (#8082), on the same terms.
-        if (row.restore) { mealRestored(actorId, row.restore); }
+        if (row.restore && plainDishOf(baseId)) { mealRestored(actorId, row.restore); }
         if (group === 'cooked' || group === 'soup' || group === 'feast') {
           var college = g.__thornswoodCollege;
           if (college && college.cookedMeal) { college.cookedMeal(actorId); }
@@ -2911,7 +2965,11 @@
   */
   function effects(actorId, n) {
     var out = {};
-    if (ignoresNeeds(actorId)) { return out; }
+    if (ignoresNeeds(actorId)) {
+      var tools = g.__thornswoodStaffTools;
+      var speed = tools && tools.speedBonus ? tools.speedBonus(actorId) : 0;
+      return speed ? { speedMult: speed } : out;
+    }
     if (!n) { return out; }
     function add(cost) {
       for (var av in cost) {
@@ -3137,6 +3195,8 @@
   */
   function whereNow(actorId) {
     try {
+      var at = mp.get(actorId, 'locationalData');
+      if (at && Array.isArray(at.pos)) return { cell: String(at.cellOrWorldDesc || ''), pos: at.pos };
       return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
     } catch (e) { return { cell: '', pos: null }; }
   }
@@ -3243,12 +3303,9 @@
            lz >= b[2] - NEEDS.tent.feet / t.scale && lz <= b[5];
   }
 
-  function tentHere(actorId) {
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return false; }
+  function tentHere(actorId, at) {
+    at = at || whereNow(actorId);
+    var where = at.cell, pos = at.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return false; }
     var list = tentSquaresOf(where)[Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE)] || [];
     for (var i = 0; i < list.length; i++) {
@@ -3257,12 +3314,9 @@
     return false;
   }
 
-  function fireSquareKey(actorId) {
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return ''; }
+  function fireSquareKey(actorId, at) {
+    at = at || whereNow(actorId);
+    var where = at.cell, pos = at.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return ''; }
     return where + '|' + Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE);
   }
@@ -3399,7 +3453,7 @@
     kind = placeIn(kind, hasRoof);
     var high = heightHere(at);
     var away = fireHere(actorId, at).away;
-    var tent = tentHere(actorId);
+    var tent = tentHere(actorId, at);
     try {
       var Ssn = g.__thornswoodSeason;
       if (Ssn && Ssn.skyAdjust) {
@@ -3871,7 +3925,7 @@
     n.ale = 0; n.aleAt = null; n.aleHelpUntil = 0; n.drunk = false;
     n.drugUntil = 0; n.drugCrash = 0; n.drugged = false; n.doses = [];
     n.withdrawalUntil = 0; n.hangoverUntil = 0; n.look = '';
-    if (!write(actorId,n)) { throw new Error('The cleared effects could not be saved.'); }
+    write(actorId, n);
     pushEffects(actorId); hangoverCare(actorId);
   }
 
@@ -4196,18 +4250,21 @@
         // has them at (#7805), before the sky is rolled for wherever that is.
         var at = whereNow(who);
         measureRoom(who, n, at);
+        // Only the season block's answer is caught: a refused write of the
+        // move goes up and stops this person's tick (#5999).
+        var rolled = null;
         try {
           var Ssn = g.__thornswoodSeason;
-          if (Ssn && Ssn.skyAdjust) {
-            var rolled = Ssn.skyAdjust(who, n);
-            var toSky = (rolled && rolled.sky) ? rolled.sky : n.sky;
-            var toPlace = (rolled && rolled.place) ? rolled.place : n.place;
-            if (rolled && (toSky !== n.sky || toPlace !== n.place)) {
-              moveTo(who, n, toPlace, toSky);
-              write(who, n);
-            }
+          if (Ssn && Ssn.skyAdjust) { rolled = Ssn.skyAdjust(who, n); }
+        } catch (eSky) { nlog('the sky for', who.toString(16), 'failed:', eSky); rolled = null; }
+        if (rolled) {
+          var toSky = rolled.sky ? rolled.sky : n.sky;
+          var toPlace = rolled.place ? rolled.place : n.place;
+          if (toSky !== n.sky || toPlace !== n.place) {
+            moveTo(who, n, toPlace, toSky);
+            write(who, n);
           }
-        } catch (eSky) { }
+        }
         // And the fire, measured from where they stand now (#4940), so
         // walking away from one cools them whatever their client says.
         if (measureFire(who, n, at)) { boilSay(who, n); }
@@ -4249,7 +4306,11 @@
           try { notify(who, line); } catch (e) { }
           try { say(who, line); } catch (e) { }
         }
-      } catch (e) { }
+      } catch (e) {
+        // One person's tick going wrong stops theirs and not everybody's,
+        // and is said (#5999). A refused write has said itself in write().
+        if (!(e && e.notSaved)) { nlog('the needs tick for', Number(who).toString(16), 'failed:', e); }
+      }
     }
   }
 
@@ -4281,14 +4342,10 @@
     second ago and now (NEEDS.activity). Keeps movedOf's place and still
     clock; the band itself is moved by fireTick, after it settles.
   */
-  function movedBand(actorId, n) {
+  function movedBand(actorId, n, at) {
     var A = NEEDS.activity, now = Date.now();
     var working = !!(n && n.worked && (now - n.worked) < NEEDS.workFor);
-    var pos = null, cell = '';
-    try {
-      pos = mp.get(actorId, 'pos');
-      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
-    } catch (e) { return working ? 'work' : ''; }
+    var pos = at.pos, cell = at.cell;
     var m = movedOf[actorId];
     if (!Array.isArray(pos) || !isFinite(pos[0])) { return working ? 'work' : (m ? m.band : ''); }
     if (!m || m.cell !== cell) {
@@ -4316,22 +4373,26 @@
       try {
         var before = read(who);
         if (!before) { continue; }
-        var moved = fireMoved(before.fire, fireHere(who).away);
+        var at = whereNow(who);
+        var moved = fireMoved(before.fire, fireHere(who, at).away);
         // Into another square or cell: the HUD needs the fires around it.
-        var square = fireSquareKey(who) !== fireSquareOf[who];
+        var square = fireSquareKey(who, at) !== fireSquareOf[who];
         // Moving, working or standing still: settled in the old band first.
-        var band = movedBand(who, before);
+        var band = movedBand(who, before, at);
         var banded = band !== activityBand(who, before);
         // Into a tent or out of one (NEEDS.tent).
-        var tent = tentHere(who);
+        var tent = tentHere(who, at);
         var tented = tent !== !!before.tent;
         if (!moved && !square && !banded && !tented) { continue; }
         var n = settle(who);
         if (banded) { movedOf[who].band = band; }
         if (tented) { moveTo(who, n, n.place, n.sky, tent); }
-        if (measureFire(who, n)) { boilSay(who, n); }
+        if (measureFire(who, n, at)) { boilSay(who, n); }
         else if (square || banded || tented) { write(who, n); }
-      } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
+      } catch (e) {
+        // A refused write has said itself in write() (#5999).
+        if (!(e && e.notSaved)) { nlog('the fire measure for ' + who + ' failed:', e); }
+      }
     }
   }
 
@@ -4838,7 +4899,14 @@
       var wasBurning = burningUntil(actorId, false, identity) > Date.now();
       // A new fire cannot warm the time before the report. A heartbeat also
       // banks the old interval before extending its deadline.
-      settle(actorId);
+      try { settle(actorId); }
+      catch (eBank) {
+        // A refused bank (#5999) is said by write() and changes nothing
+        // here: burnStarts, set below, is what keeps the fire off the time
+        // before it, and the next settle that saves charges that time at
+        // the old place. Anything else is not a refusal and goes up.
+        if (!(eBank && eBank.notSaved)) { throw eBank; }
+      }
       if (!wasBurning) {
         burnStarts[actorId] = Date.now();
         // Caught from somebody, the report after the catch: that fire's
@@ -5046,6 +5114,7 @@
   g.__thornswoodNeeds = {
     NEEDS: NEEDS, COST: COST, TEMP_COST: TEMP_COST, CRAFT_REST: CRAFT_REST,
     bandOf: bandOf, tempBand: tempBand, consumed: consumed, kindOf: foodKind, groupOf: foodGroup,
+    consumeAnimation: consumeAnimation,
     // A swallow the engine saw, from mp.onEatItem (#3136).
     eaten: eaten,
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
@@ -5058,7 +5127,7 @@
     // magic is taken away (#2682), else the potion window's scale.
     effectScale: effectScale, stripped: stripped, mealHelpOf: mealHelpOf,
     // How a cook comes out, and the records it can come out as (#2906).
-    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, burntMeal: burntMeal,
+    cookedAs: cookedAs, fineOf: fineOf, isFine: isFine, plainDishOf: plainDishOf, burntMeal: burntMeal,
     settle: settle, view: view, effects: effects,
     // Stage a needs snapshot; saving and delivery remain the caller's job.
     project: projectNeeds,
@@ -5080,7 +5149,7 @@
     fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
-    ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged,
+    ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged, refreshEffects: pushEffects,
     // What logging out now would do, in the Body page's words (#2246).
     awayWords: awayWords
   };

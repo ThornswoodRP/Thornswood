@@ -232,6 +232,14 @@ attempt('A', function () {
   pressWith('PushToTalk', { button: 3 }, 'mousedown');
   yes('A6 a thumb button is taken: Mouse 4 is 259', sets().join() === 'PushToTalk 259');
   p.told.length = 0;
+  pressWith('PushToTalk', {}, 'unused');
+  if (s.captureThumbButton) {
+    s.captureThumbButton(258);
+    s.captureThumbButton(260);
+    p.fire('mousedown', { button: 4 });
+  }
+  yes('A6 Skyrim native Mouse 5 sets the binding once, with no duplicate browser event', sets().join() === 'PushToTalk 260');
+  p.told.length = 0;
   pressWith('PushToTalk', { button: 0 }, 'mousedown');
   yes('A6 the left button is never taken, and it keeps listening', sets().length === 0 && /Listening/.test(body().html));
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
@@ -258,9 +266,10 @@ attempt('A', function () {
       /\/needs in the chat says them as a line of text/.test(screen) && /Body page on K shows/.test(screen));
   yes('A8 and says the display settings that need a restart stay on the launcher',
       /Resolution, the display mode, the frame limit and VSync[^<]*launcher/.test(screen));
-  yes('A8 the loot popup help uses the current mod settings key and names the TrueHUD controls',
-      /with F4 and choose TrueHUD, then Recent Loot/.test(screen) &&
-      /Scale 0.82, Anchor X 0.97 and Anchor Y 0.93/.test(screen));
+  // #4555: the popup is placed and sized by Thornswood's TrueHUD build, so the
+  // screen tab hands nobody a setting to change by hand.
+  yes('A8 and asks nobody to move the loot popup by hand in TrueHUD\'s own menu',
+      !/Recent Loot|Loot popup/.test(screen));
   p.told.length = 0;
   const range = body().querySelector('#' + ID + '-fov');
   range.value = '100';
@@ -273,8 +282,6 @@ attempt('A', function () {
       sets().join('; ') === 'Fov 100; Fov 65; ChatFade 0; NeedsBars 1');
   s.setState({ keys: Object.assign({}, keys, { SkillsKey: 33 }), mods: {}, needsBars: true });
   yes('A9 the needs bars line names the skills key as bound', /Body page on F shows/.test(body().html));
-  yes('A9 the loot popup help is hidden when the mod settings shortcut is unavailable',
-      !/Recent Loot/.test(body().html));
 
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
   yes('A10 Escape closes it and tells the plugin', !s.isOpen() && root.className === '' &&
@@ -367,8 +374,8 @@ attempt('B', function () {
   w.set('CloseKey', 1);
   yes('B3 a key can always go back to its own default, even Escape, which the page does not offer',
       /\r\nCloseKey = 1\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Close the wheel is now Escape.');
-  w.set('MoldKey', 209);
-  yes('B3 a key the file does not have yet is added at the end', /\r\nChatKey = 28\r\nCloseKey = 1\r\nMoldKey = 209\r\n$/.test(w.file));
+  w.set('MoldKey', 207);
+  yes('B3 a key the file does not have yet is added at the end', /\r\nChatKey = 28\r\nCloseKey = 1\r\nMoldKey = 207\r\n$/.test(w.file));
 
   w.set('Fov', 90);
   yes('B4 the field of view is written', /\r\nFov = 90\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Field of view set to 90.');
@@ -515,6 +522,8 @@ attempt('C', function () {
       /if \(what === 'settings:closed'\) \{ T\.claimFocus\('settings', false\); return; \}/.test(front) &&
       /if \(what === 'settings:ready'\) \{[^\n]*settingsToPage\(''\); return; \}/.test(front) &&
       /what\.indexOf\('settings:set '\) === 0[\s\S]{0,200}setSetting\(bits\[0\], bits\[1\]\)/.test(front));
+  yes('C7 native thumb-button down is offered only to the focused Settings panel',
+      /if \(\(e\.code === 259 \|\| e\.code === 260\) && T\.hasFocus\('settings'\)\)[\s\S]{0,250}captureThumbButton/.test(front));
 });
 
 // ============================================================ D. where it opens

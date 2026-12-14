@@ -186,7 +186,7 @@ Say ("  Nexus has published revision $published of $on, the one the record follo
 Head "What the record changes on revision $published of $on"
 try { $arc = Receive-NexusRevisionArchive $nx $want.game $published (Join-Path $Work 'published') } catch { Stop-Record $_.Exception.Message }
 $sz = Find-SevenZip
-if (-not $sz) { Stop-Record '7-Zip is not on this machine, and the published revision is a 7z archive.' }
+if (-not $sz) { Stop-Record ('7-Zip is not on this machine (it looked for ' + (Get-SevenZipLooked) + '), and the published revision is a 7z archive.') }
 $extract = @('x', '-y', ('-o' + (Join-Path $Work 'published/x')), $arc.Path)
 # A tag repair and a file list are held to the published archive's other
 # files too (checkRepairFiles), so those runs take the whole archive out.

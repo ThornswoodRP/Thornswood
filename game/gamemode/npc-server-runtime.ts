@@ -414,6 +414,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let i=due.length;due.push(null);
     while(i>0) { const p=(i-1)>>1; if(due[p].at<=at) break; due[i]=due[p];i=p; }
     due[i]={a,at};
+    armBackground(at);
   }
   function unqueue() {
     const top=due[0],last=due.pop();
@@ -445,6 +446,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     let handle;
     try {handle = timers.setTimeout(callback,delay);} catch(error) {stop();throw error;}
     handles.add(handle);
+    return handle;
   }
   // meshTick, searchTick, prepareTick and nearTick run only while they have
   // work, and wake() starts whichever of them has some again (#3181). Each
@@ -459,6 +461,37 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function arm(fn,delay) {
     if(armed.has(fn)) return;
     armed.add(fn);schedule(fn,delay);
+  }
+  /*
+    backgroundTick keeps its beat of 20 ms after each pass ends, and now runs
+    on a beat only when the first NPC in due is due by it, or the minute
+    report is (#7738). Until then it ran on every beat whatever due held, so
+    with every NPC stationary and nothing due it still ran 3,000 times a
+    minute: 85 ms a minute of a server with nobody near, and 8.6 million
+    runs in the two days the spoilage and gold scenarios play, about 240 s
+    of their time. An NPC is still stepped on the first beat at or after its
+    turn, as it always was. queue() moves the turn to an earlier beat when
+    it adds an NPC due before it, except during a pass, which sets its next
+    turn as it ends. The turn armed last is the only one that runs, and one
+    replaced is cleared.
+  */
+  let backgroundHandle=null,backgroundAt=Infinity,backgroundLast=now(),backgroundTurn=0,inBackground=false;
+  function armBackground(at) {
+    if(stopped || inBackground) return;
+    at=backgroundLast+20*Math.max(1,Math.ceil((at-backgroundLast)/20));
+    if(backgroundHandle!==null) {
+      if(backgroundAt<=at) return;
+      handles.delete(backgroundHandle);
+      try {timers.clearTimeout(backgroundHandle);} catch(error) {stop();throw error;}
+      backgroundHandle=null;
+    }
+    const turn=++backgroundTurn;
+    backgroundAt=at;
+    backgroundHandle=schedule(function backgroundTick() {
+      if(turn!==backgroundTurn) return;
+      backgroundHandle=null;backgroundAt=Infinity;
+      backgroundPass();
+    },Math.max(0,at-now()))||null;
   }
   function wake() {
     if(navigation.pending()) arm(meshTick,2);
@@ -517,9 +550,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // attack and attack radius counts too unless a is their friend, whatever
   // a's aggression: the game's own rule for the aggro radius, read from its
   // code (#6493). An Aggressive skeever has no Enemy faction toward people,
-  // so without the radius it never attacked them.
+  // so without the radius it never attacked them. held: a already fights
+  // or flees b, which hostility started (#8641). The radius and SIGHT are
+  // for starting one, so only friendship ends it here.
   const SIGHT=1200;
-  function hostile(a,b,d) {
+  function hostile(a,b,d,held) {
     let enemy=false,friend=false;
     for(const f of a.factions) for(const g of b.factions) {
       // Friendship and common membership suppress conflicting enemy entries.
@@ -528,6 +563,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       enemy ||= r===1;
     }
     if(friend) return false;
+    if(held) return true;
     const radius=b.isHuman ? Math.max(a.aggroRadius[1],a.aggroRadius[2]) : 0;
     if(radius>0 && d<=radius) return true;
     if(a.aggression===0 || d>SIGHT) return false;
@@ -884,10 +920,33 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     setDown(a,s);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
-    let target=0,targetState=null,retaliation=false;
+    /*
+      HOSTILITY STARTS A FIGHT OR A FLIGHT; IT DOES NOT HOLD ONE (#8641,
+      #8783). hostile() is the game's rule for starting combat: a person
+      inside the aggro radius, or an enemy within sight. Until 13 Dec 2026
+      every step asked it again, so a flight the radius started ended the
+      step the actor crossed the radius, its wander turned it back inside,
+      and the radius sent it off again. A cowardly fox with an attack
+      radius of 500 and a person standing 400 away flipped between flight
+      and wandering 115 times in two minutes, pacing a strip 80 units deep
+      on the edge of the radius, the "rather interesting motion" testers
+      saw. The game keeps a combat target until it is lost, so an actor
+      keeps the one hostility gave it (a.engaged, engaged here) until it
+      falls, leaves, goes further than 4096, stands outside the actor's
+      home, becomes its friend, or (in a fight) has no route, all checked
+      below.
+      Anything that clears a.target (a pause, a displacement) ends it. A
+      retaliation keeps its own end: the engine forgets the blow after 30
+      seconds (MpActor::RecordServerCombatTarget), and that is not held here.
+    */
+    let target=0,targetState=null,retaliation=false,engaged=false;
     if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
+      targetState=humans.get(target) || actors.get(target).state;
+    } else if(a.engaged && a.engaged===a.target && (humans.has(a.target) || actors.has(a.target))) {
+      target=a.target;
+      engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
     } else {
       let best=Infinity;
@@ -917,7 +976,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
             distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos))) {target=0;targetState=null;}
+        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
         else targetState=live;
       } catch(e) {target=0;targetState=null;}
     }
@@ -930,22 +989,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         a.node : locate(a.bank,targetState.pos,s);
       const destination=tn && [targetState.pos[0],targetState.pos[1],npcSurface(tn,targetState.pos)+a.lift];
       const attackDistance=Math.max(0,Math.min(300,s.meleeReach+targetState.meleeAllowance)-2);
-      const reachable=s.confidence===0 || s.meleeReach>0 && destination &&
+      // A flight runs from the threat over the actor's own neighbours and
+      // needs no way to it (#8641). Until 13 Dec 2026 it needed one, and
+      // pathTo looks at no more than 128 triangles: on navmesh 50 units
+      // across, a fox with an attack radius of 500 never fled a person 400
+      // away, and wandered around them instead.
+      const flee=s.confidence===0;
+      const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=tn && reachable && pathTo(a,tn,destination);
+      const route=flee || tn && reachable && pathTo(a,tn,destination);
       if(route) {
-        const flee=s.confidence===0;
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
+          const threatDistance = distance(a.pos, targetState.pos);
+          const farther = p => distance(p, targetState.pos) > threatDistance + 0.01;
+          const farthestFirst = (p, q) => distance(q, targetState.pos) - distance(p, targetState.pos);
           const links=a.node.links.filter(l=>a.bank.meshes.has(l.node.mesh) && walkable(l.node,s) &&
-            withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center))).sort((x,y)=>
-            distance(y.node.center,targetState.pos)-distance(x.node.center,targetState.pos));
-          if(links.length) a.path=[links[0].middle.map((v,j)=>v+(j===2?a.lift:0)),
-            links[0].node.center.map((v,j)=>v+(j===2?a.lift:0))];
+            withinHome(a,standAt(a,l.middle)) && withinHome(a,standAt(a,l.node.center)) &&
+            farther(standAt(a,l.node.center))).sort((x,y)=>
+            farthestFirst(standAt(a,x.node.center),standAt(a,y.node.center)));
+          if(links.length) a.path=[standAt(a,links[0].middle),standAt(a,links[0].node.center)];
           else {
+            // At the safest point on this face, stand instead of taking a
+            // return portal or an ambient step toward the threat.
             const safe=a.node.points.map(p=>p.map((v,j)=>v*0.6+a.node.center[j]*0.4+(j===2?a.lift:0)))
-              .filter(p=>withinHome(a,p)).sort((p,q)=>distance(q,targetState.pos)-distance(p,targetState.pos));
-            if(safe.length) a.path=[safe[0]];else ambient(a);
+              .filter(p=>withinHome(a,p) && farther(p)).sort(farthestFirst);
+            a.path=safe.length ? [safe[0]] : [];
           }
         } else {
           // Route points the actor already stands on are behind it. With none
@@ -965,6 +1034,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       } else {target=0;targetState=null;}
     }
+    a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState) {
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
@@ -1040,7 +1110,12 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       largest.slice(0,12).map(a=>a.id.toString(16)+' '+Math.round(a.found)+' in '+a.cell.toString(16)).join(', ');
     if(line!==heightsLine) {report(line);heightsLine=line;}
   }
-  function backgroundTick() {
+  function backgroundPass() {
+    inBackground=true;
+    try {backgroundSteps();} finally {inBackground=false;backgroundLast=now();}
+    armBackground(Math.min(due.length ? due[0].at : Infinity,lastReport+60000));
+  }
+  function backgroundSteps() {
     const begin=now();let taken=0,moves=0;
     while(due.length && taken<256 && moves<64) {
       const at=now();
@@ -1065,7 +1140,6 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       moved=0;background=0;attacks=0;lastReport=now();
       heightsReport();
     }
-    schedule(backgroundTick,20);
   }
   function nearTick() {
     armed.delete(nearTick);
@@ -1113,7 +1187,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   }
   if(!carry || cursor<total || total===0) schedule(preload,0);
   arm(prepareTick,10);arm(meshTick,10);
-  schedule(humanTick,0);schedule(backgroundTick,20);arm(nearTick,100);arm(searchTick,10);
+  schedule(humanTick,0);armBackground(now()+20);arm(nearTick,100);arm(searchTick,10);
   if(resuming.length) schedule(resumeTick,0);
   if(population) schedule(discover,5000);
   /*

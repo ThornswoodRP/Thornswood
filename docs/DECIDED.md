@@ -241,6 +241,14 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **Voice-to-words captions use Build 1.** Patrick chose the speech-to-text
+  engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
+  and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),
+  not [#8504](https://github.com/ThornswoodRP/Thornswood/pull/8504).
+  (dec_8xwEELkp4qYl4RVsubhq0w) 10 Dec 2026,
+  [answer on #7844](https://github.com/ThornswoodRP/Thornswood/issues/7844#issuecomment-7582517291),
+  recorded on [#8553](https://github.com/ThornswoodRP/Thornswood/issues/8553#issuecomment-7589128460).
+  The choice does not itself authorize a merge or release.
 - **Voice uses only time-limited relay logins and offers STUN alone when
   no relay signing key is configured.** (dec_cPhz5GDRUWRFdhAhfpJCBA)
   2 Dec 2026,
@@ -656,6 +664,11 @@ issue where the card did.
   repositories are in the organization; requiring every branch to be up to
   date was turned down (q-p05-merge-order). 31 Oct 2026,
   [#5182](https://github.com/ThornswoodRP/Thornswood/issues/5182).
+- **The merge queue on main builds one group at a time**: Maximum pull
+  requests to build in main's ruleset is 1, not 4, because four groups at
+  once shared the hosted runners and every one timed out. Patrick sets it
+  himself; nothing else in the ruleset changes. 13 Dec 2026,
+  [#8920](https://github.com/ThornswoodRP/Thornswood/issues/8920#issuecomment-7679961385).
 - **The release note check and the test task check are required checks**
   (q-p05-required-checks). 31 Oct 2026,
   [#5182](https://github.com/ThornswoodRP/Thornswood/issues/5182).

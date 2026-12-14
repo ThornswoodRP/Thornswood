@@ -13,6 +13,7 @@ from bot_github import (GITHUB_API, KNOWN_REPO, TASK_MARK, _github_get,
     github_token, known_repo_now)
 from bot_task_text import CLAUDE_WORDS, FOOTER_LINE, FOOTER_RULE, _all_marked
 from bot_testing import TASK_BODY_ROOM
+from bot_test_filters import bound_filters
 
 
 # The rules every post is checked against before it goes up (Patrick, 22
@@ -116,6 +117,17 @@ def task_server_line(issue, comments, url):
 # (#8128).
 NOT_IN_MAIN = ('Main test tasks: the fix commit is not in the latest main '
                'release yet.')
+# Nothing names a fix at all (#8223): no pull request or commit mentions the
+# issue, and no team "Fixed by" line or done-on-merge comment names a merge.
+# Said as NOT_IN_MAIN until 13 Dec, so #5056 waited on every new main Release
+# for a fix none of them could carry, and the comment never said that a
+# Fixed by line was what was missing. No Release changes this one; a comment
+# on the issue does, and that moves the issue, so it is read again then.
+NO_FIX_NAMED = ('Main test tasks: nothing names this fix, so no main release '
+                'can be checked for it: no pull request or commit mentions the '
+                'issue and no "Fixed by <merge> (pull request #N)." line names '
+                'one. Write that line for the merge that fixed it, or take the '
+                'test task back.')
 DUPLICATE_TITLE = ('Duplicates: another issue already has a post titled "%s" '
                    'in this channel; one post per issue.')
 DUPLICATE_RULE = re.compile(r'^Duplicates: another issue already has a post '
@@ -124,14 +136,17 @@ DUPLICATE_RULE = re.compile(r'^Duplicates: another issue already has a post '
 
 def post_problems(channel, title, body, *, server=None, issue=None,
                   merged_pr=False, has_task=False, fix_in_main=None,
-                  taken_titles=(), written=True):
+                  fix_named=True, taken_titles=(), written=True,
+                  require_filters=False):
     """
     The rules the post breaks, in words for the issue comment; empty when
     it may go up. channel is 'dev', 'main' (#test-tasks) or 'known'. body is
     the post's text as written on the issue (before dev_render adds the
     links a dev post carries). server is the Server line the comment had.
     fix_in_main is True or False when the latest main release was read
-    (None: not known, not refused for it). taken_titles are the titles other
+    (None: not known, not refused for it). fix_named False: nothing names a
+    fix at all, so a False fix_in_main is NO_FIX_NAMED, not NOT_IN_MAIN
+    (#8223). taken_titles are the titles other
     issues already hold in this channel. written False: there is no comment
     at all ("Known issue:" for a known issue), so nothing else is checked.
 
@@ -195,6 +210,11 @@ def post_problems(channel, title, body, *, server=None, issue=None,
             out.append('Known issues: the issue has a "Test task:" comment.')
         return out
     want = 'Dev' if channel == 'dev' else 'Main'
+    try:
+        if bound_filters(text) is None and require_filters:
+            out.append('Add Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any, with values for this task.')
+    except ValueError as exc:
+        out.append(str(exc))
     if server != want:
         out.append('Format: the line under "Test task:" must be "Server: %s" '
                    'for this channel.' % want)
@@ -214,7 +234,7 @@ def post_problems(channel, title, body, *, server=None, issue=None,
                        'task, written once a main release carries the fix.')
     else:
         if fix_in_main is False:
-            out.append(NOT_IN_MAIN)
+            out.append(NOT_IN_MAIN if fix_named else NO_FIX_NAMED)
         outcome = OUTCOME_LINE.search(text)
         if not outcome or not text[outcome.end():].strip():
             out.append('Main test tasks: there is no "What should happen:" line '

@@ -60,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`84b7a509`](https://github.com/ThornswoodRP/skymp/tree/84b7a509739882cedd0590b3afef5c397778d490).
+[`be7f7f6c`](https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...84b7a509)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...be7f7f6c)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -236,6 +236,12 @@ it is for, and nothing else of SkyHUD's comes with it.
 QuickLoot IE 4.1.3's own settings file with one line added by Thornswood, so
 its loot menu shows weight and no gold value. QuickLoot IE is released under
 the GPL-3.0-or-later, and so is this file.
+
+**TrueHUD**, `Data\SKSE\Plugins\TrueHUD.dll`, is TrueHUD - HUD Additions
+1.1.10 by Ersh, built by Thornswood from its source, which is released under the
+GPL-3.0-or-later with modding and linking exceptions, so the popup that shows
+what went into your pack sits at the edge of any screen and is only as wide as
+the item's name. The build and its source are under the same licence.
 
 **SkyUI's item lists and item card, SkyHUD's line under an item and moreHUD's
 value to weight** show no gold value on Thornswood, because an item here has
