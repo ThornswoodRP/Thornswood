@@ -179,10 +179,12 @@
       if (own(lives, baseId)) { return lives[baseId]; }
       var desc = '';
       try { desc = String(api.descOf(baseId) || ''); } catch (e) { desc = ''; }
-      var life = 0;
-      if (desc && own(table.names, desc)) { life = lifeOfDesc(desc); }
+      var original = '';
+      try { original = String(api.plainOfCooked?.(desc) || ''); } catch (e) { original = ''; }
+      var name = table.names[original || desc];
+      var life = name ? lifeOfDesc(original || desc) : 0;
       lives[baseId] = life;
-      names[baseId] = life ? String(table.names[desc]) : '';
+      names[baseId] = life ? (original ? 'Cook-made ' : '') + name : '';
       return life;
     }
 
@@ -716,6 +718,18 @@
     }
   }
 
+  var cookedToPlain = null;
+  function plainOfCooked(desc) {
+    if (!cookedToPlain) {
+      cookedToPlain = {};
+      var cooked = typeof COOKED_DISHES === 'undefined' ? {} : COOKED_DISHES;
+      for (var plain in cooked) {
+        if (own(cooked, plain)) { cookedToPlain[cooked[plain].toString(16) + ':Thornswood-Content.esp'] = plain; }
+      }
+    }
+    return own(cookedToPlain, desc) ? cookedToPlain[desc] : '';
+  }
+
   var fineToPlain = null;
   function plainOfFine(desc) {
     if (!fineToPlain) {
@@ -763,6 +777,7 @@
               own(FOOD_GROUPS.items, desc)) ? FOOD_GROUPS.items[desc] : '';
     },
     plainOfFine: plainOfFine,
+    plainOfCooked: plainOfCooked,
     inventory: entriesOf,
     setInventory: writeInventory,
     packClock: function (id) { return mp.get(id, PACK_PROPERTY) || null; },

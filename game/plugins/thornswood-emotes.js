@@ -16,8 +16,23 @@
 //           default anims disabled.               (sync/animation.ts:122-199)
 //
 // So: press the key, play the idle locally, and the client's own hook carries it
-// to the server and out to the other four. Nothing here talks to the server
-// directly and nothing here needs the gamemode to know it exists.
+// to the server and out to everybody else.
+//
+// What this file sends, and who reads it (#4547):
+//   animation  The event, through that hook. The engine keeps it as the
+//              character's lastAnimEvent, and the gamemode reads some of the
+//              wheel's by name: the bard emotes Lute, Flute, Drum and Sing
+//              (needs.ts, BARD_PLAYS) and Sit (property.ts, GROUND_SIT).
+//              Renaming one of those events is a server change too; the note
+//              above EMOTES says what each is for.
+//   name       The emote's name from EMOTES, as {t:"emote", name} through the
+//              chat page's socket (window.thornswoodNet, game/ui/
+//              thornswood-chat.js) to the chat service (voice/voice-server.js),
+//              which puts it over the head and in the chat log. See sayEmote.
+//              The service takes only the names in voice/headlines.js,
+//              EMOTE_NAMES, so a name added or renamed here is changed there
+//              in the same change; voice/tests/test-4466-emote-limit.js holds
+//              the two lists to each other.
 //
 // Three names to avoid, from that same send path: anything containing 'equip'
 // is rewritten to SkympFakeEquip, and SneakStart/SneakStop are swallowed
@@ -544,13 +559,19 @@ const queued = [];
    this character, is the game or a load or a door, and is dropped. */
 let permit = '';
 let inFlight = null;
+let consumeUntil = 0;
 
-function play(event, name) {
+function play(event, name, consumed) {
   if (typeof event !== 'string' || !event.length) { return; }
   // One emote at a time. Holding a key or double clicking should not stack up
   // a dozen idles to fire on consecutive frames.
   if (queued.length) { queued.length = 0; }
-  queued.push({ event, name: name || '', resetDone: false });
+  queued.push({ event, name: name || '', resetDone: false, consumed: !!consumed });
+}
+
+function canPlayAnimation() {
+  return T.ready && !(T.isTyping && T.isTyping()) && !anotherPanelHasInput() &&
+    !gameIsBusy() && !inCreationRoom();
 }
 
 /**
@@ -574,17 +595,17 @@ function drain() {
     if (inFlight.accepted === undefined && Date.now() < inFlight.until) { return; }
     if (inFlight.accepted) {
       if (inFlight.name) { sayEmote(inFlight.name); }
+      if (inFlight.consumed && inFlight.event !== 'IdleDrinkPotion') { consumeUntil = Date.now() + 3500; }
       log('played', inFlight.event);
     } else {
       log('animation graph refused or did not acknowledge', inFlight.event);
-      sp.Debug.notification('That gesture could not start.');
+      if (!inFlight.consumed) { sp.Debug.notification('That gesture could not start.'); }
     }
     inFlight = null;
     permit = '';
   }
   if (!queued.length) { return; }
-  if (!T.ready || (T.isTyping && T.isTyping()) || anotherPanelHasInput() ||
-      gameIsBusy() || inCreationRoom()) { queued.length = 0; return; }
+  if (!canPlayAnimation()) { queued.length = 0; return; }
   const pc = player();
   if (!pc) { queued.length = 0; log('no character yet, nothing to animate'); return; }
 
@@ -611,7 +632,7 @@ function drain() {
     if (Date.now() < request.sheatheDeadline) { queued.unshift(request); }
     else {
       log('sheathing did not finish, gesture cancelled');
-      sp.Debug.notification('Your gear could not be stowed. Try again once it is lowered.');
+      if (!request.consumed) { sp.Debug.notification('Your gear could not be stowed. Try again once it is lowered.'); }
     }
     return;
   }
@@ -673,10 +694,13 @@ try {
       } catch (e) { }
     },
     leave: (ctx) => {
-      if (ctx.selfId === 0x14 && inFlight &&
-          ctx.storage.get('thornswoodEmoteRequest') === inFlight) {
+      if (ctx.selfId !== 0x14) { return; }
+      if (inFlight && ctx.storage.get('thornswoodEmoteRequest') === inFlight) {
         inFlight.accepted = !!ctx.animationSucceeded;
         permit = '';
+      }
+      if (ctx.animationSucceeded && /^(idle|attack|jump|sprint|block|ragdoll)/i.test(ctx.animEventName)) {
+        consumeUntil = 0;
       }
     }
   });
@@ -687,6 +711,20 @@ try {
 // The front closes the wheel for us in a menu, but only for focus. The overlay
 // itself has to be told, or it stays drawn over the inventory.
 sp.on('update', guard('hold', () => {
+  const consumed = sp.storage && sp.storage.thornswoodConsumeAnimation;
+  if (consumed && (!T.ready || Date.now() >= consumed.expires)) {
+    delete sp.storage.thornswoodConsumeAnimation;
+  } else if (consumed && canPlayAnimation()) {
+    delete sp.storage.thornswoodConsumeAnimation;
+    if (consumed.anim === 'IdleDrinkPotion' || consumed.anim === 'idleEatingStandingStart' ||
+        consumed.anim === 'idleDrinkingStandingStart') { play(consumed.anim, '', true); }
+  }
+  if (!T.ready) { consumeUntil = 0; }
+  if (consumeUntil && Date.now() >= consumeUntil && canPlayAnimation()) {
+    consumeUntil = 0;
+    const pc = player();
+    if (pc) { sp.Debug.sendAnimationEvent(pc, STOP); }
+  }
   drain();
   if (open && gameIsBusy()) { setOpen(false); }
 }));

@@ -122,9 +122,16 @@ does not lift a silence.
 ## Voice as words (not on yet)
 
 The voice service can show what someone says as words above their
-head, the same line typed chat draws there. It is off. It stays off
-until staff turn it on with `THORNSWOOD_CAPTIONS=on`, and nothing
-sends it any words yet.
+head, the same line typed chat draws there, for as long as a typed
+line stays. It is off. It stays off until staff turn it on with
+`THORNSWOOD_CAPTIONS=on`, and the launcher does not make words out of
+speech yet.
+
+P has two switches for it under Voice as words, kept on your
+character. Show my voice as words starts off: nobody sees your words
+until you turn it on. See other people's words starts on. The game
+tells the voice service both each time it connects and whenever you
+press one. Words never go in the chat box.
 
 When it is on, the service uses a separate distance for captions in
 the same cell. By default a whisper reaches 7 metres, ordinary speech
@@ -149,8 +156,7 @@ Patrick decided it on 18 Oct: the sound never leaves your PC, your own
 voice as words is off until you turn it on, other people's are shown
 unless you turn them off, nothing keeps them, they reach as far as
 voice does, and a Voice or Text mute hides someone's words. What is
-left is the launcher turning speech into words and the game drawing
-them and adding the two switches to P.
+left is the launcher turning speech into words.
 
 ## Where this is
 
