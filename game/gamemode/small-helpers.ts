@@ -452,6 +452,10 @@ try { (function () {
       loss       the packets lost since they connected
       and "held back by congestion control" when the transport is slowing
       itself down for this link.
+      creates    the minute's CreateActor messages sent to them, and the
+                 plugin references left out because their own plugins already
+                 place them so (#6253): entering a city is a minute with many
+                 left out and few sent
 
     READ IT AS the same person in the market and elsewhere: a ping, a queue
     or a rate that rises only in the market is the server's traffic there,
@@ -484,13 +488,15 @@ try { (function () {
       const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
       if (runtime) {
         seen[key] = true;
-        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
+        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived,
+                        creates: s.createsSent, notSent: s.placedAsPluginsNotSent };
       }
       let rates = runtime ? 'its first minute' : 'rate not measured';
       if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
         rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
                 kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
-                kib(s.bytesReceived - was.got) + ' KiB/s';
+                kib(s.bytesReceived - was.got) + ' KiB/s, creates ' + (s.createsSent - was.creates) +
+                ' sent and ' + (s.placedAsPluginsNotSent - was.notSent) + ' left as placed';
       }
       let cell, at = '?';
       try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
@@ -793,6 +799,61 @@ function say(actorId, text) {
   req.on('error', function () { });
   req.on('timeout', function () { req.destroy(); });
   req.end(body);
+}
+
+// The result describes the relay's socket write. A missing or malformed HTTP
+// answer leaves the result unconfirmed, so a caller can protect its cursor.
+// notice, when given, is the line's place in the caller's own record,
+// { stream, seq }: asked again after an unconfirmed answer, a notice the
+// relay already wrote is answered accepted and not written twice (#8797).
+function sayTargeted(actorId, text, notice) {
+  var pid;
+  try { pid = Number(mp.get(actorId, 'profileId')); }
+  catch (e) { return Promise.resolve('unconfirmed'); }
+  if (!Number.isSafeInteger(pid) || pid <= 0) return Promise.resolve('no_matching_connection');
+
+  return new Promise(function (resolve) {
+    var req;
+    var timer = setTimeout(function () {
+      if (req) req.destroy();
+      resolve('unconfirmed');
+    }, 2000);
+    function finish(result) {
+      clearTimeout(timer);
+      resolve(result);
+    }
+    try {
+      var body = JSON.stringify(notice == null ? { profileId: pid, text: text }
+        : { profileId: pid, text: text, notice: { stream: notice.stream, seq: notice.seq } });
+      req = require('http').request({
+        host: '127.0.0.1', port: voicePort(), path: '/say-targeted', method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
+      }, function (res) {
+        var reply = '';
+        res.on('error', function () { finish('unconfirmed'); });
+        res.on('data', function (chunk) {
+          reply += chunk;
+          if (reply.length > 256) {
+            finish('unconfirmed');
+            req.destroy();
+          }
+        });
+        res.on('end', function () {
+          var result;
+          try { result = JSON.parse(reply).result; }
+          catch (e) {
+            finish('unconfirmed');
+            return;
+          }
+          finish(res.statusCode === 200 &&
+            (result === 'accepted' || result === 'send_failed' || result === 'no_matching_connection')
+            ? result : 'unconfirmed');
+        });
+      });
+      req.on('error', function () { finish('unconfirmed'); });
+      req.end(body);
+    } catch (e) { finish('unconfirmed'); }
+  });
 }
 
 function dist2(ax, ay, bx, by) {

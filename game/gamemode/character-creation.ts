@@ -243,8 +243,10 @@ const GIVEUP_MS = 300000;
   menu never opened, is the lost request and still gets the asks.
 
   FACE_CAP_MS is for a race menu that is up and wedged: after half an hour of
-  it being reported, the give up goes on anyway, because the panel and a home
-  are then the only way out of the hall the server has.
+  it being reported, the give up stops waiting on the menu. With a face on
+  file it goes on to the choices. With none it still has nothing to go on
+  with (#1573: publishing nobody is not the rescue), so it says once that the
+  menu has been up that long and the character stays unpublished (#8955).
 */
 const FACE_SEEN_MS = 150000;
 const FACE_CAP_MS = 1800000;
@@ -963,6 +965,7 @@ globalThis.__thornswoodChargen = {
     delete st.faceOpenAt;
     delete st.faceSeenAt;
     delete st.faceHeld;
+    delete st.faceCapSaid;
     delete st.faceScale;
     delete st.faceHeightSession;
     st.faceWentDown = true;
@@ -1324,6 +1327,10 @@ function chargenTick() {
 
   // Anyone who has gone offline should not keep a slot in the settle table.
   const here = new Set(online);
+  const character = globalThis.__thornswoodCharacter;
+  if (character && character.skirmishTick) {
+    try { character.skirmishTick(here, now); } catch (e) { log('Riekling sprint check:', e); }
+  }
   for (const id of Array.from(firstSeen.keys())) {
     if (!here.has(id)) {
       firstSeen.delete(id);
@@ -1646,6 +1653,7 @@ function chargenTick() {
         delete state.faceOpenAt;
         delete state.faceSeenAt;
         delete state.faceHeld;
+        delete state.faceCapSaid;
         // So did its close (#6724). A session ended with the race menu up
         // (refused at the door, Change character, the idle check) closes it
         // on the way to the main menu, and the plugin says /face done. Kept,
@@ -1910,9 +1918,18 @@ function chargenTick() {
           continue;
         }
         if (menuUp) {
-          log('chargen', actorId.toString(16), 'the race menu has been up for',
-              Math.round(menuFor / 60000),
-              'minutes, still no appearance stored, staying unpublished');
+          // Past the cap the give up still has nothing to go on with, so this
+          // branch is reached on every tick until a face or a close comes.
+          // It says so once for each opening of the menu (#8955: on Main on
+          // 13 Dec this line was written 1912 times for one character, twice
+          // a second). A new opening has a new faceOpenAt and says it again.
+          if (state.faceCapSaid !== state.faceOpenAt) {
+            state.faceCapSaid = state.faceOpenAt;
+            setChargen(actorId, state);
+            log('chargen', actorId.toString(16), 'the race menu has been up for',
+                Math.round(menuFor / 60000),
+                'minutes, still no appearance stored, staying unpublished');
+          }
           continue;
         }
         log('chargen', actorId.toString(16),

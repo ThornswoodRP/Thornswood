@@ -106,6 +106,8 @@ using System.Threading;
 namespace Thornswood
 {
     static class Swallow { public static void Note(string where, Exception ex) { Console.WriteLine("NOTE " + where + ": " + ex.Message); } }
+    // Stands in for launcher\app\Swallow.cs's log: what MoveOver writes about a lock (#8512).
+    static class LauncherLog { public static void Line(string text) { Console.WriteLine("LOG " + text); } }
 
     static partial class OwnGame
     {
@@ -150,6 +152,7 @@ __BLOCK__
             if (mode == "lockedswap" || mode == "lockednamein")
             {
                 Lock(path, int.Parse(args[3]), new ManualResetEvent(false));
+                Console.WriteLine("PID " + Environment.ProcessId);
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 int r = mode == "lockedswap" ? Try(delegate { ReplaceName(args[2], path, false); }) : Try(delegate { SwapNameIn(args[2], path, true); });
                 Console.WriteLine("MS " + sw.ElapsedMilliseconds);
@@ -218,10 +221,17 @@ __BLOCK__
     $l = Join-Path $work 'locked.ini'; Put $l 'old'; Put $n 'new'
     $code = Run @('lockedswap', $l, $n, '150')
     Yes ('a lock let go after 150 ms is waited out, and the file replaced ({0})' -f ($script:out -split "`n" | Select-Object -Last 1)) ($code -eq 0 -and (Text $l) -eq 'new')
+    # #8512: the holder is named from Restart Manager, here the driver itself.
+    $pid1 = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
+    $said = @($script:out -split "`n" | Where-Object { $_ -like 'LOG *' })
+    Yes ('...the first refusal is logged with the program that holds the file, this driver ({0})' -f ($said -join ' | ')) ($pid1 -and @($said | Where-Object { $_ -match ('^LOG OwnGame: renaming over .*locked\.ini was refused \((32|5)\), held by .*\b' + $pid1 + '\b') }).Count -eq 1)
+    Yes '...and the end says the rename went through and after how long' (@($said | Where-Object { $_ -match '^LOG OwnGame: .*locked\.ini was renamed over after \d+ ms \(try \d+\)$' }).Count -eq 1)
     Put $n 'new2'
     $code = Run @('lockedswap', $l, $n, '-1')
     $ms = [int](([regex]::Match($script:out, 'MS (\d+)')).Groups[1].Value)
     Yes ('a lock never let go: refused after about {0} ms, and the file is whole' -f $ms) ($code -eq 3 -and (Text $l) -eq 'new' -and $ms -ge 300 -and $ms -lt 3000)
+    $pid2 = ([regex]::Match($script:out, 'PID (\d+)')).Groups[1].Value
+    Yes '...the log says it was still refused, with the holder, and the refusal names the holder too' ($pid2 -and $script:out -match ('(?m)^LOG OwnGame: .*locked\.ini still refused \((32|5)\) after \d+ ms, held by .*\b' + $pid2 + '\b') -and $script:out -match ('could not be replaced by .*\(.*\b' + $pid2 + '\)'))
     Remove-Item -LiteralPath $n -Force -ErrorAction SilentlyContinue
 
     # DeleteName.

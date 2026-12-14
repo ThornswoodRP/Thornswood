@@ -94,7 +94,7 @@ function server(store, online, gone) {
     }
   };
   const ctx = {
-    mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
+    require, mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
     isFinite: isFinite, parseInt: parseInt,
     console: { log: function () { }, error: function () { } },
     guard: function (name, fn) { return fn; },
