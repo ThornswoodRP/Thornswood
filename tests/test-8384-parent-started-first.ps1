@@ -16,7 +16,8 @@
   holds:
     1. every line in scripts that matches processes by ParentProcessId asks
        which started first (CreationDate) in the same few lines, and the scan
-       finds the line #8384 found;
+       finds the line #8384 found, and so does every harness under
+       scripts\tests that asks Windows for a process's children (#9140);
     2. Stop-ThornswoodBotService (scripts\vps\Bot-Service.ps1), lifted out and
        run against stand-in process lists, stops the service's program and
        the python it started, and not a process that names the program's id
@@ -71,6 +72,24 @@ foreach ($f in $scripts) {
 Write-Host 'the scripts that match processes by parent id:'
 Yes ('the scan reads the scripts that do (' + $seen + ')') ($seen -ge 10)
 Yes ('each asks which started first' + $(if ($hits.Count) { ': ' + ($hits -join '; ') } else { '' })) ($hits.Count -eq 0)
+# The harnesses under scripts\tests that find a process's children by asking
+# Windows for "ParentProcessId = N" go by the same rule (#9140): a node left
+# by another harness can name the id of the log writer they look for.
+$kidHits = @()
+$kidSeen = 0
+foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $Repo 'scripts') -Recurse -File -Include *.ps1, *.psm1 |
+                 Where-Object { $_.FullName -match '[\\/]tests[\\/]' })) {
+    $rel = $f.FullName.Substring($Repo.Length + 1).Replace('\', '/')
+    $lines = [IO.File]::ReadAllLines($f.FullName)
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -notmatch '-Filter\b.*ParentProcessId\s*=') { continue }
+        $kidSeen++
+        $win = ($lines[$i..[Math]::Min($lines.Count - 1, $i + 3)]) -join "`n"
+        if ($win -notmatch 'CreationDate') { $kidHits += ($rel + ':' + ($i + 1) + ': ' + $lines[$i].Trim()) }
+    }
+}
+Yes ('the harnesses that ask Windows for a process''s children (' + $kidSeen + ') each ask which started first' +
+     $(if ($kidHits.Count) { ': ' + ($kidHits -join '; ') } else { '' })) ($kidSeen -ge 2 -and $kidHits.Count -eq 0)
 $old = @(
     'function Stop-ThornswoodBotService([string]$Name) {',
     '  if ($w -and $w.ProcessId) {',
