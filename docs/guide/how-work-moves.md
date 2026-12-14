@@ -280,6 +280,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check every Discord doc has its change line
   - Check the killmove idle reader
   - Check the armour material reader
+  - Check the attack timing reader
   - Check the cell flag reader
   - Check the model node reader
   - Run the voice service's /health harness

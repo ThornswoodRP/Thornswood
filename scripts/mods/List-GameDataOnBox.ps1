@@ -12,6 +12,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister AttackAnimations'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
   List-ToolRecords.py, List-ArmourMaterials.py for #4650) measure the game's records, which are in the game
@@ -34,6 +35,11 @@
   in (OnBox.ps1). -Models is the paths a base record's MODL gives, under
   meshes, with / for \ (the gate takes no backslash), comma separated, and
   ModelNodes is the only lister that takes it.
+
+  AttackAnimations (#8986) is List-AttackAnimations.py: which of Skyrim's
+  archives the run links in hold the behaviour graphs and the animation
+  data that time an attack, and those files of a few creatures dumped, so
+  a server NPC's swings can be paced by the attack the game plays.
 
   Records (#8415) is List-Records.js --edids: every record of the server's
   load order whose editor id matches one of up to ten patterns (* for any
@@ -72,7 +78,7 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'NewSeams', 'Records', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'AttackAnimations', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'NewSeams', 'Records', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
@@ -108,6 +114,7 @@ $Listers = @{
     # outside the folders a run sends unless named (#4650).
     'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}',
                           '--categories', '{repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json')
+    'AttackAnimations' = @('scripts/dev/List-AttackAnimations.py', '--data', '{data}')
     'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
     'DwemerWreckage' = @('scripts/dev/Measure-DwemerWreckage.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
     'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
