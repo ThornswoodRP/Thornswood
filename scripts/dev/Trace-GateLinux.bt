@@ -1,0 +1,200 @@
+// scripts/dev/Trace-GateLinux.bt (#8975)
+//
+// Every file and process system call of the gate's harnesses on a Linux
+// runner, one line each when the call returns, for scripts/dev/
+// Trace-GateLinux.js to sort out by harness. Started by
+// scripts/dev/Trace-Gate-Linux.ps1 around a Linux share's run of the gate.
+// A name is read when the call returns, when the kernel has already copied
+// it, so it is always there to read (read as the call entered, 1389 of
+// 179170 names came back empty on a GitHub runner, run 49174438456); the
+// pointers and numbers the call was given are kept by thread as it enters.
+//
+//   ts:cpu:seq pid tid call ret dfd flags [name [dfd2 name2]]   (tab between)
+//
+// ts orders the lines, which come from every processor out of order; seq
+// numbers each processor's lines 1, 2, 3, so the reader sees a lost line as
+// a missing number whether or not bpftrace says it lost one. A name as long
+// as BPFTRACE_MAX_STRLEN comes cut short, and the reader refuses the
+// harness's trace for it. bpftrace 0.25 reads only the setting names it has
+// now (src/config.cpp): BPFTRACE_STRLEN, the old name, is ignored.
+//
+// $1 is the process that runs the harnesses (Nightly-Harnesses.ps1): only
+// what it starts, and what those start, is traced, each process marked as
+// it starts, and not that process itself. $2 is the checkout with a / at its
+// end and $3 its length; $4 and $5 the same for the temp folder. The whole
+// machine was 6.7 million lines and lost 314 (run 49178739590).
+BEGIN { @t[$1] = 1; }
+
+// ---- one path, with a dfd ------------------------------------------------
+// Every entry is read from raw_syscalls:sys_enter, by the call's number
+// (x86-64): on the runners' kernel (7.0.0-1020-azure) a program on a
+// syscalls:sys_enter_* tracepoint for a call that reads a name runs only on
+// the processor bpftrace opened its event on, processor 0 (a stable backport
+// of upstream 2c2b322acdcc returns early in perf_syscall_enter; runner-images
+// issue 15003). Measured in run 49192798863: 139 of 200 harness starts had
+// no chdir or exec line, and 66030 of 66032 openat lines came from processor
+// 0. raw_syscalls:sys_enter and the sys_exit_* tracepoints run everywhere.
+// Two-path calls keep the second name in @n2 (a link's target is not looked
+// at, only where it is made); fcntl counts only F_DUPFD (0) and
+// F_DUPFD_CLOEXEC (1030), which give a new descriptor.
+tracepoint:raw_syscalls:sys_enter /@t[pid] && pid != $1/ {
+  if (args->id == 257) { @c[tid] = "openat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)args->args[2]; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 437) { @c[tid] = "openat2"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 262) { @c[tid] = "newfstatat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)args->args[3]; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 332) { @c[tid] = "statx"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)args->args[2]; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 269) { @c[tid] = "faccessat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 439) { @c[tid] = "faccessat2"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)args->args[3]; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 267) { @c[tid] = "readlinkat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 258) { @c[tid] = "mkdirat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 263) { @c[tid] = "unlinkat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)args->args[2]; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 268) { @c[tid] = "fchmodat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 260) { @c[tid] = "fchownat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)args->args[4]; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 280) { @c[tid] = "utimensat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)args->args[3]; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 259) { @c[tid] = "mknodat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 322) { @c[tid] = "execveat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)args->args[4]; @n[tid] = (uint64)args->args[1]; @x[tid] = str(uptr((int8 *)args->args[1])); }
+  else if (args->id == 254) { @c[tid] = "inotify_add_watch"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 2) { @c[tid] = "openat"; @d[tid] = (int64)-100; @f[tid] = (uint64)args->args[1]; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 85) { @c[tid] = "creat"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 4) { @c[tid] = "stat"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 6) { @c[tid] = "lstat"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 21) { @c[tid] = "access"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 89) { @c[tid] = "readlink"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 83) { @c[tid] = "mkdir"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 84) { @c[tid] = "rmdir"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 87) { @c[tid] = "unlink"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 90) { @c[tid] = "chmod"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 76) { @c[tid] = "truncate"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 80) { @c[tid] = "chdir"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; }
+  else if (args->id == 59) { @c[tid] = "execve"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; @x[tid] = str(uptr((int8 *)args->args[0])); }
+  else if (args->id == 316) { @c[tid] = "renameat2"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; @d2[tid] = (int64)(int32)args->args[2]; @n2[tid] = (uint64)args->args[3]; }
+  else if (args->id == 264) { @c[tid] = "renameat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; @d2[tid] = (int64)(int32)args->args[2]; @n2[tid] = (uint64)args->args[3]; }
+  else if (args->id == 82) { @c[tid] = "rename"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; @d2[tid] = (int64)-100; @n2[tid] = (uint64)args->args[1]; }
+  else if (args->id == 265) { @c[tid] = "linkat"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; @d2[tid] = (int64)(int32)args->args[2]; @n2[tid] = (uint64)args->args[3]; }
+  else if (args->id == 86) { @c[tid] = "link"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[0]; @d2[tid] = (int64)-100; @n2[tid] = (uint64)args->args[1]; }
+  else if (args->id == 266) { @c[tid] = "symlinkat"; @d[tid] = (int64)(int32)args->args[1]; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[2]; }
+  else if (args->id == 88) { @c[tid] = "symlinkat"; @d[tid] = (int64)-100; @f[tid] = (uint64)0; @n[tid] = (uint64)args->args[1]; }
+  else if (args->id == 217) { @c[tid] = "getdents64"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; }
+  else if (args->id == 78) { @c[tid] = "getdents64"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; }
+  else if (args->id == 81) { @c[tid] = "fchdir"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; }
+  else if (args->id == 32) { @c[tid] = "dup"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; }
+  else if (args->id == 33) { @c[tid] = "dup"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; }
+  else if (args->id == 292) { @c[tid] = "dup"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; }
+  else if (args->id == 72 && (args->args[1] == 0 || args->args[1] == 1030)) { @c[tid] = "dup"; @d[tid] = (int64)(int32)args->args[0]; @f[tid] = (uint64)0; }
+  else if (args->id == 56) { @c[tid] = "clone"; @d[tid] = (int64)-1; @f[tid] = (uint64)args->args[0]; }
+  else if (args->id == 435) { @c[tid] = "clone"; @d[tid] = (int64)-1; @f[tid] = (uint64)*uptr((uint64 *)args->args[0]); }
+  else if (args->id == 57) { @c[tid] = "clone"; @d[tid] = (int64)-1; @f[tid] = (uint64)0; }
+  else if (args->id == 58) { @c[tid] = "clone"; @d[tid] = (int64)-1; @f[tid] = (uint64)0; }
+  else if (args->id == 425) { @c[tid] = "io_uring_setup"; @d[tid] = (int64)-1; @f[tid] = (uint64)0; }
+}
+
+// ---- one path, the old calls, from the current folder ---------------------
+
+// ---- every one of them, when it returns -------------------------------------
+// Tab between fields, the names last, so a name with a space in it reads
+// whole; a name with a tab or a line break in it makes a line the reader
+// cannot split, and it refuses the trace for it.
+tracepoint:syscalls:sys_exit_openat,
+tracepoint:syscalls:sys_exit_openat2,
+tracepoint:syscalls:sys_exit_newfstatat,
+tracepoint:syscalls:sys_exit_statx,
+tracepoint:syscalls:sys_exit_faccessat,
+tracepoint:syscalls:sys_exit_faccessat2,
+tracepoint:syscalls:sys_exit_readlinkat,
+tracepoint:syscalls:sys_exit_mkdirat,
+tracepoint:syscalls:sys_exit_unlinkat,
+tracepoint:syscalls:sys_exit_fchmodat,
+tracepoint:syscalls:sys_exit_fchownat,
+tracepoint:syscalls:sys_exit_utimensat,
+tracepoint:syscalls:sys_exit_mknodat,
+tracepoint:syscalls:sys_exit_execveat,
+tracepoint:syscalls:sys_exit_inotify_add_watch,
+tracepoint:syscalls:sys_exit_open,
+tracepoint:syscalls:sys_exit_creat,
+tracepoint:syscalls:sys_exit_newstat,
+tracepoint:syscalls:sys_exit_newlstat,
+tracepoint:syscalls:sys_exit_access,
+tracepoint:syscalls:sys_exit_readlink,
+tracepoint:syscalls:sys_exit_mkdir,
+tracepoint:syscalls:sys_exit_rmdir,
+tracepoint:syscalls:sys_exit_unlink,
+tracepoint:syscalls:sys_exit_chmod,
+tracepoint:syscalls:sys_exit_truncate,
+tracepoint:syscalls:sys_exit_chdir,
+tracepoint:syscalls:sys_exit_execve,
+tracepoint:syscalls:sys_exit_renameat2,
+tracepoint:syscalls:sys_exit_renameat,
+tracepoint:syscalls:sys_exit_rename,
+tracepoint:syscalls:sys_exit_linkat,
+tracepoint:syscalls:sys_exit_link,
+tracepoint:syscalls:sys_exit_symlinkat,
+tracepoint:syscalls:sys_exit_symlink,
+tracepoint:syscalls:sys_exit_getdents64,
+tracepoint:syscalls:sys_exit_getdents,
+tracepoint:syscalls:sys_exit_fchdir,
+tracepoint:syscalls:sys_exit_dup,
+tracepoint:syscalls:sys_exit_dup2,
+tracepoint:syscalls:sys_exit_dup3,
+tracepoint:syscalls:sys_exit_fcntl,
+tracepoint:syscalls:sys_exit_clone,
+tracepoint:syscalls:sys_exit_clone3,
+tracepoint:syscalls:sys_exit_fork,
+tracepoint:syscalls:sys_exit_vfork,
+tracepoint:syscalls:sys_exit_io_uring_setup /@c[tid] != ""/ {
+  // A name that starts at / outside the checkout ($2, $3 bytes long) and
+  // the temp folder ($4, $5 bytes long: what one harness makes there another
+  // can read, and the reader follows it) can
+  // never name a path in it, so it is not printed, except where it moves
+  // the folder, runs a program, or opens a folder that a later name can
+  // start from (O_DIRECTORY or O_PATH). The trace of 200 harnesses was 6.2
+  // million lines with these, most of them .NET and node looking at their
+  // own files, and lost 21861 (run 49180333733).
+  $keep = 1;
+  // A successful exec has replaced the memory its name was in, so an exec's
+  // name is the copy taken as it entered (@x).
+  $isexec = @c[tid] == "execve" || @c[tid] == "execveat";
+  if ($isexec) {
+    if (args->ret == 0) {
+      @q[cpu]++; printf("%llu:%d:%llu\t%d\t%d\t%s\t%ld\t%lld\t%llu\t%s\n", nsecs, cpu, @q[cpu], pid, tid, @c[tid], args->ret, @d[tid], @f[tid], @x[tid]);
+    } else {
+      @q[cpu]++; printf("%llu:%d:%llu\t%d\t%d\t%s\t%ld\t%lld\t%llu\t%s\n", nsecs, cpu, @q[cpu], pid, tid, @c[tid], args->ret, @d[tid], @f[tid], str(uptr((int8 *)@n[tid])));
+    }
+    $keep = 0;
+  }
+  if (@n[tid] != 0 && !$isexec) {
+    $a = str(uptr((int8 *)@n[tid]));
+    if (strncmp($a, "/", 1) == 0 && strncmp($a, str($2), $3) != 0 && strncmp($a, str($4), $5) != 0) {
+      $keep = 0;
+      if (@c[tid] == "chdir") { $keep = 1; }
+      if (args->ret >= 0 && @c[tid] == "openat" && (@f[tid] & 0x210000) != 0) { $keep = 1; }
+    }
+    if (@n2[tid] != 0) {
+      $b = str(uptr((int8 *)@n2[tid]));
+      if (strncmp($b, "/", 1) != 0 || strncmp($b, str($2), $3) == 0 || strncmp($b, str($4), $5) == 0) { $keep = 1; }
+    }
+  }
+  // An open outside the checkout still gives its descriptor, without the
+  // name, so a later call on that descriptor (futimens, fstat, a listing, a
+  // name relative to it) is known to be outside and not refused as unseen
+  // (run 49203586269: 65 harnesses refused or tied to one that was).
+  if (!$keep && !$isexec && args->ret >= 0 && (@c[tid] == "openat" || @c[tid] == "openat2" || @c[tid] == "creat")) {
+    @q[cpu]++; printf("%llu:%d:%llu\t%d\t%d\toutside\t%ld\t%lld\t%llu\n", nsecs, cpu, @q[cpu], pid, tid, args->ret, @d[tid], @f[tid]);
+  }
+  if ($keep) {
+    if (@n2[tid] != 0) {
+      @q[cpu]++; printf("%llu:%d:%llu\t%d\t%d\t%s\t%ld\t%lld\t%llu\t%s\t%lld\t%s\n", nsecs, cpu, @q[cpu], pid, tid, @c[tid], args->ret, @d[tid], @f[tid], str(uptr((int8 *)@n[tid])), @d2[tid], str(uptr((int8 *)@n2[tid])));
+    } else if (@n[tid] != 0) {
+      @q[cpu]++; printf("%llu:%d:%llu\t%d\t%d\t%s\t%ld\t%lld\t%llu\t%s\n", nsecs, cpu, @q[cpu], pid, tid, @c[tid], args->ret, @d[tid], @f[tid], str(uptr((int8 *)@n[tid])));
+    } else {
+      @q[cpu]++; printf("%llu:%d:%llu\t%d\t%d\t%s\t%ld\t%lld\t%llu\n", nsecs, cpu, @q[cpu], pid, tid, @c[tid], args->ret, @d[tid], @f[tid]);
+    }
+  }
+  delete(@c[tid]); delete(@d[tid]); delete(@f[tid]); delete(@n[tid]); delete(@n2[tid]); delete(@d2[tid]); delete(@x[tid]);
+}
+
+// A process's start and end, so a descriptor table and a folder pass to
+// the child and go with the process.
+tracepoint:sched:sched_process_fork /@t[pid]/ { @t[args->child_pid] = 1; @q[cpu]++; printf("%llu:%d:%llu\t%d\t%d\tfork\t%d\n", nsecs, cpu, @q[cpu], pid, tid, args->child_pid); }
+tracepoint:sched:sched_process_exit /pid != tid/ { delete(@t[tid]); }
+tracepoint:sched:sched_process_exit /pid == tid && @t[pid]/ { delete(@t[pid]); @q[cpu]++; printf("%llu:%d:%llu\t%d\t%d\texit\n", nsecs, cpu, @q[cpu], pid, tid); }
+
+END { clear(@t); clear(@c); clear(@d); clear(@f); clear(@n); clear(@n2); clear(@d2); clear(@x); clear(@q); }
