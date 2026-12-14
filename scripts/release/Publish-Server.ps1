@@ -1124,8 +1124,10 @@ if ($why) {
 }
 '@
     $seed = $seed.Replace('@@DEVROOT@@', $VpsRoot.TrimEnd('\'))
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($seed))
-    $out = @(Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $enc" } | ForEach-Object { "$_".Trim() })
+    # Get-ThornswoodFarCommand (Send-Script.ps1, which Artifact.ps1 loads): the
+    # far command line, with -OutputFormat Text, so ssh's own reason shows (#4140, #7674).
+    $farLine = Get-ThornswoodFarCommand -Script $seed
+    $out = @(Invoke-ThornswoodNative { & ssh @ssh $target $farLine } | ForEach-Object { "$_".Trim() })
     $carried = $out -contains 'DOOR CARRIED'
     foreach ($line in $out) { Say "  $line" $(if ($carried) { 'Green' } else { 'Red' }) }
     if (-not $carried) {
