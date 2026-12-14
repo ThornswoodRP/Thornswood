@@ -12,16 +12,23 @@
   Accept and once on the way up.
 
   What it proves:
-    - pictureKind opens JPEG, PNG and lossy WebP, and says why it does not
-      open a GIF, a moving PNG or WebP, or a lossless or see-through WebP
-      (libwebp 1.1.0, CVE-2023-4863), wherever in the file that chunk is;
-    - makeCopies draws a real PNG at 800 and 1600, its own shape, as lossy
-      WebP, and says which decoder could not read a broken picture;
+    - pictureKind opens JPEG, PNG and WebP, lossy, lossless or see-through
+      (#9101), and says why it does not open a GIF or a moving PNG or WebP,
+      wherever in the file the frame is;
+    - makeCopies draws a real PNG, a real lossless WebP and a real
+      see-through WebP at 800 and 1600, their own shape, as lossy WebP, the
+      see-through copy see-through where the picture is, and says which
+      decoder could not read a broken picture;
+    - the WebP decoder is libwebp 1.3.2 or later, past the fix for
+      CVE-2023-4863 (#9101), and Build-PictureCodecs.js holds it to the
+      sha256 Build-WebPDecoder.sh's build gives, which holds libwebp's
+      release to its own;
     - each codec file in site/lib/picture-codecs.js is the file its sha256
       says, and THIRD-PARTY.md names that sha256;
     - on the way up, a picture on the gallery with no copies gets both, in
-      uploads/small and in its srcset, and /shot/<name>?w= serves them; one
-      the site cannot read keeps its full size and the log says why;
+      uploads/small and in its srcset, and /shot/<name>?w= serves them, a
+      lossless WebP too; one the site cannot read keeps its full size and
+      the log says why;
     - Accept naming no copies puts the picture out whole at once, and its
       copies follow; Accept naming the sender's 800 keeps that one, the
       site makes the 1600, and the sender's 1600 that staff did not see
@@ -116,7 +123,55 @@ function webpSize(b) {
   return { w: 0, h: 0, type: type };
 }
 
+// An Emscripten codec out of site/lib/picture-codecs.js, set up the way
+// site/lib/picture-maker.js sets it up: the ES module from a data: address,
+// its WebAssembly handed to it.
+async function codec(js, wasm) {
+  const codecs = require(path.join(APP, 'lib', 'picture-codecs.js'));
+  const glue = await import('data:text/javascript;base64,' + codecs[js].base64);
+  const compiled = new WebAssembly.Module(Buffer.from(codecs[wasm].base64, 'base64'));
+  return glue.default({
+    noInitialRun: true,
+    locateFile: (name) => name,
+    instantiateWasm(imports, done) { const i = new WebAssembly.Instance(compiled, imports); done(i); return i.exports; }
+  });
+}
+// RGBA pixels w by h: red on the left half, and on the right half nothing,
+// see-through.
+function halfSeeThrough(w, h) {
+  const px = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w / 2; x++) { const i = (y * w + x) * 4; px[i] = 200; px[i + 3] = 255; }
+  }
+  return px;
+}
+// libwebp's own defaults, as picture-maker.js's WEBP, with lossless as asked.
+function webpOptions(lossless) {
+  return { quality: 80, target_size: 0, target_PSNR: 0, method: 4, sns_strength: 50, filter_strength: 60,
+    filter_sharpness: 0, filter_type: 1, partitions: 0, segments: 4, pass: 1, show_compressed: 0, preprocessing: 0,
+    autofilter: 0, partition_limit: 0, alpha_compression: 1, alpha_filtering: 1, alpha_quality: 100, lossless: lossless,
+    exact: 0, image_hint: 0, emulate_jpeg_size: 0, thread_level: 0, low_memory: 0, near_lossless: 100,
+    use_delta_palette: 0, use_sharp_yuv: 0 };
+}
+// The chunks a WebP holds, in order.
+function webpChunks(b) {
+  const out = [];
+  for (let at = 12; b && at + 8 <= b.length;) {
+    const len = b.readUInt32LE(at + 4);
+    out.push(b.subarray(at, at + 4).toString('latin1'));
+    at += 8 + len + (len & 1);
+  }
+  return out.join(',');
+}
+
 (async () => {
+  // A real lossless WebP and a real see-through lossy one, 2000 by 1000, half
+  // red and half see-through, made by the site's own WebP encoder.
+  const encoder = await codec('webp_enc.js', 'webp_enc.wasm');
+  const make = (lossless) => { const e = encoder.encode(halfSeeThrough(2000, 1000), 2000, 1000, webpOptions(lossless)); return Buffer.from(e.buffer, e.byteOffset, e.byteLength); };
+  const losslessWebp = make(1);
+  const seeThroughWebp = make(0);
+
   // ---- what is opened ----------------------------------------------------------
   console.log('1. Which pictures the site opens:');
   const maker = require(path.join(APP, 'lib', 'picture-maker.js'));
@@ -128,12 +183,15 @@ function webpSize(b) {
   yes('a GIF is not, and it says so', /GIF/.test(kind(Buffer.from('GIF89a' + '\0'.repeat(20), 'latin1')).why || ''));
   yes('a lossy WebP is opened', kind(riff([vp8(100, 50)])).kind === 'webp');
   yes('a lossy WebP inside VP8X with nothing else set is opened', kind(riff([vp8x(100, 50, 0), vp8(100, 50)])).kind === 'webp');
-  const lossless = kind(riff([vp8l(100, 50)]));
-  yes('a lossless WebP is not, and the reason names CVE-2023-4863', !lossless.kind && /CVE-2023-4863/.test(lossless.why));
-  yes('nor a WebP whose VP8X says it has see-through parts', /CVE-2023-4863/.test(kind(riff([vp8x(100, 50, 0x10), vp8(100, 50)])).why || ''));
-  yes('nor one with an ALPH chunk', /CVE-2023-4863/.test(kind(riff([vp8x(100, 50, 0), wchunk('ALPH', Buffer.alloc(4)), vp8(100, 50)])).why || ''));
-  yes('nor one with a lossless chunk after its lossy picture', /CVE-2023-4863/.test(kind(riff([vp8(100, 50), vp8l(100, 50)])).why || ''));
-  yes('nor a moving WebP', /moving WebP/.test(kind(riff([vp8x(100, 50, 0x02), wchunk('ANIM', Buffer.alloc(6))])).why || ''));
+  yes('a lossless WebP is opened (#9101)', kind(riff([vp8l(100, 50)])).kind === 'webp');
+  yes('and one whose VP8X says it has see-through parts', kind(riff([vp8x(100, 50, 0x10), vp8(100, 50)])).kind === 'webp');
+  yes('and one with an ALPH chunk', kind(riff([vp8x(100, 50, 0x10), wchunk('ALPH', Buffer.alloc(4)), vp8(100, 50)])).kind === 'webp');
+  yes('the encoder\'s lossless WebP is one (' + webpChunks(losslessWebp) + ') and is opened',
+      webpChunks(losslessWebp) === 'VP8L' && kind(losslessWebp).kind === 'webp');
+  yes('its see-through lossy WebP is one (' + webpChunks(seeThroughWebp) + ') and is opened',
+      webpChunks(seeThroughWebp) === 'VP8X,ALPH,VP8 ' && kind(seeThroughWebp).kind === 'webp');
+  yes('a moving WebP is not, and it says so', /moving WebP/.test(kind(riff([vp8x(100, 50, 0x02), wchunk('ANIM', Buffer.alloc(6))])).why || ''));
+  yes('nor one with a frame after a still picture', /moving WebP/.test(kind(riff([vp8l(100, 50), wchunk('ANMF', Buffer.alloc(16))])).why || ''));
   yes('nor something that is none of these', /not a JPEG, PNG or WebP/.test(kind(Buffer.from('BM' + '\0'.repeat(40), 'latin1')).why || ''));
 
   // ---- drawing ------------------------------------------------------------------
@@ -152,6 +210,28 @@ function webpSize(b) {
     yes('its ' + w + ' copy is a lossy WebP ' + w + ' by ' + (w / 2) + (s ? ' (' + s.type + ' ' + s.w + ' by ' + s.h + ')' : ''),
         !!s && s.type === 'VP8 ' && s.w === w && s.h === w / 2);
   }
+  // A lossless WebP and a see-through one get their copies (#9101), and a
+  // see-through picture's copy is see-through where the picture is.
+  const decoder = await codec('webp_dec.js', 'webp_dec.wasm');
+  for (const [name, bytes] of [['lossless', losslessWebp], ['see-through', seeThroughWebp]]) {
+    const file = path.join(work, name + '.webp');
+    fs.writeFileSync(file, bytes);
+    let got = null;
+    try {
+      got = await maker.makeCopies({ file: file, copies: [800, 1600].map((w) => ({ width: w, temp: path.join(work, name + w + '.webp') })) });
+    } catch (e) { got = { error: String(e && e.stack || e) }; }
+    yes('a real 2000 by 1000 ' + name + ' WebP is read at its size', !!got && got.width === 2000 && got.height === 1000, JSON.stringify(got));
+    for (const w of [800, 1600]) {
+      const b = fs.existsSync(path.join(work, name + w + '.webp')) ? fs.readFileSync(path.join(work, name + w + '.webp')) : null;
+      const s = webpSize(b);
+      const back = b ? decoder.decode(b) : null;
+      const at = (x, y) => back ? Array.from(back.data.subarray((y * back.width + x) * 4, (y * back.width + x) * 4 + 4)) : [];
+      const red = at(w / 8, w / 8), clear = at(w - w / 8, w / 8);
+      yes('its ' + w + ' copy is a WebP ' + w + ' by ' + (w / 2) + ', red on the left (' + red + ') and see-through on the right (' + clear + ')',
+          !!s && s.w === w && s.h === w / 2 && !!back && back.width === w && red[0] > 150 && red[3] === 255 && clear[3] === 0);
+    }
+  }
+
   let broke = '';
   fs.writeFileSync(path.join(work, 'head.png'), headerPng(2000, 1000));
   try { await maker.makeCopies({ file: path.join(work, 'head.png'), copies: [{ width: 800, temp: path.join(work, 'h800.webp') }] }); }
@@ -175,6 +255,15 @@ function webpSize(b) {
   const builder = fs.readFileSync(path.join(ROOT, 'scripts', 'dev', 'Build-PictureCodecs.js'), 'utf8');
   yes('Build-PictureCodecs.js takes each from its npm package by its sha512',
       names.every((n) => builder.indexOf(n) >= 0) && (builder.match(/sha512-[A-Za-z0-9+/=]{80,}/g) || []).length === 4);
+  // The WebP decoder (#9101): libwebp's own version, 0x010302 for 1.3.2.
+  const version = decoder.version();
+  yes('the WebP decoder is libwebp 1.3.2 or later, past the fix for CVE-2023-4863 (it says ' +
+      [version >> 16, (version >> 8) & 0xff, version & 0xff].join('.') + ')', version >= 0x010302);
+  const recipe = fs.readFileSync(path.join(ROOT, 'scripts', 'dev', 'Build-WebPDecoder.sh'), 'utf8');
+  yes('Build-PictureCodecs.js holds the decoder to the sha256 its build gives, and Build-WebPDecoder.sh holds libwebp ' +
+      'to its release\'s', ['webp_dec.js', 'webp_dec.wasm'].every((n) => builder.indexOf(codecs[n].sha256) >= 0) &&
+      /held libwebp-1\.6\.0\.tar\.gz e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564/.test(recipe) &&
+      notices.indexOf('`e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564`') >= 0);
 
   // ---- the site ---------------------------------------------------------------------
   console.log('\n4. The site:');
@@ -197,10 +286,10 @@ function webpSize(b) {
     onlineFile: path.join(dir, 'online.json')
   }, null, 2));
   // On the gallery before the site starts: a real picture with no copies,
-  // one that is only its header, and a lossless WebP.
+  // one that is only its header, and a real lossless WebP.
   fs.writeFileSync(path.join(dir, 'uploads', 'Old.png'), realPng(2000, 1000));
   fs.writeFileSync(path.join(dir, 'uploads', 'Header.png'), headerPng(2000, 1000));
-  fs.writeFileSync(path.join(dir, 'uploads', 'Lossless.webp'), riff([vp8l(2000, 1000)]));
+  fs.writeFileSync(path.join(dir, 'uploads', 'Lossless.webp'), losslessWebp);
   fs.writeFileSync(path.join(dir, 'data', 'gallery.json'), JSON.stringify(['Old.png', 'Header.png', 'Lossless.webp']
     .map((n) => ({ name: n, url: '/shot/' + n, by: 'Djinn', alt: 'A test picture' })), null, 2));
 
@@ -281,9 +370,9 @@ function webpSize(b) {
     yes('a picture that is only its header gets none, and the log says its decoder could not read it',
         await until(said('Header.png', 'none made, because its png decoder could not read it')), out);
     yes('and it stays on the gallery whole', !!shownOf('Header.png') && !shownOf('Header.png').srcset);
-    yes('a lossless WebP gets none, and the log names CVE-2023-4863',
-        await until((t) => copyLines(t).some((e) => e.name === 'Lossless.webp' && e.event === 'copies-not-made' && /CVE-2023-4863/.test(e.why))), out);
-    yes('and it stays on the gallery whole', !!shownOf('Lossless.webp') && !shownOf('Lossless.webp').srcset);
+    yes('a lossless WebP gets both copies too (#9101)', await until(said('Lossless.webp', 'made 800 and 1600')), out);
+    yes('and gallery.json lists them in its srcset',
+        (shownOf('Lossless.webp') || {}).srcset === srcsetOf('Lossless.webp', [800, 1600], 2000), JSON.stringify(shownOf('Lossless.webp')));
 
     // ---- on Accept --------------------------------------------------------------------
     const submit = (file, bytes) => ask('POST', '/api/gallery/submit?' + T(MEMBER_ID) + '&name=' + encodeURIComponent(file) + '&by=Djinn&alt=A%20test%20picture',
