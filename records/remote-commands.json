@@ -1406,7 +1406,7 @@
                       "anchor":  "Invoke-ThornswoodSecretRemote -Target \"$User@$Vps\" -SshArgs $ssh -Secret $secret -Script (@\"",
                       "does":  "writes the report form's Turnstile keys into config.json and restarts the site",
                       "class":  "admin",
-                      "reason":  "writes a secret; no gate verb covers secrets"
+                      "reason":  "writes a secret; a typed secret goes only over ssh, and the gate runs -Off as Set-Turnstile -Off"
                   },
                   {
                       "script":  "scripts/deploy/Set-Turnstile.ps1",
@@ -1415,7 +1415,7 @@
                       "anchor":  "(Get-ThornswoodSealKeyBlock)",
                       "does":  "makes the box's seal key in C:\\Thornswood-Seal if it has none, locks the folder, prints the public half",
                       "class":  "admin",
-                      "reason":  "writes a private key and an ACL outside every gate verb"
+                      "reason":  "writes a private key and an ACL; the gate runs it as Set-Turnstile -SealKey"
                   },
                   {
                       "script":  "scripts/deploy/Set-Turnstile.ps1",
@@ -1424,7 +1424,7 @@
                       "anchor":  "$(Get-ThornswoodUnsealBlock)",
                       "does":  "opens the sealed Turnstile token with the box's key, reads the widget's secret from Cloudflare, writes both keys into config.json and restarts the site",
                       "class":  "admin",
-                      "reason":  "reads a private key and writes a secret; no gate verb covers secrets"
+                      "reason":  "reads a private key and writes a secret; the gate runs it as Set-Turnstile -Sealed"
                   },
                   {
                       "script":  "scripts/deploy/Setup-Domain.ps1",

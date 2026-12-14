@@ -444,11 +444,22 @@ function Read-EnginePinBody([string]$Title, [string]$Body) {
             else { $destination = $tasks; $kind = 'Test task'; $header = $t }
             $cur = @{ Issue = [int]$header.Groups[1].Value; Lines = (New-Object System.Collections.Generic.List[string]) }
             $cur.Lines.Add(('{0} for #{1}: {2}' -f $kind, $header.Groups[1].Value, $header.Groups[2].Value))
+            $gap = $false
             [void]$issues.Add($cur.Issue)
             continue
         }
-        if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]')) { $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }); $cur = $null; continue }
-        if ($cur) { $cur.Lines.Add($l) }
+        # Where done-on-merge.yml and bot/pr_tasks.py end a block: a
+        # heading, a --- or emoji line, the pull request's own "Release
+        # note:" or "Whose work:" line, and, after a blank line, a test
+        # task goes on only with a line of its own (#8117). Before, a
+        # session link under a fork's test task came over into the pin's
+        # test task, and the pin's check refused it (30 Nov, 6 Dec).
+        if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]' -or
+                       $l -match '(?i)^\s*(?:Release note|Whose work)\s*:' -or
+                       ($kind -eq 'Test task' -and $gap -and $l.Trim() -and $l -notmatch '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'))) {
+            $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }); $cur = $null; continue
+        }
+        if ($cur) { $cur.Lines.Add($l); $gap = -not $l.Trim() }
     }
     if ($cur) { $destination.Add([pscustomobject]@{ Issue = $cur.Issue; Text = ($cur.Lines -join "`n").TrimEnd() }) }
     # Keyed by number: an [ordered] table takes an int key as a position.
@@ -481,7 +492,8 @@ function Read-EnginePinBody([string]$Title, [string]$Body) {
 # task and known-issue blocks in their bodies ("Test task for Thornswood #N:"
 # and "Known issue for Thornswood #N:", or with ThornswoodRP/Thornswood#N,
 # ending at the next block of either
-# kind or where done-on-merge.yml ends one), turned into the
+# kind or where done-on-merge.yml ends one, by the same rules as
+# bot/pr_tasks.py, #8117), turned into the
 # shape done-on-merge.yml reads in a pull request here. And the release note
 # the pin carries (plan part 8): each fork pull request has its own
 # "Release note:" line, held to the rules by the fork's own check, and

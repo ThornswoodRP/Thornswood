@@ -129,6 +129,8 @@ __WRITERECORD__
     // Stands in for launcher\app\Swallow.cs, which Failure.cs, beside
     // SteamUpdates.cs here, writes the whole exception through (#4633).
     static class Swallow { public static void Note(string where, Exception e) { } }
+    // And for its log, which ReplaceName's lock lines go to (#8512).
+    static class LauncherLog { public static void Line(string text) { } }
 
     static class WholeRecordTest
     {
