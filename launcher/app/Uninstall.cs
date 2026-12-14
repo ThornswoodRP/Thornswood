@@ -656,9 +656,18 @@ namespace Thornswood
         {
             // Said after the deletes in the script, so it reports what is
             // actually there rather than what was expected to be.
-            string note = null;
+            // The farewell is the uninstall's last word once the launcher has
+            // gone, so without it there is no handing over: the script would
+            // end the uninstall with no message at all, which is what #5271
+            // is about. Its reason goes back like the script's own, and the
+            // launcher stays open and says what was and was not removed.
+            string note;
             try { note = WriteFarewell(deleteMods, removed); }
-            catch (Exception ex) { Swallow.Note("Uninstall.Finish, farewell", ex); }
+            catch (Exception ex)
+            {
+                return "The launcher could not write the message the uninstall ends with, so it did not hand over the rest: " +
+                       Failure.Why("Uninstall.Finish, the farewell", ex) + ".";
+            }
 
             string text = Script(targets, Process.GetCurrentProcess().Id, note,
                                  appToo ? AppUninstaller() : null, InstallPlace.RecordFile);
@@ -690,7 +699,7 @@ namespace Thornswood
                 }
             }
 
-            try { if (note != null) File.Delete(note); } catch (Exception ex) { Swallow.Note("Uninstall.Finish, clearing the unused farewell", ex); }
+            try { File.Delete(note); } catch (Exception ex) { Swallow.Note("Uninstall.Finish, clearing the unused farewell", ex); }
             return why;
         }
 

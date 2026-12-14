@@ -23,7 +23,10 @@
           script's fence refuses) is a reason from Finish, not a return as
           if it ran, and its unused farewell is cleared;
        c. the message for that names what went and what is still there,
-          read off the disk.
+          read off the disk;
+       d. a farewell that cannot be written is a reason from Finish too,
+          with no handover script: handing over without it would end the
+          uninstall with no last word.
     3. The farewell, run by this PowerShell with its one MessageBox line
        swapped for printing: with the install folder gone it still says
        Thornswood is uninstalled, and what went outside it.
@@ -166,6 +169,20 @@ namespace Thornswood
             Yes("and that the launcher stayed open", said.Contains("The launcher has stayed open."));
             string nothing = Uninstall.NotHanded("why", new List<string>(), new string[] { still });
             Yes("with nothing gone at all it says so", nothing.Contains("Nothing was removed.") && !nothing.Contains("Removed:"));
+
+            // d: the farewell cannot be written. A folder where its file goes
+            // makes the write fail; Root is a folder the script would take.
+            string farewellPath = Path.Combine(t, "thornswood-farewell.ps1");
+            Directory.CreateDirectory(farewellPath);
+            Paths.Init(Path.Combine(t, "kept", "Thornswood"));
+            Directory.CreateDirectory(Paths.Root);
+            string noWord = Uninstall.Finish(new string[0], true, false, early);
+            Yes("a farewell that cannot be written is a reason from Finish, not a handover with no last word", !string.IsNullOrEmpty(noWord) && noWord.Contains("could not write the message the uninstall ends with"));
+            Yes("and no handover script was written for it", !File.Exists(Path.Combine(t, "thornswood-uninstall.cmd")));
+            Yes("and the install folder is still there", Directory.Exists(Paths.Root));
+            string shown = Uninstall.NotHanded(noWord ?? "no reason", early, new string[] { Paths.Root });
+            Yes("the message for it says why, and that the launcher stayed open", shown.StartsWith(noWord ?? "\0") && shown.Contains("The launcher has stayed open."));
+            Directory.Delete(farewellPath);
 
             // 3: the farewell with the install folder gone.
             Paths.Init(Path.Combine(t, "gone", "Thornswood"));
