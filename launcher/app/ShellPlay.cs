@@ -405,7 +405,7 @@ namespace Thornswood
                 // one the server's name looks up to now, asked of this PC and
                 // Cloudflare's resolver at once, so the game needs no lookup of
                 // its own (#8908).
-                Reach.Name joinName = null;
+                Reach.Resolved joinName = null;
                 await OffThread(delegate { joinName = Reach.Lookup(cfg.ServerAddress, Reach.LookupWaitMs); });
                 string join = AutoJoin.Apply(cfg, Reach.ForGame(joinName), joinName == null ? null : joinName.By);
                 if (join != null) Log(join);

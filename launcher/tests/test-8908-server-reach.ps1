@@ -74,7 +74,7 @@ Yes 'ShellPlay.EnsureServer says which step failed before starting anyway' ($ens
 Yes 'Reach asks Windows (Dns.GetHostAddressesAsync) once and nothing else of Dns' (([regex]::Matches($reach, 'Dns\.')).Count -eq 1 -and $reach -match 'Dns\.GetHostAddressesAsync\(host, stop\)')
 Yes 'Reach asks Cloudflare''s resolver by its numbers, over HTTPS' ($reach -match 'public static string ResolverUrl = "https://1\.1\.1\.1/dns-query";')
 Yes 'Lookup asks both at the same moment and waits for the second only when the first gave nothing' ($reach -match '(?s)Task<Answer> pc = AskWindows\(.*?Task<Answer> cf = AskCloudflare\(.*?await Task\.WhenAny\(pc, cf\).*?if \(!a\.Found\)\s*\{\s*Answer b = await other')
-Yes 'Reach.Look looks the name up through both resolvers' ($reach -match 'Name name = Lookup\(r\.Host, LookupWaitMs\);')
+Yes 'Reach.Look looks the name up through both resolvers' ($reach -match 'Resolved name = Lookup\(r\.Host, LookupWaitMs\);')
 $httpCs = Source 'Http.cs'
 Yes 'every launcher request through Http.cs connects through Reach.Open' ($httpCs -match 'new SocketsHttpHandler \{ UseCookies = false, ConnectCallback = Reach\.Open \}')
 Yes 'Play looks the name up off the window''s thread and points the game at the address it gave' ($play -match '(?s)await OffThread\(delegate \{ joinName = Reach\.Lookup\(cfg\.ServerAddress, Reach\.LookupWaitMs\); \}\);\s*string join = AutoJoin\.Apply\(cfg, Reach\.ForGame\(joinName\)')
@@ -164,19 +164,19 @@ namespace ReachCheck
             Reach.ResolverUrl = "http://127.0.0.1:" + Serve(Resolve) + "/dns-query";
 
             // 1. Two resolvers, the first address either gives.
-            Reach.Name none = Reach.Lookup("no-such-server.thornswood-harness.invalid", Reach.LookupWaitMs);
+            Reach.Resolved none = Reach.Lookup("no-such-server.thornswood-harness.invalid", Reach.LookupWaitMs);
             Yes("a name neither resolver knows is not found", !none.Found && none.Addresses.Length == 0);
             Yes("the reason gives this PC's own lookup and Cloudflare's resolver (" + none.Why + ")",
                 none.Why.StartsWith("this PC's own lookup ") && none.Why.Contains(", and Cloudflare's resolver said there is no such name"));
             Yes("no name at all is said as such", Reach.Lookup("  ", 100).Why == "no server name is set");
-            Reach.Name here = Reach.Lookup("127.0.0.1", Reach.LookupWaitMs);
+            Reach.Resolved here = Reach.Lookup("127.0.0.1", Reach.LookupWaitMs);
             Yes("an address written as numbers is taken as it is, with no lookup", here.Found && here.Addresses.Length == 1 && here.Ms == 0 && here.Why == "");
-            Reach.Name cf = Reach.Lookup("game.reach-harness.invalid", Reach.LookupWaitMs);
+            Reach.Resolved cf = Reach.Lookup("game.reach-harness.invalid", Reach.LookupWaitMs);
             Yes("a name this PC's lookup cannot answer looks up when Cloudflare's resolver answers it (" + cf.Why + ")",
                 cf.Found && cf.Addresses.Length == 1 && cf.Addresses[0].Equals(IPAddress.Loopback) && cf.By == "Cloudflare's resolver");
-            Reach.Name local = Reach.Lookup("localhost", Reach.LookupWaitMs);
+            Reach.Resolved local = Reach.Lookup("localhost", Reach.LookupWaitMs);
             Yes("a name only Windows answers (localhost) is taken from this PC (" + local.By + ")", local.Found && local.By == "this PC" && local.PcMissed == "");
-            Reach.Name slow = Reach.Lookup("slow.reach-harness.invalid", 1500);
+            Reach.Resolved slow = Reach.Lookup("slow.reach-harness.invalid", 1500);
             Yes("a resolver that does not answer is said as no answer in its wait (" + slow.Why + ")",
                 !slow.Found && slow.Why.Contains("Cloudflare's resolver gave no answer in 1.5 seconds") && slow.Ms < 2900);
             string saved = Reach.ResolverUrl;
@@ -185,14 +185,14 @@ namespace ReachCheck
             int nobody = ((IPEndPoint)gone.LocalEndpoint).Port;
             gone.Stop();
             Reach.ResolverUrl = "http://127.0.0.1:" + nobody + "/dns-query";
-            Reach.Name cut = Reach.Lookup("game.reach-harness.invalid", Reach.LookupWaitMs);
+            Reach.Resolved cut = Reach.Lookup("game.reach-harness.invalid", Reach.LookupWaitMs);
             Yes("a resolver that cannot be reached is said as such (" + cut.Why + ")", !cut.Found && cut.Why.Contains("Cloudflare's resolver could not be reached"));
             Reach.ResolverUrl = saved;
 
             // 2. The address the game is given.
             Yes("the game is given the address Cloudflare's resolver gave", Reach.ForGame(cf) == "127.0.0.1");
             Yes("the game is given localhost's IPv4 address", Reach.ForGame(local) == "127.0.0.1");
-            var mixed = new Reach.Name { Host = "x", Addresses = new[] { IPAddress.IPv6Loopback, IPAddress.Parse("203.0.113.9") } };
+            var mixed = new Reach.Resolved { Host = "x", Addresses = new[] { IPAddress.IPv6Loopback, IPAddress.Parse("203.0.113.9") } };
             Yes("an IPv4 address goes to the game before an IPv6 one", Reach.ForGame(mixed) == "203.0.113.9");
             Yes("no address gives the game nothing to point at", Reach.ForGame(none) == null && Reach.ForGame(null) == null);
 

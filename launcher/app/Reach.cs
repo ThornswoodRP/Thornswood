@@ -78,7 +78,7 @@ namespace Thornswood
         }
 
         /// <summary>What a name lookup gave.</summary>
-        public sealed class Name
+        public sealed class Resolved
         {
             public string Host = "";
             public IPAddress[] Addresses = new IPAddress[0];
@@ -131,7 +131,7 @@ namespace Thornswood
             r.Tcp = new long[r.Ports.Length];
             for (int i = 0; i < r.Tcp.Length; i++) r.Tcp[i] = -1;
 
-            Name name = Lookup(r.Host, LookupWaitMs);
+            Resolved name = Lookup(r.Host, LookupWaitMs);
             r.Address = Pick(name.Addresses);
             r.PcMissed = name.PcMissed;
             if (r.Address == null) { r.LookupWhy = name.Why.Length > 0 ? name.Why : "the name has no address"; return r; }
@@ -166,7 +166,7 @@ namespace Thornswood
         /// Looks <paramref name="host"/> up, waiting at most
         /// <paramref name="waitMs"/>. For worker threads: it waits.
         /// </summary>
-        public static Name Lookup(string host, int waitMs)
+        public static Resolved Lookup(string host, int waitMs)
         {
             return LookupAsync(host, waitMs, CancellationToken.None).GetAwaiter().GetResult();
         }
@@ -176,9 +176,9 @@ namespace Thornswood
         /// at the same moment and keeps the first address either gives. An
         /// address written as numbers is taken as it is.
         /// </summary>
-        public static async Task<Name> LookupAsync(string host, int waitMs, CancellationToken stop)
+        public static async Task<Resolved> LookupAsync(string host, int waitMs, CancellationToken stop)
         {
-            var name = new Name { Host = (host ?? "").Trim() };
+            var name = new Resolved { Host = (host ?? "").Trim() };
             if (name.Host.Length == 0) { name.Why = "no server name is set"; return name; }
             IPAddress literal;
             if (IPAddress.TryParse(name.Host, out literal))
@@ -306,7 +306,7 @@ namespace Thornswood
         /// since the game's connection speaks IPv4, else its first; null when
         /// the name did not look up.
         /// </summary>
-        public static string ForGame(Name name)
+        public static string ForGame(Resolved name)
         {
             IPAddress a = name == null ? null : Pick(name.Addresses);
             return a == null ? null : a.ToString();
@@ -321,7 +321,7 @@ namespace Thornswood
         public static async ValueTask<Stream> Open(SocketsHttpConnectionContext context, CancellationToken stop)
         {
             DnsEndPoint to = context.DnsEndPoint;
-            Name name = await LookupAsync(to.Host, LookupWaitMs, stop).ConfigureAwait(false);
+            Resolved name = await LookupAsync(to.Host, LookupWaitMs, stop).ConfigureAwait(false);
             if (!name.Found) throw new HttpRequestException("could not look up " + to.Host + ": " + name.Why);
             var s = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
             try
