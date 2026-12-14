@@ -212,13 +212,45 @@ function addEntries(snapshot, entries) {
   });
   return inventory(next);
 }
+/*
+  A TRADER'S GOODS ARE THE PLAIN PIECE (#4721). A price book prices a record:
+  "Iron Sword" is one sound, ordinary iron sword. An entry carries whatever
+  else the engine keeps beside its base and count (Inventory.h in the fork):
+  a name, which is where a piece's condition, its quality tier and a maker's
+  mark are written ("Iron Sword (Masterwork) (85%)", the durability and bench
+  blocks), an enchantment and its charge, a temper, a soul, a poison, and
+  whether it is worn. An entry with any of those is a different piece from
+  the one the book prices, so a trader neither takes it nor shelves it, and
+  the shelf only ever holds plain pieces. worn and wornLeft are false on a
+  piece that was worn once and taken off (Entry::SetWorn), and that piece is
+  plain; true is a piece on the body, which stays on it.
+
+  ONE NAME IS NOT ANOTHER PIECE: food's days left (#8118). The spoilage
+  block writes how fresh food is on its name ("Venison (2 days left)",
+  "Venison (salted)"), and that freshness is meant to travel onto the shelf,
+  age there and reach the buyer, who reads it before they pay. It says when
+  the piece goes off, not what it is worth. freshName, when given, is that
+  block's own test of a name it wrote (spoilage ownName); such a name leaves
+  the piece plain. Any other name is a different piece.
+*/
+function plainPiece(entry, freshName) {
+  if (!entry || typeof entry !== 'object') return false;
+  return Object.keys(entry).every(function (key) {
+    if (key === 'baseId' || key === 'count') return true;
+    if (key === 'worn' || key === 'wornLeft') return entry[key] === false;
+    if (key === 'name') return typeof freshName === 'function' && freshName(entry) === true;
+    return false;
+  });
+}
 // skip, when given, names entries that are not the plain item even though
 // they are on its record (a hair dye on the Bowl, #2675): they are never taken.
-function takeEntries(snapshot, baseId, count, skip) {
+// baseDish groups Cook variants with the original dish for settlement while
+// keeping the actual item record in the debit and the transfer.
+function takeEntries(snapshot, baseId, count, skip, baseDish) {
   var next = inventory(snapshot), taken = [], left = count;
   for (var i = 0; i < next.entries.length && left > 0; i++) {
     var row = next.entries[i];
-    if (row.baseId !== baseId) continue;
+    if (row.baseId !== baseId && (!baseDish || baseDish(row.baseId) !== baseId)) continue;
     if (typeof skip === 'function' && skip(row)) continue;
     var n = Math.min(left, row.count);
     taken.push(Object.assign({}, copy(row), {count:n}));
@@ -302,6 +334,19 @@ function createSettlement(deps) {
   var now = deps.now || function () { return Date.now(); };
   var active = true, cursor = 0, busy = false;
   var errors = new Map();
+  /*
+    The hashes a pending transfer's terms keep are over its pieces by plugin
+    (#6245), so terms saved under one load order still hold under another,
+    once the ledger has given the pieces back in this one's ids.
+    deps.stableForm is the gamemode's packIds out. Terms saved before that
+    hashed the ids of the load order they were saved in, and hold while it
+    is the same one.
+  */
+  function hashesOver(form) {
+    return {digest:function(value) {return digest(form(value));},goods:function(items) {return goodsDigest(form(items));}};
+  }
+  var keptHashes=hashesOver(typeof deps.stableForm==='function'?deps.stableForm:function(value) {return value;});
+  var rawHashes=hashesOver(function(value) {return value;});
   /*
     How each transfer this instance finished ended, by its pending id, until
     the trading layer asks (#5419). A transfer finishes in a later tick, once
@@ -388,12 +433,16 @@ function createSettlement(deps) {
       var terms=pending.terms;
       if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
           !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
-          ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}) ||
-          terms.credit!==goodsDigest(credit) || terms.next!==digest(next) || terms.previousSupply!==digest(previous.supply) ||
-          (pending.kind==='buy'?terms.goods!==goodsDigest(credit):terms.gold!==goldCount(credit)))
+          ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}))
         throw new Error('Merchant compact terms cannot be verified.');
+      var held=function(h) {
+        return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
+          (pending.kind==='buy'?terms.goods===h.goods(credit):terms.gold===goldCount(credit));
+      };
+      var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
+      if(!by) throw new Error('Merchant compact terms cannot be verified.');
       if(pending.version===4) {
-        if(terms.previousCommissions!==digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
+        if(terms.previousCommissions!==by.digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
         commissionTransition(pending,previous,next,null,terms.gold);
       }
       return terms;
@@ -415,9 +464,14 @@ function createSettlement(deps) {
       throw new Error('Merchant transfer does not conserve goods and gold.');
     supplyTransition(pending,previous,next,moved);
     if(pending.version===4)commissionTransition(pending,previous,next,moved,gold);
-    var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:goodsDigest(moved),credit:goodsDigest(credit),next:digest(next),previousSupply:digest(previous.supply)};
-    if(pending.version===4)summary.previousCommissions=digest(previous.commissions);
-    if(pending.terms!==undefined && !equal(canonical(pending.terms),canonical(summary))) throw new Error('Merchant terms cannot be verified.');
+    var summaryBy=function(h) {
+      var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:h.goods(moved),credit:h.goods(credit),next:h.digest(next),previousSupply:h.digest(previous.supply)};
+      if(pending.version===4)summary.previousCommissions=h.digest(previous.commissions);
+      return summary;
+    };
+    var summary=summaryBy(keptHashes);
+    if(pending.terms!==undefined && !equal(canonical(pending.terms),canonical(summary)) &&
+        !equal(canonical(pending.terms),canonical(summaryBy(rawHashes)))) throw new Error('Merchant terms cannot be verified.');
     return summary;
   }
   function commissionTransition(pending,previous,next,moved,gold) {
@@ -784,7 +838,7 @@ function createSettlement(deps) {
 }
 
 module.exports = {createSettlement:createSettlement,stockRows:stockRows,inventory:inventory,takeEntries:takeEntries,
-  addEntries:addEntries,metadataKey:metadataKey,refusal:refusal,MAX_PENDING:MAX_PENDING};
+  addEntries:addEntries,metadataKey:metadataKey,plainPiece:plainPiece,refusal:refusal,MAX_PENDING:MAX_PENDING};
 return module.exports;})();
 const MERCHANT_COMMISSIONS = (function () { const module = {exports:{}};
 'use strict';
@@ -1036,7 +1090,8 @@ const publication=Object.freeze({
  'q-ravenrock-alchemist-novice-parcel':'cbfe3d78eea5c536deea9fc63c1afbfd2ca1fcd34b3f87ab437386e08daa46b0',
  'q-ravenrock-alchemist-advanced-parcel':'28f1ff6e39d2f59f45a21c1025b6d8d847829b57c14f684e78ef0bcc8f319cb2',
  'q-ravenrock-alchemist-expert-parcel':'bcea0c2a92a1ac8b1c53a859b5ef9d511fca9c799c8d934a129a84df30f0ed58',
- 'q-ravenrock-alchemist-master-parcel':'66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490'
+ 'q-ravenrock-alchemist-master-parcel':'66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490',
+ 'q-whiterun-charburner-forge-supply':'52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b'
 });
 function prepareCommissions(author,catalog,native) {
  if(!Array.isArray(author)||author.length!==Object.keys(publication).length)throw Error('Invalid published commission catalogue.');
@@ -1068,6 +1123,10 @@ function prepareCommissions(author,catalog,native) {
 }
 function createCommissions(deps) {
  const rows=new Map(),now=deps.now||Date.now,purses=deps.purses,transfer=deps.transfer;
+ // Turned-in goods go on the trader's shelf, so they are the plain piece the
+ // work's pay was priced for, as a sale's are (#4721): never a piece with a
+ // condition, a tier, an enchantment, or one being worn.
+ const offShelf=typeof deps.offShelf==='function'?deps.offShelf:entry=>!INVENTORY.plainPiece(entry);
  for(const source of deps.rows||[]) {
   const row=copy(source);
   const goods=row.deliveryVersion===2?row.goods:[row];
@@ -1126,6 +1185,11 @@ function createCommissions(deps) {
   STATE.spendable(state);
   return {state,human,key:STATE.key(human,row.id),jobs:STATE.read(state.commissions)};
  }
+ function matchesGood(entry, baseId) {
+  if(offShelf(entry))return false;
+  if(entry.baseId===baseId)return true;
+  return typeof deps.baseDish==='function'&&deps.baseDish(entry.baseId)===baseId;
+ }
  function view(actor,merchant) {
   const result=[];
   for(const row of rows.values()) {
@@ -1139,7 +1203,7 @@ function createCommissions(deps) {
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
    const inventory=original?INVENTORY.inventory(transfer.inventory(actor)):null;
-   const enough=!!original&&quote.goods.every(good=>inventory.entries.filter(item=>item.baseId===good.item.baseId)
+   const enough=!!original&&quote.goods.every(good=>inventory.entries.filter(item=>matchesGood(item,good.item.baseId))
      .reduce((sum,item)=>sum+item.count,0)>=good.count);
    const open=!!original,openLimit=STATE.openCount(namespace(),human)>=3;
    const activeCool=Object.keys(jobs.cool).filter(key=>at-STATE.cooldownAt(jobs.cool[key])<STATE.cooldownWait(jobs.cool[key])).length;
@@ -1206,7 +1270,7 @@ function createCommissions(deps) {
   let debit=expected,stock=copy(state.stock);
   try {
    for(const good of held.goods||[{item:held.item,count:held.count,unit:held.unit}]) {
-    const outgoing=INVENTORY.takeEntries(debit,good.item.baseId,good.count);
+    const outgoing=INVENTORY.takeEntries(debit,good.item.baseId,good.count,offShelf,deps.baseDish);
     debit=outgoing.inventory;stock=deps.addStock(stock,outgoing.entries,good.item.name);
    }
   }catch(error){return {ok:false,why:'short'};}
@@ -1506,10 +1570,13 @@ var SPEC=[
     refs:{'50533':'b623b','50549':'b6fcd','5054a':'1e79f','5054e':'b623b'}},
   {id:'bear',hold:'the Rift',place:'Pinepeak Cavern',count:1,world:'15230',refs:{'19f3e':'1e7a4'}},
   {id:'barrow',hold:'Falkreath',place:'Bleak Falls Temple',count:1,world:'371de',
-    refs:{'1d219':'1e7ad','380b3':'4a59a','380b5':'567c8','380b7':'bf7b3','380b8':'a6850'}},
+    refs:{'1d219':'1e7ad','380b3':'4a59a','380b5':'567c8','380b7':'bf7b3'}},
   {id:'giant',hold:'Whiterun',place:'Bleakwind Basin',count:1,world:'3c',bounds:[-500,2500,-1000,3000],
     refs:{'33f9f':'3053f','33fa3':'3053f'}}
 ];
+// Bleak Falls moved one slot to the Sanctum. Earlier Temple kills still
+// count toward saved work, but this placement is no longer a live source.
+var RETIRED_SOURCES={'380b8:Skyrim.esm':'barrow'};
 function own(o,key){return Object.prototype.hasOwnProperty.call(o,key);}
 function object(o){return !!o && typeof o==='object' && !Array.isArray(o);}
 function copy(o){return JSON.parse(JSON.stringify(o));}
@@ -1523,11 +1590,22 @@ function speciesOf(race) {
 }
 var SPECIES={wolf:'wolf',sabre:'sabre-cat',bear:'bear',barrow:'draugr',giant:'giant'};
 var BANDITS={'50533':'imperial','50549':'imperial','5054a':'breton','5054e':'imperial'};
+var PLAYABLE_SPECIES=new Set(['argonian','breton','darkelf','highelf','imperial','khajiit','nord','orc','redguard','woodelf']);
+// A leveled placement keeps its authored parent for saved work, while the
+// installed Last plugin replaces the base with the draw the native actor uses.
+function sourceBase(kept,leveledBases,authored) {
+  var chosen=kept[1];
+  if (chosen===authored) return chosen;
+  if (leveledBases && own(leveledBases,kept[0]) && leveledBases[kept[0]]===authored &&
+      typeof chosen==='string' && /^[0-9a-f]+:[^:]+$/i.test(chosen)) return chosen;
+  return null;
+}
 function createKillContracts(deps) {
   var mp=deps.mp, sources={},byId={},rows=[];
   var expanded=deps.expandedRows===undefined ? [] : copy(deps.expandedRows);
-  if(!Array.isArray(expanded) || expanded.length>4)throw new Error('Invalid expanded kill source catalogue');
+  if(!Array.isArray(expanded) || expanded.length>11)throw new Error('Invalid expanded kill source catalogue');
   if(!deps.population || !Array.isArray(deps.population.keep))throw new Error('Kill source catalogue is unavailable.');
+  var leveledBases=deps.population.leveledBases;
   SPEC.forEach(function(spec){
     var row={id:spec.id,hold:spec.hold,place:spec.place,count:spec.count,world:spec.world+':Skyrim.esm',
       bounds:spec.bounds,refs:[]};
@@ -1535,11 +1613,14 @@ function createKillContracts(deps) {
       var ref=local+':Skyrim.esm',base=spec.refs[local]+':Skyrim.esm';
       var matches=deps.population.keep.filter(function(r){return r[0]===ref;});
       var kept=matches[0];
-      var species=spec.id==='camp'?BANDITS[local]:SPECIES[spec.id];
-      if(matches.length!==1 || kept[1]!==base || kept[2]!==row.world || !point(kept[3]) ||
-          !Number.isFinite(kept[4]) || kept[4]<=0 || kept[12]!==species ||
+      var liveBase=kept && sourceBase(kept,leveledBases,base);
+      var species=kept && kept[12];
+      var speciesMatches=spec.id==='camp' && liveBase!==base
+        ? PLAYABLE_SPECIES.has(species) : species===(spec.id==='camp'?BANDITS[local]:SPECIES[spec.id]);
+      if(matches.length!==1 || !liveBase || kept[2]!==row.world || !point(kept[3]) ||
+          !Number.isFinite(kept[4]) || kept[4]<=0 || !speciesMatches ||
           spec.id==='camp' && kept[6]!=='enemy')throw new Error('Kill source disagrees with the kept cast: '+ref);
-      sources[ref]={row:row,base:base,species:species,role:spec.id==='camp'?'bandit':species,
+      sources[ref]={row:row,base:liveBase,species:species,role:spec.id==='camp'?'bandit':species,
         pos:kept[3].slice(),leash:kept[4]};row.refs.push(ref);
     });
     byId[row.id]=row;rows.push(row);
@@ -1554,15 +1635,16 @@ function createKillContracts(deps) {
       world:first.world||first.cell,refs:[]};
     spec.targets.forEach(function(target){
       var matches=deps.population.keep.filter(function(kept){return kept[0]===target.ref;}),kept=matches[0];
+      var liveBase=kept && sourceBase(kept,leveledBases,target.base);
       if(typeof target.ref!=='string' || typeof target.species!=='string' || !target.species ||
-          own(sources,target.ref) || matches.length!==1 || kept[1]!==target.base || kept[2]!==row.world ||
+          own(sources,target.ref) || own(RETIRED_SOURCES,target.ref) || matches.length!==1 || !liveBase || kept[2]!==row.world ||
           (target.world||target.cell)!==row.world || !point(target.pos) ||
           JSON.stringify(kept[3])!==JSON.stringify(target.pos) || kept[4]!==target.leash || !(target.leash>0) ||
           kept[5]!==target.returnMinutes || kept[6]!==target.role || !['enemy','animal'].includes(target.role) ||
           kept[7]!==target.habitat || kept[8]!==target.tier || kept[12]!==target.species ||
           (target.cap!==undefined && kept[9]!==target.cap) || !!(kept[11]&2)!==!!target.ambush)
         throw new Error('Expanded kill source disagrees with the kept cast: '+target.ref);
-      sources[target.ref]={row:row,base:target.base,species:target.species,role:target.role,
+      sources[target.ref]={row:row,base:liveBase,species:target.species,role:target.role,
         pos:target.pos.slice(),leash:target.leash};row.refs.push(target.ref);
     });
     byId[row.id]=row;rows.push(row);
@@ -1570,7 +1652,7 @@ function createKillContracts(deps) {
   function history(b) {
     var raw=own(b,'killHistory')?b.killHistory:b.expected?b.expected.killHistory:undefined;
     if(raw===undefined)return {};
-    if(!object(raw) || Object.keys(raw).some(function(ref){return !own(sources,ref) || !generation(raw[ref]);}))return null;
+    if(!object(raw) || Object.keys(raw).some(function(ref){return !(own(sources,ref) || own(RETIRED_SOURCES,ref)) || !generation(raw[ref]);}))return null;
     return copy(raw);
   }
   function uncertain(b) {
@@ -1586,7 +1668,8 @@ function createKillContracts(deps) {
     if(!Array.isArray(credited) || credited.length!==entry.kills)return false;
     var seen={};
     return credited.every(function(body){
-      if(!object(body) || row.refs.indexOf(body.ref)<0 || !generation(body.life) ||
+      if(!object(body) || typeof body.ref!=='string' ||
+          (row.refs.indexOf(body.ref)<0 && RETIRED_SOURCES[body.ref]!==row.id) || !generation(body.life) ||
           !retained || !own(retained,body.ref) || retained[body.ref]<body.life)return false;
       var key=JSON.stringify([body.ref,body.life]);
       if(own(seen,key))return false;seen[key]=true;return true;
@@ -1946,7 +2029,8 @@ const QUEST_ITEMS = (function () { const module = {exports:{}};
 'use strict';
 /*
   WHICH ITEMS ARE QUEST ITEMS (#4915). The seven quest tokens in
-  Thornswood-Content.esp, 17000 to 17006, and nothing else. An item is one of
+  Thornswood-Content.esp, 17000 to 17006, and the Ivory Claw recovered in
+  Folgunthur. An item is one of
   them or it is not, so the answer comes from its record and no other test.
 
   The engine names a form with mp.getDescFromId: "<id>:<plugin>" for a
@@ -1965,6 +2049,7 @@ function createQuestItemPolicy(mp) {
  if(!mp||typeof mp.getDescFromId!=='function')throw new Error('Quest item identity lookup is unavailable');
  const lookup=mp.getDescFromId;
  const tokens=new Set(Array.from({length:7},(_,i)=>(0x17000+i).toString(16)+':thornswood-content.esp'));
+ tokens.add('ab7bb:skyrim.esm');
  return Object.freeze({blocked(baseId) {
   if(!Number.isInteger(baseId)||baseId<=0||baseId>0xffffffff)return true;
   try {
@@ -2468,6 +2553,17 @@ function createMerchantTrading(deps) {
   // An entry the server made into something else on a plain record (a hair
   // dye on the Bowl, #2675) is neither counted nor taken as the plain item.
   var minted = typeof deps.minted === 'function' ? deps.minted : function () { return false; };
+  // A piece that is not the plain piece the book prices (a condition, a
+  // tier, an enchantment, one being worn) is not the trader's to take or
+  // hand out (#4721, plainPiece in the settlement).
+  // Food's days left on its name are the spoilage block's, and travel with
+  // the food (#8118): its own ownName says which names it wrote.
+  function freshName(entry) {
+    var spoil = typeof deps.spoilage === 'function' ? deps.spoilage() : null;
+    return !!(spoil && typeof spoil.ownName === 'function' && spoil.ownName(entry));
+  }
+  function plainPiece(entry) { return SETTLEMENT.plainPiece(entry, freshName); }
+  function offShelf(entry) { return minted(entry) || !plainPiece(entry); }
   var places = deps.places || {};
   var permits = createRolePermissions(places,deps.roleTables);
   var now = deps.now || function () { return Date.now(); };
@@ -2491,7 +2587,8 @@ function createMerchantTrading(deps) {
   */
   var awaiting = new Map(), MAX_AWAITING = 4 * SETTLEMENT.MAX_PENDING;
   function tradeSaid(row, gold, purse) {
-    return (row.verb === 'buy' ? 'Bought ' : 'Sold ') + row.count + ' ' + row.name + ' for ' + gold + '. Purse ' + purse + '.';
+    return (row.verb === 'buy' ? 'Bought ' : 'Sold ') + row.count + ' ' + row.name + ' for ' + gold + '. Purse ' + purse + '.' +
+      (row.kept ? ' Only plain pieces were taken; your ' + row.kept + ' stayed with you.' : '');
   }
   function countTrade(row) {
     // The pieces that changed hands, for staff's hold economy page (#3164).
@@ -2516,10 +2613,43 @@ function createMerchantTrading(deps) {
       if (sessions.get(done.profileId) === done.session) { done.session.note = note; done.session.view = null; }
     });
   }
-  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now});
+  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now,stableForm:deps.stableForm});
   var active = deps.suspended !== true, closed = false;
   var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
-    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,now:now});
+    eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,offShelf:offShelf,baseDish:deps.baseDish,now:now});
+
+  /*
+    What a piece that is not the plain one is, in words, for the line that
+    says it stays in the pack (#4721). Its name already carries a condition,
+    a tier or a mark; the rest is said after it.
+  */
+  function pieceWords(entry, plainName) {
+    var said = typeof entry.name === 'string' && entry.name ? entry.name : plainName;
+    var extra = [];
+    if (entry.enchantmentId != null || entry.madeEnchantment != null || entry.chargePercent != null || entry.maxCharge != null) extra.push('enchanted');
+    if (entry.health != null) extra.push('tempered');
+    if (entry.soul != null) extra.push('holding a soul');
+    if (entry.poisonId != null) extra.push('poisoned');
+    if (entry.worn === true || entry.wornLeft === true) extra.push('worn on you');
+    if (!extra.length && said === plainName) extra.push('not the plain piece');
+    return said + (extra.length ? ' (' + extra.join(', ') + ')' : '');
+  }
+  // The pieces of one record in a pack that a trader leaves alone, said as a list.
+  function keptPieces(entries, baseId, plainName) {
+    var counted = [], at = Object.create(null);
+    entries.forEach(function (entry) {
+      if (entry.baseId !== baseId || minted(entry) || plainPiece(entry)) return;
+      var words = pieceWords(entry, plainName);
+      if (!(words in at)) { at[words] = counted.length; counted.push({words:words,count:0}); }
+      counted[at[words]].count += entry.count;
+    });
+    return counted.map(function (row) { return (row.count > 1 ? row.count + ' x ' : '') + row.words; });
+  }
+  function listed(words) {
+    var shown = words.slice(0, 6);
+    if (words.length > shown.length) shown.push(words.length - shown.length + ' more');
+    return shown.length < 2 ? shown.join('') : shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1];
+  }
 
   function placeOf(reference) {
     return places[reference] || null;
@@ -2527,6 +2657,11 @@ function createMerchantTrading(deps) {
 
   function fail(text, view) {
     return { text: text, view: view || null };
+  }
+
+  // The hold's book prices a dish once. Each shelf entry keeps its own form.
+  function marketBase(baseId) {
+    return typeof deps.baseDish === 'function' ? deps.baseDish(baseId) || baseId : baseId;
   }
 
   function stockCopy(stock) { return JSON.parse(JSON.stringify(stock || [])); }
@@ -2548,7 +2683,8 @@ function createMerchantTrading(deps) {
     var entries = [], left = count;
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
-      if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
+      if (marketBase(row.baseId) !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
+      if (!plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
       row.count -= n; left -= n;
@@ -2653,14 +2789,16 @@ function createMerchantTrading(deps) {
     var viewIdentity = owner ? owner.identity : (viewSession && viewSession.identity);
     var catalog = prices.catalog ? prices.catalog(place.bookHold) : [];
     var offers = [], supplyIds = [], availablePurse=COMMISSION_STATE.spendable(state);
-    var counts = Object.create(null), packReady = true;
+    var counts = Object.create(null), packReady = true, pack = [], kept = [], keptSeen = Object.create(null);
     if (settlement.available()) {
       try {
-        SETTLEMENT.inventory(transfer.inventory(actorId)).entries.forEach(function (entry) {
-          if (minted(entry)) return;
-          counts[entry.baseId] = (counts[entry.baseId] || 0) + entry.count;
+        pack = SETTLEMENT.inventory(transfer.inventory(actorId)).entries;
+        pack.forEach(function (entry) {
+          if (offShelf(entry)) return;
+          var baseId = marketBase(entry.baseId);
+          counts[baseId] = (counts[baseId] || 0) + entry.count;
         });
-      } catch (error) { packReady = false; }
+      } catch (error) { packReady = false; pack = []; }
     }
     var canTrade = packReady && !state.pending && settlement.canInventoryMutation(actorId);
     var quotedBuy = false, carriedBuy = false, seen = Object.create(null);
@@ -2681,15 +2819,17 @@ function createMerchantTrading(deps) {
       var buy = accepts && Number.isInteger(price.buy) && price.buy >= 0 && price.buy <= MAX_GOLD ? price.buy : null;
       var sell = sells && Number.isInteger(price.sell) && price.sell >= 0 && price.sell <= MAX_GOLD ? price.sell : null;
       var carried = counts[resolved.baseId] || 0;
+      if (buy !== null && !keptSeen[resolved.baseId]) {
+        keptSeen[resolved.baseId] = true;
+        kept = kept.concat(keptPieces(pack, resolved.baseId, resolved.name || name));
+      }
       if (buy !== null) quotedBuy = true;
       if (buy !== null && carried > 0) carriedBuy = true;
-      var held = (state.stock || []).find(function (entry) {
-        return entry.baseId === resolved.baseId && String(entry.name || '').toLowerCase() === key;
-      });
       var count = 0;
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
-        if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key) count += stock[s].count;
+        if (marketBase(stock[s].baseId) === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
       }
       offers.push({
         name: name,
@@ -2729,8 +2869,11 @@ function createMerchantTrading(deps) {
         state.pending ? 'This trader is finishing another trade.' :
         !canTrade ? 'Your inventory is waiting for its saved trade.' :
         !quotedBuy ? 'This trader has no submitted buy prices.' :
-        !carriedBuy ? 'You are not carrying anything this trader buys.' :
+        !carriedBuy ? (kept.length ? 'You carry no plain piece this trader buys.' : 'You are not carrying anything this trader buys.') :
         'This trader cannot afford the goods you are carrying.',
+      // What the pack holds of the goods this trader buys that is not the
+      // plain piece, so the panel says which pieces a sale leaves (#4721).
+      keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
       supply: supply,
       quests: questView(actorId,merchantId),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
@@ -2972,7 +3115,10 @@ function createMerchantTrading(deps) {
       var reasons={class:'This work takes a different class.',rank:'This work takes a higher rank.',
         eligibility:'You do not meet this work\'s class or profession requirements.',
         cooldown:'This work is still resting.',open:'You already hold this work.',gem:'Choose a gem first.',
-        short:'You have not drawn enough to turn this work in.',none:'You do not hold this work.',
+        short:'You have not drawn enough to turn this work in.',
+        'goods-short':'Bring two practice portions to turn in this order.',
+        'lesson-progress':'Finish the lesson, then return to your instructor.',
+        'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
         unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
@@ -2982,7 +3128,7 @@ function createMerchantTrading(deps) {
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':isCommission?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
         (result.why==='eligibility' && result.detail) ||
         (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
           ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||
@@ -3072,13 +3218,12 @@ function createMerchantTrading(deps) {
     }
     if (npcBuys && COMMISSION_STATE.spendable(state) < gold) return fail('The trader cannot pay that much from its purse.');
     if (!npcBuys && gold > 0 && world.carry(actorId, GOLD_BASE) < gold) return fail('You cannot pay.');
-    if (npcBuys && world.carry(actorId, resolved.baseId) < asked.count) return fail('You are not carrying that.');
     if (!settlement.available()) {
       return response('Buying and selling wait on the native transfer. Nothing was taken.',state);
     }
     var nextPurse = npcBuys ? state.purse - gold : state.purse + gold;
     if (nextPurse < 0 || nextPurse > MAX_GOLD) return fail('That price cannot be verified.');
-    var moved;
+    var moved, keptWords = [];
     try {
       if (!ownsSession(actorId,profileId,originalSession)) return fail('The offer changed. Choose the trade again.');
       // Capture every trade's authenticated native character before a save
@@ -3099,7 +3244,17 @@ function createMerchantTrading(deps) {
       if (!currentHuman || currentHuman.desc !== tradingHuman.desc || currentHuman.profileId !== tradingHuman.profileId)
         return fail('That request is not yours.');
       var expected = SETTLEMENT.inventory(transfer.inventory(actorId));
-      var outgoing = SETTLEMENT.takeEntries(expected, npcBuys ? resolved.baseId : GOLD_BASE, npcBuys ? asked.count : gold, minted);
+      if (npcBuys) {
+        keptWords = keptPieces(expected.entries, resolved.baseId, itemName);
+        var plainHeld = expected.entries.reduce(function (n, entry) {
+          return marketBase(entry.baseId) === resolved.baseId && !offShelf(entry) ? n + entry.count : n;
+        }, 0);
+        if (plainHeld < asked.count && keptWords.length)
+          throw SETTLEMENT.refusal('A trader takes only plain pieces at the book price, and you carry ' + plainHeld + ' plain ' + itemName +
+            '. Your ' + listed(keptWords) + ' stayed with you. Nothing moved.');
+      }
+      var outgoing = SETTLEMENT.takeEntries(expected, npcBuys ? resolved.baseId : GOLD_BASE, npcBuys ? asked.count : gold,
+        npcBuys ? offShelf : minted, npcBuys ? deps.baseDish : undefined);
       var stock = stockCopy(state.stock), credit;
       if (npcBuys) {
         stock = addStock(stock, outgoing.entries, itemName);
@@ -3121,7 +3276,7 @@ function createMerchantTrading(deps) {
       return fail(settlement.available() ? refused : 'Trading is unavailable. The saved transfer is retained.');
     }
     var current = purses.prepare(merchantId);
-    var row = {verb:verb,count:asked.count,name:itemName,
+    var row = {verb:verb,count:asked.count,name:itemName,kept:keptWords.length ? listed(keptWords) : '',
       counted:{hold:place.bookHold,verb:verb,baseId:resolved.baseId,name:itemName,count:asked.count}};
     if (!moved.done) {
       if (moved.accepted && typeof moved.id === 'string') {
@@ -3230,6 +3385,7 @@ function installMerchantTrading(env) {
     },
     minted: minted,
     log:log,
+    stableForm: env.stableForm,
     prices: {
       quote: function (hold, item) {
         var books = g.__thornswoodBooks;
@@ -3292,6 +3448,9 @@ function installMerchantTrading(env) {
     places: doc.byRef || {},
     roleTables: env.roleTables,
     commissions: env.commissions,
+    baseDish: function (baseId) {
+      return g.__thornswoodNeeds?.plainDishOf?.(baseId) || 0;
+    },
     // What a commission pays for each good: the staff's reward prices, kept
     // with the books (#6180).
     rewards: {

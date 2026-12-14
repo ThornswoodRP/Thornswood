@@ -46,6 +46,7 @@ function world() {
   const tables = {
     BUILDING_BY_DOOR: byDoor,
     BUILDING_NAME: { [EMBASSY]: 'The Embassy' },
+    BUILDING_HOLD: { [RIFT]: 'riften', [WHITE]: 'whiterun' },
     WAY_OUT: {}, JAIL_BUILDING: {}, JAIL_DOOR: {}, JAIL_NAME: {}, JAIL_SHUT: {}
   };
   for (const [hold, building, door] of jails) {
@@ -57,7 +58,8 @@ function world() {
     tables.JAIL_SHUT[door] = 1;
   }
   files.set(key(path.join('private', 'law.json')), JSON.stringify({
-    cells: Object.fromEntries(jails.map(row => [row[2], true])), held: {}
+    cells: Object.fromEntries(jails.map(row => [row[2], true])),
+    held: { 'steward:riften': { 'p:501': { pid: 501, name: 'Fixture Steward', at: 1 } } }
   }));
   const ids = new Map(), descs = new Map(), refs = new Map();
   let nextId = 0x05000000;
@@ -94,6 +96,7 @@ function world() {
     require: name => name === 'fs' ? fakeFs : require(name),
     notify() {}, say() {}, log() {}, guard: (name, fn) => fn,
     setInterval: () => 1, clearInterval() {}, BENCH_BY_BASE: {},
+    __thornswoodOffices: pid => pid === 501 ? { steward: ['riften'] } : {},
     __thornswoodEmbassy: { holds: building => building === EMBASSY, CLAIM_REFUSED: 'Reserved embassy' }
   };
   vm.createContext(box);
@@ -113,7 +116,7 @@ for (const desc of [...inside, ...outside]) {
   const w = world(), [a, b] = w.players;
   w.look(a, desc);
   const line = w.refs.get(a).thornswoodDoorLine;
-  yes(desc + ': an unclaimed gate offers Claim from this leaf', line && line.x === 'claim' && line.n === 'Riften Main Gate');
+  yes(desc + ': the local steward sees Claim from this leaf', line && line.x === 'claim' && line.n === 'Riften Main Gate');
   yes(desc + ': the line covers every reciprocal gate leaf', line && [...inside, ...outside].every(d => line.d.includes(d)));
   w.command(a, '/claim');
   yes(desc + ': the real claim route records the holder', w.property.holderOf(RIFT)?.by === 501);

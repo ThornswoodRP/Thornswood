@@ -264,7 +264,9 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
 # $Moves, so a fresh start has nothing of anybody's in them: the new release
 # list marks them done and only 'merchants', the ledger a wipe keeps, waits.
 # Not 'saves': mod-settings.json stays (Release-List.ps1 marks it done for a
-# list that names no profile, the only thing that part acts on).
+# list that names no profile, the only thing that part acts on). Nor
+# 'social' (#7835): it keeps no register file, its records are on the
+# characters in 'world', and on the fresh world it runs and finds nothing.
 $WipeDone = @('farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books')
 # Both lists go across as literals. A single quote inside either would end the
 # string early on the far side, so it is doubled first.
@@ -513,7 +515,10 @@ function Holders {
       if (`$p.Name -match '^(node|cmd)(\d|\.)*\.exe$' -and `$p.CommandLine.IndexOf(`$mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { `$ids += [int]`$p.ProcessId }
     }
   }
-  foreach (`$p in `$all) { if (`$p.Name -match '^node(\d|\.)*\.exe$' -and `$ids -contains [int]`$p.ParentProcessId) { `$ids += [int]`$p.ProcessId } }
+  # A node started after the one its parent id names: a parent id outlives its process (#8384).
+  `$started = @{}
+  foreach (`$p in `$all) { `$started[[int]`$p.ProcessId] = `$p.CreationDate }
+  foreach (`$p in `$all) { `$up = [int]`$p.ParentProcessId; if (`$p.Name -match '^node(\d|\.)*\.exe$' -and `$ids -contains `$up -and `$p.CreationDate -ge `$started[`$up]) { `$ids += [int]`$p.ProcessId } }
   return @(`$ids | Where-Object { `$_ -gt 0 -and `$_ -ne `$PID } | Sort-Object -Unique)
 }
 foreach (`$id in @(Holders)) { Stop-Process -Id `$id -Force -EA SilentlyContinue; 'ended process ' + `$id }

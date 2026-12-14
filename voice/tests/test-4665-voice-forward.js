@@ -166,6 +166,10 @@ async function join(svc, profileId, name, voice) {
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'welcome') { ok = true; c.peer = m.peer; svc.socks.push(c); clearTimeout(late); done(c); }
       if (m.t === 'peers') { c.roster = m; }
+      if (m.t === 'pos' || m.t === 'moved') {
+        const ownRow = m.who && m.who[c.profileId];
+        if (ownRow && ownRow.angleZ !== undefined) c.positionMark = ownRow.angleZ;
+      }
     };
     ws.onclose = () => { c.closed = true; };
     ws.onerror = () => { if (!ok) { failed(new Error('socket error joining ' + name)); } };
@@ -196,8 +200,24 @@ const ALL = {
   Fenrig:  { profileId: 106, pos: [7000, 0, 0], cell: ROAD, actor: 0xff000106 }
 };
 const NAMES = Object.keys(ALL);
-function place(svc) {
-  return post(svc, '/positions', { who: NAMES.map((n) => Object.assign({ name: n, angleZ: 0 }, ALL[n])) });
+function place(svc, angleZ = 0) {
+  return post(svc, '/positions', { who: NAMES.map((n) => Object.assign({ name: n, angleZ }, ALL[n])) });
+}
+
+let positionMark = 0;
+async function placeBeforeSpeaking(svc, speaker) {
+  // The /positions response only confirms receipt. The next position tick
+  // refreshes the audible roster, which may have emptied during a slow run.
+  // Changing the fixture's facing produces a wire update without moving anyone.
+  const mark = ++positionMark;
+  const deadline = Date.now() + 5000;
+  do {
+    if (await place(svc, mark) !== 204) throw new Error('Voice service refused the test positions');
+    const refreshAt = Date.now() + 400;
+    while (speaker.positionMark !== mark && Date.now() < refreshAt) await sleep(20);
+    if (speaker.positionMark === mark) return;
+  } while (Date.now() < deadline);
+  throw new Error('No position tick before audio from ' + speaker.name);
 }
 
 /* A packet as a launcher sends it: [0x01][seq u16][Opus]. */
@@ -213,7 +233,7 @@ const OPUS = Buffer.from([0x78, 0x0b, 0xe4, 0x51, 0x9a, 0x00, 0xff, 0x3c, 0x81, 
 /* Sends from c, waits for the names expected, then a little longer for
    anybody who should not have it. Who got one, sorted. */
 async function speak(svc, c, frames, expect) {
-  await place(svc);
+  await placeBeforeSpeaking(svc, c);
   for (const s of svc.socks) { s.got.length = 0; }
   for (const f of frames) { c.ws.send(f); }
   const want = svc.socks.filter((s) => (expect || []).indexOf(s.name) >= 0);

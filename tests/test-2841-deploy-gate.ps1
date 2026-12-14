@@ -286,6 +286,16 @@ Yes 'there is no Rebuild-ContentTables verb, and no Rebuild-OnBox.ps1' ((Words '
     -not (Test-Path -LiteralPath (Join-Path $Repo 'scripts/mods/Rebuild-OnBox.ps1')))
 # The content build (#5191, stage 3): main's plugin and tables built on the
 # box against a server's plugins, and kept by their inputs.
+Yes 'claim reset preview accepts only the explicit server and cannot apply' (
+    (Words 'Preview-ClaimReset -Server main') -eq '-Server|main' -and
+    (Words 'Preview-ClaimReset -Server dev -Apply') -eq 'REFUSED')
+Yes 'the Dev claim reset can only apply to Dev' (
+    (Words 'Reset-DevClaims') -eq '-Server|dev|-Apply' -and
+    (Words 'Reset-DevClaims -Server main') -eq 'REFUSED')
+Yes 'the Main claim reset requires a named Main build' (
+    (Words 'Reset-MainClaims') -eq 'REFUSED' -and
+    (Words "Reset-MainClaims -Build $sha") -eq '-Server|main|-Apply')
+
 Yes 'Build-Content takes -Server dev or main, and names its out parameter' ((Words 'Build-Content') -eq '' -and (Words 'Build-Content -Server main') -eq '-Server|main' -and
     (Words 'Build-Content -Server live') -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Build-Content' -Verbs $verbs).Out -eq '-Out')
 Yes '  and cannot name a pull request, a cache, a runner or a build' ((Words 'Build-Content -Pull 4835') -eq 'REFUSED' -and (Words 'Build-Content -Cache C:/x') -eq 'REFUSED' -and

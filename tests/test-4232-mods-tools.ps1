@@ -21,9 +21,11 @@
     Build-ModMenus.py        a Data folder without the mods' archives, and an
                              archive that is not Skyrim's, stop with exit 1
 
-  Check-FromGame and Build-ModMenus have no case here that passes: they pass
-  only on the game's and the mods' own archives, which no test machine may
-  hold. The launcher code Check-FromGame runs is held on made-up archives by
+  Check-FromGame and Build-ModMenus have no case here that passes: with the
+  recipes that ship they pass only on the game's and the mods' own archives,
+  which no test machine may hold. tests\test-6134-mod-tools-pass.ps1 runs
+  both on a made-up game and its recipes, where each passes, and the
+  launcher code Check-FromGame runs is held on made-up archives by
   tests\test-2827-from-game.ps1. Audit-Mods.ps1 is run by
   tests\test-4259-audit-mods.ps1. Clean-Leftovers.ps1 -Go is changed to
   remove only Thornswood's own leftovers by #4808, whose harness runs it
@@ -243,7 +245,7 @@ try {
     # One definition of what Clean-Leftovers -Go removes, Leftovers.ps1, read
     # by both: the audit marks each row Clean leaves, and its total counts only
     # what Clean frees. Machine A gains Thornswood's own leftover in the
-    # install and in the dev build's install beside it (Where.ps1 InstallDev).
+    # install, plus a decoy in the retired DevBuild sibling.
     $Dev = Join-Path (Join-Path $Repo 'scripts') 'dev'
     $lib = Under $Dev @('Leftovers.ps1')
     Yes 'scripts\dev\Leftovers.ps1 says what Clean-Leftovers removes' (Test-Path -LiteralPath $lib)
@@ -262,10 +264,10 @@ try {
     function Row([string]$path) { return @($rows | Where-Object { $_.Contains($path) } | Select-Object -First 1) -join '' }
     $leaves = '(Clean-Leftovers leaves this)'
     Yes 'the audit marks each row Clean-Leftovers leaves: the backup beside a plugin and the one in Downloads' ((Row $bakData).EndsWith($leaves) -and (Row $bakDown).EndsWith($leaves))
-    Yes '  and not Thornswood''s own leftover, in the install or the dev build''s' ((Row $ownMain) -ne '' -and -not (Row $ownMain).EndsWith($leaves) -and (Row $ownDev) -ne '' -and -not (Row $ownDev).EndsWith($leaves))
-    $wantBytes = (Get-Item -LiteralPath $ownMain).Length + (Get-Item -LiteralPath $ownDev).Length
+    Yes '  and counts only the leftover in the resolved install' ((Row $ownMain) -ne '' -and -not (Row $ownMain).EndsWith($leaves) -and (Row $ownDev) -eq '')
+    $wantBytes = (Get-Item -LiteralPath $ownMain).Length
     $frees = [regex]::Match($text, 'Clean-Leftovers -Go frees ([0-9.,]+) GB in ([0-9,]+) file\(s\)')
-    Yes ('  and its total counts only what Clean-Leftovers -Go frees: the two, ' + $wantBytes + ' bytes') ($frees.Success -and $frees.Groups[2].Value -eq '2')
+    Yes ('  and its total counts only what Clean-Leftovers -Go frees: one file, ' + $wantBytes + ' bytes') ($frees.Success -and $frees.Groups[2].Value -eq '1')
     if (-not $frees.Success) { Show $r }
     Yes '  and still deletes nothing' ((AllThere @($ownMain, $ownDev, $bakData, $bakDown)) -and (AllThere $keepA))
 

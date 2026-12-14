@@ -257,7 +257,7 @@ const ACTOR = 0xff000000;
     };
     const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
       'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors',
-      STAFF + '\nreturn globalThis.__thornswoodStaff;');
+      require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\nreturn globalThis.__thornswoodStaff;');
     w.api = run(mp, require, g, { log: function () { } }, URL, Buffer, function () { },
       function (n, fn) { return fn; }, function () { return 1; },
       function () { return 0; }, function () { },
@@ -380,7 +380,7 @@ function game() {
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
-    raceMenuOpen: function () { return false; },
+    raceWasOpen: false,   // the race handler's answer, which the idle check reads (#4478)
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {

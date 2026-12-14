@@ -276,7 +276,7 @@ function load(w) {
   vm.runInContext(HIDDEN, box, { filename: 'gamemode.js (recipe list)' });
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
-                  '\n' + STAFF + '\n' + CRAFT, box, { filename: 'gamemode.js (commands, staff, staff crafting)' });
+'\n' + require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\n' + CRAFT, box, { filename: 'gamemode.js (commands, staff, staff crafting)' });
   w.box = box;
   w.P = P;
   w.tick = w.timers.filter(function (t) { return t.ms === 1500; })[0];

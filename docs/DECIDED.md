@@ -157,6 +157,12 @@ link, and the old line goes.
   "no dont make it come out of the purse", "othwerwise the economy would
   have like 0 gold people only start with 40".
   [#6180](https://github.com/ThornswoodRP/Thornswood/issues/6180).
+- **A business whose owner's account loses Business Owner is frozen until the
+  role returns: the book, its members and its chat stay, but nobody sets or
+  submits its prices and its lists in the holds' boxes stop counting in
+  traders' prices, and all of it works again once the role is back.**
+  (dec_lSLk_WE82TPJfLmaZjbetg) 6 Dec 2026,
+  [#8241](https://github.com/ThornswoodRP/Thornswood/issues/8241#issuecomment-7470413741).
 - **Forge recipes take no gold coins** as an input, only materials. 21 Oct
   2026, Patrick's answer on the report page (B), on
   [#3115](https://github.com/EvilPatrick06/Thornswood/issues/3115).
@@ -211,9 +217,18 @@ link, and the old line goes.
 - **Everything in the world has a recipe except named uniques and quest
   items.** 22 Oct 2026,
   [#3132](https://github.com/EvilPatrick06/Thornswood/issues/3132#issuecomment-6335276565).
+- **Ordinary gear whose only recipe waits on a vanilla quest gets that quest
+  condition taken off so anyone of the right trade and rank can make it, while
+  named uniques and quest items stay hidden and no commission asks for them.**
+  (dec_IJbh_4QRLfGQuQ4dhUUjqg) 6 Dec 2026,
+  [#8227](https://github.com/ThornswoodRP/Thornswood/issues/8227#issuecomment-7469809650).
 - **A ship's hold pays a freight fee per load that leaves the world**, as a
   coin sink that helps balance the economy. 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
+- **Patrick chose to set the outbound freight fee as one debit per completed
+  load with no credit to a hold, but did not specify the amount, qualifying
+  action or payer.** (dec_VsfTGzIxgSvqBLwG27gcdg) 2 Dec 2026,
+  [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7394348722).
 
 ## Buttons, not commands
 
@@ -226,6 +241,18 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **Voice-to-words captions use Build 1.** Patrick chose the speech-to-text
+  engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
+  and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),
+  not [#8504](https://github.com/ThornswoodRP/Thornswood/pull/8504).
+  (dec_8xwEELkp4qYl4RVsubhq0w) 10 Dec 2026,
+  [answer on #7844](https://github.com/ThornswoodRP/Thornswood/issues/7844#issuecomment-7582517291),
+  recorded on [#8553](https://github.com/ThornswoodRP/Thornswood/issues/8553#issuecomment-7589128460).
+  The choice does not itself authorize a merge or release.
+- **Voice uses only time-limited relay logins and offers STUN alone when
+  no relay signing key is configured.** (dec_cPhz5GDRUWRFdhAhfpJCBA)
+  2 Dec 2026,
+  [#7950](https://github.com/ThornswoodRP/Thornswood/issues/7950#issuecomment-7394430182).
 - **Voice leaves the browser:** a native voice engine in the launcher sends
   one stream to the box, and the box forwards each voice only to the people
   in range. Every launcher no longer connects to every other. 26 Oct 2026,
@@ -438,6 +465,10 @@ link, and the old line goes.
   equip needs scripts that never run here.** (dec_r21vliheEhG_HfJkLecbEA)
   9 Nov 2026,
   [#4509](https://github.com/ThornswoodRP/Thornswood/issues/4509#issuecomment-6758696252).
+- **The 210 generated parcel commissions are rewritten in plain English and
+  published under new IDs, and the old IDs are retired, so a parcel held under
+  one goes to staff recovery.** (dec_8FzYKRdn6WnvL9dqIZZdpw) 6 Dec 2026,
+  [#8205](https://github.com/ThornswoodRP/Thornswood/issues/8205#issuecomment-7468936053).
 
 ## The site
 

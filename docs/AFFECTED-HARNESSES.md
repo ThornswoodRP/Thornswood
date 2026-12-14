@@ -6,6 +6,11 @@ and every pull request ran the whole gate. Now `.github/workflows/gate-map.yml`
 traces the whole gate every night on GitHub's hosted Windows runner (its job
 runs as an administrator, so the same ETW session starts there, through
 `scripts/dev/Trace-Gate-Here.ps1`) and keeps the map as a workflow artifact.
+Since #8060 (7 Dec 2026) it traces the gate in four shares, a runner and a
+trace each, and builds the one map from all their traces
+(`Affected-Harnesses.js join`): on one runner the whole gate, by then about
+1,760 harnesses, no longer fit the job's 2,700 seconds, and every run left
+103 to 585 of them out of the map.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs
@@ -248,7 +253,7 @@ in `scripts/dev/Affected-Harnesses.js`, send it to the whole gate.
 | `scripts/dev/Run-Gate.ps1`, `Gate-Map.ps1`, `Nightly-Harnesses.ps1`, `Gate-Harnesses.ps1`, `Harness-Files.ps1`, `Affected-Harnesses.js`, `Trace-HarnessReads.js` | They list, choose, run and trace the harnesses. |
 | `tests/gate-excluded.txt` | It is the gate list. |
 | A code helper in `tests/` or in a product's own `tests/` folder (`*.ps1`, `*.psm1`, `*.js`, `*.cjs`, `*.mjs`, `*.py`, `*.c` not named `test-*`) | Belt and braces: a helper is already in the map of every harness that reads it. The rule catches a helper that only Windows loads. Over the 40 merges it cost 1.2 points of time share and two whole gates (#3061 `fork-git.js`, #3053 `bot-python.js`). `tests/README.md` is not code. |
-| `records/build-runners.json` | The gate step reads it for its share of the cores. |
+| `records/*-runners.json` | On One the gate step counts the off-box runners they name for its share of the cores (#4293). |
 | `.gitattributes` | It changes the bytes of every file a Windows checkout writes, without any blob changing. |
 | `.gitmodules` | It sets the submodules a checkout has. |
 | Any `git diff` status other than A, M or D (a type change, copy or unmerged path) | Symlinks and submodule swaps are not modeled. Renames are counted as a delete plus an add. |

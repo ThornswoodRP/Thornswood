@@ -77,10 +77,18 @@ $probe.Start(); $port = $probe.LocalEndpoint.Port; $probe.Stop()
 $listener.Prefixes.Add("http://127.0.0.1:$port/")
 $listener.Start()
 $site = "http://127.0.0.1:$port"
-$job = Start-ThreadJob -ArgumentList $listener, $ownSha, $own, $tag -ScriptBlock {
-    param($l, $ownSha, $own, $tag)
-    while ($l.IsListening) {
-        try { $ctx = $l.GetContext() } catch { break }
+# The job waits for a request or for $stop and never sits in GetContext, and
+# it ends before the listener stops: on Windows a Stop while GetContext is
+# being entered leaves GetContext waiting for ever, and Stop-Job with it
+# (#8256, measured 7 Dec 2026: 4 of 4 runs of that order hung on a
+# GitHub-hosted Windows runner, 0 of 800 of this one).
+$stop = [Threading.ManualResetEvent]::new($false)
+$job = Start-ThreadJob -ArgumentList $listener, $ownSha, $own, $tag, $stop -ScriptBlock {
+    param($l, $ownSha, $own, $tag, $stop)
+    while ($true) {
+        try { $wait = $l.BeginGetContext($null, $null) } catch { break }
+        if ([Threading.WaitHandle]::WaitAny(@($wait.AsyncWaitHandle, $stop)) -ne 0) { break }
+        try { $ctx = $l.EndGetContext($wait) } catch { break }
         $name = $ctx.Request.Url.AbsolutePath.Split('/')[-1]
         if ($name -eq $ownSha) {
             $ctx.Response.StatusCode = 200
@@ -248,8 +256,11 @@ try {
 }
 finally {
     foreach ($n in $keptTokens.Keys) { [Environment]::SetEnvironmentVariable($n, $keptTokens[$n]) }
+    $null = $stop.Set()
+    $null = Wait-Job $job
+    Remove-Job $job -Force -ErrorAction SilentlyContinue
+    $stop.Dispose()
     $listener.Stop()
-    Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 Done

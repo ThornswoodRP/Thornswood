@@ -140,7 +140,9 @@ if ($fn) {
     } finally { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
 }
 $text = [IO.File]::ReadAllText($pu)
-Yes 'the warning line follows the order key, not the file hash' ($text -match 'if \(\$orderMoved\) \{ \$details \+= ''The load order moved' -and $text -notmatch 'if \(\$profileChanged\.Count\) \{ \$details \+= ''The load order moved')
+Yes 'a changed order logs a diagnostic without telling players to replace their character' (
+    $text -match 'if \(\$orderMoved\) \{ Say ''The enabled plugin order changed' -and
+    $text -notmatch '\$details \+= ''The load order moved')
 # #2031: the key is taken from the list in the server's order, under a new
 # name, so the first release after that change has nothing to compare with.
 Yes 'and only when the last release recorded a shipped-order key to compare with' ($text -match '\$orderMoved\s*=\s*\$prev\.ContainsKey\('':order:shippedPlugins''\)')

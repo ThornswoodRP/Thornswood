@@ -154,7 +154,8 @@ const handler = hAt < 0 ? '' : src.slice(hAt, src.indexOf('\n});', hAt));
   const ALLOW = { thornswoodAllow: true };
   let api = null;
   try {
-    api = new Function('globalThis', 'idOf', 'log', 'ALLOW', "'use strict';\n" + parts.join('\n') +
+    api = new Function('globalThis', 'idOf', 'log', 'ALLOW', "'use strict';\n" +
+                       'function withinResourceReach() { return true; }\n' + parts.join('\n') +
                        '\nreturn { isWorldProduce: isWorldProduce, worldProduce: worldProduce };')(
       g, idOf, function () { logs.push(Array.prototype.join.call(arguments, ' ')); }, ALLOW);
   } catch (e) { console.log('      would not build: ' + e.message); }
