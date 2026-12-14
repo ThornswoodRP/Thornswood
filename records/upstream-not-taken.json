@@ -5,7 +5,7 @@
       "sha": "9fb39136d1d75cd9415d7e903f64279e205185d9",
       "subject": "feat(skyrim-platform)!: add Skyrim 1.7.104 support, drop 1.6.1170 and 1.6.640 (#2819)",
       "why": "Thornswood runs Skyrim Special Edition 1.6.1170 (records/skyrim-pin.json). This commit replaces the 1.6.1170 SKSE64 runtime DLL lookup with 1.7.104 and moves to NirnLabUIPlatform 4.0, which targets 1.7.104 and 1.5.97. It drops 1.6.1170 and 1.6.640 rather than adding support alongside them. The fork keeps its existing runtime support and the app pin stays unchanged.",
-      "decided": "Compatibility decline proposed in #7939, 2 Dec 2026"
+      "decided": "Patrick, 13 Dec 2026 (#9047, answer A: stay on 1.6.1170 for now)"
     }
   ]
 }
