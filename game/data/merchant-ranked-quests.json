@@ -4168,9 +4168,9 @@
       }
     },
     {
-      "id": "q-solitude-enchanter-advanced-parcel",
-      "name": "Ancient Nord Helmet and Hooded Red Robes",
-      "text": "The Enchanter in Haafingar needs 2 Ancient Nord Helmet and 1 Hooded Red Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-solitude-enchanter-advanced-steel-parcel",
+      "name": "Steel Helmet and Hooded Red Robes",
+      "text": "The Enchanter in Haafingar needs 2 Steel Helmet and 1 Hooded Red Robes for harbour supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -4188,22 +4188,22 @@
       },
       "goods": [
         {
-          "item": "56a9e:Skyrim.esm",
+          "item": "13954:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "f46d0:Skyrim.esm",
+            "reference": "dd977:Skyrim.esm",
             "owner": "Smith",
             "half": "Platewright",
             "rank": "advanced",
-            "out": "56a9e:Skyrim.esm",
+            "out": "13954:Skyrim.esm",
             "makes": 1,
-            "bench": "f46ce:Skyrim.esm",
+            "bench": "88105:Skyrim.esm",
             "inputItems": [
               {
                 "item": "800e4:Skyrim.esm",
                 "name": "Leather Strips",
                 "type": "MISC",
-                "count": 3,
+                "count": 2,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "hunter",
@@ -4215,7 +4215,7 @@
                 "item": "5ace5:Skyrim.esm",
                 "name": "Steel Ingot",
                 "type": "MISC",
-                "count": 3,
+                "count": 2,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "miner",
@@ -4227,36 +4227,16 @@
                 "item": "5ace4:Skyrim.esm",
                 "name": "Iron Ingot",
                 "type": "MISC",
-                "count": 2,
+                "count": 1,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "miner",
                 "suppliedAt": "novice",
                 "hops": 1,
                 "suppliedVia": "RecipeIngotIron"
-              },
-              {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
-                "type": "MISC",
-                "count": 2,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
-                "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 74(SkyforgeSmithing) == 1",
-                "function": 74,
-                "of": "SkyforgeSmithing",
-                "ofType": "GLOB",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         },
         {
@@ -4290,7 +4270,8 @@
                 "function": 74,
                 "of": "MCECraftHoodedRobes",
                 "ofType": "GLOB",
-                "serverSees": false
+                "serverSees": false,
+                "or": false
               }
             ]
           }
@@ -5421,9 +5402,9 @@
       }
     },
     {
-      "id": "q-riften-smith-advanced-parcel",
-      "name": "Ancient Nord Armor and Leather Bracers",
-      "text": "The Smith in the Rift needs 2 Ancient Nord Armor and 1 Leather Bracers for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
+      "id": "q-riften-smith-advanced-steel-parcel",
+      "name": "Steel Armor and Leather Bracers",
+      "text": "The Smith in the Rift needs 2 Steel Armor and 1 Leather Bracers for woodland and water supplies. Bring the complete parcel back to this specialist. Existing or traded goods qualify.",
       "kind": "commission",
       "deliveryVersion": 2,
       "tier": "advanced",
@@ -5441,34 +5422,22 @@
       },
       "goods": [
         {
-          "item": "18388:Skyrim.esm",
+          "item": "13952:Skyrim.esm",
           "count": 2,
           "recipe": {
-            "reference": "f46cc:Skyrim.esm",
+            "reference": "dd975:Skyrim.esm",
             "owner": "Smith",
             "half": "Platewright",
             "rank": "advanced",
-            "out": "18388:Skyrim.esm",
+            "out": "13952:Skyrim.esm",
             "makes": 1,
-            "bench": "f46ce:Skyrim.esm",
+            "bench": "88105:Skyrim.esm",
             "inputItems": [
-              {
-                "item": "5ace5:Skyrim.esm",
-                "name": "Steel Ingot",
-                "type": "MISC",
-                "count": 5,
-                "producedBy": null,
-                "producedAt": null,
-                "suppliedBy": "miner",
-                "suppliedAt": "advanced",
-                "hops": 1,
-                "suppliedVia": "RecipeIngotSteel"
-              },
               {
                 "item": "800e4:Skyrim.esm",
                 "name": "Leather Strips",
                 "type": "MISC",
-                "count": 4,
+                "count": 3,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "hunter",
@@ -5477,22 +5446,22 @@
                 "suppliedVia": "RecipeLeatherStrips"
               },
               {
-                "item": "db5d2:Skyrim.esm",
-                "name": "Leather",
+                "item": "5ace5:Skyrim.esm",
+                "name": "Steel Ingot",
                 "type": "MISC",
-                "count": 2,
+                "count": 4,
                 "producedBy": null,
                 "producedAt": null,
-                "suppliedBy": "hunter",
-                "suppliedAt": "novice",
+                "suppliedBy": "miner",
+                "suppliedAt": "advanced",
                 "hops": 1,
-                "suppliedVia": "RecipeLeatherFoxSnowHide"
+                "suppliedVia": "RecipeIngotSteel"
               },
               {
                 "item": "5ace4:Skyrim.esm",
                 "name": "Iron Ingot",
                 "type": "MISC",
-                "count": 2,
+                "count": 1,
                 "producedBy": null,
                 "producedAt": null,
                 "suppliedBy": "miner",
@@ -5501,15 +5470,7 @@
                 "suppliedVia": "RecipeIngotIron"
               }
             ],
-            "needs": [
-              {
-                "asks": "function 74(SkyforgeSmithing) == 1",
-                "function": 74,
-                "of": "SkyforgeSmithing",
-                "ofType": "GLOB",
-                "serverSees": false
-              }
-            ]
+            "needs": []
           }
         },
         {
@@ -29473,6 +29434,91 @@
       "difficulty": {
         "basis": "master-source",
         "note": "Distinct complete parcel with master public producer evidence. Recipe conditions remain unchanged; delivery does not assert personal production or a particular enchantment."
+      }
+    },
+    {
+      "id": "q-whiterun-charburner-forge-supply",
+      "name": "Fuel and a handle",
+      "text": "Bring a piece of Poor Charcoal and a Tool Handle to the Woodworker in Whiterun. You can make both at Novice with firewood, or bring goods from another player.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "novice",
+      "gate": {
+        "profession": "woodworker",
+        "half": "charburner",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "1a681:Skyrim.esm",
+        "base": "13b9e:Skyrim.esm",
+        "role": "Woodworker",
+        "hold": "Whiterun",
+        "bookHold": "whiterun"
+      },
+      "goods": [
+        {
+          "item": "15481:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "15480:Thornswood-Content.esp",
+            "owner": "Woodworker",
+            "half": "Charburner",
+            "rank": "novice",
+            "out": "15481:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "1547f:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": "woodworker",
+                "producedAt": "novice",
+                "suppliedBy": "woodworker",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "15490:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "15491:Thornswood-Content.esp",
+            "owner": "Woodworker",
+            "half": "Charburner",
+            "rank": "novice",
+            "out": "15490:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "1547f:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": "woodworker",
+                "producedAt": "novice",
+                "suppliedBy": "woodworker",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 6,
+      "difficulty": {
+        "basis": "novice-source",
+        "note": "Both recipes use only Firewood and are available to a Novice Charburner."
       }
     }
   ]

@@ -29,12 +29,14 @@
     4. A rename Windows refuses is tried once, returns false, and says the
        Windows error and the process holding the file (this one); a folder
        another process has as its current directory, which the Restart
-       Manager cannot see, is named by the handle list (#3131), and before
-       that by Windows's own list of who has the folder open, with its
-       parent and start time (#3262); a file another process holds is
-       named by Windows's list for each file, which took the Restart
-       Manager's place (#3274: its one lock for the whole box was not had in
-       time with two builds on it). A folder's refusal says whether the
+       Manager cannot see, is named by Windows's own list of who has the
+       folder open, with its parent and start time (#3262), and one inside
+       it by that list asked of each folder under it (#3131, #6900); a file
+       another process holds is named by Windows's list for each file,
+       which took the Restart Manager's place (#3274: its one lock for the
+       whole box was not had in time with two builds on it). None of it
+       reads another process's handles, which stopped for 20 s at a
+       process waiting on a folder (#6900). A folder's refusal says whether the
        folder itself would not open to be renamed (error 32, a handle on it
        without delete sharing) or it opened and the rename was refused
        (error 5, a file under it open) (#3262).
@@ -87,29 +89,32 @@ $e = $null
 [void][System.Management.Automation.Language.Parser]::ParseInput($lib, [ref]$null, [ref]$e)
 Yes 'it parses, and is plain ASCII' (@($e).Count -eq 0 -and $lib -notmatch '[^\x00-\x7F]')
 Yes 'it has no sleep, and no loop that tries a rename again' ($lib -notmatch 'Start-Sleep|Thread\]::Sleep' -and $lib -notmatch 'for \(\$i')
-foreach ($fn in 'Get-ThornswoodProcessHeld', 'Stop-ThornswoodProcessHeld', 'Get-ThornswoodPathHolders', 'Get-ThornswoodPathOpeners', 'Get-ThornswoodProcessWords', 'Get-ThornswoodFileHolders', 'Get-ThornswoodPathHandles', 'Move-ThornswoodPath') {
+foreach ($fn in 'Get-ThornswoodProcessHeld', 'Stop-ThornswoodProcessHeld', 'Get-ThornswoodPathHolders', 'Get-ThornswoodPathOpeners', 'Get-ThornswoodProcessWords', 'Get-ThornswoodFileHolders', 'Move-ThornswoodPath') {
     Yes "  and defines $fn" ([bool](FunctionText $lib $fn))
 }
 Yes 'each process is opened before it is ended, and waited for by its own handle' (
     (FunctionText $lib 'Get-ThornswoodProcessHeld') -match '\$null = \$p\.Handle' -and
     (FunctionText $lib 'Stop-ThornswoodProcessHeld') -match '\$p\.Kill\(\)' -and
     (FunctionText $lib 'Stop-ThornswoodProcessHeld') -match '\$p\.WaitForExit\(\$left\)')
-Yes 'a refusal says who has each file under the path open and every handle under it, folders and current directories too (#3131)' (
+Yes 'a refusal says who has each file and folder under the path open, current directories too (#3131, #6900)' (
     (FunctionText $lib 'Get-ThornswoodPathHolders') -match 'Get-ThornswoodFileHolders \$Path' -and
-    (FunctionText $lib 'Get-ThornswoodPathHolders') -match 'Get-ThornswoodPathHandles \$Path' -and
-    (FunctionText $lib 'Get-ThornswoodPathHandles') -match '\[ThornswoodHandles\]::Under\(' -and
-    $lib -match 'NtQuerySystemInformation\(64' -and $lib -match 't\.Join\(20000\)')
+    (FunctionText $lib 'Get-ThornswoodFileHolders') -match 'Get-ChildItem -LiteralPath \$Path -Recurse -Force ' -and
+    (FunctionText $lib 'Get-ThornswoodFileHolders') -notmatch ' -File ')
+# #6900: the path of a handle opened without overlapped I/O cannot be read
+# while its own process waits on it, so nothing here copies another
+# process's handle or reads a handle's path.
+Yes '  and reads no other process''s handles: no handle list, no handle copied, no handle''s path read, no thread given a time to finish (#6900)' (
+    $lib -notmatch 'NtQuerySystemInformation\(64|DuplicateHandle|GetFinalPathNameByHandle|NtQueryObject|\.Join\(\d')
 # #3262: the Restart Manager took 41 s over the dev server's 12,424 files and
 # was asked first, so a holder that had exited by then was named by nothing.
 $holders = FunctionText $lib 'Get-ThornswoodPathHolders'
 Yes 'a refusal keeps each process''s line under its id and never reads an id back out of a line, which a command line with a line break broke (#3214)' (
     $holders -match '\$who\[\$id\] = \$line' -and $holders -notmatch "-replace '\^pid")
 $iOpen = $holders.IndexOf('Get-ThornswoodPathOpeners $Path')
-$iHandles = $holders.IndexOf('Get-ThornswoodPathHandles $Path')
 $iCim = $holders.IndexOf('Get-CimInstance Win32_Process')
 $iRm = $holders.IndexOf('Get-ThornswoodFileHolders $Path')
-Yes 'a refusal asks quickest first: who has the path itself open with every running process, then the handles, then command lines, each file under it last (#3262)' (
-    $iOpen -ge 0 -and $iOpen -lt $iHandles -and $iHandles -lt $iCim -and $iCim -lt $iRm)
+Yes 'a refusal asks quickest first: who has the path itself open with every running process, then command lines, each file and folder under it last (#3262)' (
+    $iOpen -ge 0 -and $iOpen -lt $iCim -and $iCim -lt $iRm)
 Yes 'the Restart Manager is asked nothing any more: its one lock for the whole box was not had in time with two builds on it (#3274)' (
     $lib -notmatch 'rstrtmgr|RmStartSession' -and (FunctionText $lib 'Get-ThornswoodFileHolders') -match '\[ThornswoodOpeners\]::OfFiles\(')
 Yes '  and the first look is Windows''s own list of who has the path open, beside a list of every process, both in one call' (
@@ -292,7 +297,8 @@ try {
     $h = [IO.File]::Open($f, 'Open', 'Read', 'None')
     try { $ok = Move-ThornswoodPath $d ($d + '-moved') } finally { $h.Close() }
     Yes 'a folder with a file this process holds is refused, once, and left where it is' ((-not $ok) -and (Test-Path -LiteralPath $f))
-    Yes ('  saying the Windows error and who holds it: ' + $ThornswoodMoveWhy) ($ThornswoodMoveWhy -match '\(0x8007[0-9A-F]{4}\)' -and $ThornswoodMoveWhy -match ('pid ' + $PID + '\b'))
+    Yes ('  saying the Windows error and who holds it, this process alone: ' + $ThornswoodMoveWhy) (
+        $ThornswoodMoveWhy -match '\(0x8007[0-9A-F]{4}\)' -and $ThornswoodMoveWhy -match 'files and folders under it open in: no process but this one, asking, in 1 path\(s\)$')
     Yes '  and that the folder opened and the rename was refused, error 5, as a file under it was open (#3262)' ($ThornswoodMoveWhy -match '^the folder opened, and the rename was refused: .*\(0x80070005\)')
     Yes '  and once it is let go, the same move goes through' (Move-ThornswoodPath $d ($d + '-moved'))
 
@@ -303,13 +309,13 @@ try {
     $ok = Move-ThornswoodPath $d ($d + '-moved')
     Yes 'a folder with a file another process holds is refused, once' ((-not $ok) -and (Test-Path -LiteralPath $d))
     Yes ('  and Windows''s list for each file names that process: ' + $ThornswoodMoveWhy) (
-        $ThornswoodMoveWhy -match ('files under it open in: (.*; )?pid ' + $p.Id + ' node\.exe \(1 file\(s\), the first ' + [regex]::Escape((Join-Path $d 'server.log')) + '\)'))
+        $ThornswoodMoveWhy -match ('files and folders under it open in: (.*; )?pid ' + $p.Id + ' node\.exe \(1 path\(s\), the first ' + [regex]::Escape((Join-Path $d 'server.log')) + '\)'))
     $held = @(Get-ThornswoodProcessHeld @($p.Id))
     $null = @(Stop-ThornswoodProcessHeld $held)
 
     # 4b. #3131: a folder another process has as its current directory. The
-    # Restart Manager is asked about files and names nothing; the handle list
-    # names the process.
+    # Restart Manager was asked about files and named nothing; Windows's own
+    # list of who has the folder open names the process.
     $d = Join-Path $work 'cwd-here'
     $null = New-Item -ItemType Directory -Path $d
     [IO.File]::WriteAllText((Join-Path $d 'a.txt'), 'x')
@@ -335,16 +341,61 @@ try {
         $ThornswoodMoveWhy -match ('(?s)started in the 2 minutes before: (.*; )?pid ' + $nl.Id + ' node(\.exe)? \(.*a second line'))
     Stop-Process -Id $nl.Id -Force -EA SilentlyContinue
     Yes '  saying the folder itself would not open to be renamed (#3262)' ($ThornswoodMoveWhy -match '^the folder would not open to be renamed: .*\(0x80070020\)')
-    Yes ('  and the handle list names that process, where no file under the folder is open: ' + $ThornswoodMoveWhy) (
-        $ThornswoodMoveWhy -match '\(0x8007[0-9A-F]{4}\)' -and $ThornswoodMoveWhy -match 'files under it open in: no process but this one, asking, in 2 file\(s\)' -and
-        $ThornswoodMoveWhy -match ('handles: .*pid ' + $c.Id + ' node: ' + [regex]::Escape($d)))
+    Yes ('  and no file under the folder is open: ' + $ThornswoodMoveWhy) (
+        $ThornswoodMoveWhy -match '\(0x8007[0-9A-F]{4}\)' -and $ThornswoodMoveWhy -match 'files and folders under it open in: no process but this one, asking, in 2 path\(s\)')
     Yes ('  and Windows''s own list of who has the folder open names it first, with its parent and start time (#3262)') (
         $ThornswoodMoveWhy -match ('^.*?open itself in: (pid \d+ \S+, )*pid ' + $c.Id + ' node\b') -and
         $ThornswoodMoveWhy -match ('(?s)who they are: (.*; )?pid ' + $c.Id + ' node(\.exe)? \(parent ' + $PID + ' [^,]+, started \d{4}-\d\d-\d\d \d{1,2}:\d\d:\d\d\.\d{3} [AP]M\), command line ') -and
         $ThornswoodMoveWhy -match ('(?s)started in the 2 minutes before: (.*; )?pid ' + $c.Id + ' ') -and
-        $ThornswoodMoveWhy.IndexOf('open itself in:') -lt $ThornswoodMoveWhy.IndexOf('handles:') -and
-        $ThornswoodMoveWhy.IndexOf('handles:') -lt $ThornswoodMoveWhy.IndexOf('files under it open in:'))
+        $ThornswoodMoveWhy.IndexOf('open itself in:') -lt $ThornswoodMoveWhy.IndexOf('files and folders under it open in:'))
     $held = @(Get-ThornswoodProcessHeld @($c.Id))
+    $null = @(Stop-ThornswoodProcessHeld $held)
+    Yes '  and once it has exited, the same move goes through' (Move-ThornswoodPath $d ($d + '-moved'))
+
+    # 4d. #6900: a folder inside, another process's current directory, while
+    # a third process waits on a folder elsewhere in ReadDirectoryChangesW
+    # with a handle opened without overlapped I/O. That wait stopped the old
+    # handle list, which read every handle's path (measured on a hosted
+    # runner on 30 Nov: GetFinalPathNameByHandle on that handle had not
+    # returned after 20 s); the 25 Nov build refused a rename and could name
+    # no holder for it. Windows's list for each folder under the path names
+    # the process, and never reads the waiting one's handle.
+    $waitPs = Join-Path $work 'folder-wait.ps1'
+    [IO.File]::WriteAllText($waitPs, @'
+param([string]$ready, [string]$watch)
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class FolderWait {
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFile(string n, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr template);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool ReadDirectoryChangesW(IntPtr h, byte[] b, uint n, bool sub, uint filter, out uint ret, IntPtr o, IntPtr done);
+  public static IntPtr Dir;
+  public static bool Open(string at) { Dir = CreateFile(at, 0x00100001, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero); return Dir != new IntPtr(-1); }
+  public static void Wait() { byte[] b = new byte[4096]; uint r; ReadDirectoryChangesW(Dir, b, 4096, false, 1, out r, IntPtr.Zero, IntPtr.Zero); }
+}
+"@
+if ([FolderWait]::Open($watch)) { [IO.File]::WriteAllText($ready, 'waiting'); [FolderWait]::Wait() }
+'@)
+    $watched = Join-Path $work 'watched'
+    $null = New-Item -ItemType Directory -Path $watched
+    $ready = Join-Path $work 'wait-ready.txt'
+    $w = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-File', ('"' + $waitPs + '"'), ('"' + $ready + '"'), ('"' + $watched + '"')) -PassThru -WindowStyle Hidden
+    $started += $w
+    $d = Join-Path $work 'cwd-inside'
+    $inner = Join-Path $d 'logs'
+    $null = New-Item -ItemType Directory -Path $inner
+    $c = Start-Process -FilePath $node.Source -ArgumentList @('-e', '"require(''fs'').writeFileSync(''ready.txt'',''1'');setInterval(()=>{},1000)"') -WorkingDirectory $inner -PassThru -WindowStyle Hidden
+    $started += $c
+    $until = (Get-Date).AddSeconds(60)
+    while (-not ((Test-Path -LiteralPath $ready) -and (Test-Path -LiteralPath (Join-Path $inner 'ready.txt'))) -and (Get-Date) -lt $until) { [Threading.Thread]::Sleep(50) }
+    Yes 'a process waits on a folder elsewhere, and another has its current directory in a folder inside the one moved' (
+        (Test-Path -LiteralPath $ready) -and (Test-Path -LiteralPath (Join-Path $inner 'ready.txt')) -and -not $w.HasExited)
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $ok = Move-ThornswoodPath $d ($d + '-moved')
+    $took = $sw.Elapsed.TotalSeconds
+    Yes 'that folder''s rename is refused, once' ((-not $ok) -and (Test-Path -LiteralPath $inner))
+    Yes ('  and Windows''s list for each folder under it names the process, in ' + $took.ToString('0.0') + ' s: ' + $ThornswoodMoveWhy) (
+        $ThornswoodMoveWhy -match ('files and folders under it open in: (.*; )?pid ' + $c.Id + ' node\.exe \(1 path\(s\), the first ' + [regex]::Escape($inner) + '\)'))
+    $held = @(Get-ThornswoodProcessHeld @($c.Id, $w.Id))
     $null = @(Stop-ThornswoodProcessHeld $held)
     Yes '  and once it has exited, the same move goes through' (Move-ThornswoodPath $d ($d + '-moved'))
 

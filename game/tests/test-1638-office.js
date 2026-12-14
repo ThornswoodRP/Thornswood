@@ -100,7 +100,9 @@ const NAMES = ['officeView', 'officeHolders', 'officeRedraw', 'officeCmd', 'offi
                'isStewardOf', 'stewardHoldsOf', 'isSteward', 'isGuard', 'guardHoldsOf', 'jarlClashOf', 'officeOf',
                'evict', 'rentCmd', 'moveBoard', 'board', 'command', 'holderOf', 'here', 'buildingOf',
                'rentDue', 'nameOf', 'profileOf', 'onlineActorOf', 'redrawPanel', 'personName',
-               'boardHere', 'holdOfBuilding', 'notStewardHere',
+               'boardHere', 'holdOfBuilding', 'notStewardHere', 'isCityEntrance', 'isPublicDungeon',
+               // A palace is the Steward's to claim, as a city entrance is (#5969).
+               'isPalace', 'isStewardsClaim',
                // Staff at any door (#2551, Patrick, 17 Oct).
                'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord',
                // Who owes rent at the door, and Rent paid (#3893, #3895).
@@ -113,6 +115,7 @@ NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n
 yes('every piece of the offices is in the property block, once' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
 const VARS = [
+  line(/  var CITY_ENTRANCES = \{[^}]*\};/),
   line(/  var LEDGER_HOLDS = \[[^\]]*\];/),
   line(/  var OFFICE_AT_DOOR = '[^\n]*';/),
   line(/  var OFFICE_PEOPLE_MAX = \d+;/),
@@ -236,6 +239,8 @@ function server() {
     'var BUILDING_NAME = { breezehome: "Breezehome" };',
     // The building's hold (#2551), the way scripts/dev/Build-BuildingHolds.py writes it.
     'var BUILDING_HOLD = { breezehome: "whiterun" };',
+    // The palaces (#5969), the way scripts/dev/Build-PalaceTable.py writes them: none here.
+    'var PALACE_BUILDING = {};',
     'function lapseDays() { return 14; }',
     'function save() { reg.saves++; }',
     'function pushAll() { reg.pushes++; }',

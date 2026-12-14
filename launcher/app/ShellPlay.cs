@@ -43,6 +43,7 @@ namespace Thornswood
                         "Thornswood", Ask.Icon.Warning);
                     if (!other) { Log("Left the other Skyrim alone."); return false; }
                 }
+                if (playing && !Checks.GameStillRunning()) FinishGameSession();
                 return true;
             }
 
@@ -69,6 +70,7 @@ namespace Thornswood
                 return false;
             }
             if (n > 0) Log("Closed " + n + " Skyrim process" + (n == 1 ? "" : "es") + " that was still open.");
+            if (playing && !Checks.GameStillRunning()) FinishGameSession();
             return true;
         }
 
@@ -166,6 +168,14 @@ namespace Thornswood
         /// <summary>Play, from the button, a game coming back and StartPlay's callbacks: starts PlayAsync (Begin).</summary>
         static void Play() { Begin(PlayAsync()); }
 
+        static Task<Action> sessionLogCapture = Task.FromResult<Action>(null);
+
+        static async Task SendCapturedSessionLogs(Task<Action> capture)
+        {
+            Action send = await capture.ConfigureAwait(false);
+            if (send != null) await Task.Run(send).ConfigureAwait(false);
+        }
+
         static async Task PlayAsync()
         {
             try
@@ -181,6 +191,7 @@ namespace Thornswood
                 if (updatePending) { Log("An update is going in. Play comes back when it is done."); return; }
                 if (collectionBarUp) { Log(CollectionHeldLine()); return; }
                 if (ownGameBusy) { Log("Thornswood's own Skyrim folder is being prepared. Play comes back when it is done."); return; }
+                await sessionLogCapture;
                 if (await OwnGameRefreshIfDue()) return;
 
                 if (!File.Exists(Paths.Loader)) { Log("skse64_loader.exe is missing from this build."); return; }
@@ -206,6 +217,7 @@ namespace Thornswood
                 // how people end up staring at a launcher that says the game is
                 // running while their screen says otherwise.
                 if (!await ClearStuckGame(true)) return;
+                await sessionLogCapture;
 
                 // A real Skyrim settings folder and its backup both there
                 // (#4698): either can hold the person's saves, so Play waits
@@ -358,8 +370,10 @@ namespace Thornswood
                 // monitors and nobody thinks to come back here.
                 if (!cfg.LockResolution)
                 {
-                    string moved = Display.MatchScreen();
+                    string failed;
+                    string moved = Display.MatchScreen(out failed);
                     if (moved != null) Log("Set the game to " + moved + " to match your screen. Tick Lock resolution in Settings to stop that.");
+                    if (failed != null) Log(failed);
                 }
                 // The mode the launcher shows, written where Display Tweaks
                 // reads it, or the game's own bFull Screen decides (#5946).
@@ -477,6 +491,7 @@ namespace Thornswood
 
                 Log("Pointing Skyrim settings and saves at this build.");
                 await OffThread(delegate { Swap.Apply(); });
+                await sessionLogCapture;
                 playing = true;
                 MusicDecide();
                 headerVideoDecide();
@@ -526,7 +541,9 @@ namespace Thornswood
                     try { AudioOutput.PrepareGame(Paths.Game, cfg.AudioOutputId); }
                     catch (Exception ex) { Log("Could not save Skyrim audio output: " + Failure.Why("AudioOutput.PrepareGame", ex)); }
                 }
+                DateTime startedUtc = DateTime.UtcNow;
                 Process.Start(psi);
+                string startedSession = Discord.NewSession(startedUtc);
                 // Which release's game files this game runs on, in the line
                 // everybody pastes: the release the install last synced to
                 // (Updater.SyncedRelease), so "on the right update" is a line
@@ -552,11 +569,10 @@ namespace Thornswood
                 // wrapped, so a site that is down changes nothing about
                 // playing. No character is picked yet: the menu does that, and
                 // the end carries whoever was chosen.
-                try { Discord.NewSession(); } catch (Exception ex) { Swallow.Note("Shell.Play, Discord.NewSession", ex); }
                 int startedAs = chosenId;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { Discord.SessionStart(startedAs); } catch (Exception ex) { Swallow.Note("Shell.Play, Discord.SessionStart", ex); }
+                    try { Discord.SessionStart(startedSession, startedAs); } catch (Exception ex) { Swallow.Note("Shell.Play, Discord.SessionStart", ex); }
                 });
 
                 // "Playing Thornswood" in Discord, with the headcount and the
@@ -565,8 +581,9 @@ namespace Thornswood
                 // simply nothing said.
                 try { Presence.Start(cfg, PresenceLog); } catch (Exception ex) { Swallow.Note("Shell.Play, Presence.Start", ex); }
 
-                try { File.WriteAllText(Paths.PlayedFile, DateTime.Now.ToString("o")); } catch (Exception ex) { Swallow.Note("Shell.Play, writing Paths.PlayedFile", ex); }
-                playStartedAt = DateTime.Now;
+                try { File.WriteAllText(Paths.PlayedFile, DateTime.UtcNow.ToString("o")); } catch (Exception ex) { Swallow.Note("Shell.Play, writing Paths.PlayedFile", ex); }
+                playStartedAt = Stopwatch.GetTimestamp();
+                playStartedUtc = DateTime.UtcNow;
                 Stats.StartedPlaying();
                 BuildStatRow();
                 Thread.Sleep(1200);
@@ -587,6 +604,7 @@ namespace Thornswood
                 try { Presence.Stop(); } catch (Exception stopEx) { Swallow.Note("Shell.Play, Presence.Stop", stopEx); }
                 Keep.TakeNote();
                 playing = false;
+                Voice.GameEnded();
                 headerVideoDecide();
                 GalleryDecide();
                 btnPlay.Content = "PLAY";

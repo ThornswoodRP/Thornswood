@@ -1,9 +1,7 @@
 # The Thalmor
 
-Outlaws. The Expulsion was 4E 209. It is 4E 252. They have been
-illegal in Skyrim for 43 years. There is no embassy for them to run
-to, no immunity, and no order from home. The Dominion is an enemy of
-the Accord, and so is anyone carrying a Justiciar's work.
+In 4E 205, Thalmor characters can belong to the Remnant. Justiciar
+gear and Dominion banners are hostile markers under the rules below.
 
 The history is on the site, in the world page. This page is what that
 means when somebody is standing in it.
@@ -37,8 +35,7 @@ judging one. Magic is not their business. See
 [Magic and the College](magic.md).
 
 There is no Thalmor faction the server will set on a character to
-make the world friendly. The old embassy in Haafingar was emptied.
-Claiming a ruin's door does not found a new one. A claim is still a
+make the world friendly. Claiming a ruin's door does not establish an embassy. A claim is still a
 claim, and the court can take it. See [Property](property.md).
 
 ## Patrols
@@ -65,8 +62,9 @@ way it runs the rest of that cast: see
 ## What you cannot do
 
 You cannot be a Justiciar in the open and also be under the King's
-peace. Article the Fifth of the Accord is the law: neither side
-harbours, funds, employs, or carries one.
+peace. Article the Fifth of the [White Harbour Accord](https://thornswood.net/world#accord)
+bars both sides from harbouring, funding, employing, or carrying a Justiciar.
+The hostile-marker rules apply in the holds.
 
 You cannot use the embassy as a door. The Ambassador hands a Thalmor
 over as readily as a Jarl does.

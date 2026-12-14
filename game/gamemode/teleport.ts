@@ -197,7 +197,7 @@
   var UNPROVEN_SAY_MS = 600000;
   // The words handle() refuses to anybody on no list (isPlaytester covers dev,
   // staff and admin too), before it ever asks for a character.
-  var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/where', '/kick', '/freeze',
+  var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/to', '/where', '/kick', '/freeze',
     '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk'];
 
   /* With thornswoodRequirePass on, no pass shown yet for this profile (#410). */
@@ -386,6 +386,24 @@
       }
     }
     out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
+    // The Barrow and Temple names reach the real front porch. The marker is
+    // where the Temple's exit (37603:Skyrim.esm) lands in the world, beside
+    // its paired exterior door, 15da5. The door mesh origin is below it.
+    var bleakFalls = { desc: '3c:Skyrim.esm',
+                       pos: [-2966.176513671875, -43330.66796875, 6141.13330078125],
+                       rot: [0, 0, 104.6127], named: true };
+    out['bleak falls barrow'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Barrow' });
+    out['bleak falls temple'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Temple' });
+    // The inside door (cd66d:Skyrim.esm) sends travelers to this marker
+    // outside the main gate (354cd), in Tamriel rather than the quest world.
+    out.labyrinthian = { desc: '3c:Skyrim.esm',
+                         pos: [-23556.646484375, 40878.578125, -6417.04052734375],
+                         rot: [0, 0, 5.2481], town: 'Labyrinthian', named: true };
+    // Redbelly Mine's interior exit (17525:Skyrim.esm) has an XTEL marker
+    // in Tamriel. The outside door mesh (60c5f) is about 600 units away.
+    out['redbelly mine'] = { desc: '3c:Skyrim.esm',
+                             pos: [160720.890625, -60713.30859375, 7526.70458984375],
+                             rot: [0, 0, 85.72582], town: 'Redbelly Mine', named: true };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -473,6 +491,11 @@
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
+        // The unused demo interior and the real entrance are accounted for
+        // by the measured porch in places(). Keep the Sanctum separate.
+        if (building === '75669:Skyrim.esm' || building === '371de:Skyrim.esm') { continue; }
+        // These names use their exterior return markers in places().
+        if (building === '83559:Skyrim.esm' || building === '1382e:Skyrim.esm') { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
@@ -797,6 +820,10 @@
     sending somebody to the wrong Hall of the Dead is worse than asking.
   */
   function findPlace(want) {
+    want = String(want || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+    // The exterior is Serpent's Bluff Redoubt, while its destination doors
+    // are indexed under the interior name Serpent's Bluff Ruins.
+    if (want === "serpent's bluff redoubt") { want = "serpent's bluff ruins"; }
     var table = places();
     if (Object.prototype.hasOwnProperty.call(table, want)) {
       return { where: table[want] };
@@ -808,10 +835,10 @@
                    : { why: named[want].name + ' is in the load order but the server ' +
                             'cannot find a door into it, so there is nowhere to stand.' };
     }
-    // Part of a stop's name (#7172) counts as part of a building's does.
+    // Stops and measured destinations support partial names as buildings do.
     var hits = [];
     for (var sk in table) {
-      if (!Object.prototype.hasOwnProperty.call(table, sk) || !table[sk].stop) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(table, sk) || (!table[sk].stop && !table[sk].named)) { continue; }
       if (sk.indexOf(want) !== -1) { hits.push({ stop: sk, name: table[sk].town }); }
     }
     for (var key in named) {
@@ -1014,7 +1041,7 @@
       try {
         var cg = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodChargen;
         var faceActor = actorOf(profileId);
-        if (cg && cg.faceDone && faceActor) { cg.faceDone(faceActor); }
+        if (cg && cg.faceDone && faceActor) { cg.faceDone(faceActor, arg === 'done' && parts.length === 3 ? parts[2] : undefined); }
       } catch (eFace) { log('/face failed:', eFace); }
       return;
     }
@@ -1220,20 +1247,22 @@
       server cannot see the weather or the water around them, the same way it
       cannot see the axe fall at a chopping block, so it is told. Registered
       in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
-      /help never invites anybody to type it. The fire is the server's own
-      measure (#4940): the client's fire distance, the line's last field, is
-      not passed on, so a typed one changes nothing.
+      /help never invites anybody to type it. The fire (#4940), the room, the
+      roof and the height (#7805) are the server's own measures: the line's
+      last three fields, the client's roof, height and fire distance, are not
+      passed on, so typed ones change nothing, and a room is never taken out
+      of doors.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
       if (pl && pl.place && actorId) {
-        // kind, the weather's form id in hex, night, roof, height. Everything
-        // after the word is optional: a client from before the weather half
-        // existed sends the word alone and simply has no wind.
+        // kind, the weather's form id in hex, night.
         try {
-          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
-                   parts[4], parts[5]);
-        } catch (e) { }
+          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
+        } catch (e) {
+          // A refused needs write has said itself in the needs block (#5999).
+          if (!(e && e.notSaved)) { log('/place failed:', e); }
+        }
       }
       return true;
     }
@@ -1283,7 +1312,22 @@
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
+      }
+      return true;
+    }
+
+    /*
+      The door into a dungeon (#8088). Sent by the dungeon panel's Enter and
+      Turn back as /dungeon enter and /dungeon back; nobody types it. The
+      dungeon entry block answers it.
+    */
+    if (word === '/dungeon') {
+      var dungeonDoor = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonEntry;
+      if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
+        log('/dungeon threw:', eDungeon);
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -1298,7 +1342,7 @@
       if (!accord) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { accord.command(word, parts, actorId, profileId, toProfile, cmd); } catch (eAccord) {
         log(word + ' threw:', eAccord);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -1406,21 +1450,31 @@
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no') {
+        word === '/captions' || word === '/yes' || word === '/no' || word === '/request-answer-v1') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
       var mine = soc.profileOf(actorId);
       var rest = parts.slice(1).join(' ').trim();
 
-      /* Say yes to whatever is standing. One word for all three offers,
-         because somebody being asked does not care which system asked. */
-      if (word === '/yes' || word === '/no') {
-        var o = soc.standingOffer(mine);
-        if (!o) { toProfile(profileId, 'Nobody has asked you anything.'); return true; }
-        delete soc.offers[mine];
+      // An unqualified answer takes the newest offer. A prompt supplies its
+      // own ID and an expired or repeated answer cannot take another offer.
+      if (word === '/yes' || word === '/no' || word === '/request-answer-v1') {
+        var exact = word === '/request-answer-v1';
+        var answer = exact ? /^(yes|no) ([a-f0-9]{32})$/.exec(rest) : null;
+        if ((exact && !answer) || (!exact && rest)) {
+          toProfile(profileId, 'That request is invalid.');
+          return true;
+        }
+        var o = soc.takeOffer(mine, answer ? answer[2] : '');
+        if (!o) {
+          toProfile(profileId, exact ? 'That request has gone.' : 'Nobody has asked you anything.');
+          if (exact) { soc.push(actorId); }
+          return true;
+        }
+        soc.push(actorId);
         var themActor = soc.actorForProfile(o.from);
-        if (word === '/no') {
+        if (word === '/no' || (answer && answer[1] === 'no')) {
           if (o.kind === 'book') {
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
@@ -1610,6 +1664,24 @@
         return true;
       }
       /*
+        P's two Voice as words switches (#7845): /captions share on|off is
+        "Show my voice as words", /captions see on|off is "See other
+        people's words". Sent by the P panel's buttons with the state they
+        show, never typed; see setCaptions in the social block.
+      */
+      if (word === '/captions') {
+        var capM = /^(share|see) (on|off)$/.exec(rest);
+        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
+        toProfile(profileId, capM[1] === 'share'
+          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
+                   : 'Your voice no longer shows as words.')
+          : (capOn ? 'You see other people\'s voices as words above their heads.'
+                   : 'You no longer see other people\'s voices as words.'));
+        soc.push(actorId);
+        return true;
+      }
+      /*
         A VOICE MUTE TAKES THE SAME PEOPLE AS TEXT AND A NAME (#1628): a
         friend, somebody standing here, or somebody already on your muted
         list, online or not. It is kept on the character the same as those
@@ -1775,7 +1847,7 @@
     if (word === '/maneuver') {
       var mvs = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodManeuvers;
       if (!mvs || !mvs.use) {
-        toProfile(profileId, 'Maneuvers are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Maneuvers are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       if (!needCharacter()) { return true; }
@@ -1817,7 +1889,7 @@
         it. See "beds" in the property block.
       */
       if (!beds || !beds.rest) {
-        toProfile(profileId, 'Beds are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Beds are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       var restSaid = beds.rest(actorId, Number(profileId) || 0);
@@ -1962,8 +2034,8 @@
         if (src === 'none' && !written) {
           toProfile(profileId,
             'This server has no playtester list to check, so /tp refuses everybody. ' +
-            'That is a server fault rather than anything about you: private\door.json ' +
-            'is missing, so the roles never arrive. Profile ' + profileId + '.');
+            'That is a server fault rather than anything about you: the list of who may ' +
+            'use it never reached the server. Profile ' + profileId + '.');
           log('/tp refused profile ' + profileId + ' and there is NO ROLE SOURCE AT ALL: ' +
               'no door.json roster and no written lists in server-settings.json');
           return;
@@ -2263,6 +2335,14 @@
       var rNear = [];
       try { rNear = mp.get(0, 'onlinePlayers') || []; } catch (e) { rNear = []; }
       var rHeard = 0;
+      /*
+        A TEXT MUTE HIDES THE ROLL TOO (#4239). Somebody who has turned the
+        roller's text off is not told the roll, as the voice service does not
+        show them the roller's /ooc. The social block keeps each listener's
+        mutes by the speaker's profile; read() is what is saved, and makes
+        nothing for a listener who has none.
+      */
+      var rSocial = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       for (var rj = 0; rj < rNear.length; rj++) {
         var rid = rNear[rj], rpid = 0;
         try { rpid = Number(mp.get(rid, 'profileId')) || 0; } catch (e) { continue; }
@@ -2276,6 +2356,8 @@
           if (rc !== rCell) { continue; }
           var rdx = rp[0] - rPos[0], rdy = rp[1] - rPos[1], rdz = rp[2] - rPos[2];
           if ((rdx * rdx + rdy * rdy + rdz * rdz) > (ROLL_RANGE * ROLL_RANGE)) { continue; }
+          var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
+          if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
         toProfile(rpid, rline);
         rHeard++;
@@ -2338,7 +2420,8 @@
       if (!needCharacter()) { return; }
       var arrange = g.__thornswoodFurniture;
       if (!arrange) { toProfile(profileId, 'Furniture is not running on this server.'); return; }
-      var arranged = arrange.command(actorId, parts.slice(1));
+      // The line itself, so a staff press is proved the way every staff press is (#8129).
+      var arranged = arrange.command(actorId, parts.slice(1), cmd);
       if (arranged) { toProfile(profileId, arranged); }
       return;
     }
@@ -2375,6 +2458,17 @@
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
+    if (word === '/shrine-prayer' || word === '/shrine-blessing') {
+      if (cmd.proven !== true || !needCharacter()) { return; }
+      var prayers = g.__thornswoodAskStaff;
+      if (prayers && word === '/shrine-blessing') {
+        prayers.takeShrineBlessing(actorId, profileId, parts[1], toProfile);
+      } else if (prayers) {
+        prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
+      }
+      return;
+    }
+
     if (word === '/problem') {
       if (!needCharacter()) { return; }
       var askBoard = g.__thornswoodAskStaff;
@@ -2404,6 +2498,10 @@
     */
     if (word === '/help' || word === '/commands') {
       toProfile(profileId, helpLine(profileId));
+      if (commandTools && actorId && isPlaytester(profileId)) {
+        var helpWord = isAdmin(profileId) ? '/adminhelp' : isStaff(profileId) ? '/staffhelp' : '/testhelp';
+        commandTools.command(cmd, helpWord, [helpWord], profileId, actorId);
+      }
       return;
     }
 

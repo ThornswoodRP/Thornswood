@@ -11,6 +11,8 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [City entrances](#city-entrances)
+- [A jail's guards](#a-jails-guards)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -21,6 +23,7 @@ court's, and the server does not pick a side.
 - [What a home is for](#what-a-home-is-for)
 - [Upkeep](#upkeep)
 - [Furniture](#furniture)
+  - [A bedroll on the road](#a-bedroll-on-the-road)
 - [A shop](#a-shop)
 - [What is not a house](#what-is-not-a-house)
 - [Word to the holder](#word-to-the-holder)
@@ -48,8 +51,8 @@ and the line says which one you hold and that the hold's steward can
 grant you this one instead. More than one comes from a steward, at the
 door (see Stewards and rent). A building a steward granted you is not
 the one you claimed, so it does not stop you claiming one of your own,
-and your own one does not stop a steward granting more. A jail is held
-by its Jarl's office and does not count. A deed carried through the
+and your own one does not stop a steward granting more. A jail building
+counts like any other, and its cells stay the hold's guards'. A deed carried through the
 door is not a claim either: whoever presents it holds the place, and
 the place counts as their own. Buildings somebody held before the rule
 stay theirs until the claim lapses or a steward evicts.
@@ -80,6 +83,33 @@ its own, and the limit counts properties only. The holder works every
 plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
+
+## City entrances
+
+Only the steward of the city's hold can claim an unheld gate or door that
+takes you directly into the city. A steward can claim more than one entrance.
+City entrances do not count against anyone's ordinary property claim.
+
+To transfer an entrance, give its current deed to the new owner. They take
+ownership when they open a door of that entrance, just as with an ordinary
+deed. The new owner does not need to hold office.
+
+A hold's palace is claimed the same way (Patrick, 7 Dec, #5969): only the
+steward of its hold claims it, inside and out, it does not count against
+their own claim, and it is handed over by its deed. The palace is the seat
+the game marks for each hold's court (Dragonsreach, the Blue Palace,
+Mistveil Keep, the Palace of the Kings, Understone Keep, the Jarl's
+Longhouses of Falkreath and Winterhold, Highmoon Hall and the White Hall),
+every room in it and every room you reach only from inside it. Raven Rock
+has none in the game's data.
+
+## A jail's guards
+
+Whoever holds a jail, or a building you have to go through to reach one,
+the hold's guards still pass its locked doors to their cells (#5969).
+Nobody else does. Falkreath, Dawnstar and Morthal's jails are reached
+through their barracks or guardhouse, and Windhelm's through the Palace of
+the Kings or the Palace Underworks.
 
 ## Giving a claim up
 
@@ -123,8 +153,11 @@ A character claims one storage of their own, the way they claim one
 property. These are never storage:
 
 - a chest in a building somebody holds, which is the holder's already;
-- a chest in a dungeon, a cave or a sewer, which fills again for whoever
-  comes next ([Dungeon loot](dungeon-loot.md));
+- a chest in any room of a dungeon, a cave or a sewer, which is open to
+  whoever comes next ([Dungeon loot](dungeon-loot.md)). That is every
+  room the loot table gives a tier and every interior whose location the
+  game marks as a dungeon, cave, sewer, ruin, den, lair or mine, with
+  nobody in it or not (#8614, Patrick, 10 December 2026);
 - a trade ship's or a cart stop's crate, which opens its panel;
 - a chest set down as furniture, which is the building's.
 
@@ -350,11 +383,12 @@ nothing runs down while you are away, and after a night you come back
 with rest full and 25 back on hunger and on thirst. A bed in an inn
 or a temple nobody holds is 40 an hour, 45 with a fire in reach, and
 logging out in it is the same, with 15 back instead of 25 (Patrick,
-12 Oct, #2246). A bed or bedroll in any other building nobody holds,
-or out on the road, is nobody's to lend: 25 an hour, or 45 with a fire
-in reach. Logged out there, hunger, thirst and rest fall at half their
-pace and the time away takes none below 25, and a night leaves rest at
-least 50. The whole table is on [Exhaustion](exhaustion.md), Logging
+12 Oct, #2246). A bed in any other building nobody holds is nobody's
+to lend: 25 an hour, or 45 with a fire in reach. Logged out there,
+hunger, thirst and rest fall at half their pace and the time away takes
+none below 25, and a night leaves rest at least 50. A bedroll rests
+less than a bed in each of these places, 70 for your own down to 22 on
+the road (Patrick, 6 Dec, #8129). The whole table is on [Exhaustion](exhaustion.md), Logging
 out. A bed in a
 building somebody else holds, who has not let you, is no rest at all.
 Lying down in the bed is how you rest in it, and there is nothing to
@@ -458,6 +492,27 @@ hands and how far one press turns it are staff numbers in
 `game/data/furniture.json`, with the catalog. Tables, shelves and other
 statics are in the catalog and switched off until a dev check shows
 the server keeps one that was set down.
+
+### A bedroll on the road
+
+Patrick, 6 Dec 2026 (#8129, answer A): a bedroll may be laid anywhere
+out of doors outside a town, with no campfire needed. Out of doors,
+with a bedroll in your pack, the inventory shows Lay a bedroll down on
+the lock key. The panel lists only the bedroll there, and Place lays it
+in front of you. Indoors and in a town it stays in your pack and the
+server says why. A town is the game's own: ground whose location, or
+the location it is inside, is a city or a town in the game's records
+(Whiterun, Solitude, Markarth, Riften and Windhelm throughout, Riverwood,
+Falkreath, Dawnstar, Raven Rock and the other towns where they stand).
+A farm, a mill, a mine or a camp is not a town.
+
+A bedroll laid on the road stays yours until you pick it up: only you
+move it or pick it up, the same keys as furniture indoors. Anybody may
+lie on it. It rests as a bedroll where nobody holds a roof over it, 22
+an hour and 38 with a fire in reach (see
+[Exhaustion](exhaustion.md)). Staff may pick up anybody's, and
+that is a staff press in the staff log. The next server restart takes
+every bedroll laid on the road out of the world, and the item with it.
 
 ## A shop
 

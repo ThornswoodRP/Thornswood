@@ -1115,7 +1115,7 @@ Yes 'a sync keeps the release''s file list before it says it is on that release,
 $steps = [IO.File]::ReadAllText((Join-Path $App 'InstallSteps.cs'))
 Yes 'the install writes the installed-into-game list only when the Steam copy is used' (
     ($steps -match 'owned = ownFirst \|\| madeOwn \? null : ReadOwnership\(manifest, to\)') -and
-    ($steps -match 'if \(owned == null \|\| owned\.Contains\(rel\)\) File\.Copy\(from, dest, true\)') -and
+    ($steps -match '(?s)if \(owned == null\)\s*\{\s*string into = Path\.Combine\(staged, rel\);.*?else if \(owned\.Contains\(rel\)\)\s*\{\s*Directory\.CreateDirectory\(Path\.GetDirectoryName\(dest\)\);\s*File\.Copy\(from, dest, true\)') -and
     ($steps -match 'if \(prepared\.Count != 0\) PublishPrepared\(manifest, to, owned, prepared\)'))
 
 

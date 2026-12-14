@@ -111,7 +111,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press; `publishServerBases`. |
 | Crafting | `RECIPES_BY_ID`, `isRecipe`, `professionName`. |
 | Property doors | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT`. |
-| Benches | `BENCH_BY_BASE`, `raceOf`, `raceGate`, `BENCH_ACCESS`, `benchGate`, `craftAnswer`, `recipelessCraft`. |
+| Benches | `BENCH_BY_BASE`, `raceOf`, `raceGate`, `BENCH_ACCESS`, `benchGate`, `craftAnswer`, `madeFromNothing`, `recipelessCraft`. |
 | `mp.onCraft` | How long a craft takes at the bench (`CRAFT_WORK_MS`, `craftSize`, `mp.onCraftWork`, which the engine asks first and holds the craft for, #3161), key recipe, the handler, and the "gamemode loaded" line. |
 | Voice feed | Positions to the voice service; the `online.json` writer. |
 | Character roster | `private\characters.json`, sent to the site. |
@@ -123,7 +123,8 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Spoils | Nothing the world placed is handed over: a container starts empty (`forbiddenBaseContainer` in the server settings, #3078) and nothing lies on the floor (Thornswood-Last.esp, #3077); where gold comes from (`purse`). |
 | Character | Stores the answer as `thornswoodCharacter` and pushes the panel; `gate`, `gateHalf`, `credit`, `/pick` and `/spend` in `command`. |
 | Chat commands | See "Chat and commands". |
-| Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
+| Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, `mp.onPickUpItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
+| Robbery alert | The server calls `mp.onRobberyCompleted` after moving the items. The victim gets a private alert. |
 | Needs | See "Needs". |
 | Social | Friends, parties, mutes, journals, the panel, `thornswoodNear`. |
 | Trade | Two people, two offers, both confirm: `begin`, `gold`, `confirm`, `swap`. |
@@ -152,18 +153,20 @@ Settings come from `server-settings.json` in the server's own folder, the
 working directory (`gamemode.js:logPath`). The gamemode reads `dataDir`
 (`gamemode.js:dataDir`), `privDir` (`gamemode.js:privDir`), `thornswoodVoicePort`
 (`gamemode.js:voicePort`), `thornswoodChargen` (`gamemode.js:s.thornswoodChargen === false`),
-`thornswoodAdmins` (`gamemode.js:cfg.thornswoodAdmins`), `thornswoodTradeShips`
-(`gamemode.js:settings.thornswoodTradeShips === true`, off unless it is true: the trade ships of
-issue #511, whose register is still read and counted while off; on, a port's crate opens the dock and staff
-keep the ports and routes from the Office page of K, issue #2700; at a docked hold anybody may take what is aboard,
-written on the manifest as taken by their character and shown to staff, a hold at sea opens for nobody, and what nobody
-collects goes into that port's hold drop box under the recipient's name once the staff list's `uncollectedDays` have
-passed since it landed, 7 unless staff set it (`gamemode.js:function uncollectedNow`), freeing its line, issue #511),
-`thornswoodTradeCarts`
-(`gamemode.js:settings.thornswoodTradeCarts === false`, on unless it is false: the trade carts of issue #3158,
-a cart stop's crate opens the stop and staff keep the stops and roads from the Office page of K) and `loadOrder`
+`thornswoodAdmins` (`gamemode.js:cfg.thornswoodAdmins`) and `loadOrder`
 (`gamemode.js:Array.isArray(doc.loadOrder)`). `Deploy-Gamemode.ps1` writes that file on every deploy
 (`scripts\deploy\Deploy-Gamemode.ps1:-NotePropertyName dataDir -NotePropertyValue 'data'`).
+
+The trade ships (issue #511) and the trade carts (issue #3158) are on wherever the
+gamemode runs, with no setting to switch them (issue #5558); the load says
+`[ships] ready, on:` and `[carts] ready, on:` with their counts. A port's crate opens the
+dock and staff keep the ports and routes from the Office page of K (issue #2700); who may
+load or sail is the Trading Company's charter. At a docked hold anybody may take what is
+aboard, written on the manifest as taken by their character and shown to staff; a hold at
+sea opens for nobody; and what nobody collects goes into that port's hold drop box under
+the recipient's name once the staff list's `uncollectedDays` have passed since it landed,
+7 unless staff set it (`gamemode.js:function uncollectedNow`), freeing its line. A cart
+stop's crate opens the stop and staff keep the stops and roads from the same page.
 
 ## Character creation
 
@@ -181,7 +184,6 @@ stages kept in the actor property `thornswoodChargen` (`gamemode.js:CHARGEN_PROP
    `start` of each town; #2622), and welcomes them: "Welcome to (hold), Safe
    Travels." The inn spot (`arrival`) is staff's `/tp <town> inn`.
 
-An old `arriving` state is folded into `done` (`gamemode.js:if (state.stage === 'arriving') {`).
 `"thornswoodChargen": false` in `server-settings.json` switches the hall off.
 
 A saved character the server cannot read at start (its base form or race not
@@ -378,7 +380,8 @@ left (#7490).
 
 Never hand edit these. Each script writes its json in `game\data` and then
 its table's file in `game\gamemode-tables`, or, for `STATIONS`, `ITEMS`,
-`CHARGEN` and `STAFF_DATA`, its own line in `game\gamemode.js`. The tables
+`CHARGEN`, its own line in `game\gamemode.js`, and for `STAFF_DATA` its own
+block there, one line for each file it carries. The tables
 the content builders write are listed in `scripts\mods\content-tables.json`.
 Run the Build-Recipe step
 after the ore, harvest, hunt and race tables, and Build-Bench after it,
@@ -388,17 +391,20 @@ because each reads the one before.
 |---|---|---|---|
 | `WATERS` | `Build-WaterTable.js` | `waters.json` | `Build-WaterTable.js:install` |
 | `FIRE_SPOTS` | `Build-FireTable.js`: every placed reference of a lit fire base, by the cell or worldspace it stands in (#4940) | `fires.json` | `Build-FireTable.js:TABLES.write('FIRE_SPOTS'` |
+| `TENT_SPOTS` | `Build-TentTable.js`: every placed tent, by the cell or worldspace it stands in, turned and scaled, with the box its model fills (#6479) | `tents.json` | `Build-TentTable.js:TABLES.write('TENT_SPOTS'` |
 | `WEATHER` | `Build-WeatherTable.js` | `weather.json` | `Build-WeatherTable.js:install` |
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
 | `RACES` | `Build-RaceTable.js` | `races.json` | `Build-RaceTable.js:install` |
-| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it | `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const LINE` |
+| `STAFF_DATA` | `Build-StaffData.js` (#2873): the staff files the gamemode reads at run time, carried because the server's copy has no `game\data` beside it | `furniture.json`, `merchant-traders.json` (first steps' Cook, #5137), `property-word.json`, `thalmor-patrols.json` | `Build-StaffData.js:const BLOCK` |
 | `ORES_BY_BASE` | `Build-OreTable.ps1` | `ores.json` | `Build-OreTable.ps1:Write-GamemodeTable 'ORES_BY_BASE'` |
 | `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE` | `Build-HarvestTable.ps1` | `harvests.json` | `Build-HarvestTable.ps1:Write-GamemodeTable 'HARVESTS_BY_BASE'`, one file for each of the four |
 | `HUNTS_BY_BASE` | `Build-HuntTable.ps1` | `hunts.json` | `Build-HuntTable.ps1:Write-GamemodeTable 'HUNTS_BY_BASE'` |
 | `RECIPES_BY_ID` | `Build-RecipeTable.ps1`, which also reads `game/data/cut-items.json` for what leaves the open book | `recipes.json` | `Build-RecipeTable.ps1:Write-GamemodeTable 'RECIPES_BY_ID'` |
 | `STAFF_SPELLS` (staff spells block) | `Build-RecipeTable.ps1`, with each spell's school and rank | none | `Build-RecipeTable.ps1:Write-GamemodeTable 'STAFF_SPELLS'` |
 | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT` | `Build-DoorTable.py` | `doors.json` | `Build-DoorTable.py:changed = gamemode_tables.write(name` |
+| `TOWN_CELLS` | `Build-TownCells.py`: by worldspace, whether its ground is a town's and the squares that say otherwise, from the LocTypeCity and LocTypeTown keywords on each exterior cell's location (#8129) | `town-cells.json` | `Build-TownCells.py:gamemode_tables.write('TOWN_CELLS'` |
+| `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
 | `BENCH_BY_BASE`, `BENCH_ACCESS` | `Build-BenchTable.py`, from `recipes.json` | none | `Build-BenchTable.py:gamemode_tables.write('BENCH_BY_BASE'` |
 | `SPELL_IDS` | `Build-SpellTable.ps1` | `spells.json` | `Build-SpellTable.ps1:Write-GamemodeTable 'SPELL_IDS'` |
 | `DATA` | `Build-WakeTable.js`, `data.json` as written with `worldspaces.json` and `own-worlds.json` after it (`DataTable.js`) | `data.json`, `worldspaces.json`, `own-worlds.json` | `Build-WakeTable.js:TABLES.write('DATA'` |

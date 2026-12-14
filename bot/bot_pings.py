@@ -3,13 +3,12 @@ The ping buttons, in #welcome.
 
 Part of the bot: bot.py loads it (#5357).
 
-Two roles somebody can give themselves: Updates Pings, which the bot pings
-when it posts a change to the live server in #updates (bot_news.py), and
-Announcements Pings, which it pings when it warns of a live game server
-restart in #announcements (bot_restarts.py). One button for each, pressed
-again to stop. The staff side pings them too: Updates Pings for a dev release
-in #staff-news, Announcements Pings for a dev server restart in
-#staff-updates (Patrick, 15 Nov 2026), so staff who took a role hear of both.
+Updates Pings covers live releases in #updates (bot_news.py), and
+Announcements Pings covers live restarts in #announcements (bot_restarts.py).
+Staff can use Roleplay Connections Pings for meetups in #roleplay-connections.
+Each role has a button that toggles it on or off. The staff side also pings
+Updates Pings for dev releases in #staff-news and Announcements Pings for dev
+restarts in #staff-updates (Patrick, 15 Nov 2026).
 
 RENAMED 28 Nov 2026 (Patrick, before the wipe of 29 Nov: "News needs changed
 to Updates, News pings to Updates pings, Updates needs changed to
@@ -24,11 +23,11 @@ IC nor about choosing a hold so maybe in #welcome". #choose-your-hold opens
 only to Playtesters and staff, so a Member who read #news and #updates could
 not ask to be pinged for them (the two channels are #updates and
 #announcements since 28 Nov 2026). #welcome opens with Member (the order of
-bot_rules_gate.py), so everybody who reads the two channels can press them.
+bot_rules_gate.py), so Members can press them.
 Pressing them takes the same: Member, Playtester or a staff role, the second
 lock, so a button reached some other way does nothing for somebody not in.
 
-The two roles are made when missing, not mentionable, so only the bot and
+The roles are made when missing, not mentionable, so only the bot and
 staff who can already mention everyone can ping them.
 """
 import os
@@ -44,7 +43,8 @@ PING_CHANNEL = [n.strip().lower() for n in
                 os.environ.get('PING_CHANNEL', 'welcome').split(',') if n.strip()]
 # key, role name, button label
 PINGS = [('updates', 'Updates Pings', 'Updates pings'),
-         ('announcements', 'Announcements Pings', 'Announcements pings')]
+         ('announcements', 'Announcements Pings', 'Announcements pings'),
+         ('roleplay-connections', 'Roleplay Connections Pings', 'Roleplay connections pings')]
 UPDATES_PING_ROLE = 'Updates Pings'
 ANNOUNCEMENTS_PING_ROLE = 'Announcements Pings'
 
@@ -60,7 +60,8 @@ PING_PANEL = (PING_FIRST_LINE + '\n\n'
               'Updates pings you when the bot posts a change to the live server, '
               'the launcher, the site or the Discord in #updates. Announcements '
               'pings you a few minutes before the live game server restarts, in '
-              '#announcements. Press either again to stop.')
+              '#announcements. Opt into Roleplay connections pings for meetup notices from '
+              'staff in #roleplay-connections. Press a button again to stop.')
 
 
 def may_ping(who):

@@ -44,7 +44,18 @@ try {
     const trader = w.idOf(merchant.reference);
     function say(line) { w.say(actor, line); w.run(300); return w.heard(actor).slice(-1)[0]; }
     const view = () => w.prop(actor, 'thornswoodMerchantView') || {};
-    const stock = () => (w.readPrivate('merchant-ledger.json').entries[merchant.reference].stock || []);
+    // The ledger on disk keeps each pack entry by plugin (#6245); read back
+    // as this load order's ids, the way the purse service reads it.
+    const asRead = v => {
+      if (Array.isArray(v)) { return v.map(asRead); }
+      if (!v || typeof v !== 'object') { return v; }
+      const o = {};
+      for (const k of Object.keys(v)) {
+        o[k] = ['baseId', 'enchantmentId', 'poisonId'].includes(k) && typeof v[k] === 'string' ? w.idOf(v[k]) : asRead(v[k]);
+      }
+      return o;
+    };
+    const stock = () => asRead(w.readPrivate('merchant-ledger.json').entries[merchant.reference].stock || []);
     say('/book new business Maker Kitchen');
     say('/book price Maker Kitchen Venison | 2 | 3');
     say('/book price Maker Kitchen Iron Ingot | 2 | 3');
@@ -78,7 +89,9 @@ try {
     say('/merchant buy 1 @3 Venison'); w.run(2000);
     yes('a refused aging save spends nothing and advances neither stock nor clock',
       JSON.stringify(w.row(actor).inventory) === pack && JSON.stringify(w.readPrivate('merchant-ledger.json')) === savedBefore &&
-      w.heardSince(actor,failAt).some(line => /acknowledgement|unavailable|retained/.test(line)));
+      w.heardSince(actor,failAt).some(line => /did not go through|unavailable|retained/.test(line)) &&
+      // The person reads a plain sentence; the server's own error is in the log (#4781).
+      !w.heardSince(actor,failAt).some(line => /acknowledgement/.test(line)) && w.logged(/merchant .*acknowledgement/).length > 0);
     writeFault = '';
     yes('the real ledger reopens after the refused writer is replaced', w.reload());
     w.box().Date.now = () => now + 24 * 60 * 60 * 1000 + 1;

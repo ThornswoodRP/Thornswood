@@ -111,7 +111,6 @@ function Confirm-RunnerMove {
     [object[]]$Profiles,
     [object[]]$Registrations,
     [string]$RunnerName,
-    [bool]$NeedsBuildLabel,
     [bool]$NeedsPrBuildLabel
   )
   if (-not $Account -or $Account.Name -ne $Move.Account -or -not ('' + $Account.SID) -or
@@ -138,9 +137,8 @@ function Confirm-RunnerMove {
   if ($registered[0].status -ne 'online') { throw ($RunnerName + ' is not online on GitHub.') }
   $labels = @($registered[0].labels | ForEach-Object { $_.name })
   if ($labels -notcontains 'thornswood-pr' -or $labels -contains 'thornswood-vps' -or
-      $NeedsBuildLabel -ne ($labels -contains 'thornswood-build') -or
       $NeedsPrBuildLabel -ne ($labels -contains 'thornswood-pr-build')) {
-    throw ($RunnerName + ' labels do not match this off-box runner and the build-runner records.')
+    throw ($RunnerName + ' labels do not match this off-box runner and the pull request build record.')
   }
   return $true
 }

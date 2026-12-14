@@ -336,14 +336,22 @@ try {
     Start-ScheduledTask -TaskName $limitedTask
     'limited   __TOOL__ runs as NT AUTHORITY\LOCAL SERVICE (NT TASK\' + $limitedTask + '), limited, for __MINUTES__ minutes at most'
     $deadline = $started.AddMinutes(__MINUTES__ + 2)
+    # The task's state, last run and result come from the Task Scheduler's
+    # own interface (Schedule.Service), not Get-ScheduledTaskInfo. On Windows
+    # Server 2022, which the box runs, Get-ScheduledTaskInfo kept giving a
+    # last run time 12 s before the run the Task Scheduler logged, so a run
+    # that ended in 2 s never counted as run and this waited out its whole
+    # limit (#8058, #7643). 2 is queued and 4 is running.
+    $svc = New-Object -ComObject Schedule.Service
+    $svc.Connect()
     do {
       Start-Sleep -Seconds 2
-      $t = Get-ScheduledTask -TaskName $limitedTask
-      $i = Get-ScheduledTaskInfo -InputObject $t
-      $ran = $i.LastRunTime -ge $started.AddSeconds(-5)
-    } while (((-not $ran) -or [string]$t.State -eq 'Running' -or [string]$t.State -eq 'Queued') -and (Get-Date) -lt $deadline)
-    $limitedEnded = $ran -and [string]$t.State -ne 'Running' -and [string]$t.State -ne 'Queued'
-    $limitedResult = '0x{0:x}' -f [int64]$i.LastTaskResult
+      $t = $svc.GetFolder('\').GetTask($limitedTask)
+      $ran = $t.LastRunTime -ge $started.AddSeconds(-5)
+      $going = $t.State -eq 2 -or $t.State -eq 4
+    } while (((-not $ran) -or $going) -and (Get-Date) -lt $deadline)
+    $limitedEnded = $ran -and -not $going
+    $limitedResult = '0x{0:x}' -f [int64]$t.LastTaskResult
   }
 } finally {
   try { Stop-ScheduledTask -TaskName $limitedTask -ErrorAction SilentlyContinue } catch { <# it has ended already #> }

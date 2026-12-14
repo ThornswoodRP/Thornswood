@@ -70,6 +70,20 @@ const UPLOAD_CAP = 100 * 1024 * 1024;
    addresses, through the site and the launcher, could fill the queue for 90
    days. A sender with no Discord account (the hub's password) counts as one. */
 const GALLERY_WAITING_EACH = 20;
+/* What a gallery picture shows a screen reader (#4575): the short
+   description it is sent with, as alt on /api/gallery/submit. Before it
+   nothing asked for one, so every picture said only "Skyrim scene shared
+   by" and a name. The rule is the launcher's GalleryAlt.Clean, agreed with
+   it: each control character and line break becomes a space, the ends are
+   trimmed, and what is left is 1 to GALLERY_ALT_MOST characters. Anything
+   else is refused, and nothing is kept. */
+const GALLERY_ALT_MOST = 200;
+function galleryAlt(raw) {
+  const text = String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim();
+  if (!text) return { why: 'Say in a few words what the picture shows. It is what someone using a screen reader hears in its place.' };
+  if (text.length > GALLERY_ALT_MOST) return { why: 'Keep the description to ' + GALLERY_ALT_MOST + ' characters. It has ' + text.length + '.' };
+  return { alt: text };
+}
 /* The room the disk keeps free (#4404). The site, its stores and its logs
    share the disk with uploads/, so no upload is taken that could leave less
    than this, counting the file at its declared size or the door's cap. */
@@ -523,7 +537,7 @@ function receiveUpload(req, res, asked, cap, allow, saved, copy) {
 
 // ==== end thornswood upload guard ====
 
-Object.assign(module.exports, { GALLERY, GALLERY_ALLOW, GALLERY_CAP,
+Object.assign(module.exports, { GALLERY, GALLERY_ALLOW, GALLERY_ALT_MOST, GALLERY_CAP, galleryAlt,
   GALLERY_HOLD_DAYS, GALLERY_WAITING_EACH, GPENDING, GREPORTS, KIND, SMALL_CAP, SMALL_KINDS,
   SMALL_WIDTHS, UP_PART, UP_SMALL, UPLOAD_CAP, UPLOAD_FREE_FLOOR, UPMETA });
 

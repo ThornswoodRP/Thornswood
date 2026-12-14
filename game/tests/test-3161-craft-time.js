@@ -17,7 +17,8 @@
 //   3. a brew at an alchemy lab with no recipe takes 1 second and an
 //      enchantment 5;
 //   4. a recipe set in each game (#613), which arrives with no recipe id, is
-//      sized by its own row;
+//      sized by its own row, and a craft no recipe names that is not a brew
+//      or an enchantment is refused at once (#4695);
 //   5. too sick, hurt or tired is refused at once, with the gate's line and
 //      no time named;
 //   6. a medium or large craft says how long it takes and that getting up
@@ -55,6 +56,7 @@ function slice(start, end) {
 
 const WORK_SRC = slice('/*\n  HOW LONG A CRAFT TAKES AT THE BENCH (#3161).', "mp.onCraft = guard('onCraft',");
 const METADATA_SRC = slice('function recipeMetadataRefusal(desc) {', '\n}\n') + '\n}\n';
+const MADE_SRC = slice('function madeFromNothing(craftedItemBaseId, effects) {', '\n}\n') + '\n}\n';
 const ACTS = /const ACTS_AS = \{([^}]*)\}/.exec(gm);
 yes('the sizing block and mp.onCraftWork are in the gamemode, before mp.onCraft', !!WORK_SRC);
 if (!WORK_SRC) { done(); } else {
@@ -80,6 +82,10 @@ const box = {
   benchToolKey: function () { return null; },
   toolGate: function () { return null; },
   recipeSetInGame: function (out, bench, inputs) { return (inputs && inputs.setInGame) ? SET_IN_GAME : null; },
+  // A craft no recipe names that is not a brew or an enchantment goes to the
+  // real recipelessCraft, whose refusal test-recipeless-craft.js drives (#4695).
+  unmatched: [],
+  recipelessCraft: function (actorId, out, bench, effects, inputs) { box.unmatched.push([out, inputs]); return false; },
   unfitToMake: function () { return box.unfit; },
   notify: function (id, text) { box.notes.push(text); },
   say: function (id, text) { box.says.push(text); },
@@ -93,7 +99,7 @@ const box = {
 };
 box.globalThis = box;
 vm.createContext(box);
-vm.runInContext(METADATA_SRC + WORK_SRC + '\nthis.CRAFT_SIZE_BY_FAMILY = CRAFT_SIZE_BY_FAMILY;', box);
+vm.runInContext(METADATA_SRC + MADE_SRC + WORK_SRC + '\nthis.CRAFT_SIZE_BY_FAMILY = CRAFT_SIZE_BY_FAMILY;', box);
 
 const ACTOR = 0xff000001;
 function work(recipeId, bench, out, inputs) {
@@ -142,6 +148,13 @@ yes('3. a brew with no recipe takes 1 s and an enchantment 5 s', brew.ms === 100
 const inputs = []; inputs.setInGame = true;
 const setInGame = work(0, 0xb0003, 0x2, inputs);
 yes('4. a recipe set in each game is sized by its own row (body armour, 15 s)', !!SET_IN_GAME && setInGame.ms === 15000);
+
+// 4b.
+box.unmatched = [];
+const short = work(0, 0xb0003, 0xf, [{ baseId: 0x5ace4, count: 1 }]);
+yes('4b. a craft no recipe names, gold from one ingot, is refused at once with no time named (#4695)',
+    short.answer === false && short.named === 0 && box.unmatched.length === 1 && box.unmatched[0][0] === 0xf &&
+    box.unmatched[0][1][0].baseId === 0x5ace4);
 
 // 5.
 box.unfit = 'You are too tired to work. Rest first.';

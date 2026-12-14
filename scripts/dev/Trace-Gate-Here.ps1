@@ -5,7 +5,8 @@
 
 .DESCRIPTION
   .github\workflows\gate-map.yml traces the whole gate every night on
-  GitHub's hosted Windows runner, whose job runs as an administrator, so the
+  GitHub's hosted Windows runners, in shares since #8060, each running these
+  steps around its own part; each job runs as an administrator, so the
   ETW session can be started right there (Patrick's q-3114 option C: the
   trace is taken on the machine the gate runs on, which since #5119 is
   GitHub's runner). Each step is Trace-Gate-Box.ps1 with $TraceMode set

@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-2700-trade-ship-dock.js
 
@@ -123,7 +124,7 @@ try {
   yes('P12 a port at the crate staff opened: its name, hold, world, place and crate', draft.ports[2].key === 'dawnstar' && draft.ports[2].name === 'Dawnstar quay' &&
       draft.ports[2].crate === crate.desc && draft.ports[2].pos[0] === 9000 && routes.ports.length === 2);
   throws('P13 no port without a crate opened', function () { D.editDraft(T, routes, null, ['port', 'x', 'riften', 'X'], null); }, /Open the crate first/);
-  throws('P14 a container that is not the world\'s own is not a dock', function () { D.editDraft(T, routes, null, ['port', 'x', 'riften', 'X'], { desc: 'ff000123', world: CELL, pos: [0, 0, 0] }); }, /world's own/);
+  throws('P14 a container that is not the world\'s own is not a dock', function () { D.editDraft(T, routes, null, ['port', 'x', 'riften', 'X'], { desc: '123', world: CELL, pos: [0, 0, 0] }); }, /world's own/);
   throws('P15 one crate is one port\'s', function () { D.editDraft(T, routes, null, ['port', 'x', 'riften', 'X'], { desc: '1A001:Skyrim.esm', world: CELL, pos: [0, 0, 0] }); }, /already the dock of solitude/);
   draft = D.editDraft(T, routes, draft, ['route', 'windhelm', 'dawnstar', '45'], null);
   draft = D.editDraft(T, routes, draft, ['route', 'solitude', 'windhelm', '100'], null);
@@ -216,6 +217,8 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodIsCompany: function (pid) { return pid === 5001; },
       mp: {
+        // The engine's pack entry converter (#6245): this fake keeps no load order.
+        ...PACK_IDS,
         getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
         get: function (id, k) {
           if (k === 'onlinePlayers') { return [ACT.a, ACT.b, ACT.staff]; }
