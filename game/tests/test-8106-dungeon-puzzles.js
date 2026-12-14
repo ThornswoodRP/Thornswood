@@ -21,11 +21,10 @@
 //    - anything else, a piece another script decides for, and a record that
 //      cannot be read are not pieces, and say so where it matters.
 // B. Where it is asked: first in the scripted activators' onActivate after
-//    the character hall door, and its bases are published so the client does
-//    not turn a ring a second time; the block loads after the scripted
+//    the character hall door, where a piece's press is refused to the engine;
+//    no list of server answered bases is published, as the client presses
+//    nothing a second time (#8189, #9022); the block loads after the scripted
 //    activators block.
-// C. The bases on the list are every base a ring, a pillar or a keyhole
-//    stands on in the masters, as measured.
 //
 // Read only.
 'use strict';
@@ -761,27 +760,14 @@ const hx = id => (id >>> 0).toString(16);
   yes('B: onActivate asks the puzzles block after the character hall door, before the rest of the chain', on > 0 && hall > on && ask > hall && desk > ask);
   const after = SA.slice(ask, ask + 400);
   yes('B: a piece\'s press ends there, refused to the engine', /if \(piece\) return false;/.test(after));
-  const pub = SA.indexOf('(function publishServerBases()');
-  yes('B: the puzzle bases are published with the rest the server answers for',
-    pub > 0 && SA.indexOf('add(PUZZLE_BASES[pb])', pub) > pub && SA.indexOf('const PUZZLE_BASES', 0) < pub);
+  // No list of server answered bases is published any more: the client
+  // presses nothing a second time now that the server runs the game's
+  // scripts, and a piece's press is refused above (#8189, #9022).
+  yes('B: no list of server answered bases is published', SA.indexOf('server-bases.json') < 0 && SA.indexOf('PUZZLE_BASES') < 0);
   const order = JSON.parse(read('game/gamemode/order.json')).parts;
   yes('B: the block loads after the scripted activators block', order.indexOf('dungeon-puzzles.ts') > order.indexOf('scripted-activators.ts'));
 }
 
-// ===================================================================== C
-{
-  const SA = read('game/gamemode/scripted-activators.ts');
-  const list = new Function(slice(SA, 'const PUZZLE_BASES = [', '];') + '\nreturn PUZZLE_BASES;')();
-  // Every base a ring, a pillar or a keyhole stood on, read over the five
-  // masters on 7 Dec 2026 (issues/8106.md in Ops).
-  const MEASURED = ['4e2b2', '4dac6', '4dac7', '4dac8', '4dac9', '4daca', '4dacb', '4dacc', '8cdcc', '95576',
-    '4e2ae', '4e2b0', '4e2b1', '50553', '50554', '50555', '5b35b', '5b35c', '5b35d', '66b21', '66b22', '66b23',
-    '7122f', '71231', '71233', '977e6', 'aa8ce', 'f13ae', 'f13ac'].map(x => x + ':Skyrim.esm').concat(['38d44:Dragonborn.esm']);
-  yes('C: every measured base is on the list', MEASURED.every(d => list.includes(d)));
-  yes('C: and nothing else', list.length === MEASURED.length && new Set(list).size === list.length);
-  yes('C: no pull chain, pull bar or lever base, which stand on chains that are no puzzle\'s',
-    !list.includes('98665:Skyrim.esm') && !list.includes('98668:Skyrim.esm') && !list.includes('21513:Skyrim.esm'));
-}
 
 // ===================================================================== H
 // Harmugstahl's four levers (#8609): the script's toggle sets, run by the server.

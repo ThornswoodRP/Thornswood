@@ -18,7 +18,7 @@
 // server had published 728.
 //
 // So this runs the real code, lifted out of thornswood-front.js: the client
-// settings read, the probe, the bases ask, the line's client and the quit in
+// settings read, the probe, the line's client and the quit in
 // the update tick, against a stand-in HttpClient that answers by address.
 // Live is up and dev is down, the way it was that evening.
 //
@@ -61,18 +61,18 @@ const settings = between('  const client = (function () {', '\n  /*\n    The tok
 const sayFn = lift('  function say(text) {');
 const noteFn = lift('  function note(text) {');
 const consts = between('  const PROBE_MS = ', '  let probe = null;');
-const probeAndBases = between('  let probe = null;', '  let strikes = 0;');
+const probe = between('  let probe = null;', '  let strikes = 0;');
 const server = between('  let strikes = 0;', "  sp.on('browserMessage'");
 const tick = between('    checkServer(now);', '\n    // The name is a guess');
 const lineClient = between('  let lineHttp = null;', '  let lineAsk = null;');
 
 yes('the client settings read is in the plugin', settings !== null);
 yes('say() and note() are in the plugin', sayFn !== null && noteFn !== null);
-yes('the probe, its settings and the bases ask are in the plugin', consts !== null && probeAndBases !== null);
+yes('the probe and its settings are in the plugin', consts !== null && probe !== null);
 yes('checkServer and onStrike are in the plugin', server !== null);
 yes('the quit in the update tick is in the plugin', tick !== null);
 yes("the line's client is in the plugin", lineClient !== null);
-if (!(settings && sayFn && noteFn && consts && probeAndBases && server && tick && lineClient)) { done(); } else {
+if (!(settings && sayFn && noteFn && consts && probe && server && tick && lineClient)) { done(); } else {
 
 const LIVE = 'http://server.invalid:3000';
 const DEV = 'http://server.invalid:7788';
@@ -110,10 +110,9 @@ function harness(port, up) {
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return clock.t; } };
   const fn = new Function('sp', 'log', 'guard', 'globalThis', 'Date', 'readText', 'CLIENT_SETTINGS',
-    'let serverBasesAsked = 0; const serverBases = {};\n' +
-    settings + '\n' + sayFn + '\n' + noteFn + '\n' + consts + '\n' + probeAndBases + '\n' + server + '\n' + lineClient +
+    settings + '\n' + sayFn + '\n' + noteFn + '\n' + consts + '\n' + probe + '\n' + server + '\n' + lineClient +
     '\nfunction frame(now) {\n' + tick + '\n}\n' +
-    'return { frame: frame, strikes: PROBE_STRIKES, every: PROBE_MS, bases: askServerBases, line: lineClient,' +
+    'return { frame: frame, strikes: PROBE_STRIKES, every: PROBE_MS, line: lineClient,' +
     ' url: typeof RESOURCE_URL === "undefined" ? null : RESOURCE_URL };');
   const api = fn(sp, log, guard, world, clockDate, readText, 'settings');
   return {
@@ -185,14 +184,15 @@ function harness(port, up) {
   yes('M4 no server address in the settings: no probe at all, nothing asked', h.made.length === 0 && h.asked.length === 0);
 }
 
-// B1: the server handled bases come from the server the game is on.
+// B1: no list of server answered bases is asked for: the client presses
+//     nothing a second time now that the server runs the game's scripts
+//     (#8189, #9022).
 {
   const up = {}; up[LIVE] = true; up[DEV] = true;
   const h = harness(7787, up);
-  h.api.bases(5000000);
-  const b = h.asked.filter(function (a) { return /server-bases\.json$/.test(a); });
-  yes('B1 on dev the server handled bases are asked of the dev server (' + (b[0] || 'nothing') + ')',
-      b.length === 1 && b[0] === DEV + '/server-bases.json');
+  h.run(20000);
+  yes('B1 nothing asks a server for server-bases.json',
+      !h.asked.some(function (a) { return /server-bases\.json$/.test(a); }));
 }
 
 // L1: the line's client is on the same address.
