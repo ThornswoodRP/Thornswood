@@ -19,33 +19,36 @@ const ctx={require,Map,Set,Math,Date:{now:()=>clock},console:{log(){}},
     set(){throw new Error('the chest return is the ledger alone');},
     lookupEspmRecordById:()=>({record:{fields:[{type:'EDID',data:Array.from(Buffer.from('TreasureChestLarge\0'))}]}})},say(){}};
 function reload(){vm.createContext(ctx);vm.runInContext(block,ctx);return ctx.__thornswoodDungeonLoot;}
+// A press shows the list (#8989) and Take all pays; a look alone writes nothing.
+function pay(svc,actor,ref){const shown=svc.onChest(actor,ref);if(shown)svc.take(actor,'all','');return shown;}
 let service=reload();
-brokenSave=true;assert.equal(service.onChest(1,2),null);assert.equal(payments,0,'A failed durable reservation cannot mint a reward');
-brokenSave=false;assert.ok(service.onChest(1,2));assert.equal(payments,1,'The complete bundle has one inventory write');
-assert.equal(service.onChest(1,2),null);assert.equal(payments,1,'The ledger alone holds the return');
-assert.equal(service.onChest(3,2),null);assert.equal(payments,1,'A second person shares the same container return');
-const old=service;service=reload();assert.equal(old.onChest(1,2),null,'Reload revokes the old award API');
-assert.equal(service.onChest(1,2),null);assert.equal(payments,1,'Durable cooldown survives reload');
-clock+=31*60000;distance=401;assert.equal(service.onChest(1,2),null);assert.equal(payments,1);
-distance=20;dead=true;assert.equal(service.onChest(1,2),null);dead=false;
-human=false;assert.equal(service.onChest(1,2),null);human=true;
+brokenSave=true;assert.equal(pay(service,1,2),null);assert.equal(payments,0,'A failed durable reservation cannot mint a reward');
+brokenSave=false;assert.ok(service.onChest(1,2));assert.equal(payments,0,'A look at the list writes no inventory');
+assert.ok(service.take(1,'all','').close);assert.equal(payments,1,'The complete bundle has one inventory write');
+assert.equal(pay(service,1,2),null);assert.equal(payments,1,'The ledger alone holds the return');
+assert.equal(pay(service,3,2),null);assert.equal(payments,1,'A second person shares the same container return');
+const old=service;service=reload();assert.equal(pay(old,1,2),null,'Reload revokes the old award API');
+assert.equal(pay(service,1,2),null);assert.equal(payments,1,'Durable cooldown survives reload');
+clock+=31*60000;distance=401;assert.equal(pay(service,1,2),null);assert.equal(payments,1);
+distance=20;dead=true;assert.equal(pay(service,1,2),null);dead=false;
+human=false;assert.equal(pay(service,1,2),null);human=true;
 assert.equal(payments,1,'Out-of-reach, dead and NPC activators cannot receive rewards');
-brokenPay=true;assert.equal(service.onChest(1,2),null);brokenPay=false;
-assert.equal(service.onChest(1,2),null);assert.equal(payments,1,'An uncertain inventory write is not replayed');
-clock+=31*60000;assert.ok(service.onChest(1,2));assert.equal(payments,2,'The next legitimate return may pay');
+brokenPay=true;assert.ok(service.onChest(1,2));assert.match(service.take(1,'all','').line,/did not reach your pack/);brokenPay=false;
+assert.equal(pay(service,1,2),null);assert.equal(payments,1,'An uncertain inventory write is not replayed');
+clock+=31*60000;assert.ok(pay(service,1,2));assert.equal(payments,2,'The next legitimate return may pay');
 ledger.entries['4:Skyrim.esm']={at:clock,legacy:true};
-service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2,'A ledger entry that is not a reservation refuses awards');
+service=reload();assert.equal(pay(service,1,2),null);assert.equal(payments,2,'A ledger entry that is not a reservation refuses awards');
 delete ledger.entries['4:Skyrim.esm'];service=reload();
 ledger.entries['2:Skyrim.esm'].at=-1;
-service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2,'Invalid saved cooldown refuses awards');
+service=reload();assert.equal(pay(service,1,2),null);assert.equal(payments,2,'Invalid saved cooldown refuses awards');
 // The tier 1 runs (#8103) are checked like the reservations beside them.
 ledger.entries['2:Skyrim.esm'].at=clock-60*60000;
 ledger.entries['runs:1']={kind:'runs',actor:1,runs:[{place:'371de:skyrim.esm',at:clock,last:clock-1,chests:[]}]};
-service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2,'A tier 1 run that ends before it starts refuses awards');
+service=reload();assert.equal(pay(service,1,2),null);assert.equal(payments,2,'A tier 1 run that ends before it starts refuses awards');
 ledger.entries['runs:1']={kind:'runs',actor:1,runs:[1,2,3,4].map(i=>({place:'p'+i+':skyrim.esm',at:clock-i,last:clock-i,chests:[]}))};
-service=reload();assert.equal(service.onChest(1,2),null);assert.equal(payments,2,'More tier 1 runs than the cap refuses awards');
+service=reload();assert.equal(pay(service,1,2),null);assert.equal(payments,2,'More tier 1 runs than the cap refuses awards');
 ledger.entries['runs:1']={kind:'runs',actor:1,runs:[{place:'p1:skyrim.esm',at:clock-60*60000,last:clock-60*60000,chests:['2:Skyrim.esm']}]};
-service=reload();assert.ok(service.onChest(1,2));assert.equal(payments,3,'A sound run record loads and the chest pays');
+service=reload();assert.ok(pay(service,1,2));assert.equal(payments,3,'A sound run record loads and the chest pays');
 assert.equal(ledger.entries['runs:1'].runs.length,2,'and that chest is the character\'s second run, kept with the reservation');
 console.log('PASS durable dungeon reward reservation, reload, uncertain writes and reach checks');
 }

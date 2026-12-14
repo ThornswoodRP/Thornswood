@@ -295,7 +295,8 @@ master spell tome, from the tier of that place. The chest at the end
 holds that tier's largest pile and one piece of gear. A few burial goods
 are found only this way. A dead body can be searched too: an enemy in a
 dungeon carries one thing that fits it, and anything good on any other
-body is rare.
+body is rare. Opening one shows what it holds as a list to take from, and
+what one person leaves stays for the next until the place rests.
 
 [Notice boards](systems/noticeboards.md). One board a hold. 20 gold for a
 notice, 30 for a job. A letter costs the board fee plus 15 for the
