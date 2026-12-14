@@ -147,7 +147,7 @@ function ask(method, where, headers, body) {
 }
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'data', f), 'utf8')); } catch (e) { return null; } };
 const small = (name, w, ext) => path.join(dir, 'uploads', 'small', name + '.w' + w + ext);
-const submit = (id, file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(id) + '&name=' + encodeURIComponent(file) + '&by=Djinn',
+const submit = (id, file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(id) + '&name=' + encodeURIComponent(file) + '&by=Djinn&alt=A%20test%20picture',
   { 'content-type': type }, bytes);
 const copy = (id, name, w, bytes, type) => ask('POST', '/api/gallery/copy?' + (id ? T(id) + '&' : '') + 'name=' + encodeURIComponent(name) + '&w=' + w,
   { 'content-type': type }, bytes);
@@ -337,7 +337,8 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
       /"\/api\/gallery\/copy\?ticket="/.test(GALLERY) && /PostBytes\(url, jpg, "image\/jpeg"/.test(GALLERY) &&
       /CopyWidths = new int\[\] \{ 800, 1600 \}/.test(GALLERY));
   yes('the launcher reads the queue\'s copies, fetches them for the card, and Accept names them',
-      /p\.Copies = Widths\(body, "copies"\);/.test(GALLERY) && /Gallery\.FetchCopy\(holdItem, holdWidth\)/.test(SHELL) &&
+      /Copies = QueueWidths\(entry\),/.test(GALLERY) && /entry\.TryGetProperty\("copies", out JsonElement copies\)/.test(GALLERY) &&
+      /Gallery\.FetchCopy\(holdItem, holdWidth\)/.test(SHELL) &&
       /",\\"copies\\":\["/.test(GALLERY));
 
   console.log('');

@@ -29,7 +29,10 @@
        runs from there, held to that commit's own verbs.json; a commit that
        is not on main is refused (Ops #379: the merge queue moved main
        between his answer and the run, twice on 15 Nov, and his yes could
-       never run). It never runs a commit he did not name. The script
+       never run). It never runs a commit he did not name. Any other verb
+       runs from main as it is, or, when its line names a commit with -Commit,
+       from that commit in the same way, so a box-step card's yes is not
+       outrun by a merge between the card and the run (#5620). The script
        reaches the
        box the way it does from One, as
        Administrator over ssh, here over loopback with the gate's own key
@@ -391,15 +394,18 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
     # build, so when main has moved on, the checkout goes back to the named
     # commit, once it is shown to be on main, and the line is held again to
     # that commit's own verbs.json (Ops #379).
-    if ($req.Build -and $req.Build -cne $commit) {
-        Send ('| main is at ' + $commit + ' now; this live line runs from ' + $req.Build + ', the build it was named for')
-        if (-not (Use-NamedBuild $req.Build)) { Send ('@REFUSED ' + $req.Build + ', the build this run was named for, is not a commit of main that could be checked out. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 named build ' + $req.Build + ' not on main'); return }
-        $commit = $req.Build
+    # Any other verb whose line names a commit with -Commit is held to it the
+    # same way (#5620): a box-step card's yes names the commit it covers.
+    $named = Get-ThornswoodGateNamedCommit $req
+    if ($named -and $named -cne $commit) {
+        Send ('| main is at ' + $commit + ' now; this ' + $(if ($req.Build) { 'live ' } else { '' }) + 'line runs from ' + $named + ', the commit it was named for')
+        if (-not (Use-NamedBuild $named)) { Send ('@REFUSED ' + $named + ', the commit this run was named for, is not a commit of main that could be checked out. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 named commit ' + $named + ' not on main'); return }
+        $commit = $named
         try { $req = Test-ThornswoodGateRequest -Line $line -Verbs (Read-ThornswoodGateVerbs $verbsAt) }
         catch { $req = [pscustomobject]@{ Ok = $false; Why = ('verbs.json at ' + $commit + ' could not be read: ' + $_.Exception.Message + ' Nothing was run.') } }
-        if (-not $req.Ok) { Send ('@REFUSED ' + $req.Why); Send '@END 64'; Log ('END ' + $id + ' 64 REFUSED at the named build [' + $shown + '] ' + $req.Why); return }
-        if ($req.Build -cne $commit) { Send ('@REFUSED the line at ' + $commit + ' is not a live line for that build. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 not live at the named build'); return }
-        Send ('| main at ' + $commit + ', the named build')
+        if (-not $req.Ok) { Send ('@REFUSED ' + $req.Why); Send '@END 64'; Log ('END ' + $id + ' 64 REFUSED at the named commit [' + $shown + '] ' + $req.Why); return }
+        if ((Get-ThornswoodGateNamedCommit $req) -cne $commit) { Send ('@REFUSED the line at ' + $commit + ' does not name that commit there. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 not named at the commit'); return }
+        Send ('| main at ' + $commit + ', the named commit')
     }
 
     $script = Join-Path $Repo ($req.Script.Replace('/', '\'))
@@ -434,6 +440,10 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
 if ($Lane -eq 'accept') {
     Log 'BROKER takes callers in turn'
     $next = $null
+    # The caller taken and not yet in line: if this lane ends before it is,
+    # the catch below tells it so, rather than leaving it on a pipe nobody
+    # answers (#7922).
+    $came = $null
     try {
         $next = New-GatePipe $PipeName 255 $true
         while (-not $Shared.Stop) {
@@ -441,6 +451,7 @@ if ($Lane -eq 'accept') {
             while (-not $wait.Wait(1000)) { if ($Shared.Stop) { break } }
             if (-not $wait.IsCompleted) { break }
             $came = $next
+            $next = $null
             $next = New-GatePipe $PipeName 255 $false
             # Callers taken before this one and not yet answered: the one
             # that runs, if one does, and those in line.
@@ -455,10 +466,34 @@ if ($Lane -eq 'accept') {
                     $w.NewLine = "`n"
                     $w.WriteLine($said)
                     $w.Flush()
-                } catch { [void](Step-Owed -1); Log 'GONE a caller went away as it came; nothing was run for it'; $came.Dispose(); continue }
+                } catch { [void](Step-Owed -1); Log 'GONE a caller went away as it came; nothing was run for it'; $came.Dispose(); $came = $null; continue }
             }
             $Shared.Line.Add([pscustomobject]@{ Pipe = $came; Waited = $busy })
+            $came = $null
         }
+    }
+    catch {
+        # The lane ends here, so gate.log says why now, not only when the
+        # change lane next looks between turns (a verb holding it hid this),
+        # and the caller it had taken is told nothing ran. The error goes on,
+        # so the change lane still ends the broker and its task starts it.
+        $ended = $_
+        $why = $ended.Exception.Message
+        Log ('ERROR the lane that takes callers ended: ' + $why)
+        if ($came) {
+            try {
+                $w = New-Object IO.StreamWriter($came, $Utf8, 4096, $true)
+                $w.NewLine = "`n"
+                $w.WriteLine('@REFUSED the gate''s lane that takes callers ended as this verb came: ' + $why + '. Nothing was run; ask again once the gate has started again.')
+                $w.WriteLine('@END 65')
+                $w.Flush()
+                Log 'REFUSED the caller it had taken: the lane ended before it was in line, and nothing was run for it'
+                $came.WaitForPipeDrain()
+            } catch { Log ('REFUSED the caller it had taken, which may not have read why: ' + $_.Exception.Message) }
+            $came.Dispose()
+            $came = $null
+        }
+        throw $ended
     }
     finally { if ($next) { $next.Dispose() } }
     Log 'BROKER takes no more callers'

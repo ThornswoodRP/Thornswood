@@ -24,6 +24,7 @@ overlays into that one page:
 - the wounds panel that a key in the inventory, or X on somebody hurt, opens (`thornswood-treat.js`),
 - combat maneuvers (`thornswood-maneuvers.js`, #1386),
 - carriage and ferry rides that E on a driver opens (`thornswood-ride.js`),
+- the panel E on a door into a dungeon with a tier opens, Enter or Turn back (`thornswood-dungeon.js`, #8088),
 - the hold's drop box on a notice board (`thornswood-box.js`),
 - trade ships and trade carts (`thornswood-ship.js`, #2700, #3158),
 - food preservation for cooks (`thornswood-preserve.js`, #3163),
@@ -98,18 +99,19 @@ unpacks the front from `local\thornswood-front.zip` into `Data\Platform\UI` in
 the game folder Where.ps1 finds (or `-Game` to name another folder), copies
 every `.js`, every `.mp3`, every `.webp` (the scroll pictures in front of the
 character choice) and `index.html` from here over it so ours wins, copies the
-site's banner from `site\public` (`banner.webm`, `banner.mp4` and `banner.jpg`
-as `thornswood-menu.webm`, `thornswood-menu.mp4` and `thornswood-menu.jpg`) as
-the menu's painting, and writes the loading screen's hints there from the
-site's `lines.md`. It copies nothing else from this folder.
+site's banner from `site\public` (`banner.webm` and `banner.jpg` as
+`thornswood-menu.webm` and `thornswood-menu.jpg`) as the menu's painting, with
+no `.mp4` because the game's browser has no H.264 (#4732), and writes the
+loading screen's hints there from the site's `lines.md`. It copies nothing else
+from this folder.
 
 The front build, skymp5-front from the pinned fork commit, is built into
 `local\thornswood-front.zip` by `scripts\release\Build-Front.ps1` and checked
 against `records\front-build.json` (#2754). It is not in git. A missing front
 zip, a zip that does not match the recorded build, a missing menu banner file
-or a missing `index.html` fails the run and stops Ship. `-SkipServer` matters:
-without it Go.ps1 also copies the voice service over the live one on the VPS
-and restarts it.
+or a missing `index.html` fails the run and stops Ship. Without `-SkipServer`
+Go.ps1 also asks the live server and voice whether they answer; it changes
+nothing there.
 
 The plugins' two rules apply here too: the launcher holds these files read
 only while the game runs, and Keep puts its copy back at Play, so Go.ps1 makes

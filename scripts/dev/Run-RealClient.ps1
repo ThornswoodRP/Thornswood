@@ -298,12 +298,17 @@ namespace ThornswoodRealClient {
       return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
     }
 
-    // A single signed WHEEL_DELTA. Called only by the explicit local trace.
-    public static uint SendWheel(int delta) {
+    // One input for an explicit local trace. A turn is horizontal relative motion.
+    public static uint SendCameraInput(int delta, bool turn) {
       INPUT[] i = new INPUT[1];
       i[0].type = 0;
-      i[0].u.mi.mouseData = unchecked((uint)delta);
-      i[0].u.mi.dwFlags = 0x0800; // MOUSEEVENTF_WHEEL
+      if (turn) {
+        i[0].u.mi.dx = delta;
+        i[0].u.mi.dwFlags = 0x0001; // MOUSEEVENTF_MOVE
+      } else {
+        i[0].u.mi.mouseData = unchecked((uint)delta);
+        i[0].u.mi.dwFlags = 0x0800; // MOUSEEVENTF_WHEEL
+      }
       return SendInput(1, i, Marshal.SizeOf(typeof(INPUT)));
     }
 
@@ -417,27 +422,39 @@ function Invoke-GameKey([IntPtr]$handle, $code, [int]$holdMs = 120, $with = @())
     return @{ ok = $true; note = "$what, held $holdMs ms, key-up; game window focused" }
 }
 
-function Invoke-GameWheel([IntPtr]$handle, $delta) {
+function Invoke-GameCameraInput([IntPtr]$handle, [string]$kind, $delta) {
+    $bound = switch -CaseSensitive ($kind) { 'wheel' { 120 }; 'turn' { 96 }; default { 0 } }
     $amount = 0
-    if (-not [int]::TryParse([string]$delta, [Globalization.NumberStyles]::Integer, [Globalization.CultureInfo]::InvariantCulture, [ref]$amount) -or
-        ($amount -ne 120 -and $amount -ne -120)) {
-        return @{ ok = $false; note = 'unsupported wheel delta; only one signed detent is allowed' }
+    if (!$bound -or -not [int]::TryParse([string]$delta, [Globalization.NumberStyles]::Integer, [Globalization.CultureInfo]::InvariantCulture, [ref]$amount) -or
+        ($amount -ne $bound -and $amount -ne -$bound)) {
+        return @{ ok = $false; note = 'unsupported camera input or signed delta' }
     }
     if ($handle -eq [IntPtr]::Zero) { return @{ ok = $false; note = 'no game window' } }
     if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle -and
         -not [ThornswoodRealClient.Win]::SetForegroundWindow($handle)) {
-        return @{ ok = $false; note = 'Windows refused game focus; no wheel sent' }
+        return @{ ok = $false; note = 'Windows refused game focus; no mouse input sent' }
     }
     if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
-        return @{ ok = $false; note = 'the game window is not in front; no wheel sent' }
+        return @{ ok = $false; note = 'the game window is not in front; no mouse input sent' }
     }
-    try { $sent = [ThornswoodRealClient.Win]::SendWheel($amount) }
-    catch { return @{ ok = $false; note = 'the wheel input failed' } }
-    if ($sent -ne 1) { return @{ ok = $false; note = 'SendInput did not accept one wheel event' } }
+    try { $sent = [ThornswoodRealClient.Win]::SendCameraInput($amount, ($kind -ceq 'turn')) }
+    catch { return @{ ok = $false; note = 'the mouse input failed' } }
+    if ($sent -ne 1) { return @{ ok = $false; note = 'SendInput did not accept one mouse event' } }
     if ([ThornswoodRealClient.Win]::GetForegroundWindow() -ne $handle) {
-        return @{ ok = $false; note = 'the game window lost focus during wheel input' }
+        return @{ ok = $false; note = 'the game window lost focus during mouse input' }
     }
-    return @{ ok = $true; note = 'one wheel event accepted by Windows; game handling is unconfirmed' }
+    return @{ ok = $true; note = 'one mouse event accepted by Windows; game handling is unconfirmed' }
+}
+
+function Test-CameraInputRequest($request, [string]$runId, [array]$plans, [Collections.Generic.HashSet[int]]$used) {
+    $i = 0
+    if ($request.do -cnotin @('turn','wheel') -or $request.run -cne $runId -or
+        -not [int]::TryParse([string]$request.i, [ref]$i) -or $i -lt 0 -or $i -ge $plans.Count) { return $false }
+    $plan = $plans[$i]
+    $bound = if ($request.do -ceq 'turn') { 96 } else { 120 }
+    return ($plan.do -ceq $request.do -and $plan.cameraTrace -eq $true -and
+        ($plan.delta -ceq $bound -or $plan.delta -ceq -$bound) -and
+        $plan.delta -ceq $request.arg -and $used.Count -lt 8 -and $used.Add($i))
 }
 
 # ---------------------------------------------------------------- the run --
@@ -446,7 +463,7 @@ if ($Publish -and @($stepsJson.steps | Where-Object { $_.cameraTrace -eq $true }
     throw 'Camera trace stays local; -Publish cannot be used with cameraTrace steps.'
 }
 $run = [ordered]@{ id = $runId; steps = $stepsJson.steps }
-$wheelRequests = [Collections.Generic.HashSet[int]]::new()
+$cameraInputRequests = [Collections.Generic.HashSet[int]]::new()
 foreach ($f in @($resultsFile, $ackFile)) { if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force } }
 [IO.File]::WriteAllText($runFile, ($run | ConvertTo-Json -Depth 8))
 [IO.File]::WriteAllText($ackFile, '0')
@@ -725,19 +742,14 @@ try {
                         $reply.ok = $delivery.ok
                         $reply.note = $delivery.note
                         Say "key $(($o.arg | ConvertTo-Json -Compress)): $($delivery.note) (ok=$($delivery.ok))"
-                    } elseif ($o.do -eq 'wheel') {
+                    } elseif ($o.do -cin @('turn','wheel')) {
                         $handle = if ($proc) { $proc.MainWindowHandle } else { [IntPtr]::Zero }
-                        $wheelIndex = 0
-                        $validWheel = $o.run -ceq $runId -and [int]::TryParse([string]$o.i, [ref]$wheelIndex) -and
-                            $wheelIndex -ge 0 -and $wheelIndex -lt $stepsJson.steps.Count
-                        $plannedWheel = if ($validWheel) { $stepsJson.steps[$wheelIndex] } else { $null }
-                        if ($plannedWheel -and $plannedWheel.do -eq 'wheel' -and $plannedWheel.cameraTrace -eq $true -and
-                            $plannedWheel.delta -ceq $o.arg -and $wheelRequests.Count -lt 8 -and $wheelRequests.Add($wheelIndex)) {
-                            $delivery = Invoke-GameWheel $handle $o.arg
-                        } else { $delivery = @{ ok = $false; note = 'wheel request does not match an unused opted-in plan step' } }
+                        if (Test-CameraInputRequest $o $runId $stepsJson.steps $cameraInputRequests) {
+                            $delivery = Invoke-GameCameraInput $handle $o.do $o.arg
+                        } else { $delivery = @{ ok = $false; note = 'camera input request does not match an unused opted-in plan step' } }
                         $reply.ok = $delivery.ok
                         $reply.note = $delivery.note
-                        Say "wheel $($o.arg): $($delivery.note) (ok=$($delivery.ok))"
+                        Say "camera $($o.do) $($o.arg): $($delivery.note) (ok=$($delivery.ok))"
                     } elseif ($o.do -eq 'end') { $ended = $true }
                     [IO.File]::WriteAllText($ackFile, ($reply | ConvertTo-Json -Compress))
                 }

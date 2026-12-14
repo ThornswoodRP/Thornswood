@@ -85,9 +85,11 @@ yes('P1 the four are Windhelm buildings nobody holds',
 
 // ------------------------------------------------------- A. one of her own --
 w.activate(JORN.door, BRENNA);
+yes('A1 her first unheld building offers the claim', w.row(BRENNA).thornswoodDoorLine.x === 'claim');
 w.say(BRENNA, '/claim');
 yes('A1 Brenna claims Jorn\'s Home (' + last(BRENNA) + ')', (P().holderOf(JORN.building) || {}).by === 1000);
 w.activate(BRODER.door, BRENNA);
+yes('A2 an unheld second building does not offer a claim', w.row(BRENNA).thornswoodDoorLine.x === '');
 w.say(BRENNA, '/claim');
 yes('A2 at Broder\'s Home her claim is refused, naming the one she holds and the steward (' + last(BRENNA) + ')',
     /You hold Jorn's Home already, and a character claims one property of their own\. The Steward of Windhelm can grant you Broder's Home instead\./.test(last(BRENNA)) &&
@@ -180,4 +182,92 @@ yes('Z no handler threw and nothing the engine would refuse was done (' + w.faul
 yes('Z no timer threw (' + w.threw.slice(0, 2).join(' | ') + ')', w.threw.length === 0);
 yes('Z the gamemode logged no handler error (' + w.logged(/\] on[A-Z][A-Za-z]+ threw/).slice(0, 2).join(' | ') + ')',
     w.logged(/\] on[A-Z][A-Za-z]+ threw/).length === 0);
-t.done(w);
+w.done();
+
+// The winning load order has eight city entrance properties. Verify each
+// pair through the gamemode, with a real office role and an ordinary deed.
+const sites = [
+  ['gate:whiterun-main', 'whiterun', ['1b1f1', '1b1f3']],
+  ['gate:riften-main', 'riften', ['42283', '42284', '42285', '42286']],
+  ['101d9d:Skyrim.esm', 'solitude', ['101d9d', '101d9e']],
+  ['1c389:Skyrim.esm', 'markarth', ['1c389', '1c38b']],
+  ['3be8b:Skyrim.esm', 'solitude', ['3be8b', '52551']],
+  ['422ac:Skyrim.esm', 'riften', ['422ac', '422ad']],
+  ['55fca:Skyrim.esm', 'windhelm', ['55fca', '55fcb']],
+  ['78eda:Skyrim.esm', 'riften', ['78eda', '78edb']]
+];
+const world = standIn.world({ name: 'city-entrances', files: {
+  'private/allowed.json': {
+    profiles: [1000, 2000, 3000, 4000],
+    accounts: { 2000: 'solitude-steward', 3000: 'riften-steward', 4000: 'solitude-jarl' },
+    offices: { 2000: { steward: ['solitude'] }, 3000: { steward: ['riften'] }, 4000: { jarl: ['solitude'] } }
+  }
+}});
+const cell = '3c:Skyrim.esm';
+const base = '1a6f4:Skyrim.esm';
+const deedForm = '15493:Thornswood-Content.esp';
+world.record(base, 'DOOR');
+world.record(deedForm, 'BOOK');
+const deed = world.idOf(deedForm);
+const citizen = world.person(0xff000801, { profileId: 1000, name: 'Citizen', cell });
+const steward = world.person(0xff000802, { profileId: 2000, name: 'Steward', cell });
+const otherSteward = world.person(0xff000803, { profileId: 3000, name: 'Other Steward', cell });
+const jarl = world.person(0xff000804, { profileId: 4000, name: 'Jarl', cell });
+
+function doors(ids) {
+  return ids.map(id => world.idOf(id + ':Skyrim.esm'));
+}
+for (const [, , ids] of sites) {
+  for (const door of doors(ids)) world.ref(door, { base, cell });
+}
+yes('the whole gamemode loads', world.boot());
+if (!world.loaded()) t.done(world);
+[citizen, steward, otherSteward, jarl].forEach(world.arrive);
+world.run(30000);
+world.say(steward, '/office hold steward solitude');
+world.say(otherSteward, '/office hold steward riften');
+world.say(jarl, '/office hold jarl solitude');
+const CityProperty = world.box().__thornswoodProperty;
+const holds = require('../gamemode-tables/BUILDING_HOLD.json');
+const entrance = sites[2][0];
+const [outside, inside] = doors(sites[2][2]);
+for (const [building, hold, ids] of sites) {
+  yes(building + ' maps both sides to the ' + hold + ' property',
+      ids.every(id => CityProperty.buildingOf(id + ':Skyrim.esm') === building) && holds[building] === hold);
+  for (const side of doors(ids)) {
+    world.activate(side, citizen);
+    yes('an ordinary character sees no Claim action on ' + building, world.row(citizen).thornswoodDoorLine.x === '');
+    world.say(citizen, '/claim');
+    yes('the server refuses the ordinary character at ' + building, !CityProperty.holderOf(building));
+    if (CityProperty.holderOf(building)) CityProperty.unclaimFor(1000, 'property');
+  }
+}
+for (const actor of [otherSteward, jarl]) {
+  world.activate(outside, actor);
+  yes('another office sees no Claim action at the Solitude gate', world.row(actor).thornswoodDoorLine.x === '');
+  world.say(actor, '/claim');
+  yes('another office cannot claim the Solitude gate', !CityProperty.holderOf(entrance));
+  if (CityProperty.holderOf(entrance)) CityProperty.unclaimFor(world.row(actor).profileId, 'property');
+}
+world.activate(inside, steward);
+yes('the local steward gets Claim from the inside', world.row(steward).thornswoodDoorLine.x === 'claim');
+yes('there is no direct grant on the Office page', !CityProperty.officeView(steward, 2000).door.grant);
+world.say(steward, '/office grant 1000');
+yes('an unclaimed entrance cannot be granted in place of claiming it', !CityProperty.holderOf(entrance));
+world.say(steward, '/claim');
+yes('the local steward claims the gate', CityProperty.holderOf(entrance)?.by === 2000);
+world.activate(doors(sites[4][2])[0], steward);
+world.say(steward, '/claim');
+yes('the local steward can also claim the city’s other entrance', CityProperty.holderOf(sites[4][0])?.by === 2000);
+
+const pack = world.row(steward).inventory.entries;
+const deedIndex = pack.findIndex(e => e.baseId === deed && e.name && e.name.includes(CityProperty.nameOf(entrance)));
+yes('the entrance has a numbered deed', deedIndex >= 0);
+if (deedIndex >= 0) {
+  const [entry] = pack.splice(deedIndex, 1);
+  world.give(citizen, deed, 1, { name: entry.name });
+  world.activate(outside, citizen);
+  yes('a recipient without the office can take ownership with the deed', CityProperty.holderOf(entrance)?.by === 1000);
+}
+yes('the gamemode stayed loaded without missing server methods', world.loaded() && Object.keys(world.missing).length === 0);
+t.done(world);

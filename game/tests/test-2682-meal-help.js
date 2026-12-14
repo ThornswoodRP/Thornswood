@@ -125,7 +125,7 @@ function rig(groups, hurtHas) {
   if (hurtHas.unguarded) { hurt.unguarded = function (id) { calls.push(['unguarded', id]); return true; }; }
   const g = { __thornswoodHurt: hurt };
   const N = new Function('globalThis', 'mp', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+    'guard', 'notify', 'say', 'idOf', 'FOODS', 'FOOD_GROUPS', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { log: function () { } }, function () { return 0; }, function () { },
     function (n, f) { return f; }, function () { }, function () { }, idOf, FOODS, groups);
   return { N: N, store: store, calls: calls, setOnline: function (o) { online = o; } };

@@ -31,7 +31,7 @@ function fixture() {
       return true;
     }
   };
-  const make=()=>createSettlement({purses,transfer,world:'dev:test-ledger'});
+  const make=stableForm=>createSettlement({purses,transfer,world:'dev:test-ledger',stableForm});
   return {states,purses,transfer,inv,calls,make,
     save:()=>{saved=live;}, live:()=>live,
     profile:n=>{profile=n;}, off:()=>{available=false;},
@@ -39,6 +39,33 @@ function fixture() {
       next:{purse:247,stock:[{baseId:100,count:1,name:'Iron Ingot',entry:{baseId:100,count:1,name:'Tempered iron',health:0.7}}],supply:{}},
       debit:{entries:[{baseId:15,count:40},{baseId:100,count:7,name:'Tempered iron',health:0.7}]},
       credit:[{baseId:15,count:3}],expected:copy(inv),kind:'sell'})};
+}
+
+// Exercise both a full saved debit and a compact credit after form IDs move.
+function remapBase(value, from, to) {
+  return JSON.parse(JSON.stringify(value), (key, id) => key === 'baseId' && id === from ? to : id);
+}
+for (const phase of ['debit', 'credit']) {
+  const trade = fixture();
+  const item = '64:Test.esp';
+  const newId = 0x01000064;
+  const before = trade.make(value => remapBase(value, 100, item));
+  assert.equal(before.begin(trade.offer()).accepted, true);
+  trade.save();
+  if (phase === 'credit') before.tick();
+  assert.equal(trade.states.get(1).pending.phase, phase);
+  before.shutdown();
+
+  trade.states.set(1, remapBase(trade.states.get(1), 100, newId));
+  trade.inv.entries = remapBase(trade.inv.entries, 100, newId);
+  const after = trade.make(value => remapBase(value, newId, item));
+  after.tick();
+  trade.save();
+  after.tick();
+  assert.equal(trade.states.get(1).pending, null);
+  assert.equal(trade.states.get(1).stock[0].baseId, newId);
+  assert.equal(trade.inv.entries[0].count, 43);
+  assert.deepEqual(trade.calls, [1, 2]);
 }
 
 function offlineRecord(id) {

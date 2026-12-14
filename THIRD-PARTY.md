@@ -48,6 +48,7 @@ or the build check goes red.
 - [Built here from other people's work: behaviors and bodies](#built-here-from-other-peoples-work-behaviors-and-bodies)
 - [Bethesda's own files, made on each machine](#bethesdas-own-files-made-on-each-machine)
 - [The collection's menus, with no gold values](#the-collections-menus-with-no-gold-values)
+- [TrueHUD, built here from Ersh's source](#truehud-built-here-from-ershs-source)
 - [Made for Thornswood by somebody else](#made-for-thornswood-by-somebody-else)
 - [On the site](#on-the-site)
 - [Not shipped by Thornswood](#not-shipped-by-thornswood)
@@ -145,6 +146,7 @@ names the ones in the first table, and the others come with them.
 | Avalonia | 12.2.0 | The window, its controls and the compiled markup | MIT | `96fa028b631d1fc9f64933be2c1995ff0c2407ddffd0e115ab4e7760d9b377bf` |
 | Avalonia.Desktop | 12.2.0 | Picks the Windows platform at start | MIT | `381805cba27ff17fd0632f8f12e3628601cbe7696f614cc2be8af0433bf7f7fc` |
 | Avalonia.Themes.Fluent | 12.2.0 | The controls' base look (App.axaml) | MIT | `f4f2d7554ba3c45858d3a5d7ce1e3bcd1bf5820a475983b9b52f2fcf11c3aa15` |
+| Avalonia.Controls.WebView | 12.1.2 | Gallery video playback on demand using the installed Windows WebView2 Runtime | [MIT](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/blob/3df9183123403dfb0d079f876bed03f8c8c78353/LICENSE) | `4a6f722decc41a68174239e08f97583dbeaadd1413c517be74853ac3ddb86fce` |
 | Velopack | 1.2.161 | The install's hand over at the first start, the update check, download and apply (Velo*.cs) | MIT | `d57275692b299751a12ee3e18283b5f7fe3e55339f96b1623345da095dc484ed` |
 
 Brought in by those:
@@ -430,10 +432,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `c2df568e` (in full, `c2df568ebdc6f4a0564d654769d0fcc64c703c06`). That
+commit `be7f7f6c` (in full, `be7f7f6c04ea829e5be1d679a8e44446c88e848b`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...c2df568e.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...be7f7f6c.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -708,7 +710,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,676,550 bytes, from commit
-`c2df568e`, the commit the client record names.
+`be7f7f6c`, the commit the client record names.
 Its build.js is 2,445,110
 bytes, sha256
 `781bfbb02a2ccedd982092bbf770ffe1442df78098722344b04a8ca9357af7e4`, and every
@@ -805,7 +807,7 @@ full text.
 
 Thornswood publishes this itself, as its own mod: Nexus Mods mod 192762,
 https://www.nexusmods.com/skyrimspecialedition/mods/192762, by EvilPatrick06.
-Revision 13, the newest published revision of the collection (`7essxf`) and
+Revision 15, the newest published revision in the repository's numbering and
 the one `records\collection.json` follows, carries version 1.0.1, file
 823485, uploaded on 20 October, and it is not optional. Revision 3 was the
 first to carry that file, and none since has moved it
@@ -1350,6 +1352,38 @@ which in file 806802 is the GNU General Public License version 3 unchanged,
 byte for byte `installer\licences\GPL-3.0.txt` (sha256 3972dc97, read 27
 October).
 
+## TrueHUD, built here from Ersh's source
+
+`Data\SKSE\Plugins\TrueHUD.dll` in every pack and the installer is
+TrueHUD - HUD Additions 1.1.10, by Ersh, built by Thornswood from its source
+with one change of Thornswood's (#4555): its recent loot widget, the popup that
+shows what went into somebody's pack, is anchored on the visible screen instead
+of the 16:9 stage in its middle, and each of its bands is sized to the item's
+name. It goes in place of the TrueHUD.dll the collection installs (Nexus Mods,
+Skyrim Special Edition mod 62775, file 798218), whose widget files, plugin and
+settings stay as they are.
+
+TrueHUD's source, https://github.com/ersh1/TrueHUD, is licensed "GPL-3.0-or-later
+WITH Modding Exception AND GPL-3.0 Linking Exception (with Corresponding
+Source)" (its README, `COPYING` and `EXCEPTIONS`, read 6 December 2026), and so
+is this build. Its Nexus Mods page asks for the author's permission before his
+files are changed and lets nobody upload them elsewhere; Thornswood hands out
+none of his files from Nexus Mods, only this build of the GPL source, which
+Patrick chose on 6 December 2026 (#4555). The source of the build is the
+commit `game\truehud\upstream.json` names with the patch beside it, both
+public, and it is built against CommonLibSSE-NG (GPL-3.0-or-later with the same
+two exceptions since its 7.0.0, on code first under the MIT licence, and with
+Valve's OpenVR, BSD-3-Clause, built in) and the vcpkg libraries
+TrueHUD asks for (DirectXTK, fmt, rapidcsv, rsm-binary-io, simpleini, spdlog
+and xbyak, with DirectXMath), at the commits the same file names.
+`.github\workflows\truehud.yml` builds it on GitHub's runner and collects
+TrueHUD's `EXCEPTIONS`, CommonLibSSE-NG's exceptions and the MIT notice it
+keeps, OpenVR's licence and each vcpkg library's notice as vcpkg installed it; `records\truehud-build.json` names the Release it comes
+from, its sha256 and those notices, which are kept in `records\truehud-licences`.
+Every download that carries the file carries `SOURCE CODE.txt`, which says
+where all of that source is, the licence text (`installer\licences\GPL-3.0.txt`)
+and the notices, in `licences\TrueHUD` (`scripts\release\Source-Notice.ps1`).
+
 ## Made for Thornswood by somebody else
 
 - `Data\Platform\UI\thornswood-theme.mp3` (in the repo as
@@ -1513,15 +1547,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `c2df568ebdc6f4a0564d654769d0fcc64c703c06` on the public fork. The
+  name `be7f7f6c04ea829e5be1d679a8e44446c88e848b` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...c2df568e. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...be7f7f6c. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `828c35a03d9ad70f90cac3dc4c73c38aa2f022eecbb15684c6e3a4240a1d0f71`, built
-  2026-11-30T09:11:45Z. This is the recorded next release, not a deployment
+  is `517e1407f9b08c4f2c4751fa4e22a8bd74c0a78dce569bb324d6631cc44d4d00`, built
+  2026-12-13T16:32:39Z. This is the recorded next release, not a deployment
   claim. Main remains on `0714e444047a994b1013dfe4cac187aef29ad65a` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1558,7 +1592,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/c2df568ebdc6f4a0564d654769d0fcc64c703c06
+https://github.com/ThornswoodRP/skymp/tree/be7f7f6c04ea829e5be1d679a8e44446c88e848b
 
 For the engine Main runs until then:
 

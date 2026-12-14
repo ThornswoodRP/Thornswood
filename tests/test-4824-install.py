@@ -200,9 +200,9 @@ check('the window holds no colour of its own (#2851)',
 check('Install writes what was accepted before the steps run',
       win.find('InstallAgreements.Record(') != -1 and win.find('InstallAgreements.Record(') < win.find('steps.Run()'))
 check('the steps refuse to install with no note of what was accepted',
-      'Setup found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
+      'Thornswood Setup' in place and '{InstallPlace.SetupName} found no note that you accepted the terms, the privacy policy and the rules, so nothing was installed.' in steps)
 check('the install folder is recorded only once it finished',
-      re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root\);', win) is not None)
+      re.search(r'if \(steps\.Bad > 0\)[^;]*;\s*else\s*InstallPlace\.Record\(choice\.Root, recordFile \?\? InstallPlace\.RecordFile\);', win) is not None)
 check('a stop is said, and where its log is', 'InstallLog.Where(log, written, ' in win and 'Everything it said is below, and saved in ' in code.get('InstallLog.cs', '') and '"STOP. "' in win)
 
 # The own folder card says what the launcher's Settings says.
@@ -238,9 +238,11 @@ check('no anti-debug call', not re.search(r'IsDebuggerPresent|CheckRemoteDebugge
 check('a file that will not copy stops the install, naming both',
       re.search(r'throw CopyFailed\(from, dest, e\)', steps) is not None
       and re.search(r'Die\("Could not copy " \+ from \+ " to " \+ dest', steps) is not None)
-check('a hard-linked name in a made folder comes off before the copy (#1233)',
-      steps.find('RemoveSharedNames(payload, files, gameDir)') != -1
-      and steps.find('RemoveSharedNames(payload, files, gameDir)') < steps.find('CopyPayload(payload, files, gameDir)'))
+check('a hard-linked name in a made folder is replaced only once every new copy is whole (#1233, #5598)',
+      'RemoveSharedNames' not in steps
+      and re.search(r'if \(owned == null\) PublishStaged\(staged, files, to\);\s*else DropOldPayload\(\);', steps) is not None
+      and re.search(r'File\.Move\(from, dest, true\)', steps) is not None
+      and steps.find('DropOldPayload();') > steps.find('CopyPayload(payload, files, gameDir)'))
 
 # ---------------------------------------------------------------- the runner
 DRIVER = r'''
@@ -265,7 +267,12 @@ static class Driver
                 var c = new InstallChoice { Root = a[1], Package = a[2], SteamRoot = a[3], SteamGame = a[4], MakeOwnGame = a[5] == "1", VortexGame = a[6] };
                 var lines = new List<string>();
                 double last = -2;
-                var s = new InstallSteps(c, lines.Add, f => last = f, q => true);
+                var s = new InstallSteps(c, lines.Add, f =>
+                {
+                    last = f;
+                    // Make a later package file disappear after copying starts.
+                    if (a.Length > 7 && f > 0.05 && f < 0.90) File.Delete(a[7]);
+                }, q => true);
                 try { s.Run(); w.WriteNull("stop"); }
                 catch (InstallStop e) { w.WriteString("stop", e.Message); }
                 w.WriteNumber("bad", s.Bad);
@@ -482,7 +489,7 @@ else:
               # What the first Play or the made folder builds is said after
               # the steps (#6339), so they are read from "Installed." on.
               'Installed.' in r['lines']
-              and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in the launcher:',
+              and r['lines'][r['lines'].index('Installed.'):][:8] == ['Installed.', '', 'Next, in Thornswood:',
                                     '  1. Press Downgrade on the front page. Skyrim is not build 1.6.1170, and Steam downloads that build under your account.',
                                     '  2. Install the collection in Vortex from the card the launcher shows, and switch to the profile it makes. The script extender and the address library come with it.',
                                     '  3. Press Connect Discord at the bottom of the left sidebar.',
@@ -541,6 +548,50 @@ else:
             check('made, with no load order on this PC: that is a failed check, said, and not called installed',
                   '  [MISS] Load order' in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
 
+        # -- replace two linked names in a made folder, with and without a copy error
+        def linked_replacement(name):
+            root, pkg, steam, game = fixture(name, made=True)
+            vortex = root.parent / 'Vortex'
+            steam_file = game / 'Data' / 'Steam.fixture'
+            vortex_file = vortex / 'Vortex.fixture'
+            write(steam_file, 'original Steam bytes')
+            write(vortex_file, 'original Vortex bytes')
+            own_data = root / 'Game' / 'Data'
+            os.link(steam_file, own_data / 'A.fixture')
+            os.link(vortex_file, own_data / 'B.fixture')
+            write(pkg / 'Game' / 'Data' / 'A.fixture', 'new first file')
+            write(pkg / 'Game' / 'Data' / 'B.fixture', 'new second file')
+            write(root / 'Profile' / 'Payload' / 'old.fixture', 'previous payload')
+            return root, pkg, steam, game, vortex, steam_file, vortex_file, own_data
+
+        # Its own names, so the checks after it keep the folders they set up.
+        def linked_cases():
+            root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-fails')
+            before = tree(root)
+            external = (tree(steam), tree(vortex))
+            later = pkg / 'Game' / 'Data' / 'B.fixture'
+            r = run('install', root, pkg, steam, game, '0', '', later)
+            check('failed later copy stops without reporting success', not later.exists() and r['stop'] is not None
+                  and 'B.fixture' in r['stop'] and 'Installed.' not in r['lines'])
+            check('failed later copy leaves the whole install and both links intact', tree(root) == before
+                  and os.path.samefile(steam_file, own_data / 'A.fixture')
+                  and os.path.samefile(vortex_file, own_data / 'B.fixture'))
+            check('failed later copy never writes through to Steam or Vortex', (tree(steam), tree(vortex)) == external)
+
+            root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-succeeds')
+            external = (tree(steam), tree(vortex))
+            r = run('install', root, pkg, steam, game, '0', '')
+            installed = tree(own_data)
+            check('successful replacement puts both new files in the made folder', r['stop'] is None
+                  and installed.get('A.fixture') == b'new first file'
+                  and installed.get('B.fixture') == b'new second file'
+                  and not (root / 'Profile' / 'Payload').exists())
+            check('successful replacement leaves both sources unchanged and breaks only the destination links',
+                  (tree(steam), tree(vortex)) == external
+                  and (own_data / 'A.fixture').is_file() and not os.path.samefile(steam_file, own_data / 'A.fixture')
+                  and (own_data / 'B.fixture').is_file() and not os.path.samefile(vortex_file, own_data / 'B.fixture'))
+        linked_cases()
+
         # -- an old Game folder with no record: parked, nothing deleted
         root, pkg, steam, game = fixture('leftover', leftover=True)
         r = run('install', root, pkg, steam, game, '0', '')
@@ -559,16 +610,16 @@ else:
         # -- no Steam copy
         root, pkg, steam, game = fixture('nosteam')
         r = run('install', root, pkg, '', '', '0', '')
-        check('no Steam stops with the script\'s words', r['stop'] == 'Steam is not installed on this PC.')
+        check('no Steam stops with the script\'s words', r['stop'] == 'Steam is not installed on this PC. Install Steam and Skyrim Special Edition in it, then run this again.')
         r = run('install', root, pkg, steam, '', '0', '')
-        check('no Skyrim stops with the script\'s words', r['stop'] == 'Skyrim Special Edition was not found in any Steam library. Install it first.')
+        check('no Skyrim stops with the script\'s words', r['stop'] == 'Skyrim Special Edition was not found in any Steam library. Install it in Steam, then run this again.')
 
         # -- a missing client fails the install with a screenshot line
         root, pkg, steam, game = fixture('nomp', mp=False)
         r = run('install', root, pkg, steam, game, '0', '')
         check('a missing multiplayer client is a [MISS] that fails it',
               r['bad'] == 1 and '  [MISS] Multiplayer' in r['lines']
-              and '1 check failed. Send staff a screenshot of this window in the Discord.' in r['lines'])
+              and '1 check failed. Send staff a screenshot of this window in the Thornswood Discord (join it at thornswood.net/discord).' in r['lines'])
 
         # -- the agreements
         a = run('agree')

@@ -25,7 +25,9 @@
     4. gate-map.yml keeps gate-map only from main and gate-map-trial from a
        pull request, traces on windows-2022 and needs no secret; and since
        #5293 runs the whole gate on Linux beside it and keeps the two runs'
-       comparison in the same map.
+       comparison in the same map; since #8060 it traces the gate in shares,
+       a runner each over one content build, and builds the one map from
+       every share's traces, keeping none when a share kept none.
 
   Writes only its scratch folder, in the system's temp folder, and deletes it.
 #>
@@ -219,7 +221,35 @@ Yes '  checks the trace on the runner before it starts one' ($w.IndexOf('-Mode s
 Yes '  and needs no secret, and keeps no credentials on disk' ($w -notmatch 'secrets\.' -and $w.Contains('persist-credentials: false'))
 $checkoutOf = { param($text) if ($text -match '(?m)^      - (?:name: .+\n        )?uses: actions/checkout@\S+ # v\d+(?:\.\d+)*\n        with:\n((?:          .+\n)+)') { @($Matches[1].Trim() -split '\n' | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne 'persist-credentials: false' } | Sort-Object) -join ';' } else { '' } }
 $gateCo = & $checkoutOf $gateJob
-Yes '  checks out what the gate''s shares check out, so the trace runs the gate on the same history (#5179)' ($gateCo -ne '' -and $gateCo.Contains('fetch-depth: 0') -and $gateCo -eq (& $checkoutOf $w))
+$jobOf = { param($name) [regex]::Match($w, '(?ms)^  ' + $name + ':\n.*?(?=^  \S|\z)').Value }
+$prepJob = & $jobOf 'prepare'; $traceJob = & $jobOf 'trace'; $mapJob = & $jobOf 'map'
+Yes '  checks out what the gate''s shares check out, so the trace runs the gate on the same history (#5179)' ($gateCo -ne '' -and $gateCo.Contains('fetch-depth: 0') -and $gateCo -eq (& $checkoutOf $traceJob))
+
+# #8060: the gate in shares, a runner and a trace each, one map from all.
+Yes 'the trace is a matrix of shares, as many as the job "prepare" says and nowhere else, each run to its end (#8060)' (
+    $traceJob -match '(?m)^    needs: prepare$' -and $traceJob -match '(?m)^      fail-fast: false$' -and
+    $traceJob.Contains('share: ${{ fromJSON(needs.prepare.outputs.shares) }}') -and $prepJob -match "(?m)^          SHARES: '\d+'$" -and
+    $prepJob.Contains("('shares=' + (ConvertTo-Json -Compress -InputObject @(1..[int]`$env:SHARES)))") -and
+    ([regex]::Matches($w, "SHARES: '")).Count -eq 1)
+Yes '  each share runs its part of the whole gate by place, as many shares as the matrix has' (
+    $traceJob -match '(?m)^          \.\\scripts\\dev\\Run-Gate\.ps1 -Shard \$env:SHARE -Of \$env:OF -Throttle \d+ -BudgetSeconds \d+ -StartLog ' -and
+    $traceJob.Contains('SHARE: ${{ matrix.share }}') -and $traceJob.Contains('OF: ${{ strategy.job-total }}') -and -not $traceJob.Contains('GATE_PLAN'))
+Yes '  and keeps its own traces and start log, read from its own trace, under its share''s name' (
+    $traceJob.IndexOf('-Mode read') -gt $traceJob.IndexOf('-Mode stop') -and $traceJob.IndexOf('-Mode stop') -gt $traceJob.IndexOf('-Mode start') -and
+    $traceJob -match '(?ms)name: gate-trace-\$\{\{ matrix\.share \}\}\n\s+path: \|\n\s+\$\{\{ runner\.temp \}\}/gate-trace/traces\.jsonl\.gz\n\s+\$\{\{ runner\.temp \}\}/gate-trace/starts\.jsonl\n' -and
+    -not $traceJob.Contains('Affected-Harnesses.js build'))
+Yes '  the content build is laid once, by the job "prepare", and every run of the gate lays that one' (
+    $prepJob.Contains('uses: ./.github/actions/lay-content') -and $prepJob.Contains('name: content-laid') -and
+    -not $w.Substring($w.IndexOf("`n  trace:`n")).Contains('uses: ./.github/actions/lay-content') -and
+    ([regex]::Matches($w, "(?m)^          name: content-laid\n          path: \`$\{\{ runner\.temp \}\}/content-laid$")).Count -eq 2 -and
+    ([regex]::Matches($w, "Get-ContentBuild\.ps1 -Newest -ArtifactDir \(Join-Path \`$env:RUNNER_TEMP 'content-laid'\)")).Count -eq 2)
+Yes '  the job "map" waits for every share, and builds one map from all their traces, joined' (
+    $mapJob -match '(?m)^    needs: \[prepare, trace\]$' -and $mapJob.Contains('pattern: gate-trace-*') -and
+    $mapJob.Contains('node scripts/dev/Affected-Harnesses.js join $joined @traces') -and
+    $mapJob.IndexOf('Affected-Harnesses.js join') -lt $mapJob.IndexOf('Affected-Harnesses.js build $joined') -and
+    $mapJob.Contains('Affected-Harnesses.js tree HEAD') -and $mapJob.Contains("'latest.json'"))
+Yes '  and keeps none when a share kept no traces' ($mapJob.Contains('foreach ($n in $of)') -and $mapJob -match "kept no traces, so no map is kept[^\n]*'\)\n\s+exit 1\n")
+Yes '  and keeps every share''s start log in one, for the job "platforms"' ($mapJob.Contains("Set-Content -LiteralPath (Join-Path `$keep 'starts.jsonl')"))
 
 # #5293: the whole gate on Linux beside the trace, and the two runs compared
 # into the same map.
@@ -230,7 +260,7 @@ Yes '  runs the whole gate on Linux too, with the start log, on the same history
     $linuxJob -match '(?m)^          \./scripts/dev/Run-Gate\.ps1 -Throttle \d+ -BudgetSeconds \d+ -StartLog ' -and (& $checkoutOf $linuxJob) -eq $gateCo)
 Yes '  where a harness that fails stays on Windows and leaves the job green, and no line at all is red' ($linuxJob -match '(?m)^          exit 0$' -and $linuxJob.Contains("wrote no line for any harness'; exit 1"))
 Yes '  both runs keep what each harness said' ($w -match '(?ms)name: gate-starts-windows\n\s+path: \$\{\{ runner\.temp \}\}/gate-trace/starts\.jsonl' -and $linuxJob -match 'name: gate-starts-linux\n\s+path: \$\{\{ runner\.temp \}\}/gate-linux/starts\.jsonl')
-Yes '  the job "platforms" waits for both, and runs unless cancelled or the trace never ran' ($platJob -match "(?m)^    needs: \[trace, linux\]\n    if: \`$\{\{ !cancelled\(\) && needs\.trace\.result != 'skipped' \}\}$")
+Yes '  the job "platforms" waits for the map and the Linux run, and runs unless cancelled or the map was never joined' ($platJob -match "(?m)^    needs: \[map, linux\]\n    if: \`$\{\{ !cancelled\(\) && needs\.map\.result != 'skipped' \}\}$")
 Yes '  compares them with Affected-Harnesses.js platforms into <key>.platforms.json, for the map''s commit' ($platJob.Contains("node scripts/dev/Affected-Harnesses.js platforms `$win `$lin (Join-Path `$map ([string]`$l.key + '.platforms.json')) ([string]`$l.commit)"))
 Yes '  and keeps no platforms file when either run or the map is missing' ($platJob.Contains("'keep=false'") -and $platJob.Contains('the Linux run kept nothing') -and $platJob.Contains('the trace kept no map'))
 Yes '  keeping the map again under its own name, gate-map only from main' ($platJob -match "(?ms)- name: Keep the map with it\n\s+if: steps\.compare\.outputs\.keep == 'true' && github\.event_name != 'pull_request' && github\.ref == 'refs/heads/main'\n.*?name: gate-map\n.*?overwrite: true\n" -and

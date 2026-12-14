@@ -18,7 +18,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGES = ['terms', 'privacy', 'rules'];
 const EXPECT = {
   terms: '2026-10-26',
-  rules: '2026-11-30'
+  rules: '2026-12-04'
 };
 
 let pass = 0, fail = 0;

@@ -89,7 +89,8 @@ function game() {
     inject: function (f) { g.injected.push(f); },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return g.keysDown; },
-    raceMenuOpen: function () { return g.racemenu; },
+    // The race handler's answer, which the idle check reads (#4478).
+    get raceWasOpen() { return g.racemenu; },
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {

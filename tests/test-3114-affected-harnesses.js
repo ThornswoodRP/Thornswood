@@ -57,6 +57,11 @@
 //      three stopped over the older build in the queue). Product code read
 //      by its path is not followed: reading the gamemode as text reads no
 //      table.
+//  11. the traces of the gate's shares are joined into one file (#8060:
+//      gate-map.yml traces the gate in shares, since the whole of it left up
+//      to 585 harnesses unrun on one runner), and the map built from that
+//      file is the map built from every trace in one; a harness traced in
+//      two shares, or a share that traced none, writes nothing and says why.
 'use strict';
 const path = require('path');
 const REPO = path.join(__dirname, '..');
@@ -121,15 +126,16 @@ for (const [what, c] of [
   yes(what + ' runs the whole gate', r.full && r.run.length === gate.length);
 }
 // What Run-Gate.ps1 reads for its share is what forces (#4293): its own
-// filter for the runner records, and the box's record by name.
+// filter for the runner records, and any record it names (none since the
+// box's build record went, #7528).
 {
   const fs0 = require('fs');
   const rg = fs0.readFileSync(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'), 'utf8');
   const fn = rg.slice(rg.indexOf('function Get-MachineBuilds'), rg.indexOf('\n}\n', rg.indexOf('function Get-MachineBuilds')));
   const filters = [...fn.matchAll(/-Filter '([^']+)'/g)].map(m => m[1]);
   const named = [...fn.matchAll(/Join-Path \$records '([^']+)'/g)].map(m => m[1]);
-  yes('Get-MachineBuilds reads the runner records by a filter and the box\'s by name (' + filters.concat(named).join(', ') + ')',
-    filters.length >= 1 && named.length >= 1);
+  yes('Get-MachineBuilds reads the runner records by a filter (' + filters.concat(named).join(', ') + ')',
+    filters.length >= 1);
   const forced = (p) => A.FORCE.some(f => f[0].test(p));
   for (const f of filters) {
     const sample = 'records/' + f.replace('*', 'any');
@@ -475,6 +481,45 @@ try {
     yes('  ' + n + ' reaches the tables of the gamemode it boots, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
         sr.run.indexOf(n) >= 0);
   }
+}
+
+// 11. the shares' traces joined (#8060)
+{
+  const fs11 = require('fs'), os11 = require('os'), zlib11 = require('zlib');
+  const cp11 = require('child_process');
+  const d11 = fs11.mkdtempSync(path.join(os11.tmpdir(), 'affected-join-'));
+  try {
+    const line = (o) => JSON.stringify(Object.assign({ platform: 'windows', listings: 'enumerated', exit: 0, seconds: 1, skipped: false, execs: ['pwsh.exe'], paths: {} }, o));
+    const a = line({ harness: 'test-a.ps1', paths: { 'tests/test-a.ps1': 'read', 'scripts/vps/Vps.ps1': 'read' } });
+    const b = line({ harness: 'test-b.js', paths: { 'tests/test-b.js': 'read', 'docs': 'list' } });
+    const c = line({ harness: 'test-c.ps1', exit: 1, paths: { 'tests/test-c.ps1': 'read' } });
+    const put = (name, lines) => { const f = path.join(d11, name); fs11.writeFileSync(f, zlib11.gzipSync(lines.map(l => l + '\n').join(''))); return f; };
+    const one = put('one.jsonl.gz', [b, c]), two = put('two.jsonl.gz', [a]), all = put('all.jsonl.gz', [a, b, c]);
+    const out = path.join(d11, 'joined.jsonl.gz');
+    const r = A.joinTraces(out, [one, two]);
+    yes('two shares\' traces join into one file, every harness once (' + r.harnesses + ' from ' + r.files + ')', r.harnesses === 3 && r.files === 2 && fs11.existsSync(out));
+    const commit = 'd'.repeat(40);
+    yes('  and the map built from it is the map built from every trace in one file',
+        JSON.stringify(A.build(out, REPO, commit)) === JSON.stringify(A.build(all, REPO, commit)));
+    const twice = put('twice.jsonl.gz', [a]), out2 = path.join(d11, 'twice-out.jsonl.gz');
+    let threw = '';
+    try { A.joinTraces(out2, [one, two, twice]); } catch (e) { threw = e.message; }
+    yes('  a harness traced in two shares is refused, naming both, and nothing is written', /test-a\.ps1 is traced in both .*two\.jsonl\.gz and .*twice\.jsonl\.gz/.test(threw) && !fs11.existsSync(out2));
+    const empty = path.join(d11, 'empty.jsonl.gz'), out3 = path.join(d11, 'empty-out.jsonl.gz');
+    fs11.writeFileSync(empty, zlib11.gzipSync(''));
+    threw = '';
+    try { A.joinTraces(out3, [one, empty]); } catch (e) { threw = e.message; }
+    yes('  so is a share that traced no harness', /empty\.jsonl\.gz holds no trace/.test(threw) && !fs11.existsSync(out3));
+    const nameless = put('nameless.jsonl.gz', [JSON.stringify({ platform: 'windows', paths: {} })]);
+    threw = '';
+    try { A.joinTraces(path.join(d11, 'nameless-out.jsonl.gz'), [nameless]); } catch (e) { threw = e.message; }
+    yes('  and a trace that names no harness', /names no harness/.test(threw));
+    const script = path.join(REPO, 'scripts', 'dev', 'Affected-Harnesses.js');
+    const ok = cp11.spawnSync(process.execPath, [script, 'join', path.join(d11, 'cli.jsonl.gz'), one, two], { encoding: 'utf8' });
+    yes('  as a command it writes the file and says how many it joined (exit ' + ok.status + ')', ok.status === 0 && /3 harnesses traced, from 2 shares/.test(ok.stdout) && fs11.existsSync(path.join(d11, 'cli.jsonl.gz')));
+    const bad = cp11.spawnSync(process.execPath, [script, 'join', path.join(d11, 'cli-bad.jsonl.gz'), one, two, twice], { encoding: 'utf8' });
+    yes('  and ends 1 with the reason when it cannot (exit ' + bad.status + ')', bad.status === 1 && /no joined traces: test-a\.ps1 is traced in both/.test(bad.stderr) && !fs11.existsSync(path.join(d11, 'cli-bad.jsonl.gz')));
+  } finally { fs11.rmSync(d11, { recursive: true, force: true }); }
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

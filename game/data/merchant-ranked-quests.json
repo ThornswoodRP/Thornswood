@@ -29435,6 +29435,91 @@
         "basis": "master-source",
         "note": "Distinct complete parcel with master public producer evidence. Recipe conditions remain unchanged; delivery does not assert personal production or a particular enchantment."
       }
+    },
+    {
+      "id": "q-whiterun-charburner-forge-supply",
+      "name": "Fuel and a handle",
+      "text": "Bring a piece of Poor Charcoal and a Tool Handle to the Woodworker in Whiterun. You can make both at Novice with firewood, or bring goods from another player.",
+      "kind": "commission",
+      "deliveryVersion": 2,
+      "tier": "novice",
+      "gate": {
+        "profession": "woodworker",
+        "half": "charburner",
+        "rank": "novice"
+      },
+      "merchant": {
+        "reference": "1a681:Skyrim.esm",
+        "base": "13b9e:Skyrim.esm",
+        "role": "Woodworker",
+        "hold": "Whiterun",
+        "bookHold": "whiterun"
+      },
+      "goods": [
+        {
+          "item": "15481:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "15480:Thornswood-Content.esp",
+            "owner": "Woodworker",
+            "half": "Charburner",
+            "rank": "novice",
+            "out": "15481:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "1547f:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 2,
+                "producedBy": "woodworker",
+                "producedAt": "novice",
+                "suppliedBy": "woodworker",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        },
+        {
+          "item": "15490:Thornswood-Content.esp",
+          "count": 1,
+          "recipe": {
+            "reference": "15491:Thornswood-Content.esp",
+            "owner": "Woodworker",
+            "half": "Charburner",
+            "rank": "novice",
+            "out": "15490:Thornswood-Content.esp",
+            "makes": 1,
+            "bench": "1547f:Thornswood-Content.esp",
+            "inputItems": [
+              {
+                "item": "6f993:Skyrim.esm",
+                "name": "Firewood",
+                "type": "MISC",
+                "count": 1,
+                "producedBy": "woodworker",
+                "producedAt": "novice",
+                "suppliedBy": "woodworker",
+                "suppliedAt": "novice",
+                "hops": 0
+              }
+            ],
+            "needs": []
+          }
+        }
+      ],
+      "reward": {
+        "source": "merchant-purse",
+        "pricing": "submitted-hold-price"
+      },
+      "cooldownHours": 6,
+      "difficulty": {
+        "basis": "novice-source",
+        "note": "Both recipes use only Firewood and are available to a Novice Charburner."
+      }
     }
   ]
 }
