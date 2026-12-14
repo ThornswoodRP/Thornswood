@@ -49,10 +49,11 @@
       (RotatePillarToState and RotateRingToState take the new position and
       that number apart);
     - the lever opens its gate when every pillar linked to it stands right,
-      and otherwise opens nothing. The game fired the room's dart traps at a
-      wrong pull; traps are game scripts too and are not run here (#8493);
+      and otherwise opens nothing and sets off what the record names to set
+      off at a wrong pull, the room's dart traps (#8493, below);
     - the keyhole needs the claw it names in the presser's pack (the game's
-      GetItemCount), and opens its door when every ring stands right. A
+      GetItemCount), and opens its door when every ring stands right; with the
+      claw and the rings wrong it sets off the same way. A
       keyhole with activationAlwaysSucceeds needs neither.
   An opened gate or door stays open and its pieces stop turning, as the
   game's scripts go to their done state.
@@ -809,7 +810,7 @@
         })) {
       throw new Error('Folgunthur shaft controls do not match their placed room');
     }
-    return { lever: lever, pillars: shaftPillars, trapdoor: trapdoor };
+    return { lever: lever, pillars: shaftPillars, trapdoor: trapdoor, props: props };
   }
 
   function playShaftControl(refrId, animation, event, finish) {
@@ -844,7 +845,10 @@
       }
       shaftLeverMoving = true;
       playShaftControl(control, 'Pull', 'Reset', () => { shaftLeverMoving = false; });
-      if (!solved) { say(actorId, 'The pillars do not stand right, and the shaft stays shut.'); }
+      if (!solved) {
+        setOffFailures(room.lever, room.props);
+        say(actorId, 'The pillars do not stand right, and the shaft stays shut.');
+      }
       return;
     }
     if (shaftPillarMoving.has(control)) { return; }
@@ -989,6 +993,42 @@
     return out;
   }
 
+  /*
+    A WRONG TRY SETS OFF THE ROOM'S TRAPS (#8493). The game's lever scripts
+    (defaultPillarPuzzleLever and its NoFurn and PullBarNoFurn variants) and
+    the claw door's HallofStoriesKeyholeScript carry refActOnFailure01 to
+    refActOnFailure04: placed things the script activates, with itself as
+    the activator, when it is pulled or tried and the puzzle does not stand
+    right (doorOrDarts and checkSuccess). Bleak Falls Barrow's lever names
+    four dart traps there (39fdd, 3720f, 2ad49, 2ad43; issues/8106.md in Ops).
+    A keyhole gets that far only with its claw in the pack; without it the
+    game shows its message and activates nothing.
+
+    The server does the same: it activates each one the record names, as the
+    game's script would. ObjectReference.Activate on the server activates the
+    trap for everybody: its activate children, and the trap's own script once
+    game scripts run on the server. One that the engine refuses is named in
+    the log, and the rest are still set off.
+  */
+  var FAILURES = ['refactonfailure01', 'refactonfailure02', 'refactonfailure03', 'refactonfailure04'];
+  function setOffFailures(sourceId, props) {
+    var fired = [];
+    for (var i = 0; i < FAILURES.length; i++) {
+      var trap = Number(props && props[FAILURES[i]]) >>> 0;
+      if (!trap) { continue; }
+      try {
+        mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
+          { type: 'form', desc: mp.getDescFromId(trap) },
+          [{ type: 'form', desc: mp.getDescFromId(sourceId) }, false]);
+        fired.push(trap);
+      } catch (e) {
+        plog(hex(sourceId), 'could not set off', hex(trap) + ':', e);
+      }
+    }
+    if (fired.length) { plog(hex(sourceId), 'set off', fired.map(hex).join(' ')); }
+    return fired;
+  }
+
   // ------------------------------------------------------------------ moves
   function turn(refrId, piece, owner) {
     if (owner && opened[owner]) {
@@ -1015,6 +1055,7 @@
     for (var i = 0; i < list.length; i++) { if (right(list[i], pieceOf(list[i]))) { set++; } }
     if (list.length < need || set < need) {
       if (list.length < need) { plog('lever', hex(leverId), 'wants', need, 'pillars and has', list.length); }
+      setOffFailures(leverId, piece.props);
       return 'The lever moves, but the pillars do not stand right, and the gate stays shut.';
     }
     var gate = Number(piece.props.refactonsuccess01) >>> 0;
@@ -1046,6 +1087,7 @@
           return 'The claw fits, but the door does not answer it.';
         }
         if (!right(ringId, ring)) {
+          setOffFailures(keyholeId, piece.props);
           return 'The claw fits, but the rings do not show its carving, and the door stays shut.';
         }
       }
