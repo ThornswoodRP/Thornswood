@@ -26,13 +26,15 @@
        only, so it runs before the compiler, on any machine. On Windows the
        rows are then asked the same way as in 2.
 
+  -FilesList names a files.txt to read in 3 in place of this machine's.
+
   Read only apart from the compiled dll, under the temp folder and removed
   once loaded. Off Windows, 2 and the asking in 3 say SKIP: the build's
   compiler is only there.
 #>
 [CmdletBinding()]
 param(
-    [string]$FilesList = (Join-Path ([string](& (Join-Path $PSScriptRoot '..\scripts\release\Where.ps1') Install)) 'Profile\OwnGame\files.txt'),
+    [string]$FilesList,
     [string]$AppPath
 )
 
@@ -41,6 +43,17 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $Repo = Split-Path -Parent $Here
 if (-not $AppPath) { $AppPath = Join-Path $Repo 'launcher\app' }
+# This machine's files.txt, unless one is named. Asked here rather than in the
+# param block, and joined as text (#8559): Join-Path checks that the answer's
+# drive is there, and a default that fails in a param block leaves FilesList
+# empty or stops the harness before its first check. On 10 December a hosted
+# Windows run stopped here on "Cannot find drive. A drive with the name 'Y'
+# does not exist." The install folder is only where 3 looks; 1 and 2 never
+# depend on it.
+if (-not $PSBoundParameters.ContainsKey('FilesList')) {
+    $install = [string](& (Join-Path $PSScriptRoot '..\scripts\release\Where.ps1') Install)
+    $FilesList = $install.TrimEnd('\', '/') + '\Profile\OwnGame\files.txt'
+}
 . (Join-Path $PSScriptRoot 'Launcher-Csc.ps1')   # the build's compiler and C# version (#2821)
 
 $script:pass = 0

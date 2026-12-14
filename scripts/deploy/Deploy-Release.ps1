@@ -30,7 +30,10 @@
   same way, and the site or the bot gets that Release's files back. Not
   main: main waits on its own approval (#5181).
 
-  WHAT IT LEAVES. The box's deploy record (data\thornswood-deploy.json,
+  WHAT IT LEAVES. A GitHub Deployment of the tag to Dev, Site or Discord
+  bot, which the agent makes first and marks with how it went and the log
+  (#8475), so launchers, the site and promote-main.yml name what the box
+  runs. The box's deploy record (data\thornswood-deploy.json,
   C:\Thornswood-Deploys\current\<part>.json and history.log, the shape
   Artifact.ps1 writes), the replaced files in the server folder's
   .prev-<stamp> (Deploy-DevGamemode.ps1 -PutBack puts them back), and the
