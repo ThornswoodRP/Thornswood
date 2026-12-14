@@ -33,6 +33,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Launcher-Csc.ps1')   # the build's compiler and C# version (#498, #4823)
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')        # $OnWindows (#2957)
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $Repo = Split-Path -Parent (Split-Path -Parent $Here)
@@ -79,7 +80,7 @@ Yes '1. Fix''s move makes its new folder with InstallRights.Make before it copie
 Yes '1. and passes over an empty folder another account made' ($move -match 'if \(!InstallRights\.Ours\(dir\)\) return false;')
 
 if ($rights.Length -eq 0) { Done }
-if (-not $IsWindows) {
+if (-not $OnWindows) {
     Write-Host 'SKIP  2. folder rights are Windows'' own; this is not Windows'
     Done
 }
