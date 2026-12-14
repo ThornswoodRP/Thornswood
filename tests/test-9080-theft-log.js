@@ -183,4 +183,4 @@ yes('the site keeps a theft row', /LEDGER_KINDS = \[[^\]]*'theft'/.test(SITE_LED
 yes('and the hub names it', /theft: 'Stolen'/.test(HUB));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
