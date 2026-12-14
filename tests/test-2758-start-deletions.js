@@ -253,7 +253,7 @@ try {
     const b = a < 0 ? -1 : LF.indexOf('\n  }\n', a);
     yes('server.js has the /api/roster route', a >= 0 && b > a);
     const ROUTE = new Function('route', 'o_body', 'ROSTER', 'fs',
-      'const req = { method: "POST" }, res = {}, cfg = { botKey: "k" };\n' +
+      'const req = { method: "POST", headers: { "x-thornswood-key": "k" } }, res = {}, cfg = { botKey: "k" };\n' +
       'function body() { return Promise.resolve(o_body); }\n' +
       // What lib/http.js bodyObject does (#4382): JSON, and an object.
       'async function bodyObject() { const v = JSON.parse(o_body); if (!v || typeof v !== "object" || Array.isArray(v)) throw new SyntaxError("the body is JSON, but not an object"); return v; }\n' +

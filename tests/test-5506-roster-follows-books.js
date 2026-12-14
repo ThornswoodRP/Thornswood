@@ -45,7 +45,7 @@ try {
   const b = a < 0 ? -1 : LF.indexOf('\n  }\n', a);
   yes('the site has the /api/roster route', a >= 0 && b > a);
   const ROUTE = new Function('route', 'o_body', 'ROSTER', 'fs',
-    'const req = { method: "POST" }, res = {}, cfg = { botKey: "k" };\n' +
+    'const req = { method: "POST", headers: { "x-thornswood-key": "k" } }, res = {}, cfg = { botKey: "k" };\n' +
     'async function bodyObject() { const v = JSON.parse(o_body); if (!v || typeof v !== "object" || Array.isArray(v)) throw new SyntaxError("not an object"); return v; }\n' +
     'function passBodyFailure() {}\n' +
     'function sameSecret(x, y) { return x === y; }\n' +
