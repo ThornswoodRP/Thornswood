@@ -19,11 +19,16 @@ TOWNS = {
 }
 
 
+def site_code(site):
+    # A key or mold uses its label as its identity (#3899), so a site issued
+    # after the frozen set carries a code of its own on that label. The code
+    # must not change if another gate with the same name is added to the
+    # collection, so it is the site's own identity, hashed.
+    return hashlib.sha256(site.casefold().encode('utf-8')).hexdigest()[:10].upper()
+
+
 def site_name(name, site):
-    # A key or mold uses the name as its identity. The code must not change
-    # if another gate with the same name is added to the collection.
-    code = hashlib.sha256(site.casefold().encode('utf-8')).hexdigest()[:10].upper()
-    suffix = ', site ' + code
+    suffix = ', site ' + site_code(site)
     return name if name.endswith(suffix) else name + suffix
 
 
@@ -117,11 +122,16 @@ def expand(cells, placed, buildings, by_door, names, way_out, policy, markers=()
         # Pairing can promote a newly admitted CELL into the builder's initial
         # name table. Its issued identity, not that incidental route, decides
         # whether the site code is needed.
-        if site.casefold() not in issued and site not in TOWNS:
+        coded = site.casefold() not in issued and site not in TOWNS
+        if coded:
             names[site] = site_name(names[site], site)
             if names[site] in new_names:
                 raise ValueError('new claim site label is not unique: %s' % names[site])
             new_names.add(names[site])
         sites.setdefault(site, {'kind': 'interior', 'name': names[site]})
         sites[site]['name'] = names[site]
+        # The code on its own as well (#8931), so the server can put it on a
+        # key's label without reading it back out of the name.
+        if coded:
+            sites[site]['code'] = site_code(site)
     return by_door, names, way_out, scopes, sites, added

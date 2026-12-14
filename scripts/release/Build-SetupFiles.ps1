@@ -11,7 +11,7 @@
 
       config.json       the -Channel feed's server, voice and site, the
                         fields New-FeedRoot.ps1 writes, and Channel, which
-                        picks the launcher's feed and its Velopack channel;
+                        picks the launcher's Velopack channel;
                         the install merges it into the install folder's own
       profile\          plugins.txt and loadorder.txt, the reference load
                         order: the lists of the release the game files were
@@ -20,10 +20,6 @@
                         order records\load-order.json gives, the one the
                         server runs this Release on (Reference-List.ps1,
                         #6298)
-      applied.txt       every pack the -Channel feed lists, so a fresh
-                        install does not offer the whole history of the
-                        project as pending updates (the install writes it
-                        only when the install folder has none)
       SOURCE CODE.txt,  where the source of the SkyMP files in Game is, the
       GPL-3.0.txt,      GNU GPL and AGPL texts, and the licence texts of the
       AGPL-3.0.txt,     libraries inside those files (Source-Notice.ps1, kind
@@ -47,8 +43,8 @@
 
   ONE PER CHANNEL. Every merge release that makes a package packs it for dev
   and for main from the same launcher and game files (merge-release.yml), and
-  this runs once for each: config.json and applied.txt are the channel's
-  own, and everything else is the same. The game files are always built over
+  this runs once for each: config.json is the channel's own, and
+  everything else is the same. The game files are always built over
   dev's last release, so the record checked and the load order are dev's for
   both.
 
@@ -75,7 +71,7 @@
 
 .PARAMETER Channel
   The Velopack channel the package is for, dev or main: whose server, voice,
-  site and packs config.json and applied.txt carry.
+  and site config.json carries.
 
 .PARAMETER Commit
   The commit, 40 hex, written into the list. git rev-parse HEAD unless given.
@@ -129,7 +125,7 @@ if ($staged -ne ([string]$ptr.sha256).ToLowerInvariant()) {
 }
 $map = Read-BaselineFile $recordFile
 
-# ---- the package's channel's own feed, for config.json and applied.txt
+# ---- the package's channel's own feed, for config.json
 $feed = $devFeed
 if ($Channel -ne 'dev') {
     $feed = Read-SiteFeed $Channel $SiteDir $SiteUrl
@@ -138,11 +134,11 @@ if ($Channel -ne 'dev') {
 
 # ---- config.json: the channel feed's server, voice and site, the fields
 # New-FeedRoot.ps1 writes from a feed, and the channel. The launcher reads its
-# feed and its Velopack channel from Channel (Updater.FeedUrl,
-# Velo.ChannelFor): 'dev', or empty for main, as the old setup wrote it.
+# Velopack channel from Channel (Velo.ChannelFor): 'dev', or empty for main,
+# as the old setup wrote it.
 $cfgOut = [ordered]@{}
 foreach ($pair in @(@('ServerAddress', 'serverAddress'), @('ServerPort', 'serverPort'),
-                    @('UpdateFeedUrl', 'updateFeedUrl'), @('VoicePort', 'voicePort'),
+                    @('VoicePort', 'voicePort'),
                     @('VoiceUrl', 'voiceUrl'), @('DiscordAppId', 'discordAppId'), @('SiteUrl', 'siteUrl'),
                     @('PresenceImage', 'presenceImage'), @('CollectionUrl', 'collectionUrl'))) {
     if ($feed.PSObject.Properties[$pair[1]]) { $cfgOut[$pair[0]] = [string]$feed.($pair[1]) }
@@ -168,21 +164,6 @@ foreach ($f in 'plugins.txt', 'loadorder.txt') {
 $added = @(Set-ThornswoodReferenceList (Join-Path $files 'profile') $RepoDir)
 Say ("  profile\: plugins.txt and loadorder.txt of release $([string]$ptr.id), made over in records\load-order.json's order" +
      $(if ($added.Count) { ', enabling ' + ($added -join ', ') } else { '' })) 'Green'
-
-# ---- applied.txt: every pack the channel's feed lists
-$ids = @()
-if ($feed.PSObject.Properties['packs']) {
-    foreach ($pk in @($feed.packs)) {
-        if ($pk -and $pk.PSObject.Properties['id'] -and $pk.id) { $ids += [string]$pk.id }
-    }
-}
-$ids = @($ids | Select-Object -Unique)
-if ($ids.Count -gt 0) {
-    [IO.File]::WriteAllLines((Join-Path $files 'applied.txt'), [string[]]$ids, $utf8)
-    Say ("  applied.txt: {0} packs the release already holds" -f $ids.Count) 'Green'
-} else {
-    Say '  applied.txt: the feed lists no packs, so none is written' 'DarkGray'
-}
 
 # ---- SOURCE CODE.txt, the GPL and AGPL texts and licences\
 $carried = @()
