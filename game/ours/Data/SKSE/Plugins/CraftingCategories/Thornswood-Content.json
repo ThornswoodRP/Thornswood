@@ -113,7 +113,8 @@
         "ArmorMaterialForsworn",
         "MCE_ArmorMaterialExecutioner",
         "MCE_ArmorMaterialGiant",
-        "IAKMaterialAdvancedScale"
+        "IAKMaterialAdvancedScale",
+        "ArmorMaterialMS02Forsworn"
       ]
     },
     "$TW_Armour_Leather": {
@@ -140,7 +141,8 @@
       "keywords": [
         "ArmorMaterialImperialHeavy",
         "ArmorMaterialImperialLight",
-        "ArmorMaterialImperialStudded"
+        "ArmorMaterialImperialStudded",
+        "ArmorMaterialPenitus"
       ]
     },
     "$TW_Armour_Guard": {
@@ -173,12 +175,13 @@
         "ArmorMaterialThievesGuild",
         "ArmorMaterialThievesGuildLeader",
         "MCE_ArmorMaterialThievesGuildAlt",
-        "MCE_ArmorMaterialThievesGuildKarliah"
+        "MCE_ArmorMaterialThievesGuildKarliah",
+        "ArmorNightingale"
       ]
     },
     "$TW_Armour_Dawnguard": {
       "section": "$TW_ARMOUR",
-      "keywords": [ "DLC1ArmorMaterialDawnguard" ]
+      "keywords": [ "DLC1ArmorMaterialDawnguard", "DLC1ArmorMaterialHunter" ]
     },
     "$TW_Armour_Vampire": {
       "section": "$TW_ARMOUR",
@@ -190,7 +193,12 @@
     },
     "$TW_Armour_Chitin": {
       "section": "$TW_ARMOUR",
-      "keywords": [ "DLC2ArmorMaterialChitinHeavy", "DLC2ArmorMaterialChitinLight", "WAF_MaterialChitin" ]
+      "keywords": [
+        "DLC2ArmorMaterialChitinHeavy",
+        "DLC2ArmorMaterialChitinLight",
+        "WAF_MaterialChitin",
+        "DLC2ArmorMaterialMoragTong"
+      ]
     },
     "$TW_Armour_Nordic": {
       "section": "$TW_ARMOUR",
@@ -213,7 +221,8 @@
       "keywords": [
         "ArmorMaterialFalmer",
         "DLC1ArmorMaterielFalmerHeavy",
-        "DLC1ArmorMaterielFalmerHeavyOriginal"
+        "DLC1ArmorMaterielFalmerHeavyOriginal",
+        "DLC1ArmorMaterialFalmerHardened"
       ]
     },
     "$TW_Armour_Glass": {
