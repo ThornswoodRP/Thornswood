@@ -253,7 +253,15 @@ function webpSize(b) {
   // Until the site has printed what test looks for, or has stopped. No clock
   // of its own: the harness runner's is the one (tests/site-files.js says why).
   const until = (test) => new Promise((done) => { if (test(out)) done(true); else waits.push({ test: test, done: done }); });
-  const said = (name, what) => (text) => text.indexOf('gallery copies of ' + name + ': ' + what) >= 0;
+  // The site says each picture's copies on one JSON line (the name came in a
+  // request, so it is never written raw): read those lines back.
+  const copyLines = (text) => text.split('\n').map((l) => {
+    const m = /\[thornswood-docs\] gallery (\{.*\})\s*$/.exec(l);
+    try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; }
+  }).filter((e) => e && (e.event === 'copies-made' || e.event === 'copies-not-made'));
+  const said = (name, what) => (text) => copyLines(text).some((e) => e.name === name && (e.event === 'copies-made'
+    ? 'made ' + (e.made || []).join(' and ') === what
+    : ('none made, because ' + e.why).indexOf(what) === 0));
 
   try {
     try { await siteFiles.listening(srv); } catch (e) { /* it stopped first, and out says why */ }
@@ -274,7 +282,7 @@ function webpSize(b) {
         await until(said('Header.png', 'none made, because its png decoder could not read it')), out);
     yes('and it stays on the gallery whole', !!shownOf('Header.png') && !shownOf('Header.png').srcset);
     yes('a lossless WebP gets none, and the log names CVE-2023-4863',
-        await until((t) => said('Lossless.webp', 'none made, because')(t) && /Lossless\.webp: none made, because[^\n]*CVE-2023-4863/.test(t)), out);
+        await until((t) => copyLines(t).some((e) => e.name === 'Lossless.webp' && e.event === 'copies-not-made' && /CVE-2023-4863/.test(e.why))), out);
     yes('and it stays on the gallery whole', !!shownOf('Lossless.webp') && !shownOf('Lossless.webp').srcset);
 
     // ---- on Accept --------------------------------------------------------------------

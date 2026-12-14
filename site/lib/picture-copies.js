@@ -171,10 +171,12 @@ function makeSmallCopies(name) {
   const run = line.then(() => copiesFor(key)).catch((e) => ({ name: key, made: [], why: String((e && e.message) || e) }))
     .then((r) => {
       waiting.delete(key);
+      /* One JSON line, as the gallery's other lines are: the name came in a
+         request and the reason may quote it, so neither is written raw. */
       if (r.made.length) {
-        console.log('[thornswood-docs] gallery copies of ' + key + ': made ' + r.made.join(' and ') + (r.why ? '; ' + r.why : ''));
+        console.log('[thornswood-docs] gallery ' + JSON.stringify({ event: 'copies-made', name: key, made: r.made, why: r.why || '' }));
       } else if (r.why) {
-        console.error('[thornswood-docs] gallery copies of ' + key + ': none made, because ' + r.why);
+        console.error('[thornswood-docs] gallery ' + JSON.stringify({ event: 'copies-not-made', name: key, why: r.why }));
       }
       return r;
     });
