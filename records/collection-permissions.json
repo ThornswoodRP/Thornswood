@@ -2,7 +2,7 @@
   "version": 1,
   "builtBy": "scripts/release/collection-permissions.js update",
   "collection": "7essxf",
-  "revision": 14,
+  "revision": 15,
   "mods": [
     {
       "modId": 198,
@@ -3311,6 +3311,29 @@
       "page": "https://www.nexusmods.com/skyrimspecialedition/mods/192762?tab=description",
       "ours": true,
       "reading": null
+    },
+    {
+      "modId": 198155,
+      "name": "Crash Fix Compendium",
+      "author": "Yuof",
+      "files": [
+        {
+          "fileId": 854374,
+          "name": "Crash Fix Compendium",
+          "version": "1.16.0"
+        }
+      ],
+      "plugins": [],
+      "page": "https://www.nexusmods.com/skyrimspecialedition/mods/198155?tab=description",
+      "reading": {
+        "read": "2026-12-10",
+        "by": "Thornswood collection review (#8721)",
+        "collections": "not stated",
+        "terms": {
+          "Author's notes (summary)": "The Nexus page prohibits redistribution of the archive and requires permission to modify or reuse its contents. Its linked source is GPL-3.0-or-later. Thornswood references the unmodified original Nexus download and supplies only its own settings file using the author's documented custom configuration."
+        },
+        "version": "1.16.0"
+      }
     }
   ]
 }

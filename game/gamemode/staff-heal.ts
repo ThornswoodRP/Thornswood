@@ -1,7 +1,7 @@
 // Restore vitals for a self-only playtest or an admin's named target (#6733).
 // The heal is the whole body (#7705): it stands somebody down back up and
 // clears their wounds, their diseases and a hangover through the injury
-// block's staffHeal, before the bars are filled. Before that it filled the
+// block's staffHeal, once the bars are confirmed full. Before that it filled the
 // bars alone, and somebody down stayed down until the clock let their death
 // through at full health. An agreed loss (a hand, an eye, a scar) stays.
 (function () {
@@ -34,6 +34,21 @@
     })) {
       staff.tell(pid, 'The server could not read those vitals. Nothing was requested.'); return true;
     }
+    var full = current.health === 1 && current.magicka === 1 && current.stamina === 1;
+    if (!full) {
+      try {
+        mp.set(target.actorId, 'percentages', { health: 1, magicka: 1, stamina: 1 });
+        var confirmed = mp.get(target.actorId, 'percentages');
+        if (mp.get(target.actorId, 'isDead') !== false || !confirmed ||
+            confirmed.health !== 1 || confirmed.magicka !== 1 || confirmed.stamina !== 1) {
+          throw new Error('The native vitals write was not applied.');
+        }
+      } catch (e) {
+        log('heal: could not confirm vitals for ' + target.actorId.toString(16) + ': ' + e);
+        staff.tell(pid, 'Healing could not be confirmed. The server recorded why; try again only after the problem is checked.');
+        return true;
+      }
+    }
     var hurt = g.__thornswoodHurt;
     var body = { ok: true, did: [] };
     if (hurt && hurt.staffHeal) {
@@ -42,28 +57,16 @@
     }
     if (!body.ok) {
       log('heal: could not clear the wounds of ' + target.actorId.toString(16) + ': ' + body.why);
-      staff.tell(pid, 'Healing could not clear the wounds. The server recorded why; nothing else was changed.');
+      staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'vitals confirmed, wound care failed', 0);
+      staff.tell(pid, 'Those vitals are full. Healing could not clear the wounds, and the server recorded why.');
       return true;
     }
     var cleared = body.did.length ? ' and cleared ' + body.did.join(', ') : '';
-    if (current.health === 1 && current.magicka === 1 && current.stamina === 1) {
+    if (full) {
       if (!cleared) { staff.tell(pid, target.name + ' already has full health, magicka and stamina, and nothing to heal.'); return true; }
       staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'cleared ' + body.did.join(', '), 0);
       staff.tell(pid, 'Healed ' + target.name + ': cleared ' + body.did.join(', ') + '.');
       if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
-      return true;
-    }
-    try {
-      mp.set(target.actorId, 'percentages', { health: 1, magicka: 1, stamina: 1 });
-      var confirmed = mp.get(target.actorId, 'percentages');
-      if (mp.get(target.actorId, 'isDead') !== false || !confirmed ||
-          confirmed.health !== 1 || confirmed.magicka !== 1 || confirmed.stamina !== 1) {
-        throw new Error('The native vitals write was not applied.');
-      }
-    }
-    catch (e) {
-      log('heal: could not confirm vitals for ' + target.actorId.toString(16) + ': ' + e);
-      staff.tell(pid, 'Healing could not be confirmed. The server recorded why; try again only after the problem is checked.');
       return true;
     }
     var byName = staff.nameOf(actorId);

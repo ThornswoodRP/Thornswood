@@ -138,10 +138,17 @@ function stop(s) {
 
     // 3, 4 and 5
     yes('3 a copy of the cookie made before the sign out is refused after it', !(await reachesHub(copy)));
-    // Made one millisecond after the sign out had answered, so it is later
-    // than the time the site kept for the sign out, whatever the clock does.
-    const fresh = signIn(AELA, 'Aela', Date.now() + 1);
-    yes('4 a fresh sign in by the same account still works', await reachesHub(fresh));
+    // Made one millisecond after the time the site kept for the sign out,
+    // read from what it wrote. On Windows two Node processes' Date.now() can
+    // be milliseconds apart either way, and the site's ran up to 3 ms ahead
+    // of this one's in every round of a measured run, so a cookie dated by
+    // this process's clock could be at or before the sign out (#8061).
+    const keptFile = path.join(dir, 'data', 'signouts.json');
+    let ended = NaN;
+    try { ended = Number(JSON.parse(fs.readFileSync(keptFile, 'utf8'))[sign('signout|' + AELA)]); } catch (e) { ended = NaN; }
+    const fresh = signIn(AELA, 'Aela', ended + 1);
+    yes('4 a fresh sign in by the same account still works', Number.isFinite(ended) && await reachesHub(fresh),
+        Number.isFinite(ended) ? '' : keptFile + ' holds no sign out time for the account');
     yes('5 another account\'s sign in, made before the sign out, is untouched', await reachesHub(bjorn));
 
     // 6

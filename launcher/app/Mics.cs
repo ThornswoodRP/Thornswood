@@ -104,7 +104,10 @@ namespace Thornswood
         {
             name = "";
             why = "";
-            string want = cfg == null ? "" : (cfg.MicrophoneName ?? "").Trim();
+            // The saved name is the device's own friendly name, exactly as
+            // NameOf read it when it was picked, spaces at either end
+            // included, matched by the picker's own rule (#6587).
+            string want = cfg == null ? "" : cfg.MicrophoneName ?? "";
             if (want.Length > 0)
             {
                 VoiceCom.IMMDeviceCollection col = null;
@@ -119,7 +122,7 @@ namespace Thornswood
                             VoiceCom.IMMDevice dev;
                             if (col.Item(i, out dev) != 0 || dev == null) continue;
                             string n = VoiceCom.NameOf(dev);
-                            if (string.Equals(n, want, StringComparison.OrdinalIgnoreCase)) { name = n; return dev; }
+                            if (AudioDevicePicker.Same(want, n)) { name = n; return dev; }
                             VoiceCom.Release(dev);
                         }
                     }
@@ -154,7 +157,7 @@ namespace Thornswood
         /// </summary>
         public static string Apply(Config cfg)
         {
-            string want = cfg == null ? "" : (cfg.MicrophoneName ?? "").Trim();
+            string want = cfg == null ? "" : cfg.MicrophoneName ?? "";
             if (want.Length == 0) want = Default();
             // The voice server's port. The dev build's launcher talks to the
             // dev voice server, and the plugin in the shared game folder has

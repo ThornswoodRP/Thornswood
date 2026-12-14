@@ -157,6 +157,14 @@
     ],
     "privacy": [
       {
+        "sha256": "28faa533ded0aff6ae3e4cf1b8b130bea2a4173e53395708eadc5ff442a6fe12",
+        "changed": "2026-12-13"
+      },
+      {
+        "sha256": "f9b66a74590a2ad831427934936884eb6c8886191a95506492ce27faa0313a5a",
+        "changed": "2026-12-13"
+      },
+      {
         "sha256": "264f8a3767b70ac3e5161bc89d695ae715df3f0fecd221c2e86ae8e9084c5769",
         "changed": "2026-11-30"
       },
@@ -519,6 +527,14 @@
       {
         "sha256": "a20000cacd3acc75652b8fb35ede6193249235711907bfa299e34f34a969630b",
         "changed": "2026-11-29"
+      },
+      {
+        "sha256": "71ab8cd6f6217922e524f5dbffd91d518474140dcafb4a9b0299714c39d1b181",
+        "changed": "2026-12-07"
+      },
+      {
+        "sha256": "7d49bbdf0e89d6cc7395fdb119685de68421e11c119bc1ce5a7318ad1e2a643d",
+        "changed": "2026-12-07"
       }
     ],
     "rules": [
