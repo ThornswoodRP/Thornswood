@@ -273,6 +273,9 @@ function StopOurs {
   # and then two seconds more, and the renames were tried ten times over.
   $held = @(Get-ThornswoodProcessHeld $pids)
   $ThornswoodNotHeld
+  # Asked first to write every save and stop (#9056); only what is still
+  # running after that is ended.
+  Request-ThornswoodSavedStop $held $Root
   Stop-ScheduledTask -TaskName $Task -EA SilentlyContinue
   foreach ($p in $held) { 'stopped pid ' + $p.Id }
   Stop-ThornswoodProcessHeld $held
