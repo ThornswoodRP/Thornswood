@@ -549,6 +549,8 @@ const PLUGIN_REPORTS = [
   /^\/tspicked [0-9a-f]+$/,
   // A map marker the game found, by its desc (#9059).
   /^\/mapfound [0-9a-f]+:[^\s:][^:]*\.es[pml]$/i,
+  // Favourites marked or taken off in a menu, each desc URI encoded (#9059).
+  /^\/favs(?: [+-][0-9a-f]+%3A[A-Za-z0-9%._~!*'()-]+)+$/,
   /^\/furniture look$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,

@@ -68,6 +68,8 @@ const SITES = {
   "'/chopped'": { n: 1, kind: 'report', lines: ['/chopped'] },
   "'/tspicks ' + n": { n: 1, kind: 'report', lines: ['/tspicks 1', '/tspicks 20'] },
   "'/tspicked ' + id.toString(16)": { n: 1, kind: 'report', lines: ['/tspicked 1a2b3'] },
+  // the favourites that changed in a menu, in lines (#9059)
+  "favsLine": { n: 2, kind: 'report', lines: ['/favs +1a2b3%3ASkyrim.esm -812%3AThornswood%20Light.esl', '/favs -e4%3ADawnguard.esm'] },
   "'/mapfound ' + desc": { n: 1, kind: 'report', lines: ['/mapfound 1c4f2:Skyrim.esm', '/mapfound 812:Thornswood Light.esl'] },
   "'/racemenu'": { n: 1, kind: 'report', lines: ['/racemenu'] },
   "'/racedown'": { n: 1, kind: 'report', lines: ['/racedown'] },
