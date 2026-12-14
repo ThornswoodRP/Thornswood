@@ -819,7 +819,7 @@ try:
         '<#200> · Status unavailable' in read.followup.send.await_args.args[0])
     # Native forum starters must go through the same eligibility check on
     # both servers. A valid-looking reply cannot repair a starter.
-    for server, forum in [('Main', main_queue), ('Dev', dev_queue)]:
+    for queue_name, forum in [('Main', main_queue), ('Dev', dev_queue)]:
         def direct(tid, tags, body, *, replies=False):
             thread = QueueThread(tid, 'Native task', replies=replies)
             thread.owner_id = 51
@@ -828,27 +828,27 @@ try:
             message.content, message.embeds = body, []
             return thread
 
-        good = direct(300, [server, 'In-Game'], FILTERS + 'Check the result.', replies=True)
-        server_only = direct(301, [server], FILTERS + 'Check the result.')
-        missing = direct(302, [server, 'In-Game'], FILTERS.replace(' | hold=Any', ''), replies=True)
-        multiple = direct(303, [server, 'In-Game', 'Website'], FILTERS)
-        wrong = direct(304, [server, 'Website'], FILTERS)
-        other_server = 'Main' if server == 'Dev' else 'Dev'
+        good = direct(300, [queue_name, 'In-Game'], FILTERS + 'Check the result.', replies=True)
+        server_only = direct(301, [queue_name], FILTERS + 'Check the result.')
+        missing = direct(302, [queue_name, 'In-Game'], FILTERS.replace(' | hold=Any', ''), replies=True)
+        multiple = direct(303, [queue_name, 'In-Game', 'Website'], FILTERS)
+        wrong = direct(304, [queue_name, 'Website'], FILTERS)
+        other_server = 'Main' if queue_name == 'Dev' else 'Dev'
         wrong_server = direct(305, [other_server, 'In-Game'], FILTERS)
-        hidden = direct(306, [server, 'In-Game'], '')  # Discord may withhold content.
+        hidden = direct(306, [queue_name, 'In-Game'], '')  # Discord may withhold content.
         forum.threads = [good, server_only, missing, multiple, wrong, wrong_server, hidden]
         for filters in ({}, {'area': 'In-Game'}, {'area': 'In-Game', 'race': 'Any'}, {'race': 'Nord'}):
-            shown = read_queue(queue_guild, server=server, **filters).followup.send.await_args.args[0]
-            yes('%s search only lists a valid native starter, including Any' % server,
+            shown = read_queue(queue_guild, server=queue_name, **filters).followup.send.await_args.args[0]
+            yes('%s search only lists a valid native starter, including Any' % queue_name,
                 '<#300>' in shown and '1 matching' in shown
                 and all('<#%d>' % n not in shown for n in range(301, 307)))
-        yes('%s replies stay intact and only starter messages are read' % server,
+        yes('%s replies stay intact and only starter messages are read' % queue_name,
             'Unmarked with replies' in shown and all(
                 call.args == (thread.id,) for thread in forum.threads
                 for call in thread.fetch_message.await_args_list))
         missing.fetch_message.return_value.content = FILTERS + 'Corrected steps.'
-        corrected = read_queue(queue_guild, server=server, area='In-Game').followup.send.await_args.args[0]
-        yes('%s edited native starter is visible on the next search' % server, '<#302>' in corrected)
+        corrected = read_queue(queue_guild, server=queue_name, area='In-Game').followup.send.await_args.args[0]
+        yes('%s edited native starter is visible on the next search' % queue_name, '<#302>' in corrected)
 finally:
     bot.SETUP_STATE = old_setup
 
