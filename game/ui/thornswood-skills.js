@@ -732,6 +732,13 @@
     // nav: the first row's text sits 22px under the head line, level with the body's lead,
     // and 32px in from the panel's edge, level with the head and the body
     '#ts-skills .nav{grid-column:1;min-width:0;border-right:1px solid rgba(198,170,109,.22);padding:8px 0;overflow:auto}',
+    // Every action is a real button (#4419). This takes off only what a
+    // browser puts on a button, below every class rule here, so each action
+    // keeps the look it had as a span or a div; and the ring shows which
+    // one the keyboard is on.
+    '#ts-skills button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer}',
+    '#ts-skills button.half{display:block;width:100%}',
+    '#ts-skills button:focus-visible{outline:2px solid #e9d19b;outline-offset:2px}',
     '#ts-skills .navrow{display:block;width:100%;font:inherit;text-align:inherit;color:inherit;background:none;border:0;border-radius:0;padding:14px 20px 13px 29px;border-left:3px solid transparent;cursor:pointer}',
     '#ts-skills .navrow.on{border-left-color:#e9d19b;background:rgba(120,94,44,.24)}',
     '#ts-skills .navrow .k{font-size:16px;color:#d9cfb4;letter-spacing:.02em}',
@@ -936,13 +943,13 @@
       '<div class="nav"></div>' +
       '<div class="body"></div>' +
       '<div class="foot"><div class="status"></div><div class="btns">' +
-        '<div class="tsbtn ghost" data-act="switch">Change character</div>' +
-        '<div class="tsbtn ghost" data-act="help">Help</div>' +
-        '<div class="tsbtn ghost" data-act="settings">Settings</div>' +
+        '<button type="button" class="tsbtn ghost" data-act="switch">Change character</button>' +
+        '<button type="button" class="tsbtn ghost" data-act="help">Help</button>' +
+        '<button type="button" class="tsbtn ghost" data-act="settings">Settings</button>' +
         '<button type="button" class="tsbtn ghost" data-act="back">Back</button>' +
         '<button type="button" class="tsbtn ghost" data-act="next">Next</button>' +
-        '<div class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></div>' +
-        '<div class="tsbtn primary" data-act="confirm">Confirm</div>' +
+        '<button type="button" class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></button>' +
+        '<button type="button" class="tsbtn primary" data-act="confirm">Confirm</button>' +
       '</div></div>' +
     '</div>';
   document.body.appendChild(root);
@@ -1004,6 +1011,9 @@
 
   function el(tag, cls, text) {
     var d = document.createElement(tag);
+    // Every action on the panel is a real button (#4419), so Tab reaches it
+    // and Enter or Space presses it; type=button so it never submits.
+    if (tag === 'button') d.type = 'button';
     if (cls) d.className = cls;
     if (text !== undefined && text !== null) d.textContent = text;
     return d;
@@ -2418,7 +2428,7 @@
     var again = el('div', 'card');
     var line = el('div', 'guest');
     line.appendChild(el('span', 'who', 'These are the server\'s numbers from when K opened.'));
-    var go = el('span', 'act', 'Read again');
+    var go = el('button', 'act', 'Read again');
     go.onclick = function (ev) { ev.stopPropagation(); tell('refresh'); };
     line.appendChild(go);
     again.appendChild(line);
@@ -2611,7 +2621,7 @@
   function drawGiveUp(card, line, what) {
     var row = el('div', 'guest');
     var armed = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
-    var b = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
+    var b = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
     b.title = 'Give up ' + what + ': it is anybody\'s to claim after';
     b.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -2677,7 +2687,7 @@
     if (!(u.asks || u.missed) || u.mending) return;
     var row = el('div', 'guest');
     function button(label, title, how) {
-      var b = el('span', 'act', label);
+      var b = el('button', 'act', label);
       b.title = title;
       b.onclick = function (ev) {
         ev.stopPropagation();
@@ -2703,7 +2713,7 @@
     guests.forEach(function (gst) {
       var row = el('div', 'guest');
       row.appendChild(el('span', '', String(gst.name || 'somebody')));
-      var stop = el('span', 'stop', 'Stop');
+      var stop = el('button', 'stop', 'Stop');
       stop.title = 'Stop letting ' + String(gst.name || 'them') + ' sleep at ' + String(r.name || 'this place');
       stop.onclick = function (ev) {
         ev.stopPropagation();
@@ -2839,7 +2849,7 @@
 
   /* Only one Office action may await its second press, for five seconds. */
   function officeButton(text, line, twice) {
-    var b = el('span', 'stop', text);
+    var b = el('button', 'stop', text);
     b.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       var again = officeArmed && officeArmed.button === b && Date.now() < officeArmed.until;
@@ -2984,7 +2994,91 @@
     if (o.company) wrap.appendChild(officeCompany(o.company));
     // The crafting tools, for staff (#3167): ranks, a stuck recipe, and giving back what was lost.
     if (o.craft) officeCraft(wrap, o.craft);
+    // Who is down, for staff (#6409): stand up, the wake, the clock, and the minutes.
+    downClocks = [];
+    if (o.down) officeDown(wrap, o.down);
     elBody.appendChild(wrap);
+  }
+
+  /*
+    WHO IS DOWN, FOR STAFF (#6409): everybody down in the world now, where,
+    the time left or who holds the clock, and whether the world or a person
+    put them down. Stand up, Wake now (asked twice) and Hold the clock or
+    Let the clock run, never on yourself; and the downed minutes for the
+    next person to go down, a setting the server keeps. Everything here is
+    the server's, under officePage.down, and the server checks staff again
+    on every line. left is counted here from when the view arrived (downAt).
+  */
+  var downClocks = [];   // [{ el, until }], the times left drawn now, counted every second
+  var downAt = 0;        // when the view with the times left arrived, on this machine's clock
+  function downClock(ms) {
+    var secs = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(secs / 60), r = secs % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function countDownClocks() {
+    var now = Date.now();
+    downClocks.forEach(function (c) { c.el.textContent = ' ' + downClock(c.until - now) + ' left.'; });
+  }
+  if (typeof setInterval === 'function') setInterval(countDownClocks, 1000);
+
+  function officeDown(wrap, d) {
+    var card = el('div', 'card');
+    card.appendChild(el('div', 'name', 'Who is down'));
+    card.appendChild(el('div', 'desc', 'Everybody down in the world now. When a person put somebody down, their clock is ' +
+      'when the question is asked: hold it while you ask, then stand them up or let the wake happen. Silence is the ' +
+      'temple. Every press goes in the staff log with your name.'));
+    var people = Array.isArray(d.people) ? d.people : [];
+    if (!people.length) card.appendChild(el('div', 'inn', 'Nobody is down now.'));
+    people.forEach(function (p) {
+      var pid = Number(p.pid) || 0;
+      var who = String(p.name || 'somebody');
+      var extra = 'at ' + String(p.where || 'somewhere unknown') + ', put down by ' + String(p.by || 'the world') + '.';
+      var buttons = [];
+      if (!p.self) {
+        buttons.push(officeButton('Stand up', '/downstaff up ' + pid, 'Press again to stand ' + who + ' up'));
+        buttons.push(officeButton('Wake now', '/downstaff wake ' + pid, 'Press again to wake ' + who + ' at the temple'));
+        buttons.push(p.held ? officeButton('Let the clock run', '/downstaff run ' + pid)
+                            : officeButton('Hold the clock', '/downstaff hold ' + pid));
+      }
+      var row = officeRow(card, who, extra, buttons);
+      // The time left, or who holds the clock, beside the name, before the buttons.
+      var said = row.children[0];
+      if (p.held) {
+        said.appendChild(el('span', 'dim', ' Clock held at ' + downClock(Number(p.left) || 0) +
+          (p.heldBy ? ' by ' + String(p.heldBy) : '') + '.'));
+      } else {
+        var left = el('span', 'dim', '');
+        said.appendChild(left);
+        downClocks.push({ el: left, until: (downAt || Date.now()) + (Number(p.left) || 0) });
+      }
+      if (p.self) said.appendChild(el('span', 'dim', ' You: another staff member settles your down.'));
+    });
+    countDownClocks();
+    wrap.appendChild(card);
+
+    var mc = el('div', 'card');
+    var least = Number(d.least) || 1, most = Number(d.most) || 30;
+    mc.appendChild(el('div', 'name', 'The downed clock'));
+    mc.appendChild(el('div', 'desc', 'Somebody who goes down has ' + (Number(d.minutes) || 0) +
+      (Number(d.minutes) === 1 ? ' minute' : ' minutes') + ' before they wake at the temple. A change here is for the ' +
+      'next person to go down; anybody down now keeps their clock. The server keeps it, with no release. ' +
+      least + ' to ' + most + ' minutes.'));
+    var mins = document.createElement('input');
+    mins.setAttribute('aria-label', 'Downed minutes');
+    mins.placeholder = 'minutes';
+    var setMins = officeButton('Set', function () {
+      var n = Number(String(mins.value || '').trim());
+      if (!(n >= least && n <= most) || Math.floor(n) !== n) {
+        status = 'The downed clock is a whole number of minutes from ' + least + ' to ' + most + '.'; statusKind = 'no';
+        drawFoot();
+        return '';
+      }
+      return '/downstaff minutes ' + n;
+    });
+    mins.onkeydown = function (ev) { if (ev && ev.key === 'Enter') setMins.onclick(ev); };
+    officeRow(mc, '', '', [mins, setMins]);
+    wrap.appendChild(mc);
   }
 
   /*
@@ -3336,7 +3430,7 @@
         line.appendChild(el('span', '', h.k === 'sister'
           ? nameOf('profession', h.h) + ', their sister half. It climbs past novice on their own work while you stand as their Master, and costs them nothing.'
           : 'Novice ' + nameOf('profession', h.h) + ', an outside trade. It never climbs past novice, and it is one of only two they can ever take.'));
-        var go = el('span', 'act', 'Take on');
+        var go = el('button', 'act', 'Take on');
         go.onclick = function (ev) { ev.stopPropagation(); takeOnPress(h.h); };
         line.appendChild(go);
         card.appendChild(line);
@@ -3390,7 +3484,7 @@
     var row = el('div', 'guest');
     row.appendChild(el('span', '', desc));
     var armed = !!(endArmed && endArmed.key === key && Date.now() - endArmed.at < END_ARM_MS);
-    var end = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
+    var end = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
     end.onclick = function (ev) { ev.stopPropagation(); endPress(key, line, String(name || 'them')); };
     row.appendChild(end);
     card.appendChild(row);
@@ -3537,7 +3631,7 @@
     var at = guideProf();
     var tabs = el('div', 'halves eight');
     guideRows().forEach(function (r) {
-      var tab = el('div', 'half' + (r.key === at ? ' on' : '') + (mine && mine.profession === r.key ? ' mine' : ''));
+      var tab = el('button', 'half' + (r.key === at ? ' on' : '') + (mine && mine.profession === r.key ? ' mine' : ''));
       tab.appendChild(el('div', 'hn', r.name));
       if (mine && mine.profession === r.key) tab.appendChild(el('div', 'hr', 'yours'));
       tab.onclick = function () { guideAt = r.key; draw(); };
@@ -3679,7 +3773,7 @@
         (r.subs || []).forEach(function (s) {
           var on = !isMine && p.row === r.key && (p.subs || []).indexOf(s.key) >= 0;
           var mineHalf = isMine && ownHalves().indexOf(s.key) >= 0;
-          var h = el('div', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
+          var h = el('button', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
           h.appendChild(el('div', 'hn', s.name));
           if (s.desc) h.appendChild(el('div', 'hd', s.desc));
           var rk = rankOf(s.key);
@@ -3744,7 +3838,7 @@
     var row = el('div', 'halves');
     WEAVES.forEach(function (w) {
       var on = mine.weave === w.key;
-      var h = el('div', 'half' + (on ? ' mine' : ''));
+      var h = el('button', 'half' + (on ? ' mine' : ''));
       h.appendChild(el('div', 'hn', w.name));
       h.appendChild(el('div', 'hd', w.desc));
       if (on) h.appendChild(el('div', 'hr', 'What you weave now'));
@@ -3896,19 +3990,19 @@
           refuses only at the cap, and this page decides none of it.
         */
         var allPlaced = given > 0 && given >= have;
-        var plus = el('div', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
+        var plus = el('button', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
         plus.title = (full && allPlaced) ? s.name + ' came with what you chose.'
                    : 'Put a point in ' + s.name +
                      (given ? '. ' + given + ' of these came with what you chose and do not move.' : '');
-        if (/ off$/.test(plus.className)) plus.setAttribute('aria-disabled', 'true');
+        if (/ off$/.test(plus.className)) { plus.setAttribute('aria-disabled', 'true'); plus.disabled = true; }
         plus.onclick = function (ev) { ev.stopPropagation(); spend(s.key); };
         row.appendChild(plus);
         var clock = full ? perkClock(PERK_OF[s.key]) : '';
         row.appendChild(el('div', 'sd' + (full ? ' lit' : ''), full ? s.perk + (clock ? ' ' + clock : '') : s.desc + '. ' + s.perk));
         if (full && PERK_OF[s.key] === 'fontofmagic') {
-          var use = el('div', 'use' + (perkReady('fontofmagic') && !perkWaiting() ? '' : ' off'), 'Use');
+          var use = el('button', 'use' + (perkReady('fontofmagic') && !perkWaiting() ? '' : ' off'), 'Use');
           use.title = 'Start Font of Magic';
-          if (/ off$/.test(use.className)) use.setAttribute('aria-disabled', 'true');
+          if (/ off$/.test(use.className)) { use.setAttribute('aria-disabled', 'true'); use.disabled = true; }
           use.onclick = function (ev) { ev.stopPropagation(); usePerk('fontofmagic'); };
           row.appendChild(use);
         }
@@ -4157,7 +4251,7 @@
     var last = el('div', 'card');
     var away = el('div', 'guest');
     away.appendChild(el('span', '', 'Know your way already?'));
-    var go = el('span', 'act', 'Put this away');
+    var go = el('button', 'act', 'Put this away');
     go.onclick = function (ev) {
       ev.stopPropagation();
       tell('pick', 'firststeps hide');
@@ -4187,7 +4281,7 @@
       card.appendChild(nm);
       var mineLine = el('div', 'guest');
       mineLine.appendChild(el('span', '', 'Your own hair.'));
-      var go = el('span', 'act', 'Dye my hair');
+      var go = el('button', 'act', 'Dye my hair');
       go.onclick = function (ev) { ev.stopPropagation(); dyePress('/hairdye self ' + d.id, 'Sent. The server answers in the chat.'); };
       mineLine.appendChild(go);
       card.appendChild(mineLine);
@@ -4195,7 +4289,7 @@
         var who = dyeTarget;
         var theirs = el('div', 'guest');
         theirs.appendChild(el('span', '', who.name + ', in front of you. Nothing is used until they say yes.'));
-        var ask = el('span', 'act', 'Offer to dye');
+        var ask = el('button', 'act', 'Offer to dye');
         ask.onclick = function (ev) {
           ev.stopPropagation();
           dyeTarget = null;
@@ -4234,7 +4328,7 @@
   function contractButtons(list) {
     var line = el('div', 'guest');
     list.forEach(function (b) {
-      var go = el('span', 'act', b.label);
+      var go = el('button', 'act', b.label);
       go.onclick = function (ev) { ev.stopPropagation(); dyePress(b.line, b.done); };
       line.appendChild(go);
     });
@@ -4256,7 +4350,7 @@
       box.style.boxSizing = 'border-box';
       write.appendChild(box);
       var send = el('div', 'guest');
-      var go = el('span', 'act', 'Sign and give to ' + who.name);
+      var go = el('button', 'act', 'Sign and give to ' + who.name);
       go.onclick = function (ev) {
         ev.stopPropagation();
         var raw = String(box.value || '');
@@ -4703,16 +4797,21 @@
   */
   function onKey(e) {
     if (root.className === 'gone') return;
-    // Native footer buttons own Enter and Space; the row shortcuts below
-    // must not turn keyboard navigation into a choice or confirmation.
+    // A focused button owns Enter and Space, as a button does: the row
+    // shortcuts below must not turn its press into a choice or confirmation.
+    // Every action on the panel is a button (#4419), so Tab reaches each one
+    // and this is how it is pressed. A held key presses it once. The arrows
+    // still move the panel's list, since a button has no use for them.
     if (e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) {
       if (e.repeat) e.preventDefault();
       return;
     }
     // A number being typed into the Office page's rent (#1638) is the box's,
     // Enter and the arrows included. Escape still closes. And the terms of a
-    // contract (#4561), K among them: a contract may say "keep".
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.key !== 'Escape') return;
+    // contract (#4561), K among them: a contract may say "keep". A drop-down
+    // (the company's terms) is the same: its arrows pick an option (#4419).
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' ||
+        e.target.tagName === 'SELECT') && e.key !== 'Escape') return;
     if (e.key === 'Escape') { closeByHand(); e.preventDefault(); return; }
     /*
       K closes it too, as the K on the Close button says (#1919). The
@@ -4900,6 +4999,8 @@
       if (got && typeof got === 'object') {
         var before = mine;
         mine = (got.panel && typeof got.panel === 'object') ? got.panel : got;
+        // The times left on Who is down are counted from now (#6409).
+        downAt = Date.now();
         applyHallDoorView(before);
         answered(before, mine);
         apprAnswered();

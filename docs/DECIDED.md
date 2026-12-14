@@ -157,6 +157,12 @@ link, and the old line goes.
   "no dont make it come out of the purse", "othwerwise the economy would
   have like 0 gold people only start with 40".
   [#6180](https://github.com/ThornswoodRP/Thornswood/issues/6180).
+- **A business whose owner's account loses Business Owner is frozen until the
+  role returns: the book, its members and its chat stay, but nobody sets or
+  submits its prices and its lists in the holds' boxes stop counting in
+  traders' prices, and all of it works again once the role is back.**
+  (dec_lSLk_WE82TPJfLmaZjbetg) 6 Dec 2026,
+  [#8241](https://github.com/ThornswoodRP/Thornswood/issues/8241#issuecomment-7470413741).
 - **Forge recipes take no gold coins** as an input, only materials. 21 Oct
   2026, Patrick's answer on the report page (B), on
   [#3115](https://github.com/EvilPatrick06/Thornswood/issues/3115).
@@ -235,6 +241,14 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **Voice-to-words captions use Build 1.** Patrick chose the speech-to-text
+  engine in [#8469](https://github.com/ThornswoodRP/Thornswood/pull/8469)
+  and the launcher integration in [#8477](https://github.com/ThornswoodRP/Thornswood/pull/8477),
+  not [#8504](https://github.com/ThornswoodRP/Thornswood/pull/8504).
+  (dec_8xwEELkp4qYl4RVsubhq0w) 10 Dec 2026,
+  [answer on #7844](https://github.com/ThornswoodRP/Thornswood/issues/7844#issuecomment-7582517291),
+  recorded on [#8553](https://github.com/ThornswoodRP/Thornswood/issues/8553#issuecomment-7589128460).
+  The choice does not itself authorize a merge or release.
 - **Voice uses only time-limited relay logins and offers STUN alone when
   no relay signing key is configured.** (dec_cPhz5GDRUWRFdhAhfpJCBA)
   2 Dec 2026,
