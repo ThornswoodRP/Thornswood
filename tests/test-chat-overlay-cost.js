@@ -406,7 +406,9 @@ function page() {
     clearInterval: function (id) { intervals[id - 1] = null; },
     console: { log: function () { } },
     Date: Date, JSON: JSON, Math: Math, Array: Array, Object: Object, String: String,
-    Number: Number, isFinite: isFinite, parseInt: parseInt, RegExp: RegExp, Error: Error
+    Number: Number, isFinite: isFinite, parseInt: parseInt, RegExp: RegExp, Error: Error,
+    // Every page has performance; the bridge reads its load timings (#9081).
+    performance: require('perf_hooks').performance
   };
   win.window = win;
   // What ProcessHandler.cpp puts in the page. The front's bundle adds the
