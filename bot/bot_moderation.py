@@ -37,6 +37,14 @@ MODERATION_LOGS = [
     ('site', os.environ.get('MODERATION_LOG_SITE',
                             os.path.join(os.path.dirname(TROUBLE_FILE), 'moderation.log'))),
 ]
+# Where a staff action is said in Discord (#8627, Patrick's note on q-8627,
+# 13 Dec 2026): on the live (Main) server and the site only. The dev server is
+# where staff and testers run these commands all day, so a copy of each one is
+# a ping nobody needs; from dev he wants only crashes and real trouble, which
+# reach Discord through the watchdog and watch_trouble, not this. The dev log
+# is still read, so the copies said before this are still taken down when
+# their lines expire, and every line stays in moderation.log on the box.
+MODERATION_SAID = ('live', 'site')
 MODERATION_EVERY = _int_env('MODERATION_EVERY', 30)
 # More than this in one look from one server is said as a count, not a wall.
 MODERATION_AT_ONCE = 10
@@ -139,6 +147,10 @@ _MOD_DID = {
     # Not staff: 1000 gold or more handed to somebody, flagged by the gold
     # and trade log (#6270), said as its why reads.
     'gold': 'was flagged for gold',
+    # Not staff: somebody who is neither staff nor a named tester tried
+    # /give, /spawn, /tp, /goto or /where and was refused (#8232). The row
+    # names the tool, and whether the chat line had proved whose it was.
+    'refusedtool': 'was refused a tester tool',
 }
 
 
@@ -184,6 +196,18 @@ def moderation_text(where, row):
     if row['did'] == 'gold':
         why = clean(row.get('why'), 600) or 'a big move of gold.'
         return ('**Gold flagged on the %s server:** %s' % (where, why))[:1900]
+
+    # A tester tool refused (#8232): the person did nothing to anybody, so it
+    # reads as what they tried. The profile on a chat line is the page's own
+    # claim until the line is proved (#410), and the refusal comes before
+    # that proof, so the line says whether it was proved: one that was not
+    # may name somebody who never typed it. Only a proven of true counts.
+    if row['did'] == 'refusedtool':
+        tool = clean(row.get('tool'), 20) or 'a tester tool'
+        proved = (' The line was proved to be theirs.' if row.get('proven') is True else
+                  ' The line was not proved to be theirs, so it may name somebody who never typed it.')
+        return ('**Tester tool refused on the %s server:** %s tried %s, which is for staff and named testers only.%s'
+                % (where, person(row.get('byName'), row.get('by')), tool, proved))[:1900]
 
     if row['did'] == 'uploaddelete':
         subject = clean(row.get('whoName'), 240) or 'an unnamed upload'
@@ -303,6 +327,8 @@ async def watch_moderation():
                     if complete and await forget_copies(state, source,
                                                        {copy_key(line) for line in lines}, client):
                         _state_write(MODERATION_POSTS, state)
+                if where not in MODERATION_SAID:
+                    continue
                 posts = state.get(source, {}) if state is not None else {}
                 texts = []
                 for line in dict.fromkeys(lines):

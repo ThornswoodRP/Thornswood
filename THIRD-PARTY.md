@@ -48,6 +48,7 @@ or the build check goes red.
 - [Built here from other people's work: behaviors and bodies](#built-here-from-other-peoples-work-behaviors-and-bodies)
 - [Bethesda's own files, made on each machine](#bethesdas-own-files-made-on-each-machine)
 - [The collection's menus, with no gold values](#the-collections-menus-with-no-gold-values)
+- [TrueHUD, built here from Ersh's source](#truehud-built-here-from-ershs-source)
 - [Made for Thornswood by somebody else](#made-for-thornswood-by-somebody-else)
 - [On the site](#on-the-site)
 - [Not shipped by Thornswood](#not-shipped-by-thornswood)
@@ -657,7 +658,7 @@ fork wherever the fork has a copy.
 | `Data\Platform\Fonts\Tavern.ttf` and `Tavern.spritefont` | Byte for byte the fork's `client-deps\common\Data\Platform\Fonts` copies. The font calls itself Typey McTypeface, by Paul J. Miller (2016) and Dieter Steffmann (1995). | SIL Open Font License, by the font's own licence field and by upstream's `THIRD_PARTY_LICENSES`. Neither gives the version. |
 | `Data\Platform\Fonts\DIN-Pro-bold.spritefont`, until #1317 | Byte for byte the fork's `client-deps` copy: a sprite font whose name says DIN Pro Bold. | None found. DIN Pro is FSI FontShop's typeface, whose own files point at FontFont's end user licence (below), and upstream names no licence for this file. It stops shipping and every pack deletes it from installs (`$ShipCommercialFonts` in Ship-Rules.ps1, and OwnGame.Foreign); the voice mark that drew in it draws in `Barlow-SemiBold.spritefont` ("Thornswood's own sprite font", below). |
 | `Data\Platform\Modules\skyrimPlatform.ts` | skyrim-platform's TypeScript declarations, an older copy (136,561 bytes) than the fork builds (136,768). | GPL-3.0 |
-| `Data\Platform\UI\build.js`, in main's releases until its next one | A development build of `skymp5-front`, dated 13 September 04:33 in the game folder. It was not built here, and nobody recorded the commit it came from. It bundles npm packages under their own licences, among them React 16.13.1 and 17.0.2, MIT by the `@license` comments inside it. Since 20 October every release carries the fork's own build in its place ("SkyMP's interface, built from the fork", below). | GPL-3.0 |
+| `Data\Platform\UI\build.js`, in main's releases up to `20261017-205912` | A development build of `skymp5-front`, dated 13 September 04:33 in the game folder. It was not built here, and nobody recorded the commit it came from. It bundles npm packages under their own licences, among them React 16.13.1 and 17.0.2, MIT by the `@license` comments inside it. Since 20 October every release carries the fork's own build in its place ("SkyMP's interface, built from the fork", below). | GPL-3.0 |
 | The files beside that build.js that it names by hash | Its fonts, sounds and pictures. 26 are byte for byte files in the fork's `skymp5-front\src`. Ship parses the names from build.js at pack time (#1318); it does not keep a count by hand. | As build.js, except the fonts below. |
 
 The fonts in that older front build, from their own name tables. All six are
@@ -675,18 +676,21 @@ byte for byte the files in upstream's `skymp5-front\src\fonts`:
 Futura PT and DIN Pro point at their foundries' end user licences. This file
 found nothing that gives SkyMP or Thornswood the right to hand them on, and
 upstream names none. Upstream SkyMP ships them the same way. The fork's own
-build has none of the four (below), so they leave with main's next release,
-and `records\ui-gone.json` lists all four, so every pack deletes them from
-the installs that took them and no release carries them again (#1317).
+build has none of the four (below), so they left main with its release
+`20261027-032719`, the first to carry that build, and `records\ui-gone.json`
+lists all four, so every pack deletes them from the installs that took them
+and no release carries them again (#1317).
 
 Bankir-Retro and icomoon shipped, credited to SkyMP and to their makers
 (Patrick, 15 Oct 2026, #2177), until the fork's build took them out for Big
-Shoulders (fork pull request 41, below); main's older build.js carries them
-until main's next release. They came to Thornswood with SkyMP's
-`skymp5-front`, where both have been in `src\fonts` since 13 October 2021
-(upstream commit 34d8ca12, #329), and the public credits page names both.
-build.js draws SkyMP's buttons and text boxes in Bankir-Retro, and the dots of
-a hidden password in icomoon. What each one carries, read on 16 October:
+Shoulders (fork pull request 41, below). Main's releases carried them, in the
+older build.js and then in the fork's build from before that pull request, up
+to `20261031-144725`; `20261031-201816` was the first without them. They came
+to Thornswood with SkyMP's `skymp5-front`, where both have been in `src\fonts`
+since 13 October 2021 (upstream commit 34d8ca12, #329), and the public credits
+page names both. build.js draws SkyMP's buttons and text boxes in
+Bankir-Retro, and the dots of a hidden password in icomoon. What each one
+carries, read on 16 October:
 
 - **Bankir-Retro** is by Gophmann A.L., 2006, by its own name table, which
   reserves all rights and names no licence. Upstream added its font notes on
@@ -720,8 +724,9 @@ place of Bankir-Retro and icomoon, and the interface's Russian button text
 and perk descriptions in English. Before it, the dev feed's release
 `20261021-104809-dev` (read on 21 October, #421) carried the 68-file build
 from `b21c4eb9`'s source, build.js 2,448,900 bytes, sha256
-`d35838544dd8c65704db86171f46d7ef7b788ec61ba6f2e0da0535db1ddc91ae`. Main's release `20261017-205912` still
-carries the 13 September build in the table above until main's next release.
+`d35838544dd8c65704db86171f46d7ef7b788ec61ba6f2e0da0535db1ddc91ae`. Main's release `20261017-205912` was
+the last to carry the 13 September build in the table above, and
+`20261027-032719` the first main release with the fork's.
 
 The licence is skymp5-front's, `GPL-3.0` by its `package.json`, and its source
 is the fork at that commit, under "Where the source is". It bundles npm
@@ -1351,6 +1356,38 @@ which in file 806802 is the GNU General Public License version 3 unchanged,
 byte for byte `installer\licences\GPL-3.0.txt` (sha256 3972dc97, read 27
 October).
 
+## TrueHUD, built here from Ersh's source
+
+`Data\SKSE\Plugins\TrueHUD.dll` in every pack and the installer is
+TrueHUD - HUD Additions 1.1.10, by Ersh, built by Thornswood from its source
+with one change of Thornswood's (#4555): its recent loot widget, the popup that
+shows what went into somebody's pack, is anchored on the visible screen instead
+of the 16:9 stage in its middle, and each of its bands is sized to the item's
+name. It goes in place of the TrueHUD.dll the collection installs (Nexus Mods,
+Skyrim Special Edition mod 62775, file 798218), whose widget files, plugin and
+settings stay as they are.
+
+TrueHUD's source, https://github.com/ersh1/TrueHUD, is licensed "GPL-3.0-or-later
+WITH Modding Exception AND GPL-3.0 Linking Exception (with Corresponding
+Source)" (its README, `COPYING` and `EXCEPTIONS`, read 6 December 2026), and so
+is this build. Its Nexus Mods page asks for the author's permission before his
+files are changed and lets nobody upload them elsewhere; Thornswood hands out
+none of his files from Nexus Mods, only this build of the GPL source, which
+Patrick chose on 6 December 2026 (#4555). The source of the build is the
+commit `game\truehud\upstream.json` names with the patch beside it, both
+public, and it is built against CommonLibSSE-NG (GPL-3.0-or-later with the same
+two exceptions since its 7.0.0, on code first under the MIT licence, and with
+Valve's OpenVR, BSD-3-Clause, built in) and the vcpkg libraries
+TrueHUD asks for (DirectXTK, fmt, rapidcsv, rsm-binary-io, simpleini, spdlog
+and xbyak, with DirectXMath), at the commits the same file names.
+`.github\workflows\truehud.yml` builds it on GitHub's runner and collects
+TrueHUD's `EXCEPTIONS`, CommonLibSSE-NG's exceptions and the MIT notice it
+keeps, OpenVR's licence and each vcpkg library's notice as vcpkg installed it; `records\truehud-build.json` names the Release it comes
+from, its sha256 and those notices, which are kept in `records\truehud-licences`.
+Every download that carries the file carries `SOURCE CODE.txt`, which says
+where all of that source is, the licence text (`installer\licences\GPL-3.0.txt`)
+and the notices, in `licences\TrueHUD` (`scripts\release\Source-Notice.ps1`).
+
 ## Made for Thornswood by somebody else
 
 - `Data\Platform\UI\thornswood-theme.mp3` (in the repo as
@@ -1598,7 +1635,7 @@ is the one place the source is.
 That covers what Thornswood built, and since 20 October that includes
 `Data\Platform\UI\build.js` and the files beside it: `records\front-build.json`
 names the same commit. It does not cover the older build.js main's releases
-carry until main's next one. Its source is upstream's `skymp5-front`, at
+carried up to `20261017-205912`. Its source is upstream's `skymp5-front`, at
 https://github.com/skyrim-multiplayer/skymp, but nobody recorded which commit
 it was built from.
 
@@ -1691,11 +1728,13 @@ beside its `___systemPolyfill.js`.
   fork's build.js, were made before #3751 and carry no text of the npm
   packages inside them. The next pack that carries build.js, and every
   installer from now on that carries the recorded build, do.
-- Main's releases carry the older build.js, with no recorded source commit,
-  until main's next release carries the fork's own (#2754).
-- The Bankir-Retro and icomoon fonts in main's older front build ship with
-  no licence found until main's next release; the fork's build has neither
-  since fork pull request 41, and every pack deletes both from installs. The
+- Main's releases up to `20261017-205912` carried the older build.js, with no
+  recorded source commit; from `20261027-032719` they carry the fork's own
+  (#2754).
+- The Bankir-Retro and icomoon fonts shipped with no licence found in main's
+  releases up to `20261031-144725`; the fork's build has neither since fork
+  pull request 41, main's `20261031-201816` was the first release without
+  them, and every pack deletes both from installs. The
   37 Daedric Online menu
   files do not: they are removed and deleted from installs (#1318), and so
   are the two pictures in `Images` and the ChainLink, NoticeIcon and

@@ -45,7 +45,7 @@ const { ADMIN, ADMIN_DAYS, allowed, COOKIE, cookies, discordReady, endSignIn,
   discordUnasked, gallerySender, galleryStaff, memberToken,
   personReportRefusal, PLAY_ANSWER_MS, PLAY_BODY_MS, sameSecret, sign,
   standCache, standingCached, standingLate, standingsForDoor, SUBMIT_DOORS,
-  SUBMIT_WAIT_MS, who, within } = require('./auth');
+  SUBMIT_WAIT_MS, ticketOffered, who, within } = require('./auth');
 const { ATTEMPT, ATTEMPT_MS, attemptCookie, attemptsSpent, body, BodyFailed, bodyObject,
   crossSite, cspFor, isFile, keyInAddress, noneMatch, origin, passBodyFailure,
   PERMISSIONS_POLICY, rangeReply, secureHere, send, sendJson, setCookie,
@@ -66,10 +66,11 @@ const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./tro
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, sessionRow } = require('./serverlogs');
 const { changeOffice, departed, officesForDoor, standing, supportersByRole } = require('./members');
 const chars = require('./characters');
+const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
-const { errorPage, feedLaunchers, getWithToken, makePass, makeTicket, notAllowedPage,
-  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, versionCompare,
+const { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket, notAllowedPage,
+  notFoundPage, PASS_MS, passLoginKey, plainPage, readTicket, takeHandCode, versionCompare,
   versionParts, wantsHtml } = require('./passes');
 
 // ------------------------------------------------------------------ serve --
@@ -304,6 +305,14 @@ async function handle(req, res) {
       : 'That was sent from a page on another site, so it was not done. Do it from a page on this site.' });
   }
 
+  /* A wipe since the last ask (#7498, site\lib\wipes.js): the two doors and
+     the launcher's menu are what read a server's list of characters, so a
+     wipe's request is taken before any of them is answered, and holds from
+     the first thing either asks after the wipe. Here, as the ask comes in and
+     below the question above, so each of those routes reads linked.json
+     after it and a page on another site starts nothing. */
+  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters') takeWipeRequests();
+
   // A page load (GET, HEAD was made GET above) waits SUBMIT_WAIT_MS (#1096).
   // A Submit waits that same short time (#467). Every other signed-in request,
   // including a staff
@@ -433,11 +442,15 @@ async function handle(req, res) {
     // knows the ticket it just caught belongs to the button its owner pressed
     // and not to a web page that guessed the port.
     const nonce = String(url.searchParams.get('nonce') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
+    // hand=code: the launcher wants a one-time code on the loopback, not its
+    // ticket (#7023). Signed in with the rest, so nobody on the way through
+    // Discord can turn it back into the ticket in the address.
+    const hand = url.searchParams.get('hand') === 'code' ? 'code' : '';
     // This attempt's own value and the time it began, after the three above,
     // and the same value in a cookie for this browser. See ATTEMPT.
     const attempt = crypto.randomBytes(16).toString('hex');
     const raw = Buffer.from(back + '\u0000' + askedPort + '\u0000' + nonce + '\u0000' +
-                            attempt + '\u0000' + Date.now()).toString('base64url');
+                            attempt + '\u0000' + Date.now() + '\u0000' + hand).toString('base64url');
     const state = raw + '.' + sign(raw);
     const go = 'https://discord.com/api/oauth2/authorize' +
       '?client_id=' + encodeURIComponent(cfg.discord.clientId) +
@@ -451,7 +464,7 @@ async function handle(req, res) {
   if (p === '/auth/discord/callback' && req.method === 'GET') {
     const code = url.searchParams.get('code') || '';
     const state = (url.searchParams.get('state') || '').split('.');
-    let back = '/', port = '', nonce = '', attempt = '', began = 0;
+    let back = '/', port = '', nonce = '', attempt = '', began = 0, hand = '';
     // No try (#2736): Buffer.from skips what is not base64url rather than
     // throwing, and the state is ours, checked against its signature first.
     if (state.length === 2 && sameSecret(state[1], sign(state[0]))) {
@@ -461,6 +474,7 @@ async function handle(req, res) {
       nonce = (bits[2] || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 64);
       attempt = (bits[3] || '').replace(/[^0-9a-f]/g, '').slice(0, 32);
       began = Number(bits[4]) || 0;
+      hand = bits[5] === 'code' ? 'code' : '';
     }
     // Two slashes is another host to a browser (//2130706433), so back has to
     // start with exactly one.
@@ -566,8 +580,20 @@ async function handle(req, res) {
     const cookies2 = [setCookie(req, ADMIN, value, ADMIN_DAYS),
                       COOKIE + '=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax', spent];
 
-    // The launcher asked, so hand the ticket back to it on the loopback
-    // address rather than leaving it in the browser.
+    /* The launcher asked with hand=code (#7023): it gets a one-time code on
+       the loopback and nothing else, no ticket, name or avatar, because this
+       address stays in the browser's history. It trades the code and its
+       nonce for those at /api/launcher/exchange. */
+    if (port && hand === 'code') {
+      const code = handCode(makeTicket(me.id, name), name, me.avatar ? String(me.avatar) : '', nonce);
+      return send(res, 302, '', 'text/plain', {
+        Location: 'http://127.0.0.1:' + port + '/thornswood?code=' + encodeURIComponent(code) +
+                  '&nonce=' + encodeURIComponent(nonce),
+        'Set-Cookie': cookies2
+      });
+    }
+    // A launcher from before hand=code still gets its ticket on the loopback
+    // address, until every launcher on Main asks for a code; then this goes.
     if (port) {
       return send(res, 302, '', 'text/plain', {
         Location: 'http://127.0.0.1:' + port + '/thornswood?ticket=' +
@@ -1117,6 +1143,21 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true });
   }
 
+  /*
+    The launcher trades the one-time code its loopback caught for its ticket
+    (#7023). The code is spent on this first ask whatever the answer, and an
+    unknown, spent, expired or wrong-nonce pair is one answer, 400 why
+    'code', so the answer says nothing about which. Nothing logs the code or
+    the ticket.
+  */
+  if (route === '/api/launcher/exchange' && req.method === 'POST') {
+    let o = {};
+    try { o = await bodyObject(req, 8192, PLAY_BODY_MS); } catch (e) { passBodyFailure(e); }
+    const got = takeHandCode(o && o.code, o && o.nonce);
+    if (!got) return sendJson(res, 400, { why: 'code' });
+    return sendJson(res, 200, got);
+  }
+
   if (route === '/api/ticket' && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     // The key is in the header and checked before the body is read, as the
@@ -1568,10 +1609,10 @@ async function handle(req, res) {
       // Nobody who has offered neither a staff cookie nor a ticket is told
       // anything new: they get the 'sign in first' every other name gets,
       // whether that name is in the queue or not.
-      const staffAsking = w.dev || url.searchParams.get('ticket');
+      const staffAsking = w.dev || ticketOffered(req, url);
       const waiting = staffAsking &&
         jsonFile(GPENDING, []).some((x) => String(x.name) === up[1]);
-      const gs = waiting ? await galleryStaff(url, w) : null;
+      const gs = waiting ? await galleryStaff(req, url, w) : null;
       if (!gs) return errorAnswer(req, res, 401, 'sign in first');
       if (!gs.ok) {
         return errorAnswer(req, res, gs.code, String((gs.body && gs.body.error) || 'staff only'));
@@ -1697,7 +1738,7 @@ async function handle(req, res) {
     // door verifies it: read it, ask Discord for the standing, and hold it to
     // the same answers /api/play/join gives, so a banned or departed account
     // cannot put a picture in the queue.
-    const who = await gallerySender(url, w, 'Sign in to the hub, or send a valid launcher ticket.');
+    const who = await gallerySender(req, url, w, 'Sign in to the hub, or send a valid launcher ticket.');
     if (!who.ok) return sendJson(res, who.code, who.body);
     const from = who.from, discordId = who.discordId;
 
@@ -1779,7 +1820,7 @@ async function handle(req, res) {
     copy waits for an Accept that showed it.
   */
   if (p === '/api/gallery/copy' && req.method === 'POST') {
-    const who = await gallerySender(url, w, 'Sign in to the hub, or send a valid launcher ticket.');
+    const who = await gallerySender(req, url, w, 'Sign in to the hub, or send a valid launcher ticket.');
     if (!who.ok) return sendJson(res, who.code, who.body);
     const name = String(url.searchParams.get('name') || '');
     const width = Number(url.searchParams.get('w'));
@@ -1864,7 +1905,7 @@ async function handle(req, res) {
   // cookie or a launcher ticket for a staff account; everything below it does
   // the same, so the six staff doors have one gate between them.
   if (p === '/api/gallery/pending' && req.method === 'GET') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     // A submission past PENDING_DAYS is not offered while it waits for the
     // sweep to delete it (#2353).
@@ -1875,7 +1916,7 @@ async function handle(req, res) {
   // so approving the same name twice is a 200 that changed nothing the second
   // time, and a name already on the gallery is left where it is.
   if (p === '/api/gallery/approve' && req.method === 'POST') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     let o = {};
     try { o = await bodyObject(req, 8192); } catch (e) { passBodyFailure(e); }
@@ -1986,7 +2027,7 @@ async function handle(req, res) {
   // way; there is no separate Reject door. Whether the file goes now or is
   // held for a report is the site's to decide (#2352), not the caller's.
   if (p === '/api/gallery/approved' && req.method === 'DELETE') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     let o = {};
     try { o = await bodyObject(req, 8192); } catch (e) { passBodyFailure(e); }
@@ -2136,7 +2177,7 @@ async function handle(req, res) {
   // launcher with the same ticket /api/gallery/submit takes. The report sits
   // in gallery-reports.json for staff; it does not take the shot down.
   if (p === '/api/gallery/report' && req.method === 'POST') {
-    const who = await gallerySender(url, w, 'Sign in with Discord to report a picture, so staff know who sent it. ' +
+    const who = await gallerySender(req, url, w, 'Sign in with Discord to report a picture, so staff know who sent it. ' +
       'In the launcher, connect Discord again and report it once more.');
     if (!who.ok) return sendJson(res, who.code, who.body);
     const from = who.from, discordId = who.discordId;
@@ -2193,13 +2234,13 @@ async function handle(req, res) {
   }
 
   if (p === '/api/gallery/reports' && req.method === 'GET') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     return sendJson(res, 200, { reports: freshGalleryReports(jsonFile(GREPORTS, []), Date.now()) });
   }
 
   if (p === '/api/gallery/report/dismiss' && req.method === 'POST') {
-    const gs = await galleryStaff(url, w);
+    const gs = await galleryStaff(req, url, w);
     if (!gs.ok) return sendJson(res, gs.code, gs.body);
     let o = {};
     try { o = await bodyObject(req, 8192); } catch (e) { passBodyFailure(e); }
@@ -3031,9 +3072,11 @@ async function handle(req, res) {
       if (st.front) {
         for (const n of profiles) if (!seenFront.has(n)) { seenFront.add(n); out.frontProfiles.push(n); }
       }
-      // retired: the characters this server's list forgot, which the game
-      // reads for the starting purse paid once per account (#4670).
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv) });
+      // retired: the characters this server's list forgot, and slots: how
+      // many characters the account may have, which the game reads for the
+      // starting purse, paid to as many of the account's characters as it has
+      // slots, forgotten ones counted (#4670, #8982).
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv), slots: slotsFor(st) });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through

@@ -32,6 +32,8 @@ $ProgressPreference    = 'SilentlyContinue'
 
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 . (Join-Path $Here '..\vps\Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here '..\vps\Send-Script.ps1')
 $ErrorActionPreference = 'Continue'
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
@@ -121,8 +123,8 @@ try {
 }
 '@
 
-$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remote))
-$out = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1
+$farLine = Get-ThornswoodFarCommand -Script $remote
+$out = Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$User@$Vps" $farLine } 2>&1
 $out | ForEach-Object { Note $_ }
 
 Head 'From here'

@@ -82,7 +82,9 @@ WHAT HOLDS A SPOT CLEAR, the same measure as the woodworking benches:
   side sinks that far into a slope, never floats) and within 60 units of the
   anchor's height; on the shore, between the sea and 240 units above it. The
   station stands on the lowest sample. Out of doors every sample lies above
-  the water of its cell.
+  the water of its cell, and on no triangle the navmesh marks as a preferred
+  path, the roads and streets Bethesda sets so people walk them (#8980: a
+  kiln stood in Dawnstar's street).
 
   Nothing in the way. No furniture, container, door, activator, plant, item
   or small static overlaps it (each one's bounds, turned and scaled as it is
@@ -163,6 +165,11 @@ DELETED, DISABLED = 0x20, 0x800
 SAMPLE = 16.0
 STOREY = 60.0
 LAYER = 250.0
+# A navmesh triangle's flag for a preferred path (#8980): the Creation Kit's
+# "Preferred" (its P key), which Bethesda sets on the roads and streets so
+# that people walk them. A station out of doors never stands on one: a kiln
+# put on Dawnstar's street on 13 Dec 2026 stood in everybody's way.
+PREFERRED = 0x40
 MARGIN = 30.0
 TURN_COST = 60.0
 # The turns tried at each spot, from the anchor's own angle.
@@ -480,7 +487,10 @@ class Scan(object):
                             verts = struct.unpack_from('<%df' % (nv * 3), b, 20)
                             q = 20 + nv * 12
                             nt = struct.unpack_from('<I', b, q)[0]
-                            tris = [struct.unpack_from('<3H', b, q + 4 + i * 16) for i in range(nt)]
+                            # Each triangle: its three corners, its three
+                            # edges' links, then its flags (#8980 reads
+                            # PREFERRED there).
+                            tris = [struct.unpack_from('<3H6xH', b, q + 4 + i * 16) for i in range(nt)]
                             self.navms[k] = (space, verts, tris)
                     return
                 if tag != b'REFR':
@@ -544,19 +554,25 @@ class Ground(object):
                 continue
             _, vs, ts = v
             for t in ts:
-                P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t]
+                P = [(vs[i * 3], vs[i * 3 + 1], vs[i * 3 + 2]) for i in t[:3]]
+                path = bool(t[3] & PREFERRED)
                 x0, x1 = min(p[0] for p in P), max(p[0] for p in P)
                 y0, y1 = min(p[1] for p in P), max(p[1] for p in P)
                 if x1 < cx - radius or x0 > cx + radius or y1 < cy - radius or y0 > cy + radius:
                     continue
-                tri = (P, x0, x1, y0, y1)
+                tri = (P, x0, x1, y0, y1, path)
                 for bx in range(int(math.floor(x0 / self.CELL)), int(math.floor(x1 / self.CELL)) + 1):
                     for by in range(int(math.floor(y0 / self.CELL)), int(math.floor(y1 / self.CELL)) + 1):
                         self.buckets.setdefault((bx, by), []).append(tri)
 
     def at(self, x, y, zref):
-        best = None
-        for P, x0, x1, y0, y1 in self.buckets.get((int(math.floor(x / self.CELL)), int(math.floor(y / self.CELL))), ()):
+        return self.under(x, y, zref)[0]
+
+    def under(self, x, y, zref):
+        """The height of the navmesh at x, y nearest zref, and whether the
+        triangle there is a preferred path: (None, False) off the navmesh."""
+        best, path = None, False
+        for P, x0, x1, y0, y1, on in self.buckets.get((int(math.floor(x / self.CELL)), int(math.floor(y / self.CELL))), ()):
             if x < x0 or x > x1 or y < y0 or y > y1:
                 continue
             a, b, c = P
@@ -570,8 +586,8 @@ class Ground(object):
                 continue
             z = l1 * a[2] + l2 * b[2] + l3 * c[2]
             if abs(z - zref) < LAYER and (best is None or abs(z - zref) < abs(best - zref)):
-                best = z
-        return best
+                best, path = z, on
+        return best, path
 
 
 def box_of(outline):
@@ -644,9 +660,10 @@ def overlaps(a, b):
 class Spot(object):
     BUCKET = 256.0
 
-    def __init__(self, kind, ground, things, anchor_z, water):
+    def __init__(self, kind, ground, things, anchor_z, water, outdoors):
         self.k = kind
         self.ground = ground
+        self.outdoors = outdoors
         self.things = things
         self.zref = anchor_z
         self.water = water
@@ -726,9 +743,11 @@ class Spot(object):
         for x0, y0, x1, y1 in sampled:
             for lx, ly in grid(x0, y0, x1, y1, step):
                 dx, dy = wb.turn_xy(lx, ly, a)
-                z = self.ground.at(x + dx, y + dy, self.zref)
+                z, path = self.ground.under(x + dx, y + dy, self.zref)
                 if z is None:
                     return None, 'off the navmesh'
+                if path and self.outdoors:
+                    return None, 'on a road or street (a preferred path of the navmesh)'
                 if self.water is not None and z < self.water + DRY:
                     return None, 'in the water'
                 lo = z if lo is None else min(lo, z)
@@ -1154,7 +1173,8 @@ def main():
         'measure': ('Each station stands at the nearest clear spot to its anchor, tried every step units out to its '
                     'reach in eight turns of the anchor\'s angle, a turn costing %d units. Its outline and its '
                     'user\'s place lie on the navmesh, on ground flat to the kind\'s flat and within %d units of the '
-                    'anchor\'s height, out of doors above the water, and touch no furniture, container, door, item, '
+                    'anchor\'s height, out of doors above the water and off the navmesh\'s preferred paths (the '
+                    'roads and streets), and touch no furniture, container, door, item, '
                     'plant or static under %d by %d, nor where anybody stands at other furniture, the way through a '
                     'door, a woodworking bench, a notice board, or another station, from %g to %g units above the '
                     'floor, with %d units to the nearest solid thing. A kiln stands %d units or more from every '
@@ -1382,7 +1402,7 @@ def search(s, kind, r, world, scan, gate, benches, boards, taken, ob, skip):
     # On the shore the anchor is a boat on the water, so the ground is measured
     # from the sea: dry, and no higher above it than a storey and a half.
     zref = (water + kind['shore']) if kind.get('shore') and water is not None else az
-    spot = Spot(kind, ground, stuff, zref, water)
+    spot = Spot(kind, ground, stuff, zref, water, space[0] == 'world')
     fa = r['rot'][2]
     tries = []
     step = kind['step']
