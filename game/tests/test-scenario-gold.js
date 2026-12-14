@@ -43,7 +43,7 @@ const yes = t.yes;
 // account (#4670), and a profile on no account the list names is not paid.
 const w = standIn.world({ name: 'gold', files: {
   'private/allowed.json': { profiles: [1000, 1002], people: [
-    { id: 'acct-brenna', profiles: [1000], retired: [] }, { id: 'acct-corvin', profiles: [1002], retired: [] }] }
+    { id: 'acct-brenna', profiles: [1000], retired: [], slots: 2 }, { id: 'acct-corvin', profiles: [1002], retired: [], slots: 2 }] }
 } });
 const WINDHELM = '3c:Skyrim.esm';
 const FRONT = w.idOf('11aeda:WindhelmSSE.esp');   // the front door of Jorn's Home, a way in

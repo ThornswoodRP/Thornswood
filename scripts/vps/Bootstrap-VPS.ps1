@@ -12,33 +12,13 @@
     Git (optional) only if you want to pull updates here rather than copy them
     Build Tools (optional, -IncludeBuildTools) MSBuild and the .NET Framework
                    4.8.1 targeting pack, for the build runners (below)
-    Engine tools (optional, -IncludeEngineTools) the C++ compiler, CMake and
-                   yarn, for the engine build's fallback on the runners (below)
 
-  What it deliberately does NOT install, unless -IncludeEngineTools asks:
-    CMake, vcpkg, or the C++ half of Visual Studio Build Tools. The server
-    that runs here is not built here, it is copied here already built.
-
-  THE ENGINE TOOLS, FOR THE ENGINE BUILD'S FALLBACK (#459). Patrick decided on
-  15 Oct that the engine is built in CI on GitHub's runner first and on the
-  VPS runners when GitHub refuses it ("C, then B"), the way the build check
-  falls back (.github\workflows\engine.yml). Measured on the box on 16 Oct:
-  MSBuild from the Build Tools above, and no C++ compiler, no CMake and no
-  yarn, so the fallback stops at Build-Engine.ps1's tool check. So
-  -IncludeEngineTools (which takes -IncludeBuildTools with it) adds to that
-  same Build Tools install, through Microsoft's own installer already on the
-  box, held to its signature the same way: the "Desktop development with C++"
-  workload (Microsoft.VisualStudio.Workload.VCTools) with what it recommends,
-  the Windows SDK among them, and the CMake that comes in Visual Studio
-  (Microsoft.VisualStudio.Component.VC.CMake.Project), which is where
-  Build-Engine.ps1 and Build-Server.ps1 look for it: several GB, not yet
-  measured on the box. And yarn, which the fork builds its client and its
-  server's JavaScript half with: classic, which the fork's yarn.lock files
-  are written for ("yarn lockfile v1"), the release -YarnVersion names,
-  from npm, into Node's own folder, which is on every account's PATH (a
-  global install goes to the profile of whoever runs it, which no runner
-  account reads). Nothing is built here by it, and vcpkg is the fork's own,
-  fetched with the fork by each build.
+  What it deliberately does NOT install: CMake, vcpkg, yarn, or the C++ half
+    of Visual Studio Build Tools. The server that runs here is not built
+    here, it is copied here already built, and the engine is built only on
+    GitHub's own runner (.github\workflows\engine.yml, windows-2022), with no
+    fallback to the box (#4983). Until #8517 -IncludeEngineTools put the C++
+    workload, CMake and yarn here for that fallback, several GB nothing used.
 
   THE BUILD TOOLS, FOR THE RUNNERS (#498, Patrick, 12 Oct: "install the Build
   Tools on the VPS runners"). The launcher is built from launcher\app\
@@ -91,15 +71,8 @@ param(
     # MSBuild and the .NET Framework 4.8.1 reference assemblies, for the build
     # runners (#498). See the header.
     [switch]$IncludeBuildTools,
-    # The C++ compiler, CMake and yarn, for the engine build's fallback on the
-    # runners (#459). See the header. Takes -IncludeBuildTools with it.
-    [switch]$IncludeEngineTools,
-    # The yarn -IncludeEngineTools puts in Node's folder: classic, the release
-    # the fork's yarn.lock files are written for.
-    [string]$YarnVersion = '1.22.22',
     [switch]$SkipFirewall
 )
-if ($IncludeEngineTools) { $IncludeBuildTools = $true }
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -240,68 +213,6 @@ if ($IncludeBuildTools) {
     }
 }
 
-# --- Engine tools, only if asked (#459) --------------------------------------
-# The C++ workload and CMake into the Build Tools install above, and yarn into
-# Node's folder. Asked of vswhere and of Node's folder, the places
-# Build-Engine.ps1 and Build-Server.ps1 look.
-function Test-EngineTools {
-    $vs = $null
-    if (Test-Path -LiteralPath $vswhere) {
-        $vs = @(& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath 2>$null) | Select-Object -First 1
-    }
-    $cm = $null
-    if ($vs) {
-        $c = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe'
-        if (Test-Path -LiteralPath $c) { $cm = $c }
-    }
-    $nodeDir = $null
-    $nd = Get-Command node -ErrorAction SilentlyContinue
-    if ($nd) { $nodeDir = Split-Path -Parent $nd.Source }
-    $yarn = $null
-    if ($nodeDir -and (Test-Path -LiteralPath (Join-Path $nodeDir 'yarn.cmd'))) { $yarn = Join-Path $nodeDir 'yarn.cmd' }
-    @{ Cpp = $vs; CMake = $cm; Yarn = $yarn; NodeDir = $nodeDir }
-}
-if ($IncludeEngineTools) {
-    $et = Test-EngineTools
-    if ($et.Cpp -and $et.CMake) {
-        Write-Host "C++ workload and CMake already present: $($et.Cpp)" -ForegroundColor Green
-    } else {
-        Write-Host 'Engine tools: the C++ workload and CMake, into the Build Tools install' -ForegroundColor Cyan
-        $btPath = @(& $vswhere -latest -products '*' -requires Microsoft.Component.MSBuild -property installationPath 2>$null) | Select-Object -First 1
-        if (-not $btPath) { throw 'There is no Build Tools install to add the C++ workload to, and -IncludeBuildTools should have made one. Nothing more was installed.' }
-        $setup = Join-Path $pf86 'Microsoft Visual Studio\Installer\setup.exe'
-        if (-not (Test-Path -LiteralPath $setup)) { throw "Microsoft's installer is not at $setup, so the Build Tools install cannot be changed. Nothing more was installed." }
-        # The installer the Build Tools left, held to its signature like the bootstrapper.
-        $sig = Get-AuthenticodeSignature -LiteralPath $setup
-        $who = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '' }
-        if ("$($sig.Status)" -ne 'Valid' -or $who -notmatch '^CN=Microsoft Corporation,') {
-            throw "$setup is not a valid Microsoft-signed file (status $($sig.Status), signer '$who'), so it was not run. Nothing more was installed."
-        }
-        Write-Host '  adding to it, several GB; this takes a while' -ForegroundColor DarkGray
-        $etArgs = @('modify', '--installPath', "`"$btPath`"", '--quiet', '--norestart', '--nocache',
-                    '--add', 'Microsoft.VisualStudio.Workload.VCTools', '--includeRecommended',
-                    '--add', 'Microsoft.VisualStudio.Component.VC.CMake.Project')
-        $p = Start-Process -FilePath $setup -ArgumentList $etArgs -Wait -PassThru
-        if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "The installer exited with $($p.ExitCode) adding the C++ workload. Its log is under $env:TEMP\dd_*.log." }
-        $et = Test-EngineTools
-        if (-not $et.Cpp -or -not $et.CMake) {
-            throw ("The installer finished (exit $($p.ExitCode)) but " + $(if (-not $et.Cpp) { 'vswhere finds no C++ compiler' } else { "there is no cmake.exe in $($et.Cpp)" }) + '.')
-        }
-        Write-Host "  C++ workload and CMake in $($et.Cpp)" -ForegroundColor Green
-    }
-    if ($et.Yarn) {
-        Write-Host "yarn already in Node's folder: $($et.Yarn)" -ForegroundColor Green
-    } else {
-        if (-not $et.NodeDir) { throw 'There is no node on this machine to put yarn beside. Nothing more was installed.' }
-        Write-Host "yarn $YarnVersion, into Node's folder $($et.NodeDir)" -ForegroundColor Cyan
-        & (Join-Path $et.NodeDir 'npm.cmd') install --global --prefix $et.NodeDir ('yarn@' + $YarnVersion)
-        if ($LASTEXITCODE -ne 0) { throw "npm exited with $LASTEXITCODE installing yarn $YarnVersion." }
-        $et = Test-EngineTools
-        if (-not $et.Yarn) { throw "npm finished but there is no yarn.cmd in $($et.NodeDir)." }
-        Write-Host "  yarn $(& $et.Yarn --version) at $($et.Yarn)" -ForegroundColor Green
-    }
-}
-
 # --- firewall ---------------------------------------------------------------
 # SLikeNet is UDP. A TCP-only rule looks exactly like a dead server: the client
 # sits there and times out with nothing in the log to explain it. The rules go
@@ -363,9 +274,6 @@ foreach ($c in 'pwsh','node','git') {
 }
 $bt = Test-BuildTools
 Write-Host ("  {0,-6} {1}" -f 'msbuild', $(if ($bt.MSBuild -and $bt.Refs) { $bt.MSBuild } elseif ($bt.MSBuild) { 'present, but no .NET Framework 4.8.1 reference assemblies' } else { 'not installed (-IncludeBuildTools for the runners)' })) -ForegroundColor DarkGray
-$et = Test-EngineTools
-Write-Host ("  {0,-6} {1}" -f 'c++', $(if ($et.Cpp -and $et.CMake) { "$($et.Cpp), with CMake" } elseif ($et.Cpp) { 'present, but no CMake' } else { 'not installed (-IncludeEngineTools for the engine build)' })) -ForegroundColor DarkGray
-Write-Host ("  {0,-6} {1}" -f 'yarn', $(if ($et.Yarn) { $et.Yarn } else { 'not installed (-IncludeEngineTools for the engine build)' })) -ForegroundColor DarkGray
 $free = [math]::Round((Get-PSDrive C).Free / 1GB, 1)
 Write-Host ("  disk   {0} GB free on C:" -f $free) -ForegroundColor DarkGray
 

@@ -81,7 +81,8 @@ const BENCH_WORDS = {
   CraftingSmithingForge: 'Forge',
   CraftingTanningRack: 'Tanning rack',
   MCE_CraftingLoom: 'Loom',
-  CraftingSmelter: 'Smelter'
+  CraftingSmelter: 'Smelter',
+  ThornswoodCraftingWritingDesk: 'Writing desk'
 };
 
 // How many materials a page lists, how many places beside each, and how many

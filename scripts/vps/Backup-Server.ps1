@@ -122,7 +122,7 @@ function Remote($script) {
 
 # The repository's local\backups since 5 October, asked of Where.ps1, not
 # Downloads\Thornswood-Backups: Patrick's rule that Thornswood work on One
-# lives only in the repository and the vault.
+# lives only in the repository.
 # A worktree's local folder goes when the worktree is removed, and this zip is
 # the only copy (the one on the VPS goes with its run's folder), so a
 # worktree is refused rather than written into.

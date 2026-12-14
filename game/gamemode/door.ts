@@ -228,14 +228,19 @@
       }
       var accounts = {};
       // Account -> every character it has on this server, the forgotten ones
-      // (retired) too, for the starting purse paid once per account (#4670).
+      // (retired) too, and account -> its character slots, for the starting
+      // purse, paid to as many of the account's characters as it has slots
+      // (#4670, #8982).
       var kin = {};
+      var slots = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
           var whose = String(person.id);
           var all = kin[whose] || (kin[whose] = []);
+          var many = Number(person.slots);
+          if (many > 0 && Math.floor(many) === many) { slots[whose] = many; }
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
             if (pp) { accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp); }
@@ -265,7 +270,7 @@
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -428,6 +433,18 @@
     if (!l || !l.accounts || !l.accounts[n] || !l.kin) return null;
     var all = l.kin[l.accounts[n]];
     return Array.isArray(all) ? all.slice() : null;
+  };
+  /*
+    How many character slots the account a profile is on has (#8982), as the
+    site counts them from its roles, or null when the list names no account
+    or no count for it.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountSlots = function (profileId) {
+    var l = load();
+    var n = Number(profileId) || 0;
+    if (!l || !l.accounts || !l.accounts[n] || !l.slots) return null;
+    var many = l.slots[l.accounts[n]];
+    return many > 0 ? many : null;
   };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();

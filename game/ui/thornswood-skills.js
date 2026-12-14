@@ -3878,21 +3878,29 @@
     elBody.appendChild(wrap);
   }
 
+  /*
+    A hold door pressed on the walk sends you there (#8978, #8979): the
+    server hands the door's hold with a new choice number and keeps the
+    walk, and this sends what Review's Confirm would, the marked picks and
+    then that hold (begin), with the panel left down. Review is where it
+    stands if the server says no and K or Escape brings the panel back.
+  */
   function applyHallDoorView(before) {
     var doors = creating() && mine.hallDoors;
     if (!doors) return;
+    var previous = before && before.hallDoors;
+    var chosen = doors.choice && (!previous || previous.choice !== doors.choice) &&
+        mine.towns.some(function (town) { return town.key === doors.town; });
+    if (chosen) {
+      choose('home', doors.town, []);
+      goTo('review');
+    }
     if (doors.walking) {
       if (root.className !== 'gone') {
         root.className = 'gone';
         tell('closed');
       }
-      return;
-    }
-    var previous = before && before.hallDoors;
-    if (doors.choice && (!previous || previous.choice !== doors.choice) &&
-        mine.towns.some(function (town) { return town.key === doors.town; })) {
-      choose('home', doors.town, []);
-      goTo('review');
+      if (chosen && !haveHome()) begin();
     }
   }
 
