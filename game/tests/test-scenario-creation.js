@@ -47,13 +47,14 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-// The door list names each profile's account, as the live site sends it: the
-// starting purse is paid once per account on a server (#4670), and a profile
-// on no account the list names is not paid.
+// The door list names each profile's account and its slots, as the live site
+// sends it: the starting purse is paid to as many of an account's characters
+// on a server as it has slots (#4670, #8982), and a profile on no account the
+// list names is not paid.
 const w = standIn.world({ name: 'creation', files: {
   'private/allowed.json': { profiles: [1000, 1001, 1003], people: [
-    { id: 'acct-nell', profiles: [1000], retired: [] }, { id: 'acct-rikk', profiles: [1001], retired: [] },
-    { id: 'acct-mage', profiles: [1003], retired: [] }] }
+    { id: 'acct-nell', profiles: [1000], retired: [], slots: 2 }, { id: 'acct-rikk', profiles: [1001], retired: [], slots: 2 },
+    { id: 'acct-mage', profiles: [1003], retired: [], slots: 2 }] }
 } });
 const id = w.idOf;
 const HALL = '19bad4:Skyrim Unbound.esp', HALL_POS = [3755.7, -495.7, -207.7];
