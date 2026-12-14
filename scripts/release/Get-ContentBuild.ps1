@@ -98,9 +98,9 @@
   compare the two commits. With none, it stops and says to merge main in.
 
   A test hands -ArtifactsFile (the list of artifacts) and -RunsFile (the
-  runs GitHub would answer for them, each with its head_sha) and
-  -CompareFile (what GitHub would answer comparing a run's commit with
-  -Commit, by the run's commit) or -ArtifactDir (the two files) for
+  runs GitHub would answer for them, each with its head_sha; a shallow
+  checkout's comparison asks gh, which a test stands in for) or
+  -ArtifactDir (the two files) for
   -Newest, -ReleasesFile (the list of Releases) and -AssetDir (the two
   files) for GitHub, and -DeploymentFile, where -Ask writes what it would
   send.
@@ -123,7 +123,6 @@ param(
     [string]$DeploymentFile = '',
     [string]$ArtifactsFile = '',
     [string]$RunsFile = '',
-    [string]$CompareFile = '',
     [string]$ArtifactDir = '',
     [string]$BuildKey = '',
     [string]$Kept = ''
@@ -255,12 +254,9 @@ function Get-HistoryRefusal([string]$Sha, [string]$Head) {
     if ($code -eq 0) { return $null }
     $shallow = ((& git -C $Repo rev-parse --is-shallow-repository 2>$null) -join '') -ceq 'true'
     if ($code -eq 1 -and -not $shallow) { return "its commit $short" }
-    $status = if ($CompareFile) { [string](([IO.File]::ReadAllText($CompareFile) | ConvertFrom-Json -AsHashtable)[$Sha]) }
-    else {
-        $said = (gh api "repos/$GitHubRepo/compare/$Sha...$Head?per_page=1" --jq '.status' 2>$null) -join ''
-        if ($LASTEXITCODE -ne 0) { Stop-Take "GitHub did not compare commit $Sha with this checkout's $Head" }
-        $said
-    }
+    # ${Head} in braces: PowerShell reads $Head? as a variable named Head?.
+    $status = (gh api "repos/$GitHubRepo/compare/$Sha...${Head}?per_page=1" --jq '.status' 2>$null) -join ''
+    if ($LASTEXITCODE -ne 0) { Stop-Take "GitHub did not compare commit $Sha with this checkout's $Head" }
     if (@('ahead', 'identical') -ccontains $status) { return $null }
     return "its commit $short (GitHub compares them: $status)"
 }

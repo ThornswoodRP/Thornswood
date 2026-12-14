@@ -323,21 +323,46 @@ try {
         $r.Code -eq 1 -and $r.Text -match 'every content-dev build a merge release kept is of a commit this checkout''s \w{10} does not hold \(2 passed over for that\).*merge main into the branch' -and
         $r.Text -match 'run 190: GitHub names no commit for its run' -and -not (Test-Path -LiteralPath $out))
     # A shallow checkout (the gate's pick) holds neither commit, so GitHub
-    # compares them; a test hands its answers by commit.
+    # compares them: a stand-in gh, first on the path, answers by commit and
+    # writes down what it was asked.
+    $ghDir = Join-Path $tmp 'gh-stand-in'
+    New-Item -ItemType Directory -Path $ghDir | Out-Null
+    [IO.File]::WriteAllText((Join-Path $ghDir 'gh.ps1'), @'
+Add-Content -LiteralPath $env:TS_5191_GH_SAID -Value ($args -join ' ')
+if ([string]$args[1] -cmatch '^repos/ThornswoodRP/Thornswood/compare/([0-9a-f]{40})\.\.\.([0-9a-f]{40})\?per_page=1$') {
+    $answers = [IO.File]::ReadAllText($env:TS_5191_GH_COMPARE) | ConvertFrom-Json -AsHashtable
+    if ($answers.ContainsKey($Matches[1])) { $answers[$Matches[1]]; exit 0 }
+}
+exit 1
+'@)
+    $ghSaid = Join-Path $tmp 'gh-said.txt'
+    $wasPath = $env:PATH
+    $env:PATH = $ghDir + [IO.Path]::PathSeparator + $env:PATH
+    $env:TS_5191_GH_SAID = $ghSaid
     $shallow = Join-Path $tmp 'shallow'
     TGit $tmp @('clone', '--quiet', '--depth', '1', '--no-checkout', ('file://' + $repo.Replace('\', '/')), $shallow) | Out-Null
     TGit $shallow @('fetch', '--quiet', '--depth', '1', 'origin', $head) | Out-Null
     TGit $shallow @('checkout', '--quiet', '--detach', $head) | Out-Null
     $cmp = Join-Path $tmp 'compare.json'
+    $env:TS_5191_GH_COMPARE = $cmp
     @{ $later = 'behind'; $parent = 'ahead' } | ConvertTo-Json | Set-Content -LiteralPath $cmp
     ConvertTo-Json -Depth 5 -InputObject @((MergeRun 210 -Sha $later), (MergeRun 200 -Sha $parent), (MergeRun 190 -Sha $parent)) | Set-Content -LiteralPath $runs
-    $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-CompareFile', $cmp, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
+    $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
     Check '3f in a shallow checkout GitHub''s comparison decides: behind is passed over, ahead is taken' (
         (TGit $shallow @('rev-parse', '--is-shallow-repository'))[0] -ceq 'true' -and
         $r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 20 of run 200' -and $r.Text -match 'Passed over artifact 21 of run 210: .*\(GitHub compares them: behind\)')
+    $asked = if (Test-Path -LiteralPath $ghSaid) { @(Get-Content -LiteralPath $ghSaid) } else { @() }
+    Check '3f it asks GitHub to compare each run''s whole commit with the checkout''s, for the status alone' (
+        $asked.Count -eq 2 -and $asked[0] -ceq "api repos/ThornswoodRP/Thornswood/compare/$later...$($head)?per_page=1 --jq .status" -and
+        $asked[1] -ceq "api repos/ThornswoodRP/Thornswood/compare/$parent...$($head)?per_page=1 --jq .status")
     @{ $later = 'diverged'; $parent = 'identical' } | ConvertTo-Json | Set-Content -LiteralPath $cmp
-    $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-CompareFile', $cmp, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
+    $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
     Check '3f and so are diverged and identical' ($r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 20 of run 200' -and $r.Text -match 'run 210: .*\(GitHub compares them: diverged\)')
+    '{}' | Set-Content -LiteralPath $cmp
+    $r = Run @('-Repo', $shallow, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
+    Check '3f a comparison GitHub does not answer stops, naming both commits' ($r.Code -eq 1 -and $r.Text -match "GitHub did not compare commit $later with this checkout's $head")
+    $env:PATH = $wasPath
+    Remove-Item Env:TS_5191_GH_SAID, Env:TS_5191_GH_COMPARE -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $shallow -Recurse -Force -ErrorAction SilentlyContinue
     $role = [IO.File]::ReadAllText((Join-Path $root 'scripts\dev\Check-MerchantRoleCandidate.py'))
     Check '3f the role check that reads the build''s commit against the checkout still asks git that it holds it' ($role -match "git\('merge-base', '--is-ancestor', commit, 'HEAD'\)")
