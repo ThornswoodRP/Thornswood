@@ -67,20 +67,23 @@ function serverLogTail(channel, from) {
   const file = SERVER_LOGS[channel === 'dev' ? 'dev' : 'main'];
   let fd = null;
   try {
-    const size = fs.statSync(file).size;
+    // The size comes from the open file itself, so a roll between asking
+    // and opening cannot pair one file's size with another's bytes.
+    fd = fs.openSync(file, 'r');
+    const size = fs.fstatSync(fd).size;
     const asked = Number.isSafeInteger(from) && from >= 0 && from <= size;
     const start = asked ? from : Math.max(0, size - TAIL_FIRST);
-    const len = Math.min(size - start, TAIL_MOST);
-    if (len <= 0) return { ok: true, lines: [], next: start, why: '' };
-    const buf = Buffer.alloc(len);
-    fd = fs.openSync(file, 'r');
-    fs.readSync(fd, buf, 0, len, start);
+    const want = Math.min(size - start, TAIL_MOST);
+    if (want <= 0) return { ok: true, lines: [], next: start, why: '' };
+    const buf = Buffer.alloc(want);
+    const data = buf.subarray(0, fs.readSync(fd, buf, 0, want, start));
+    const len = data.length;
     // A tail that starts in the middle of a line starts at the next one.
     let skip = 0;
-    if (!asked && start > 0) { const nl = buf.indexOf(10); skip = nl < 0 ? len : nl + 1; }
-    const end = buf.lastIndexOf(10);
+    if (!asked && start > 0) { const nl = data.indexOf(10); skip = nl < 0 ? len : nl + 1; }
+    const end = data.lastIndexOf(10);
     if (end < skip) return { ok: true, lines: [], next: start + skip, why: '' };
-    const lines = buf.slice(skip, end + 1).toString('utf8').split(/\r?\n/)
+    const lines = data.subarray(skip, end + 1).toString('utf8').split(/\r?\n/)
       .filter((l) => l.length).slice(-TAIL_LINES).map((l) => l.length > LINE_MOST ? l.slice(0, LINE_MOST) + '...' : l);
     return { ok: true, lines, next: start + end + 1, why: '' };
   } catch (e) {
