@@ -17,11 +17,21 @@ was traced on, so with only the nightly map every pull request counted hours
 of other people's merges as its own change (PR 8292 changed two site files
 and ran 1,533 of 1,785 harnesses). The queue's pick measures the group's
 change from the newest map, and the harnesses that change reaches, and those
-that always run, run on its Windows shares under the trace; every other
+that always run, run on its shares under the trace; every other
 harness read nothing that changed, so it keeps its entry from that map
 (`Affected-Harnesses.js compose`). A change that reaches the whole gate
 keeps no map in the queue: gate-map.yml traces again after it.
 `Gate-Map.ps1 -Fetch` reads the newer of the two.
+Since #8975 the queue's Linux shares are traced too, with eBPF
+(`scripts/dev/Trace-Gate-Linux.ps1`, `Trace-GateLinux.bt` and the reader
+`Trace-GateLinux.js`), so a harness Linux runs as fully as Windows keeps its
+Linux share in the queue. On 200 Linux gate harnesses the trace took 278 s
+against 289 s and 260 s untraced, lost no line, and strace saw no path it
+missed (run 49210816225). Its entries in the map are marked Linux and read
+by a Linux map's rules. On the runners' kernel a probe on a
+`syscalls:sys_enter_*` tracepoint ran on processor 0 only, so every call's
+entry is read from `raw_syscalls:sys_enter` by its number, and each share's
+trace starts with a probe on every processor that must come back whole.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs
@@ -262,7 +272,7 @@ in `scripts/dev/Affected-Harnesses.js`, send it to the whole gate.
 | Path | Why |
 |---|---|
 | The gate's part of `.github/workflows/build.yml` and `build-pr.yml` | Their top-level permissions, env and defaults, and the job "gate" (the Windows shares, less its name, needs and if) through its step `id: gate`. Since #3874 the traced tree carries a hash of that part (`#gate-shape`, written by `Affected-Harnesses.js tree`), and only a change to it, or a tree with no hash to compare, forces the whole gate. Any other change in those two files (the triggers, the concurrency, the pick, "Tree checks", "Launcher builds", the Linux shares' job "gate-linux", "Build check result") makes them ordinary files, as is every other workflow: a harness that reads one has it in its map, as test-1306-pr-workflow.js does with build.yml. Adding or removing either file still forces it. |
-| `scripts/dev/Run-Gate.ps1`, `Gate-Map.ps1`, `Nightly-Harnesses.ps1`, `Gate-Harnesses.ps1`, `Harness-Files.ps1`, `Affected-Harnesses.js`, `Trace-HarnessReads.js` | They list, choose, run and trace the harnesses. |
+| `scripts/dev/Run-Gate.ps1`, `Gate-Map.ps1`, `Nightly-Harnesses.ps1`, `Gate-Harnesses.ps1`, `Harness-Files.ps1`, `Affected-Harnesses.js`, `Trace-HarnessReads.js`, `Trace-GateLinux.js` | They list, choose, run and trace the harnesses. |
 | `tests/gate-excluded.txt` | It is the gate list. |
 | A code helper in `tests/` or in a product's own `tests/` folder (`*.ps1`, `*.psm1`, `*.js`, `*.cjs`, `*.mjs`, `*.py`, `*.c` not named `test-*`) | Belt and braces: a helper is already in the map of every harness that reads it. The rule catches a helper that only Windows loads. Over the 40 merges it cost 1.2 points of time share and two whole gates (#3061 `fork-git.js`, #3053 `bot-python.js`). `tests/README.md` is not code. |
 | `.gitattributes` | It changes the bytes of every file a Windows checkout writes, without any blob changing. |
