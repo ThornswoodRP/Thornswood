@@ -130,14 +130,19 @@ Set-Content -LiteralPath (Join-Path $devDir 'data\online.json') -Value '{"now":1
 $held = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
 $held.Start()
 $gamePort = $held.LocalEndpoint.Port
-$gone = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, 0)
-$gone.Start()
-$devPort = $gone.LocalEndpoint.Port
-$gone.Stop()
+# The one nobody holds is bound and never listening, so nothing answers on
+# it, and kept to the end, so the system hands it to nothing else (#9106).
+$gone = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
+$gone.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+$devPort = ([Net.IPEndPoint]$gone.LocalEndPoint).Port
+# Where the collector looks for the game server: the held port, or, once the
+# game server goes away, the one nothing answers on. The held port is never
+# let go and taken again, which something else could take in between.
+$script:gameAt = $gamePort
 
 function Collect([string[]]$more) {
     $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $collector, '-Root', $watch,
-           '-Ports', ('game=' + $gamePort + ',devgame=' + $devPort),
+           '-Ports', ('game=' + $script:gameAt + ',devgame=' + $devPort),
            '-GameRoot', $liveDir, '-DevGameRoot', $devDir) + $more
     $null = & $ps @a 2>&1
     return $LASTEXITCODE
@@ -240,15 +245,14 @@ Yes 'a down dev server is empty, and so is its people count though its file says
     "$($r[1].devgame_pid)" -eq '' -and "$($r[1].devonline)" -eq '')
 
 # The game server goes away.
-$held.Stop()
+$script:gameAt = $devPort
 $rc3 = Collect @()
+$script:gameAt = $gamePort
 $r = @(Import-Csv -LiteralPath $csv)
 Yes 'with the game server gone its columns are empty and so is its people count' (
     $rc3 -eq 0 -and $r.Count -eq 3 -and "$($r[2].game_pid)" -eq '' -and "$($r[2].online)" -eq '')
 
 # A broken online.json costs its own column and nothing else.
-$held = New-Object Net.Sockets.TcpListener([Net.IPAddress]::Loopback, $gamePort)
-$held.Start()
 Set-Content -LiteralPath (Join-Path $liveDir 'data\online.json') -Value 'this is not json' -Encoding ASCII
 $rc4 = Collect @()
 $r = @(Import-Csv -LiteralPath $csv)
@@ -486,6 +490,7 @@ Yes 'Check-Load reads now' ($cl.Count -eq 1 -and $cl[0] -match '\.now' -and $cl[
 }
 finally {
     try { if ($held) { $held.Stop() } } catch { }
+    if ($gone) { $gone.Dispose() }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
 

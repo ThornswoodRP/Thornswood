@@ -260,12 +260,17 @@ $Listener = {
     finally { $l.Stop() }
 }
 
-function Get-FreePort {
-    $t = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 0
-    $t.Start()
-    $p = $t.LocalEndpoint.Port
-    $t.Stop()
-    return $p
+# A port nothing answers on: bound and never listening, so a connection to it
+# is refused, and held to the end, so the system hands it to nothing else.
+# One taken and let go could be listening again by the time the script asks
+# (#9106).
+$script:deadHold = $null
+function Get-DeadPort {
+    if (-not $script:deadHold) {
+        $script:deadHold = [Net.Sockets.Socket]::new([Net.Sockets.AddressFamily]::InterNetwork, [Net.Sockets.SocketType]::Stream, [Net.Sockets.ProtocolType]::Tcp)
+        $script:deadHold.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+    }
+    return ([Net.IPEndPoint]$script:deadHold.LocalEndPoint).Port
 }
 
 # One small call to the stand-in, for /ping and /stop. Any answer at all, and
@@ -400,9 +405,9 @@ try {
     Yes '  and names the path it was given' ($r.Out -match 'not-here\.exe')
     NoKey '  ' $r
 
-    # Nothing listening. A port that was free a moment ago and has nothing on
-    # it, which is a dropped connection as far as the script is concerned.
-    $dead = 'http://127.0.0.1:' + (Get-FreePort) + '/api/v3'
+    # Nothing listening: a port held with nothing on it, which is a dropped
+    # connection as far as the script is concerned.
+    $dead = 'http://127.0.0.1:' + (Get-DeadPort) + '/api/v3'
     $r = Invoke-Vt $FakeKey @('-Path', $small, '-Api', $dead)
     Yes 'with a key and nothing answering it exits 0' ($r.Code -eq 0)
     Yes '  and says it was not sent' ($r.Out -match '(?m)VirusTotal: not sent \(')
@@ -568,6 +573,7 @@ catch {
 }
 finally {
     Get-Job -ErrorAction SilentlyContinue | Remove-Job -Force -ErrorAction SilentlyContinue
+    if ($script:deadHold) { $script:deadHold.Dispose() }
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 
