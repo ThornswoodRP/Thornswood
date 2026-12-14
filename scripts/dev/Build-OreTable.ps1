@@ -139,6 +139,7 @@ $RANK_BANDS = @(
 # mind is one line and its reason is printed with every build.
 $RANK_BY_ORE = [ordered]@{
     'DLC2HeartStone' = @{ Rank = 'master'; Why = 'the miner page ranks it master, by its price (issue #1380); it was advanced from 28 September (issue #398) while the Bladebinder book still needed a novice to pull it' }
+    'DwarvenPlateMetalLarge' = @{ Rank = 'expert'; Why = 'Patrick, 7 Dec 2026, A on #8415: a Miner breaks Dwemer scrap off the wreckage in the ruins at expert; by its price (15) it would be advanced' }
 }
 #
 # WHAT A VEIN GIVES. The miner page: one swing takes 1 ore, and a chance of

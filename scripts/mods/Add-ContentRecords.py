@@ -471,7 +471,9 @@ CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
     (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
     (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodworking benches'),
-    (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
+    # The salt quarry and the Dwemer wreckage (#8415) are both seams a Miner
+    # works, and one row, because the description has 512 bytes.
+    (r'FURN ThornswoodFurnitureSaltMine$|ACTI ThornswoodActivatorDwemerWreckage$', 'own', 'quarries and wreckage'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
     # The well bucket and the water bucket are both buckets: one short word,
     # because the description has 512 bytes and the desks and tomes (#4672)
@@ -1240,6 +1242,23 @@ RIVER_WATER_EFFECT_WORDS = ('Unboiled. It can foul you. A minute at a cook fire 
 # block of gamemode.js). Where each one stands is game\data\station-sites.json,
 # kind study, measured by scripts\dev\Build-StationSites.py.
 STUDY_DESK = 0x5018032
+# THE DWEMER WRECKAGE (#8415). Patrick, 7 December 2026, A on
+# q-8415-dwemer-scrap: a Miner breaks Dwemer scrap off wreckage in the Dwemer
+# ruins, as seams at expert. The wreckage is an ore vein like Skyrim's: an
+# activator carrying MineOreScript with its Ore property set, here Skyrim's
+# Large Dwemer Plate Metal (DWEMER_PLATE_LARGE), which is how
+# scripts/dev/Build-OreTable.ps1 finds every vein and what it gives, so the
+# gamemode mines it as it mines any seam (its rank: RANK_BY_ORE there). No
+# Papyrus runs on it: the server answers the swing. It wears Skyrim's
+# smallest Dwemer rubble pile (DweRubblePile07, STAT 0x36AC5, read on the box
+# 14 Dec 2026 with List-GameData -Lister Records), its mesh and bounds, and
+# says "Mine" on the crosshair as a vein does. Where each one stands is
+# game/data/dwemer-wreckage.json, measured by
+# scripts/dev/Measure-DwemerWreckage.js, placed by
+# scripts/mods/Build-LastPlugin.py (step 10d).
+DWEMER_WRECKAGE = 0x5018033
+DWEMER_WRECKAGE_MODEL = 'Dungeons\\Dwemer\\Rubble\\DweRubblePile07.nif'
+DWEMER_WRECKAGE_BOUNDS = (-141, -131, 0, 138, 139, 124)
 # THE INN'S COOKING POT (#6893): Skyrim's own CraftingCookingPotSm, the pot
 # every inn's cook already uses, placed in an inn that has no cooking station
 # where game\data\station-sites.json, kind cook, measures. It is a master's
@@ -1787,6 +1806,25 @@ def bench(fid, edid, box, name, model, kws, flags=0, skill=0xFF):
         (b'MODL', zstr(model))] + keywords(kws) + [
         (b'FNAM', struct.pack('<H', flags)), (b'KNAM', struct.pack('<I', ACTOR_TYPE_NPC)),
         (b'MNAM', BENCH_MARKERS), (b'WBDT', bytes([1, skill])), (b'FNPR', BENCH_ENTRY)])
+
+
+def vein_script(ore):
+    """A VMAD that attaches MineOreScript with one property, Ore, set to the
+    form ore: version 5, object format 2 (an object is a zero, an alias of -1
+    and the form id), the way Skyrim's own veins carry it."""
+    def wstr(text):
+        return struct.pack('<H', len(text)) + text.encode('ascii')
+    return (struct.pack('<hhH', 5, 2, 1) + wstr('MineOreScript') + bytes([0]) + struct.pack('<H', 1) +
+            wstr('Ore') + bytes([1, 1]) + struct.pack('<Hhi', 0, -1, ore))
+
+
+def dwemer_wreckage_record():
+    """The Dwemer wreckage a Miner breaks scrap off (#8415, THE DWEMER
+    WRECKAGE above)."""
+    return own_record(b'ACTI', DWEMER_WRECKAGE, [
+        (b'EDID', zstr('ThornswoodActivatorDwemerWreckage')), (b'VMAD', vein_script(DWEMER_PLATE_LARGE)),
+        (b'OBND', bounds(DWEMER_WRECKAGE_BOUNDS)), (b'FULL', zstr('Dwemer Wreckage')),
+        (b'MODL', zstr(DWEMER_WRECKAGE_MODEL)), (b'RNAM', zstr('Mine'))])
 
 
 def writing_desk_records():
@@ -2433,6 +2471,8 @@ def thornswood_records(clam, scrap):
     out += quest_records()
     # The writing desk and the spell tomes (#4672).
     out += writing_desk_records()
+    # The Dwemer wreckage a Miner breaks scrap off (#8415).
+    out.append(dwemer_wreckage_record())
     return out
 
 

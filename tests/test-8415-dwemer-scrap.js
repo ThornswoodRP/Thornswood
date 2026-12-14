@@ -23,10 +23,19 @@
 //      writes inputItems on every open row, Build-ItemSources.js asks for
 //      them, and Check-Makers.waiting.json no longer holds the plate.
 //   P  the warrior page says what a Dwemer machine leaves.
+//   A  the Miner's half: tests/dwemer-wreckage-cases.py (the content
+//      plugin's wreckage vein and Build-LastPlugin.py step 10d's hold on
+//      each row) passes; the wreckage's ore is ranked expert by RANK_BY_ORE;
+//      step 10d reads game/data/dwemer-wreckage.json, places each row as the
+//      plugin's own record and lists it in the manifest; the measure and the
+//      builder keep the same ids; the committed table keeps to them and to
+//      the ruins (none of Markarth's halls); the content plugin's description
+//      names the wreckage; and the miner page says who breaks it and where.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
+const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 
@@ -159,6 +168,66 @@ function hand(race, gives) {
   yes('P1 the warrior page says what a Dwemer machine leaves, plate counts and all',
     !!part && /A dwarven spider: 1 plate/.test(part) && /dwarven ballista: 2 plates/.test(part) &&
     /A dwarven centurion: 4 plates/.test(part));
+}
+
+// ------------------------------------------------------------------ A --
+{
+  let run = null;
+  for (const exe of ['python', 'py', 'python3']) {
+    const p = spawnSync(exe, [path.join(ROOT, 'tests', 'dwemer-wreckage-cases.py')], { encoding: 'utf8', maxBuffer: 1 << 24 });
+    if (!p.error) { run = p; break; }
+  }
+  yes('A1 the wreckage vein and step 10d\'s cases pass (python tests/dwemer-wreckage-cases.py)', !!run && run.status === 0);
+  if (!run || run.status !== 0) { console.log(run ? run.stdout + run.stderr : 'no python here'); }
+
+  const ore = read('scripts/dev/Build-OreTable.ps1');
+  const ranks = slice(ore, '$RANK_BY_ORE = [ordered]@{', '\n}');
+  yes('A2 RANK_BY_ORE ranks Large Dwemer Plate Metal expert, with Patrick\'s answer as its reason',
+    !!ranks && /'DwarvenPlateMetalLarge' = @\{ Rank = 'expert'; Why = 'Patrick, 7 Dec 2026, A on #8415/.test(ranks));
+
+  const last = read('scripts/mods/Build-LastPlugin.py');
+  const build = slice(last, 'def build(data_dir, tables_dir=None):', '\ndef ');
+  yes('A3 step 10d reads the table, holds each row to its scrap, places it as the plugin\'s own record and lists it',
+    !!build && /wreckage = wreckage_places\(wreck_table, plugins, win, blocked\)/.test(build) &&
+    /for row, cg, scrap in wreckage:\n\s+pairs = \[\(b'NAME', struct\.pack\('<I', rn\.gid\(DWEMER_WRECKAGE_BASE\)\)\)/.test(build) &&
+    /out\['new'\]\.append\(\(rn\.own\(row\['id'\]\), 0, pack_subrecords\(pairs\), scrap, cg\)\)/.test(build) &&
+    /manifest\['dwemerWreckage'\] = \{/.test(build) && /manifest\['counts'\]\['dwemerWreckage'\] = len\(wreckage\)/.test(build));
+  yes('A4 the wreckage\'s cells are copied, and a hold\'s cell is not counted twice',
+    !!build && /wreckage_cells = set\(cells\) - had/.test(build) && /wreckage_cells -= set\(hold_cells\)/.test(build));
+
+  const measure = read('scripts/dev/Measure-DwemerWreckage.js');
+  const first = /const FIRST_ID = (0x[0-9A-F]+);/i.exec(measure);
+  const lastId = /const LAST_ID = (0x[0-9A-F]+);/i.exec(measure);
+  const ids = /DWEMER_WRECKAGE_IDS = \((0x[0-9A-F]+), (0x[0-9A-F]+)\)/i.exec(last);
+  yes('A5 the measure and the builder give the wreckage the same ids, 0xE00 to 0xEFF',
+    !!first && !!lastId && !!ids && Number(first[1]) === 0xE00 && Number(lastId[1]) === 0xEFF &&
+    Number(ids[1]) === 0xE00 && Number(ids[2]) === 0xEFF);
+
+  const table = JSON.parse(read('game/data/dwemer-wreckage.json'));
+  const rows = table.wreckage || [];
+  const markarth = ['16df2:skyrim.esm', '30313:skyrim.esm', '36a72:skyrim.esm', '547f0:skyrim.esm'];
+  const seen = {};
+  yes('A6 the committed table keeps to those ids, each once, with every field the builder reads (' + rows.length + ' rows)',
+    rows.every(function (r) {
+      const ok = Number.isInteger(r.id) && r.id >= 0xE00 && r.id <= 0xEFF && !seen[r.id] &&
+        ['cell', 'from', 'fromBase'].every(function (k) { return typeof r[k] === 'string' && /^[0-9a-f]+:/i.test(r[k]); }) &&
+        ['fromAt', 'pos', 'rot'].every(function (k) { return Array.isArray(r[k]) && r[k].length === 3; });
+      seen[r.id] = true;
+      return ok;
+    }));
+  yes('A7 and none of it stands in Markarth\'s halls',
+    !rows.some(function (r) { return markarth.indexOf(r.cell.toLowerCase()) >= 0; }));
+
+  const content = read('scripts/mods/Add-ContentRecords.py');
+  yes('A8 the content plugin\'s description names the wreckage',
+    content.indexOf("ACTI ThornswoodActivatorDwemerWreckage$', 'own', 'quarries and wreckage')") >= 0 &&
+    content.indexOf('out.append(dwemer_wreckage_record())') >= 0);
+
+  const page = read('docs/systems/classes/miner.md');
+  const part = slice(page, '## Dwemer wreckage', '\n## ');
+  yes('A9 the miner page says an expert breaks the plate off the wreckage in the ruins, and none in Markarth',
+    !!part && /at expert or above/.test(part) && /Large Dwemer Plate Metal/.test(part) && /Markarth/.test(part) &&
+    /Below expert it gives nothing/.test(part));
 }
 
 console.log('');

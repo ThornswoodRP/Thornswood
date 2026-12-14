@@ -168,6 +168,20 @@ another cave, so it sits on a wall that is really there, and a person
 can stand at it. Its ore is an ordinary one, in the mix the hold's other
 seams have. A cave of any size has at least 3 where its rock has room for them.
 
+## Dwemer wreckage
+
+The Dwemer ruins have heaps of Dwemer wreckage where scrap once lay on
+the floor (Patrick, 7 Dec 2026). A miner at expert or above breaks
+Large Dwemer Plate Metal off it with a pickaxe, the way a seam gives
+its ore: the same deposit, the same chance of one more, the same
+clock. Below expert it gives nothing. A ruin room has at most 4 heaps,
+and none in Markarth's halls, which are built the Dwemer way but are
+not ruins.
+
+A smith smelts the plate into Dwarven metal ingots, and a smith draws
+dwarven oil from it. A warrior who destroys a Dwemer machine is handed
+some too: see [Warrior](../professions/warrior.md).
+
 ## Where this is
 
 The server has every vein on the list and a deposit of 20. A swing takes 1, and
@@ -182,7 +196,10 @@ vein of an ordinary ore in Thornswood-Last.esp
 places from the gamemode's own RARE_PLACES; one it cannot turn is
 shut. The new seams of the caves that had too few are measured by
 `scripts/dev/Measure-NewSeams.js` into `game/data/new-seams.json` and
-placed by the same plugin (step 10c). A scarce quest is the only way in, and its cooldown starts at
+placed by the same plugin (step 10c). The Dwemer wreckage is
+`scripts/dev/Measure-DwemerWreckage.js` into `game/data/dwemer-wreckage.json`,
+placed by the same plugin (step 10d) as the vein the content plugin adds,
+ranked expert by RANK_BY_ORE in `scripts/dev/Build-OreTable.ps1`. A scarce quest is the only way in, and its cooldown starts at
 the turn-in. A swing at a scarce place gives 1, without the chance of
 one more. The open quest, what it has drawn, and the cooldown are
 kept on the character, so a restart of the server keeps them. The
