@@ -2074,9 +2074,9 @@ function creditWork(actorId, key, n) {
     hot reload mid-tick, is the check below: the work is still counted and
     there is nothing to charge it to. Everything worked() reaches either
     catches its own engine call or is arithmetic, and notify and say catch
-    their own, so a throw from here is a bug in our own code, and it goes
-    up to the event's guard and the log rather than the work being counted
-    with its rest unpaid.
+    their own, so a throw from here is a bug or a refused write (#5999),
+    and it goes up to the event's guard and the log rather than the work
+    being counted with its rest unpaid.
   */
   const needs = globalThis.__thornswoodNeeds;
   if (needs && needs.worked) {
@@ -9989,6 +9989,13 @@ const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form
 const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
 // Harmugstahl's four gate levers, in the order its puzzle script names them (#8609).
 const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf(form + ':Skyrim.esm'));
+// The pull chain and the pull bar that work the two pillar puzzles whose
+// lever is no furniture (#8491): Kolbjorn Barrow's first puzzle and the one
+// out on the tundra (POITundra14), measured over the masters on 7 Dec 2026
+// (issues/8106.md in Ops). Their bases stand on chains and bars that are no
+// puzzle's all over Skyrim, so these two references wait for the server, not
+// their bases. The puzzles block checks each one is a puzzle lever at load.
+const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
 (function serverFirstBases() {
   const ids = [];
@@ -10006,7 +10013,7 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS).filter(Boolean) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS, PILLAR_PUZZLE_PULLS).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -15186,8 +15193,8 @@ log('gamemode loaded:',
   WHAT IS LOGGED. Every finished trade and company sale, both sides, gold
   and things (the trading block calls trade()), and every move of gold
   through the engine's own events: taken out of a container or off a body,
-  dropped, and put into a container (cuffs.ts's onTakeItem, onDropItem and
-  onPutItem call gold()). Each row names who it came from and who it went
+  picked up off the ground, dropped, and put into a container (cuffs.ts's
+  onTakeItem, onPickUpItem, onDropItem and onPutItem call gold()). Each row names who it came from and who it went
   to by profile, character name and Discord account (the door's list,
   __thornswoodAccountOf), and where.
 
@@ -15196,8 +15203,14 @@ log('gamemode loaded:',
   the way the staff log reaches the bot. Gold taken out of a container is
   flagged unless the last gold put into that container on this run was the
   same person's: a person's own stash coming back out is not a hand-off.
-  Gold dropped on the ground is flagged at the drop, because a pickup off
-  the ground reaches the gamemode as an activation with no count (#6272).
+  Gold picked up off the ground is flagged at the pickup, unless the one
+  who dropped it there picks it back up (#6272): the engine's onPickUpItem
+  says what a pickup gave, to whom, and who dropped it. Before it, a pickup
+  reached the gamemode only as an activation with no count, so ground gold
+  was never logged. A drop is a row and never a flag: it hands nothing to
+  anybody until somebody picks it up. (The engine refuses to drop gold at
+  all, MpActor::DropItem, so gold on the ground is the world's own and the
+  server's, and that is what a pickup logs.)
 
   WHAT IT COSTS THE SERVER. A row is a few property reads and an array push.
   Nothing is written on the game server's loop: the rows go to the site in
@@ -15338,20 +15351,22 @@ log('gamemode loaded:',
 
   /*
     Gold moved by the engine's own events. how is 'take' (out of sourceRefrId,
-    a container or a body, into actorId), 'drop' (actorId to the ground) or
+    a container or a body, into actorId), 'pickup' (off the ground into
+    actorId: sourceRefrId is the reference picked up and droppedBy the
+    character who dropped it there, or 0), 'drop' (actorId to the ground) or
     'put' (actorId into the container sourceRefrId). Only gold is logged
     here; anything else returns null.
   */
-  function gold(how, actorId, baseId, count, sourceRefrId) {
+  function gold(how, actorId, baseId, count, sourceRefrId, droppedBy) {
     if ((Number(baseId) || 0) !== GOLD) { return null; }
     var n = Math.floor(Number(count) || 0);
     if (!(n > 0)) { return null; }
     var me = person(actorId);
     var src = Number(sourceRefrId) || 0;
-    var owner = src ? person(src) : null;          // a body is a person's
+    var owner = (src && how !== 'pickup') ? person(src) : null;   // a body is a person's
     var base = '';
-    if (src && !owner) { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
-    var source = how === 'drop' ? 'the ground'
+    if (src && !owner && how !== 'pickup') { try { base = String(mp.get(src, 'baseDesc') || ''); } catch (e) { base = ''; } }
+    var source = (how === 'drop' || how === 'pickup') ? 'the ground'
       : owner ? 'the body of ' + (owner.name || 'somebody')
       : '0x' + src.toString(16) + (base ? ' (' + base + ')' : '');
     var row;
@@ -15363,17 +15378,24 @@ log('gamemode loaded:',
         sayFlag(row, who(me) + ' took ' + goldWords(n) + ' from ' + (owner ? 'the body of ' + who(owner) : 'container ' + source) +
           ' in ' + row.where + '. It is on the hub\'s Gold and trades page.');
       }
+    } else if (how === 'pickup') {
+      // Written as a take from the ground (#6272): from the one who dropped
+      // it there, when somebody did, else from nobody.
+      var dropper = Number(droppedBy) ? person(Number(droppedBy)) : null;
+      var ownBack = !!(dropper && me && dropper.pid === me.pid);
+      row = add({ kind: 'take', from: dropper, to: me, gold: n, things: [], source: source,
+                  where: cellOf(actorId), flagged: n >= FLAG_GOLD && !ownBack });
+      if (row.flagged) {
+        sayFlag(row, who(me) + ' picked up ' + goldWords(n) + ' off the ground in ' + row.where +
+          (dropper ? ', dropped there by ' + who(dropper) : '') + '. It is on the hub\'s Gold and trades page.');
+      }
     } else if (how === 'put') {
       if (me) { state.putBy[src] = me.pid; }
       row = add({ kind: 'put', from: me, to: null, gold: n, things: [], source: source,
                   where: cellOf(actorId), flagged: false });
     } else if (how === 'drop') {
       row = add({ kind: 'drop', from: me, to: null, gold: n, things: [], source: source,
-                  where: cellOf(actorId), flagged: n >= FLAG_GOLD });
-      if (row.flagged) {
-        sayFlag(row, who(me) + ' dropped ' + goldWords(n) + ' on the ground in ' + row.where +
-          '. Whoever picks it up is not logged yet. It is on the hub\'s Gold and trades page.');
-      }
+                  where: cellOf(actorId), flagged: false });
     } else { return null; }
     return row;
   }
@@ -24717,12 +24739,15 @@ module.exports = {
   // JAIL_NAME: each hold's jail, by name. JAIL_SHUT: the doors the game
   // ships locked, which is what a cell is until a guard turns it.
   // JAIL_BUILDING: each jail building, to its hold. JAIL_KEY: every key
-  // the game made for a cell door, to the hold of its jail.
+  // the game made for a cell door, to the hold of its jail. JAIL_ROAD: each
+  // building on the road in to a jail, to the holds whose jail it leads to
+  // (#5969, guardsPass below).
   var JAIL_DOOR = table('JAIL_DOOR');
   var JAIL_NAME = table('JAIL_NAME');
   var JAIL_SHUT = table('JAIL_SHUT');
   var JAIL_BUILDING = table('JAIL_BUILDING');
   var JAIL_KEY = table('JAIL_KEY');
+  var JAIL_ROAD = table('JAIL_ROAD');
 
   function lawPath() {
     var path = require('path');
@@ -24922,6 +24947,18 @@ module.exports = {
     Holding it grants no guard authority: its actual cell locks remain the
     hold's guards' responsibility and are never overridden by a claim.
 
+    AND NO CLAIM SHUTS THE GUARDS OUT (#5969). A claim's lock shuts every way
+    into a building, and Falkreath Jail is reached only through Falkreath
+    Barracks, so a lock on the barracks shut Falkreath's guards out of their
+    own cells (measured on the stand-in server with the whole gamemode).
+    Dawnstar's and Morthal's jails are the same, and Windhelm Barracks is
+    reached only through the Palace of the Kings or the Palace Underworks.
+    So the hold's guards pass the jail building and the road in to it
+    (JAIL_ROAD, the buildings on the shortest ways from open ground to the
+    jail, out of Build-JailTable.py) whatever lock a claim put on them, the
+    way the holder and a key do (mayPass). Nobody else does, and the claim,
+    its deed and its keys are untouched.
+
     THE GAME'S JAIL KEYS. Each cell door's lock names a key the game made
     (JAIL_KEY), and a key in somebody's pack opens that lock in their own
     game, guard or no guard, because the server never sees a press on a
@@ -24947,6 +24984,25 @@ module.exports = {
   function jailOfBuilding(building) {
     var b = String(building || '');
     return Object.prototype.hasOwnProperty.call(JAIL_BUILDING, b) ? JAIL_BUILDING[b] : null;
+  }
+
+  /** The holds whose guards go through this building to their jail: the jail's own, and the road's (#5969). */
+  function jailRoadHolds(building) {
+    var b = String(building || '');
+    var out = [];
+    var own = jailOfBuilding(b);
+    if (own) { out.push(own); }
+    var road = Object.prototype.hasOwnProperty.call(JAIL_ROAD, b) && Array.isArray(JAIL_ROAD[b]) ? JAIL_ROAD[b] : [];
+    for (var i = 0; i < road.length; i++) { if (out.indexOf(String(road[i])) === -1) { out.push(String(road[i])); } }
+    return out;
+  }
+
+  /** Whether this person is a guard of a hold whose jail this building is, or is on the road in to (#5969). */
+  function guardsPass(profileId, building) {
+    if (!profileId) { return false; }
+    var holds = jailRoadHolds(building);
+    for (var i = 0; i < holds.length; i++) { if (isGuard(profileId, holds[i])) { return true; } }
+    return false;
   }
 
   /** The hold whose cell door a key the game made opens, or null, by the key's descriptor. */
@@ -25165,7 +25221,38 @@ module.exports = {
     return Object.prototype.hasOwnProperty.call(CITY_ENTRANCES, building);
   }
 
-  function canClaimCityEntrance(profileId, building) {
+  /*
+    A HOLD'S PALACE IS THE STEWARD'S TO CLAIM (#5969). Patrick, 7 December
+    2026: "make the palace exteriors and interiors claimable by a steward
+    only in the same manner as the City entrances and exits". So a palace
+    building is claimed as a city entrance is: only by the Steward of its
+    hold, through the office, never as the one property a character claims
+    of their own, and never granted unclaimed. Its deed is an ordinary deed
+    once claimed. scripts\dev\Build-PalaceTable.py measures which buildings
+    are a palace out of the plugins: each location the game marks
+    LocTypeStewardsDwelling (CWCapitalHQ in a hold with none), every room in
+    it, and every room entered only from inside it. game\data\palaces.json
+    says how each was found.
+  */
+  // Written by scripts\dev\Build-PalaceTable.py: each palace building to its
+  // hold, in the town keys the offices use.
+  var PALACE_BUILDING = table('PALACE_BUILDING');
+
+  function isPalace(building) {
+    return Object.prototype.hasOwnProperty.call(PALACE_BUILDING, building);
+  }
+
+  // A building only its hold's Steward claims: a city entrance or a palace.
+  function isStewardsClaim(building) {
+    return isCityEntrance(building) || isPalace(building);
+  }
+
+  // What a Steward's claim is, for what people are told about one.
+  function stewardsClaimIs(building) {
+    return isCityEntrance(building) ? 'a city entrance' : 'a palace';
+  }
+
+  function canClaimStewardsClaim(profileId, building) {
     return holdsOffice(profileId, 'steward', holdOfBuilding(building));
   }
 
@@ -25544,8 +25631,8 @@ module.exports = {
     } else if (building && !isPublicDungeon(building)) {
       var held = holderOf(building);
       if (!held) {
-        var mayClaim = isCityEntrance(building)
-          ? canClaimCityEntrance(profileId, building) : !ownClaimOf(profileId);
+        var mayClaim = isStewardsClaim(building)
+          ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId);
         if (mayClaim) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
@@ -25674,13 +25761,14 @@ module.exports = {
                            '. Take it up with them, or with the court.');
       return true;
     }
-    var cityEntrance = isCityEntrance(building);
-    if (cityEntrance && !canClaimCityEntrance(profileId, building)) {
-      toProfile(profileId, 'Only the steward of this hold can claim a city entrance.');
+    var stewards = isStewardsClaim(building);
+    if (stewards && !canClaimStewardsClaim(profileId, building)) {
+      toProfile(profileId, 'Only the steward of this hold can claim ' + stewardsClaimIs(building) + '.');
       return true;
     }
-    // A city's entrances are claimed through the office, separately from a home.
-    var own = cityEntrance ? null : ownClaimOf(profileId);
+    // A city's entrances and its palace are claimed through the office,
+    // separately from a home (#5969).
+    var own = stewards ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
                            'own. The Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'the hold') +
@@ -25752,13 +25840,15 @@ module.exports = {
     (#4836), and its cells stay the hold's guards'. A deed carried through
     the door is no claim either: whoever presents it holds the place, and a
     grant does not go with the deed, so the place counts for its new holder.
-    Claims made before the rule stay until they lapse or are evicted.
+    A city entrance or a palace is the Steward's office's, not their own
+    property (#5969). Claims made before the rule stay until they lapse or
+    are evicted.
   */
   function ownClaimOf(profileId) {
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || isCityEntrance(b) || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || isStewardsClaim(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -25795,8 +25885,8 @@ module.exports = {
       toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
       return true;
     }
-    if (isCityEntrance(building)) {
-      toProfile(profileId, 'The steward must claim a city entrance before its deed can be handed over.');
+    if (isStewardsClaim(building)) {
+      toProfile(profileId, 'The steward must claim ' + stewardsClaimIs(building) + ' before its deed can be handed over.');
       return true;
     }
     var whoName = personName(them);
@@ -26451,12 +26541,17 @@ module.exports = {
     the claim moved to them is holding the thing that says the place is theirs.
     A stolen key gets you in; a stolen deed gets you in and eventually gets you
     the house, and the second half of that is its own piece of work.
+
+    A GUARD AT THEIR OWN JAIL (#5969). A guard of the hold passes its jail
+    building and the buildings on the road in to it, locked or not, so no
+    claim shuts the hold's guards out of their cells (guardsPass).
   */
   function mayPass(actorId, profileId, building) {
     var held = holderOf(building);
     if (!held) { return true; }
     if (!held.locked) { return true; }
     if (profileId && held.by === profileId) { return true; }
+    if (guardsPass(profileId, building)) { return true; }
     if (holdsKey(actorId, building)) { return true; }
     if (holdsDeed(actorId, building)) { return true; }
     // A master key while the person it was cut for holds it (#2254).
@@ -29425,8 +29520,11 @@ module.exports = {
       if (kind === e.kind) { return ''; }
       // Still a place they may rest, at another rate: a key handed over in the
       // night, a key lost with the night still given, a fire reached or left.
-      e.kind = kind;
-      try { needs.resting(actorId, kind); } catch (err) { }
+      // The beds' book takes the new rate only once the needs record has it
+      // (#5999): a refused write leaves both on the old one, and has said
+      // itself in the needs block's write().
+      try { needs.resting(actorId, kind); e.kind = kind; }
+      catch (err) { if (!(err && err.notSaved)) { plog('the rest rate for', personName(actorId), 'failed:', err); } }
       return '';
     }
     if (e.guestAt && v.building && v.held) {
@@ -29947,10 +30045,15 @@ module.exports = {
   }
 
   /** The nearest board within reach of a click, or null. */
-  function nearestBoard(actorId, within) {
+  // at is where the caller already has them ({ cell, pos }), so the P panel's
+  // pass does not read it from the engine a second time (#5283).
+  function nearestBoard(actorId, within, at) {
     var cell = null, pos = null;
-    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
-    try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    if (at) { cell = at.cell; pos = at.pos; }
+    else {
+      try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
+      try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    }
     if (!cell || !pos) { return null; }
     var best = null;
     var bestD = within;
@@ -30065,8 +30168,8 @@ module.exports = {
   }
 
   /** What the board panel draws. Null until they are near one. */
-  function boardPanel(actorId, profileId) {
-    var near = nearestBoard(actorId, 1500);
+  function boardPanel(actorId, profileId, at) {
+    var near = nearestBoard(actorId, 1500, at);
     if (!near) { return null; }
     var hold = near.hold;
     var b = near.board;
@@ -34261,6 +34364,10 @@ module.exports = {
     var craftApi = g['__thornswoodStaffCraft'];
     try { view.craft = (staff && craftApi && craftApi.staffView) ? craftApi.staffView(pid) : null; }
     catch (eCraft) { view.craft = null; }
+    // Who is down, for staff only (#6409): the staff down block's card.
+    var downApi = g['__thornswoodStaffDown'];
+    try { view.down = (staff && downApi && downApi.staffView) ? downApi.staffView(pid) : null; }
+    catch (eDown) { view.down = null; }
 
     var building = here(actorId);
     if (building) {
@@ -34282,7 +34389,7 @@ module.exports = {
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && !isCityEntrance(building) && !isPublicDungeon(building) && (ours || staff)) {
+      if (!held && !isStewardsClaim(building) && !isPublicDungeon(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
@@ -34517,7 +34624,7 @@ module.exports = {
     release: release,
     isGuard: isGuard, guardHoldsOf: guardHoldsOf, jailHoldOf: jailHoldOf, cellLocked: cellLocked,
     mayPassCell: mayPassCell, lockCell: lockCell,
-    jailOfBuilding: jailOfBuilding, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
+    jailOfBuilding: jailOfBuilding, jailRoadHolds: jailRoadHolds, isPalace: isPalace, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
     dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
     dropbox: function () { return dropbox; },
@@ -38048,9 +38155,12 @@ module.exports = {
   ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
   levers are furniture, which the front plugin never presses again, and the
   pull chain and pull bar two other puzzles use stand all over Skyrim on
-  chains that are no puzzle's. So on those two (Kolbjorn Barrow and one out
-  on the tundra) the game's own script still runs on the presser's machine
-  as well as here: #8491.
+  chains that are no puzzle's. Those two (Kolbjorn Barrow's first puzzle and
+  one out on the tundra) wait for the server by their placed references
+  instead (PILLAR_PUZZLE_PULLS, #8491): until then the game's own script ran
+  on the presser's machine as well as here, and fired the room's traps on
+  that one screen whenever its own copy of the pillars was wrong. The server
+  plays the pull itself, so everybody sees the chain or the bar move.
 
   WHAT IS KEPT. The positions and what is open are held here, for the life of
   the server, the way the engine keeps a last animation (MpObjectReference
@@ -38229,7 +38339,10 @@ module.exports = {
     for (var l = 0; l < links.length; l++) {
       if (links[l].length >= 8 && u32(links[l], 0) === 0) { link = globalOf(res, u32(links[l], 4)); }
     }
-    return { kind: kind, script: script, props: props, link: link, base: base };
+    // A pull chain or pull bar (NorPullBar01SCRIPT on it or its base) shows a
+    // pull with its own "Pull", which the game's script would have played.
+    var pullBar = Object.prototype.hasOwnProperty.call(all, 'norpullbar01script');
+    return { kind: kind, script: script, props: props, link: link, base: base, pullBar: pullBar };
   }
 
   // ------------------------------------------------------------------ state
@@ -38969,6 +39082,7 @@ module.exports = {
   }
 
   function pull(leverId, piece) {
+    if (piece.pullBar) { play(leverId, 'Pull'); }
     if (opened[leverId]) { return 'The gate is already open.'; }
     if (piece.script === 'defaultpillarpuzzlelevernofurn') {
       var wasPulled = !!leverPulled[leverId];
@@ -39086,6 +39200,16 @@ module.exports = {
     if (line) { say(actorId, line); }
     return true;
   }
+
+  // Each pull chain and pull bar the server answers by its reference is a
+  // puzzle lever this block runs (#8491). One that is not would wait for the
+  // server and be answered by nothing, so the log names it.
+  PILLAR_PUZZLE_PULLS.forEach(function (pullId) {
+    var piece = pieceOf(pullId);
+    if (!piece || piece.kind !== 'lever' || !piece.pullBar) {
+      plog('pull', hex(pullId), 'waits for the server but is no puzzle pull chain or pull bar here');
+    }
+  });
 
   g.__thornswoodPuzzles = {
     pressed: pressed, pieceOf: pieceOf, pillars: pillars, positionOf: positionOf, at: at, opened: opened,
@@ -39574,14 +39698,14 @@ module.exports = {
 // ==== end thornswood dungeon rumours ====
 // ==== thornswood trade ships ====
 /*
-  TRADE SHIPS ON THE SERVER (#511), SWITCHED OFF BY DEFAULT.
+  TRADE SHIPS ON THE SERVER (#511), ON WHEREVER THE GAMEMODE RUNS (#5558).
 
   The manifest is game\trade-cargo.js, bundled just below so the one file the
   server loads carries it (scripts\dev\Build-TradeCargoGamemode.js writes the
   bundle; game\tests\test-511-trade-cargo.js fails when it is stale). This block is
   the server's side of it: the register on disk, the release of deleted
-  characters, the line the load says and, with the switch on, the dock, the
-  staff panel and the clock (#2700, game\trade-ship-dock.js, bundled below
+  characters, the line the load says, the dock, the staff panel and the
+  clock (#2700, game\trade-ship-dock.js, bundled below
   it). Nothing is placed in the world: a port's dock is a crate already in it.
 
   THE REGISTER is private\trade-cargo.json, beside the other registers that
@@ -39598,14 +39722,13 @@ module.exports = {
   server holds is what a restart reads, and a write that fails changes
   nothing.
 
-  THE SWITCH. "thornswoodTradeShips": true in server-settings.json switches
-  the ships on: this block then puts the register's handle on globalThis as
-  __thornswoodTradeShips, which mp.onActivate asks about a pressed crate and
-  the word /ship from the panel reaches. Off, which is every
-  server today, the register is still read, still let go of deleted
-  characters and still counted in the log, so a list of deleted characters
-  never waits on a switch and staff can see what is aboard before turning
-  anything on; but there is no handle, so nothing can load, sail or hand out.
+  NO SWITCH (#5558). Features ship on: once the register reads, this block
+  puts its handle on globalThis as __thornswoodTradeShips, which mp.onActivate
+  asks about a pressed crate and the word /ship from the panel reaches, and
+  the load says "[ships] ready, on". With no port on the staff list nobody
+  meets a ship, and who may load or sail is the Trading Company's charter
+  (company-terms.ts). A register that does not read gets no handle, so
+  nothing can load, sail or hand out until it is put right.
 
   THE RELEASE (#2351, #2668). As this block loads it asks for the part
   'cargo' through __thornswoodRelease, before anything else acts on the
@@ -40859,9 +40982,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = false;
-  try { var settings = mp.getServerSettings(); on = !!settings && settings.thornswoodTradeShips === true; } catch (e) { on = false; }
-
   // The privDir server-settings.json names, or private when it names none.
   // A settings file that will not read or parse names no folder (#2871): the
   // manifest is not looked for in one guessed for it, where a missing file
@@ -40930,7 +41050,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    slog('ready,', on ? 'on:' : 'off ("thornswoodTradeShips": true in server-settings.json switches it on):',
+    slog('ready, on:',
          n.ports, 'port(s),', n.routes, 'route(s),', n.holds, 'hold(s),', n.sailing, 'at sea,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -40943,8 +41063,8 @@ return module.exports;
     for the carts block below (#3158), which hands goods the same way: who a
     character is on a manifest, the names shown, what a pack offers, the
     debit out of it, the credit into it, and who a load can be for. Published
-    as __thornswoodCargoHands whether or not the ships are on, because the
-    carts have their own switch.
+    as __thornswoodCargoHands whether or not the ship register read, because
+    the carts hand goods with it from their own register.
   */
   function profileOf(actorId) {
     try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
@@ -41309,7 +41429,7 @@ return module.exports;
     settleLoads: function () { loadPacks.settle(); }
   };
 
-  if (on && reg) {
+  if (reg) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -43121,12 +43241,9 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   anybody (#541). No file is a world with no cart stops. A file that is there
   and does not verify is refused whole and nothing is written over it.
 
-  THE SWITCH. "thornswoodTradeCarts": false in server-settings.json switches
-  the carts off. On is the default, unlike the ships, because a cart needs
-  nothing but a stop staff set (a ship's hold waits on the Trading Company's
-  charter, #512): with no stop on the list nobody meets a cart. Off, the
-  register is still read, let go of deleted characters and counted, as the
-  ships' is.
+  NO SWITCH (#5558). Features ship on, so no setting turns the carts off: a
+  cart needs nothing but a stop staff set, and with no stop on the list
+  nobody meets a cart.
 
   THE RELEASE (#2351, #2668). The part 'carts', asked for as this block loads:
   a deleted, reset, wiped or replaced character comes off every line, hand
@@ -43409,9 +43526,6 @@ return module.exports;
   }
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
 
-  var on = true;
-  try { var settings = mp.getServerSettings(); on = !(settings && settings.thornswoodTradeCarts === false); } catch (e) { on = true; }
-
   // Where the register is: the privDir server-settings.json names, read the
   // way the ships block reads it (#2871), so a settings file that will not
   // read names no folder and nothing is guessed.
@@ -43477,7 +43591,7 @@ return module.exports;
 
   if (reg) {
     var n = TRADE_CARGO.countsOf(reg);
-    clog('ready,', on ? 'on:' : 'off ("thornswoodTradeCarts": false in server-settings.json switches it off):',
+    clog('ready, on:',
          n.ports, 'stop(s),', n.routes, 'road(s),', n.holds, 'cart(s),', n.sailing, 'on the road,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
@@ -43486,10 +43600,10 @@ return module.exports;
   }
 
   var H = g.__thornswoodCargoHands;
-  if (on && reg && !H) {
+  if (reg && !H) {
     clog('the trade ships block did not hand over what goes between a pack and a manifest, so nobody meets a cart at this start');
   }
-  if (on && reg && H) {
+  if (reg && H) {
     var act = function (name) {
       return function () {
         var next = { routes: reg.routes, ships: reg.ships, state: copy(reg.state) };
@@ -43794,6 +43908,17 @@ return module.exports;
       // profile id the near list holds, so it reads nothing of the engine (#5431).
       driving: function (actorId, profileId) {
         return !!TRADE_CARTS.cartOfDriver(reg.state, { actor: Number(actorId) >>> 0, profile: Number(profileId) || 0 });
+      },
+      // Everybody driving a cart now, as "actor:profile" -> true, worked out
+      // once a pass for every Near you list instead of once a pair (#5283).
+      drivers: function () {
+        var out = {}, holds = (reg.state && reg.state.holds) || {};
+        for (var id in holds) {
+          if (!Object.prototype.hasOwnProperty.call(holds, id)) { continue; }
+          var d = holds[id] && holds[id].sailing && holds[id].sailing.driver;
+          if (d && d.actor && d.profile) { out[(Number(d.actor) >>> 0) + ':' + Number(d.profile)] = true; }
+        }
+        return out;
       },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),
@@ -45020,6 +45145,19 @@ return module.exports;
       // And what the crafting menu lists, from the same answer the craft gate gives (#613).
       try { if (typeof handRecipesHidden === 'function') { handRecipesHidden(actorId); } }
       catch (eRecipes) { clog('character saved but recipe visibility could not be published for', actorId.toString(16), eRecipes); }
+      /*
+        THE SAME MAP FOR THE SERVER'S OWN HITS (#8416). The server works out
+        every blow and every spell, and it read none of what the tree, the
+        needs, an injury, a maneuver, a perk or the college put on a
+        character, because only the client was sent them (effects, above),
+        so Might, Resilience, Ward and Toughness changed no hit. The engine's
+        valueAdds takes the same totals, whole, by the same names. It is kept
+        in the server's memory only and a new change form clears it, so it
+        is written on every write, sent or not: a login, a restart and a
+        character put on the actor all write the character.
+      */
+      try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
+      catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
     }
     return s;
   }
@@ -52387,6 +52525,11 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // back. Sent by the page, never typed. See the staff crafting
                // block, after the staff block.
                '/craftstaff',
+               // Who is down, on the Office page of K, for staff (#6409):
+               // stand them up, let the wake happen, hold or run the clock,
+               // and the downed minutes. Sent by the page, never typed. See
+               // the staff down block, after the staff crafting block.
+               '/downstaff',
                /*
                  NOT A COMMAND ANYBODY TYPES. The client reports each fall of
                  the axe with it, because the server sees a press and Skyrim's
@@ -52472,6 +52615,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
                '/friend', '/party', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               // P's Voice as words switches (#7845). Sent by the P panel,
+               // never typed, so not in PLAYER_WORDS.
+               '/captions',
                // Contracts between people (#4561): K's Contracts section
                // sends them. Never typed, so not in PLAYER_WORDS.
                '/contract',
@@ -53787,7 +53933,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         // kind, the weather's form id in hex, night.
         try {
           pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
-        } catch (e) { }
+        } catch (e) {
+          // A refused needs write has said itself in the needs block (#5999).
+          if (!(e && e.notSaved)) { log('/place failed:', e); }
+        }
       }
       return true;
     }
@@ -53975,7 +54124,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no' || word === '/request-answer-v1') {
+        word === '/captions' || word === '/yes' || word === '/no' || word === '/request-answer-v1') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
@@ -54185,6 +54334,24 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         var nameOn = soc.toggleName(actorId, nameWho.pid, nameWho.name);
         toProfile(profileId, nameOn ? ('You will not see ' + nameWho.name + '\'s name.')
                                     : ('You will see ' + nameWho.name + '\'s name again.'));
+        soc.push(actorId);
+        return true;
+      }
+      /*
+        P's two Voice as words switches (#7845): /captions share on|off is
+        "Show my voice as words", /captions see on|off is "See other
+        people's words". Sent by the P panel's buttons with the state they
+        show, never typed; see setCaptions in the social block.
+      */
+      if (word === '/captions') {
+        var capM = /^(share|see) (on|off)$/.exec(rest);
+        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
+        toProfile(profileId, capM[1] === 'share'
+          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
+                   : 'Your voice no longer shows as words.')
+          : (capOn ? 'You see other people\'s voices as words above their heads.'
+                   : 'You no longer see other people\'s voices as words.'));
         soc.push(actorId);
         return true;
       }
@@ -56501,6 +56668,11 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
                   and unverified item identities are refused. MpActor::DropItem stops before RemoveItems on a
                   false. Gold cannot be dropped at all: DropItem returns before
                   the event is raised for Gold001.
+    onPickUpItem  Something picked up off the ground or harvested, after it
+                  is in the pack (fork PickUpItemEvent, #6272): the
+                  reference, who, what, how many and who dropped it there.
+                  It cannot refuse; mp.onPickUpItem hands gold to the gold
+                  and trade log and answers true.
     onDying       Health about to reach nothing, asked before the engine
                   kills and before anything is sent (#1626). mp.onDying
                   refuses only for Cheat Death, and then writes dyingHealth,
@@ -56564,7 +56736,7 @@ mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, co
 
   THE PAPYRUS FAMILY, mp['onPapyrusEvent:<Name>']. Every Papyrus event the
   engine sends goes through MpForm::SendPapyrusEvent, which wraps it in a
-  PapyrusEventEvent and fires it the way the fifteen above are fired, under
+  PapyrusEventEvent and fires it the way the sixteen above are fired, under
   the name "onPapyrusEvent:" followed by the Papyrus name. A handler is called
   with the id of the form the event is sent on, then the Papyrus arguments
   (PapyrusUtils::GetJsValueFromPapyrusValue): a form as { type: 'form', desc },
@@ -56798,6 +56970,27 @@ mp.onRobberyCompleted = guard('onRobberyCompleted', function (victimId, robberId
   if (victimId !== robberId && count > 0 && auditProfile(victimId) && auditProfile(robberId)) {
     alertOne(victimId, 'You have been robbed.', 'bad');
   }
+});
+
+/*
+  PICKED UP OFF THE GROUND (#6272). The engine's onPickUpItem (fork
+  PickUpItemEvent) says what a pickup gave and to whom, once it is in the
+  pack: (the reference picked up, who took it, what, how many, the character
+  who dropped it there or 0). onActivate, raised before, has no item or
+  count, so until it gold picked up off the ground never reached the gold
+  and trade log. It reports and cannot refuse: the items are already given,
+  so this never answers false, and a pickup is refused at onActivate. Not in
+  guard()'s ACTS_AS for the same reason: a session still waiting on its
+  join pass is refused the activation, so it never gets here.
+*/
+mp.onPickUpItem = guard('onPickUpItem', function (refrId, actorId, baseId, count, droppedBy) {
+  // Gold into the gold and trade log (#6270), as a take from the ground.
+  var ledgerPick = globalThis.__thornswoodLedger;
+  if (ledgerPick && typeof ledgerPick.gold === 'function') {
+    try { ledgerPick.gold('pickup', actorId, baseId, count, refrId, droppedBy); }
+    catch (e) { console.log('[thornswood] the gold and trade log would not take a pickup: ' + String((e && e.message) || e)); }
+  }
+  return true;
 });
 
 /*
@@ -61811,11 +62004,38 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     };
   }
 
+  /*
+    A WRITE THE ENGINE REFUSES STOPS WHATEVER MADE IT (#5999).
+
+    mp.set refuses a needs record only with a reason: the form is gone
+    ("Form with id ... doesn't exist", a character deleted or released while
+    something still held its number) or the property was never made. Until
+    #5999 this caught the refusal and answered false, and not one caller read
+    the answer, so settle(), worked() and the rest carried on as if the
+    meters were saved: a swing of work was counted with its rest never
+    taken, a meal was said to go down with its hunger never filled, and
+    nothing reached the log.
+
+    So the refusal is said here, with the engine's own reason, and goes up
+    as a throw. Every caller stops at the write it made, before its line,
+    its effects or the next step that leans on the record, and the work
+    gates already let a throw from worked() go up uncounted (#4955). A
+    caller that answers for itself (setForTesting) catches it and says
+    nothing changed. notSaved marks it, so a loop that logs its own
+    failures does not say this one twice.
+  */
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
     heading(actorId, n);
-    try { mp.set(actorId, NEEDS_PROPERTY, n); return true; }
-    catch (e) { return false; }
+    try { mp.set(actorId, NEEDS_PROPERTY, n); }
+    catch (e) {
+      var who = Number(actorId).toString(16);
+      var why = (e && e.message) ? e.message : String(e);
+      nlog('the needs of', who, 'were not saved: the engine refused them:', why);
+      var refused = new Error('The needs of ' + who + ' were not saved: ' + why);
+      refused.notSaved = true;
+      throw refused;
+    }
   }
 
   /*
@@ -61932,7 +62152,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     });
     next[key] = value;
     next.at = now;
-    if (!write(actorId, next)) { return { ok: false, why: 'The server could not save those needs. Nothing changed.' }; }
+    try { write(actorId, next); }
+    catch (e) { return { ok: false, why: 'The server could not save those needs. Nothing changed.' }; }
     if (arriving) { here[actorId] = true; }
     /* Character refresh asks settle/view again. During this synchronous
        delivery it must see the committed snapshot, not charge a few more
@@ -62004,7 +62225,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (ignoresNeeds(actorId)) {
       if (!n) { n = fresh(); }
       n.at = now;
-      if (!write(actorId,n)) { throw new Error('The paused needs clock could not be saved.'); }
+      write(actorId, n);
       counted(actorId);
       return n;
     }
@@ -62039,6 +62260,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (!n) { n = fresh(); write(actorId, n); counted(actorId); return n; }
 
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
+    // Saved before anything leans on it (#5999): a write the engine refuses
+    // goes up from here, with the time still unbanked and nothing said.
+    if (projected.changed) { write(actorId, projected.needs); }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
     /*
@@ -62059,9 +62283,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
            'thirst', Math.round(n.drink), '->', Math.round(after.drink),
            projected.slept ? '(a night slept)' : '(no night given)');
     }
-    if (!projected.changed) { return projected.needs; }
-    write(actorId, projected.needs);
-    projectionEffects(actorId, projected);
+    if (projected.changed) { projectionEffects(actorId, projected); }
     return projected.needs;
   }
 
@@ -62991,17 +63213,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var lasts = Number(minutes) > 0 ? Number(minutes) : NEEDS.mealHelp.minutes;
     if (help === 'guard') {
       if (!H || !H.guarded) { return ''; }
-      H.guarded(actorId, !!feast, lasts);
       n.mealHelp = '';
       n.mealHelpUntil = 0;
       n.mealFeast = false;
     } else {
-      if (H && H.unguarded) { H.unguarded(actorId); }
       n.mealHelp = help;
       n.mealHelpUntil = Date.now() + lasts * 60000;
       n.mealFeast = !!feast;
     }
+    // The needs record first, and the injury block's guard only once it is
+    // saved (#5999): a refused write goes up before either help is changed.
     write(actorId, n);
+    if (help === 'guard') { H.guarded(actorId, !!feast, lasts); }
+    else if (H && H.unguarded) { H.unguarded(actorId); }
     pushEffects(actorId);
     return NEEDS.mealHelp.lines[help] || '';
   }
@@ -64601,7 +64825,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     n.ale = 0; n.aleAt = null; n.aleHelpUntil = 0; n.drunk = false;
     n.drugUntil = 0; n.drugCrash = 0; n.drugged = false; n.doses = [];
     n.withdrawalUntil = 0; n.hangoverUntil = 0; n.look = '';
-    if (!write(actorId,n)) { throw new Error('The cleared effects could not be saved.'); }
+    write(actorId, n);
     pushEffects(actorId); hangoverCare(actorId);
   }
 
@@ -64926,18 +65150,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         // has them at (#7805), before the sky is rolled for wherever that is.
         var at = whereNow(who);
         measureRoom(who, n, at);
+        // Only the season block's answer is caught: a refused write of the
+        // move goes up and stops this person's tick (#5999).
+        var rolled = null;
         try {
           var Ssn = g.__thornswoodSeason;
-          if (Ssn && Ssn.skyAdjust) {
-            var rolled = Ssn.skyAdjust(who, n);
-            var toSky = (rolled && rolled.sky) ? rolled.sky : n.sky;
-            var toPlace = (rolled && rolled.place) ? rolled.place : n.place;
-            if (rolled && (toSky !== n.sky || toPlace !== n.place)) {
-              moveTo(who, n, toPlace, toSky);
-              write(who, n);
-            }
+          if (Ssn && Ssn.skyAdjust) { rolled = Ssn.skyAdjust(who, n); }
+        } catch (eSky) { nlog('the sky for', who.toString(16), 'failed:', eSky); rolled = null; }
+        if (rolled) {
+          var toSky = rolled.sky ? rolled.sky : n.sky;
+          var toPlace = rolled.place ? rolled.place : n.place;
+          if (toSky !== n.sky || toPlace !== n.place) {
+            moveTo(who, n, toPlace, toSky);
+            write(who, n);
           }
-        } catch (eSky) { }
+        }
         // And the fire, measured from where they stand now (#4940), so
         // walking away from one cools them whatever their client says.
         if (measureFire(who, n, at)) { boilSay(who, n); }
@@ -64979,7 +65206,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           try { notify(who, line); } catch (e) { }
           try { say(who, line); } catch (e) { }
         }
-      } catch (e) { }
+      } catch (e) {
+        // One person's tick going wrong stops theirs and not everybody's,
+        // and is said (#5999). A refused write has said itself in write().
+        if (!(e && e.notSaved)) { nlog('the needs tick for', Number(who).toString(16), 'failed:', e); }
+      }
     }
   }
 
@@ -65058,7 +65289,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (tented) { moveTo(who, n, n.place, n.sky, tent); }
         if (measureFire(who, n, at)) { boilSay(who, n); }
         else if (square || banded || tented) { write(who, n); }
-      } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
+      } catch (e) {
+        // A refused write has said itself in write() (#5999).
+        if (!(e && e.notSaved)) { nlog('the fire measure for ' + who + ' failed:', e); }
+      }
     }
   }
 
@@ -65565,7 +65799,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var wasBurning = burningUntil(actorId, false, identity) > Date.now();
       // A new fire cannot warm the time before the report. A heartbeat also
       // banks the old interval before extending its deadline.
-      settle(actorId);
+      try { settle(actorId); }
+      catch (eBank) {
+        // A refused bank (#5999) is said by write() and changes nothing
+        // here: burnStarts, set below, is what keeps the fire off the time
+        // before it, and the next settle that saves charges that time at
+        // the old place. Anything else is not a refusal and goes up.
+        if (!(eBank && eBank.notSaved)) { throw eBank; }
+      }
       if (!wasBurning) {
         burnStarts[actorId] = Date.now();
         // Caught from somebody, the report after the catch: that fire's
@@ -66568,8 +66809,10 @@ module.exports = {
   the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
   lets the death through (wake): the ordinary wake at the temple, with the
   breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
-  #7705). Staff seeing who is down, confirming the outcome and changing the
-  minutes is #6409.
+  #7705). Staff see who is down on the Office page of K and settle it there
+  (#6409, the staff down block): stand them up, let the wake happen now, or
+  hold the clock while the question is asked (holdDown, runDown), and set
+  DOWN.minutes, which the server keeps in down-minutes.json (setDownMinutes).
   ============================================================================
 */
 (function () {
@@ -66741,7 +66984,78 @@ module.exports = {
     least a health bar still shows.
   */
   var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
-  function downFor() { return DOWN.minutes + (DOWN.minutes === 1 ? ' minute' : ' minutes'); }
+  function downFor() { return minutesWord(DOWN.minutes); }
+  function minutesWord(m) { return m + (m === 1 ? ' minute' : ' minutes'); }
+
+  /*
+    THE DOWNED MINUTES ARE A STAFF SETTING (#6409): "a staff setting the
+    server keeps, changed from the panel without a release". 1 above is what
+    a server with no setting uses. Staff set it on the Office page of K
+    (setDownMinutes, from the staff down block), it is written whole to
+    down-minutes.json in the server's private folder, beside the staff log,
+    and read back here at every load, so a restart and a hot reload keep it.
+    It sets the clock of the next person to go down: a clock already running
+    keeps the minutes it started with. DOWN_LEAST and DOWN_MOST are the whole
+    minutes the panel takes; a file holding anything else is refused at load,
+    said on the console, and the 1 minute stands.
+  */
+  var DOWN_LEAST = 1, DOWN_MOST = 30;
+  var DOWN_FILE = 'down-minutes.json';
+  function downFile() {
+    var priv = 'private';
+    try {
+      var st = mp.getServerSettings();
+      if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
+    } catch (e) { /* no settings to read: the server's own default folder, 'private', as the staff block uses */ }
+    return priv.replace(/[\\/]+$/, '') + '/' + DOWN_FILE;
+  }
+  function fsOf() {
+    try { return (typeof require === 'function') ? require('fs') : null; } catch (e) { return null; }
+  }
+  function downMinutesOk(m) { return typeof m === 'number' && Math.floor(m) === m && m >= DOWN_LEAST && m <= DOWN_MOST; }
+  function loadDownMinutes() {
+    var fs = fsOf();
+    if (!fs) { return; }
+    var file = downFile();
+    var text = null;
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+      if (!(e && e.code === 'ENOENT')) { hlog('could not read', file + ':', (e && e.message) || e, '; the down clock stays', downFor()); }
+      return;
+    }
+    var v = null;
+    try { v = JSON.parse(String(text).replace(/^\uFEFF/, '')); } catch (e2) { v = null; }
+    var m = v && typeof v === 'object' ? v.minutes : null;
+    if (!downMinutesOk(m)) {
+      hlog(file, 'is refused: minutes must be a whole number from', DOWN_LEAST, 'to', DOWN_MOST + '; the down clock stays', downFor());
+      return;
+    }
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'from', file);
+  }
+  /* Staff set the downed minutes. Answers { ok, was } or { ok: false, why }; nothing changes on a refusal. */
+  function setDownMinutes(m, by) {
+    m = Number(m);
+    if (!downMinutesOk(m)) {
+      return { ok: false, why: 'The downed clock is a whole number of minutes from ' + DOWN_LEAST + ' to ' + DOWN_MOST + '.' };
+    }
+    var fs = fsOf();
+    var file = downFile();
+    try {
+      if (fs) {
+        var dir = file.slice(0, file.lastIndexOf('/'));
+        if (dir) { fs.mkdirSync(dir, { recursive: true }); }
+      }
+      mp.writeFileWhole(file, JSON.stringify({ minutes: m, at: Date.now(), by: String(by || '').slice(0, 60) }));
+    } catch (e) {
+      hlog('could not write', file + ':', (e && e.message) || e, '; the down clock stays', downFor());
+      return { ok: false, why: 'The server could not keep the setting, so nothing changed. The server log says why.' };
+    }
+    var was = DOWN.minutes;
+    DOWN.minutes = m;
+    hlog('the down clock is', downFor(), 'for the next person to go down, set by', String(by || 'staff'));
+    return { ok: true, was: was };
+  }
+  loadDownMinutes();
   // The down person's own machine reads this (downScript, below), and so does
   // anybody near them, for the look prompt.
   var DOWN_PROPERTY = 'thornswoodDown';
@@ -66838,7 +67152,15 @@ module.exports = {
     }
     var dn = (v.down && typeof v.down === 'object') ? v.down : null;
     if (dn && num(dn.at, 0) > 0 && num(dn.until, 0) > 0) {
-      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)) };
+      out.down = { at: num(dn.at, 0), until: num(dn.until, 0), by: Math.max(0, num(dn.by, 0)),
+                   byName: String(dn.byName || '').replace(/[<>&"]/g, '').slice(0, 60) };
+      // Staff holding the clock while the question is asked (#6409): left is
+      // what the clock had when they held it, and it runs on from there.
+      if (dn.held === true) {
+        out.down.held = true;
+        out.down.left = Math.max(0, num(dn.left, 0));
+        out.down.heldBy = String(dn.heldBy || '').replace(/[<>&"]/g, '').slice(0, 60);
+      }
     }
     out.wake = v.wake === true;
     return out;
@@ -66866,8 +67188,22 @@ module.exports = {
     // the look prompt's row are offered only then (#1383).
     rec.care = (needsCare(rec) || hungOver(actorId)) ? 1 : 0;
     rec.limbs = limbsOf(rec);
-    try { mp.set(actorId, HURT_PROPERTY, rec); return true; }
+    var was = null;
+    try { was = mp.get(actorId, HURT_PROPERTY); } catch (e0) { was = null; }
+    try { mp.set(actorId, HURT_PROPERTY, rec); }
     catch (e) { hlog('could not write', actorId.toString(16) + ':', e); return false; }
+    // This is the one writer of the record, so every way a down starts,
+    // ends or is held passes here: staff's list of who is down is drawn
+    // again from it (#6409).
+    if (downKey(was) !== downKey(rec)) {
+      var sd = g.__thornswoodStaffDown;
+      try { if (sd && sd.changed) { sd.changed(actorId); } } catch (e2) { hlog('the staff down list threw:', e2); }
+    }
+    return true;
+  }
+  function downKey(v) {
+    var d = v && typeof v === 'object' && v.down && typeof v.down === 'object' ? v.down : null;
+    return d ? (num(d.until, 0) + '|' + (d.held === true ? 'held ' + num(d.left, 0) : '')) : '';
   }
 
   // ------------------------------------------------------------ the clocks --
@@ -67252,7 +67588,8 @@ module.exports = {
       try {
         var rec = read(who);
         // Down past the clock, and nobody came (#4607).
-        if (rec.down && now >= rec.down.until) { wake(who); continue; }
+        // A clock staff hold (#6409) does not run out.
+        if (rec.down && !rec.down.held && now >= rec.down.until) { wake(who); continue; }
         var was = rec.show.join('|');
         var r = step(who, rec, now);
         var shown = lines(rec, now).join('|');
@@ -67915,7 +68252,7 @@ module.exports = {
     if (rec.down) { return DOWN.keep; }
     var now = Date.now();
     var by = (killerId && killerId !== actorId) ? profileOf(killerId) : 0;
-    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by };
+    rec.down = { at: now, until: now + DOWN.minutes * MIN, by: by, byName: by ? nameOf(killerId) : '' };
     if (!write(actorId, rec)) { return 0; }
     showDown(actorId, true);
     redraw(actorId);
@@ -67925,7 +68262,44 @@ module.exports = {
                   ', you wake at the temple. Give up, on your wounds, takes you there now.');
     // Their own panel, with Give up and the time left (#7705).
     showTreat(actorId, viewFor(actorId, actorId, ''));
+    // A person put them down: this minute is when the question is asked
+    // (death.md), so staff in the world are told now (#6409).
+    var sd = g.__thornswoodStaffDown;
+    if (by && sd && sd.putDown) {
+      try { sd.putDown(actorId, killerId); } catch (e) { hlog('telling staff of a down threw:', e); }
+    }
     return DOWN.keep;
+  }
+
+  /*
+    STAFF HOLD THE CLOCK while the question is asked (#6409, death.md: "If
+    another person did it, that minute is when the question is asked"). The
+    time left is kept on the down and the tick passes a held clock by; runDown
+    starts it again from what it had. Their own panel says the clock is held,
+    and who holds it. Answers { ok, left } or { why }.
+  */
+  function holdDown(actorId, by) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (rec.down.held) { return { why: 'Their clock is held already' + (rec.down.heldBy ? ', by ' + rec.down.heldBy : '') + '.' }; }
+    rec.down.held = true;
+    rec.down.left = Math.max(0, rec.down.until - Date.now());
+    rec.down.heldBy = String(by || 'staff').replace(/[<>&"]/g, '').slice(0, 60);
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock is held by', rec.down.heldBy, 'with', Math.round(rec.down.left / 1000), 's left');
+    return { ok: true, left: rec.down.left };
+  }
+  function runDown(actorId) {
+    var rec = read(actorId);
+    if (!rec.down) { return { why: 'They are not down.' }; }
+    if (!rec.down.held) { return { why: 'Their clock is running already.' }; }
+    var left = rec.down.left;
+    rec.down = { at: rec.down.at, until: Date.now() + left, by: rec.down.by, byName: rec.down.byName };
+    if (!write(actorId, rec)) { return { why: 'The wound record could not be written, so nothing changed.' }; }
+    showTreat(actorId, viewFor(actorId, actorId, ''));
+    hlog(actorId.toString(16), 'down: the clock runs again with', Math.round(left / 1000), 's left');
+    return { ok: true, left: left };
   }
 
   // The native setter can return without applying a write during respawn.
@@ -68189,6 +68563,15 @@ module.exports = {
   }
   function careOf(actorId) { return !deadNow(actorId) && (needsCare(read(actorId)) || hungOver(actorId)); }
   /*
+    What the look prompt shows of somebody (social block, every pass): the
+    scar they agreed to and whether they have something to tend, off one
+    read of the record, where scarOf and careOf read it once each (#5283).
+  */
+  function lookOf(actorId) {
+    var rec = read(actorId);
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+  }
+  /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
     (docs/systems/drink.md), and the remedy is given from this panel, so the
     inventory's line and the look prompt's row are offered for it too. The
@@ -68436,7 +68819,11 @@ module.exports = {
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
     // How long until the wake, for the page to count down (#7705).
-    var down = (rec.down && !dead) ? { left: Math.max(0, rec.down.until - now) } : null;
+    // A clock staff hold says so, and does not count (#6409).
+    var down = (rec.down && !dead)
+      ? (rec.down.held ? { left: rec.down.left, held: true, heldBy: rec.down.heldBy }
+                       : { left: Math.max(0, rec.down.until - now) })
+      : null;
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
              lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
   }
@@ -68905,10 +69292,12 @@ module.exports = {
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
     DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
+    DOWN_LEAST: DOWN_LEAST, DOWN_MOST: DOWN_MOST, setDownMinutes: setDownMinutes, holdDown: holdDown, runDown: runDown,
+    minutesWord: minutesWord,
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
-    needsCare: needsCare, careOf: careOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
+    needsCare: needsCare, careOf: careOf, lookOf: lookOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
   };
 
   hlog('ready: wounds and the five diseases, every', TICK_MS / 1000, 'seconds, and the bleed every second');
@@ -69012,7 +69401,10 @@ module.exports = {
   // ------------------------------------------------------------- storage --
 
   function fresh() {
-    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false, journals: [], at: 0 };
+    // captionShare and captionSee are P's two Voice as words switches
+    // (#7845): your own voice as words starts off, other people's on.
+    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
+             captionShare: false, captionSee: true, journals: [], at: 0 };
   }
 
   /*
@@ -69076,6 +69468,8 @@ module.exports = {
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
+    out.captionShare = v.captionShare === true;
+    out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
     out.at = Number(v.at) || 0;
     return out;
@@ -69295,24 +69689,26 @@ module.exports = {
     var all = online();
     if (!all.length) { return; }
 
-    // Position and cell once per person per tick, rather than once per pair.
+    // Position and cell once per person per tick, rather than once per pair,
+    // and the same read the party list and together() use this pass (#5283).
     var at = [];
     for (var i = 0; i < all.length; i++) {
       var id = all[i];
-      var pos = null, cell = '';
-      try { pos = mp.get(id, 'pos'); cell = String(mp.get(id, 'worldOrCellDesc') || ''); }
-      catch (e) { continue; }
+      var spot = whereIs(id);
+      var pos = spot.pos, cell = spot.cell;
       if (!pos || !cell) { continue; }
       /*
         And the scar they agreed to (#1383): injury.md, a line other people
         are told when they look at you. The look prompt draws it.
       */
-      var scar = '';
-      try { scar = (g.__thornswoodHurt && g.__thornswoodHurt.scarOf) ? g.__thornswoodHurt.scarOf(id) : ''; } catch (eScar) { scar = ''; }
       // And whether they have a wound somebody could tend (#1383): the look
-      // prompt's Tend their wounds.
-      var care = false;
-      try { care = !!(g.__thornswoodHurt && g.__thornswoodHurt.careOf && g.__thornswoodHurt.careOf(id)); } catch (eCare) { care = false; }
+      // prompt's Tend their wounds. Both off one read of their injury record
+      // (lookOf), not one each (#5283).
+      var scar = '', care = false;
+      try {
+        var look = (g.__thornswoodHurt && g.__thornswoodHurt.lookOf) ? g.__thornswoodHurt.lookOf(id) : null;
+        if (look) { scar = look.scar; care = !!look.care; }
+      } catch (eLook) { scar = ''; care = false; }
       var tools = g.__thornswoodStaffTools;
       var invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
       at.push({ id: id, pos: pos, cell: cell, pid: profileOf(id), name: nameOfPerson(id), scar: scar, care: care, invisible: invisible });
@@ -69444,16 +69840,19 @@ module.exports = {
     var all = online();
     if (!all.length) { return; }
 
-    // Read every position once, rather than once per member per member.
+    // Read every position once, rather than once per member per member: the
+    // read the Near you list already made this pass (whereIs, #5283).
     var at = {};
     for (var i = 0; i < all.length; i++) {
       var id = all[i];
       try {
+        var spot = whereIs(id);
+        if (spot.failed) { continue; }
         at[profileOf(id)] = {
           a: id.toString(16),
           n: nameOfPerson(id),
-          p: mp.get(id, 'pos') || [0, 0, 0],
-          c: String(mp.get(id, 'worldOrCellDesc') || '')
+          p: spot.pos || [0, 0, 0],
+          c: spot.cell
         };
         var tools = g.__thornswoodStaffTools;
         at[profileOf(id)].invisible = !!(tools && tools.isInvisible && tools.isInvisible(id));
@@ -69654,6 +70053,7 @@ module.exports = {
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
     write(actorId, s);
+    pushMutes();
     return on;
   }
 
@@ -69663,7 +70063,7 @@ module.exports = {
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
     write(actorId, s);
-    pushTextMutes();
+    pushMutes();
     return on;
   }
 
@@ -69681,6 +70081,24 @@ module.exports = {
     s.namesAll = !s.namesAll;
     write(actorId, s);
     return !!s.namesAll;
+  }
+
+  /*
+    VOICE AS WORDS, P'S TWO SWITCHES (#7845, decided on #2475 and #4605,
+    18 Oct). "Show my voice as words" (share) starts off and "See other
+    people's words" (see) starts on, both kept on the character. The server
+    only keeps them: the game's chat connection tells the voice service on
+    each new connection and whenever one changes (setCaptions in
+    game/ui/thornswood-chat.js, from the view's captions), because the
+    service forgets them when the person's last connection closes.
+    Set to the state the button shows, not flipped, so two presses that
+    cross with a push still land where the second one said.
+  */
+  function setCaptions(actorId, which, on) {
+    var s = stateOf(actorId);
+    if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
+    write(actorId, s);
+    return !!on;
   }
 
   /*
@@ -69754,35 +70172,60 @@ module.exports = {
     return { actorId: a, why: '' };
   }
 
-  var lastTextSig = '';
-  function pushTextMutes() {
-    var http;
-    try { http = require('http'); } catch (e) { return; }
+  /*
+    THE PERSONAL MUTE LISTS, TO THE VOICE SERVICE. Text off (/textmute) and
+    voice off (/voicemute, #7845), each the whole map, listener profile to
+    the speaker profiles they switched off, for everybody online. The
+    service needs them only for what it sends: a typed line and a caption
+    go nowhere near a listener who turned that speaker off. The sound
+    itself is the listener's own page (toggleMute). Each list goes when it
+    changed, from a switch or a pass of the tick, both from here.
+  */
+  var MUTE_LISTS = [
+    { field: 'textOff', path: '/textmute', sig: '' },
+    { field: 'muted', path: '/voicemute', sig: '' }
+  ];
+
+  function muteMap(field) {
     var by = {};
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var s = read(all[i]);
-      if (!s || !s.textOff) { continue; }
+      var kept = s && s[field];
+      if (!kept) { continue; }
       var list = [];
-      for (var k in s.textOff) {
-        if (!Object.prototype.hasOwnProperty.call(s.textOff, k)) { continue; }
-        if (s.textOff[k]) { list.push(Number(k)); }
+      for (var k in kept) {
+        if (!Object.prototype.hasOwnProperty.call(kept, k)) { continue; }
+        if (kept[k]) { list.push(Number(k)); }
       }
       if (list.length) { by[profileOf(all[i])] = list; }
     }
-    var sig = JSON.stringify(by);
-    if (sig === lastTextSig) { return; }
-    lastTextSig = sig;
-    var body = JSON.stringify({ by: by });
+    return by;
+  }
+
+  function postMutes(http, path, body) {
     try {
       var req = http.request({
-        host: '127.0.0.1', port: voicePort(), path: '/textmute', method: 'POST', timeout: 2000,
+        host: '127.0.0.1', port: voicePort(), path: path, method: 'POST', timeout: 2000,
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
       }, function (res) { try { res.resume(); } catch (e2) { } });
       req.on('error', function () { });
       req.on('timeout', function () { req.destroy(); });
       req.end(body);
     } catch (e3) { }
+  }
+
+  function pushMutes() {
+    var http;
+    try { http = require('http'); } catch (e) { return; }
+    for (var m = 0; m < MUTE_LISTS.length; m++) {
+      var one = MUTE_LISTS[m];
+      var by = muteMap(one.field);
+      var sig = JSON.stringify(by);
+      if (sig === one.sig) { continue; }
+      one.sig = sig;
+      postMutes(http, one.path, JSON.stringify({ by: by }));
+    }
   }
 
   /*
@@ -70025,7 +70468,7 @@ module.exports = {
     return memo('w' + actorId, function () {
       try {
         return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
-      } catch (e) { return { cell: '', pos: null }; }
+      } catch (e) { return { cell: '', pos: null, failed: true }; }
     });
   }
   function together(a, b) {
@@ -70394,8 +70837,12 @@ module.exports = {
     // Who is driving a trade cart, for Raid cart beside them (#3158). Asked
     // with the profile id the near list already carries: asked by actor alone
     // it read the profile again for every pair, 228 of this tick's 248 profile
-    // reads with 20 people together (#5431).
+    // reads with 20 people together (#5431). Who drives is worked out once a
+    // pass for everybody's list, not once for every pair near each other (#5283).
     var cartsNear = g.__thornswoodTradeCarts;
+    var drivers = memo('drivers', function () {
+      try { return (cartsNear && cartsNear.drivers) ? cartsNear.drivers() : {}; } catch (eCart) { return {}; }
+    });
     try { nearNow = mp.get(actorId, NEAR_PROPERTY); } catch (e) { nearNow = null; }
     var nearW = (nearNow && nearNow.w) || {};
     for (var hex in nearW) {
@@ -70410,9 +70857,7 @@ module.exports = {
         muted: !!s.muted[np],
         textOff: !!(s.textOff && s.textOff[np]),
         nameOff: !!(s.namesOff && s.namesOff[np]),
-        cart: (function () {
-          try { return !!(cartsNear && cartsNear.driving && cartsNear.driving(parseInt(hex, 16), np)); } catch (eCart) { return false; }
-        })()
+        cart: drivers[(parseInt(hex, 16) >>> 0) + ':' + np] === true
       });
     }
     near.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
@@ -70457,6 +70902,8 @@ module.exports = {
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
       namesAll: !!s.namesAll,
+      // P's Voice as words switches (#7845); the chat connection reads them.
+      captions: { share: !!s.captionShare, see: s.captionSee !== false },
       offer: incomingOffers[0] || null, // Older clients display the newest request.
       offers: incomingOffers,
       // The hair dyes carried, for Dye hair under Near you (#2675).
@@ -70478,7 +70925,8 @@ module.exports = {
         try {
           var prop = g.__thornswoodProperty;
           if (!prop || !prop.boardPanel) { return null; }
-          return prop.boardPanel(actorId, mine);
+          // Where they stand, the read this pass already made (#5283).
+          return prop.boardPanel(actorId, mine, whereIs(actorId));
         } catch (eBoard) { return null; }
       })(),
       boardSubmissions: (function () {
@@ -70521,6 +70969,9 @@ module.exports = {
       // The voice page holds the gain nodes. Handing it the mute list is the
       // whole of muting; see toggleMute.
       '      "if(window.thornswoodVoice&&window.thornswoodVoice.setMuted){window.thornswoodVoice.setMuted(d.muted||{});}" +',
+      // And the chat connection the two Voice as words switches, which it
+      // says to the voice service (#7845); see setCaptions.
+      '      "if(window.thornswoodNet&&window.thornswoodNet.setCaptions){window.thornswoodNet.setCaptions(d.captions||{});}" +',
       '      "}catch(e){}})();";',
       '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { }',
       '  } catch (e) { }',
@@ -70595,7 +71046,7 @@ module.exports = {
   function tickBody() {
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
-    try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { pushMutes(); } catch (e) { slog('mutes:', e); }
     try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
     // The public list can fail or omit a face still loading. Only a successful
@@ -70735,7 +71186,7 @@ module.exports = {
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
-    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName,
+    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,
@@ -73904,7 +74355,7 @@ module.exports = {
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto', '/to',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
-                     '/hurt', '/despawn', '/craftstaff', '/unclaim'];
+                     '/hurt', '/despawn', '/craftstaff', '/downstaff', '/unclaim'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -75195,6 +75646,15 @@ module.exports = {
       }
       return craft.command(words, pid, actorId, me, look);
     }
+    // Who is down, on the Office page of K (#6409): the staff down block answers it.
+    if (word === '/downstaff') {
+      var downs = g.__thornswoodStaffDown;
+      if (!downs || !downs.command) {
+        tell(pid, 'The staff down tools are not running on this server. Say so in the dev channel.');
+        return true;
+      }
+      return downs.command(words, pid, actorId, me);
+    }
     if (!words.length) {
       tell(pid, word + ' who? ' + word + ' <name or #character number>.');
       return true;
@@ -76463,6 +76923,247 @@ module.exports = {
 })();
 // ==== end thornswood staff crafting ====
 
+// ==== thornswood staff down ====
+/*
+  WHO IS DOWN, FOR STAFF, ON THE OFFICE PAGE OF K (#6409). Going down is the
+  injury block's (#4607, #7705): health that would reach nothing leaves a
+  person down for the downed minutes, and then the wake at the temple.
+  death.md: "If another person did it, that minute is when the question is
+  asked." Staff could not see who was down, and nothing waited for them. So:
+
+    The list     everybody down in the world now: their name, where they
+                 are, the time left on their clock (or that it is held, and
+                 by whom), and whether the world or a person put them down,
+                 by name.
+    Stand up     up at a quarter of their health, the same way up a hand up
+                 or a potion gives (the injury block's standUp).
+    Wake now     the death goes through now, the same wake the clock and
+                 Give up give (wake): the temple, with the breaks and
+                 diseases they had. The page asks twice.
+    Hold the     the clock stops where it is while the question is asked
+    clock        (holdDown), and Let the clock run starts it again from
+                 there (runDown). Their own panel says the clock is held.
+    The downed   the minutes the next person to go down gets, a setting the
+    minutes      server keeps (setDownMinutes, down-minutes.json), changed
+                 here with no release. A clock already running keeps its own.
+
+  Who settles it is whoever on staff presses, nobody named in code (decided
+  17 Oct). When a person puts somebody down, the staff in the world are told
+  at once with where to look (putDown, from goDown). The list is drawn again
+  for staff in the world whenever a down starts, ends or is held (changed,
+  from the injury block's one writer of the record).
+
+  WHO MAY. /downstaff is in the staff block's WORDS_STAFF, so somebody who
+  is not staff is told "That one is not yours to run.", and staff need the
+  proven chat and the join pass. Nobody settles their own down: another
+  staff member does, so the staff log names two people. Every press is in
+  the staff log.
+
+  /downstaff is a line the page sends, never one anybody is told to type:
+    up <profile>        stand them up
+    wake <profile>      let the wake happen now
+    hold <profile>      hold their clock
+    run <profile>       let their clock run again
+    minutes <n>         the downed minutes for the next person to go down
+*/
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  function dlog() {
+    log.apply(null, ['staff down:'].concat(Array.prototype.slice.call(arguments)));
+  }
+  function tell(pid, text) {
+    var t = g.__thornswoodToProfile;
+    if (t && pid) { t(pid, text); }
+  }
+  function online() {
+    try { return mp.get(0, 'onlinePlayers') || []; } catch (e) { return []; }
+  }
+  function profileOf(actorId) {
+    try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+  function nameOfActor(actorId) {
+    try {
+      var ap = mp.get(actorId, 'appearance');
+      if (ap && ap.name) { return String(ap.name); }
+    } catch (e) { /* somebody who left as they were read: named 'somebody' on the card and in the line */ }
+    return 'somebody';
+  }
+  function actorOf(pid) {
+    var all = online();
+    for (var i = 0; i < all.length; i++) { if (profileOf(all[i]) === pid) { return all[i]; } }
+    return 0;
+  }
+  function isStaff(pid) {
+    var f = g.__thornswoodIsStaff;
+    try { return typeof f === 'function' && !!f(pid); } catch (e) { return false; }
+  }
+  function whereOf(actorId) {
+    var f = g.__thornswoodPlaceName;
+    try { return (typeof f === 'function' && String(f(mp.get(actorId, 'worldOrCellDesc')) || '')) || 'somewhere unknown'; }
+    catch (e) { return 'somewhere unknown'; }
+  }
+  function hurt() {
+    var H = g.__thornswoodHurt;
+    return (H && H.read && H.standUp && H.wake && H.holdDown && H.runDown && H.setDownMinutes) ? H : null;
+  }
+  function clock(ms) {
+    var secs = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(secs / 60), r = secs % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function byWords(down) {
+    if (!down.by) { return 'the world'; }
+    var them = actorOf(down.by);
+    return them ? nameOfActor(them) : (down.byName || ('profile ' + down.by));
+  }
+
+  /* Everybody down in the world now, for the card. */
+  function downNow(H) {
+    var out = [];
+    var all = online();
+    var now = Date.now();
+    for (var i = 0; i < all.length; i++) {
+      var a = all[i];
+      var rec = null;
+      try { rec = H.read(a); } catch (e) { rec = null; }
+      if (!rec || !rec.down) { continue; }
+      var pid = profileOf(a);
+      if (!pid) { continue; }
+      out.push({ pid: pid, name: nameOfActor(a), where: whereOf(a),
+                 left: rec.down.held ? rec.down.left : Math.max(0, rec.down.until - now),
+                 held: !!rec.down.held, heldBy: rec.down.held ? rec.down.heldBy : '',
+                 person: !!rec.down.by, by: byWords(rec.down) });
+    }
+    out.sort(function (a, b) { return a.left - b.left || (a.name < b.name ? -1 : (a.name > b.name ? 1 : 0)); });
+    return out;
+  }
+
+  /* The card on the Office page, for staff: officeView asks this only for staff. */
+  function staffView(pid) {
+    var H = hurt();
+    if (!H) { return null; }
+    var people = downNow(H).map(function (p) { p.self = p.pid === pid; return p; });
+    return { minutes: H.DOWN.minutes, least: H.DOWN_LEAST, most: H.DOWN_MOST, people: people };
+  }
+
+  /* The K panel of every staff member in the world again, so the list says what is true now. */
+  function redrawStaff() {
+    var C = g.__thornswoodCharacter;
+    if (!C || !C.writeState || !C.stateOf) { return; }
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      var pid = profileOf(all[i]);
+      if (!pid || !isStaff(pid)) { continue; }
+      try { C.writeState(all[i], C.stateOf(all[i]), true); } catch (e) { dlog('the Office page of', pid, 'could not be drawn again:', e); }
+    }
+  }
+
+  /* From the injury block's writer: a down started, ended or was held. */
+  function changed() { redrawStaff(); }
+
+  /* From goDown: a person put somebody down, so the question is asked now (death.md). */
+  function putDown(actorId, killerId) {
+    var H = hurt();
+    var name = nameOfActor(actorId);
+    var by = nameOfActor(killerId);
+    var mins = H ? H.minutesWord(H.DOWN.minutes) : 'a minute';
+    var line = name + ' is down at ' + whereOf(actorId) + ', put down by ' + by + '. This is when the question is asked: ' +
+               'Who is down, on the Office page of K, holds the clock, stands them up or lets the wake happen. ' +
+               'Silence is the temple in ' + mins + '.';
+    var downed = profileOf(actorId), killer = profileOf(killerId);
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      var pid = profileOf(all[i]);
+      if (!pid || pid === downed || pid === killer || !isStaff(pid)) { continue; }
+      tell(pid, line);
+    }
+    dlog(name, '(profile ' + downed + ') was put down by', by, '(profile ' + killer + ')');
+  }
+
+  /*
+    From the staff block's command, once it has said this is staff with the
+    proven chat and the join pass. words is the line after /downstaff, me is
+    the staff member's name.
+  */
+  function command(words, pid, actorId, me) {
+    var st = g.__thornswoodStaff;
+    var H = hurt();
+    var verb = String(words[0] || '').toLowerCase();
+    if (!H || !st || !st.record) {
+      tell(pid, 'The staff down tools are not running on this server. Say so in the dev channel.');
+      return true;
+    }
+
+    if (verb === 'minutes') {
+      var n = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : NaN;
+      var set = H.setDownMinutes(n, me);
+      if (!set.ok) { tell(pid, set.why + ' Nothing changed.'); return true; }
+      tell(pid, 'The downed clock is ' + H.minutesWord(H.DOWN.minutes) + ' for the next person to go down. Anybody down ' +
+                'now keeps the clock they have. It is in the staff log.');
+      st.record('downminutes', pid, me, 0, '', 'from ' + H.minutesWord(set.was) + ' to ' +
+                H.minutesWord(H.DOWN.minutes), 0, { from: set.was, to: H.DOWN.minutes });
+      redrawStaff();
+      return true;
+    }
+
+    var whoPid = /^\d+$/.test(String(words[1] || '')) ? Number(words[1]) : 0;
+    var them = whoPid ? actorOf(whoPid) : 0;
+    if (!them) { tell(pid, 'That person is not in the world now, so nothing changed.'); redrawStaff(); return true; }
+    var name = nameOfActor(them);
+    if (verb !== 'up' && verb !== 'wake' && verb !== 'hold' && verb !== 'run') {
+      tell(pid, 'Who is down, on the Office page of K, stands somebody up, lets the wake happen, and holds or runs their ' +
+                'clock. Nothing changed.');
+      return true;
+    }
+    if (whoPid === pid) {
+      tell(pid, 'Not on yourself: another staff member settles your down, so the staff log names two people. Nothing changed.');
+      return true;
+    }
+    var rec = H.read(them);
+    if (!rec.down) { tell(pid, name + ' is not down, so nothing changed.'); redrawStaff(); return true; }
+    var where = whereOf(them);
+
+    if (verb === 'up') {
+      var said = H.standUp(them, 'staff stood them up');
+      if (!said) { tell(pid, name + ' could not be stood up: the wound record could not be written. Nothing changed.'); return true; }
+      tell(whoPid, 'Staff stood you up. ' + said);
+      tell(pid, name + ' is back on their feet, still hurt. It is in the staff log.');
+      st.record('downup', pid, me, whoPid, name, 'at ' + where, 0);
+      return true;
+    }
+    if (verb === 'wake') {
+      if (!H.wake(them, 'staff let the wake happen')) {
+        tell(pid, 'The wake for ' + name + ' did not go through. The server log says why. They are still down.');
+        return true;
+      }
+      tell(whoPid, 'Staff let the wake happen: you wake at the temple.');
+      tell(pid, name + ' wakes at the temple. It is in the staff log.');
+      st.record('downwake', pid, me, whoPid, name, 'at the temple, from ' + where, 0);
+      return true;
+    }
+    if (verb === 'hold') {
+      var held = H.holdDown(them, me);
+      if (!held.ok) { tell(pid, name + ': ' + held.why); redrawStaff(); return true; }
+      tell(whoPid, 'Staff are holding your clock at ' + clock(held.left) + ' while they ask what happens. Stay where you are.');
+      tell(pid, name + '\'s clock is held at ' + clock(held.left) + '. Stand them up, let the wake happen, or let the clock run ' +
+                'once the question is answered. It is in the staff log.');
+      st.record('downhold', pid, me, whoPid, name, 'with ' + clock(held.left) + ' left, at ' + where, 0);
+      return true;
+    }
+    var ran = H.runDown(them);
+    if (!ran.ok) { tell(pid, name + ': ' + ran.why); redrawStaff(); return true; }
+    tell(whoPid, 'Staff let your clock run again: ' + clock(ran.left) + ' until you wake at the temple.');
+    tell(pid, name + '\'s clock runs again from ' + clock(ran.left) + '. It is in the staff log.');
+    st.record('downrun', pid, me, whoPid, name, 'from ' + clock(ran.left) + ', at ' + where, 0);
+    return true;
+  }
+
+  g.__thornswoodStaffDown = { staffView: staffView, command: command, changed: changed, putDown: putDown };
+  dlog('ready');
+})();
+// ==== end thornswood staff down ====
 // ==== thornswood needs testing tools ====
 (function () {
   'use strict';

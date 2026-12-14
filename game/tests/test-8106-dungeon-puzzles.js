@@ -168,7 +168,7 @@ ref(PLAIN, 0x21513);
 ref(BAD, 0xaa8ce, { vmad: vmad([{ name: 'defaultPuzzlePillarScript', props: [['initialState', 99, 1]] }]), link: LEVER });
 
 let HARM_NEAR = [];
-function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
+function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}, pulls = [BAR]) {
   const calls = [], said = [], logs = [], sets = [];
   const packs = {};
   const timers = [];
@@ -222,10 +222,10 @@ function box(reachable = true, waitForLever, saved = {}, existingGlobal = {}) {
   const g = existingGlobal;
   new Function('globalThis', 'mp', 'say', 'console', 'withinResourceReach', 'FOLGUNTHUR_CATA_LEVERS',
     'YSGRAMOR_EXIT_CHAINS', 'FOLGUNTHUR_SHAFT_CONTROLS', 'FOLGUNTHUR_BRIDGE_KEYHOLE', 'FOLGUNTHUR_CLAW_GATES', 'FOLGUNTHUR_ENTRY_PULLS', 'FOLGUNTHUR_ROTATING_LEVERS', 'GEIRMUND_EXIT_LEVER',
-    'HARMUGSTAHL_LEVERS', 'idOf', 'setTimeout', BLOCK)(
+    'HARMUGSTAHL_LEVERS', 'PILLAR_PUZZLE_PULLS', 'idOf', 'setTimeout', BLOCK)(
     g, mp, (id, line) => said.push({ id, line }), { log: l => logs.push(String(l)) }, () => reachable,
     [0xadba3, 0x85659, 0x85658, 0x85657], [0x10f995, 0xdbdbd],
-    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, [0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653], [0x85643, 0x85644, 0x85646], [0x85d9f, 0x85da0], 0xa5df2, [0x5f86e, 0x5f86f, 0x5f86d, 0x5f86c],
+    [0x85f8c, 0x85dd7, 0x85dd8, 0x85dd9], 0xe6cd3, [0xab7bd, 0xab7ec, 0xad647, 0xad650, 0xad653], [0x85643, 0x85644, 0x85646], [0x85d9f, 0x85da0], 0xa5df2, [0x5f86e, 0x5f86f, 0x5f86d, 0x5f86c], pulls,
     desc => parseInt(desc, 16), (f, ms) => timers.push({f, ms}));
   return { g, calls, said, logs, sets, packs, timers, P: g.__thornswoodPuzzles };
 }
@@ -310,6 +310,20 @@ function anims(calls, id) {
   P.pressed(A, BAR);
   yes('A: a lever whose gate is a door opens it the engine\'s way, for everybody',
     w.sets.length === 1 && w.sets[0].id === TRAPDOOR && w.sets[0].key === 'isOpen' && w.sets[0].v === true && anims(w.calls, TRAPDOOR).length === 0);
+  yes('A: the tundra\'s pull bar is pulled by the server, for everybody (#8491)', anims(w.calls, BAR).join() === 'Pull');
+  P.pressed(A, BAR);
+  yes('A: pulled again once the trap door is open, the bar still moves and nothing opens twice',
+    anims(w.calls, BAR).join() === 'Pull,Pull' && w.sets.length === 1);
+  yes('A: a pull the server answers by its reference is a puzzle pull bar, so nothing is logged against it',
+    !w.logs.some(l => /waits for the server but is no puzzle/.test(l)));
+}
+{
+  const w = box(true, undefined, {}, {}, [BAR, PLAIN, 0x12345]);
+  yes('A: a listed pull that is an ordinary lever, or no record, is named in the log (#8491)',
+    w.logs.filter(l => /waits for the server but is no puzzle pull chain or pull bar here/.test(l)).length === 2 &&
+    w.logs.some(l => l.includes('pull ' + PLAIN.toString(16) + ' waits')) && w.logs.some(l => l.includes('pull 12345 waits')));
+  w.P.pressed(A, LEVER);
+  yes('A: a furniture lever plays no pull of its own', anims(w.calls, LEVER).length === 0);
 }
 {
   const w = box();
