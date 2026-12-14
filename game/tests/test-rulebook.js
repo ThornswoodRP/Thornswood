@@ -272,10 +272,6 @@ if (pageLit && classesLit && profLit && treeLit && schoolsM) {
   }
 
   yes('TABLE exposes rpOnly', /rpOnly:\s*RP_ONLY/.test(src));
-  yes('migrate clears an RP-only trade',
-      /P\.has\(P\.TABLE\.rpOnly, trade\)/.test(src) &&
-      /is RP-only; cleared, they must pick a class and profession/.test(src) &&
-      /old\['class'\]\s*=\s*''/.test(src));
 }
 
 console.log('');

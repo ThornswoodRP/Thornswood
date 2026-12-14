@@ -86,7 +86,7 @@ $envs = @{
     GIT_CONFIG_COUNT = '4'; GIT_CONFIG_KEY_0 = 'protocol.file.allow'; GIT_CONFIG_VALUE_0 = 'always'
     GIT_CONFIG_KEY_1 = 'maintenance.auto'; GIT_CONFIG_VALUE_1 = 'false'; GIT_CONFIG_KEY_2 = 'gc.auto'; GIT_CONFIG_VALUE_2 = '0'
     GIT_CONFIG_KEY_3 = 'commit.gpgsign'; GIT_CONFIG_VALUE_3 = 'false'
-    GIT_CONFIG_NOSYSTEM = '1'; THORNSWOOD_FRESH_CHECKED = ''
+    GIT_CONFIG_NOSYSTEM = '1'
 }
 foreach ($k in $envs.Keys) { $keep[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $envs[$k]) }
 
@@ -161,7 +161,7 @@ function Run([string]$dir, [string[]]$more = @()) {
     return [pscustomobject]@{ Code = $c; Out = $out }
 }
 function DevRows([string]$dir) {
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     $st = Get-FreshCheckoutState -RepoDir $dir -AnyBranch:(Test-FreshAnyBranch -RepoDir $dir -Channel 'dev')
     return [pscustomobject]@{ State = $st; Verdict = (Get-ShipVerdict @(Get-CheckoutRows $st)) }
 }
@@ -200,7 +200,7 @@ try {
         @($st.Submodules).Count -eq 1 -and $st.Submodules[0].Path -eq 'engine/skymp' -and $st.Submodules[0].Have -eq $s1 -and $st.Submodules[0].Pin -eq $s2 -and
         $st.Message -match ('engine/skymp is at ' + (Short $s1) + ', not the ' + (Short $s2) + ' this commit pins'))
     Yes "1. its fix is Update-Checkout.ps1: $($st.Fix)" ($st.Fix -eq '.\scripts\release\Update-Checkout.ps1' -and $st.Message -match 'Update-Checkout\.ps1 brings it to the pin')
-    $m = ''; try { $env:THORNSWOOD_FRESH_CHECKED = ''; Assert-FreshCheckout -RepoDir $one -What 'Ship' -AnyBranch *> $null } catch { $m = $_.Exception.Message }
+    $m = ''; try { $global:ThornswoodFreshChecked = $null; Assert-FreshCheckout -RepoDir $one -What 'Ship' -AnyBranch *> $null } catch { $m = $_.Exception.Message }
     Yes "1. so Ship refuses it, with the same words: $m" ($m -match '^Ship refused: checkout has 1 uncommitted change\(s\) to tracked files: engine/skymp is at' -and $m -match 'Nothing was sent')
 
     # ---- 2. Check-ShipReady -Channel dev says so ----

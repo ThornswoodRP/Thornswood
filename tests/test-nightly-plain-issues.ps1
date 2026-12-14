@@ -101,6 +101,8 @@ $script:Issues = @(
 )
 $notice = Issue 15 'Staff notice from claude' $long; $notice | Add-Member labels @([pscustomobject]@{ name = 'notice: staff' })
 $script:Issues += $notice
+$said = Issue 16 'Pin where things are posted' ("Where: https://discord.com/channels/1549252281613025370/1576324924610715830`n" + $long); $said | Add-Member labels @([pscustomobject]@{ name = 'notice: discord' })
+$script:Issues += $said
 $pr = Issue 10 'A pull request' $long; $pr | Add-Member pull_request ([pscustomobject]@{ url = 'x' })
 $script:Issues += $pr
 $script:Comments = @(
@@ -127,6 +129,7 @@ Yes 'a Discord id is named' ((RulesOf $f 'issue #5') -match 'Discord id')
 Yes 'a team issue longer than the plain shape is named' ((RulesOf $f 'issue #6') -match 'longer than the plain shape \(12 lines\)')
 Yes "a stranger's long report is not" ((RulesOf $f 'issue #7') -eq '')
 Yes 'a long staff notice is not (#5187)' ((RulesOf $f 'issue #15') -eq '')
+Yes 'nor a notice for everybody, Discord link and all (#7523)' ((RulesOf $f 'issue #16') -eq '')
 Yes 'the Public profile folder is not a personal path' ((RulesOf $f 'issue #8') -eq '')
 Yes 'a four-part version is not an id' ((RulesOf $f 'issue #9') -eq '')
 Yes 'a pull request is left out' (@($f.Found | Where-Object { $_.Number -eq 10 }).Count -eq 0)

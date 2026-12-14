@@ -51,7 +51,6 @@ function grab(src, name) {
   }
   return '';
 }
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 const DAY = 86400000;
 const NOW = Date.now();
@@ -110,13 +109,12 @@ async function trouble() {
     let up = false;
     /* Up once the site says ready or NOT READY: it says that right after its
        first retention sweep, in the same callback, so the sweep's files are
-       all written by then however busy the machine is (#4082). The minute
-       only bounds a site that never comes up. */
-    for (let i = 0; i < 1200 && !up; i++) {
-      if (/\[thornswood-docs\] (ready|NOT READY): /.test(out)) { up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+       all written by then however busy the machine is (#4082). No clock of
+       its own: the harness clock stops a site that never comes up (#5882). */
+    try {
+      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+      up = true;
+    } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
     let left = [];
     try { left = JSON.parse(fs.readFileSync(TROUBLE, 'utf8')).map((t) => t && t.session); } catch (e) { }
@@ -134,7 +132,7 @@ async function trouble() {
     yes('no sign-in retention failure was said', out.indexOf('signin-retention') < 0, out);
   } catch (err) {
     fail++;
-    console.log('FAIL  the trouble harness threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the trouble harness threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
   await new Promise((ok) => {
     srv.on('exit', ok);

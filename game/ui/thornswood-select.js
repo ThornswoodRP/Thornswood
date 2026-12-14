@@ -355,7 +355,6 @@
   var elShade = root.querySelector('.shade');
   var introPhase = 0;       // 0 not showing, 1 on the ledge, 2 opened
   var introSay = '';        // 'intro off' or 'intro on', said again with the pick
-  var introWent = false;    // Continue was pressed, so the choice has started
   function introEnd(why) {
     if (!introPhase) return;
     introPhase = 0;
@@ -460,27 +459,11 @@
     }
     elIntro.querySelector('.closed').onclick = introOpen;
     /*
-      Continue is when the choice really starts, Djinn, 25 September: the
-      client's fallback to the last character is meant to count from here
-      and not from the game reaching the menu, so time on the scroll is not
-      time taken from choosing. Told to the client as 'thornswood',
-      'choosing'; a client from before that change ignores it.
-
-      SAID ONCE WAS NOT ENOUGH, and that is why the three minutes still ran
-      from the menu on the build people were given. This page is up about
-      fifteen seconds before any plugin is, and the client only starts
-      listening for the choice when the server has asked it to sign in, so a
-      word sent on the click can land before anybody is listening and be gone.
-      The pick has been repeated for that reason since 21 September. So has
-      'stay' since the day it was added. This is repeated on the same beat
-      now, until a character is picked, and the front repeats it too.
+      Continue opens the slots. There is no clock on the choice: the client
+      logs in only as the character picked here, however long that takes
+      (#7687), so neither the scroll nor the slots tell it anything.
     */
     elIntro.querySelector('.go').onclick = function () {
-      introWent = true;
-      try { window.skyrimPlatform.sendMessage('thornswood', 'choosing'); } catch (e) { }
-      // The front hears this and says the same word to the client from its
-      // own tick, so the wait survives the page being reloaded or dying.
-      tell('choosing');
       introEnd('continue clicked, the choice starts now');
     };
     tell('intro: the scroll is up');
@@ -598,8 +581,8 @@
   function slots() {
     var held = {};
     var loose = [];
-    // Dead for good (#1010): in no slot, drawn last, never played, so the
-    // slot it held offers a new character.
+    // Dead for good (#1010): in no slot, drawn last, played on only in the
+    // Soul Cairn (#7475), so the slot it held offers a new character.
     var dead = [];
     chars.forEach(function (c) {
       if (c.pk) { dead.push(c); return; }
@@ -681,14 +664,18 @@
           The bin stays, so the slot can be cleared.
         */
         /*
-          STAFF KILLED IT FOR GOOD, OR BANNED IT BY ITSELF (#1010). Neither
-          can be played; the join pass would refuse it and the server would
-          end the session. A dead one holds no slot, so an empty slot above
-          offers a new character. The bin stays, so it can be forgotten.
+          STAFF KILLED IT FOR GOOD, OR BANNED IT BY ITSELF (#1010). A dead
+          one holds no slot, so an empty slot above offers a new character,
+          and it is played on in the Soul Cairn and nowhere else (#7475,
+          Patrick: "We will use Soul Cairn as the place for PKs"); the server
+          puts it there. A banned one cannot be played: the join pass would
+          refuse it and the server would end the session. The bin stays, so
+          either can be forgotten.
         */
         if (c.pk) {
           card.appendChild(el('div', 'sub',
-            'This character has died for good and cannot be played again. Make a new character in an empty slot.'));
+            'This character has died for good. Its soul is bound to the Soul Cairn: play it there, and nowhere else. ' +
+            'A new character can be made in an empty slot.'));
         } else if (c.banned) {
           card.appendChild(el('div', 'sub',
             'Staff have banned this character for now. Play another character, or ask staff in the Discord.'));
@@ -923,8 +910,7 @@
   */
   var away = (LIST.away && Number(LIST.away.id) > 0) ? LIST.away : null;
   /*
-    ENDED BY THE SERVER (#1157). A refusal, a ban, a character dead for good
-    or a staff /kick: the front took the game out of the world before the
+    ENDED BY THE SERVER (#1157). A refusal, a ban or a staff /kick: the front took the game out of the world before the
     kick, so the client did not connect again by itself, and LIST.ended is the
     sentence the server said. It stays over the slots until a character is
     picked, which is the only thing that connects again.
@@ -986,17 +972,17 @@
     var list = slots();
     var e = list[at];
     if (!e || !e.id) return;
-    // Never a character staff killed for good or banned by itself (#1010).
-    if (e.c && (e.c.pk || e.c.banned)) {
-      elStatus.textContent = e.c.pk
-        ? 'That character has died for good. Pick another, or make a new character in an empty slot.'
-        : 'Staff have banned that character for now. Pick another.';
+    // Never a character staff banned by itself (#1010). One killed for good
+    // goes to the Soul Cairn (#7475).
+    if (e.c && e.c.banned) {
+      elStatus.textContent = 'Staff have banned that character for now. Pick another.';
       return;
     }
     sent = true;
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
-    joinWords = e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation hall. The world is loading.';
+    joinWords = e.c && e.c.pk ? 'Going to the Soul Cairn as ' + (e.c.name || 'your character') + '. The world is loading.'
+      : e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation hall. The world is loading.';
     elStatus.textContent = 'Checking for a seat.';
     draw();
     sendPick();
@@ -1229,33 +1215,11 @@
   // Every two seconds while the choice is up. The plugin reloads the page
   // after six seconds without one, which is how a page that dies under the
   // mouse comes back instead of leaving a blank menu.
-  //
-  // No fallback while the scroll is on, Djinn, 25 September: the client's
-  // fallback to the last character is only for somebody who ticked "Start
-  // without the scroll next time". With the scroll on, this page tells the
-  // client ('thornswood', 'stay') on the first beat and every ten seconds
-  // after, until a character is picked; from the first one the client never
-  // falls back this session (the fork's AuthService). Repeated because the
-  // page is up before the client listens. With the scroll off it stays quiet
-  // and the three minute fallback works as before.
-  //
-  // And Continue's word with it. 'choosing' restarts the client's three
-  // minutes from the moment the scroll is closed, and it was sent once, on
-  // the click, into a client that may not have been listening yet. It goes on
-  // the same ten seconds now, until a character is picked.
-  var beats = 0;
   var beat = setInterval(function () {
     // Until the pick is taken, not until it is made: a person waiting in line
     // at the menu (#481) sits on this page for as long as the line takes.
     if (acked || root.className === 'gone') { clearInterval(beat); return; }
     tell('alive ' + seen());
-    if (LIST.intro !== false && beats % 5 === 0) {
-      try { window.skyrimPlatform.sendMessage('thornswood', 'stay'); } catch (e) { }
-      if (introWent) {
-        try { window.skyrimPlatform.sendMessage('thornswood', 'choosing'); } catch (e) { }
-      }
-    }
-    beats++;
   }, 2000);
 
   window.thornswoodSelect = {

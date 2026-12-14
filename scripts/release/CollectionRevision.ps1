@@ -45,9 +45,32 @@
   a release names Dev's own number beside it (New-SignedManifest.ps1's
   devCollection).
 
-  Dot-sourced by Ship-Rules.ps1; defines functions and
+  Dot-sourced by Ship-Rules.ps1 and Check-ShipReady.ps1; defines functions and
   nothing else. Runs in PowerShell 7.
 #>
+
+# The collection config.json under $Root names, or the launcher's own when it
+# names none. Throws when config.json is there and does not read. Here, with
+# the rest of what a release's collection is, since #4761: Ship-Rules.ps1
+# loads this file, and Check-ShipReady.ps1 does too, so it asks Ship's rule.
+function Get-ShipCollectionUrl([string]$Root) {
+    # No config.json, or one naming no collection, is the launcher's own
+    # collection. One that is there and does not read stops whatever asked,
+    # before anything is packed (Patrick, 19 Oct, #2711 decision 2 B): the
+    # revision decides which held files ship, and the launcher's own
+    # collection's may not be the one it meant to name. Until then it fell
+    # back to it, with an empty catch.
+    $url = ''
+    $cfg = Join-Path $Root 'config.json'
+    if (Test-Path -LiteralPath $cfg) {
+        $cfgDoc = $null
+        try { $cfgDoc = Get-Content -LiteralPath $cfg -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
+        catch { throw ("$cfg does not read (" + ($_.Exception.Message -replace '\s+', ' ') + "), so the collection revision it names is not known, and nothing held for a later revision may ship. Fix config.json and run it again.") }
+        if ($cfgDoc -and $cfgDoc.PSObject.Properties['CollectionUrl']) { $url = [string]$cfgDoc.CollectionUrl }
+    }
+    if (-not $url) { $url = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf' }
+    return $url
+}
 
 # The record's collection and revision, as { Slug; Revision }. Throws, naming
 # the file, when it is not there, does not read, or names no whole revision.

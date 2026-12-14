@@ -134,13 +134,24 @@ try {
     $i = At $nn 'Read-ThornswoodRecord -Path $PluginRecord -Kind collection-plugins'
     Yes 'New-NexusRevision reads collection-plugins.json through Read-ThornswoodRecord in its light-flag step' ($i -gt 0 -and (At $nn ". (Join-Path `$Here 'RecordShape.ps1')") -gt 0 -and (At $nn ". (Join-Path `$Here 'RecordShape.ps1')") -lt $i)
     Yes '  does not pass over a missing record' (-not $nn.Contains('if (Test-Path -LiteralPath $recordPath)') -and -not $nn.Contains('if (Test-Path -LiteralPath $PluginRecord)'))
-    $j = $nn.IndexOf('-ne $BaseRevision', [Math]::Max($i, 0))
-    Yes '  holds the record''s revision to the revision it starts from' ($i -gt 0 -and $j -gt $i -and $j - $i -lt 700)
-    # The light-flag step's own download: the first after its record read.
-    # The -Replicate step downloads earlier in the script, so the first in the
-    # file is not this step's (#7127).
-    $dl = if ($i -gt 0) { $nn.IndexOf('Get-NexusFileArchive $Game $fid', $i) } else { -1 }
-    Yes '  and both before any archive is downloaded for it' ($i -gt 0 -and $dl -gt $j)
+    # The revision it starts from is the record's: BaseRevision, plus the
+    # Dev collection's offset when it publishes to one (#7210).
+    $j = $nn.IndexOf('-ne $baseRec', [Math]::Max($i, 0))
+    $b = $nn.LastIndexOf('$baseRec = $BaseRevision + $recOffset', [Math]::Max($i, 0))
+    Yes '  holds the record''s revision to the revision it starts from' ($i -gt 0 -and $j -gt $i -and $j - $i -lt 700 -and $b -ge 0 -and $i - $b -lt 300)
+    # The light-flag step opens its archives through Get-EntryArchive (#7519).
+    # Only check this step: -Replicate opens archives before it (#7127).
+    $stepStart = $nn.LastIndexOf('$baseRec = $BaseRevision + $recOffset', [Math]::Max($i, 0))
+    $stepEnd = if ($j -gt 0) { $nn.IndexOf('$got = Get-EntryArchive $e $staged', $j) } else { -1 }
+    $step = if ($stepStart -ge 0 -and $stepEnd -gt $stepStart) { $nn.Substring($stepStart, $stepEnd - $stepStart) } else { '' }
+    $helper = At $nn 'function Get-EntryArchive('
+    $helperEnd = if ($helper -gt 0) { $nn.IndexOf('# -Remove reads', $helper) } else { -1 }
+    $helperText = if ($helperEnd -gt $helper) { $nn.Substring($helper, $helperEnd - $helper) } else { '' }
+    Yes '  and both before the light-flag step opens an archive' (
+        $i -gt $stepStart -and $j -gt $i -and $stepEnd -gt $j -and
+        $step -notmatch 'Get-EntryArchive|Get-NexusFileArchive|Find-NexusCachedArchive' -and
+        $helperText.Contains('Find-NexusCachedArchive $Cache $fid') -and
+        $helperText.Contains('Get-NexusFileArchive $Game $fid $Folder'))
 
     # The builders: one shared helper in Python, the same checks.
     $wbSrc = Src 'scripts\dev\Build-WoodworkingBenches.py'

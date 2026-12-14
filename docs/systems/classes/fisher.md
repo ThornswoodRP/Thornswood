@@ -16,7 +16,11 @@ the same way a miner is handed a pick.
 
 The server has 21 water records. The [fisher's list](../lists/fisher.md)
 shows each catch, its rank and how many records give it. Salmon wait
-ten minutes between catches at each of their eight spots.
+ten minutes between catches at each of their eight spots. Six of the
+records are the new water. Of those, only the Abecean longfin stands
+in the world, at eight spots on Haafingar's northern coast. Histcarp,
+river betty, slaughterfish scales, silverside perch and Cyrodilic
+spadetail have their records and no spot yet.
 
 ## Planned waters
 
@@ -31,8 +35,11 @@ Solstheim does not get these counts. Solstheim stays scarce.
 | Expert | 3 | Silverside perch, Cyrodilic spadetail, pearl |
 
 The eight salmon stay where they already stand, on top of the 12.
-Abecean longfin is master, eight spots on the sea, scarce the way
-salmon is scarce. The slaughterfish egg stays the one nest. The
+Abecean longfin is not ordinary water. Its eight markers on Haafingar's
+northern coast are the [longfin work](../merchant-longfin-work.md),
+which the Haafingar Alchemist offers a Master Fisher with a suitable
+pole. A cast there is refused until that work is taken, and the
+[quests page](../quests.md) lists it. The slaughterfish egg stays the one nest. The
 horker stays the one piece on Solstheim.
 
 A press from someone who is not a fisher does not take the water.
@@ -117,6 +124,14 @@ fishes the water out for its wait and is no piece of work. The line
 says "Summer gives more." or "Winter gives less." The pearl bed and
 the longfin water count what their work hands over, not the season.
 
+The pearl bed is not ordinary water either. Its three oysters on the
+Raven Rock coast give a pearl only while you hold the
+[pearl-bed work](../merchant-pearl-bed.md), which the Solstheim
+Enchanter offers an Expert Fisher with a suitable pole. One press
+gives one pearl, and one taking of the work gives three at most. A
+press there before the work is taken is refused, and the
+[quests page](../quests.md) lists it.
+
 One successful press is one piece of work, whatever the yield. 100,
 then 250, then 600.
 
@@ -148,7 +163,9 @@ was kept per person and cleared by a restart, which it was before #1413
 (#1887). A pole is required, and a new fisher is
 handed a crude pole. The fishing mod's rods are in the collection and
 do nothing, and its three pole recipes are cut (the cut file, #1766),
-so the Woodwright's book holds only our three poles and the trap. None
-of the new water is placed. The poles and the trap
+so the Woodwright's book holds only our three poles and the trap. Of
+the new water, the eight longfin spots are placed, as quest sites in
+Thornswood-Content.esp, and the other five catches are records with no
+placement. The poles and the trap
 are Woodwright recipes at the ranks above, in Thornswood-Content.esp
 and the recipe table.

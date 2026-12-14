@@ -730,8 +730,11 @@ yes('the frida-gum row gives gum\'s wxWindows Library Licence 3.1 and SkyrimPlat
 yes('THIRD-PARTY.md no longer says this repository has an LGPL-3.0.txt to ship',
     !fs.existsSync(path.join(ROOT, 'LGPL-3.0.txt')) && /It has none, and none is owed/.test(flat(N)));
 // The fork files that use antigo, other than its port and the build files
-// that link it. MpClientPlugin.dll takes server_guest_lib for Inventory.cpp
-// only, so these three put nothing of antigo into it.
+// that link it. MpClientPlugin.dll links no server library: since fork #229
+// (#7444) it takes the four data types its messages carry from
+// server_guest_types, so these three put nothing of antigo into it. Before
+// that it linked server_guest_lib, and once server_guest_lib compiled in
+// batches (#7247) the client took whole batches of server code with them.
 const ANTIGO_USERS = [
   'skymp5-server/cpp/addon/ScampServer.cpp',
   'skymp5-server/cpp/server_guest_lib/MpObjectReference.cpp',
@@ -779,6 +782,14 @@ if (!haveFork) {
     yes('THIRD-PARTY.md names ' + p.split('/').slice(-2).join('\\') + ' as a user of antigo',
         N.indexOf(p.split('/').pop()) >= 0);
   });
+  // #7444: the server library is never linked into the client plugin, so how
+  // the server compiles cannot change what goes into the client.
+  let cpp = '';
+  try { cpp = git(['show', commit + ':skymp5-server/cpp/CMakeLists.txt']); } catch (e) { cpp = ''; }
+  const clientLinks = (cpp.match(/target_link_libraries\(\s*MpClientPlugin\b[^)]*\)/g) || []);
+  yes('MpClientPlugin at ' + commit.slice(0, 8) + ' links mp_common and no server_guest_lib (' + clientLinks.length + ' link lines)',
+      clientLinks.length > 0 && clientLinks.some(function (l) { return /\bmp_common\b/.test(l); }) &&
+      !clientLinks.some(function (l) { return /\bserver_guest_lib\b/.test(l); }));
 }
 // The recorded client files themselves, where the game folder holds them. A
 // string of antigo's own (from its ResolvedContext.cpp at that commit) is in
@@ -831,6 +842,19 @@ try { cl = JSON.parse(read(path.join(REPO, 'records', 'client-licences.json')).r
 yes('records\\client-licences.json reads', !!(cl && cl.forkCommit && cl.files && cl.ports));
 if (cl) {
   yes('records\\client-licences.json is of the client record\'s commit (' + cl.forkCommit + ')', !!cb && String(cl.forkCommit) === String(cb.forkCommit));
+  const associationErrors = [];
+  Object.keys(cl.files).forEach(function (f) {
+    if (!(cb && cb.files && cb.files[f]) || !Array.isArray(cl.files[f])) { associationErrors.push(f); return; }
+    cl.files[f].forEach(function (n) {
+      if (!cl.ports[n] || !Array.isArray(cl.ports[n].in) || cl.ports[n].in.indexOf(f) < 0) associationErrors.push(n);
+    });
+  });
+  Object.keys(cl.ports).forEach(function (n) {
+    const declared = cl.ports[n].in;
+    const measured = Object.keys(cl.files).filter(function (f) { return Array.isArray(cl.files[f]) && cl.files[f].indexOf(n) >= 0; }).sort();
+    if (!Array.isArray(declared) || !declared.length || JSON.stringify(declared.slice().sort()) !== JSON.stringify(measured)) associationErrors.push(n);
+  });
+  yes('every measured port and recorded client file have matching associations', associationErrors.length === 0);
   const HEAD = '| Library | Version | Licence, as its port declares it | In |';
   const lines = N.split('\n');
   const at = lines.indexOf(HEAD);

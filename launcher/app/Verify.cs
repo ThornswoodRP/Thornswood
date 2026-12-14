@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Win32.SafeHandles;
 
 namespace Thornswood
 {
@@ -42,6 +44,8 @@ namespace Thornswood
         // folder is made from it, so the plugins Run finds missing are not a
         // reason to grey Fix out while this is on the list.
         public string VortexFolder;
+        // The folder Fix moves Thornswood to, for a MoveDrive issue.
+        public string MoveTo;
         // In the manifest's light list rather than its mods: one of our own
         // light plugins (#2627).
         public bool WantLight;
@@ -96,6 +100,9 @@ namespace Thornswood
         public const string Update = "update";
         public const string UpdateCheck = "update-check";
         public const string Behind = "behind-vortex";
+        // Behind, and it can follow Vortex only from Vortex's drive: Fix
+        // moves Thornswood there (InstallMove, 29 November).
+        public const string MoveDrive = "move-to-vortex-drive";
         public const string VortexInto = "vortex-into-thornswood";
         public const string Lost = "lost-vortex";
         public const string OursLost = "lost-ours";
@@ -108,6 +115,7 @@ namespace Thornswood
         public const string BothFolders = "windows-folders-twice";
         public const string Icon = "shortcut-icon";
         public const string Client = "client";
+        public const string ClientDeps = "client-deps";
         public const string Steam = "steam";
     }
 
@@ -236,21 +244,43 @@ namespace Thornswood
 
             // Turned off and not installed at all look identical in a plugin
             // list and need completely different answers, so they are told
-            // apart by looking in Data rather than guessed at.
+            // apart by looking in Data rather than guessed at. Missing files
+            // (whether in the live list or not) are collected first so Vortex's
+            // deployment record is read once to tell which ones Fix can put
+            // back from Vortex and which ones Vortex itself has to deploy.
             string dataDir = Path.Combine(Paths.Game, "Data");
+            var missingOnDisk = new List<string>();
+            foreach (string p in want)
+            {
+                bool onDisk = true;
+                try { onDisk = File.Exists(Path.Combine(dataDir, p)); }
+                catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is on disk", ex); }
+                if (!onDisk) missingOnDisk.Add(p);
+            }
+            HashSet<string> restorable = OwnGame.RestorablePlugins(cfg, missingOnDisk);
+            var missingSet = new HashSet<string>(missingOnDisk, StringComparer.OrdinalIgnoreCase);
+
             foreach (string p in want)
             {
                 if (haveSet.Contains(p)) continue;
                 if (NotMadeYet(p, issues)) continue;
-                bool onDisk = true;
-                try { onDisk = File.Exists(Path.Combine(dataDir, p)); } catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is on disk", ex); }
+                bool onDisk = !missingSet.Contains(p);
+                string fixDoes = null;
+                if (onDisk)
+                    fixDoes = "Fix switches it on from this build's plugin list.";
+                else if (restorable.Contains(p))
+                    fixDoes = "Fix brings it from Vortex's copy.";
+                else if (ServedByServer(cfg, p))
+                    fixDoes = "Fix puts in the release's copy.";
                 Issue off = onDisk
-                    ? Issue.Of(IssueKind.Plugins, p + " is turned off.", "Fix switches it on from this build's plugin list.", Retry, true)
+                    ? Issue.Of(IssueKind.Plugins, p + " is turned off.", fixDoes, Retry, true)
                     // Not in the list and not on disk: Vortex never put it on
                     // this machine, or the Thornswood profile is not the one
-                    // Vortex has on. Fix brings it from Vortex's own copy when
-                    // Vortex has one (OwnGame.RestoreMissingPlugins).
-                    : Issue.Of(IssueKind.Plugins, p + " is not installed.", "Fix brings it from Vortex's copy when Vortex has one.", VortexDeploys, true);
+                    // Vortex has on. Only Fixable when Vortex has a copy to
+                    // bring back or the server serves it; otherwise Scan tells
+                    // the person to deploy in Vortex instead of offering a Fix
+                    // that cannot put it back.
+                    : Issue.Of(IssueKind.Plugins, p + " is not installed.", fixDoes, VortexDeploys, true);
                 off.Absent = !onDisk;
                 // Not on disk either way, so the Mods card counts it with the
                 // rest and names it (Checks.ModsRow). The file check below
@@ -259,6 +289,28 @@ namespace Thornswood
                 off.FileMissing = !onDisk;
                 off.Plugin = p;
                 issues.Add(off);
+            }
+
+            // A plugin the list references but that is not actually on disk.
+            // Checked before the positional order pass: a missing file shifts
+            // every plugin after it in GameOrder/LightOrder, so one problem
+            // reads as one problem instead of also reporting a bogus light or
+            // full order mismatch. Only the ones the live list does name: one
+            // it does not was said above (#4727).
+            foreach (string p in want)
+            {
+                if (!haveSet.Contains(p) || !missingSet.Contains(p)) continue;
+                if (NotMadeYet(p, issues)) continue;
+                string fixDoes = restorable.Contains(p)
+                    ? "Fix puts it back from Vortex's copy."
+                    : ServedByServer(cfg, p)
+                        ? "Fix puts in the release's copy."
+                        : null;
+                var gone = Issue.Of(IssueKind.Plugins, p + " is in the list but the file is not in Data.",
+                                    fixDoes, VortexDeploys, true);
+                gone.FileMissing = true;
+                gone.Plugin = p;
+                issues.Add(gone);
             }
 
             // An Anniversary owner's Creation Club plugins that take no place in
@@ -327,11 +379,17 @@ namespace Thornswood
                     {
                         string yours = at < game.Count ? game[at] : "nothing";
                         string theirs = at < manifest.Count ? manifest[at] : "nothing";
+                        bool madeLocally = LastPlugin.Makes(Paths.Game, theirs);
+                        string lastWhy;
+                        bool lastNotEnglish;
+                        bool blockedLocal = madeLocally && !InData(theirs) && !CanMakeLast(out lastWhy, out lastNotEnglish);
                         issues.Add(Issue.Of(IssueKind.Plugins,
                             "Your load order is not the server's from position " + at + ": you have " + yours +
                             " there, the server has " + theirs + ". The game shows that as LOAD ORDER ERROR.",
-                            "Fix puts the server's order into this build's plugin list, and adds a plugin of ours the list lacks.",
-                            OrderWhatWill(cfg, theirs), true));
+                            blockedLocal ? null : madeLocally
+                                ? "Fix puts the server's order into this build's plugin list once " + theirs + " is made."
+                                : "Fix puts the server's order into this build's plugin list, and adds a plugin of ours the list lacks.",
+                            OrderWhatWill(cfg, theirs), !blockedLocal));
                     }
                     else
                     {
@@ -352,11 +410,17 @@ namespace Thornswood
                             {
                                 string yours = li < mine.Count ? mine[li] : "nothing";
                                 string theirs = li < serverLight.Count ? serverLight[li] : "nothing";
+                                bool madeLocally = LastPlugin.Makes(Paths.Game, theirs);
+                                string lastWhy;
+                                bool lastNotEnglish;
+                                bool blockedLocal = madeLocally && !InData(theirs) && !CanMakeLast(out lastWhy, out lastNotEnglish);
                                 issues.Add(Issue.Of(IssueKind.Plugins,
                                     "Your light plugins are not in the server's order from light position " + li + ": you have " + yours +
                                     " there, the server has " + theirs + ". Hair, beards and other parts from light plugins would show as the wrong ones.",
-                                    "Fix puts the server's order into this build's plugin list, and fetches and adds a plugin of ours the list lacks.",
-                                    OrderWhatWill(cfg, theirs), true));
+                                    blockedLocal ? null : madeLocally
+                                        ? "Fix puts the server's order into this build's plugin list once " + theirs + " is made."
+                                        : "Fix puts the server's order into this build's plugin list, and fetches and adds a plugin of ours the list lacks.",
+                                    OrderWhatWill(cfg, theirs), !blockedLocal));
                             }
                         }
                     }
@@ -394,32 +458,6 @@ namespace Thornswood
                         : "so every plugin after it is out of place and the game shows LOAD ORDER ERROR."),
                     "Fix moves it aside into Thornswood's Isolated folder and nothing is deleted.",
                     "Close Skyrim, then press Fix again: a file the game has open cannot be moved.", true));
-            }
-
-            // A plugin the list references but that is not actually on disk.
-            // One per expected plugin, flagged FileMissing so the card can count
-            // them: when it is most of the list, Vortex has not deployed the
-            // collection, and the card says that once instead of once per plugin.
-            // Only the ones the live list does name: one it does not was said
-            // above, as not installed or turned off, and until #4727 it was
-            // said again here as in the list, so Play counted it twice.
-            string data = Path.Combine(Paths.Game, "Data");
-            foreach (string p in want)
-            {
-                if (!haveSet.Contains(p)) continue;
-                try
-                {
-                    if (!File.Exists(Path.Combine(data, p)))
-                    {
-                        if (NotMadeYet(p, issues)) continue;
-                        var gone = Issue.Of(IssueKind.Plugins, p + " is in the list but the file is not in Data.",
-                                            "Fix puts it back from Vortex's copy, or fetches the server's when it is ours.", VortexDeploys, true);
-                        gone.FileMissing = true;
-                        gone.Plugin = p;
-                        issues.Add(gone);
-                    }
-                }
-                catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is missing from Data", ex); }
             }
 
             // Personal mods that carry a plugin will be refused.
@@ -779,19 +817,24 @@ namespace Thornswood
         /// <summary>Thornswood-Last.esp made from this release's recipe, and the server holding another (#2791).</summary>
         const string OtherBuild = "The server and this release are of two builds: take the update when one is waiting; when none is, the server is behind, and staff deploy it again.";
 
+        /// <summary>The order cannot be put right while a locally made plugin cannot yet be built from Vortex's plugins.</summary>
+        const string MadeLocallyNeeds = "It is made on this computer from your own plugins once they match the collection: deploy the Thornswood collection revision in Vortex, then press Scan.";
+
         /// <summary>The order cannot be put right while the server names a plugin this build has no line for and that is not ours.</summary>
         const string OrderNeeds = "The server's order names a plugin this build's list does not have and that is not Thornswood's own, so only an update or Vortex can bring it: take the update when one is waiting, or deploy the Thornswood collection in Vortex, then press Scan.";
 
         /// <summary>
         /// What puts an order right that Fix could not: the release's copy
         /// when the plugin the server has there is ours (Fix puts it in and in
-        /// its place, so what is left is a release without it), an
-        /// update or Vortex when it is another author's, and pressing Fix again
-        /// when the server has nothing there and the list has one too many.
+        /// its place, so what is left is a release without it), the collection
+        /// when it is made from a recipe here or is another author's, and
+        /// pressing Fix again when the server has nothing there and the list has
+        /// one too many.
         /// </summary>
         static string OrderWhatWill(Config cfg, string theirs)
         {
             if (theirs == "nothing") return Retry;
+            if (LastPlugin.Makes(Paths.Game, theirs)) return InData(theirs) ? OtherBuild : MadeLocallyNeeds;
             return ServedByServer(cfg, theirs) ? NotInRelease : OrderNeeds;
         }
 
@@ -985,16 +1028,36 @@ namespace Thornswood
         /// that, never "not installed" (which Play answered with "Fix will not
         /// help", #6181) and never counted as a missing mod.
         /// </summary>
+        static bool CanMakeLast(out string why, out bool notEnglish)
+        {
+            why = null;
+            notEnglish = false;
+            try { LastPlugin.Make(Paths.Game); return true; }
+            catch (LastPlugin.CannotMake ex) { why = Failure.Plain(ex, null); notEnglish = ex.NotEnglish; return false; }
+            catch (IOException ex) { why = "a plugin could not be read (" + Failure.Plain(ex, null) + ")"; return false; }
+            catch (UnauthorizedAccessException ex) { why = "a plugin could not be read (" + Failure.Plain(ex, null) + ")"; return false; }
+        }
+
         static bool NotMadeYet(string p, List<Issue> issues)
         {
             if (!LastPlugin.Makes(Paths.Game, p)) return false;
             try { if (File.Exists(Path.Combine(Path.Combine(Paths.Game, "Data"), p))) return false; }
             catch (Exception ex) { Swallow.Note("Verify.Run, asking whether " + p + " is made", ex); return false; }
             foreach (Issue had in issues) if (had.Plugin == p && had.Kind == IssueKind.MadeFromGame) return true;
-            var i = Issue.Of(IssueKind.MadeFromGame,
-                p + " is made on this computer from your own plugins and has not been made yet.",
-                "Fix makes it from your game's own files.",
-                "When Fix cannot make it, the line about the files Thornswood makes from your game says which of your plugins stops it.", true);
+            string why;
+            bool notEnglish;
+            Issue i = CanMakeLast(out why, out notEnglish)
+                ? Issue.Of(IssueKind.MadeFromGame,
+                    p + " is made on this computer from your own plugins and has not been made yet.",
+                    "Fix makes it from your game's own files.",
+                    "When Fix cannot make it, the line about the files Thornswood makes from your game says which of your plugins stops it.", true)
+                : Issue.Of(IssueKind.MadeFromGame,
+                    p + " is made on this computer from your own plugins, and cannot be made right now: " + why.TrimEnd('.') + ".",
+                    null,
+                    notEnglish
+                        ? "Thornswood plays in English: in Steam, right click Skyrim Special Edition, Properties, Language, pick English and let Steam download it, then press Scan."
+                        : "Install the collection revision Thornswood pins in Vortex and press Deploy there, so its plugins are the ones " + p + " is made from, then press Scan.",
+                    true);
             i.Plugin = p;
             issues.Add(i);
             return true;
@@ -1167,24 +1230,44 @@ namespace Thornswood
         // carries, read back as the signed number the manifest prints. Cached
         // by size and write time, because Run is called at Play and again when
         // the game closes and there is no reason to read thirty megabytes twice.
+        [StructLayout(LayoutKind.Sequential)]
+        struct CrcFileInfo
+        {
+            public uint Attr, C0, C1, A0, A1, W0, W1, Vol, SizeH, SizeL, Links, Hi, Lo;
+        }
+
+        [LibraryImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool GetFileInformationByHandle(SafeFileHandle hFile, out CrcFileInfo lpFileInformation);
+
         static uint[] crcTable;
-        class CrcEntry { public long Size; public DateTime Written; public int Crc; }
+        class CrcEntry { public long Size; public DateTime Written; public uint Vol, Hi, Lo; public bool HasId; public int Crc; }
         static readonly Dictionary<string, CrcEntry> crcCache = new Dictionary<string, CrcEntry>(StringComparer.OrdinalIgnoreCase);
 
         static int Crc32Of(string path, long size)
         {
             DateTime written = File.GetLastWriteTimeUtc(path);
             CrcEntry hit;
-            lock (crcCache)
-            {
-                if (crcCache.TryGetValue(path, out hit) && hit.Size == size && hit.Written == written) return hit.Crc;
-            }
+            lock (crcCache) { crcCache.TryGetValue(path, out hit); }
             int crc;
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                crc = Crc32Of(fs);
-            lock (crcCache)
             {
-                crcCache[path] = new CrcEntry { Size = size, Written = written, Crc = crc };
+                CrcFileInfo info;
+                bool hasId = GetFileInformationByHandle(fs.SafeFileHandle, out info);
+                // Reinstalled Vortex mods can preserve byte length and archive mtime across a new hard-link inode (#2210).
+                if (hit != null && hit.Size == size && hit.Written == written &&
+                    (!hasId || !hit.HasId || (hit.Vol == info.Vol && hit.Hi == info.Hi && hit.Lo == info.Lo)))
+                    return hit.Crc;
+                crc = Crc32Of(fs);
+                lock (crcCache)
+                {
+                    crcCache[path] = new CrcEntry
+                    {
+                        Size = size, Written = written,
+                        Vol = info.Vol, Hi = info.Hi, Lo = info.Lo, HasId = hasId,
+                        Crc = crc
+                    };
+                }
             }
             return crc;
         }
@@ -1238,7 +1321,7 @@ namespace Thornswood
                 if (i == null || i.WhatWill != NotInRelease) continue;
                 // The order's line: the server has a plugin of ours in a place
                 // where this release's list has none (OrderWhatWill).
-                if (string.IsNullOrEmpty(i.Plugin) || i.WantSize <= 0) return string.IsNullOrEmpty(i.Plugin) ? "a plugin of Thornswood's" : i.Plugin;
+                if (string.IsNullOrEmpty(i.Plugin) || i.WantSize <= 0) return string.IsNullOrEmpty(i.Plugin) ? "plugin of Thornswood's" : i.Plugin;
                 byte[] bytes;
                 try { bytes = release(i.Plugin); }
                 catch (Exception ex) { Swallow.Note("Verify.ServerAheadOfRelease, the release's copy of " + i.Plugin, ex); continue; }
@@ -1340,6 +1423,7 @@ namespace Thornswood
                 return false;
             }
             lock (crcCache) { crcCache.Remove(dest); }
+            OwnGame.MarkFetched("Data\\" + i.Plugin);
             say(i.Plugin + " is now the release's copy, the one the server runs (" + Fmt(bytes.LongLength) + ")." + (hadLocal ? " Yours is kept in Profile\\Replaced." : ""));
             return true;
         }
@@ -1484,6 +1568,41 @@ namespace Thornswood
             // Then fetch any of ours still missing.
             try { n += OwnGame.RestoreMissingPlugins(cfg, say); }
             catch (Exception ex) { say("Could not restore missing plugins from Vortex: " + Failure.Say("Verify.Fix, restoring missing plugins from Vortex", ex)); }
+
+            // Reinstalled or repaired non-served plugins in Vortex staging
+            // (for example when size and archive mtime matched files.txt): sync
+            // them from staging and remake any local recipe plugin before checking bytes.
+            if (cfg != null)
+            {
+                try
+                {
+                    lock (crcCache) { crcCache.Clear(); }
+                    var wrongNames = new List<string>();
+                    foreach (Issue b in Bytes(cfg))
+                        if (b.Plugin != null && !b.Served && !LastPlugin.Makes(Paths.Game, b.Plugin)) wrongNames.Add(b.Plugin);
+                    int synced = OwnGame.SyncChangedPlugins(cfg, wrongNames, say);
+                    n += synced;
+                    if (synced > 0) lock (crcCache) { crcCache.Clear(); }
+                    if (LastPlugin.HasRecipe(Paths.Game) && !LastPlugin.IsCurrent(Paths.Game))
+                    {
+                        try
+                        {
+                            byte[] lastBytes = LastPlugin.Make(Paths.Game);
+                            string dest = Path.Combine(Paths.Game, LastPlugin.File);
+                            Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                            string next = dest + ".thornswood-new";
+                            File.WriteAllBytes(next, lastBytes);
+                            if (File.Exists(dest)) OwnGame.DropName(dest);
+                            File.Move(next, dest);
+                            say("Made " + LastPlugin.Name + " from your game's own files.");
+                            n++;
+                            lock (crcCache) { crcCache.Clear(); }
+                        }
+                        catch (Exception ex) { Swallow.Note("Verify.Fix, remaking last plugin after staging sync", ex); }
+                    }
+                }
+                catch (Exception ex) { Swallow.Note("Verify.Fix, syncing changed plugins from Vortex staging", ex); }
+            }
 
             // The release's copy of our own plugin when its bytes are not the
             // server's (#3386); another author's is named for Vortex (#1180).

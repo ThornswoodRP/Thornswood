@@ -149,6 +149,21 @@ namespace Thornswood
                 // that Fix ends (MakeFixEnded, #6086), so a launcher shut
                 // while it runs runs it again at the next start.
                 if (active) fixAfterMake = OwnGame.FixAfterMakeWaiting;
+                // Fix moved Thornswood onto the drive Vortex uses
+                // (InstallMove): once its own folder is made here, what the
+                // old folder held goes, so that drive gets its room back.
+                if (active)
+                {
+                    string tidied = null;
+                    try { tidied = InstallMove.TidyOld(); }
+                    catch (Exception ex) { tidied = "The old Thornswood folder could not be removed yet (" + Failure.Why("ShellOwnGame.OwnGameAtStart, the old folder", ex) + "); the launcher tries again the next time it starts."; }
+                    if (tidied != null)
+                    {
+                        string line = tidied;
+                        try { Dispatcher.UIThread.Post(delegate { Log(line); }); }
+                        catch (Exception ex) { Swallow.Note("ShellOwnGame.OwnGameAtStart, the old folder's line", ex); }
+                    }
+                }
                 try
                 {
                     // Vortex deploying into a Thornswood folder is refused
@@ -216,7 +231,7 @@ namespace Thornswood
         /// and says why. StartPlay rather than Play(), because Play() is also
         /// reached from paths that have not been through Discord.
         ///
-        /// ownGameBusy is read again after the wait. NeedsRefresh runs off the
+        /// ownGameBusy is read again after the wait. OwnGame.Behind runs off the
         /// window's thread (OffThread), and while it does the window's own
         /// loop carries on, so the bring-up-to-date OwnGameAtStart queues when
         /// the window is first shown can start inside that wait. Read only
@@ -224,7 +239,12 @@ namespace Thornswood
         /// game while the folder under it was being rewritten.
         ///
         /// The second StartPlay is awaited inside ownGameRefreshedForPlay, so
-        /// the flag is still up when that pass asks NeedsRefresh again.
+        /// the flag is still up when that pass asks OwnGame.Behind again.
+        ///
+        /// A folder that is behind and cannot be brought up to date stops
+        /// Play with WhyNot's sentence (29 November). It used to read as not
+        /// behind at all, so Play went on from the old folder and the build
+        /// of the animation and body files read the old folder's record.
         /// </summary>
         static async Task<bool> OwnGameRefreshIfDue()
         {
@@ -236,9 +256,10 @@ namespace Thornswood
                 return true;
             }
             bool due = false;
+            string src = "", cannot = null;
             try
             {
-                await OffThread(delegate { due = OwnGame.NeedsRefresh(cfg); });
+                await OffThread(delegate { due = OwnGame.Behind(cfg, out src, out cannot); });
             }
             catch (Exception ex)
             {
@@ -254,6 +275,16 @@ namespace Thornswood
                 return true;
             }
             if (!due) return false;
+            if (cannot != null)
+            {
+                // Behind, and nothing here can bring it up to date: the game
+                // would start from what Vortex deployed before, or into
+                // another folder, and the animation and body files would be
+                // judged on that folder's record (OwnGame.Behind, 29
+                // November). Said with what stops it, as Scan says it.
+                Log("Not starting: " + OwnGame.BehindWords(src) + " It cannot be brought up to date: " + cannot);
+                return true;
+            }
             if (ownGameRefreshedForPlay)
             {
                 // Just brought up to date for this same press, and it still
@@ -493,6 +524,9 @@ namespace Thornswood
             {
                 try { Paths.Init(Paths.Root); }
                 catch (Exception ex) { Swallow.Note("ShellOwnGame.StartOwnGame, pointing Paths at the new folder", ex); }
+                // Made after Fix moved Thornswood here: the old folder goes now.
+                try { string tidied = InstallMove.TidyOld(); if (tidied != null) say(tidied); }
+                catch (Exception ex) { say("The old Thornswood folder could not be removed yet (" + Failure.Why("ShellOwnGame.StartOwnGame, the old folder", ex) + "); the launcher tries again the next time it starts."); }
                 // Fix runs in the new folder straight after this (#5937, the
                 // finish below), and this note runs it on the next start
                 // instead when the launcher closes first: an update going in,

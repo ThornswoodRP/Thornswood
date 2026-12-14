@@ -77,6 +77,13 @@ function world() {
       if (key === 'inventory') { store[id].inventory = (v && v.entries) || []; return; }
       store[id][key] = v;
     },
+    // The fork's two-pack write (#5814): both packs, as set writes each.
+    setInventoriesTogether: function (a, packA, b, packB) {
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      mp.set(a, 'inventory', packA);
+      mp.set(b, 'inventory', packB);
+      return true;
+    },
     lookupEspmRecordById: function (baseId) {
       const n = kinds[baseId];
       return n ? { record: { type: 'MISC', editorId: n, fields: [{ type: 'FULL', data: n }] } } : null;
@@ -88,7 +95,7 @@ function world() {
       'require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
       'JSON', 'isFinite', 'parseInt', 'WORLDSPACES',
-      require('../../tests/fixtures/ordinary-quest-items') + block)(
+      require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + block)(
       require, g, mp, { now: function () { return clock.now; } },
       { log: function () { } },
       function (f) { timers.push(f); return timers.length; },
@@ -159,11 +166,16 @@ if (social && trade) {
 
     const mine = w.near(A);
     yes('somebody standing next to you is near', !!mine[B.toString(16)]);
-    yes('and is named, so the prompt can say who it is', mine[B.toString(16)].n === 'Sera');
+    // #7476: a name shows as Stranger until you are friends.
+    yes('and is called Stranger, since you are not friends', mine[B.toString(16)].n === 'Stranger');
     yes('somebody across the hold is not', !mine[C.toString(16)]);
     yes('somebody through a door is not, whatever the coordinates say',
         !mine[D.toString(16)]);
     yes('and you are not near yourself', !mine[A.toString(16)]);
+    w.soc.befriend(A, B);
+    w.soc.nearTick();
+    yes('once you are friends the prompt says their name', w.near(A)[B.toString(16)].n === 'Sera');
+    yes('and they see yours', w.near(B)[A.toString(16)].n === 'Bjorn');
 
     /*
       THE OTHER HALF OF THE LOOP, in the plugin. The server can publish a
@@ -207,6 +219,8 @@ if (social && trade) {
         !w.near(A)[NEW.toString(16)]);
 
     w.store[NEW].appearance = { name: '' };
+    // A friend, so the row says the name they have (#7476).
+    w.soc.addFriend(A, NEW);
     w.soc.nearTick();
     const row = w.near(A)[NEW.toString(16)];
     yes('once an appearance object is stored they are near, even with a blank name',
@@ -646,7 +660,7 @@ if (social && trade) {
     const A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
     command(w, A, '/friend ff000004');
     yes('D2: the friend command reaches the target and acknowledges the sender',
-      !!w.soc.standingOffer(702) && w.lines(A).some(s => /Asked Second/.test(s)));
+      !!w.soc.standingOffer(702) && w.lines(A).some(s => /Asked a stranger/.test(s)));
     command(w, B, '/yes');
     yes('D2: accepting the request updates both friends lists',
       w.soc.isFriend(A, 702) && w.soc.isFriend(B, 701));
@@ -663,6 +677,47 @@ if (social && trade) {
       w.lines(A).some(s => /already in a trade/.test(s)) && !w.lines(A).some(s => /trade: add/.test(s)));
   }
 
+  {
+    const w = world();
+    const A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
+    const C = w.person(0xff000005, 'Third', 703);
+    command(w, A, '/friend ff000004');
+    const friend = w.soc.view(B).offer;
+    command(w, C, '/trade ff000004');
+    const trade = w.soc.view(B).offer;
+    const waiting = w.soc.view(B).offers || [];
+    yes('concurrent friend and trade offers have distinct recipient-owned IDs',
+        friend.id && trade.id && friend.id !== trade.id && waiting.length === 2 && waiting[1].id === friend.id &&
+        (w.soc.view(A).offers || []).length === 0);
+    command(w, A, '/request-answer-v1 yes ' + friend.id);
+    command(w, B, '/request-answer-v1 yes ' + friend.id + ' extra');
+    yes('wrong recipient and malformed answer cannot consume either request',
+        (w.soc.view(B).offers || []).length === 2 && !w.soc.isFriend(B, 701));
+    command(w, B, '/request-answer-v1 yes ' + friend.id);
+    command(w, B, '/request-answer-v1 yes ' + friend.id);
+    yes('an exact old offer answers once, without consuming a newer trade',
+        w.soc.isFriend(B, 701) && w.soc.view(B).offer && w.soc.view(B).offer.id === trade.id && !w.trade.tradeOf(B));
+    command(w, B, '/no');
+    yes('legacy refusal still answers the newest standing offer', !w.soc.view(B).offer && !w.trade.tradeOf(B));
+  }
+  {
+    const w = world();
+    const A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
+    const C = w.person(0xff000005, 'Third', 703);
+    w.soc.offer('book', A, B, 'one');
+    const firstBook = w.soc.view(B).offer;
+    w.soc.offer('book', C, B, 'two');
+    const secondBook = w.soc.view(B).offer;
+    yes('a new book invite replaces only the prior book invite',
+        (w.soc.view(B).offers || []).length === 1 && firstBook.id !== secondBook.id && secondBook.about === 'two');
+    w.clock.now += w.soc.SOCIAL.offerFor - 1000;
+    w.soc.offer('party', A, B);
+    w.clock.now += 2000;
+    command(w, B, '/request-answer-v1 yes ' + secondBook.id);
+    yes('an expired request leaves a newer party invitation intact',
+        w.soc.view(B).offer && w.soc.view(B).offer.kind === 'party' && (w.soc.view(B).offers || []).length === 1);
+  }
+
   // A whole browser reload also loses the cache while owner state survives.
   {
     const w=world(), A=w.person(0xff000003,'First',701), B=w.person(0xff000004,'Second',702);
@@ -674,7 +729,7 @@ if (social && trade) {
     const newPage={thornswoodTrade:{setData(v){received=v;}}};
     command(w,A,'/trade refresh');
     deliver(w,'thornswoodTrade',A,newPage,state);
-    yes('D6: a fresh browser receives the current trade after ready even in the same millisecond', !!received&&received.open===true&&received.them==='Second'&&received.at>before);
+    yes('D6: a fresh browser receives the current trade after ready even in the same millisecond', !!received&&received.open===true&&received.them==='Stranger'&&received.at>before);
     yes('D6: refreshing a trade changes only the requesting owner view', w.store[B].thornswoodTrade.at===otherBefore);
     command(w,A,'/trade cancel');
     command(w,A,'/trade refresh');
@@ -694,7 +749,7 @@ if (social && trade) {
     api.dispatch({profileId:701,actorId:B,name:'Second',text:'/friend ff000004',proven:false});
     yes('D4: an unproven social request produces neither an offer nor a reply under a claimed profile', !w.soc.standingOffer(702)&&w.said.length===0);
     api.dispatch({profileId:701,actorId:B,name:'Second',text:'/friend ff000004',proven:true});
-    yes('D4: a proven request uses the connected profile rather than a supplied actor or name', w.soc.standingOffer(702).from===701&&w.lines(A).some(x=>/Asked Second/.test(x)));
+    yes('D4: a proven request uses the connected profile rather than a supplied actor or name', w.soc.standingOffer(702).from===701&&w.lines(A).some(x=>/Asked a stranger/.test(x)));
     api.dispatch({profileId:702,text:'/yes',proven:true});
     yes('D4: acceptance through dispatch updates the two authenticated characters', w.soc.isFriend(A,702)&&w.soc.isFriend(B,701));
     api.dispatch({profileId:701,text:'/party refresh',proven:true});
@@ -726,14 +781,16 @@ if (social && trade) {
   const run = new Function('sp', 'guard', 'globalThis', 'nearList', 'drawPrompt', 'say',
     // Nothing open: no panel claim and no menu (#1739 hides the prompt under
     // them; test-1739-look-covered.js has those cases).
-    'let nearAt=0, lookingAt="", lookingCamera=-1, lookingSig="", lookCover=""; const NEAR_EVERY=1; ' +
+    'let nearAt=0, lookingAt="", lookingCamera=-1, lookingSig="", lookCover="", lookingRob=false; const NEAR_EVERY=1; ' +
+    // Rob (#8599) asks the game whether you sneak within reach: not here.
+    'function robReach() { return false; } ' +
     // The game's own prompt, written down per new look (#2473), is
     // game\tests\test-2473-look-prompt.js's.
     'function anyClaim() { return false; } function lookCoveredBy() { return ""; } ' +
     'function gamePromptSaid() { return ""; } ' + FRONT.slice(start,end+8) + '; return function(fn){ fn(); return lookingAt; };');
   const next = run(sp, (label, fn) => fn, client, () => client.thornswoodNear, row => { prompt=row; }, () => {});
   target = next(update);
-  yes('D3: a differently mapped client actor arms the prompt with its server ID', target === 'ff000004' && !!prompt && prompt.n === 'Second');
+  yes('D3: a differently mapped client actor arms the prompt with its server ID', target === 'ff000004' && !!prompt && prompt.n === 'Stranger');
   const va=FRONT.indexOf('  function lookVerb(cmd) {'), vb=FRONT.indexOf('\n  }',va);
   const scripts=[], lines=[], notices=[];
   const page={ thornswoodNet: { say(line, how) { lines.push({line,quiet:!!(how&&how.quiet)}); return true; } },
@@ -747,7 +804,7 @@ if (social && trade) {
   // Run chat's real offline queue path, not a stand-in acknowledgement.
   const chat = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-chat.js'), 'utf8');
   // send is what say and typed share since #2732; the methods are lifted with it.
-  const fa = chat.indexOf('  function send(text, press, notice) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
+  const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
   const offline = new Function('note',
     'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn"; ' + chat.slice(fa,fb) +
@@ -777,10 +834,10 @@ if (social && trade) {
   const lines=[],focus=[],notes=[],pageJs=[];
   // PARTY_NAME: the P panel is told its key when it is ready (#1919), and
   // the J panel its own, as Settings in the game has it (#3126).
-  const event=new Function('what','T','tellServer','log','note','PARTY_NAME','keyName','JOURNAL_KEY',FR.slice(start,end));
+  const event=new Function('what','T','tellServer','log','note','PARTY_NAME','keyName','JOURNAL_KEY','requestKeysToPage',FR.slice(start,end));
   const keyName=code=>(code===36?'J':'#'+code);
   for(const what of ['party:ready','journal:ready','party:opened','journal:opened']) {
-    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),'P',keyName,36);
+    event(what,{claimFocus(name,value){focus.push([name,value]);},js(code){pageJs.push(code);}},line=>lines.push(line),()=>{},text=>notes.push(text),'P',keyName,36,()=>{});
   }
   yes('D5: a ready P panel is told its key, a ready J panel its own, and no other panel is', pageJs.length===2&&
     pageJs[0].indexOf('thornswoodParty.setKey("P")')>=0&&pageJs[1].indexOf('thornswoodJournal.setKey("J")')>=0);

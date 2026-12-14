@@ -69,7 +69,7 @@ foreach ($f in @($collector, $reader, $watcher, $checkLoad)) {
 
 # The columns, in order. Written out here rather than read from the collector,
 # so a change to the shape of the record is a change somebody made on purpose.
-$services = @('caddy', 'website', 'game', 'voice', 'bot', 'devgame', 'devvoice')
+$services = @('mongo', 'caddy', 'website', 'game', 'voice', 'bot', 'devgame', 'devvoice', 'bridge', 'tunnel')
 $cols = @('time', 'cores', 'idle_s', 'mem_used_mb', 'mem_total_mb', 'disk_free_gb',
           'net_in_bytes', 'net_out_bytes', 'online', 'devonline')
 foreach ($s in $services) { foreach ($k in @('pid', 'cpu_s', 'mem_mb', 'io_bytes')) { $cols += ($s + '_' + $k) } }

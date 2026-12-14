@@ -5,10 +5,10 @@
 // a pull request that changed only README.md, so the server kept
 // `const TOOL_USES = 100;` and the pages kept saying 100. This runs the real
 // tool functions out of game/gamemode.js (TOOLS, handTool, giveTool,
-// heldToolId, wearTool) with a small fake inventory and holds the pages to the
+// toolToWear, wearTool) with a small fake inventory and holds the pages to the
 // number: each tool warns at 15 left and breaks at its 50th use, a tool handed
-// at creation counts the same way, a count left past 49 by the old hundred
-// breaks at the next use, and no page says a tool has a hundred.
+// at creation counts the same way, a tool whose name says what is left (#4906)
+// breaks when that runs out, and no page says a tool has a hundred.
 //
 // Read only.
 const REPO_DIR = require("path").join(__dirname, "..");
@@ -45,8 +45,9 @@ yes("the warning still comes at 15 left", !!warnM && warnM[1] === "15");
 // ------------------------------------------------------------ the code, run
 
 const toolsSrc = slice(gm, "\nconst TOOLS = {", "\n};\n");
-const fns = ["function idOf(", "function aWord(", "function toolFor(", "function toolStamps(", "function handTool(",
-  "function giveTool(", "function heldToolId(", "function wearTool("].map(cut);
+const fns = ["function idOf(", "function aWord(", "function toolFor(", "function handTool(",
+  "function toolUse(", "function giveTool(", "function toolIds(", "function toolUsesLeft(", "function toolNamed(",
+  "function toolToWear(", "function foldedEntries(", "function wearTool("].map(cut);
 yes("TOOLS and the tool functions are in the gamemode", !!toolsSrc && fns.every(function (f) { return !!f; }));
 
 const ids = {};
@@ -65,8 +66,13 @@ const box = {
       if (key === "inventory") { return { entries: (inv[actor] || []).slice() }; }
       return props[actor + ":" + key];
     },
-    set: function (actor, key, v) { props[actor + ":" + key] = JSON.parse(JSON.stringify(v)); }
+    set: function (actor, key, v) {
+      if (key === "inventory") { inv[actor] = JSON.parse(JSON.stringify(v.entries)); return; }
+      props[actor + ":" + key] = JSON.parse(JSON.stringify(v));
+    }
   },
+  // The name a tool's count of uses left is written on (#4906).
+  __thornswoodDurability: { baseName: function () { return "Tool"; }, renameWorn: function () { return 0; } },
   addItem: function (actor, desc, count) {
     const id = idFor(desc);
     const list = inv[actor] = inv[actor] || [];
@@ -74,20 +80,14 @@ const box = {
     if (e) { e.count += count; } else { list.push({ baseId: id, count: count }); }
     return true;
   },
-  takeItemById: function (actor, id, count) {
-    const list = inv[actor] || [];
-    const e = list.filter(function (x) { return x.baseId === id && x.count >= count; })[0];
-    if (!e) { return false; }
-    e.count -= count;
-    return true;
-  },
   log: function () { logs.push(Array.prototype.join.call(arguments, " ")); },
   Date: Date
 };
+box.globalThis = box;
 let ran = false;
 if (toolsSrc && fns.every(function (f) { return !!f; })) {
   const src = [usesM ? usesM[0] : "", poleM ? poleM[0] : "", warnM ? warnM[0] : "",
-    "const TOOL_PROPERTY = 'thornswoodTools';",
+    (/^const TOOL_LEFT = .*$/m.exec(gm) || [""])[0],
     toolsSrc].concat(fns).join("\n") +
     "\nthis.TOOLS = TOOLS; this.handTool = handTool; this.giveTool = giveTool; this.wearTool = wearTool;";
   try { vm.runInNewContext(src, box); ran = true; } catch (e) { console.log("could not run: " + e); }
@@ -98,7 +98,13 @@ function held(actor, desc) {
   const id = idFor(desc);
   return (inv[actor] || []).filter(function (x) { return x.baseId === id; }).reduce(function (n, x) { return n + x.count; }, 0);
 }
-function stamps(actor) { return props[actor + ":thornswoodTools"] || {}; }
+// What is written on the person, which since #4906 is nothing: the count is the tool's.
+function onPerson(actor) { return Object.keys(props).filter(function (k) { return k.indexOf(actor + ":") === 0; }); }
+function nameOf(actor, desc) {
+  const id = idFor(desc);
+  const e = (inv[actor] || []).filter(function (x) { return x.baseId === id && x.count > 0; })[0];
+  return e ? (e.name || "") : null;
+}
 
 // Each tool, handed at the pick the way creation hands it, then worked: the
 // four gathering tools and the bench trades' five (#3162).
@@ -111,7 +117,7 @@ KINDS.forEach(function (key) {
   const tool = box.TOOLS[key];
   const line = box.giveTool(a, key);
   yes(key + ": the pick hands the " + tool.name + " (" + line + ")", held(a, tool.give) === 1 && /You are handed an? /.test(line || ""));
-  yes(key + ": handing it starts no count of its own", !Object.prototype.hasOwnProperty.call(stamps(a), "wear:" + key));
+  yes(key + ": handing it hands a whole one, nothing written on it", nameOf(a, tool.give) === "");
   const said = [];
   let brokeAt = 0;
   for (let i = 1; i <= 60 && !brokeAt; i++) {
@@ -125,8 +131,9 @@ KINDS.forEach(function (key) {
     !!said[0] && said[0][0] === 35 && /is worn thin/.test(said[0][1]));
   yes(key + ": the break says so and names who makes the next (" + (said[1] ? said[1][1] : "none") + ")",
     !!said[1] && said[1][0] === 50 && said[1][1] === "Your " + tool.name + " breaks. " + tool.broken);
-  // #1038: no handout clock is set, because nothing hands a replacement over
-  yes(key + ": the count starts again and no handout clock is set", stamps(a)["wear:" + key] === 0 && !Object.prototype.hasOwnProperty.call(stamps(a), key));
+  // #1038: no handout clock is set, because nothing hands a replacement over;
+  // #4906: and no count is kept on the person, because it was the tool's.
+  yes(key + ": nothing about it is written on the person (" + onPerson(a).join() + ")", onPerson(a).length === 0);
   yes(key + ": the log says 50 uses", logs.some(function (l) { return l.indexOf("broke a " + tool.name + " after 50 uses") >= 0; }));
 });
 
@@ -136,21 +143,20 @@ const wearSrc = cut("function wearTool(") || "";
 yes("wearTool reads POLE_USES for the pole and TOOL_USES for the rest",
   /const limit = key === 'fisher' \? POLE_USES : TOOL_USES;/.test(wearSrc));
 
-// A count left past 49 by the old hundred breaks at its next use.
+// A tool whose name says what is left breaks when that runs out (#4906).
 if (ran) {
   const a = actor++;
-  box.addItem(a, box.TOOLS.miner.give, 1);
-  box.mp.set(a, "thornswoodTools", { "wear:miner": 70, miner: 1 });
+  (inv[a] = []).push({ baseId: idFor(box.TOOLS.miner.give), count: 1, name: "Tool (1 use left)" });
   const r = box.wearTool(a, "miner");
-  yes("a pickaxe already worked 70 times under the old hundred breaks at the next swing (" + r + ")",
+  yes("a pickaxe with 1 use left breaks at the next swing (" + r + ")",
     held(a, box.TOOLS.miner.give) === 0 && /breaks/.test(r || ""));
   const b = actor++;
-  box.addItem(b, box.TOOLS.farmer.give, 1);
-  box.mp.set(b, "thornswoodTools", { "wear:farmer": 48, farmer: 1 });
+  (inv[b] = []).push({ baseId: idFor(box.TOOLS.farmer.give), count: 1, name: "Tool (2 uses left)" });
   const r1 = box.wearTool(b, "farmer");
+  const left = nameOf(b, box.TOOLS.farmer.give);
   const r2 = box.wearTool(b, "farmer");
-  yes("a shovel worked 48 times lasts one more use and breaks at the 50th",
-    r1 === null && /breaks/.test(r2 || "") && held(b, box.TOOLS.farmer.give) === 0);
+  yes("a shovel with 2 uses left lasts one more use (" + left + ") and breaks at the next",
+    r1 === null && left === "Tool (1 use left)" && /breaks/.test(r2 || "") && held(b, box.TOOLS.farmer.give) === 0);
 }
 
 // The refusals: nothing in the pack, nothing counted; a quest pickaxe is worn
@@ -158,7 +164,7 @@ if (ran) {
 if (ran) {
   const a = actor++;
   const r = box.wearTool(a, "miner");
-  yes("no pickaxe in the pack: nothing said and nothing counted", r === null && !Object.prototype.hasOwnProperty.call(stamps(a), "wear:miner"));
+  yes("no pickaxe in the pack: nothing said and nothing written", r === null && onPerson(a).length === 0 && !inv[a]);
   const n = actor++;
   const notched = box.TOOLS.miner.accept[1];
   box.addItem(n, notched, 1);

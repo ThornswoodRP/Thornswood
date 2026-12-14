@@ -5,8 +5,8 @@ People, bandits, draugr and dragons are not this list. A bandit and
 a draugr are a warrior's kill, not a carcass to dress. See
 [Warrior](../professions/warrior.md) and [Death](../death.md).
 
-92 names, 336 placed bodies. Every name, every part, every yield:
-[lists/hunter.md](../lists/hunter.md).
+Every name, every part, every yield, and how many names and placed
+bodies the current build holds: [lists/hunter.md](../lists/hunter.md).
 
 ## The rank of a body
 
@@ -28,6 +28,14 @@ no hunter has a verb for them.
 
 A 0-0 yield on your rank means you may not dress that body. You are
 told the rank. The parts stay on the corpse for someone who has it.
+
+Three mammoths are not ordinary bodies. The three at Bleakwind Basin
+are dressed only through the
+[mammoth-ground work](../merchant-mammoth-work.md), which the Whiterun
+Cook offers a Master Hunter. Pressing one before the work is taken is
+refused, and one taking of the work dresses three at most. The other
+mammoths are dressed the ordinary way, at master. The
+[quests page](../quests.md) lists the work.
 
 ## Hanging game
 

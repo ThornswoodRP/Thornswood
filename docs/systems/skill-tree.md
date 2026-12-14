@@ -7,6 +7,14 @@ The tree decides what a point in the body is worth.
 Five points fill a sub-skill. Filling it grants its perk. Points past
 five in one sub-skill are refused.
 
+Skyrim's own eighteen skills play no part. The client turns off every way
+of gaining their experience. On every login, once the world has loaded, it
+also sets each skill's stored experience to 0 (#8773). Without that, the
+game raised every one of its skills by a level a few seconds after you
+arrived, with a notice for each, for about a minute. Each login writes what
+the skills held, then their levels 10, 30 and 60 seconds later, to
+`thornswood-front.log` as `skills:` lines.
+
 In K, the up and down arrows move the highlighted skill and scroll it
 into view. Enter spends a point on that skill. Moving the highlight
 keeps the rows and their controls in place. The spell book follows the
@@ -33,7 +41,14 @@ same arrows; Enter marks the highlighted spell there.
 | Precision | +2 critical chance | Lethal Aim. An arrow ignores half the armour it hits |
 
 Might is a fraction added to a multiplier whose base is 1. Five points is
-a quarter more melee damage, not five times. Potency and Efficiency do
+a quarter more melee damage, not five times.
+
+The server works out every hit, and it counts what the tree adds, the same
+totals the game is sent (#8416): Might in every blow, Resilience in the
+armour a blow meets, Ward and Toughness's poison resistance in the spells
+that land on you, and Potency in the spells you cast. So do a race's own
+resistances, armour enchantments, and Resist and Fortify potions while
+they last. A person's resistance stops at 85%, as in the game. Potency and Efficiency do
 nothing for someone who holds no school. They spread across the schools
 that character has, under that school's own power and skill, because the
 game has no single "spell damage" value.
@@ -102,7 +117,9 @@ a long time. See [Professions](professions.md) for how a rank is earned.
 Above the tree on K, one line for each class, half and school that can
 still climb names the next rank and how much work is left, with a bar
 filled to the work done so far. A rank earned and waiting, such as a
-sister half held until a Master takes you on, shows a full bar.
+sister half held until a Master takes you on, shows a full bar. Under
+each line is what counts as work toward it: for a warrior half, a
+kill of something that is not a person, and nothing else.
 
 ## Where this is
 

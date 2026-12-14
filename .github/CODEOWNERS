@@ -19,6 +19,14 @@
 # These decide what leaves a machine and what a release is.
 /scripts/release/Ship.ps1            @EvilPatrick06 @WiccanDjinn
 /scripts/release/Ship-Rules.ps1      @EvilPatrick06 @WiccanDjinn
+
+# These read and check an update on a person's machine: the GitHub release
+# list, Velopack's package and its signed record, and the signature (#6092).
+/launcher/app/GitHub.cs       @EvilPatrick06 @WiccanDjinn
+/launcher/app/VeloUpdate.cs   @EvilPatrick06 @WiccanDjinn
+/launcher/app/VeloRecord.cs   @EvilPatrick06 @WiccanDjinn
+/launcher/app/VeloPackage.cs  @EvilPatrick06 @WiccanDjinn
+/launcher/app/Signature.cs    @EvilPatrick06 @WiccanDjinn
 /.github/                  @EvilPatrick06
 
 # The keys the deploy gate's Grant-BoxKey puts on the box (#5726).

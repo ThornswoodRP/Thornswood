@@ -7,7 +7,7 @@
   where the part they check went wrong, so that part could never fail. This
   runs each of them on a scratch folder where that part goes wrong and holds
   it to failing:
-    1. test-bodies-retired.ps1, given a game folder whose female body cannot
+    1. scripts\tests\test-bodies-retired.ps1, given a game folder whose female body cannot
        be read, or is not there: a failure, not a SKIP saying the body is
        still the nude one or that there is no game folder.
     2. test-third-party.js, given a Vortex mods folder with no Client Runtime
@@ -16,7 +16,7 @@
        failure, not a SKIP that leaves the runtime's files unread.
     3. test-collection-revision-2.ps1, given servers that do not answer: a
        failure naming each, not a SKIP; -Offline still leaves them out.
-    4. test-skyui-menus.js, given a dev install (Where.ps1 InstallDev, so
+    4. test-skyui-menus.js, given an install (Where.ps1 Install, so
        THORNSWOOD_INSTALL moves it) whose game folder has no SkyUI: a failure,
        not a SKIP for a folder it never looked in.
 #>
@@ -38,7 +38,7 @@ $savedEnv = @{}
 foreach ($n in @('THORNSWOOD_VORTEX_MODS', 'THORNSWOOD_PROFILE', 'THORNSWOOD_INSTALL')) { $savedEnv[$n] = [Environment]::GetEnvironmentVariable($n) }
 try {
     # ---- 1. test-bodies-retired ------------------------------------------------
-    $bodies = Join-Path $PSScriptRoot 'test-bodies-retired.ps1'
+    $bodies = Join-Path (Split-Path -Parent $PSScriptRoot) (Join-Path 'scripts' (Join-Path 'tests' 'test-bodies-retired.ps1'))
     $game = Join-Path $T 'Thornswood'
     $assets = Dir (Join-Path $game (Join-Path 'Game' (Join-Path 'Data' (Join-Path 'meshes' (Join-Path 'actors' (Join-Path 'character' 'character assets'))))))
     [IO.File]::WriteAllText((Join-Path $assets 'femalebody_1.nif'), 'this is not a nif')
@@ -134,9 +134,9 @@ try {
 
     # ---- 4. test-skyui-menus: the dev game folder ----------------------------------
     $env:THORNSWOOD_INSTALL = Join-Path $T 'inst'
-    [void](Dir (Join-Path ($env:THORNSWOOD_INSTALL + '-DevBuild') (Join-Path 'Game' 'Data')))
+    [void](Dir (Join-Path $env:THORNSWOOD_INSTALL (Join-Path 'Game' 'Data')))
     $l = Lines (& node (Join-Path $PSScriptRoot 'test-skyui-menus.js') 2>&1 | Out-String)
-    Yes '4. test-skyui-menus looks in the dev install Where.ps1 names' (Any $l ([regex]::Escape($env:THORNSWOOD_INSTALL + '-DevBuild')))
+    Yes '4. test-skyui-menus looks in the install Where.ps1 names' (Any $l ([regex]::Escape($env:THORNSWOOD_INSTALL)))
     Yes '   and fails when its game folder has no SkyUI' (Any $l '^FAIL\s+.*dev game folder.*SkyUI_SE\.bsa')
     Yes '   with no SKIP for it' (-not (Any $l '^SKIP\s+.*dev game folder'))
     if (-not (Any $l '^FAIL\s+.*dev game folder')) { Show $l '(dev game|SKIP)' }

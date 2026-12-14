@@ -5,7 +5,11 @@ const makePage = require('../../tests/fixtures/panel-page.js');
 const root = path.join(__dirname, '../..');
 const source = fs.readFileSync(process.env.DURABILITY_SOURCE || path.join(root, 'game/gamemode/durability.ts'), 'utf8');
 const box = { console: { log() {} } }; box.globalThis = box;
-vm.runInNewContext(source, box);
+vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + source, box);
+// The form ids by plugin block reads mp by name when a view is written: a
+// row keeps its piece by plugin, and the word the page sends back is that.
+box.mp = { getDescFromId: id => (id >>> 0).toString(16) + ':Skyrim.esm',
+  getIdFromDesc: d => parseInt(String(d).split(':')[0], 16) };
 let pass = 0, fail = 0;
 function yes(label, value) { console.log((value ? 'PASS ' : 'FAIL ') + label); value ? pass++ : fail++; }
 const SWORD = 0x100001, KIT = 0x100002, ME = 0xff000001;
@@ -53,13 +57,13 @@ for (const name of ['Iron  Sword', '  Iron Sword', 'Iron Sword  ', 'Iron\t Sword
 {
   const w = world('Iron  Sword');
   w.pack.unshift({ baseId: SWORD, count: 1, name: 'Iron Sword (40%)', enchantmentId: 92 });
-  w.handle('/repair mend-name-v1 100001 40 Iron%20%20Sword');
+  w.handle('/repair mend-name-v1 100001%3ASkyrim.esm 40 Iron%20%20Sword');
   yes('a similarly named piece keeps its exact name and condition',
     w.pack.some(e => e.name === 'Iron Sword (40%)' && e.enchantmentId === 92) &&
     w.pack.some(e => e.name === 'Iron  Sword (120%)' && e.enchantmentId === 91));
 }
-for (const suffix of ['100001 40 %ZZ', '100001 40 %E0%A4', '100001 40 Iron%20Sword extra',
-  '100001junk 40 Iron%20Sword', '0 40 Iron%20Sword', '100001 NaN Iron%20Sword', '100001 40.5 Iron%20Sword', '100001 121 Iron%20Sword', '100001 40']) {
+for (const suffix of ['100001%3ASkyrim.esm 40 %ZZ', '100001%3ASkyrim.esm 40 %E0%A4', '100001%3ASkyrim.esm 40 Iron%20Sword extra',
+  '100001junk 40 Iron%20Sword', '0 40 Iron%20Sword', '100001%3ASkyrim.esm NaN Iron%20Sword', '100001%3ASkyrim.esm 40.5 Iron%20Sword', '100001%3ASkyrim.esm 121 Iron%20Sword', '100001%3ASkyrim.esm 40']) {
   const w = world('Iron Sword'), before = JSON.stringify(w.pack);
   const reply = w.handle('/repair mend-name-v1 ' + suffix);
   yes('a malformed exact-name request refuses before any inventory write: ' + suffix,
@@ -67,7 +71,7 @@ for (const suffix of ['100001 40 %ZZ', '100001 40 %E0%A4', '100001 40 Iron%20Swo
 }
 for (const options of [{ away: true }, { wrongTrade: true }]) {
   const w = world('Iron  Sword', options), before = JSON.stringify(w.pack);
-  const reply = w.handle('/repair mend-name-v1 100001 40 Iron%20%20Sword');
+  const reply = w.handle('/repair mend-name-v1 100001%3ASkyrim.esm 40 Iron%20%20Sword');
   yes('the canonical bench and profession rules still refuse ineligible repairs',
     w.writes === 0 && JSON.stringify(w.pack) === before && /mended/.test(reply));
 }
@@ -86,7 +90,7 @@ for (const name of [' '.repeat(2700), '\ud800']) {
 }
 {
   const w = world('Iron  Sword'); w.pack[1].count = 0;
-  const reply = w.handle('/repair mend-name-v1 100001 40 Iron%20%20Sword');
+  const reply = w.handle('/repair mend-name-v1 100001%3ASkyrim.esm 40 Iron%20%20Sword');
   yes('an exact name grants no repair kit', w.writes === 0 && /you have none/.test(reply));
 }
 {
@@ -97,7 +101,7 @@ for (const name of [' '.repeat(2700), '\ud800']) {
     w.writes === 0 && JSON.stringify(w.pack) === before && /not in your pack/.test(reply));
 }
 {
-  const w = world('Iron Sword'); w.handle('/repair mend 100001 40 Iron Sword');
+  const w = world('Iron Sword'); w.handle('/repair mend 100001%3ASkyrim.esm 40 Iron Sword');
   yes('the legacy plain-name route remains usable by an older panel', w.writes === 1 && w.pack[1].count === 1);
 }
 {

@@ -91,12 +91,12 @@ const CHECKS = 'Tree checks';
 // the job "gate"): "Gate harnesses (n of N)", one job for each n from 1 to N,
 // with ", what the change reaches" before the bracket when the pick gave the
 // shares only that (#5183).
-const GATE = /^Gate harnesses \((\d+) of (\d+)(, what the change reaches)?\)$/;
+const GATE = /^Gate harnesses \((\d+) of (\d+)(, what the change reaches|, content checks at release)?\)$/;
 
 // The gate's Linux shares since #5293 (build.yml, the job "gate-linux"):
 // "Gate harnesses on Linux (n of N)", the same way, for the harnesses the
 // nightly map says need nothing from Windows.
-const GATE_LINUX = /^Gate harnesses on Linux \((\d+) of (\d+)(, what the change reaches)?\)$/;
+const GATE_LINUX = /^Gate harnesses on Linux \((\d+) of (\d+)(, what the change reaches|, content checks at release)?\)$/;
 // The one check main's ruleset requires, written into build-pr.yml by
 // scripts/dev/Build-PrWorkflow.js. It passes only when every job above it
 // passed or was skipped for the reason the pick gave, so its success is what
@@ -104,9 +104,20 @@ const GATE_LINUX = /^Gate harnesses on Linux \((\d+) of (\d+)(, what the change 
 // job that never started leaves no "(n of N)" job to read (#5293).
 const RESULT = 'Build check result';
 
+// What a share's name says it left out of the whole gate, besides what a
+// change reaches: the content checks the newest content build cannot check
+// (Run-Gate.ps1, CONTENT_SAME no). Main's own build leaves out the same ones
+// and the merge release runs every one over the merge's own build, so a
+// merge queue run that left out only those is main's build early (29 Nov
+// 2026: main rebuilt all 15 jobs after 21 of 24 merges for that alone, run
+// 46306620137 after the queue's 46305994406). A pull request's own run is
+// of an older main, so for it this still means main builds.
+const CONTENT_LEFT = ', content checks at release';
+
 // '' when one platform's shares are all there and passed, or why not; none
-// at all is '' here, and gateShares says whether that is enough.
-function platformShares(jobs, re, where) {
+// at all is '' here, and gateShares says whether that is enough. queue: the
+// run is the merge queue's, where CONTENT_LEFT counts as the whole gate.
+function platformShares(jobs, re, where, queue) {
   const shares = jobs.map(x => ({ m: re.exec(String(x && x.name || '')), x: x })).filter(s => s.m);
   if (shares.length === 0) { return ''; }
   const of = Number(shares[0].m[2]);
@@ -114,7 +125,8 @@ function platformShares(jobs, re, where) {
   for (const s of shares) {
     if (Number(s.m[2]) !== of) { return 'its gate shares' + where + ' do not agree how many there are'; }
     if (s.x.conclusion !== 'success') { return 'gate share ' + s.m[1] + ' of ' + of + where + ' did not pass'; }
-    if (s.m[3]) { return 'its gate ran only what its change can reach, so main runs the whole gate'; }
+    if (s.m[3] === CONTENT_LEFT && !queue) { return 'its gate left out content checks and it is not the merge queue\'s run, so main runs the whole gate'; }
+    if (s.m[3] && s.m[3] !== CONTENT_LEFT) { return 'its gate ran only what its change can reach, so main runs the whole gate'; }
     seen.add(Number(s.m[1]));
   }
   for (let n = 1; n <= of; n++) { if (!seen.has(n)) { return 'gate share ' + n + ' of ' + of + where + ' is not in it'; } }
@@ -123,10 +135,10 @@ function platformShares(jobs, re, where) {
 
 // '' when the run's jobs hold every share of the gate, on Windows and on
 // Linux, each passed, or why not.
-function gateShares(jobs) {
+function gateShares(jobs, queue) {
   const any = jobs.some(x => GATE.test(String(x && x.name || '')) || GATE_LINUX.test(String(x && x.name || '')));
   if (!any) { return 'no share of the gate ran in it'; }
-  return platformShares(jobs, GATE, '') || platformShares(jobs, GATE_LINUX, ' on Linux');
+  return platformShares(jobs, GATE, '', queue) || platformShares(jobs, GATE_LINUX, ' on Linux', queue);
 }
 const MARK = 'TESTED-TREE';
 const SHA = /^[0-9a-f]{40}$/;
@@ -209,7 +221,7 @@ async function passedOn(o, r) {
   if (!all.some(x => x && x.name === RESULT && x.conclusion === 'success')) { return { why: 'its ' + RESULT + ' job did not pass' }; }
   // #5958: older green aggregates did not require the bot suite.
   if (!all.some(x => x && x.name === 'Bot harnesses' && x.conclusion === 'success')) { return { why: 'its Bot harnesses job did not pass' }; }
-  const gate = gateShares(all);
+  const gate = gateShares(all, r.event === 'merge_group');
   if (gate) { return { why: gate }; }
   const trees = treesInLog(await o.getText('repos/' + o.repo + '/actions/jobs/' + job.id + '/logs'));
   if (trees.indexOf(o.tree) >= 0) { return { tree: true }; }
@@ -246,4 +258,4 @@ async function main(argv, env, get) {
 }
 
 if (require.main === module) { main(process.argv.slice(2), process.env).then(() => { process.exitCode = 0; }, () => { process.exitCode = 0; }); }
-module.exports = { find: find, main: main, treesInLog: treesInLog, gateShares: gateShares, RESULT: RESULT, GATE_LINUX: GATE_LINUX, WORKFLOW: WORKFLOW, JOBS: JOBS, STEP: STEP, CHECKS: CHECKS, MARK: MARK, GATE: GATE };
+module.exports = { CONTENT_LEFT: CONTENT_LEFT, find: find, main: main, treesInLog: treesInLog, gateShares: gateShares, RESULT: RESULT, GATE_LINUX: GATE_LINUX, WORKFLOW: WORKFLOW, JOBS: JOBS, STEP: STEP, CHECKS: CHECKS, MARK: MARK, GATE: GATE };

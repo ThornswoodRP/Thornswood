@@ -9,8 +9,10 @@ The game's problems come in through the site's inbox.json, kind 'problem';
 problems_once files each one on the board once, oldest first, and says it in
 the staff channel with its number. The Discord panel in #test-findings opens
 a form and files the issue itself. Checked here: the issue each makes (its
-title, the words exactly as typed and unable to ping or format anything, the
-session link, the labels that keep it off the public #known-issues), filing
+title, the words exactly as typed and unable to ping or format anything,
+the server and the inbox row's id as typed too (#5497), nothing of who sent
+it or where they stood (#5505), the session link, the labels that keep it
+off the public #known-issues), filing
 once and never twice across a stop, what a GitHub refusal does, who may use
 the panel and how often, and that the panel is wired in.
 
@@ -62,9 +64,9 @@ yes('the title is what they said', title.startswith('The door to the <b>inn</b>'
 yes('what they said is in the body exactly once, inside a <pre> where GitHub links no mention',
     '<pre>The door to the &lt;b&gt;inn&lt;/b&gt; &amp; cellar @everyone will not open after a /stuck ``` x</pre>' in body)
 yes('nothing they typed can close the block or become markup', body.count('<pre>') == 1 and body.count('</pre>') == 1 and '<b>' not in body)
-yes('it says who: the character, the profile and the Discord account',
-    '**Who:** Bjorn, profile 4242, Discord account 123456789012345678' in body)
-yes('where the game server had the character', '**Where:** Whiterun, The Bannered Mare, at 1.5, -20, 300.2' in body)
+yes('it says who and where only by the inbox row staff read, never the name, profile, cell, position or Discord id (#7820, #5505)',
+    '**Who and where:** report ` i1 ` on the Inbox on the hub' in body and '123456789012345678' not in body
+    and 'Bjorn' not in body and '4242' not in body and 'Bannered Mare' not in body and '300.2' not in body)
 yes('when, on the twelve hour clock in UTC', '**When:** 26 Oct 2026, 11:40 AM UTC' in body)
 yes('the logs are a link to that game\'s session on the hub, never a copy',
     '(https://thornswood.net/sessions?find=s-abc_123)' in body and 'More details' in body)
@@ -74,7 +76,8 @@ yes('no issue number in the body, so a report does not link itself on another is
 dev = dict(row, server='dev', session='')
 _t, dbody = bot.problem_issue(dev)
 yes('a dev report says dev, and with no open session says where to look instead',
-    'on the dev server' in dbody and 'none tied to it' in dbody and 'sessions?find=' not in dbody)
+    'on the dev server' in dbody and 'none tied to it' in dbody and 'sessions?find=' not in dbody
+    and 'post for this report in the staff channel' in dbody and '123456789012345678' not in dbody)
 yes('the issue gets Tester report and area: triage, never Main or Dev Findings, which go public',
     bot.PROBLEM_LABELS == ['Tester report', 'area: triage'])
 yes('the words of both bodies carry no em dash and never the word nobody uses',
@@ -87,11 +90,42 @@ yes('an empty one still has a title', bot._issue_title('  ') == 'A problem with 
 yes('noon and midnight read 12', bot._when_text(1793016000000).endswith('12:00 PM UTC') and
     bot._when_text(1792972800000).endswith('12:00 AM UTC'))
 
-dt, db = bot.problem_issue_discord('Lydia', 99, 'Crash at the gate', '', 'dev', 1793012400000)
-yes('from Discord: the title, what went wrong, who and their sessions on the hub',
+dt, db = bot.problem_issue_discord('Crash at the gate', '', 'dev', 1793012400000)
+yes('from Discord: the title, what went wrong, and that the staff channel post says who and has their sessions',
     dt == 'Crash at the gate' and '<pre>Crash at the gate</pre>' in db and
-    '**Who:** Lydia, Discord account 99' in db and 'sessions?find=99' in db and
-    '**Server:** dev' in db and 'nothing said' in db)
+    '**Who:** the post for this report in the staff channel' in db and 'sessions?find=' not in db and
+    'post for this report in the staff channel links their sessions' in db and
+    '**Server:** ` dev `' in db and 'nothing said' in db)
+
+# The server box and the row's id are typed too (#5497): each goes in as
+# typed, in a code span, so none can ping, link or show a picture, and a
+# backtick in one cannot close its span.
+NAME = '@EvilPatrick06 [x](https://e.test) `a`'
+SERVER = '@ThornswoodRP/staff <img src=x.png>'
+CODE = __import__('re').compile(r'(`+)(?!`).*?(?<!`)\1(?!`)')
+
+
+def outside(text):
+    """What GitHub would read as markdown: the body without its <pre>
+       blocks and its code spans."""
+    text = __import__('re').sub(r'<pre>.*?</pre>', '', text, flags=__import__('re').S)
+    return CODE.sub('', text)
+
+
+def bare(text):
+    return '@' not in text and 'e.test' not in text and '<img' not in text and '[x]' not in text
+
+
+_dt, xb = bot.problem_issue_discord('Crash', 'At the gate', SERVER, 1793012400000)
+yes('from Discord, a server with a mention and a picture tag goes in as typed',
+    '**Server:** ` @ThornswoodRP/staff <img src=x.png> `' in xb)
+yes('and nothing typed is left where GitHub reads markdown', bare(outside(xb)))
+_gt, xg = bot.problem_issue(dict(row, id=NAME, by=NAME, cell=SERVER, profileId='<b>7</b>',
+                                 pos=['@x', 2, 3]))
+yes('from the game, a row id with a mention, a link and a backtick goes in as typed, in a span it cannot close',
+    '**Who and where:** report `` @EvilPatrick06 [x](https://e.test) `a` `` on the Inbox' in xg)
+yes('and nothing typed is left where GitHub reads markdown', bare(outside(xg)) and '<b>' not in xg
+    and 'x.png' not in xg)
 
 
 # ------------------------------------------------------------ filing --
@@ -131,6 +165,8 @@ yes('and saved after each, so a stop half way never files one twice', len(saves)
 yes('each is said in the staff channel with its number',
     len(said) == 3 and '**Bjorn reported a problem in game**, on the board as #901.' in said[0] and
     'on the dev server' in said[1])
+yes('and with the link to their sessions by Discord id, which only staff read (#7820)',
+    all('<https://thornswood.net/sessions?find=123456789012345678>' in t for t in said))
 again = run(bot.problems_once(rows, filed, fake_file, fake_say, fake_save))
 yes('the next look files nothing again', len(calls) == 3 and not again)
 

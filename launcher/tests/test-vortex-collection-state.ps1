@@ -78,6 +78,44 @@ $count=0
       if($gotIds -ne $ids[$case]){throw ('Shared C# reader mod ids '+$case+' differs')}
       $count++;Write-Host ('PASS reader '+$case)
  }
+ # Vortex open (29 Nov): current Vortex's LevelDB holds its MANIFEST and its
+ # current log with no sharing while it runs, and only reads its tables. The
+ # launcher's read then answers what Vortex had when it opened, from the
+ # tables, and says so; a file held because it is being written is left out;
+ # and the publishing overload still stops rather than answer from part of the
+ # database. The files are held here the way Vortex holds them, with no
+ # sharing at all.
+ function Held($case,[string[]]$names,[scriptblock]$read){
+  $dir=Join-Path (Join-Path $Scratch ('collection-'+$case)) 'Vortex\state.v2'
+  $streams=@(foreach($n in $names){[IO.File]::Open((Join-Path $dir $n),'Open','ReadWrite','None')})
+  try{ & $read $dir }finally{ foreach($s in $streams){$s.Dispose()} }
+ }
+ $heldCases=@(
+  # The update in the log is this session's: not visible until Vortex closes.
+  @{case='updated'; held=@('MANIFEST-000002','000003.log'); want=2; open=$true},
+  # A log nobody holds is the last session's, which Vortex writes into a table as it opens: read.
+  @{case='updated'; held=@('MANIFEST-000002'); want=3; open=$true},
+  @{case='compressed'; held=@('MANIFEST-000002'); want=2; open=$true},
+  @{case='deleted'; held=@('MANIFEST-000002','000003.log'); want=2; open=$true},
+  # A table being written (here the newer one) is left out; its rows are still in the files it is made from.
+  @{case='obsolete'; held=@('MANIFEST-000002','000099.ldb'); want=2; open=$true},
+  @{case='other-slug'; held=@('MANIFEST-000002'); want=0; open=$true},
+  # Nothing held: the same answer as the manifest read, and not open.
+  @{case='updated'; held=@(); want=3; open=$false}
+ )
+ foreach($h in $heldCases){
+  $r=Held $h.case $h.held { param($dir) $o=$false; $n=$T::CollectionRevision($dir,'7essxf',[ref]$o); ,@($n,$o) }
+  $label=$h.case+' with '+($(if($h.held.Count){$h.held -join ' and '}else{'nothing'}))+' held'
+  if($r[0] -ne $h.want -or $r[1] -ne $h.open){throw ('Vortex open, '+$label+': expected revision '+$h.want+' open '+$h.open+', got '+$r[0]+' open '+$r[1])}
+  $count++;Write-Host ('PASS Vortex open, '+$label+': revision '+$r[0])
+ }
+ $stopped=Held 'updated' @('MANIFEST-000002','000003.log') { param($dir) try{$null=$T::CollectionRevision($dir,'7essxf');'answered'}catch{'stopped'} }
+ if($stopped -ne 'stopped'){throw 'The publishing overload answered from part of a held database'}
+ $count++;Write-Host 'PASS the publishing overload still stops while Vortex holds the database'
+ # A corrupt table is not a held one: it still stops.
+ $stopped=Held 'corrupt' @('MANIFEST-000002') { param($dir) try{$o=$false;$null=$T::CollectionRevision($dir,'7essxf',[ref]$o);'answered'}catch{'stopped'} }
+ if($stopped -ne 'stopped'){throw 'A corrupt table read as held'}
+ $count++;Write-Host 'PASS a corrupt table still stops while Vortex is open'
  Write-Host ($count.ToString()+' collection cases and the compile passed')
 }finally{
  $env:APPDATA=$oldAppData

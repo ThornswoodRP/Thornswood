@@ -87,6 +87,8 @@ $base = [ordered]@{
     port = 7787; thornswoodVoicePort = 7789; thornswoodServer = 'dev'
     equipmentSlotCheckEnabled = $false; equipmentSpellCheckEnabled = $false; equipmentInventoryCheckEnabled = $false; equipItemAttemptEnabled = $true
     npcAllowCrimeFaction = $true; npcAllowEssential = $true
+    # The two reloot settings a right box holds (#4152).
+    forbiddenReloot = @('CONT', 'WEAP', 'ARMO', 'AMMO', 'MISC', 'ALCH', 'INGR', 'BOOK', 'SLGM', 'SCRL', 'LIGH', 'KEYM', 'NOTE'); forbiddenBaseContainer = @('CONT')
     loadOrder = @('C:/p/Skyrim.esm'); maxPlayers = 10
 }
 

@@ -184,6 +184,19 @@ $guard = @($dAst.FindAll({ param($x) $x -is [System.Management.Automation.Langua
            Where-Object { $dIf.Count -eq 1 -and $_.Extent.StartOffset -lt $dIf[0].Extent.StartOffset -and $_.Extent.EndOffset -gt $dIf[0].Extent.EndOffset })
 Yes '  and a put-back or -OrderOnly, which send no gamemode, does not ask for node' ($guard.Count -ge 1)
 
+# ---- a refusal says how node ended (#8095) ------------------------------------
+# A node that ended without a word left the box stage check saying only
+# "gamemode.js does not parse:", with nothing to go on. Each box-side refusal
+# now names the node it ran and its exit code, in decimal and as hex, which is
+# how Windows writes a process that never got going.
+$sw = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\deploy\Swap.ps1'))
+$is = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\deploy\Install-ThornswoodServer.ps1'))
+$says = " ended ' + `$LASTEXITCODE + ' (0x' + ('{0:X8}' -f `$LASTEXITCODE) + '): '"
+Yes 'the box stage check of gamemode.js names the node it ran and how it ended' ($sw.Contains("'gamemode.js does not parse: ' + `$nd.Source + ' --check" + $says))
+Yes '  and so does the check of every other file it parses' ($sw.Contains("' does not parse: ' + `$tool.Source + '" + $says))
+Yes '  and so does the server install''s own check' ($is.Contains("'gamemode.js does not parse: ' + `$node.Source + ' --check" + $says))
+Yes '  and no refusal there is left saying only "does not parse:" and the lines' (-not $sw.Contains("does not parse: ' + ((@(`$said") -and -not $is.Contains("does not parse: ' + ((@(`$said"))
+
 # ---- node --check really fails on a broken file -------------------------------
 if (Get-Command node -ErrorAction SilentlyContinue) {
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('ts-parse-' + [guid]::NewGuid().ToString('N') + '.js')

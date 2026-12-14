@@ -11,7 +11,7 @@
     S1  -Mod names a mod the revision has no entry for (use -Add)
     S2  -Mod names a mod with two entries (make it in Vortex on One)
     R1  -Remove names a mod the revision has no entry for
-    R2  -Remove names a mod with two entries (Vortex on One)
+    R2  -Remove names a mod with two entries (-RemoveFile names the one, #7524)
     M1  a mod rule names the moved mod by its file name on Nexus and the
         swap gives none, named only by its place in collection.json
     M2  a mod rule matches the moved mod by another version, the same
@@ -100,7 +100,7 @@ yes('R1 and says nothing of mod 99 is there to take out, so -Remove names a mod 
 
 r = run('r2', [{ remove: true, modId: 20 }]);
 yes('R2 -Remove with two entries stops, as before', r.code === 1 && /The revision has 2 entries for Nexus mod 20/.test(r.said), r.said);
-yes('R2 and names both entries and says to take it out in Vortex on One', /Twin One/.test(r.said) && /Twin Two/.test(r.said) && /Take it out in Vortex on One/.test(r.said), r.said);
+yes('R2 and names both entries and says to name the one by its file with -RemoveFile (#7524)', /Twin One/.test(r.said) && /Twin Two/.test(r.said) && /by its Nexus file id with -RemoveFile/.test(r.said), r.said);
 
 r = run('m1', [swap(30)]);
 yes('M1 a rule naming the mod by its Nexus file name, with none given, stops, as before', r.code === 1 && /Mod rule 0 \([^)]*\) names Charlie by its file name on Nexus/.test(r.said), r.said);

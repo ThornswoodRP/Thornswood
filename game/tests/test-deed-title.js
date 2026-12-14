@@ -41,6 +41,18 @@ const block = (a >= 0 && b >= 0) ? src.slice(a, b + END.length) : null;
 
 yes('the deed title rule is in the gamemode', block !== null);
 
+// The upkeep a claim carries into the next hands (#4564, #7553) is read with
+// the shipped upkeepUntil and the week it counts from, so the block runs
+// whole and this rig does not keep its own copy of the rule.
+const UW = src.match(/\n\s*var UPKEEP_WEEK_MS = ([^;\n]+);/);
+const U0 = src.indexOf('\n  function upkeepUntil(c) {');
+const U1 = U0 < 0 ? -1 : src.indexOf('\n  }\n', U0);
+const upkeepUntil = (UW && U0 >= 0 && U1 >= 0)
+  ? new Function('return (function () { var UPKEEP_WEEK_MS = ' + UW[1] + ';' +
+      src.slice(U0, U1 + 4) + ' return upkeepUntil; })();')()
+  : null;
+yes('the upkeep reader the block uses is in the gamemode', typeof upkeepUntil === 'function');
+
 const HOUSE = 'breezehome';
 
 /**
@@ -60,7 +72,7 @@ function press(opts) {
   const fn = new Function(
     'mine', 'actorId', 'building', 'held', 'claims', 'holdsDeed', 'holderOf',
     'nameOf', 'save', 'pushAll', 'plog', 'notify', 'say', 'mp',
-    'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID',
+    'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil',
     block + '\nreturn { moved: false, claims: claims };');
 
   const out = fn(
@@ -84,7 +96,8 @@ function press(opts) {
     function () { return 'Its master key is in your pack.'; },
     // Word to the holder whose deed was presented (#2680): recorded, not sent here.
     function (kind, b, holder, actor, by) { words.push({ kind: kind, b: b, holder: holder, by: by }); return 'kept'; },
-    { kept: 'kept for them' });
+    { kept: 'kept for them' },
+    upkeepUntil);
 
   return { claim: claims[HOUSE], said: said, logs: logs, issued: issued, words: words };
 }
@@ -100,6 +113,8 @@ if (block !== null) {
     yes('S1 carrying the deed to the door takes the property',
         r.claim && r.claim.by === BOB);
     yes('S1 and the new holder is named on the claim', r.claim.name === 'Bob');
+    yes('S1 and the building keeps its upkeep time, so a deed does not mend it (#4564)',
+        r.claim.upkeep && r.claim.upkeep.until === 1 + 7 * 86400000);
     yes('S1 and they are told it is theirs',
         r.said.length > 0 && r.said[0].indexOf('It is yours now') !== -1);
     yes('S1 and told whose it was, because that is the story',
@@ -138,6 +153,19 @@ if (block !== null) {
     const r = press({ mine: BOB, hasDeed: true, held: alicesHouse });
     yes('S2 a locked house is still locked after it changes hands',
         r.claim.locked === true);
+  }
+
+  // S2u (#4564): a place in disrepair is still in disrepair in the next
+  //     hands. The upkeep it was kept up until goes with it, and one never
+  //     kept up counts its week from when it was claimed.
+  {
+    const kept = Object.assign({}, alicesHouse, { upkeep: { until: 5000 } });
+    const r = press({ mine: BOB, hasDeed: true, held: kept });
+    yes('S2u the upkeep goes with the house to its new holder',
+        r.claim.upkeep && r.claim.upkeep.until === 5000);
+    const never = press({ mine: BOB, hasDeed: true, held: alicesHouse });
+    yes('S2u and a house never kept up counts its week from its claim',
+        never.claim.upkeep && never.claim.upkeep.until === 1 + 7 * 86400000);
   }
 
   // S3: AND THE GROUND GOES WITH THE HOUSE. A home and its farm are one claim,

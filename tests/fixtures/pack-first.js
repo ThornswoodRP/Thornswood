@@ -28,7 +28,8 @@ function receipts(mp) {
   const markers = new Map();
   const get = mp.get.bind(mp);
   mp.get = function (id, key) {
-    return key === 'thornswoodPropertyDebit' || key === 'thornswoodFurnitureDebit'
+    // Every block's pack first marker: property, furniture, cargo loads, stalls (#4901, #5908).
+    return /^thornswood[A-Za-z]+Debit$/.test(String(key))
       ? markers.get(id + ':' + key) ?? null : get(id, key);
   };
   if (typeof mp.makeProperty !== 'function') { mp.makeProperty = function () {}; }
@@ -97,7 +98,7 @@ function cut(text, start, end) {
 
 const LANDINGS = ['landBoxGold', 'landBoxLeft', 'landPost', 'landLetter', 'landHaul', 'landOwed'];
 // What is owed into a pack and the tick that pays it (#4258).
-const OWING = ['owe', 'giveCut', 'payOwed', 'packTick'];
+const OWING = ['propertyBase', 'recoverPropertyItem', 'owe', 'giveCut', 'payOwed', 'packTick'];
 
 function pieces(prop) {
   return [
@@ -124,9 +125,13 @@ function pieces(prop) {
 }
 
 function attachScenarioReservation(world) {
-  // Board scenarios use no NPC load order. Exercise the real reservation
-  // against an empty merchant ledger and the scenario's native stand-in.
+  // A main or dev world starts its NPCs and with them the merchant trade,
+  // whose reservation this is (#8124): that one is used as it is. Only a
+  // world whose NPCs do not start (a local server) gets the real
+  // reservation here, against an empty merchant ledger and the scenario's
+  // native stand-in.
   const box = world.box();
+  if (box.__thornswoodMerchantTrade) { return; }
   const { createSettlement } = require('../../game/merchant-settlement');
   const { createNativeMerchantTransfer } = require('../../game/merchant-trading');
   const settlement = createSettlement({

@@ -115,8 +115,7 @@ try {
     Write-Host ''
     Write-Host 'Install-ThornswoodServer.ps1, by PowerShell 7'
     # The installer and the files it dot-sources from beside it, the way the
-    # box holds them. Not named tools: that folder is retired, and
-    # test-tools-retired.ps1 refuses any code that builds a path into it.
+    # box holds them, in a folder named for what it holds.
     $installer = Join-Path $T 'installer'
     foreach ($f in 'Install-ThornswoodServer.ps1', 'ServerSettings.ps1', 'ServerBuild.ps1', 'ServerReadyWait.ps1') {
         New-Item -ItemType Directory -Force -Path $installer | Out-Null

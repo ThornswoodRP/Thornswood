@@ -371,7 +371,7 @@ try {
         $cmd = ([string]$args[-1]).Replace('C:/Windows/Temp/', $global:tsFarTemp)
         if ($cmd -match ' -Command (.+)$') { & ([ScriptBlock]::Create($Matches[1])) }
         else {
-            $b64 = ($cmd -split ' ')[-1]
+            $b64 = [regex]::Match($cmd, '-EncodedCommand (\S+)').Groups[1].Value
             $text = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($b64))
             # A script past Send-Script.ps1's limit (the store's lock from
             # Lock-Folder.ps1 makes Send-ThornswoodArtifact's one) comes by

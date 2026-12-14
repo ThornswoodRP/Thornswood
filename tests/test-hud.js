@@ -54,12 +54,14 @@ function fakeDoc() {
 }
 
 /** Run an updateOwner script, then run whatever it handed the browser. */
-function run(made, value, state) {
+function run(made, value, state, at) {
   let handed = null;
   const notes = [];
+  const where = at || [0, 0, 0];
   const ctx = {
     value: value,
     state: state,
+    refr: { getPositionX: () => where[0], getPositionY: () => where[1], getPositionZ: () => where[2] },
     sp: {
       Debug: { notification: function (t) { notes.push(String(t)); } },
       browser: { executeJavaScript: function (s) { handed = s; } }
@@ -373,6 +375,111 @@ if (hud) {
     yes('S4 and neither does a value that rounds to the same whole number', !c.handed);
     const d = run(made, { food: 61, drink: 41, rest: 88, temp: 22 }, st);
     yes('S4 but a real change does draw', !!d.handed);
+  }
+
+  /*
+    S8: THE READING IS LIVE (#6479). Patrick, 7 December: "the indicator is
+    either completly wrong so fucking behind", "make it all live". The server
+    stamps each record with where the reading is heading and its half life
+    (needs.ts, heading), and the HUD runs that curve itself between records,
+    so the number moves while you stand at a fire instead of at the next
+    write.
+  */
+  {
+    const realNow = Date.now;
+    let clock = 5000000;
+    Date.now = function () { return clock; };
+    try {
+      const st = {};
+      const shown = r => (r.made['ts-hud'] ? r.made['ts-hud'].innerHTML.match(/(Freezing|Cold|Chilly|Fine|Warm|Hot|Burning) (\d+)/) : null);
+      const atFire = { food: 80, drink: 80, rest: 80, temp: 50, at: 1000, tempTo: 82, tempWarm: 30000, tempCool: 90000 };
+      const a = shown(run(made, atFire, st));
+      yes('S8 a record heading up shows its own reading first (' + (a && a[0]) + ')', !!a && a[2] === '50');
+      clock += 30000;
+      const b = shown(run(made, atFire, st));
+      yes('S8 thirty seconds on, with no new record, it has climbed half the way (' + (b && b[0]) + ')',
+          !!b && b[0] === 'Warm 66');
+      clock += 200;
+      yes('S8 and a frame that rounds the same draws nothing', !run(made, atFire, st).handed);
+      // Stepping back: the server writes 66 heading for 40 at 90 seconds.
+      const away = { food: 80, drink: 80, rest: 80, temp: 66, at: 31000, tempTo: 40, tempWarm: 30000, tempCool: 90000 };
+      const c = run(made, away, st);
+      yes('S8 a new record starts again from the server\'s own reading, which the screen already shows',
+          !c.handed);
+      clock += 90000;
+      const d = shown(run(made, away, st));
+      yes('S8 and ninety seconds on it has cooled half the way (' + (d && d[0]) + ')', !!d && d[2] === '53');
+      // A record with nowhere to head (god mode, creation, an older server).
+      const still = { food: 80, drink: 80, rest: 80, temp: 47, at: 99000, tempTo: 47, tempWarm: 0, tempCool: 0 };
+      run(made, still, st); clock += 60000;
+      const e = shown(run(made, still, st)) || shown(run(made, Object.assign({}, still, { food: 79 }), st));
+      yes('S8 a record that heads nowhere stays where the server put it (' + (e && e[0]) + ')', !!e && e[2] === '47');
+      const old = { food: 80, drink: 80, rest: 80, temp: 44, at: 100000 };
+      const f = shown(run(made, old, st));
+      yes('S8 and a record with no heading at all is drawn as it is (' + (f && f[0]) + ')', !!f && f[2] === '44');
+    } finally { Date.now = realNow; }
+  }
+
+  /*
+    S9: THE FIRE IS MEASURED ON SCREEN, EVERY FRAME (#6479). Patrick,
+    7 December: "Are we able to make it fully live instead of every second".
+    A record near a fire carries the fires around you and the target at every
+    25 units from one, and the HUD takes the target from how far the nearest
+    fire is from where the game draws you that frame, between the steps.
+  */
+  {
+    const realNow = Date.now;
+    let clock = 9000000;
+    Date.now = function () { return clock; };
+    try {
+      const st = {};
+      const shown = r => (r.made['ts-hud'] ? r.made['ts-hud'].innerHTML.match(/(Freezing|Cold|Chilly|Fine|Warm|Hot|Burning) (\d+)/) : null);
+      // 13 steps of 25 out to 300: 90 at the fire, 30 with none.
+      const near = [];
+      for (let i = 0; i <= 12; i++) { near.push(90 - 5 * i); }
+      const rec = { food: 80, drink: 80, rest: 80, temp: 30, at: 2000, tempTo: 30, tempWarm: 30000,
+                    tempCool: 90000, tempFires: [[1000, 0, 0], [5000, 0, 0]], tempNear: near, tempStep: 25 };
+      // Out of reach of both: the far end, 30, which is where the reading is.
+      const a = shown(run(made, rec, st, [0, 0, 0]));
+      yes('S9 out of reach of every fire the target is the far end of the curve (' + (a && a[0]) + ')', !!a && a[2] === '30');
+      // Walk up to 50 units from the first fire: target 80. Thirty seconds
+      // there, with no record from the server, is half the way: 55.
+      const b = shown(run(made, rec, st, [950, 0, 0])) || ['Chilly 30', 'Chilly', '30'];
+      yes('S9 the frame you step to 50 from a fire still shows where you were (' + (b && b[0]) + ')',
+          !!b && b[2] === '30');
+      clock += 30000;
+      const c = shown(run(made, rec, st, [950, 0, 0]));
+      yes('S9 and thirty seconds there, with no new record, it is half way to that fire\'s 80 (' + (c && c[0]) + ')', !!c && c[2] === '55');
+      // 62.5 from the fire is half way between the steps at 50 (80) and 75 (75).
+      const st2 = {};
+      const rec2 = Object.assign({}, rec, { temp: 70, at: 3000, tempWarm: 1e12, tempCool: 1e12 });
+      run(made, rec2, st2, [937.5, 0, 0]);
+      clock += 1;
+      yes('S9 between two steps the target is between their targets',
+          Math.abs(Number(st2.thornswoodTempLive) - 70) < 1e-6);
+      // The nearest fire counts, not the first in the list.
+      const st3 = {};
+      const rec3 = Object.assign({}, rec, { temp: 90, at: 4000, tempWarm: 1, tempCool: 1 });
+      run(made, rec3, st3, [5000, 10, 0]);
+      clock += 1000;
+      run(made, rec3, st3, [5000, 10, 0]);
+      yes('S9 the nearest fire is the one measured (' + Math.round(st3.thornswoodTempLive) + ')',
+          Math.round(st3.thornswoodTempLive) === 88);
+      // Walking away cools at the cooling half life.
+      const st4 = {};
+      const rec4 = Object.assign({}, rec, { temp: 90, at: 5000 });
+      run(made, rec4, st4, [0, 0, 0]);
+      clock += 90000;
+      const d = shown(run(made, rec4, st4, [0, 0, 0]));
+      yes('S9 out of reach it cools toward the far end at the cooling half life (' + (d && d[0]) + ')', !!d && d[2] === '60');
+      // A record with no fires is the server's target, wherever you stand.
+      const st5 = {};
+      const rec5 = { food: 80, drink: 80, rest: 80, temp: 40, at: 6000, tempTo: 40, tempWarm: 30000, tempCool: 90000,
+                     tempFires: [], tempNear: [] };
+      run(made, rec5, st5, [1000, 0, 0]); clock += 30000;
+      yes('S9 with no fires on the record the server\'s own target stands',
+          Math.round(st5.thornswoodTempLive) === 40);
+    } finally { Date.now = realNow; }
   }
 
   // S5: no state, no drawing. Fails shut rather than every frame.

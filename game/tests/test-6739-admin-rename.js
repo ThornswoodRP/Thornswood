@@ -20,6 +20,8 @@ yes('whole gamemode loads',w.boot());
 if (!w.loaded()) { t.done(w); continue; }
 ids.forEach(w.arrive);
 w.run(30000);
+// GUEST knows ADMIN's name, so their nearby view names the admin (#7476).
+w.box().__thornswoodSocial.addFriend(GUEST, ADMIN);
 w.mp().set(ADMIN,'appearance',Object.assign({},w.prop(ADMIN,'appearance'),{
   weight:42.5,skinColor:0x123456,hairColor:0x654321,headpartIds:[1,2],headTextureSetId:3,
   options:[0.1,0.2],presets:[1,2],tints:[{texturePath:'tint.dds',argb:0xff123456,type:1}]

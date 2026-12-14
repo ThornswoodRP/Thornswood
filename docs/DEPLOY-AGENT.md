@@ -16,7 +16,8 @@ It does two jobs with the same code:
 
 - **Deploy one Release by its tag**, for the deploy gate's `Deploy-Release`
   verb. This came first (Patrick, 31 Oct 2026). A rollback is this with the
-  Release before.
+  Release before. It makes a Deployment of the tag and says how it went on
+  it, so GitHub names what the box runs (#8475).
 - **Apply each new Deployment by itself**, as the Windows service. Dev first.
   Each environment has its own loop, one Deployment at a time in it, so a
   site or bot change goes in while dev is still in its bot pass rather than
@@ -61,7 +62,7 @@ build** (the engine).
 | Voice | Applied with its server's Deployment: dev voice with dev's (#5187), live voice with main's (#5610). Voice has no Deployment of its own, because the gamemode pushes positions to it, so a promotion puts on live the voice dev ran with that Release. |
 | Content build | Built by the agent (#5191) where `agent.json` names `content`: a merge whose content inputs have no build makes a Deployment to **Content**, and the agent has the gate's `Build-Content` verb build the content plugin and the tables on the box, then puts the build on a draft Release for the merge release. See "The content build" below. |
 | Release news | After a Deployment goes in, the agent leaves its Release's notes for the bot, which posts them once (#5187). See "Release news" below. |
-| Restart notices | Before a server build swap stops a server, the agent leaves a notice the bot posts in #updates (dev's in #staff-updates), counts down in the game, and waits five minutes on main, one on dev (#5784). It says the box's own restart for Windows updates ahead the same way. See "Restart notices" below. |
+| Restart notices | Before a server build swap stops a server, the agent leaves a notice the bot posts in #announcements (dev's in #staff-updates), counts down in the game, and waits five minutes on main, one on dev (#5784). It says the box's own restart for Windows updates ahead the same way. See "Restart notices" below. |
 | Launcher and game files | Not the agent's job: they reach people through the launcher's feed and a Ship. Since #5179 every Release carries them as well (the signed launcher, the game files and the Velopack packages of both), attested, for the launcher's move to Velopack; the agent logs them as left alone. |
 | Bot pass before each dev Deployment | Once `Install-DeployAgent` has set up its task, every Deployment waits on a bot pass on a throwaway copy of dev with the new gamemode (#5196, below). A FAIL fails the Deployment and dev keeps what it runs. A deploy by tag (the gate's `Deploy-Release`, a rollback) does not wait on one. |
 | Steps after a deploy | Run by the agent (#5186), once each, after a Deployment of the Release carrying them succeeds: a pull request's file under `deploy/after/` names gate verbs to run and checks for a person in the game, instead of a run note. See "Steps after a deploy" below. merge-release.yml puts them in every Release as the part `after`. |
@@ -127,14 +128,27 @@ pwsh scripts/vps/Box-Run.ps1 -Line 'Deploy-Release -Tag build-20261101.12'
 That is the gate verb for
 [Deploy-Release.ps1](../scripts/deploy/Deploy-Release.ps1). It runs
 `thornswood-agent.exe deploy --environment dev --tag <tag>` on the box, which
-does steps 3 to 7 below with no Deployment to report on, and prints the
-address of the log. The tags are on the
+makes a Deployment of the tag to the environment (Dev, Site or Discord bot),
+does steps 3 to 7 below, and says how it went on that Deployment with the
+log beside it, and prints the address of the log. The tags are on the
 repository's Releases page as `build-<date>.<n>`. To roll dev back, deploy the tag before the one that
 is on it now; the box's deploy record says which one that is
 (`http://play.thornswood.net:7788/thornswood-deploy.json`).
 
-A deploy by tag asks the App for **Contents: read** only, so it works before
-the App holds Deployments.
+Launchers (#6210), the News tab, the site's setup download (#8474) and
+promote-main.yml all read what an environment runs from its Deployments, so
+a deploy that told GitHub nothing left them naming the Release before it
+(#8475). The Deployment it makes is shaped like merge-release.yml's (task
+deploy, no commit statuses waited on, the site and the bot production) and
+its payload carries `"by": "tag"` beside the Release. The service never
+applies one: the verb is applying it, and says in progress, then success or
+failure with the log. When GitHub makes no Deployment, nothing is applied.
+A success marks the Deployments before it inactive, as a merge release's
+does, and starts the same workflows a merge release's success does: Close
+shipped issues, After deploy (no steps run by tag, so it finds none) and,
+for Dev, Promote what Dev runs, which starts nothing for a build already
+promoted or older than main. A deploy by tag asks the App for
+**Deployments: write** and **Contents: read**, the service's own.
 
 ## How a change reaches dev
 
@@ -191,8 +205,15 @@ the App holds Deployments.
 Every Deployment's log is left in the dev server's data folder as
 `deploy-<id>.log` (`deploy-<tag>-<stamp>.log` for a deploy by tag), the
 newest ten. The status's log link points there:
-`http://play.thornswood.net:7788/deploy-<id>.log`. Network addresses in
-server log lines are taken out before they go in.
+`http://play.thornswood.net:7788/deploy-<id>.log`. That folder is served to
+anybody, so the log holds the agent's own lines and none of the game
+server's (#5268): what `server.log` said while a gamemode loaded or before
+a start failed carries Discord ids, character and game data, and
+addresses. The agent keeps those lines in the server's `private` folder,
+beside `door.log`, as `deploy-<id>.server.log`, the newest ten, and the
+Deployment's log says how many lines there were and that they are there.
+Nothing serves that folder; `Get-Logs.ps1` brings both files down through
+the gate.
 
 ## Steps after a deploy
 
@@ -375,8 +396,10 @@ a copy of dev that nobody plays on:
    log and in `-Status`: what Task Scheduler says of the task at the limit,
    the pass's own last lines (`run\bot-pass.log`, which Bot-Pass.js writes
    with the time as each step starts and ends, since the task keeps no
-   output and result.json is written only at the end) and the copy's
-   server's last lines, with addresses taken out. Deployment 7480554210 ran
+   output and result.json is written only at the end), with addresses taken
+   out, and the copy's server's last lines, which go into the Deployment's
+   `deploy-<id>.server.log` with the rest of what a server said (above), the
+   Deployment's log saying they are there. Deployment 7480554210 ran
    out at 30 minutes and said nothing more, which is why. The task takes one
    run at a time and Task Scheduler ignores a start while one runs
    (`IgnoreNew`), so a pass is not started while the task is still running:
@@ -531,7 +554,9 @@ one drops it from the queue.
   the box as its limited account, never as its administrator: a one-shot
   task as `NT AUTHORITY\LOCAL SERVICE`, limited, with a SID of its own
   (`NT TASK\Thornswood Limited Build`), in a job that ends whatever it
-  starts. It may read the game data and change only its run's folder. The
+  starts. One limited run at a time holds that task, on a box-wide lock;
+  another waits for it to end. It may read the game data and change only
+  its run's folder. The
   services' fail-safe runs first and stops the run when this account could
   read a place no service may read, the gate's folder among them
   (`scripts/mods/OnBox.ps1`, THE LIMITED RUN).
@@ -553,7 +578,8 @@ and writes the tag, name and notes to
 `C:\Thornswood-Deploys\for-bot\news-<environment>.json`, a folder only
 SYSTEM, Administrators and the bot's account read. The bot
 (`watch_release_news` in `bot/bot_news.py`) posts each tag once: a merge's release
-in #staff-news, a main release in #news, each by its id. A release
+in #staff-news, a main release in #updates (#news until 28 Nov 2026), each
+by its id. A release
 whose notes start "Nothing people would notice" (merge-release.yml's line for
 a merge whose pull requests say none), and one deployed over a day ago, are
 written down without a post. A rollback by tag is not news and leaves none.
@@ -563,16 +589,17 @@ written down without a post. A rollback by tag is not news and leaves none.
 A server build swap stops the server, so it is said first (#5784, step 3 of
 "A new server build"). The bot (`watch_restarts` in `bot/bot_restarts.py`)
 reads `restart-<environment>.json` from the same folder every 15 seconds and
-posts each restart once ahead: the live server's in #updates, the channel
-whose Updates Pings role promises a ping for restarts, with that role's
+posts each restart once ahead: the live server's in #announcements (#updates
+until 28 Nov 2026), the channel whose Announcements Pings role promises a ping
+for restarts, with that role's
 mention; dev's in #staff-updates, by the id in `staff-channel.txt`, with
 the same mention for the staff who took the role. The time is Discord's own
 timestamp, so each reader sees it in their clock. When the notice moves on
 to "back", "down" or "off" (called off before the stop), that is posted
 once too. A "coming" whose time is over 15 minutes gone, and an end whose
-"coming" never went out, are written down without a post. #updates is found
-as the Information category's `updates` channel, the place
-`bot/Apply-Discord.py` gives it, or by `UPDATES_CHANNEL_ID`; the bot's log
+"coming" never went out, are written down without a post. #announcements is
+found as the Information category's `announcements` channel, the place
+`bot/Apply-Discord.py` gives it, or by `ANNOUNCEMENTS_CHANNEL_ID`; the bot's log
 names the id it found. A gamemode reload is not a restart and says nothing.
 
 The scripts that stop a game server by hand leave the same notice
@@ -613,7 +640,10 @@ The live server takes a Release dev ran, and only once Patrick approves it
 required reviewer). Nothing is built again: main gets the files dev ran,
 byte for byte, held to the same signature.
 
-1. Somebody starts the promotion on main with the Release's tag:
+1. Once the box runs a build Release on Dev,
+   [promote-on-dev.yml](../.github/workflows/promote-on-dev.yml) starts the
+   promotion on main with the Release's tag. Somebody may start one by hand
+   too, to go back to an older build:
    `gh workflow run promote-main.yml --ref main -f tag=build-1.3.<n>`
 2. [promote-main.yml](../.github/workflows/promote-main.yml) holds the tag to
    a published build Release with its signed manifest and a Deployment of it
@@ -655,8 +685,8 @@ exists with Patrick as its reviewer, and `-NoMain` turns it off.
   turn, and reads the box admin App's key, which only SYSTEM,
   Administrators and the admin service can read.
 - From that key it mints its own GitHub token for each hour, asking only for
-  **Deployments: write** and **Contents: read** on this repository (Contents:
-  read alone for a deploy by tag). The token lives in memory only. The
+  **Deployments: write** and **Contents: read** on this repository, for a
+  deploy by tag as well (#8475). The token lives in memory only. The
   repository is the one the box's checkout came from, written into
   `agent.json` by the installer, so nothing names an account and the move to
   an organization (#5184) needs no change here. The App has to hold Deployments first: an owner adds

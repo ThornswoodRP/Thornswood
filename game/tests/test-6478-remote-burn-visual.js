@@ -4,7 +4,10 @@
 const fs = require('fs'), path = require('path');
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
-const w = standIn.world({ name: '6478-remote-burn', settings: { thornswoodServer: 'main' } });
+// Brenna stands in a flame's coals, which is what the server needs to see
+// before it takes her /burn 1 (#4722).
+const w = standIn.world({ name: '6478-remote-burn', settings: { thornswoodServer: 'main' },
+  tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '3c:Skyrim.esm': [[0, 0, 0, 1, 0]] } } } });
 const actor = w.person(0xff006478, { profileId: 1000, name: 'Brenna', pos: [0, 0, 0] });
 const other = w.person(0xff006479, { profileId: 1001, name: 'Corvin', pos: [100, 0, 0] });
 yes('the whole gamemode loads', w.boot());

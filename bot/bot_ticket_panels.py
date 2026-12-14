@@ -69,10 +69,11 @@ _PANEL_THREAD = ('It asks a few questions, then opens a thread only you and staf
                  'can read it.')
 _PANEL_TOP = ('**Open a ticket**\n\n'
               'Pick the one that fits. ' + _PANEL_THREAD + '\n\n')
-_PANEL_SEATS = ('**Apply: Jarl** and **Apply: Faction Leader** are '
-                'answered in character, and list only the seats nobody holds. A '
-                'Jarl is a faction leader with an application of its own, because '
-                'a hold is a seat like no other. A faction has one leader. ' +
+_PANEL_SEATS = ('**Apply: High King**, **Apply: Jarl** and **Apply: Faction '
+                'Leader** are answered in character, and list only the seats '
+                'nobody holds. The High King sits over every Jarl, and Skyrim has '
+                'one. A Jarl is a faction leader with an application of its own, '
+                'because a hold is a seat like no other. A faction has one leader. ' +
                 STAFF_LEADERSHIP_RULE + ' Somebody who holds a seat cannot apply '
                 'for staff either.')
 _PANEL_ANSWER = 'Applying for one does not give you it. Somebody reads it and answers.'
@@ -116,8 +117,8 @@ def desk_panel(desk):
     if desk == 'apply-for-staff':
         return ('**Apply for staff**\n\n'
                 'These are jobs rather than titles: each one is work somebody is '
-                'currently doing instead of you. Somebody who holds a Jarl seat or '
-                'leads a faction cannot apply. ' + _PANEL_THREAD + '\n\n' + _PANEL_ANSWER)
+                'currently doing instead of you. Somebody who is High King, holds a '
+                'Jarl seat or leads a faction cannot apply. ' + _PANEL_THREAD + '\n\n' + _PANEL_ANSWER)
     return PANEL
 
 # THE ONE SWITCH (#428), read off the site so there is one copy of it: the

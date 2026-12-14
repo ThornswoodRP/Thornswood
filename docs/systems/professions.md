@@ -202,21 +202,21 @@ are made by whoever the bench opens for.
 | Bench | Who |
 | --- | --- |
 | Oven | Hearthcook or Confectioner, from novice |
-| Cookpot | Hearthcook, from novice |
-| Grain mill | Hearthcook, from novice |
-| Charcoal kiln | Charburner, from novice |
+| Cookpot | Hearthcook or Confectioner, from novice |
+| Grain mill | Hearthcook, at advanced |
+| Charcoal kiln | Charburner or Woodwright, from novice |
 | Alchemy lab | Blightbrewer or Physicker, from novice |
 | Arcane enchanter | Bladebinder or Wardweaver, from novice |
-| Staff enchanter | Bladebinder, from novice |
+| Staff enchanter | Bladebinder or Wardweaver, from novice |
 | Sharpening wheel | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
-| Skyforge | Edgewright, Platewright, or Woodwright, at advanced |
+| Skyforge | Platewright, at advanced |
 | Dawnguard bench | Woodwright, at advanced |
-| Forge | Smiths and Tailors, and the Woodwright for bows and arrows, from novice |
-| Tanning rack | Platewright or Haberdasher, from novice. Liverywright at advanced |
+| Forge | Platewright or Edgewright, from novice |
+| Tanning rack | Platewright, Edgewright, Haberdasher, or Liverywright, from novice |
 | Loom | Haberdasher or Liverywright, from novice |
 | Armour table | Shut for everybody. Tempering is cut, and a piece is mended with a repair kit |
 | Aetherium forge | Shut for everybody. Nobody works it |
-| Smelter | Platewright, from novice |
+| Smelter | Platewright or Edgewright, from novice |
 
 A cooking spit is a cookpot: the same recipes, so it opens for the
 Hearthcook and nobody else. Boiling water there is not cooking, and
@@ -373,9 +373,9 @@ Not in the world yet: the tenth less or more for a crude or masterwork
 piece, which the engine's damage formula reads off the name (the fork
 has it since 26 October, and it waits on the next engine pin), the
 parts of a warrior's maneuvers the game
-has to do itself (see [Warrior](professions/warrior.md)), the repair
-kits on [Durability](durability.md), and the check of which effect a
-brew or an enchantment carries (the engine does not pass it yet).
+has to do itself (see [Warrior](professions/warrior.md)), and the
+check of which effect a brew or an enchantment carries (the engine
+does not pass it yet).
 Each profession page says which of those is its own. Skyrim's perk lines
 come off every recipe in Thornswood-Last.esp, Immersive Armors' included
 (#4826), so the crafting menu hides only what the server refuses.

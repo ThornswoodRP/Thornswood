@@ -79,7 +79,7 @@ if (recipes) {
       hand.indexOf('var taken = replace(source, debit, alive)') < hand.indexOf('var handed = replace(target, named, alive)'));
   yes('and with no blank it says where to get one', /Forge one at a forge/.test(b));
   yes('the stamped mold still goes to the holder and not the smith',
-      /giveNamed\(owner\.actorId, MOLD, moldLabel\(building\)\)/.test(b));
+      /giveNamed\(owner\.actorId, MOLD, moldLabel\(building, moldCut \+ 1\)\)/.test(b));
   yes('and the holder still has to be standing there', /holderNearby\(actorId, building, held\)/.test(b));
 }
 {

@@ -42,6 +42,26 @@
 //      harness's and that of each code file it requires (test-merchant-role-
 //      stage.js names the tables only through tests/gamemode-tables.js);
 //      a data file it requires is not read for names.
+//   9. a trace that holds no read of the harness's own file lost its run
+//      (#4722: main's map of 30 Nov held six harnesses with no reads at
+//      all): a map built from one always runs it, and an entry like that in
+//      a map built before is read the same way, so it is a content check,
+//      and over a build of other inputs it is held back when its text
+//      names the tables.
+//  10. the text is also that of test code a harness loads by its path and
+//      not by require, and a folder all of build counts when a path.join
+//      names it by its own name (#7819: test-server-tick-cost.js lays
+//      gamemode-tables beside the gamemode it boots, and
+//      test-6869-board-submission-intent.js and
+//      test-merchant-roster-runtime.js run another harness's fixture; all
+//      three stopped over the older build in the queue). Product code read
+//      by its path is not followed: reading the gamemode as text reads no
+//      table.
+//  11. the traces of the gate's shares are joined into one file (#8060:
+//      gate-map.yml traces the gate in shares, since the whole of it left up
+//      to 585 harnesses unrun on one runner), and the map built from that
+//      file is the map built from every trace in one; a harness traced in
+//      two shares, or a share that traced none, writes nothing and says why.
 'use strict';
 const path = require('path');
 const REPO = path.join(__dirname, '..');
@@ -106,15 +126,16 @@ for (const [what, c] of [
   yes(what + ' runs the whole gate', r.full && r.run.length === gate.length);
 }
 // What Run-Gate.ps1 reads for its share is what forces (#4293): its own
-// filter for the runner records, and the box's record by name.
+// filter for the runner records, and any record it names (none since the
+// box's build record went, #7528).
 {
   const fs0 = require('fs');
   const rg = fs0.readFileSync(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'), 'utf8');
   const fn = rg.slice(rg.indexOf('function Get-MachineBuilds'), rg.indexOf('\n}\n', rg.indexOf('function Get-MachineBuilds')));
   const filters = [...fn.matchAll(/-Filter '([^']+)'/g)].map(m => m[1]);
   const named = [...fn.matchAll(/Join-Path \$records '([^']+)'/g)].map(m => m[1]);
-  yes('Get-MachineBuilds reads the runner records by a filter and the box\'s by name (' + filters.concat(named).join(', ') + ')',
-    filters.length >= 1 && named.length >= 1);
+  yes('Get-MachineBuilds reads the runner records by a filter (' + filters.concat(named).join(', ') + ')',
+    filters.length >= 1);
   const forced = (p) => A.FORCE.some(f => f[0].test(p));
   for (const f of filters) {
     const sample = 'records/' + f.replace('*', 'any');
@@ -195,7 +216,7 @@ try {
   yes('  says it is of Windows', m.platform === 'windows');
   yes('  and, its traces having no word of enumerations, takes every folder opened as listed', m.listings === undefined);
   const gz2 = path.join(dir, 'enum.jsonl.gz');
-  fs.writeFileSync(gz2, zlib.gzipSync(line({ harness: 'test-e.ps1', listings: 'enumerated', paths: { 'tests': 'read', 'scripts': 'list' } }) + '\n'));
+  fs.writeFileSync(gz2, zlib.gzipSync(line({ harness: 'test-e.ps1', listings: 'enumerated', paths: { 'tests': 'read', 'tests/test-e.ps1': 'read', 'scripts': 'list' } }) + '\n'));
   const m2 = A.build(gz2, REPO, 'c'.repeat(40));
   yes('  a map from traces that saw the enumerations says so, and lists only what was listed', m2.listings === 'enumerated' && m2.harnesses['test-e.ps1'].lists.join(' ') === 'scripts');
   const wm = { format: 1, commit: BASE, platform: 'windows', harnesses: { 'test-list.ps1': map.harnesses['test-list.ps1'], 'test-food.js': map.harnesses['test-food.js'] } };
@@ -252,7 +273,11 @@ try {
     '    runs-on: windows-latest', '    timeout-minutes: 60', '    steps:',
     '      - uses: actions/checkout@x # v7', '      # why the checks run', '      - name: Scan', '        run: |', '          .\\scripts\\dev\\Check-Secrets.ps1',
     '      - name: Run the gate harnesses', '        id: gate', '        run: |', '          .\\scripts\\dev\\Run-Gate.ps1 -Throttle 6',
-    '      - name: Lint', '        run: echo lint', '      - name: Write down the tree', '        run: echo note', ''].join('\n');
+    '      - name: Lint', '        run: echo lint', '      - name: Write down the tree', '        run: echo note',
+    '  gate-linux:', '    name: Gate harnesses on Linux', '    needs: tested', '    runs-on: ubuntu-latest', '    steps:',
+    '      - uses: actions/checkout@x # v7', '      - name: Set up Node', '        run: echo node 22',
+    '      - name: Run the gate harnesses', '        id: gate', '        run: |', '          pwsh ./scripts/dev/Run-Gate.ps1 -Throttle 4 -Linux',
+    '      - name: Keep the report', '        run: echo keep', ''].join('\n');
   const PR = WF.replace('name: Build check', 'name: Build check (pull requests)');
   const sh = (a, b) => A.gateShape([a, b === undefined ? PR : b]);
   const base = sh(WF);
@@ -266,6 +291,7 @@ try {
     ['the gate job\'s condition and needs', WF.replace("    if: ${{ !cancelled() }}", "    if: ${{ !cancelled() && 1 }}").replace('    needs: tested\n', '    needs: [tested, other]\n')],
     ['a step after the gate', WF.replace('        run: echo note', '        if: runner.environment == \'github-hosted\'\n        run: echo note')],
     ['a new job beside the gate job', WF.replace('  gate:\n', '  launcher:\n    runs-on: windows-latest\n  gate:\n')],
+    ['a step after the Linux shares\' gate step (#5674)', WF.replace('        run: echo keep', '        run: echo keep it all')],
   ]) { yes('  a change to ' + what + ' keeps it', sh(text) === base); }
   for (const [what, text] of [
     ['the gate step', WF.replace('-Throttle 6', '-Throttle 4')],
@@ -274,9 +300,13 @@ try {
     ['the gate job\'s runner', WF.replace('runs-on: windows-latest', 'runs-on: windows-2025')],
     ['the permissions', WF.replace('  contents: read', '  contents: read\n  actions: read')],
     ['an env for every job', WF.replace('concurrency:', 'env:\n  X: 1\nconcurrency:')],
+    ['the Linux shares\' gate step (#5674)', WF.replace('-Throttle 4 -Linux', '-Throttle 2 -Linux')],
+    ['a step before the Linux shares\' gate step', WF.replace('echo node 22', 'echo node 24')],
+    ['the Linux shares\' runner', WF.replace('    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@x # v7\n      - name: Set up Node', '    runs-on: ubuntu-24.04-arm\n    steps:\n      - uses: actions/checkout@x # v7\n      - name: Set up Node')],
   ]) { yes('  a change to ' + what + ' changes it', sh(text) !== base); }
   yes('  so does one to the pull request workflow alone', sh(WF, PR.replace('-Throttle 6', '-Throttle 5')) !== base);
-  yes('  a workflow with no gate step has none', sh(WF.replace('        id: gate\n', '')) === null && sh(WF, null) === null);
+  yes('  a workflow with no gate step has none', sh(WF.split('        id: gate\n').join('')) === null && sh(WF, null) === null);
+  yes('  nor one whose Windows or Linux gate job has lost its gate step (#5674)', sh(WF.replace('        id: gate\n', '')) === null && sh(WF.replace(/(  gate-linux:[\s\S]*?)        id: gate\n/, '$1')) === null);
 
   const files = baseFiles.concat(['tests/test-1306-pr-workflow.js']);
   const m2 = JSON.parse(JSON.stringify(map));
@@ -362,6 +392,134 @@ try {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   const same = A.staleChecks(cmap, [tables], base, base, ['game/gamemode-tables/NEW_TABLE.json'], ['scripts/dev']);
   yes('  and with no input changed nothing is held', same.run.length === 0 && same.changed === 0);
+}
+
+// 9. a trace that lost the harness's run (#4722)
+{
+  const fs9 = require('fs'), os9 = require('os'), zlib9 = require('zlib');
+  const d9 = fs9.mkdtempSync(path.join(os9.tmpdir(), 'affected-lost-'));
+  try {
+    const gz = path.join(d9, 'traces.jsonl.gz');
+    const one = (o) => JSON.stringify(Object.assign({ platform: 'windows', exit: 0, seconds: 0.5, skipped: false, execs: ['node.exe'], paths: {} }, o));
+    fs9.writeFileSync(gz, zlib9.gzipSync([
+      one({ harness: 'game/tests/test-lost.js', paths: {} }),
+      one({ harness: 'game/tests/test-kept.js', paths: { 'game/tests/test-kept.js': 'read', 'game/gamemode.js': 'read' } }),
+      one({ harness: 'test-root.js', paths: { 'tests/test-root.js': 'read' } }),
+    ].join('\n') + '\n'));
+    const m9 = A.build(gz, REPO, 'c'.repeat(40)).harnesses;
+    yes('a trace with no read of the harness\'s own file always runs it (' + (m9['game/tests/test-lost.js'].always || 'mapped') + ')',
+        /no read of its own file/.test(m9['game/tests/test-lost.js'].always || ''));
+    yes('  one that read its own file is held to its reads, in a folder or in tests', !m9['game/tests/test-kept.js'].always && !m9['test-root.js'].always);
+  } finally { fs9.rmSync(d9, { recursive: true, force: true }); }
+  // A map built before, holding an entry with no reads (test-1713-bench-table.js on 30 Nov).
+  const bench = 'game/tests/test-1713-bench-table.js', food = 'test-food.js';
+  const old9 = { format: 1, commit: BASE, harnesses: {} };
+  old9.harnesses[bench] = { seconds: 0.6, reads: [], lists: [] };
+  old9.harnesses[food] = { reads: ['game/data/food.json', 'tests/test-food.js'], lists: [] };
+  const r9 = A.select({ map: old9, gate: [bench, food], base: BASE, changes: [{ status: 'M', path: 'docs/a.md' }], baseFiles: baseFiles, headFiles: baseFiles });
+  yes('  such an entry in a map built before runs on any change (' + (r9.why[bench] || 'left out') + ')', r9.run.indexOf(bench) >= 0 && /no read of its own file/.test(r9.why[bench]) && r9.run.indexOf(food) < 0);
+  const c9 = A.contentChecks(old9, [bench, food], baseFiles, ['game/gamemode-tables/FIRE_SPOTS.json']);
+  yes('  so it is a content check', c9.run.indexOf(bench) >= 0);
+  const tree9 = (o) => new Map(Object.entries(Object.assign({ 'game/gamemode.js': '100644 1', 'scripts/dev/Build-X.js': '100644 3' }, o || {})));
+  const s9 = A.staleChecks(old9, [bench, food], tree9(), tree9({ 'scripts/dev/Build-X.js': '100644 4' }), ['game/gamemode-tables/FIRE_SPOTS.json'], ['scripts/dev']);
+  yes('  and over a build of other inputs it is held back, since it reads the tables (' + (s9.why[bench] || 'not held') + ')',
+      s9.run.indexOf(bench) >= 0 && /names game\/gamemode-tables, which the build writes/.test(s9.why[bench]));
+}
+
+// 10. code a harness loads by its path, not by require (#7819)
+{
+  const fs10 = require('fs');
+  const tree10 = (o) => new Map(Object.entries(Object.assign({ 'game/gamemode.js': '100644 1', 'scripts/dev/Build-X.js': '100644 3' }, o || {})));
+  const base10 = tree10(), head10 = tree10({ 'scripts/dev/Build-X.js': '100644 4' });
+  const writes10 = ['game/gamemode-tables/FIRE_SPOTS.json'];
+  const m10 = { format: 1, commit: BASE, harnesses: {} };
+  fs10.mkdirSync(path.join(REPO, 'temp'), { recursive: true });
+  const tmp = fs10.mkdtempSync(path.join(REPO, 'temp', '7819-'));
+  try {
+    const rel = path.relative(REPO, tmp).split(path.sep).join('/');
+    fs10.mkdirSync(path.join(tmp, 'game'));
+    fs10.mkdirSync(path.join(tmp, 'tests'));
+    // A gamemode that reads its tables as it loads, and harnesses that reach
+    // the build the ways real ones do.
+    fs10.writeFileSync(path.join(tmp, 'game', 'gm.js'), "const tried = [path.join(here, 'game', 'gamemode-tables')];\n");
+    fs10.writeFileSync(path.join(tmp, 'game', 'rows.json'), '{"where": "game/gamemode-tables"}\n');
+    // test-server-tick-cost.js: lays the tables beside the gamemode it boots.
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-boot.js'), "const SRC = path.join(__dirname, '..', 'game', 'gm.js');\nfs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(scratch, 'gamemode-tables'), { recursive: true });\n");
+    // test-6869-board-submission-page.js and -intent.js: one compiles the other.
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-page.js'), "// boots over game/gamemode-tables\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-intent.js'), "const file = path.join(__dirname, 'test-page.js');\n");
+    // test-merchant-roster-runtime.js: runs another's fixture from its path parts.
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-vm.js'), "const fixture = path.join(__dirname, '..', 'tests', 'test-page.js');\n");
+    // test-1374-letters.js: reads the gamemode as text and lifts a block out.
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-text.js'), "const gm = fs.readFileSync(path.join(__dirname, '..', 'game', 'gm.js'), 'utf8');\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-rows.js'), "const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game', 'rows.json'), 'utf8'));\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-missing.js'), "const file = path.join(__dirname, 'test-nowhere.js');\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-said.js'), "// the gamemode-tables folder is the build's; this reads none of it\nconst t = 'gamemode-tables';\n");
+    const name = (n) => rel + '/tests/' + n;
+    const all = ['test-boot.js', 'test-intent.js', 'test-vm.js', 'test-text.js', 'test-rows.js', 'test-missing.js', 'test-said.js'].map(name);
+    for (const n of all) m10.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+    const s10 = A.staleChecks(m10, all, base10, head10, writes10, ['scripts/dev']);
+    const why = (n) => s10.why[name(n)] || 'not held', held = (n) => s10.run.indexOf(name(n)) >= 0;
+    yes('a harness that lays the tables\' folder beside the gamemode it boots, by path.join, is held back over a build of other inputs (' + why('test-boot.js') + ')',
+        held('test-boot.js') && /names gamemode-tables in a path, which the build writes/.test(why('test-boot.js')));
+    yes('  as is one that compiles another harness that names the tables (' + why('test-intent.js') + ')',
+        held('test-intent.js') && new RegExp('names game/gamemode-tables through ' + rel + '/tests/test-page\\.js').test(why('test-intent.js')));
+    yes('  and one that runs another\'s fixture from its path parts (' + why('test-vm.js') + ')',
+        held('test-vm.js') && new RegExp('through ' + rel + '/tests/test-page\\.js').test(why('test-vm.js')));
+    yes('  one that reads product code as text is not, though that code names the tables (' + why('test-text.js') + ')', !held('test-text.js'));
+    yes('  nor one that reads only a data file by path (' + why('test-rows.js') + ')', !held('test-rows.js'));
+    yes('  nor one whose named code file is not there', !held('test-missing.js'));
+    yes('  nor one that says the folder\'s name outside a path (' + why('test-said.js') + ')', !held('test-said.js'));
+  } finally { fs10.rmSync(tmp, { recursive: true, force: true }); }
+  // The three that stopped on FIRE_SPOTS.json in the queue (run 46434847745):
+  // each boots this repository's real gamemode.
+  const real = ['game/tests/test-server-tick-cost.js', 'game/tests/test-merchant-roster-runtime.js', 'game/tests/test-6869-board-submission-intent.js'];
+  const mr = { format: 1, commit: BASE, harnesses: {} };
+  for (const n of real) mr.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+  const sr = A.staleChecks(mr, real, base10, head10, writes10, ['scripts/dev']);
+  for (const n of real) {
+    yes('  ' + n + ' reaches the tables of the gamemode it boots, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
+        sr.run.indexOf(n) >= 0);
+  }
+}
+
+// 11. the shares' traces joined (#8060)
+{
+  const fs11 = require('fs'), os11 = require('os'), zlib11 = require('zlib');
+  const cp11 = require('child_process');
+  const d11 = fs11.mkdtempSync(path.join(os11.tmpdir(), 'affected-join-'));
+  try {
+    const line = (o) => JSON.stringify(Object.assign({ platform: 'windows', listings: 'enumerated', exit: 0, seconds: 1, skipped: false, execs: ['pwsh.exe'], paths: {} }, o));
+    const a = line({ harness: 'test-a.ps1', paths: { 'tests/test-a.ps1': 'read', 'scripts/vps/Vps.ps1': 'read' } });
+    const b = line({ harness: 'test-b.js', paths: { 'tests/test-b.js': 'read', 'docs': 'list' } });
+    const c = line({ harness: 'test-c.ps1', exit: 1, paths: { 'tests/test-c.ps1': 'read' } });
+    const put = (name, lines) => { const f = path.join(d11, name); fs11.writeFileSync(f, zlib11.gzipSync(lines.map(l => l + '\n').join(''))); return f; };
+    const one = put('one.jsonl.gz', [b, c]), two = put('two.jsonl.gz', [a]), all = put('all.jsonl.gz', [a, b, c]);
+    const out = path.join(d11, 'joined.jsonl.gz');
+    const r = A.joinTraces(out, [one, two]);
+    yes('two shares\' traces join into one file, every harness once (' + r.harnesses + ' from ' + r.files + ')', r.harnesses === 3 && r.files === 2 && fs11.existsSync(out));
+    const commit = 'd'.repeat(40);
+    yes('  and the map built from it is the map built from every trace in one file',
+        JSON.stringify(A.build(out, REPO, commit)) === JSON.stringify(A.build(all, REPO, commit)));
+    const twice = put('twice.jsonl.gz', [a]), out2 = path.join(d11, 'twice-out.jsonl.gz');
+    let threw = '';
+    try { A.joinTraces(out2, [one, two, twice]); } catch (e) { threw = e.message; }
+    yes('  a harness traced in two shares is refused, naming both, and nothing is written', /test-a\.ps1 is traced in both .*two\.jsonl\.gz and .*twice\.jsonl\.gz/.test(threw) && !fs11.existsSync(out2));
+    const empty = path.join(d11, 'empty.jsonl.gz'), out3 = path.join(d11, 'empty-out.jsonl.gz');
+    fs11.writeFileSync(empty, zlib11.gzipSync(''));
+    threw = '';
+    try { A.joinTraces(out3, [one, empty]); } catch (e) { threw = e.message; }
+    yes('  so is a share that traced no harness', /empty\.jsonl\.gz holds no trace/.test(threw) && !fs11.existsSync(out3));
+    const nameless = put('nameless.jsonl.gz', [JSON.stringify({ platform: 'windows', paths: {} })]);
+    threw = '';
+    try { A.joinTraces(path.join(d11, 'nameless-out.jsonl.gz'), [nameless]); } catch (e) { threw = e.message; }
+    yes('  and a trace that names no harness', /names no harness/.test(threw));
+    const script = path.join(REPO, 'scripts', 'dev', 'Affected-Harnesses.js');
+    const ok = cp11.spawnSync(process.execPath, [script, 'join', path.join(d11, 'cli.jsonl.gz'), one, two], { encoding: 'utf8' });
+    yes('  as a command it writes the file and says how many it joined (exit ' + ok.status + ')', ok.status === 0 && /3 harnesses traced, from 2 shares/.test(ok.stdout) && fs11.existsSync(path.join(d11, 'cli.jsonl.gz')));
+    const bad = cp11.spawnSync(process.execPath, [script, 'join', path.join(d11, 'cli-bad.jsonl.gz'), one, two, twice], { encoding: 'utf8' });
+    yes('  and ends 1 with the reason when it cannot (exit ' + bad.status + ')', bad.status === 1 && /no joined traces: test-a\.ps1 is traced in both/.test(bad.stderr) && !fs11.existsSync(path.join(d11, 'cli-bad.jsonl.gz')));
+  } finally { fs11.rmSync(d11, { recursive: true, force: true }); }
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

@@ -53,9 +53,6 @@
                              out, each { name, mod, why }, as
                              collection-dropped.json has them; the records
                              that follow the publish move them there
-      wipe                   only when the change moves a full plugin the
-                             servers load to another index: whose decision
-                             it is that both worlds are wiped for it
 
   Mod names are only for people reading the record: nothing compares them.
 
@@ -76,7 +73,7 @@ $script:CollectionGameOwn = @($script:CollectionBaseMasters + '_ResourcePack.esl
 # Thornswood's own plugins: Content goes up from the repository as a mod of
 # the collection, and Last is built on every machine from its recipe.
 $script:CollectionOurs = @('Thornswood-Content.esp', 'Thornswood-Last.esp')
-$script:CollectionRecordKeys = @('version', 'issue', 'what', 'collection', 'game', 'revision', 'dev', 'mods', 'plugins', 'dropped', 'wipe')
+$script:CollectionRecordKeys = @('version', 'issue', 'what', 'collection', 'game', 'revision', 'dev', 'mods', 'plugins', 'dropped')
 $script:CollectionModKeys = @('modId', 'fileId', 'name', 'plugins', 'choices', 'dropPatch')
 $script:CollectionPluginKeys = @('name', 'enabled', 'master', 'light', 'masters', 'after')
 $script:CollectionDroppedKeys = @('name', 'mod', 'why')
@@ -109,7 +106,6 @@ function Get-CollectionRecordShapeProblems($R) {
     if (-not ($R.collection -is [string]) -or $R.collection -notmatch '^[a-z0-9]+$') { $out.Add('collection is not a Nexus collection slug') }
     if (-not ($R.game -is [string]) -or $R.game -notmatch '^[a-z0-9]+$') { $out.Add('game is not a Nexus game domain') }
     if (-not ($R.revision -is [int] -or $R.revision -is [long]) -or $R.revision -lt 1) { $out.Add('revision is not a revision number') }
-    if ((Get-CollectionKeys $R) -contains 'wipe' -and -not ($R.wipe -is [string] -and $R.wipe.Trim())) { $out.Add('wipe is there but says nobody''s decision') }
     if ((Get-CollectionKeys $R) -contains 'dev') {
         $d = $R.dev
         foreach ($k in (Get-CollectionKeys $d)) { if (@('collection', 'offset') -cnotcontains $k) { $out.Add("dev has a field it does not know: $k") } }
@@ -434,9 +430,8 @@ function Get-CollectionRecordProblems($R, $Ctx) {
             if (-not $dropped.ContainsKey($k)) { $out.Add("the servers load $n and the record takes it out: name it under dropped, with why every form it added can go from a world that keeps running") }
         }
         foreach ($k in $dropped.Keys) { if (-not $goes.ContainsKey($k)) { $out.Add("dropped names $($dropped[$k].name), which the servers do not load or the record keeps") } }
-        # The full plugins the servers load keep their places: a form's id
-        # carries its plugin's index, so a full plugin at another index has
-        # every form it stored in the world pointing at another plugin.
+        # Some private registers still store numeric form ids. An index
+        # change needs a migration for those registers before publishing.
         # A plugin under dropped is left out first: naming it takes every
         # full plugin after it one index lower, as #2320 says, and that is
         # what dropped is for.
@@ -452,9 +447,9 @@ function Get-CollectionRecordProblems($R, $Ctx) {
             $k = $newFull[$i].ToLowerInvariant()
             if ($wasAt.ContainsKey($k) -and $wasAt[$k] -ne $i) { $moved += ($newFull[$i] + ' from ' + $wasAt[$k] + ' to ' + $i) }
         }
-        if ($moved.Count -and -not ((Get-CollectionKeys $R) -contains 'wipe')) {
+        if ($moved.Count) {
             $list = (@($moved | Select-Object -First 8) -join ', ') + $(if ($moved.Count -gt 8) { ', and ' + ($moved.Count - 8) + ' more' } else { '' })
-            $out.Add("the record moves $($moved.Count) full plugin(s) the servers load to another index ($list), so every form they stored in both worlds would name another plugin. A new full plugin goes on the end of its own kind and a full plugin keeps its place (docs\LIGHT-ORDER-DRIFT.md); a change that has to move one waits for Patrick's decision to wipe both worlds, written under wipe")
+            $out.Add("the record moves $($moved.Count) full plugin(s) the servers load to another index ($list), and could change the meaning of stored records. Add a plugin at the end of its kind, or first land a migration that preserves existing characters and saved data")
         }
     }
     return $out.ToArray()
@@ -554,7 +549,6 @@ function ConvertTo-CollectionRecordText($R) {
     $L.Add('  "game": ' + (& $q $R.game) + ',')
     $L.Add('  "revision": ' + [int]$R.revision + ',')
     if ((Get-CollectionKeys $R) -contains 'dev') { $L.Add('  "dev": { "collection": ' + (& $q $R.dev.collection) + ', "offset": ' + [int]$R.dev.offset + ' },') }
-    if ((Get-CollectionKeys $R) -contains 'wipe') { $L.Add('  "wipe": ' + (& $q $R.wipe) + ',') }
     $L.Add('  "mods": [')
     $mods = @($R.mods)
     for ($i = 0; $i -lt $mods.Count; $i++) {
@@ -701,7 +695,7 @@ function Get-PublishedCollectionOrderText([string]$Repo, $Want, $Layout, [int]$R
 
 # Where two records part, one line each, leaving out what only people read
 # (mod names), what moves only when the records follow a publish (revision)
-# and what goes with the change and not the revision (dropped, wipe,
+# and what goes with the change and not the revision (dropped,
 # dropPatch). Publish-CollectionRecord.ps1 holds the record a draft makes to
 # the record that was merged with it.
 function Compare-CollectionRecord($Want, $Got) {
@@ -748,13 +742,15 @@ function Compare-CollectionRecord($Want, $Got) {
   What New-NexusRevision.ps1 has to do to the published revision to make the
   revision the record describes. $Collection is the published revision's
   collection.json, as Vortex wrote it. Returns
-    { Add; Answers; Remove; Move; Rule; Problems; Empty }
+    { Add; Answers; Remove; RemoveFile; Move; Rule; Problems; Empty }
   Add     one per new file: { modId; fileId; plugins = [{ name; after }];
           choices? }, New-NexusRevision -Add's file
   Answers one per file both keep whose installer answers the record gives
           and the published revision does not: { modId; fileId; plugins;
           choices }, New-NexusRevision -Answers' file (#5531)
   Remove  mod numbers, every file of each gone (New-NexusRevision -Remove)
+  RemoveFile file ids gone from a mod whose other files stay
+          (New-NexusRevision -RemoveFile, #7524: Engine Fixes' preloader)
   Move    { modId; fileId; dropPatch; choices? } (-Mod, -FileId, -DropPatch);
           choices are the record's answers for the new file of an entry that
           lists its files, which New-NexusRevision reads from the record (#6908)
@@ -777,6 +773,7 @@ function Get-CollectionChangeSet($R, $Collection) {
     $mods = @(@($pubLeft | ForEach-Object { $_.ModId }) + @($recLeft | ForEach-Object { $_.ModId }) | Sort-Object -Unique)
     $add = New-Object Collections.Generic.List[object]
     $remove = New-Object Collections.Generic.List[long]
+    $removeFile = New-Object Collections.Generic.List[long]
     $move = New-Object Collections.Generic.List[object]
     $addedPlugins = @{}
     $pluginBy = @{}
@@ -787,7 +784,7 @@ function Get-CollectionChangeSet($R, $Collection) {
         $pAll = @($pub | Where-Object { $_.ModId -eq $mid })
         if ($there.Count -and -not $here.Count) {
             if ($there.Count -eq $pAll.Count) { $remove.Add($mid) }
-            else { $problems.Add("the record takes file $(@($there | ForEach-Object { $_.FileId }) -join ', ') of mod $mid out and keeps its others; New-NexusRevision takes a mod out whole") }
+            else { foreach ($t in $there) { $removeFile.Add($t.FileId) } }
             continue
         }
         if ($here.Count -and -not $there.Count) {
@@ -859,10 +856,11 @@ function Get-CollectionChangeSet($R, $Collection) {
         Add      = $add.ToArray()
         Answers  = $answers.ToArray()
         Remove   = [long[]]$remove.ToArray()
+        RemoveFile = [long[]]$removeFile.ToArray()
         Move     = $move.ToArray()
         Rule     = $rule.ToArray()
         Problems = $problems.ToArray()
-        Empty    = (-not $add.Count -and -not $answers.Count -and -not $remove.Count -and -not $move.Count -and -not $rule.Count)
+        Empty    = (-not $add.Count -and -not $answers.Count -and -not $remove.Count -and -not $removeFile.Count -and -not $move.Count -and -not $rule.Count)
     }
 }
 
@@ -873,6 +871,7 @@ function Format-CollectionChangeSet($C) {
     foreach ($a in @($C.Answers)) { $out.Add("give mod $($a.modId) file $($a.fileId) its installer answers as Vortex records them") }
     foreach ($m in @($C.Move)) { $out.Add("move mod $($m.modId) to file $($m.fileId)" + $(if (@($m.dropPatch).Count) { ', dropping its patch of ' + (@($m.dropPatch) -join ', ') } else { '' })) }
     foreach ($r in @($C.Remove)) { $out.Add("take mod $r out") }
+    foreach ($r in @($C.RemoveFile)) { $out.Add("take file $r out, keeping its mod's other files") }
     foreach ($r in @($C.Rule)) { $out.Add("$($r.name) loads after $(@($r.after) -join ', ')") }
     return $out.ToArray()
 }

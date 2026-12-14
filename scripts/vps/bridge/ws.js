@@ -3,9 +3,11 @@
   ws.js
 
   The WebSocket framing the box bridge (#2753) needs at both ends: bridge.js
-  on the box and connect.js in a cloud thread. RFC 6455, binary frames only,
-  plus close, ping and pong. Dependency free, like voice\voice-server.js,
-  because the box runs it from a plain folder with no npm install.
+  on the box and connect.js in a cloud thread. RFC 6455: binary frames for
+  the ssh bytes, text frames for Carry's "ack <n>" (how many of those bytes
+  have arrived; see Carry below), and close, ping and pong. Dependency free,
+  like voice\voice-server.js, because the box runs it from a plain folder
+  with no npm install.
 
   What goes through it is an ssh session, which is already encrypted and
   authenticated end to end, so this layer only has to carry bytes in order

@@ -17,8 +17,9 @@
     - a folder holding a link is left, and said, and what the link points at
       is untouched
     - nothing not named exactly like the installer named them is touched
-    - -IncludeNewest removes the newest too once a backup newer than them is
-      there, and keeps them while there is none
+    - -IncludeNewest removes the newest too once an encrypted nightly backup
+      (thornswood-<stamp>.zip.enc) newer than them is there, and keeps them
+      while there is none, a plain .zip or a .partial not counting (#4852)
     - it refuses a machine that is not the box (scripts\vps\BoxGuard.ps1)
   Touches nothing but its scratch folder.
 #>
@@ -102,12 +103,22 @@ try {
     # -IncludeNewest: kept while no backup is newer, removed once one is.
     if ($haveLink) { [IO.Directory]::Delete((Join-Path $linked 'link')); Remove-Item -LiteralPath $linked -Recurse -Force }
     $o = Run @('-IncludeNewest')
-    Yes '-IncludeNewest with no backup yet keeps the newest, and says why' ((There (Join-Path $t2 'world-20260928-090000')) -and $o -match 'no backup newer than it yet')
-    Put (Join-Path $backups 'thornswood-20260929-030000.zip') 'a backup'
-    (Get-Item -LiteralPath (Join-Path $backups 'thornswood-20260929-030000.zip')).LastWriteTime = [datetime]'2026-09-29 03:00'
+    Yes '-IncludeNewest with no backup yet keeps the newest, and says why' ((There (Join-Path $t2 'world-20260928-090000')) -and $o -match 'no encrypted nightly backup newer than it yet')
+    # A plain .zip is a -Plain run and a .partial is one still being written:
+    # neither is a kept backup, so neither lets the newest go (#4852).
+    foreach ($n in 'thornswood-20260929-020000.zip', 'thornswood-20260929-025000.zip.enc.0123abcd.partial') {
+        Put (Join-Path $backups $n) 'not a kept backup'
+        (Get-Item -LiteralPath (Join-Path $backups $n)).LastWriteTime = [datetime]'2026-09-29 02:00'
+    }
     $o = Run @('-IncludeNewest')
-    Yes '-IncludeNewest once a newer backup is there removes the newest too' (
-        -not (There (Join-Path $t2 'world-20260928-090000')) -and -not (There (Join-Path $t1 'serverprivate-20260927-100000')) -and $script:code -eq 0)
+    Yes '-IncludeNewest does not count a newer plain .zip or a .partial as the backup' ((There (Join-Path $t2 'world-20260928-090000')) -and $o -match 'no encrypted nightly backup newer than it yet')
+    # They go again, so it is the encrypted backup alone that lets the newest go.
+    foreach ($n in 'thornswood-20260929-020000.zip', 'thornswood-20260929-025000.zip.enc.0123abcd.partial') { Remove-Item -LiteralPath (Join-Path $backups $n) -Force }
+    Put (Join-Path $backups 'thornswood-20260929-030000.zip.enc') 'a backup'
+    (Get-Item -LiteralPath (Join-Path $backups 'thornswood-20260929-030000.zip.enc')).LastWriteTime = [datetime]'2026-09-29 03:00'
+    $o = Run @('-IncludeNewest')
+    Yes '-IncludeNewest once a newer encrypted backup is there removes the newest too, in that run' (
+        $o -match 'removed \S*world-20260928-090000' -and -not (There (Join-Path $t2 'world-20260928-090000')) -and -not (There (Join-Path $t1 'serverprivate-20260927-100000')) -and $script:code -eq 0)
     $o = Run @()
     Yes 'and then there is nothing left to clear' ($o -match 'NOTHING TO CLEAR' -and $script:code -eq 0)
 

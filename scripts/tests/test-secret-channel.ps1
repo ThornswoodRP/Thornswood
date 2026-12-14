@@ -81,7 +81,7 @@ function ssh {
     [void]$ScCalls.Add([pscustomobject]@{ Tool = 'ssh'; Args = $a; Sent = ''; Stdin = @($in | ForEach-Object { [string]$_ }) })
     # The box's C:/Windows/Temp is the scratch folder here.
     $line = $a[-1].Replace('C:/Windows/Temp/', ($ScFar.Replace('\', '/') + '/'))
-    $m = [regex]::Match($line, '-EncodedCommand (\S+)$')
+    $m = [regex]::Match($line, '-EncodedCommand (\S+)')
     if ($m.Success) {
         # A long script's runner (Send-Script.ps1, #3059) takes its copy
         # from the scratch folder too, and sweeps that folder, not the
@@ -173,7 +173,7 @@ try {
     $ScCalls.Clear()
     $out = Invoke-ThornswoodSecretRemote -Target 'tester@box.invalid' -SshArgs @('-o', 'BatchMode=yes') -Script $probe -Secret $secret
     Yes 'short: one ssh call and no scp' (@($ScCalls | Where-Object { $_.Tool -eq 'ssh' }).Count -eq 1 -and @($ScCalls | Where-Object { $_.Tool -eq 'scp' }).Count -eq 0)
-    Yes 'short: the script went as pwsh -NoProfile -EncodedCommand' ($ScCalls.Count -and $ScCalls[0].Args[-1] -match '^pwsh -NoProfile -EncodedCommand \S+$')
+    Yes 'short: the script went as pwsh -NoProfile -EncodedCommand' ($ScCalls.Count -and $ScCalls[0].Args[-1] -match '^pwsh -NoProfile -EncodedCommand \S+ -OutputFormat Text$')
     # Send-Secret.ps1 adds host key checking after the caller's own options (#450).
     Yes 'short: the ssh options and the target are passed as given, host key checking added' ($ScCalls.Count -and ($ScCalls[0].Args[0..4] -join ' ') -eq '-o BatchMode=yes -o StrictHostKeyChecking=yes tester@box.invalid')
     Yes 'short: the far side got the value whole, quotes, dollar, backtick, ampersand and accent included' ((Said $out 'HASH') -eq (Hash $secret))
@@ -191,7 +191,7 @@ try {
     $scriptText = ''
     if ($copies.Count) { $scriptText = [string]$copies[0].Sent }
     $runner = ''
-    if ($calls.Count -and $calls[0].Args[-1] -match '-EncodedCommand (\S+)$') { $runner = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) }
+    if ($calls.Count -and $calls[0].Args[-1] -match '-EncodedCommand (\S+)') { $runner = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) }
     $copy = Get-ThornswoodRemoteRunnerPath $runner
     Yes 'long: one scp and one ssh call' ($calls.Count -eq 1 -and $copies.Count -eq 1)
     Yes 'long: the command line is Send-Script.ps1''s runner, naming the copy scp made' ($copy -and $runner -eq (Get-ThornswoodRemoteRunner -Path $copy) -and $copies[0].Args[-1].EndsWith(':' + $copy.Replace('\', '/')))
@@ -215,6 +215,25 @@ try {
     $ScCalls.Clear()
     $out = Invoke-ThornswoodSecretRemote -Target 'tester@box.invalid' -Script $probe -Secret ''
     Yes 'empty: the far side sees an empty value' (@($out | Where-Object { "$_" -eq 'EMPTY' }).Count -eq 1)
+
+    # ---- 4b. the longest value that goes, and one byte more (#4253): the
+    # 8,000 byte line on standard input is base64 of the value plus CR LF.
+    Yes 'the value limit is 5,997 bytes, worked out from the 8,000 byte line' ($ThornswoodSecretLimit -eq 5997)
+    $ScCalls.Clear()
+    $most = 'v' * 5997
+    $out = Invoke-ThornswoodSecretRemote -Target 'tester@box.invalid' -Script $probe -Secret $most
+    Yes 'a value of 5,997 bytes arrives whole' ((Said $out 'HASH') -eq (Hash $most))
+    $ScCalls.Clear()
+    $over = ''
+    try { $null = Invoke-ThornswoodSecretRemote -Target 'tester@box.invalid' -Script $probe -Secret ($most + 'v') } catch { $over = $_.Exception.Message }
+    Write-Host "      $over"
+    Yes 'a value of 5,998 bytes is refused, and nothing went to ssh or scp' ($over -ne '' -and $ScCalls.Count -eq 0)
+    Yes 'and the refusal gives the value''s size and the limit, never the value' ($over.Contains('5998 bytes') -and $over.Contains('5997') -and -not $over.Contains($most))
+    $ScCalls.Clear()
+    $wide = ([string][char]0xE9) * 2999
+    $over = ''
+    try { $null = Invoke-ThornswoodSecretRemote -Target 'tester@box.invalid' -Script $probe -Secret $wide } catch { $over = $_.Exception.Message }
+    Yes 'the size is bytes of UTF-8, so 2,999 accented letters (5,998 bytes) are refused too' ($over.Contains('5998 bytes') -and $ScCalls.Count -eq 0)
 
     # ---- 5. a JSON payload, the shape Install-Bot and Set-DiscordLogin send
     $ScCalls.Clear()

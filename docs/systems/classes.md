@@ -25,11 +25,15 @@ you may take out of the world.
 
 | Class | The verb | The list |
 | --- | --- | --- |
-| [Hunter](classes/hunter.md) | Loot an animal body | 92 names, 336 placed bodies |
-| [Fisher](classes/fisher.md) | A pole, then press E at the water | 21 water records stand today ([the list](lists/fisher.md)). The plan places a hold's worth |
-| [Gatherer](classes/gatherer.md) | Take a reagent | 46 names, 105 placed plants |
-| [Miner](classes/miner.md) | Swing a pickaxe at a seam | 18 names, 581 veins |
-| [Farmer](classes/farmer.md) | Sow and bring in a plot | 10 crops across 20 plot forms |
+| [Hunter](classes/hunter.md) | Loot an animal body | [lists/hunter.md](lists/hunter.md) |
+| [Fisher](classes/fisher.md) | A pole, then press E at the water | [lists/fisher.md](lists/fisher.md). The plan places a hold's worth |
+| [Gatherer](classes/gatherer.md) | Take a reagent | [lists/gatherer.md](lists/gatherer.md) |
+| [Miner](classes/miner.md) | Swing a pickaxe at a seam | [lists/miner.md](lists/miner.md) |
+| [Farmer](classes/farmer.md) | Sow and bring in a plot | [lists/farmer.md](lists/farmer.md) |
+
+Each list is written with every content build, and its first line
+gives how many rows and placed records the build holds. This page
+gives no count, because a count here goes stale with the next build.
 
 Eggs and a little wild food sit apart from a carcass:
 [lists/wild-food.md](lists/wild-food.md). Plants the harvest table
@@ -39,9 +43,12 @@ is the farmer's and is filed there rather than on the reagent list.
 ## Tools
 
 The miner, the farmer, the woodworker, and the fisher need a tool in
-the pack. It does not have to be equipped. It has 50 uses. You are
-told when it is worn thin. When it breaks, the next one is made.
-Nothing hands you a free replacement.
+the pack. It does not have to be equipped. It has 50 uses. The count
+is the tool's, not yours: once it is used, its name says what is
+left, "Pickaxe (12 uses left)", and a tool handed to somebody else
+keeps its count. A new one is whole. When you carry two, the more
+worn one is used first. You are told when it is worn thin. When it
+breaks, the next one is made. Nothing hands you a free replacement.
 
 | Who | Tool |
 | --- | --- |

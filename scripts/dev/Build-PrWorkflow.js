@@ -95,6 +95,17 @@ function build(src) {
   if (body.split(launcherWaits).length !== 2) { fail('build.yml no longer has the launcher job waiting for the tested job, and on Linux when the pick\'s path rule says it has nothing to build'); }
   body = body.replace(launcherWaits, "    needs: pick\n    if: ${{ !cancelled() }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n");
   if (/needs\.tested|needs: \[?tested|^  tested:/m.test(code(body))) { fail('the pull request build still names the tested job'); }
+  /*
+    NO "landed" JOB ON A PULL REQUEST (#6537). build.yml's job "landed"
+    checks the privacy date against the commit that landed on main. A pull
+    request's commit, and the merge queue's, is GitHub's test merge, whose
+    date is not the landed one; the gate's site/tests/test-page-changed.js
+    checks the page there.
+  */
+  const landed = /\n  # THE LANDED PRIVACY DATE \(#6537[\s\S]*?\n  landed:\n[\s\S]*?\n\n(?=  # )/.exec(body);
+  if (!landed) { fail('build.yml no longer has its "landed" job after the tested job'); }
+  body = body.replace(landed[0], '\n');
+  if (/^  landed:/m.test(code(body)) || code(body).indexOf('Check-PrivacyDay') >= 0) { fail('the pull request build still has the landed job'); }
   // A derivation change can use the retained Dev measurements after checking
   // their original catalogue. Only the PR gates need its ancestor commit.
   const treeJob = /\n  checks:\n[\s\S]*?(?=\n  \w[\w-]*:\n|$)/.exec(body);
@@ -137,6 +148,17 @@ function build(src) {
     passed; any other skip, a failure or a cancel cannot merge. The tree
     checks and the complete bot suite (#5958) always run and must pass. The gate's Linux shares (#5293) the same
     way: skipped counts only when the pick gave none (linux_shares=[]).
+
+    A PULL REQUEST HELD IN THE QUEUE (#7111). GitHub's merge queue lands a
+    pull request that was made a draft, or had auto-merge turned off, after
+    it entered the queue. On the queue's run this job first runs
+    scripts/dev/Queue-Hold.js, which fails it for such a pull request, so
+    the queue lets it go. It reads the pull request when this job runs, the
+    last of the build, and its header says why that is enough. It also fails
+    a Claude session's branch that changes what runs on the box and has no
+    Main card for its head (#6392), judging by main's verb lists and
+    records/remote-commands.json, so it checks those out at the queue's base
+    with the script and Auto-Merge.js, whose rules it uses.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
   body = body.replace(/\n*$/, '\n') + [
@@ -150,7 +172,32 @@ function build(src) {
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
+    '    # Queue-Hold.js reads the pull request, its timeline, files and',
+    '    # comments (#7111, #6392).',
+    '    permissions:',
+    '      contents: read',
+    '      pull-requests: read',
+    '      issues: read',
     '    steps:',
+    '      - name: Check out the queue hold',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+    '        with:',
+    '          ref: ${{ github.event.merge_group.base_sha }}',
+    '          persist-credentials: false',
+    '          sparse-checkout: |',
+    '            scripts/dev/Queue-Hold.js',
+    '            scripts/ops/Auto-Merge.js',
+    '            scripts/vps/gate/verbs.json',
+    '            scripts/release/nexus-verbs.json',
+    '            records/remote-commands.json',
+    '          sparse-checkout-cone-mode: false',
+    '      - name: Nobody held the pull request after it entered the queue',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+    '        run: node scripts/dev/Queue-Hold.js',
     '      - name: The tree checks, bot harnesses, launcher build and gate passed',
     '        env:',
     '          PICK: ${{ needs.pick.result }}',

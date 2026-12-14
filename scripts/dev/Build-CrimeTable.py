@@ -22,11 +22,15 @@ faction's bounty: murder, assault, trespass, pickpocketing, theft (the item's
 value times the faction's multiplier), escaping jail, and being seen to turn
 into a werewolf. A faction on "Use Defaults" takes its amounts from the
 engine's settings; the rest carry their own, CrimeFactionReach among them, so
-zeroing settings would leave some in place. The answer is on each faction: the
-ignore flags, which tell the game that a crime of that kind against a member
-is not a crime against that faction at all. There are six (murder, assault,
-stealing, trespass, pickpocket, werewolf). game/plugins/thornswood-front.js
-sets all six on every faction this lists, when a game is loaded.
+zeroing settings would leave some in place. The answer is on each faction, in
+seven flags. Six are the Creation Kit's "ignore crimes against non-members"
+(murder, assault, stealing, trespass, pickpocket, werewolf): a member who sees
+such a crime against somebody of another crime faction does not report it. The
+seventh, "do not report crimes against members", covers a crime against the
+faction's own people, which the six do not (#6718: a theft in Belethor's was
+still charged while all six were set). game/plugins/thornswood-front.js sets
+all seven on every faction this lists, when a game is loaded; the json names
+the six, and lacks says which of them each record did not already set.
 
 ESCAPE has no ignore flag. The game adds it only when somebody it has jailed
 leaves before serving the time, and the game jails nobody here: no NPC guard is

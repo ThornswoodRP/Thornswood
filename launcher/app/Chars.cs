@@ -87,15 +87,16 @@ namespace Thornswood
 
         /// <summary>
         /// The slot the site gives a character staff have killed for good
-        /// (#1010): out of the numbered slots, shown dead, never played.
+        /// (#1010): out of the numbered slots, shown dead, played on only in
+        /// the Soul Cairn (#7475).
         /// </summary>
         const int DeadSlot = -1;
 
         // The site's last answer for this account, and the spare in it.
         static List<Row> held = new List<Row>();
         static int spareId;
-        // How many slots the menu draws: two, or three for a Patreon tier or
-        // a Gamemaster (the site's slotsFor). 0 until the site has answered.
+        // How many slots the menu draws: two, three for a Gamemaster, or what
+        // a Patreon tier gives (the site's slotsFor). 0 until the site has answered.
         static int slotCount;
         static readonly object heldGate = new object();
 
@@ -303,12 +304,13 @@ namespace Thornswood
         /// <summary>
         /// The id in Data\Platform\thornswood-choice.txt, or 0 when there is no
         /// file or nothing worth reading in it yet. The plugin writes one line,
-        /// "profileId unixMs", when the person picks at the menu; only the
-        /// first half matters here. A read that lands mid write answers 0 and
-        /// the next tick reads it whole.
+        /// "profileId unixMs", when the person picks at the menu. The voice
+        /// session checks the timestamp against its Skyrim process start.
+        /// A read that lands mid write can be completed on the next tick.
         /// </summary>
-        public static int ReadChoice()
+        public static int ReadChoice(out long pickedAt)
         {
+            pickedAt = 0;
             try
             {
                 if (!File.Exists(ChoiceFile)) return 0;
@@ -317,6 +319,7 @@ namespace Thornswood
                 string[] p = text.Split(new char[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
                 int id;
                 if (p.Length == 0 || !int.TryParse(p[0], out id)) return 0;
+                if (p.Length == 2) long.TryParse(p[1], out pickedAt);
                 return id > 0 ? id : 0;
             }
             catch { return 0; }
@@ -396,17 +399,14 @@ namespace Thornswood
                 var extra = new StringBuilder();
                 if (File.Exists(Path.Combine(ui, "thornswood-theme.mp3")))
                     extra.Append(",\"music\":\"thornswood-theme.mp3\"");
-                // WebM first, Djinn, 25 September: the game's browser (CEF in
-                // Skyrim Platform) has no H.264, so the .mp4 never played and
-                // the still stood in for the loop. The .mp4 stays as the
-                // fallback for a game folder from before the .webm.
+                // WebM alone, Djinn, 25 September: the game's browser (CEF in
+                // Skyrim Platform) has no H.264, so an .mp4 never plays there,
+                // and Go.ps1 copies none (#4732).
                 // Djinn, 1 October: the still is always named when it is
                 // here. The page shows it under the loop while Skyrim and the
                 // mods are still loading, until the loop can play.
                 if (File.Exists(Path.Combine(ui, "thornswood-menu.webm")))
                     extra.Append(",\"video\":\"thornswood-menu.webm\"");
-                else if (File.Exists(Path.Combine(ui, "thornswood-menu.mp4")))
-                    extra.Append(",\"video\":\"thornswood-menu.mp4\"");
                 if (File.Exists(Path.Combine(ui, "thornswood-menu.jpg")))
                     extra.Append(",\"still\":\"thornswood-menu.jpg\"");
                 // The scroll in front of the choice (thornswood-select.js).
@@ -473,8 +473,9 @@ namespace Thornswood
                 bool isGone = false;
                 try { isGone = !isDead && Roster.Gone(r.Id, r.Played); } catch { isGone = false; }
                 if (isGone) sb.Append(",\"gone\":true");
-                // Staff killed it for good, or banned it by itself (#1010):
-                // the menu shows it and will not play it.
+                // Staff killed it for good (#1010): the menu offers it as Go
+                // to the Soul Cairn (#7475). Banned by itself: the menu shows
+                // it and will not play it.
                 if (isDead) sb.Append(",\"pk\":true");
                 bool isBarred = false;
                 try { isBarred = !isDead && Roster.Barred(r.Id); } catch { isBarred = false; }
@@ -692,11 +693,6 @@ namespace Thornswood
             BrowserBackend = WriteBrowserBackend();
             // The log level and the text window are Enforce's now (#963):
             // normal logging and no window, every Play, for everybody.
-
-            // Voice read the old id out of the settings file at startup and has
-            // been using it ever since. The write above just changed it, and
-            // Shell hands voice the chosen id again once the menu answers.
-            Voice.Reconfigure(point);
 
             // How many slots the menu draws: the site's answer with the list.
             int slots = Slots();

@@ -101,8 +101,11 @@ function rig(specs, precise = true) {
 test('the actual reference walk captures scale and Euler angles as numbers', () => {
   const r = rig([{ base: 101 }]); r.finish(); assert.deepEqual(r.w.out[0], row(2, 0, 0, 90));
 });
-test('non-water fire paths never ask transform getters', () => {
-  const r = rig([{ base: 201 }]); r.finish(); assert.equal(r.transformCalls(), 0); assert.deepEqual(r.w.out[0], [0, 0, 48, 201]);
+test('a fire asks its scale and no other transform getter (#7467)', () => {
+  const r = rig([{ base: 201 }]); r.finish(); assert.equal(r.transformCalls(), 1); assert.deepEqual(r.w.out[0], [0, 0, 48, 201, 2]);
+});
+test('a fire whose scale cannot be read is counted as thrown, not kept (#7467)', () => {
+  const r = rig([{ base: 201, getScale: 0 }]); r.finish(); assert.equal(r.w.out.length, 0); assert.equal(r.errors.length, 1);
 });
 for (const spec of [{ off: true }, { throw: 'getScale' }, { missing: 'getAngleX' }, { throw: 'isDisabled' }, { getScale: 0 }, { getAngleY: NaN }, { getPositionZ: Infinity }]) {
   test('disabled or unreadable current reference is not recorded as water ' + JSON.stringify(spec), () => {

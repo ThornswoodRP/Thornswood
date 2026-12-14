@@ -118,7 +118,7 @@ function server(store, online, gone) {
     }
   };
   const ctx = {
-    mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
+    require, mp: mp, JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math, Date: Date,
     isFinite: isFinite, parseInt: parseInt,
     console: { log: function () { }, error: function () { } },
     guard: function (name, fn) { return fn; },
@@ -285,7 +285,7 @@ yes('B1: nobody is owed one: somebody who is not a Master cannot take anybody on
 
 lines = srv.type(MASTER, '/apprentice Lina');
 yes('B2: a Master offers with /apprentice <name>, and is told it is asked (' + lines.join(' ') + ')',
-    /Asked Lina to be your apprentice in Platewright/.test(lines.join(' ')));
+    /Asked Stranger to be your apprentice in Platewright/.test(lines.join(' ')));
 const offer = srv.soc.standingOffer(102);
 yes('B2: the offer stands on Lina\'s prompt as an apprentice offer for the Platewright half',
     !!offer && offer.kind === 'apprentice' && offer.half === 'platewright' && offer.master === MASTER &&
@@ -475,7 +475,7 @@ yes('C8: an offer that no longer holds when it is answered writes nothing, and t
       !!h && !/\/apprentice/.test(h) && /presses K when the prompt names it/.test(h) && /K lists who took you on/.test(h));
   yes('D2: the prompt on P says what an apprentice offer is',
       /kind === 'apprentice'\) \{ return 'offers to take you on as an apprentice\.'; \}/.test(party) &&
-      /data\.offer\.kind === 'apprentice' \? 'offers to take you on as an apprentice'/.test(party));
+      /offerWords\(offer\.kind, offer\.about\)/.test(party));
   yes('D3: the page names the prompt row and K, no command, and no longer says nothing calls teach (#1634)',
       !/\/apprentice/.test(page) && /Take on as apprentice/.test(page) && /Masters and apprentices page/.test(page) &&
       !/nothing in the world calls it/.test(page));

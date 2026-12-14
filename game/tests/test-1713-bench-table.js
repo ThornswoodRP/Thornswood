@@ -110,10 +110,12 @@ Object.keys(PAGE).forEach(function (p) {
   yes("the page names who the " + p.toLowerCase() + " opens for, and it is not anybody",
     !!rows[p] && !!b && !("anyone" in b) && !/^Anybody/.test(rows[p]));
 });
-yes("the cookpot is the Hearthcook's at novice and opens for nobody else",
+// Its rows are the Hearthcook's, and the Confectioner opens it too as the
+// sister half (#4899, held by game/tests/test-4899-bench-doors.js).
+yes("the cookpot's rows are the Hearthcook's at novice, and the page names the sister half too",
   !!byName("CraftingCookpot") && !("anyone" in byName("CraftingCookpot")) &&
   JSON.stringify(byName("CraftingCookpot").halves) === '{"hearthcook":"novice"}' &&
-  rows["Cookpot"] === "Hearthcook, from novice");
+  rows["Cookpot"] === "Hearthcook or Confectioner, from novice");
 
 // The table in the gamemode against recipes.json: a bench opens for anybody
 // exactly when it holds a row nobody owns and is neither shut nor a trade's

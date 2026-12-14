@@ -17,8 +17,11 @@ and `Art.cs`), the strip of art behind the title (`launcher-header.jpg`) and
 the same strip moving (`launcher-header.webp`, an animated WebP the launcher
 decodes itself with SkiaSharp, made from `launcher-header.mp4`, which stays
 as its source and is not built in), and the key template the launcher writes
-when a machine has none (`Thornswood.ini`). `logo-192.png` is the emblem at
-192 pixels, which the setup program carried until #4824; nothing builds it in
+when a machine has none (`Thornswood.ini`). `config.example.json` is an
+example `config.json` with the defaults in `launcher\app\Config.cs`
+(`tests\test-repo-docs.js` holds it to them); it is built into nothing and
+is not a launcher input, so a change to it is no new launcher (#6300).
+`logo-192.png` is the emblem at 192 pixels, which the setup program carried until #4824; nothing builds it in
 now. `art` holds the source pictures for the main menu backdrop and its spec
 (`BACKDROP-SPEC.md`, `ART-PROMPT.md`), which `scripts\dev\Build-Backdrop.py`
 reads; the launcher does not ship them (#3680).

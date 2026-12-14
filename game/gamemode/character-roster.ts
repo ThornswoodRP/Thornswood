@@ -495,6 +495,8 @@
     if (dirty) { dirty = !write(); }
   }
   globalThis.__thornswoodRefreshRoster = refresh;
+  // A place's name and its hold, for the words a claimed storage goes by (#7471).
+  globalThis.__thornswoodPlaceName = placeName;
   globalThis.__thornswoodRoster = setInterval(refresh, EVERY_MS);
 
   console.log('[thornswood] character roster published at ' + FILE);

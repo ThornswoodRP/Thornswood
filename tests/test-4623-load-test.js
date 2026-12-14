@@ -63,7 +63,6 @@ const { makeProxy, addressFor } = require(path.join(BOT, 'load-proxy.js'));
 const { LoadBot, MOVE_MS, REPEAT_MS, STAND_CYCLE_MS, PAY_SAID, PAY_STEP_MS, pairUp, QUEST_REACH, QUEST_SAID, QUEST_ROW_WHY, MERCHANT_VIEW } = require(path.join(BOT, 'load-bots.js'));
 const { windowOf, perPerson, markdown, startVoice, siteThatSaysYes, someoneOn, playCounts, PLAYS } = require(path.join(BOT, 'Load-Test.js'));
 const http = require('http');
-const net = require('net');
 const server = require(path.join(BOT, 'New-LoadServer.js'));
 
 let pass = 0, fail = 0;
@@ -358,17 +357,33 @@ function playChecks() {
   const gold = (x) => lines(x).find((t) => /^\/trade gold [1-5]$/.test(t));
   yes('each puts up 1 to 5 gold', !!gold(b) && !!gold(q));
   const observedVersion = 'a'.repeat(48);
+  const observedSession = 'c'.repeat(48);
   c.queue.push({ type: 'message', message: { t: 7, idx: 7, propName: 'thornswoodTrade',
-    dataDump: JSON.stringify({ open: true, offerVersion: observedVersion }) } });
+    dataDump: JSON.stringify({ open: true, sessionId: observedSession, offerVersion: observedVersion }) } });
   b.pump();
   const partnerViews = [{ type: 'message', message: { t: 7, idx: 8, propName: 'thornswoodTrade',
-    dataDump: JSON.stringify({ open: true, offerVersion: observedVersion }) } }];
+    dataDump: JSON.stringify({ open: true, sessionId: observedSession, offerVersion: observedVersion }) } }];
   q.client = { tick: () => partnerViews.splice(0) };
   q.pump();
   yes('both bots consume their actual owner offer views', b.tradeOfferVersion === observedVersion && q.tradeOfferVersion === observedVersion);
   at += PAY_STEP_MS; b.advance(at);
   yes('both agree to the received version, then both walk on', lines(b).indexOf('/trade agree ' + observedVersion) >= 0 && lines(q).indexOf('/trade agree ' + observedVersion) >= 0 &&
     !b.payAt && !q.payAt && b.played.payAgrees === 1 && b.nextPay > at + 30000);
+  const view = (idx, data) => ({ type: 'message', message: {
+    t: 7, idx, propName: 'thornswoodTrade', dataDump: JSON.stringify(data)
+  } });
+  c.queue.push(
+    view(99, { open: false, completedSessionId: observedSession }),
+    view(7, { open: false, completedSessionId: observedSession }),
+    view(7, { open: true, sessionId: observedSession, offerVersion: observedVersion }),
+    view(7, { open: false, completedSessionId: observedSession })
+  );
+  partnerViews.push(view(8, { open: false }));
+  b.pump(); q.pump();
+  yes('only a matching owner completion counts, once, and cancellation is not success',
+    b.played.payTraded === 1 && q.played.payTraded === undefined);
+  c.queue.push(view(7, { open: true, sessionId: observedSession, offerVersion: observedVersion }));
+  b.pump();
   c.queue.push({ type: 'message', message: { t: 7, idx: 99, propName: 'thornswoodTrade',
     dataDump: JSON.stringify({ open: true, offerVersion: 'b'.repeat(48) }) } });b.pump();
   yes('another actor\'s offer cannot replace the bot\'s own observed version', b.tradeOfferVersion === observedVersion);
@@ -377,15 +392,14 @@ function playChecks() {
   b.payPhase = 'agree';b.payAt = [0,0,0];q.payAt = [80,0,0];const beforeUnseen = lines(b).length;
   b.payStep(at + 1);
   yes('a bot cancels an unseen offer instead of guessing or agreeing again', lines(b).slice(beforeUnseen).join() === '/trade cancel' && b.played.payNoCurrentOffer === 1 && b.played.payAgrees === 1 && !b.payAt && !q.payAt);
-  b.heard(JSON.stringify({ t: 'chat', from: 0, text: 'Traded. You gave 3 gold and got 2 gold.' }));
   b.heard(JSON.stringify({ t: 'chat', from: 0, text: 'Asked Load 1900000501. They have 30 seconds.' }));
   b.heard(JSON.stringify({ t: 'chat', from: 0, text: 'You only have 2.' }));
   yes('what the server says back is counted by what it says', b.played.payTraded === 1 && b.played.payAsked === 1 && b.played.payNoGold === 1 && b.played.tradeOtherAnswer === undefined);
   const TRADE_TS = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'trade.ts'), 'utf8');
   const TP_TS = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'teleport.ts'), 'utf8');
   yes('  every answer it counts is a line the trading and social blocks say',
-    /'Traded\. You gave '/.test(TRADE_TS) && /'You only have ' \+ have/.test(TRADE_TS) && /'The trade timed out\.'/.test(TRADE_TS) &&
-    /'Asked ' \+ theirName \+ '\. They have '/.test(TP_TS) && /'Nobody has asked you anything\.'/.test(TP_TS) && PAY_SAID.length === 11);
+    /'You only have ' \+ have/.test(TRADE_TS) && /'The trade timed out\.'/.test(TRADE_TS) &&
+    /'Asked ' \+ soc\.nameInLine\(actorId, them, false\) \+ '\. They have '/.test(TP_TS) && /'Nobody has asked you anything\.'/.test(TP_TS) && PAY_SAID.length === 9);
   q.step = 'failed'; b.nextPay = at; b.advance(at + 1);
   yes('with its partner gone it says so and tries again later', b.played.payNoPartner === 1 && !b.payAt);
   const w = new LoadBot(addon, { host: '127.0.0.1', port: 5000, name: 'w' });
@@ -657,9 +671,6 @@ function mathChecks() {
   yes('  or that they sent on every look', /on every look, as the game did before/.test(markdown({ shape: 'crowd', started: 'now', engine: 'abc', blob: '0123456789abcdef', cores: 4, moves: 'beat', stand: 0, steps: [], problem: '' })));
 }
 
-function freePort() {
-  return new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
-}
 function get(port, p) {
   return new Promise((ok, bad) => { http.get({ host: '127.0.0.1', port, path: p }, (res) => { let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => ok(b)); }).on('error', bad); });
 }
@@ -669,9 +680,9 @@ async function voiceChecks() {
   let voice = null; let site = null; const said = [];
   try {
     site = await siteThatSaysYes();
-    const port = await freePort();
-    voice = await startVoice(tmp, port, site.url, path.join(BOT, 'load-sampler.js'), path.join(tmp, 'voice-samples.jsonl'), (l) => said.push(l));
-    yes('the voice service from this checkout starts and listens', !!voice);
+    voice = await startVoice(tmp, 0, site.url, path.join(BOT, 'load-sampler.js'), path.join(tmp, 'voice-samples.jsonl'), (l) => said.push(l));
+    yes('the voice service from this checkout starts on port 0 and says the port it took (#7364)', !!voice && voice.port > 0);
+    const port = voice.port;
     const addon = fakeAddon();
     const b = new LoadBot(addon, { host: '127.0.0.1', port: 5000, name: 'v' });
     b.profileId = 1900000777; b.passKey = 'p'.repeat(64); b.server = 'dev'; b.voicePort = port;
@@ -766,4 +777,4 @@ async function serverChecks() {
   await serverChecks();
   await boxChecks();
   done();
-})().catch((err) => { console.log('FAIL  ' + (err && err.stack || err)); fail++; done(); });
+})().catch((err) => { console.log('FAIL  ' + String(err && err.stack || err).replace(/\n/g, '\n      ')); fail++; done(); });

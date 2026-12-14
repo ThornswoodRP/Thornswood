@@ -87,7 +87,7 @@ namespace Thornswood
     $asm = $null
     # Built, then loaded: Add-LauncherType takes no resources, and Icons reads
     # its art from its own assembly's. It uses no package, so nothing else loads.
-    try { $asm = [Reflection.Assembly]::LoadFrom((Build-LauncherCode -Source $stub -File $iconsCs, (Join-Path (Split-Path -Parent $iconsCs) 'InstallShortcut.cs'), (Join-Path (Split-Path -Parent $iconsCs) 'Failure.cs') -Resource @{ 'app.ico' = $appIco; 'app-dev.ico' = $devIco })) }
+    try { $asm = [Reflection.Assembly]::LoadFrom((Build-LauncherCode -Source $stub -File $iconsCs, (Join-Path (Split-Path -Parent $iconsCs) 'InstallShortcut.cs'), (Join-Path (Split-Path -Parent $iconsCs) 'Failure.cs'), (Join-Path (Split-Path -Parent $iconsCs) 'WholeFile.cs') -Resource @{ 'app.ico' = $appIco; 'app-dev.ico' = $devIco })) }
     catch { ($_.Exception.Message -split "`n") | Select-Object -First 20 | ForEach-Object { Write-Host "  $_" } }
     Yes 'Icons.cs compiles with the .NET SDK the launcher builds with' ($null -ne $asm)
     if (-not $asm) { Done }
@@ -121,6 +121,14 @@ namespace Thornswood
     Remove-Item -LiteralPath $r.Path -Force   # what Install-Launcher's sweep used to do
     $r = IconNow
     Yes 'a start after an install deleted it writes it back before any shortcut is touched' ((Test-Path -LiteralPath $r.Path) -and $r.Wrote)
+    # #4370: a copy the same size with other bytes in it, damaged on the disk,
+    # is written again, as a missing one is.
+    $good = [IO.File]::ReadAllBytes([string]$r.Path)
+    $bad = [byte[]]$good.Clone()
+    $bad[[int]($bad.Length / 2)] = $bad[[int]($bad.Length / 2)] -bxor 0xFF
+    [IO.File]::WriteAllBytes([string]$r.Path, $bad)
+    $r = IconNow
+    Yes 'a damaged icon the same size is written again, byte for byte' ($r.Wrote -and [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes([string]$r.Path), $good))
 
     # #2627: what Ensure would change, said and not done, for Scan. Here the
     # icon file and the stamp count; the shortcuts in the real Desktop and

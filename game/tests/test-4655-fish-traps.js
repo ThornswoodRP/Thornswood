@@ -68,7 +68,8 @@ function world() {
       }
       return props[id + ':' + name];
     },
-    set: function (id, name, v) { props[id + ':' + name] = JSON.parse(JSON.stringify(v)); }
+    set: function (id, name, v) { props[id + ':' + name] = JSON.parse(JSON.stringify(v)); },
+    getDescFromId: function (id) { return (Number(id) >>> 0).toString(16) + ':Skyrim.esm'; }
   };
   function give(id, desc, n) { packs[id][desc] = (packs[id][desc] || 0) + n; return true; }
   const deps = {
@@ -97,7 +98,7 @@ function world() {
     .replace(/\bglobalThis\b/g, 'G')
     .replace(/Date\.now\(\)/g, 'st.now');
   const fn = new Function(names.concat(['G', 'st']).join(','),
-    body + '\nreturn { place: placeFishTrap, collect: collectFishTrap, line: waterLine, traps: fishTrapsOf, ' +
+    require('../../tests/fixtures/form-desc-helpers') + body + '\nreturn { place: placeFishTrap, collect: collectFishTrap, line: waterLine, traps: fishTrapsOf, ' +
     'command: G.__thornswoodTraps && G.__thornswoodTraps.command, TRAP_PROPERTY: TRAP_PROPERTY, ' +
     'WATER_LINE_PROPERTY: WATER_LINE_PROPERTY };');
   const api = fn.apply(null, names.map(function (n) { return deps[n]; }).concat([g, st]));
@@ -117,7 +118,7 @@ if (a >= 0 && b > a) {
   // A fisher with no trap: the line at the water offers nothing.
   t.line(ME, WATER, SALMON);
   let L = w.waterLine(ME);
-  yes('no trap in the pack: the water\'s line offers no key', L && L.hex === WATER.toString(16) && !L.x && !L.w);
+  yes('no trap in the pack: the water\'s line offers no key', L && L.ref === WATER.toString(16) + ':Skyrim.esm' && !L.x && !L.w);
 
   w.give(ME, TRAP, 4);
   t.line(ME, WATER, SALMON);
@@ -133,7 +134,7 @@ if (a >= 0 && b > a) {
   yes('the trap left the pack', w.packs[ME][TRAP] === 3);
   yes('setting it is one piece of work', w.st.work.length === 1 && w.st.work[0] === 'fish');
   yes('the trap is kept with its water and the water\'s wait',
-      t.traps(ME).length === 1 && t.traps(ME)[0].hex === WATER.toString(16) &&
+      t.traps(ME).length === 1 && t.traps(ME)[0].ref === WATER.toString(16) + ':Skyrim.esm' &&
       t.traps(ME)[0].base === SALMON && t.traps(ME)[0].waitMs === 600000);
   L = w.waterLine(ME);
   yes('the line now says how long is left, with no key', !L.x && /^Your fish trap here is ready in 10 minutes\.$/.test(L.t));
@@ -159,8 +160,8 @@ if (a >= 0 && b > a) {
   said = t.command(['/trap', WATER.toString(16)], ME);
   yes('a second press at a water with your trap in it does not set another: ' + said,
       t.traps(ME).length === 1 && /^Your fish trap here is ready in 10 minutes\.$/.test(said));
-  const fakeTraps = t.traps(ME).concat([{ at: w.st.now, hex: 'aa', base: SALMON, waitMs: 600000 },
-                                       { at: w.st.now, hex: 'bb', base: SALMON, waitMs: 600000 }]);
+  const fakeTraps = t.traps(ME).concat([{ at: w.st.now, ref: 'aa:Skyrim.esm', base: SALMON, waitMs: 600000 },
+                                       { at: w.st.now, ref: 'bb:Skyrim.esm', base: SALMON, waitMs: 600000 }]);
   w.props[ME + ':' + t.TRAP_PROPERTY] = fakeTraps;
   const fourth = t.place(ME, 0x10cc, SALMON);
   yes('a fourth is refused: ' + fourth.line, !fourth.ok && /already have 3 fish traps set/.test(fourth.line));

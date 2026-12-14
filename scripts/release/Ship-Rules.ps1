@@ -261,6 +261,49 @@ function Test-ShipClientRecorded([string]$rel, [string]$full = '') {
     return ($have -eq $ShipClientHashes[$rel])
 }
 
+# THORNSWOOD'S TrueHUD.dll (#4555). The pack popup is TrueHUD's recent loot
+# widget, and both of its faults are in TrueHUD's code, so Thornswood ships its
+# own build of Ersh's GPL source with its patch (game\truehud), from the Release
+# records\truehud-build.json names (Sync-TrueHud.ps1 puts it in). The path is
+# ours only when its bytes are that build, the way the client runtime's are:
+# the collection's own TrueHUD.dll, which TrueHUD's Nexus page does not let
+# anybody hand on, sits at the same path in every game folder until Go.ps1
+# replaces it, and those bytes are not ours, so they are never packed and never
+# listed as removed.
+$ShipTrueHudHashes = @{}
+$trueHudRecord = Join-Path $PSScriptRoot '..\..\records\truehud-build.json'
+if (Test-Path -LiteralPath $trueHudRecord) {
+    try {
+        $thr = Get-Content -LiteralPath $trueHudRecord -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if (-not $thr -or -not $thr.PSObject.Properties['files'] -or -not $thr.files) { throw 'it names no files' }
+    } catch {
+        throw ("Ship-Rules.ps1: records\truehud-build.json does not read (" + $_.Exception.Message + "), so Thornswood's TrueHUD.dll cannot be told from the collection's. Nothing was packed or sent.")
+    }
+    foreach ($p in $thr.files.PSObject.Properties.Name) {
+        $ShipTrueHudHashes[$p] = ([string]$thr.files.$p.sha256).ToLowerInvariant()
+    }
+}
+
+# Whether the file at a path records\truehud-build.json names is that build,
+# byte for byte. $full and $GameDir as Test-ShipClientRecorded takes them.
+function Test-ShipTrueHudRecorded([string]$rel, [string]$full = '') {
+    if (-not $ShipTrueHudHashes.ContainsKey($rel)) { return $false }
+    if (-not $full) {
+        $game = Get-Variable -Name GameDir -ValueOnly -ErrorAction SilentlyContinue
+        if (-not $game) { return $false }
+        $full = [IO.Path]::Combine([string]$game, $rel.Replace('\', [IO.Path]::DirectorySeparatorChar))
+    }
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { return $false }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $fs = New-Object IO.FileStream($full, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try { $have = ([BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-', '').ToLowerInvariant() }
+        finally { $fs.Dispose() }
+    }
+    finally { $sha.Dispose() }
+    return ($have -eq $ShipTrueHudHashes[$rel])
+}
+
 # SKYUI 5.2'S OWN SCRIPTS, LOOSE IN Data\Scripts. Issue #960, 28 September: on
 # dev, "SKYUI ERROR CODE 6", menu file version mismatch for magicmenu.swf,
 # skyui/itemcard.swf, skyui/bottombar.swf, map.swf and more, "required 5.2 SE,
@@ -1355,6 +1398,8 @@ $ShipOursFiles = @(
     # no gold value (#3113). QuickLoot IE is GPL-3.0-or-later (#3800), so its
     # file may go out changed, saying so.
     'Data\SKSE\Plugins\QuickLootIE.json',
+    # The separate settings file enables only the detection-listener fix (#8721).
+    'Data\SKSE\Plugins\CrashFixCompendium_Custom.ini',
     # The crafting menu's groups (#3133): Crafting Categories reads every
     # config named after a plugin in the load order, in load order, so this
     # one, named for our content plugin, comes after the collection's own and
@@ -1573,26 +1618,9 @@ function Get-ShipCollectionRevision([string]$Root) {
     return [int](Get-CollectionRevision (Get-CollectionSlug (Get-ShipCollectionUrl $Root)))
 }
 
-# The collection config.json under $Root names, or the launcher's own when it
-# names none. Throws when config.json is there and does not read.
-function Get-ShipCollectionUrl([string]$Root) {
-    # No config.json, or one naming no collection, is the launcher's own
-    # collection. One that is there and does not read stops whatever asked,
-    # before anything is packed (Patrick, 19 Oct, #2711 decision 2 B): the
-    # revision decides which held files ship, and the launcher's own
-    # collection's may not be the one it meant to name. Until then it fell
-    # back to it, with an empty catch.
-    $url = ''
-    $cfg = Join-Path $Root 'config.json'
-    if (Test-Path -LiteralPath $cfg) {
-        $cfgDoc = $null
-        try { $cfgDoc = Get-Content -LiteralPath $cfg -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
-        catch { throw ("$cfg does not read (" + ($_.Exception.Message -replace '\s+', ' ') + "), so the collection revision it names is not known, and nothing held for a later revision may ship. Fix config.json and run it again.") }
-        if ($cfgDoc -and $cfgDoc.PSObject.Properties['CollectionUrl']) { $url = [string]$cfgDoc.CollectionUrl }
-    }
-    if (-not $url) { $url = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf' }
-    return $url
-}
+# Which collection config.json under $Root names, or the launcher's own when
+# it names none, is Get-ShipCollectionUrl in CollectionRevision.ps1, loaded
+# below, so Check-ShipReady.ps1 asks the same rule Ship does (#4761).
 
 # The revision a release names is the recorded one, and the source it is built
 # from has to be on it (#3597). Vortex's number above says what this machine
@@ -1678,6 +1706,20 @@ function Test-ShipGenerated([string]$rel) {
     return $false
 }
 
+# MADE OR BUILT ON EACH COMPUTER, SO NEVER GONE (#4798). The launcher makes
+# these on every install before every Play: the menus from the game and from
+# the collection's mods, Thornswood-Last.esp from the recipe, and the
+# animation and body files from Pandora and BodySlide. A gone entry for one
+# would have an update delete it, by name or by its sha256, and the next Play
+# make it again. Publish-Update.ps1 takes every one off a record's gone list,
+# and Build-GameFiles.ps1 off a merge release's, whatever put it there.
+# Either slash.
+function Test-ShipMadeHere([string]$rel) {
+    if (-not $rel) { return $false }
+    $rel = $rel.Replace('/', '\')
+    return ((Test-ShipMadeFromGame $rel) -or (Test-ShipMadeFromMods $rel) -or (Test-ShipMadeFromRecipe $rel) -or (Test-ShipGenerated $rel))
+}
+
 # Whether a loose file waits for the collection, at this revision. Either slash:
 # the held list is written with backslashes, and a path with forward ones (a zip
 # entry, a git path) used to read as not held, so it would not ship at all.
@@ -1707,6 +1749,8 @@ function Test-ShipHeld([string]$rel, [int]$Revision = $ShipCollectionRevision) {
 function Test-ShipOurs([string]$rel) {
     # Never handed on (permission-held.txt, #2454): not ours to ship.
     if (Test-ShipPermissionHeld $rel) { return $false }
+    # Thornswood's TrueHUD.dll only when it is the recorded build (#4555).
+    if ($ShipTrueHudHashes.ContainsKey($rel)) { return (Test-ShipTrueHudRecorded $rel) }
     if ($rel.StartsWith('Data\Platform\', 'OrdinalIgnoreCase')) { return $true }
     if ($ShipClientFiles.Contains($rel)) { return $true }
     foreach ($o in $ShipOursFiles) { if ($rel -ieq $o) { return $true } }

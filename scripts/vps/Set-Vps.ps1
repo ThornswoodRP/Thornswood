@@ -11,7 +11,7 @@
   Why this exists: the name lives in scripts\vps\vps.json, and the admin
   scripts read it through Vps.ps1. The same name is written into the few
   files that cannot read vps.json at run time: the launcher's default
-  (launcher\app\Config.cs), the example config (config.example.json), the
+  (launcher\app\Config.cs), the example config (launcher\config.example.json), the
   whose-game gate in game\plugins\thornswood-front.js, the chat page's Dev
   guard in game\ui\thornswood-chat.js, and the docs that name it.
   tests\test-vps-defaults.ps1 holds the list. This script walks the repo

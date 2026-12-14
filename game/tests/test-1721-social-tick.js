@@ -94,6 +94,10 @@ const NOTHING = person(0xff000201, 901, undefined);    // no appearance at all y
 const BLANK = person(0xff000202, 902, { name: '' });   // a face, no name
 person(THROWS, 903, null);
 const ALL = ids.length;
+// The first person is friends with everybody, so their near list names each
+// one: a name shows as Stranger until you are friends (#7476).
+store[ids[0]].thornswoodSocial = { friends: {} };
+ids.forEach(function (id) { store[ids[0]].thornswoodSocial.friends[store[id].profileId] = { name: '', since: 1 }; });
 
 const g = {};
 const hasStoredAppearance = new Function('return ' + HAS)();

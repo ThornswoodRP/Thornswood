@@ -182,15 +182,26 @@
       heldRoom = msg;
       var named = {};
       var list = msg.peers || [];
-      for (var i = 0; i < list.length; i++) { named[list[i].peer] = true; }
-      heldSignals = heldSignals.filter(function (s) { return named[s.from]; });
+      // Peers are numbers the service gives out, so each is kept as its
+      // number and never as a name the message chose (#6006).
+      for (var i = 0; i < list.length; i++) { named[Number(list[i].peer)] = true; }
+      heldSignals = heldSignals.filter(function (s) { return named[Number(s.from)]; });
       return;
     }
     if (msg.t === 'pos') {
+      /*
+        The view is keyed by profile id (viewsOf in voice/voice-server.js),
+        so each key is read as that number, and a key that is not one names
+        nobody and is left out. A name from the message is never written
+        onto the table, so one like __proto__ cannot change what the table
+        is (#6006).
+      */
       heldView = {};
       var whole = msg.who || {};
       for (var w in whole) {
-        if (Object.prototype.hasOwnProperty.call(whole, w)) { heldView[w] = whole[w]; }
+        if (!Object.prototype.hasOwnProperty.call(whole, w)) { continue; }
+        var wid = Number(w);
+        if (wid) { heldView[wid] = whole[w]; }
       }
       heldViewAt = msg.at;
       return;
@@ -200,17 +211,18 @@
       // it, so there is always one here to apply this to.
       if (!heldView) return;
       // A row already held comes with only the fields that changed, so it
-      // is merged into a copy of the one held (#5358).
+      // is merged into a copy of the one held (#5358). Keyed by profile id
+      // as above; the copy has no prototype, so a field the message names
+      // __proto__ is only a field on it (#6006).
       var rows = msg.who || {};
       for (var r in rows) {
         if (!Object.prototype.hasOwnProperty.call(rows, r)) { continue; }
-        var was = heldView[r], row = {}, f;
-        if (was) { for (f in was) { if (Object.prototype.hasOwnProperty.call(was, f)) { row[f] = was[f]; } } }
-        for (f in rows[r]) { if (Object.prototype.hasOwnProperty.call(rows[r], f)) { row[f] = rows[r][f]; } }
-        heldView[r] = row;
+        var rid = Number(r);
+        if (!rid) { continue; }
+        heldView[rid] = Object.assign(Object.create(null), heldView[rid], rows[r]);
       }
       var gone = msg.gone || [];
-      for (var g = 0; g < gone.length; g++) { delete heldView[gone[g]]; }
+      for (var g = 0; g < gone.length; g++) { delete heldView[Number(gone[g])]; }
       heldViewAt = msg.at;
       return;
     }
@@ -237,7 +249,7 @@
     if (fromThem >= HELD_FROM_ONE) {
       if (!saidTooMany) {
         saidTooMany = true;
-        try { console.log('[chat] peer ' + msg.from + ' sent ' + HELD_FROM_ONE + ' offers and candidates before voice was on; no more are kept'); } catch (e) { }
+        try { console.log('[chat] peer ' + Number(msg.from) + ' sent ' + HELD_FROM_ONE + ' offers and candidates before voice was on; no more are kept'); } catch (e) { }
       }
       return;
     }
@@ -286,6 +298,30 @@
     return [{ text: who + ': ', color: nc }, { text: said, color: C_TEXT }];
   }
 
+  /*
+    A line the server wrote (#4240): a notice, an answer to a command, a
+    roll. The voice service sends these from 0 with profile 0, and every
+    person's line carries the peer the service gave their socket, which
+    starts at 1, so the sender is the one thing a person cannot copy.
+
+    These were drawn by partsFor, as "Thornswood: " and the words, the same
+    runs as a person's line. A character's name is whatever was typed in
+    the game's name box, so a character called Thornswood typing "Ada rolls
+    20: 20" drew the same line a real roll does. Now the server's name is
+    a run carrying SERVER_MARK, which thornswood-bridge.js draws framed and
+    shaded. partsFor never puts a class on a run, and no text can draw a
+    frame, so whatever name or words a person picks, their line cannot look
+    like this one.
+  */
+  var SERVER_MARK = 'ts-server';
+  function fromServer(msg) {
+    return !Number(msg.from) && !Number(msg.profileId);
+  }
+  function serverParts(msg) {
+    return [{ text: 'Thornswood', color: C_NAME, type: [SERVER_MARK] },
+            { text: ' ' + String(msg.text || ''), color: C_TEXT }];
+  }
+
   /* The one line above a head. Your own uses the local character, because
      the form id the server has may not be the one this machine is playing. */
   function showHead(msg) {
@@ -298,6 +334,36 @@
         who: who, text: String(msg.head), profile: Number(msg.profileId) || 0
       }));
     } catch (e) { }
+  }
+
+  /*
+    P'S TWO VOICE AS WORDS SWITCHES, SAID TO THE VOICE SERVICE (#7845).
+    Kept on the character by the gamemode and handed here with the P view
+    (setCaptions below, from the social block's panel script). The service
+    keeps them for the profile only while one of its connections is open
+    and forgets them when the last closes, so they are said on every
+    welcome and again whenever either changes. Until the view has come
+    there is nothing to say: the service starts every profile at the same
+    two starting states, sharing off and seeing on.
+  */
+  var captionChoice = null;   // { share, see } from the view, or null
+  var captionSaid = '';       // what this connection was last told
+  function sayCaptions() {
+    if (!captionChoice || !ws || !joined || ws.readyState !== 1) return;
+    var sig = JSON.stringify(captionChoice);
+    if (sig === captionSaid) return;
+    try {
+      sendFrame(ws, { t: 'captions', share: captionChoice.share, see: captionChoice.see });
+      captionSaid = sig;
+    } catch (e) {
+      // Not said: captionSaid keeps the old value, so the next welcome or
+      // change says it.
+    }
+  }
+  function setCaptions(c) {
+    c = c || {};
+    captionChoice = { share: c.share === true, see: c.see !== false };
+    sayCaptions();
   }
 
   function note(text, color) {
@@ -386,14 +452,24 @@
         socket.heartbeat.peer = peerId;
         forget();
         fanout(msg);
+        // A new connection is a profile the service knows nothing of.
+        captionSaid = '';
+        sayCaptions();
         if (!renaming) note('Chat is on. Press enter to talk.', C_SYS);
         renaming = false;
         // Anything typed while the socket was down goes now rather than being
-        // lost, which is what an unacknowledged send would have been.
+        // lost, which is what an unacknowledged send would have been, unless
+        // it has waited too long to mean what it meant (HELD_MS, #4884).
+        var now = Date.now(), stale = [];
         while (queue.length) {
-          try { sendFrame(ws, chatFrame(queue.shift())); }
+          var item = queue.shift();
+          if (now - item.at > HELD_MS) { stale.push(item); continue; }
+          try { sendFrame(ws, chatFrame(item)); }
           catch (e) { break; }
         }
+        unsent(stale, function (n) {
+          return 'Chat was off for more than ' + (HELD_MS / 1000) + ' seconds, so ' + waiting(n) + ' not sent.';
+        });
         return;
       }
 
@@ -401,6 +477,17 @@
       // Staff silence uses headclear so a line already up does not sit
       // out its six seconds.
       if (msg.t === 'head') {
+        showHead({ head: msg.text, profileId: msg.profileId, actor: msg.actor });
+        return;
+      }
+      /*
+        What somebody said on voice, as words (#7845, the service's half is
+        #2475). Drawn over the speaker's head as a typed line is, and gone
+        when that line would go. Never in the chat box: captions are kept
+        nowhere. The service sends one only to who could hear it, and not
+        to anybody who switched seeing words off or muted that speaker.
+      */
+      if (msg.t === 'caption') {
         showHead({ head: msg.text, profileId: msg.profileId, actor: msg.actor });
         return;
       }
@@ -451,7 +538,7 @@
         showHead(msg);
         var c = chat();
         if (!c) return;
-        c.add(partsFor(msg), 'plain');
+        c.add(fromServer(msg) ? serverParts(msg) : partsFor(msg), 'plain');
         return;
       }
 
@@ -606,11 +693,42 @@
     return count === 1 ? String(sides) : (sides + 'x' + count);
   }
 
-  /* A queued line is its text, or { text, press } for one a key sent (#2251). */
+  /* A queued line: its text, press for one a key sent (#2251), when it was
+     said, and whether the person was told it is waiting. */
   function chatFrame(item) {
-    if (item && typeof item === 'object') return { t: 'chat', text: item.text, press: true };
-    return { t: 'chat', text: item };
+    if (item.press) return { t: 'chat', text: item.text, press: true };
+    return { t: 'chat', text: item.text };
   }
+
+  /*
+    HOW LONG A WAITING LINE STAYS TRUE (#4884).
+
+    A line held while the socket is down goes out when it is back, and the
+    room and the game server read it as said that moment. Nothing said when
+    it was typed, so a line held through an hour's outage went out as if it
+    had just been said, and a collect, take or trade answer from a panel ran
+    an hour late. Each held line now carries the time it was said, and one
+    older than HELD_MS when the socket is back is not sent. Thirty seconds
+    covers a reconnect from the first tries after a blip and the service
+    coming back from a restart (retry, below, waits at most 30 s between
+    tries); a line older than that was said to a scene that has moved on.
+  */
+  var HELD_MS = 30000;
+
+  /*
+    Says how many of these waiting lines were not sent, never their words
+    (docs/systems/chat.md). Only the ones the person was told are waiting
+    are counted to them; a quiet line the front sent by itself goes to the
+    log alone, as its wait did.
+  */
+  function unsent(items, why) {
+    var told = 0;
+    for (var i = 0; i < items.length; i++) { if (items[i].told) told++; }
+    if (!items.length) return;
+    console.log('[chat] ' + items.length + ' waiting lines not sent, ' + told + ' of them told as queued: ' + why(items.length));
+    if (told) note(why(told), C_WARN);
+  }
+  function waiting(n) { return n + (n === 1 ? ' waiting line was' : ' waiting lines were'); }
 
   /*
     TWO ANSWERS, NOT ONE FLAG (#2732). Every line asks two things of send:
@@ -641,7 +759,7 @@
     chat box can send a line as typed. game/tests/test-2732-press-mark.js holds
     every caller to one of the three.
   */
-  function send(text, press, notice) {
+  function send(text, press, notice, since) {
     text = String(text == null ? '' : text).trim();
     if (!text) return false;
 
@@ -658,11 +776,18 @@
     }
     // A line a key or a button sent says so (#2251), so the chat log does
     // not record the lock key as somebody typing /lock. Queued with the
-    // flag, so a line held through an outage keeps it.
-    var item = press ? { text: text, press: true } : text;
+    // flag, so a line held through an outage keeps it, and with when it was
+    // said, so one held too long is not sent (HELD_MS).
+    var now = Date.now();
+    since = Number(since);
+    var item = { text: text, press: !!press, at: since > 0 && since < now ? since : now, told: !!notice };
     if (ws && ws.readyState === 1 && joined) {
       try { sendFrame(ws, chatFrame(item)); return true; }
       catch (e) { }
+    }
+    if (press && text.indexOf('/request-answer-v1 ') === 0) {
+      if (notice) note('The request could not be sent. Check your connection and try again.', C_WARN);
+      return false;
     }
     // Held rather than dropped, and capped so a long outage does not grow
     // without limit.
@@ -676,20 +801,27 @@
   }
 
   window.thornswoodNet = {
+    // A request answer is for a currently visible prompt. If the socket is
+    // down, ask for a fresh press rather than queueing one behind the prompt.
     /* A key or a panel button. See TWO ANSWERS above send. */
     say: function (text, how) {
       return send(text, true, !(how && how.quiet === true));
     },
 
-    /* What somebody typed in the chat box, from thornswood-bridge.js alone. */
-    typed: function (text) {
-      return send(text, false, true);
+    /* What somebody typed in the chat box, from thornswood-bridge.js alone.
+       how.since is when it was typed, for a line the chat box held while
+       this file was still loading. */
+    typed: function (text, how) {
+      return send(text, false, true, how && how.since);
     },
 
     state: function () {
       return { host: HOST, port: PORT, joined: joined,
                ready: ws ? ws.readyState : -1, queued: queue.length };
     },
+
+    /* P's Voice as words switches, from the P view (#7845). */
+    setCaptions: setCaptions,
 
     /** Whoever else wants the socket, as the line at the character choice
         does. Voice gets on with board, below. */
@@ -809,6 +941,21 @@
       id = Number(id) || 0;
       if (!id || id === ME) { take(t); return false; }
       ME = id;
+      // The Voice as words switches are the character's (#7845): nothing is
+      // said for the new one until its own P view comes.
+      captionChoice = null;
+      captionSaid = '';
+      // What waits was said by the character this was. The service takes who
+      // sent a line from the socket, so after the switch it would go out as
+      // the new one: a line typed as one character said by another, a panel
+      // press run for somebody who never pressed it (#4884). Whatever is said
+      // from here on is the new character's, as the line's /joinpass and
+      // /line after this call are.
+      var left = queue;
+      queue = [];
+      unsent(left, function (n) {
+        return waiting(n) + ' from the character you left, so not sent.';
+      });
       // A token for the character this was is no use to the next one.
       TOKEN = '';
       t = String(t || '');
@@ -824,6 +971,11 @@
       return true;
     }
   };
+
+  // A P view can come before this file loads, as it can for the P panel.
+  if (window.thornswoodSocialView && window.thornswoodSocialView.captions) {
+    setCaptions(window.thornswoodSocialView.captions);
+  }
 
   connect();
 

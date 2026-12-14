@@ -64,6 +64,31 @@ try {
     Yes 'large upload restores byte for byte' ($code -eq 0 -and (Test-Path $recovered) -and (Get-FileHash -LiteralPath $recovered).Hash -eq $expected)
     Yes 'successful restore leaves no decrypted scratch files' (@(Get-ChildItem -LiteralPath $scratch -Force -ErrorAction SilentlyContinue).Count -eq 0)
 
+    # One upload held open while the night runs (#4849): it is said by name
+    # and left out, the run ends non-zero, and the archive is still written
+    # with the characters and the other uploads in it.
+    $busySite = Join-Path $root 'busy-site'
+    $null = Put 'busy-site\data\gallery.json' '[{"name":"busy.png"},{"name":"fine.png"}]'
+    $null = Put 'busy-site\uploads\fine.png' 'fine'
+    $busyFile = Put 'busy-site\uploads\busy.png' 'held'
+    $busyParams = @($common | ForEach-Object { $_ })
+    $busyParams[[Array]::IndexOf($busyParams, '-SiteRoot') + 1] = $busySite
+    $busyOut = Join-Path $root 'busy-out'
+    $hold = [IO.File]::Open($busyFile, [IO.FileMode]::Open, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    try { $code = Run $nightly ($busyParams + @('-Out', $busyOut, '-KeyFile', $key)) } finally { $hold.Dispose() }
+    $busySaid = $script:said -join "`n"
+    $busyEnc = @(Get-ChildItem -LiteralPath $busyOut -Filter 'thornswood-*.zip.enc' -File -ErrorAction SilentlyContinue)
+    Yes 'a held upload ends the run non-zero, by name' ($code -ne 0 -and $busySaid -match 'NOT TAKEN .*busy\.png' -and $busySaid -match '1 upload\(s\) could not be taken')
+    Yes '  and the night is still written' ($busyEnc.Count -eq 1)
+    if ($busyEnc.Count -eq 1) {
+        $busyTo = Join-Path $root 'busy-restored'
+        $code = Run $restore @('-Backup', $busyEnc[0].FullName, '-KeyFile', $key, '-To', $busyTo, '-Work', (Join-Path $root 'busy-scratch'), '-NoPause')
+        Yes '  with the characters and the other upload in it, and not the held one' ($code -eq 0 -and
+            (Test-Path -LiteralPath (Join-Path $busyTo 'game\world\changeForms\0.json')) -and
+            (Test-Path -LiteralPath (Join-Path $busyTo 'site\uploads\fine.png')) -and
+            -not (Test-Path -LiteralPath (Join-Path $busyTo 'site\uploads\busy.png')))
+    }
+
     # Independent old-format reader: HMAC(salt || IV || ciphertext), then CBC.
     $bytes = [IO.File]::ReadAllBytes($enc[0].FullName)
     $salt = $bytes[5..20]; $iv = $bytes[21..36]

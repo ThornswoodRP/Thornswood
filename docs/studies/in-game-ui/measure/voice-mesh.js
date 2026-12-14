@@ -57,13 +57,6 @@ const WINDOW_MS = Number(process.env.WINDOW_MS || 15000);
 const SETTLE_MS = Number(process.env.SETTLE_MS || 8000);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-function freePort() {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
 
 // ------------------------------------------------------------ the service --
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-3208-'));
@@ -78,23 +71,24 @@ function tokenFor(pid) {
 }
 
 async function startService() {
-  const port = await freePort();
   const srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(port), THORNSWOOD_VOICE_BIND: '127.0.0.1',
+      THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1',
       THORNSWOOD_SITE: '', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'), THORNSWOOD_CHAT_RANGE: '',
     }),
   });
   let out = '';
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
+  // Started on port 0, it says the port it took (#7364).
   const from = Date.now();
-  while (!new RegExp('listening on \\S+:' + port).test(out)) {
+  let m = null;
+  while (!(m = /\[voice\] listening on \S+:(\d+)/.exec(out))) {
     if (Date.now() - from > 15000) throw new Error('the voice service did not start:\n' + out);
     await sleep(50);
   }
-  return { srv, port };
+  return { srv, port: Number(m[1]) };
 }
 
 /* A TLS front, because the page opens nothing but wss. It is a byte pipe to
@@ -102,15 +96,14 @@ async function startService() {
 async function startTls(target) {
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1',
     '-keyout', path.join(dir, 'k.pem'), '-out', path.join(dir, 'c.pem')], { stdio: 'ignore' });
-  const port = await freePort();
   const s = tls.createServer({ key: fs.readFileSync(path.join(dir, 'k.pem')), cert: fs.readFileSync(path.join(dir, 'c.pem')) }, (c) => {
     const u = net.connect(target, '127.0.0.1');
     c.pipe(u).pipe(c);
     c.on('error', () => u.destroy());
     u.on('error', () => c.destroy());
   });
-  await new Promise((ok) => s.listen(port, '127.0.0.1', ok));
-  return { s, port };
+  await new Promise((ok) => s.listen(0, '127.0.0.1', ok));
+  return { s, port: s.address().port };
 }
 
 // --------------------------------------------------------------- the pages --

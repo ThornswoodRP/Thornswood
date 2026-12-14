@@ -2,21 +2,21 @@
 
 Part of the [Developer Guide](../../Developer-Guide.md), the index of every page and section.
 
-Staff, testers and admins type these in the game's chat box: Enter opens it. They stay commands, unlike what people do in the world ([Buttons, not chat commands](rules.md#buttons-not-chat-commands)), and the help panel never lists them; the reply to `/help` and to a word the server does not know names `/tp`, `/give`, `/spawn` and `/where` to a tester and nobody else (#1633). [docs/systems/commands.md](../systems/commands.md) has every command there is with the line the server reads it at. The code is `game\gamemode\staff.ts` and the `/tp`, `/give`, `/spawn` and `/where` branches of `handle` in `game\gamemode\chat-commands.ts`. A pull request that adds or changes a staff command changes its row here and on that page too.
+Press Enter to open the game's chat box. Type `/help` or `/commands` to see the tools available to your role. [In-game commands](../systems/commands.md) lists all commands and their server handlers. The staff commands use `game/gamemode/staff.ts` and the queued router in `game/gamemode/teleport.ts`.
 
 ## Who may run them
 
 | Tier | Who | Runs |
 | --- | --- | --- |
-| Tester | The Playtester role on Discord, which is the door's allowed list, and the profiles in `thornswoodPlaytesters` in the game server's `server-settings.json` on the VPS | [For yourself](#for-yourself) |
-| Staff | The Discord staff roles, Owner, Dev, Gamemaster, Moderator and Loremaster, and the profiles in `thornswoodDevs` | Everything a tester runs, and everything below except the admin rows |
+| Tester | Staff, and the profiles in `thornswoodPlaytesters` in the game server's `server-settings.json` on the VPS. Since the full wipe of 29 Nov 2026 the Playtester role on Discord (the door's allowed list) lets a person play and no longer gives these tools | [For yourself](#for-yourself) |
+| Staff | The Discord staff roles (the site's access.dev list, in `site/config.example.json`), and the profiles in `thornswoodDevs` | Everything a tester runs, and everything below except the admin rows |
 | Admin | The Owner and Dev roles, and the profiles in `thornswoodAdmins` | Everything, and `/unpk`, `/embassy` and `/remnant` |
 
 An admin is staff and staff are testers, so nobody is listed twice. Anybody else is told "That one is not yours to run." Every tier also needs the launcher's join pass, so leave the Thornswood launcher open while you play.
 
 A staff command also needs the chat to have proved who you are. When it has not, the answer says so: "Staff commands need the chat to have proved who you are" means close the game, open the launcher and press Play; "Staff commands need your launcher's pass" means the launcher was closed, so open it and wait a minute.
 
-A person, wherever these say `<person>`, is their name or the start of it while only one name starts that way, the form id the crosshair gives, or their profile number. A profile number reaches somebody who has left, for a ban, a note or `/unsilence`.
+A person, wherever these say `<person>`, is their name, a unique start of their name, the form ID the crosshair gives, or the character number displayed as `#123456789`. The leading `#` selects only that character. Commands that already work offline, such as a ban, a note or `/unsilence`, can use a known offline character's number. `/unpk #123456789 <reason>` selects the exact permanent-death record.
 
 Each staff command answers you in your chat, tells the person it was done to, writes a line to `thornswood.log`, and writes a line to `for-bot\moderation.log` beside the server, which the bot says in the staff channel.
 
@@ -24,6 +24,7 @@ Each staff command answers you in your chat, tells the person it was done to, wr
 
 | Command | Who | What it shows |
 | --- | --- | --- |
+| `/help`, `/commands` | Everyone | Ordinary help, followed by the appropriate command list for a verified Playtester, Staff or Admin in the world |
 | `/testhelp` | Playtesters, staff and admins | Self-only test tools, with syntax and examples, on both Dev and Main |
 | `/staffhelp` | Staff and admins | Existing staff moderation tools and the self-only test tools |
 | `/adminhelp` | Admins | Admin tools and the lower tiers |
@@ -67,10 +68,10 @@ The count is the last word, and only when it is a number with a name in front of
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `/heal` | Playtesters, staff and admins, on Dev and Main | Restores your current health, magicka and stamina |
-| `/heal for <person>` | Admins for another character; the self-only permission still permits your own named character | Restores the named online character's vitals |
+| `/heal` | Playtesters, staff and admins, on Dev and Main | Restores your current health, magicka and stamina, stands you up if you are down, and clears your wounds and diseases |
+| `/heal for <person>` | Admins for another character; the self-only permission still permits your own named character | The same for the named online character |
 
-Healing does not undo death, change progression, repair equipment or remove injury decisions. It uses the current character's actual vitals and records a successful change. An invalid command or a refused write never reports a successful heal.
+Healing stands somebody down back up and clears every cut, bite, burn and break, a crooked heal, every disease and a hangover (#7705). It does not undo death, change progression, repair equipment or remove an agreed loss (a hand, an eye, a scar). It uses the current character's actual vitals and records a successful change. An invalid command or a refused write never reports a successful heal.
 
 ## At somebody else
 
@@ -80,9 +81,13 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | --- | --- |
 | `/give <person> <item> [count]` | Puts it in their pack |
 | `/spawn <creature> [count] on <person> [keep]`, `/spawnat <person> <creature> [count] [keep]` | Puts it beside them, temporary unless the line ends in `keep`, as above |
+| `/to <place or person>` | Moves you to a named place or an online character |
+| `/to <person> <place, person or here>` | Sends an online character to a named place, another online character, or your current location |
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
 | `/goto <person>` | Moves you to them |
+
+For example, `/to #123456789 Whiterun` sends that character to Whiterun, `/to #123456789 #234567890` moves the first character to the second, and `/to #234567890` moves you to the second character. Use the displayed number when a name matches more than one character. `/tp`, `/goto` and `/bring` still work as shown above.
 
 Somebody frozen stays frozen where another staff member sends them. Their own teleport commands are refused until they are released.
 
@@ -94,6 +99,18 @@ Somebody frozen stays frozen where another staff member sends them. Their own te
 | `/inspect for <person>` | Playtesters for their own unambiguous character; admins for somebody else | The same report for the selected character, using a name, unique name prefix, form id or profile number |
 
 The report reads gameplay state without advancing needs or migrating a character. Positions and percentages are rounded to one decimal place. Missing or invalid values say unavailable, including god mode when the engine does not expose its flag. Private account and Discord data are excluded. Each report uses several short chat lines, so all ranks fit.
+
+## Claims
+
+Staff, on a proven connection with a join pass (#7471).
+
+| Command | What it does |
+| --- | --- |
+| `/unclaim <person>` | Says what that character holds: their buildings, their farm and their storage |
+| `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up on K. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
+
+A profile number reaches somebody who is not in the world. At a door, Evict
+on the Office page of K still ends the claim on that building, as before.
 
 ## Spawned creatures
 
@@ -115,6 +132,7 @@ describes their native dependency, lifecycle and game acceptance checks.
 | `/fly [on\|off]` | Toggles collision-free flight for yourself. Frozen, cuffed or locked-jail movement remains refused |
 | `/phase` | Moves you 256 units forward in the same cell, unless frozen, cuffed or held in a locked jail |
 | `/godmode [on\|off]` | Toggles flight, damage protection, lethal validated attacks and paused hunger, thirst, Rest and temperature. Existing needs values resume on exit; dead characters cannot enable it |
+| `/godmode speed on\|off` | Toggles the optional 50-point movement speed bonus while god mode is active. Restraints end the boost |
 | `/invisible [on\|off]` | Hides or shows your rendered body and nearby/party name tags; NPC perception stays as it was |
 | `/cleareffects` | Clears your alcohol and drug effects, pending crashes, hangover and withdrawal. Existing injuries, disease and unrelated magic remain |
 
@@ -133,7 +151,7 @@ A steward runs `/evict`, `/rent` and `/stall end` in their own hold only; staff 
 | `/evict`, `/rent <gold>`, `/rent -`, `/rent paid <profile> <gold>` | Ends the claim on the door opened in the last minute, sets its rent, takes the rent off, or marks rent paid, at any building. Logged for staff (#2551). Evict, Set rent, No rent and Rent paid on the Office page of K send them |
 | `/stall end` | Ends somebody's keeping of a market stall, logged. End this claim on the stall's panel sends it (#3160) |
 | `/cart staff`, `/cart draft`, `/cart confirm <base>`, `/cart add <stop>`, `/cart bring <cart>` | The cart stops and roads: opens them, drafts and confirms a change, puts a new cart at a stop, and brings in a cart on the road. Cart stops and roads on the Office page of K opens them (#3158) |
-| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>` | The ports and routes of the trade ships: opens them, drafts and confirms a change, and puts a new hold at a port. Ports and routes on the Office page of K opens them (#2700) |
+| `/ship staff`, `/ship draft`, `/ship confirm <base>`, `/ship add <port>`, `/ship move <ship> <port>` | The ports and routes of the trade ships: opens them, drafts and confirms a change, puts a new hold at a port, and moves a ship to another port (one at sea is sent there instead, its cargo and time to arrive kept), so a port with a ship at it can be removed. Ports and routes on the Office page of K opens them (#2700, #4686) |
 
 ## The world and the company
 
@@ -164,6 +182,14 @@ Staff.
 | --- | --- |
 | `/craftstaff pick`, `raise`, `recipe`, `recipes`, `give` | The crafting card on the Office page of K (#3167): picks somebody in the world, raises one of their ranks one step, checks why an owned recipe or kept smelt is stuck for them (unowned recipes are outside the check), and gives back an item with a count and a reason. Never on yourself for `raise` and `give`. Sent by the card's buttons, never typed |
 
+## Somebody down
+
+Staff.
+
+| Command | What it does |
+| --- | --- |
+| `/downstaff up`, `wake`, `hold`, `run`, `minutes` | Who is down, on the Office page of K (#6409): everybody down in the world, where, the time left and who put them down. Stand up, Wake now (asked twice), Hold the clock while the question is asked and Let the clock run, never on your own down; and the downed minutes, 1 to 30, for the next person to go down, kept by the server with no release. Staff in the world are told when a person puts somebody down. Sent by the card's buttons, never typed |
+
 ## Keeping order
 
 Staff.
@@ -177,7 +203,7 @@ Staff.
 | `/unsilence <person>` | Lets them speak again |
 | `/kick <person> [why]` | Tells them, then ends their session four seconds later |
 
-Freezes and timed silences are saved before a command reports success. A restart does not renew a silence: its original deadline still applies. A profile number works for `/unfreeze` and `/unsilence` while that person is offline; you cannot release your own restraint.
+A freeze and a silence are on the person, not only the character staff named (#4640). A silence covers every character of their account on this server. While one of their characters is frozen, any other character of theirs that comes into the world has its session ended with a line telling them to come back on the frozen one and wait. `/unfreeze` or `/unsilence` on any of their characters lifts it, and nobody can lift one on themselves from another of their own characters. Freezes and timed silences are saved before a command reports success. A restart does not renew a silence: its original deadline still applies. A profile number works for `/unfreeze` and `/unsilence` while that person is offline; you cannot release your own restraint.
 
 Moving a frozen character with `/bring` or `/tp` saves the new frozen position. If a move or its save cannot be confirmed, staff are told it may already have happened. Only that character's session is ended and its next login is refused until staff repair the storage problem and explicitly `/unfreeze <profile>`. The server does not retry the move or return them to the old position.
 
@@ -204,8 +230,8 @@ Staff, apart from `/unpk`. These are kept on the site, on the staff pages at htt
 | `/unban <person>` | Lifts the ban on this character |
 | `/banaccount <person> <how long> <why>` | Bans the whole Discord account: every character on it, and any new one |
 | `/unbanaccount <person>` | Lifts the ban on the account |
-| `/pk <person> <why>` | The character dies for good. It is kept for staff, the account can make a new one, and nobody but you and its owner is told |
-| `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account; with none free, the site says so and nothing changes. The PK stays on the record with your reason |
+| `/pk <person> <why>` | The character dies for good. Its owner can play it only in the Soul Cairn, where it is taken at once if it is in the world; the account can make a new one, and nobody but you and its owner is told |
+| `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account, and back from the Soul Cairn to where it was taken from; with no slot free, the site says so and nothing changes. The PK stays on the record with your reason |
 | `/note <person> <text>` | Keeps a note against them, for staff to read on the site |
 
 When several bans apply, the message uses an account ban first. Among bans of the same kind, it uses the longest one, with forever lasting longest.

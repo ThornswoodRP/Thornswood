@@ -68,6 +68,7 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here '..\mods\LoadOrder.ps1')
 . (Join-Path $Here 'Assert-PublishSigned.ps1')
 . (Join-Path $Here 'Feed-Store.ps1')
+. (Join-Path $Here 'CollectionRevision.ps1')
 # Each check below is a row, not a stop: what fails is said, and the rest are still asked.
 $ErrorActionPreference = 'Continue'
 $script:VpsAddress = Get-ThornswoodVpsAddress
@@ -397,28 +398,31 @@ $hasGame = [bool]($GameDir -and (Test-Path $GameDir))
 # server's load order and the reference plugin list are both derived from
 # what Vortex has deployed here, and nothing checked whether that deployment
 # was current. Vortex knew all along and wrote it in its own state.
-try {
-    # No config.json is the launcher's own collection (Get-CollectionSlug's
-    # default). One that is there and does not read could name another, so
-    # the revision is not asked of the default in its place.
-    $colUrl = ''
-    $colWhy = ''
-    $colCfg = $(if ($Root) { Join-Path $Root 'config.json' } else { '' })
-    if ($colCfg -and (Test-Path -LiteralPath $colCfg)) {
-        try { $colUrl = [string](Get-Content -LiteralPath $colCfg -Raw | ConvertFrom-Json).CollectionUrl }
-        catch { $colWhy = $_.Exception.Message }
-    }
-    $cs = $(if ($colWhy) { $null } else { Get-CollectionState $colUrl })
-    if ($colWhy) {
-        Say ('  note  ' + $colCfg + ' does not read (' + $colWhy + '), so which collection it names, and its revision, were not checked') 'Yellow'
-    } elseif ($cs.Known) {
+#
+# Which collection is Ship's own rule, Get-ShipCollectionUrl (CollectionRevision.ps1):
+# config.json's, or the launcher's own where there is none, as on a ship root,
+# whose launcher is never started (#2603). Until #4761 this kept a rule of its
+# own that named no collection without a config.json, so on a ship root the
+# revision was never asked. A config.json that does not read stops a Ship
+# before anything is built, so it is a gap here, not a note.
+$colUrl = ''
+$colWhy = ''
+if ($Root) {
+    try { $colUrl = Get-ShipCollectionUrl $Root } catch { $colWhy = $_.Exception.Message }
+}
+if ($colWhy) {
+    Ready 'its config.json reads' $false $colWhy ('Fix or take out ' + (Join-Path $Root 'config.json') + ', then run this again')
+} elseif ($colUrl) {
+    $cs = $null
+    try { $cs = Get-CollectionState $colUrl } catch { Say ('  note  the collection revision check did not run: ' + $_.Exception.Message) 'DarkGray' }
+    if ($cs -and $cs.Known) {
         Ready 'the collection here is the newest published on Nexus' (-not $cs.Behind) `
-            ("revision {0}, newest {1}" -f $cs.Have, $cs.Newest) `
+            ("{0}, revision {1}, newest {2}" -f $cs.Slug, $cs.Have, $cs.Newest) `
             'Update the collection in Vortex, let it deploy, then Deploy-Gamemode and ship. A release built from a stale collection turns away everybody who installed the current one.' 'patrick'
-    } else {
+    } elseif ($cs) {
         Say ('  note  the collection revision was not checked: ' + $cs.Why) 'DarkGray'
     }
-} catch { Say ('  note  the collection revision check did not run: ' + $_.Exception.Message) 'DarkGray' }
+}
 # Ship stops on this too (Assert-VortexProfile, #557): it reads the load order
 # from the Vortex profile named Thornswood and no other, and only once the
 # collection was deployed into it, which leaves its plugins.txt (#4387).

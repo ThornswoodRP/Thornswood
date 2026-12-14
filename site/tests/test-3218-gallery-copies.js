@@ -123,7 +123,6 @@ function jpg(w, h, turn) {
   return Buffer.concat(parts);
 }
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let PORT = 0;
 function ask(method, where, headers, body) {
   return new Promise((done) => {
@@ -148,7 +147,7 @@ function ask(method, where, headers, body) {
 }
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'data', f), 'utf8')); } catch (e) { return null; } };
 const small = (name, w, ext) => path.join(dir, 'uploads', 'small', name + '.w' + w + ext);
-const submit = (id, file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(id) + '&name=' + encodeURIComponent(file) + '&by=Djinn',
+const submit = (id, file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(id) + '&name=' + encodeURIComponent(file) + '&by=Djinn&alt=A%20test%20picture',
   { 'content-type': type }, bytes);
 const copy = (id, name, w, bytes, type) => ask('POST', '/api/gallery/copy?' + (id ? T(id) + '&' : '') + 'name=' + encodeURIComponent(name) + '&w=' + w,
   { 'content-type': type }, bytes);
@@ -168,7 +167,8 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
   try {
-    for (let i = 0; i < 100 && !siteFiles.saidPort(out) && srv.exitCode === null; i++) await wait(50);
+    // Until it says its port or stops, with no clock of its own (#5882).
+    try { await siteFiles.listening(srv); } catch (e) { /* it stopped first, and out says why */ }
     if (!siteFiles.saidPort(out)) throw new Error('the scratch site never came up:\n' + out);
     PORT = siteFiles.saidPort(out);
 
@@ -305,7 +305,7 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
         r.status === 200 && r.cache === 'no-store' && r.raw.equals(png(1700, 850)));
   } catch (e) {
     fail++;
-    console.log('FAIL  the harness itself threw: ' + (e && e.stack ? e.stack : e));
+    console.log('FAIL  the harness itself threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      '));
   }
 
   await new Promise((ok) => { srv.on('exit', ok); try { srv.kill(); } catch (e) { ok(); } setTimeout(ok, 3000).unref(); });
@@ -337,7 +337,8 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
       /"\/api\/gallery\/copy\?ticket="/.test(GALLERY) && /PostBytes\(url, jpg, "image\/jpeg"/.test(GALLERY) &&
       /CopyWidths = new int\[\] \{ 800, 1600 \}/.test(GALLERY));
   yes('the launcher reads the queue\'s copies, fetches them for the card, and Accept names them',
-      /p\.Copies = Widths\(body, "copies"\);/.test(GALLERY) && /Gallery\.FetchCopy\(holdItem, holdWidth\)/.test(SHELL) &&
+      /Copies = QueueWidths\(entry\),/.test(GALLERY) && /entry\.TryGetProperty\("copies", out JsonElement copies\)/.test(GALLERY) &&
+      /Gallery\.FetchCopy\(holdItem, holdWidth\)/.test(SHELL) &&
       /",\\"copies\\":\["/.test(GALLERY));
 
   console.log('');

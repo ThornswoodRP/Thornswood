@@ -14,9 +14,8 @@
   An actor is the character's runtime form id, 0xff000000 | the local hex its
   change form's formDesc holds (formDesc "a01" is 0xff000a01), the one number
   every register keeps (#2870, formIdOf below, game\form-id.js). A list with
-  an actor outside that range is the old shape, from a build before #2870,
-  and is not read: nothing is let go and the list is left as it is, for a
-  person (docs\GAMEMODE.md says what to do; nothing converts it).
+  an actor outside that range is not a list: nothing is let go and it is left
+  as it is.
 
   The part "saves" goes first, before the engine has started:
   server-log.js, which the task starts the server under, deletes their change
@@ -52,6 +51,9 @@
               trade carts block, #3158)
     books     members, their book chat, books they own, when they last left
               (the books)
+    social    their profile on every other character's friends, muted,
+              textOff and namesOff, and every journal share with them (the
+              social block, #7835)
     restraints target profile's active freeze/silence; actor-only resets keep
               them. Explicit wipe IDs clear only freeze/pending anchors, once,
               leaving timed silences. The same private book keeps receipts.
@@ -170,7 +172,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'restraints', 'merchants'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -241,12 +243,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         Object.keys(list.done).every(function (k) { return Number.isSafeInteger(list.done[k]) && list.done[k] > 0; })));
   }
   // What a file that is not a list is said as, and left as it is.
-  function notList(file, v, tail) {
-    var old = !!v && typeof v === 'object' && Array.isArray(v.actors) &&
-      v.actors.some(function (n) { return Number.isSafeInteger(n) && n > 0 && n <= 0xffffff; });
-    rlog(file + (old ? ' holds form ids in the old shape, from a build before #2870, and is not read'
-      : ' is not a list of deleted characters') + ', so ' + tail + ' and it is left as it is' +
-      (old ? '; docs\\GAMEMODE.md says what to do' : ''));
+  function notList(file, tail) {
+    rlog(file + ' is not a list of deleted characters, so ' + tail + ' and it is left as it is');
   }
 
   // The list, taken once a load (thornswoodTakeReleaseList, above).
@@ -259,10 +257,10 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (got.left && got.left.error) {
       rlog(got.left.file + ' could not be taken (' + got.left.error + '), so the requests in it wait for the next start');
     } else if (got.left) {
-      notList(got.left.file, got.left.bad, got.list ? 'the requests in it were not taken,' : 'nothing was let go');
+      notList(got.left.file, got.list ? 'the requests in it were not taken,' : 'nothing was let go');
     }
     if (got.error) { rlog(got.file + ' could not be read or written (' + got.error + '), so nothing was let go'); return st; }
-    if (!got.list && got.bad !== undefined) { notList(got.file, got.bad, 'nothing was let go'); return st; }
+    if (!got.list && got.bad !== undefined) { notList(got.file, 'nothing was let go'); return st; }
     if (!got.list) { return st; }
     var file = got.file, list = got.list;
     var P = {}, A = {};

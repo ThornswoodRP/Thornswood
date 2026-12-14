@@ -43,6 +43,7 @@ namespace Thornswood.Tests
             }
         }
 
+        [STAThread]
         static int Main()
         {
             string[] argv = Environment.GetCommandLineArgs();
@@ -60,6 +61,17 @@ namespace Thornswood.Tests
                     .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
                     .SetupWithoutStarting();
                 return SetupLook.Run();
+            }
+            // launcher\tests\test-4754-install-log.ps1: what the install says
+            // is in sight while it installs, and nothing else. Its text is
+            // shaped by Skia too, for the same reason.
+            if (argv.Length > 1 && argv[1] == "setup-log")
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return SetupLog.Run();
             }
 
             bool pictures = argv.Length > 1 && argv[1] == "news-pictures";
@@ -83,6 +95,11 @@ namespace Thornswood.Tests
             // launcher\tests\test-4459-setup-keys.ps1: the install window
             // worked from the keyboard, and nothing else.
             if (argv.Length > 1 && argv[1] == "setup-keys") return SetupKeys.Run();
+            if (argv.Length > 1 && argv[1] == "setup-handoff")
+            {
+                SetupHandoff.Run(Check);
+                return fails == 0 ? 0 : 1;
+            }
             // launcher\tests\test-4550-play-after-quit.ps1: a key as the game
             // closes does not press Play, and nothing else. The repository is
             // the third argument, for the source the harness also reads.

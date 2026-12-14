@@ -32,7 +32,8 @@ function setup(options={}) {
   ctx.__thornswoodFarming={harvestQuest:(...args)=>farm.F.harvestQuest(...args),sowQuest:(...args)=>farm.F.sowQuest(...args)};
  };
  const w=h.boot(into),file=path.join(__dirname,'test-farming.js'),source=fs.readFileSync(file,'utf8');
- const realm={require:createRequire(file),__dirname,process:farmProcess,console:{log(){}},Date:{now:()=>h.clock.now}};
+ const realm={require:createRequire(file),__dirname,process:farmProcess,console:{log(){}},Date:{now:()=>h.clock.now},
+  setInterval:()=>0,clearInterval(){}};
  vm.runInNewContext(source.slice(0,source.indexOf('// 1. The table:'))+
   ';this.farm={F,actors,objects,idOf,addActor,addPlot};',realm);
  farm=realm.farm;realm.__thornswoodQuestOrchardRefs=w.ctx.__thornswoodQuestOrchardRefs;
@@ -119,7 +120,7 @@ for(const defect of ['none','reentry','identity']) {
 {
  const s=setup();s.take();let refreshed=0;
  const get=s.realm.mp.get,set=s.realm.mp.set;
- s.realm.mp.get=(id,key)=>key==='thornswoodPlotLine'?{hex:(8000).toString(16)}:get(id,key);
+ s.realm.mp.get=(id,key)=>key==='thornswoodPlotLine'?{ref:s.realm.mp.getDescFromId(8000)}:get(id,key);
  s.realm.mp.set=(id,key,value)=>{if(key==='thornswoodPlotLine')refreshed++;else set(id,key,value);};
  assert.equal(s.draw().ok,true);assert.equal(refreshed,1,'harvest refreshes the displayed plot line immediately');
 }

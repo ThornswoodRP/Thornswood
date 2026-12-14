@@ -32,7 +32,7 @@ function Commit([string]$dir, [string]$name) {
     G $dir -c user.name=t -c user.email=t@t commit -q -m $name
 }
 function Refusal([string]$dir, [hashtable]$more = @{}) {
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     try { Assert-FreshCheckout -RepoDir $dir -What 'Deploy-Test' @more *> $null; return '' } catch { return $_.Exception.Message }
 }
 try {
@@ -89,23 +89,23 @@ try {
     G $me checkout -q main
 
     Commit $seed 'e.txt'; G $seed push -q origin main
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     $said = & { Assert-FreshCheckout -RepoDir $me -What 'Deploy-Test' -AllowStale } *>&1 | Out-String
     Yes 'h1: -AllowStale goes ahead behind main, with the banner' ($said -match 'AllowStaleCheckout: GOING AHEAD' -and $said -match 'behind main by 1')
 
     G $me pull -q origin main
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     Assert-FreshCheckout -RepoDir $me -What 'x' *> $null
-    $saved = $env:THORNSWOOD_FRESH_CHECKED
+    $saved = $global:ThornswoodFreshChecked
     Remove-Item -Recurse -Force $origin
     $again = ''
     try { Assert-FreshCheckout -RepoDir $me -What 'x' *> $null } catch { $again = $_.Exception.Message }
     Yes 'i1: a second call at the same commit in one run does not fetch again' ($saved -and $again -eq '')
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     $m = Refusal $me
     Yes "i2: a fetch that fails is a refusal, judged by exit code under Stop: $m" ($m -match 'could not fetch origin/main')
 } finally {
-    $env:THORNSWOOD_FRESH_CHECKED = ''
+    $global:ThornswoodFreshChecked = $null
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
 

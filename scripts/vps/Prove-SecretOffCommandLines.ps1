@@ -28,8 +28,11 @@
   value on ssh's standard input, only the watcher's own script on the command
   line. On the VPS it reads Win32_Process about ten times a second until this
   machine sets its stop event when the run is over, and looks in every
-  command line for the value, its UTF-8 base64 and its UTF-16 base64, with any
-  -EncodedCommand decoded first. It writes nothing to disk and prints only
+  command line for the value, its UTF-8 base64 and its UTF-16 base64, with
+  every encoded command and encoded argument on it decoded first, in every
+  spelling powershell.exe and pwsh take (#4830): -EncodedCommand or any start
+  of it down to -e, -ec, -EncodedArguments down to -encodeda, in any case,
+  after -, --, / or the dashes PowerShell reads as one. It writes nothing to disk and prints only
   counts: never a command line and never the value, whichever way it comes
   out.
 
@@ -103,13 +106,28 @@ $made = $false
 $stop = [Threading.EventWaitHandle]::new($false, [Threading.EventResetMode]::ManualReset, 'STOPNAME', [ref]$made)
 if (-not $made) { 'WATCHER STOP TAKEN'; exit 2 }
 $hit = @{}; $read = @{}
+# A command line with every encoded command and encoded argument on it decoded
+# and added, in every spelling powershell.exe and pwsh take (#4830): any start
+# of -EncodedCommand down to -e, -ec, any start of -EncodedArguments down to
+# -encodeda, in any case, after -, --, / or an en dash, em dash or horizontal
+# bar, with the value after a space or a colon. The value is looked at, not
+# taken, so a switch the one before it took for its value is still read.
+function Open-Encoded([string]$c) {
+  $out = $c
+  foreach ($m in [regex]::Matches($c, '(?:^|\s)"?(?:--?|/|[\u2013\u2014\u2015])([A-Za-z]+)"?(?=(?:\s+|:)"?([A-Za-z0-9+/=]+))')) {
+    $n = $m.Groups[1].Value.ToLowerInvariant()
+    if ($n -eq 'ec' -or 'encodedcommand'.StartsWith($n) -or ($n.Length -ge 8 -and 'encodedarguments'.StartsWith($n))) {
+      try { $out += "`n" + [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($m.Groups[2].Value)) } catch { }
+    }
+  }
+  return $out
+}
 function Look {
   foreach ($p in @(Get-CimInstance -ClassName Win32_Process -Property ProcessId, CommandLine)) {
     $c = [string]$p.CommandLine
     if (-not $c) { continue }
     $read[[string]$p.ProcessId + '|' + $c.Length] = 1
-    $m = [regex]::Match($c, '-EncodedCommand\s+"?([A-Za-z0-9+/=]+)')
-    if ($m.Success) { try { $c += "`n" + [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($m.Groups[1].Value)) } catch { } }
+    $c = Open-Encoded $c
     foreach ($f in $forms) { if ($c.Contains($f)) { $hit[[string]$p.ProcessId] = 1 } }
   }
 }
@@ -140,8 +158,7 @@ function ConvertTo-ThornswoodArg([string]$a) {
 
 # One ssh session to the VPS running $Script, every stream this side's.
 function Start-ThornswoodProofSsh([string]$Script) {
-    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
-    $sshArgs = @($SshCommand | Select-Object -Skip 1) + @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', "$VpsUser@$VpsHost", "pwsh -NoProfile -EncodedCommand $encoded")
+    $sshArgs = @($SshCommand | Select-Object -Skip 1) + @('-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', "$VpsUser@$VpsHost", (Get-ThornswoodFarCommand -Script $Script))
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $SshCommand[0]
     $psi.Arguments = (@($sshArgs | ForEach-Object { ConvertTo-ThornswoodArg $_ }) -join ' ')

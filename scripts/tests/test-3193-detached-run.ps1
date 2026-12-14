@@ -38,6 +38,10 @@
            before any of its script runs, and one whose session does not
            end within its limit runs nothing and is ERROR and END 1 (#3214:
            Install-Bridge's run stopped the bridge its own start rode);
+         - a run whose session's id now belongs to a process made at another
+           time does not wait on it and runs (#5160: the session had ended
+           and Windows gave its id away, and the run waited its limit and
+           ran nothing);
          - the start takes away a run's script, report and session file
            more than a day old, and keeps a younger run's and day old files
            named another way (#4273);
@@ -86,11 +90,15 @@ Yes 'the read opens the report so the run can go on writing it (#3233)' (
 # #3214: the start names its session's sshd process before it starts the
 # run, and the run waits for it before any of the script.
 $runnerText = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String(([regex]::Match($r.Start, '-EncodedCommand ([A-Za-z0-9+/=]+)')).Groups[1].Value))
-Yes 'the start names the session''s own sshd process for the run before it starts it (#3214)' (
-    $r.Start.IndexOf(".ps1.session', [string]`$up.ProcessId)") -gt 0 -and $r.Start.IndexOf(".ps1.session', [string]`$up.ProcessId)") -lt $cim -and
+$named = ".ps1.session', ([string]`$up.ProcessId + ' ' + `$up.CreationDate.ToUniversalTime().Ticks))"
+Yes 'the start names the session''s own sshd process for the run, by its id and when it was made, before it starts it (#3214, #5160)' (
+    $r.Start.IndexOf($named) -gt 0 -and $r.Start.IndexOf($named) -lt $cim -and
     $r.Start.Contains("'^sshd(-session)?\.exe`$'") -and $r.Start.Contains('CreationDate -gt'))
 Yes '  and the run waits for that process to exit before it runs the script' (
     $runnerText.Contains('WaitForExit(120000)') -and $runnerText.IndexOf('WaitForExit(') -lt $runnerText.IndexOf("*>&1 | ForEach-Object"))
+Yes '  only when the process with that id was made when the session was (#5160)' (
+    $runnerText.Contains('$q.CreationDate.ToUniversalTime().Ticks -ne [long]$born') -and
+    $runnerText.IndexOf('-ne [long]$born') -lt $runnerText.IndexOf('WaitForExit('))
 
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: they start through WMI''s Win32_Process, which only Windows has'
@@ -116,11 +124,18 @@ function Invoke-Box([string]$text) {
 # With -GoOnceRead too, the go file is made only once the run has read its
 # session file too, which it deletes as it reads it, so a stand-in session
 # that -Go lets go is still open when the run looks for it (#5159).
-function Invoke-Run([string]$script, [string]$Go = '', [int]$SessionPid = 0, [int]$SessionWait = 120, [switch]$GoOnceRead) {
+# With -SessionBorn, the session file says the process was made then, not
+# when it was: an id Windows gave to another process once the session ended
+# (#5160).
+function Invoke-Run([string]$script, [string]$Go = '', [int]$SessionPid = 0, [int]$SessionWait = 120, [switch]$GoOnceRead, [long]$SessionBorn = 0) {
     $run = Get-ThornswoodDetachedRun -Script $script -Folder $scratch -SessionWait $SessionWait
     # A harness has no ssh session above it, so the start names none; this
-    # names a process of the harness's in its place.
-    if ($SessionPid) { [IO.File]::WriteAllText($run.File + '.session', [string]$SessionPid) }
+    # names a process of the harness's in its place, as the start would.
+    if ($SessionPid) {
+        $born = $SessionBorn
+        if (-not $born) { $born = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $SessionPid)).CreationDate.ToUniversalTime().Ticks }
+        [IO.File]::WriteAllText($run.File + '.session', ([string]$SessionPid + ' ' + $born))
+    }
     $s = Invoke-Box $run.Start
     $runPid = 0
     $m = @($s.Out | Where-Object { $_ -match '^STARTED (\d+)$' })
@@ -205,6 +220,20 @@ try {
     Yes '  runs nothing, and says so with ERROR, then END 1' (
         ($e2.Lines -join '|') -eq ('ERROR the ssh session that started this run (process ' + $stuck.Id + ') did not end within 2 s, so none of the run was started|END 1'))
     Yes '  and its script file is gone' (-not (Test-Path -LiteralPath $e2.Run.File))
+
+    Write-Host ''
+    Write-Host 'A run whose session''s id is now another process''s (#5160):'
+    # The session ended before the run read its file, and Windows gave its id
+    # to a process that goes on: the same id, made at another time. The run
+    # waited on that process and, past its limit, ran nothing (ERROR, END 1).
+    $other = Start-Process -FilePath $boxPs -ArgumentList '-NoProfile', '-Command', 'Start-Sleep -Seconds 60' -PassThru -WindowStyle Hidden
+    try {
+        $otherBorn = (Get-CimInstance Win32_Process -Filter ('ProcessId=' + $other.Id)).CreationDate.ToUniversalTime().Ticks
+        $ru = Invoke-Run "'ran'" -SessionPid $other.Id -SessionBorn ($otherBorn - [TimeSpan]::TicksPerMinute) -SessionWait 30
+        $stillThere = [bool](Get-Process -Id $other.Id -ErrorAction SilentlyContinue)
+    } finally { Stop-Process -Id $other.Id -Force -ErrorAction SilentlyContinue }
+    Yes '  does not wait on it: its script runs, END 0' (($ru.Lines -join '|') -eq 'ran|END 0')
+    Yes '  while that other process is still going' $stillThere
 
     Write-Host ''
     Write-Host 'A run that ends without exit, after a program that exited 5:'

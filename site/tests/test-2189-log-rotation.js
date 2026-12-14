@@ -16,6 +16,10 @@
   D. once renames work again the next write rolls, says so once, and
      ordinary logging resumes under the cap
   E. the unchanged path: rolling that works never says anything
+  G. a roll deletes the oldest copy, even when the copy before it is gone
+     (#4883)
+  H. a log whose write failed is marked broken and writes nothing more
+     (#4883)
 
   The retry window runs on a pretend clock (#2346). makeLog reads the time
   through Date.now(), and it is handed a Date whose now() is a number this
@@ -38,12 +42,17 @@ if (a < 0 || b < 0) { console.error('the site log block is not in server.js the 
 let pass = 0, fail = 0;
 function yes(what, c) { if (c) { pass++; console.log('PASS  ' + what); } else { fail++; console.log('FAIL  ' + what); } }
 
-const gate = { busy: false, renames: 0 };
+const gate = { busy: false, renames: 0, denied: false };
 const stubFs = Object.assign({}, fs, {
   renameSync(from, to) {
     gate.renames++;
     if (gate.busy) { const e = new Error("EBUSY: resource busy or locked, rename '" + from + "'"); e.code = 'EBUSY'; throw e; }
     return fs.renameSync(from, to);
+  },
+  // A write the folder refuses, as when it lost write rights (#4883).
+  appendFileSync(f, data) {
+    if (gate.denied) { const e = new Error("EACCES: permission denied, open '" + f + "'"); e.code = 'EACCES'; throw e; }
+    return fs.appendFileSync(f, data);
   },
 });
 const said = [];
@@ -125,6 +134,43 @@ const LINE = 'x'.repeat(40);
   while (size(log2.file) < MAX) log2.write(LINE);
   gate.busy = true; log2.write(LINE); gate.busy = false; log2.write(LINE);
   yes('F1 a single failed try, then success, rolls and resets', log2.rolling().failures === 0 && fs.existsSync(log2.file + '.1'));
+
+  // G: the oldest copy goes when the log rolls (#4883). A rename onto a
+  // copy that is there replaces it, so with every copy in place the oldest
+  // is overwritten either way. The gap is what shows it: when the copy
+  // before the oldest is missing (the hourly sweep deleted one and could
+  // not delete the next, or somebody removed it by hand), nothing moves
+  // onto the oldest, and only deleting it first keeps it from staying past
+  // its turn.
+  const three = path.join(work, 'three.log');
+  fs.writeFileSync(three + '.3', 'OLDEST\n');
+  fs.writeFileSync(three + '.1', 'ONE\n');
+  const log3 = makeLog(work, 'three.log', MAX, 3, { retryMs: 0 });
+  while (size(three) < MAX) log3.write(LINE);
+  log3.write('after the roll');
+  const holds = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return ''; } };
+  yes('G1 the log rolled past three copies: .1 is the old log and .2 the old .1',
+      /x{40}/.test(holds(three + '.1')) && holds(three + '.2') === 'ONE\n' && /after the roll/.test(holds(three)));
+  yes('G2 the oldest copy is gone, not kept past its turn', !/OLDEST/.test(holds(three + '.3')) &&
+      ['', '.1', '.2', '.3', '.4'].every((n) => !/OLDEST/.test(holds(three + n))));
+
+  // H: a log that could not be written stops (#4883). It is said once and
+  // marked broken, and from then on writes nothing more, even when the
+  // folder can be written again: a log that throws on every line, or comes
+  // and goes, is worse than one that stops and says so.
+  said.length = 0;
+  const log4 = makeLog(work, 'four.log', MAX, 3, { retryMs: 0 });
+  log4.write('first');
+  gate.denied = true;
+  const refused = log4.write('refused');
+  gate.denied = false;
+  yes('H1 a write the folder refuses returns false and marks the log broken', refused === false && log4.broken() === true);
+  yes('H2 it is said once on the console, naming the file', said.length === 1 && said[0].indexOf(log4.file) >= 0 && /console only/.test(said[0]));
+  const kept = size(log4.file);
+  const later4 = [log4.write('later one'), log4.write('later two')];
+  yes('H3 once broken, writes return false and the file does not grow, though the folder takes writes again',
+      later4.every((x) => x === false) && size(log4.file) === kept && !/later/.test(holds(log4.file)));
+  yes('H4 and nothing more is said', said.length === 1);
 
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');

@@ -102,7 +102,7 @@ HOLD_WORDS = {
 ALLOWED_ROLES = ['Member'] + ['Citizen of ' + h for h in HOLDS]
 
 # r25n. The first four are read only, the other five are where people talk.
-DEFAULT_CHANNELS = ['welcome', 'rules', 'start-here', 'news',
+DEFAULT_CHANNELS = ['welcome', 'rules', 'start-here', 'updates',
                     'general', 'media', 'character-introductions', 'tales',
                     'rp-appreciation']
 

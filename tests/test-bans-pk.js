@@ -18,6 +18,13 @@
   the staff log and the bot's line say it. And the rules page says staff can
   end a character for good.
 
+  Patrick, 28 Nov 2026 (#7475): "We will use Soul Cairn as the place for
+  PKs". The dead character is no longer shut out: the join pass lets it in
+  (a ban on the character itself still refuses it), the door keeps it on its
+  list but off every role and office, the menu plays it, the site keeps it
+  in no slot, and the staff block no longer ends its session. Keeping it in
+  the Soul Cairn is tests/test-7475-soul-cairn.js.
+
   EIGHT PARTS.
 
   1. The site, the real site\server.js from a scratch copy on a loopback port:
@@ -25,7 +32,7 @@
      keyed routes, and what the join pass (/api/play/pass), the check in
      (/api/play/join), the door's list (/api/allowed) and the launcher's
      roster (/api/play/roster) each say about them. A new character on a PKed
-     account is let in; one on a banned account is not. The PKed character is
+     account is let in, and so is the PKed one; one on a banned account is not. The PKed character is
      still in linked.json, roster.json and pk.json.
   2. Lengths and expiry: a chosen length is kept, for good is 0, and a ban
      that runs out lets the character or the account back at once.
@@ -35,19 +42,20 @@
      staff only.
   4. The gamemode's staff block against a pretend world: /ban, /banaccount,
      /unban, /unbanaccount and /pk reach the site, answer in chat, end the
-     right sessions, and write moderation.log. A PK tells only the staff
-     member and the one playing it. Staff can be banned by staff, and a staff
+     right sessions (never a dead one's), and write moderation.log. A PK
+     tells only the staff member. Staff can be banned by staff, and a staff
      member whose account is banned can use nothing. A ban lifted in the game
      is not enforced again from the door's older list.
   5. The Linked accounts page and the character menu: each character's PK or
      ban shows under its account with who and why, the dead are listed, and
      the menu puts a dead character in no slot, so that slot offers a new
-     character, and will not play a dead or banned one.
+     character, plays a dead one into the Soul Cairn and will not play a
+     banned one.
   6. The launcher: Roster reads the site's pk and banned lists (the lifted C#
      compiled with the build's compiler, tests/launcher-csc.js), and Chars
      draws the site's list, where the site (site/lib/characters.js, run here)
-     moves a dead character out of its slot, never picks it and lets it be
-     forgotten, and puts one an admin brought back into the lowest free slot.
+     moves a dead character out of its slot, picks it in no slot and lets it
+     be forgotten, and puts one an admin brought back into the lowest free slot.
   7. Undoing a PK: /unpk in the game (by the character in the world, by name,
      by profile number), refused while every slot is held, refused to staff
      who are not an admin; Undo PK on the hub; pk.json keeps every PK and
@@ -221,7 +229,7 @@ function loadStaff(opts) {
   if (opts && opts.staffState) g.__thornswoodStaffState = opts.staffState;
   const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
     'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors', 'Date',
-    STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
+    require('./fixtures/character-number-source')(src) + '\n' + STAFF_SRC + '\nreturn globalThis.__thornswoodStaff;');
   w.api = run(mp, require, g, { log() { } }, URL, Buffer,
     function () { w.logs.push(Array.prototype.join.call(arguments, ' ')); },
     function (n, fn) { return fn; }, function () { return 1; },
@@ -484,9 +492,14 @@ async function adminRoleOnly() {
         pk['2003'].name === 'Hrefna' && Math.abs(pk['2003'].at - pkAt) < 5000);
     yes('a PK is not a ban', !readData('bans.json', {})['p:2003'] && !readData('bans.json', {})[BJORN_D]);
     r = await passFor(BJORN_D, 2003);
-    yes('the join pass refuses the dead character, and says to pick or make another',
-        r.status === 403 && r.j.why === 'pk' && !r.j.pass && /make a new one/.test(r.j.message));
-    yes('without staff\'s reason', r.j.message.indexOf('siege') < 0);
+    yes('the join pass lets the dead character in, for the Soul Cairn (#7475)',
+        r.status === 200 && !!r.j.pass && JSON.stringify(r.j).indexOf('siege') < 0);
+    r = await game('ban', Object.assign({ profileId: 2003, name: 'Hrefna', why: 'haunting the hub', minutes: 0 }, by));
+    r = await passFor(BJORN_D, 2003);
+    yes('but a ban on the dead character itself still refuses its pass',
+        r.status === 403 && r.j.why === 'banned character' && !r.j.pass && /haunting the hub/.test(r.j.message));
+    r = await game('unban', Object.assign({ profileId: 2003, name: 'Hrefna' }, by));
+    yes('and lifting that ban lets it back to the Soul Cairn', r.j.was === true && (await passFor(BJORN_D, 2003)).status === 200);
     yes('the account\'s other character still gets a pass', (await passFor(BJORN_D, 2002)).status === 200);
     r = await join(BJORN_D, 2005);
     yes('the account checks a new character in at Play', r.status === 200 && r.j.claimed === true);
@@ -495,9 +508,14 @@ async function adminRoleOnly() {
     yes('the dead character is kept: still on the account', lk.indexOf(2003) >= 0 && lk.indexOf(2005) >= 0);
     yes('and still in the game server\'s roster', readData('roster.json', {}).who['2003'].name === 'Hrefna the Bold');
     r = await allowed();
-    yes('the door\'s list leaves it out of every list and sends it as pk',
-        r.j.profiles.indexOf(2003) < 0 && JSON.stringify(r.j.pk) === '[2003]' &&
-        !r.j.people.some((p) => p.profiles.indexOf(2003) >= 0));
+    yes('the door\'s list lets it in and keeps it with its account, and sends it as pk (#7475)',
+        r.j.profiles.indexOf(2003) >= 0 && JSON.stringify(r.j.pk) === '[2003]' &&
+        r.j.people.some((p) => p.profiles.indexOf(2003) >= 0));
+    yes('and it holds nothing of the living: no staff, admin, business, company, line or office',
+        ['devProfiles', 'adminProfiles', 'staffRoleProfiles', 'businessOwnerProfiles', 'devRoleProfiles',
+         'companyProfiles', 'priorityProfiles', 'frontProfiles'].every((k) => r.j[k].indexOf(2003) < 0) &&
+        !r.j.offices['2003'] &&
+        Object.keys(r.j.factionLeaderProfiles).every((k) => r.j.factionLeaderProfiles[k].indexOf(2003) < 0));
     yes('and it is not sent as a ban', !(r.j.bans || []).some((b) => b.profiles.indexOf(2003) >= 0));
     r = await roster(BJORN_D);
     yes('the launcher\'s roster names it as dead, keeps its row, and says no why',
@@ -507,7 +525,8 @@ async function adminRoleOnly() {
     yes('a second PK changes nothing and says it was already done',
         r.status === 200 && r.j.was === true && readData('pk.json', {})['2003'].why === 'fell at the siege of Whiterun');
     r = await game('unban', Object.assign({ profileId: 2003, name: 'Hrefna' }, by));
-    yes('/unban does not bring a dead character back', r.j.was === false && (await passFor(BJORN_D, 2003)).status === 403);
+    yes('/unban does not undo a PK', r.j.was === false && !readData('pk.json', {})['2003'].undone &&
+        JSON.stringify((await allowed()).j.pk) === '[2003]');
     yes('/unban and /unbanaccount are not how a PK is undone: that is /unpk, the admin role\'s (part 7)',
         siteSrc.indexOf('staff\\/(ban|unban|note|pk|unpk)') >= 0 && /'\/unpk'/.test(src));
 
@@ -571,7 +590,7 @@ async function adminRoleOnly() {
     yes('PK on the hub kills that character for good, kept with who and why',
         r.status === 200 && readData('pk.json', {})['4002'].by === 'Aela' &&
         readData('pk.json', {})['4002'].why === 'executed by the Jarl' && readData('pk.json', {})['4002'].from === 'the hub');
-    yes('which the join pass refuses', (await passFor(CARA_D, 4002)).j.why === 'pk');
+    yes('which the join pass lets in, for the Soul Cairn (#7475)', (await passFor(CARA_D, 4002)).status === 200);
     r = await hub('ban', { id: STAFF2_D, profileId: 1002, minutes: 30, why: 'testing on live' });
     yes('staff can ban another staff member\'s character', r.status === 200 && (await passFor(STAFF2_D, 1002)).status === 403);
     await hub('unban', { id: STAFF2_D, profileId: 1002 });
@@ -846,8 +865,9 @@ async function adminRoleOnly() {
       yes('4484 no fresh ban-related end or kick follows the site lift',
           covers.every((pid) => !w.to(pid).some((line) => /banned/.test(line))
             && ((after.pk || []).includes(pid) || !w.kicked.includes(70 + pid))));
+      // Dead for good is no longer ended (#7475): the Soul Cairn block keeps it.
       if (whole) yes("4484 the account lift preserves Dara's independent canonical PK",
-          w.to(4002).some((line) => /died for good/.test(line)) && w.kicked.includes(70 + 4002));
+          !!w.api.pkNow(clock)[4002] && !w.kicked.includes(70 + 4002));
       const reinstated = Object.assign({}, before, { bansRequestedAt: stamp(clock + 1), at: stamp(clock + 2) });
       const still = snapshot(reinstated);
       yes('4484 a current site ' + scope + ' ban still enforces after local retirement',
@@ -945,15 +965,15 @@ async function adminRoleOnly() {
     }
 
     w = loadStaff();
-    staffLine(w, '/pk Sigrid fell to the dragon at Helgen');
+    staffLine(w, '/pk #6006 fell to the dragon at Helgen');
     yes('/pk answers the moderator and says nobody else was told',
         await until(() => w.to(1001).some((t) => /^Sigrid is dead for good\. .*Nobody else was told\.$/.test(t))));
-    yes('the one playing it is told the character died for good and how to make another',
-        w.to(6006).length === 1 && /^This character has died for good and cannot be played again\..*make a new one\.$/.test(w.to(6006)[0]));
-    yes('and nobody else hears a word: quiet',
-        w.said.every((s) => s.pid === 1001 || s.pid === 6006));
+    // The Soul Cairn block tells them and takes them there (#7475,
+    // tests/test-7475-soul-cairn.js); the staff block no longer ends it.
+    yes('and nobody else hears a word from the staff block: quiet',
+        w.said.every((s) => s.pid === 1001));
     w.timeouts.filter((t) => t.ms > 1000).forEach((t) => t.fn());
-    yes('their session is ended', w.kicked.indexOf(70 + 6006) >= 0);
+    yes('their session is not ended: the dead play on in the Soul Cairn', w.kicked.indexOf(70 + 6006) < 0);
     yes('the site keeps it', readData('pk.json', {})['6006'] && readData('pk.json', {})['6006'].why === 'fell to the dragon at Helgen');
     log = modlog();
     yes('moderation.log says pk, who did it and why, for the staff channel',
@@ -964,10 +984,9 @@ async function adminRoleOnly() {
     fs.writeFileSync(path.join(PRIV, 'allowed.json'), JSON.stringify({ at: new Date().toISOString(), profiles: [], bans: [], pk: [2003] }));
     w = loadStaff();
     w.api.banSweep();
-    yes('the sweep ends a dead character the door\'s list names, with the dead line, not a ban',
-        w.to(2003).length === 1 && /^This character has died for good/.test(w.to(2003)[0]) && w.timeouts.length === 1);
-    w.api.banSweep();
-    yes('and says it once', w.to(2003).length === 1);
+    yes('the sweep leaves a dead character the door\'s list names in the world, and says nothing (#7475)',
+        w.to(2003).length === 0 && w.timeouts.length === 0);
+    yes('and the staff block still counts it dead, for the Soul Cairn block', !!w.api.pkNow(Date.now())[2003]);
 
     // Staff can be banned too.
     w = loadStaff();
@@ -1061,10 +1080,12 @@ async function adminRoleOnly() {
       yes('so the slot it held offers a new character on the spare id', freed[1].id === 99 && !freed[1].c && freed[2].id === 12);
     }
     const playSrc = braceGrab(menu, 'function play(') || '';
-    yes('the menu will not play a dead or a banned character, and says why',
-        /if \(e\.c && \(e\.c\.pk \|\| e\.c\.banned\)\)/.test(playSrc) && playSrc.indexOf('sent = true') > playSrc.indexOf('e.c.pk'));
-    yes('the dead card says it cannot be played and to make a new one',
-        /This character has died for good and cannot be played again\. Make a new character in an empty slot\./.test(menu));
+    yes('the menu will not play a banned character, and says why',
+        /if \(e\.c && e\.c\.banned\)/.test(playSrc) && playSrc.indexOf('sent = true') > playSrc.indexOf('e.c.banned'));
+    yes('and plays a dead one into the Soul Cairn, saying so (#7475)',
+        /Going to the Soul Cairn as/.test(playSrc) && playSrc.indexOf('Going to the Soul Cairn') > playSrc.indexOf('sent = true'));
+    yes('the dead card says it is bound to the Soul Cairn and a new one goes in an empty slot',
+        /This character has died for good\. Its soul is bound to the Soul Cairn: play it there, and nowhere else\. ' \+\s*'A new character can be made in an empty slot\./.test(menu));
 
     // ------------------------------------------------ 6. the launcher --
     console.log('\nthe launcher:');
@@ -1115,7 +1136,8 @@ async function adminRoleOnly() {
     yes('before the id played last is chosen: Prepare asks the site for the list after the roster',
         prep.indexOf('Roster.Refresh(cfg)') > 0 && prep.indexOf('Ask("", 0, 0, out fetched)') > prep.indexOf('Roster.Refresh(cfg)') &&
         prep.indexOf('Ask("", 0, 0, out fetched)') < prep.indexOf('LastPlayedId(rows)'));
-    yes('a dead character is never picked', chars.choose(L, '101', 'main', 12, 1) !== null);
+    yes('a dead character is picked for the Soul Cairn and stays in no slot (#7475)',
+        chars.choose(L, '101', 'main', 12, 1) === null && L['101'].chars.find((c) => c.id === 12).slot === chars.DEAD);
     yes('and can be forgotten with the bin', chars.forget(L, '101', 'main', 12) === null && L['101'].retired.indexOf(12) >= 0);
     const write = lift(charsCs, 'static string CharactersJson(List<Row> rows, int last, int spare, int slots)') || '';
     yes('the menu list carries the dead with "pk":true in slot 0, and a banned character with "banned":true',
@@ -1149,19 +1171,23 @@ async function adminRoleOnly() {
     fs.writeFileSync(path.join(PRIV, 'allowed.json'), JSON.stringify({ at: new Date().toISOString(), profiles: [], bans: [], pk: [2003] }));
     await wait(20);
     w = loadStaff();
+    staffLine(w, '/unpk #2002 made by mistake');
+    yes('an exact living ID cannot select the dead character on its account',
+        await until(() => w.to(1001).some((t) => t === 'Character #2002 is not dead for good.')) &&
+        !readData('pk.json', {})['2003'].undone);
     staffLine(w, '/unpk Hrefna made by mistake');
     yes('with both of the account\'s slots held by living characters, /unpk says so and changes nothing',
         await until(() => w.to(1001).some((t) => t === 'Every character slot on that account is taken (2 of 2), so Hrefna is still ' +
           'dead for good and nothing changed. Its owner can forget a character in the launcher to free a slot, then undo the PK again.')) &&
-        !readData('pk.json', {})['2003'].undone && (await passFor(BJORN_D, 2003)).status === 403);
+        !readData('pk.json', {})['2003'].undone && (await roster(BJORN_D)).j.pk.indexOf(2003) >= 0);
     roster0 = readData('roster.json', { who: {} });
     delete roster0.who['2005'];
     fs.writeFileSync(path.join(DATA, 'roster.json'), JSON.stringify(roster0));
     const unAt = Date.now();
-    staffLine(w, '/unpk Hrefna made by mistake');
+    staffLine(w, '/unpk #2003 made by mistake');
     yes('with a slot free, /unpk from an admin in the game brings the character back and says so',
-        await until(() => w.to(1001).some((t) => t === 'Hrefna is no longer dead for good and can be played again from a free slot. ' +
-          'The PK stays on the record with your reason beside it.')));
+        await until(() => w.to(1001).some((t) => t === 'Hrefna is no longer dead for good and can be played again from a free slot, ' +
+          'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.')));
     let pkRow = readData('pk.json', {})['2003'];
     yes('pk.json keeps the PK as it was and adds the undo: who, which account, from where, when and why',
         pkRow.why === 'fell at the siege of Whiterun' && pkRow.by === 'Aela' && pkRow.undone &&
@@ -1236,7 +1262,7 @@ async function adminRoleOnly() {
     yes('a new PK after an undo holds again, and the old PK and its undo move into its history',
         r.status === 200 && r.j.was === false && !pkRow.undone && pkRow.why === 'executed again, for real' &&
         pkRow.history.length === 1 && pkRow.history[0].why === 'executed by the Jarl' &&
-        pkRow.history[0].undone.why === 'wrong Dara' && (await passFor(CARA_D, 4002)).j.why === 'pk');
+        pkRow.history[0].undone.why === 'wrong Dara' && (await roster(CARA_D)).j.pk.indexOf(4002) >= 0);
     await hub('unpk', { id: CARA_D, profileId: 4002, why: 'still a mistake' });
     pkRow = readData('pk.json', {})['4002'];
     yes('and undoing that keeps all of it: nothing in pk.json is ever deleted',

@@ -35,7 +35,6 @@
 */
 const { spawn } = require('child_process');
 const fs = require('fs');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 const os = require('os');
@@ -71,7 +70,7 @@ const SITES = {
   "'/tspicked ' + id.toString(16)": { n: 1, kind: 'report', lines: ['/tspicked 1a2b3'] },
   "'/racemenu'": { n: 1, kind: 'report', lines: ['/racemenu'] },
   "'/racedown'": { n: 1, kind: 'report', lines: ['/racedown'] },
-  "'/face done'": { n: 1, kind: 'report', lines: ['/face done'] },
+  "'/face done' + height": { n: 1, kind: 'report', lines: ['/face done', '/face done 0.25', '/face done 1.17', '/face done 2.00'] },
   // /place: kind, the weather's id or -, night, roof, height to 500, fire to 25 or -
   "line": { n: 1, kind: 'report', lines: ['/place snow 10e1f2 1 0 1500 75', '/place outdoors - 0 0 -500 -',
                                           '/place indoors 81a 0 1 0 0', '/place water 10a241 0 0 -1000 -',
@@ -82,6 +81,8 @@ const SITES = {
   "'/plot ' + hex": { n: 1, kind: 'kept', lines: ['/plot ff00c3d4'] },
   // The ask at a door no line covers (#6980): the plugin's own, on a look.
   "'/doorlook ' + hex": { n: 1, kind: 'report', lines: ['/doorlook ff00a1b2'] },
+  // The ask at a chest, for its storage line (#7471): the plugin's own, on a look.
+  "'/storagelook ' + hex": { n: 1, kind: 'report', lines: ['/storagelook ff00a1b2'] },
   // the lock key and the mold key at a forge
   "'/' + sig": { n: 2, kind: 'kept', lines: ['/lock ff001234', '/unlock ff001234', '/claim ff001234', '/key ff001234 master'] },
   "'/repair'": { n: 1, kind: 'kept', lines: ['/repair'] },
@@ -100,6 +101,7 @@ const SITES = {
   "'/party refresh'": { n: 1, kind: 'report', lines: ['/party refresh'] },
   "what === 'trade:ready' ? '/trade refresh' : '/party refresh'": { n: 1, kind: 'report', lines: ['/trade refresh', '/party refresh'] },
   "'/pick refresh'": { n: 1, kind: 'report', lines: ['/pick refresh'] },
+  "'/pick halldoor return'": { n: 1, kind: 'kept', lines: ['/pick halldoor return'] },
   "'/pick ' + rest": { n: 1, kind: 'kept', lines: ['/pick spell Ice Spike', '/pick perk 12'] },
   "word + ' ' + total + ' ' + from + ' ' + marks.slice(from, from + LOAD_ORDER_CHUNK).join('')":
     { n: 1, kind: 'report', lines: ['/loadorder 3 0 0a1b23c4d5e6f7a', '/loadorder 130 64 ' + 'abc12'.repeat(64),
@@ -107,6 +109,10 @@ const SITES = {
   "'/joinpass ' + raw": { n: 1, kind: 'report', lines: ['/joinpass jp1.eyJwIjo3MDF9.Zm9vYmFy_-x'] },
   // Send under Report a problem on the help panel (#3155), written like a typed /report
   "'/problem ' + text": { n: 1, kind: 'kept', lines: ['/problem The door to the inn will not open'] },
+  "'/shrine-prayer ' + what.slice('help:prayer '.length)": { n: 1, kind: 'private',
+    lines: ['/shrine-prayer bbbbccccdddd1111bbbbccccdddd1111 Help me find my way'] },
+  "'/shrine-blessing ' + what.slice('help:blessing '.length)": { n: 1, kind: 'kept',
+    lines: ['/shrine-blessing bbbbccccdddd1111bbbbccccdddd1111'] },
   // thornswoodNet.say written into the page (a press, quiet or not, since #2732)
   "' + JSON.stringify('/line hand ' + id) + '": { n: 1, kind: 'line', lines: ['/line hand 777'] },
   "' + JSON.stringify('/joinpass ' + pass) + '": { n: 1, kind: 'report', lines: ['/joinpass jp1.eyJwIjo3MDF9.YmFyYmF6'] },
@@ -206,38 +212,30 @@ function joinToken(pid) {
   });
 }
 
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-
 let srv = null;
 let log = '';
-/* Waits for srv's own "listening on ...:port" line, the same wait as
-   voice\tests\test-line-close.js; tests\test-1703-test-ports.js lifts it and holds
-   it to saying when something else took the port. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -247,18 +245,17 @@ function listening(srv, port) {
 
 async function start() {
   const SITE = await siteThatSaysYes();
-  PORT = await freePort('0.0.0.0');
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT),
+      THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_SITE: SITE,
       THORNSWOOD_CHAT_DIR: CHAT_DIR,
     }),
   });
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
 }
 
 function done(code) {
@@ -383,7 +380,15 @@ const queuedOf = (q, pid, text) => q.filter((c) => c.profileId === pid && c.text
   yes('B10 of ' + all + ' lines the plugin sent with press, ' + wrote + ' are in the chat log: the ' + KEPT.length +
       ' somebody pressed', wrote === KEPT.length);
 
-  for (const p of [a, b, c, d]) await shut(p);
+  const petitioner = await person(715, 'Petitioner');
+  const prayer = of('private')[0];
+  said(petitioner, prayer);
+  await settle(petitioner);
+  q = await commands();
+  yes('the private prayer reaches the game in full and the chat log hides the prayer and draft id',
+    queuedOf(q, 715, prayer) === 1 && linesOf(715, prayer).length === 0 &&
+    linesOf(715, '/shrine-prayer [private prayer]').length === 1);
+  for (const p of [a, b, c, d, petitioner]) await shut(p);
 
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');

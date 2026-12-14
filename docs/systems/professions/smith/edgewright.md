@@ -4,11 +4,8 @@ Weapons. The [Edgewright recipe list](../../lists/smith-edgewright.md)
 gives the counts by rank and shows each recipe's bench, race and whether
 it reaches the server.
 
-The wheel is closed. Edgewright or Woodwright, from novice. A
-platewright does not temper a blade unless this half is theirs or a
-master has taught it. The temper still does not reach the server, so
-the closed door and the missing gate are both true: the wrong person
-can be turned away, and the right person's temper is not scored.
+Nobody tempers a blade. The sharpening wheel and the armour table do not open, for anybody. Pressing either says that tempering is not done there and that a piece is mended with a repair kit, and a temper that reaches the server anyway is refused and not counted as work.
+A blade is mended with a Weapon Kit instead.
 
 A recipe has no gold price. What a piece sells for is the price a
 person posts.
@@ -53,5 +50,7 @@ Every recipe, by rank and with its id: [smith-edgewright](../../lists/smith-edge
 ## Where this is
 
 The forge gates the craft, including charcoal and the handle.
-The sharpening wheel does not count as work. Mastercraft uses a
-Weapon Kit instead; see [Durability](../../durability.md).
+The sharpening wheel is shut in the server, and a temper is refused.
+Mastercraft is the 120% repair: at Master, an Edgewright's Weapon Kit
+puts a weapon past new, and below Master it mends to 100% like any
+other kit (#3442). See [Durability](../../durability.md).

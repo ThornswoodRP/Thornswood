@@ -174,6 +174,9 @@
 // mod modId out of the revision, with the plugins it puts in Data:
 //   { "remove": true, "modId": "24104",
 //     "fileExpression": "Atlas Map Markers SE-24104-1-0-1594000000" }
+// A mod the revision carries more than once has the one entry named by the
+// Nexus file it installs (-RemoveFile, #7524), and only that entry goes:
+//   { "remove": true, "modId": "17230", "fileId": "725261", "fileExpression": "..." }
 // fileExpression is the entry's file name on Nexus without its extension,
 // which New-NexusRevision.ps1 reads from the v1 file record as it does for a
 // moved entry; a mod rule may name the entry by that alone.
@@ -880,8 +883,15 @@ function applyRule(collection, ru, lines) {
 
 function applyRemove(collection, rm, lines) {
   if (!/^\d+$/.test(String(rm.modId))) stop('A mod to take out has no mod number.');
-  const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(rm.modId));
-  if (hits.length !== 1) stop('The revision has ' + hits.length + ' entries for Nexus mod ' + rm.modId + ', so there is no one entry to take out. ' + entriesNext(hits, 'Nothing was taken out: -Remove takes a mod the revision carries, by the number in its page\'s address.', 'Take it out in Vortex on One.'));
+  // A fileId picks one entry of a mod the revision carries more than once
+  // (-RemoveFile, #7524: Engine Fixes' preloader and its main file).
+  const byFile = rm.fileId !== undefined;
+  if (byFile && !/^\d+$/.test(String(rm.fileId))) stop('The entry to take out of mod ' + rm.modId + ' has no file id.');
+  const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(rm.modId) && (!byFile || String(m.source.fileId) === String(rm.fileId)));
+  if (hits.length !== 1) {
+    if (byFile) stop('The revision has ' + hits.length + ' entries for Nexus file ' + rm.fileId + ' of mod ' + rm.modId + ', so there is no one entry to take out. ' + entriesNext(hits, 'Nothing was taken out: -RemoveFile takes a file the revision installs, by its Nexus file id.', 'Nothing was taken out.'));
+    stop('The revision has ' + hits.length + ' entries for Nexus mod ' + rm.modId + ', so there is no one entry to take out. ' + entriesNext(hits, 'Nothing was taken out: -Remove takes a mod the revision carries, by the number in its page\'s address.', 'Name the one to take out by its Nexus file id with -RemoveFile.'));
+  }
   const e = hits[0];
   if (e.patches && Object.keys(e.patches).length) stop(e.name + ' carries patches, whose folder is in the archive. Take it out in Vortex on One.');
   // A mod rule may name the entry by its file name on Nexus alone, which
@@ -899,10 +909,19 @@ function applyRemove(collection, rm, lines) {
     if (bad) stop('The files read from ' + e.name + '\'s archive have ' + bad + '.');
   }
   const filesOf = (m) => (m === e && !own) ? rm.hashes : (Array.isArray(m.hashes) ? m.hashes : []);
+  // A dinput entry's paths are from the game folder, not Data (Engine
+  // Fixes' preloader, #7524), so its plugins are the files at the top of
+  // its Data folder and a file at its own top is not one.
   const pluginsOf = (m) => {
     const out = [];
+    const root = m && m.details && m.details.type === 'dinput';
     for (const h of filesOf(m)) {
-      const p = String(h.path || '');
+      let p = String(h.path || '');
+      if (root) {
+        const d = /^data[\\/](.+)$/i.exec(p);
+        if (!d) continue;
+        p = d[1];
+      }
       if (/^[^\\/]+\.es[mpl]$/i.test(p) && out.indexOf(p.toLowerCase()) < 0) out.push(p.toLowerCase());
     }
     return out;

@@ -89,9 +89,9 @@ yes('it is built on the card that has the button to the collection',
 yes('there is a flag for the note', SHELL.indexOf('static bool collectionNoteUp = false;') > 0);
 const unc = SHELL.slice(SHELL.indexOf('static bool CollectionUnconfirmed(int revision = -1)'));
 yes('CollectionUnconfirmed exists', unc.length < SHELL.length);
-yes('it is only true when CollectionProblem found nothing and the revision is unreadable',
+yes('it is only true when CollectionProblem found nothing and the revision is unreadable, or read while Vortex was open and not the server\'s',
     /if \(CollectionProblem\(revision\)\.Length > 0\) return false;/.test(unc.slice(0, 800)) &&
-    /return revision <= 0;/.test(unc.slice(0, 800)));
+    /return revision <= 0 \|\| \(Checks\.CollectionStateLocked && wants > 0 && revision != wants\);/.test(unc.slice(0, 800)));
 
 const noteAt = SHELL.indexOf('bool unsure = CollectionUnconfirmed(collectionRevision);');
 yes('DrawStatus asks it', noteAt > 0);

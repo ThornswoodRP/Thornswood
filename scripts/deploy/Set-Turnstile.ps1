@@ -93,6 +93,8 @@ $ssh  = @('-o','BatchMode=yes','-o','StrictHostKeyChecking=yes')
 . (Join-Path $Here '..\vps\Send-Script.ps1')
 . (Join-Path $Here '..\vps\Send-Secret.ps1')
 . (Join-Path $Here 'SiteConfigSet.ps1')
+. (Join-Path $Here '..\vps\ServerHold.ps1')
+. (Join-Path $Here 'SiteRestart.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
 
@@ -112,14 +114,12 @@ $(Get-ThornswoodSiteConfigSet -ConfigPath "$docsWin\config.json" -Key 'turnstile
 $(Get-ThornswoodSiteConfigSet -ConfigPath "$docsWin\config.json" -Key 'turnstileSecret' -What 'turnstile keys')
 `$pw = `$null
 
-Get-CimInstance Win32_Process |
-  Where-Object { `$_.Name -eq 'node.exe' -and `$_.CommandLine -like '*Thornswood-Docs*' } |
-  ForEach-Object { Stop-Process -Id `$_.ProcessId -Force -EA SilentlyContinue }
-Start-Sleep -Seconds 1
-Start-ScheduledTask -TaskName 'Thornswood Docs' -EA SilentlyContinue
-Start-Sleep -Seconds 3
-if (-not (Get-NetTCPConnection -LocalPort 3001 -State Listen -EA SilentlyContinue)) { 'SITE DID NOT COME BACK'; return }
-'site restarted'
+# Started again on them, the old site waited for until it has exited and
+# the new one until it answers (SiteRestart.ps1, #4147).
+$(Get-ThornswoodSiteRestartScript -Script 'Set-Turnstile.ps1')
+`$restarted = @(Restart-ThornswoodSite -Root '$docsWin' -Why 'new turnstile keys in its config.json')
+`$restarted
+if (`$restarted -notcontains 'site restarted') { return }
 `$told = ''
 try { `$told = [string](Invoke-RestMethod -Uri 'http://127.0.0.1:3001/api/report/form' -UseBasicParsing -TimeoutSec 15).turnstile }
 catch { 'THE SITE DID NOT ANSWER /api/report/form: ' + `$_.Exception.Message; return }

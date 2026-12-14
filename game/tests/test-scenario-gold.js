@@ -39,7 +39,12 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'gold' });
+// The door list names each profile's account: the purse is paid once per
+// account (#4670), and a profile on no account the list names is not paid.
+const w = standIn.world({ name: 'gold', files: {
+  'private/allowed.json': { profiles: [1000, 1002], people: [
+    { id: 'acct-brenna', profiles: [1000], retired: [] }, { id: 'acct-corvin', profiles: [1002], retired: [] }] }
+} });
 const WINDHELM = '3c:Skyrim.esm';
 const FRONT = w.idOf('11aeda:WindhelmSSE.esp');   // the front door of Jorn's Home, a way in
 const HOUSE = '115c21:WindhelmSSE.esp';            // Jorn's Home, the room behind it

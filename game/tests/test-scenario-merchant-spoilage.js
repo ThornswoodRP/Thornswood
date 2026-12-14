@@ -14,10 +14,6 @@ const merchant = roster.merchants.find(x => x.bookHold === 'windhelm' && x.role 
 const placed = population.keep.find(x => x[0] === merchant.reference);
 const smith = roster.merchants.find(x => x.bookHold === 'windhelm' && x.role === 'Smith');
 const smithPlaced = population.keep.find(x => x[0] === smith.reference);
-// A valid pre-feature ledger has no food clock. Its exact food age is unknown.
-const legacyEntry = {baseId:0x669a2,count:4,name:'Venison (2 days left)'};
-ledger.entries[merchant.reference].stock.push({baseId:0x669a2,count:4,name:'Venison',entry:legacyEntry});
-ledger.sha256 = require('node:crypto').createHash('sha256').update(JSON.stringify([ledger.version,ledger.entries])).digest('hex');
 const w = standIn.world({ name: '4664-merchant-spoilage',
   settings: { loadOrder: population.plugins, thornswoodServer: 'dev' }, loadOrder: population.plugins,
   files: { 'private/merchant-ledger.json': ledger, 'private/merchant-ledger.initialized': '1',
@@ -48,7 +44,18 @@ try {
     const trader = w.idOf(merchant.reference);
     function say(line) { w.say(actor, line); w.run(300); return w.heard(actor).slice(-1)[0]; }
     const view = () => w.prop(actor, 'thornswoodMerchantView') || {};
-    const stock = () => (w.readPrivate('merchant-ledger.json').entries[merchant.reference].stock || []);
+    // The ledger on disk keeps each pack entry by plugin (#6245); read back
+    // as this load order's ids, the way the purse service reads it.
+    const asRead = v => {
+      if (Array.isArray(v)) { return v.map(asRead); }
+      if (!v || typeof v !== 'object') { return v; }
+      const o = {};
+      for (const k of Object.keys(v)) {
+        o[k] = ['baseId', 'enchantmentId', 'poisonId'].includes(k) && typeof v[k] === 'string' ? w.idOf(v[k]) : asRead(v[k]);
+      }
+      return o;
+    };
+    const stock = () => asRead(w.readPrivate('merchant-ledger.json').entries[merchant.reference].stock || []);
     say('/book new business Maker Kitchen');
     say('/book price Maker Kitchen Venison | 2 | 3');
     say('/book price Maker Kitchen Iron Ingot | 2 | 3');
@@ -57,14 +64,13 @@ try {
     yes('the price list is submitted through the real hold board', /^Submitted/.test(submitted));
     w.moveTo(actor, placed[2], pos); w.run(2000);
     w.activate(trader, actor); w.run(300);
-    yes('unknown legacy food is retained exactly but removed from the sellable offer',
-      stock().some(x => x.ageUnknown === true && JSON.stringify(x.entry) === JSON.stringify(legacyEntry)) &&
-      !(view().offers || []).some(x => x.name === 'Venison' && x.stock > 0) && /no verified age/.test(view().note));
+    const opened = w.readPrivate('merchant-ledger.json').entries[merchant.reference];
+    yes('a new shop opens with an empty shelf and starts its food clock',
+      stock().length === 0 && opened.spoilClock && opened.spoilClock.days === 0 &&
+      !(view().offers || []).some(x => x.name === 'Venison' && x.stock > 0));
     const sold = say('/merchant sell 3 @2 Venison'); w.run(2000);
     yes('the real sale settles three named pieces onto the merchant shelf', /waiting/.test(sold) &&
-      stock().some(x => !x.ageUnknown && x.count === 3 && x.entry.name === 'Venison (2 days left)'));
-    yes('fresh intake never merges with the identical unknown-age legacy entry', stock().length === 2 &&
-      stock().some(x => x.ageUnknown && JSON.stringify(x.entry) === JSON.stringify(legacyEntry)));
+      stock().length === 1 && stock().some(x => x.count === 3 && x.entry.name === 'Venison (2 days left)'));
     const before = w.count(actor, GOLD);
     const now = w.now();
     w.box().Date.now = () => now + 24 * 60 * 60 * 1000 + 1;
@@ -83,7 +89,9 @@ try {
     say('/merchant buy 1 @3 Venison'); w.run(2000);
     yes('a refused aging save spends nothing and advances neither stock nor clock',
       JSON.stringify(w.row(actor).inventory) === pack && JSON.stringify(w.readPrivate('merchant-ledger.json')) === savedBefore &&
-      w.heardSince(actor,failAt).some(line => /acknowledgement|unavailable|retained/.test(line)));
+      w.heardSince(actor,failAt).some(line => /did not go through|unavailable|retained/.test(line)) &&
+      // The person reads a plain sentence; the server's own error is in the log (#4781).
+      !w.heardSince(actor,failAt).some(line => /acknowledgement/.test(line)) && w.logged(/merchant .*acknowledgement/).length > 0);
     writeFault = '';
     yes('the real ledger reopens after the refused writer is replaced', w.reload());
     w.box().Date.now = () => now + 24 * 60 * 60 * 1000 + 1;
@@ -101,9 +109,8 @@ try {
     say('/merchant buy 1 @3 Venison'); w.run(2000);
     yes('another stale buy cannot pay for or receive expired food', JSON.stringify(w.row(actor).inventory) === pack && view().purse === purse);
     yes('expired venison is no longer on sale', !(view().offers || []).some(x => x.name === 'Venison' && x.stock > 0));
-    yes('verified expired food becomes retained Spoiled Food and unknown stock stays exact',
-      stock().some(x => x.baseId === w.idOf('19100:Thornswood-Content.esp') && x.count === 2 && x.entry.name === 'Venison (spoiled)') &&
-      stock().some(x => x.ageUnknown && JSON.stringify(x.entry) === JSON.stringify(legacyEntry)));
+    yes('verified expired food becomes retained Spoiled Food',
+      stock().some(x => x.baseId === w.idOf('19100:Thornswood-Content.esp') && x.count === 2 && x.entry.name === 'Venison (spoiled)'));
     const stockAfterExpiry = JSON.stringify(stock());
     w.box().Date.now = () => now + 3 * 24 * 60 * 60 * 1000 + 1;
     writeFault = 'after';
@@ -114,7 +121,7 @@ try {
     writeFault = ''; w.reload();
     w.box().Date.now = () => now + 3 * 24 * 60 * 60 * 1000 + 1;
     w.activate(trader, actor); w.run(500);
-    yes('restarting from the committed clock cannot repeat aging or release unknown food',
+    yes('restarting from the committed clock cannot repeat aging',
       JSON.stringify(stock()) === stockAfterExpiry && !(view().offers || []).some(x => x.name === 'Venison' && x.stock > 0));
     // Spend the earlier bought piece through the native food event first;
     // the next native sale must actually debit the new two-day entry.
@@ -133,13 +140,12 @@ try {
     w.holdSaves(false); w.run(3000);
     const finished = w.readPrivate('merchant-ledger.json').entries[merchant.reference];
     yes('after the saved transfer settles its verified food catches up exactly once', !finished.pending &&
-      finished.spoilClock.days === 4 && stock().some(x => !x.ageUnknown && x.baseId === VENISON &&
+      finished.spoilClock.days === 4 && stock().some(x => x.baseId === VENISON &&
         x.count === 1 && x.entry.name === 'Venison (1 day left)'));
     const paidBefore = w.count(actor,GOLD);
     say('/merchant buy 1 @3 Venison'); w.run(2000);
-    yes('new verified intake remains saleable without releasing or relabeling quarantined food',
-      w.count(actor,GOLD) === paidBefore-3 && stock().some(x => x.ageUnknown &&
-        JSON.stringify(x.entry) === JSON.stringify(legacyEntry)) && !stock().some(x => !x.ageUnknown && x.baseId === VENISON));
+    yes('new verified intake remains saleable',
+      w.count(actor,GOLD) === paidBefore-3 && !stock().some(x => x.baseId === VENISON));
     // Two real sessions: a corrupt Cook clock must not abort delivery of a
     // healthy Smith's receipt-backed sale in the same recovery pass.
     const smithId = w.idOf(smith.reference), iron = w.idOf('5ace4:Skyrim.esm');

@@ -2,7 +2,8 @@
 
 Thornswood is a roleplay server for Skyrim Special Edition, built on
 [SkyMP](https://github.com/skyrim-multiplayer/skymp), the multiplayer for
-Skyrim. Fifty years after the civil war, a High King rules over the Jarls.
+Skyrim. It is 4E 205. The Civil War and the Dragon Crisis have ended, and the
+Jarls are choosing a successor to High King Eirik Ravensgard.
 It has its own launcher, website, Discord bot and voice, all of them here.
 
 It is in alpha and open by application. To join, apply in the
@@ -56,9 +57,6 @@ Scrolls and Skyrim are their trademarks.
 - `lore/`: the world.
 - `out/` and `local/`: build output and machine-local files that never go to
   GitHub (both gitignored).
-- `config.example.json`: launcher `config.json` example matching
-  `launcher/app/Config.cs` defaults. Site example:
-  `site/config.example.json`.
 
 `bot`, `game`, `installer`, `records`, `scripts`, `site`, `tests`, `launcher`,
 `installer/setup`, `records/signing`, `game/plugins`, `game/ui` and `voice`

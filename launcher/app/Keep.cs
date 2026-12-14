@@ -117,7 +117,13 @@ namespace Thornswood
         {
             if (rel == null || rel.IndexOf("..", StringComparison.Ordinal) >= 0) return false;
             if (rel.StartsWith(Platform + "UI\\", StringComparison.OrdinalIgnoreCase))
+            {
+                // Per-session character list written by Chars.Prepare before
+                // Keep.Restore runs and removed by thornswood-front.js on pick
+                // (Hold.cs skips it for the same reason). Never keep or hold it.
+                if (string.Equals(rel, Platform + "UI\\thornswood-characters.js", StringComparison.OrdinalIgnoreCase)) return false;
                 return rel.Length > Platform.Length + 3;
+            }
             if (rel.StartsWith(PluginDir + "\\", StringComparison.OrdinalIgnoreCase))
                 return rel.EndsWith(".js", StringComparison.OrdinalIgnoreCase);
             return false;

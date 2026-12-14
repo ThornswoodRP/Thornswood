@@ -115,7 +115,7 @@ if (lc.dotnet && checkClass && parts.every(Boolean) && words.every(Boolean)) {
     'class Issue { public bool FileMissing; public string Plugin, Text; }\n' +
     'static class Updater { public static int ServerCollectionRevision; }\n' +
     checkClass + '\n' +
-    'static class Checks {\n public const int MostPluginsWithoutCollection = 40;\n' + parts.join('\n') + '\n' +
+    'static class Checks {\n public const int MostPluginsWithoutCollection = 40;\n public static bool CollectionStateLocked;\n' + parts.join('\n') + '\n' +
     ' public static Check Row(int plugins, int mine) { return ModsRow(plugins, new List<Issue>(), mine); }\n}\n' +
     'static class T {\n' + words.join('\n') + '\n' +
     ' static void Say(string name, Check c) {\n' +
@@ -129,6 +129,10 @@ if (lc.dotnet && checkClass && parts.every(Boolean) && words.every(Boolean)) {
     '  Say("level", Checks.Row(94, 12));\n' +
     '  Say("unread", Checks.Row(94, 0));\n' +
     '  Say("none", Checks.Row(30, 11));\n' +
+    '  Checks.CollectionStateLocked = true;\n' +
+    '  Say("openbehind", Checks.Row(94, 11));\n' +
+    '  Say("openlevel", Checks.Row(94, 12));\n' +
+    '  Checks.CollectionStateLocked = false;\n' +
     '  Updater.ServerCollectionRevision = 0;\n' +
     '  Say("noserver", Checks.Row(94, 11));\n' +
     ' }\n}\n';
@@ -143,6 +147,11 @@ if (lc.dotnet && checkClass && parts.every(Boolean) && words.every(Boolean)) {
   yes('a revision that cannot be read holds nothing, as Shell.CollectionProblem holds nothing', has('unread=ok|94 plugins|Everything checks out'));
   yes('not installed still says "Mods not installed", whatever the revision', has('none=fail|30 plugins|Mods not installed'));
   yes('no server revision known yet holds nothing', has('noserver=ok|94 plugins|Everything checks out'));
+  // Vortex open (29 Nov): the revision is the one Vortex had when it opened,
+  // and an update made in Vortex since cannot be seen, so it holds nothing.
+  yes('Vortex open on 11, the server on 12: holds nothing, since Vortex may have updated it since it opened',
+      has('openbehind=ok|94 plugins|Everything checks out'));
+  yes('Vortex open on the server\'s revision: green', has('openlevel=ok|94 plugins|Everything checks out'));
   if (/ERROR/.test(out)) console.log(out);
 }
 
@@ -158,7 +167,7 @@ if (lc.dotnet && hold.every(Boolean) && key && revisionProblem) {
     'class Config { public string CollectionUrl = "https://example/collections/7essxf"; }\n' +
     'static class Updater { public static int ServerCollectionRevision; }\n' +
     'static class Swallow { public static void Note(string tag, Exception ex) { throw ex; } }\n' +
-    'static class Checks {\n public const int MostPluginsWithoutCollection = 40;\n public static int Reads, Plugins = 94;\n' +
+    'static class Checks {\n public const int MostPluginsWithoutCollection = 40;\n public static int Reads, Plugins = 94;\n public static bool CollectionStateLocked;\n' +
     ' public static int EnabledPlugins() { return Plugins; }\n' +
     ' public static int CollectionRevision(Config c) { Reads++; return 0; }\n' + revisionProblem + '\n}\n' +
     'static class T {\n static Config cfg = new Config();\n static bool collectionBarUp;\n' +

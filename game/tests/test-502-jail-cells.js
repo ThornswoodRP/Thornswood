@@ -198,7 +198,7 @@ function boot() {
     }
   };
   box.globalThis = box;
-  inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
+  inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
   return { W: box.__thornswoodProperty, refs: refs, logged: logged };
 }
 
@@ -236,11 +236,11 @@ function word(p, w, args) {
 open(GUARD_W, CELL);
 let ln = lineOf(GUARD_W);
 yes('D1 a guard of Whiterun at a Dragonsreach cell gets the cell on the lock key: "' + (ln && ln.x) + ' ' + (ln && ln.n) + '"',
-    !!ln && ln.x === (initialLocked ? 'unlock' : 'lock') && ln.n === 'the cell' && ln.d.length === 1 && ln.d[0] === hex(CELL));
+    !!ln && ln.x === (initialLocked ? 'unlock' : 'lock') && ln.n === 'the cell' && ln.d.length === 1 && ln.d[0] === CELL);
 open(PRISONER, CELL);
 ln = lineOf(PRISONER);
 yes('D2 anybody else there is at a door of the jail building, not the cell', !!ln && ln.n !== 'the cell' &&
-    ln.d.indexOf(hex(CELL)) === -1);
+    ln.d.indexOf(CELL) === -1);
 open(GUARD_R, CELL);
 ln = lineOf(GUARD_R);
 yes('D3 so is a guard of another hold', !!ln && ln.n !== 'the cell');
@@ -259,7 +259,8 @@ yes('D7 the key turns only the cell door they just opened', /Open the cell door 
     W.cellLocked(CELL2) === initialLocked2);
 
 // ---------------------------------------------------------- what each is told
-function has(list, desc) { return list.indexOf(idOf(desc)) !== -1; }
+// Each door by its plugin (#6245).
+function has(list, desc) { return list.indexOf(desc) !== -1; }
 let L = locksOf(PRISONER);
 yes('P1 before any guard turns a cell, nobody else is told anything about it', !has(L.shut, CELL) && !has(L.open, CELL));
 yes('P2 and a claim on the locked jail building does not open its cells for them',

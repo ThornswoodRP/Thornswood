@@ -27,6 +27,13 @@
       folder with config.json in it.
     - merge-release.yml builds and signs it once and puts it beside each
       channel's Setup.exe under the names the site looks for.
+    - A step that fails says why in the launcher's own plain words
+      (launcher\app\Failure.cs, compiled in), never the exception's Message
+      (#8399): its Said(), run from the built program with the exceptions
+      Windows and WebClient really throw, names the file or the thing and
+      says what to do next, its own sentences pass as written, and the whole
+      exception goes to Profile\launcher.log, which the box names only when
+      it was written.
 
   Builds under out\harness\ (which git ignores) and deletes its own folder.
 #>
@@ -92,11 +99,60 @@ if (Test-Path -LiteralPath $LauncherDotnet) {
             $field = $move.GetField('ExpectedSigner', [Reflection.BindingFlags]'NonPublic, Static')
             $mine = if ($field) { [string]$field.GetRawConstantValue() } else { '' }
             Yes 'the move program holds the download to the launcher''s own signer, read from Updater.cs at its build' ($mine.Length -gt 0 -and $mine -eq $theirs)
+
+            # What the box says when a step fails (#8399), from the built
+            # program's Said() and its Swallow, with a scratch install's log.
+            $said = $move.GetMethod('Said')
+            $swallow = [Reflection.Assembly]::LoadFile($exe).GetType('Thornswood.Swallow', $true)
+            $logField = $swallow.GetField('LogFile')
+            $writtenField = $swallow.GetField('Written')
+            $install = Join-Path $work 'install'
+            $log = Join-Path (Join-Path $install 'Profile') 'launcher.log'
+            $null = New-Item -ItemType Directory -Force -Path (Split-Path $log -Parent)
+            $logField.SetValue($null, $log)
+            $gone = Join-Path $install 'Thornswood-moved-from.txt'
+            $cases = @(
+                @{ Name = 'a file not there'; What = $null; Ex = (New-Object IO.FileNotFoundException ("Could not find file '" + $gone + "'."), $gone); Words = @(($gone + ' is not there')) },
+                @{ Name = 'a folder not there'; What = $null; Ex = (New-Object IO.DirectoryNotFoundException ("Could not find a part of the path '" + $gone + "'.")); Words = @(($gone + ' is not there')) },
+                @{ Name = 'a setup Windows would not start'; What = "the new launcher's setup"; Ex = (New-Object ComponentModel.Win32Exception 5); Words = @("Windows refused the launcher access to the new launcher's setup") },
+                @{ Name = 'a setup antivirus took away'; What = "the new launcher's setup"; Ex = (New-Object ComponentModel.Win32Exception 2); Words = @("The new launcher's setup is not there") },
+                @{ Name = 'no network'; What = $null; Ex = (New-Object Net.WebException ("The remote name could not be resolved: 'thornswood.net'"), ([Net.WebExceptionStatus]::NameResolutionFailure)); Words = @('The server could not be reached') },
+                @{ Name = 'a download the drive had no room for'; What = $null; Ex = (New-Object Net.WebException ('An exception occurred during a WebClient request.', (& { $e = New-Object IO.IOException ("There is not enough space on the disk. : '" + $gone + "'"); $e.HResult = [int]0x80070070; $e }))); Words = @(('The drive ' + $gone + ' is on is full')) }
+            )
+            foreach ($c in $cases) {
+                $text = [string]$said.Invoke($null, [object[]]@(([Exception]$c.Ex.psobject.BaseObject), $c.What))
+                Write-Host ('      ' + $c.Name + ': ' + ($text -replace "`n", ' | '))
+                $windows = @($c.Ex.Message)
+                if ($c.Ex.InnerException) { $windows += $c.Ex.InnerException.Message }
+                $own = $true
+                foreach ($w in $windows) { if ($text.Contains($w)) { $own = $false } }
+                Yes ('the box for ' + $c.Name + ' carries no exception''s Message') $own
+                $named = $true
+                foreach ($w in $c.Words) { if (-not $text.Contains($w)) { $named = $false } }
+                Yes ('the box for ' + $c.Name + ' says what it was in plain words') $named
+                Yes ('the box for ' + $c.Name + ' says what to do next') ($text.Contains('Start Thornswood again to try once more, or install the new launcher from thornswood.net/downloads.'))
+                $logged = [IO.File]::ReadAllText($log)
+                Yes ('the whole exception for ' + $c.Name + ' goes to Profile\launcher.log, and the box names it') ($logged.Contains($c.Ex.ToString()) -and [bool]$writtenField.GetValue($null) -and $text.Contains($log))
+            }
+            $ours = "The new launcher's setup ended with code 1603, so it may not have installed."
+            $text = [string]$said.Invoke($null, [object[]]@(([Exception](New-Object Exception $ours).psobject.BaseObject), "the new launcher's setup"))
+            Yes 'the move program''s own sentence is said as written' ($text.Contains($ours))
+            # An install with no Profile folder: nothing is made, and the box
+            # does not point at a log that is not there.
+            $logField.SetValue($null, (Join-Path (Join-Path (Join-Path $work 'no-install') 'Profile') 'launcher.log'))
+            $text = [string]$said.Invoke($null, [object[]]@(([Exception](New-Object IO.FileNotFoundException ("Could not find file '" + $gone + "'."), $gone).psobject.BaseObject), $null))
+            Yes 'with no Profile folder the box names no log, and no folder is made' (-not [bool]$writtenField.GetValue($null) -and -not $text.Contains('launcher.log') -and -not (Test-Path -LiteralPath (Join-Path $work 'no-install')))
         }
     } finally {
         Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     }
 }
+
+# ---- what a failure says (#8399): Failure's words, never a Message
+$moveProj = Get-Content -LiteralPath (Join-Path $repo 'launcher\move\Move.csproj') -Raw
+Yes 'the move program compiles the launcher''s own Failure.cs' ($moveProj.Contains('<Compile Include="..\app\Failure.cs"'))
+Yes 'its message box shows Said(), and Said() asks Failure' ($main.Contains('MessageBox.Show(Said(ex, what)') -and $program.Contains('Failure.Why('))
+Yes 'no line of the move program reads an exception''s Message' (-not [regex]::IsMatch($program, '\.Message\b'))
 
 # ---- the signer and the order of the steps
 Yes 'the move program writes no signer name of its own' (-not [regex]::IsMatch($program, 'ExpectedSigner = "'))
@@ -115,8 +171,54 @@ Yes 'the handover file is the one the new launcher reads' ($place.Contains('"Tho
 
 # ---- the new launcher's half
 Yes 'the new launcher takes the handover only on a Velopack first start with nothing recorded or given' ($shell.Contains('if (recorded == null && root == null && Velo.Installed && !askedToUninstall) recorded = InstallPlace.TakeHandover();'))
-Yes 'it takes the handover before the install window would ask' (Before $shell 'recorded = InstallPlace.TakeHandover();' 'installing = new InstallWindow();')
-Yes 'a handover is used once, and only a folder with config.json in it' ((Before $place 'File.Delete(f);' 'Record(root);') -and $place.Contains('if (!File.Exists(Path.Combine(root, "config.json"))) return null;') -and $place.Contains('Path.IsPathFullyQualified(root)'))
+Yes 'it takes the handover before the install window would ask' (Before $shell 'recorded = InstallPlace.TakeHandover();' 'RunSetup(new InstallWindow(), RunLauncher);')
+Yes 'the handover is removed only after the install folder is saved' (Before $place 'Record(root);' 'File.Delete(f);')
+Yes 'only a full folder path with config.json is adopted' ($place.Contains('if (!File.Exists(Path.Combine(root, "config.json"))) return null;') -and $place.Contains('Path.IsPathFullyQualified(root)'))
+
+# Run the real handover and record methods with paths in a scratch folder.
+$handoverMethod = [regex]::Match($place, '(?ms)^        public static string TakeHandover\(\)\r?\n.*?^        \}')
+$recordEntry = [regex]::Match($place, '(?m)^        public static void Record\(string root\) => Record\(root, RecordFile\);')
+$recordWriter = [regex]::Match($place, '(?ms)^        internal static void Record\(string root, string file\)\r?\n.*?^        \}')
+$foundMethods = $handoverMethod.Success -and $recordEntry.Success -and $recordWriter.Success
+Yes 'the handover and record methods are found' $foundMethods
+if (Test-Path -LiteralPath $LauncherDotnet) {
+    if ($foundMethods) {
+        $source = @'
+using System.IO;
+using System.Text;
+public static class MoveHandoverProbe
+{
+    public static string HandoverFile { get; set; }
+    public static string RecordFile { get; set; }
+__METHODS__
+}
+'@
+        $methods = @($handoverMethod.Value, $recordEntry.Value, $recordWriter.Value)
+        $probe = (Add-LauncherType -Source ($source.Replace('__METHODS__', ($methods -join "`n")))).GetType('MoveHandoverProbe', $true)
+        $work = Join-Path ([IO.Path]::GetTempPath()) ('move-handover-' + [Guid]::NewGuid().ToString('N'))
+        $root = Join-Path $work 'old-install'
+        $handover = Join-Path $work 'handover.txt'
+        $record = Join-Path $work 'install-root.txt'
+        try {
+            $null = [IO.Directory]::CreateDirectory($root)
+            [IO.File]::WriteAllText((Join-Path $root 'config.json'), '{}')
+            [IO.File]::WriteAllText($handover, $root)
+            $probe::HandoverFile = $handover
+            $probe::RecordFile = Join-Path (Join-Path $work 'missing-parent') 'install-root.txt'
+            $failed = $false
+            try { $null = $probe::TakeHandover() }
+            catch { if ($_.Exception.GetBaseException() -isnot [IO.DirectoryNotFoundException]) { throw }; $failed = $true }
+            Yes 'a failed save leaves the handover intact' ($failed -and [IO.File]::Exists($handover) -and [IO.File]::ReadAllText($handover) -ceq $root)
+            # Use a fresh handover for the independent success case.
+            [IO.File]::WriteAllText($handover, $root)
+            $probe::RecordFile = $record
+            Yes 'a successful save returns and records the old folder' ($probe::TakeHandover() -ceq $root -and [IO.File]::ReadAllText($record).Trim() -ceq $root)
+            Yes 'a successful save consumes the handover' (-not [IO.File]::Exists($handover) -and $null -eq $probe::TakeHandover())
+        } finally {
+            if ([IO.Directory]::Exists($work)) { [IO.Directory]::Delete($work, $true) }
+        }
+    }
+}
 
 # ---- the release
 Yes 'merge-release.yml builds the move program and signs it' ($wf.Contains('dotnet build launcher\move\Move.csproj') -and (Before $wf 'dotnet build launcher\move\Move.csproj' './scripts/release/Sign-OnRunner.ps1 -Path $moveExe'))

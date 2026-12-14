@@ -161,11 +161,14 @@ namespace Thornswood
                         ? (blocking == 1 ? "1 problem will stop you connecting" : blocking + " problems will stop you connecting") +
                           (rest > 0 ? ", and " + rest + " more worth putting right" : "")
                         : (all.Count == 1 ? "1 thing worth putting right" : all.Count + " things worth putting right");
+                var ordered = new List<Issue>(all.Count);
+                foreach (Issue i in all) if (i.Blocking) ordered.Add(i);
+                foreach (Issue i in all) if (!i.Blocking) ordered.Add(i);
                 var sb = new System.Text.StringBuilder();
                 int shown = 0;
-                foreach (Issue i in all)
+                foreach (Issue i in ordered)
                 {
-                    if (shown >= 4) { sb.Append("\nand " + (all.Count - shown) + " more, in the launcher log."); break; }
+                    if (shown >= 4) { sb.Append("\nand " + (ordered.Count - shown) + " more, in the launcher log."); break; }
                     if (shown > 0) sb.Append("\n");
                     sb.Append(Says(i));
                     shown++;
@@ -439,6 +442,11 @@ namespace Thornswood
             // The folder first: the plugins, the lost files and this build's
             // own files are judged on the folder as Vortex has it now. Fix
             // carries on whether it succeeds or not, and the scan after says.
+            // Before that, Thornswood itself onto the drive Vortex uses, when
+            // its folder can follow Vortex from nowhere else (InstallMove):
+            // the launcher restarts there, so nothing after this runs now.
+            if (StartMove(rest, delegate { Begin(FixRest(afterUpdate, afterVortex)); }))
+                return;
             if (Has(rest, IssueKind.Behind) &&
                 StartOwnGame(false, true, delegate { Begin(FixRest(afterUpdate, afterVortex)); }, delegate { Begin(FixRest(afterUpdate, afterVortex)); }))
                 return;

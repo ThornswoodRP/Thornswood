@@ -59,7 +59,7 @@ function audit() {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
 }
 function seed(name, reports = []) {
-  write('data/gallery.json', []); write('data/gallery-pending.json', [{ name, by: 'Photographer', at: Date.now() }]);
+  write('data/gallery.json', []); write('data/gallery-pending.json', [{ name, by: 'Photographer', alt: 'A test picture', at: Date.now() }]);
   write('data/gallery-reports.json', reports); fs.writeFileSync(path.join(dir, 'refuse.txt'), '');
 }
 // Accept takes only a picture whose file is on the site (#4401).
@@ -171,10 +171,12 @@ function recorded(before, did, name, actor) {
     fs.writeFileSync(path.join(dir, 'refuse.txt'), 'uploads.json');
     before = audit().length;
     result = await act('DELETE', '/api/gallery/approved', { name: retryImage });
-    yes('refused evidence metadata write preserves the file and source report',
-      result.status === 500 && result.body.fileKept === true &&
+    // The removed mark and the held reports go on first (#7373), so a note
+    // that will not save stops the Delete before it changes anything.
+    yes('refused evidence metadata write preserves the file and source report, and changes nothing',
+      result.status === 500 && !result.body.fileKept &&
       fs.existsSync(path.join(dir, 'uploads', retryImage)) && read('data/gallery-reports.json').length === 1 &&
-      recorded(before, 'galleryremove', retryImage, 'Current Aela') && audit().at(-1).phase === 'approved');
+      read('data/gallery.json').length === 1 && audit().length === before);
     fs.writeFileSync(path.join(dir, 'refuse.txt'), 'gallery-reports.json');
     before = audit().length;
     result = await act('DELETE', '/api/gallery/approved', { name: retryImage }, second, true);

@@ -63,7 +63,10 @@ namespace Thornswood
 
         static string CollectionKey(int revision, string problem)
         {
-            return revision + "|" + problem;
+            // Whether Vortex was open is part of the answer: the same
+            // revision read once Vortex closes is confirmed, or called behind
+            // or ahead, where it was only what Vortex had when it opened.
+            return revision + "|" + problem + (Checks.CollectionStateLocked ? "|open" : "");
         }
 
         /// <summary>
@@ -96,6 +99,7 @@ namespace Thornswood
                         sb.Append("plugins.txt|").Append(i.Length).Append('|').Append(i.LastWriteTimeUtc.Ticks).Append('\n');
                     }
                 }
+                sb.Append("vortex=").Append(Checks.VortexRunning() ? '1' : '0').Append('\n');
             }
             catch (Exception ex) { Swallow.Note("Shell.VortexOnDisk", ex); return null; }
             return sb.ToString();

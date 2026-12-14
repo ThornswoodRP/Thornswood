@@ -21,14 +21,9 @@
 # and tests\test-3683-security-setup.js now fails a pip manifest whose folder
 # has none, as it does a package.json.
 #
-# npm: only the Electron prototype of the launcher stack study (#3209,
-# docs/studies/launcher-stack/prototypes/electron). It never ships; it is
-# built by hand on a Windows machine to measure Electron against the other
-# stacks. It is watched anyway, so a security fix for Electron reaches it
-# the same way as for anything else, and its updates come as one grouped
-# pull request a week. The site and the voice service are deliberately
-# written against node's own library and depend on nothing, so they have no
-# package.json and no entry: pointing dependabot at a folder with no
+# NOT npm. The site and the voice service are deliberately written against
+# node's own library and depend on nothing, so they have no package.json and
+# no entry: pointing dependabot at a folder with no
 # manifest gives an error on the Dependabot tab that reads like a fault and
 # watches nothing, which is worse than not configuring it. The npm lockfiles
 # that ship are the engine's (skymp5-server, skymp5-client and skymp5-front),
@@ -49,8 +44,16 @@
 # only through that branch, so a submodule entry here would not see it.
 #
 # The launcher is C# in launcher/app/Thornswood.csproj, an SDK project whose
-# libraries are PackageReference lines from nuget.org (#4823): Avalonia, and
-# Concentus, SharpSRTP and BouncyCastle for voice. Moving one means rewriting
+# libraries are PackageReference lines from nuget.org (#4823): Avalonia,
+# Avalonia.Desktop and Avalonia.Themes.Fluent for its window, with
+# Avalonia.Controls.WebView for Gallery playback and Avalonia.BuildServices
+# held out of the build (ExcludeAssets all); NLayer,
+# the menu theme's MP3 decoder; System.Security.Cryptography.ProtectedData
+# for the keys the launcher keeps on the PC; Concentus, SharpSRTP and
+# BouncyCastle.Cryptography for voice; and Velopack, which installs and
+# updates the launcher and carries the game files
+# (tests\test-7410-launcher-libraries-named.js holds this list to the
+# project). Moving one means rewriting
 # its section of THIRD-PARTY.md, the credits page and its text in
 # installer/licences in the same pull request.
 #
@@ -80,8 +83,8 @@
 # updates came as six pull requests at once, four of them one action each:
 # about fifty jobs in one burst, which queued for up to sixteen minutes
 # behind everybody's own pull requests. So the actions come as one grouped
-# pull request, the bot's libraries as another, the same as the Electron
-# prototype's always did. A bump that breaks the build is still found: the
+# pull request, the bot's libraries as another, and every other entry the
+# same way. A bump that breaks the build is still found: the
 # grouped pull request goes red and names the step.
 #
 # LABELS: each update names the area: label its part already has, so its pull
@@ -138,19 +141,6 @@ updates:
         patterns: ["*"]
     labels:
       - "area: GitHub & CI"
-    rebase-strategy: disabled
-
-  - package-ecosystem: npm
-    directory: /docs/studies/launcher-stack/prototypes/electron
-    schedule:
-      interval: weekly
-    groups:
-      launcher-stack-electron:
-        patterns: ["*"]
-    commit-message:
-      prefix: "study"
-    labels:
-      - "area: Launcher"
     rebase-strategy: disabled
 
   - package-ecosystem: nuget

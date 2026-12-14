@@ -1,0 +1,297 @@
+{
+  "about": "The measurement #7473 needs: Change character twice in one game, the way the K panel does it. On main on 27 Nov every second switch was refused at once with \"Change of character stopped: you left the world.\" and the choice page said for 90 s that the world never loaded, while the server had let the new character in within 11 s. The game's own skyrim-platform.log and thornswood-front.log from this run (whole, not the tails a session sends) say whether the leave reached the main menu, which of skymp5-client's two spawn paths placed the new character (\"Trace in RemoteServer: loading game in world/cell\" or \"Using moveRefrToPosition\"), and whether the front logged \"back in the world as profile\". The steps up to the world are dev-release.json's.",
+  "steps": [
+    {
+      "do": "page",
+      "why": "the choice page is up and ours",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "choice-page"
+    },
+    {
+      "do": "page",
+      "why": "past the scroll the way a person goes: the sealed scroll, then Continue",
+      "timeout": 60000,
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(!i||getComputedStyle(i).display==='none')return 'no scroll';var o=i.querySelector('.open');if(o&&Number(getComputedStyle(o).opacity)>0.9){i.querySelector('.go').click();return 'continued';}var c=i.querySelector('.closed');if(c)c.click();return '';})()"
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "slots"
+    },
+    {
+      "do": "page",
+      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it plays a character made with the name box's default name, Adventurer and a number, as Patrick allowed on Dev (29 Nov, 11:20 AM: \"it's dev, as of right now you delete any chacrther and use any existing chacrther you like\"), and never Pattie or another named character; with none of those it fails and names the slots. Until the page says it is joining",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": true,
+      "timeout": 90000,
+      "skip": 10,
+      "why": "a character this server has not got is made first: the race menu opens in the hall. A character it has goes straight to the world, and the race menu steps are skipped"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the menu's camera swings round to the character's face while the menu is open and the game paused (#6979); a shot a second after it opens caught the hall door"
+    },
+    {
+      "do": "shot",
+      "name": "race-menu"
+    },
+    {
+      "do": "key",
+      "code": 19,
+      "why": "R, the race menu's Done"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": true,
+      "timeout": 5000,
+      "skip": 2,
+      "why": "the question whether the face is done, when there is one"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter takes the box's first answer"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": false,
+      "timeout": 5000,
+      "why": "the question is answered"
+    },
+    {
+      "do": "page",
+      "why": "a second and a half for the name box, which is inside the race menu and says no menu of its own",
+      "timeout": 15000,
+      "js": "(function(){var k='__ts5197name';window[k]=window[k]||Date.now();return Date.now()-window[k]>1500;})()"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter accepts the name the box holds"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": false,
+      "timeout": 20000,
+      "why": "the face is done"
+    },
+    {
+      "do": "page",
+      "why": "after the face the server moves the character on to choosing and opens the K panel; until its answer comes the panel still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the K panel opened after)",
+      "timeout": 30000,
+      "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
+    },
+    {
+      "do": "page",
+      "why": "a character still in the hall, new or made in an earlier run, takes Starting Location, Whiterun, Review, Confirm on the K panel as a person does; one the server has placed already skips the shot and the trip to town",
+      "skip": 2,
+      "skipIf": "placed",
+      "timeout": 120000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var home=row('Starting Location'),review=row('Review');if(!home||!review)return '';var hv=home.querySelector('.v');if(hv&&/\\bneed\\b/.test(hv.className)){if(!/\\bon\\b/.test(home.className)){home.click();return '';}var cards=[].slice.call(r.querySelectorAll('.body .card'));var pick=null;for(var j=0;j<cards.length;j++){var n=cards[j].querySelector('.name');if(n&&/^Whiterun/.test(n.textContent)){pick=cards[j];break;}}if(!pick)pick=cards[0];if(pick)pick.click();return '';}if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)){c.click();window.__ts5197home='confirmed '+(hv?hv.textContent:'');return window.__ts5197home;}return '';})()"
+    },
+    {
+      "do": "shot",
+      "name": "home-chosen"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "why": "off to the town"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "why": "in the world, no loading screen",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "in-world"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "standing still a moment, so the 10 s wait in place starts from rest"
+    },
+    {
+      "do": "key",
+      "code": 37,
+      "why": "K, the panel Change character is on"
+    },
+    {
+      "do": "page",
+      "timeout": 10000,
+      "why": "the K panel is open and not creating, then its Change character button is pressed as a person does",
+      "js": "(function(){var k=window.thornswoodSkills;if(!k||!k.isOpen||!k.isOpen())return '';if(k.isCreating&&k.isCreating()!==false)return '';var b=document.querySelector('#ts-skills [data-act=\"switch\"]');if(!b||b.style.display==='none')return '';b.click();return 'pressed';})()"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 13000,
+      "why": "the 10 s wait in place, a line a second, and the leave at its end"
+    },
+    {
+      "do": "shot",
+      "name": "switch-1-after-wait"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Main Menu",
+      "open": true,
+      "timeout": 20000,
+      "skip": 1,
+      "why": "THE QUESTION (#7473): does the leave reach the game's main menu? On main on 27 Nov the server saw each switch go through, and the game never counted the new character's world as up. When it never opens, the step passes over the shot and the run goes on, so the logs show what came instead"
+    },
+    {
+      "do": "shot",
+      "name": "switch-1-main-menu"
+    },
+    {
+      "do": "page",
+      "why": "the choice page is up again",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 60000
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "switch-1-slots"
+    },
+    {
+      "do": "page",
+      "why": "the same pick as at the start: the run's own character, never a person's",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 180000,
+      "why": "in the world again"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 5000,
+      "why": "the front's arrival checks run on update after the world is drawn"
+    },
+    {
+      "do": "shot",
+      "name": "switch-1-back"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "standing still a moment, so the 10 s wait in place starts from rest"
+    },
+    {
+      "do": "key",
+      "code": 37,
+      "why": "K, the panel Change character is on"
+    },
+    {
+      "do": "page",
+      "timeout": 10000,
+      "why": "the K panel is open and not creating, then its Change character button is pressed as a person does",
+      "js": "(function(){var k=window.thornswoodSkills;if(!k||!k.isOpen||!k.isOpen())return '';if(k.isCreating&&k.isCreating()!==false)return '';var b=document.querySelector('#ts-skills [data-act=\"switch\"]');if(!b||b.style.display==='none')return '';b.click();return 'pressed';})()"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 13000,
+      "why": "the 10 s wait in place, a line a second, and the leave at its end"
+    },
+    {
+      "do": "shot",
+      "name": "switch-2-after-wait"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Main Menu",
+      "open": true,
+      "timeout": 20000,
+      "skip": 1,
+      "why": "THE QUESTION (#7473): does the leave reach the game's main menu? On main on 27 Nov the server saw each switch go through, and the game never counted the new character's world as up. When it never opens, the step passes over the shot and the run goes on, so the logs show what came instead"
+    },
+    {
+      "do": "shot",
+      "name": "switch-2-main-menu"
+    },
+    {
+      "do": "page",
+      "why": "the choice page is up again",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 60000
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "switch-2-slots"
+    },
+    {
+      "do": "page",
+      "why": "the same pick as at the start: the run's own character, never a person's",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 180000,
+      "why": "in the world again"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 5000,
+      "why": "the front's arrival checks run on update after the world is drawn"
+    },
+    {
+      "do": "shot",
+      "name": "switch-2-back"
+    },
+    {
+      "do": "end"
+    }
+  ]
+}

@@ -26,6 +26,7 @@ class CandidateTrustTests(unittest.TestCase):
                     mock.patch.object(candidate, 'assert_unchanged'), \
                     mock.patch.object(candidate, 'git', return_value=b'unchanged'), \
                     mock.patch.object(candidate, 'module_at'), \
+                    mock.patch.object(candidate, 'pr_sources') as sources, \
                     mock.patch.object(candidate, 'candidate_check') as derive, \
                     mock.patch.object(candidate.subprocess, 'run') as test, \
                     mock.patch.object(candidate, 'exact_check') as check:
@@ -33,6 +34,7 @@ class CandidateTrustTests(unittest.TestCase):
             derive.assert_not_called()
             test.assert_called_once()
             self.assertEqual(check.call_args.args[1], root / candidate.CATALOGUE)
+            sources.assert_called_once()
 
     def test_changed_builder_only_derives_when_the_verified_exact_tables_differ(self):
         for error, expected_derive in (
@@ -50,6 +52,7 @@ class CandidateTrustTests(unittest.TestCase):
                     mock.patch.object(candidate, 'assert_unchanged'),
                     mock.patch.object(candidate, 'git', side_effect=[b'', b'old', b'new']),
                     mock.patch.object(candidate, 'module_at') as module,
+                    mock.patch.object(candidate, 'pr_sources'),
                     mock.patch.object(candidate, 'held_digest') as held,
                     mock.patch.object(candidate, 'candidate_check') as derive,
                     mock.patch.object(candidate.subprocess, 'run') as test,
@@ -106,6 +109,65 @@ class CandidateTrustTests(unittest.TestCase):
             exact.assert_called_once_with(retained, catalogue)
             current.derive.assert_not_called()
             self.assertEqual(catalogue.read_bytes(), data)
+
+    def pr_world(self, folder, head_cut, laid_cut):
+        """A laid build with one tracked input (cut.json) that HEAD may change."""
+        root = Path(folder)
+        laid = {'cut.json': json.dumps(laid_cut).encode(), 'other.json': b'{"kept":true}',
+                candidate.CATALOGUE: json.dumps({'records': {'r': 1}}).encode()}
+        for rel, data in laid.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_bytes(data)
+        manifest = {'files': {rel: hashlib.sha256(data).hexdigest() for rel, data in laid.items()}}
+
+        def git(*args):
+            if args[0] == 'diff':
+                return b'cut.json\n' if head_cut != laid_cut else b''
+            if args == ('show', 'HEAD:cut.json'):
+                return json.dumps(head_cut).encode()
+            raise AssertionError('unexpected git call ' + repr(args))
+        return root, manifest, git
+
+    def test_pr_sources_derive_from_this_commits_changed_input_not_the_laid_copy(self):
+        # #7541: the lay put the build's cut list over the change's, so a cut
+        # list that breaks the content build passed the exact check.
+        with tempfile.TemporaryDirectory() as folder:
+            root, manifest, git = self.pr_world(folder, {'cut': ['gold']}, {'cut': []})
+            seen = []
+
+            def derive(cut, other, records):
+                seen.append((cut, other, records))
+                if 'gold' in cut['cut']:
+                    raise ValueError('An excluded item enters a public source: gold')
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=derive)
+            with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
+                with self.assertRaisesRegex(ValueError, 'This change to cut.json breaks the merchant role tables.*gold'):
+                    candidate.pr_sources(roles, manifest, 'a' * 40)
+            self.assertEqual(seen, [({'cut': ['gold']}, {'kept': True}, {'r': 1})])
+
+    def test_pr_sources_pass_a_change_that_derives_and_skip_an_unchanged_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, manifest, git = self.pr_world(folder, {'cut': ['gem']}, {'cut': []})
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
+                self.assertEqual(candidate.pr_sources(roles, manifest, 'a' * 40), ['cut.json'])
+            roles.derive.assert_called_once()
+        with tempfile.TemporaryDirectory() as folder:
+            root, manifest, git = self.pr_world(folder, {'cut': []}, {'cut': []})
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
+                self.assertEqual(candidate.pr_sources(roles, manifest, 'a' * 40), [])
+            roles.derive.assert_not_called()
+
+    def test_pr_sources_hold_the_laid_inputs_to_their_digests(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, manifest, git = self.pr_world(folder, {'cut': ['gem']}, {'cut': []})
+            (root / 'other.json').write_bytes(b'{"kept":false}')
+            roles = SimpleNamespace(INPUTS=('cut.json', 'other.json'), derive=mock.Mock())
+            with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
+                with self.assertRaisesRegex(ValueError, 'does not match its digest'):
+                    candidate.pr_sources(roles, manifest, 'a' * 40)
+            roles.derive.assert_not_called()
 
 
 if __name__ == '__main__':

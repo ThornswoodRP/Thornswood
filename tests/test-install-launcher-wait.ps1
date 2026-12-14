@@ -14,6 +14,15 @@
     Install-Launcher, with the dest exe held for about a second then released,
       puts the new exe in place rather than STOP
 
+  BY ORDER, NOT BY THE CLOCK (#7623). Each holder keeps the exe until the
+  harness tells it to let go, then holds a moment more, writes a released
+  file and only then closes the exe. A wait that returns once the exe opens
+  for write can only return after that file is there, so the checks read
+  the file when the wait returns, not how many seconds it took. Timing the
+  wait failed a right wait on a busy runner (merge queue run 46299657850,
+  29 Nov 2026): the holder's second started when it took the exe, and the
+  harness got to the wait later than that.
+
   Nothing here closes a real play launcher or touches the Desktop. Everything
   it writes is under its own temp folder.
 #>
@@ -64,21 +73,35 @@ Set-Content -LiteralPath $builtExe -Value 'NEW-LAUNCHER-BYTES-1190' -Encoding AS
 Copy-Item -LiteralPath $icon -Destination (Join-Path $from 'app.ico')
 Copy-Item -LiteralPath (Join-Path $RepoDir 'launcher\app-dev.ico') -Destination (Join-Path $from 'app-dev.ico')
 
-function Start-Hold([string]$exePath, [string]$readyPath, [string]$scriptPath, [int]$holdMs, [int]$delayMs = 0) {
-    $exeEsc = $exePath.Replace('\', '\\')
-    $readyEsc = $readyPath.Replace('\', '\\')
+# A second process that takes the exe and writes $readyPath, then holds it
+# until $readyPath.go is there (or this harness is gone), and, with
+# -AfterExit, until that process has ended too. It holds $holdMs more, writes
+# $readyPath.released and only then lets go, so anything that finds the exe
+# writable finds that file there (#7623). -Share Read lets it take an exe a
+# running program was started from, and still keeps every writer out.
+function Start-Hold([string]$exePath, [string]$readyPath, [string]$scriptPath, [int]$holdMs, [int]$AfterExit = 0, [string]$Share = 'None') {
+    $exeEsc = $exePath.Replace("'", "''")
+    $readyEsc = $readyPath.Replace("'", "''")
     $body = @"
 `$ErrorActionPreference = 'Stop'
-if ($delayMs -gt 0) { Start-Sleep -Milliseconds $delayMs }
-`$fs = [IO.File]::Open('$exeEsc', [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+`$fs = [IO.File]::Open('$exeEsc', [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::$Share)
 Set-Content -LiteralPath '$readyEsc' -Value 'held'
+`$harness = Get-Process -Id $PID -ErrorAction SilentlyContinue
+while (-not (Test-Path -LiteralPath '$readyEsc.go') -and `$harness -and -not `$harness.HasExited) { Start-Sleep -Milliseconds 20 }
+if ($AfterExit) { try { (Get-Process -Id $AfterExit -ErrorAction Stop).WaitForExit() } catch { } }
 Start-Sleep -Milliseconds $holdMs
+Set-Content -LiteralPath '$readyEsc.released' -Value 'released'
 `$fs.Dispose()
 "@
     Set-Content -LiteralPath $scriptPath -Value $body -Encoding ASCII
-    if (Test-Path -LiteralPath $readyPath) { Remove-Item -LiteralPath $readyPath -Force }
+    foreach ($f in @($readyPath, ($readyPath + '.go'), ($readyPath + '.released'))) {
+        if (Test-Path -LiteralPath $f) { Remove-Item -LiteralPath $f -Force }
+    }
     return Start-Process -FilePath $ps -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile', '-File', $scriptPath)
 }
+# Tells the holder of $readyPath it may let go.
+function Let-Go([string]$readyPath) { Set-Content -LiteralPath ($readyPath + '.go') -Value 'go' }
+function Released([string]$readyPath) { return (Test-Path -LiteralPath ($readyPath + '.released')) }
 
 function Wait-Ready([string]$readyPath, [int]$sec = 5) {
     $deadline = [datetime]::UtcNow.AddSeconds($sec)
@@ -95,23 +118,23 @@ $holder = Start-Hold $destExe $ready (Join-Path $work 'hold-brief.ps1') 1000
 Yes 'holder process opened the exe' (Wait-Ready $ready)
 Yes 'exe is not writable while held' (-not (Test-LauncherExeWritable -Path $destExe))
 
-$sw = [Diagnostics.Stopwatch]::StartNew()
+Let-Go $ready
 $waitOk = Wait-LauncherExeWritable -Path $destExe -DeadlineSec 15
-$waitMs = $sw.ElapsedMilliseconds
+$releasedFirst = Released $ready
 Yes 'Wait-LauncherExeWritable returns true after the holder releases' $waitOk
-Yes 'Wait-LauncherExeWritable blocked for about a second (not an instant pass)' ($waitMs -ge 700)
+Yes 'Wait-LauncherExeWritable returned only once the holder had let go (not an instant pass)' $releasedFirst
 Yes 'exe is writable after the wait' (Test-LauncherExeWritable -Path $destExe)
 Wait-Process -Id $holder.Id -Timeout 10 -ErrorAction SilentlyContinue | Out-Null
 
 # ---- Stop-Launcher with no process: waits, does not print Closed ------------
 $holder2 = Start-Hold $destExe $ready (Join-Path $work 'hold-for-closed.ps1') 1200
 Yes 'second holder opened the exe' (Wait-Ready $ready)
-$sw = [Diagnostics.Stopwatch]::StartNew()
+Let-Go $ready
 $stopLines = @()
 $null = Stop-Launcher -Root $root *>&1 | ForEach-Object { $stopLines += [string]$_ }
-$stopMs = $sw.ElapsedMilliseconds
+$releasedFirst = Released $ready
 $joined = ($stopLines -join "`n")
-Yes 'Stop-Launcher waited while the exe was held (~1s+)' ($stopMs -ge 700)
+Yes 'Stop-Launcher waited while the exe was held, until the holder let go' $releasedFirst
 Yes 'Stop-Launcher did not print Closed when nothing was closed' ($joined -notmatch '(?m)^\s*Closed\s*$')
 Yes 'exe writable after Stop-Launcher wait' (Test-LauncherExeWritable -Path $destExe)
 Wait-Process -Id $holder2.Id -Timeout 10 -ErrorAction SilentlyContinue | Out-Null
@@ -121,6 +144,7 @@ Set-Content -LiteralPath $destExe -Value 'OLD-LAUNCHER-BYTES' -Encoding ASCII
 Set-Content -LiteralPath $builtExe -Value 'NEW-LAUNCHER-BYTES-1190' -Encoding ASCII
 $holder4 = Start-Hold $destExe $ready (Join-Path $work 'hold-for-install.ps1') 1000
 Yes 'Install-Launcher holder opened the dest exe' (Wait-Ready $ready)
+Let-Go $ready
 
 $installOutFile = Join-Path $work 'install-out.txt'
 $installErrFile = Join-Path $work 'install-err.txt'
@@ -156,14 +180,16 @@ $proc2 = Start-Process -FilePath $destExe -PassThru -WindowStyle Hidden
 Start-Sleep -Milliseconds 400
 Yes 'stand-in launcher process is running' (-not $proc2.HasExited)
 
-# After Stop-Launcher kills the sleeper, hold the image for 1s so Closed waits.
-$holder5 = Start-Hold $destExe $ready (Join-Path $work 'hold-closed-path.ps1') 1000 600
-$sw = [Diagnostics.Stopwatch]::StartNew()
+# Held from before Stop-Launcher until after the stand-in has ended, and a
+# moment more, so Closed has to wait for it.
+$holder5 = Start-Hold $destExe $ready (Join-Path $work 'hold-closed-path.ps1') 1000 -AfterExit $proc2.Id -Share Read
+Yes 'a holder opened the exe the stand-in runs from' (Wait-Ready $ready)
+Let-Go $ready
 $closedOut = @()
 $null = Stop-Launcher -Root $root *>&1 | ForEach-Object { $closedOut += [string]$_ }
-$closedMs = $sw.ElapsedMilliseconds
+$releasedFirst = Released $ready
 $closedText = ($closedOut -join "`n")
-Yes 'Stop-Launcher closed the stand-in and waited (~1s+)' ($closedMs -ge 700)
+Yes 'Stop-Launcher closed the stand-in and waited until the holder let go' $releasedFirst
 Yes 'Stop-Launcher printed Closed after the exe was writable' ($closedText -match '(?m)^\s*Closed\s*$')
 try { Yes 'stand-in launcher process has exited' ($proc2.HasExited) } catch { Yes 'stand-in launcher process has exited' $true }
 Wait-Process -Id $holder5.Id -Timeout 10 -ErrorAction SilentlyContinue | Out-Null

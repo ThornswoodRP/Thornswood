@@ -134,6 +134,28 @@ function Get-ThornswoodFileScript {
     return ". {`r`n" + [IO.File]::ReadAllText($Path) + "`r`n} " + $Arguments.Trim()
 }
 
+# The far side's command line for a script: pwsh, -EncodedCommand, and
+# -OutputFormat Text (#4140). Started with -EncodedCommand and its output
+# redirected, as it is under ssh, pwsh writes its errors, warnings and
+# verbose lines to standard error as CLIXML: a "#< CLIXML" line, then XML.
+# PowerShell here reads a native command's standard error as CLIXML once its
+# first line says so, so when the connection broke after the far side had
+# begun that, ssh's own reason for the break came after the XML and was read
+# as more of it: "Cannot process the XML from the 'Error' stream ... Data at
+# the root level is invalid", the same for every dropped connection.
+# -OutputFormat Text has the far side write those lines as plain text, so
+# ssh's line, or the bridge's, comes back as what it said. The flag goes
+# after the encoded command, which pwsh takes as well, so the base64 stays
+# the word after -EncodedCommand for anything that reads it. Every script
+# here that starts pwsh on the box over ssh builds its line here (#7674);
+# -Exe is for a first login that has to name pwsh by its full path
+# (Setup-SshKey.ps1 -NewBox).
+function Get-ThornswoodFarCommand {
+    param([Parameter(Mandatory = $true)][AllowEmptyString()][string]$Script, [switch]$Bypass, [string]$Exe = 'pwsh')
+    $policy = $(if ($Bypass) { ' -ExecutionPolicy Bypass' } else { '' })
+    return $Exe + ' -NoProfile' + $policy + ' -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script)) + ' -OutputFormat Text'
+}
+
 # Runs $Script on the VPS and hands back what the far side printed (2>&1, the
 # same as every Remote here).
 #   -Target   user@host
@@ -157,7 +179,6 @@ function Invoke-ThornswoodRemote {
         [int]$Limit = 6000,
         [AllowEmptyString()][string]$Stdin
     )
-    $shell = 'pwsh'
     $weak = @($SshArgs | Where-Object { $_ -match '(?i)StrictHostKeyChecking\s*=\s*(?!yes\b)' })
     if ($weak.Count) { throw ('ssh options with host key checking turned down (' + ($weak -join ', ') + '). Only the box whose key is pinned is talked to. Nothing was sent.') }
     $ssh = @(@($SshArgs | Where-Object { $_ }) + @('-o', 'StrictHostKeyChecking=yes'))
@@ -169,10 +190,7 @@ function Invoke-ThornswoodRemote {
         $OutputEncoding = New-Object Text.ASCIIEncoding
     }
 
-    $policy = ''
-    if ($Bypass) { $policy = ' -ExecutionPolicy Bypass' }
-    $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
-    $cmd = $shell + ' -NoProfile' + $policy + ' -EncodedCommand ' + $e
+    $cmd = Get-ThornswoodFarCommand -Script $Script -Bypass:$Bypass
     if ($cmd.Length -le $Limit) {
         if ($piped) { return ($Stdin | Invoke-ThornswoodNative { $input | & ssh @ssh $Target $cmd } 2>&1) }
         return (Invoke-ThornswoodNative { & ssh @ssh $Target $cmd } 2>&1)
@@ -183,7 +201,7 @@ function Invoke-ThornswoodRemote {
     # runs it, with the caller's line on its standard input.
     $id = [Guid]::NewGuid().ToString('N')
     $far = 'C:\Windows\Temp\thornswood-remote-' + $id + '.ps1'
-    $run = $shell + ' -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-ThornswoodRemoteRunner -Path $far)))
+    $run = Get-ThornswoodFarCommand -Script (Get-ThornswoodRemoteRunner -Path $far) -Bypass
     $tmp = [IO.Path]::GetTempFileName()
     $rc = 1
     try {
@@ -230,7 +248,7 @@ function Start-ThornswoodRemote {
     )
     $weak = @($SshArgs | Where-Object { $_ -match '(?i)StrictHostKeyChecking\s*=\s*(?!yes\b)' })
     if ($weak.Count) { throw ('ssh options with host key checking turned down (' + ($weak -join ', ') + '). Only the box whose key is pinned is talked to. Nothing was sent.') }
-    $cmd = 'pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
+    $cmd = Get-ThornswoodFarCommand -Script $Script
     if ($cmd.Length -gt $Limit) { throw ('a held script goes on the command line, and this one is ' + $cmd.Length + ' characters there, over ' + $Limit + '. Nothing was sent.') }
     $words = @(@($SshArgs | Where-Object { $_ }) + @('-o', 'StrictHostKeyChecking=yes', $Target, $cmd))
     $bad = @($words | Where-Object { $_ -match '["\r\n]' })
@@ -262,9 +280,12 @@ function Start-ThornswoodRemote {
 #          any of $Script runs (#3214): a script that stops the bridge, or
 #          Caddy in front of it, started at once, cut the start's own session
 #          on its way out when it stopped them quickly enough. The start
-#          names the session's own sshd process in <File>.session; a run that
-#          finds one waits for it to exit, SessionWait seconds at most, and
-#          past that runs nothing and ends as END 1 after an ERROR line.
+#          names the session's own sshd process in <File>.session, by its
+#          id and when it was made (#5160); a run that finds one waits for
+#          that process to exit, SessionWait seconds at most, and past that
+#          runs nothing and ends as END 1 after an ERROR line. A process
+#          holding the id but made at another time is not the session, whose
+#          id Windows gave away once it ended, so it is not waited on.
 #   Read   what to send, any number of times, to read the run's report:
 #          REPORT NONE before there is one, else REPORT <n> and its n lines.
 #          The last is END <exit code> once the run is over, and the read
@@ -293,9 +314,15 @@ function Put([string]`$l) { [IO.File]::AppendAllText(`$log, `$l + "``r``n") }
 try {
   `$session = '$file.session'
   if (Test-Path -LiteralPath `$session) {
-    `$sid = [int]([IO.File]::ReadAllText(`$session).Trim())
+    # The session's sshd id and when it was made (#5160): a process holding
+    # that id now but made at another time is not the session, which has
+    # ended and whose id Windows gave away, so it is not waited on.
+    `$sid, `$born = ([IO.File]::ReadAllText(`$session).Trim() -split ' ')
+    `$sid = [int]`$sid
     Remove-Item -LiteralPath `$session -Force -EA SilentlyContinue
     `$p = Get-Process -Id `$sid -EA SilentlyContinue
+    `$q = Get-CimInstance Win32_Process -Filter ('ProcessId=' + `$sid) -EA SilentlyContinue
+    if (-not `$q -or `$q.CreationDate.ToUniversalTime().Ticks -ne [long]`$born) { `$p = `$null }
     if (`$p -and -not `$p.WaitForExit($($SessionWait * 1000))) { throw ('the ssh session that started this run (process ' + `$sid + ') did not end within $SessionWait s, so none of the run was started') }
   }
   `$global:LASTEXITCODE = 0
@@ -307,7 +334,7 @@ finally {
   Put ('END ' + `$rc)
 }
 "@
-    $cmd = 'pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($runner))
+    $cmd = Get-ThornswoodFarCommand -Script $runner -Bypass
     $body = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Script + "`r`nexit 0`r`n"))
     $start = @"
 `$ErrorActionPreference = 'Stop'
@@ -322,7 +349,7 @@ Get-ChildItem -LiteralPath '$Folder' -Filter 'thornswood-run-*' -File -EA Silent
 for (`$i = 0; `$i -lt 8 -and `$at; `$i++) {
   `$up = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$at.ParentProcessId) -EA SilentlyContinue
   if (-not `$up -or `$up.CreationDate -gt `$at.CreationDate) { break }
-  if (`$up.Name -match '^sshd(-session)?\.exe`$') { [IO.File]::WriteAllText('$file.session', [string]`$up.ProcessId); break }
+  if (`$up.Name -match '^sshd(-session)?\.exe`$') { [IO.File]::WriteAllText('$file.session', ([string]`$up.ProcessId + ' ' + `$up.CreationDate.ToUniversalTime().Ticks)); break }
   `$at = `$up
 }
 `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '$cmd' }

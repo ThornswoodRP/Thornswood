@@ -317,10 +317,9 @@ async function main() {
   // One character, not the account (#1010).
   const P = { body: { ticket: '111', profileId: 700, version: '1.1.102' }, linked: MINE };
   r = await ask(Object.assign({}, P, { pk: { 700: { at: 1, by: 'Aela', why: 'died in the siege' } } }));
-  yes('a character staff killed for good is refused with why pk, and no pass', r.code === 403 && r.obj.why === 'pk' && !r.obj.pass);
-  yes('and told it cannot be played again and to pick or make another, without staff\'s reason',
-      /died for good and cannot be played again/.test(r.obj.message) && /make a new one/.test(r.obj.message) &&
-      r.obj.message.indexOf('siege') < 0);
+  // Played on in the Soul Cairn (#7475): the dead get a pass, and staff's reason stays theirs.
+  yes('a character staff killed for good gets its pass, for the Soul Cairn', r.code === 200 && readPass(r.obj.pass).p === 700);
+  yes('and the answer carries none of staff\'s reason', JSON.stringify(r.obj).indexOf('siege') < 0);
   r = await ask(Object.assign({}, P, { body: { ticket: '111', profileId: 701, version: '1.1.102' },
                                        pk: { 700: { at: 1 } } }));
   yes('the same account\'s other character still gets a pass', r.code === 200 && readPass(r.obj.pass).p === 701);
@@ -338,6 +337,9 @@ async function main() {
   yes('a character ban that has run out lets it back at once', r.code === 200);
   r = await ask(Object.assign({}, P, { bans: { 'p:700': { until: 0, why: 'for good' } } }));
   yes('a character ban for good holds', r.code === 403 && /for good/.test(r.obj.message));
+  r = await ask(Object.assign({}, P, { pk: { 700: { at: 1 } }, bans: { 'p:700': { until: 0, why: 'haunting' } } }));
+  yes('a dead character banned by itself as well is refused, the ban and its why (#7475)',
+      r.code === 403 && r.obj.why === 'banned character' && !r.obj.pass && /haunting/.test(r.obj.message));
 
   // ---- Velopack launchers (#4825) ----
   const DEVREL = { tag_name: 'build-20261102.3', draft: false, assets: [{ name: 'releases.dev.json', state: 'uploaded' }] };
@@ -388,4 +390,4 @@ async function main() {
   process.exitCode = fail ? 1 : 0;
 }
 
-main().catch(function (e) { console.log('FAIL  threw: ' + (e && e.stack ? e.stack : e)); process.exitCode = 1; });
+main().catch(function (e) { console.log('FAIL  threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

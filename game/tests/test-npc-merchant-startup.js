@@ -5,17 +5,17 @@ const begin=source.lastIndexOf('// NPC SERVER STARTUP BEGIN');
 assert.ok(begin>=0,'Use the production NPC startup path');
 const startup=source.slice(begin,source.indexOf('// NPC SERVER STARTUP END',begin));
 const manifest=source.slice(source.indexOf('function npcMerchantManifest('),source.indexOf('function createNpcMerchantPurses('));
-for(const failure of ['trading','native','retirement','population','runtime',null]) {
+for(const failure of ['trading','native','population','runtime',null]) {
   let active=true,stopped=false,cuts=0,started=0,populationCalls=0;
   const merchant={prepare(){if(!active)throw new Error('unavailable');return 250;},shutdown(){active=false;}};
   const ctx={mp:{getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){}},
     NPC_POPULATION_DATA:{plugins:['Skyrim.esm'],keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
-      merchantRoster:{version:1,worldMode:'existing'}},
+      merchantRoster:{version:1,worldMode:'alpha'}},
     createPrivateMerchantLedger:()=>({}),createNpcMerchantPurses:()=>merchant,
     MERCHANT_TRADING:{prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading(env){
       if(failure==='trading')throw new Error('trading failure');
       assert.equal(env.suspended,true,'startup must prevent automatic recovery');
-      return {shutdown(){},nativeReady:()=>failure!=='native',retirementReady:()=>failure!=='retirement',start(){started++;}};
+      return {shutdown(){},nativeReady:()=>failure!=='native',start(){started++;}};
     }},
     createNpcPopulation(api,data,plugins,purses,options){
       populationCalls++;
@@ -36,7 +36,7 @@ for(const failure of ['trading','native','retirement','population','runtime',nul
     assert.equal(ctx.__thornswoodNpcRuntime,null);
     assert.equal(cuts,0,'every precommit startup failure leaves exclusions unchanged');
     assert.equal(started,0,'every precommit startup failure leaves settlement suspended');
-    if(['trading','native','retirement'].includes(failure))
+    if(['trading','native'].includes(failure))
       assert.equal(populationCalls,0,'failed trading admission cannot continue into population construction');
   } else {
     assert.equal(ctx.__thornswoodNpcMerchants.prepare(),250);
@@ -70,11 +70,11 @@ for(const failure of ['trading','native','retirement','population','runtime',nul
   const logs=[];
   const ctx={mp:{getServerSettings:()=>({thornswoodServer:'dev',loadOrder:['Skyrim.esm']}),prepareNpcLoad(){}},
     NPC_POPULATION_DATA:{plugins:['Skyrim.esm'],keep:[['1:Skyrim.esm','a:Skyrim.esm',null,null,null,null,'trader']],
-      merchantRoster:{version:1,worldMode:'existing'}},createPrivateMerchantLedger:()=>({}),
+      merchantRoster:{version:1,worldMode:'alpha'}},createPrivateMerchantLedger:()=>({}),
     createNpcMerchantPurses(){const service={alive:true,shutdown(){this.alive=false;}};merchants.push(service);return service;},
     MERCHANT_TRADING:{prepareRoles:population=>({population,catalog:{byRef:{}},roleTables:{}}),installMerchantTrading(){
-      const service={alive:true,started:false,shutdown(){this.alive=false;},nativeReady:()=>true,
-        retirementReady(){
+      const service={alive:true,started:false,shutdown(){this.alive=false;},
+        nativeReady(){
           if(++checks===2 && !replaced){replaced=true;vm.runInContext(startup,ctx);}
           return true;
         },start(){assert.equal(this.alive,true);this.started=true;}};

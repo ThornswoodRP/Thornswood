@@ -35,25 +35,29 @@ function lift(src, start, end) {
   const body = lift(prop, '  function shutFor(actorId, profileId) {', '\n  }');
   yes('server: shutFor can be lifted out', !!body);
   if (body) {
-    const make = new Function('claims', 'doorsOf', 'mayPass', 'wayOut', 'jailHoldOf', 'cellLists', 'idOf',
+    const make = new Function('claims', 'doorsOf', 'mayPass', 'wayOut', 'jailHoldOf', 'cellLists', 'idOf', 'isPublicDungeon',
       body + '\nreturn shutFor;');
-    const claims = { 'a:T.esp': { by: 7 }, 'b:T.esp': { by: 8 }, 'c:T.esp': { by: 7 } };
-    const ids = { 'a:T.esp': 0xa, 'b:T.esp': 0xb, 'c:T.esp': 0xc };
-    const shutFor = make(claims, () => [], () => true, () => false, () => null, () => { }, d => ids[d] || 0);
+    const claims = { 'a:T.esp': { by: 7 }, 'b:T.esp': { by: 8 }, 'c:T.esp': { by: 7 }, 'd:T.esp': { by: 7 } };
+    const ids = { 'a:T.esp': 0xa, 'b:T.esp': 0xb, 'c:T.esp': 0xc, 'd:T.esp': 0xd };
+    const shutFor = make(claims, () => [], () => true, () => false, () => null, () => { }, d => ids[d] || 0,
+      d => d === 'd:T.esp');
     const mine = shutFor(1, 7);
-    yes('server: the holder\'s lock list names every building they hold', JSON.stringify(mine.own) === JSON.stringify([0xa, 0xc]));
-    yes('server: nobody else\'s list names a building they do not hold', JSON.stringify(shutFor(2, 9).own) === '[]' && JSON.stringify(shutFor(3, 8).own) === JSON.stringify([0xb]));
+    yes('server: the holder\'s lock list names every building they hold', JSON.stringify(mine.own) === JSON.stringify(['a:T.esp', 'c:T.esp']));
+    yes('server: nobody else\'s list names a building they do not hold', JSON.stringify(shutFor(2, 9).own) === '[]' && JSON.stringify(shutFor(3, 8).own) === JSON.stringify(['b:T.esp']));
     yes('server: a character with no profile holds nothing', JSON.stringify(shutFor(4, 0).own) === '[]');
+    yes('server: an old public dungeon claim is neither held nor locked', !mine.own.includes('d:T.esp') && mine.shut.length === 0);
   }
   const ls = lift(prop, '  function lockScript() {', '\n  }');
   yes('server: the lock script can be lifted out', !!ls);
   if (ls) {
-    const script = new Function('LOCK_EVERY_MS', ls + '\nreturn lockScript();')(4000);
+    const script = new Function('LOCK_EVERY_MS', require('../../tests/fixtures/form-desc-helpers') + ls + '\nreturn lockScript();')(4000);
     const g = {};
     let handed = null;
     g.__thornswoodOwnCells = ids => { handed = ids; };
     const run = new Function('ctx', 'globalThis', script);
-    run({ value: { shut: [], open: [], own: [0xa], at: 1 }, state: {}, sp: { ObjectReference: { from: () => null }, Game: { getFormEx: () => null } } }, g);
+    // The cells come by plugin (#6245), and this game has T.esp first.
+    run({ value: { shut: [], open: [], own: ['a:T.esp'], at: 1 }, state: {}, sp: { ObjectReference: { from: () => null },
+      Game: { getFormEx: () => null, getModByName: f => (f === 'T.esp' ? 0 : 255), getLightModByName: () => 0xffff } } }, g);
     yes('server: the lock script hands the held cells to the plugin and publishes them', JSON.stringify(handed) === '[10]' && JSON.stringify(g.__thornswoodPropertyOwn) === '[10]');
   }
 }
