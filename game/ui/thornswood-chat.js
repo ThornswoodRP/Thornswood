@@ -182,15 +182,26 @@
       heldRoom = msg;
       var named = {};
       var list = msg.peers || [];
-      for (var i = 0; i < list.length; i++) { named[list[i].peer] = true; }
-      heldSignals = heldSignals.filter(function (s) { return named[s.from]; });
+      // Peers are numbers the service gives out, so each is kept as its
+      // number and never as a name the message chose (#6006).
+      for (var i = 0; i < list.length; i++) { named[Number(list[i].peer)] = true; }
+      heldSignals = heldSignals.filter(function (s) { return named[Number(s.from)]; });
       return;
     }
     if (msg.t === 'pos') {
+      /*
+        The view is keyed by profile id (viewsOf in voice/voice-server.js),
+        so each key is read as that number, and a key that is not one names
+        nobody and is left out. A name from the message is never written
+        onto the table, so one like __proto__ cannot change what the table
+        is (#6006).
+      */
       heldView = {};
       var whole = msg.who || {};
       for (var w in whole) {
-        if (Object.prototype.hasOwnProperty.call(whole, w)) { heldView[w] = whole[w]; }
+        if (!Object.prototype.hasOwnProperty.call(whole, w)) { continue; }
+        var wid = Number(w);
+        if (wid) { heldView[wid] = whole[w]; }
       }
       heldViewAt = msg.at;
       return;
@@ -200,17 +211,18 @@
       // it, so there is always one here to apply this to.
       if (!heldView) return;
       // A row already held comes with only the fields that changed, so it
-      // is merged into a copy of the one held (#5358).
+      // is merged into a copy of the one held (#5358). Keyed by profile id
+      // as above; the copy has no prototype, so a field the message names
+      // __proto__ is only a field on it (#6006).
       var rows = msg.who || {};
       for (var r in rows) {
         if (!Object.prototype.hasOwnProperty.call(rows, r)) { continue; }
-        var was = heldView[r], row = {}, f;
-        if (was) { for (f in was) { if (Object.prototype.hasOwnProperty.call(was, f)) { row[f] = was[f]; } } }
-        for (f in rows[r]) { if (Object.prototype.hasOwnProperty.call(rows[r], f)) { row[f] = rows[r][f]; } }
-        heldView[r] = row;
+        var rid = Number(r);
+        if (!rid) { continue; }
+        heldView[rid] = Object.assign(Object.create(null), heldView[rid], rows[r]);
       }
       var gone = msg.gone || [];
-      for (var g = 0; g < gone.length; g++) { delete heldView[gone[g]]; }
+      for (var g = 0; g < gone.length; g++) { delete heldView[Number(gone[g])]; }
       heldViewAt = msg.at;
       return;
     }
@@ -237,7 +249,7 @@
     if (fromThem >= HELD_FROM_ONE) {
       if (!saidTooMany) {
         saidTooMany = true;
-        try { console.log('[chat] peer ' + msg.from + ' sent ' + HELD_FROM_ONE + ' offers and candidates before voice was on; no more are kept'); } catch (e) { }
+        try { console.log('[chat] peer ' + Number(msg.from) + ' sent ' + HELD_FROM_ONE + ' offers and candidates before voice was on; no more are kept'); } catch (e) { }
       }
       return;
     }
@@ -322,6 +334,36 @@
         who: who, text: String(msg.head), profile: Number(msg.profileId) || 0
       }));
     } catch (e) { }
+  }
+
+  /*
+    P'S TWO VOICE AS WORDS SWITCHES, SAID TO THE VOICE SERVICE (#7845).
+    Kept on the character by the gamemode and handed here with the P view
+    (setCaptions below, from the social block's panel script). The service
+    keeps them for the profile only while one of its connections is open
+    and forgets them when the last closes, so they are said on every
+    welcome and again whenever either changes. Until the view has come
+    there is nothing to say: the service starts every profile at the same
+    two starting states, sharing off and seeing on.
+  */
+  var captionChoice = null;   // { share, see } from the view, or null
+  var captionSaid = '';       // what this connection was last told
+  function sayCaptions() {
+    if (!captionChoice || !ws || !joined || ws.readyState !== 1) return;
+    var sig = JSON.stringify(captionChoice);
+    if (sig === captionSaid) return;
+    try {
+      sendFrame(ws, { t: 'captions', share: captionChoice.share, see: captionChoice.see });
+      captionSaid = sig;
+    } catch (e) {
+      // Not said: captionSaid keeps the old value, so the next welcome or
+      // change says it.
+    }
+  }
+  function setCaptions(c) {
+    c = c || {};
+    captionChoice = { share: c.share === true, see: c.see !== false };
+    sayCaptions();
   }
 
   function note(text, color) {
@@ -410,6 +452,9 @@
         socket.heartbeat.peer = peerId;
         forget();
         fanout(msg);
+        // A new connection is a profile the service knows nothing of.
+        captionSaid = '';
+        sayCaptions();
         if (!renaming) note('Chat is on. Press enter to talk.', C_SYS);
         renaming = false;
         // Anything typed while the socket was down goes now rather than being
@@ -432,6 +477,17 @@
       // Staff silence uses headclear so a line already up does not sit
       // out its six seconds.
       if (msg.t === 'head') {
+        showHead({ head: msg.text, profileId: msg.profileId, actor: msg.actor });
+        return;
+      }
+      /*
+        What somebody said on voice, as words (#7845, the service's half is
+        #2475). Drawn over the speaker's head as a typed line is, and gone
+        when that line would go. Never in the chat box: captions are kept
+        nowhere. The service sends one only to who could hear it, and not
+        to anybody who switched seeing words off or muted that speaker.
+      */
+      if (msg.t === 'caption') {
         showHead({ head: msg.text, profileId: msg.profileId, actor: msg.actor });
         return;
       }
@@ -729,6 +785,10 @@
       try { sendFrame(ws, chatFrame(item)); return true; }
       catch (e) { }
     }
+    if (press && text.indexOf('/request-answer-v1 ') === 0) {
+      if (notice) note('The request could not be sent. Check your connection and try again.', C_WARN);
+      return false;
+    }
     // Held rather than dropped, and capped so a long outage does not grow
     // without limit.
     queue.push(item);
@@ -741,6 +801,8 @@
   }
 
   window.thornswoodNet = {
+    // A request answer is for a currently visible prompt. If the socket is
+    // down, ask for a fresh press rather than queueing one behind the prompt.
     /* A key or a panel button. See TWO ANSWERS above send. */
     say: function (text, how) {
       return send(text, true, !(how && how.quiet === true));
@@ -757,6 +819,9 @@
       return { host: HOST, port: PORT, joined: joined,
                ready: ws ? ws.readyState : -1, queued: queue.length };
     },
+
+    /* P's Voice as words switches, from the P view (#7845). */
+    setCaptions: setCaptions,
 
     /** Whoever else wants the socket, as the line at the character choice
         does. Voice gets on with board, below. */
@@ -876,6 +941,10 @@
       id = Number(id) || 0;
       if (!id || id === ME) { take(t); return false; }
       ME = id;
+      // The Voice as words switches are the character's (#7845): nothing is
+      // said for the new one until its own P view comes.
+      captionChoice = null;
+      captionSaid = '';
       // What waits was said by the character this was. The service takes who
       // sent a line from the socket, so after the switch it would go out as
       // the new one: a line typed as one character said by another, a panel
@@ -902,6 +971,11 @@
       return true;
     }
   };
+
+  // A P view can come before this file loads, as it can for the P panel.
+  if (window.thornswoodSocialView && window.thornswoodSocialView.captions) {
+    setCaptions(window.thornswoodSocialView.captions);
+  }
 
   connect();
 

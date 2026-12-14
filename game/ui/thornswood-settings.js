@@ -76,6 +76,10 @@
       what: 'While you are looking at somebody, asks them to be friends, or takes them off your list.' },
     { ini: 'TradeWithKey', def: 35, group: 'People and places', label: 'Offer a trade',
       what: 'While you are looking at somebody, offers to trade. In your inventory, while you have a wound to tend, the same key opens the panel that tends it.' },
+    { ini: 'AcceptRequestKey', def: 201, group: 'People and places', label: 'Accept a request',
+      what: 'Accepts the request shown on screen while you are in the world.' },
+    { ini: 'RefuseRequestKey', def: 209, group: 'People and places', label: 'Refuse a request',
+      what: 'Turns down the request shown on screen while you are in the world.' },
     { ini: 'MuteThemKey', def: 38, group: 'People and places', label: 'Mute somebody',
       what: 'While you are looking at somebody, stops you hearing them. Yours only: they are not told.' },
     { ini: 'MoldKey', def: 22, group: 'People and places', label: 'Press a key mold into a lock',
@@ -179,7 +183,7 @@
     // SKSE Menu Framework names its key ("F4") rather than numbering it.
     if (typeof code === 'string') { return code; }
     var n = Number(code);
-    if (!(n >= 0)) { return 'not bound'; }
+    if (!(n > 0)) { return 'not bound'; }   // no key has code 0 or below (#8518)
     return DIK[n] || ('code ' + n);
   }
 
@@ -323,13 +327,17 @@
       right and middle are never taken.
     */
     document.addEventListener('mousedown', function (ev) {
-      if (!shown || !listening) { return; }
       if (ev.button === 3 || ev.button === 4) {
-        if (ev.preventDefault) { ev.preventDefault(); }
-        answer(ev.button === 3 ? 259 : 260);
+        if (captureThumbButton(ev.button === 3 ? 259 : 260) && ev.preventDefault) { ev.preventDefault(); }
       }
     });
     return root;
+  }
+
+  function captureThumbButton(code) {
+    if (!shown || !listening || (code !== 259 && code !== 260)) { return false; }
+    answer(code);
+    return true;
   }
 
   function answer(code) {
@@ -412,13 +420,6 @@
       '<p class="note">Hunger, Thirst, Rest and Temp. Hidden, your needs carry on as before, the Body page on ' +
       esc(nameOf(state.keys.hasOwnProperty('SkillsKey') ? state.keys.SkillsKey : 37)) +
       ' shows all of them, and /needs in the chat says them as a line of text.</p>';
-    if (state.mods.menu) {
-      out += '<div class="group">Loot popup</div>' +
-        '<p class="note">Open the mod settings window with ' + esc(nameOf(state.mods.menu)) +
-        ' and choose TrueHUD, then Recent Loot. For a smaller popup near the bottom right, try ' +
-        'Recent Loot Scale 0.82, Anchor X 0.97 and Anchor Y 0.93. Scale also shrinks the text and icons. ' +
-        'Keep a note of your current values if you want to switch back.</p>';
-    }
     out += '<p class="note">Resolution, the display mode, the frame limit and VSync need the game to start ' +
       'again, so they stay on the launcher\'s Settings.</p>';
     return out;
@@ -505,6 +506,7 @@
 
   window.thornswoodSettings = {
     open: open, close: close, toggle: toggle, setState: setState,
+    captureThumbButton: captureThumbButton,
     isOpen: function () { return shown; },
     // For the harness: the rows and the names, read rather than retyped.
     KEYS: KEYS, MODS: MODS, nameOf: nameOf

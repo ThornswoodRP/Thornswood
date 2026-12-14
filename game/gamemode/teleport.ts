@@ -197,7 +197,7 @@
   var UNPROVEN_SAY_MS = 600000;
   // The words handle() refuses to anybody on no list (isPlaytester covers dev,
   // staff and admin too), before it ever asks for a character.
-  var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/where', '/kick', '/freeze',
+  var GATED_WORDS = ['/give', '/spawn', '/tp', '/goto', '/to', '/where', '/kick', '/freeze',
     '/unfreeze', '/bring', '/silence', '/unsilence', '/warn', '/spawnat', '/ban', '/unban', '/pk'];
 
   /* With thornswoodRequirePass on, no pass shown yet for this profile (#410). */
@@ -446,6 +446,7 @@
     per door. The map is the same for the life of the process.
   */
   var namedDoors = null;
+  var BLEAK_FALLS_DEMO = '75669:Skyrim.esm', BLEAK_FALLS_TEMPLE = '371de:Skyrim.esm';
 
   /*
     GROUPED BY BUILDING, NOT BY NAME, AND SEVEN HALLS OF THE DEAD ARE WHY.
@@ -473,6 +474,10 @@
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
+        // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
+        // the name Bleak Falls Barrow; the real place is the Temple, which
+        // is given that name too below (#8558).
+        if (building === BLEAK_FALLS_DEMO) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
@@ -516,6 +521,12 @@
         }
         if (namedDoors[key]) { continue; }
         namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+      }
+      // People call the Temple Bleak Falls Barrow, the name the demo room
+      // above holds, so that name leads to the Temple's doors (#8558).
+      if (byBuilding[BLEAK_FALLS_TEMPLE] && !namedDoors['bleak falls barrow']) {
+        namedDoors['bleak falls barrow'] = { name: 'Bleak Falls Barrow', plain: 'bleak falls barrow',
+                                             doors: byBuilding[BLEAK_FALLS_TEMPLE] };
       }
     } catch (e) {
       log('could not index the named places for /tp:', e);
@@ -759,33 +770,83 @@
   /*
     Where a named place actually is, asked of the world rather than a table.
 
-    Every door is tried in turn and the first one that resolves to a real
-    position wins, with an OUTSIDE door preferred over an inside one. A door
-    in a plugin that is not in this load order simply answers 0 from idOf and
+    Every door is tried in turn and the first one that has a spot in front
+    of it wins, with an OUTSIDE door preferred over an inside one. A door in
+    a plugin that is not in this load order simply answers 0 from idOf and
     is skipped, which is how this stays correct when the collection changes
     without anybody maintaining a second list.
+
+    WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
+    door's position. A door reference's position is the middle of its mesh,
+    so landing there put people in the wall of the doorway (Arnleif and Sons
+    in Markarth, Dev, 29 Nov). Every load door carries a teleport (its XTEL):
+    the door it leads to, and the spot and facing the game puts somebody on
+    who walks through it, which is in front of THAT door. So the spot in
+    front of a door is the one in the teleport of the door it is paired
+    with, facing away from the door, read out of the records the server
+    loaded. Bleak Falls, Labyrinthian and Redbelly Mine each had that spot
+    copied in by hand (#8558, #8712, #8585); they are now read like every
+    other door.
+
+    A door is a place to stand only when its pair leads back to it. A door
+    with no teleport (a gate standing on open ground, a door between two
+    rooms) has no such spot in the records, so it is not one. Measured over
+    the content build's doors.json (7 Dec): all 2,774 load doors pair back,
+    and every one of the 807 buildings with a door on the street has a load
+    door there.
   */
+  function teleportOf(id) {
+    var found = null;
+    try { found = mp.lookupEspmRecordById(id >>> 0); } catch (e) { return null; }
+    var rec = found && found.record;
+    if (!rec || String(rec.type) !== 'REFR' || !rec.fields) { return null; }
+    for (var i = 0; i < rec.fields.length; i++) {
+      var f = rec.fields[i];
+      if (!f || f.type !== 'XTEL' || !f.data || f.data.length < 28) { continue; }
+      var v = new DataView(f.data.buffer, f.data.byteOffset, f.data.length);
+      var to = 0;
+      try { to = Number(found.toGlobalRecordId(v.getUint32(0, true))) >>> 0; } catch (e) { return null; }
+      if (!to) { return null; }
+      var deg = 180 / Math.PI;
+      return {
+        to: to,
+        pos: [v.getFloat32(4, true), v.getFloat32(8, true), v.getFloat32(12, true)],
+        rot: [v.getFloat32(16, true) * deg, v.getFloat32(20, true) * deg, v.getFloat32(24, true) * deg]
+      };
+    }
+    return null;
+  }
+
+  /* The door's cell, and the spot in front of it, or { none } when it has none. */
+  function doorAt(doorDesc) {
+    var id = 0;
+    try { id = idOf(doorDesc); } catch (e) { id = 0; }
+    if (!id) { return null; }
+    var cell = '';
+    try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    if (!cell) { return null; }
+    var through = teleportOf(id);
+    var back = through ? teleportOf(through.to) : null;
+    if (!back || back.to !== (id >>> 0)) { return { desc: cell, none: true }; }
+    return { desc: cell, pos: back.pos, rot: back.rot };
+  }
+
   function namedPlace(key) {
     var entry = buildNamedDoors()[key];
     if (!entry) { return null; }
-    var inside = null;
+    var inside = null, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
-      var id = 0;
-      try { id = idOf(entry.doors[i]); } catch (e) { id = 0; }
-      if (!id) { continue; }
-      var pos = null, cell = '';
-      try {
-        pos = mp.get(id, 'pos');
-        cell = String(mp.get(id, 'worldOrCellDesc') || '');
-      } catch (e) { continue; }
-      if (!pos || !cell) { continue; }
-      var found = { desc: cell, pos: [pos[0], pos[1], pos[2]], rot: [0, 0, 0],
-                    town: entry.name };
+      var at = doorAt(entry.doors[i]);
+      if (!at) { continue; }
+      if (at.none) { noSpot = true; continue; }
+      at.town = entry.name;
       // An interior cell is the building itself; anything else is the street.
-      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return found; }
-      if (!inside) { inside = found; }
+      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, at.desc)) { return at; }
+      if (!inside) { inside = at; }
     }
-    return inside;
+    if (inside) { return inside; }
+    return noSpot ? { why: entry.name + ' has no door the game walks anybody through, so the records hold ' +
+                           'no spot in front of one to stand on.' } : null;
   }
 
   /*
@@ -797,6 +858,10 @@
     sending somebody to the wrong Hall of the Dead is worse than asking.
   */
   function findPlace(want) {
+    want = String(want || '').replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+    // The exterior is Serpent's Bluff Redoubt, while its destination doors
+    // are indexed under the interior name Serpent's Bluff Ruins.
+    if (want === "serpent's bluff redoubt") { want = "serpent's bluff ruins"; }
     var table = places();
     if (Object.prototype.hasOwnProperty.call(table, want)) {
       return { where: table[want] };
@@ -804,6 +869,7 @@
     var named = buildNamedDoors();
     if (Object.prototype.hasOwnProperty.call(named, want)) {
       var exact = namedPlace(want);
+      if (exact && exact.why) { return exact; }
       return exact ? { where: exact }
                    : { why: named[want].name + ' is in the load order but the server ' +
                             'cannot find a door into it, so there is nowhere to stand.' };
@@ -826,6 +892,7 @@
     if (hits.length === 1) {
       if (hits[0].stop) { return { where: table[hits[0].stop] }; }
       var one = namedPlace(hits[0].key);
+      if (one && one.why) { return one; }
       return one ? { where: one }
                  : { why: hits[0].name + ' has no door the server can find.' };
     }
@@ -1220,20 +1287,22 @@
       server cannot see the weather or the water around them, the same way it
       cannot see the axe fall at a chopping block, so it is told. Registered
       in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
-      /help never invites anybody to type it. The fire is the server's own
-      measure (#4940): the client's fire distance, the line's last field, is
-      not passed on, so a typed one changes nothing.
+      /help never invites anybody to type it. The fire (#4940), the room, the
+      roof and the height (#7805) are the server's own measures: the line's
+      last three fields, the client's roof, height and fire distance, are not
+      passed on, so typed ones change nothing, and a room is never taken out
+      of doors.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
       if (pl && pl.place && actorId) {
-        // kind, the weather's form id in hex, night, roof, height. Everything
-        // after the word is optional: a client from before the weather half
-        // existed sends the word alone and simply has no wind.
+        // kind, the weather's form id in hex, night.
         try {
-          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
-                   parts[4], parts[5]);
-        } catch (e) { }
+          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
+        } catch (e) {
+          // A refused needs write has said itself in the needs block (#5999).
+          if (!(e && e.notSaved)) { log('/place failed:', e); }
+        }
       }
       return true;
     }
@@ -1421,21 +1490,31 @@
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no') {
+        word === '/captions' || word === '/yes' || word === '/no' || word === '/request-answer-v1') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
       var mine = soc.profileOf(actorId);
       var rest = parts.slice(1).join(' ').trim();
 
-      /* Say yes to whatever is standing. One word for all three offers,
-         because somebody being asked does not care which system asked. */
-      if (word === '/yes' || word === '/no') {
-        var o = soc.standingOffer(mine);
-        if (!o) { toProfile(profileId, 'Nobody has asked you anything.'); return true; }
-        delete soc.offers[mine];
+      // An unqualified answer takes the newest offer. A prompt supplies its
+      // own ID and an expired or repeated answer cannot take another offer.
+      if (word === '/yes' || word === '/no' || word === '/request-answer-v1') {
+        var exact = word === '/request-answer-v1';
+        var answer = exact ? /^(yes|no) ([a-f0-9]{32})$/.exec(rest) : null;
+        if ((exact && !answer) || (!exact && rest)) {
+          toProfile(profileId, 'That request is invalid.');
+          return true;
+        }
+        var o = soc.takeOffer(mine, answer ? answer[2] : '');
+        if (!o) {
+          toProfile(profileId, exact ? 'That request has gone.' : 'Nobody has asked you anything.');
+          if (exact) { soc.push(actorId); }
+          return true;
+        }
+        soc.push(actorId);
         var themActor = soc.actorForProfile(o.from);
-        if (word === '/no') {
+        if (word === '/no' || (answer && answer[1] === 'no')) {
           if (o.kind === 'book') {
             var booksNo = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodBooks;
             if (booksNo) { booksNo.decline(mine); }
@@ -1621,6 +1700,24 @@
         var nameOn = soc.toggleName(actorId, nameWho.pid, nameWho.name);
         toProfile(profileId, nameOn ? ('You will not see ' + nameWho.name + '\'s name.')
                                     : ('You will see ' + nameWho.name + '\'s name again.'));
+        soc.push(actorId);
+        return true;
+      }
+      /*
+        P's two Voice as words switches (#7845): /captions share on|off is
+        "Show my voice as words", /captions see on|off is "See other
+        people's words". Sent by the P panel's buttons with the state they
+        show, never typed; see setCaptions in the social block.
+      */
+      if (word === '/captions') {
+        var capM = /^(share|see) (on|off)$/.exec(rest);
+        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
+        toProfile(profileId, capM[1] === 'share'
+          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
+                   : 'Your voice no longer shows as words.')
+          : (capOn ? 'You see other people\'s voices as words above their heads.'
+                   : 'You no longer see other people\'s voices as words.'));
         soc.push(actorId);
         return true;
       }
@@ -1903,7 +2000,7 @@
       // A dev's and a tester's tool, refused to everybody else the way
       // /give and /spawn are (#1633).
       if (!isPlaytester(profileId)) {
-        toProfile(profileId, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
+        refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
       if (!needCharacter()) { return; }
@@ -1975,7 +2072,7 @@
         var written = rolelist('thornswoodDevs').length + rolelist('thornswoodPlaytesters').length;
 
         if (src === 'none' && !written) {
-          toProfile(profileId,
+          refuseTool(cmd, profileId, word,
             'This server has no playtester list to check, so /tp refuses everybody. ' +
             'That is a server fault rather than anything about you: the list of who may ' +
             'use it never reached the server. Profile ' + profileId + '.');
@@ -1983,7 +2080,7 @@
               'no door.json roster and no written lists in server-settings.json');
           return;
         }
-        toProfile(profileId,
+        refuseTool(cmd, profileId, word,
           'You are not on the playtester or dev list, so /tp is not yours to run. ' +
           'Ask Patrick to add profile ' + profileId + '.');
         log('/tp refused profile ' + profileId + ' (roster: ' + src + ', written: ' + written + ')');
@@ -2096,7 +2193,7 @@
     */
     if (word === '/give' || word === '/spawn') {
       if (!isPlaytester(profileId)) {
-        toProfile(profileId, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
+        refuseTool(cmd, profileId, word, word + ' is not yours to run. Ask Patrick to add profile ' + profileId + '.');
         return;
       }
       var staffLogGive = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodStaff;
@@ -2401,10 +2498,12 @@
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
-    if (word === '/shrine-prayer') {
+    if (word === '/shrine-prayer' || word === '/shrine-blessing') {
       if (cmd.proven !== true || !needCharacter()) { return; }
       var prayers = g.__thornswoodAskStaff;
-      if (prayers && prayers.submitPrayer) {
+      if (prayers && word === '/shrine-blessing') {
+        prayers.takeShrineBlessing(actorId, profileId, parts[1], toProfile);
+      } else if (prayers) {
         prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
       }
       return;
@@ -2439,6 +2538,10 @@
     */
     if (word === '/help' || word === '/commands') {
       toProfile(profileId, helpLine(profileId));
+      if (commandTools && actorId && isPlaytester(profileId)) {
+        var helpWord = isAdmin(profileId) ? '/adminhelp' : isStaff(profileId) ? '/staffhelp' : '/testhelp';
+        commandTools.command(cmd, helpWord, [helpWord], profileId, actorId);
+      }
       return;
     }
 
@@ -2654,6 +2757,33 @@
     if (isDev(profileId)) { return 'dev'; }
     if (isPlaytester(profileId)) { return 'playtester'; }
     return 'none';
+  }
+
+  /*
+    A TESTER TOOL REFUSED GOES IN THE STAFF LOG (#4267). /give, /spawn, /tp,
+    /goto and /where are staff's and the named testers' alone (isPlaytester),
+    and a refusal used to reach only the person and the console. So somebody
+    let in to play who tried /give gold 100000 left nothing staff could read.
+    Now each refusal is a row in moderation.log, the file the Discord bot
+    reads for the staff channel and keeps a year (keeping-times.ts), through
+    the staff block's record like every other staff press. The profile a chat
+    line carries is the page's own claim until it is proved (#410), and the
+    refusal comes before that check, so the row says whether it was proved:
+    an unproved one may name somebody who never typed it.
+  */
+  function refuseTool(cmd, profileId, word, text) {
+    toProfile(profileId, text);
+    var staffLog = g.__thornswoodStaff;
+    if (!staffLog || typeof staffLog.record !== 'function') {
+      log(word + ' refused profile ' + profileId + ', and the staff log is not loaded, so the staff channel will not hear of it');
+      return;
+    }
+    var proven = typeof staffLog.unproven === 'function' && !staffLog.unproven(cmd, profileId);
+    var who = actorOf(profileId);
+    var name = who && typeof staffLog.nameOf === 'function' ? staffLog.nameOf(who) : 'somebody';
+    staffLog.record('refusedtool', profileId, name, profileId, name,
+      word + ' is a staff and named tester tool, and this profile is on neither list' +
+      (proven ? '' : '. The line had not proved whose it was'), 0, { tool: word, proven: proven });
   }
 
   /** Everybody connected, by profile, so the message goes through the chat. */

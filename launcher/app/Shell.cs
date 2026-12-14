@@ -8,6 +8,7 @@ using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -361,7 +362,9 @@ namespace Thornswood
             // recorded and none was given, so the install window asks where
             // and puts Thornswood there. Closed without installing, the
             // launcher ends. After success, setup keeps its next steps on
-            // screen until it is closed, then hands the folder to the launcher.
+            // screen until it is closed, then hands the folder to the launcher
+            // and stays up, saying what the launcher is doing, until the
+            // launcher's own window is shown (#7152).
             // Somebody sent here by Windows Settings to
             // uninstall is not asked to install.
             string recorded = Velo.InstallRoot;
@@ -372,13 +375,42 @@ namespace Thornswood
             if (recorded != null) root = recorded;
             else if (root == null && Velo.Installed && !askedToUninstall)
             {
-                var installing = new InstallWindow();
-                installing.Show();
-                string installed = Pump(installing.Done);
-                if (installed == null) return;
-                root = installed;
+                RunSetup(new InstallWindow(), RunLauncher);
+                return;
             }
 
+            RunLauncher(root);
+        }
+
+        // First startup has no launcher loop yet. Wait for Close and only
+        // hand off when setup returned an installed root. The install window
+        // stays up through the hand-off, saying what the launcher is doing,
+        // until RunLauncher has its own window on screen (#7152); if the
+        // launcher ends before that, it goes here.
+        static void RunSetup(InstallWindow installing, Action<string> openLauncher)
+        {
+            installing.Show();
+            string installed = Pump(installing.Done);
+            if (installed == null) return;
+            handedOver = installing;
+            try { openLauncher(installed); }
+            finally
+            {
+                handedOver = null;
+                installing.LetGo();
+            }
+        }
+
+        /// <summary>
+        /// The install window RunSetup handed the folder over from, still on
+        /// screen while RunLauncher fetches the settings and draws its own
+        /// window (#7152). Null on any other start.
+        /// </summary>
+        static InstallWindow handedOver;
+
+        static void RunLauncher(string root)
+        {
+            InstallWindow setup = handedOver;
             Paths.Init(root);
             // Discord.cs keeps the ticket beside launcher.log rather than in
             // config.json, so a config that gets copied between machines does
@@ -409,7 +441,7 @@ namespace Thornswood
             // Four seconds at most: the window waits on it.
             string tookSettings = null;
             Config.Saved = YourSettings.Noted;
-            try { tookSettings = YourSettings.TakeLauncher(cfg, 4000); }
+            try { tookSettings = Pump(TakeSettings(setup, () => YourSettings.TakeLauncher(cfg, 4000), Discord.Linked)); }
             catch (Exception ex) { Swallow.Note("Shell.Run, the launcher's choices from the site", ex); }
 
             win = new MainWindow();
@@ -444,15 +476,6 @@ namespace Thornswood
             // same config this launcher is using, without reaching in here.
             try { Discord.UseConfig(cfg); } catch (Exception ex) { Swallow.Note("Shell.Run", ex); }
 
-            // Logs from a session that ended without sending them, sent now.
-            // On a pool thread so nothing waits on the site, and BEFORE Play
-            // can be pressed, because the game truncates its own logs under
-            // Data\Platform at every game start and after that there is
-            // nothing left to send. A crash that took the launcher down with
-            // it is exactly the session somebody wants to read afterwards,
-            // and it was the one that was always lost.
-            try { ThreadPool.QueueUserWorkItem(delegate { try { Discord.SendPendingLogs(); } catch (Exception ex) { Swallow.Note("Shell.Run", ex); } }); } catch (Exception ex) { Swallow.Note("Shell.Run", ex); }
-
             // The client settings file, made here if this install has none.
             // Nothing ships it, the client does not create it, and without it
             // a character cannot be chosen. From startup, so the log says so
@@ -466,9 +489,10 @@ namespace Thornswood
             // SkyrimPlatform while it is loading them. So the session is picked
             // up where it was, and the two second tick does all of it properly
             // once the game has actually closed.
-            playing = Checks.GameRunning();
+            playing = Checks.GameStillRunning();
             if (playing)
             {
+                Discord.ResumePendingSession();
                 // Only the part of the session this launcher can see is
                 // counted. Stats.StartedPlaying already ran in the instance
                 // that started the game, so it is not run again here.
@@ -482,6 +506,10 @@ namespace Thornswood
             }
             else
             {
+                // Recover logs from an ended game before a new game can
+                // truncate them. A running game sends its final logs at close.
+                sessionLogCapture = Task.Run(() => Discord.CapturePendingLogs());
+                Begin(SendCapturedSessionLogs(sessionLogCapture));
                 if (Swap.Restore()) Log("Cleaned up a redirect left behind by a crash.");
                 Keep.TakeNote();
             }
@@ -512,8 +540,10 @@ namespace Thornswood
             // as far as pressing anything.
             if (!cfg.LockResolution)
             {
-                string res = Display.MatchScreen();
+                string failed;
+                string res = Display.MatchScreen(out failed);
                 if (res != null) Log("Set the game to " + res + " to match your screen.");
+                if (failed != null) Log(failed);
             }
 
             // The shortcut points at whatever icon file the last build wrote,
@@ -590,9 +620,8 @@ namespace Thornswood
             ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(false); });
             StartLauncherPoll();
 
-            // Voice comes up with the launcher, not with the game. It needs no
-            // window, and its lines come to the status line on the window's
-            // thread whichever thread says them (Voice.Say).
+            // Chat and queue tokens use the bridge as soon as Skyrim launches.
+            // Native audio waits for the game to choose a character.
             Voice.Start(delegate (string m) { Log(m); }, cfg);
 
             // The theme starts once the window is on screen: ApplicationIdle
@@ -718,6 +747,9 @@ namespace Thornswood
                 });
             }
             win.Show();
+            // The install window stayed up until now, saying what the launcher
+            // was doing (#7152).
+            if (setup != null) setup.LetGo();
             Dispatcher.UIThread.MainLoop(closed.Token);
 
             StopLauncherPoll(); Voice.Stop(); try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); } try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); }
@@ -2680,126 +2712,141 @@ namespace Thornswood
                     PollChoice();
                     return;
                 }
-                playing = false;
-                MusicDecide();
-                headerVideoDecide();
-                GalleryDecide();
-                try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
-                try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
-                Keep.TakeNote();
-                Swap.Restore();
-                {
-                    int parked = Keep.Unpark();
-                    if (parked > 0) Log("Put back " + parked + " parked " + (parked == 1 ? "plugin" : "plugins") + " from another server or build now that " + cfg.BuildName + " has closed.");
-                }
-                Stats.StoppedPlaying(Stopwatch.GetElapsedTime(playStartedAt));
-                // The other end of the session for the site's log: how long it
-                // ran, who was played, and why it stopped (a quit: the launcher
-                // closes no game for an update since #5608). Off this thread and wrapped: the game has already closed and
-                // nothing here is worth a wait on a network.
-                double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
-                int playedAs = chosenId;
-                // Against the character, not just the install. Skyrim keeps its
-                // own play time inside the save, and under SkyMP the character
-                // is a change form on the server with no save here at all, so
-                // the launcher is the only thing in a position to count, and
-                // the site keeps the count with the account (#5938). The
-                // character is whoever the menu's choice file named this
-                // session; 0 when it never did, and then nothing is counted.
-                // Since its pick, when Change character came first (#3128).
-                TimeSpan counted = Stopwatch.GetElapsedTime(PlayCountedFrom());
+                FinishGameSession();
+            };
+            timer.Start();
+        }
+
+        // Called on the window thread by the timer or when Play clears the prior game.
+        static void FinishGameSession()
+        {
+            if (!playing) return;
+            playing = false;
+            Voice.GameEnded();
+            MusicDecide();
+            headerVideoDecide();
+            GalleryDecide();
+            // The log upload can use an exception exit even if Crash Logger did not write a report.
+            string exceptionExit = Checks.TakeSkyrimExceptionExit();
+            if (exceptionExit.Length > 0) LogOnly(exceptionExit);
+            try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
+            try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
+            Keep.TakeNote();
+            Swap.Restore();
+            {
+                int parked = Keep.Unpark();
+                if (parked > 0) Log("Put back " + parked + " parked " + (parked == 1 ? "plugin" : "plugins") + " from another server or build now that " + cfg.BuildName + " has closed.");
+            }
+            Stats.StoppedPlaying(Stopwatch.GetElapsedTime(playStartedAt));
+            // The other end of the session for the site's log: how long it
+            // ran, who was played, and why it stopped (a quit: the launcher
+            // closes no game for an update since #5608). Off this thread and wrapped: the game has already closed and
+            // nothing here is worth a wait on a network.
+            double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
+            int playedAs = chosenId;
+            string endBody = Discord.SessionEndBody(playedAs, ranFor, "quit");
+            string endedSession = Discord.SessionId;
+            Task<Action> capture = Task.Run(() => Discord.CaptureSessionLogs(endedSession));
+            sessionLogCapture = capture;
+            // Against the character, not just the install. Skyrim keeps its
+            // own play time inside the save, and under SkyMP the character
+            // is a change form on the server with no save here at all, so
+            // the launcher is the only thing in a position to count, and
+            // the site keeps the count with the account (#5938). The
+            // character is whoever the menu's choice file named this
+            // session; 0 when it never did, and then nothing is counted.
+            // Since its pick, when Change character came first (#3128).
+            TimeSpan counted = Stopwatch.GetElapsedTime(PlayCountedFrom());
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { Chars.AddPlaytime(playedAs, counted); }
+                catch (Exception ex) { PresenceLog("Could not add the play time of character " + playedAs + ": " + Failure.Say("Shell, play time of " + playedAs, ex, "thornswood.net")); }
+                // The settings as the game left them, to the Discord
+                // account that keeps them (#5939).
+                try { YourSettings.SendBack(); }
+                catch (Exception ex) { PresenceLog("Your settings were not sent to your Discord account: " + Failure.Say("Shell, sending settings", ex, "thornswood.net")); }
+                try { Discord.SessionEnd(endBody); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
+                // Then the logs, on the same thread so they go after the
+                // row they attach to exists. This is the only moment they
+                // can be collected: the game truncates its own logs under
+                // Data\Platform at every game start, so anything not taken
+                // now is gone. Until 22 September every report began by
+                // asking the person to go and find four files themselves.
+                Begin(SendCapturedSessionLogs(capture));
+            });
+            BuildStatRow();
+            btnPlay.Content = "PLAY";
+            btnQuitGame.IsVisible = false;
+            gameClosedAt = Stopwatch.GetTimestamp();
+            Log("Game closed after " + (int)Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes + " minutes. Your Windows Skyrim folders are back to normal.");
+            {
+                // Where the crash log is, and the snapshot when the
+                // person turned snapshots on (#2626). A snapshot is shown
+                // with its size and they are asked whether to keep it,
+                // since it can be 9 GB or more.
+                // What Crash Logger was told at Play, not the box as it is
+                // now, and off the window's thread: moving a 9 GB
+                // snapshot to a folder on another drive is a copy that
+                // takes minutes.
+                bool keptAtPlay = CrashDump.AppliedAtPlay;
+                string keptIn = CrashDump.KeptIn(cfg);
+                DateTime crashSince = playStartedUtc;
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { Chars.AddPlaytime(playedAs, counted); }
-                    catch (Exception ex) { PresenceLog("Could not add the play time of character " + playedAs + ": " + Failure.Say("Shell, play time of " + playedAs, ex, "thornswood.net")); }
-                    // The settings as the game left them, to the Discord
-                    // account that keeps them (#5939).
-                    try { YourSettings.SendBack(); }
-                    catch (Exception ex) { PresenceLog("Your settings were not sent to your Discord account: " + Failure.Say("Shell, sending settings", ex, "thornswood.net")); }
-                    try { Discord.SessionEnd(playedAs, ranFor, "quit"); } catch (Exception ex) { Swallow.Note("Shell.Wire, dispose", ex); }
-                    // Then the logs, on the same thread so they go after the
-                    // row they attach to exists. This is the only moment they
-                    // can be collected: the game truncates its own logs under
-                    // Data\Platform at every game start, so anything not taken
-                    // now is gone. Until 22 September every report began by
-                    // asking the person to go and find four files themselves.
-                    try { Discord.SessionLogs(); } catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
-                });
-                BuildStatRow();
-                btnPlay.Content = "PLAY";
-                btnQuitGame.IsVisible = false;
-                gameClosedAt = Stopwatch.GetTimestamp();
-                Log("Game closed after " + (int)Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes + " minutes. Your Windows Skyrim folders are back to normal.");
-                {
-                    // Where the crash log is, and the snapshot when the
-                    // person turned snapshots on (#2626). A snapshot is shown
-                    // with its size and they are asked whether to keep it,
-                    // since it can be 9 GB or more.
-                    // What Crash Logger was told at Play, not the box as it is
-                    // now, and off the window's thread: moving a 9 GB
-                    // snapshot to a folder on another drive is a copy that
-                    // takes minutes.
-                    bool keptAtPlay = CrashDump.AppliedAtPlay;
-                    string keptIn = CrashDump.KeptIn(cfg);
-                    DateTime crashSince = playStartedUtc;
-                    ThreadPool.QueueUserWorkItem(delegate
-                    {
-                        string snapshot = null, crashed = null;
-                        try { crashed = CrashDump.AfterSession(crashSince, keptAtPlay, keptIn, out snapshot); }
-                        catch (Exception ex) { Swallow.Note("Shell.Wire, crash snapshot", ex); }
-                        try
-                        {
-                            Dispatcher.UIThread.Post(new Action(delegate
-                            {
-                                if (crashed != null) Log(crashed);
-                                if (snapshot != null) AskKeepSnapshot(snapshot, keptIn);
-                            }));
-                        }
-                        catch (Exception ex) { Swallow.Note("Shell.Wire, crash snapshot", ex); }
-                    });
-                }
-
-                // The one failure that looks like everything else: a session
-                // that ran the wrong Skyrim. Nothing else in here can be trusted
-                // if this is wrong, so it is checked first and said plainly.
-                string ranFrom = Checks.LastRunFrom();
-                if (ranFrom.Length > 0 && !Checks.RanFromBuild())
-                    Log("That session ran Skyrim from " + ranFrom + ", not this build, so none of the mod list was in play.");
-
-                // Skyrim rewrites the plugin list every time it runs, and it has
-                // been known to drop entries. Better to say so the moment it
-                // happens than to let it turn up as a refused connect later.
-                // Off the window's thread, because Run now asks the server for
-                // its manifest and the server is often mid restart at exactly
-                // this moment, after an update.
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    int broke = 0;
-                    try { foreach (Issue i in Verify.Run(cfg)) if (i.Blocking) broke++; } catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
-                    if (broke == 0) return;
+                    string snapshot = null, crashed = null;
+                    try { crashed = CrashDump.AfterSession(crashSince, keptAtPlay, keptIn, out snapshot); }
+                    catch (Exception ex) { Swallow.Note("Shell.Wire, crash snapshot", ex); }
                     try
                     {
                         Dispatcher.UIThread.Post(new Action(delegate
                         {
-                            Log("Skyrim changed your plugin list on the way out, " + broke +
-                                (broke == 1 ? " problem" : " problems") + ". Mods, then Fix.");
+                            if (crashed != null) Log(crashed);
+                            if (snapshot != null) AskKeepSnapshot(snapshot, keptIn);
                         }));
                     }
-                    catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
+                    catch (Exception ex) { Swallow.Note("Shell.Wire, crash snapshot", ex); }
                 });
+            }
 
-                DrawStatus();
-                win.WindowState = WindowState.Normal;
-                win.Activate();
+            // The one failure that looks like everything else: a session
+            // that ran the wrong Skyrim. Nothing else in here can be trusted
+            // if this is wrong, so it is checked first and said plainly.
+            string ranFrom = Checks.LastRunFrom();
+            if (ranFrom.Length > 0 && !Checks.RanFromBuild())
+                Log("That session ran Skyrim from " + ranFrom + ", not this build, so none of the mod list was in play.");
 
-                // A launcher update found while the game ran waited for it
-                // (the half hourly check skips a session). The check's answer
-                // takes it now when automatic updates are on (UpdateBySelf,
-                // #3202), as it takes any update it finds; LauncherCheckDue
-                // keeps it from asking GitHub again so soon after the last.
-                ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(false); });
-            };
-            timer.Start();
+            // Skyrim rewrites the plugin list every time it runs, and it has
+            // been known to drop entries. Better to say so the moment it
+            // happens than to let it turn up as a refused connect later.
+            // Off the window's thread, because Run now asks the server for
+            // its manifest and the server is often mid restart at exactly
+            // this moment, after an update.
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                int broke = 0;
+                try { foreach (Issue i in Verify.Run(cfg)) if (i.Blocking) broke++; } catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
+                if (broke == 0) return;
+                try
+                {
+                    Dispatcher.UIThread.Post(new Action(delegate
+                    {
+                        Log("Skyrim changed your plugin list on the way out, " + broke +
+                            (broke == 1 ? " problem" : " problems") + ". Mods, then Fix.");
+                    }));
+                }
+                catch (Exception ex) { Swallow.Note("Shell.Wire", ex); }
+            });
+
+            DrawStatus();
+            win.WindowState = WindowState.Normal;
+            win.Activate();
+
+            // A launcher update found while the game ran waited for it
+            // (the half hourly check skips a session). The check's answer
+            // takes it now when automatic updates are on (UpdateBySelf,
+            // #3202), as it takes any update it finds; LauncherCheckDue
+            // keeps it from asking GitHub again so soon after the last.
+            ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(false); });
         }
 
         /// <summary>
@@ -3839,7 +3886,12 @@ namespace Thornswood
 
             string want = m.ToString();
             if (string.Equals(Display.Get("Resolution"), want, StringComparison.OrdinalIgnoreCase)) return;
-            if (!Display.Set("Resolution", want)) return;
+            string why = Display.Set("Resolution", want);
+            if (why != null)
+            {
+                Log("Could not set the display to " + want + " to match your screen: " + why);
+                return;
+            }
 
             BuildDisplay();
             Log("Display set to " + want + " to match your screen"
@@ -3873,9 +3925,10 @@ namespace Thornswood
                 if (mode == current) b.Background = Res("CardHover");
                 b.Click += delegate
                 {
-                    Display.SetMode(captured);
+                    string why = Display.SetMode(captured);
                     BuildDisplay();
-                    Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
+                    if (why != null) Log("Display mode not set to " + captured.ToLowerInvariant() + ": " + why);
+                    else Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
                 };
                 displayModeRow.Children.Add(b);
             }
@@ -4010,16 +4063,34 @@ namespace Thornswood
                 Log("Resolution has to look like 1920x1080, or be left blank.");
                 return;
             }
-            if (res.Length > 0) Display.Set("Resolution", res);
-
+            // Each line in turn, stopping at the first that is not written
+            // (they are all one file, so the next would fail the same way),
+            // and the person told which were and why the rest were not
+            // (#8268): a bare "written" here hid a locked or read-only file.
+            var lines = new List<KeyValuePair<string, string>>();
+            if (res.Length > 0) lines.Add(new KeyValuePair<string, string>("Resolution", res));
             int fps;
             if (int.TryParse(boxFrameLimit.Text.Trim(), out fps) && fps > 0)
             {
-                Display.Set("FramerateLimit", fps.ToString());
-                Display.Set("MaximumRefreshRate", fps.ToString());
+                lines.Add(new KeyValuePair<string, string>("FramerateLimit", fps.ToString()));
+                lines.Add(new KeyValuePair<string, string>("MaximumRefreshRate", fps.ToString()));
             }
-            Display.Set("EnableVSync", chkVSync.IsChecked == true ? "true" : "false");
+            lines.Add(new KeyValuePair<string, string>("EnableVSync", chkVSync.IsChecked == true ? "true" : "false"));
+
+            int written = 0;
+            string why = null;
+            foreach (KeyValuePair<string, string> l in lines)
+            {
+                why = Display.Set(l.Key, l.Value);
+                if (why != null) break;
+                written++;
+            }
             BuildDisplay();
+            if (why != null)
+            {
+                Log((written == 0 ? "Display settings not saved: " : "Only some display settings saved: ") + why);
+                return;
+            }
             Log("Display settings written. They apply next time the game starts.");
         }
 
@@ -4039,6 +4110,11 @@ namespace Thornswood
         /// serves its resources folder over TCP on 3000 and that is only open
         /// when the server is running. So: TCP decides whether it is up, and
         /// the ping is just the nicer latency number when it comes back.
+        ///
+        /// The name is looked up once, before either, and the address it gives
+        /// is what both use (#8908). They used to look it up each on their
+        /// own, so a PC that could not look the name up was told the server
+        /// did not answer. Reach.cs says which of the two it was.
         /// </summary>
         static void StartPing()
         {
@@ -4060,34 +4136,29 @@ namespace Thornswood
 
             ThreadPool.QueueUserWorkItem(delegate
             {
-                long icmp = -1;
-                try
-                {
-                    using (var ping = new Ping())
-                    {
-                        PingReply r = ping.Send(host, 2000);
-                        if (r != null && r.Status == IPStatus.Success) icmp = r.RoundtripTime;
-                    }
-                }
-                catch (Exception ex) { Swallow.Note("Shell.StartPing", ex); }
-
-                long tcpMain = TcpMs(host, mainPort);
-                long tcpDev = TcpMs(host, devPort);
-                long tcpMine = TcpMs(host, minePort);
+                // One lookup of the name, then the address it gave is pinged
+                // and tried on each port, so a lookup that fails is said as
+                // one and not as a server that did not answer (#8908).
+                Reach.Result reach = Reach.Look(host, new int[] { mainPort, devPort, minePort }, 2000);
+                long icmp = reach.Ping;
+                long tcpMain = reach.TcpFor(mainPort);
+                long tcpMine = reach.TcpFor(minePort);
 
                 bool up = tcpMine >= 0 || icmp >= 0;
                 long ms = icmp >= 0 ? icmp : tcpMine;
                 bool serving = tcpMine >= 0;
 
-                // Prefer ICMP for latency when that port answers; "no reply" when TCP missed.
-                string mainNow = tcpMain < 0 ? "no reply" : (icmp >= 0 ? icmp + " ms" : tcpMain + " ms");
-                string devNow = tcpDev < 0 ? "no reply" : (icmp >= 0 ? icmp + " ms" : tcpDev + " ms");
+                string mainNow = Reach.Short(reach, mainPort);
+                string devNow = Reach.Short(reach, devPort);
                 string mainKey = tcpMain >= 0 ? "Ok" : "Warn";
-                string devKey = tcpDev >= 0 ? "Ok" : "Warn";
+                string devKey = reach.TcpFor(devPort) >= 0 ? "Ok" : "Warn";
+                string line = Reach.Line(reach, minePort);
+                bool trouble = reach.At(minePort) != Reach.Where.Answers;
 
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
-                    string now = up ? ms + " ms" : "no reply";
+                    string now = Reach.Short(reach, minePort);
+                    if (reach.At(minePort) == Reach.Where.MachineOnly) now = ms + " ms";
                     pingMsText = now;
                     pingMainText = mainNow;
                     pingDevText = devNow;
@@ -4101,33 +4172,33 @@ namespace Thornswood
                     string want = now + tail;
                     if (txtPing.Text != want) txtPing.Text = want;
                     dotServer.Fill = Res(up ? (serving ? "Ok" : "Warn") : "Warn");
-                    RecordPing(up ? ms : -1, serving);
+                    RecordPing(up ? ms : -1, serving, reach, minePort);
+                    SayReach(line, trouble);
                     PaintServerChip();
                     AskOnline();
                 }));
             });
         }
 
-        /// <summary>TCP connect time to a resources port, or -1 when it does not answer.</summary>
-        static long TcpMs(string host, int port)
+        // What the server test last said, so it is said once per change.
+        static string lastReachLine;
+
+        /// <summary>
+        /// The server test's outcome on the status line and in launcher.log
+        /// when it changes (#8908): a name this PC could not look up, an
+        /// address that did not answer, or the server answering again. While
+        /// it answers as it did, nothing more is written.
+        /// </summary>
+        static void SayReach(string line, bool trouble)
         {
-            if (string.IsNullOrEmpty(host) || port <= 0) return -1;
-            try
-            {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                using (var c = new System.Net.Sockets.TcpClient())
-                {
-                    IAsyncResult ar = c.BeginConnect(host, port, null, null);
-                    if (ar.AsyncWaitHandle.WaitOne(2000) && c.Connected)
-                    {
-                        c.EndConnect(ar);
-                        return sw.ElapsedMilliseconds;
-                    }
-                }
-            }
-            catch (Exception ex) { Swallow.Note("Shell.TcpMs", ex); }
-            return -1;
+            if (string.Equals(line, lastReachLine, StringComparison.Ordinal)) return;
+            bool first = lastReachLine == null;
+            lastReachLine = line;
+            if (trouble) Log("Server check: " + line);
+            else if (first) LogOnly("Server check: " + line);
+            else Log("Server check: " + line + " It answers again.");
         }
+
         // ------------------------------------------------------------- play
         /// <summary>
         /// Whether the voice service on the server answers, for its reading on
@@ -4469,6 +4540,20 @@ namespace Thornswood
                 if (dropMods) goes.AppendLine("    " + Paths.Game + "   (" + size + ", the mods)");
                 else          stays.AppendLine("    " + Paths.Game + "   (" + size + ", the mods)");
                 stays.AppendLine("    Your own Skyrim on Steam");
+            }
+
+            // The old Game folders an earlier install moved aside, which go
+            // with the game files (Uninstall.Parked, #5821). Each named with
+            // its size, because it is usually the biggest thing on the list.
+            // Neither Parked nor Measure throws: each notes what it could not
+            // read and goes on.
+            foreach (string parked in Uninstall.Parked())
+            {
+                int pf = 0;
+                long pb = Uninstall.Measure(parked, ref pf);
+                string line = "    " + parked + "   (" + (pb / 1024.0 / 1024.0 / 1024.0).ToString("0.0") +
+                              " GB, the old Game folder an earlier install moved aside)";
+                if (dropMods) goes.AppendLine(line); else stays.AppendLine(line);
             }
 
             goes.AppendLine("    " + Paths.LauncherDir);
