@@ -18,7 +18,7 @@ A staff command also needs the chat to have proved who you are. When it has not,
 
 A person, wherever these say `<person>`, is their name, a unique start of their name, the form ID the crosshair gives, or the character number displayed as `#123456789`. The leading `#` selects only that character. Commands that already work offline, such as a ban, a note or `/unsilence`, can use a known offline character's number. `/unpk #123456789 <reason>` selects the exact permanent-death record.
 
-Each staff command answers you in your chat, tells the person it was done to, writes a line to `thornswood.log`, and writes a line to `for-bot\moderation.log` beside the server, which the bot says in the staff channel.
+Each staff command answers you in your chat, tells the person it was done to, writes a line to `thornswood.log`, and writes a line to `for-bot\moderation.log` beside the server. The bot says the Main server's lines in the staff channel; the Dev server's stay in its log, since Dev sends Discord only crashes and real problems (Patrick, 13 Dec 2026).
 
 ## Find your commands
 
