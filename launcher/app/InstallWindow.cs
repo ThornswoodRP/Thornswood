@@ -1059,6 +1059,12 @@ namespace Thornswood
             bool written = false;
             try
             {
+                // The install folder is made so that only this account, the
+                // system and administrators can change what is in it, and one
+                // another account made first is not used (#4699).
+                if (!InstallRights.Make(choice.Root))
+                    throw new InstallStop(choice.Root + " was made by another account on this PC, which could change the files Thornswood runs from it. " +
+                                          $"Close and reopen {InstallPlace.SetupName} and choose another install location.");
                 Directory.CreateDirectory(profile);
                 // Every reason the steps note (Failure.Say and Why, through
                 // Swallow) goes to launcher.log, and before Paths.Init, which

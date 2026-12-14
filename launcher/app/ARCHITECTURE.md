@@ -966,6 +966,8 @@ A new class gets a line on this page in the pull request that adds it.
 
 **PathFence** (PathFence.cs). The one rule for whether a resolved path is inside a folder: it compares against the folder plus its separator, so `C:\Thornswood2` is not inside `C:\Thornswood`. Every pack write and delete in Updater and Sync is fenced with it (#3561). The setup program compiled it too until #4824 retired that program.
 
+**InstallRights** (InstallRights.cs). The install folder is the installing account's own (#4699): the install window and Fix's move make it with rights for that account, the system and administrators only, inheriting nothing from the drive root above, where every signed-in account could change files, and refuse a folder another account owns. A folder that is already there keeps its rights, since setting them would reach the Steam and Vortex files Game hard links to.
+
 **WindowFit** (WindowFit.cs). Keeps a window inside the work area of the monitor it is on, at any display scale. The size and the minimum are clamped to that work area at startup and again when the window lands on a monitor with another scale (#463). The setup program compiled it too until #4824 retired that program; the install window is the launcher's own now.
 ## 3. The Play sequence
 
