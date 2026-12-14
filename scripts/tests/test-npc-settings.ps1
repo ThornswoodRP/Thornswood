@@ -97,7 +97,7 @@ function Invoke-Section([string]$dist, [string]$npcs) {
     $Dist = $dist
     $paths = @($plugins | ForEach-Object { 'C:/Data/' + $_ })
     $ServerName = 'Thornswood'; $Port = 7777; $VoicePort = 7778; $Npcs = $npcs
-    $HitsOnPeople = 1.0; $HitsOnNpcs = 2.0; $Devs = @(); $Playtesters = @()
+    $HitsOnPeople = 1.0; $HitsOnNpcs = 1.0; $Devs = @(); $Playtesters = @()
     $maxOnline = [pscustomobject]@{ Value = 0; From = 'x'; Why = 'none' }
     . ([scriptblock]::Create($section)) 6>$null
 }

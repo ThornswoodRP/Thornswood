@@ -362,7 +362,9 @@ namespace Thornswood
             // recorded and none was given, so the install window asks where
             // and puts Thornswood there. Closed without installing, the
             // launcher ends. After success, setup keeps its next steps on
-            // screen until it is closed, then hands the folder to the launcher.
+            // screen until it is closed, then hands the folder to the launcher
+            // and stays up, saying what the launcher is doing, until the
+            // launcher's own window is shown (#7152).
             // Somebody sent here by Windows Settings to
             // uninstall is not asked to install.
             string recorded = Velo.InstallRoot;
@@ -381,16 +383,34 @@ namespace Thornswood
         }
 
         // First startup has no launcher loop yet. Wait for Close and only
-        // hand off when setup returned an installed root.
+        // hand off when setup returned an installed root. The install window
+        // stays up through the hand-off, saying what the launcher is doing,
+        // until RunLauncher has its own window on screen (#7152); if the
+        // launcher ends before that, it goes here.
         static void RunSetup(InstallWindow installing, Action<string> openLauncher)
         {
             installing.Show();
             string installed = Pump(installing.Done);
-            if (installed != null) openLauncher(installed);
+            if (installed == null) return;
+            handedOver = installing;
+            try { openLauncher(installed); }
+            finally
+            {
+                handedOver = null;
+                installing.LetGo();
+            }
         }
+
+        /// <summary>
+        /// The install window RunSetup handed the folder over from, still on
+        /// screen while RunLauncher fetches the settings and draws its own
+        /// window (#7152). Null on any other start.
+        /// </summary>
+        static InstallWindow handedOver;
 
         static void RunLauncher(string root)
         {
+            InstallWindow setup = handedOver;
             Paths.Init(root);
             // Discord.cs keeps the ticket beside launcher.log rather than in
             // config.json, so a config that gets copied between machines does
@@ -421,7 +441,7 @@ namespace Thornswood
             // Four seconds at most: the window waits on it.
             string tookSettings = null;
             Config.Saved = YourSettings.Noted;
-            try { tookSettings = YourSettings.TakeLauncher(cfg, 4000); }
+            try { tookSettings = Pump(TakeSettings(setup, () => YourSettings.TakeLauncher(cfg, 4000), Discord.Linked)); }
             catch (Exception ex) { Swallow.Note("Shell.Run, the launcher's choices from the site", ex); }
 
             win = new MainWindow();
@@ -520,8 +540,10 @@ namespace Thornswood
             // as far as pressing anything.
             if (!cfg.LockResolution)
             {
-                string res = Display.MatchScreen();
+                string failed;
+                string res = Display.MatchScreen(out failed);
                 if (res != null) Log("Set the game to " + res + " to match your screen.");
+                if (failed != null) Log(failed);
             }
 
             // The shortcut points at whatever icon file the last build wrote,
@@ -725,6 +747,9 @@ namespace Thornswood
                 });
             }
             win.Show();
+            // The install window stayed up until now, saying what the launcher
+            // was doing (#7152).
+            if (setup != null) setup.LetGo();
             Dispatcher.UIThread.MainLoop(closed.Token);
 
             StopLauncherPoll(); Voice.Stop(); try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); } try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); }
@@ -3861,7 +3886,12 @@ namespace Thornswood
 
             string want = m.ToString();
             if (string.Equals(Display.Get("Resolution"), want, StringComparison.OrdinalIgnoreCase)) return;
-            if (!Display.Set("Resolution", want)) return;
+            string why = Display.Set("Resolution", want);
+            if (why != null)
+            {
+                Log("Could not set the display to " + want + " to match your screen: " + why);
+                return;
+            }
 
             BuildDisplay();
             Log("Display set to " + want + " to match your screen"
@@ -3895,9 +3925,10 @@ namespace Thornswood
                 if (mode == current) b.Background = Res("CardHover");
                 b.Click += delegate
                 {
-                    Display.SetMode(captured);
+                    string why = Display.SetMode(captured);
                     BuildDisplay();
-                    Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
+                    if (why != null) Log("Display mode not set to " + captured.ToLowerInvariant() + ": " + why);
+                    else Log("Display mode set to " + captured.ToLowerInvariant() + ". It applies next time the game starts.");
                 };
                 displayModeRow.Children.Add(b);
             }
@@ -4032,16 +4063,34 @@ namespace Thornswood
                 Log("Resolution has to look like 1920x1080, or be left blank.");
                 return;
             }
-            if (res.Length > 0) Display.Set("Resolution", res);
-
+            // Each line in turn, stopping at the first that is not written
+            // (they are all one file, so the next would fail the same way),
+            // and the person told which were and why the rest were not
+            // (#8268): a bare "written" here hid a locked or read-only file.
+            var lines = new List<KeyValuePair<string, string>>();
+            if (res.Length > 0) lines.Add(new KeyValuePair<string, string>("Resolution", res));
             int fps;
             if (int.TryParse(boxFrameLimit.Text.Trim(), out fps) && fps > 0)
             {
-                Display.Set("FramerateLimit", fps.ToString());
-                Display.Set("MaximumRefreshRate", fps.ToString());
+                lines.Add(new KeyValuePair<string, string>("FramerateLimit", fps.ToString()));
+                lines.Add(new KeyValuePair<string, string>("MaximumRefreshRate", fps.ToString()));
             }
-            Display.Set("EnableVSync", chkVSync.IsChecked == true ? "true" : "false");
+            lines.Add(new KeyValuePair<string, string>("EnableVSync", chkVSync.IsChecked == true ? "true" : "false"));
+
+            int written = 0;
+            string why = null;
+            foreach (KeyValuePair<string, string> l in lines)
+            {
+                why = Display.Set(l.Key, l.Value);
+                if (why != null) break;
+                written++;
+            }
             BuildDisplay();
+            if (why != null)
+            {
+                Log((written == 0 ? "Display settings not saved: " : "Only some display settings saved: ") + why);
+                return;
+            }
             Log("Display settings written. They apply next time the game starts.");
         }
 
@@ -4491,6 +4540,20 @@ namespace Thornswood
                 if (dropMods) goes.AppendLine("    " + Paths.Game + "   (" + size + ", the mods)");
                 else          stays.AppendLine("    " + Paths.Game + "   (" + size + ", the mods)");
                 stays.AppendLine("    Your own Skyrim on Steam");
+            }
+
+            // The old Game folders an earlier install moved aside, which go
+            // with the game files (Uninstall.Parked, #5821). Each named with
+            // its size, because it is usually the biggest thing on the list.
+            // Neither Parked nor Measure throws: each notes what it could not
+            // read and goes on.
+            foreach (string parked in Uninstall.Parked())
+            {
+                int pf = 0;
+                long pb = Uninstall.Measure(parked, ref pf);
+                string line = "    " + parked + "   (" + (pb / 1024.0 / 1024.0 / 1024.0).ToString("0.0") +
+                              " GB, the old Game folder an earlier install moved aside)";
+                if (dropMods) goes.AppendLine(line); else stays.AppendLine(line);
             }
 
             goes.AppendLine("    " + Paths.LauncherDir);

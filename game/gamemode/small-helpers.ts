@@ -452,6 +452,10 @@ try { (function () {
       loss       the packets lost since they connected
       and "held back by congestion control" when the transport is slowing
       itself down for this link.
+      creates    the minute's CreateActor messages sent to them, and the
+                 plugin references left out because their own plugins already
+                 place them so (#6253): entering a city is a minute with many
+                 left out and few sent
 
     READ IT AS the same person in the market and elsewhere: a ping, a queue
     or a rate that rises only in the market is the server's traffic there,
@@ -484,13 +488,15 @@ try { (function () {
       const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
       if (runtime) {
         seen[key] = true;
-        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
+        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived,
+                        creates: s.createsSent, notSent: s.placedAsPluginsNotSent };
       }
       let rates = runtime ? 'its first minute' : 'rate not measured';
       if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
         rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
                 kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
-                kib(s.bytesReceived - was.got) + ' KiB/s';
+                kib(s.bytesReceived - was.got) + ' KiB/s, creates ' + (s.createsSent - was.creates) +
+                ' sent and ' + (s.placedAsPluginsNotSent - was.notSent) + ' left as placed';
       }
       let cell, at = '?';
       try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }

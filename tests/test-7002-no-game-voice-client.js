@@ -177,6 +177,9 @@ function plugin() {
     on: (n, f) => { (handlers[n] = handlers[n] || []).push(f); },
     printConsole: () => { },
     browser: { executeJavaScript: (s) => { scripts.push(String(s)); } },
+    // The engine's background reader (#8364), answered on a later tick with
+    // the text, or with nothing when the file is not there.
+    readFileInBackground: (p, cb) => { reads.push(p); pending.push(() => cb(p in files ? files[p] : undefined)); },
     Debug: { notification: () => { } }
   };
   const box = {

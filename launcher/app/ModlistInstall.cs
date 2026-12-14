@@ -108,11 +108,35 @@ namespace Thornswood
             return Archives.FirstOrDefault(a => a.Hash == hash);
         }
 
-        /// <summary>A path inside the install, parts joined with \, or null for one that is not.</summary>
         // The characters Windows refuses in a file name, on any machine, so a
         // path that reads on Linux is not one Windows would turn down.
         static readonly char[] NotInName = { '<', '>', ':', '"', '|', '?', '*' };
 
+        // The names Windows keeps for its devices. A part named one of them,
+        // with any extension (nul.txt, CON .ini), opens the device and not a
+        // file, so it is no path inside the install either (#6341).
+        static readonly HashSet<string> Devices = new HashSet<string>(
+            new[] { "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$" }
+                .Concat("123456789¹²³".SelectMany(d => new[] { "COM" + d, "LPT" + d })),
+            StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The device a part of a path names (CON, NUL, COM1 and the rest), or null for a part that names none.</summary>
+        public static string DeviceName(string part)
+        {
+            if (string.IsNullOrEmpty(part)) return null;
+            int dot = part.IndexOf('.');
+            string stem = (dot < 0 ? part : part.Substring(0, dot)).TrimEnd(' ');
+            return Devices.Contains(stem) ? stem.ToUpperInvariant() : null;
+        }
+
+        /// <summary>The device the first part of a path that names one names, or null.</summary>
+        public static string DeviceIn(string p)
+        {
+            if (string.IsNullOrEmpty(p)) return null;
+            return p.Replace('/', '\\').Split('\\').Select(DeviceName).FirstOrDefault(d => d != null);
+        }
+
+        /// <summary>A path inside the install, parts joined with \, or null for one that is not.</summary>
         public static string InsidePath(string p)
         {
             if (string.IsNullOrEmpty(p)) return null;
@@ -122,10 +146,17 @@ namespace Thornswood
                 if (x == "." || x == ".." || x.IndexOfAny(NotInName) >= 0) return null;
                 foreach (char c in x) if (c < ' ') return null;
                 if (x.Trim().Length == 0 || x.EndsWith(" ", StringComparison.Ordinal) || x.EndsWith(".", StringComparison.Ordinal)) return null;
+                if (DeviceName(x) != null) return null;
                 parts.Add(x);
             }
             if (parts.Count == 0 || p.StartsWith("\\", StringComparison.Ordinal) || p.StartsWith("/", StringComparison.Ordinal)) return null;
             return string.Join("\\", parts);
+        }
+
+        /// <summary>Why a path that names a device stops the read, with the device named.</summary>
+        static string Device(string what, string path)
+        {
+            return "The modlist " + what + " " + path + ", which names " + DeviceIn(path) + ", a name Windows keeps for a device and not a file.";
         }
 
         static string Str(JsonElement o, string name)
@@ -194,6 +225,7 @@ namespace Thornswood
                 foreach (JsonElement a in arr.EnumerateArray())
                 {
                     var x = new ModlistArchive { Name = Str(a, "Name"), Size = Num(a, "Size") };
+                    if (DeviceIn(x.Name) != null) throw new ModlistStop(Device("names an archive", x.Name));
                     if (string.IsNullOrEmpty(x.Name) || InsidePath(x.Name) != x.Name || x.Name.IndexOf('\\') >= 0 || x.Name.StartsWith(".", StringComparison.Ordinal))
                         throw new ModlistStop("The modlist names an archive \"" + x.Name + "\", which is not a file name.");
                     if (x.Size < 0) throw new ModlistStop("The modlist gives the archive " + x.Name + " no size.");
@@ -230,6 +262,7 @@ namespace Thornswood
                     string kind = TypeOf(d);
                     string rawTo = Str(d, "To");
                     if (Array.IndexOf(Kinds, kind) < 0) throw new ModlistStop("The modlist would make " + (rawTo ?? "a file") + " by " + (kind ?? "no kind") + ", which the launcher does not take (only " + string.Join(", ", Kinds) + ").");
+                    if (DeviceIn(rawTo) != null) throw new ModlistStop(Device("would write", rawTo));
                     string inside = InsidePath(rawTo);
                     if (inside == null) throw new ModlistStop("The modlist would write " + (rawTo ?? "a file with no path") + ", which is not a path inside the install.");
                     if (!to.Add(inside)) throw new ModlistStop("The modlist writes " + inside + " twice.");
@@ -245,7 +278,9 @@ namespace Thornswood
                         if (!XxHash64.TryParse(hp[0].ValueKind == JsonValueKind.String ? hp[0].GetString() : null, out ah) || m.Archive(ah) == null)
                             throw new ModlistStop("The modlist takes " + inside + " from an archive it does not list.");
                         f.ArchiveHash = ah;
-                        f.InArchive = InsidePath(hp[1].ValueKind == JsonValueKind.String ? hp[1].GetString() : null);
+                        string rawIn = hp[1].ValueKind == JsonValueKind.String ? hp[1].GetString() : null;
+                        if (DeviceIn(rawIn) != null) throw new ModlistStop(Device("takes " + inside + " from", rawIn));
+                        f.InArchive = InsidePath(rawIn);
                         if (f.InArchive == null) throw new ModlistStop("The modlist takes " + inside + " from a path that is not inside its archive.");
                         if (kind == "PatchedFromArchive")
                         {

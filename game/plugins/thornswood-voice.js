@@ -43,6 +43,34 @@ const INI       = 'Data/SKSE/Plugins/Thornswood.ini';
 const LOG_FILE  = 'Data/Platform/thornswood-voice.log';
 
 /*
+  A whole number out of Thornswood.ini, read the one way every reader of the
+  file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+  thornswood-emotes.js and thornswood-mark.js carry this function word for
+  word, IniNumber in launcher\app\Keys.cs is the same rule, and
+  tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+  The line is the first one outside a ; or # comment whose name is key, A to
+  Z in any case, which is the line the Settings panel rewrites (iniWith in
+  the front). Its value is a whole number, a minus sign and up to nine
+  digits, with or without a ; or # comment after it. A line that does not
+  read that way, or no line, gives the fallback. 0 and -1 are kept as
+  written: no key has either code, so a key set to one is not bound.
+*/
+function iniNumber(text, key, fallback) {
+  const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+  const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+  const name = low(String(key));
+  for (let n = 0; n < lines.length; n++) {
+    const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+    if (t[0] === ';' || t[0] === '#') { continue; }
+    const at = t.indexOf('=');
+    if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+    const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+    return m ? Number(m[1]) : fallback;
+  }
+  return fallback;
+}
+
+/*
   The conversation with the launcher, through the file system.
 
   The page asking the launcher over loopback was a fetch from a file:// origin
@@ -76,16 +104,6 @@ const MUTED_FILE  = 'voice-muted.txt';
 */
 const CHANNEL_DIRS = ['Data/Platform/', '../Profile/'];
 
-function readChannel(name) {
-  for (const d of CHANNEL_DIRS) {
-    try {
-      const raw = fsm ? fsm.readFileSync(d + name, 'utf8') : '';
-      if (String(raw).trim()) { return String(raw).trim(); }
-    } catch (e) { }
-  }
-  return '';
-}
-
 function writeChannel(name, text) {
   let wrote = false;
   for (const d of CHANNEL_DIRS) {
@@ -95,73 +113,69 @@ function writeChannel(name, text) {
 }
 
 /*
-  The launcher's two files, read off the game's thread.
+  The launcher's status file, read off the game's thread.
 
   Every sp.on('update') handler runs on the game's thread between frames, and
-  the two further down used to read with readFileSync there: the status every
-  400 ms and the port every 3 seconds, up to two files each. Small files, but
+  the status handler further down used to read with readFileSync there,
+  every 400 ms, up to two files (the port file went with #7002). Small, but
   a synchronous open waits on whatever else has the disk, antivirus included,
   and the frame waits with it. To Do List entry 270: "Get the disk off the
   render thread".
 
   So the handlers take the last thing a background read brought back, and
-  start the next one. fs.readFile works on Node's thread pool and answers
-  through the libuv loop, which SkyrimPlatform runs once per update (uv_run
-  with UV_RUN_NOWAIT in the fork's NodeInstance::Tick), so an answer lands a
-  few frames after the ask.
+  start the next one. sp.readFileInBackground hands the path to the fork's
+  SkyrimPlatform, which reads it on a worker thread and answers on a later
+  tick (FileReadApi, BackgroundFileReads.h), with the text, or with nothing
+  and why when the file is not there. The front plugin reads its own
+  repeating files the same way (backgroundReader, #4765).
 
-  Nothing else in these plugins has used an asynchronous call, so this does
-  not take it on trust. If no background read has ever come back and one has
-  been out for ASYNC_GIVE_UP_MS, the loop is not being run here, and from then
-  on the files are read the way they always were. The worst case is the old
-  behaviour, never an indicator that goes blank.
+  Not fs.readFile, which this used before (#8364): that answers through
+  Node's loop, which SkyrimPlatform runs only at the start of an update, and
+  this did not take it on trust, so after five seconds with no answer it went
+  back to readFileSync for the rest of the session. The engine's reader is
+  answered by the engine itself, so there is nothing to give up on and no
+  second way to read.
+
+  One read of a file is out at a time. The engine has one worker and reads in
+  the order asked, so a read that has not come back has the worker, and
+  asking again would only queue another behind it. The handler asks on its
+  next turn once the last one is in.
 */
-const ASYNC_GIVE_UP_MS = 5000;
-let readAsync = true;       // until a read that never comes back says otherwise
-let asyncAnswered = false;  // whether any background read has come back yet
-const channelCache = {};    // file name -> { text, busy, since, ticket }
+const channelCache = {};    // file name -> { text, out }
 
-function readChannelAsync(name, done) {
+/* The first folder's text that is not empty, or '' when none has any. */
+function readChannelInBackground(name, done) {
   let i = 0;
   const next = function () {
-    if (i >= CHANNEL_DIRS.length || !fsm) { done(''); return; }
-    const d = CHANNEL_DIRS[i++];
-    try {
-      fsm.readFile(d + name, 'utf8', function (err, raw) {
-        const text = err ? '' : String(raw).trim();
-        if (text) { done(text); } else { next(); }
-      });
-    } catch (e) { next(); }
+    if (i >= CHANNEL_DIRS.length) { done(''); return; }
+    sp.readFileInBackground(CHANNEL_DIRS[i++] + name, function (raw) {
+      const text = typeof raw === 'string' ? raw.trim() : '';
+      if (text) { done(text); } else { next(); }
+    });
   };
   next();
 }
 
-/* Start the next read of a channel file, in the background when it can be. */
-function refreshChannel(name, now) {
-  const c = channelCache[name] ||
-            (channelCache[name] = { text: '', busy: false, since: 0, ticket: 0 });
-  if (readAsync && !asyncAnswered && c.busy && now - c.since > ASYNC_GIVE_UP_MS) {
-    readAsync = false;
-    log('a background read of ' + name + ' never came back, so the launcher\'s ' +
-        'files are read on the game\'s thread again, as before');
-  }
-  if (!readAsync || !fsm || typeof fsm.readFile !== 'function') {
-    c.text = readChannel(name);
-    c.busy = false;
+/* Start the next read of a channel file, unless one is still out. */
+function refreshChannel(name) {
+  const c = channelCache[name] || (channelCache[name] = { text: '', out: false });
+  if (c.out) { return; }
+  if (typeof sp.readFileInBackground !== 'function') {
+    // An engine older than the plugin, which a release never pairs: the
+    // engine and this file go out together. Said once, and nothing is read.
+    once('no-reader', 'this engine has no sp.readFileInBackground, so the ' +
+         'launcher\'s status file is not read');
     return;
   }
-  // One read at a time per file. One that has been out for longer than the
-  // give up time is let go, so a read that hangs cannot freeze the cache.
-  if (c.busy && now - c.since <= ASYNC_GIVE_UP_MS) { return; }
-  const ticket = ++c.ticket;
-  c.busy = true;
-  c.since = now;
-  readChannelAsync(name, function (text) {
-    asyncAnswered = true;
-    if (ticket !== c.ticket) { return; }
-    c.text = text;
-    c.busy = false;
-  });
+  c.out = true;
+  // A throw here is the call itself refused (a path the engine will not
+  // take), which the handler's guard logs; it leaves nothing out.
+  try {
+    readChannelInBackground(name, function (text) {
+      c.text = text;
+      c.out = false;
+    });
+  } catch (e) { c.out = false; throw e; }
 }
 
 /* The last thing read from a channel file, empty until a read has come back. */
@@ -221,10 +235,7 @@ let LOCK_KEY = 24;
 
 try {
   const ini = fsm ? fsm.readFileSync(INI, 'utf8') : '';
-  const grab = function (key, fallback) {
-    const m = ini.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
-    return m ? Number(m[1]) : fallback;
-  };
+  const grab = function (key, fallback) { return iniNumber(ini, key, fallback); };
   PTT_KEY = grab('PushToTalk', PTT_KEY);
   MODE_KEY = grab('VoiceModeKey', MODE_KEY);
   LOCK_KEY = grab('VoiceLockKey', LOCK_KEY);
@@ -241,10 +252,7 @@ try {
 (function () {
   const T = (globalThis.Thornswood = globalThis.Thornswood || {});
   (T.settingsListeners = T.settingsListeners || []).push(function (text) {
-    const grab = function (key, fallback) {
-      const m = String(text || '').match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
-      return m ? Number(m[1]) : fallback;
-    };
+    const grab = function (key, fallback) { return iniNumber(text, key, fallback); };
     PTT_KEY = grab('PushToTalk', 47);
     MODE_KEY = grab('VoiceModeKey', 48);
     LOCK_KEY = grab('VoiceLockKey', 24);
@@ -386,7 +394,7 @@ sp.on('update', guard('status', () => {
   // reaches the page as soon as it is in rather than a poll later.
   if (now - statusCheckedAt >= 400) {
     statusCheckedAt = now;
-    refreshChannel(STATUS_FILE, now);
+    refreshChannel(STATUS_FILE);
   }
 
   const line = readStatusFile();

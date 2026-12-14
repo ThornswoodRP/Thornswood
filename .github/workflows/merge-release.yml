@@ -217,8 +217,11 @@ jobs:
     outputs:
       found: ${{ steps.find.outputs.found }}
       key: ${{ steps.find.outputs.key }}
-      # The merge every job below checks out and the release names.
-      commit: ${{ steps.built.outputs.commit }}
+      # The merge every job below checks out and the release names: one of
+      # main's own merges, never a pull request's. Its name says so; CodeQL
+      # takes an output named for a head, ref, branch, sha or commit as a pull
+      # request's head and flags every checkout of it (#8380).
+      merge: ${{ steps.built.outputs.merge }}
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -259,12 +262,12 @@ jobs:
           catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
           Write-Host "this run releases $($r.Commit): $($r.Why)"
           if ($r.Commit -ne $env:GITHUB_SHA) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Main moved on during the box's content build, so this run releases **$($r.Commit)**, the merge the box built." }
-          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("commit=" + $r.Commit)
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ("merge=" + $r.Commit)
       - name: Check out the merge the box built
-        if: ${{ steps.built.outputs.commit != github.sha }}
+        if: ${{ steps.built.outputs.merge != github.sha }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.built.outputs.commit }}
+          ref: ${{ steps.built.outputs.merge }}
           persist-credentials: false
       - name: Find the build, or ask the box for it
         id: find
@@ -319,7 +322,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           persist-credentials: false
       # Run-Gate checks generated table order before it hands out shares.
       - name: Fetch the content build taken
@@ -364,7 +367,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -440,7 +443,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
@@ -528,7 +531,7 @@ jobs:
     # GITHUB_SHA is the run's own and cannot be set, so every step names
     # this one.
     env:
-      RELEASE_SHA: ${{ needs.content.outputs.commit }}
+      RELEASE_SHA: ${{ needs.content.outputs.merge }}
     # The tag it released and its Deployment to Dev, for the board below
     # (THE BOARD). The job succeeds only once the box ran every Deployment.
     outputs:
@@ -540,7 +543,7 @@ jobs:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.content.outputs.commit }}
+          ref: ${{ needs.content.outputs.merge }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -1298,10 +1301,13 @@ jobs:
   # (Release-Stopped.ps1).
   # A run whose content is still being built on the box fails nothing and
   # releases nothing, so it says nothing; the run the box's build starts does.
+  # A build that failed starts no release, so its Deployment's status starts
+  # this job with every other skipped, and it says so (#8395): from 01:29 to
+  # 10:00 UTC on 7 Dec every Content Deployment failed and nothing did.
   board:
     name: Say on the board whether the release reached Dev
     needs: [content, checks-pick, checks, checks-linux, release]
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.content.result != 'skipped' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (needs.content.result != 'skipped' || (github.event_name == 'deployment_status' && github.event.deployment.environment == 'Content' && (github.event.deployment_status.state == 'failure' || github.event.deployment_status.state == 'error') && !github.event.deployment.payload.queued)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -1326,6 +1332,19 @@ jobs:
           $jobs = gh api "repos/$($env:REPO)/actions/runs/$($env:GITHUB_RUN_ID)/attempts/$($env:GITHUB_RUN_ATTEMPT)/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure") | .name'
           if ($LASTEXITCODE -ne 0) { Write-Host '::error::GitHub did not list this run''s jobs'; exit 1 }
           ./scripts/release/Release-Stopped.ps1 -Result failure -Jobs ($jobs -join "`n")
+
+      # The box did not build this merge's content (#8395). Its Deployment's
+      # description is the build's error line, as the deploy agent wrote it.
+      - name: Put a failed content build on the board
+        if: ${{ needs.content.result == 'skipped' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.deployment_status.log_url || format('{0}/{1}/deployments/Content', github.server_url, github.repository) }}
+          BUILD_ERROR: ${{ github.event.deployment_status.description || 'The Content Deployment failed and said nothing more.' }}
+          BUILD_COMMIT: ${{ github.event.deployment.sha }}
+        run: ./scripts/release/Release-Stopped.ps1 -Result failure
 
       # Only a release Dev took: a run that released nothing new for Dev
       # (the site alone, no part changed, or a merge handed on to main's

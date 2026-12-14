@@ -336,7 +336,7 @@ game\gamemode\character.ts 9
 game\gamemode\college.ts 4
 game\gamemode\company-terms.ts 5
 game\gamemode\contracts.ts 2
-game\gamemode\cuffs.ts 2
+game\gamemode\cuffs.ts 1
 game\gamemode\custom-quests.ts 3
 game\gamemode\door.ts 7
 game\gamemode\durability.ts 4
@@ -354,9 +354,9 @@ game\gamemode\map-calendar.ts 2
 game\gamemode\market-stalls-bundle.ts 6
 game\gamemode\merchant-trading-bundle.ts 7
 game\gamemode\mod-settings.ts 6
-game\gamemode\needs.ts 21
+game\gamemode\needs.ts 19
 game\gamemode\npc-server-runtime.ts 1
-game\gamemode\property.ts 40
+game\gamemode\property.ts 39
 game\gamemode\scripted-activators.ts 8
 game\gamemode\season.ts 5
 game\gamemode\server-manifest.ts 1
@@ -369,7 +369,7 @@ game\gamemode\staff-spells.ts 11
 game\gamemode\staff.ts 9
 game\gamemode\strength-weapons.ts 1
 game\gamemode\stuck.ts 7
-game\gamemode\teleport.ts 14
+game\gamemode\teleport.ts 13
 game\gamemode\thalmor-patrols.ts 4
 game\gamemode\the-benches.ts 2
 game\gamemode\the-three-starting-tools.ts 18
@@ -384,7 +384,7 @@ game\plugins\thornswood-emotes.js 6
 game\plugins\thornswood-front.js 181
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
-game\plugins\thornswood-voice.js 5
+game\plugins\thornswood-voice.js 4
 game\quest-transactions.js 1
 game\ui\thornswood-afk.js 1
 game\ui\thornswood-board.js 2
