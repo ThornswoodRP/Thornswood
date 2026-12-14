@@ -35,6 +35,22 @@
   meshes, with / for \ (the gate takes no backslash), comma separated, and
   ModelNodes is the only lister that takes it.
 
+  Records (#8415) is List-Records.js --edids: every record of the server's
+  load order whose editor id matches one of up to ten patterns (* for any
+  run of letters, digits or _), as the game uses it, with its name, model,
+  bounds, value, scripts and their properties, a recipe's inputs and its
+  subrecords. -Edids is the patterns, comma separated, and Records is the
+  only lister that takes it. A cloud thread that needs a record reads it
+  here, not on One (Patrick, 13 Dec 2026: "Dude why can't you do this in
+  the cloud").
+
+  DwemerWreckage (#8415) is Measure-DwemerWreckage.js --pack: where the
+  Dwemer wreckage a Miner works goes, measured over the server's load
+  order, printed as game/data/dwemer-wreckage.json gzipped in base64. NewSeams
+  (#7477) is Measure-NewSeams.js --pack, the same for
+  game/data/new-seams.json, which was measured on One until this. Each reads
+  the table committed beside it for the ids it keeps, and writes nothing.
+
   CellFlags (#6712) is List-CellFlags.py: every cell and worldspace whose
   record carries the Can't Wait flag, the one that makes Skyrim answer a bed
   with "You cannot sleep in this location", and the plugin that put it on.
@@ -56,7 +72,7 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'KillMoveIdles', 'ModelNodes', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'DwemerWreckage', 'KillMoveIdles', 'ModelNodes', 'NewSeams', 'Records', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
@@ -66,6 +82,10 @@ param(
     # ModelNodes only: up to four model paths under meshes, / between folders.
     [ValidatePattern('^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.nif){0,3}$')]
     [string]$Models = '',
+
+    # Records only: up to ten editor id patterns, * for any run of letters.
+    [ValidatePattern('^[A-Za-z0-9_*]{1,64}(,[A-Za-z0-9_*]{1,64}){0,9}$')]
+    [string]$Edids = '',
 
     # Whose plugins: the live server's or the dev server's.
     [ValidateSet('dev', 'main')]
@@ -89,9 +109,12 @@ $Listers = @{
     'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}',
                           '--categories', '{repo}/game/ours/Data/SKSE/Plugins/CraftingCategories/Thornswood-Content.json')
     'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
+    'DwemerWreckage' = @('scripts/dev/Measure-DwemerWreckage.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
     'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
+    'NewSeams'      = @('scripts/dev/Measure-NewSeams.js', '--data', '{data}', '--plugins', '{plugins}', '--pack')
+    'Records'       = @('scripts/dev/List-Records.js', '--data', '{data}', '--plugins', '{plugins}', '--edids', $Edids)
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
 }
 if (($Lister -ceq 'CellRefs') -ne [bool]$Near) {
@@ -100,6 +123,10 @@ if (($Lister -ceq 'CellRefs') -ne [bool]$Near) {
 }
 if (($Lister -ceq 'ModelNodes') -ne [bool]$Models) {
     Write-Host 'STOP. -Models goes with -Lister ModelNodes, and ModelNodes needs it. Nothing was run.'
+    exit 1
+}
+if (($Lister -ceq 'Records') -ne [bool]$Edids) {
+    Write-Host 'STOP. -Edids goes with -Lister Records, and Records needs it. Nothing was run.'
     exit 1
 }
 $run = $Listers[$Lister]
