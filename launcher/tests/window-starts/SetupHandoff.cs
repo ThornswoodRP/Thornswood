@@ -39,7 +39,6 @@ namespace Thornswood.Tests
                 Put(package, "Game/" + plugin, "packaged plugin");
                 if (success) Put(package, "Game/" + client, "packaged client");
                 Put(package, "config.json", "{\"Channel\":\"dev\"}");
-                Put(package, "applied.txt", "fixture-pack\n");
 
                 Type choiceType = TypeOf("InstallChoice");
                 object choice = Activator.CreateInstance(choiceType, true);
@@ -99,7 +98,7 @@ namespace Thornswood.Tests
                             Require(body.StartsWith("Installed.", StringComparison.Ordinal) && log.Contains("Next, in Thornswood:", StringComparison.Ordinal), "the next steps are not shown: " + body);
                             Require(File.ReadAllText(record) == root + "\r\n", "the install record does not name the scratch root");
                             Require(File.Exists(Path.Combine(root, "Profile/accepted.json")), "the agreements were not recorded");
-                            Bytes(root, "Profile/applied.txt", "fixture-pack\n");
+                            Require(!File.Exists(Path.Combine(root, "Profile/applied.txt")), "setup still lays down applied.txt, which nothing reads (#7234)");
                             Bytes(root, "Profile/Payload/" + plugin, "packaged plugin");
                             Bytes(root, "Profile/Payload/" + client, "packaged client");
                             using var config = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "config.json")));

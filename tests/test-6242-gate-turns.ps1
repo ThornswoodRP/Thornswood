@@ -190,6 +190,7 @@ try {
     foreach ($n in 'a', 'b', 'c') { Yes "  $n ends 0 and printed its run" ((Code-Of $n) -eq 0 -and (Out-Of $n) -match "(?m)^\| ran $n$" -and (Out-Of $n) -match '(?m)^@END 0$') }
     Yes '  and a caller that waited is told its turn came before its run starts' ((Out-Of 'b') -match '(?s)waits its turn.*\| its turn has come.*\| gate run ')
     Yes 'gate.log says nothing was run for the caller that went away' ((Read-Text $log) -match 'GONE a caller went away while it waited its turn; nothing was run for it')
+    Yes 'gate.log says how long each git step and each verb took (#8859)' ((Read-Text $log) -match '(?m)^\S+ STEP git fetch --quiet --depth 1 --no-tags origin \S+ ended 0 after \d+ ms\r?$' -and (Read-Text $log) -match '(?m)^\S+ STEP pwsh .*Hold\.ps1 -Name a ended 0 after \d+ ms\r?$')
 
     # ---- 4. nothing runs -----------------------------------------------------
     $p = Ping

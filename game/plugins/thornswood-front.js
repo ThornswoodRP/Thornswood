@@ -100,6 +100,7 @@
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
                     'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
+  const OUTFIT_FILE = 'Data/Platform/thornswood-outfit.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const CLIENT_SETTINGS = 'Data/Platform/Plugins/skymp5-client-settings.txt';
 
@@ -117,6 +118,9 @@
   // there is a plugin reload per line: a black screen and a dead keyboard.
   let fsm = null;
   try { fsm = require('fs'); fsm.writeFileSync(LOG_FILE, ''); } catch (e) { fsm = null; }
+  // The outfit check's own log (#7628), started afresh with this one.
+  let outfitFs = null;
+  try { outfitFs = require('fs'); outfitFs.writeFileSync(OUTFIT_FILE, ''); } catch (e) { outfitFs = null; }
 
   // Every line carries the clock, because a report that the K panel opened
   // late after the face (20 September) had nothing in this log to measure it
@@ -150,6 +154,31 @@
     if (typeof note !== 'string' || note === lastCleanerNote) { return; }
     lastCleanerNote = note;
     log('world cleaner removed:', note);
+  }
+
+  /*
+    THE OUTFIT CHECK, IN A SMALL LOG OF ITS OWN (#7628). The launcher sends
+    skyrim-platform.log and this plugin's log by their tail, so in a session
+    of half an hour or more the login's outfit check was gone from both, and
+    #6723 was left with a whole session whose failed check nobody could
+    explain. The engine queues every step of each check (the snapshot, the
+    waits, ready or failed, the face menu's), each naming what it was still
+    waiting for, and they go here as they come, whole and nothing else, so
+    the log stays small however long the session runs: about a kilobyte a
+    step, five or six steps a check.
+    The note the engine leaves for the line below holds only its newest
+    record, so two in one frame left that line the second; the queue keeps
+    both.
+  */
+  function logOwnerOutfitChecks() {
+    const queue = sp.storage && sp.storage.ownerOutfitChecks;
+    if (!Array.isArray(queue) || queue.length === 0) { return; }
+    const taken = queue.splice(0, queue.length);
+    if (!outfitFs) { return; }
+    let text = '';
+    for (const record of taken) { text += '[outfit] ' + clock() + ' ' + record + '\n'; }
+    try { outfitFs.appendFileSync(OUTFIT_FILE, text); }
+    catch (e) { outfitFs = null; log('the outfit check log could not be written, so it stops here:', e); }
   }
 
   let lastOwnerOutfitNote = '';
@@ -439,40 +468,34 @@
   }
 
   /*
-    READ OFF THE GAME'S THREAD (#4765).
+    READ OFF THE GAME'S THREAD (#4765, #8344).
 
-    Every sp.on('update') handler runs on the game's thread between frames.
-    readText waits there for the disk, and a busy disk (antivirus, a download,
-    the launcher writing beside it) holds the frame with it. That is fine for
-    a read made once at load, and wrong for one made every few seconds for
-    the whole session, which is what the join pass sender and the join token
-    watch did.
+    Every sp.on('update') and sp.on('tick') handler runs on the game's thread
+    between frames. readText waits there for the disk, and a busy disk
+    (antivirus, a download, the launcher writing beside it) holds the frame
+    with it. That is fine for a read made once, and wrong for one made every
+    second or every few seconds, which is what the join pass sender, the join
+    token watch and the line at the menu did.
 
     So a handler that reads again and again asks one of these instead.
-    read() starts fs.readFile on each path in turn. Node does the reading on
-    its own thread pool and answers through the libuv loop, which the fork's
-    SkyrimPlatform runs once per update before any handler (JsTick calls
-    JsEngine::Tick, which calls uv_run with UV_RUN_NOWAIT in
-    NodeInstance::Tick), so the texts land a few frames later and take()
-    hands them over once, trimmed, '' for a file that is not there. One read
-    is out at a time: read() while one is out does nothing, and the handler
+    read() hands each path in turn to sp.readFileInBackground, which the
+    fork's SkyrimPlatform reads on a worker thread and answers on a later
+    tick (FileReadApi, BackgroundFileReads.h). Tick fires at the main menu as
+    well as in the world, so the same reader serves both. take() hands the
+    texts over once, trimmed, '' for a file that is not there. One read is
+    out at a time: read() while one is out does nothing, and the handler
     asks again on its next turn, as it always did.
 
-    The voice plugin reads the launcher's status and port files the same way
-    (readChannelAsync in thornswood-voice.js).
-
-    Only update runs the loop. At the main menu SkyrimPlatform fires tick and
-    not update, and nothing there runs uv_run, so a read started from a tick
-    handler would not land until the world was up. The menu's reads stay
-    readText for that reason, until the fork runs the loop on tick (#8344).
+    Not fs.readFile: that answers through Node's loop, which SkyrimPlatform
+    runs only at the start of an update, so at the menu it never answers.
   */
   function backgroundReader(paths) {
     let out = false;
     let landed = null;
     function readFrom(i, texts) {
       if (i >= paths.length) { out = false; landed = texts; return; }
-      require('fs').readFile(paths[i], 'utf8', function (err, raw) {
-        texts.push(err ? '' : String(raw).trim());
+      sp.readFileInBackground(paths[i], function (text) {
+        texts.push(typeof text === 'string' ? text.trim() : '');
         readFrom(i + 1, texts);
       });
     }
@@ -480,8 +503,9 @@
       read: function () {
         if (out) { return; }
         out = true;
-        // A throw here is the call itself refused (no fs, a bad path), which
-        // the handler's guard logs; it leaves nothing out.
+        // A throw here is the call itself refused (a bad path, an engine
+        // without the reader), which the handler's guard logs; it leaves
+        // nothing out.
         try { readFrom(0, []); } catch (e) { out = false; throw e; }
       },
       take: function () {
@@ -492,9 +516,32 @@
     };
   }
 
+  /*
+    A whole number out of Thornswood.ini, read the one way every reader of the
+    file reads it (#8518). thornswood-front.js, thornswood-voice.js,
+    thornswood-emotes.js and thornswood-mark.js carry this function word for
+    word, IniNumber in launcher\app\Keys.cs is the same rule, and
+    tests\test-8518-ini-numbers.ps1 runs one set of lines through all of them.
+    The line is the first one outside a ; or # comment whose name is key, A to
+    Z in any case, which is the line the Settings panel rewrites (iniWith in
+    the front). Its value is a whole number, a minus sign and up to nine
+    digits, with or without a ; or # comment after it. A line that does not
+    read that way, or no line, gives the fallback. 0 and -1 are kept as
+    written: no key has either code, so a key set to one is not bound.
+  */
   function iniNumber(text, key, fallback) {
-    const m = text.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
-    return m ? (Number(m[1]) || fallback) : fallback;
+    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
+    const low = function (s) { return s.replace(/[A-Z]+/g, function (c) { return c.toLowerCase(); }); };
+    const name = low(String(key));
+    for (let n = 0; n < lines.length; n++) {
+      const t = lines[n].replace(/^[ \t]+|[ \t]+$/g, '');
+      if (t[0] === ';' || t[0] === '#') { continue; }
+      const at = t.indexOf('=');
+      if (at < 0 || low(t.slice(0, at).replace(/[ \t]+$/, '')) !== name) { continue; }
+      const m = /^[ \t]*(-?[0-9]{1,9})[ \t]*(?:[;#][\s\S]*)?$/.exec(t.slice(at + 1));
+      return m ? Number(m[1]) : fallback;
+    }
+    return fallback;
   }
 
   let ini = readText(INI);
@@ -515,13 +562,12 @@
     are drawn, from the Settings panel in the game (ChatFade and NeedsBars in
     Thornswood.ini, #3126). Both go to the page in window.THORNSWOOD, which is
     where the chat and the bars live, at load and again whenever the panel
-    changes one (chatSettingsToPage). Not iniNumber, because 0 is a real
-    answer here: it is the chat staying up for good, and iniNumber turns 0
-    into its fallback. Anything that is not one of the panel's choices is ten.
+    changes one (chatSettingsToPage). 0 is a real answer here: it is the
+    chat staying up for good, and iniNumber keeps it. Anything that is not
+    one of the panel's choices is ten.
   */
   function chatFadeOf(text) {
-    const m = text.match(/^\s*ChatFade\s*=\s*(\d+)\s*$/im);
-    const v = m ? Number(m[1]) : 10;
+    const v = iniNumber(text, 'ChatFade', 10);
     return CHAT_FADE_CHOICES.indexOf(v) >= 0 ? v : 10;
   }
   function needsBarsOf(text) { return !/^\s*NeedsBars\s*=\s*0\s*$/im.test(text); }
@@ -538,8 +584,7 @@
   */
   const TEXT_SIZE_CHOICES = [100, 115, 130, 150];
   function textSizeOf(text) {
-    const m = text.match(/^\s*TextSize\s*=\s*(\d+)\s*$/im);
-    const v = m ? Number(m[1]) : 100;
+    const v = iniNumber(text, 'TextSize', 100);
     return TEXT_SIZE_CHOICES.indexOf(v) >= 0 ? v : 100;
   }
   let TEXT_SIZE = textSizeOf(ini);
@@ -849,8 +894,7 @@
     for (const t of texts) { if (t) { return t; } }
     return '';
   }
-  // On the game's thread, so only where it is once (an ask, a page load) or
-  // at the menu, where a background read would not land (backgroundReader).
+  // On the game's thread, so only where it is once: an ask, a page load.
   function joinToken() {
     for (const p of TOKEN_FILES) {
       const raw = readText(p).trim();
@@ -876,9 +920,17 @@
   function askToken(id) {
     id = Number(id) || 0;
     if (id <= 0) { return; }
+    askTokenOver(id, tokenWant !== id ? joinToken() : tokenBeforeAsk);
+  }
+  /*
+    The ask itself, with what the token file holds now (onDisk), for a caller
+    that has just read it in the background (the line at the menu, #8344).
+  */
+  function askTokenOver(id, onDisk) {
+    if (id <= 0) { return; }
     // Keep this baseline across retries of the same pending ask: a fetch
     // may have completed just before the next retry writes its request.
-    if (tokenWant !== id) { tokenBeforeAsk = joinToken(); }
+    if (tokenWant !== id) { tokenBeforeAsk = onDisk; }
     tokenWant = id;
     let wrote = false;
     for (const d of ['Data/Platform/', '../Profile/']) {
@@ -1580,6 +1632,7 @@
   let lineId = 0;          // the profile waiting in line, 0 for nobody
   let lineSince = 0;
   let lineTickAt = 0;
+  const lineRead = backgroundReader(TOKEN_FILES.concat([LINE_PASS_FILE]));
   let lineSaidAt = 0;
   let linePassAt = 0;
   let linePassSent = '';
@@ -1674,14 +1727,21 @@
       lineGo(id, 'the server took more than ' + (LINE_ASK_MS / 1000) + 's to say whether there is a seat, ' +
                  'so the pick goes and the server judges it');
     }
-    if (!lineId || now - lineTickAt < 1000) { return; }
-    lineTickAt = now;
+    if (!lineId) { return; }
+    // The token and the pass, read in the background once a second
+    // (backgroundReader, #8344); the rest goes the tick they land.
+    if (now - lineTickAt >= 1000) {
+      lineTickAt = now;
+      lineRead.read();
+    }
+    const texts = lineRead.take();
+    if (!texts) { return; }
 
     // The relay needs this character's own voice join token, which the
     // launcher mints when asked (#1322).
-    const tok = joinToken();
+    const tok = firstToken(texts.slice(0, TOKEN_FILES.length));
     if (!tok || tokenProfile(tok) !== lineId) {
-      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askToken(lineId); }
+      if (now - lineAskedAt >= LINE_TOKEN_ASK_MS) { lineAskedAt = now; askTokenOver(lineId, tok); }
       if (!lineToldLauncher && now - lineSince > 5000) {
         lineToldLauncher = true;
         T.js('try{window.thornswoodSelect&&window.thornswoodSelect.line(' +
@@ -1717,7 +1777,7 @@
 
     // The pass when it is new and every minute, as the world does (#937), so
     // a staff role can be seated ahead of the line and a required pass is on hand.
-    const pass = readText(LINE_PASS_FILE).trim();
+    const pass = texts[TOKEN_FILES.length];
     const passOk = /^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(pass) && passProfile(pass) === lineId;
     if (passOk && (early || pass !== linePassSent || now - linePassAt >= LINE_PASS_EVERY_MS)) {
       linePassSent = pass;
@@ -4074,86 +4134,6 @@
   }
   // End lockpicking combat guard.
 
-  // Skyrim's own skill experience (#8773).
-  /*
-    On every login, a few seconds after arriving, Skyrim showed a quest as
-    completed and then raised every one of its own skills by one level, one
-    notice after another for about a minute ("Light Armor increased to 21").
-    Thornswood has no use for those skills or their levels.
-
-    The client builds its save from the engine's template (assets/template.ess)
-    and swaps in the character's own player record: factions, name, race, face
-    and gender, and nothing else (LoadGame::ModifyPlayerFormNPC). Every skill
-    starts again from the race's value, 15 or 20, while the experience the
-    template's player had stored for each skill stays. The likely cause is
-    that this experience is past the threshold for the reset level, so the
-    game levels each skill up once. That is not measured yet: the lines below
-    measure it.
-
-    So once the save is loaded, each skill's stored experience goes to 0.
-    skymp5-client already turns off every way of gaining more (its
-    DisableSkillAdvanceService), so 0 is where it stays. What each skill held
-    is logged first, and the levels are logged again 10, 30 and 60 seconds
-    later. Those lines tell whether the game had already levelled a skill
-    before this ran.
-  */
-  const VANILLA_SKILLS = ['OneHanded', 'TwoHanded', 'Marksman', 'Block', 'Smithing', 'HeavyArmor',
-    'LightArmor', 'Pickpocket', 'Lockpicking', 'Sneak', 'Alchemy', 'Speechcraft', 'Alteration',
-    'Conjuration', 'Destruction', 'Illusion', 'Restoration', 'Enchanting'];
-  const VANILLA_SKILL_FIRST_ID = 6;   // OneHanded; the eighteen run on to 23
-  const VANILLA_SKILL_LOOKS = [10000, 30000, 60000];
-  let vanillaSkillLooks = [];
-  function vanillaSkillInfo(i) {
-    try { return sp.ActorValueInfo.getActorValueInfoByID(VANILLA_SKILL_FIRST_ID + i); } catch (e) { return null; }
-  }
-  // A value the game would not give is written as the error, in the line.
-  function vanillaSkillRead(fn) {
-    try { return fn(); } catch (e) { return '(' + e + ')'; }
-  }
-  function vanillaSkillLine(pc, withExperience) {
-    const parts = [];
-    for (let i = 0; i < VANILLA_SKILLS.length; i++) {
-      const avi = vanillaSkillInfo(i);
-      if (!avi) { parts.push(VANILLA_SKILLS[i] + ' ?'); continue; }
-      const level = vanillaSkillRead(() => Math.round(Number(avi.getBaseValue(pc))));
-      if (!withExperience) { parts.push(VANILLA_SKILLS[i] + ' ' + level); continue; }
-      const xp = vanillaSkillRead(() => Number(avi.getSkillExperience()).toFixed(1));
-      const next = vanillaSkillRead(() => Number(avi.getExperienceForLevel(Number(level))).toFixed(1));
-      parts.push(VANILLA_SKILLS[i] + ' ' + level + ' (' + xp + ' of ' + next + ')');
-    }
-    return parts.join(', ');
-  }
-  sp.on('loadGame', guard('skill experience cleared', () => {
-    const pc = sp.Game.getPlayer();
-    if (!pc) { return; }
-    say('skills: at load, level (experience of what the next level takes): ' + vanillaSkillLine(pc, true));
-    let cleared = 0, failed = 0;
-    for (let i = 0; i < VANILLA_SKILLS.length; i++) {
-      const avi = vanillaSkillInfo(i);
-      if (!avi) { failed++; continue; }
-      try {
-        if (Number(avi.getSkillExperience()) !== 0) { avi.setSkillExperience(0); cleared++; }
-      } catch (e) { failed++; }
-    }
-    say('skills: stored experience set to 0 on ' + cleared + ' of ' + VANILLA_SKILLS.length +
-      ' skills' + (failed ? ', ' + failed + ' could not be read or set' : ''));
-    const now = Date.now();
-    vanillaSkillLooks = VANILLA_SKILL_LOOKS.map((ms) => ({ at: now + ms, seconds: ms / 1000 }));
-  }));
-  sp.on('skillIncrease', guard('skill increase seen', (e) => {
-    const id = Number(e && e.actorValue);
-    const name = VANILLA_SKILLS[id - VANILLA_SKILL_FIRST_ID] || ('actor value ' + id);
-    say('skills: the game raised ' + name);
-  }));
-  sp.on('update', guard('skill levels after load', () => {
-    if (!vanillaSkillLooks.length || Date.now() < vanillaSkillLooks[0].at) { return; }
-    const look = vanillaSkillLooks.shift();
-    const pc = sp.Game.getPlayer();
-    if (!pc) { return; }
-    say('skills: ' + look.seconds + ' s after load: ' + vanillaSkillLine(pc, false));
-  }));
-  // End Skyrim's own skill experience.
-
   /*
     WHAT THE CHARACTER IS LEFT IN AFTER A MINING SPELL (#2244).
 
@@ -5960,13 +5940,14 @@
       Patrick / Discord close-out #841: day and night for warmth must match
       what people see. SkyMP's TimeService drives the sky from the GameHour
       global (form 0x38), set from UTC (plus optional hoursOffset) every two
-      seconds. Utility.getCurrentGameTime reads GameDaysPassed instead, and
-      TimeService never writes that global, so the fractional day can say
-      afternoon while the sky is night (or the other way). Warmth then cooled
-      people in daylight or skipped the night bite when it was dark.
+      seconds. Utility.getCurrentGameTime reads GameDaysPassed instead.
+      Measured in SkyrimSE.exe on 7 Dec 2026 (#4661): the game's Calendar
+      writes GameDaysPassed every frame as its whole days plus GameHour / 24,
+      and until #4661 those whole days were each game's own count, which
+      TimeService never set.
 
       So night is GameHour itself: under 6 or at/after 20, the same cut the
-      old clock used, but against the value that paints the sky.
+      old clock used, read straight from the value that paints the sky.
 
       HEIGHT is the one environment factor that needs nothing but a number
       already in hand. The tundra sits near zero, High Hrothgar is above
@@ -6419,11 +6400,16 @@
     bits.push('in the air ' + air);
     let cam = -1;
     try { cam = Number(sp.Game.getCameraState()); } catch (e) { cam = -1; }
-    bits.push('camera ' + (cam === 0 ? 'first person' : (cam === 8 || cam === 9) ? 'third person' : String(cam)));
+    bits.push('camera ' + landingCamera(cam));
     let menu = 'unknown';
     try { menu = sp.Utility.isInMenuMode() ? 'yes' : 'no'; } catch (e) { menu = 'unknown'; }
     bits.push('menu ' + menu);
     return bits.join(', ');
+  }
+
+  // SKSE's numbers: 0 first person, 8 and 9 the two third person states.
+  function landingCamera(cam) {
+    return cam === 0 ? 'first person' : (cam === 8 || cam === 9) ? 'third person' : String(cam);
   }
 
   // Where the character is, as a key that changes only on an arrival: the
@@ -6464,11 +6450,74 @@
       arrived = dx * dx + dy * dy + dz * dz > LAND_JUMP * LAND_JUMP;
     }
     landWas = { key: key, x: x, y: y, z: z };
-    if (arrived) { landAt = now; landNext = 0; return; }
+    if (arrived) { landAt = now; landNext = 0; wheelSaid = 0; cameraSaid = 0; return; }
     if (landNext < LAND_AFTER.length && now - landAt >= LAND_AFTER[landNext]) {
       log('landing: ' + LAND_AFTER[landNext] + 'ms after arriving in ' + key + ', ' + landingSaid(pc));
       landNext++;
     }
+  }));
+
+  /*
+    WHAT THE MOUSE WHEEL DID AFTER AN ARRIVAL (#6594).
+
+    The landing lines from 27 and 28 Nov answered the first half: every load
+    the client starts (the hall, a returning character, a pick after a
+    refused seat) arrived in first person, 9 loads out of 9, while a teleport
+    kept whatever camera the person had. They cannot say the second half, the
+    tester's wheel doing nothing at first. The input log has the wheel only
+    for the first 40 reads after the game's data loads, at the main menu.
+
+    So for a minute after each arrival this writes every turn of the wheel
+    the game itself turned into an input event (buttonEvent comes from the
+    game's own input events, so a turn the game never got has no line), with
+    the user event the control map gave it, and every camera change. A turn
+    with no camera change after it, in first person with the camera switch
+    on and no menu up, is the game taking the wheel and not acting on it; no
+    line at all while the person says they turned it is the wheel never
+    reaching the game. Twelve lines of each at most per arrival. Reads only.
+  */
+  const WHEEL_FOR = 60000;
+  const WHEEL_MOST = 12;
+  let wheelSaid = 0;
+  let cameraSaid = 0;
+  function wheelNow() {
+    const bits = [];
+    let cam;
+    try { cam = Number(sp.Game.getCameraState()); } catch (e) { cam = -1; }
+    bits.push('camera ' + landingCamera(cam));
+    let sw;
+    try { sw = sp.Game.isCamSwitchControlsEnabled() ? 'on' : 'off'; } catch (e) { sw = 'unknown'; }
+    bits.push('camera switch ' + sw);
+    let menu;
+    try { menu = sp.Utility.isInMenuMode() ? 'yes' : 'no'; } catch (e) { menu = 'unknown'; }
+    bits.push('menu ' + menu);
+    let page;
+    try { page = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { page = 'unknown'; }
+    bits.push('page focus ' + page);
+    return bits.join(', ');
+  }
+  function sinceArrival(now) {
+    return (now - landAt) + 'ms after arriving in ' + (landWas ? landWas.key : '?');
+  }
+  function wheelWindow(now) {
+    return landAt > 0 && now - landAt <= WHEEL_FOR;
+  }
+  // device 1 is the mouse; codes 8 and 9 are its wheel up and down.
+  sp.on('buttonEvent', guard('landing wheel', (e) => {
+    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9)) { return; }
+    const now = Date.now();
+    if (!wheelWindow(now) || wheelSaid >= WHEEL_MOST) { return; }
+    wheelSaid++;
+    log('landing wheel: ' + (e.code === 8 ? 'up' : 'down') + ', the game\'s user event "' +
+        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + wheelNow());
+  }));
+  sp.on('cameraStateChanged', guard('landing camera', (e) => {
+    const now = Date.now();
+    if (!wheelWindow(now) || cameraSaid >= WHEEL_MOST) { return; }
+    cameraSaid++;
+    const from = e && typeof e.oldStateId === 'number' ? landingCamera(e.oldStateId) : 'none';
+    const to = e && typeof e.newStateId === 'number' ? landingCamera(e.newStateId) : 'none';
+    log('landing camera: ' + from + ' to ' + to + ', ' + sinceArrival(now));
   }));
 
   // A claim is a variable read, so it is asked every frame and a panel takes
@@ -9300,6 +9349,7 @@
 
   sp.on('update', guard('pulse', () => {
     logOwnerOutfitTransition();
+    logOwnerOutfitChecks();
     logCleanerRemoval();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();
@@ -11787,16 +11837,21 @@
     Patrick, 22 Oct 2026, on his page: C, on the map menu. A strip at the top
     of the screen while MapMenu is up, gone the moment it closes:
 
-      26th of Frostfall, 4E 205
+      Morndas, 26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
 
     THE DATE is the game's own calendar, the globals the game's map line
     reads (GameDay 0x37, GameMonth 0x36, GameYear 0x35), which the engine's
     TimeService writes from today's date in UTC. It is read here rather than
-    worked out again, so this line and the game's never disagree. There is
-    no day of the week: the game counts that from GameDaysPassed, which
-    TimeService never writes (#841), so it is not the same for two people.
+    worked out again, so this line and the game's never disagree.
+
+    THE DAY OF THE WEEK leads the date (#8450), as the Wait menu's line does:
+    the game takes it from the whole days of GameDaysPassed (0x39), seven to
+    a week from Sundas (GetDayOfWeek and GetTimeDateString in SkyrimSE.exe,
+    measured 7 Dec 2026, #4661). The engine's TimeService sets those whole
+    days from the same date in UTC, counted from Sundas 28 December 2025, so
+    the day is the real day of the week and the same for everybody.
 
     THE SEASON AND THE SERVER CLOCK are the server's, handed over by the
     calendar property (gamemode.js, THE DATE, THE SEASON AND THE SERVER CLOCK
@@ -11817,6 +11872,9 @@
   const GAME_DAY = 0x37;
   const GAME_MONTH = 0x36;
   const GAME_YEAR = 0x35;
+  const GAME_DAYS_PASSED = 0x39;
+  // GameDaysPassed's whole days, seven to a week, count from Sundas.
+  const WEEKDAYS = ['Sundas', 'Morndas', 'Tirdas', 'Middas', 'Turdas', 'Fredas', 'Loredas'];
   let mapCalendar = null;   // what the server last handed over
   let mapUp = false;
   let mapCalAt = 0;
@@ -11845,23 +11903,25 @@
   }
 
   function mapDateLine() {
-    let day = NaN, month = NaN, year = NaN;
+    let day, month, year, days;
     try {
       day = gameGlobal(GAME_DAY);
       month = gameGlobal(GAME_MONTH);
       year = gameGlobal(GAME_YEAR);
+      days = gameGlobal(GAME_DAYS_PASSED);
     } catch (e) {
       if (!mapCalUnread) { mapCalUnread = true; log('map calendar: the game\'s calendar could not be read: ' + e); }
       return '';
     }
-    if (!(day >= 1 && day <= 31) || !(month >= 0 && month <= 11) || !(year >= 1)) {
+    if (!(day >= 1 && day <= 31) || !(month >= 0 && month <= 11) || !(year >= 1) || !(days >= 0)) {
       if (!mapCalUnread) {
         mapCalUnread = true;
-        log('map calendar: the game\'s calendar reads day ' + day + ', month ' + month + ', year ' + year + ', so no date');
+        log('map calendar: the game\'s calendar reads day ' + day + ', month ' + month + ', year ' + year +
+            ', days passed ' + days + ', so no date');
       }
       return '';
     }
-    return ordinal(day) + ' of ' + MONTHS[month] + ', 4E ' + year;
+    return WEEKDAYS[days % 7] + ', ' + ordinal(day) + ' of ' + MONTHS[month] + ', 4E ' + year;
   }
 
   function untilWords(ms) {
