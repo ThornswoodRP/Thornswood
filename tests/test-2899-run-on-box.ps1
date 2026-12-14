@@ -111,6 +111,13 @@ $r = Refused @('scripts/mods/..ps1')
 Yes 'and one whose name starts with a dot' ($r.Code -ne 0 -and $r.Text -match 'is not a Python, node or PowerShell tool')
 $r = Refused @('scripts/mods/Add-ContentRecords.py', '--note', 'say "hi"')
 Yes 'an argument with a double quote in it is refused' ($r.Code -ne 0 -and $r.Text -match 'double quote' -and $r.Text -notmatch 'artifact ')
+# An argument '{repo}/<path>' sends that file of the commit up with the run
+# (#4650); one that names no file of the checkout, or climbs out of it, is
+# refused before anything is built.
+$r = Refused @('scripts/dev/List-ArmourMaterials.py', '--categories', '{repo}/game/no-such-file.json')
+Yes 'a {repo}/ argument naming no file of the checkout is refused' ($r.Code -ne 0 -and $r.Text -match 'does not name a file of this checkout' -and $r.Text -match 'Nothing was sent' -and $r.Text -notmatch 'artifact ')
+$r = Refused @('scripts/dev/List-ArmourMaterials.py', '--categories', '{repo}/game/../../outside.json')
+Yes 'and one that climbs out of it' ($r.Code -ne 0 -and $r.Text -match 'does not name a file of this checkout' -and $r.Text -notmatch 'artifact ')
 
 # ---- 1b. the artifact carries what the chain's builders touch -----------
 # Until #2962 it held scripts, game\content, game\data, records and
@@ -119,6 +126,10 @@ Yes 'an argument with a double quote in it is refused' ($r.Code -ne 0 -and $r.Te
 # Since #5191 the list is ContentPaths.ps1's, which Build-ContentOnBox.ps1
 # reads too, run here for the whole chain's tool.
 $runText = [IO.File]::ReadAllText($runOnBox)
+Yes 'a file a {repo}/ argument names is added to what goes up, before the artifact is made' (
+    $runText.Contains("if (-not `$a.StartsWith('{repo}/')) { continue }") -and
+    $runText.IndexOf("`$a.StartsWith('{repo}/')") -lt $runText.IndexOf('$artifact = New-ThornswoodArtifact') -and
+    $runText.IndexOf("`$a.StartsWith('{repo}/')") -gt $runText.IndexOf('$paths = $content.Paths'))
 Yes 'Run-OnBox.ps1 takes what goes up and what comes back from ContentPaths.ps1' (
     $runText.Contains(". (Join-Path `$Here 'ContentPaths.ps1')") -and $runText.Contains('$content = Get-ThornswoodContentPaths -Repo $repo -Tool $tool') -and
     $runText.Contains('$paths = $content.Paths') -and $runText.Contains('$watch = $content.Watch'))
@@ -304,6 +315,9 @@ Yes '2b one limited run at a time holds the task: the lock is taken before a lef
     $farLim.Contains('catch [Threading.AbandonedMutexException] { $limitedHeld = $true }') -and
     $farLim.IndexOf('$limitedLock.ReleaseMutex()') -gt $farLim.IndexOf('try { Unregister-ScheduledTask -TaskName $limitedTask') -and
     $farLim.IndexOf('$limitedLock.ReleaseMutex()') -lt $farLim.IndexOf("if (`$limitedWhy)"))
+Yes '2b the run reads its task through Schedule.Service, whose last run time is the run''s on Server 2022 too (#8058)' (
+    $farLim.Contains('$svc = New-Object -ComObject Schedule.Service') -and $farLim.Contains('$t = $svc.GetFolder(''\'').GetTask($limitedTask)') -and
+    $farLim.Contains('$ran = $t.LastRunTime -ge $started.AddSeconds(-5)') -and -not $farLim.Contains('Get-ScheduledTaskInfo -'))
 Yes '2b what the wrapper said and its zip are read only as files of their own, and a run with no EXIT stops' (
     $farLim.Contains("foreach (`$n in 'said.txt', 'back.zip')") -and $farLim.Contains('$it.LinkType') -and $farLim.Contains('without saying how the tool ended'))
 Yes '2b the archives get a read rule for the task''s SID on the store''s own files' ($farLim.Contains('Get-ChildItem -LiteralPath $store -File -Recurse') -and $farLim.Contains('($fsr::ReadAndExecute -bor $fsr::Synchronize)'))

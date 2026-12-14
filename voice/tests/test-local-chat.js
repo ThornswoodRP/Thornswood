@@ -50,6 +50,26 @@ function yes(what, cond) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/*
+  Every HTTP request to the service goes through ask(), which tells it to
+  close the connection once it has answered, as test-auth.js does (#1962).
+  fetch() keeps a connection open for the next request, and the service
+  closes an idle one on node's five second keep-alive timer; the wait for a
+  line in say() leaves the one place() used idle for up to that long, and on
+  a Windows gate share the next place() went down it as the service closed it
+  and stopped the run on "fetch failed" (#8194). A connection whose answer
+  carried Connection: close is never kept, so each request opens its own. A
+  request that still fails says which one, and why.
+*/
+async function ask(url, init) {
+  const opts = Object.assign({}, init, { headers: Object.assign({}, (init && init.headers) || {}, { connection: 'close' }) });
+  try { return await fetch(url, opts); }
+  catch (e) {
+    throw new Error(((init && init.method) || 'GET') + ' ' + new URL(url).pathname + ' failed: ' +
+                    String(e && e.cause ? (e.cause.code || '') + ' ' + e.cause.message : e));
+  }
+}
+
 /* Waits for srv's own "listening on ...:port" line and gives the port it
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
@@ -90,7 +110,11 @@ async function service(range) {
     THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: SITE,
-    THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
+    THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
+    // This is about who hears a line, not how many lines go: Aela says
+    // dozens here, and since #8203 her /roll draws from the same chat limit.
+    // test-chat-limit.js and test-8203-roll-limit.js are the limit's own.
+    THORNSWOOD_CHAT_BURST: '1000'
   });
   delete env.THORNSWOOD_CHAT_RANGE;
   if (range != null) { env.THORNSWOOD_CHAT_RANGE = range; }
@@ -102,7 +126,7 @@ async function service(range) {
 
   const port = await listening(srv, 0);
   const base = 'http://127.0.0.1:' + port;
-  const r = await fetch(base + '/health');
+  const r = await ask(base + '/health');
   if (!r.ok) {
     srv.kill();
     throw new Error('the service answered /health with ' + r.status + '. log:\n' + log);
@@ -192,7 +216,7 @@ async function join(svc, profileId, name) {
 
 /* Where everybody stands, as the gamemode would post it. */
 async function place(svc, rows) {
-  const r = await fetch(svc.base + '/positions', {
+  const r = await ask(svc.base + '/positions', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ who: rows })
   });
@@ -200,7 +224,7 @@ async function place(svc, rows) {
 }
 
 async function queued(svc) {
-  const r = await fetch(svc.base + '/commands');
+  const r = await ask(svc.base + '/commands');
   const doc = await r.json();
   return doc.commands || [];
 }
@@ -435,7 +459,7 @@ async function on() {
     yes('ON and they are told nobody heard it',
         !!noteOf(c) && noteOf(c).text === 'Nobody near enough to hear that.');
 
-    const hushed = await fetch(svc.base + '/silenced', {
+    const hushed = await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ profiles: { 101: Date.now() + 5 * 60000 } })
     });
@@ -445,7 +469,7 @@ async function on() {
     yes('ON and she is told how long is left',
         !!noteOf(a) && /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/.test(noteOf(a).text));
     yes('ON and it is not queued for the game server either', (await queued(svc)).length === 0);
-    await fetch(svc.base + '/silenced', {
+    await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })
     });
     heard = await say(svc, a, '/ooc back', ['Aela', 'Brand', 'Dagny']);

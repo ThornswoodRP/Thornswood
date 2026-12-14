@@ -87,16 +87,6 @@ const MUTED_FILE  = 'voice-muted.txt';
 */
 const CHANNEL_DIRS = ['Data/Platform/', '../Profile/'];
 
-function readChannel(name) {
-  for (const d of CHANNEL_DIRS) {
-    try {
-      const raw = fsm ? fsm.readFileSync(d + name, 'utf8') : '';
-      if (String(raw).trim()) { return String(raw).trim(); }
-    } catch (e) { }
-  }
-  return '';
-}
-
 function writeChannel(name, text) {
   let wrote = false;
   for (const d of CHANNEL_DIRS) {
@@ -116,63 +106,59 @@ function writeChannel(name, text) {
   render thread".
 
   So the handlers take the last thing a background read brought back, and
-  start the next one. fs.readFile works on Node's thread pool and answers
-  through the libuv loop, which SkyrimPlatform runs once per update (uv_run
-  with UV_RUN_NOWAIT in the fork's NodeInstance::Tick), so an answer lands a
-  few frames after the ask.
+  start the next one. sp.readFileInBackground hands the path to the fork's
+  SkyrimPlatform, which reads it on a worker thread and answers on a later
+  tick (FileReadApi, BackgroundFileReads.h), with the text, or with nothing
+  and why when the file is not there. The front plugin reads its own
+  repeating files the same way (backgroundReader, #4765).
 
-  Nothing else in these plugins has used an asynchronous call, so this does
-  not take it on trust. If no background read has ever come back and one has
-  been out for ASYNC_GIVE_UP_MS, the loop is not being run here, and from then
-  on the files are read the way they always were. The worst case is the old
-  behaviour, never an indicator that goes blank.
+  Not fs.readFile, which this used before (#8364): that answers through
+  Node's loop, which SkyrimPlatform runs only at the start of an update, and
+  this did not take it on trust, so after five seconds with no answer it went
+  back to readFileSync for the rest of the session. The engine's reader is
+  answered by the engine itself, so there is nothing to give up on and no
+  second way to read.
+
+  One read of a file is out at a time. The engine has one worker and reads in
+  the order asked, so a read that has not come back has the worker, and
+  asking again would only queue another behind it. The handler asks on its
+  next turn once the last one is in.
 */
-const ASYNC_GIVE_UP_MS = 5000;
-let readAsync = true;       // until a read that never comes back says otherwise
-let asyncAnswered = false;  // whether any background read has come back yet
-const channelCache = {};    // file name -> { text, busy, since, ticket }
+const channelCache = {};    // file name -> { text, out }
 
-function readChannelAsync(name, done) {
+/* The first folder's text that is not empty, or '' when none has any. */
+function readChannelInBackground(name, done) {
   let i = 0;
   const next = function () {
-    if (i >= CHANNEL_DIRS.length || !fsm) { done(''); return; }
-    const d = CHANNEL_DIRS[i++];
-    try {
-      fsm.readFile(d + name, 'utf8', function (err, raw) {
-        const text = err ? '' : String(raw).trim();
-        if (text) { done(text); } else { next(); }
-      });
-    } catch (e) { next(); }
+    if (i >= CHANNEL_DIRS.length) { done(''); return; }
+    sp.readFileInBackground(CHANNEL_DIRS[i++] + name, function (raw) {
+      const text = typeof raw === 'string' ? raw.trim() : '';
+      if (text) { done(text); } else { next(); }
+    });
   };
   next();
 }
 
-/* Start the next read of a channel file, in the background when it can be. */
-function refreshChannel(name, now) {
-  const c = channelCache[name] ||
-            (channelCache[name] = { text: '', busy: false, since: 0, ticket: 0 });
-  if (readAsync && !asyncAnswered && c.busy && now - c.since > ASYNC_GIVE_UP_MS) {
-    readAsync = false;
-    log('a background read of ' + name + ' never came back, so the launcher\'s ' +
-        'files are read on the game\'s thread again, as before');
-  }
-  if (!readAsync || !fsm || typeof fsm.readFile !== 'function') {
-    c.text = readChannel(name);
-    c.busy = false;
+/* Start the next read of a channel file, unless one is still out. */
+function refreshChannel(name) {
+  const c = channelCache[name] || (channelCache[name] = { text: '', out: false });
+  if (c.out) { return; }
+  if (typeof sp.readFileInBackground !== 'function') {
+    // An engine older than the plugin, which a release never pairs: the
+    // engine and this file go out together. Said once, and nothing is read.
+    once('no-reader', 'this engine has no sp.readFileInBackground, so the ' +
+         'launcher\'s status and port files are not read');
     return;
   }
-  // One read at a time per file. One that has been out for longer than the
-  // give up time is let go, so a read that hangs cannot freeze the cache.
-  if (c.busy && now - c.since <= ASYNC_GIVE_UP_MS) { return; }
-  const ticket = ++c.ticket;
-  c.busy = true;
-  c.since = now;
-  readChannelAsync(name, function (text) {
-    asyncAnswered = true;
-    if (ticket !== c.ticket) { return; }
-    c.text = text;
-    c.busy = false;
-  });
+  c.out = true;
+  // A throw here is the call itself refused (a path the engine will not
+  // take), which the handler's guard logs; it leaves nothing out.
+  try {
+    readChannelInBackground(name, function (text) {
+      c.text = text;
+      c.out = false;
+    });
+  } catch (e) { c.out = false; throw e; }
 }
 
 /* The last thing read from a channel file, empty until a read has come back. */
@@ -649,7 +635,7 @@ sp.on('update', guard('status', () => {
   // reaches the page as soon as it is in rather than a poll later.
   if (now - statusCheckedAt >= 400) {
     statusCheckedAt = now;
-    refreshChannel(STATUS_FILE, now);
+    refreshChannel(STATUS_FILE);
   }
 
   const line = readStatusFile();
@@ -686,7 +672,7 @@ sp.on('update', guard('launcher', () => {
   const due = now - portCheckedAt >= 3000;
   if (due) {
     portCheckedAt = now;
-    refreshChannel(PORT_FILE, now);
+    refreshChannel(PORT_FILE);
   }
 
   const p = readLauncherPort();

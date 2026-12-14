@@ -375,7 +375,6 @@ const WRITERS = {
   'outer/giveShift': [1, 'the shift, out of CHARGEN.shift'],
   'outer/rieklingShift': [1, 'a new riekling\'s shift taken back and its own plain clothes, out of CHARGEN.rieklingShift, put in (#614): clothing descriptors, never gold'],
   'outer/giveItems': [1, 'descriptor pairs, and nothing calls it (checked below)'],
-  'outer/packAsServerHasIt': [1, 'the take limit sends back the pack the server already holds, so it adds nothing'],
   'staff spells/(top)': [1, 'a refused spell tome sends back the pack the server already holds (#2261), so it adds nothing'],
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
@@ -984,12 +983,18 @@ function goldDescriptors(text) {
   };
   const re = /\baddItem\(\s*[^,()]+,\s*([^,]+?),/g;
   const unknown = [];
+  // A failed recovery returns one of the same treatment it just removed.
+  const treatmentRefund = 'injury and disease/treat';
+  const treatment = bodyOf(treatmentRefund) || '';
+  const treatmentUsesSameItem = /takeItem\(doerId, TREAT\[p\.item\]\.item, 1\)/.test(treatment) &&
+    /if \(!write\(targetId, rec\) && p\.rise\) \{\s*if \(p\.item\) \{\s*try \{ if \(!addItem\(doerId, TREAT\[p\.item\]\.item, 1\)\)/.test(treatment);
   let calls = 0;
   let m;
   while ((m = re.exec(code)) !== null) {
     if (code.slice(Math.max(0, m.index - 9), m.index) === 'function ') { continue; }
     calls++;
     const arg = m[1].trim();
+    if (arg === 'TREAT[p.item].item' && treatmentUsesSameItem && where(m.index) === treatmentRefund) { continue; }
     if (!Object.prototype.hasOwnProperty.call(ADD_FROM, arg)) {
       unknown.push(arg + ' at line ' + lineOf(m.index));
     }

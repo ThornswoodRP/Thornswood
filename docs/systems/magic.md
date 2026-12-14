@@ -121,6 +121,10 @@ server. A dungeon chest can put a novice or a master tome in the pack.
 Reading it still has to pass the three gates. Picking a master spell
 on K spends the tome. See [Dungeon loot](dungeon-loot.md).
 
+A mage writes the tomes of their own schools at a writing desk, up to
+their rank in each, and nobody else writes one. See
+[Mage](professions/mage.md#writing-tomes).
+
 Somebody a master has taught learns a spell only by reading its tome.
 The spell book on K is a mage's, and the server refuses its pick for
 anybody else with a line naming the tome to read.
@@ -145,9 +149,12 @@ refused, and the tome is kept. A spell like that which a tome taught
 before this comes off the character at the next login, and a mage has
 the point back. A spell a mod's menu hands out is taken back the moment
 it is put in a hand, and the client drops it at every spawn as well. A
-disease, a power, an ability, a shrine blessing, the instruments, and a
-staff spell the staff rules unlocked are not spells of the book and
-stay.
+disease, a power, an ability, the instruments, and a staff spell the
+staff rules unlocked stay. A shrine applies its timed blessing directly.
+The blessing appears under Active Effects and leaves both hands free.
+
+Your race provides its passive traits. Learn castable spells through the
+College, your class, or another source that grants them during play.
 
 A tome whose spell has no school at all is refused the same way, with
 the same line, and the tome is kept: the Oghma Infinium, which a mod

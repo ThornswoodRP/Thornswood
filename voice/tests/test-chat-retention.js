@@ -2,7 +2,7 @@
 /*
   test-chat-retention.js
 
-  Issue #2191: a chat day past THORNSWOOD_CHAT_DAYS that will not delete used
+  Issue #2191: a chat day past its keeping time that will not delete used
   to be dropped without a word. This spawns the real voice-server.js in a
   scratch folder with one old day that can go and one that cannot (a folder
   under a day's name, which no unlink removes), and checks the failure is a
@@ -61,7 +61,6 @@ function listening(srv, port) {
       THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_SITE: 'http://127.0.0.1:9',
       THORNSWOOD_CHAT_DIR: CHAT_DIR,
-      THORNSWOOD_CHAT_DAYS: '365',
     }),
   });
   let log = '';

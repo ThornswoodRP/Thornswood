@@ -113,20 +113,12 @@ $Dev = ($Channel -eq 'dev')
 
 # ---- where the launcher is installed ----------------------------------------
 #
-# The install Where.ps1 finds (#3003): C:\Thornswood on most machines, or
-# Thornswood on another drive when the launcher is there. The dev launcher
-# lives beside the main one, the install plus -DevBuild, where the main
-# launcher's Settings page installs it (DevBuild.cs), and Where.ps1 InstallDev
-# answers that. Its config.json carries the dev ports. -Root still wins.
+# Keep the release source separate from the channel of the play install.
+# Ship passes -Root. A direct dev publish without -Root needs a recorded
+# release folder, not an inferred second play install.
 if (-not $PSBoundParameters.ContainsKey('Root')) {
-    $Root = [string](& (Join-Path $Here 'Where.ps1') $(if ($Dev) { 'InstallDev' } else { 'Install' }))
-}
-# Only the folder worked out here is asked for a Launcher folder (#2662): no
-# Launcher folder in <install>-DevBuild means the dev build was never
-# installed. A folder named by -Root is not: Ship always passes one, and the
-# ship root Update-ShipRoot.ps1 makes has no Launcher folder.
-if ($Dev -and -not $PSBoundParameters.ContainsKey('Root') -and -not (Test-Path (Join-Path $Root 'Launcher'))) {
-    Die "No dev build at $Root. Name the folder with -Root, or record it with Setup-ShipMachine.ps1 -Channel dev -Root <folder> (the launcher installs no second copy for dev since #5608)."
+    try { $Root = [string](& (Join-Path $Here 'Where.ps1') $(if ($Dev) { 'ShipRootDev' } else { 'Install' })) }
+    catch { Die $_.Exception.Message }
 }
 
 # ------------------------------------------------------------ the feed store
@@ -1636,6 +1628,21 @@ foreach ($k in @($shippedNotOurs.Keys)) {
     $gone[$k] = $shippedNotOurs[$k]
 }
 # ==== end thornswood shipped not ours ====
+# ==== thornswood nothing made here is gone ====
+# tests\test-4798-made-here-not-gone.ps1 runs this block on its own.
+#
+# What the launcher makes or builds on each computer is never gone, however it
+# came onto the list (#4798): carried from the record before, put there by the
+# #1261 loop, or named by records\shipped-not-ours.json (RaceMenu's menu, which
+# the launcher now makes from RaceMenu's own archive). An update would delete
+# it, by name or by its sha256, and the next Play would make it again.
+# Test-ShipMadeHere says which; Ship-Rules' delete list never names one.
+foreach ($k in @($gone.Keys)) {
+    if (-not (Test-ShipMadeHere $k)) { continue }
+    $gone.Remove($k)
+    Say "  $k is made on each computer, so it is not listed as gone" 'DarkGray'
+}
+# ==== end thornswood nothing made here is gone ====
 foreach ($k in @($gone.Keys)) {
     if ($now.ContainsKey($k)) { $gone.Remove($k); continue }
     if ($gone[$k] -eq 'always') { continue }
@@ -1844,7 +1851,7 @@ if (-not $NoUpload) {
     if ($mvLeft.Count) {
         Say ("  {0} url(s) on the feed still point off the site, because the site does not hold those bytes:" -f $mvLeft.Count) 'Yellow'
         foreach ($mvOne in @($mvLeft | Select-Object -First 5)) { Say "    $($mvOne.What)" 'Yellow' }
-        Say '  Launchers cannot fetch them once Thornswood-Releases is gone. Send the bytes with' 'Yellow'
+        Say '  Thornswood-Releases went with #907, so a url that points there answers 404. Send the bytes with' 'Yellow'
         Say '  .\scripts\deploy\Remirror-Site-Feed.ps1 -Send <file>; the next publish moves the urls.' 'Yellow'
     }
 }
@@ -2003,8 +2010,8 @@ if (Test-Path $cfgPath) {
             if ($cfg.PSObject.Properties.Name -contains $pair[0]) { Set-Prop $doc $pair[1] ([string]$cfg.($pair[0])) }
         }
         # updateRepo named Thornswood-Releases, the GitHub repository a
-        # launcher asked when the site feed did not answer. That repository is
-        # going (#907) and the launcher no longer asks it, so the feed stops
+        # launcher asked when the site feed did not answer. That repository went
+        # with #907 and the launcher no longer asks it, so the feed stops
         # naming it. A launcher that still has the old fallback keeps the name
         # it saved and asks it at most once every five minutes while the site
         # is down; the site answering is all it needs.
@@ -2562,8 +2569,8 @@ if ($profileChanged.Count -and -not $FromFeed) {
 
 # ------------------------------------------------------- old packs go
 #
-# After the upload, never before it. A pack is on the releases repository the
-# moment it is made and nothing in the update path reads an old one off this
+# After the upload, never before it. A pack is on the site from the moment it
+# is uploaded and nothing in the update path reads an old one off this
 # disk, so the copies here are a local convenience. Nothing pruned them until
 # 22 September, by which time 62 of them had piled up inside the folder
 # Patrick plays from and come to 10.9 GB.

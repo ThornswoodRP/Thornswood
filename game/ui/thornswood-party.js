@@ -26,7 +26,7 @@
 
   Everything this panel DOES it does by sending the server the lines its
   commands were, through window.thornswoodNet.say: /friend, /trade, /party,
-  /mute, /hidename, /yes, /no. There is no second protocol, and the panel
+  /mute, /hidename, /captions, /yes, /no. There is no second protocol, and the panel
   cannot do anything those lines could not. Nobody is told to type them
   (#1628): this panel, the look prompt and the trade window are the way in.
 */
@@ -38,6 +38,9 @@
   var shown = false;
   var root = null;
   var askEl = null;
+  var shownRequest = '', askHtml = '';
+  var requestAnswers = Object.create(null);
+  var acceptKey = '', refuseKey = '';
   var destructiveArm = null, destructiveTimer = 0, destructiveHeld = '';
   // PartyKey as bound. P until the front says otherwise.
   var keyName = 'P';
@@ -142,6 +145,7 @@
     '#ts-ask button{font-family:inherit;font-style:normal;font-weight:normal;cursor:pointer;',
     '  border:1px solid rgba(198,170,109,.55);background:rgba(0,0,0,.25);color:#e9d19b;',
     '  padding:8px 18px;font-size:16px;line-height:22px;letter-spacing:.14em;text-transform:uppercase}',
+    '#ts-ask kbd{display:block;font-family:inherit;font-size:12px;line-height:1.3;letter-spacing:normal;text-transform:none;margin-top:4px}',
     '#ts-ask button.go{background:#c6aa6d;border-color:#e9d19b;color:#1b1205}',
     '#' + ID + ' .ask .who{flex:1}',
     '#' + ID + ' .ask b{font-weight:normal;font-size:16.5px;color:#f6e9c8}',
@@ -362,6 +366,7 @@
     window.addEventListener('blur', function () { destructiveHeld = ''; resetDestructive(); });
     askEl = document.createElement('div');
     askEl.id = 'ts-ask';
+    askEl.setAttribute('aria-live', 'polite');
     document.body.appendChild(askEl);
     root.querySelector('#' + ID + '-close').onclick = close;
     root.querySelector('#' + ID + '-help').onclick = help;
@@ -447,21 +452,11 @@
 
     var html = '';
 
-    // Anything standing gets answered first: it has a clock on it.
-    if (data.offer) {
-      var what = data.offer.kind === 'friend' ? 'wants to be friends'
-        : (data.offer.kind === 'party' ? 'is asking you to join their party'
-        : (data.offer.kind === 'apprentice' ? 'offers to take you on as an apprentice'
-        : (data.offer.kind === 'dye' ? 'offers to dye your hair with ' + esc(data.offer.about || 'a hair dye')
-        : (data.offer.kind === 'book' ? 'invites you into ' + esc(data.offer.about || 'a group book')
-                                            : 'is offering to trade'))));
-      // Keyed by the request, so a new request gets new answer buttons and a
-      // press meant for the last one cannot answer this one (#4475).
-      html += '<div class="ask" data-row-key="' + esc(['offer', data.offer.kind, data.offer.from, data.offer.about || ''].join(':')) +
-              '"><span class="who"><span class="kicker">Request</span><b>' + esc(data.offer.name) +
-              '</b> ' + what + '</span>' +
-              '<button class="go" data-do="yes">Accept</button>' +
-              '<button data-do="no">Refuse</button></div>';
+    var offers = incomingOffers();
+    for (var offerAt = 0; offerAt < offers.length; offerAt++) {
+      var offer = offers[offerAt];
+      var rowKey = offer.id || [offer.kind, offer.from, offer.about || ''].join(':');
+      html += '<div class="ask" data-row-key="offer:' + esc(rowKey) + '">' + requestCard(offer) + '</div>';
     }
 
     var iLead = false;
@@ -606,6 +601,24 @@
       Skyrim's compass, and it is worth saying so rather than letting somebody
       wonder why the game's own compass never changed.
     */
+    /*
+      VOICE AS WORDS (#7845). Your own voice shown as words above your head
+      starts off, other people's start on (decided on #2475 and #4605). Each
+      button sends the state it names, so a second press before the server
+      answers cannot flip it back. A server too old to say them is read as
+      the two starting states.
+    */
+    var cap = data.captions || {};
+    var capShare = cap.share === true, capSee = cap.see !== false;
+    html += '<div><h3>Voice as words</h3>' +
+            '<div class="row"><span class="nm">Show my voice as words: ' + (capShare ? 'on' : 'off') +
+            '</span><span class="tools"><button data-do="capshare" data-who="' + (capShare ? 'off' : 'on') + '">' +
+            (capShare ? 'Turn off' : 'Turn on') + '</button></span></div>' +
+            '<div class="row"><span class="nm">See other people\'s words: ' + (capSee ? 'on' : 'off') +
+            '</span><span class="tools"><button data-do="capsee" data-who="' + (capSee ? 'off' : 'on') + '">' +
+            (capSee ? 'Turn off' : 'Turn on') + '</button></span></div>' +
+            '</div>';
+
     html += '<div><h3>Finding each other</h3><div class="note">' +
             'Everybody in your party has their name in green above their head, ' +
             'a marker on your map, and an arrow on the strip under your compass ' +
@@ -630,8 +643,8 @@
           confirmDestructive(this, verb, who); return;
         }
         if (verb === 'yes' || verb === 'no') {
-          if (!shown || !root.contains(this) || !data || !data.offer) return;
-          net(verb === 'yes' ? '/yes' : '/no');
+          if (!shown || !root.contains(this)) return;
+          answerRequest(verb, this.getAttribute('data-offer') || '');
         }
         else if (verb === 'leave') { net('/party leave'); }
         else if (verb === 'lead') { net('/party lead ' + who); }
@@ -640,6 +653,8 @@
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
         else if (verb === 'nameall') { net('/hidename all'); }
+        else if (verb === 'capshare') { net('/captions share ' + (who === 'on' ? 'on' : 'off')); }
+        else if (verb === 'capsee') { net('/captions see ' + (who === 'on' ? 'on' : 'off')); }
         else if (verb === 'befriend') { net('/friend ' + who); }
         else if (verb === 'trade') { net('/trade ' + who); }
         else if (verb === 'raid') { net('/cart raid ' + who); }
@@ -721,21 +736,61 @@
     return 'is offering to trade.';
   }
 
-  function drawAsk() {
-    if (!askEl) { return; }
-    if (shown || !data || !data.offer) { askEl.innerHTML = ''; return; }
-    askEl.innerHTML =
-      '<div class="card"><span class="who"><span class="kicker">Request</span><b>' + esc(data.offer.name) + '</b> ' +
-      offerWords(data.offer.kind, data.offer.about) + '</span>' +
-      '<button class="go" data-do="yes">Accept</button>' +
-      '<button data-do="no">Refuse</button></div>';
-    var buttons = askEl.querySelectorAll('button[data-do]');
-    for (var i = 0; i < buttons.length; i++) {
-      buttons[i].onclick = function () {
-        if (shown || !askEl.contains(this) || !data || !data.offer) return;
-        net(this.getAttribute('data-do') === 'yes' ? '/yes' : '/no');
-      };
+  function incomingOffers() {
+    if (!data) return [];
+    if (Array.isArray(data.offers)) {
+      return data.offers.filter(function (o) { return o && /^[a-f0-9]{32}$/.test(o.id); });
     }
+    // A client still connecting to the previous server shows its single offer.
+    return data.offer ? [data.offer] : [];
+  }
+
+  function requestCard(offer, hotkeys, more) {
+    var id = offer.id ? ' data-offer="' + esc(offer.id) + '"' : '';
+    var accept = hotkeys && acceptKey ? '<kbd>' + esc(acceptKey) + '</kbd>' : '';
+    var refuse = hotkeys && refuseKey ? '<kbd>' + esc(refuseKey) + '</kbd>' : '';
+    var additional = more ? ' · ' + more + ' more on ' + esc(keyName || 'Friends and party') : '';
+    return '<span class="who"><span class="kicker">Request' + additional + '</span><b>' + esc(offer.name) + '</b> ' +
+      offerWords(offer.kind, offer.about) + '</span>' +
+      '<button class="go" data-do="yes"' + id + '>Accept' + accept + '</button>' +
+      '<button data-do="no"' + id + '>Refuse' + refuse + '</button>';
+  }
+
+  function answerRequest(verb, id) {
+    if (verb !== 'yes' && verb !== 'no') return;
+    var offers = incomingOffers();
+    if (!Array.isArray(data && data.offers)) {
+      if (!id && offers.length) net('/' + verb);
+      return;
+    }
+    if (!id || requestAnswers[id] || !offers.some(function (o) { return o.id === id; })) return;
+    if (net('/request-answer-v1 ' + verb + ' ' + id)) requestAnswers[id] = true;
+  }
+
+  function drawAsk() {
+    if (!askEl) return;
+    var offers = shown ? [] : incomingOffers();
+    // Keep the prompt stable when another request arrives. The P panel lists
+    // every request and can answer them in any order.
+    var offer = offers.find(function (o) { return o.id === shownRequest; }) || offers[0];
+    var id = (offer && offer.id) || '';
+    var next = offer ? '<div class="card">' + requestCard(offer, !!id, offers.length - 1) + '</div>' : '';
+    if (askHtml !== next) {
+      askHtml = next;
+      askEl.innerHTML = next;
+      var buttons = askEl.querySelectorAll('button[data-do]');
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].onclick = function () {
+          if (shown || !askEl.contains(this)) return;
+          answerRequest(this.getAttribute('data-do'), this.getAttribute('data-offer') || '');
+        };
+      }
+    }
+    if (id === shownRequest) return;
+    shownRequest = id;
+    // The plugin captures an ID before its asynchronous page call. A stale
+    // press therefore cannot answer a prompt that has since replaced it.
+    tell('request ' + (id || 'none'));
   }
 
   function open() {
@@ -755,8 +810,8 @@
     shown = false;
     if (root) {
       // Retire only this request's controls; unrelated party rows stay intact.
-      var inline = root.querySelector('.ask');
-      if (inline) inline.innerHTML = '';
+      var inline = root.querySelectorAll('.ask');
+      for (var i = 0; i < inline.length; i++) inline[i].innerHTML = '';
       root.className = '';
     }
     drawAsk();
@@ -794,11 +849,25 @@
     setKey: function (name) {
       var n = String(name == null ? '' : name);
       keyName = n.charAt(0) === '#' ? '' : n;
+      drawAsk();
       if (shown) { draw(); }
     },
     isOpen: function () { return shown; },
+    setRequestKeys: function (accept, refuse) {
+      acceptKey = String(accept || '');
+      refuseKey = String(refuse || '');
+      drawAsk();
+    },
+    answerPrompt: function (verb, id) {
+      if (!shown && id && id === shownRequest) answerRequest(verb, id);
+    },
     setData: function (d) {
+      if (!d || !data || d.me !== data.me) requestAnswers = Object.create(null);
       data = d || null;
+      var active = incomingOffers();
+      Object.keys(requestAnswers).forEach(function (id) {
+        if (!active.some(function (o) { return o.id === id; })) delete requestAnswers[id];
+      });
       build();
       drawAsk();
       if (shown) { draw(); }
