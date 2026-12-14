@@ -37781,6 +37781,22 @@ module.exports = {
 // one with a pick of tiers or not. Tier 3 has no hard minimum: it
 // recommends 2 to 4 and lets anybody in (Patrick's answer, 7 Dec 2026).
 //
+// THE PARTY'S LEADER PICKS (#8998). Patrick, 13 Dec 2026, in the Main
+// playtest post: "Party Leader controls difficulty and decides when party
+// enters". So for somebody in a party of two or more (social's partyOf):
+//   - the leader's panel offers every tier, as anybody's does, and the
+//     leader's Enter takes every member of the party who stands at the door
+//     (online, in the same cell, within GROUP_REACH of it, the reach the
+//     group count already uses) in with them, into the same tier. Members
+//     elsewhere are told which tier the party went into;
+//   - another member's panel shows the tiers but no Enter while the leader is
+//     not inside the place, and says the leader picks the tier and takes the
+//     party in. Once the leader is inside one of the place's tiers, the
+//     member's panel offers that tier only, so a member who comes later
+//     joins the party where it is.
+// The check is made again on Enter, so a panel left open from before a
+// change of leader goes in only as the party now stands.
+//
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send /dungeon enter <tier> and /dungeon back.
@@ -37997,6 +38013,39 @@ module.exports = {
   }
 
   /*
+    The party rule for this person at this door (#8998): { leader: true }
+    for the leader of a party of two or more, or somebody in no party;
+    { follow: tier } for another member whose leader is inside that tier of
+    the place; { waiting: true } for another member whose leader is not.
+  */
+  function partyRule(actorId, doorDesc, building) {
+    var soc = g.__thornswoodSocial;
+    var pid = profileOf(actorId);
+    var party = soc && soc.partyOf && pid ? soc.partyOf(pid) : null;
+    var members = (party && party.members) || [];
+    if (members.length < 2 || !party.leader || Number(party.leader) === pid) return { leader: true, party: party };
+    var leaderActor = soc.actorForProfile ? soc.actorForProfile(Number(party.leader)) : 0;
+    var where = leaderActor ? cellOfActor(leaderActor) : '';
+    if (where) {
+      var found = doorDesc ? wayInOf(doorDesc) : null;
+      if (found) {
+        for (var i = 0; i < found.place.tiers.length; i++) {
+          var t = Number(found.place.tiers[i]);
+          if (roomsOfTier(found.place, t)[where]) return { follow: t, party: party };
+        }
+      } else if (placeOf(lower(building))[where]) {
+        return { follow: tierOfCell(lower(building)), party: party };
+      }
+    }
+    return { waiting: true, party: party };
+  }
+
+  var WAITING = 'Your party\'s leader picks the tier and takes the party in. Wait for them at the door.';
+  function followLine(tier) {
+    return 'Your party\'s leader is inside, in ' + TIER_WORD[tier] + '. Enter takes you to them.';
+  }
+
+  /*
     What the panel shows for this door: one choice for each tier it offers,
     the lowest first. The first choice's words are also at the top, as the
     panel had them when a place had one tier.
@@ -38020,11 +38069,20 @@ module.exports = {
     for (var k = 0; k < choices.length; k++) {
       choices[k].group = groupLine(choices[k].tier, here);
     }
+    // The party's leader picks (#8998).
+    var rule = partyRule(actorId, doorDesc, building);
+    if (rule.follow) {
+      choices = choices.filter(function (c) { return Number(c.tier) === Number(rule.follow); });
+      note = note || followLine(rule.follow);
+    } else if (rule.waiting) {
+      note = note || WAITING;
+    }
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
       enemies: first.enemies, chests: first.chests, runs: first.runs, group: first.group, inside: first.inside,
-      people: first.people, party: first.party, choices: choices, note: note || first.runs || ''
+      people: first.people, party: first.party, choices: choices, note: note || first.runs || '',
+      wait: !!rule.waiting
     };
   }
 
@@ -38170,7 +38228,12 @@ module.exports = {
     var tier = wanted === undefined || wanted === '' ? tiers[0] : Number(wanted);
     if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
-    var need = GROUP_MIN[tier] || 0;
+    var rule = partyRule(actorId, ask.desc, ask.building);
+    if (rule.waiting) return { line: WAITING, close: true };
+    if (rule.follow && tier !== Number(rule.follow)) {
+      return { line: 'Your party\'s leader is in ' + TIER_WORD[rule.follow] + '. Press the door again to join them.', close: true };
+    }
+    var need = rule.follow ? 0 : GROUP_MIN[tier] || 0;
     if (need) {
       var here = partyAtDoor(actorId, ask.door);
       if (here < need) {
@@ -38182,6 +38245,14 @@ module.exports = {
         };
       }
     }
+    var done = goIn(actorId, ask, tier, tiers);
+    if (done.line || rule.follow || !rule.party) return done;
+    takeParty(actorId, ask, tier, tiers, rule.party);
+    return done;
+  }
+
+  /* One person through the door into one tier: the door itself for the lowest, the copy for the rest. */
+  function goIn(actorId, ask, tier, tiers) {
     if (tier !== tiers[0]) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
@@ -38195,6 +38266,39 @@ module.exports = {
     }
     dlog(Number(actorId).toString(16), 'went into', placeName(ask.building));
     return { line: '', close: true };
+  }
+
+  /*
+    The leader went in (#8998): every other member of the party who stands at
+    the door goes into the same tier with them, and a member elsewhere is
+    told where the party went. A member's own open panel closes.
+  */
+  function takeParty(leaderId, ask, tier, tiers, party) {
+    var soc = g.__thornswoodSocial;
+    var members = (party && party.members) || [];
+    var name = placeName(ask.building);
+    var found = wayInOf(ask.desc);
+    if (found) name = String(found.place.name);
+    for (var i = 0; i < members.length; i++) {
+      var pid = Number(members[i]);
+      if (!pid || pid === profileOf(leaderId)) continue;
+      var them = soc && soc.actorForProfile ? soc.actorForProfile(pid) : 0;
+      if (!them) continue;
+      if (!near(them, ask.door, GROUP_REACH)) {
+        sayTo(them, 'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[tier] + '. Press its door to join them.');
+        continue;
+      }
+      if (state.asked[them]) { delete state.asked[them]; show(them, { open: false }); }
+      var went = goIn(them, ask, tier, tiers);
+      sayTo(them, went.line || 'Your party\'s leader took the party into ' + name + ', ' + TIER_WORD[tier] + '.');
+      dlog(Number(them).toString(16), went.line ? 'did not go in with' : 'went in with', 'the party of', Number(leaderId).toString(16), 'at tier', tier);
+    }
+  }
+
+  function sayTo(actorId, text) {
+    try { if (typeof say === 'function') say(actorId, text); } catch (e) {
+      dlog('could not tell', Number(actorId).toString(16) + ':', String(e));
+    }
   }
 
   /*
@@ -38222,7 +38326,7 @@ module.exports = {
   g.__thornswoodDungeonEntry = {
     pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf,
     insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
-    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyAtDoor: partyAtDoor
+    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyAtDoor: partyAtDoor, partyRule: partyRule
   };
 })();
 // ==== end thornswood dungeon entry ====
