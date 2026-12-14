@@ -72,29 +72,38 @@ class PaletteTest(unittest.TestCase):
             (b'MAST', b'Skyrim.esm\x00'), (b'MAST', b'EyeAssets.esp\x00'),
         ]))
         race = group(b'RACE', 0x13740, [
+            (b'SPCT', fid(2)), (b'SPLO', fid(0x200)), (b'SPLO', fid(0x201)),
             (b'AHCM', fid(0x01000200)), (b'AHCF', fid(0x01000200)),
         ])
+        spell = group(b'SPEL', 0x200, [(b'SPIT', bytes(12))])
+        passive = group(b'SPEL', 0x201, [(b'SPIT', bytes(8) + fid(L.PASSIVE_SPELL))])
         eye = group(b'HDPT', 0x9D60F, [
             (b'DATA', b'\x02'), (b'PNAM', fid(2)), (b'TNAM', fid(0x01000201)), (b'RNAM', fid(0x100)),
         ], colors.NON_PLAYABLE)
-        source = L.read_plugin(header + race + eye, 'Winning.esp', 0)
+        source = L.read_plugin(header + race + eye + spell + passive, 'Winning.esp', 0)
         entries = {entry.tag: entry for entry in source.walk({b'RACE', b'HDPT'})}
+        winners = L.winners([source], {b'SPEL'})
+        removed = L.racial_starting_spells([entries[b'RACE']], winners, [source])
+        self.assertEqual(removed, {('skyrim.esm', 0x13740): {('skyrim.esm', 0x200)}})
         masters = ['Skyrim.esm', 'Thornswood-Content.esp', 'EyeAssets.esp']
         rn = L.Renumber()
         variants = ([(entries[b'RACE'], False)], [entries[b'HDPT']])
-        list(L.color_overrides(variants, [source], rn, None))
+        list(L.color_overrides(variants, removed, [], [source], rn, None))
         self.assertEqual(rn.named, {'skyrim.esm', 'thornswood-content.esp', 'eyeassets.esp', 'winning.esp'})
         rn.masters = [name.lower() for name in [*masters, 'Winning.esp']]
         masters.append('Winning.esp')
         made = {'achr': [], 'refr': [], 'qust': [], 'lctn': [], 'cobj': [], 'alch': [], 'cell': {}, 'wrld': {}}
-        for tag, row in L.color_overrides(variants, [source], rn, None):
+        for tag, row in L.color_overrides(variants, removed, [], [source], rn, None):
             made[tag.decode().lower()] = [row]
         result = L.write_plugin(made, masters, [source], rn)
         recipe, _ = L.make_recipe(result, made, [source])
         self.assertEqual(L.last_recipe.apply(recipe, lambda _: source.buf, lambda _: None), result)
         plugin = L.read_plugin(result, L.PLUGIN, 1)
         parts = {e.tag: e for e in plugin.walk({b'RACE', b'HDPT'})}
-        hair_list = [value for tag, value in L.subrecords(plugin.data(parts[b'RACE'])) if tag == b'AHCM']
+        race_fields = L.subrecords(plugin.data(parts[b'RACE']))
+        self.assertEqual([(tag, value) for tag, value in race_fields if tag in (b'SPCT', b'SPLO')],
+                         [(b'SPCT', fid(1)), (b'SPLO', fid(0x201))])
+        hair_list = [value for tag, value in race_fields if tag == b'AHCM']
         self.assertEqual(hair_list, [fid(0x02000200)] + [fid(0x01000000 | f) for f, *_ in colors.HAIR_COLORS])
         self.assertEqual(parts[b'HDPT'].fid, 0x9D60F)
         self.assertFalse(parts[b'HDPT'].flags & colors.NON_PLAYABLE)
