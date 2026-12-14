@@ -179,6 +179,23 @@ yesR('the Windhelm throne keeps its seat and drops only the camera keyword', () 
     fields.FNPR?.readUInt32LE(0) === 0x00010001;
 });
 
+// #8981. Every throne a person sits on drops the camera keyword, not only
+// Windhelm's: a tester sat on Dawnstar's on 13 Dec 2026 and could not look round.
+yesR('every throne drops the camera keyword and keeps its seat', () => {
+  const thrones = ['10f636:Skyrim.esm', '7fbc2:Skyrim.esm', 'b244b:Skyrim.esm', '1075fe:Skyrim.esm',
+    '107355:Skyrim.esm', '107354:Skyrim.esm', '107353:Skyrim.esm', '107352:Skyrim.esm', '107351:Skyrim.esm',
+    '985c2:Skyrim.esm', '5e511:Skyrim.esm', '19a7d:Dawnguard.esm'];
+  const force = fidOf('a56d8:Skyrim.esm');
+  return thrones.every(desc => {
+    const throne = recs['FURN:' + fidOf(desc)];
+    if (!throne) { return false; }
+    const fields = Object.fromEntries(throne.subs.map(({ t, b }) => [t, b]));
+    const kw = fields.KWDA || Buffer.alloc(0);
+    for (let i = 0; i < kw.length; i += 4) { if (kw.readUInt32LE(i) === force) { return false; } }
+    return !!fields.MODL && !!fields.FNPR && (fields.KSIZ ? fields.KSIZ.readUInt32LE(0) * 4 === kw.length : !fields.KWDA);
+  });
+});
+
 // #8631. The first passage stays open without moving or replacing the gate.
 yesR('Ysgramor’s entrance gate starts disabled without its vanilla quest script', () => {
   const gate = recs['REFR:' + fidOf('ab10b:Skyrim.esm')];

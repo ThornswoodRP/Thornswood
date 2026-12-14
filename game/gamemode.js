@@ -14353,14 +14353,19 @@ log('gamemode loaded:',
       }
       var accounts = {};
       // Account -> every character it has on this server, the forgotten ones
-      // (retired) too, for the starting purse paid once per account (#4670).
+      // (retired) too, and account -> its character slots, for the starting
+      // purse, paid to as many of the account's characters as it has slots
+      // (#4670, #8982).
       var kin = {};
+      var slots = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
           var whose = String(person.id);
           var all = kin[whose] || (kin[whose] = []);
+          var many = Number(person.slots);
+          if (many > 0 && Math.floor(many) === many) { slots[whose] = many; }
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
             if (pp) { accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp); }
@@ -14390,7 +14395,7 @@ log('gamemode loaded:',
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, businessListed: businessListed, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, slots: slots, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -14553,6 +14558,18 @@ log('gamemode loaded:',
     if (!l || !l.accounts || !l.accounts[n] || !l.kin) return null;
     var all = l.kin[l.accounts[n]];
     return Array.isArray(all) ? all.slice() : null;
+  };
+  /*
+    How many character slots the account a profile is on has (#8982), as the
+    site counts them from its roles, or null when the list names no account
+    or no count for it.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountSlots = function (profileId) {
+    var l = load();
+    var n = Number(profileId) || 0;
+    if (!l || !l.accounts || !l.accounts[n] || !l.slots) return null;
+    var many = l.slots[l.accounts[n]];
+    return many > 0 ? many : null;
   };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();
@@ -36131,48 +36148,77 @@ module.exports = {
     evening and not enough to live on, so the job Patrick means to add later is
     still the thing that pays.
 
-    ONCE PER ACCOUNT ON EACH SERVER, and the mark is on the character rather
-    than in a file. Somebody who logs in twice is not somebody who starts twice,
-    and the purse would otherwise be an income of forty gold a session, which is
-    exactly the tap this whole block exists to close.
+    ONE PURSE PER CHARACTER SLOT ON EACH SERVER, and the mark is on the
+    character rather than in a file. Somebody who logs in twice is not
+    somebody who starts twice, and the purse would otherwise be an income of
+    forty gold a session, which is exactly the tap this whole block exists to
+    close.
 
-    THE ACCOUNT, NOT THE CHARACTER (#4670). Forget takes a character off the
-    list and frees its slot, but the character still stands in the world with
-    its forty gold, and the one made in the slot next is new. With the mark
-    read on the one character, forgetting and remaking paid forty each time
-    and the gold piled up for whoever kept it. So before paying, this reads
-    the mark on every character the account has on this server, the forgotten
-    ones too, as the site's door list names them (__thornswoodAccountProfiles
-    in the door block): one marked character anywhere on the account means it
-    was paid. A profile the list names no account for is not paid at all,
-    since there is no telling who else is theirs. A character the site leaves
-    off the list (deleted, or dead for good) is not read, so the one after it
-    starts with forty.
+    THE ACCOUNT'S SLOTS, NOT THE CHARACTER (#4670, #8982). Forget takes a
+    character off the list and frees its slot, but the character still stands
+    in the world with its forty gold, and the one made in the slot next is
+    new. With the mark read on the one character, forgetting and remaking
+    paid forty each time and the gold piled up for whoever kept it. #4670
+    made it once per account, and on 13 Dec a tester's second character
+    started with nothing. Patrick, 13 Dec (answer B on q-8982-starting-gold):
+    every new character gets forty, but only while the account has had fewer
+    paid characters than it has slots, so a forgotten slot's gold is not paid
+    again. So before paying, this counts the marks on every character the
+    account has on this server, the forgotten ones too, as the site's door
+    list names them (__thornswoodAccountProfiles in the door block), against
+    the account's slots as the site counts them from its roles
+    (__thornswoodAccountSlots). A profile the list names no account or no
+    slots for is not paid at all, since there is no telling who else is
+    theirs. A character the site leaves off the list (deleted, or dead for
+    good) is not read, so the one after it starts with forty.
   */
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
 
-  // Whether another character on the account was handed the purse, or null
-  // when that cannot be told, which is treated as yes.
+  // Whether the account's purses are all paid: paid true with how many of
+  // its characters had one against its slots, false while one is left, or
+  // null when that cannot be told, which is treated as yes. why says which.
   function accountPaid(actorId) {
     var pid = 0;
-    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return null; }
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return { paid: null, why: 'its profile could not be read' }; }
     var kinOf = g.__thornswoodAccountProfiles;
-    if (pid <= 0 || typeof kinOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') { return null; }
+    var slotsOf = g.__thornswoodAccountSlots;
+    if (pid <= 0) { return { paid: null, why: 'it has no profile' }; }
+    if (typeof kinOf !== 'function' || typeof slotsOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') {
+      return { paid: null, why: 'the door list is not loaded' };
+    }
     var kin = null;
-    try { kin = kinOf(pid); } catch (e) { return null; }
-    if (!Array.isArray(kin)) { return null; }
+    try { kin = kinOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for profile ' + pid }; }
+    if (!Array.isArray(kin)) { return { paid: null, why: 'the door list names no account for profile ' + pid }; }
+    var slots = null;
+    try { slots = slotsOf(pid); } catch (e) { return { paid: null, why: 'the door list threw for the slots of profile ' + pid }; }
+    if (!(slots > 0)) { return { paid: null, why: 'the door list names no slots for the account of profile ' + pid }; }
+    var had = [];
     for (var k = 0; k < kin.length; k++) {
       var actors = null;
-      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return null; }
-      if (!Array.isArray(actors)) { return null; }
+      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
+      if (!Array.isArray(actors)) { return { paid: null, why: 'the characters of profile ' + kin[k] + ' could not be read' }; }
       for (var a = 0; a < actors.length; a++) {
         if (actors[a] === actorId) { continue; }
-        try { if (mp.get(actors[a], PURSE_PROPERTY)) { return true; } } catch (e) { return null; }
+        try {
+          if (mp.get(actors[a], PURSE_PROPERTY)) { had.push((actors[a] >>> 0).toString(16)); }
+        } catch (e) { return { paid: null, why: 'the mark on ' + (actors[a] >>> 0).toString(16) + ' could not be read' }; }
       }
     }
-    return false;
+    if (had.length >= slots) {
+      return { paid: true, why: 'the account has ' + slots + ' slot(s) and ' + had.length + ' of its characters had one (' + had.join(', ') + ')' };
+    }
+    return { paid: false, why: '' };
   }
+
+  /*
+    WHY A CHARACTER GOT NO PURSE IS SAID, ONCE (#8982). On 13 Dec three new
+    characters on Main were never paid, and the log could not say whether
+    the account's purses were spent or the account could not be told, which
+    are a rule and a fault. Said once per character and server
+    run, because purse() runs for everybody online every tick.
+  */
+  var purseRefusalSaid = Object.create(null);
 
   function purse(actorId) {
     try {
@@ -36182,8 +36228,16 @@ module.exports = {
       // costs somebody forty gold once; saying yes hands it out every tick.
       return false;
     }
-    // The same reasoning for the account: paid, or no telling, hands nothing.
-    if (accountPaid(actorId) !== false) { return false; }
+    // The same reasoning for the account: every slot's purse paid, or no
+    // telling, hands nothing.
+    var account = accountPaid(actorId);
+    if (account.paid !== false) {
+      if (!purseRefusalSaid[actorId]) {
+        purseRefusalSaid[actorId] = true;
+        slog((actorId >>> 0).toString(16), 'was not handed a starting purse:', account.why);
+      }
+      return false;
+    }
     var goldId = GOLD;
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
