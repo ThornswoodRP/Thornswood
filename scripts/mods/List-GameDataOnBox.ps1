@@ -30,8 +30,9 @@
   and CellRefs is the only lister that takes it.
 
   ModelNodes (#7483) is List-ModelNodes.py --models: every node, shape and
-  light in up to four models (.nif), where each sits in the model and the
-  textures its shaders draw with, read from Skyrim's archives the run links
+  light in up to four models (.nif), where each sits in the model, the
+  textures its shaders draw with, and its Havok collision (the layer, so a
+  trigger volume shows as TRIGGER, and each shape's size, #9022), read from Skyrim's archives the run links
   in (OnBox.ps1). -Models is the paths a base record's MODL gives, under
   meshes, with / for \ (the gate takes no backslash), comma separated, and
   ModelNodes is the only lister that takes it.
