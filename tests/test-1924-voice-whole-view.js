@@ -9,25 +9,27 @@
   overlay (game\ui\thornswood-voice.js) rides the chat's socket
   (game\ui\thornswood-chat.js) and gets on it only when the voice plugin
   configures it, so the socket can join, and be sent that whole view, before
-  the overlay is listening. #1869 made the chat keep the roster and the
-  offers for it. This is the same for the view, the voice modes and the
-  staff silences.
+  the overlay is listening. So the chat keeps the view and the staff
+  silences for it. (It kept the roster and the offers too, for the WebRTC
+  client the overlay was until #7002.)
 
   1. The late order, against the real service. Four people in one cell: the
-     game's own person (Gerdur), Aela talking and standing still, Brynjolf
-     standing still, and Camilla walking. Gerdur has been silenced by staff.
-     The chat joins and is sent its whole view, then a few ticks of Camilla
-     walking, and Brynjolf says he whispers. Only then does the voice plugin
-     configure the overlay. The overlay's table must hold everybody in view,
-     standing still or not, the same table as everything the socket was
-     sent; Aela's speaking mark must be drawn without anybody moving;
-     Brynjolf must be placed at his whisper; and Gerdur's own microphone
-     must stay shut, because the silence was said before the overlay was on.
+     game's own person (Gerdur), Aela talking and standing still 4 metres
+     off, Brynjolf talking and standing still 5 metres off, and Camilla
+     walking. Gerdur has been silenced by staff. The chat joins and is sent
+     its whole view, then a few ticks of Camilla walking, and Brynjolf says
+     he whispers. Only then does the voice plugin configure the overlay.
+     The overlay's table must hold everybody in view, standing still or
+     not, the same table as everything the socket was sent; Aela's speaking
+     mark must be drawn without anybody moving, and Brynjolf's must not,
+     because a whisper does not carry 5 metres; and once the launcher
+     reports, Gerdur's own microphone must say SILENCED, because the
+     silence was said before the overlay was on.
 
   2. What the chat keeps, on its own: the last whole view with every change
-     applied and the people who left it gone, a mode written onto the
-     roster, a silence until it is lifted, the order board hands them over
-     in, nothing once voice is on, and nothing across a new connection.
+     applied and the people who left it gone, a silence until it is lifted,
+     the order board hands them over in, nothing once voice is on, and
+     nothing across a new connection.
 
   VOICE_SERVER, VOICE_OVERLAY and VOICE_CHAT point it at other copies,
   which is how it is shown to fail on the code before #1924. Writes only to
@@ -143,7 +145,7 @@ function person(pid, name) {
 
 /*
   Where everybody stands, posted as the gamemode posts it. A unit is a
-  seventieth of a metre. Aela is 6 metres in front, Brynjolf 5 metres to the
+  seventieth of a metre. Aela is 4 metres in front, Brynjolf 5 metres to the
   side, and Camilla walks a unit further each post, 20 metres off.
 */
 const CELL = '0x0001a26f';
@@ -155,14 +157,13 @@ function where() {
   const row = (pid, name, pos) => ({ profileId: pid, name: name, pos: pos, angleZ: 0, cell: CELL, actor: ACTOR(pid) });
   return post('/positions', { who: [
     row(G_PID, 'Gerdur', [0, 0, 0]),
-    row(A_PID, 'Aela', [0, 420, 0]),
+    row(A_PID, 'Aela', [0, 280, 0]),
     row(B_PID, 'Brynjolf', [350, 0, 0]),
     row(C_PID, 'Camilla', [-1400 - step, 0, 0]),
   ] });
 }
 
 // ------------------------------------------------ the browser, stood in for --
-function param(v) { return { value: v, setTargetAtTime: function (x) { this.value = x; } }; }
 function element() {
   return { style: {}, className: '', innerHTML: '', textContent: '', id: '', setAttribute: () => { }, appendChild: () => { } };
 }
@@ -177,36 +178,11 @@ const pageTimers = {
 /*
   The game's page: the chat file, which holds the socket and joins as soon
   as it has a token, and the voice overlay, which gets on it when the voice
-  plugin configures it (page.configure). The microphone opens at once when
-  asked. Peer connections are bare: nobody here answers, and what this reads
-  is the level each one is set to.
+  plugin configures it (page.configure). page.mic() is the word under the
+  microphone at the bottom of the screen.
 */
 function gamePage() {
-  const page = { said: [], wire: [], gains: [], track: null };
-  function PC() { this.signalingState = 'stable'; }
-  PC.prototype.addTrack = function () { return {}; };
-  PC.prototype.addTransceiver = function () { return {}; };
-  PC.prototype.getReceivers = function () { return []; };
-  PC.prototype.close = function () { this.closed = true; };
-  function node() {
-    return { connect: (to) => to, disconnect: () => { }, gain: param(1), positionX: param(0), positionY: param(0),
-             positionZ: param(0), setPosition: () => { }, panningModel: '', distanceModel: '', refDistance: 1,
-             rolloffFactor: 1 };
-  }
-  function AudioContext() {
-    this.state = 'running';
-    this.currentTime = 0;
-    this.destination = node();
-    this.listener = { forwardX: param(0), forwardY: param(0), forwardZ: param(-1), upX: param(0), upY: param(1),
-                      upZ: param(0), setOrientation: () => { } };
-    this.createGain = () => { const g = node(); page.gains.push(g); return g; };
-    this.createPanner = node;
-    this.createMediaStreamSource = node;
-    this.resume = () => Promise.resolve();
-  }
-  const track = { kind: 'audio', enabled: true, label: 'Microphone (test)', stop: () => { } };
-  page.track = track;
-  const stream = { id: 'mic', getAudioTracks: () => [track], getTracks: () => [track] };
+  const page = { said: [], wire: [], els: [] };
   function WebSocketToService(url, protocols) {
     const real = new WebSocket('ws://127.0.0.1:' + PORT + '/', protocols);
     sockets.push(real);
@@ -225,21 +201,15 @@ function gamePage() {
     self.send = (d) => real.send(d);
     self.close = () => { try { real.close(); } catch (e) { } };
   }
-  const doc = { createElement: () => element(), body: element(), head: element() };
+  const doc = { createElement: () => { const e = element(); page.els.push(e); return e; }, body: element(), head: element() };
   const box = Object.assign({
     THORNSWOOD: { host: 'thornswood.test', port: 443, profileId: G_PID, name: 'Gerdur', token: tokenFor(G_PID),
                   base: 'https://thornswood.test/voice' },
     skyrimPlatform: { sendMessage: (to, line) => page.said.push(to + ': ' + line) },
     document: doc,
-    navigator: { mediaDevices: {
-      getUserMedia: () => Promise.resolve(stream),
-      enumerateDevices: () => Promise.resolve([{ kind: 'audioinput', deviceId: 'default', label: track.label }]),
-    } },
+    navigator: {},
     location: { href: 'file:///Data/Platform/UI/index.html' },
     isSecureContext: true,
-    AudioContext: AudioContext,
-    RTCPeerConnection: PC,
-    Audio: function () { this.play = () => Promise.resolve(); this.pause = () => { }; },
     WebSocket: WebSocketToService,
     fetch: () => Promise.reject(new Error('no launcher here')),
     console: { log: (l) => page.said.push('console: ' + l) },
@@ -249,9 +219,12 @@ function gamePage() {
   vm.runInContext(CHAT_SRC, box, { filename: 'thornswood-chat.js' });
   vm.runInContext(OVERLAY_SRC, box, { filename: 'thornswood-voice.js' });
   page.box = box;
-  // Push to talk off, so the microphone is open unless something shuts it.
-  page.configure = () => box.thornswoodVoice.configure({ host: 'thornswood.test', port: 443, profileId: G_PID, name: 'Gerdur',
-                                                         pushToTalk: false, microphone: true, micName: '' });
+  page.configure = () => box.thornswoodVoice.configure({ profileId: G_PID });
+  page.mic = () => {
+    const b = page.els.find((e) => e.id === 'thornswood-mic');
+    const m = /<span[^>]*>([^<]*)<\/span>/.exec(b ? b.innerHTML : '');
+    return m ? m[1] : '';
+  };
   return page;
 }
 
@@ -275,16 +248,6 @@ const sameTable = (a, b) => {
   return keys(a).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]));
 };
 
-/* The level a voice is set to at a distance, as levelFor in the overlay. */
-const MODES = { whisper: { ref: 1.5, max: 7, gain: 0.8 }, local: { ref: 4, max: 30, gain: 1.0 } };
-function levelFor(name, d) {
-  const m = MODES[name];
-  if (d >= m.max) return 0;
-  if (d <= m.ref) return m.gain;
-  return m.gain * (m.ref / d) * (1 - ((d - m.ref) / (m.max - m.ref)));
-}
-const near = (x, y) => Math.abs(x - y) < 1e-6;
-
 // ----------------------------------------------------------------- part 1 --
 async function partOne() {
   console.log('1. the overlay gets on a socket that was sent its whole view before it was listening:');
@@ -297,8 +260,9 @@ async function partOne() {
 
   const A = await person(A_PID, 'Aela');
   const B = await person(B_PID, 'Brynjolf');
-  // Aela talks, and has been talking since before Gerdur joined.
+  // Aela and Brynjolf talk, and have been since before Gerdur joined.
   A.send({ t: 'talk', on: true });
+  B.send({ t: 'talk', on: true });
   await sleep(300);
 
   const G = gamePage();
@@ -321,12 +285,11 @@ async function partOne() {
   yes('Gerdur and Aela stand still, so no change after the whole view carries them',
       !rowsMoved(G_PID) && !rowsMoved(A_PID));
   yes('and Camilla walking is sent as changes', rowsMoved(C_PID));
-  yes('nothing has been placed or marked yet, because the overlay is not on',
-      G.gains.length === 0 && !G.said.some((l) => /^thornswood-front: marks:/.test(l)));
+  yes('nothing has been marked yet, because the overlay is not on',
+      !G.said.some((l) => /^thornswood-front: marks:/.test(l)));
 
   // In the world: the voice plugin configures the overlay.
   G.configure();
-  yes('once the overlay is on, its microphone opens', await until(() => G.box.thornswoodVoice.state().mic));
   await sleep(100);
 
   const who = G.box.thornswoodVoice.who() || {};
@@ -338,13 +301,12 @@ async function partOne() {
   const marks = G.said.filter((l) => /^thornswood-front: marks:/.test(l));
   yes('Aela\'s speaking mark is drawn without anybody moving',
       marks.length > 0 && marks[marks.length - 1] === 'thornswood-front: marks:' + JSON.stringify([{ a: ACTOR(A_PID), m: 'local' }]));
-  yes('Gerdur\'s own microphone stays shut, because the silence was said before the overlay was on',
-      G.track.enabled === false);
-  const levels = G.gains.map((g) => g.gain.value);
-  yes('Aela is placed at her local level 6 metres away', levels.some((v) => near(v, levelFor('local', 6))));
-  yes('and Brynjolf at his whisper 5 metres away (' + levelFor('whisper', 5).toFixed(3) + '), not at local (' +
-      levelFor('local', 5).toFixed(3) + '): levels ' + levels.map((v) => v.toFixed(3)).join(', '),
-      levels.some((v) => near(v, levelFor('whisper', 5))) && !levels.some((v) => near(v, levelFor('local', 5))));
+  yes('and Brynjolf\'s is not: his whisper, said before the overlay was on, does not carry 5 metres',
+      !marks.some((l) => l.indexOf(String(ACTOR(B_PID))) >= 0));
+  // The launcher reports, as the plugin pushes its state in.
+  G.box.thornswoodVoice.setLauncherStatus(true, 2, false, 'local', false);
+  yes('Gerdur\'s own microphone says SILENCED, because the silence was said before the overlay was on (' + G.mic() + ')',
+      G.mic() === 'SILENCED');
 
   // And it stays current, live, from there.
   const at = G.wire.length;
@@ -353,6 +315,15 @@ async function partOne() {
   const now = G.box.thornswoodVoice.who() || {};
   yes('after more ticks it still matches what the socket was sent, Camilla where she is now',
       sameTable(now, tableFrom(G.wire)) && JSON.stringify(now[C_PID]) === JSON.stringify(tableFrom(G.wire)[C_PID]));
+  // With the launcher holding the voice, the marks still follow the room
+  // (#1959): Aela letting go takes hers away.
+  A.send({ t: 'talk', on: false });
+  yes('Aela letting go of the key takes her mark away',
+      await until(() => G.said.filter((l) => /^thornswood-front: marks:/.test(l)).pop() === 'thornswood-front: marks:[]'));
+  A.send({ t: 'talk', on: true });
+  yes('and pressing it again brings it back',
+      await until(() => G.said.filter((l) => /^thornswood-front: marks:/.test(l)).pop() ===
+                        'thornswood-front: marks:' + JSON.stringify([{ a: ACTOR(A_PID), m: 'local' }])));
   const said = G.said.filter((l) => /listener threw|threw/i.test(l));
   yes('and the page said nothing failed', !said.length);
   if (said.length) console.log('      ' + said.join('\n      '));
@@ -396,17 +367,15 @@ function partTwo() {
   const got = [];
   c.n.board((m) => got.push(m));
   const kinds = got.map((m) => m.t);
-  yes('board hands over the roster, then the whole view, then the silences, then the signalling (' + kinds.join(', ') + ')',
-      JSON.stringify(kinds) === JSON.stringify(['peers', 'pos', 'hush', 'sdp']));
-  const view = (got[1] && got[1].who) || {};
+  yes('board hands over the whole view, then the silences, and no roster or signalling: nothing here makes a connection (' + kinds.join(', ') + ')',
+      JSON.stringify(kinds) === JSON.stringify(['pos', 'hush']));
+  const view = (got[0] && got[0].who) || {};
   yes('the view is the last whole one with every change applied',
       JSON.stringify(Object.keys(view).sort()) === JSON.stringify(['4', '5', '7']) &&
       view[4].pos[0] === 11 && view[5].pos[0] === 21 && view[7].pos[0] === 0);
   yes('and whoever left it is gone from it', !view[6]);
-  const five = ((got[0] && got[0].peers) || []).find((p) => p.peer === 5) || {};
-  yes('a mode said since the roster is written onto it', five.mode === 'yell');
   yes('a silence still on is handed over, and one lifted is not',
-      got.filter((m) => m.t === 'hush').length === 1 && got[2].profileId === 5 && got[2].on === true);
+      got.filter((m) => m.t === 'hush').length === 1 && got[1].profileId === 5 && got[1].on === true);
   c.say({ t: 'moved', at: 4, who: { 4: row(12) }, gone: [] });
   yes('after that the changes arrive live', got[got.length - 1].t === 'moved');
   const late = [];
@@ -422,8 +391,8 @@ function partTwo() {
   d.say({ t: 'peers', peers: [{ peer: 21, profileId: 7 }], iceServers: [] });
   const got2 = [];
   d.n.board((m) => got2.push(m));
-  yes('a new connection starts over: no view or silence from the old one, only its own roster',
-      got2.length === 1 && got2[0].t === 'peers');
+  yes('a new connection starts over: no view or silence from the old one',
+      got2.length === 0);
 
   const e = chatAlone();
   e.say({ t: 'welcome', peer: 30, profileId: 7 });
