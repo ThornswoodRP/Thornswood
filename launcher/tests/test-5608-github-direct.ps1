@@ -188,20 +188,63 @@ namespace Thornswood
         }
         static int AllCalls() { lock (gate) return calls.Values.Sum(); }
 
-        static void Serve(HttpListener l)
+        // A request as the stand-in reads it, and the answer it builds. The
+        // stand-in serves from a TcpListener on a port the system picked and
+        // this driver keeps to its end, so nothing else can take the port
+        // between the pick and the use (#1703, #9106): HttpListener cannot
+        // listen on a port the system picks.
+        sealed class Req
         {
-            while (l.IsListening)
+            public string PathAndQuery = "/", Authority = "";
+            public readonly Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+        sealed class Res
+        {
+            public int StatusCode = 200;
+            public string RedirectLocation;
+            public readonly Dictionary<string, string> Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        static void Serve(TcpListener l)
+        {
+            while (true)
             {
-                HttpListenerContext c;
-                try { c = l.GetContext(); } catch { return; }
-                try { Answer(c); } catch (Exception ex) { Console.WriteLine("stand-in: " + ex.Message); }
+                TcpClient c;
+                try { c = l.AcceptTcpClient(); } catch { return; }
+                try { using (c) Exchange(c.GetStream()); } catch (Exception ex) { Console.WriteLine("stand-in: " + ex.Message); }
             }
         }
 
-        static void Answer(HttpListenerContext c)
+        static void Exchange(NetworkStream s)
         {
-            string p = c.Request.Url.PathAndQuery;
-            var res = c.Response;
+            var q = new Req();
+            var r = new StreamReader(s, Encoding.ASCII, false, 1024, true);
+            string first = r.ReadLine() ?? "";
+            string[] parts = first.Split(' ');
+            if (parts.Length > 1) q.PathAndQuery = parts[1];
+            string line;
+            while (!string.IsNullOrEmpty(line = r.ReadLine()))
+            {
+                int i = line.IndexOf(':');
+                if (i > 0) q.Headers[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+            }
+            string host;
+            q.Authority = q.Headers.TryGetValue("Host", out host) ? host : "";
+            var res = new Res();
+            byte[] body = Answer(q, res) ?? new byte[0];
+            var head = new StringBuilder("HTTP/1.1 " + res.StatusCode + " " + (res.StatusCode == 200 ? "OK" : res.StatusCode == 302 ? "Found" : res.StatusCode == 403 ? "Forbidden" : "Not Found") + "\r\n");
+            foreach (var kv in res.Headers) head.Append(kv.Key + ": " + kv.Value + "\r\n");
+            if (res.RedirectLocation != null) head.Append("Location: " + res.RedirectLocation + "\r\n");
+            head.Append("Content-Length: " + body.Length + "\r\nConnection: close\r\n\r\n");
+            byte[] h = Encoding.ASCII.GetBytes(head.ToString());
+            s.Write(h, 0, h.Length);
+            s.Write(body, 0, body.Length);
+            s.Flush();
+        }
+
+        static byte[] Answer(Req c, Res res)
+        {
+            string p = c.PathAndQuery;
             if (!p.StartsWith("/storage/", StringComparison.Ordinal))
             {
                 lock (gate) { int n; calls.TryGetValue(p, out n); calls[p] = n + 1; }
@@ -229,10 +272,10 @@ namespace Thornswood
             }
             else if (p.StartsWith("/repos/x/y/releases/assets/", StringComparison.Ordinal))
             {
-                lock (gate) accepts.Add(c.Request.Headers["Accept"] ?? "");
+                lock (gate) accepts.Add((c.Headers.ContainsKey("Accept") ? c.Headers["Accept"] : null) ?? "");
                 // GitHub answers a file's API address with 302 to its storage.
                 res.StatusCode = 302;
-                res.RedirectLocation = "http://" + c.Request.Url.Authority + "/storage/" + p.Substring("/repos/x/y/releases/assets/".Length);
+                res.RedirectLocation = "http://" + c.Authority + "/storage/" + p.Substring("/repos/x/y/releases/assets/".Length);
             }
             else if (p.StartsWith("/storage/", StringComparison.Ordinal))
             {
@@ -257,8 +300,7 @@ namespace Thornswood
                 body = Encoding.UTF8.GetBytes("[{\"state\":\"" + state + "\"}]");
             }
             else res.StatusCode = 404;
-            if (body != null) res.OutputStream.Write(body, 0, body.Length);
-            res.Close();
+            return body;
         }
 
         static string Sha(byte[] b) { return Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant(); }
@@ -303,12 +345,9 @@ namespace Thornswood
 
         public static int Main(string[] args)
         {
-            int port;
-            var probe = new TcpListener(IPAddress.Loopback, 0);
-            probe.Start(); port = ((IPEndPoint)probe.LocalEndpoint).Port; probe.Stop();
-            var l = new HttpListener();
-            l.Prefixes.Add("http://127.0.0.1:" + port + "/");
+            var l = new TcpListener(IPAddress.Loopback, 0);
             l.Start();
+            int port = ((IPEndPoint)l.LocalEndpoint).Port;
             new Thread(() => Serve(l)) { IsBackground = true }.Start();
             api = "http://127.0.0.1:" + port + "/repos/x/y";
 
