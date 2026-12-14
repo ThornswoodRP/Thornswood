@@ -121,7 +121,7 @@
     title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">This place is active</span>';
     // A view from before the pick of tiers has one tier and no choices.
     var choices = d.choices && d.choices.length ? d.choices :
-      [{ tier: d.tier, tierWord: d.tierWord, enemies: d.enemies, chests: d.chests, inside: d.inside }];
+      [{ tier: d.tier, tierWord: d.tierWord, foes: d.foes, enemies: d.enemies, chests: d.chests, inside: d.inside }];
     var out = '';
     if (d.note) { out += '<div class="said">' + esc(d.note) + '</div>'; }
     for (var c = 0; c < choices.length; c++) {
@@ -133,6 +133,7 @@
       }
       out += '<div class="choice"><div class="tier"><b>' + esc(word) + '</b>' +
         '<span class="pips" aria-label="' + esc(word + ' of ' + (d.of || 5)) + '">' + pips + '</span></div>';
+      if (ch.foes) { out += '<p>' + esc(ch.foes) + '</p>'; }
       if (ch.enemies) { out += '<p>' + esc(ch.enemies) + '</p>'; }
       if (ch.chests) { out += '<p>' + esc(ch.chests) + '</p>'; }
       if (ch.inside) { out += '<div class="here">' + esc(ch.inside) + '</div>'; }

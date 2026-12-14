@@ -67,7 +67,14 @@ const DOOR_MINE = 'd6:Skyrim.esm';    // on the road, into the mine
 const MINE_PLACE = {
   name: 'Redbelly Mine', tiers: [1, 2, 3], cells: [MINE],
   waysIn: { [DOOR_MINE]: { room: MINE, pos: [1521.5, -340.5, 217.75], rot: [0, 0, -Math.PI / 2] } },
-  copies: { 2: { first: '200000', cells: { [MINE]: MINE2 } }, 3: { first: '204000', cells: { [MINE]: MINE3 } } }
+  copies: { 2: { first: '200000', cells: { [MINE]: MINE2 } }, 3: { first: '204000', cells: { [MINE]: MINE3 } } },
+  // #8854: who stands in each tier and who guards its end chest.
+  enemies: { 1: ['skeever'], 2: ['spider', 'skeever'], 3: ['spider', 'skeever', 'bandit'] },
+  bosses: { 2: { word: 'a bandit chief' } }
+};
+const MINE_ENEMIES = {
+  bases: { skeever: { word: 'skeevers' }, spider: { word: 'frostbite spiders' }, bandit: { word: 'bandits' } },
+  endChestLock: { 2: 1, 3: 25, 4: 50, 5: 75 }
 };
 const REFS = {
   [DOOR_IN]: { id: 0xd1, cell: WORLD, pos: [100, 0, 0] },
@@ -128,6 +135,7 @@ function world() {
         '204000:thornswood-content.esp': 3 }[desc] || 0;
     },
     TIER_PLACES: [MINE_PLACE],
+    TIER_ENEMIES: MINE_ENEMIES,
     GOLD_SPAN: { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] },
     RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 }
   };
@@ -267,6 +275,11 @@ if (block) {
   yes('F2 it offers every tier the place has, the lowest first, each with its own words',
       ch.length === 3 && ch.map(function (c) { return c.tier; }).join() === '1,2,3' &&
       ch[0].enemies === api.ENEMIES[1] && ch[2].enemies === api.ENEMIES[3] && /25 to 70 gold/.test(ch[2].chests));
+  yes('F2b each tier says who stands in it, who guards its end chest and that chest\'s lock; the tier as Skyrim has it no lock',
+      ch[0].foes === 'Skeevers stand here.' &&
+      ch[1].foes === 'Frostbite spiders and skeevers stand here. A bandit chief guards the end chest. ' +
+        'The end chest has a Novice lock, so bring a lockpick.' &&
+      ch[2].foes === 'Frostbite spiders, skeevers and bandits stand here. The end chest has an Apprentice lock, so bring a lockpick.');
   yes('F3 each tier counts who is inside its own rooms: the original, then each copy',
       ch[0].people === 0 && ch[1].people === 1 && ch[1].party === 0 && ch[2].people === 1 && ch[2].party === 1);
   yes('F4 the top of the view is the lowest tier, as a one-tier door has it', v.tier === 1 && v.inside === ch[0].inside);
@@ -356,6 +369,15 @@ if (block) {
   const wrong = ways.filter(function (w) { return lowerDoors[w.door.toLowerCase()] !== w.way.room.toLowerCase() || out[w.door]; });
   yes('C4 every way in of the tier table is a door the door table sends into its room, and asks (' + ways.length +
       ' doors, ' + wrong.length + ' not)', ways.length >= 10 && wrong.length === 0);
+  yes('C4b every tier of a place with a pick says who stands in it, in words the table has, and every boss has a word',
+      tiers.places.filter(function (p) { return p.tiers.length > 1; }).every(function (p) {
+        return p.tiers.every(function (t) {
+          const kinds = (p.enemies || {})[t] || [];
+          const boss = (p.bosses || {})[t];
+          return kinds.length > 0 && kinds.every(function (k) { return !!(tiers.enemies.bases[k] || {}).word; }) &&
+            (!boss || /^an? /.test(boss.word));
+        });
+      }));
   yes('C5 and every tier past a way in\'s lowest has a copy of the room it opens into',
       ways.every(function (w) {
         return w.place.tiers.slice(1).every(function (t) { return !!(w.place.copies[String(t)] || {}).cells[w.way.room]; });
@@ -366,6 +388,7 @@ if (block) {
 {
   const view = { open: true, name: 'Bleak Falls Temple', tier: 2, tierWord: 'Tier 2', of: 5,
     enemies: 'Its enemies have a quarter more health and hit a tenth harder.',
+    foes: 'Draugr and skeletons stand here. A draugr lord guards the end chest.',
     chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.',
     inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '', at: 1 };
   const p = makePage();
@@ -379,7 +402,9 @@ if (block) {
   yes('D2 the server\'s view opens it and says so', api.isOpen() && p.told.indexOf('thornswood-front dungeon:opened') >= 0);
   const all = root ? root.innerHTML : '';
   yes('D3 it says the place, that it is active, and its tier', /Bleak Falls Temple/.test(all) && /This place is active/.test(all) && /Tier 2/.test(all));
-  yes('D4 it says what the tier means and who is inside', /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
+  yes('D4 it says who stands there, what the tier means and who is inside',
+      /Draugr and skeletons stand here\. A draugr lord guards the end chest\./.test(all) &&
+      /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
       /2 other people are inside now, 1 of them from your party\./.test(all));
   yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');

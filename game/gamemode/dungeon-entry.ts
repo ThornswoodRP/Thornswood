@@ -63,7 +63,7 @@
     in words. Tier 5 is the Legend tier (#8102).
   */
   var ENEMIES = {
-    1: 'Its enemies are as Skyrim made them.',
+    1: 'Its enemies have the health and hits Skyrim gives them.',
     2: 'Its enemies have a quarter more health and hit a tenth harder.',
     3: 'Its enemies have half again as much health and hit a fifth harder.',
     4: 'Its enemies have twice the health and hit about a third harder.',
@@ -231,6 +231,41 @@
       rest + ' minutes after it is opened.';
   }
 
+  /*
+    WHO STANDS THERE (#8854, Patrick's answer A on q-dungeon-15-boss-on-door,
+    13 Dec 2026): the kinds a tier holds, the boss that guards its end chest
+    and that chest's lock, as game/data/dungeon-tiers.json gives them to the
+    content build that places them. A place the table gives none says nothing.
+  */
+  var LOCK_WORD = { 1: 'a Novice', 25: 'an Apprentice', 50: 'an Adept', 75: 'an Expert', 100: 'a Master' };
+  function listed(words) {
+    if (words.length < 2) return words.join('');
+    return words.slice(0, -1).join(', ') + ' and ' + words[words.length - 1];
+  }
+  function foesLine(place, tier) {
+    var l = loot();
+    var table = l && l.TIER_ENEMIES;
+    if (!table || !place) return '';
+    var kinds = (place.enemies || {})[tier] || [];
+    var words = [];
+    for (var i = 0; i < kinds.length; i++) {
+      var base = table.bases && table.bases[kinds[i]];
+      if (base && base.word) words.push(base.word);
+    }
+    var out = [];
+    if (words.length) {
+      var who = listed(words);
+      out.push(who.charAt(0).toUpperCase() + who.slice(1) + ' stand here.');
+    }
+    var boss = (place.bosses || {})[tier];
+    if (boss && boss.word) out.push(boss.word.charAt(0).toUpperCase() + boss.word.slice(1) + ' guards the end chest.');
+    // Only a copy's end chest is locked by the build, so a tier as Skyrim has
+    // it says no lock.
+    var lock = place.copies && place.copies[tier] && table.endChestLock && table.endChestLock[tier];
+    if (lock && LOCK_WORD[lock]) out.push('The end chest has ' + LOCK_WORD[lock] + ' lock, so bring a lockpick.');
+    return out.join(' ');
+  }
+
   function insideLine(who) {
     if (!who.people) return 'Nobody else is inside now.';
     var line = who.people === 1 ? '1 other person is inside now' : who.people + ' other people are inside now';
@@ -242,11 +277,11 @@
 
   /* One tier's words on the panel. Tier 1 also says how many of the
      character's runs are left (#8103), read in the tier's first room. */
-  function choice(tier, who, actorId, room) {
+  function choice(tier, who, actorId, room, place) {
     var l = loot();
     var runs = tier === 1 && room && l && typeof l.runsLine === 'function' ? l.runsLine(actorId, room) : '';
     return {
-      tier: tier, tierWord: TIER_WORD[tier], enemies: ENEMIES[tier], chests: chestLine(tier),
+      tier: tier, tierWord: TIER_WORD[tier], enemies: ENEMIES[tier], foes: foesLine(place, tier), chests: chestLine(tier),
       inside: insideLine(who), people: who.people, party: who.party, runs: runs || ''
     };
   }
@@ -264,7 +299,7 @@
       for (var i = 0; i < found.place.tiers.length; i++) {
         var t = Number(found.place.tiers[i]);
         var rooms = roomsOfTier(found.place, t);
-        choices.push(choice(t, inside(rooms, actorId), actorId, Object.keys(rooms)[0]));
+        choices.push(choice(t, inside(rooms, actorId), actorId, Object.keys(rooms)[0], found.place));
       }
     } else {
       choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId), actorId, cell));
@@ -272,7 +307,7 @@
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
-      enemies: first.enemies, chests: first.chests, inside: first.inside,
+      enemies: first.enemies, foes: first.foes, chests: first.chests, inside: first.inside,
       people: first.people, party: first.party, runs: first.runs, choices: choices, note: note || first.runs || ''
     };
   }

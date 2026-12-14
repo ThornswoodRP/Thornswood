@@ -297,6 +297,183 @@ class TheCopies(unittest.TestCase):
             FILES['Skyrim.esm'].pop()
 
 
+def npc(fid, edid):
+    return Entry(b'NPC_', fid, sub(b'EDID', edid + b'\x00'))
+
+
+def actor(fid, base, extra=b'', flags=0):
+    return Entry(b'ACHR', fid, sub(b'NAME', struct.pack('<I', base)) + extra, (None, 0x100, 9, None, None), flags=flags)
+
+
+def types(*fids):
+    return sub(b'XLRT', struct.pack('<%dI' % len(fids), *fids))
+
+
+# One room with a way in, the people of WHO STANDS IN A COPY (#8854) in it,
+# and the actors the table names.
+CAST_FILES = {
+    'Skyrim.esm': [
+        Entry(b'CELL', 0x100, cell(b'TestRoomA')),
+        Entry(b'REFR', 0x202, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x300), (None, 0x100, 8, None, None)),
+        Entry(b'REFR', 0x300, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x202, WAY_IN[0] + WAY_IN[1]),
+              (WORLD, 0x900, 8, None, None)),
+        npc(0x600, b'LvlDraugrAmbushMelee2HMale'), npc(0x601, b'EncSkeever'), npc(0x602, b'TreasCorpseDraugrMale'),
+        npc(0x603, b'dunGeirmundSigdis'), npc(0x605, b'SomethingElse'),
+        npc(0x610, b'EncSkeleton01Melee1H'), npc(0x611, b'EncSkeleton01AmbushMelee2H'),
+        npc(0x620, b'LvlDraugrMelee1HMale'), npc(0x621, b'LvlDraugrAmbushMelee2HMale'),
+        npc(0x630, b'LvlBanditMelee1H'), npc(0x640, b'LvlDraugrBossMale'), npc(0x641, b'LvlDraugrAmbushBossMale'),
+        npc(0x642, b'LvlBanditBoss'),
+        actor(0x700, 0x600),
+        actor(0x701, 0x601),
+        actor(0x702, 0x602),
+        actor(0x703, 0x603, types(DC.BOSS_TYPE)),
+        actor(0x704, 0x601),
+        actor(0x705, 0x600, types(DC.BOSS_TYPE), flags=DC.INITIALLY_DISABLED),
+        Entry(b'REFR', 0x710, sub(b'NAME', struct.pack('<I', 0x45)) + types(DC.BOSS_CHEST_TYPE) + sub(b'XSCL', b'\x00\x00\x80\x3f'),
+              (None, 0x100, 9, None, None)),
+        Entry(b'REFR', 0x711, sub(b'NAME', struct.pack('<I', 0x45)) + types(0x130FD), (None, 0x100, 9, None, None)),
+    ],
+    'Update.esm': [], 'Dawnguard.esm': [], 'HearthFires.esm': [], 'Dragonborn.esm': [],
+}
+
+
+class CastPlugin(FakePlugin):
+    def __init__(self, path, name, index):
+        FakePlugin.__init__(self, path, name, index)
+        self.entries = CAST_FILES[name]
+
+
+class CastLast(object):
+    Plugin = CastPlugin
+
+
+def cast_table():
+    def base(*fids):
+        return dict(zip(('melee1h', 'melee2h', 'missile', 'magic'), ['%x:Skyrim.esm' % f for f in fids]))
+    skeleton = base(0x610, 0x610, 0x610, 0x610)
+    skeleton['ambush'] = base(0x611, 0x611, 0x611, 0x611)
+    draugr = base(0x620, 0x620, 0x620, 0x620)
+    draugr['ambush'] = base(0x621, 0x621, 0x621, 0x621)
+    return {
+        'copyIds': {'first': '200000', 'step': '4000'},
+        'enemies': {
+            'people': '^TreasCorpse',
+            'kinds': {'draugr': 'draugr|^dunGeirmundSigdis$', 'skeleton': 'skeleton', 'bandit': 'bandit', 'skeever': 'skeever'},
+            'roles': {'missile': 'missile', 'magic': 'warlock', 'melee2h': '2h', 'ambush': 'ambush'},
+            'bases': {'skeleton': dict(skeleton, word='skeletons'), 'draugr': dict(draugr, word='draugr'),
+                      'bandit': dict(base(0x630, 0x630, 0x630, 0x630), word='bandits')},
+            'endChestLock': {'2': 1, '3': 25, '4': 50, '5': 75},
+        },
+        'places': [{'name': 'Test Barrow', 'tiers': [1, 2, 3], 'cells': ['100:Skyrim.esm'],
+                    'waysIn': {'300:Skyrim.esm': {'room': '100:Skyrim.esm', 'pos': list(WAY_IN[0]), 'rot': list(WAY_IN[1])}},
+                    'copies': {'2': {'first': '200000', 'cells': {'100:Skyrim.esm': '200000:Thornswood-Content.esp'}},
+                               '3': {'first': '204000', 'cells': {'100:Skyrim.esm': '204000:Thornswood-Content.esp'}}},
+                    'enemies': {'1': ['skeleton'], '2': ['draugr', 'skeleton'], '3': ['draugr', 'skeleton', 'bandit']},
+                    'bosses': {'2': {'word': 'a draugr lord', 'base': '640:Skyrim.esm', 'ambush': '641:Skyrim.esm'},
+                               '3': {'word': 'a bandit leader', 'base': '642:Skyrim.esm'}}}]}
+
+
+def cast_build(t=None):
+    return DC.build(CastLast, 'masters', MASTERS, 5, fid_of, cell_records, t or cast_table())
+
+
+class TheCast(unittest.TestCase):
+    """WHO STANDS IN A COPY (#8854): the designer's Bleak Falls tables as the
+    template, Patrick's answers A on the enemies, the bosses and the lock."""
+
+    def setUp(self):
+        cells, _, _ = cast_build()
+        self.tiers = {}
+        for (cfid, _, _), kids in cells:
+            tier = 2 if cfid == 0x5200000 else 3
+            self.tiers[tier] = dict((fid & 0xFFF, (tag, dict(fields(data)))) for fid, tag, _, data, _ in kids)
+
+    def base(self, tier, original):
+        # The copy's things go in form id order after the room: 0x202, then
+        # the actors 0x700 to 0x705, then the chests 0x710 and 0x711.
+        order = [0x202, 0x700, 0x701, 0x702, 0x703, 0x704, 0x705, 0x710, 0x711]
+        at = 1 + order.index(original)
+        return struct.unpack_from('<I', self.tiers[tier][at][1][b'NAME'])[0]
+
+    def test_a_kind_the_tier_holds_keeps_its_base(self):
+        self.assertEqual(self.base(2, 0x700), 0x600)
+        self.assertEqual(self.base(3, 0x700), 0x600)
+
+    def test_a_kind_it_does_not_hold_takes_the_tiers_kinds_in_turn_by_role(self):
+        # The two skeevers: the first becomes the tier's first kind, the next
+        # its second, each as its kind's one-handed fighter.
+        self.assertEqual((self.base(2, 0x701), self.base(2, 0x704)), (0x620, 0x610))
+        self.assertEqual((self.base(3, 0x701), self.base(3, 0x704)), (0x620, 0x610))
+
+    def test_the_dead_stay_as_they_are(self):
+        self.assertEqual(self.base(2, 0x702), 0x602)
+
+    def test_the_boss_takes_the_tiers_boss_and_a_cut_named_boss_gets_a_stand_in(self):
+        self.assertEqual(self.base(2, 0x703), 0x640)
+        self.assertEqual(self.base(3, 0x703), 0x642)
+
+    def test_a_boss_that_starts_switched_off_stays_as_it_is(self):
+        self.assertEqual(self.base(2, 0x705), 0x600)
+        self.assertEqual(self.base(3, 0x705), 0x600)
+
+    def test_the_boss_chest_is_locked_at_the_tiers_level_with_no_key_after_its_types(self):
+        for tier, level in ((2, 1), (3, 25)):
+            chest = self.tiers[tier][8]
+            self.assertEqual(chest[1][b'XLOC'], struct.pack('<B3xIB3x8x', level, 0, 0))
+            self.assertEqual(len(chest[1][b'XLOC']), 20)
+        cells, _, _ = cast_build()
+        kids = [k for (c, _, _), ks in cells if c == 0x5200000 for k in ks]
+        chest = [d for f, t, _, d, _ in kids if f & 0xFFF == 8][0]
+        self.assertEqual([t for t, _ in fields(chest)], [b'NAME', b'XLRT', b'XLOC', b'XSCL'])
+
+    def test_another_chest_is_not_locked(self):
+        self.assertNotIn(b'XLOC', self.tiers[2][9][1])
+
+    def test_an_actor_no_pattern_names_stops_it(self):
+        CAST_FILES['Skyrim.esm'].append(actor(0x706, 0x605))
+        try:
+            with self.assertRaises(ValueError) as e:
+                cast_build()
+            self.assertIn('SomethingElse', str(e.exception))
+        finally:
+            CAST_FILES['Skyrim.esm'].pop()
+
+    def test_a_table_base_that_is_no_actor_stops_it(self):
+        t = cast_table()
+        t['places'][0]['bosses']['2']['base'] = '999:Skyrim.esm'
+        with self.assertRaises(ValueError):
+            cast_build(t)
+
+    def test_a_tier_kind_the_table_has_no_bases_for_stops_it(self):
+        t = cast_table()
+        t['places'][0]['enemies']['2'] = ['draugr', 'skeever']
+        with self.assertRaises(ValueError):
+            cast_build(t)
+
+
+class TheRealCast(unittest.TestCase):
+    def test_every_tier_of_a_place_with_copies_says_who_stands_there(self):
+        real = DC.load()
+        e = real['enemies']
+        for place in real['places']:
+            if len(place['tiers']) < 2:
+                continue
+            for t in place['tiers']:
+                kinds = place['enemies'][str(t)]
+                self.assertTrue(kinds, '%s tier %d' % (place['name'], t))
+                for k in kinds:
+                    self.assertIn(k, e['bases'], '%s tier %d' % (place['name'], t))
+                    self.assertIn(k, e['kinds'])
+            self.assertEqual(place['enemies']['1'], [place['enemies']['1'][0]], '%s tier 1 holds one kind' % place['name'])
+            for t, boss in (place.get('bosses') or {}).items():
+                self.assertGreaterEqual(int(t), 2, place['name'])
+                self.assertRegex(boss['word'], '^an? ')
+
+    def test_the_lock_rises_with_the_tier(self):
+        lock = DC.load()['enemies']['endChestLock']
+        self.assertEqual([lock[str(t)] for t in (2, 3, 4, 5)], [1, 25, 50, 75])
+
+
 class TheWriter(unittest.TestCase):
     def test_the_copies_read_back_in_their_blocks(self):
         cells, navi, _ = build()
