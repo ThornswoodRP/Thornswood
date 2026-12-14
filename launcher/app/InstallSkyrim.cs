@@ -79,7 +79,10 @@ namespace Thornswood
                 if (left.Count > 0)
                 {
                     if (!askYesNo(CloseQuestion(left, closed)))
-                        throw new InstallStop(closed == null ? LeftOpen : LeftOpenAfterRequest(closed, left));
+                    {
+                        if (closed == null) throw new InstallStop(LeftOpen);
+                        throw new InstallStop(LeftOpenAfterRequest(closed, left));
+                    }
                     foreach (Process p in found)
                     {
                         if (p.HasExited) continue;
