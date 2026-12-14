@@ -35,13 +35,25 @@ plugins.txt marks active (a line starting with *), in load order, last one
 wins. Cell names come out of the masters' string tables, the way
 Build-DoorTable.py reads them.
 
-WHAT IT WRITES. game\\data\\jails.json, and the five tables the property
+THE ROAD IN (#5969). A claim's lock shuts every way into a building, and
+the hold's guards must still reach their cells. Measured on 7 December over
+the door table: Falkreath Jail, Dawnstar Jail and Morthal Jail have no door
+to open ground, only one into their barracks or guardhouse, and Windhelm
+Barracks only doors into the Palace of the Kings and the Palace Underworks.
+So a lock on Falkreath Barracks shut Falkreath's guards out of their own
+jail. The road is the buildings on the shortest ways from open ground to the
+jail, door by door (roads_to): none for a jail with a door of its own to
+open ground, and for the others the building or buildings it is reached
+through. The hold's guards pass the jail and its road whatever lock a claim
+put on them. A jail its road does not reach from open ground stops the run.
+
+WHAT IT WRITES. game\\data\\jails.json, and the six tables the property
 block of game\\gamemode.js reads from game\\gamemode-tables (#5191; until then
 the JAIL_CELLS block this wrote into gamemode.js): the doors, the jail's name, the doors
-the game ships locked, the jail building itself (Patrick, 12 October: only
-the Jarl of the hold claims it) and the keys the game made for the cell
-doors (the same day: the game's jail keys open nothing, so the world does
-not hand one out).
+the game ships locked, the jail building itself, the keys the game made for
+the cell doors (Patrick, 12 October: the game's jail keys open nothing, so
+the world does not hand one out) and the road in (JAIL_ROAD, each building
+on it to the holds whose jail it leads to).
 
 Usage:
     python scripts/dev/Build-JailTable.py --check
@@ -102,6 +114,56 @@ def edid_of(pairs):
         if st == b'EDID':
             return body.rstrip(bytes([0])).decode('ascii', 'replace')
     return ''
+
+
+def roads_to(jail, doors, cells):
+    """The road in to a jail (#5969): every building on a shortest way from
+    open ground to it, door by door, the jail itself left out; None when no
+    way reaches it.
+
+    A door is a step between the cell it stands in and the cell of the door
+    its teleport leads to, either way round. Open ground is any exterior
+    cell. So a jail with a door of its own to open ground has an empty road,
+    and one reached only through its barracks has the barracks."""
+    def interior(c):
+        return bool((cells.get(c) or {}).get('interior'))
+    near = {}
+    ground = set()
+    for d, r in doors.items():
+        t = doors.get(r.get('to')) if r.get('to') else None
+        if not t:
+            continue
+        a, b = r['cell'], t['cell']
+        if not a or not b or a == b:
+            continue
+        for x, y in ((a, b), (b, a)):
+            if not interior(x):
+                continue
+            if interior(y):
+                near.setdefault(x, set()).add(y)
+            else:
+                ground.add(x)
+
+    def steps(start):
+        dist = {c: 1 for c in start}
+        todo = sorted(start)
+        while todo:
+            nxt = []
+            for c in todo:
+                for y in sorted(near.get(c, ())):
+                    if y not in dist:
+                        dist[y] = dist[c] + 1
+                        nxt.append(y)
+            todo = nxt
+        return dist
+
+    from_ground = steps(ground)
+    if jail not in from_ground:
+        return None
+    from_jail = steps({jail})
+    whole = from_ground[jail]
+    return sorted(c for c in from_ground
+                  if c != jail and c in from_jail and from_ground[c] + from_jail[c] - 1 == whole)
 
 
 def read_factions(pl, out):
@@ -239,7 +301,7 @@ def main():
     except (OSError, ValueError):
         cell_to_hold = {}
 
-    jails, by_door, names, shut, buildings, keys = {}, {}, {}, {}, {}, {}
+    jails, by_door, names, shut, buildings, keys, road = {}, {}, {}, {}, {}, {}, {}
     print('')
     print('Each hold\'s jail, from its crime faction\'s jail marker')
     for fd, f in sorted(factions.items(), key=lambda kv: kv[1]['edid']):
@@ -269,6 +331,13 @@ def main():
         jails[town] = {'faction': fd, 'factionEdid': f['edid'], 'marker': f['jail'], 'cell': jc,
                        'cellEdid': c.get('edid', ''), 'name': name, 'gamemodeHold': held or None,
                        'doors': {d: {'base': doors[d]['base'], 'lock': doors[d]['lock']} for d in in_jail}}
+        way = roads_to(jc, doors, cells)
+        if way is None:
+            print('  STOP. %s, %s\'s jail, cannot be reached from open ground through any door' % (name, town))
+            return 1
+        jails[town]['road'] = {b: (cells.get(b, {}).get('name') or cells.get(b, {}).get('edid') or b) for b in way}
+        for b in way:
+            road.setdefault(b, []).append(town)
         names[town] = name
         buildings[jc] = town
         for d in in_jail:
@@ -278,9 +347,10 @@ def main():
                 keys[k] = town
         for d in locked:
             shut[d] = 1
-        print('  %-10s %-22s %-20s %2d door(s), %2d shipped locked%s'
+        print('  %-10s %-22s %-20s %2d door(s), %2d shipped locked%s; road in: %s'
               % (town, name, jc, len(in_jail), len(locked),
-                 '' if held else ' (the gamemode has no hold for this cell)'))
+                 '' if held else ' (the gamemode has no hold for this cell)',
+                 ', '.join(jails[town]['road'].values()) or 'its own door to open ground'))
     absent = [t for t in HOLD_OF_FACTION.values() if t not in jails]
     if absent:
         print('  STOP. no jail found for %s' % ', '.join(absent))
@@ -307,7 +377,8 @@ def main():
 
     # What each table means is written over their table() lines in the gamemode.
     for name, value in (('JAIL_DOOR', by_door), ('JAIL_NAME', names), ('JAIL_SHUT', shut),
-                        ('JAIL_BUILDING', buildings), ('JAIL_KEY', keys)):
+                        ('JAIL_BUILDING', buildings), ('JAIL_KEY', keys),
+                        ('JAIL_ROAD', {b: sorted(h) for b, h in road.items()})):
         changed = gamemode_tables.write(name, json.dumps(value, sort_keys=True, separators=(',', ':')), args.tables)
         print('  %s %s' % ('wrote' if changed else 'already current:', gamemode_tables.table_file(name, args.tables)))
     return 0
