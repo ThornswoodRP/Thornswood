@@ -682,7 +682,8 @@ async function partFour() {
 // ----------------------------------------------------------------- part 5 --
 async function partFive() {
   console.log('\n5. a pair with no route, on a service that hands out a TURN relay:');
-  await start({ THORNSWOOD_TURN_URL: 'turn:127.0.0.1:3478', THORNSWOOD_TURN_USER: 'test', THORNSWOOD_TURN_PASS: 'test' });
+  // A relay is offered only with a key to make its credentials from (#5519).
+  await start({ THORNSWOOD_TURN_URL: 'turn:127.0.0.1:3478', THORNSWOOD_TURN_SECRET: 'test-relay-key' });
   seatFeed && clearInterval(seatFeed);
   seatFeed = null;
   const A = gamePage('Ulfric', 5001);
