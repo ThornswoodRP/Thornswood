@@ -723,6 +723,10 @@ try { (function () {
       loss       the packets lost since they connected
       and "held back by congestion control" when the transport is slowing
       itself down for this link.
+      creates    the minute's CreateActor messages sent to them, and the
+                 plugin references left out because their own plugins already
+                 place them so (#6253): entering a city is a minute with many
+                 left out and few sent
 
     READ IT AS the same person in the market and elsewhere: a ping, a queue
     or a rate that rises only in the market is the server's traffic there,
@@ -755,13 +759,15 @@ try { (function () {
       const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
       if (runtime) {
         seen[key] = true;
-        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
+        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived,
+                        creates: s.createsSent, notSent: s.placedAsPluginsNotSent };
       }
       let rates = runtime ? 'its first minute' : 'rate not measured';
       if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
         rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
                 kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
-                kib(s.bytesReceived - was.got) + ' KiB/s';
+                kib(s.bytesReceived - was.got) + ' KiB/s, creates ' + (s.createsSent - was.creates) +
+                ' sent and ' + (s.placedAsPluginsNotSent - was.notSent) + ' left as placed';
       }
       let cell, at = '?';
       try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
@@ -1068,7 +1074,10 @@ function say(actorId, text) {
 
 // The result describes the relay's socket write. A missing or malformed HTTP
 // answer leaves the result unconfirmed, so a caller can protect its cursor.
-function sayTargeted(actorId, text) {
+// notice, when given, is the line's place in the caller's own record,
+// { stream, seq }: asked again after an unconfirmed answer, a notice the
+// relay already wrote is answered accepted and not written twice (#8797).
+function sayTargeted(actorId, text, notice) {
   var pid;
   try { pid = Number(mp.get(actorId, 'profileId')); }
   catch (e) { return Promise.resolve('unconfirmed'); }
@@ -1085,7 +1094,8 @@ function sayTargeted(actorId, text) {
       resolve(result);
     }
     try {
-      var body = JSON.stringify({ profileId: pid, text: text });
+      var body = JSON.stringify(notice == null ? { profileId: pid, text: text }
+        : { profileId: pid, text: text, notice: { stream: notice.stream, seq: notice.seq } });
       req = require('http').request({
         host: '127.0.0.1', port: voicePort(), path: '/say-targeted', method: 'POST',
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
@@ -11121,6 +11131,38 @@ function craftAnswer(actorId, row) {
 
 
   /*
+    A TOME IS WRITTEN BY A MAGE OF ITS SCHOOL (#4672). Patrick, 26 October: a
+    Mage writes tomes of their own school at the writing desk, up to their rank
+    in that school, and nobody else does. A tome row's half is its spell's
+    school and its rank the spell's rank in the College's book. canWork alone
+    would let somebody a Master mage taught write the novice tomes of the
+    school they were taught (a taught school is a rank like any other), so the
+    profession is asked first, then the school, then the rank.
+  */
+  if (owner === 'mage') {
+    const word = function (w) { return String(w).charAt(0).toUpperCase() + String(w).slice(1); };
+    if (s.prof !== 'mage') {
+      out.refusal = 'Only a Mage writes ' + made + '. That is Mage work and you are ' +
+                    aWord(professionName(s.prof)) + '. Ask one.';
+      return out;
+    }
+    if ((s.schools || []).indexOf(half) === -1) {
+      out.refusal = made + ' is ' + halfName + ' work, and a Mage writes the tomes of their own ' +
+                    'schools only. ' + halfName + ' is not one of yours.';
+      return out;
+    }
+    if (!P.canWork(s, half, rank)) {
+      const have = P.rankOf(s, half);
+      out.refusal = made + ' is ' + word(rank) + ' ' + halfName + ' work' +
+                    (have ? ', and you are ' + word(have) + ' in ' + halfName : '') +
+                    '. Rank comes from doing the work.';
+      return out;
+    }
+    out.credit = half;
+    return out;
+  }
+
+  /*
     The one question every other gate in this file asks, and it answers three of
     the allowed cases at once: your own half at or under your rank, your sister
     half at novice, and a half a Master of another profession taught you, which
@@ -20261,11 +20303,11 @@ log('gamemode loaded:',
 
   /*
     THE SKY A CHARACTER LOGS IN UNDER (#6487). The engine's last word before
-    it hands a character to its owner's game (spawn.ts in the fork, #1651)
-    asks this, through the durability block's hook, so the sky the owner's
-    game loads with is today's roll for where the character stands, not the
-    one stored when they logged out. Where they stand is the place their
-    meters last settled at.
+    it hands a character that already exists to its owner's game (spawn.ts in
+    the fork asks g.__thornswoodSpawn.loading, set at the end of this block)
+    so the sky the owner's game loads with is today's roll for where the
+    character stands, not the one stored when they logged out. Where they
+    stand is the place their meters last settled at.
   */
   function loading(actorId) {
     var n = null;
@@ -20308,6 +20350,17 @@ log('gamemode loaded:',
     turnsAt: function (t) {
       var idx = t < state.epoch ? 0 : seasonIndex(t);
       return state.epoch + (idx + 1) * WEEK;
+    }
+  };
+  /*
+    The spawn hook is this block's alone since #8085 took durability's
+    pre-#1651 record pass out. A failure is logged with the actor and the
+    login goes on, under the sky stored at logout.
+  */
+  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
+  g.__thornswoodSpawn.loading = function (actorId) {
+    try { loading(actorId); } catch (e) {
+      slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }
   };
   slog('season is', seasonName(Date.now()));
@@ -55557,7 +55610,9 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   body. It is written on the character, so it lasts through a logout, a
   restart and a death, until a guard frees them (A). The server half, which
   trusts no client: a bound person cannot drop the cuffs or put them in a
-  container (mayLetGo, from mp.onDropItem and mp.onPutItem), and with the
+  container (mayLetGo, from mp.onDropItem and mp.onPutItem; the engine sends
+  their pack back on the refusal, so the pair stays on their screen too,
+  #8300), and with the
   fork event on, cannot put a weapon in their hands (mayEquip).
 
   FREEING. A guard facing the cuffed person puts a pair on the same way: the
@@ -56102,7 +56157,16 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   the end.
 */
 mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused put into an allowed one. The engine
+    // sends the pack back itself (#4916, #8300).
+    try {
+      say(actorId, 'This item cannot be put away. It stays in your pack.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item put notice:', error);
+    }
+    return false;
+  }
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -56438,7 +56502,16 @@ function auditCell(actorId) {
 }
 
 mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if (questItemBlocked(baseId)) {
+    // Chat failure must not turn a refused take into an allowed one. The engine
+    // sends the pack back itself (#4916, #8300).
+    try {
+      say(actorId, 'This item cannot be taken. It stays where it is.');
+    } catch (error) {
+      console.error('[thornswood] Could not send the protected item take notice:', error);
+    }
+    return false;
+  }
   var limit = globalThis.__thornswoodTakeLimit;
   var no = null;
   try { no = (limit && limit.take) ? limit.take(sourceRefrId, actorId, baseId, count) : null; }
@@ -56684,10 +56757,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   is const). A handler can only say yes or no. So the taker is told in chat how
   many of that stack they may take, and takes again.
 
-  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts), so on a
-  refusal the taker's own pack is sent back to them as the server has it, the
-  same message every successful take sends, and the thing leaves their pack
-  again. It is still in the body or container, and opening it again shows it.
+  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts). On a
+  refusal the engine sends the taker their pack as the server has it
+  (ActionListener's AnswerMove, skymp #273 then #290, Thornswood #8300), the same
+  message every successful take sends, and the thing leaves their pack again.
+  It is still in the body or container, and opening it again shows it. The
+  gamemode only says why; it sends no pack of its own.
 
   THE COUNTS SURVIVE A RESTART, in the private folder as take-limit.json,
   written to a temp copy and renamed like characters.json. A deploy restarts
@@ -56836,14 +56911,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return out;
   }
 
-  /* Send the taker their pack as the server has it, so a refused item leaves it. */
-  function packAsServerHasIt(actorId) {
-    try { mp.set(actorId, 'inventory', mp.get(actorId, 'inventory')); } catch (e) { }
-  }
-
+  // The engine sends the refused taker their pack back (#8300).
   function refuse(actorId, text, why) {
     say(actorId, text);
-    packAsServerHasIt(actorId);
     return why;
   }
 
@@ -56994,16 +57064,22 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   onPapyrusEvent:OnHit, whose one handler is at the end of the warrior
   maneuvers block and hands it to onHit here.
 
-  WHAT IS WORN IS MATCHED TO THE PACK BY THE NAME WITHOUT THE CONDITION.
+  WHAT IS WORN IS MATCHED TO THE PACK BY ITS EXACT NAME (#8085).
   What is worn is read off the equipment record, which the client sends
   when something goes on or comes off. Since #1651 the client takes a new
   condition on a piece it holds: its namesEqual (sync/inventory.ts in the
   fork) compares names exactly, and a piece the pack renames is renamed in
   the game where it lies, so a worn piece stays worn. This block renames
   the record's entry in the same step (THE EQUIPMENT RECORD FOLLOWS THE
-  PACK), but the record can still name an older condition for a moment: the
-  client's own report of an equip can cross a rename on the way. So sameName
-  leaves the condition out, and a hit still finds the piece.
+  PACK). The client's own report of an equip can still cross a rename on
+  the way, but the engine stores no report as sent: each entry takes the
+  name of a stack the pack holds of it, and after a crossed rename that is
+  the name the record was just given (Equipment::TakeNamesFromPack in the
+  fork, #4707). So the record always names what the pack holds, and sameName
+  compares names exactly, condition and all. A worn name the pack has no
+  stack by is no piece of the pack: a hit wears nothing for it, rather than
+  wearing another unit of the same base whose name differs only in its
+  number.
 
   THE KITS. A kit is a MISC record and a recipe in Thornswood-Content.esp
   (scripts/mods/Add-ContentRecords.py). KITS says what each one mends,
@@ -57746,15 +57822,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
 
     /*
-      The same piece by name, the way the client compares: the condition is
-      not part of it, and no name at all is the base's own name (see WHAT IS
-      WORN IS MATCHED TO THE PACK in the block comment).
+      The same piece by name, the way the client compares: exactly, condition
+      and all, and no name at all is the base's own name (see WHAT IS WORN IS
+      MATCHED TO THE PACK in the block comment).
     */
     function sameName(entry, wornName) {
-      var a = String(entry.name || '').replace(SUFFIX, '');
-      var b = String(wornName || '').replace(SUFFIX, '');
+      return sameNameOrPlain(entry.name, wornName, entry.baseId);
+    }
+
+    function sameNameOrPlain(a, b, baseId) {
+      a = String(a || '');
+      b = String(b || '');
       if (a === b) { return true; }
-      var plain = baseName(entry.baseId);
+      var plain = baseName(baseId);
       return (!a && b === plain) || (!b && a === plain);
     }
 
@@ -57765,19 +57845,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       those, the one the pack has flagged worn in the same hand, else any
       flagged worn, else the first.
     */
-    function packEntryFor(entries, w, left) {
+    function packEntryFor(entries, w) {
       var at = -1, best = -1;
       var named = typeof w.name === 'string';
       for (var k = 0; k < entries.length; k++) {
         var e = entries[k];
         if (!e || e.baseId !== w.baseId || !(Number(e.count) > 0)) { continue; }
-        if (left && !(left[k] > 0)) { continue; }
         if (named && !sameName(e, w.name)) { continue; }
         var score = (!!e.worn === !!w.worn && !!e.wornLeft === !!w.wornLeft) ? 2 : ((e.worn || e.wornLeft) ? 1 : 0);
-        // The record's own name first, condition and all: the record follows
-        // the pack (#1651), so of two stacks of one base it names the right
-        // one, where the name without the condition names both.
-        if (named && (e.name || '') === w.name) { score += 4; }
         if (score > best) { at = k; best = score; }
       }
       return at;
@@ -57837,21 +57912,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
 
     /*
-      A RECORD WRITTEN BEFORE #1651, put right as its owner logs in. Until
-      #1651 nothing renamed the record, and the owner's game never took a new
-      condition, so a record can name a worn piece by a condition the pack
-      has since moved on from ("Iron Sword (90%)" worn, the pack holding
-      "Iron Sword (85%)"). The engine asks here just before it hands the
-      character to its owner's game (spawn.ts in the fork). Each worn piece
-      whose name matches no stack in the pack is renamed to the stack a hit
-      on it reaches, by packEntryFor. When two stacks of that base differ
-      only in condition and the pack does not say which is worn, the one
-      nearest the condition the record names is taken: a worn piece moves a
-      percent a hit from the number its record was written at. A stack
-      answers for as many worn entries as it has units, and entries that
-      already match claim theirs first.
-    */
-    /*
       ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
       on a unit in the pack: a tool's count of uses left (#4906, wearTool in
       the tool block). The record's worn entry of that base named from
@@ -57872,14 +57932,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         }
       }
       return 0;
-    }
-
-    function sameNameOrPlain(a, b, baseId) {
-      a = String(a || '');
-      b = String(b || '');
-      if (a === b) { return true; }
-      var plain = baseName(baseId);
-      return (!a && b === plain) || (!b && a === plain);
     }
 
     function normalizeStarterBow(actorId) {
@@ -57906,50 +57958,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           !nextWorn.some(function (e, i) { return e !== worn[i]; })) { return false; }
       var nextRecord = Object.assign({}, rec, { inv: Object.assign({}, rec.inv, { entries: nextWorn }) });
       return api.renameEquipment(actorId, entries, nextEntries, rec, nextRecord);
-    }
-
-    function loading(actorId) {
-      if (!api.record || !api.setRecord) { return 0; }
-      var rec = null;
-      try { rec = api.record(actorId); } catch (e) { rec = null; }
-      var list = rec && rec.inv && rec.inv.entries;
-      var entries = api.inventory(actorId);
-      if (!list || !entries) { return 0; }
-      var left = entries.map(function (e) { return Number(e && e.count) || 0; });
-      var stale = [];
-      for (var i = 0; i < list.length; i++) {
-        var w = list[i];
-        if (!w || !(w.worn || w.wornLeft) || !pieceKind(w.baseId)) { continue; }
-        var exact = -1;
-        for (var k = 0; k < entries.length && exact < 0; k++) {
-          var e = entries[k];
-          if (e && e.baseId === w.baseId && left[k] > 0 && sameNameOrPlain(e.name, w.name, w.baseId)) { exact = k; }
-        }
-        if (exact >= 0) { left[exact]--; } else { stale.push(w); }
-      }
-      var changed = 0;
-      for (var s = 0; s < stale.length; s++) {
-        var at = packEntryFor(entries, stale[s], left);
-        if (at < 0) { continue; }
-        var was = conditionOf(stale[s]);
-        for (var n = 0; n < entries.length; n++) {
-          var other = entries[n];
-          if (n === at || !other || other.baseId !== stale[s].baseId || !(left[n] > 0) ||
-              !sameName(other, stale[s].name || '') ||
-              !!other.worn !== !!entries[at].worn || !!other.wornLeft !== !!entries[at].wornLeft) { continue; }
-          if (Math.abs(conditionOf(other) - was) < Math.abs(conditionOf(entries[at]) - was)) { at = n; }
-        }
-        left[at]--;
-        var to = entries[at].name;
-        if (to) { stale[s].name = to; } else { delete stale[s].name; }
-        changed++;
-      }
-      if (changed && !api.setRecord(actorId, rec)) { return 0; }
-      if (changed) {
-        api.log('durability:', actorId.toString(16), 'named', changed,
-                'worn piece(s) in the equipment record as the pack has them');
-      }
-      return changed;
     }
 
     /*
@@ -58024,7 +58032,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
       prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading,
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed,
       baseName: baseName, renameWorn: renameWorn, normalizeStarterBow: normalizeStarterBow
     };
   }
@@ -58239,27 +58247,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     say: say,
     log: log
   });
-
-  /*
-    The engine's last word before it hands a character that already exists
-    to its owner's game (spawn.ts in the fork, #1651): see A RECORD WRITTEN
-    BEFORE #1651. A failure here is logged with the actor and the login goes
-    on, since the record is then only as it was before.
-  */
-  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
-  g.__thornswoodSpawn.loading = function (actorId) {
-    try { g.__thornswoodDurability.loading(actorId); } catch (e) {
-      log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
-    }
-    // And the sky the owner's game loads with: today's roll for where the
-    // character stands, not the one stored when they logged out (#6487).
-    try {
-      var season = g.__thornswoodSeason;
-      if (season && typeof season.loading === 'function') { season.loading(actorId); }
-    } catch (e2) {
-      log('season: could not write the sky of', Number(actorId).toString(16), 'at login:', e2);
-    }
-  };
 })();
 // ==== end thornswood durability ====
 
@@ -78332,9 +78319,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   // attack and attack radius counts too unless a is their friend, whatever
   // a's aggression: the game's own rule for the aggro radius, read from its
   // code (#6493). An Aggressive skeever has no Enemy faction toward people,
-  // so without the radius it never attacked them.
+  // so without the radius it never attacked them. held: a already fights
+  // or flees b, which hostility started (#8641). The radius and SIGHT are
+  // for starting one, so only friendship ends it here.
   const SIGHT=1200;
-  function hostile(a,b,d) {
+  function hostile(a,b,d,held) {
     let enemy=false,friend=false;
     for(const f of a.factions) for(const g of b.factions) {
       // Friendship and common membership suppress conflicting enemy entries.
@@ -78343,6 +78332,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       enemy ||= r===1;
     }
     if(friend) return false;
+    if(held) return true;
     const radius=b.isHuman ? Math.max(a.aggroRadius[1],a.aggroRadius[2]) : 0;
     if(radius>0 && d<=radius) return true;
     if(a.aggression===0 || d>SIGHT) return false;
@@ -78699,10 +78689,33 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     setDown(a,s);
     // A swimmer aims at each point no higher than its depth (#2067).
     const aim=p=>s.swims ? [p[0],p[1],Math.min(p[2],s.swimTop)] : p;
-    let target=0,targetState=null,retaliation=false;
+    /*
+      HOSTILITY STARTS A FIGHT OR A FLIGHT; IT DOES NOT HOLD ONE (#8641,
+      #8783). hostile() is the game's rule for starting combat: a person
+      inside the aggro radius, or an enemy within sight. Until 13 Dec 2026
+      every step asked it again, so a flight the radius started ended the
+      step the actor crossed the radius, its wander turned it back inside,
+      and the radius sent it off again. A cowardly fox with an attack
+      radius of 500 and a person standing 400 away flipped between flight
+      and wandering 115 times in two minutes, pacing a strip 80 units deep
+      on the edge of the radius, the "rather interesting motion" testers
+      saw. The game keeps a combat target until it is lost, so an actor
+      keeps the one hostility gave it (a.engaged, engaged here) until it
+      falls, leaves, goes further than 4096, stands outside the actor's
+      home, becomes its friend, or (in a fight) has no route, all checked
+      below.
+      Anything that clears a.target (a pause, a displacement) ends it. A
+      retaliation keeps its own end: the engine forgets the blow after 30
+      seconds (MpActor::RecordServerCombatTarget), and that is not held here.
+    */
+    let target=0,targetState=null,retaliation=false,engaged=false;
     if(s.combatTarget && (humans.has(s.combatTarget) || actors.has(s.combatTarget))) {
       target=s.combatTarget;
       retaliation=true;
+      targetState=humans.get(target) || actors.get(target).state;
+    } else if(a.engaged && a.engaged===a.target && (humans.has(a.target) || actors.has(a.target))) {
+      target=a.target;
+      engaged=true;
       targetState=humans.get(target) || actors.get(target).state;
     } else {
       let best=Infinity;
@@ -78732,7 +78745,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const live=nativeCall('getNpcAIState',target);
         if(!validState(live) || live.isDead || live.isDisabled || (live.isHuman && !live.isConnected) || live.cellOrWorld!==a.cell ||
             distance(a.pos,live.pos)>4096 || !withinHome(a,live.pos)) {target=0;targetState=null;}
-        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos))) {target=0;targetState=null;}
+        else if(!retaliation && !hostile(s,factionData(live),distance(a.pos,live.pos),engaged)) {target=0;targetState=null;}
         else targetState=live;
       } catch(e) {target=0;targetState=null;}
     }
@@ -78745,11 +78758,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         a.node : locate(a.bank,targetState.pos,s);
       const destination=tn && [targetState.pos[0],targetState.pos[1],npcSurface(tn,targetState.pos)+a.lift];
       const attackDistance=Math.max(0,Math.min(300,s.meleeReach+targetState.meleeAllowance)-2);
-      const reachable=s.confidence===0 || s.meleeReach>0 && destination &&
+      // A flight runs from the threat over the actor's own neighbours and
+      // needs no way to it (#8641). Until 13 Dec 2026 it needed one, and
+      // pathTo looks at no more than 128 triangles: on navmesh 50 units
+      // across, a fox with an attack radius of 500 never fled a person 400
+      // away, and wandered around them instead.
+      const flee=s.confidence===0;
+      const reachable=s.meleeReach>0 && destination &&
         Math.abs(destination[2]-targetState.pos[2])<=attackDistance;
-      const route=tn && reachable && pathTo(a,tn,destination);
+      const route=flee || tn && reachable && pathTo(a,tn,destination);
       if(route) {
-        const flee=s.confidence===0;
         a.mode=flee ? 'flee' : 'combat';a.target=target;
         if(flee) {
           const threatDistance = distance(a.pos, targetState.pos);
@@ -78785,6 +78803,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       } else {target=0;targetState=null;}
     }
+    a.engaged=targetState && !retaliation ? target : 0;
     if(!targetState) {
       if(a.target) {a.path=[];a.dwell=0;}
       // The fight or the flight is over: the weapon goes away in every game
