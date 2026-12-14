@@ -15,6 +15,12 @@ Footwraps, which a new riekling starts in. They are race locked, so a
 riekling Haberdasher makes them, at the loom like the Riekling Fur
 Cloak.
 
+## Paper
+
+The Roll of Paper is rag paper, novice work at the loom from one
+linen wrap. A Mage writes a spell tome on it, so every tome needs a
+Haberdasher (Patrick, 7 December 2026, A on issue 8423).
+
 ## What you are handed
 
 The half places 1 in Agility. The profession already placed 1, so a
