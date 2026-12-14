@@ -23,6 +23,9 @@
 //     K panel tab, button and call a page step uses is one the panel has, and
 //     the runner names the same three files the plugin does;
 //   - the runner's Windows helper compiles under PowerShell 7, where pwsh is;
+//   - a game that sits -StallMinutes without taking the run is looked at
+//     (stacks and wait chains with the run, a dump beside it) and the run
+//     ends as stalled (#8888), and the stall helper's native offsets match;
 //   - an install on main is put on dev for the run as the launcher's Server
 //     card does, Play waits for dev's launcher, and the channel goes back
 //     after, byte for byte (on a config.json in the system's temp folder);
@@ -1940,6 +1943,74 @@ foreach ($scan in @(1,23,36)) {
     face >= 0 && seatRun.slice(face, hold).some(s => s.for === 'furniture' && s.enter === true) &&
     seatRun[hold].ms === 60000 && exit > hold && seatRun.slice(exit).some(s => s.for === 'furniture' && s.enter === false));
   yes('the seat fixture does not send a fabricated rest command', !JSON.stringify(seatRun).includes('/rest '));
+}
+
+// #8888. On 13 Dec run 20261213-114302 started the game, whose main thread
+// then waited before the data load for four minutes; the logs could not say
+// on what. A game that has not taken the run file -StallMinutes after it came
+// up is looked at from outside: every thread's stack and Windows' wait chain
+// into game-stacks.txt with the run, a dump beside the run folder only, and
+// the run ends as stalled instead of waiting on.
+{
+  const cp = require('child_process');
+  const loop = RUNNER.indexOf('$sawGame = $false');
+  const body = RUNNER.slice(loop, RUNNER.indexOf('} catch {', loop));
+  yes('the runner has -StallMinutes, 3 by default', /\[int\]\$StallMinutes = 3,/.test(RUNNER));
+  yes('the time the game came up is kept when it is first seen',
+      /Say "The game is up[^\n]*\n[\s\S]*?\$gameUpAt = Get-Date\n\s*\}\n\s*\$sawGame = \$true/.test(body));
+  yes('the plugin\'s start line marks the run taken', /'start' \{ \$tookRun = \$true;/.test(body));
+  const stall = body.indexOf('if ($proc -and -not $tookRun -and $gameUpAt -and ((Get-Date) - $gameUpAt).TotalMinutes -ge $StallMinutes)');
+  yes('a living game that has not taken the run after -StallMinutes is looked at, then the run ends as stalled',
+      stall > body.indexOf('if ($ended) { break }') && stall < body.lastIndexOf('Start-Sleep -Milliseconds 200') &&
+      /Save-GameStall \$proc \$why\n\s*\$result = 'stalled';[^\n]*\n\s*break/.test(body.slice(stall)));
+  const fn = /function Save-GameStall\b[\s\S]*?\n}\n/.exec(RUNNER);
+  yes('the stacks go with the run, and the dump stays beside the run folder, not in it',
+      !!fn && /Join-Path \$Out 'game-stacks\.txt'/.test(fn[0]) && /\$dumpDir = \$Out \+ '-dump'/.test(fn[0]));
+  yes('the main thread is put first, the others busiest first',
+      !!fn && /Sort-Object Start \| Select-Object -First 1/.test(fn[0]) && /Sort-Object Cpu -Descending/.test(fn[0]));
+  const from = RUNNER.indexOf("if (-not ('ThornswoodRealClient.Stall' -as [type])) {");
+  const end = from >= 0 ? RUNNER.indexOf("\n'@\n}", from) : -1;
+  yes('the runner has its stall helper block', from >= 0 && end > from);
+  const helper = from >= 0 && end > from ? RUNNER.slice(from, end + 5) : '';
+  yes('no symbol server is named, so a look fetches nothing over the network', !/srv\*|symsrv|msdl\.microsoft/i.test(helper));
+  yes('the dump asks for stacks, threads, handles and the memory map, not the game\'s memory',
+      /MiniDumpWriteDump\(process, pid, fs\.SafeFileHandle, 0x4 \| 0x20 \| 0x100 \| 0x800 \| 0x1000, IntPtr\.Zero/.test(helper));
+  const ver = cp.spawnSync('pwsh', ['--version'], { encoding: 'utf8' });
+  if (ver.status === 0 && helper) {
+    // The offsets the helper writes into native memory, against .NET's own
+    // layout of the same Windows structures.
+    const block = helper + `
+if (-not ('ThornswoodRealClient.Stall' -as [type])) { 'NO HELPER'; exit }
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class StallLayout {
+  [StructLayout(LayoutKind.Sequential)] public struct ADDRESS64 { public ulong Offset; public ushort Segment; public int Mode; }
+  [StructLayout(LayoutKind.Sequential)] public struct KDHELP64 { public ulong Thread; public uint a, b, c, d; public ulong e, f, g, h, i, j; public uint k, l; public ulong m; public uint n, o; public ulong r0, r1; }
+  [StructLayout(LayoutKind.Sequential)] public struct STACKFRAME64 { public ADDRESS64 AddrPC, AddrReturn, AddrFrame, AddrStack, AddrBStore; public IntPtr FuncTableEntry; public ulong P0, P1, P2, P3; public int Far, Virtual; public ulong R0, R1, R2; public KDHELP64 KdHelp; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct SYMBOL_INFOW { public uint SizeOfStruct, TypeIndex; public ulong R0, R1; public uint Index, Size; public ulong ModBase; public uint Flags; public ulong Value, Address; public uint Register, Scope, Tag, NameLen, MaxNameLen; public char Name; }
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct LOCKOBJ { [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Name; public long Timeout; public int Alertable; }
+  public static bool Okay() {
+    var S = typeof(ThornswoodRealClient.Stall);
+    Func<string, int> c = n => (int)S.GetField(n).GetValue(null);
+    return Marshal.SizeOf(typeof(STACKFRAME64)) <= c("FrameSize") &&
+      (int)Marshal.OffsetOf(typeof(ADDRESS64), "Mode") == 12 &&
+      (int)Marshal.OffsetOf(typeof(STACKFRAME64), "AddrFrame") == 32 &&
+      (int)Marshal.OffsetOf(typeof(STACKFRAME64), "AddrStack") == 48 &&
+      Marshal.SizeOf(typeof(SYMBOL_INFOW)) == c("SymbolSize") &&
+      (int)Marshal.OffsetOf(typeof(SYMBOL_INFOW), "MaxNameLen") == c("SymbolMaxNameAt") &&
+      (int)Marshal.OffsetOf(typeof(SYMBOL_INFOW), "Name") == c("SymbolNameAt") &&
+      8 + Marshal.SizeOf(typeof(LOCKOBJ)) == c("NodeSize") &&
+      c("ContextSize") == 0x4D0 && c("ContextFlagsAt") == 0x30 && c("RspAt") == 0x98 && c("RbpAt") == 0xA0 && c("RipAt") == 0xF8;
+  }
+}
+'@
+if ([StallLayout]::Okay()) { 'LAYOUT OK' } else { 'LAYOUT WRONG' }
+`;
+    const r = cp.spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(block, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 120000 });
+    const said = (r.stdout || '') + (r.stderr || '');
+    yes('the stall helper compiles, and its native offsets match the Windows structures (x64)', /LAYOUT OK/.test(said));
+    if (!/LAYOUT OK/.test(said)) { console.log(said.split('\n').slice(0, 12).map(function (l) { return '      ' + l; }).join('\n')); }
+  }
 }
 
 console.log('');

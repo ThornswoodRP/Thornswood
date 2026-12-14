@@ -40151,6 +40151,9 @@ function charterOf(tc, who) {
     /ship add <port>                 a new hold (ship) at a port, staff only
     /ship move <hold> <port>         staff only: a docked ship stands at that
                                      port; one at sea is bound there (#4686)
+    /ship settle <hold> <out> have   staff only: a piece left being handed
+    /ship settle <hold> <out> back   out is finished (they have it) or goes
+                                     back aboard (they do not) (#4885)
 */
 function parse(parts) {
   var p = Array.isArray(parts) ? parts.map(function (x) { return String(x); }) : [];
@@ -40181,6 +40184,11 @@ function parse(parts) {
   if (verb === 'move') {
     var m = { verb: 'move', hold: key(p[2]), to: key(p[3]) };
     return m.hold && m.to ? m : { why: 'Say which ship and which port.' };
+  }
+  if (verb === 'settle') {
+    var t = { verb: 'settle', hold: key(p[2]), out: n(p[3]), how: String(p[4] || '').toLowerCase() };
+    return t.hold && whole(t.out) && (t.how === 'have' || t.how === 'back') ? t
+      : { why: 'Say which ship, which piece, and whether they have it.' };
   }
   return { why: 'The ship does not know that.' };
 }
@@ -40276,6 +40284,29 @@ function takenOf(reg, names) {
 }
 
 /*
+  WHAT IS STILL BEING HANDED OUT, oldest first, for staff to settle (#4885).
+  A piece is marked as being handed out before it goes into a pack and
+  finished after; a stop or a failed write between the two leaves it
+  waiting, and a ship with one waiting cannot sail or move. Staff look in
+  the person's pack, then finish it or put it back aboard. names as takenOf.
+*/
+function waitingOf(reg, names) {
+  var nameOf = (names && names.nameOf) || function () { return ''; };
+  var itemName = (names && names.itemName) || function () { return 'Goods'; };
+  var all = [];
+  Object.keys(reg.state.holds).sort().forEach(function (id) {
+    var h = reg.state.holds[id];
+    h.outs.forEach(function (o) {
+      if (o.receipt !== null) { return; }
+      var l = h.lines[String(o.line)];
+      all.push({ hold: id, out: o.seq, item: l ? itemName(l.entry) : 'Goods', count: o.count, how: o.how,
+                 to: o.who ? (nameOf(o.who) || 'someone') : 'nobody now', at: o.at });
+    });
+  });
+  return all.sort(function (a, b) { return a.out - b.out; });
+}
+
+/*
   WHAT STAFF SEE: the list in force, the draft, the server's proposal of
   what confirming the draft would do, and what was taken lately, by
   character name (Patrick's A: staff see it).
@@ -40305,6 +40336,7 @@ function staffView(cargo, reg, draft, crate, names) {
              routes: d.routes.map(function (r) { return { from: r.from, to: r.to, minutes: r.minutes, crew: r.crew.length }; }),
              days: d.uncollectedDays },
     taken: takenOf(reg, names),
+    waiting: waitingOf(reg, names),
     ships: ships,
     changes: p.changes.slice(), strands: p.strands.slice(),
     canConfirm: p.changes.length > 0 && p.strands.length === 0,
@@ -40475,7 +40507,7 @@ return module.exports;
          n.ports, 'port(s),', n.routes, 'route(s),', n.holds, 'hold(s),', n.sailing, 'at sea,',
          n.aboard, 'piece(s) aboard,', n.pending, 'being handed out');
     if (n.pending) {
-      slog(n.pending, 'piece(s) were being handed out when the server stopped; they stay counted on the manifest until each is finished or undone, and their hold cannot sail before');
+      slog(n.pending, 'piece(s) were being handed out when the server stopped; they stay counted on the manifest until each is finished or undone, and their hold cannot sail before. Staff settle each under Being handed out on the ports and routes panel (#4885)');
     }
   }
 
@@ -41078,7 +41110,8 @@ return module.exports;
       }
       try { act('finish')(w.hold, out.out, receipt('credit')); } catch (eFinish) {
         // The piece is in the pack and the line is still being handed out on
-        // the manifest. Said, with what staff need to settle it by hand.
+        // the manifest. Said, with what staff need to settle it on the
+        // panel's Being handed out (#4885).
         slog('handed', JSON.stringify(out.entry), 'from', w.hold, 'to', String(actorId.toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
         throw new Error('It is in your pack, but the ship\'s book could not be written. Tell staff with /helpme.');
@@ -41153,6 +41186,21 @@ return module.exports;
         slog('staff moved a ship to another port');
         return w.hold + ' is at ' + where.name + '.';
       }
+      if (w.verb === 'settle') {
+        // A piece a stop or a failed write left being handed out (#4885).
+        // Staff have looked in the person's pack first: have finishes it
+        // under a staff receipt, back puts it back aboard (undo). Either way
+        // the ship can sail again, and the staff log says which.
+        if (!reg.state.holds[w.hold]) { throw new Error('There is no ship ' + w.hold + '.'); }
+        if (w.how === 'have') {
+          act('finish')(w.hold, w.out, receipt('staff'));
+          slog('staff settled piece', w.out, 'of', w.hold, 'as received');
+          return 'Settled: they have it.';
+        }
+        act('undo')(w.hold, w.out);
+        slog('staff settled piece', w.out, 'of', w.hold, 'back aboard');
+        return 'Settled: it is back aboard ' + w.hold + '.';
+      }
       return '';
     }
 
@@ -41166,9 +41214,9 @@ return module.exports;
       if (w.why) { return w.why; }
       var said = '';
       if (w.verb === 'close') { sessions[actorId] = null; push(actorId, { open: false }); return ''; }
-      if (w.verb === 'staff' || w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move') {
+      if (w.verb === 'staff' || w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move' || w.verb === 'settle') {
         if (!hook('__thornswoodIsStaff', profileId)) { return 'Only staff keep the ports and routes.'; }
-        if (w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move') {
+        if (w.verb === 'draft' || w.verb === 'confirm' || w.verb === 'add' || w.verb === 'move' || w.verb === 'settle') {
           var staffLog = g.__thornswoodStaff;
           if (staffLog && typeof staffLog.unproven === 'function') {
             var unp = staffLog.unproven(cmd, profileId);
@@ -52481,24 +52529,6 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       }
     }
     out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
-    // The Barrow and Temple names reach the real front porch. The marker is
-    // where the Temple's exit (37603:Skyrim.esm) lands in the world, beside
-    // its paired exterior door, 15da5. The door mesh origin is below it.
-    var bleakFalls = { desc: '3c:Skyrim.esm',
-                       pos: [-2966.176513671875, -43330.66796875, 6141.13330078125],
-                       rot: [0, 0, 104.6127], named: true };
-    out['bleak falls barrow'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Barrow' });
-    out['bleak falls temple'] = Object.assign({}, bleakFalls, { town: 'Bleak Falls Temple' });
-    // The inside door (cd66d:Skyrim.esm) sends travelers to this marker
-    // outside the main gate (354cd), in Tamriel rather than the quest world.
-    out.labyrinthian = { desc: '3c:Skyrim.esm',
-                         pos: [-23556.646484375, 40878.578125, -6417.04052734375],
-                         rot: [0, 0, 5.2481], town: 'Labyrinthian', named: true };
-    // Redbelly Mine's interior exit (17525:Skyrim.esm) has an XTEL marker
-    // in Tamriel. The outside door mesh (60c5f) is about 600 units away.
-    out['redbelly mine'] = { desc: '3c:Skyrim.esm',
-                             pos: [160720.890625, -60713.30859375, 7526.70458984375],
-                             rot: [0, 0, 85.72582], town: 'Redbelly Mine', named: true };
     // Where the dead for good arrive (#7475), so staff can go there and bring
     // the living in for a scene.
     var cairn = g.__thornswoodSoulCairn;
@@ -52559,6 +52589,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     per door. The map is the same for the life of the process.
   */
   var namedDoors = null;
+  var BLEAK_FALLS_DEMO = '75669:Skyrim.esm', BLEAK_FALLS_TEMPLE = '371de:Skyrim.esm';
 
   /*
     GROUPED BY BUILDING, NOT BY NAME, AND SEVEN HALLS OF THE DEAD ARE WHY.
@@ -52586,11 +52617,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       for (var door in BUILDING_BY_DOOR) {
         if (!Object.prototype.hasOwnProperty.call(BUILDING_BY_DOOR, door)) { continue; }
         var building = BUILDING_BY_DOOR[door];
-        // The unused demo interior and the real entrance are accounted for
-        // by the measured porch in places(). Keep the Sanctum separate.
-        if (building === '75669:Skyrim.esm' || building === '371de:Skyrim.esm') { continue; }
-        // These names use their exterior return markers in places().
-        if (building === '83559:Skyrim.esm' || building === '1382e:Skyrim.esm') { continue; }
+        // Skyrim.esm's unused demo interior (E3demoBleakFallsBarrow) carries
+        // the name Bleak Falls Barrow; the real place is the Temple, which
+        // is given that name too below (#8558).
+        if (building === BLEAK_FALLS_DEMO) { continue; }
         if (!BUILDING_NAME[building]) { continue; }
         if (!byBuilding[building]) { byBuilding[building] = []; }
         if (byBuilding[building].length < 6) { byBuilding[building].push(door); }
@@ -52634,6 +52664,12 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         }
         if (namedDoors[key]) { continue; }
         namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b] };
+      }
+      // People call the Temple Bleak Falls Barrow, the name the demo room
+      // above holds, so that name leads to the Temple's doors (#8558).
+      if (byBuilding[BLEAK_FALLS_TEMPLE] && !namedDoors['bleak falls barrow']) {
+        namedDoors['bleak falls barrow'] = { name: 'Bleak Falls Barrow', plain: 'bleak falls barrow',
+                                             doors: byBuilding[BLEAK_FALLS_TEMPLE] };
       }
     } catch (e) {
       log('could not index the named places for /tp:', e);
@@ -52877,33 +52913,83 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   /*
     Where a named place actually is, asked of the world rather than a table.
 
-    Every door is tried in turn and the first one that resolves to a real
-    position wins, with an OUTSIDE door preferred over an inside one. A door
-    in a plugin that is not in this load order simply answers 0 from idOf and
+    Every door is tried in turn and the first one that has a spot in front
+    of it wins, with an OUTSIDE door preferred over an inside one. A door in
+    a plugin that is not in this load order simply answers 0 from idOf and
     is skipped, which is how this stays correct when the collection changes
     without anybody maintaining a second list.
+
+    WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
+    door's position. A door reference's position is the middle of its mesh,
+    so landing there put people in the wall of the doorway (Arnleif and Sons
+    in Markarth, Dev, 29 Nov). Every load door carries a teleport (its XTEL):
+    the door it leads to, and the spot and facing the game puts somebody on
+    who walks through it, which is in front of THAT door. So the spot in
+    front of a door is the one in the teleport of the door it is paired
+    with, facing away from the door, read out of the records the server
+    loaded. Bleak Falls, Labyrinthian and Redbelly Mine each had that spot
+    copied in by hand (#8558, #8712, #8585); they are now read like every
+    other door.
+
+    A door is a place to stand only when its pair leads back to it. A door
+    with no teleport (a gate standing on open ground, a door between two
+    rooms) has no such spot in the records, so it is not one. Measured over
+    the content build's doors.json (7 Dec): all 2,774 load doors pair back,
+    and every one of the 807 buildings with a door on the street has a load
+    door there.
   */
+  function teleportOf(id) {
+    var found = null;
+    try { found = mp.lookupEspmRecordById(id >>> 0); } catch (e) { return null; }
+    var rec = found && found.record;
+    if (!rec || String(rec.type) !== 'REFR' || !rec.fields) { return null; }
+    for (var i = 0; i < rec.fields.length; i++) {
+      var f = rec.fields[i];
+      if (!f || f.type !== 'XTEL' || !f.data || f.data.length < 28) { continue; }
+      var v = new DataView(f.data.buffer, f.data.byteOffset, f.data.length);
+      var to = 0;
+      try { to = Number(found.toGlobalRecordId(v.getUint32(0, true))) >>> 0; } catch (e) { return null; }
+      if (!to) { return null; }
+      var deg = 180 / Math.PI;
+      return {
+        to: to,
+        pos: [v.getFloat32(4, true), v.getFloat32(8, true), v.getFloat32(12, true)],
+        rot: [v.getFloat32(16, true) * deg, v.getFloat32(20, true) * deg, v.getFloat32(24, true) * deg]
+      };
+    }
+    return null;
+  }
+
+  /* The door's cell, and the spot in front of it, or { none } when it has none. */
+  function doorAt(doorDesc) {
+    var id = 0;
+    try { id = idOf(doorDesc); } catch (e) { id = 0; }
+    if (!id) { return null; }
+    var cell = '';
+    try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    if (!cell) { return null; }
+    var through = teleportOf(id);
+    var back = through ? teleportOf(through.to) : null;
+    if (!back || back.to !== (id >>> 0)) { return { desc: cell, none: true }; }
+    return { desc: cell, pos: back.pos, rot: back.rot };
+  }
+
   function namedPlace(key) {
     var entry = buildNamedDoors()[key];
     if (!entry) { return null; }
-    var inside = null;
+    var inside = null, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
-      var id = 0;
-      try { id = idOf(entry.doors[i]); } catch (e) { id = 0; }
-      if (!id) { continue; }
-      var pos = null, cell = '';
-      try {
-        pos = mp.get(id, 'pos');
-        cell = String(mp.get(id, 'worldOrCellDesc') || '');
-      } catch (e) { continue; }
-      if (!pos || !cell) { continue; }
-      var found = { desc: cell, pos: [pos[0], pos[1], pos[2]], rot: [0, 0, 0],
-                    town: entry.name };
+      var at = doorAt(entry.doors[i]);
+      if (!at) { continue; }
+      if (at.none) { noSpot = true; continue; }
+      at.town = entry.name;
       // An interior cell is the building itself; anything else is the street.
-      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return found; }
-      if (!inside) { inside = found; }
+      if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, at.desc)) { return at; }
+      if (!inside) { inside = at; }
     }
-    return inside;
+    if (inside) { return inside; }
+    return noSpot ? { why: entry.name + ' has no door the game walks anybody through, so the records hold ' +
+                           'no spot in front of one to stand on.' } : null;
   }
 
   /*
@@ -52926,14 +53012,15 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     var named = buildNamedDoors();
     if (Object.prototype.hasOwnProperty.call(named, want)) {
       var exact = namedPlace(want);
+      if (exact && exact.why) { return exact; }
       return exact ? { where: exact }
                    : { why: named[want].name + ' is in the load order but the server ' +
                             'cannot find a door into it, so there is nowhere to stand.' };
     }
-    // Stops and measured destinations support partial names as buildings do.
+    // Part of a stop's name (#7172) counts as part of a building's does.
     var hits = [];
     for (var sk in table) {
-      if (!Object.prototype.hasOwnProperty.call(table, sk) || (!table[sk].stop && !table[sk].named)) { continue; }
+      if (!Object.prototype.hasOwnProperty.call(table, sk) || !table[sk].stop) { continue; }
       if (sk.indexOf(want) !== -1) { hits.push({ stop: sk, name: table[sk].town }); }
     }
     for (var key in named) {
@@ -52948,6 +53035,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (hits.length === 1) {
       if (hits[0].stop) { return { where: table[hits[0].stop] }; }
       var one = namedPlace(hits[0].key);
+      if (one && one.why) { return one; }
       return one ? { where: one }
                  : { why: hits[0].name + ' has no door the server can find.' };
     }
