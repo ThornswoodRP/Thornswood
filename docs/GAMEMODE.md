@@ -119,7 +119,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Server manifest | `data\manifest.json`, `publish`. |
 | Progression | The rulebook: `RANKS`, `SPELL_IDS`, `TUNING`, state, rules, the spell book, `TABLE`, `canDo`, and `mp.onSpellCast`. |
 | Farming | Plots, rank and time, the land, claims in `private\farm-claims.json`, pressing, commands `/plant`, `/claim`, `/plot`. |
-| Property | See "Property, offices and rent". |
+| Property | See "Property, offices and rent". `mp.onLockOpened` (the engine says who opened a lock, and how: a lockpick or its key, #9062) brings a pick to the holder's word. |
 | Spoils | Nothing the world placed is handed over: a container starts empty (`forbiddenBaseContainer` in the server settings, #3078) and nothing lies on the floor (Thornswood-Last.esp, #3077); where gold comes from (`purse`). |
 | Character | Stores the answer as `thornswoodCharacter` and pushes the panel; `gate`, `gateHalf`, `credit`, `/pick` and `/spend` in `command`. |
 | Chat commands | See "Chat and commands". |

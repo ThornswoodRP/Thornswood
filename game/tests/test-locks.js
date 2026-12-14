@@ -170,9 +170,13 @@ function liftFn(name) {
 
   // Nobody unlocks a building from inside without a key (Patrick, 14 Dec).
   const setLock = liftFn('setLock') || '';
-  yes('setLock turns the lock only for somebody who may (mayPass), from inside or out',
-      /if \(!mayPass\(actorId, profileId, building\)\)/.test(setLock) && !/latch|atWayOut/.test(setLock) &&
+  // Who may turn it is mayTurn: mayPass to unlock, mayLock (no jail-road guard) to lock.
+  yes('setLock turns the lock only for somebody who may (mayTurn), from inside or out',
+      /if \(!mayTurn\(actorId, profileId, building, on\)\)/.test(setLock) && !/latch|atWayOut/.test(setLock) &&
       liftFn('atWayOut') === null);
+  const mayTurn = liftFn('mayTurn') || '';
+  yes('and mayTurn is mayLock to lock and mayPass to unlock',
+      /return on \? mayLock\(actorId, profileId, building\) : mayPass\(actorId, profileId, building\);/.test(mayTurn));
 
   // ------------------------------------------------ the table the server carries
   const wayM = /const WAY_OUT = (\{.*\});/.exec(src);

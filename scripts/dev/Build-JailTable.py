@@ -301,7 +301,7 @@ def main():
     except (OSError, ValueError):
         cell_to_hold = {}
 
-    jails, by_door, names, shut, buildings, keys, road = {}, {}, {}, {}, {}, {}, {}
+    jails, by_door, names, buildings, keys, road = {}, {}, {}, {}, {}, {}
     print('')
     print('Each hold\'s jail, from its crime faction\'s jail marker')
     for fd, f in sorted(factions.items(), key=lambda kv: kv[1]['edid']):
@@ -345,8 +345,6 @@ def main():
             k = (doors[d]['lock'] or {}).get('key')
             if k:
                 keys[k] = town
-        for d in locked:
-            shut[d] = 1
         print('  %-10s %-22s %-20s %2d door(s), %2d shipped locked%s; road in: %s'
               % (town, name, jc, len(in_jail), len(locked),
                  '' if held else ' (the gamemode has no hold for this cell)',
@@ -376,7 +374,9 @@ def main():
     print('  wrote %s' % args.out)
 
     # What each table means is written over their table() lines in the gamemode.
-    for name, value in (('JAIL_DOOR', by_door), ('JAIL_NAME', names), ('JAIL_SHUT', shut),
+    # No list of the cells the game ships locked: the server reads those locks
+    # from the plugins and keeps them (#9062), and jails.json names each.
+    for name, value in (('JAIL_DOOR', by_door), ('JAIL_NAME', names),
                         ('JAIL_BUILDING', buildings), ('JAIL_KEY', keys),
                         ('JAIL_ROAD', {b: sorted(h) for b, h in road.items()})):
         changed = gamemode_tables.write(name, json.dumps(value, sort_keys=True, separators=(',', ':')), args.tables)

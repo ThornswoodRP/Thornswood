@@ -18,8 +18,9 @@
 // an honest game never sends a press on a LOCKED door, on purpose, so that
 // Skyrim's own lockpicking keeps working (activationService.ts). Since #9062
 // the lock is the server's, and a forged press on a locked door is refused
-// by the engine after onActivate: whoever sent it carries the deed, which is
-// the title anyway, and still does not get in.
+// by the engine before onActivate hears of it: whoever sent it does not get
+// in, and the door they did not open moves no title. Whoever carries the
+// deed unlocks it with the lock key (it is theirs to turn), then opens it.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up

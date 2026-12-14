@@ -47,7 +47,7 @@ function world() {
     BUILDING_BY_DOOR: byDoor,
     BUILDING_NAME: { [EMBASSY]: 'The Embassy' },
     BUILDING_HOLD: { [RIFT]: 'riften', [WHITE]: 'whiterun' },
-    WAY_OUT: {}, JAIL_BUILDING: {}, JAIL_DOOR: {}, JAIL_NAME: {}, JAIL_SHUT: {}
+    WAY_OUT: {}, JAIL_BUILDING: {}, JAIL_DOOR: {}, JAIL_NAME: {}
   };
   for (const [hold, building, door] of jails) {
     byDoor[door] = building;
@@ -55,7 +55,6 @@ function world() {
     tables.JAIL_BUILDING[building] = hold;
     tables.JAIL_DOOR[door] = hold;
     tables.JAIL_NAME[hold] = hold + ' jail';
-    tables.JAIL_SHUT[door] = 1;
   }
   files.set(key(path.join('private', 'law.json')), JSON.stringify({
     cells: Object.fromEntries(jails.map(row => [row[2], true])),

@@ -36,9 +36,9 @@
               A press on a locked reference is never sent by an honest
               client (activationService.ts), and the engine refuses one that
               arrives anyway before onActivate (#9062): the lock is the
-              server's, isLocked, one for everybody. onActivate is still
-              raised first (MpObjectReference::Activate, then
-              ProcessActivateNormal). A latched way out (lockLatch, a door
+              server's, isLocked, one for everybody. The lock is asked
+              before onActivate is raised (MpObjectReference::LockLetsPress),
+              so a refused press reaches no gamemode. A latched way out (lockLatch, a door
               that teleports) goes through and stays locked. A door made
               with teleport: { door, cell, pos } is one half of a load door
               and shares its lock with the half named (LockHolder): locking
@@ -1490,12 +1490,13 @@ function world(opts) {
       saw(actorId, 'closed', ref, null);
       return { allowed: true, opened: false, closed: true };
     }
-    const allowed = fire('onActivate', [ref, actorId]);
-    // Then the engine's lock (#9062): refused unless a latched way out.
-    if (allowed && row.isLocked && !(type === 'DOOR' && row.lockLatch && row.teleport)) {
+    // The engine's lock first (#9062, LockLetsPress): refused unless a
+    // latched way out, before onActivate hears of the press.
+    if (row.isLocked && !(type === 'DOOR' && row.lockLatch && row.teleport)) {
       saw(actorId, 'activate', ref, 'refused: locked');
       return { allowed: false, opened: false, closed: false, locked: true };
     }
+    const allowed = fire('onActivate', [ref, actorId]);
     let opened = false;
     if (allowed && !row.isDisabled) {
       if (type === 'CONT' || type === 'FURN') {

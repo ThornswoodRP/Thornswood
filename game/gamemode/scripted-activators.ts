@@ -2613,10 +2613,12 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
           A LOCKED DOOR IS THE SERVER'S TO REFUSE (#9062). A claimed
           building's lock and a cell's are the one lock the server keeps for
           every door, so a press on one that is shut is refused by the
-          engine after this, for everybody alike: an honest game never sends
-          it, and one that comes anyway is refused and told it is locked.
-          A latched way out goes through and stays locked. Who may turn the
-          lock is the property block's (setLock, lockCell).
+          engine before onActivate is raised, for everybody alike: an honest
+          game never sends it, and one that comes anyway is refused and told
+          it is locked. So every press that reaches here goes through: the
+          door was open, its key opened it, or it is a latched way out, which
+          stays locked. Who may turn the lock is the property block's
+          (setLock, lockCell).
         */
       }
     } catch (e) {
@@ -2627,8 +2629,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   /*
     STORAGE SOMEBODY CLAIMED (#7471): the holder opening it is what keeps
     it. Its lock is the server's (#9062): a press on claimed storage that is
-    locked opens nothing (the engine refuses it after this), and unlocked it
-    opens for anybody, as an unlocked house does.
+    locked opens nothing and never reaches here (the engine refuses it
+    first), and unlocked it opens for anybody, as an unlocked house does.
   */
   if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
     try {

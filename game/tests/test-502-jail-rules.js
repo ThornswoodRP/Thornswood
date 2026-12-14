@@ -71,9 +71,8 @@ const JAIL_DOOR = table('  var', 'JAIL_DOOR');
 const JAIL_NAME = table('  var', 'JAIL_NAME');
 const JAIL_BUILDING = table('  var', 'JAIL_BUILDING');
 const JAIL_KEY = table('  var', 'JAIL_KEY');
-// JAIL_SHUT is no longer read by the gamemode (#9062: a cell is locked on the
-// server's one lock); its table is still built, so read it from the table file.
-const JAIL_SHUT = require('../../tests/gamemode-tables.js').table('JAIL_SHUT');
+// No JAIL_SHUT any more (#9062): the server reads the locks the game ships
+// from the plugins, and jails.json (shutJson below) names each.
 const DATA = table('const', 'DATA');
 yes('the jail building and jail key tables are in the generated block', !!JAIL_BUILDING && !!JAIL_KEY && !!DATA);
 if (!JAIL_BUILDING || !JAIL_KEY || !JAIL_DOOR || !BUILDING_BY_DOOR) { done(); } else {
@@ -112,8 +111,8 @@ yes('T4 and every key a cell door\'s lock names is a jail key, to its hold (' + 
     Object.keys(keysJson).every(function (k) { return keysJson[k] === JAIL_KEY[k]; }));
 const last = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'last-plugin.json')));
 if (Object.hasOwn(last, 'authoredDoorsUnlocked')) {
-  yes('T5 the compiled cell doors have no authored locks or keys', !!JAIL_SHUT &&
-      Object.keys(shutJson).length === 0 && Object.keys(JAIL_SHUT).length === 0 &&
+  yes('T5 the compiled cell doors have no authored locks or keys',
+      Object.keys(shutJson).length === 0 &&
       Object.keys(JAIL_KEY).length === 0);
 } else {
   // A source PR can be checked against a previously published content build.

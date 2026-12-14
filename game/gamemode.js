@@ -9560,10 +9560,12 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
           A LOCKED DOOR IS THE SERVER'S TO REFUSE (#9062). A claimed
           building's lock and a cell's are the one lock the server keeps for
           every door, so a press on one that is shut is refused by the
-          engine after this, for everybody alike: an honest game never sends
-          it, and one that comes anyway is refused and told it is locked.
-          A latched way out goes through and stays locked. Who may turn the
-          lock is the property block's (setLock, lockCell).
+          engine before onActivate is raised, for everybody alike: an honest
+          game never sends it, and one that comes anyway is refused and told
+          it is locked. So every press that reaches here goes through: the
+          door was open, its key opened it, or it is a latched way out, which
+          stays locked. Who may turn the lock is the property block's
+          (setLock, lockCell).
         */
       }
     } catch (e) {
@@ -9574,8 +9576,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   /*
     STORAGE SOMEBODY CLAIMED (#7471): the holder opening it is what keeps
     it. Its lock is the server's (#9062): a press on claimed storage that is
-    locked opens nothing (the engine refuses it after this), and unlocked it
-    opens for anybody, as an unlocked house does.
+    locked opens nothing and never reaches here (the engine refuses it
+    first), and unlocked it opens for anybody, as an unlocked house does.
   */
   if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
     try {
@@ -24730,9 +24732,9 @@ module.exports = {
   */
   // Written by scripts\dev\Build-JailTable.py from the load order into
   // their table files. JAIL_DOOR: every door inside a hold's jail, to the hold.
-  // JAIL_NAME: each hold's jail, by name. (Its JAIL_SHUT, the doors the
-  // game ships locked, is not read: the server reads those locks from the
-  // plugins, #9062.) JAIL_BUILDING: each jail building, to its hold. JAIL_KEY: every key
+  // JAIL_NAME: each hold's jail, by name. (No list of the doors the game
+  // ships locked: the server reads those locks from the plugins, #9062.)
+  // JAIL_BUILDING: each jail building, to its hold. JAIL_KEY: every key
   // the game made for a cell door, to the hold of its jail. JAIL_ROAD: each
   // building on the road in to a jail, to the holds whose jail it leads to
   // (#5969, guardsPass below).
@@ -25592,7 +25594,8 @@ module.exports = {
         var mayClaim = isStewardsClaim(building)
           ? canClaimStewardsClaim(profileId, building) : !ownClaimOf(profileId);
         if (mayClaim) line.x = 'claim';
-      } else {
+      } else if (waysIn(building).length) {
+        // A building whose every door is a way through has no lock to offer.
         var shut = buildingLocked(building);
         if (mayTurn(actorId, profileId, building, !shut)) { line.x = shut ? 'unlock' : 'lock'; }
       }
@@ -26041,7 +26044,7 @@ module.exports = {
     nobody inside is shut in.
   */
   function lockBuilding(building, on) {
-    var doors = waysIn(building), ok = doors.length > 0;
+    var doors = waysIn(building), ok = true;
     if (on && !latchWaysOut(building)) { return false; }
     for (var i = 0; i < doors.length; i++) {
       if (!turnLock(doors[i], on)) { ok = false; }
@@ -26515,13 +26518,21 @@ module.exports = {
                            '. Its lock is turned by its holder, or with its key or deed.');
       return true;
     }
+    // Every door of it a way through (WAY_OUT): it has no lock to turn.
+    if (!waysIn(building).length) {
+      toProfile(profileId, nameOf(building) + ' has no door of its own to lock: every door of it is a way through.');
+      return true;
+    }
     if (buildingLocked(building) === !!on) {
       toProfile(profileId, nameOf(building) + ' is already ' + (on ? 'locked' : 'unlocked') + '.');
       return true;
     }
     if (!lockBuilding(building, on)) {
-      lockBuilding(building, !on);
-      toProfile(profileId, 'The lock of ' + nameOf(building) + ' did not turn, so nothing changed. Ask staff to check it.');
+      // Said as it is, not turned back: the log names each door that refused.
+      plog(nameOf(building), 'did not', on ? 'lock' : 'unlock', 'on every door for', personName(actorId),
+           '(profile ' + profileId + ')');
+      toProfile(profileId, 'The lock of ' + nameOf(building) + ' did not turn on every door. Ask staff to check it.');
+      doorLine(actorId, profileId);
       return true;
     }
     plog(nameOf(building), on ? 'locked' : 'unlocked', 'by',

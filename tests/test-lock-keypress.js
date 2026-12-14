@@ -34,13 +34,13 @@ yes('lockPress tells the server the line\'s word and the id under the crosshair'
 yes('the key handler runs lockPress for LOCK_KEY', /e\.code === LOCK_KEY && lockPress\(\)/.test(FRONT));
 
 const setAt = GM.indexOf('function setLock(actorId, profileId, toProfile, on)');
-const setBody = setAt >= 0 ? GM.slice(setAt, setAt + 2200) : '';
+const setBody = setAt >= 0 ? GM.slice(setAt, GM.indexOf('\n  }\n', setAt)) : '';
 yes('setLock is in the gamemode', setAt >= 0);
 // Since #2281 (#2256) both lines come from lockLine, and the others told are
 // the people near enough to see the door (LOCK_HEARD), not every profile
 // online. game/tests/test-2256-locked-for-everyone.js drives who hears it.
 const lineAt = GM.indexOf('function lockLine(building, on, mine)');
-const lineBody = lineAt >= 0 ? GM.slice(lineAt, lineAt + 600) : '';
+const lineBody = lineAt >= 0 ? GM.slice(lineAt, GM.indexOf('\n  }\n', lineAt)) : '';
 yes('setLock still tells the locker You lock / You unlock',
     /toProfile\(profileId, lockLine\(building, on, true\)\)/.test(setBody) &&
     /mine \? 'You lock '/.test(lineBody) && /mine \? 'You unlock '/.test(lineBody));
