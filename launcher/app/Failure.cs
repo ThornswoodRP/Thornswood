@@ -127,7 +127,7 @@ namespace Thornswood
                         (next ? ". Close the program that uses it, or restart your PC, then try again." : "");
                 case Kind.NoListen:
                     return "Windows would not let the launcher listen on " + name + " (error " + ((HttpListenerException)ex).ErrorCode + ")" +
-                        (next ? ". Restart your PC, then try again, and if it happens again, send your launcher log to the Discord." : "");
+                        (next ? ". Restart your PC, then try again, and if it happens again, send your launcher log to staff in " + StaffDiscord + "." : "");
                 case Kind.Unreadable:
                     return name + " could not be read, because what is in it is not what the launcher expects" +
                         (next ? ". Press Fix on Diagnostics to put it back, then try again." : "");
