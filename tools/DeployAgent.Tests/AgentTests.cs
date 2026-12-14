@@ -469,7 +469,7 @@ sealed class FakeControl(FakeServer s) : IServerControl
     public int Stops, Starts;
     /// <summary>Each saved stop asked (Thornswood #9056): the pid, the stop
     /// file named, and how many ends (Stop) came before it.</summary>
-    public List<(int Pid, string File, int StopsBefore)> SavedStops = new();
+    public readonly List<(int Pid, string File, int StopsBefore)> SavedStops = new();
     public List<int> UdpHolders(int port) => s.Running ? [4242] : [];
     public string AskSavedStop(int pid, string stopFile, TimeSpan within)
     {
@@ -846,10 +846,10 @@ public sealed partial class AgentTests : IDisposable
         var ctl = (FakeControl)server.Control;
         var asked = Assert.Single(ctl.SavedStops);
         Assert.Equal(4242, asked.Pid);
-        Assert.Equal(Path.Combine(server.DataDir(), "stop.json"), asked.File);
+        Assert.Equal(Path.Join(server.DataDir(), "stop.json"), asked.File);
         Assert.Equal(0, asked.StopsBefore);
-        Assert.Contains("pid 4242 wrote every save and stopped", s.Read(Path.Combine("data", $"deploy-{id}.log")));
-        Assert.False(File.Exists(Path.Combine(server.DataDir(), "stop.json")));
+        Assert.Contains("pid 4242 wrote every save and stopped", s.Read(Path.Join("data", $"deploy-{id}.log")));
+        Assert.False(File.Exists(Path.Join(server.DataDir(), "stop.json")));
     }
 
     // ---- a restart is said before it happens (#5784) -------------------------

@@ -588,7 +588,7 @@ public sealed class Server(EnvConfig env, HttpClient http)
         // Asked first to write every save and stop (Thornswood #9056): ended
         // by its task alone, the server lost what it had queued or half
         // written. Only what is still running after that is ended.
-        var stopFile = Path.Combine(DataDir(), "stop.json");
+        var stopFile = Path.Join(DataDir(), "stop.json");
         foreach (var pid in pids) log(Control.AskSavedStop(pid, stopFile, SavedStopWithin));
         try { if (File.Exists(stopFile)) File.Delete(stopFile); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"COULD NOT REMOVE {stopFile} ({e.Message}); it names the process that was asked, so no later one stops on it"); }
