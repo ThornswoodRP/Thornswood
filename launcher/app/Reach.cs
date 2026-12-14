@@ -245,7 +245,7 @@ namespace Thornswood
         {
             try
             {
-                var ask = new HttpRequestMessage(HttpMethod.Get, ResolverUrl + "?name=" + Uri.EscapeDataString(host) + "&type=A");
+                using var ask = new HttpRequestMessage(HttpMethod.Get, ResolverUrl + "?name=" + Uri.EscapeDataString(host) + "&type=A");
                 ask.Headers.Accept.ParseAdd("application/dns-json");
                 using (HttpResponseMessage res = await resolver.SendAsync(ask, stop).ConfigureAwait(false))
                 {
