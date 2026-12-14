@@ -1743,7 +1743,7 @@ function mineOre(actorId, refrId, baseDesc) {
     // already says it in for the same fault.
     if (!addItem(actorId, seam.ore, yielded)) {
       const broken = 'The seam gives up ' + seam.name + ' and there is nothing in ' +
-                     'this load order to put in your hands. Say so in the dev channel.';
+                     'this load order to put in your hands. Tell staff with /helpme.';
       notify(actorId, broken);
       say(actorId, broken);
       return;

@@ -214,9 +214,20 @@ rows.forEach(function (r) { rowSet[r.n] = true; });
 const orphan = exp.filter(function (e) { return !rowSet[e.row]; });
 yes('every one of them belongs to a row in the run' + (orphan.length ? ' (no such row: ' + orphan.map(function (e) { return e.row; }).join(', ') + ')' : ''),
     orphan.length === 0);
+// Render the setup product names only in interpolated Say lines. Read the
+// values from production, and keep the document's expected quotes unchanged.
+const place = readRepo('launcher\\app\\InstallPlace.cs') || '';
+const names = new Map(Array.from(place.matchAll(/^\s*internal const string (LauncherName|SetupName) = "([^"\r\n]+)";/gm), m => [m[1], m[2]]));
+function transcriptSource(file) {
+  const src = readRepo(file);
+  if (src === null || file !== 'launcher\\app\\InstallSteps.cs') return src;
+  return src.replace(/^(\s*Say\(\$")([^"\r\n]*)("\);)/gm,
+    (_, start, text, end) => start + text.replace(/\{InstallPlace\.(LauncherName|SetupName)\}/g,
+      (token, name) => names.get(name) ?? token) + end);
+}
 const cache = {};
 exp.forEach(function (e) {
-  if (!(e.file in cache)) cache[e.file] = readRepo(e.file);
+  if (!(e.file in cache)) cache[e.file] = transcriptSource(e.file);
   const src = cache[e.file];
   yes('row ' + e.row + ': ' + e.file + ' still says "' + e.text + '"',
       src !== null && norm(src).indexOf(norm(e.text)) >= 0);

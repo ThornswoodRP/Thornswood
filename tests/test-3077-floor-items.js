@@ -51,7 +51,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const ROOT = path.join(__dirname, '..');
-const { made: makeLast, doorReferenceOverrides } = require('./last-plugin-made.js');
+const { made: makeLast, declaredReferenceEdits } = require('./last-plugin-made.js');
 const made = makeLast();
 const CONTENT = path.join(ROOT, 'game', 'content', 'Thornswood-Content.esp');
 const MANIFEST = path.join(ROOT, 'game', 'data', 'last-plugin.json');
@@ -139,8 +139,8 @@ yes('M1 the manifest counts the floor items the plugin switches off (rebuild the
 const sum = (o) => Object.keys(o || {}).reduce((n, k) => n + o[k], 0);
 yes('M2 by type and by the plugin that won each, they add up to the same number',
     !!fl && sum(fl.byType) === fl.off && sum(fl.byWinner) === fl.off);
-yes('M3 the types are the floor types and the coin purses',
-    !!fl && Object.keys(fl.byType).every((k) => types.indexOf(k) >= 0 || k === 'coin purse'));
+yes('M3 the builder removes floor items, coin purses and reviewed corpse models',
+    !!fl && Object.keys(fl.byType).every((k) => types.indexOf(k) >= 0 || k === 'coin purse' || k === 'corpse model'));
 yes('M4 the cells copied only for them are counted by the plugin that wins each',
     !!fl && typeof fl.cellsAdded === 'number' && sum(fl.cellsAddedByWinner) === fl.cellsAdded);
 
@@ -148,16 +148,18 @@ yes('M4 the cells copied only for them are counted by the plugin that wins each'
 const last = made.buf ? readPlugin(made.path, 'Thornswood-Last.esp') : { recs: [], masters: [], desc: () => '' };
 if (!made.buf) { console.log('SKIP  P, N2, N3, N5: ' + made.why); }
 const gates = new Set(manifest.gatesUnlocked || []);
-const doorEdits = doorReferenceOverrides(manifest);
 // The hold-only plants and ores switched off outside their hold (#3150) are
 // game/tests/test-3150-hold-builder.js's and the builder's --verify.
 const holdOff = new Set((manifest.holdOnly && manifest.holdOnly.off) || []);
-const refs = last.recs.filter((r) => r.tag === 'REFR' && !doorEdits.has(r.desc) && !holdOff.has(r.desc));
+const displaysOff = new Set(manifest.elysiumEstate?.displaysOff || []);
+const otherPlacements = new Set([...declaredReferenceEdits(manifest), ...holdOff, ...displaysOff]);
+if (manifest.ysgramorGateOff) { otherPlacements.add(manifest.ysgramorGateOff); }
+const refs = last.recs.filter((r) => r.tag === 'REFR' && !otherPlacements.has(r.desc));
 const bad = refs.filter((r) => {
   const tags = r.subs.map((s) => s.t).join(',');
   return !(r.flags & DISABLED) || (r.flags & DELETED) || (tags !== 'NAME,DATA' && tags !== 'EDID,NAME,DATA');
 });
-yesR('P1 every placed reference outside the recorded door edits and hold-only resources is ' +
+yesR('P1 every placed reference outside the recorded edits and hold-only resources is ' +
     'switched off: initially disabled, ' +
     'keeping only its base and place, with no enable parent, script or link' +
     (bad.length ? ' (not: ' + bad.slice(0, 5).map((r) => r.desc).join(', ') + ')' : ''),
@@ -166,13 +168,34 @@ yesR('P2 there are as many as the manifest says (' + refs.length + ')', () => !!
 const hash = crypto.createHash('sha256').update(refs.map((r) => r.desc).sort().join('\n'), 'utf8').digest('hex');
 yesR('P3 and they are the ones it says: their ids hash to its refsSha256', () => !!fl && hash === fl.refsSha256);
 
+if (manifest.elysiumEstate) {
+  const disabled = last.recs.filter((r) => displaysOff.has(r.desc));
+  yesR('Elysium item displays are inert while ordinary weapon storage remains available', () =>
+    disabled.length === displaysOff.size && disabled.length > 0 &&
+    disabled.every((r) => r.tag === 'REFR' && (r.flags & DISABLED) !== 0 &&
+      r.subs.every((s) => ['EDID', 'NAME', 'DATA'].includes(s.t))) &&
+    !last.recs.some((r) => r.desc === '21f860:ElysiumEstate.esp'));
+  const menu = new Map([
+    ['3f535:ElysiumEstate.esp', ['Kids Room Enabled']],
+    ['3b5818:ElysiumEstate.esp', ['Pair of Chickens (100g)', 'Goat (150g)', 'Dairy Cow (200g)']],
+  ]);
+  yesR('Only the four unsupported Elysium menu options are hidden', () => [...menu].every(([desc, wanted]) => {
+    const row = last.recs.find((r) => r.tag === 'MESG' && r.desc === desc);
+    if (!row) { return false; }
+    const hidden = row.subs.flatMap((s, i) => s.t === 'ITXT' && row.subs[i + 1]?.t === 'CTDA'
+      ? [s.b.toString('latin1').replace(/\0+$/, '')] : []);
+    return JSON.stringify(hidden) === JSON.stringify(wanted);
+  }));
+}
+
 // ---------------------------------------------------------------- N
 // Nothing is copied out of a plugin Patrick rules is never handed on
 // (notCopiedFrom in the policy: Immersive Armors, 17 Oct 2026, #2454), but
 // the records its row carries. Immersive Armors carries none (Patrick, 22 Oct
 // 2026, q-613-ia-recipes: its 6 floor items and their cell headers were never
 // his to carry); the server holds those floor items off instead
-// (game/tests/test-613-set-in-game.js).
+// (game/tests/test-613-set-in-game.js). The explicit #4826 exception
+// permits only locally reconstructed recipes with their perk tests removed.
 const policy = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'last-plugin-policy.json'), 'utf8'));
 const rows = policy.notCopiedFrom || [];
 const never = rows.map((r) => r.plugin);
@@ -181,17 +204,27 @@ yes('N1 the policy never copies from Immersive Armors', never.indexOf('Hothtroop
 const lower = (n) => n.toLowerCase();
 const theirs = (d) => never.some((n) => lower(d).endsWith(':' + lower(n)));
 const carries = new Set(carried.map(lower));
+const recipeCounts = new Map(rows.filter((row) => row.perkRecipesCopied === true).map((row) => [row.plugin, 0]));
 const extra = [];
 for (const r of last.recs) {
   const name = r.tag === 'REFR' ? r.subs.find((s) => s.t === 'NAME') : null;
   const base = name ? last.desc(name.b.readUInt32LE(0)) : '';
+  if (r.tag === 'COBJ') {
+    const owner = r.desc.split(':')[1];
+    if (recipeCounts.has(owner) && !(r.flags & DELETED) &&
+        r.subs.every((s) => s.t !== 'CTDA' || (s.b.length >= 10 && s.b.readUInt16LE(8) !== 448))) {
+      recipeCounts.set(owner, recipeCounts.get(owner) + 1);
+      continue;
+    }
+  }
   if ((theirs(r.desc) || theirs(base)) && !carries.has(lower(r.tag + ' ' + r.desc))) { extra.push(r.tag + ' ' + r.desc); }
 }
-yesR('N2 no record in Thornswood-Last.esp is or places one of a plugin it names, but the ones its row carries' +
-    (extra.length ? ' (not: ' + extra.slice(0, 5).join(', ') + ')' : ''), () => never.length > 0 && extra.length === 0);
+yesR('N2 only the explicit exceptions and the exact number of approved perk recipes are present' +
+    (extra.length ? ' (not: ' + extra.slice(0, 5).join(', ') + ')' : ''), () => never.length > 0 && extra.length === 0 &&
+    [...recipeCounts].every(([plugin, count]) => count === (manifest.perks?.copiedFromNeverCopied?.[plugin] || 0)));
 const needs = never.filter((n) => last.masters.some((m) => lower(m) === lower(n)));
-yesR('N3 one is a master only when its row carries a record of its own (' + needs.join(', ') + ')',
-    () => needs.every((n) => carried.some((c) => lower(c).endsWith(':' + lower(n)))));
+yesR('N3 a master must have a carried record or an approved recipe (' + needs.join(', ') + ')',
+    () => needs.every((n) => recipeCounts.get(n) > 0 || carried.some((c) => lower(c).endsWith(':' + lower(n)))));
 yes('N4 the manifest was built with the same list and carries exactly those records (rebuild the plugin after a policy change)',
     !!manifest.notCopiedFrom && JSON.stringify(manifest.notCopiedFrom.plugins) === JSON.stringify(never.slice().sort()) &&
     JSON.stringify(manifest.notCopiedFrom.carried || []) === JSON.stringify(carried.slice().sort()));

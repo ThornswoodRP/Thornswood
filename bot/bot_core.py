@@ -450,9 +450,12 @@ def push(kind, title, detail, by, discord_id, rules=None):
     if rules is not None:
         sent['rules'] = rules
     body = json.dumps(sent).encode()
+    # The key in the header lets the site turn a request away before it reads
+    # the body (#7921); the body's key is for a site from before.
     req = urllib.request.Request(
         SITE + '/api/ticket', data=body,
-        headers={'Content-Type': 'application/json'}, method='POST')
+        headers={'Content-Type': 'application/json', 'X-Thornswood-Key': KEY},
+        method='POST')
     try:
         with urllib.request.urlopen(req, timeout=12) as r:
             status = r.status

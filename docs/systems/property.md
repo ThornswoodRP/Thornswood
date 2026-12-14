@@ -12,6 +12,7 @@ court's, and the server does not pick a side.
 
 - [A claim](#a-claim)
 - [City entrances](#city-entrances)
+- [A jail's guards](#a-jails-guards)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -50,8 +51,8 @@ and the line says which one you hold and that the hold's steward can
 grant you this one instead. More than one comes from a steward, at the
 door (see Stewards and rent). A building a steward granted you is not
 the one you claimed, so it does not stop you claiming one of your own,
-and your own one does not stop a steward granting more. A jail is held
-by its Jarl's office and does not count. A deed carried through the
+and your own one does not stop a steward granting more. A jail building
+counts like any other, and its cells stay the hold's guards'. A deed carried through the
 door is not a claim either: whoever presents it holds the place, and
 the place counts as their own. Buildings somebody held before the rule
 stay theirs until the claim lapses or a steward evicts.
@@ -92,6 +93,23 @@ City entrances do not count against anyone's ordinary property claim.
 To transfer an entrance, give its current deed to the new owner. They take
 ownership when they open a door of that entrance, just as with an ordinary
 deed. The new owner does not need to hold office.
+
+A hold's palace is claimed the same way (Patrick, 7 Dec, #5969): only the
+steward of its hold claims it, inside and out, it does not count against
+their own claim, and it is handed over by its deed. The palace is the seat
+the game marks for each hold's court (Dragonsreach, the Blue Palace,
+Mistveil Keep, the Palace of the Kings, Understone Keep, the Jarl's
+Longhouses of Falkreath and Winterhold, Highmoon Hall and the White Hall),
+every room in it and every room you reach only from inside it. Raven Rock
+has none in the game's data.
+
+## A jail's guards
+
+Whoever holds a jail, or a building you have to go through to reach one,
+the hold's guards still pass its locked doors to their cells (#5969).
+Nobody else does. Falkreath, Dawnstar and Morthal's jails are reached
+through their barracks or guardhouse, and Windhelm's through the Palace of
+the Kings or the Palace Underworks.
 
 ## Giving a claim up
 
@@ -135,8 +153,11 @@ A character claims one storage of their own, the way they claim one
 property. These are never storage:
 
 - a chest in a building somebody holds, which is the holder's already;
-- a chest in a dungeon, a cave or a sewer, which fills again for whoever
-  comes next ([Dungeon loot](dungeon-loot.md));
+- a chest in any room of a dungeon, a cave or a sewer, which is open to
+  whoever comes next ([Dungeon loot](dungeon-loot.md)). That is every
+  room the loot table gives a tier and every interior whose location the
+  game marks as a dungeon, cave, sewer, ruin, den, lair or mine, with
+  nobody in it or not (#8614, Patrick, 10 December 2026);
 - a trade ship's or a cart stop's crate, which opens its panel;
 - a chest set down as furniture, which is the building's.
 
