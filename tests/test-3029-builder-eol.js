@@ -27,11 +27,13 @@
   C  and a tracked one is checked out LF here, whatever core.autocrlf says:
      on a Windows runner this is the proof .gitattributes does what it says.
   D  every line of .gitattributes covers something a step writes, so the
-     list cannot drift past the chain. The two other lines are
+     list cannot drift past the chain. The other lines are
      records/client-licences/** -text: the vcpkg licence texts, held byte for
      byte by records/client-licences.json, whose line ends no checkout may
      turn (#3099), and records/front-licences/** -text, the same for the npm
-     packages in build.js, held by records/front-build.json (#3751). And
+     packages in build.js, held by records/front-build.json (#3751), and
+     records/truehud-licences/** -text, the notices that go with
+     Thornswood's TrueHUD.dll, held by records/truehud-build.json (#4555). And
      .githooks/** text eol=lf, the pre-push hook, which no step writes: sh
      reads it, Git for Windows' too, and a CR ends its lines wrong (#5291,
      held by tests/test-5291-pre-push.ps1).
@@ -145,7 +147,10 @@ if (tracked) {
   // builder's output, and are kept byte for byte. #2791: the recipe is bytes
   // inside game/data, whose text rule it is taken out of, so A2 holds for it
   // like a plugin.
-  const BYTES = ['records/client-licences/** -text', 'records/front-licences/** -text', 'game/data/last-plugin.recipe -text !eol'];
+  // #4555: the notices that go with Thornswood's TrueHUD.dll, held by
+  // records/truehud-build.json the same way.
+  const BYTES = ['records/client-licences/** -text', 'records/front-licences/** -text', 'records/truehud-licences/** -text',
+    'game/data/last-plugin.recipe -text !eol'];
   // #5291: a script sh runs, no builder's output; test-5291-pre-push.ps1
   // holds that it is stored LF.
   // #6195: the gamemode and its source are no step's output now, but

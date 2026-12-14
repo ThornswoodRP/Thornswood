@@ -517,7 +517,7 @@ yes('the front asks the server the page belongs to: 3000 for main, the port plus
 yes('the front joins the relay only with this character own voice token, and asks the launcher for one',
     /if \(!tok \|\| tokenProfile\(tok\) !== lineId\) \{/.test(front) &&
     /function tokenProfile\(tok\) \{ return Number\(String\(tok \|\| ''\)\.split\('\.'\)\[1\]\) \|\| 0; \}/.test(front) &&
-    /askToken\(lineId\)/.test(front));
+    /askTokenOver\(lineId, tok\)/.test(front));
 // The client waits for the pick however long the line takes (#7687), so
 // nothing tells it to stay.
 yes('the front says /line every ten seconds and sends the pass',
