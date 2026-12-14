@@ -722,6 +722,10 @@ try { (function () {
       loss       the packets lost since they connected
       and "held back by congestion control" when the transport is slowing
       itself down for this link.
+      creates    the minute's CreateActor messages sent to them, and the
+                 plugin references left out because their own plugins already
+                 place them so (#6253): entering a city is a minute with many
+                 left out and few sent
 
     READ IT AS the same person in the market and elsewhere: a ping, a queue
     or a rate that rises only in the market is the server's traffic there,
@@ -754,13 +758,15 @@ try { (function () {
       const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
       if (runtime) {
         seen[key] = true;
-        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
+        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived,
+                        creates: s.createsSent, notSent: s.placedAsPluginsNotSent };
       }
       let rates = runtime ? 'its first minute' : 'rate not measured';
       if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
         rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
                 kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
-                kib(s.bytesReceived - was.got) + ' KiB/s';
+                kib(s.bytesReceived - was.got) + ' KiB/s, creates ' + (s.createsSent - was.creates) +
+                ' sent and ' + (s.placedAsPluginsNotSent - was.notSent) + ' left as placed';
       }
       let cell, at = '?';
       try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
@@ -9988,6 +9994,13 @@ const FOLGUNTHUR_ENTRY_PULLS = ['85643', '85644', '85646'].map(form => idOf(form
 const GEIRMUND_EXIT_LEVER = idOf('a5df2:Skyrim.esm');
 // Harmugstahl's four gate levers, in the order its puzzle script names them (#8609).
 const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf(form + ':Skyrim.esm'));
+// The pull chain and the pull bar that work the two pillar puzzles whose
+// lever is no furniture (#8491): Kolbjorn Barrow's first puzzle and the one
+// out on the tundra (POITundra14), measured over the masters on 7 Dec 2026
+// (issues/8106.md in Ops). Their bases stand on chains and bars that are no
+// puzzle's all over Skyrim, so these two references wait for the server, not
+// their bases. The puzzles block checks each one is a puzzle lever at load.
+const PILLAR_PUZZLE_PULLS = ['1db8f:Dragonborn.esm', 'db5cd:Skyrim.esm'].map(desc => idOf(desc)).filter(Boolean);
 
 (function serverFirstBases() {
   const ids = [];
@@ -10005,7 +10018,7 @@ const HARMUGSTAHL_LEVERS = ['5f86e', '5f86f', '5f86d', '5f86c'].map(form => idOf
   add('ff1:Thornswood-Last.esp'); // The standalone Ivory Dragon Claw.
   const packet = JSON.stringify({ customPacketType: 'serverFirstBases', bases: ids,
     references: FOLGUNTHUR_CATA_LEVERS.concat(
-      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS).filter(Boolean) });
+      YSGRAMOR_EXIT_CHAINS, FOLGUNTHUR_SHAFT_CONTROLS, FOLGUNTHUR_BRIDGE_KEYHOLE, FOLGUNTHUR_CLAW_GATES, FOLGUNTHUR_ENTRY_PULLS, FOLGUNTHUR_ROTATING_LEVERS, GEIRMUND_EXIT_LEVER, HARMUGSTAHL_LEVERS, PILLAR_PUZZLE_PULLS).filter(Boolean) });
   // actorId to the connection it was last sent on.
   const told = {};
 
@@ -20253,11 +20266,11 @@ log('gamemode loaded:',
 
   /*
     THE SKY A CHARACTER LOGS IN UNDER (#6487). The engine's last word before
-    it hands a character to its owner's game (spawn.ts in the fork, #1651)
-    asks this, through the durability block's hook, so the sky the owner's
-    game loads with is today's roll for where the character stands, not the
-    one stored when they logged out. Where they stand is the place their
-    meters last settled at.
+    it hands a character that already exists to its owner's game (spawn.ts in
+    the fork asks g.__thornswoodSpawn.loading, set at the end of this block)
+    so the sky the owner's game loads with is today's roll for where the
+    character stands, not the one stored when they logged out. Where they
+    stand is the place their meters last settled at.
   */
   function loading(actorId) {
     var n = null;
@@ -20300,6 +20313,17 @@ log('gamemode loaded:',
     turnsAt: function (t) {
       var idx = t < state.epoch ? 0 : seasonIndex(t);
       return state.epoch + (idx + 1) * WEEK;
+    }
+  };
+  /*
+    The spawn hook is this block's alone since #8085 took durability's
+    pre-#1651 record pass out. A failure is logged with the actor and the
+    login goes on, under the sky stored at logout.
+  */
+  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
+  g.__thornswoodSpawn.loading = function (actorId) {
+    try { loading(actorId); } catch (e) {
+      slog('could not write the sky of', Number(actorId).toString(16), 'at login:', e);
     }
   };
   slog('season is', seasonName(Date.now()));
@@ -37702,9 +37726,12 @@ module.exports = {
   ring on one machine as well. A lever is not on it: the Bleak Falls and Yngol
   levers are furniture, which the front plugin never presses again, and the
   pull chain and pull bar two other puzzles use stand all over Skyrim on
-  chains that are no puzzle's. So on those two (Kolbjorn Barrow and one out
-  on the tundra) the game's own script still runs on the presser's machine
-  as well as here: #8491.
+  chains that are no puzzle's. Those two (Kolbjorn Barrow's first puzzle and
+  one out on the tundra) wait for the server by their placed references
+  instead (PILLAR_PUZZLE_PULLS, #8491): until then the game's own script ran
+  on the presser's machine as well as here, and fired the room's traps on
+  that one screen whenever its own copy of the pillars was wrong. The server
+  plays the pull itself, so everybody sees the chain or the bar move.
 
   WHAT IS KEPT. The positions and what is open are held here, for the life of
   the server, the way the engine keeps a last animation (MpObjectReference
@@ -37883,7 +37910,10 @@ module.exports = {
     for (var l = 0; l < links.length; l++) {
       if (links[l].length >= 8 && u32(links[l], 0) === 0) { link = globalOf(res, u32(links[l], 4)); }
     }
-    return { kind: kind, script: script, props: props, link: link, base: base };
+    // A pull chain or pull bar (NorPullBar01SCRIPT on it or its base) shows a
+    // pull with its own "Pull", which the game's script would have played.
+    var pullBar = Object.prototype.hasOwnProperty.call(all, 'norpullbar01script');
+    return { kind: kind, script: script, props: props, link: link, base: base, pullBar: pullBar };
   }
 
   // ------------------------------------------------------------------ state
@@ -38623,6 +38653,7 @@ module.exports = {
   }
 
   function pull(leverId, piece) {
+    if (piece.pullBar) { play(leverId, 'Pull'); }
     if (opened[leverId]) { return 'The gate is already open.'; }
     if (piece.script === 'defaultpillarpuzzlelevernofurn') {
       var wasPulled = !!leverPulled[leverId];
@@ -38740,6 +38771,16 @@ module.exports = {
     if (line) { say(actorId, line); }
     return true;
   }
+
+  // Each pull chain and pull bar the server answers by its reference is a
+  // puzzle lever this block runs (#8491). One that is not would wait for the
+  // server and be answered by nothing, so the log names it.
+  PILLAR_PUZZLE_PULLS.forEach(function (pullId) {
+    var piece = pieceOf(pullId);
+    if (!piece || piece.kind !== 'lever' || !piece.pullBar) {
+      plog('pull', hex(pullId), 'waits for the server but is no puzzle pull chain or pull bar here');
+    }
+  });
 
   g.__thornswoodPuzzles = {
     pressed: pressed, pieceOf: pieceOf, pillars: pillars, positionOf: positionOf, at: at, opened: opened,
@@ -44489,6 +44530,19 @@ return module.exports;
       // And what the crafting menu lists, from the same answer the craft gate gives (#613).
       try { if (typeof handRecipesHidden === 'function') { handRecipesHidden(actorId); } }
       catch (eRecipes) { clog('character saved but recipe visibility could not be published for', actorId.toString(16), eRecipes); }
+      /*
+        THE SAME MAP FOR THE SERVER'S OWN HITS (#8416). The server works out
+        every blow and every spell, and it read none of what the tree, the
+        needs, an injury, a maneuver, a perk or the college put on a
+        character, because only the client was sent them (effects, above),
+        so Might, Resilience, Ward and Toughness changed no hit. The engine's
+        valueAdds takes the same totals, whole, by the same names. It is kept
+        in the server's memory only and a new change form clears it, so it
+        is written on every write, sent or not: a login, a restart and a
+        character put on the actor all write the character.
+      */
+      try { mp.set(actorId, 'valueAdds', (view && view.effects) || {}); }
+      catch (eAdds) { clog('character saved but the server could not be given its values for', actorId.toString(16), eAdds); }
     }
     return s;
   }
@@ -51946,6 +52000,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
                '/friend', '/party', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               // P's Voice as words switches (#7845). Sent by the P panel,
+               // never typed, so not in PLAYER_WORDS.
+               '/captions',
                // Contracts between people (#4561): K's Contracts section
                // sends them. Never typed, so not in PLAYER_WORDS.
                '/contract',
@@ -53452,7 +53509,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no' || word === '/request-answer-v1') {
+        word === '/captions' || word === '/yes' || word === '/no' || word === '/request-answer-v1') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
@@ -53662,6 +53719,24 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         var nameOn = soc.toggleName(actorId, nameWho.pid, nameWho.name);
         toProfile(profileId, nameOn ? ('You will not see ' + nameWho.name + '\'s name.')
                                     : ('You will see ' + nameWho.name + '\'s name again.'));
+        soc.push(actorId);
+        return true;
+      }
+      /*
+        P's two Voice as words switches (#7845): /captions share on|off is
+        "Show my voice as words", /captions see on|off is "See other
+        people's words". Sent by the P panel's buttons with the state they
+        show, never typed; see setCaptions in the social block.
+      */
+      if (word === '/captions') {
+        var capM = /^(share|see) (on|off)$/.exec(rest);
+        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
+        toProfile(profileId, capM[1] === 'share'
+          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
+                   : 'Your voice no longer shows as words.')
+          : (capOn ? 'You see other people\'s voices as words above their heads.'
+                   : 'You no longer see other people\'s voices as words.'));
         soc.push(actorId);
         return true;
       }
@@ -56787,16 +56862,22 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   onPapyrusEvent:OnHit, whose one handler is at the end of the warrior
   maneuvers block and hands it to onHit here.
 
-  WHAT IS WORN IS MATCHED TO THE PACK BY THE NAME WITHOUT THE CONDITION.
+  WHAT IS WORN IS MATCHED TO THE PACK BY ITS EXACT NAME (#8085).
   What is worn is read off the equipment record, which the client sends
   when something goes on or comes off. Since #1651 the client takes a new
   condition on a piece it holds: its namesEqual (sync/inventory.ts in the
   fork) compares names exactly, and a piece the pack renames is renamed in
   the game where it lies, so a worn piece stays worn. This block renames
   the record's entry in the same step (THE EQUIPMENT RECORD FOLLOWS THE
-  PACK), but the record can still name an older condition for a moment: the
-  client's own report of an equip can cross a rename on the way. So sameName
-  leaves the condition out, and a hit still finds the piece.
+  PACK). The client's own report of an equip can still cross a rename on
+  the way, but the engine stores no report as sent: each entry takes the
+  name of a stack the pack holds of it, and after a crossed rename that is
+  the name the record was just given (Equipment::TakeNamesFromPack in the
+  fork, #4707). So the record always names what the pack holds, and sameName
+  compares names exactly, condition and all. A worn name the pack has no
+  stack by is no piece of the pack: a hit wears nothing for it, rather than
+  wearing another unit of the same base whose name differs only in its
+  number.
 
   THE KITS. A kit is a MISC record and a recipe in Thornswood-Content.esp
   (scripts/mods/Add-ContentRecords.py). KITS says what each one mends,
@@ -57539,15 +57620,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
 
     /*
-      The same piece by name, the way the client compares: the condition is
-      not part of it, and no name at all is the base's own name (see WHAT IS
-      WORN IS MATCHED TO THE PACK in the block comment).
+      The same piece by name, the way the client compares: exactly, condition
+      and all, and no name at all is the base's own name (see WHAT IS WORN IS
+      MATCHED TO THE PACK in the block comment).
     */
     function sameName(entry, wornName) {
-      var a = String(entry.name || '').replace(SUFFIX, '');
-      var b = String(wornName || '').replace(SUFFIX, '');
+      return sameNameOrPlain(entry.name, wornName, entry.baseId);
+    }
+
+    function sameNameOrPlain(a, b, baseId) {
+      a = String(a || '');
+      b = String(b || '');
       if (a === b) { return true; }
-      var plain = baseName(entry.baseId);
+      var plain = baseName(baseId);
       return (!a && b === plain) || (!b && a === plain);
     }
 
@@ -57558,19 +57643,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       those, the one the pack has flagged worn in the same hand, else any
       flagged worn, else the first.
     */
-    function packEntryFor(entries, w, left) {
+    function packEntryFor(entries, w) {
       var at = -1, best = -1;
       var named = typeof w.name === 'string';
       for (var k = 0; k < entries.length; k++) {
         var e = entries[k];
         if (!e || e.baseId !== w.baseId || !(Number(e.count) > 0)) { continue; }
-        if (left && !(left[k] > 0)) { continue; }
         if (named && !sameName(e, w.name)) { continue; }
         var score = (!!e.worn === !!w.worn && !!e.wornLeft === !!w.wornLeft) ? 2 : ((e.worn || e.wornLeft) ? 1 : 0);
-        // The record's own name first, condition and all: the record follows
-        // the pack (#1651), so of two stacks of one base it names the right
-        // one, where the name without the condition names both.
-        if (named && (e.name || '') === w.name) { score += 4; }
         if (score > best) { at = k; best = score; }
       }
       return at;
@@ -57630,21 +57710,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
 
     /*
-      A RECORD WRITTEN BEFORE #1651, put right as its owner logs in. Until
-      #1651 nothing renamed the record, and the owner's game never took a new
-      condition, so a record can name a worn piece by a condition the pack
-      has since moved on from ("Iron Sword (90%)" worn, the pack holding
-      "Iron Sword (85%)"). The engine asks here just before it hands the
-      character to its owner's game (spawn.ts in the fork). Each worn piece
-      whose name matches no stack in the pack is renamed to the stack a hit
-      on it reaches, by packEntryFor. When two stacks of that base differ
-      only in condition and the pack does not say which is worn, the one
-      nearest the condition the record names is taken: a worn piece moves a
-      percent a hit from the number its record was written at. A stack
-      answers for as many worn entries as it has units, and entries that
-      already match claim theirs first.
-    */
-    /*
       ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
       on a unit in the pack: a tool's count of uses left (#4906, wearTool in
       the tool block). The record's worn entry of that base named from
@@ -57665,14 +57730,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         }
       }
       return 0;
-    }
-
-    function sameNameOrPlain(a, b, baseId) {
-      a = String(a || '');
-      b = String(b || '');
-      if (a === b) { return true; }
-      var plain = baseName(baseId);
-      return (!a && b === plain) || (!b && a === plain);
     }
 
     function normalizeStarterBow(actorId) {
@@ -57699,50 +57756,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           !nextWorn.some(function (e, i) { return e !== worn[i]; })) { return false; }
       var nextRecord = Object.assign({}, rec, { inv: Object.assign({}, rec.inv, { entries: nextWorn }) });
       return api.renameEquipment(actorId, entries, nextEntries, rec, nextRecord);
-    }
-
-    function loading(actorId) {
-      if (!api.record || !api.setRecord) { return 0; }
-      var rec = null;
-      try { rec = api.record(actorId); } catch (e) { rec = null; }
-      var list = rec && rec.inv && rec.inv.entries;
-      var entries = api.inventory(actorId);
-      if (!list || !entries) { return 0; }
-      var left = entries.map(function (e) { return Number(e && e.count) || 0; });
-      var stale = [];
-      for (var i = 0; i < list.length; i++) {
-        var w = list[i];
-        if (!w || !(w.worn || w.wornLeft) || !pieceKind(w.baseId)) { continue; }
-        var exact = -1;
-        for (var k = 0; k < entries.length && exact < 0; k++) {
-          var e = entries[k];
-          if (e && e.baseId === w.baseId && left[k] > 0 && sameNameOrPlain(e.name, w.name, w.baseId)) { exact = k; }
-        }
-        if (exact >= 0) { left[exact]--; } else { stale.push(w); }
-      }
-      var changed = 0;
-      for (var s = 0; s < stale.length; s++) {
-        var at = packEntryFor(entries, stale[s], left);
-        if (at < 0) { continue; }
-        var was = conditionOf(stale[s]);
-        for (var n = 0; n < entries.length; n++) {
-          var other = entries[n];
-          if (n === at || !other || other.baseId !== stale[s].baseId || !(left[n] > 0) ||
-              !sameName(other, stale[s].name || '') ||
-              !!other.worn !== !!entries[at].worn || !!other.wornLeft !== !!entries[at].wornLeft) { continue; }
-          if (Math.abs(conditionOf(other) - was) < Math.abs(conditionOf(entries[at]) - was)) { at = n; }
-        }
-        left[at]--;
-        var to = entries[at].name;
-        if (to) { stale[s].name = to; } else { delete stale[s].name; }
-        changed++;
-      }
-      if (changed && !api.setRecord(actorId, rec)) { return 0; }
-      if (changed) {
-        api.log('durability:', actorId.toString(16), 'named', changed,
-                'worn piece(s) in the equipment record as the pack has them');
-      }
-      return changed;
     }
 
     /*
@@ -57817,7 +57830,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
       prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading,
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed,
       baseName: baseName, renameWorn: renameWorn, normalizeStarterBow: normalizeStarterBow
     };
   }
@@ -58032,27 +58045,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     say: say,
     log: log
   });
-
-  /*
-    The engine's last word before it hands a character that already exists
-    to its owner's game (spawn.ts in the fork, #1651): see A RECORD WRITTEN
-    BEFORE #1651. A failure here is logged with the actor and the login goes
-    on, since the record is then only as it was before.
-  */
-  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
-  g.__thornswoodSpawn.loading = function (actorId) {
-    try { g.__thornswoodDurability.loading(actorId); } catch (e) {
-      log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
-    }
-    // And the sky the owner's game loads with: today's roll for where the
-    // character stands, not the one stored when they logged out (#6487).
-    try {
-      var season = g.__thornswoodSeason;
-      if (season && typeof season.loading === 'function') { season.loading(actorId); }
-    } catch (e2) {
-      log('season: could not write the sky of', Number(actorId).toString(16), 'at login:', e2);
-    }
-  };
 })();
 // ==== end thornswood durability ====
 
@@ -68711,7 +68703,10 @@ module.exports = {
   // ------------------------------------------------------------- storage --
 
   function fresh() {
-    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false, journals: [], at: 0 };
+    // captionShare and captionSee are P's two Voice as words switches
+    // (#7845): your own voice as words starts off, other people's on.
+    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
+             captionShare: false, captionSee: true, journals: [], at: 0 };
   }
 
   /*
@@ -68775,6 +68770,8 @@ module.exports = {
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
+    out.captionShare = v.captionShare === true;
+    out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
     out.at = Number(v.at) || 0;
     return out;
@@ -69358,6 +69355,7 @@ module.exports = {
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
     write(actorId, s);
+    pushMutes();
     return on;
   }
 
@@ -69367,7 +69365,7 @@ module.exports = {
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
     write(actorId, s);
-    pushTextMutes();
+    pushMutes();
     return on;
   }
 
@@ -69385,6 +69383,24 @@ module.exports = {
     s.namesAll = !s.namesAll;
     write(actorId, s);
     return !!s.namesAll;
+  }
+
+  /*
+    VOICE AS WORDS, P'S TWO SWITCHES (#7845, decided on #2475 and #4605,
+    18 Oct). "Show my voice as words" (share) starts off and "See other
+    people's words" (see) starts on, both kept on the character. The server
+    only keeps them: the game's chat connection tells the voice service on
+    each new connection and whenever one changes (setCaptions in
+    game/ui/thornswood-chat.js, from the view's captions), because the
+    service forgets them when the person's last connection closes.
+    Set to the state the button shows, not flipped, so two presses that
+    cross with a push still land where the second one said.
+  */
+  function setCaptions(actorId, which, on) {
+    var s = stateOf(actorId);
+    if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
+    write(actorId, s);
+    return !!on;
   }
 
   /*
@@ -69458,35 +69474,60 @@ module.exports = {
     return { actorId: a, why: '' };
   }
 
-  var lastTextSig = '';
-  function pushTextMutes() {
-    var http;
-    try { http = require('http'); } catch (e) { return; }
+  /*
+    THE PERSONAL MUTE LISTS, TO THE VOICE SERVICE. Text off (/textmute) and
+    voice off (/voicemute, #7845), each the whole map, listener profile to
+    the speaker profiles they switched off, for everybody online. The
+    service needs them only for what it sends: a typed line and a caption
+    go nowhere near a listener who turned that speaker off. The sound
+    itself is the listener's own page (toggleMute). Each list goes when it
+    changed, from a switch or a pass of the tick, both from here.
+  */
+  var MUTE_LISTS = [
+    { field: 'textOff', path: '/textmute', sig: '' },
+    { field: 'muted', path: '/voicemute', sig: '' }
+  ];
+
+  function muteMap(field) {
     var by = {};
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var s = read(all[i]);
-      if (!s || !s.textOff) { continue; }
+      var kept = s && s[field];
+      if (!kept) { continue; }
       var list = [];
-      for (var k in s.textOff) {
-        if (!Object.prototype.hasOwnProperty.call(s.textOff, k)) { continue; }
-        if (s.textOff[k]) { list.push(Number(k)); }
+      for (var k in kept) {
+        if (!Object.prototype.hasOwnProperty.call(kept, k)) { continue; }
+        if (kept[k]) { list.push(Number(k)); }
       }
       if (list.length) { by[profileOf(all[i])] = list; }
     }
-    var sig = JSON.stringify(by);
-    if (sig === lastTextSig) { return; }
-    lastTextSig = sig;
-    var body = JSON.stringify({ by: by });
+    return by;
+  }
+
+  function postMutes(http, path, body) {
     try {
       var req = http.request({
-        host: '127.0.0.1', port: voicePort(), path: '/textmute', method: 'POST', timeout: 2000,
+        host: '127.0.0.1', port: voicePort(), path: path, method: 'POST', timeout: 2000,
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
       }, function (res) { try { res.resume(); } catch (e2) { } });
       req.on('error', function () { });
       req.on('timeout', function () { req.destroy(); });
       req.end(body);
     } catch (e3) { }
+  }
+
+  function pushMutes() {
+    var http;
+    try { http = require('http'); } catch (e) { return; }
+    for (var m = 0; m < MUTE_LISTS.length; m++) {
+      var one = MUTE_LISTS[m];
+      var by = muteMap(one.field);
+      var sig = JSON.stringify(by);
+      if (sig === one.sig) { continue; }
+      one.sig = sig;
+      postMutes(http, one.path, JSON.stringify({ by: by }));
+    }
   }
 
   /*
@@ -70163,6 +70204,8 @@ module.exports = {
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
       namesAll: !!s.namesAll,
+      // P's Voice as words switches (#7845); the chat connection reads them.
+      captions: { share: !!s.captionShare, see: s.captionSee !== false },
       offer: incomingOffers[0] || null, // Older clients display the newest request.
       offers: incomingOffers,
       // The hair dyes carried, for Dye hair under Near you (#2675).
@@ -70228,6 +70271,9 @@ module.exports = {
       // The voice page holds the gain nodes. Handing it the mute list is the
       // whole of muting; see toggleMute.
       '      "if(window.thornswoodVoice&&window.thornswoodVoice.setMuted){window.thornswoodVoice.setMuted(d.muted||{});}" +',
+      // And the chat connection the two Voice as words switches, which it
+      // says to the voice service (#7845); see setCaptions.
+      '      "if(window.thornswoodNet&&window.thornswoodNet.setCaptions){window.thornswoodNet.setCaptions(d.captions||{});}" +',
       '      "}catch(e){}})();";',
       '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { }',
       '  } catch (e) { }',
@@ -70302,7 +70348,7 @@ module.exports = {
   function tickBody() {
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
-    try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { pushMutes(); } catch (e) { slog('mutes:', e); }
     try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
     // The public list can fail or omit a face still loading. Only a successful
@@ -70442,7 +70488,7 @@ module.exports = {
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, takeOffer: takeOffer,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
-    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName,
+    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,

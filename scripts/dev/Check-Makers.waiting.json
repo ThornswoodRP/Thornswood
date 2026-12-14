@@ -554,60 +554,6 @@
       "why": "Woodwright work with no recipe yet"
     },
     {
-      "desc": "34c5e:Skyrim.esm",
-      "name": "ale",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "65c98:Skyrim.esm",
-      "name": "bread",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "64b32:Skyrim.esm",
-      "name": "eidar cheese wedge",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "64b34:Skyrim.esm",
-      "name": "Eidar Cheese Wheel",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "64b31:Skyrim.esm",
-      "name": "goat cheese wedge",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "10394d:Skyrim.esm",
-      "name": "Honey",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "669a3:Skyrim.esm",
-      "name": "Mammoth Cheese Bowl",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "64b35:Skyrim.esm",
-      "name": "Sliced Goat Cheese Wheel",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
-      "desc": "3133c:Skyrim.esm",
-      "name": "White Wine",
-      "issue": "#4648",
-      "why": "Cook work with no recipe yet"
-    },
-    {
       "desc": "3bd14:Dragonborn.esm",
       "name": "Boar Meat",
       "issue": "#4649",
