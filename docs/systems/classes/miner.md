@@ -44,7 +44,7 @@ The extra is one ore. The tiers are iron, clay, and quarried stone,
 then corundum, silver, orichalcum, and quicksilver, then gold,
 moonstone, and malachite. Ebony, the gems, stalhrim, and heart stone
 are never an extra. They stay the one place below. Shellbug chitin
-is never an extra from another seam.
+and Dwemer plate are never an extra from another seam.
 
 | Your rank | Same ore | Next tier | Two tiers up |
 | --- | --- | --- | --- |
@@ -79,7 +79,7 @@ The seam comes back for everybody at once, not per person.
 | Iron | 15 minutes |
 | Gold | 20 minutes |
 | Corundum, silver | 10 minutes |
-| Clay, quarried stone, orichalcum, quicksilver, moonstone, malachite, shellbug | 30 minutes |
+| Clay, quarried stone, orichalcum, quicksilver, moonstone, malachite, shellbug, large Dwemer plate | 30 minutes |
 | Ebony, the gems, stalhrim, heart stone | One place each, below. A scarce quest opens it. The counts and the cooldown are on [Custom quests](../quests.md). The rank on the seam still applies. |
 
 Clicking again while the pick is still in the air is not a second
