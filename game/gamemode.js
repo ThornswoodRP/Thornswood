@@ -68453,13 +68453,74 @@ module.exports = {
     ].join('\n');
   }
 
+  /*
+    DOWN, ON EVERYBODY ELSE'S MACHINE (#8992). Somebody down lay on the
+    ground on their own screen and stood or walked on everybody else's. The
+    pose reached the others only as an animation event: the owner's game
+    sends BleedoutStart, and the engine keeps one animation per person, the
+    last event their body's graph took (AnimationSource in the client), and
+    hands that one to each game that draws the body later. A downed body
+    keeps being sent events while it crawls, and the next one the graph
+    takes replaces BleedoutStart. Measured on main on 13 Dec 2026: one
+    person went down at 1:44:55 PM, and their own front log says their body
+    was sent Collision_RecoilStop at 1:45:34, then Collision_WeightResetEnd
+    and TDM_Turn_180, none of them the pose and none in the engine's list of
+    events it does not relay. A game that drew that body after the graph
+    took one of them (coming near, a load, the body coming back into view)
+    was handed that event and not the pose, so it drew the body standing,
+    and its crawl, which goes out as walking, as a walk.
+
+    So the down is the record here, not the event: everybody else's game
+    plays the pose on the body once when the record says down, and once each
+    time that body is loaded near them, since a fresh body does not keep a
+    pose played on the last one (the cuffs' bound idle works the same way,
+    game/gamemode/cuffs.ts). When the record says up it ends the pose it
+    played, once.
+  */
+  function downNeighborScript() {
+    return [
+      '(function(){',
+      '  var sp = ctx.sp, st = ctx.state, v = ctx.value;',
+      '  if (!st) { return; }',
+      '  function step(what, f) {',
+      '    try { f(); } catch (e) {',
+      '      var seen = st.thornswoodDownLookReported || (st.thornswoodDownLookReported = {});',
+      '      if (seen[what]) { return; }',
+      '      seen[what] = true;',
+      '      sp.printConsole("[thornswood] down nearby: could not " + what + ": " + e);',
+      '    }',
+      '  }',
+      '  step("look at the downed record nearby", function () {',
+      '    var a = sp.Actor.from(ctx.refr);',
+      '    if (!a) { return; }',
+      '    var down = !!(v && v.down);',
+      '    var at = v ? v.at : 0;',
+      '    var changed = st.thornswoodDownLookAt !== at || st.thornswoodDownLook !== down;',
+      '    st.thornswoodDownLookAt = at;',
+      '    st.thornswoodDownLook = down;',
+      '    if (!down) {',
+      '      if (changed && st.thornswoodDownLookShown) {',
+      '        st.thornswoodDownLookShown = false;',
+      '        step("end the pose nearby", function () { sp.Debug.sendAnimationEvent(a, "BleedoutStop"); });',
+      '      }',
+      '      return;',
+      '    }',
+      '    if (!a.is3DLoaded()) { st.thornswoodDownLookShown = false; return; }',
+      '    if (!changed && st.thornswoodDownLookShown) { return; }',
+      '    st.thornswoodDownLookShown = true;',
+      '    step("play the pose nearby", function () { sp.Debug.sendAnimationEvent(a, "BleedoutStart"); });',
+      '  });',
+      '})();'
+    ].join('\n');
+  }
+
   try {
     mp.makeProperty(DOWN_PROPERTY, {
-      // The owner's machine holds them; a neighbour sees the record, for the look prompt.
+      // The owner's machine holds them; everybody else's draws the pose (#8992) and reads the record for the look prompt.
       isVisibleByOwner: true,
       isVisibleByNeighbors: true,
       updateOwner: downScript(),
-      updateNeighbor: ''
+      updateNeighbor: downNeighborScript()
     });
   } catch (e) {
     // Already made by a previous load. The script cannot change until a restart, which a deploy is.
