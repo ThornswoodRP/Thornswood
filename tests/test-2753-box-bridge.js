@@ -124,9 +124,6 @@ throws('a continuation with nothing to continue is refused', () => new ws.Reader
 yes('the handshake answer is the one RFC 6455 gives for its own example key', ws.accept('dGhlIHNhbXBsZSBub25jZQ==') === 's3pPLMBiTxaQ9kYGzzhZRbK+xOo=');
 
 // ---- helpers -----------------------------------------------------------------
-function freePort() {
-  return new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
-}
 function waitFor(fn, ms) {
   return new Promise((resolve) => {
     const until = Date.now() + ms;
@@ -173,11 +170,13 @@ function runClient(env, input, waitMs) {
   const echo = net.createServer((s) => { s.on('error', () => {}); s.pipe(s); });
   await new Promise((r) => echo.listen(0, '127.0.0.1', r));
   const echoPort = echo.address().port;
-  const port = await freePort();
+  // The bridge on port 0, read back from its own line, so nothing else can
+  // take its port before it holds it (#1703, #9106).
+  let port = 0;
   let log = '';
   const bridge = spawn(process.execPath, [path.join(DIR, 'bridge.js')], {
     env: Object.assign({}, process.env, {
-      THORNSWOOD_BRIDGE_PORT: String(port),
+      THORNSWOOD_BRIDGE_PORT: '0',
       THORNSWOOD_BRIDGE_TOKENS: tokens,
       THORNSWOOD_BRIDGE_TARGET: '127.0.0.1:' + echoPort,
       THORNSWOOD_BRIDGE_RESUME_MS: '2000',
@@ -213,6 +212,8 @@ function runClient(env, input, waitMs) {
 
   try {
     yes('the bridge starts on loopback and says where it joins to', await waitFor(() => /listening on 127\.0\.0\.1:\d+, joining to 127\.0\.0\.1:\d+/.test(log), 5000));
+    port = Number((/listening on 127\.0\.0\.1:(\d+),/.exec(log) || [])[1] || 0);
+    yes('  on a port the system picked for it (' + port + ')', port > 0);
 
     // ---- 2. the bridge -----------------------------------------------------
     const plain = await new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: '/' }, (res) => { let b = ''; res.setEncoding('utf8'); res.on('data', (d) => { b += d; }); res.on('end', () => resolve({ code: res.statusCode, body: b.trim() })); }).on('error', () => resolve({ code: 0, body: '' })));
