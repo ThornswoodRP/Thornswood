@@ -266,7 +266,20 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
         $sitePath = Join-Path $ptmp 'site.js'
         # The site's own 404, as site/server.js sends it.
         [IO.File]::WriteAllText($sitePath, "require('http').createServer((q, s) => { s.writeHead(404, { 'Content-Type': 'text/plain' }); s.end('not here'); }).listen(Number(process.env.PORT), '127.0.0.1');")
-        $bridgePort = FreePort; $sitePort = FreePort; $nobody = FreePort
+        $bridgePort = FreePort; $sitePort = FreePort
+        # The port nobody holds is 0, the one port no program can listen on:
+        # a listen on 0 is handed some other free port (#9104). A number
+        # FreePort let go is free only until something else takes it, and on
+        # a gate share four to six harnesses bind and connect at once: in
+        # merge queue run 49211729026 something answered on it. Holding that
+        # number does not keep it either: a socket bound and not listening is
+        # shared with any that sets SO_REUSEADDR, as node does, and one that
+        # listens takes the connection and never refuses it.
+        $nobody = 0
+        # What took the number in that run, played here on purpose: a server
+        # started on the port nobody holds before it is asked. Before #9104
+        # it took that very number and the ask read its 404.
+        $procs += StartNode $sitePath @{ PORT = $nobody }
         $procs += StartNode (P 'scripts', 'vps', 'bridge', 'bridge.js') @{ THORNSWOOD_BRIDGE_PORT = $bridgePort; THORNSWOOD_BRIDGE_TOKENS = (Join-Path $ptmp 'tokens'); THORNSWOOD_BRIDGE_TARGET = ('127.0.0.1:' + $nobody) }
         $procs += StartNode $sitePath @{ PORT = $sitePort }
         Yes 'bridge.js and the stand-in site start' ((Until "http://127.0.0.1:$bridgePort/") -and (Until "http://127.0.0.1:$sitePort/"))
@@ -281,7 +294,7 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
             $saw = ' (read: ' + ($out -join ' / ') + ')'
             Yes ("${sh} ${ver}: the bridge's 404 reads as its line" + $(if ($out[0] -ne 'ANSWER 404 box bridge: not here') { $saw })) ($out.Count -eq 3 -and $out[0] -eq 'ANSWER 404 box bridge: not here')
             Yes ("${sh} ${ver}: the site's 404 reads as the site's, not the bridge's") ($out.Count -eq 3 -and $out[1] -eq 'ANSWER 404 not here')
-            Yes ("${sh} ${ver}: a port nobody holds reads as no answer") ($out.Count -eq 3 -and $out[2] -eq 'ANSWER 0 ')
+            Yes ("${sh} ${ver}: a port nobody holds reads as no answer" + $(if ($out[2] -ne 'ANSWER 0 ') { $saw })) ($out.Count -eq 3 -and $out[2] -eq 'ANSWER 0 ')
         }
         Yes 'Get-PlainAnswer ran in at least one PowerShell' ($shells.Count -ge 1)
     }
