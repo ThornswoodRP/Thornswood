@@ -84,6 +84,7 @@ __OWNGAME__
     // The same line as Files.cs; the text check below holds the two together.
     static class Files { public static string SkseLogDir { get { return Path.Combine(Paths.LiveMyGames, "SKSE"); } } }
     static class Swallow { public static void Note(string where, Exception e) { Console.WriteLine("SWALLOW=" + where + ": " + e.Message); } }
+    static class LauncherLog { public static void Line(string text) { Console.WriteLine("LOG=" + text); } }
     class Config { public bool CrashSnapshots; public string CrashSnapshotFolder = ""; }
 
     static class CrashSnapshotTest

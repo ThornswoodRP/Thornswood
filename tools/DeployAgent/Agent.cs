@@ -127,7 +127,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             {
                 // Read now: the work folder goes when this returns.
                 if (after != null) foreach (var x in afterPart) after[x.Name] = File.ReadAllBytes(f.Files[x.Name]);
-                else logf("the Release carries steps after a deploy; they run only with a Deployment, never with a deploy by tag or a rollback");
+                else logf("the Release carries steps after a deploy; they run only with a merge release's Deployment, never with a deploy by tag or a rollback");
             }
             logf($"release {rel.TagName}, commit {m.Commit}");
             var who = $"the deploy agent, {workName}";
@@ -367,10 +367,20 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         return "";
     }
 
-    /// <summary>The gate's Deploy-Release verb: one Release by its tag, with no
-    /// Deployment to report on. Rollback is this with the Release before. It
-    /// does not wait on a bot pass: a rollback puts back a gamemode dev has
-    /// already run, and is wanted at once.</summary>
+    /// <summary>The gate's Deploy-Release verb: one Release by its tag.
+    /// Rollback is this with the Release before. It does not wait on a bot
+    /// pass: a rollback puts back a gamemode dev has already run, and is
+    /// wanted at once.
+    ///
+    /// It makes a Deployment of the tag to the environment's GitHub
+    /// environment first and says how it went on it, the way the service
+    /// answers a merge release's (#8475). Launchers (#6210), the News tab,
+    /// promote-main.yml and the site read what an environment runs from its
+    /// Deployments, so a deploy that left GitHub out had them all naming the
+    /// Release before it. The payload says "by": "tag", and the service
+    /// never applies such a Deployment (Pass): this verb answers its own.
+    /// Nothing is applied when GitHub makes no Deployment, since the box
+    /// would then run what GitHub does not say.</summary>
     public async Task<Outcome> DeployTag(string env, string tag, CancellationToken ct)
     {
         var id = $"{tag}-{DateTime.Now:yyyyMMdd-HHmmss}";
@@ -379,16 +389,71 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         var quoted = new List<string>();
         var quote = Quoter(id, quoted, Logf);
         Logf($"deploy agent {version} on {Host}: {tag} to {env}, by the deploy gate");
+        Deployment? dep = null;
+        Outcome outc;
         // Main takes only a Deployment Patrick approved (#5181); putting main
         // back is promoting the Release before through promote-main.yml.
-        var outc = servers.TryGetValue(env, out var s0) && s0.Env.Approved
-            ? new Outcome("failure", $"not applied: {env} takes only a Deployment Patrick approved (promote-main.yml), never a tag by the gate")
-            : await ApplyRelease(env, tag, "", "tag-" + id, Logf, quote, ct);
+        if (servers.TryGetValue(env, out var s0) && s0.Env.Approved)
+            outc = new Outcome("failure", $"not applied: {env} takes only a Deployment Patrick approved (promote-main.yml), never a tag by the gate");
+        else if (!servers.ContainsKey(env) && !Apps.ContainsKey(env))
+            outc = new Outcome("failure", $"not applied: this agent does not look after {env}");
+        else if (!BuildTag.IsMatch(tag))
+            outc = new Outcome("failure", $"not applied: \"{tag}\" is not a build-<...> Release tag");
+        else
+        {
+            var where = cfg.Environments[env].GitHubEnvironment;
+            var payload = new SortedDictionary<string, string> { ["release"] = tag, ["by"] = ByTag };
+            if (Apps.TryGetValue(env, out var app)) payload["part"] = AppKinds.Part(app.Env.Kind);
+            Outcome? unmade = null;
+            try
+            {
+                // The live site and bot are production, as merge-release.yml
+                // makes theirs; a server's is not.
+                dep = await gh.CreateDeployment(tag, where, payload, $"Release {tag} to {where}, by tag (Deploy-Release)", Apps.ContainsKey(env), ct);
+                await gh.SetStatus(dep.Id, "in_progress", "the deploy agent on the box is applying this, by tag", "", ct);
+                Logf($"deployment {dep.Id} of {Short(dep.Sha)} to {where} says how this goes");
+            }
+            catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException or JsonException or InvalidDataException)
+            {
+                // A Deployment made but not marked in_progress is said on below.
+                unmade = new Outcome("error", $"not applied: GitHub {(dep == null ? "made no Deployment" : $"took no status on deployment {dep.Id}")} of {tag} to {where}, so it could not say {env} runs it: {e.Message}");
+            }
+            outc = unmade ?? await ApplyRelease(env, tag, "", "tag-" + id, Logf, quote, ct);
+        }
         Logf(outc.State.ToUpperInvariant() + ": " + outc.Summary);
         KeepQuotes(env, id, quoted, Logf);
         var url = PublishLog(env, id, lines);
         if (url != "") log("the log: " + url);
+        if (dep == null) return outc;
+        try { await gh.SetStatus(dep.Id, outc.State, outc.Summary, url, ct); }
+        catch (Exception e) when (e is GitHubException or HttpRequestException or TaskCanceledException)
+        {
+            // The box runs what it ran; GitHub still says in_progress, which
+            // nothing reads as running, so the verb fails and says so.
+            log($"deployment {dep.Id}: its {outc.State} could not be said on GitHub: {e.Message}");
+            return new Outcome("error", $"{outc.State} on the box, but GitHub was not told on deployment {dep.Id}: {e.Message}");
+        }
         return outc;
+    }
+
+    /// <summary>The payload's "by" on a Deployment a deploy by tag made (#8475).</summary>
+    public const string ByTag = "tag";
+
+    /// <summary>Whether a Deployment was made by a deploy by tag, which
+    /// answers it itself, so the service leaves it alone.</summary>
+    public static bool PayloadByTag(JsonElement payload)
+    {
+        var p = payload;
+        if (p.ValueKind == JsonValueKind.String)
+        {
+            try
+            {
+                using var d = JsonDocument.Parse(p.GetString() ?? "");
+                p = d.RootElement.Clone();
+            }
+            catch (JsonException) { return false; }
+        }
+        return p.ValueKind == JsonValueKind.Object && p.TryGetProperty("by", out var b) && b.ValueKind == JsonValueKind.String && b.GetString() == ByTag;
     }
 
     // ---- the service --------------------------------------------------------------
@@ -528,7 +593,8 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
     /// <summary>The environment's newest Deployment, applied when nobody has
     /// said anything on it yet. Older ones with no status are marked inactive:
     /// the newest is the desired state, and applying the ones before it first
-    /// would only put in what is about to be replaced.</summary>
+    /// would only put in what is about to be replaced. A newest one a deploy
+    /// by tag made is never applied here: the gate's verb is applying it.</summary>
     public async Task Pass(string env, CancellationToken ct)
     {
         // Only the service builds content, through the gate; a single look
@@ -538,6 +604,9 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
         var deps = await gh.Deployments(cfg.Environments[env].GitHubEnvironment, 10, ct);
         if (deps.Count == 0) return;
         var newest = deps[0];
+        // A deploy by tag (#8475) answers its own Deployment, and is what the
+        // environment runs once it ends; one newer than any other is left to it.
+        if (PayloadByTag(newest.Payload)) return;
         if ((await gh.Statuses(newest.Id, ct)).Count > 0) return;
         foreach (var d in deps.Skip(1))
         {
