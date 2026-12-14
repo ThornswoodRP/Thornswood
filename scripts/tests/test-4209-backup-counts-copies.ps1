@@ -86,13 +86,29 @@ try {
     $null = New-Item -ItemType Directory -Force -Path $vps, $mods
     Copy-Item -LiteralPath $script -Destination $vps
     Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $script) 'Protect-BackupZip.ps1') -Destination $vps
+    Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $script) 'Restore-Backup.ps1') -Destination $vps
+    # The copy scp brings down: a real encrypted backup with one character,
+    # whose SHA-256 the stand-in box says, and the passphrase that opens it,
+    # since the run checks both before it calls the copy taken (#4853).
+    . (Join-Path (Split-Path -Parent $script) 'Protect-BackupZip.ps1')
+    $made = Join-Path $work 'made'
+    $null = New-Item -ItemType Directory -Force -Path (Join-Path $made 'game\world\changeForms')
+    [IO.File]::WriteAllText((Join-Path $made 'game\world\changeForms\0.json'), '{"formDesc":"ff000a01","profileId":5001,"isDeleted":false}')
+    $madeZip = Join-Path $work 'made.zip'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::CreateFromDirectory($made, $madeZip)
+    Protect-ThornswoodBackupZip -Zip $madeZip -Enc ($madeZip + '.enc') -Pass 'a passphrase for the test only'
+    $env:TS4209_COPY = $madeZip + '.enc'
+    $sha = 'sha256    ' + (Get-FileHash -LiteralPath ($madeZip + '.enc') -Algorithm SHA256).Hash
+    $keyFile = Join-Path $work 'key.txt'
+    [IO.File]::WriteAllText($keyFile, 'a passphrase for the test only')
     $utf8 = New-Object Text.UTF8Encoding $false
     [IO.File]::WriteAllText((Join-Path $vps 'Send-Script.ps1'), @'
 function Get-ThornswoodVpsUser { 'x' }
 function Get-ThornswoodVpsAddress { '127.0.0.1' }
 function Invoke-ThornswoodRemote { param($Target, $SshArgs, $Script) @(($env:TS4209_SAYS -split '\|') | Where-Object { $_ }) }
 function Invoke-ThornswoodNative($c) { & $c }
-function scp { [IO.File]::WriteAllText([string]$args[-1], 'encrypted') }
+function scp { [IO.File]::Copy($env:TS4209_COPY, [string]$args[-1], $true); $global:LASTEXITCODE = 0 }
 '@, $utf8)
     [IO.File]::WriteAllText((Join-Path $mods 'OnBox.ps1'), @'
 function Open-ThornswoodOnBoxFolder { param($Target, $SshArgs) [pscustomobject]@{ Said = @(); Made = $true; Run = 'C:\Windows\Temp\run'; Far = 'C:/Windows/Temp/run' } }
@@ -103,18 +119,23 @@ function Get-ThornswoodOnBoxHoldScript { param($Run) '' }
     function Run([string]$says) {
         $out = Join-Path $work ('out-' + [Guid]::NewGuid().ToString('N'))
         $env:TS4209_SAYS = $says
+        # The run opens the copy with Restore-Backup.ps1, which writes the
+        # decrypted zip to %TEMP%. Windows always has one; a Linux runner does
+        # not, so the run is given one in this harness's own folder.
+        $temp = $env:TEMP; $env:TEMP = Join-Path $work 'temp'
         try {
-            $o = @(& $pwsh -NoProfile -File (Join-Path $vps 'Backup-Server.ps1') -NoPause -Out $out 2>&1 | ForEach-Object { "$_" })
+            $o = @(& $pwsh -NoProfile -File (Join-Path $vps 'Backup-Server.ps1') -NoPause -Out $out -KeyFile $keyFile 2>&1 | ForEach-Object { "$_" })
             return [pscustomobject]@{ Code = $LASTEXITCODE; Said = ($o -join "`n"); Got = @(Get-ChildItem -LiteralPath $out -Filter *.enc -ErrorAction SilentlyContinue).Count }
-        } finally { Remove-Item Env:TS4209_SAYS -ErrorAction SilentlyContinue }
+        } finally { Remove-Item Env:TS4209_SAYS -ErrorAction SilentlyContinue; $env:TEMP = $temp }
     }
-    $r = Run 'took      game\world   1422 file(s)|NOT TAKEN C:\Thornswood-Server\world\changeForms\3f.json   The process cannot access the file because it is being used by another process.|zip       2.1 MB, encrypted'
+    $r = Run ('took      game\world   1422 file(s)|NOT TAKEN C:\Thornswood-Server\world\changeForms\3f.json   The process cannot access the file because it is being used by another process.|' + $sha + '|zip       2.1 MB, encrypted')
     Yes "4. a NOT TAKEN line ends 1 (exit $($r.Code)), after the zip is brought down ($($r.Got))" ($r.Code -eq 1 -and $r.Got -eq 1)
     Yes '   and says the backup is missing a file' ($r.Said -match '1 file\(s\) could not be copied on the server and are not in this backup')
-    $r = Run 'took      game\world   1423 file(s)|zip       2.1 MB, encrypted'
+    $r = Run ('took      game\world   1423 file(s)|' + $sha + '|zip       2.1 MB, encrypted')
     Yes "5. nothing NOT TAKEN ends 0 (exit $($r.Code))" ($r.Code -eq 0 -and $r.Got -eq 1 -and $r.Said -notmatch 'could not be copied')
 }
 finally {
+    Remove-Item Env:TS4209_COPY -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 
