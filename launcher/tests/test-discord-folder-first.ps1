@@ -148,7 +148,7 @@ $cs = @(
 '}'
 )
 $exe = $null
-try { $exe = Build-LauncherCode -Exe -Source (($cs -join "`r`n") + "`r`n") -File (Join-Path $app 'Discord.cs'), (Join-Path $app 'Secrets.cs'), (Join-Path $app 'Swallow.cs'), (Join-Path $app 'Failure.cs'), (Join-Path $app 'Http.cs'), (Join-Path $app 'WholeFile.cs') }
+try { $exe = Build-LauncherCode -Exe -Source (($cs -join "`r`n") + "`r`n") -File (Join-Path $app 'Discord.cs'), (Join-Path $app 'Secrets.cs'), (Join-Path $app 'Swallow.cs'), (Join-Path $app 'Failure.cs'), (Join-Path $app 'Http.cs'), (Join-Path $app 'Reach.cs'), (Join-Path $app 'WholeFile.cs') }
 catch { ($_.Exception.Message -split "`n") | Select-Object -First 20 | ForEach-Object { Write-Host "      $_" } }
 Yes 'Discord.cs compiles under the .NET SDK the launcher builds with' ($null -ne $exe)
 if (-not $exe) { Done }

@@ -204,7 +204,10 @@ threads of its own (VoiceSession.cs, VoiceAudio.cs) and never on the window's.
 The HTTP requests of the launcher's own go through one shared client
 (Http.cs), each with the two waits the old requests had. It keeps no number
 of connections per host, so a check-in never waits behind other requests to
-the site (#4518, test-4518-checkin-not-queued.ps1).
+the site (#4518, test-4518-checkin-not-queued.ps1). Each of its connections
+goes to the address `Reach.cs:321 Open()` looks the host up to, asking
+Windows and Cloudflare's resolver at once, so no request stops when this PC's
+own lookup fails alone (#8908).
 
 ### The two second timer
 
@@ -265,7 +268,7 @@ The thirty-two keys in `config.json` and what reads each:
 
 | Key | Default | What reads it | Set by Settings |
 |---|---|---|---|
-| `ServerAddress` | `"play.thornswood.net"` | `Config.VoiceSocket()`, `Shell.cs` ping and status checks, `Checks.cs`, `SkyMp.cs`, `AutoJoin.cs` | No |
+| `ServerAddress` | `"play.thornswood.net"` | `Config.VoiceSocket()`, `Shell.cs` ping and status checks (through `Reach.cs`), `Checks.cs`, `SkyMp.cs`, `AutoJoin.cs` | No |
 | `ServerPort` | `"7777"` | `Config.VoiceSocket()`, `AutoJoin.cs`, `Shell.cs` ping checks, `SkyMp.cs` | No |
 | `CollectionUrl` | `Config.Collection` | `ShellCollection.cs` (opens the collection link in browser) | No |
 | `ServerFolder` | `""` | `SkyMp.cs` (where it looks for a local server) | No |
@@ -679,8 +682,10 @@ memory, and owns the saves folder `Profile\Characters\saves`, the menu's list
 `Game\Data\Platform\UI\thornswood-characters.js`, and the two files the menu
 writes back, `thornswood-choice.txt` and `thornswood-forget.txt` in
 `Game\Data\Platform`. AutoJoin owns what the launcher writes into
-`skymp5-client-settings.txt`: the server address and port, the manifest
-location, `gameData.profileId`, and `gameData.chooseAtMenu`. Roster asks the
+`skymp5-client-settings.txt`: the server address and port (the address the
+server's name looked up to at Play, with the name beside it as
+`thornswood-name` and that address as `thornswood-address`, #8908), the
+manifest location, `gameData.profileId`, and `gameData.chooseAtMenu`. Roster asks the
 site for this account's character names and keeps them in memory.
 
 **Voice** (Voice.cs, VoiceSession.cs, VoiceAudio.cs, VoiceCom.cs,
@@ -868,9 +873,24 @@ are marked (`snapshots` in, `lookedAt` out), and `CrashDump.Tidy` deletes
 those and any past two. Turning it off deletes none, and nothing ever sends
 one anywhere.
 
-**SkyMp** (SkyMp.cs). Whether the server answers (`SkyMp.cs:74 Up()`, a TCP
-connect to the resources port), and on a machine whose address is this
+**SkyMp** (SkyMp.cs). Whether the server answers (`SkyMp.cs:73 Up()`, the
+name looked up and a TCP connect to the resources port at its address,
+through Reach), and on a machine whose address is this
 machine, starting the server (`Profile\server.pid`, `Profile\server.log`).
+
+**Reach** (Reach.cs). How the launcher finds a name's address, and which
+step of reaching the game server failed (#8908). `Reach.cs:169 Lookup()`
+asks Windows and Cloudflare's resolver (1.1.1.1, over HTTPS, by its
+numbers, so no lookup stands in front of it) at the same moment, keeps the
+first address either gives, and waits four seconds at most for both.
+`Reach.cs:321 Open()` connects Http.cs's requests to that address, and Play
+writes it, not the name, into the game's client settings (AutoJoin,
+`Reach.cs:309 ForGame()`), so neither the launcher nor the game hangs on
+this PC's own lookup (DNS). `Reach.cs:126 Look()` is the server test: the
+name looked up, then that address's ports tried and pinged, so a failed
+lookup reads as "name not found" and not as a server that did not answer.
+Its line goes to the status line and launcher.log once per change
+(`Shell.cs:4192 SayReach`). No files.
 
 **Presence** (Presence.cs). "Playing Thornswood" on the person's Discord
 profile, over the Discord app's local pipe. No files.
@@ -940,9 +960,7 @@ instead of refusing the whole document), Keys.cs (the few Thornswood keys the
 Play page and the voice line name, read out of `Thornswood.ini`), Diag.cs (`Profile\Reports`), Files.cs (the logs and the newest crash
 for the support report), Secrets.cs (DPAPI and locking a file to this account), Junction.cs
 (making and reading junctions without cmd), Steam.cs (finding Steam and its
-Skyrim), Online.cs (the headcount the server publishes), Reach.cs (the server test: the
-server's name looked up once, then that address pinged and its ports tried, so a
-failed lookup reads as one and not as a server that did not answer, #8908), Art.cs (the art inside the exe, and the
+Skyrim), Online.cs (the headcount the server publishes), Reach.cs (above), Art.cs (the art inside the exe, and the
 moving strip behind the title, `launcher-header.webp`, an animated WebP that
 `HeaderFrames` decodes a frame at a time with SkiaSharp),
 Themes.cs (every colour; the install window is drawn in its Forge too, #2851,
@@ -1041,11 +1059,11 @@ cleared at once.
 | 14 | `ShellPlay.cs:361 Display.MatchScreen` | Skipped when Lock resolution is ticked. The game's window size and Display Tweaks' resolution follow the screen. | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, `Profile\MyGames\SkyrimPrefs.ini`, each only when it changes |
 | 14a | `ShellPlay.cs:366 Display.PinMode` | Every Play, locked resolution or not. The mode the launcher shows (borderless unless the Display page says otherwise) written as Display Tweaks' own Fullscreen and Borderless lines. Commented out, as the collection ships them, Display Tweaks takes Skyrim's bFull Screen instead, and the game ran in exclusive full screen while the launcher said borderless (#5946). | `Game\Data\SKSE\Plugins\SSEDisplayTweaks.ini`, only when the lines do not already say the mode |
 | 15 | `ShellPlay.cs:369 Enforce.Apply` | Settings a mod rewrites on the way out, put back; SkyrimPlatform at its normal log level with no text window; one actor draw distance for everybody (#963). Then `ShellPlay.cs:373 CrashDump.Apply`: the full crash snapshot on only when the person ticked it in Settings (#2626), and with it on, those whose crash staff marked looked at deleted, and any past the newest two (#2319). | `Game\Data\SKSE\Plugins\OpenAnimationReplacer.ini`, `SkyrimPlatform.ini`, `CrashLogger.ini`, `Profile\MyGames\SkyrimPrefs.ini`; old `crash-*.dmp` in `Profile\MyGames\SKSE` deleted |
-| 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the server address and port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
+| 16 | `ShellPlay.cs:380 AutoJoin.Apply` | `AutoJoin.cs:124 Apply()`: the address the server's name looks up to now (`Reach.Lookup`, off the window's thread, #8908) with the name beside it, the port, and where the client fetches the server's load order, through Hold.Around. SkyMP has no join screen; this file is the whole of joining. | `skymp5-client-settings.txt` when it changes |
 | 17 | `ShellPlay.cs:410 ThornIni.Ensure` | The template, if the file is missing. | `Game\Data\SKSE\Plugins\Thornswood.ini` |
 | 18 | `ShellPlay.cs:413 Mics.Apply` | The voice port and the voice address, for the game's overlay; an old `MicrophoneName` line is taken out (#4667). | `Thornswood.ini` |
 | 18a | `ShellPlay.cs:428 GeneratedHere.Ensure` | Off the window's thread, awaited. The behavior files and the covered bodies (#3715), built with the collection's own Pandora and BodySlide only when `generated.txt` is missing or stale: the mod list, the files the tools read, the build list compiled into the launcher, or a built file changed. A build that stops, or any body in the folder that is nude, stops Play with a message box saying why (#405). | when it builds: `Game\Data\meshes\actors\*\behaviors`, `characters`, `animationdatasinglefile.txt` and `animationsetdatasinglefile.txt`, the six bodies in `character assets`, BodySlide's own copies of its settings, presets and groups, and `Profile\OwnGame\generated.txt`; `Profile\OwnGame\build-generated` while it runs |
-| 19 | `ShellPlay.cs:444 EnsureServer` | `ShellPlay.cs:129 EnsureServer()`: `SkyMp.Up` connects to the resources port. A server elsewhere that does not answer is asked about; one on this machine is started. | `Profile\server.pid` and `server.log`, local server only |
+| 19 | `ShellPlay.cs:444 EnsureServer` | `ShellPlay.cs:129 EnsureServer()`: `SkyMp.Up`, off the window's thread, looks the server's name up and connects to the resources port at the address it gave (`Reach.Look`, #8908). A server elsewhere that does not answer is asked about, saying whether the name did not look up or the address did not answer; one on this machine is started. | `Profile\server.pid` and `server.log`, local server only |
 | 20 | `ShellPlay.cs:462 Keep.Restore` | Last thing before the game that can still say no, so nothing is left parked by a refusal. Our Data\Platform files back from `Profile\Keep`; other servers' plugins parked. | changed files in `Game\Data\Platform`; `Profile\Parked\*` and `parked.txt` |
 | 21 | `ShellPlay.cs:463 Keep.LeaveNote` | The note that says this session is ours. The plugins idle without it. | `Game\Data\Platform\thornswood-session.txt` |
 | 22 | `ShellPlay.cs:470 Hold.Take` | Read only handles on every kept file and the client settings, and an empty held stand-in where each parked plugin was. | locks, and the stand-ins |

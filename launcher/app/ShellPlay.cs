@@ -132,17 +132,28 @@ namespace Thornswood
         {
             try
             {
-                if (SkyMp.Up(cfg)) return true;
+                // Off the window's thread, since the name is looked up on its
+                // own wait first (#8908): the game connects by the same name, so
+                // a name this PC cannot look up stops the game too, and that is
+                // said, not "the server is not answering".
+                Reach.Result reach = null;
+                bool up = false;
+                await OffThread(delegate { up = SkyMp.Up(cfg, out reach); });
+                if (up) return true;
 
                 if (!SkyMp.IsLocal(cfg))
                 {
+                    int port = SkyMp.ResourcePortFor(cfg);
+                    string what = reach.At(port) == Reach.Where.NoName ? "This PC could not look up the server's name." : "The server is not answering.";
+                    string said = Reach.Line(reach, port);
                     bool anyway = Ask.YesNo(
-                        "The server is not answering.\n\n" +
+                        what + "\n\n" + said + "\n\n" +
                         "Starting anyway gives you a long wait, a black screen and then Skyrim on your own: " +
                         "no character creation, and nothing anyone else can see.\n\nStart the game anyway?",
                         "Thornswood", Ask.Icon.Warning);
-                    if (!anyway) { Log("Not starting. The server is not answering."); return false; }
-                    Log("Starting anyway. The server is not answering.");
+                    Log(said);
+                    if (!anyway) { Log("Not starting. " + what); return false; }
+                    Log("Starting anyway. " + what);
                     return true;
                 }
 
@@ -390,8 +401,13 @@ namespace Thornswood
 
                 // Written fresh every launch so the address and port the client
                 // reads are whatever the launcher is showing. SkyMP has no join
-                // screen: this file is the whole of joining.
-                string join = AutoJoin.Apply(cfg);
+                // screen: this file is the whole of joining. The address is the
+                // one the server's name looks up to now, asked of this PC and
+                // Cloudflare's resolver at once, so the game needs no lookup of
+                // its own (#8908).
+                Reach.Resolved joinName = null;
+                await OffThread(delegate { joinName = Reach.Lookup(cfg.ServerAddress, Reach.LookupWaitMs); });
+                string join = AutoJoin.Apply(cfg, Reach.ForGame(joinName), joinName == null ? null : joinName.By);
                 if (join != null) Log(join);
 
                 // Same idea, for the microphone. The game's browser opens the

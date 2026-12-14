@@ -36,7 +36,11 @@ namespace Thornswood
         // out its 15 seconds in that queue behind the feed watch and the
         // gallery, so the character was never linked to its owner.
         // launcher\tests\test-4518-checkin-not-queued.ps1 holds it.
-        static readonly HttpClient Client = new HttpClient(new SocketsHttpHandler { UseCookies = false })
+        //
+        // Each connection goes to the address Reach.Lookup gives, which
+        // asks Windows and Cloudflare's resolver at once, so a request does
+        // not stop when this PC's own lookup (DNS) fails alone (#8908).
+        static readonly HttpClient Client = new HttpClient(new SocketsHttpHandler { UseCookies = false, ConnectCallback = Reach.Open })
         {
             // The waits are the caller's, below; the client's own would be a
             // third, for the whole body, which the old requests never had.

@@ -221,6 +221,11 @@ try {
   const doc = JSON.parse(text);
   profileId = Number(doc && doc.gameData && doc.gameData.profileId) || 0;
   host = String((doc && doc['server-ip']) || '');
+  // The server's name when server-ip is the address the launcher looked it
+  // up to (#8908): the page goes by the name, as thornswood-front.js's HOST.
+  if (host && doc['thornswood-name'] && host === String(doc['thornswood-address'] || '')) {
+    host = String(doc['thornswood-name']);
+  }
 } catch (e) {
   log('could not read the client settings:', e);
 }

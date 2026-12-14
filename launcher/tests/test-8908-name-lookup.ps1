@@ -30,7 +30,9 @@
        change, not every half minute.
 
   Nothing outside this PC is asked: the lookup of a .invalid name is
-  answered by this PC's own resolver, and the ports are on localhost.
+  answered by this PC's own resolver, Cloudflare's resolver is pointed at a
+  port on localhost that nothing listens on (test-8908-server-reach.ps1 gives
+  it a stand-in that answers), and the ports are on localhost.
 #>
 $ErrorActionPreference = 'Stop'
 $app = Join-Path (Split-Path -Parent $PSScriptRoot) 'app'
@@ -55,18 +57,23 @@ try {
 Yes ('the real Reach.cs compiles alone' + $(if ($compileError) { ': ' + $compileError } else { '' })) (-not $compileError)
 if ($compileError -or -not $reach) { Done }
 $Where = $reach.GetNestedType('Where')
+$nobody = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+$nobody.Start()
+$reach::ResolverUrl = 'http://127.0.0.1:' + ([System.Net.IPEndPoint]$nobody.LocalEndpoint).Port + '/dns-query'
+$nobody.Stop()
 
 # ---- 1. a name this PC cannot look up
 $r = $reach::Look('thornswood-8908.invalid', [int[]]@(3000, 7788), 1000)
 Yes 'a name that cannot be looked up gives no address' ($null -eq $r.Address)
 Yes '  and is a failed lookup, not a server that did not answer' ($r.At(3000) -eq $Where::NoName)
-Yes '  with why, in the launcher''s words for Windows'' error code' ($r.LookupWhy -in @('the name was not found', 'the name has no address', 'the name server did not answer'))
+Yes '  with why from both resolvers, in the launcher''s words for Windows'' error code' (
+    $r.LookupWhy -match '^this PC''s own lookup (failed \((the name was not found|the name has no address|the name server did not answer)\)|gave no answer in 4 seconds), and Cloudflare''s resolver could not be reached')
 Yes '  and no port tried' (($r.Tcp | Where-Object { $_ -ge 0 }).Count -eq 0 -and $r.Ping -eq -1)
 Yes '  the Play page says the name was not found' ($reach::Short($r, 3000) -eq 'name not found')
 $line = $reach::Line($r, 3000)
 Yes '  its line names the name and says the server was never asked' (
-    $line.StartsWith('This PC could not look up thornswood-8908.invalid (') -and $line.Contains('so the server was never asked'))
-Yes '  and says what to do' ($line.Contains('restart your router') -and $line.Contains('DNS server'))
+    $line.StartsWith('This PC could not look up thornswood-8908.invalid, so the server was never asked: this PC''s own lookup'))
+Yes '  and says what to do' ($line.Contains('restart your router') -and $line.Contains('firewall or VPN') -and $line.Contains('Vortex and the mods have nothing to do with it'))
 
 # ---- 2. an address that answers on one port and not another
 $open = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
@@ -107,7 +114,7 @@ Yes '  and the whole test goes to Diagnostics' ($ping.Contains('RecordPing(up ? 
 $lookup = $diag.IndexOf('"This PC could not look up the server''s name"')
 $answers = $diag.IndexOf('"The server answers"')
 Yes 'Diagnostics says a failed lookup before the server answering' ($lookup -gt 0 -and $answers -gt $lookup)
-Yes '  with Reach''s advice for it' ($diag.Contains('Reach.NoNameAdvice'))
+Yes '  in Reach''s words, with its advice' ($diag.Contains('Reach.Line(reach, port)'))
 Yes '  and an address that did not answer in Reach''s words' ($diag.Contains('Reach.NoAnswerAdvice'))
 Yes '  the old line that called a silent server no problem is gone' (-not $diag.Contains('Plenty of hosts drop the kind of packet'))
 
