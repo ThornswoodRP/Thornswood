@@ -73,6 +73,16 @@ the template opens with no lockpick) takes Skyrim's lock off it. The place
 as Skyrim has it is its lowest tier and follows the same table: each of its
 rooms the tier changes is written over (originals).
 
+THINGS OUTSIDE ITS ROOMS (#8854). A place names in takenOut the things of
+Skyrim's standing outside its rooms, in a worldspace, that its tiers take out
+of the world, each with why: Labyrinthian's tier 5 takes out the ward a quest
+of Skyrim's would drop before Morokei's chamber (Patrick's answer A on the
+tenth dungeon question, 13 Dec 2026), so his chamber is open. Each is its
+winning master's record, flagged Initially Disabled, which the game and the
+server's reader both leave out of the world, along with whatever names it as
+its enable parent. outside() gives them by the worldspace and cell they stand
+in, for Add-ContentRecords.py to place.
+
 WHAT STOPS IT. An actor whose base no pattern of the table names, a table
 base that is not an actor of the masters, a placed thing with a subrecord this does not know, a known
 subrecord of a size it does not know, or any other subrecord holding the form
@@ -625,6 +635,53 @@ def originals(table, w, fid_of, cell_records):
         flags, data, _, _ = plain[(b'CELL', c)]
         out.append(((c, flags, data), sorted(kids)))
     return out
+
+
+def outside(last, masters_dir, plugin_masters, fid_of, table=None):
+    """THINGS OUTSIDE ITS ROOMS: [(world, cell, persistent, [(fid, tag, flags,
+    data)])], each thing a place's takenOut names as its winning master's
+    record flagged Initially Disabled, grouped by the worldspace and cell it
+    stands in (persistent: the worldspace's persistent cell), in form id
+    order. Form ids are this plugin's numbering, which is the masters' own."""
+    table = table or load()
+    want = {}
+    for place in table['places']:
+        for desc, why in sorted((place.get('takenOut') or {}).items()):
+            f = fid_of(desc)
+            if f in want:
+                raise ValueError('%s takes out %s, which %s takes out too' % (place['name'], desc, want[f][0]))
+            if not why:
+                raise ValueError('%s takes out %s and does not say why' % (place['name'], desc))
+            want[f] = (place['name'], desc)
+    if not want:
+        return []
+    names = [m.lower() for m in plugin_masters]
+    found = {}
+    for i, m in enumerate(plugin_masters):
+        src = last.Plugin(os.path.join(masters_dir, m), m, i)
+
+        def ours(fid):
+            g = src.gid(fid)
+            return (names.index(g[0]) << 24) | g[1]
+        for e in src.walk({b'REFR', b'ACHR'}):
+            f = ours(e.fid)
+            if f not in want:
+                continue
+            world, cell, child = e.ctx[:3]
+            found[f] = None if e.flags & DELETED else (
+                src, e, ours(world) if world is not None else None, ours(cell) if cell is not None else None,
+                child == 8)
+    groups = collections.defaultdict(list)
+    for f, (place, desc) in sorted(want.items()):
+        got = found.get(f)
+        if not got:
+            raise ValueError('%s takes out %s, which no master places' % (place, desc))
+        src, e, world, cell, persistent = got
+        if world is None:
+            raise ValueError('%s takes out %s, which stands in a room, not outside' % (place, desc))
+        flags = (e.flags & ~COMPRESSED) | INITIALLY_DISABLED
+        groups[(world, cell, persistent)].append((f, e.tag, flags, pack(subrecords(src.data(e)))))
+    return [(w, c, p, kids) for (w, c, p), kids in sorted(groups.items())]
 
 
 def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None):

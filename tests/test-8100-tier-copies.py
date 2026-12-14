@@ -560,6 +560,65 @@ class TheRealCast(unittest.TestCase):
         self.assertEqual([lock[str(t)] for t in (1, 2, 3, 4, 5)], [0, 1, 25, 50, 75])
 
 
+class TheThingsOutside(unittest.TestCase):
+    """THINGS OUTSIDE ITS ROOMS: Labyrinthian's tier 5 takes the ward before
+    Morokei's chamber out of the world (Patrick's answer A, 13 Dec 2026)."""
+
+    def taken(self, **out):
+        t = table()
+        t['places'][0]['takenOut'] = out
+        return DC.outside(FakeLast, 'masters', MASTERS, fid_of, t)
+
+    def test_a_thing_outside_is_its_record_switched_off_in_its_worlds_cell(self):
+        got = self.taken(**{'300:Skyrim.esm': 'a ward a quest would drop'})
+        data = [e.data for e in FILES['Skyrim.esm'] if e.fid == 0x300][0]
+        self.assertEqual(got, [(WORLD, 0x900, True, [(0x300, b'REFR', DC.INITIALLY_DISABLED, data)])])
+
+    def test_none_taken_out_is_nothing(self):
+        self.assertEqual(DC.outside(FakeLast, 'masters', MASTERS, fid_of, table()), [])
+
+    def test_a_thing_in_a_room_stops_it(self):
+        with self.assertRaises(ValueError):
+            self.taken(**{'200:Skyrim.esm': 'a room is its tier\'s'})
+
+    def test_a_thing_no_master_places_stops_it(self):
+        with self.assertRaises(ValueError):
+            self.taken(**{'999:Skyrim.esm': 'gone'})
+
+    def test_a_thing_taken_out_with_no_why_stops_it(self):
+        with self.assertRaises(ValueError):
+            self.taken(**{'300:Skyrim.esm': ''})
+
+    def test_it_reads_back_in_its_worlds_persistent_cell(self):
+        (w, c, persistent, kids), = self.taken(**{'300:Skyrim.esm': 'a ward a quest would drop'})
+        tree = [CONTENT.Grup(t + b'\x00' * 8 + CONTENT.GROUP_STAMP, []) for t in (b'CELL', b'WRLD')]
+        CONTENT.put_world(tree, CONTENT.Rec(b'WRLD', 0, w, CONTENT.FORM_TAIL, sub(b'EDID', b'TestWorld\x00')),
+                          CONTENT.GROUP_STAMP)
+        CONTENT.put_cell(tree, CONTENT.Rec(b'CELL', 0x400, c, CONTENT.FORM_TAIL, sub(b'DATA', b'\x02\x00')),
+                         CONTENT.PERSISTENT_CELL, w, CONTENT.GROUP_STAMP)
+        for f, tag, flags, data in kids:
+            CONTENT.put_placement(tree, CONTENT.Rec(tag, flags, f, CONTENT.FORM_TAIL, data), c, CONTENT.GROUP_STAMP,
+                                  persistent)
+        out = b''.join(k.bytes() for k in tree)
+        back = CONTENT.parse(out, 0, len(out))
+        self.assertEqual(CONTENT.orphan_groups(back), [])
+        world = back[1]
+        self.assertEqual([r.fid for r in world.kids if isinstance(r, CONTENT.Rec)], [WORLD])
+        children = world.kids[1]
+        self.assertEqual((CONTENT.group_type(children), CONTENT.group_id(children)), (1, WORLD))
+        self.assertEqual(children.kids[0].fid, 0x900)
+        cell_kids = children.kids[1]
+        self.assertEqual((CONTENT.group_type(cell_kids), CONTENT.group_id(cell_kids)), (6, 0x900))
+        self.assertEqual([CONTENT.group_type(g) for g in cell_kids.kids], [8])
+        ref = cell_kids.kids[0].kids[0]
+        self.assertEqual((ref.fid, ref.flags & DC.INITIALLY_DISABLED), (0x300, DC.INITIALLY_DISABLED))
+
+    def test_labyrinthian_takes_out_morokeis_ward(self):
+        out = [p.get('takenOut') for p in DC.load()['places'] if p['name'] == 'Labyrinthian'][0]
+        self.assertEqual(list(out), ['f496a:Skyrim.esm'])
+        self.assertIn('Morokei', out['f496a:Skyrim.esm'])
+
+
 class TheWriter(unittest.TestCase):
     def test_the_copies_read_back_in_their_blocks(self):
         cells, navi, _ = build()

@@ -115,6 +115,10 @@ opens with no lockpick, as the template has it. The door's panel says all
 three for each tier: who stands there, who guards the end chest, and its
 lock.
 
+Labyrinthian's tier 5 takes out the ward before Morokei's chamber in the
+Tribune, which only a quest of Skyrim's would drop, so Morokei and the chest
+behind him can be reached.
+
 ## Three tier 1 runs
 
 Tier 1 is for getting started. Each character gets three tier 1 runs,
