@@ -85,6 +85,7 @@ require('./lib/passes');
 require('./lib/characters');
 require('./lib/your-settings');
 const { failed, handle } = require('./lib/serve');
+const { smallCopiesForGallery } = require('./lib/picture-copies');
 const { applyDeletionRequests } = require('./lib/deletion');
 const { takeWipeRequests } = require('./lib/wipes');
 
@@ -154,6 +155,10 @@ http.createServer((req, res) => {
     : 'ready: bans, pk, linked, sessions and signins read'));
   console.log('[thornswood-docs] downloads in ' + FILES);
   console.log('[thornswood-docs] uploads in ' + UP);
+  // The smaller copies a picture on the gallery lacks (#5279), made one at a
+  // time while the site answers. After clearPartUploads, since they are
+  // written in uploads/.part. It never rejects.
+  smallCopiesForGallery();
   console.log('[thornswood-docs] watching the game on 127.0.0.1:' +
     (cfg.gameCheckPort || 3000) + ' (the game plays on UDP ' +
     (cfg.gamePort || 7777) + ', which cannot be probed), count from ' + cfg.onlineFile);

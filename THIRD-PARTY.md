@@ -57,6 +57,7 @@ or the build check goes red.
 - [Kept in the repository, not shipped](#kept-in-the-repository-not-shipped)
 - [On our servers](#on-our-servers)
 - [The Discord bot, on the VPS](#the-discord-bot-on-the-vps)
+- [The gallery's picture makers, on the site](#the-gallerys-picture-makers-on-the-site)
 - [Where the source is](#where-the-source-is)
 - [What is still missing](#what-is-still-missing)
 - Licence texts: [Concentus](#concentus-licence), [SharpSRTP](#sharpsrtp-licence), [SharpDTLS](#sharpdtls-licence), [BouncyCastle](#bouncycastle-licence), [NLayer](#nlayer-licence), [Chromium HRTF](#chromium-hrtf-licence), [IRCAM Listen HRTF](#ircam-listen-hrtf-terms), [.NET](#net-licence), [Avalonia](#avalonia-licence), [SkiaSharp and HarfBuzzSharp](#skiasharp-and-harfbuzzsharp-licence), [Skia](#skia-licence), [HarfBuzz](#harfbuzz-licence), [ANGLE](#angle-licence), [Velopack](#velopack-licence), [MicroCom](#microcom-licence)
@@ -1588,6 +1589,42 @@ pin points and are not listed separately here.
 discord.py is by Rapptz. Pillow is by Jeffrey A. Clark (Alex) and contributors
 (the Historical Permission Notice and Disclaimer / MIT-CMU text on PyPI).
 certifi is the Certifi project (Mozilla CA bundle as an MPL-2.0 package).
+
+## The gallery's picture makers, on the site
+
+Since #5279 the site makes a gallery picture's 800 and 1600 pixel wide copies
+itself (`site\lib\picture-copies.js`), with four packages of jSquash, by Jamie
+Sinclair, https://github.com/jamsinclair/jSquash, which build Google
+Squoosh's codecs for WebAssembly. They run only on the site's server, in a
+worker of its own; nobody downloads them. `scripts\dev\Build-PictureCodecs.js`
+takes the ten files below out of the four npm packages, refuses a package
+whose sha512 is not the one it names, and writes them into
+`site\lib\picture-codecs.js`, which gives each file's sha256 again.
+
+| Package | Licence | Files | Codec inside, and its licence |
+|---|---|---|---|
+| `@jsquash/jpeg` 1.6.0 | Apache-2.0 | `codec/dec/mozjpeg_dec.js`, `mozjpeg_dec.wasm` | MozJPEG (libjpeg-turbo): the IJG licence, BSD-3-Clause and zlib, in the package's `codec/LICENSE.codec.md` |
+| `@jsquash/png` 3.1.1 | Apache-2.0 | `codec/pkg/squoosh_png.js`, `squoosh_png_bg.wasm` | Squoosh's PNG codec, Rust's png crate: BSD-3-Clause, Google, in `codec/LICENSE.codec.md` |
+| `@jsquash/webp` 1.5.0 | Apache-2.0 | `codec/dec/webp_dec.js`, `webp_dec.wasm`, `codec/enc/webp_enc.js`, `webp_enc.wasm` | libwebp 1.1.0: BSD-3-Clause, Google, in `codec/LICENSE.codec.md` |
+| `@jsquash/resize` 2.1.1 | Apache-2.0 | `lib/resize/pkg/squoosh_resize.js`, `squoosh_resize_bg.wasm` | the resize crate: MIT, PistonDevelopers, in `lib/resize/LICENSE.codec.md` |
+
+| File | sha256 |
+|---|---|
+| `mozjpeg_dec.js` | `a6836b2d03d4fdda64b4aef380e6298d7421c070e7e1e4cf13ec129df7aa0b5e` |
+| `mozjpeg_dec.wasm` | `a7c4b12169817e779ff4af137981393ae924944e167ad1bd95747c9199162d3e` |
+| `squoosh_png.js` | `65ebe1192f970c46263d52a122edf6bd01be81174c6bf1736a16f1e6f0e9b411` |
+| `squoosh_png_bg.wasm` | `263d6e658808a74b72a1a99c5cc1d619237e70c150db6e41d5d84d3d117ab9be` |
+| `webp_dec.js` | `c57971611f4d9ec04e4636ce7bb4a35c031b24cbdb013518f0a017d9f6014370` |
+| `webp_dec.wasm` | `30fb52fa2a80166d25ba7debf902218904ba1f05ccce9f959f722beff9e2f344` |
+| `webp_enc.js` | `5fd62301662e37785aec38e38807926f72933d4c8b919018a43faf1b1ca760f6` |
+| `webp_enc.wasm` | `b6085bb6702f144e9dc6016d58d230b34a84976bf0d080b7390b4b4b137d6ab7` |
+| `squoosh_resize.js` | `e974c442bb6a7f2b57a7c86a879f55a008ffd6fccea5f9ed9fee14900ae56225` |
+| `squoosh_resize_bg.wasm` | `5b1f702d502c4d0a70b99f78691bd554d566ba95859e4c57af5435955a1d74a5` |
+
+libwebp 1.1.0 is older than the fix for CVE-2023-4863, which is in its
+lossless decoder. So the site opens only lossy WebP, and refuses lossless WebP
+and WebP with see-through parts (`site\lib\picture-maker.js`, pictureKind);
+those pictures go on the gallery at full size, as before.
 
 ## Where the source is
 

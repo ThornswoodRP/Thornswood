@@ -38,6 +38,7 @@ const { deleteUpload, GALLERY, GALLERY_ALLOW, galleryAlt, GALLERY_CAP, GALLERY_H
   receiveUpload, shotSrcset, SMALL_CAP, SMALL_KINDS, SMALL_WIDTHS, smallCopy,
   smallFile, srcsetWidths, submissionName, UP_SMALL, UPLOAD_CAP, uploadRemoved, UPMETA,
   withGalleryPending } = require('./uploads');
+const { makeSmallCopies } = require('./picture-copies');
 const { accountBanned, accountOf, activeBans, banMinutes, banUntilText,
   characterBar, dropBan, findDead, heldBroken, modLog, PK, pkActive,
   pkProfiles, putBan, putNote, putPk, recordKey, staffRecords, undoPk } = require('./staff');
@@ -1973,8 +1974,9 @@ async function handle(req, res) {
     }
 
     // The smaller copies the card showed (#3218): those go out with it and
-    // no others, so what is public is what staff saw. A caller that names
-    // none (a launcher from before the copies) puts it up at full size.
+    // no others, so what is public is what staff saw. The site makes any
+    // it still lacks from the picture itself once it is up (#5279,
+    // makeSmallCopies below).
     const showed = Array.isArray(o.copies) ? o.copies.map(Number) : [];
     const copies = pendingCopies(hit).filter((n) => showed.indexOf(n) >= 0);
     const srcset = copies.length ? shotSrcset(name, copies) : '';
@@ -2013,6 +2015,10 @@ async function handle(req, res) {
       return sendJson(res, 500, { ok: false, name: name, approved: true,
         error: 'It is on the gallery, but the site could not take it off the queue. Accept it again in a minute.' });
     }
+    // The copies the card did not show, the site makes from the picture
+    // itself once it is on the gallery (#5279), after this answer; it lists
+    // each in the srcset as it is kept. It never rejects.
+    makeSmallCopies(name);
     return sendJson(res, 200, { ok: true, name: name, approved: true, copies: srcsetWidths(srcset) });
   }
 
