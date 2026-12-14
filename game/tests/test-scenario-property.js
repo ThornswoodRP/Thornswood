@@ -134,6 +134,10 @@ yes('A2 Claim puts the claim in the register on disk, hers and open (' + JSON.st
     !!c && c.by === 1000 && c.name === 'Brenna' && c.locked === false);
 yes('A2 the deed to Jorn\'s Home is in her pack', deedIn(BRENNA) === 1);
 yes('A2 and the line says so (' + lastLine(BRENNA) + ')', /^You claim Jorn's Home\. The deed is in your pack/.test(lastLine(BRENNA)));
+// #9062. The server keeps every other lock for everybody; a claimed
+// building's doors lock per person here, so the server is told to leave them.
+yes('A2 the server leaves the claimed house\'s doors\' locks to the gamemode',
+    w.prop(FRONT, 'lockHeldByGamemode') === true && w.prop(INSIDE, 'lockHeldByGamemode') === true);
 w.activate(FRONT, CORVIN);
 w.say(CORVIN, '/claim');
 yes('A3 Corvin\'s claim after hers is told it is held, and the register is unchanged (' + lastLine(CORVIN) + ')',
@@ -203,6 +207,7 @@ w.run(30000);
 yes('F1 the claim and the lock are what they were', JSON.stringify(claimOnDisk()) === before && w.box().__thornswoodProperty.holderOf(HOUSE).by === 1000);
 yes('F1 the deed and the key are where they were', deedIn(BRENNA) === 1 && keyIn(ALDIS, LABEL) === 1);
 yes('F1 Corvin is still refused at the door', !w.activate(FRONT, CORVIN).allowed);
+yes('F1 and the gamemode holds the door\'s lock again, which the server forgot', w.prop(FRONT, 'lockHeldByGamemode') === true);
 w.activate(FRONT, BRENNA);
 w.say(BRENNA, '/unlock');
 yes('F2 Unlock: the register says open', claimOnDisk().locked === false);
@@ -215,6 +220,7 @@ const firstDeed = w.row(BRENNA).inventory.entries.find(function (e) { return e.b
 afterRestart.claims()[HOUSE].touched = w.now() - 15 * 24 * 60 * 60 * 1000;
 yes('G1 an unused claim lapses while its former holder keeps the old deed',
     !afterRestart.holderOf(HOUSE) && deedIn(BRENNA) === 1);
+yes('G1 and the door\'s lock goes back to the server', w.prop(FRONT, 'lockHeldByGamemode') === false);
 w.activate(FRONT, BRENNA);
 yes('G1 opening an unclaimed door with an ended deed leaves it unclaimed', !claimOnDisk());
 

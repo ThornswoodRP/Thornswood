@@ -3694,22 +3694,17 @@
   }));
 
   /*
-    A lock that has just been opened is handed straight back to the server.
+    A lock that has just been opened here.
 
-    While a door or a chest is locked the client deliberately does not block it,
-    so Skyrim runs its own handling and the mini game appears. The bundle does
-    put the block back once the thing is no longer locked, but only the next time
-    it builds a view of that reference, which is long after the pick. In between,
-    the press that finishes the mini game is handled entirely by Skyrim: the chest
-    swings open here and nowhere else, so the server never made this person its
-    occupant and never sent the contents, and every item taken out of it is thrown
-    away on arrival. That is the chest that cannot be looted.
+    Handing the reference back to the server (its activation blocked again
+    the moment the lock opens, so the press that finishes the mini game goes
+    through the server and the chest's contents come from it) is the
+    engine's own now: its ActivationService sets the block again for every
+    lock change, and tells the server the lock opened (#9062). What is left
+    here is the line saying what the door was doing, and a property door's
+    pick for the server (below).
 
-    So the block goes back on the moment the lock opens rather than whenever the
-    view is next made. This is the same flag the bundle would set itself, set
-    earlier, so it is not fighting it.
-
-    Containers and doors only. An unlocked display case is still Skyrim's.
+    Containers and doors only.
   */
   // When each property door last told the server it opened (#2680), so one
   // pick is one line.
@@ -3750,12 +3745,7 @@
       doing = ' (open state ' + openState + ', lock level ' + level + ', held shut here ' + held + ')';
     }
 
-    try {
-      ref.blockActivation(true);
-      say('lock opened on ' + id.toString(16) + doing + ', handed it back to the server');
-    } catch (err) {
-      say('could not hand ' + id.toString(16) + ' back to the server: ' + err);
-    }
+    say('lock opened on ' + id.toString(16) + doing);
 
     /*
       A PROPERTY DOOR THAT OPENED HERE IS A PICK (#2680), and the server is
