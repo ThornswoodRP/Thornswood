@@ -67,6 +67,7 @@ __OWNGAME__
     }
     static class Paths { public static string Game = ""; public static string LiveMyGames = ""; public static string LogFile = ""; }
     static class Swallow { public static int Count; public static void Note(string where, Exception e) { Count++; } }
+    static class LauncherLog { public static void Line(string text) { } }
     class Config { public bool AutoJoin = true; public string ServerPort = "7777"; public string ServerAddress = ""; }
     static class Keep
     {

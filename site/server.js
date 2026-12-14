@@ -85,6 +85,7 @@ require('./lib/characters');
 require('./lib/your-settings');
 const { failed, handle } = require('./lib/serve');
 const { applyDeletionRequests } = require('./lib/deletion');
+const { takeWipeRequests } = require('./lib/wipes');
 
 /* A PORT IT CANNOT HAVE (#6036). A listen that fails, most often
    EADDRINUSE, is said on one line and the site stops with exit 1 by
@@ -99,6 +100,10 @@ function listenFailed(e) {
 
 // Uploads cut off when the site last stopped (#4956), before any can arrive.
 clearPartUploads();
+// A wipe's request (#7498): the lists of the world it set aside go before
+// anything is asked; the door and the launcher's menu take any that came
+// since, as they ask.
+takeWipeRequests();
 applyDeletionRequests();
 
 http.createServer((req, res) => {

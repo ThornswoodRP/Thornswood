@@ -66,6 +66,7 @@ const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./tro
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, sessionRow } = require('./serverlogs');
 const { changeOffice, departed, officesForDoor, standing, supportersByRole } = require('./members');
 const chars = require('./characters');
+const { takeWipeRequests } = require('./wipes');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
 const { errorPage, feedLaunchers, getWithToken, makePass, makeTicket, notAllowedPage,
@@ -303,6 +304,14 @@ async function handle(req, res) {
       ? 'Your browser did not say which page sent that, so it was not done. Do it from a page on this site, in a browser that says so.'
       : 'That was sent from a page on another site, so it was not done. Do it from a page on this site.' });
   }
+
+  /* A wipe since the last ask (#7498, site\lib\wipes.js): the two doors and
+     the launcher's menu are what read a server's list of characters, so a
+     wipe's request is taken before any of them is answered, and holds from
+     the first thing either asks after the wipe. Here, as the ask comes in and
+     below the question above, so each of those routes reads linked.json
+     after it and a page on another site starts nothing. */
+  if (route === '/api/allowed' || route === '/dev/api/allowed' || route === '/api/play/characters') takeWipeRequests();
 
   // A page load (GET, HEAD was made GET above) waits SUBMIT_WAIT_MS (#1096).
   // A Submit waits that same short time (#467). Every other signed-in request,
