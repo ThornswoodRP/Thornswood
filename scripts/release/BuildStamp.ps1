@@ -12,8 +12,7 @@
         "commit":                the repo's short commit when it was stamped,
         "gamemodeMatchesCommit": false when gamemode.js had edits not in it,
         "gamemodeSha256":        the gamemode.js this describes,
-        "launcherVersion":       main's launcher number for this checkout's
-                                 sources (LauncherVersion.ps1), '' without history,
+        "launcherVersion":       '' because a gamemode deploy builds no launcher,
         "feedVersion":           what that channel's version.json offers,
         "stampedUtc":            when the stamp was made
       }
@@ -39,11 +38,8 @@
   says whether the commit is enough to get it back. It is null when git cannot
   tell, which is not the same as true.
 
-  TWO VERSIONS, because a dev build carries a number no source file does.
-  Ship puts a dev number (2026.1101.1745.2) into Updater.cs for the build
-  and then puts git's 0.0.0 back, so the four part number exists only in the
-  dev feed's version.json. The
-  feeds are this machine's working copies of what Ship.ps1 publishes,
+  FEED METADATA is separate from the gamemode build. The feeds are this
+  machine's working copies,
   %LOCALAPPDATA%\Thornswood\feed\main and ...\feed\dev (Feed-Store.ps1,
   #907), the same from every checkout and worktree; until #907 they were the
   Thornswood-Releases clones beside the repo. Not the version.json inside the
@@ -99,13 +95,6 @@ function New-ThornswoodBuildStamp {
     }
   }
 
-  # Main's launcher number for this checkout's sources, worked out from git
-  # (LauncherVersion.ps1, #5179): Updater.cs holds 0.0.0 in git. '' when git
-  # cannot say, such as a shallow checkout.
-  $launcher = ''
-  . (Join-Path $PSScriptRoot 'LauncherVersion.ps1')
-  try { $launcher = Get-LauncherVersion -RepoDir $RepoDir } catch { $launcher = '' }
-
   if (-not $FeedDir) {
     # This machine's working copy of the channel's feed (Feed-Store.ps1), the
     # same folder whichever checkout or worktree this runs from. Where.ps1
@@ -128,7 +117,7 @@ function New-ThornswoodBuildStamp {
     commit                = $commit
     gamemodeMatchesCommit = $atCommit
     gamemodeSha256        = $sha
-    launcherVersion       = $launcher
+    launcherVersion       = ''
     feedVersion           = $feed
     stampedUtc            = $now
   }
@@ -171,7 +160,8 @@ function Format-ThornswoodBuildStamp($stamp) {
   $c = $stamp.commit
   if (-not $c) { $c = 'no commit' }
   elseif ($stamp.gamemodeMatchesCommit -eq $false) { $c = $c + ' plus uncommitted edits' }
-  $v = $stamp.launcherVersion
-  if ($stamp.feedVersion -and $stamp.feedVersion -ne $stamp.launcherVersion) { $v = $v + ', feed ' + $stamp.feedVersion }
-  return ('{0}, {1}, launcher {2}, gamemode {3}' -f $stamp.channel, $c, $v, $stamp.gamemodeSha256.Substring(0, 12))
+  $versions = ''
+  if ($stamp.launcherVersion) { $versions += ', launcher ' + $stamp.launcherVersion }
+  if ($stamp.feedVersion -and $stamp.feedVersion -ne $stamp.launcherVersion) { $versions += ', feed ' + $stamp.feedVersion }
+  return ('{0}, {1}{2}, gamemode {3}' -f $stamp.channel, $c, $versions, $stamp.gamemodeSha256.Substring(0, 12))
 }

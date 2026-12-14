@@ -6,9 +6,9 @@
   #5179, the plan's part 7: the launcher's number comes from the build. It was
   a line in launcher\app\Updater.cs that a pull request of its own moved
   (Bump-Version.ps1), four times in the last hundred merges on 31 Oct 2026.
-  Now scripts\release\LauncherVersion.ps1 works the number out from when the
-  launcher's sources last changed, and the build gives it to the exe as
-  -p:Version (#4825): no source file holds it.
+  The merge workflow now uses scripts\release\LauncherVersion.ps1 only to
+  compare launcher sources with the previous release. An executable gets
+  its version separately, from the build.
 
   This drives the real LauncherVersion.ps1 against a scratch git repository
   whose commits it dates itself, and holds it to the rule its header gives:
@@ -67,8 +67,8 @@ Yes 'Updater.cs holds no number: its Version is the exe''s own (BuiltVersion)' (
 $proj = [IO.File]::ReadAllText((Join-Path $Repo 'launcher\app\Thornswood.csproj'))
 Yes '  a bare build of the project is 0.0.0' ($proj.Contains("<Version Condition=`"'`$(Version)' == ''`">0.0.0</Version>"))
 $bl = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\release\Build-Launcher.ps1'))
-Yes '  Build-Launcher.ps1 gives the compile the number as -p:Version, worked out here unless given' (
-    $bl.Contains('"-p:Version=$Version"') -and $bl.Contains('Get-LauncherVersion -RepoDir'))
+Yes '  Build-Launcher.ps1 gives the compile the selected version as -p:Version' (
+    $bl.Contains('"-p:Version=$Version"') -and $bl -notmatch 'Get-LauncherVersion')
 $pub = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\release\Publish-Update.ps1'))
 Yes '  and Publish-Update.ps1 records no launcher number and reads no source file for one (#4825)' (
     -not $pub.Contains('$VersionOverride') -and -not $pub.Contains("launcher\app\Updater.cs'"))

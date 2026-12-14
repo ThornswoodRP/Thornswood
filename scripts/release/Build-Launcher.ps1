@@ -152,14 +152,9 @@ if (Test-Path -LiteralPath $exe) {
 # -p:Version, which is the exe's file version and assembly version, and the
 # launcher reads it from there (Updater.Version). Nothing writes a source
 # file for it: until #4825 this wrote the number into Updater.cs for the
-# compile and put git's 0.0.0 back after. A hand build or a test build takes
-# this checkout's own number, so a launcher built here never sees the
-# published one as newer.
-. (Join-Path $Here 'LauncherVersion.ps1')
-if (-not $Version) {
-    try { $Version = Get-LauncherVersion -RepoDir (Join-Path $Here '..\..') }
-    catch { Die ($_.Exception.Message + ' Pass -Version to build with a number of your own. Nothing was built.') }
-}
+# compile and put git's 0.0.0 back after. The release supplies -Version.
+# An unnumbered hand or test build uses the project's bare-build marker.
+if (-not $Version) { $Version = '0.0.0' }
 if ($Version -notmatch '^\d+\.\d+\.\d+(\.\d+)?$') { Die "-Version $Version is not a.b.c or a.b.c.d. Nothing was built." }
 # A file version holds each part in 0 to 65534.
 if (@($Version.Split('.') | Where-Object { [long]$_ -gt 65534 }).Count) { Die "-Version $Version has a part over 65534, which a Windows file version cannot hold. Nothing was built." }
