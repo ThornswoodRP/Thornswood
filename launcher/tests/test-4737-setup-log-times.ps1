@@ -108,6 +108,10 @@ using System.IO;
 
 namespace Thornswood
 {
+    // What Swallow.cs, built beside InstallLog.cs for Failure's link to the
+    // Discord (#4739), needs of Paths.
+    static class Paths { public static string LogFile = null; }
+
     static class TimesTest
     {
         static int fail;
@@ -166,7 +170,9 @@ namespace Thornswood
 '@
 
 $exe = $null
-try { $exe = Build-LauncherCode -Exe -Main 'Thornswood.TimesTest' -Source $driver -File @((Join-Path $app 'InstallLog.cs')) }
+# InstallLog's stops name Failure.StaffDiscord (#4739), and Failure writes
+# through Swallow: the real ones are built beside it.
+try { $exe = Build-LauncherCode -Exe -Main 'Thornswood.TimesTest' -Source $driver -File @((Join-Path $app 'InstallLog.cs'), (Join-Path $app 'Failure.cs'), (Join-Path $app 'Swallow.cs')) }
 catch { ($_.Exception.Message -split "`n") | Select-Object -First 20 | ForEach-Object { Write-Host "      $_" } }
 Yes 'InstallLog.cs builds with the driver, with the .NET SDK the launcher builds with' ($null -ne $exe)
 if ($exe) {
