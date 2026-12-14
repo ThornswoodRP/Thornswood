@@ -8,23 +8,27 @@
   hold's guards pass their jail building and the road in to it (JAIL_ROAD,
   out of scripts/dev/Build-JailTable.py) whatever lock a claim put there.
 
+  Since #9062 a lock is one lock on the server, the same for everybody, so
+  "pass" means the hold's guards may UNLOCK it with the lock key, and then it
+  is open for everyone, the way any unlocking is. A guard never locks it
+  again: that stays the holder's, the key's and the deed's (mayLock).
+
   The real property block runs over a pretend engine with the real door,
   building and jail tables and game/data/doors.json, all out of the content
   build. Every jail building and every building on any jail's road is held
-  by somebody else and locked, and there is one guard of each of the ten
-  holds and one person who is no guard. For each of the ten jails it walks
-  the door table from open ground, door by door, through only the doors the
-  server tells that person's game are open, and checks:
+  by somebody else and locked on the server, and there is one guard of each
+  of the ten holds and one person who is no guard. For each of the ten jails
+  it walks the door table from open ground, door by door, through the doors
+  the server keeps open and the ones that person may unlock, and checks:
     - the hold's own guard reaches the jail;
     - nobody else does, a guard of another hold and the person who is no
       guard: the locks still bite;
     - the road is what the door table says: every building on it has a door
       straight into the jail or into another road building, and a jail with
       no door of its own to open ground has a road;
-  and that the claims, deeds and the lock key's words are untouched: the
-  holder still holds each, the guard is offered no Lock or Unlock at a road
-  building's door, and the server's mayPass says the same as the pushed
-  lists.
+  and that the claims and deeds are untouched: the holder still holds each,
+  the guard is offered Unlock and never Lock at a road building's door, and
+  unlocking it opens it for everybody.
 */
 const REPO_DIR = require('path').join(__dirname, '..', '..');
 const fs = require('fs');
@@ -128,10 +132,11 @@ const GUARDS = HOLDS10.map(function (h, i) { return { a: 0xff000100 + i, pid: 10
 const NOBODY = { a: 0xff000300, pid: 300, name: 'Lucan', hold: null };
 const PEOPLE = GUARDS.concat([NOBODY]);
 
-// Held and locked by somebody else: every jail and every road building.
+// Held by somebody else: every jail and every road building. Locked below,
+// on the server, once the block runs (#9062: a claim keeps no lock of its own).
 const held = {};
 Object.keys(JAIL_BUILDING).concat(Object.keys(JAIL_ROAD)).forEach(function (b) {
-  held[b] = { by: HOLDER, name: 'Somebody', at: clock.t, touched: clock.t, locked: true };
+  held[b] = { by: HOLDER, name: 'Somebody', at: clock.t, touched: clock.t };
 });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-5969-road-'));
 fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
@@ -153,17 +158,24 @@ PEOPLE.forEach(function (p) {
   refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: '1a270:Skyrim.esm',
                 pos: [0, 0, 0], inventory: { entries: [] } };
 });
+// The engine's own lock, one per door, as the server keeps it (#9062).
+const locks = {};
+const latches = {};
 const online = PEOPLE.map(function (p) { return p.a; });
 const logged = [];
 const mp = {
   makeProperty: function () { },
   get: function (id, key) {
     if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
+    if (key === 'isLocked') { return locks[id] === true; }
+    if (key === 'lockLatch') { return latches[id] === true; }
     if (!refs[id]) { throw new Error('no reference ' + id); }
     const v = refs[id][key];
     return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
   },
   set: function (id, key, v) {
+    if (key === 'isLocked') { locks[id] = v === true; return; }
+    if (key === 'lockLatch') { latches[id] = v === true; return; }
     if (!refs[id]) { refs[id] = {}; }
     refs[id][key] = JSON.parse(JSON.stringify(v));
   },
@@ -190,20 +202,24 @@ const box = {
 box.globalThis = box;
 inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
 const W = box.__thornswoodProperty;
-yes('the property block runs', !!W && typeof W.shutFor === 'function' && typeof W.pushAll === 'function');
+yes('the property block runs', !!W && typeof W.lockBuilding === 'function' && typeof W.mayLock === 'function');
 if (!W) { done(); } else {
 
-yes('S1 every jail and road building is held by somebody else and locked', Object.keys(held).every(function (b) {
-  const c = W.holderOf(b);
-  return !!c && c.by === HOLDER && c.locked === true;
-}));
-inDir(function () { W.pushAll(); });
+const lockedAll = Object.keys(held).every(function (b) { return W.lockBuilding(b, true); });
+yes('S1 every jail and road building is held by somebody else and locked on the server', lockedAll &&
+    Object.keys(held).every(function (b) {
+      const c = W.holderOf(b);
+      return !!c && c.by === HOLDER && W.buildingLocked(b);
+    }));
 
-// What each person's game is told is shut, as the client reads it.
-function shutTo(p) { const v = refs[p.a].thornswoodLocks || { shut: [] }; return new Set(v.shut || []); }
-// Walk in from open ground through the doors left open to this person.
+// Walk in from open ground: through a door the server keeps open, or one of
+// a building this person may unlock (they would, for everyone).
+function passes(p, door) {
+  if (!W.lockedNow(door)) { return true; }
+  const b = BUILDING_BY_DOOR[door];
+  return !!b && W.mayPass(p.a, p.pid, b);
+}
 function reaches(p, jail) {
-  const shut = shutTo(p);
   const got = new Set();
   let grew = true;
   while (grew) {
@@ -211,7 +227,7 @@ function reaches(p, jail) {
     Object.keys(INTO).forEach(function (b) {
       if (got.has(b)) { return; }
       const ok = INTO[b].some(function (s) {
-        return !shut.has(s.door) && (!interior(s.from) || got.has(s.from));
+        return passes(p, s.door) && (!interior(s.from) || got.has(s.from));
       });
       if (ok) { got.add(b); grew = true; }
     });
@@ -229,28 +245,47 @@ HOLDS10.forEach(function (h, i) {
       !reaches(other, jail) && !reaches(NOBODY, jail));
 });
 
-// The server's own answer is the pushed one.
 const falk = roadOf.falkreath && roadOf.falkreath[0];
 const gF = GUARDS[HOLDS10.indexOf('falkreath')];
 const gW = GUARDS[HOLDS10.indexOf('whiterun')];
-yes('M1 mayPass: a guard of Falkreath passes Falkreath Barracks and Falkreath Jail, a guard of Whiterun neither, the person who is no guard neither',
+yes('M1 mayPass: a guard of Falkreath may unlock Falkreath Barracks and Falkreath Jail, a guard of Whiterun neither, the person who is no guard neither',
     !!falk && W.mayPass(gF.a, gF.pid, falk) && W.mayPass(gF.a, gF.pid, JAIL_OF.falkreath) &&
     !W.mayPass(gW.a, gW.pid, falk) && !W.mayPass(gW.a, gW.pid, JAIL_OF.falkreath) &&
     !W.mayPass(NOBODY.a, NOBODY.pid, falk));
-yes('M2 jailRoadHolds names Falkreath for the barracks and the jail, and nothing for a house',
+yes('M2 mayLock: but not even the guard of Falkreath may lock them: that is the holder\'s',
+    !!falk && !W.mayLock(gF.a, gF.pid, falk) && !W.mayLock(gF.a, gF.pid, JAIL_OF.falkreath));
+yes('M3 jailRoadHolds names Falkreath for the barracks and the jail, and nothing for a house',
     !!falk && W.jailRoadHolds(falk).join() === 'falkreath' && W.jailRoadHolds(JAIL_OF.falkreath).join() === 'falkreath' &&
     W.jailRoadHolds('165b5:Skyrim.esm').length === 0);
 
-// The claim is untouched: the guard passes, and the lock stays the holder's.
+// At the barracks door: the guard unlocks it, for everyone, and the claim stays.
 const intoFalk = (INTO[falk] || []).filter(function (s) { return !interior(s.from); })[0];
-inDir(function () { W.touched(gF.a, intoFalk && intoFalk.door); });
-const line = refs[gF.a].thornswoodDoorLine || {};
-yes('C1 at the barracks door the guard is offered no Lock, Unlock or Claim: the lock is the holder\'s ("' + line.x + '")',
-    !!intoFalk && !line.x);
-yes('C2 and the barracks is still held by its holder, locked', W.holderOf(falk).by === HOLDER && W.holderOf(falk).locked === true);
-yes('C3 property.json still holds every claim as it was written', (function () {
+function lineAt(p) {
+  inDir(function () { W.touched(p.a, intoFalk && intoFalk.door); });
+  return refs[p.a].thornswoodDoorLine || {};
+}
+const said = [];
+function toProfile(pid, text) { said.push(pid + ': ' + text); }
+yes('C1 at the locked barracks door the Whiterun guard and the person who is no guard are offered nothing',
+    !!intoFalk && !lineAt(gW).x && !lineAt(NOBODY).x);
+let line = lineAt(gF);
+yes('C2 the Falkreath guard is offered Unlock, never Claim ("' + line.x + '")', !!intoFalk && line.x === 'unlock');
+inDir(function () { W.setLock(gF.a, gF.pid, toProfile, false); });
+yes('C3 the lock key unlocks the barracks for everybody', !!falk && !W.buildingLocked(falk) &&
+    W.waysIn(falk).every(function (d) { return !W.lockedNow(d); }));
+yes('C4 and now the person who is no guard walks into the barracks too, but the jail stays locked to them',
+    !!intoFalk && passes(NOBODY, intoFalk.door) && W.buildingLocked(JAIL_OF.falkreath) &&
+    !reaches(NOBODY, JAIL_OF.falkreath));
+line = lineAt(gF);
+yes('C5 the guard is offered no Lock on the open barracks ("' + line.x + '")', !line.x);
+said.length = 0;
+inDir(function () { W.setLock(gF.a, gF.pid, toProfile, true); });
+yes('C6 and a Lock the guard asks for anyway is refused, the barracks left open',
+    !!falk && !W.buildingLocked(falk) && /Its lock is turned by its holder/.test(said.join('\n')));
+yes('C7 the barracks is still held by its holder', !!falk && W.holderOf(falk).by === HOLDER);
+yes('C8 property.json still holds every claim as it was written', (function () {
   const saved = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).claims;
-  return Object.keys(held).every(function (b) { return saved[b] && saved[b].by === HOLDER && saved[b].locked === true; });
+  return Object.keys(held).every(function (b) { return saved[b] && saved[b].by === HOLDER; });
 })());
 
 fs.rmSync(dir, { recursive: true, force: true });

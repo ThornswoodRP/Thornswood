@@ -43,8 +43,9 @@
 //              property.json);
 //   keys       the master key came with the deed, and from inside the bot
 //              opens the door's other half and presses Lock (/lock): the
-//              gamemode answers, the register says locked, and the line at
-//              the door offers Unlock;
+//              gamemode answers, the engine tells the bot's game the door is
+//              locked (isLocked, the server's one lock, #9062), and the line
+//              at the door offers Unlock;
 //   stations   the bot presses E on Alvor's forge in Riverwood with no trade
 //              yet: the gamemode refuses it, says why over the relay, and
 //              the bench does not open. It picks Smith, Platewright, over
@@ -67,7 +68,8 @@
 //              door, and the line there offers it the cell's lock. It turns
 //              the cell both ways (/lock and /unlock, as the lock key sends
 //              them): each is answered, the law register on disk
-//              (private/law.json) says so, and the line follows. It leaves
+//              (private/law.json) says so, the engine tells its game the
+//              cell's lock (isLocked), and the line follows. It leaves
 //              the cell in the opposite of how the game ships it (locked when
 //              JAIL_SHUT does not list it, unlocked when it does), so the
 //              restart has something to keep;
@@ -79,9 +81,10 @@
 //              offers the opposite of how the game ships it: the office and
 //              the cell as the guard left it came back, not as the game ships
 //              it.
-//              It walks up and out of the barracks, opens the stables' door
-//              again and the line there offers Unlock: the claim and its
-//              lock came back with the restart.
+//              It walks up and out of the barracks, presses the stables'
+//              door again and the line there offers Unlock: the claim and
+//              its lock came back with the restart (the lock is the
+//              engine's, so the door does not open).
 // The server's own output goes to bot-pass-server.log beside it, and the
 // last lines of it into the result, so a FAIL says what the server said. The
 // voice service's goes to bot-pass-voice.log in its folder.
@@ -237,6 +240,13 @@ function stageOf(m, idx) {
 }
 
 // The line at a door an UpdateProperty for this character carries, or null.
+// The engine's word on a reference's lock (#9062): true or false when this
+// message is the isLocked of that reference, else null.
+function lockOf(m, refrId) {
+  if (!(m.t === MSG.UpdateProperty && m.propName === 'isLocked' && (Number(m.refrId) >>> 0) === (refrId >>> 0))) { return null; }
+  try { const v = JSON.parse(m.dataDump); return typeof v === 'boolean' ? v : null; } catch (e) { return null; }
+}
+
 function doorLineOf(m, idx) {
   if (!(m.t === MSG.UpdateProperty && m.idx === idx && m.propName === DOOR_LINE)) { return null; }
   try { const v = JSON.parse(m.dataDump); return v && typeof v === 'object' ? v : null; } catch (e) { return null; }
@@ -535,6 +545,18 @@ async function pass(opts) {
       Number(x.message.worldOrCell) === to), stepMs, 'the door opening and taking it through (to ' + to.toString(16) + ')');
     return line;
   };
+  // E on a door that stays shut: the line the gamemode writes at it
+  // (onActivate comes first), and no waiting to be taken through, since the
+  // engine refuses a press on a locked door after onActivate (#9062).
+  const lineAt = async (bot, idx, door, what) => {
+    const at = bot.inbox.length;
+    log('the bot presses E on ' + what + ', ' + door.toString(16));
+    bot.send({ t: ACTIVATE, data: { caster: 0x14, target: door, isSecondActivation: false } }, true);
+    return bot.until(() => {
+      for (let i = bot.inbox.length - 1; i >= at; i--) { const l = bot.inbox[i].message && doorLineOf(bot.inbox[i].message, idx); if (l) { return l; } }
+      return null;
+    }, stepMs, 'line at ' + what + ' after pressing it');
+  };
   // E on a door that only takes the bot through it: the same press, waiting
   // for the engine to send it through and not for a line.
   const through = async (bot, idx, door, to, what) => {
@@ -707,7 +729,7 @@ async function pass(opts) {
       const c = await first.until(() => { const x = claimOn(root, settings, STABLES.building); return x && x.by === profileId ? x : null; },
         stepMs, 'its claim in the register, ' + path.join(String(settings.privDir || 'private'), 'property.json'));
       say('claim', true, 'the door offered Claim at ' + stables.name + ', and the gamemode said: ' + answer.slice(0, 120) +
-        ' The deed is in its pack and the register holds the claim' + (c.locked ? ', locked' : ', open'));
+        ' The deed is in its pack and the register holds the claim');
     } catch (e) { say('claim', false, e.message + told(heardAt)); return result(); }
 
     heardAt = relay.heard.length;
@@ -724,12 +746,12 @@ async function pass(opts) {
       relay.say('/lock ' + STABLES.inside.toString(16));
       const answer = await relay.until(() => relay.said(heardAt).find((t) => t.indexOf('You lock ' + stables.name + '.') === 0),
         stepMs, 'an answer to /lock over the relay');
-      await first.until(() => { const x = claimOn(root, settings, STABLES.building); return x && x.locked === true; },
-        stepMs, 'the register saying the stables are locked');
+      await first.until(() => first.inbox.slice(lineAt).some((x) => x.message && lockOf(x.message, STABLES.inside) === true),
+        stepMs, 'the engine telling its game the stables\' door is locked');
       await first.until(() => first.inbox.slice(lineAt).some((x) => { const l = x.message && doorLineOf(x.message, me.idx); return l && l.x === 'unlock'; }),
         stepMs, 'the line at the door offering Unlock');
       say('keys', true, 'the master key came with the deed; Lock at the inside door was answered (' + answer.slice(0, 80) +
-        '), the register says locked and the door now offers Unlock');
+        '), the engine says the door is locked and it now offers Unlock');
     } catch (e) { say('keys', false, e.message + told(heardAt)); return result(); }
 
     // A station: shut to somebody with no trade, open once they have one.
@@ -818,20 +840,22 @@ async function pass(opts) {
         relay.say(word + ' ' + JAIL.cell.toString(16));
         const a = await relay.until(() => relay.said(from).find((t) => t.indexOf(answer) === 0), stepMs, 'an answer to ' + word + ' over the relay');
         await first.until(() => cellOn(root, settings) === on, stepMs, 'the law register saying the cell is ' + (on ? 'locked' : 'unlocked'));
+        await first.until(() => first.inbox.slice(lineAt).some((m) => m.message && lockOf(m.message, JAIL.cell) === on),
+          stepMs, 'the engine telling its game the cell is ' + (on ? 'locked' : 'unlocked'));
         await first.until(() => first.inbox.slice(lineAt).some((m) => { const l = m.message && doorLineOf(m.message, me.idx); return l && l.x === x; }),
           stepMs, 'the line at the cell door offering ' + x);
         return a;
       };
       if (jail.startsLocked) {
         await turn('/unlock', 'You unlock the cell.', false, 'lock');
-        const locked = await turn('/lock', 'You lock the cell.', true, 'unlock');
+        const locked = await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
         await turn('/unlock', 'You unlock the cell.', false, 'lock');
         say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
           'unlocked, locked (' + locked.slice(0, 60) + ') and unlocked again for it, the law register and the line at the door following each');
       } else {
-        const locked = await turn('/lock', 'You lock the cell.', true, 'unlock');
+        const locked = await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
         await turn('/unlock', 'You unlock the cell.', false, 'lock');
-        await turn('/lock', 'You lock the cell.', true, 'unlock');
+        await turn('/lock', 'You lock the cell, for everyone.', true, 'unlock');
         say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
           'locked (' + locked.slice(0, 60) + '), unlocked and locked again for it, the law register and the line at the door following each');
       }
@@ -882,9 +906,9 @@ async function pass(opts) {
       }
     } catch (e) { say('loads back', false, e.message); return result(); }
 
-    // What the gamemode read back at its start: the office and the locked
-    // cell (law.json), where it was left, then the claim and its lock
-    // (property.json), up and out at the stables.
+    // What the server read back at its start: the office (law.json) and the
+    // cell's lock (the engine's, #9062), where it was left, then the claim
+    // (property.json) and its lock (the engine's), up and out at the stables.
     try {
       const idx = second.character.idx;
       const cell = await atCell(second, idx);
@@ -897,7 +921,8 @@ async function pass(opts) {
       }
       await through(second, idx, JAIL.up, JAIL.barracks, 'the door up out of the jail');
       await through(second, idx, JAIL.out, 0x3c, 'the barracks\' door out');
-      const line = await press(second, idx, STABLES.outside, STABLES.cell, 'the stables\' outside door');
+      // Locked: the stables' door offers Unlock and does not open.
+      const line = await lineAt(second, idx, STABLES.outside, 'the stables\' outside door');
       const wantLabel = wantX === 'lock' ? 'Lock' : 'Unlock';
       say('kept', line.x === 'unlock', line.x === 'unlock'
         ? 'after the restart the cell door still offers its guard ' + wantLabel + ', and the stables\' door still offers Unlock at ' + line.n +

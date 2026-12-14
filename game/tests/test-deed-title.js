@@ -15,9 +15,11 @@
 // is the point: the server does not need to tell those apart.
 //
 // WHY THE DOOR IS SAFE TO HANG IT ON, and this is measured rather than chosen:
-// a LOCKED door is never announced to the server at all, on purpose, so that
-// Skyrim's own lockpicking keeps working. So every press that reaches this code
-// is a door that was already open to whoever pressed it.
+// an honest game never sends a press on a LOCKED door, on purpose, so that
+// Skyrim's own lockpicking keeps working (activationService.ts). Since #9062
+// the lock is the server's, and a forged press on a locked door is refused
+// by the engine after onActivate: whoever sent it carries the deed, which is
+// the title anyway, and still does not get in.
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..'); // this harness is in game\tests\, the repository is two folders up
@@ -148,11 +150,14 @@ if (block !== null) {
   }
 
   // S2: THE LOCK SURVIVES THE TRANSFER. A house that was locked stays locked,
-  //     or taking a deed would fling every door in it open.
+  //     or taking a deed would fling every door in it open. Since #9062 the
+  //     lock is the server's, on the doors themselves, so the transfer must
+  //     not turn it: the block is given no way to (it would throw), and
+  //     names none.
   {
     const r = press({ mine: BOB, hasDeed: true, held: alicesHouse });
-    yes('S2 a locked house is still locked after it changes hands',
-        r.claim.locked === true);
+    yes('S2 a locked house is still locked after it changes hands: the transfer turns no lock',
+        r.claim.by === BOB && !/lockBuilding|turnLock|claimEnded|isLocked/.test(block));
   }
 
   // S2u (#4564): a place in disrepair is still in disrepair in the next

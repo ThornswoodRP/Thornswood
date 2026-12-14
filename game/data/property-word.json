@@ -15,7 +15,5 @@
  "perHolderPerDay": 6,
  "maxPending": 20,
  "keepDays": 14,
- "reach": 400,
- "needLockpick": true,
  "everySeconds": 30
 }

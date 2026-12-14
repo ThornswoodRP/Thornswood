@@ -71,7 +71,9 @@ const JAIL_DOOR = table('  var', 'JAIL_DOOR');
 const JAIL_NAME = table('  var', 'JAIL_NAME');
 const JAIL_BUILDING = table('  var', 'JAIL_BUILDING');
 const JAIL_KEY = table('  var', 'JAIL_KEY');
-const JAIL_SHUT = table('  var', 'JAIL_SHUT');
+// JAIL_SHUT is no longer read by the gamemode (#9062: a cell is locked on the
+// server's one lock); its table is still built, so read it from the table file.
+const JAIL_SHUT = require('../../tests/gamemode-tables.js').table('JAIL_SHUT');
 const DATA = table('const', 'DATA');
 yes('the jail building and jail key tables are in the generated block', !!JAIL_BUILDING && !!JAIL_KEY && !!DATA);
 if (!JAIL_BUILDING || !JAIL_KEY || !JAIL_DOOR || !BUILDING_BY_DOOR) { done(); } else {

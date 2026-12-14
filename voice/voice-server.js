@@ -546,7 +546,6 @@ const PLUGIN_REPORTS = [
   /^\/chopped$/,
   /^\/rest (?:bed|sit|up)$/,
   /^\/tspicks \d+$/,
-  /^\/tspicked [0-9a-f]+$/,
   /^\/furniture look$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,

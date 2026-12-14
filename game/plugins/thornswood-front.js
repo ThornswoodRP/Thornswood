@@ -3682,7 +3682,7 @@
     settleOwnCells();
   }
 
-  // The lock script calls this on every change and heartbeat (property.ts).
+  // The own-cells script calls this on every change (ownScript in property.ts).
   globalThis.__thornswoodOwnCells = guard('own cells', wantOwnCells);
   sp.on('cellFullyLoaded', guard('own cells loaded', (e) => {
     settleOwnCells(e && e.cell ? e.cell.getFormID() : 0);
@@ -3700,15 +3700,13 @@
     the moment the lock opens, so the press that finishes the mini game goes
     through the server and the chest's contents come from it) is the
     engine's own now: its ActivationService sets the block again for every
-    lock change, and tells the server the lock opened (#9062). What is left
-    here is the line saying what the door was doing, and a property door's
-    pick for the server (below).
+    lock change, and tells the server the lock opened (#9062), which tells
+    the gamemode who opened it and how (a pick is word for a property's
+    holder, #2680). What is left here is the line saying what the door was
+    doing.
 
     Containers and doors only.
   */
-  // When each property door last told the server it opened (#2680), so one
-  // pick is one line.
-  const pickSaid = {};
   sp.on('lockChanged', guard('lockchanged', (e) => {
     const ref = e ? e.lockedObject : null;
     if (!ref) { return; }
@@ -3729,41 +3727,21 @@
 
     /*
       WHAT THE DOOR WAS DOING (#7029, #6475): its open state (1 open,
-      2 opening, 3 closed, 4 closing), its lock level and whether property
-      holds it shut here. This line is what found the hand-back loop: twelve
-      doors, all closed, reported twice a heartbeat because the lock script
-      locked each way in and then unlocked its way out, which in the game is
-      the same lock (property.ts, ONE LOCK FOR BOTH HALVES).
+      2 opening, 3 closed, 4 closing) and its lock level. This line is what
+      found the hand-back loop: twelve doors, all closed, reported twice a
+      heartbeat because each game locked a building's way in and then
+      unlocked its way out, which in the game is the same lock.
     */
     let doing = '';
     if (type === 29) {
-      let openState, level, held;
+      let openState, level;
       // A call that throws puts its error in the line in place of the value.
       try { openState = String(ref.getOpenState()); } catch (err) { openState = '? (' + err + ')'; }
       try { level = String(ref.getLockLevel()); } catch (err) { level = '? (' + err + ')'; }
-      try { const shut = globalThis.__thornswoodPropertyShut; held = shut ? (shut[id] ? 'yes' : 'no') : 'none'; } catch (err) { held = '? (' + err + ')'; }
-      doing = ' (open state ' + openState + ', lock level ' + level + ', held shut here ' + held + ')';
+      doing = ' (open state ' + openState + ', lock level ' + level + ')';
     }
 
     say('lock opened on ' + id.toString(16) + doing);
-
-    /*
-      A PROPERTY DOOR THAT OPENED HERE IS A PICK (#2680), and the server is
-      told, so its holder can be sent word. The lock script publishes the
-      doors the server shut to this person and takes a door off that list
-      before it opens one itself, so a door still on it that is open now was
-      opened by Skyrim's lockpicking. The server checks it all again.
-    */
-    if (type === 29 && id) {
-      let shutHere = null;
-      try { shutHere = globalThis.__thornswoodPropertyShut; } catch (err) { shutHere = null; }
-      const now = Date.now();
-      if (shutHere && shutHere[id] && !(pickSaid[id] && now - pickSaid[id] < 10000)) {
-        pickSaid[id] = now;
-        say('property door ' + id.toString(16) + ' opened on its lock, telling the server');
-        tellServer('/tspicked ' + id.toString(16));
-      }
-    }
   }));
 
   /*
@@ -7404,7 +7382,8 @@
     if (type === CONTAINER_TYPE) {
       const st = storageLineNow(hex);
       if (!st || (!st.x && !st.t) || busyMenuOpenNow()) { return null; }
-      return { hex: hex, verb: st.x ? 'storage claim' : '', words: st.x, info: st.t };
+      // The verb is the server's: claim, or lock and unlock for its holder (#9062).
+      return { hex: hex, verb: st.x ? 'storage ' + (st.v || 'claim') : '', words: st.x, info: st.t };
     }
     if (!baseId || !forgeIdSet()[baseId]) { return null; }
     const mold = keyMoldNow();

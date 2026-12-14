@@ -28,8 +28,10 @@
 // writes the line at the door (Claim while nobody holds them) and sends the
 // bot through it; /claim puts the claim in the copy's private/property.json
 // and the deed and master key in the pack (SetInventory); /lock locks it
-// there and the door offers Unlock; and after the restart the register is
-// still on disk, so the door offers Unlock again. Everything about the
+// in the engine, which tells the bot's game (isLocked, #9062), and the door
+// offers Unlock; and after the restart the claim is still on disk and the
+// engine still keeps the lock, so the door offers Unlock again and the
+// engine does not take the bot through it. Everything about the
 // stables, at the forge after them (shut to somebody with no trade, a
 // hammer for Smith, open to a smith), at Valga Vinicia in Dead Man's Drink
 // (her trade opens to somebody beside her, "Trading with Cook in Falkreath.
@@ -189,7 +191,14 @@ function standIn(root, break_) {
   function isGuard(pid) { const h = law().held['guard:falkreath']; return roleOf(pid) && !!(h && h['p:' + pid] && h['p:' + pid].pid === pid); }
   const jailShut = JSON.parse(fs.readFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), 'utf8'));
   const defaultCellLocked = Object.prototype.hasOwnProperty.call(jailShut || {}, CELL);
-  function cellLocked() { const c = law().cells; return Object.prototype.hasOwnProperty.call(c, CELL) ? c[CELL] === true : defaultCellLocked; }
+  // The engine's own locks, kept in the world's change forms over a restart
+  // (#9062): the stables' pair of doors is one lock, and the cell its own,
+  // as the game ships it until a guard turns it.
+  const locksFile = path.join(root, 'world', 'locks.json');
+  function locks() { try { return JSON.parse(fs.readFileSync(locksFile, 'utf8')); } catch (e) { return {}; } }
+  function setLock(k, on) { const l = locks(); l[k] = on; fs.mkdirSync(path.dirname(locksFile), { recursive: true }); fs.writeFileSync(locksFile, JSON.stringify(l)); }
+  function stablesLocked() { return locks().stables === true; }
+  function cellLocked() { const l = locks(); return Object.prototype.hasOwnProperty.call(l, 'cell') ? l.cell === true : defaultCellLocked; }
   // The voice port, as the gamemode reads it: from server-settings.json once
   // the pass has written the port the voice service took (#6050).
   let vportRead = 0;
@@ -237,7 +246,7 @@ function standIn(root, break_) {
         await ask(vport(), 'POST', '/say', { profileId: pid, text: 'Open the door of the building you mean first. That is how the server knows which one it is.' });
         return;
       }
-      if (break_ !== 'no register') { hold({ by: pid, name: 'Bot', locked: false }); }
+      if (break_ !== 'no register') { hold({ by: pid, name: 'Bot' }); }
       const pack = [{ baseId: 0xf, count: 40 }];
       if (break_ !== 'no deed') { pack.push({ baseId: 0x2015493, count: 1, name: 'Deed to Whiterun Stables, Whiterun' }); }
       if (break_ !== 'no master') { pack.push({ baseId: 0x20154e0, count: 1, name: 'Master key to Whiterun Stables, no. 1' }); }
@@ -248,8 +257,10 @@ function standIn(root, break_) {
     if ((parts[0] === '/lock' || parts[0] === '/unlock') && parts[1] === 'ef434') {
       const on = parts[0] === '/lock';
       if (!cur || !cur.atCell() || !isGuard(pid)) { await ask(vport(), 'POST', '/say', { profileId: pid, text: 'A cell is a guard\'s to lock.' }); return; }
+      // property.ts lockCell: the server's lock first, then the law register.
+      if (break_ !== 'cell unturned') { setLock('cell', on); cur.lockNews(0xef434, on); }
       if (break_ !== 'cell unsaved') { const l = law(); l.cells[CELL] = on; setLaw(l); }
-      await ask(vport(), 'POST', '/say', { profileId: pid, text: on ? 'You lock the cell. Only a guard of this hold opens it now; anybody else has to pick the lock.'
+      await ask(vport(), 'POST', '/say', { profileId: pid, text: on ? 'You lock the cell, for everyone. A guard of this hold unlocks it with the lock key; anybody else has to pick the lock.'
         : 'You unlock the cell. It opens for anybody now.' });
       cur.cellLine();
       return;
@@ -266,7 +277,8 @@ function standIn(root, break_) {
     if (parts[0] === '/lock') {
       const c = held();
       if (!c || !cur || !cur.atDoor()) { await ask(vport(), 'POST', '/say', { profileId: pid, text: 'Open the door of the building you mean first.' }); return; }
-      if (break_ !== 'lock unsaved') { c.locked = true; hold(c); }
+      // property.ts lockBuilding: the engine locks the pair and tells the game.
+      if (break_ !== 'lock unsaved') { setLock('stables', true); cur.lockNews(0x16729, true); cur.lockNews(0x1a81e, true); }
       await ask(vport(), 'POST', '/say', { profileId: pid, text: 'You lock Whiterun Stables. Whiterun Stables is locked for everyone now.' });
       cur.line();
       return;
@@ -301,7 +313,8 @@ function standIn(root, break_) {
     child0 = child;
     if (state.runs === 2 && break_ === 'forgets') { fs.rmSync(register, { force: true }); }
     if (state.runs === 2 && break_ === 'jail forgets') { fs.rmSync(lawFile, { force: true }); }
-    if (state.runs === 2 && break_ === 'cell forgets') { const l = law(); l.cells = {}; setLaw(l); }
+    if (state.runs === 2 && break_ === 'cell forgets') { const l = locks(); delete l.cell; fs.writeFileSync(locksFile, JSON.stringify(l)); }
+    if (state.runs === 2 && break_ === 'lock forgets') { const l = locks(); delete l.stables; fs.writeFileSync(locksFile, JSON.stringify(l)); }
     const poller = setInterval(() => { poll(); }, 50);
     child.kill = () => { clearInterval(poller); setTimeout(() => { state.up = false; child.emit('exit', null, 'SIGTERM'); }, 5); };
     setTimeout(() => {
@@ -341,7 +354,7 @@ function standIn(root, break_) {
       let me = 0;
       const line = () => {
         const c = held();
-        const x = !c ? (break_ === 'no line' ? '' : 'claim') : (c.locked ? 'unlock' : 'lock');
+        const x = !c ? (break_ === 'no line' ? '' : 'claim') : (stablesLocked() ? 'unlock' : 'lock');
         out.push({ type: 'message', message: { t: 7, idx: actor.idx, refrId: 0xff000801, propName: 'thornswoodDoorLine',
           dataDump: JSON.stringify({ at: Date.now(), x, n: x ? 'Whiterun Stables' : '', d: x ? ['16729', '1a81e', 'd58de'] : [], left: 60000 }) } });
       };
@@ -356,6 +369,8 @@ function standIn(root, break_) {
         atDoor: () => door !== 0,
         atCell: () => door === 0xef434,
         cellLine,
+        // The engine's isLocked to the game (SendLockProperty).
+        lockNews: (refrId, on) => out.push({ type: 'message', message: { t: 7, idx: 77, refrId, propName: 'isLocked', dataDump: on ? 'true' : 'false' } }),
         trade: () => { smith = true; },
         push: (m) => out.push({ type: 'message', message: m }),
         line,
@@ -433,6 +448,9 @@ function standIn(root, break_) {
             if (state.firstPress < 0) { state.firstPress = sent.length; }
             door = m.data.target;
             line();
+            // The engine refuses a press on a locked door after onActivate;
+            // the inside half is latched, so it goes through (#9062).
+            if (stablesLocked() && door === 0x1a81e) { return; }
             if (break_ !== 'shut') {
               out.push({ type: 'message', message: { t: 20, idx: actor.idx, pos: [0, 0, 0], rot: [0, 0, 0], teleportSeq: 1,
                 worldOrCell: door === 0x1a81e ? 0x165a0 : 0x3c } });
@@ -552,8 +570,9 @@ function failedAt(r, step) {
   yes('  and the law register holds the cell as the guard left it, locked', botPass.cellOn(good.root, {}) === true);
   yes('  and the kept line says the office and the cell came back with the claim',
     /cell door still offers its guard Unlock.*the office, the cell as it was left, the claim and its lock came back/.test((good.r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
-  yes('  and the claim and the lock are in the register the copy keeps on disk',
-    JSON.stringify(botPass.claimOn(good.root, {}, '165a0:Skyrim.esm')) === JSON.stringify({ by: good.r.profileId, name: 'Bot', locked: true }));
+  yes('  and the claim is in the register the copy keeps on disk, and the lock in the engine\'s world',
+    JSON.stringify(botPass.claimOn(good.root, {}, '165a0:Skyrim.esm')) === JSON.stringify({ by: good.r.profileId, name: 'Bot' }) &&
+    JSON.parse(fs.readFileSync(path.join(good.root, 'world', 'locks.json'), 'utf8')).stables === true);
   yes('  and the claim line says what the gamemode said, and the kept line that the lock came back',
     /You claim Whiterun Stables/.test((good.r.lines.find((l) => l.step === 'claim') || {}).detail || '') &&
     /claim and its lock came back/.test((good.r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
@@ -683,7 +702,10 @@ function failedAt(r, step) {
   yes('no master key with the deed: FAIL on keys, with what the pack holds',
     failedAt(nomaster.r, 'keys') && /no master key came with the deed: its pack holds \["Deed to Whiterun Stables, Whiterun"\]/.test(nomaster.r.lines.find((l) => !l.ok).detail));
   const unlocked = await run('unlocked', 'lock unsaved');
-  yes('the lock not in the register: FAIL on keys', failedAt(unlocked.r, 'keys') && /register saying the stables are locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  yes('the engine does not lock the door: FAIL on keys', failedAt(unlocked.r, 'keys') && /engine telling its game the stables' door is locked/.test(unlocked.r.lines.find((l) => !l.ok).detail));
+  const lockforgets = await run('lockforgets', 'lock forgets');
+  yes('the lock gone after the restart: FAIL on kept, with what the door offers',
+    failedAt(lockforgets.r, 'kept') && /offers "lock", not unlock/.test(lockforgets.r.lines.find((l) => !l.ok).detail));
   const forgets = await run('forgets', 'forgets');
   yes('the claim gone after the restart: FAIL on kept, with what the door offers',
     failedAt(forgets.r, 'kept') && /offers "claim", not unlock/.test(forgets.r.lines.find((l) => !l.ok).detail));
@@ -738,6 +760,9 @@ function failedAt(r, step) {
   const cellunsaved = await run('cellunsaved', 'cell unsaved');
   yes('the cell\'s lock not in the law register: FAIL on jail, saying so',
     failedAt(cellunsaved.r, 'jail') && /law register saying the cell is locked/.test(cellunsaved.r.lines.find((l) => !l.ok).detail));
+  const cellunturned = await run('cellunturned', 'cell unturned');
+  yes('the engine does not turn the cell\'s lock: FAIL on jail, saying so',
+    failedAt(cellunturned.r, 'jail') && /engine telling its game the cell is locked/.test(cellunturned.r.lines.find((l) => !l.ok).detail));
   const jailforgets = await run('jailforgets', 'jail forgets');
   yes('the office gone after the restart: FAIL on kept, saying the office was lost',
     failedAt(jailforgets.r, 'kept') && /offers "", not unlock, so the guard's office was lost/.test(jailforgets.r.lines.find((l) => !l.ok).detail));

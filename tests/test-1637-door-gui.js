@@ -284,14 +284,14 @@ open(ALICE, DOOR_OUT);
 {
   let r = word(ALICE, '/lock', [hex(DOOR_IN)]);
   yes('D3 the key on an unlocked door locks it: "' + r.told.split('\n')[0] + '"',
-      W.holderOf(HOME).locked === true && /You lock Honeyside/.test(r.told));
+      W.buildingLocked(HOME) === true && /You lock Honeyside/.test(r.told));
   yes('D3 and the line says Unlock', lineOf(ALICE).x === 'unlock');
   r = word(ALICE, '/unlock', [hex(DOOR_IN)]);
-  yes('D3 the key on a locked door unlocks it', W.holderOf(HOME).locked === false && /You unlock Honeyside/.test(r.told));
+  yes('D3 the key on a locked door unlocks it', W.buildingLocked(HOME) === false && /You unlock Honeyside/.test(r.told));
   yes('D3 and the line says Lock again', lineOf(ALICE).x === 'lock');
   r = word(ALICE, '/unlock', [hex(DOOR_IN)]);
   yes('D3 a word the line no longer says is answered plainly and changes nothing',
-      W.holderOf(HOME).locked === false && /already unlocked/.test(r.told) && lineOf(ALICE).x === 'lock');
+      W.buildingLocked(HOME) === false && /already unlocked/.test(r.told) && lineOf(ALICE).x === 'lock');
 }
 
 // D4: somebody else's door offers nothing, and the key does not take it.
@@ -300,7 +300,7 @@ open(CAROL, DOOR_OUT);
   const l = lineOf(CAROL);
   yes('D4 a door somebody else holds draws no line', !!l && l.x === '' && l.d.length === 0);
   const r = word(CAROL, '/lock', [hex(DOOR_OUT)]);
-  yes('D4 and the word sent anyway is refused by name', /held by Alice/.test(r.told) && W.holderOf(HOME).locked === false);
+  yes('D4 and the word sent anyway is refused by name', /held by Alice/.test(r.told) && W.buildingLocked(HOME) === false);
   const c = word(CAROL, '/claim', [hex(DOOR_OUT)]);
   yes('D4 and so is a claim', /held by Alice/.test(c.told) && W.holderOf(HOME).by === ALICE.pid);
 }
@@ -321,7 +321,7 @@ yes('D4 Bob at his own shop is offered Lock', lineOf(BOB).x === 'lock' && lineOf
   yes('D6 a minute after the door, /claim is not the property block\'s', r.handled === false);
   const l = word(BOB, '/lock', [hex(SHOP_DOOR)]);
   yes('D6 and the lock says to open the door first, with nothing to type: "' + l.told + '"',
-      /Open the door/.test(l.told) && W.holderOf(SHOP).locked !== true);
+      /Open the door/.test(l.told) && W.buildingLocked(SHOP) !== true);
   yes('D6 and the line is down', lineOf(BOB).x === '' && lineOf(BOB).left === 0);
 }
 
