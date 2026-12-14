@@ -123,7 +123,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Spoils | Nothing the world placed is handed over: a container starts empty (`forbiddenBaseContainer` in the server settings, #3078) and nothing lies on the floor (Thornswood-Last.esp, #3077); where gold comes from (`purse`). |
 | Character | Stores the answer as `thornswoodCharacter` and pushes the panel; `gate`, `gateHalf`, `credit`, `/pick` and `/spend` in `command`. |
 | Chat commands | See "Chat and commands". |
-| Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
+| Containers and the audit | `mp.onPutItem`, `mp.onTakeItem`, `mp.onDropItem`, `mp.onPickUpItem`, audit helpers, lines `take:` and `drop:` in `thornswood.log`. |
 | Robbery alert | The server calls `mp.onRobberyCompleted` after moving the items. The victim gets a private alert. |
 | Needs | See "Needs". |
 | Social | Friends, parties, mutes, journals, the panel, `thornswoodNear`. |
@@ -153,18 +153,20 @@ Settings come from `server-settings.json` in the server's own folder, the
 working directory (`gamemode.js:logPath`). The gamemode reads `dataDir`
 (`gamemode.js:dataDir`), `privDir` (`gamemode.js:privDir`), `thornswoodVoicePort`
 (`gamemode.js:voicePort`), `thornswoodChargen` (`gamemode.js:s.thornswoodChargen === false`),
-`thornswoodAdmins` (`gamemode.js:cfg.thornswoodAdmins`), `thornswoodTradeShips`
-(`gamemode.js:settings.thornswoodTradeShips === true`, off unless it is true: the trade ships of
-issue #511, whose register is still read and counted while off; on, a port's crate opens the dock and staff
-keep the ports and routes from the Office page of K, issue #2700; at a docked hold anybody may take what is aboard,
-written on the manifest as taken by their character and shown to staff, a hold at sea opens for nobody, and what nobody
-collects goes into that port's hold drop box under the recipient's name once the staff list's `uncollectedDays` have
-passed since it landed, 7 unless staff set it (`gamemode.js:function uncollectedNow`), freeing its line, issue #511),
-`thornswoodTradeCarts`
-(`gamemode.js:settings.thornswoodTradeCarts === false`, on unless it is false: the trade carts of issue #3158,
-a cart stop's crate opens the stop and staff keep the stops and roads from the Office page of K) and `loadOrder`
+`thornswoodAdmins` (`gamemode.js:cfg.thornswoodAdmins`) and `loadOrder`
 (`gamemode.js:Array.isArray(doc.loadOrder)`). `Deploy-Gamemode.ps1` writes that file on every deploy
 (`scripts\deploy\Deploy-Gamemode.ps1:-NotePropertyName dataDir -NotePropertyValue 'data'`).
+
+The trade ships (issue #511) and the trade carts (issue #3158) are on wherever the
+gamemode runs, with no setting to switch them (issue #5558); the load says
+`[ships] ready, on:` and `[carts] ready, on:` with their counts. A port's crate opens the
+dock and staff keep the ports and routes from the Office page of K (issue #2700); who may
+load or sail is the Trading Company's charter. At a docked hold anybody may take what is
+aboard, written on the manifest as taken by their character and shown to staff; a hold at
+sea opens for nobody; and what nobody collects goes into that port's hold drop box under
+the recipient's name once the staff list's `uncollectedDays` have passed since it landed,
+7 unless staff set it (`gamemode.js:function uncollectedNow`), freeing its line. A cart
+stop's crate opens the stop and staff keep the stops and roads from the same page.
 
 ## Character creation
 
@@ -402,6 +404,7 @@ because each reads the one before.
 | `STAFF_SPELLS` (staff spells block) | `Build-RecipeTable.ps1`, with each spell's school and rank | none | `Build-RecipeTable.ps1:Write-GamemodeTable 'STAFF_SPELLS'` |
 | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT` | `Build-DoorTable.py` | `doors.json` | `Build-DoorTable.py:changed = gamemode_tables.write(name` |
 | `TOWN_CELLS` | `Build-TownCells.py`: by worldspace, whether its ground is a town's and the squares that say otherwise, from the LocTypeCity and LocTypeTown keywords on each exterior cell's location (#8129) | `town-cells.json` | `Build-TownCells.py:gamemode_tables.write('TOWN_CELLS'` |
+| `PALACE_BUILDING` | `Build-PalaceTable.py`: each hold's palace buildings to the hold, from the LocTypeStewardsDwelling keyword (CWCapitalHQ in a hold with none) on a building's location, and the rooms entered only from inside it; only the hold's Steward claims one (#5969) | `palaces.json` | `Build-PalaceTable.py:gamemode_tables.write('PALACE_BUILDING'` |
 | `BENCH_BY_BASE`, `BENCH_ACCESS` | `Build-BenchTable.py`, from `recipes.json` | none | `Build-BenchTable.py:gamemode_tables.write('BENCH_BY_BASE'` |
 | `SPELL_IDS` | `Build-SpellTable.ps1` | `spells.json` | `Build-SpellTable.ps1:Write-GamemodeTable 'SPELL_IDS'` |
 | `DATA` | `Build-WakeTable.js`, `data.json` as written with `worldspaces.json` and `own-worlds.json` after it (`DataTable.js`) | `data.json`, `worldspaces.json`, `own-worlds.json` | `Build-WakeTable.js:TABLES.write('DATA'` |

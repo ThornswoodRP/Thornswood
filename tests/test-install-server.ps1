@@ -967,8 +967,12 @@ try {
     $failed = $script:fail
     Yes 'a root that cannot be moved aside is INSTALL REFUSED' (($out -contains 'INSTALL REFUSED') -and $script:lastCode -ne 0)
     # Tried once, saying the Windows error and what holds it (#2928): this
-    # harness, which has the file open.
-    Yes '  and says why, naming what holds it' (($out -join "`n") -match ('could not move .* \(0x8007[0-9A-F]{4}\); open under it then: .*pid ' + $PID + '\b'))
+    # harness, which has the file open. The refusal names each process
+    # started in the 2 minutes before with its command line as it is, line
+    # breaks kept (#3214), and a harness beside this one can start one that
+    # holds one (Publish-Update's -Notes, test-2308), so the match crosses
+    # lines with (?s), as test-2928-stop-and-move's do since #4961.
+    Yes '  and says why, naming what holds it' (($out -join "`n") -match ('(?s)could not move .* \(0x8007[0-9A-F]{4}\); open under it then: .*pid ' + $PID + '\b'))
     Yes '  and the root is as it was, with no stage left' (((Tree $root) -eq $before) -and @(Beside '.stage-*').Count -eq 0)
     Yes '  and the old server was started again' ((WaitUp $P) -and ((Owner $P) -ne $running))
     if ($script:fail -gt $failed) { Show }
