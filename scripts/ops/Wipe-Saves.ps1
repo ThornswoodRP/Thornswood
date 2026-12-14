@@ -515,7 +515,10 @@ function Holders {
       if (`$p.Name -match '^(node|cmd)(\d|\.)*\.exe$' -and `$p.CommandLine.IndexOf(`$mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { `$ids += [int]`$p.ProcessId }
     }
   }
-  foreach (`$p in `$all) { if (`$p.Name -match '^node(\d|\.)*\.exe$' -and `$ids -contains [int]`$p.ParentProcessId) { `$ids += [int]`$p.ProcessId } }
+  # A node started after the one its parent id names: a parent id outlives its process (#8384).
+  `$started = @{}
+  foreach (`$p in `$all) { `$started[[int]`$p.ProcessId] = `$p.CreationDate }
+  foreach (`$p in `$all) { `$up = [int]`$p.ParentProcessId; if (`$p.Name -match '^node(\d|\.)*\.exe$' -and `$ids -contains `$up -and `$p.CreationDate -ge `$started[`$up]) { `$ids += [int]`$p.ProcessId } }
   return @(`$ids | Where-Object { `$_ -gt 0 -and `$_ -ne `$PID } | Sort-Object -Unique)
 }
 foreach (`$id in @(Holders)) { Stop-Process -Id `$id -Force -EA SilentlyContinue; 'ended process ' + `$id }

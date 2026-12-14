@@ -183,7 +183,7 @@
     // SKSE Menu Framework names its key ("F4") rather than numbering it.
     if (typeof code === 'string') { return code; }
     var n = Number(code);
-    if (!(n >= 0)) { return 'not bound'; }
+    if (!(n > 0)) { return 'not bound'; }   // no key has code 0 or below (#8518)
     return DIK[n] || ('code ' + n);
   }
 

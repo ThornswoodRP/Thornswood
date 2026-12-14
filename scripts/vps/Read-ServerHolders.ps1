@@ -135,7 +135,8 @@ foreach ($p in $all) {
         $p.CommandLine.IndexOf($mark, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $stops += [int]$p.ProcessId }
 }
 foreach ($p in $all) {
-    if ($p.Name -eq 'node.exe' -and $stops -contains [int]$p.ParentProcessId) { $stops += [int]$p.ProcessId }
+    $up = [int]$p.ParentProcessId
+    if ($p.Name -eq 'node.exe' -and $stops -contains $up -and $p.CreationDate -ge $byId[$up].CreationDate) { $stops += [int]$p.ProcessId }
 }
 $stops = @($stops | Sort-Object -Unique)
 if (-not $stops.Count) { Say '  none: the installer would find no process of this server to stop (is it running?)' }
