@@ -1,23 +1,24 @@
 <#
-  test-runner-offbox.ps1
+  test-runner-dry-run.ps1
 
-  Issue #1306. Install-Runner.ps1 -OffBox puts the pull request runner
-  (label thornswood-pr) on a machine that is not the VPS. This proves what it
-  would do there without doing any of it: every run here is -DryRunTo, which
-  writes the scripts down and runs none, with stand-ins for gh, and a gh on
-  PATH that only records being called proves GitHub is never asked. The one
-  real ACL work is Close-RunnerAccount, lifted out of the script and run on
-  scratch folders under TEMP for ANONYMOUS LOGON (*S-1-5-7), the same way
-  scripts\tests\test-runner-lock.ps1 does. No account, service, Defender setting,
-  C:\ folder or runner registration is touched. The firewall guards run
-  against stand-ins for the NetSecurity cmdlets, so no real rule is read or
-  made; the read guards deny ANONYMOUS LOGON on scratch folders only.
-  Issue #2161: -NetworkOnly writes the outbound rules alone (no read deny,
-  lock, account or service step), may name a VPS-label runner, and full
-  -OffBox still refuses that label.
+  Issue #1306, kept for the box's runners since #9098 took the off-box
+  runner (-OffBox) and One's runner drive away. Install-Runner.ps1 puts a
+  runner on the VPS. This proves what it would do there without doing any
+  of it: every run here is -DryRunTo, which writes the scripts down and runs
+  none, with stand-ins for gh, and a gh on PATH that only records being
+  called proves GitHub is never asked. The one real ACL work is
+  Close-RunnerAccount, lifted out of the script and run on scratch folders
+  under TEMP for ANONYMOUS LOGON (*S-1-5-7), the same way
+  scripts\tests\test-runner-lock.ps1 does. No account, service, Defender
+  setting, C:\ folder or runner registration is touched. The firewall guard
+  runs against stand-ins for the NetSecurity cmdlets, so no real rule is
+  read or made.
+  Issue #2161: -NetworkOnly writes the outbound rules alone (no lock,
+  account or service step).
   Issue #4033: no runner signs since launchers are signed on GitHub's runner
   alone (#4013), so runner 3 is registered with the VPS label alone and its
   -NetworkOnly rules are the same as any other runner's.
+  Issue #9098: nothing of the off-box runner or the runner drive is left.
 #>
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -35,7 +36,7 @@ function Yes([string]$what, [bool]$cond) {
     else { $script:fail++; Write-Host "FAIL  $what" }
 }
 
-$work = Join-Path ([IO.Path]::GetTempPath()) ('ts-runner-offbox-' + [Guid]::NewGuid().ToString('N'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ('ts-runner-dry-run-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $oldPath = $env:PATH
 try {
@@ -65,64 +66,22 @@ try {
         return @{ Code = $rc; Said = ($said -join "`n"); Text = $text }
     }
 
-    $comp = [Environment]::MachineName.ToLower()
+    # Off the box went with #9098: no switch, folder, account or step of it is left.
+    $irAll = [IO.File]::ReadAllText($script)
+    Yes 'Install-Runner.ps1 has no -OffBox, -Migrate, -MaintenanceWindow or -DefenderSkip (#9098)' ($irAll -notmatch '\[switch\]\$(OffBox|Migrate|MaintenanceWindow|DefenderSkip)\b')
+    Yes '  and nothing of the runner drive, the off-box folders or the read denies' ($irAll -notmatch 'Thornswood Runners|Thornswood-RunnerPR|Get-RunnerReadDenies|Close-RunnerReads|Open-RunnerReads|start= demand|THORNSWOOD_INSTALL')
+    Yes '  and New-RunnerDrive.ps1, RunnerDriveMove.ps1 and Move-RunnersToDrive.ps1 are gone' (-not @('New-RunnerDrive.ps1', 'RunnerDriveMove.ps1', 'Move-RunnersToDrive.ps1' | Where-Object { Test-Path -LiteralPath (Join-Path (Join-Path $Repo 'scripts\deploy') $_) }).Count)
     $r = Dry @('-OffBox')
-    Yes "-OffBox dry run ends 0 (got $($r.Code))" ($r.Code -eq 0)
-    Yes '  it ran nothing: every step says DRY RUN' ($r.Said -match 'DRY RUN, nothing ran' -and $r.Said -match 'on this machine')
-    # The pull request build label only when records\pr-build-runners.json
-    # names this machine's runner (One's, 26 Oct 2026), so the answer depends
-    # on where the test runs. Never the box's old build label, which went with
-    # its record (#7528).
-    $prRec = Get-Content -LiteralPath (Join-Path $repo 'records\pr-build-runners.json') -Raw | ConvertFrom-Json
-    $prNamed = $prRec.PSObject.Properties['offBox'] -and (@($prRec.offBox) -contains ('thornswood-pr-' + $comp))
-    $wantLabels = 'thornswood-pr' + $(if ($prNamed) { ',thornswood-pr-build' } else { '' })
-    Yes "  registers thornswood-pr-$comp with the label(s) $wantLabels" ($r.Text -match ("--name 'thornswood-pr-" + [regex]::Escape($comp) + "' --labels '" + [regex]::Escape($wantLabels) + "'"))
-    Yes '  never the VPS label' ($r.Text -notmatch "--labels 'thornswood-vps" -and $r.Text -notmatch "--labels '[^']*thornswood-vps")
-    Yes '  nor the box''s old build label, which went with its record (#7528)' ($r.Text -notmatch '\bthornswood-build\b')
-    Yes '  in C:\Thornswood-RunnerPR, as the account thornswood-pr' ($r.Text -match [regex]::Escape("`$root = 'C:\Thornswood-RunnerPR'") -and $r.Text -match [regex]::Escape("`$acct = 'thornswood-pr'"))
-    Yes '  its own folder is still locked before config.cmd writes into it' ($r.Text -match '(?m)^Lock-RunnerRoot \$root \$acct')
-    Yes '  the install shuts it out of every C:\Thornswood* folder, hyphen or not, Dumps included (#2488)' ($r.Text -match [regex]::Escape("Close-RunnerAccount `$acct `$root 'C:\' 'Thornswood*' @() @()"))
-    Yes '  and the lock after leaves nothing out either' ($r.Text -match [regex]::Escape("`$leave = @()"))
-    Yes '  and so does the lock of every runner after' ($r.Text -match [regex]::Escape("`$liveFilter = 'Thornswood*'") -and $r.Text -match [regex]::Escape('Close-RunnerAccount $acct $root ''C:\'' $liveFilter $alsoDeny'))
-    Yes '  Defender keeps scanning its folder' ($r.Text -match '(?m)^if \(\$false\) \{\s*$')
+    Yes "-OffBox is a switch it no longer takes (exit $($r.Code))" ($r.Code -ne 0 -and -not $r.Text)
+
+    # The VPS: what an install on the box would send.
+    $r = Dry @()
+    Yes "the dry run ends 0 (got $($r.Code))" ($r.Code -eq 0)
+    Yes '  it ran nothing: every step says DRY RUN, on the VPS' ($r.Said -match 'DRY RUN, nothing ran' -and $r.Said -match 'on the VPS')
+    Yes '  its own folder is locked before config.cmd writes into it' ($r.Text -match '(?m)^Lock-RunnerRoot \$root \$acct')
     Yes '  the stand-in registration token is in none of the scripts (it goes on standard input)' ($r.Text -notmatch 'DRY-RUN-TOKEN-NOT-REAL')
     Yes '  the install script is marked as taking a secret on standard input' ($r.Text -match 'with a secret on standard input')
-    Yes '  dry-run profile recovery names an approved restart of THIS PC, never a VPS script (#4048)' ($r.Text -match 'approved local PC restart' -and $r.Text -notmatch 'Set-TimeWait.ps1 -Restart')
-    Yes '  GitHub was never asked (the gh on PATH was not called)' (-not (Test-Path -LiteralPath $ghCalled))
-
-    $r = Dry @('-OffBox', '-DefenderSkip', '-AlsoDeny', 'D:\Somewhere Else')
-    Yes '-DefenderSkip lets Defender skip it, as on the VPS' ($r.Text -match '(?m)^if \(\$true\) \{\s*$')
-    Yes '-AlsoDeny is in the install''s deny list and the lock''s' (($r.Text -match [regex]::Escape("'Thornswood*' @('D:\Somewhere Else') @()")) -and ($r.Text -match [regex]::Escape("`$alsoDeny = @('D:\Somewhere Else')")))
-
-    $r = Dry @('-OffBox', '-Number', '2')
-    Yes '-OffBox -Number 2 numbers its folder, account and name' ($r.Text -match [regex]::Escape("`$root = 'C:\Thornswood-RunnerPR2'") -and $r.Text -match [regex]::Escape("`$acct = 'thornswood-pr2'") -and $r.Text -match ("--name 'thornswood-pr-" + [regex]::Escape($comp) + "-2'"))
-
-    # Its own install folder (#3860), never Patrick's game: the .env it writes
-    # names one under its root.
-    $r = Dry @('-OffBox', '-Number', '3')
-    Yes '-OffBox writes THORNSWOOD_INSTALL into its .env, under its own root' ($r.Code -eq 0 -and $r.Text -match "(?m)^Set-RunnerTemp \`$root '[^']+' \`$true\s*$" -and $r.Text -match [regex]::Escape("`$want += ('THORNSWOOD_INSTALL=' + (Join-Path `$root 'install'))"))
-    $r = Dry @()
-    Yes '  and a VPS runner does not' ($r.Code -eq 0 -and $r.Text -match "(?m)^Set-RunnerTemp \`$root '[^']+' \`$false\s*$")
-
-    # Build runners on One (Patrick, 26 Oct 2026): a name the pull request
-    # record's offBox lists takes its label too, and never the build or the
-    # VPS label (#4010).
-    $r = Dry @('-OffBox', '-RunnerName', 'thornswood-pr-one')
-    Yes 'an off-box runner records\pr-build-runners.json names takes its label, not the build label (#4010)' ($r.Code -eq 0 -and $r.Text -match "--name 'thornswood-pr-one' --labels 'thornswood-pr,thornswood-pr-build'(?!,)")
-    $r = Dry @('-OffBox', '-RunnerName', 'thornswood-pr-elsewhere')
-    Yes '  and one it does not name keeps the pull request label alone' ($r.Code -eq 0 -and $r.Text -match "--name 'thornswood-pr-elsewhere' --labels 'thornswood-pr'(?!,)")
-
-    $r = Dry @('-OffBox', '-Label', 'thornswood-vps')
-    Yes "-OffBox refuses the VPS label (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'never takes the VPS label' -and -not $r.Text)
-
-    $r = Dry @('-OffBox', '-Status')
-    Yes '-OffBox -Status runs here, not over ssh' ($r.Code -eq 0 -and $r.Text -match 'runner    in C:\\Thornswood-RunnerPR')
-    $r = Dry @('-OffBox', '-Remove')
-    Yes '-OffBox -Remove takes its denies off every C:\Thornswood* folder' ($r.Code -eq 0 -and $r.Text.Contains("Open-RunnerAccount 'thornswood-pr' 'C:\Thornswood-RunnerPR' 'C:\' 'Thornswood*' @("))
-
-    # The VPS, unchanged: what an install on the box would send.
-    $r = Dry @()
-    Yes "without -OffBox the dry run still ends 0 (got $($r.Code))" ($r.Code -eq 0)
+    Yes '  its .env sends a job''s TEMP and TMP to its own folder and names no install' ($r.Text -match "(?m)^Set-RunnerTemp \`$root '[^']+'\s*$")
     # A reinstall never takes off a runner mid-job or by halves (#3889, 30 Oct).
     Yes '  a reinstall stops before anything is touched when the runner is running a job' ($r.Text -match [regex]::Escape("throw ('this runner is running a job") -and $r.Text -match '(?m)^Assert-RunnerIdle \$root\s*$')
     Yes '  then stops it whole: no process left under its folder and the service gone, or it says which' ($r.Text -match '(?m)^Stop-RunnerHere \$root ' -and $r.Text -match [regex]::Escape("throw ('still running from '") -and $r.Text -match [regex]::Escape("Stop-Service -Name `$svc -Force -EA Stop"))
@@ -143,7 +102,7 @@ try {
     Yes "  runner 4, the light one, takes no builds and no check label, which went with the flip (#4033, exit $($r.Code))" ($r.Code -eq 0 -and $r.Text -match "--name 'thornswood-vps-4' --labels 'thornswood-vps'(?!,)")
     # #2161, 21 Oct: the record's no-reach folders outside C:\Thornswood-* are denied on the box too.
     $vpsAlso = "@('C:\ProgramData\ssh', 'C:\Users\Administrator')"
-    Yes '  and its C:\Thornswood-* filter and Defender skip' ($r.Text -match [regex]::Escape("Close-RunnerAccount `$acct `$root 'C:\' 'Thornswood-*' $vpsAlso") -and $r.Text -match '(?m)^if \(\$true\) \{\s*$')
+    Yes '  and its C:\Thornswood-* filter and Defender skip' ($r.Text -match [regex]::Escape("Close-RunnerAccount `$acct `$root 'C:\' 'Thornswood-*' $vpsAlso") -and $r.Text -match '(?m)^try \{ Add-MpPreference -ExclusionPath \$root ')
     Yes '  and Dumps left to Lock-VpsFolders.ps1, at install and in the lock after (#2127, #2488)' ($r.Text -match [regex]::Escape("'Thornswood-*' $vpsAlso @('Thornswood-Dumps')") -and $r.Text -match [regex]::Escape("`$leave = @('Thornswood-Dumps')"))
     Yes '  and sshd''s folder and the administrator''s profile, from records\runner-isolation.json, at install' ($r.Text -match [regex]::Escape($vpsAlso))
     $r = Dry @('-Lock')
@@ -158,99 +117,60 @@ try {
     Yes '  and has no Hermes runner, proxy or Python part (#5565, #5577)' ($irAll -notmatch '\[switch\]\$Hermes' -and $irAll -notmatch 'Set-RunnerProxy' -and $irAll -notmatch 'RunnerEgress' -and $irAll -notmatch 'Install-RunnerPython')
     Yes '  GitHub still never asked' (-not (Test-Path -LiteralPath $ghCalled))
 
-    # ---- Close-RunnerAccount on scratch folders, the off-box filter ---------
+    # ---- Close-RunnerAccount on scratch folders, the box's filter -----------
     $src = [IO.File]::ReadAllText($script)
     $lib = [regex]::Match($src, "(?s)\`$lockLib = @'\r?\n(.*?)\r?\n'@").Groups[1].Value
     Yes 'the lock library is where it was' ($lib -match 'function Close-RunnerAccount')
     . ([scriptblock]::Create($lib))
     if ($OnWindows) {
-        $parent = Join-Path $work 'c'
-        $names = 'Thornswood-Server', 'ThornswoodTemps&Worktrees', 'Thornswood Vault', 'Thornswood-RunnerPR', 'Other'
-        foreach ($n in $names) { New-Item -ItemType Directory -Path (Join-Path $parent $n) | Out-Null }
-        $extra = Join-Path $work 'elsewhere'; New-Item -ItemType Directory -Path $extra | Out-Null
-        $own = Join-Path $parent 'Thornswood-RunnerPR'
-        $said = @(Close-RunnerAccount '*S-1-5-7' $own $parent 'Thornswood*' @($extra, (Join-Path $work 'not-there')))
-        function Denied([string]$p) { return [bool]@((Get-Acl -LiteralPath $p).Access | Where-Object { "$($_.AccessControlType)" -eq 'Deny' -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-7' }).Count }
-        Yes 'off the box it shuts the account out of Thornswood-Server' (Denied (Join-Path $parent 'Thornswood-Server'))
-        Yes '  and out of ThornswoodTemps&Worktrees, which has no hyphen' (Denied (Join-Path $parent 'ThornswoodTemps&Worktrees'))
-        Yes '  and out of Thornswood Vault' (Denied (Join-Path $parent 'Thornswood Vault'))
-        Yes '  and out of an -AlsoDeny folder' (Denied $extra)
-        Yes '  but not its own folder' (-not (Denied $own))
-        Yes '  and not a folder that is not Thornswood''s' (-not (Denied (Join-Path $parent 'Other')))
-        Yes '  an -AlsoDeny folder that is not there is passed over' (-not ($said -join ' ' -match 'not-there'))
         $parent2 = Join-Path $work 'c2'
-        foreach ($n in 'Thornswood-Server', 'ThornswoodTemps') { New-Item -ItemType Directory -Path (Join-Path $parent2 $n) | Out-Null }
-        $null = Close-RunnerAccount '*S-1-5-7' (Join-Path $parent2 'none') $parent2
-        Yes 'the VPS default filter is unchanged: Thornswood-* only' ((Denied (Join-Path $parent2 'Thornswood-Server')) -and -not (Denied (Join-Path $parent2 'ThornswoodTemps')))
+        foreach ($n in 'Thornswood-Server', 'ThornswoodTemps', 'Thornswood Vault') { New-Item -ItemType Directory -Path (Join-Path $parent2 $n) | Out-Null }
+        $extra = Join-Path $work 'elsewhere'; New-Item -ItemType Directory -Path $extra | Out-Null
+        $said = @(Close-RunnerAccount '*S-1-5-7' (Join-Path $parent2 'none') $parent2 'Thornswood-*' @($extra, (Join-Path $work 'not-there')))
+        function Denied([string]$p) { return [bool]@((Get-Acl -LiteralPath $p).Access | Where-Object { "$($_.AccessControlType)" -eq 'Deny' -and $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-7' }).Count }
+        Yes 'the VPS filter: Thornswood-* only' ((Denied (Join-Path $parent2 'Thornswood-Server')) -and -not (Denied (Join-Path $parent2 'ThornswoodTemps')) -and -not (Denied (Join-Path $parent2 'Thornswood Vault')))
+        Yes '  and an -AlsoDeny folder' (Denied $extra)
+        Yes '  an -AlsoDeny folder that is not there is passed over' (-not ($said -join ' ' -match 'not-there'))
     } else {
         Write-Host 'SKIP  Close-RunnerAccount on scratch folders: it denies with icacls and reads the deny back with Get-Acl, which only Windows has'
     }
 
-    # ---- the guards in the dry run (WHAT A PULL REQUEST JOB MAY REACH) -----
-    $r = Dry @('-OffBox')
+    # ---- the guard in the dry run (WHAT A PULL REQUEST JOB MAY REACH) ------
+    # #3956: an install on the VPS puts its outbound rules on in the same run,
+    # before the runner can take a job; until 27 Oct 2026 it took a -NetworkOnly
+    # run after it.
+    $r = Dry @('-Number', '4', '-AllowHost', 'localhost')
     $t = $r.Text
-    Yes '-OffBox install puts outbound block rules on for the account alone' ($t -match [regex]::Escape('Set-RunnerFirewall $grdAcct $grdGroup $grdBlocks') -and $t -match '-Direction Outbound -Action Block' -and $t -match [regex]::Escape("-LocalUser ('D:(A;;CC;;;'"))
-    Yes '  in a group named for the account' ($t -match [regex]::Escape("`$grdGroup = 'Thornswood PR runner thornswood-pr'"))
+    $iFw = $t.IndexOf('Set-RunnerFirewall $grdAcct $grdGroup $grdBlocks'); $iCfg = $t.IndexOf('config.cmd --unattended')
+    Yes 'the VPS install puts the account''s outbound rules on in the same run (#3956)' ($r.Code -eq 0 -and $t -match [regex]::Escape("`$grdGroup = 'Thornswood PR runner thornswood-runner4'") -and $iFw -gt 0)
+    Yes '  outbound block rules for the account alone' ($t -match '-Direction Outbound -Action Block' -and $t -match [regex]::Escape("-LocalUser ('D:(A;;CC;;;'"))
+    Yes '  in the box''s policy store (#3896)' ($t -match [regex]::Escape("`$grdStore = 'localhost'"))
     Yes '  blocking everything outside GitHub''s published lists (stand-in meta)' ($t -match [regex]::Escape("'0.0.0.0-4.147.255.255'") -and $t -match [regex]::Escape("'4.149.0.0-126.255.255.255'") -and $t -match [regex]::Escape("'128.0.0.0-140.82.111.255'"))
     Yes '  loopback and GitHub''s ranges are not in the block list' ($t -notmatch "'127\.0\.0\.0-" -and $t -notmatch [regex]::Escape("'140.82.112.0") -and $t -notmatch [regex]::Escape("'192.30.252.0"))
     Yes '  IPv6 too: everything but ::1 and GitHub''s 2a0a:a440::/29' ($t -match [regex]::Escape("'::'") -and $t -match [regex]::Escape("'::2-2a0a:a43f:ffff:ffff:ffff:ffff:ffff:ffff'") -and $t -match [regex]::Escape("'2a0a:a448::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff'"))
-    Yes '  and shuts it out of other drives, profiles and ProgramData secrets' ($t -match [regex]::Escape('Close-RunnerReads $grdAcct (Get-RunnerReadDenies $grdAcct -Own $grdOwn)'))
-    Yes '  every drive but C:, its folder being on C: (#3861)' ($t -match [regex]::Escape("`$grdOwn = ''"))
-    Yes '  and the service starts with Windows as before' ($t -notmatch 'start= demand')
-    $iG = $t.IndexOf('Set-RunnerFirewall $grdAcct'); $iC = $t.IndexOf('.\config.cmd --unattended')
-    Yes '  both before config.cmd can start the runner' ($iG -gt 0 -and $iC -gt $iG)
+    Yes '  before config.cmd registers the runner, so it takes no job without them' ($iCfg -gt $iFw)
+    Yes '  -AllowHost lets its address through (stand-in 203.0.113.7)' ($r.Said -match '-AllowHost localhost: ' -and $t -match [regex]::Escape("-203.0.113.6'") -and $t -match [regex]::Escape("'203.0.113.8-"))
     Yes '  GitHub''s lists came from a stand-in: gh never called' (-not (Test-Path -LiteralPath $ghCalled))
-    # localhost, so the harness needs no network to resolve it.
-    $r = Dry @('-OffBox', '-AllowHost', 'localhost')
-    Yes '-AllowHost lets its address through (stand-in 203.0.113.7)' ($r.Text -match [regex]::Escape("-203.0.113.6'") -and $r.Text -match [regex]::Escape("'203.0.113.8-"))
     # #2161, 21 Oct: through pwsh -File (this Dry) a,b reached the script as one
     # name, the real run failed to resolve it and the dry run never asked.
-    $r = Dry @('-OffBox', '-AllowHost', 'localhost,localhost')
+    $r = Dry @('-AllowHost', 'localhost,localhost')
     Yes "  a comma list given through -File is split into its names (exit $($r.Code))" ($r.Code -eq 0 -and ([regex]::Matches($r.Said, '-AllowHost localhost:')).Count -eq 2 -and $r.Said -notmatch 'localhost,localhost')
-    $r = Dry @('-OffBox', '-AllowHost', 'no-such-host.invalid')
+    $r = Dry @('-AllowHost', 'no-such-host.invalid')
     Yes "  the dry run resolves each name and stops on one that does not resolve, writing nothing (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'no-such-host\.invalid does not resolve|no-such-host\.invalid resolves to nothing' -and $r.Text -notmatch 'Set-RunnerFirewall \$grdAcct')
-    $r = Dry @('-OffBox', '-AlsoDeny', 'D:\One,D:\Two')
-    Yes '  -AlsoDeny given as a comma list through -File is two folders' ($r.Text -match [regex]::Escape("`$alsoDeny = @('D:\One', 'D:\Two')"))
-    $r = Dry @('-OffBox', '-Lock')
-    Yes "-OffBox -Lock fetches the lists again and puts the guards back (exit $($r.Code))" ($r.Code -eq 0 -and $r.Text -match [regex]::Escape('Set-RunnerFirewall $grdAcct $grdGroup $grdBlocks') -and $r.Text -match [regex]::Escape('Close-RunnerReads'))
-    $r = Dry @('-OffBox', '-Remove')
-    Yes '-OffBox -Remove takes the firewall rules and the read denies off' ($r.Text -match [regex]::Escape('Remove-RunnerFirewall $grdGroup') -and $r.Text -match [regex]::Escape('Open-RunnerReads $grdAcct (Get-RunnerReadDenies $grdAcct -Own $grdOwn)'))
-    # ON THE RUNNER DRIVE (#3861): explicit R: is fixture metadata, not a
-    # lookup of One's attached labelled drive (#4048). Defaults above are C:.
-    $r = Dry @('-OffBox', '-Number', '3', '-Root', 'R:\Thornswood-RunnerPR3')
-    $t = $r.Text
-    Yes "-OffBox on the runner drive installs there (exit $($r.Code))" ($r.Code -eq 0 -and $t -match [regex]::Escape("`$root = 'R:\Thornswood-RunnerPR3'"))
-    Yes '  shuts the account out of the other runners'' folders on that drive as on C:' ($t -match [regex]::Escape("Close-RunnerAccount `$acct `$root 'C:\' 'Thornswood*'") -and $t -match [regex]::Escape("Close-RunnerAccount `$acct `$root 'R:\' 'Thornswood*'"))
-    Yes '  leaves that drive''s root out of the read denies, as New-RunnerDrive.ps1 locks it' ($t -match [regex]::Escape("`$grdOwn = 'R:'"))
-    $iD = $t.IndexOf('start= demand'); $iC = $t.IndexOf('.\config.cmd --unattended')
-    Yes '  and has the service start by hand, after config.cmd made it, for the drive''s task to start' ($iD -gt $iC -and $iC -gt 0)
-    $r = Dry @('-OffBox', '-Number', '3', '-Root', 'R:\Thornswood-RunnerPR3', '-Remove')
-    Yes '  -Remove there opens the other runners'' folders on the drive again' ($r.Text -match [regex]::Escape("Open-RunnerAccount 'thornswood-pr3' 'R:\Thornswood-RunnerPR3' 'R:\' 'Thornswood*'"))
-    $r = Dry @('-OffBox', '-Status')
-    Yes '-OffBox -Status says what the firewall has' ($r.Text -match [regex]::Escape('Get-RunnerFirewall $grdGroup'))
-    $r = Dry @('-OffBox', '-Number', '2')
-    Yes '-Number 2 gets a firewall group of its own' ($r.Text -match [regex]::Escape("`$grdGroup = 'Thornswood PR runner thornswood-pr2'"))
+    $r = Dry @('-AlsoDeny', 'D:\One,D:\Two')
+    Yes '  -AlsoDeny given as a comma list through -File is two folders' ($r.Text -match [regex]::Escape("'Thornswood-*' @('D:\One', 'D:\Two', 'C:\ProgramData\ssh', 'C:\Users\Administrator')"))
     foreach ($m in @(@('-Lock'), @('-Status'))) {
         $r = Dry $m
-        Yes ("the VPS (no -OffBox) $($m -join ' ') gets no firewall rule and no read deny") ($r.Code -eq 0 -and $r.Text -notmatch 'RunnerFirewall|RunnerReads')
+        Yes ("the VPS $($m -join ' ') gets no firewall rule") ($r.Code -eq 0 -and $r.Text -notmatch 'Set-RunnerFirewall \$grdAcct|Remove-RunnerFirewall \$grdGroup')
     }
-    # #3956: an install on the VPS puts its outbound rules on in the same run,
-    # before the runner can take a job; until 27 Oct 2026 it took a -NetworkOnly
-    # run after it. Still no read deny there.
-    $r = Dry @('-Number', '4', '-AllowHost', 'localhost')
-    $iFw = $r.Text.IndexOf('Set-RunnerFirewall $grdAcct $grdGroup $grdBlocks'); $iCfg = $r.Text.IndexOf('config.cmd --unattended')
-    Yes 'the VPS install puts the account''s outbound rules on in the same run (#3956)' ($r.Code -eq 0 -and $r.Text -match [regex]::Escape("`$grdGroup = 'Thornswood PR runner thornswood-runner4'") -and $iFw -gt 0)
-    Yes '  before config.cmd registers the runner, so it takes no job without them' ($iCfg -gt $iFw)
-    Yes '  with -AllowHost let through' ($r.Said -match '-AllowHost localhost: ')
-    Yes '  and no read deny on the VPS' ($r.Text -notmatch 'Close-RunnerReads \$grdAcct')
-    # Since #2161 a VPS account may carry -NetworkOnly's rules, so its removal takes them off, and still no read deny.
+    # Since #2161 a VPS account may carry -NetworkOnly's rules, so its removal takes them off.
     $r = Dry @('-Remove')
-    Yes 'the VPS (no -OffBox) -Remove takes off its outbound rules and touches no read deny' ($r.Code -eq 0 -and $r.Text -match [regex]::Escape('Remove-RunnerFirewall $grdGroup') -and $r.Text -notmatch 'Set-RunnerFirewall \$grdAcct|Open-RunnerReads \$grdAcct|Close-RunnerReads \$grdAcct')
+    Yes 'the VPS -Remove takes off its outbound rules and puts none on' ($r.Code -eq 0 -and $r.Text -match [regex]::Escape('Remove-RunnerFirewall $grdGroup') -and $r.Text -notmatch 'Set-RunnerFirewall \$grdAcct')
 
     # ---- -NetworkOnly (#2161): the outbound rules alone ---------------------
     # A step run, not a function the guard library defines: a line that starts with it.
-    $noLock = '(?m)^\s*(&\s*icacls|Close-RunnerReads|Open-RunnerReads|Lock-RunnerRoot|Close-RunnerAccount|New-LocalUser|Remove-LocalUser|Remove-RunnerWatchers)\b|config\.cmd|ExclusionPath'
-    Yes 'the lock-step pattern does catch a full -OffBox install (a control)' ((Dry @('-OffBox')).Text -match $noLock)
+    $noLock = '(?m)^\s*(&\s*icacls|Lock-RunnerRoot|Close-RunnerAccount|New-LocalUser|Remove-LocalUser|Remove-RunnerWatchers)\b|config\.cmd|ExclusionPath'
+    Yes 'the lock-step pattern does catch a full install (a control)' ((Dry @()).Text -match $noLock)
     $r = Dry @('-NetworkOnly', '-Number', '4', '-AllowHost', 'localhost')
     $t = $r.Text
     Yes "-NetworkOnly -Number 4 dry run ends 0 and goes to the VPS names (exit $($r.Code))" ($r.Code -eq 0 -and $t -match [regex]::Escape("`$grdAcct = 'thornswood-runner4'"))
@@ -258,10 +178,6 @@ try {
     Yes '  blocking everything outside GitHub''s lists, with the -AllowHost hole' ($t -match [regex]::Escape("'128.0.0.0-140.82.111.255'") -and $t -match [regex]::Escape("-203.0.113.6'") -and $t -match [regex]::Escape("'203.0.113.8-") -and $t -notmatch [regex]::Escape("'140.82.112.0"))
     Yes '  and no read deny, folder lock, account, service or Defender step' ($t -notmatch $noLock)
     Yes '  only one script, and GitHub was never asked' (([regex]::Matches($t, '# ==== a script it would run')).Count -eq 1 -and -not (Test-Path -LiteralPath $ghCalled))
-    $r = Dry @('-OffBox', '-NetworkOnly', '-Label', 'thornswood-vps')
-    Yes "-NetworkOnly is let through with the VPS label (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -notmatch 'never takes the VPS label' -and $r.Text -match [regex]::Escape('Set-RunnerFirewall $grdAcct $grdGroup $grdBlocks') -and $r.Text -notmatch $noLock)
-    $r = Dry @('-OffBox', '-Label', 'thornswood-vps')
-    Yes "  while full -OffBox with the VPS label is still refused (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'never takes the VPS label' -and -not $r.Text)
     $r = Dry @('-Number', '5', '-Remove')
     Yes '-Remove on the VPS takes off the outbound rules, the Defender skip and, once the account is gone, its profile too (#3119)' ($r.Code -eq 0 -and $r.Text -match [regex]::Escape('Remove-RunnerFirewall $grdGroup') -and $r.Text -match [regex]::Escape("`$grdGroup = 'Thornswood PR runner thornswood-runner5'") -and $r.Text -match [regex]::Escape("Remove-MpPreference -ExclusionPath 'C:\Thornswood-Runner5'") -and $r.Text -match 'Remove-CimInstance' -and $r.Text.IndexOf("Remove-LocalUser -Name 'thornswood-runner5'") -gt 0 -and $r.Text.IndexOf("Remove-LocalUser -Name 'thornswood-runner5'") -lt $r.Text.IndexOf("Remove-LeftProfiles @('thornswood-runner5', 'thornswood-runner5.*')"))
     $r = Dry @('-NetworkOnly', '-Number', '4', '-Remove')
@@ -350,29 +266,6 @@ try {
     $said = Set-RunnerFirewall '*S-1-5-7' 'TS test group' @('1.2.3.4')
     Yes '  the next run that writes its rules replaces the old ones' ($script:fw.Count -eq 1 -and $script:fw[0].Remote[0] -eq '1.2.3.4' -and $said -match '1 outbound rule')
     $null = Remove-RunnerFirewall 'TS test group'
-
-    $u = Join-Path $work 'Users'; $pd = Join-Path $work 'ProgramData'; $dv = Join-Path $work 'D-root'
-    foreach ($n in 'alice', 'Public', 'Default', 'thornswood-pr', 'thornswood-pr.ONE') { New-Item -ItemType Directory -Path (Join-Path $u $n) | Out-Null }
-    foreach ($n in 'ssh', 'Docker', 'chocolatey') { New-Item -ItemType Directory -Path (Join-Path $pd $n) | Out-Null }
-    New-Item -ItemType Directory -Path $dv | Out-Null
-    $deny = @(Get-RunnerReadDenies 'thornswood-pr' $u $pd @($dv, (Join-Path $work 'no-drive')))
-    $want = @($dv, (Join-Path $u 'alice'), (Join-Path $u 'Public'), (Join-Path $pd 'ssh'), (Join-Path $pd 'Docker'))
-    Yes 'the read list: other drives, other profiles and Public, ProgramData ssh and Docker' ((@($deny | Sort-Object) -join '|') -eq (@($want | Sort-Object) -join '|'))
-    Yes '  not its own profile, not Default, not the rest of ProgramData' (-not ($deny -match 'thornswood-pr|Default|chocolatey'))
-    $dr = Join-Path $work 'R-root'; New-Item -ItemType Directory -Path $dr | Out-Null
-    $deny = @(Get-RunnerReadDenies 'thornswood-pr' $u $pd @($dv, $dr) -Own $dr)
-    Yes '  with its folder on the runner drive, every other drive but not that one (#3861)' (($deny -contains $dv) -and -not @($deny | Where-Object { $_.TrimEnd('\', '/') -eq $dr }).Count)
-    if ($OnWindows) {
-        $said = @(Close-RunnerReads '*S-1-5-7' $deny)
-        Yes 'Close-RunnerReads denies the account each one' (@($deny | Where-Object { Denied $_ }).Count -eq $deny.Count -and -not ($said -match 'COULD NOT'))
-        Yes '  and nothing else' (-not (Denied (Join-Path $u 'thornswood-pr')) -and -not (Denied (Join-Path $pd 'chocolatey')))
-        $kid = Join-Path $u 'alice\Documents'; New-Item -ItemType Directory -Path $kid | Out-Null
-        Yes '  the deny reaches what is inside' (Denied $kid)
-        $null = Open-RunnerReads '*S-1-5-7' $deny
-        Yes 'Open-RunnerReads takes every one off again' (@($deny | Where-Object { Denied $_ }).Count -eq 0 -and -not (Denied $kid))
-    } else {
-        Write-Host 'SKIP  Close-RunnerReads and Open-RunnerReads on scratch folders: they deny with icacls and are read back with Get-Acl, which only Windows has'
-    }
 } finally {
     $env:PATH = $oldPath
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

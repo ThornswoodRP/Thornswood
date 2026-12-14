@@ -30,9 +30,7 @@
 
   A record is { "label": ..., "runners": [1, 2] }: the runners it lists
   (thornswood-vps is 1, thornswood-vps-<n> is n) carry the label and no other
-  runner does, an off-box runner (thornswood-pr-*) only when the record's
-  offBox names it and it does not carry thornswood-vps (One's pull request
-  build runners, 26 Oct 2026, #4010). Changing one is a pull request to the
+  runner does (One's off-box runners went with #9098). Changing one is a pull request to the
   record; once it merges, the Desk runs this script and GitHub matches it a
   minute later. -Check says only what differs. The workflow it starts is in
   the private ops repository, where the runners are registered (#4013), so a
