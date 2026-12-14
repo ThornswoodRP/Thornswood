@@ -3,18 +3,20 @@
 
       pwsh -NoProfile -File .\tests\test-2754-revision-layout.ps1
 
-  NIGHTLY CLOCK: 600 seconds. Every case runs Install-NexusRevision.ps1 whole,
-  in a pwsh of its own, about 75 runs since #8541 gave each of the script's
-  stops a case of its own. Each run pays the script's own start: about 1 s for
-  pwsh and its helpers, about 2.2 s for the Add-Type that compiles
-  NexusLayout.cs, WabbajackModlist.cs and XxHash64.cs (about 45 runs get that
-  far), and about 0.6 s for the launcher's number from git (each run that asks
-  the stand-in), measured on 13 Dec 2026 (#8976). Alone on a Windows runner it
-  took 137.4 s, 172 s of processor in 542 processes (run 47902763501); on a
-  gate share four to six at once on 4 busy cores it was killed at 300.5 s,
-  291 s of processor in 516 processes (run 49171574316). None of that is
-  work a run can skip: a compiled copy kept between runs would be loaded by
-  the box's runner account, which also runs a branch's jobs (Ops #713).
+  ONE BUILD OF THE LAYOUT'S C# (#8976). Every case runs Install-NexusRevision.ps1
+  whole, in a pwsh of its own, about 75 runs since #8541 gave each of its stops
+  a case. Each run that got past its checks compiled NexusLayout.cs,
+  WabbajackModlist.cs and XxHash64.cs again with Add-Type, about 2.2 s a run in
+  about 45 runs (measured 13 Dec 2026), and on a gate share four to six at once
+  on 4 busy cores the harness was killed at 300.5 s (run 49171574316). So the
+  three files are built once here, with the same Add-Type of pwsh, into this
+  run's own temp folder, and each run goes through run-layout.ps1 (written
+  below), which serves that one request, those three files exactly, from the
+  build and passes every other Add-Type to the real one. Every run still does
+  every step of the script; a row at the end holds that each run that asked
+  for the three files got the build and none compiled them again. The gate
+  runs on GitHub's own runners, a fresh machine a share, so the build is
+  this run's alone.
 
   Install-NexusRevision.ps1 (#2754) against the stand-in Nexus on this
   machine's loopback address (tests\fixtures\nexus-standin.js), with a small
@@ -121,6 +123,16 @@ function Skip([string]$what) { Write-Host "SKIP  $what" }
 $script:standin = $null
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-2754-' + [Guid]::NewGuid().ToString('N').Substring(0, 10))
 function Done {
+    # The one build (#8976): once any run got past the script's checks, each
+    # that asked for the three layout files got the build, and none compiled
+    # them again (a changed list in the script would, and is named here).
+    if ($env:TS2754_LAYOUT_LOG) {
+        $loads = @(if (Test-Path -LiteralPath $env:TS2754_LAYOUT_LOG) { [IO.File]::ReadAllLines($env:TS2754_LAYOUT_LOG) | Where-Object { $_ } })
+        $again = @($loads | Where-Object { $_ -ne 'served' })
+        Yes ('every run that asked for the layout''s three C# files got the one build (' + @($loads | Where-Object { $_ -eq 'served' }).Count + ' runs), and none compiled them again') ($loads.Count -gt 0 -and $again.Count -eq 0)
+        foreach ($x in $again) { Write-Host ('      ' + $x) }
+        $env:TS2754_LAYOUT_LOG = $null
+    }
     if ($script:standin -and -not $script:standin.HasExited) { $script:standin.Kill() }
     if (Test-Path -LiteralPath $T) { [IO.Directory]::Delete($T, $true) }
     Write-Host ''
@@ -173,10 +185,73 @@ $env:THORNSWOOD_NEXUS_STANDIN_KEY = $KEY
 $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $script:outs = New-Object System.Collections.Generic.List[string]
+
+# ---- one build of the layout's C# (#8976) ---------------------------------------
+# The three files Install-NexusRevision.ps1 hands Add-Type, built once by the
+# Add-Type of a pwsh of its own into this run's temp folder. run-layout.ps1
+# runs the script in its own pwsh with Add-Type shadowed for that one request.
+$layoutFiles = @((P $repo 'scripts\release\NexusLayout.cs'), (P $repo 'scripts\release\WabbajackModlist.cs'), (P $repo 'launcher\app\XxHash64.cs'))
+$layoutDll = P $T 'layout-build\Thornswood.NexusLayout.dll'
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $layoutDll) | Out-Null
+$env:TS2754_LAYOUT_FILES = ($layoutFiles -join '|')
+$env:TS2754_LAYOUT_DLL = $layoutDll
+$env:TS2754_LAYOUT_LOG = P $T 'layout-build\loads.txt'
+$env:TS2754_SCRIPT = $script_
+$bp = New-Object Diagnostics.ProcessStartInfo
+$bp.FileName = $pwsh
+foreach ($a in @('-NoProfile', '-Command', 'Add-Type -LiteralPath ($env:TS2754_LAYOUT_FILES -split ''\|'') -OutputAssembly $env:TS2754_LAYOUT_DLL -OutputType Library')) { [void]$bp.ArgumentList.Add($a) }
+$bp.UseShellExecute = $false; $bp.CreateNoWindow = $true; $bp.RedirectStandardOutput = $true; $bp.RedirectStandardError = $true
+$bpr = [Diagnostics.Process]::Start($bp)
+$bpe = $bpr.StandardError.ReadToEndAsync(); $bpo = $bpr.StandardOutput.ReadToEnd(); $bpr.WaitForExit()
+Yes 'the layout''s three C# files build once, with the Add-Type of pwsh, into this run''s temp folder' ($bpr.ExitCode -eq 0 -and (Test-Path -LiteralPath $layoutDll))
+if (-not (Test-Path -LiteralPath $layoutDll)) { Write-Host ('      ' + ($bpo + $bpe.Result).Trim()); Done }
+$runLayout = P $T 'run-layout.ps1'
+Put $runLayout @'
+# test-2754's runner for Install-NexusRevision.ps1 (#8976): the script runs
+# whole, with its one Add-Type of the three layout files served from the
+# build the harness made, and every other Add-Type the real one.
+function Get-Ts2754Key([string[]]$paths) { return ((@($paths | ForEach-Object { [IO.Path]::GetFullPath(([string]$_).Replace('\', '/')).Replace('\', '/') }) -join '|').ToLowerInvariant()) }
+$ts2754Want = Get-Ts2754Key ($env:TS2754_LAYOUT_FILES -split '\|')
+$ts2754Ours = @($ts2754Want -split '\|')
+function global:Add-Type {
+    [CmdletBinding()]
+    param(
+        [Parameter(Position = 0)][string]$TypeDefinition,
+        [string[]]$LiteralPath, [string[]]$Path, [string[]]$AssemblyName, [string]$Language,
+        [string[]]$ReferencedAssemblies, [string]$Name, [string]$Namespace, [string[]]$MemberDefinition,
+        [string[]]$UsingNamespace, [string]$OutputAssembly, [string]$OutputType, [string[]]$CompilerOptions,
+        [switch]$PassThru, [switch]$IgnoreWarnings)
+    if ($LiteralPath) {
+        $key = Get-Ts2754Key $LiteralPath
+        if ($key -eq $ts2754Want) {
+            [IO.File]::AppendAllText($env:TS2754_LAYOUT_LOG, "served`n")
+            Microsoft.PowerShell.Utility\Add-Type -LiteralPath $env:TS2754_LAYOUT_DLL
+            return
+        }
+        if (@($key -split '\|' | Where-Object { $ts2754Ours -contains $_ }).Count) { [IO.File]::AppendAllText($env:TS2754_LAYOUT_LOG, ('compiled ' + ($LiteralPath -join ', ') + "`n")) }
+    }
+    Microsoft.PowerShell.Utility\Add-Type @PSBoundParameters
+}
+# The command line as the script's own parameters: -Name value, or -Switch.
+$ts2754Splat = @{}
+$ts2754Args = @($args)
+for ($i = 0; $i -lt $ts2754Args.Count; $i++) {
+    $n = [string]$ts2754Args[$i]
+    if (-not $n.StartsWith('-')) { [Console]::Error.WriteLine('run-layout.ps1: ' + $n + ' is not a parameter name'); exit 2 }
+    if ($i + 1 -lt $ts2754Args.Count -and -not ([string]$ts2754Args[$i + 1]).StartsWith('-')) { $ts2754Splat[$n.Substring(1)] = [string]$ts2754Args[$i + 1]; $i++ }
+    else { $ts2754Splat[$n.Substring(1)] = $true }
+}
+$global:LASTEXITCODE = 0
+# Every way the script ends is an exit (0 done, 1 Die), which sets
+# LASTEXITCODE here; anything it throws ends the run with 1, as pwsh -File does.
+try { & $env:TS2754_SCRIPT @ts2754Splat }
+catch { [Console]::Error.WriteLine(($_ | Out-String)); exit 1 }
+exit $LASTEXITCODE
+'@
 function Run([string[]]$arguments) {
     $p = New-Object Diagnostics.ProcessStartInfo
     $p.FileName = $pwsh
-    foreach ($a in @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script_) + $arguments + @('-NoPause')) { [void]$p.ArgumentList.Add($a) }
+    foreach ($a in @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $runLayout) + $arguments + @('-NoPause')) { [void]$p.ArgumentList.Add($a) }
     $p.UseShellExecute = $false; $p.CreateNoWindow = $true; $p.RedirectStandardOutput = $true; $p.RedirectStandardError = $true
     $pr = [Diagnostics.Process]::Start($p)
     $e = $pr.StandardError.ReadToEndAsync()
