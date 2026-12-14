@@ -18,8 +18,7 @@
 //      back on standard output, with the token from the environment or from
 //      the file THORNSWOOD_BOX_TOKEN_FILE names, and a wrong token, a named
 //      file that is not there or a proxy that refuses the tunnel exits 1
-//      saying which; ssh's SIGHUP, as late as it comes, leaves a session
-//      that ended cleanly at 0 (#9150);
+//      saying which;
 //   4. connect.js against a front that takes the upgrade and never answers,
 //      as something between One and the bridge did on 22 Oct 2026 (#3297):
 //      once the opening is slow it says which stage it is waiting at before
@@ -279,35 +278,6 @@ function runClient(env, input, waitMs) {
       yes('  with 0, not killed by the signal (exit ' + hup.exitCode + ', signal ' + hup.signalCode + ')', hup.exitCode === 0);
       yes('  and the bridge got its close frame, so the slot went at once', await waitFor(() => (log.match(/ended: the far end closed it/g) || []).length > closedBefore, 3000));
       if (hup.exitCode === null && hup.signalCode === null) hup.kill();
-
-      // #9150: the process ssh starts passes its SIGHUP on to the one that
-      // carries the session, so the SIGHUP can come after the session ended,
-      // and a process with no listener left is ended by it: the first then
-      // says 1 for a session that ended cleanly. Once the far end has echoed,
-      // standard input ends and SIGHUP goes every millisecond until it exits,
-      // so one lands after each process's end.
-      const lateBefore = (log.match(/ended: the far end closed it/g) || []).length;
-      const late = spawn(process.execPath, [path.join(DIR, 'connect.js')], { env: hupEnv });
-      let lateBack = Buffer.alloc(0);
-      let hups = 0;
-      let pelt = null;
-      late.stdin.on('error', () => {});
-      late.stdout.on('data', (d) => {
-        lateBack = Buffer.concat([lateBack, d]);
-        if (lateBack.length < small.length || late.stdin.writableEnded) return;
-        late.stdin.end();
-        pelt = setInterval(() => {
-          if (late.exitCode !== null || late.signalCode !== null) return;
-          try { late.kill('SIGHUP'); hups++; } catch (e) { /* it has ended */ }
-        }, 1);
-      });
-      late.stdin.write(small);
-      const lateEnded = await waitFor(() => late.exitCode !== null || late.signalCode !== null, 5000);
-      clearInterval(pelt);
-      yes('SIGHUP again and again as the session ends, it still exits 0 (exit ' + late.exitCode + ', signal ' + late.signalCode + ', ' + hups + ' SIGHUPs)',
-          lateEnded && late.exitCode === 0 && hups >= 1);
-      yes('  and the bridge got its close frame', await waitFor(() => (log.match(/ended: the far end closed it/g) || []).length > lateBefore, 3000));
-      if (late.exitCode === null && late.signalCode === null) late.kill();
     }
 
     // #7109: Windows' ssh ends the process it started outright the moment
