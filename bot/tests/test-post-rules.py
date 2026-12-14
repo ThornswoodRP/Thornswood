@@ -76,6 +76,13 @@ yes('Dev with a staff command is not called playtester work',
 # Main
 yes('Main refused when the fix is not in the latest main release',
     has(P('main', 'Forge', MAIN_OK, server='Main', fix_in_main=False), 'Main test tasks: the fix'))
+yes('8223: Main refused with nothing naming a fix says that, not "not in main yet"',
+    has(P('main', 'Forge', MAIN_OK, server='Main', fix_in_main=False, fix_named=False),
+        'Main test tasks: nothing names this fix')
+    and not has(P('main', 'Forge', MAIN_OK, server='Main', fix_in_main=False, fix_named=False),
+                'Main test tasks: the fix commit'))
+yes('  a fix that is named and in main is not refused for it either way',
+    P('main', 'Forge', MAIN_OK, server='Main', fix_in_main=True, fix_named=False) == [])
 yes('Main not refused when the release could not be read',
     P('main', 'Forge', MAIN_OK, server='Main', fix_in_main=None) == [])
 yes('Main refuses staff or dev commands (that is Dev)',

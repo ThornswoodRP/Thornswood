@@ -106,6 +106,14 @@ The short form of the rules. The same decisions, with the dates they were made, 
   for review is the moment you say you are confident in the change. The last classic
   setting, "require branches to be up to date" with no check listed, was
   removed on 27 Sep at Patrick's word ("we use the VPS's build checker").
+  So merge main into a pull request's branch only when it has a conflict
+  with main, or needs a fix that is on main to pass its own checks; never
+  just to bring it up to date, and never many branches at once. The queue
+  already builds every pull request on the newest main, and each push starts
+  the whole pull request build again, about 25 jobs on the org's 60 runners:
+  on 13 Dec 2026 about 28 branches took main in between 10:36 and 10:50 AM
+  Mountain, the runners were full for two hours, and every merge queue group
+  ran past its 30 minutes and was let go (#8906).
   What changed on 23 Sep, since 22 Sep: the review requirement was one
   approving review, which Patrick could not give himself and had to override
   with `--admin` on every one of his own pull requests, and it is now zero.
@@ -281,6 +289,11 @@ The short form of the rules. The same decisions, with the dates they were made, 
   - Check the steps after a deploy
   - Count the silent catches in the launcher, the scripts, the site, voice and the bot
   - Lint (warnings only)
+
+  On a merge queue build every job, this one too, first checks that the queue
+  still holds its group ("The merge queue still holds this group"), and stops
+  when the queue has let the group go, so a dropped group's build stops holding
+  runners (#8906).
 
   The independent job "Bot harnesses" runs every top-level `bot/tests/test-*.py`
   on every pull request and merge-queue build, using the same bounded runner

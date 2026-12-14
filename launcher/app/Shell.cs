@@ -4110,6 +4110,11 @@ namespace Thornswood
         /// serves its resources folder over TCP on 3000 and that is only open
         /// when the server is running. So: TCP decides whether it is up, and
         /// the ping is just the nicer latency number when it comes back.
+        ///
+        /// The name is looked up once, before either, and the address it gives
+        /// is what both use (#8908). They used to look it up each on their
+        /// own, so a PC that could not look the name up was told the server
+        /// did not answer. Reach.cs says which of the two it was.
         /// </summary>
         static void StartPing()
         {
@@ -4131,34 +4136,29 @@ namespace Thornswood
 
             ThreadPool.QueueUserWorkItem(delegate
             {
-                long icmp = -1;
-                try
-                {
-                    using (var ping = new Ping())
-                    {
-                        PingReply r = ping.Send(host, 2000);
-                        if (r != null && r.Status == IPStatus.Success) icmp = r.RoundtripTime;
-                    }
-                }
-                catch (Exception ex) { Swallow.Note("Shell.StartPing", ex); }
-
-                long tcpMain = TcpMs(host, mainPort);
-                long tcpDev = TcpMs(host, devPort);
-                long tcpMine = TcpMs(host, minePort);
+                // One lookup of the name, then the address it gave is pinged
+                // and tried on each port, so a lookup that fails is said as
+                // one and not as a server that did not answer (#8908).
+                Reach.Result reach = Reach.Look(host, new int[] { mainPort, devPort, minePort }, 2000);
+                long icmp = reach.Ping;
+                long tcpMain = reach.TcpFor(mainPort);
+                long tcpMine = reach.TcpFor(minePort);
 
                 bool up = tcpMine >= 0 || icmp >= 0;
                 long ms = icmp >= 0 ? icmp : tcpMine;
                 bool serving = tcpMine >= 0;
 
-                // Prefer ICMP for latency when that port answers; "no reply" when TCP missed.
-                string mainNow = tcpMain < 0 ? "no reply" : (icmp >= 0 ? icmp + " ms" : tcpMain + " ms");
-                string devNow = tcpDev < 0 ? "no reply" : (icmp >= 0 ? icmp + " ms" : tcpDev + " ms");
+                string mainNow = Reach.Short(reach, mainPort);
+                string devNow = Reach.Short(reach, devPort);
                 string mainKey = tcpMain >= 0 ? "Ok" : "Warn";
-                string devKey = tcpDev >= 0 ? "Ok" : "Warn";
+                string devKey = reach.TcpFor(devPort) >= 0 ? "Ok" : "Warn";
+                string line = Reach.Line(reach, minePort);
+                bool trouble = reach.At(minePort) != Reach.Where.Answers;
 
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
-                    string now = up ? ms + " ms" : "no reply";
+                    string now = Reach.Short(reach, minePort);
+                    if (reach.At(minePort) == Reach.Where.MachineOnly) now = ms + " ms";
                     pingMsText = now;
                     pingMainText = mainNow;
                     pingDevText = devNow;
@@ -4172,33 +4172,33 @@ namespace Thornswood
                     string want = now + tail;
                     if (txtPing.Text != want) txtPing.Text = want;
                     dotServer.Fill = Res(up ? (serving ? "Ok" : "Warn") : "Warn");
-                    RecordPing(up ? ms : -1, serving);
+                    RecordPing(up ? ms : -1, serving, reach, minePort);
+                    SayReach(line, trouble);
                     PaintServerChip();
                     AskOnline();
                 }));
             });
         }
 
-        /// <summary>TCP connect time to a resources port, or -1 when it does not answer.</summary>
-        static long TcpMs(string host, int port)
+        // What the server test last said, so it is said once per change.
+        static string lastReachLine;
+
+        /// <summary>
+        /// The server test's outcome on the status line and in launcher.log
+        /// when it changes (#8908): a name this PC could not look up, an
+        /// address that did not answer, or the server answering again. While
+        /// it answers as it did, nothing more is written.
+        /// </summary>
+        static void SayReach(string line, bool trouble)
         {
-            if (string.IsNullOrEmpty(host) || port <= 0) return -1;
-            try
-            {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                using (var c = new System.Net.Sockets.TcpClient())
-                {
-                    IAsyncResult ar = c.BeginConnect(host, port, null, null);
-                    if (ar.AsyncWaitHandle.WaitOne(2000) && c.Connected)
-                    {
-                        c.EndConnect(ar);
-                        return sw.ElapsedMilliseconds;
-                    }
-                }
-            }
-            catch (Exception ex) { Swallow.Note("Shell.TcpMs", ex); }
-            return -1;
+            if (string.Equals(line, lastReachLine, StringComparison.Ordinal)) return;
+            bool first = lastReachLine == null;
+            lastReachLine = line;
+            if (trouble) Log("Server check: " + line);
+            else if (first) LogOnly("Server check: " + line);
+            else Log("Server check: " + line + " It answers again.");
         }
+
         // ------------------------------------------------------------- play
         /// <summary>
         /// Whether the voice service on the server answers, for its reading on
