@@ -269,7 +269,7 @@ if (loaded && L && S) {
   const shown = live.liveAsksFor('dev', { id: '511111111111111111' }, t0 + live.ASK_LATE_MS + 2).find((a) => a.id === row.id);
   yes('B and the page says it was not answered and where to look', !!shown && shown.state === 'late' && /staff channel/.test(shown.said));
   turn = live.liveTurn('dev', { people: [], done: [{ id: row.id, ok: true, said: 'late answer' }] }, t0 + live.ASK_LATE_MS + 3);
-  yes('B a late answer does not turn it into done', live.liveAsksFor('dev', { id: '' }, t0 + live.ASK_LATE_MS + 4).find((a) => a.id === row.id).state === 'late');
+  yes('B a late answer does not turn it into done', turn.waiting.length === 0 && live.liveAsksFor('dev', { id: '' }, t0 + live.ASK_LATE_MS + 4).find((a) => a.id === row.id).state === 'late');
   yes('B asks are held to their shape', !!live.cleanLiveAsk({ server: 'main', act: 'silence', pid: 1, minutes: 0 }).error &&
       !!live.cleanLiveAsk({ server: 'main', act: 'warn', pid: 1, why: '' }).error &&
       !!live.cleanLiveAsk({ server: 'main', act: 'ban', pid: 1 }).error &&
